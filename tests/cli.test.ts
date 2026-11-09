@@ -516,6 +516,7 @@ test("install model-ladder installs only the ladder; uninstall model-ladder keep
     "brief",
     "planning",
     "t3-code-integration",
+    "figma-source-of-truth",
     "statusline",
     "bypass-permissions",
     "fix-claude-code-permissions",

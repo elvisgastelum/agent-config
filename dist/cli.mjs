@@ -3531,7 +3531,7 @@ const setEpicMerged = () => `${STORE_WRITE_PREFIX} UPDATE epics SET merged_at = 
 const START_SESSION = "INSERT INTO ticket_sessions (ticket_id, session_id, started_at, last_seen_at) VALUES ('<ID>', '<session id>', datetime('now'), datetime('now'));";
 /** The heading shared by every action's store section. */
 const STORE_HEADING = "Plan store fallback";
-const code$2 = (text) => `\`${text}\``;
+const code$3 = (text) => `\`${text}\``;
 /**
 * The store rules every action renders under its own heading: lookup order, discovery, writes,
 * the migration and sessions. Built on call, since planning.ts imports the actions that import this.
@@ -3545,13 +3545,13 @@ function storeAccess(scribe) {
 2. Fall back to the stores only when Kaneo is not installed, \`whoami\` gets no answer, or Kaneo answers explicitly that no such identifier exists after \`whoami\` succeeded. Any other Kaneo error (timeouts, permissions, server errors) stops the run: report it, never fall back.
 3. A store plan whose \`plan.tracker\` is \`kaneo\` already lives in Kaneo: work its tickets in Kaneo through their \`tracker_id\`.
 
-**Discovery.** Resolve the main checkout's root to an absolute path (the first \`worktree\` line of \`git worktree list --porcelain\`); a worktree has no \`${PLANS_DIR}\` of its own. Its stores are ${code$2(storeGlob())}. Use only stores whose plan row has \`status = '${WRITTEN_STATUS}'\`, and look the ID up in their \`tickets\` and \`epics\`. One match is taken silently. Several matches ask the user which plan, newest first: order the \`MM-yyyy\` folders by year, then by month, newest first, never as plain text (${MONTH_ORDER_EXAMPLE}). Hand every agent that works a store ticket this absolute store path.
+**Discovery.** Resolve the main checkout's root to an absolute path (the first \`worktree\` line of \`git worktree list --porcelain\`); a worktree has no \`${PLANS_DIR}\` of its own. Its stores are ${code$3(storeGlob())}. Use only stores whose plan row has \`status = '${WRITTEN_STATUS}'\`, and look the ID up in their \`tickets\` and \`epics\`. One match is taken silently. Several matches ask the user which plan, newest first: order the \`MM-yyyy\` folders by year, then by month, newest first, never as plain text (${MONTH_ORDER_EXAMPLE}). Hand every agent that works a store ticket this absolute store path.
 
-**Reads and writes.** Query with small selects (\`sqlite3 -box <store> "SELECT …"\`). Start every write with ${code$2(STORE_WRITE_PREFIX)}: a leading \`5000\` line from a write is the busy_timeout prefix echoing, not an error. ${PYTHON_FALLBACK}
+**Reads and writes.** Query with small selects (\`sqlite3 -box <store> "SELECT …"\`). Start every write with ${code$3(STORE_WRITE_PREFIX)}: a leading \`5000\` line from a write is the busy_timeout prefix echoing, not an error. ${PYTHON_FALLBACK}
 
-**Migration.** Before the first write to a store, including the status update right after reading the ticket at pick, bring it up to date: when ${code$2(STORE_MIGRATION.check)} returns no row, run ${code$2(STORE_MIGRATION.addPrUrl)}; independently, when ${code$2(STORE_MIGRATION.epicsCheck)} returns no row, run ${code$2(STORE_MIGRATION.addEpicPrUrl)} (it adds ${code$2(EPIC_PR_URL_COLUMN)}); independently, when ${code$2(STORE_MIGRATION.epicsMergedCheck)} returns no row, run ${code$2(STORE_MIGRATION.addEpicMergedAt)} (it adds ${code$2(EPIC_MERGED_AT_COLUMN)}). Each ALTER fails when run twice, so its check always comes first; then run \`CREATE TABLE IF NOT EXISTS ${SESSIONS_TABLE}\` from the planning schema (\`ticket_id\` referencing \`tickets(id)\` with \`ON DELETE CASCADE\`, \`session_id\`, \`started_at\`, \`last_seen_at\`, \`ended_at\`, primary key \`(ticket_id, session_id)\`), which is safe to repeat.
+**Migration.** Before the first write to a store, including the status update right after reading the ticket at pick, bring it up to date: when ${code$3(STORE_MIGRATION.check)} returns no row, run ${code$3(STORE_MIGRATION.addPrUrl)}; independently, when ${code$3(STORE_MIGRATION.epicsCheck)} returns no row, run ${code$3(STORE_MIGRATION.addEpicPrUrl)} (it adds ${code$3(EPIC_PR_URL_COLUMN)}); independently, when ${code$3(STORE_MIGRATION.epicsMergedCheck)} returns no row, run ${code$3(STORE_MIGRATION.addEpicMergedAt)} (it adds ${code$3(EPIC_MERGED_AT_COLUMN)}). Each ALTER fails when run twice, so its check always comes first; then run \`CREATE TABLE IF NOT EXISTS ${SESSIONS_TABLE}\` from the planning schema (\`ticket_id\` referencing \`tickets(id)\` with \`ON DELETE CASCADE\`, \`session_id\`, \`started_at\`, \`last_seen_at\`, \`ended_at\`, primary key \`(ticket_id, session_id)\`), which is safe to repeat.
 
-**Sessions.** A session's id is the runtime's session id when the runtime exposes one, otherwise a UUID generated at the start of the run and kept for the whole run. The session or orchestrator working a ticket writes the store itself, at the absolute path it was given, and owns its \`${SESSIONS_TABLE}\` row: it inserts the row (\`started_at\`, \`last_seen_at\`) when it takes the ticket, updates \`last_seen_at\` on each of its store writes, writes the PR URL to ${code$2(PR_URL_COLUMN)} after opening the PR, and sets \`ended_at\` when the PR is opened, it stops or it fails. Ended sessions never count as active.`;
+**Sessions.** A session's id is the runtime's session id when the runtime exposes one, otherwise a UUID generated at the start of the run and kept for the whole run. The session or orchestrator working a ticket writes the store itself, at the absolute path it was given, and owns its \`${SESSIONS_TABLE}\` row: it inserts the row (\`started_at\`, \`last_seen_at\`) when it takes the ticket, updates \`last_seen_at\` on each of its store writes, writes the PR URL to ${code$3(PR_URL_COLUMN)} after opening the PR, and sets \`ended_at\` when the PR is opened, it stops or it fails. Ended sessions never count as active.`;
 }
 //#endregion
 //#region src/t3.ts
@@ -3595,20 +3595,20 @@ const QUESTION_TOOLS = {
 /** The gate every T3 line sits behind, so a session outside T3 Code reads it as a no-op. */
 const T3_GATE = `Only when the \`${T3_SERVER}\` MCP tools are available (T3 Code also sets \`T3CODE_THREAD_ID\`) does this apply; otherwise skip it and work exactly as the rest of these instructions say.`;
 const T3_SECTION_HEADING = "## In T3 Code";
-const code$1 = (text) => `\`${text}\``;
+const code$2 = (text) => `\`${text}\``;
 /** How a run asks the user: the runtime's question tool with options, never plain text when one exists. */
 function questionRule(runtime) {
 	const tool = QUESTION_TOOLS[runtime];
-	return `Ask every question with ${tool ? `the ${code$1(tool)} tool` : "the runtime's question tool when it has one (otherwise one message with numbered options)"}: selectable options, the recommended one first and labelled so, multi-select when the choices combine, and a short description per option. Never ask in plain text when a question tool exists.`;
+	return `Ask every question with ${tool ? `the ${code$2(tool)} tool` : "the runtime's question tool when it has one (otherwise one message with numbered options)"}: selectable options, the recommended one first and labelled so, multi-select when the choices combine, and a short description per option. Never ask in plain text when a question tool exists.`;
 }
 /** The rule for showing coordination visually. */
-const VISUAL_RULE = `When coordination has several parts (waves, dependencies, parallel tickets, merge order, a status board), show it as a diagram or table: check the page with ${code$1("html_preview")}, then show it with ${code$1("html_render")}, and keep a one-line text summary beside it.`;
-const RELAY_RULE = `A child that asks a question waits for an answer: read it with ${code$1("t3_pending_request")} (${code$1("list")}, then ${code$1("read")}), ask the user with the question tool, and answer it with ${code$1("respond")}.`;
-const rungModel = (model) => model ? code$1(model) : "the session model";
+const VISUAL_RULE = `When coordination has several parts (waves, dependencies, parallel tickets, merge order, a status board), show it as a diagram or table: check the page with ${code$2("html_preview")}, then show it with ${code$2("html_render")}, and keep a one-line text summary beside it.`;
+const RELAY_RULE = `A child that asks a question waits for an answer: read it with ${code$2("t3_pending_request")} (${code$2("list")}, then ${code$2("read")}), ask the user with the question tool, and answer it with ${code$2("respond")}.`;
+const rungModel = (model) => model ? code$2(model) : "the session model";
 function questionLines(runtimes) {
 	return runtimes.map((r) => {
 		const tool = QUESTION_TOOLS[r];
-		return `${RUNTIME_LABELS[r]}: ${tool ? code$1(tool) : "numbered options when it has no question tool"}`;
+		return `${RUNTIME_LABELS[r]}: ${tool ? code$2(tool) : "numbered options when it has no question tool"}`;
 	}).join("; ");
 }
 /**
@@ -3760,7 +3760,7 @@ const FAST_READER$1 = agentName("read", "fast");
 const FAST_REVIEWER = agentName("review", "fast");
 const BALANCED_REVIEWER$1 = agentName("review", "balanced");
 const DEEP_REVIEWER$1 = agentName("review", "deep");
-const agent$1 = (name) => `\`${name}\``;
+const agent$2 = (name) => `\`${name}\``;
 /** Nests lines under a numbered step of the brief's loop. */
 const indent = (text) => text.replace(/^/gm, "   ");
 /** The brief's placeholders, filled in by the brief run that writes it. */
@@ -3774,9 +3774,9 @@ function briefMarkdown(runtime, models, briefDir) {
 	const args = runtime === "codex" ? `Argument: the user's message after \`${cmd}\`.` : "Argument: `$ARGUMENTS`.";
 	const ask = runtime === "claude" ? `with the ${CLAUDE_QUESTION_TOOL$1} tool` : "in one message with numbered options";
 	const guard = runtime === "claude" ? " The brief guard hook denies a `diagnose`, `plan` or `risk` handoff off the deep rung, a review on fast without the user's approval, an incomplete brief, and a clipboard copy of a brief that is missing, incomplete or not in a command of its own." : "";
-	const deepRead = agent$1(DEEP_READER$1);
-	const fastRead = agent$1(FAST_READER$1);
-	const deepReview = agent$1(DEEP_REVIEWER$1);
+	const deepRead = agent$2(DEEP_READER$1);
+	const fastRead = agent$2(FAST_READER$1);
+	const deepReview = agent$2(DEEP_REVIEWER$1);
 	const routed = ROUTED_REVIEW;
 	const steps = ticketPhases(BRANCH_PLACEHOLDER, REVIEW_PLACEHOLDER);
 	const phases = steps.map((step, i) => `${i + 2}. ${step}`).join("\n");
@@ -3796,9 +3796,9 @@ ${args} It names one Kaneo epic or ticket: a URL (\`…/task/<id>\`) or an ident
 
 This session decides; everything bulky runs on an agent and comes back as a short summary. Agents run through ${CALL$1[runtime]("<name>")}.
 
-- **Kaneo**: every read and write goes through ${agent$1(SCRIBE)} (${models.fast}). Ask for summaries, never raw Kaneo JSON.
+- **Kaneo**: every read and write goes through ${agent$2(SCRIBE)} (${models.fast}). Ask for summaries, never raw Kaneo JSON.
 - **Reasoning**: the diagnosis runs on ${deepRead} (${models.deep}). Every handoff starts with its phase line, \`${phase("<phase>")}\`.${guard}
-- **The brief's loop** runs the same way: explorers map, researchers look things up, edit agents write, reviewers on the rung the risk calls for check, and each parallel ticket is led by ${agent$1(ORCHESTRATOR)} (${models.deep}).
+- **The brief's loop** runs the same way: explorers map, researchers look things up, edit agents write, reviewers on the rung the risk calls for check, and each parallel ticket is led by ${agent$2(ORCHESTRATOR)} (${models.deep}).
 - Anything else you read follows the \`model-ladder\` skill.
 
 When one of these agents is not installed, do the step yourself with bounded reads.
@@ -3845,7 +3845,7 @@ The brief's review routing, from answer 4:
 
 - Routed by risk: "${routed}."
 - Always deep: "${deepReview} for every risk."
-- Fast allowed for none risk: "none: ${agent$1(FAST_REVIEWER)}, with the line \`${FAST_REVIEW_APPROVAL}\` under the phase line; low: ${agent$1(BALANCED_REVIEWER$1)}; medium and high: ${deepReview}."
+- Fast allowed for none risk: "none: ${agent$2(FAST_REVIEWER)}, with the line \`${FAST_REVIEW_APPROVAL}\` under the phase line; low: ${agent$2(BALANCED_REVIEWER$1)}; medium and high: ${deepReview}."
 
 ## 3. Write the brief and copy it
 
@@ -3886,7 +3886,7 @@ Work only these tickets, in this order. Tickets in one wave do not depend on eac
 
 ## Loop per ticket
 
-Agents run through ${CALL$1[runtime]("<name>")}. Every delegated handoff starts with its phase line, such as \`${phase("plan")}\`, so the run can be checked. In parallel waves each ticket goes to one ${agent$1(ORCHESTRATOR)} worker in its own worktree, which runs steps 2 to ${deliver} there and hands every read and write to the ladder.
+Agents run through ${CALL$1[runtime]("<name>")}. Every delegated handoff starts with its phase line, such as \`${phase("plan")}\`, so the run can be checked. In parallel waves each ticket goes to one ${agent$2(ORCHESTRATOR)} worker in its own worktree, which runs steps 2 to ${deliver} there and hands every read and write to the ladder.
 
 **Epic branch.** These rules apply when the ${epicLine} line in \`## Epic\` is not \`${NO_EPIC_BRANCH}\`; \`${epic}\` is the branch it names.
 
@@ -3897,10 +3897,10 @@ Agents run through ${CALL$1[runtime]("<name>")}. Every delegated handoff starts 
 - After every wave and before the epic PR, the parent merges the base into the epic branch with a plain \`git merge origin/${base}\` (no rebase, no force-push) and pushes it; a conflict it cannot resolve with confidence hits the stop rule.
 - A ticket is Done when its PR merged into the epic branch. The loop moves the epic to Done only after merging the epic PR the user approved in the chat (or seeing it MERGED), never before.
 
-1. **Pick.** Have ${agent$1(SCRIBE)} re-read the ticket and its blockers. Still blocked: skip it, say why and take the next. Otherwise move it to In Progress and branch \`<ID>/<short-kebab-description>\` from \`origin/<branch>\`.
+1. **Pick.** Have ${agent$2(SCRIBE)} re-read the ticket and its blockers. Still blocked: skip it, say why and take the next. Otherwise move it to In Progress and branch \`<ID>/<short-kebab-description>\` from \`origin/<branch>\`.
    A store ticket: re-read it and its blockers from the store at the absolute path in \`## Epic\`, then run \`${setStatus("in_progress")}\` and \`${START_SESSION}\` with this session's id.
 ${phases}
-${deliver}. **Deliver.** Run the project's checks and leave them passing. Commit with the \`${COMMIT_SKILL}\` skill (titles from ${agent$1(COMMIT_WRITER)}), push, and open the PR into \`<branch>\`: its body starts with the Kaneo ticket link and has no AI attribution. Have the scribe comment the PR URL on the ticket. Wait for CI; read failures through ${fastRead} and fix them through Plan, Edit and Review. Merge, have the scribe move the ticket to Done, then delete the branch and its worktree.
+${deliver}. **Deliver.** Run the project's checks and leave them passing. Commit with the \`${COMMIT_SKILL}\` skill (titles from ${agent$2(COMMIT_WRITER)}), push, and open the PR into \`<branch>\`: its body starts with the Kaneo ticket link and has no AI attribution. Have the scribe comment the PR URL on the ticket. Wait for CI; read failures through ${fastRead} and fix them through Plan, Edit and Review. Merge, have the scribe move the ticket to Done, then delete the branch and its worktree.
    A store ticket follows these PR rules instead of the Kaneo link and the scribe's comment. A store ticket stays in_progress after the merge; a later \`${cont}\` marks it done:
 ${indent(prDelivery())}
 ${deliver + 1}. **Next.** Back to Pick. After each wave, have the scribe re-read the epic: tickets added since go to the end of the queue in dependency order.
@@ -5300,7 +5300,7 @@ Every handoff opens with a phase line and names the plan store, a SQLite file. R
 ## Draft rules
 
 - A project splits into epics; every epic splits into stories; a feat, fix or ticket that fits \`${MAX_STORY_SIZE}\` stays one story.
-- Every story has a specific title, its outcome, "done when" criteria a test or a person can check, a size (${STORY_SIZES.map(code).join(", ")}) and \`touches\`: the areas or paths it changes.
+- Every story has a specific title, its outcome, "done when" criteria a test or a person can check, a size (${STORY_SIZES.map(code$1).join(", ")}) and \`touches\`: the areas or paths it changes.
 - Every decision and every "done when" criterion in the store is covered by a story.
 - Shared foundations (schemas, contracts, scaffolding, design tokens) come first; after them, stories in separate areas that do not wait on each other. A \`blocks\` row only where one story needs another's result.
 - ${WAVE_RULE} \`SELECT * FROM waves ORDER BY wave\` shows them; an open ticket missing from it sits in a dependency cycle or behind one, so break that cycle.
@@ -5314,29 +5314,29 @@ Every handoff opens with a phase line and names the plan store, a SQLite file. R
 ${PLANNER_TIER_NOTE[tier]}
 `;
 }
-const code = (text) => `\`${text}\``;
+const code$1 = (text) => `\`${text}\``;
 function planningMarkdown(runtime, models) {
 	const cmd = actionCommand(runtime, PLANNING);
 	const cont = actionCommand(runtime, CONTINUE);
 	const brief = actionCommand(runtime, BRIEF);
 	const s = stopLines(runtime);
-	const args = runtime === "codex" ? `Argument: the user's message after ${code(cmd)}.` : "Argument: `$ARGUMENTS`.";
+	const args = runtime === "codex" ? `Argument: the user's message after ${code$1(cmd)}.` : "Argument: `$ARGUMENTS`.";
 	const ask = runtime === "claude" ? `with the ${CLAUDE_QUESTION_TOOL} tool` : "in one message, numbered, with lettered options";
-	const deep = code(plannerName("deep"));
-	const fast = code(FAST_READER);
+	const deep = code$1(plannerName("deep"));
+	const fast = code$1(FAST_READER);
 	const planners = [
 		"fast",
 		"balanced",
 		"deep"
-	].map((tier) => `${code(plannerName(tier))} (${models[tier]})`).join(", ");
+	].map((tier) => `${code$1(plannerName(tier))} (${models[tier]})`).join(", ");
 	const caps = KIND_NAMES.map((k) => `${k} ${PLAN_KINDS[k].fanOut}`).join(", ");
-	const starts = KIND_NAMES.map((k) => `${k} ${code(plannerName(PLAN_KINDS[k].start))}`).join(", ");
+	const starts = KIND_NAMES.map((k) => `${k} ${code$1(plannerName(PLAN_KINDS[k].start))}`).join(", ");
 	const lenses = LENSES.map(([name, focus]) => `   - **${name}**: ${focus}.`).join("\n");
 	return `${actionFrontmatter(runtime, PLANNING, DESCRIPTION$1, PLANNING_HINT)}
 
 ## Arguments
 
-${args} Its first word may name the kind of plan: ${KIND_NAMES.map(code).join(", ")}; the rest says what to plan, as free text, a Kaneo URL or a ticket identifier. When it is empty, ask what to plan and wait.
+${args} Its first word may name the kind of plan: ${KIND_NAMES.map(code$1).join(", ")}; the rest says what to plan, as free text, a Kaneo URL or a ticket identifier. When it is empty, ask what to plan and wait.
 
 ## Ground rules
 
@@ -5350,9 +5350,9 @@ ${args} Its first word may name the kind of plan: ${KIND_NAMES.map(code).join(",
 
 This session runs the interview and keeps the decisions. Reasoning over the whole plan and bulky reads run on agents through ${CALL[runtime]("<name>")} and come back as short answers.
 
-- **Planners**: this action installs one planning specialist per rung: ${planners}. Classification, gap reviews and every review run on ${deep}; drafting climbs the planner ladder (step 5). Each handoff starts with its phase line: ${code(phase("plan"))} to classify, ${code(phase(DRAFT_PHASE))} to draft, ${code(phase("review"))} to review.
+- **Planners**: this action installs one planning specialist per rung: ${planners}. Classification, gap reviews and every review run on ${deep}; drafting climbs the planner ladder (step 5). Each handoff starts with its phase line: ${code$1(phase("plan"))} to classify, ${code$1(phase(DRAFT_PHASE))} to draft, ${code$1(phase("review"))} to review.
 - **Code facts**: ${fast} (${models.fast}) answers with \`path:line\` bullets.
-- **Kaneo**: every read and write goes through ${code(SCRIBE)} (${models.fast}).
+- **Kaneo**: every read and write goes through ${code$1(SCRIBE)} (${models.fast}).
 - **Fan-out**: at most this many sub-agents run at once, by kind: ${caps}.
 
 When one of these agents is not installed, do the step yourself with bounded reads.
@@ -5360,15 +5360,15 @@ When one of these agents is not installed, do the step yourself with bounded rea
 ## 1. Know what is installed
 
 1. Run \`agent-config catalog --json\`. An item counts when it has an entry at user scope or for this repository's path. When the command is missing, count only the skills and tools this session shows.
-2. When ${code(KANEO_ITEM)} is installed, have the scribe call the Kaneo MCP \`whoami\`. A reply means the tickets go to Kaneo; anything else means they stay in the store, and the report says why.
+2. When ${code$1(KANEO_ITEM)} is installed, have the scribe call the Kaneo MCP \`whoami\`. A reply means the tickets go to Kaneo; anything else means they stay in the store, and the report says why.
 3. Shape the plan by what is there:
 
 | Installed | Effect on the plan |
 | --- | --- |
-| ${code(KANEO_ITEM)} with a working MCP | Tickets become Kaneo epics and stories, as the ${code(KANEO_SKILL)} skill says. |
-| ${code(CONTINUE)} | Stories are cut to run in parallel waves; the report names ${code(`${cont} ${PARALLEL_WAVE}`)}. |
-| ${code(BRIEF)} | The report offers ${code(`${brief} ${EPIC_ID_PLACEHOLDER}`)} to prepare a brief for a fresh session. |
-| ${code(LADDER_ITEM)} | Code facts come from ${fast}. |
+| ${code$1(KANEO_ITEM)} with a working MCP | Tickets become Kaneo epics and stories, as the ${code$1(KANEO_SKILL)} skill says. |
+| ${code$1(CONTINUE)} | Stories are cut to run in parallel waves; the report names ${code$1(`${cont} ${PARALLEL_WAVE}`)}. |
+| ${code$1(BRIEF)} | The report offers ${code$1(`${brief} ${EPIC_ID_PLACEHOLDER}`)} to prepare a brief for a fresh session. |
+| ${code$1(LADDER_ITEM)} | Code facts come from ${fast}. |
 
 A missing item costs nothing: say in one line what it would add, then go on.
 
@@ -5387,7 +5387,7 @@ A missing item costs nothing: say in one line what it would add, then go on.
    Budget: <= 400 words
    \`\`\`
 
-   A project is a new product or several epics; an epic is one outcome too big for one ticket (over ${code(MAX_STORY_SIZE)}); a feat is one new behavior; a fix corrects existing behavior; a ticket is one change already scoped.
+   A project is a new product or several epics; an epic is one outcome too big for one ticket (over ${code$1(MAX_STORY_SIZE)}); a feat is one new behavior; a fix corrects existing behavior; a ticket is one change already scoped.
 3. Record the kind, the outcome and the facts. A kind named in the argument stands unless the analysis contradicts it; then ask. The kind sets the fan-out cap and the branches the interview covers.
 
 ## 3. Interview in rounds
@@ -5421,13 +5421,13 @@ ${lenses}
    Budget: <= 500 words
    \`\`\`
 
-2. For an epic or a project, review the findings before asking about them: one more ${deep} reviewer (${code(phase("review"))}) drops duplicates and findings the store already answers, checks each remaining one against the code, and ranks them by impact.
+2. For an epic or a project, review the findings before asking about them: one more ${deep} reviewer (${code$1(phase("review"))}) drops duplicates and findings the store already answers, checks each remaining one against the code, and ranks them by impact.
 3. Record the findings. Each open gap joins the frontier as a question; each red flag and smell is shown in plain words with its recommended fix, and the user's call on it is recorded.
 4. Go back to step 3. The loop ends when a review finds nothing new.
 
 ## 5. Draft the tickets on the planner ladder
 
-The draft starts on the kind's planner: ${starts}. The planners know the draft rules (stories of ${code(MAX_STORY_SIZE)} or less, checkable criteria, ${code(TOUCHES_LINE)} areas, foundations first, waves). Each attempt is one draft and one review:
+The draft starts on the kind's planner: ${starts}. The planners know the draft rules (stories of ${code$1(MAX_STORY_SIZE)} or less, checkable criteria, ${code$1(TOUCHES_LINE)} areas, foundations first, waves). Each attempt is one draft and one review:
 
 1. **Draft**: hand the planner \`${phase(DRAFT_PHASE)}\`, the store path, the task "draft the tickets", and every finding earlier reviews of a draft raised, so it learns from them. It writes the draft into the store and replies \`${DRAFT_STATUS.done}\` with a summary, or \`${DRAFT_STATUS.escalate}\` with the reason.
 2. **Review**: after \`${DRAFT_STATUS.done}\`, hand ${deep} \`${phase("review")}\`, the store path and the task "check the draft's quality". It replies \`${REVIEW_VERDICT.pass}\` or \`${REVIEW_VERDICT.revise}\` with its findings; record them in \`findings\` with the lens \`${DRAFT_LENS}\`, and mark resolved the earlier ones this draft fixed.
@@ -5438,14 +5438,14 @@ Climb on a failed review, never for speed: a cheap draft that the review checks 
 
 ## 6. Final review
 
-1. Hand the whole store to ${deep} (${code(phase("review"))}, every lens) for one last pass: open gaps, red flags, smells, criteria nobody can check, stories over ${code(MAX_STORY_SIZE)}, cycles, waves with overlapping areas, decisions that contradict each other.
+1. Hand the whole store to ${deep} (${code$1(phase("review"))}, every lens) for one last pass: open gaps, red flags, smells, criteria nobody can check, stories over ${code$1(MAX_STORY_SIZE)}, cycles, waves with overlapping areas, decisions that contradict each other.
 2. Show the user the plan in plain words: the outcome, the epics, a table of waves (wave, ticket, size, touches), the decisions taken on recommendation, and the open findings.
 3. Ask about every open gap in step 3's format, update the plan, and repeat this step until the review finds nothing open.
-4. When the user asks to write the tickets while gaps are still open, write them: each open gap becomes a ticket titled ${code(`${GAP_TITLE_PREFIX}<question>`)} with the question, why it matters, the options and the recommended answer, sized ${code(GAP_SIZE)}, labelled ${code("gap")} (color ${code(GAP_LABEL_COLOR)}), and blocking the tickets whose work depends on its answer.
+4. When the user asks to write the tickets while gaps are still open, write them: each open gap becomes a ticket titled ${code$1(`${GAP_TITLE_PREFIX}<question>`)} with the question, why it matters, the options and the recommended answer, sized ${code$1(GAP_SIZE)}, labelled ${code$1("gap")} (color ${code$1(GAP_LABEL_COLOR)}), and blocking the tickets whose work depends on its answer.
 
 ## 7. Write the tickets
 
-- **Kaneo**: load the ${code(KANEO_SKILL)} skill and follow its "Plan an epic" section; epics are titled ${code(`${EPIC_TITLE_PREFIX}<outcome>`)}. Have the scribe create each epic, then its stories and gap tickets with their labels and relations, in batches. Check each reply against the store, record every Kaneo identifier in \`tracker_id\`, and set the plan's tracker to \`kaneo\`.
+- **Kaneo**: load the ${code$1(KANEO_SKILL)} skill and follow its "Plan an epic" section; epics are titled ${code$1(`${EPIC_TITLE_PREFIX}<outcome>`)}. Have the scribe create each epic, then its stories and gap tickets with their labels and relations, in batches. Check each reply against the store, record every Kaneo identifier in \`tracker_id\`, and set the plan's tracker to \`kaneo\`.
 - **Store only**: the tickets already live in the store.
 
 Set the plan's status to \`written\`.
@@ -5454,29 +5454,29 @@ Set the plan's status to \`written\`.
 
 In plain words: what will be built, the epics, the waves and the widest wave's size, the decisions taken on recommendation, the gap tickets, the store path, and what to run next, naming only commands whose item is installed:
 
-- ${code(`${cont} ${PARALLEL_WAVE}`)} builds the next wave of an epic in parallel;
-- ${code(`${cont} parallel <N>`)} works up to N tickets at once, ${code(cont)} one at a time;
-- ${code(`${brief} ${EPIC_ID_PLACEHOLDER}`)} prepares a brief that works a whole epic in a fresh session.
+- ${code$1(`${cont} ${PARALLEL_WAVE}`)} builds the next wave of an epic in parallel;
+- ${code$1(`${cont} parallel <N>`)} works up to N tickets at once, ${code$1(cont)} one at a time;
+- ${code$1(`${brief} ${EPIC_ID_PLACEHOLDER}`)} prepares a brief that works a whole epic in a fresh session.
 
 With none installed, say how to work the tickets by hand from the store.
 
 End the report with exactly the matching stop line, in a line of its own, and write nothing after it:
-- With ${code(BRIEF)} and ${code(CONTINUE)} installed: ${code(s.both)}
-- With only ${code(BRIEF)} installed: ${code(s.brief)}
-- With only ${code(CONTINUE)} installed: ${code(s.continue)}
-- With none installed: ${code(s.none)}
+- With ${code$1(BRIEF)} and ${code$1(CONTINUE)} installed: ${code$1(s.both)}
+- With only ${code$1(BRIEF)} installed: ${code$1(s.brief)}
+- With only ${code$1(CONTINUE)} installed: ${code$1(s.continue)}
+- With none installed: ${code$1(s.none)}
 
 ## Plan store
 
-Path: ${code(PLAN_STORE_PATH)} under the repository root, where \`<MM-yyyy>\` is the current month (\`10-2026\`). Create it with \`sqlite3\` from this schema:
+Path: ${code$1(PLAN_STORE_PATH)} under the repository root, where \`<MM-yyyy>\` is the current month (\`10-2026\`). Create it with \`sqlite3\` from this schema:
 
 \`\`\`sql
 ${PLAN_SCHEMA}
 \`\`\`
 
-Start every write with ${code(STORE_WRITE_PREFIX)}: SQLite checks the links between tables only when a connection asks, and then refuses a ticket, epic or blocker that does not exist; \`busy_timeout\` makes a write wait up to 5 seconds while another session is writing the store, instead of failing at once. ${PYTHON_FALLBACK} ${STORE_PATH_RULE} Query the store with small selects (\`sqlite3 -box <path> "SELECT …"\`), never a full dump. \`SELECT * FROM waves ORDER BY wave\` lists the open tickets with the wave each can start in.
+Start every write with ${code$1(STORE_WRITE_PREFIX)}: SQLite checks the links between tables only when a connection asks, and then refuses a ticket, epic or blocker that does not exist; \`busy_timeout\` makes a write wait up to 5 seconds while another session is writing the store, instead of failing at once. ${PYTHON_FALLBACK} ${STORE_PATH_RULE} Query the store with small selects (\`sqlite3 -box <path> "SELECT …"\`), never a full dump. \`SELECT * FROM waves ORDER BY wave\` lists the open tickets with the wave each can start in.
 
-A store created before \`tickets.pr_url\`, \`epics.pr_url\`, \`epics.merged_at\` and \`ticket_sessions\` existed needs them before its first write. The three column checks are independent: when ${code(STORE_MIGRATION.check)} returns no row, run ${code(STORE_MIGRATION.addPrUrl)}; separately, when ${code(STORE_MIGRATION.epicsCheck)} returns no row, run ${code(STORE_MIGRATION.addEpicPrUrl)}; separately, when ${code(STORE_MIGRATION.epicsMergedCheck)} returns no row, run ${code(STORE_MIGRATION.addEpicMergedAt)}. Each ALTER fails when run twice, so its check always comes first; then run the \`ticket_sessions\` statement from the schema above, which is safe to repeat.
+A store created before \`tickets.pr_url\`, \`epics.pr_url\`, \`epics.merged_at\` and \`ticket_sessions\` existed needs them before its first write. The three column checks are independent: when ${code$1(STORE_MIGRATION.check)} returns no row, run ${code$1(STORE_MIGRATION.addPrUrl)}; separately, when ${code$1(STORE_MIGRATION.epicsCheck)} returns no row, run ${code$1(STORE_MIGRATION.addEpicPrUrl)}; separately, when ${code$1(STORE_MIGRATION.epicsMergedCheck)} returns no row, run ${code$1(STORE_MIGRATION.addEpicMergedAt)}. Each ALTER fails when run twice, so its check always comes first; then run the \`ticket_sessions\` statement from the schema above, which is safe to repeat.
 
 ## Design system standard
 
@@ -5493,7 +5493,7 @@ Applies to every plan with a UI and a design system; each rule becomes "done whe
 /** The line that opens every delegated handoff, so the guard and the user can check its phase. */
 const PHASE_PREFIX = "Phase:";
 const phase = (name) => `${PHASE_PREFIX} ${name}`;
-const agent = (name) => `\`${name}\``;
+const agent$1 = (name) => `\`${name}\``;
 const DEEP_READER = agentName("read", "deep");
 const FAST_EXPLORER = agentName("explore", "fast");
 const BALANCED_EXPLORER = agentName("explore", "balanced");
@@ -5545,19 +5545,19 @@ function epicClosingStep(reviewer) {
 	return `Merge \`origin/${base}\` into the epic branch as after every wave, then have ${reviewer} check the epic's "Done when" list over \`origin/${base}...origin/${epic}\` (\`${phase("review")}\`); when a criterion is not met, add what is missing to the queue and continue. When it passes, open one PR \`${epic}\` -> \`${base}\` whose body links every ticket, and do not merge it on its own. ${EPIC_MERGE_RULE} A store epic: write the PR URL to \`${EPIC_PR_URL_COLUMN}\`. A Kaneo epic: have the scribe comment \`${EPIC_PR_COMMENT} ${EPIC_PR_URL_PLACEHOLDER}\` on the epic and move it to the project's review column (In Review) when one exists; otherwise it stays In Progress and the report says so. The report gives the epic the status \`${AWAITING_HUMAN_MERGE}\` and leaves deleting the epic branch to the human.`;
 }
 /** The brief's recommended review routing: the reviewer's rung follows the diff's risk. */
-const ROUTED_REVIEW = `none and low risk: ${agent(BALANCED_REVIEWER)}; medium and high: ${agent(DEEP_REVIEWER)}`;
+const ROUTED_REVIEW = `none and low risk: ${agent$1(BALANCED_REVIEWER)}; medium and high: ${agent$1(DEEP_REVIEWER)}`;
 /**
 * The phases one ticket goes through between its branch and its PR: explore, plan, edit, risk,
 * review, fix and the final check. The brief numbers them inside its loop; /continue parallel
 * modes hand them to every worker, a `ladder-orchestrator`.
 */
 function ticketPhases(branch, review) {
-	const deepRead = agent(DEEP_READER);
-	const lead = agent(ORCHESTRATOR);
+	const deepRead = agent$1(DEEP_READER);
+	const lead = agent$1(ORCHESTRATOR);
 	return [
-		`**Explore** (\`${phase("explore")}\`, ${agent(FAST_EXPLORER)}; ${agent(BALANCED_EXPLORER)} when the map crosses several modules). Map what the ticket touches: entry points, the flow, where each change goes, the tests that cover it. When the ticket needs facts from outside the repository (library docs, API behavior, versions), ask ${agent(FAST_RESEARCHER)} one exact question. Plan from these answers instead of reading the files yourself.`,
+		`**Explore** (\`${phase("explore")}\`, ${agent$1(FAST_EXPLORER)}; ${agent$1(BALANCED_EXPLORER)} when the map crosses several modules). Map what the ticket touches: entry points, the flow, where each change goes, the tests that cover it. When the ticket needs facts from outside the repository (library docs, API behavior, versions), ask ${agent$1(FAST_RESEARCHER)} one exact question. Plan from these answers instead of reading the files yourself.`,
 		`**Plan** (\`${phase("plan")}\`, deep: a ${lead} plans itself; anyone else hands the map to ${deepRead}). Diagnose every change the ticket needs. Return a task list; each task has a spec, its allowed paths, a reference file, a verify command and its edit rung: fast for pattern work (tests, boilerplate, config, mechanical edits), balanced for new logic. Prefer fast.`,
-		`**Edit** (\`${phase("edit")}\`). Run each task on its rung, ${agent(FAST_EDITOR)} or ${agent(BALANCED_EDITOR)}. Climb one rung on a partial or escalate reply or a failed verify; ${agent(DEEP_EDITOR)} only after balanced failed. Run every verify command yourself.`,
+		`**Edit** (\`${phase("edit")}\`). Run each task on its rung, ${agent$1(FAST_EDITOR)} or ${agent$1(BALANCED_EDITOR)}. Climb one rung on a partial or escalate reply or a failed verify; ${agent$1(DEEP_EDITOR)} only after balanced failed. Run every verify command yourself.`,
 		`**Risk** (\`${phase("risk")}\`, deep: a ${lead} classifies itself; anyone else asks ${deepRead}). Classify the diff (\`git diff origin/${branch}...HEAD\`) as none, low, medium or high per area, one reason each: none for docs and comments; low for tests and isolated internals; medium for behavior other code calls; high for auth, permissions, data, money, migrations, concurrency, public contracts and deletions. The ticket takes the highest.`,
 		`**Review** (\`${phase("review")}\`): ${review}. Give the reviewer the diff range, the ticket's criteria and the risk notes; it returns findings (path:line, severity, fix, and the fix's edit rung) or none. A review never runs on a fast agent unless the review routing allows it.`,
 		`**Fix** (\`${phase("fix")}\`). Hand each finding to an edit agent on its rung and verify it. Go back to Risk when a fix changed what the diff touches, otherwise to Review. Repeat until the review has no findings.`,
@@ -5568,18 +5568,18 @@ function ticketPhases(branch, review) {
 function modelRouting(runtime, models, review) {
 	return `| Phase | Agent |
 | --- | --- |
-| Kaneo reads and writes | ${agent(SCRIBE)} (${models.fast}) |
+| Kaneo reads and writes | ${agent$1(SCRIBE)} (${models.fast}) |
 | Store reads and writes | the session or orchestrator working the ticket, at the absolute store path it was given; every write starts with \`${STORE_WRITE_PREFIX}\` |
-| parallel workers, one per ticket | ${agent(ORCHESTRATOR)} (${models.deep}) |
-| explore | ${agent(FAST_EXPLORER)} (${models.fast}), ${agent(BALANCED_EXPLORER)} (${models.balanced}) across several modules |
-| research | ${agent(FAST_RESEARCHER)} (${models.fast}), climbing when sources disagree |
-| design rules from Figma | ${agent(agentName("design", "balanced"))} (${models.balanced}) |
-| user flows, edge cases and recovery | ${agent(agentName("ux", "balanced"))} (${models.balanced}), ${agent(agentName("ux", "deep"))} for money, data or auth |
-| plan, risk | a ${agent(ORCHESTRATOR)} itself, otherwise ${agent(DEEP_READER)} (${models.deep}) |
-| edit, fix | ${agent(FAST_EDITOR)} (${models.fast}) for pattern work, ${agent(BALANCED_EDITOR)} (${models.balanced}) for new logic, ${agent(DEEP_EDITOR)} only after balanced failed |
+| parallel workers, one per ticket | ${agent$1(ORCHESTRATOR)} (${models.deep}) |
+| explore | ${agent$1(FAST_EXPLORER)} (${models.fast}), ${agent$1(BALANCED_EXPLORER)} (${models.balanced}) across several modules |
+| research | ${agent$1(FAST_RESEARCHER)} (${models.fast}), climbing when sources disagree |
+| design rules from Figma | ${agent$1(agentName("design", "balanced"))} (${models.balanced}) |
+| user flows, edge cases and recovery | ${agent$1(agentName("ux", "balanced"))} (${models.balanced}), ${agent$1(agentName("ux", "deep"))} for money, data or auth |
+| plan, risk | a ${agent$1(ORCHESTRATOR)} itself, otherwise ${agent$1(DEEP_READER)} (${models.deep}) |
+| edit, fix | ${agent$1(FAST_EDITOR)} (${models.fast}) for pattern work, ${agent$1(BALANCED_EDITOR)} (${models.balanced}) for new logic, ${agent$1(DEEP_EDITOR)} only after balanced failed |
 | review | ${review} |
 | final check | the worker or session that owns the ticket |
-| commit titles | ${agent(COMMIT_WRITER)} |
+| commit titles | ${agent$1(COMMIT_WRITER)} |
 
 A worker that cannot start agents runs each phase on its rung from its worktree with \`agent-config delegate explore|research|design|ux|read|edit|review --runtime ${runtime} --tier <rung> --cwd <worktree> "<handoff>"\`; it climbs by itself on a partial reply (\`--no-climb\` stays on the rung).`;
 }
@@ -5830,6 +5830,424 @@ After the cleanup, explain the wave at the user's level: plain words with each t
 - **What to watch**: open findings, risks, and anything not merged with the reason.
 - **What is next**: the epic's progress (done / total) and the next wave's tickets; \`${cmd} ${PARALLEL_WAVE}\` builds it. When this was the epic's last wave, have ${deep} check the merged code against the epic's "Done when" list (\`${phase("review")}\`), and have the scribe move the epic to Done only when every criterion is met. With an epic branch (a ${epicLine} line that is not \`${NO_EPIC_BRANCH}\`), no wave moves the epic to Done, the last one included: the epic still has to merge its epic branch into the base. After the last wave of an epic-branch brief, run its closing step instead of that check: ${epicClosingStep(deepReview)} In this mode, the missing work is added to the epic as open stories (through the scribe on Kaneo, as todo tickets with that \`epic_id\` in a store) and the run stops; the next \`${cmd} ${PARALLEL_WAVE}\` builds them.
 `;
+}
+//#endregion
+//#region src/figma.ts
+/** The catalog item's ID, and the name of the skill it installs. */
+const FIGMA_ITEM = "figma-source-of-truth";
+const FIGMA_SKILL = FIGMA_ITEM;
+const FIGMA_SECTION_HEADING = "## Figma source of truth";
+/** The kinds of work a ticket or plan belongs to; `other` is work no screen is involved in. */
+const FIGMA_TRACKS = [
+	"design-led",
+	"frontend",
+	"backend",
+	"other"
+];
+const FIGMA_MODES = [
+	"required",
+	"suggested",
+	"off"
+];
+/** Defaults for a first install: design-led work starts in Figma, the rest is tried out as suggested. */
+const FIGMA_DEFAULT_MODES = {
+	"design-led": "required",
+	frontend: "suggested",
+	backend: "suggested",
+	other: "off"
+};
+/** The setting naming which tracks end with a human design review (F6). */
+const HUMAN_REVIEW_KEY = "human-review";
+const HUMAN_REVIEW_NONE = "none";
+const HUMAN_REVIEW_CHOICES = [
+	"design-led",
+	"design-led,frontend",
+	HUMAN_REVIEW_NONE
+];
+const FIGMA_DEFAULT_HUMAN_REVIEW = "design-led";
+const HUMAN_REVIEW_SEPARATOR = ",";
+/** CLI flags are global, so each setting's flag carries the item's prefix: `--figma-frontend`. */
+const FIGMA_FLAG_PREFIX = "figma-";
+const figmaFlag = (key) => `${FIGMA_FLAG_PREFIX}${key}`;
+const FIGMA_FLAGS = [...FIGMA_TRACKS, HUMAN_REVIEW_KEY].map(figmaFlag);
+/** The gates, in the order a piece of work meets them. */
+const FIGMA_GATES = {
+	F1: "Inventory",
+	F2: "Design Q&A",
+	F3: "Coverage",
+	F4: "Freshness",
+	F5: "Design check",
+	F6: "Human design review"
+};
+const GATE_STATUSES = [
+	"passed",
+	"blocked",
+	"waived",
+	"skipped",
+	"degraded"
+];
+/** The gap kinds and actions of a design check. */
+const GAP_KINDS = [
+	"missing",
+	"differs",
+	"extra",
+	"stale",
+	"unverifiable"
+];
+const GAP_ACTIONS = [
+	"fix",
+	"ask",
+	"defer"
+];
+/** The epic status while the human design review is open. */
+const AWAITING_DESIGN_REVIEW = "awaiting design review";
+/** The view whose rows are what is still missing; F3 passes when it returns none. */
+const COVERAGE_VIEW = "figma_coverage";
+const COVERAGE_QUERY = `SELECT * FROM ${COVERAGE_VIEW};`;
+/** Figma tools that change a file; the item never calls them. */
+const FIGMA_WRITE_TOOLS = [
+	"use_figma",
+	"generate_figma_design",
+	"upload_assets",
+	"add_code_connect_map",
+	"send_code_connect_mappings"
+];
+/** The section of the brief that carries the pins, the coverage and the trace. */
+const BRIEF_DESIGN_HEADING = "## Design";
+const FIGMA_GATE_LINE = "Figma gate:";
+const DESIGN_PHASE = "design";
+const isMode$1 = (value) => FIGMA_MODES.includes(value);
+/** An entry's saved settings, with the defaults for any it lacks or holds in an unknown form. */
+function figmaSettings(saved) {
+	const modes = Object.fromEntries(FIGMA_TRACKS.map((t) => [t, isMode$1(saved[t]) ? saved[t] : FIGMA_DEFAULT_MODES[t]]));
+	const review = HUMAN_REVIEW_CHOICES.includes(saved["human-review"]) ? saved[HUMAN_REVIEW_KEY] : FIGMA_DEFAULT_HUMAN_REVIEW;
+	return {
+		modes,
+		humanReview: review === "none" ? [] : review.split(HUMAN_REVIEW_SEPARATOR).filter((t) => modes[t] !== "off")
+	};
+}
+/** Whether any track has gates: with every track off, the actions render nothing. */
+function figmaActive(settings) {
+	return FIGMA_TRACKS.some((t) => settings.modes[t] !== "off");
+}
+const code = (text) => `\`${text}\``;
+const agent = code;
+const DESIGNER = agentName("design", "balanced");
+const DESIGNER_FAST = agentName("design", "fast");
+const DESIGNER_DEEP = agentName("design", "deep");
+const UX = agentName("ux", "balanced");
+const REVIEWER = agentName("review", "balanced");
+/** The tracks the human review covers, as a sentence fragment. */
+function reviewedTracks(settings) {
+	return settings.humanReview.length > 0 ? settings.humanReview.join(", ") : HUMAN_REVIEW_NONE;
+}
+/** One line naming each track's mode and the tracks with a human design review. */
+function modeSummary(settings) {
+	return `Modes here: ${FIGMA_TRACKS.map((t) => `${t} ${code(settings.modes[t])}`).join(", ")}; human design review (F6): ${reviewedTracks(settings)}.`;
+}
+/**
+* The tables the item adds to a plan store. Every statement is idempotent and none changes an
+* existing table, so a store without the item stays as it was and running it twice is safe.
+* `figma_coverage` lists what is still missing, one row per problem.
+*/
+const FIGMA_SCHEMA = `CREATE TABLE IF NOT EXISTS figma_tracks (
+  scope TEXT PRIMARY KEY,
+  track TEXT NOT NULL CHECK (track IN (${FIGMA_TRACKS.map((t) => `'${t}'`).join(", ")})),
+  reason TEXT NOT NULL,
+  decided_by TEXT NOT NULL CHECK (decided_by IN ('user', 'recommendation'))
+);
+CREATE TABLE IF NOT EXISTS figma_designs (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  file_key TEXT NOT NULL,
+  node_id TEXT,
+  scope_kind TEXT NOT NULL CHECK (scope_kind IN ('page', 'section', 'frame', 'node', 'board', 'spec')),
+  name TEXT NOT NULL,
+  version TEXT,
+  checked_at TEXT NOT NULL DEFAULT (datetime('now')),
+  status TEXT NOT NULL DEFAULT 'in_scope' CHECK (status IN ('candidate', 'in_scope', 'out_of_scope', 'stale', 'superseded')),
+  reason TEXT
+);
+CREATE TABLE IF NOT EXISTS figma_elements (
+  id TEXT PRIMARY KEY,
+  design_id TEXT NOT NULL REFERENCES figma_designs(id),
+  node_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('screen', 'state', 'transition', 'copy', 'field', 'action', 'validation', 'permission', 'data', 'component', 'token')),
+  screen_id TEXT REFERENCES figma_elements(id),
+  label TEXT NOT NULL,
+  value TEXT,
+  status TEXT NOT NULL DEFAULT 'in_scope' CHECK (status IN ('in_scope', 'out_of_scope', 'deferred')),
+  reason TEXT,
+  deferred_to TEXT REFERENCES tickets(id),
+  CHECK (status = 'in_scope' OR reason IS NOT NULL)
+);
+CREATE TABLE IF NOT EXISTS figma_states (
+  screen_id TEXT NOT NULL REFERENCES figma_elements(id),
+  state TEXT NOT NULL CHECK (state IN ('empty', 'loading', 'error', 'success')),
+  source TEXT NOT NULL CHECK (source IN ('node', 'decision', 'not_applicable')),
+  element_id TEXT REFERENCES figma_elements(id),
+  decision_id INTEGER REFERENCES decisions(id),
+  PRIMARY KEY (screen_id, state)
+);
+CREATE TABLE IF NOT EXISTS figma_requirements (
+  id TEXT PRIMARY KEY,
+  ticket_id TEXT REFERENCES tickets(id),
+  statement TEXT NOT NULL,
+  origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_figma')),
+  decided_by TEXT CHECK (decided_by IN ('user', 'recommendation')),
+  decision_id INTEGER REFERENCES decisions(id),
+  CHECK (origin = 'figma' OR decided_by IS NOT NULL)
+);
+CREATE TABLE IF NOT EXISTS figma_trace (
+  requirement_id TEXT NOT NULL REFERENCES figma_requirements(id),
+  element_id TEXT NOT NULL REFERENCES figma_elements(id),
+  PRIMARY KEY (requirement_id, element_id)
+);
+CREATE TABLE IF NOT EXISTS figma_gates (
+  id INTEGER PRIMARY KEY,
+  gate TEXT NOT NULL CHECK (gate IN (${Object.keys(FIGMA_GATES).map((g) => `'${g}'`).join(", ")})),
+  scope TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN (${GATE_STATUSES.map((s) => `'${s}'`).join(", ")})),
+  reason TEXT,
+  decided_by TEXT CHECK (decided_by IN ('user', 'recommendation', 'check')),
+  at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (status <> 'waived' OR decided_by = 'user')
+);
+CREATE TABLE IF NOT EXISTS figma_gaps (
+  id INTEGER PRIMARY KEY,
+  ticket_id TEXT REFERENCES tickets(id),
+  epic_id TEXT REFERENCES epics(id),
+  element_id TEXT REFERENCES figma_elements(id),
+  kind TEXT NOT NULL CHECK (kind IN (${[
+	...GAP_KINDS,
+	"conflict",
+	"change"
+].map((k) => `'${k}'`).join(", ")})),
+  expected TEXT,
+  actual TEXT,
+  severity TEXT NOT NULL CHECK (severity IN ('low', 'medium', 'high')),
+  action TEXT NOT NULL CHECK (action IN (${GAP_ACTIONS.map((a) => `'${a}'`).join(", ")})),
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'fixed', 'accepted', 'ticketed', 'dismissed')),
+  resolution TEXT
+);
+CREATE VIEW IF NOT EXISTS ${COVERAGE_VIEW} AS
+SELECT 'unconfirmed_design' AS problem, d.id AS item, d.name AS detail
+FROM figma_designs d WHERE d.status = 'candidate'
+UNION ALL
+SELECT 'stale_design', d.id, d.name FROM figma_designs d WHERE d.status = 'stale'
+UNION ALL
+SELECT 'untraced_element', e.id, e.label FROM figma_elements e
+WHERE e.status = 'in_scope'
+  AND NOT EXISTS (SELECT 1 FROM figma_trace t WHERE t.element_id = e.id)
+UNION ALL
+SELECT 'untraced_requirement', r.id, r.statement FROM figma_requirements r
+WHERE r.origin = 'figma'
+  AND NOT EXISTS (SELECT 1 FROM figma_trace t WHERE t.requirement_id = r.id)
+UNION ALL
+SELECT 'missing_state', s.id || ':' || st.state, s.label
+FROM figma_elements s
+CROSS JOIN (SELECT 'empty' AS state UNION ALL SELECT 'loading' UNION ALL SELECT 'error' UNION ALL SELECT 'success') st
+WHERE s.kind = 'screen' AND s.status = 'in_scope'
+  AND NOT EXISTS (SELECT 1 FROM figma_states x WHERE x.screen_id = s.id AND x.state = st.state);`;
+/** The design gap report a design check writes, one per ticket and one for the epic. */
+const GAP_REPORT = `Design gap report: <ticket or epic> (<track>). Pins: D3 fresh, D4 fresh
+Verdict: gaps (<n> fix, <n> ask, <n> defer) | clean
+
+| Gap | Element | Figma | Expected (Figma) | Actual (code) | Kind | Severity | Action |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| X1 | E14 empty state | <node URL> | "No invoices yet" and a "Create invoice" button | missing | missing | high | fix |
+
+Not checked: <element, why>`;
+/** The section the brief adds after its gaps. */
+const BRIEF_DESIGN_TEMPLATE = `${BRIEF_DESIGN_HEADING}
+
+${FIGMA_GATE_LINE} passed | waived (<reason>) | skipped (<reason>) | degraded (<reason>)
+Pins: D1 <name> <node URL> (fresh), ...
+Design coverage: <traced>/<in scope> elements · <traced>/<from Figma> requirements · <n> stale · <n> unconfirmed neighbors
+
+| R# | Requirement | Ticket | Figma node | Status |
+| --- | --- | --- | --- | --- |
+
+### Not in Figma
+
+- R7 <requirement>: decided by the user (<decision>)
+
+### Design follow-ups
+
+- <what Figma should fix or add, with its node>`;
+/** The skill: every rule the sections point to, at one place. */
+function figmaSkillMarkdown(settings) {
+	const modeRows = FIGMA_TRACKS.map((t) => `| ${t} | ${code(settings.modes[t])} | ${settings.humanReview.includes(t) ? "yes" : "no"} |`).join("\n");
+	const statuses = GATE_STATUSES.map(code).join(", ");
+	return `---
+name: ${FIGMA_SKILL}
+description: Use in this project's /planning, /brief and /continue runs, and before any product decision or code for work that has a Figma design. Figma is the source of truth here; this skill finds and asks for the designs, runs the design questions, traces every requirement to a Figma node or marks it "not in Figma", checks that nothing is missing, keeps designs fresh and compares the result against Figma. Figma is only read, never changed.
+---
+
+# Figma source of truth
+
+Figma holds this project's product decisions: flows, screens, states, edge cases and copy. Read it before you decide or build, and trace every requirement to the node it comes from. Never invent a design decision Figma does not contain: ask. Never change Figma.
+
+## Modes
+
+| Track | Mode | Human design review (F6) |
+| --- | --- | --- |
+${modeRows}
+
+- **required**: every gate blocks until it passes, or until the user waives it with a reason (recorded \`waived\`, decided by the user).
+- **suggested**: ask once. When no design is given or Figma cannot be read, record \`skipped\` or \`degraded\` with the reason and go on; trace and check whatever designs were given.
+- **off**: no gates for that track; record its track and go on.
+
+A run's argument may tighten a mode (\`figma=required\`); loosening one takes the user's waiver.
+
+## Tracks
+
+Every ticket has a track; the plan's track is its tickets' default.
+
+- **design-led**: the work starts in Figma; planning reads the designs first.
+- **frontend**: screens, components or flows a user sees.
+- **backend**: the data, contracts and rules those screens use.
+- **other**: no screen is involved (infra, refactors, jobs, hotfixes that change no UI).
+
+Record each in \`figma_tracks\` with its reason. Putting work in \`other\` while any track is \`required\` needs the user's confirmation (decided by the user); otherwise record your reason (decided by recommendation). A ticket's mode is its track's mode.
+
+## Figma references
+
+- **URLs**: \`figma.com/design/<fileKey>/<name>?node-id=<a>-<b>\` is node \`<a>:<b>\` of file \`<fileKey>\`; a \`/branch/<branchKey>/\` URL uses the branch key; \`/board/\` is a FigJam board, \`/spec/\` a Figma spec document.
+- **Minimum**: a frame, section or node for frontend and backend; a page only for the design-led inventory (F1), whose frames the user then confirms. A whole-file link is refused: ask for the page, section or frames.
+- **Design-led planning input**: FigJam boards and spec documents are read as facts (\`facts.source\` is the node URL); their screens become elements.
+- A design-system or library file is a source of tokens and components, not of requirements.
+- Two versions of one screen (\`v2\`, \`final\`): ask which is current and mark the other \`superseded\`.
+- Mobile and desktop frames of one screen are one screen with breakpoint variants.
+
+## Reading Figma
+
+- **Who reads**: ${agent(DESIGNER)} reads Figma (${agent(DESIGNER_FAST)} for one value or token, ${agent(DESIGNER_DEEP)} when balanced missed values); ${agent(UX)} analyzes flows across screens. Each handoff starts with \`${phase(DESIGN_PHASE)}\` and names the file key and node IDs. Raw Figma output stays in the agent; it replies with element rows. When those agents are not installed, read Figma yourself under the same rules.
+- **Read only**: never call a Figma tool that changes a file (${FIGMA_WRITE_TOOLS.map(code).join(", ")}), and never ask an agent to change a design. What Figma should fix goes to the report's **Design follow-ups**.
+- **Cost**: \`get_metadata\` for structure, only on the referenced nodes and never on a whole page or file; \`get_design_context\` only on the nodes of the ticket being built; \`get_screenshot\` only for the design check and the human review; \`get_variable_defs\` for tokens. Elements are cached in the store, so later steps read the store instead of Figma.
+- **Availability**: before the first gate, have the designer read one referenced node. When Figma cannot be read in a required track, stop before any product decision, say what is missing (the Figma MCP server installed and authorized for this agent) and offer the waiver. In a suggested track, record \`degraded\`, put the warning on the brief's \`${FIGMA_GATE_LINE}\` line and mark design checks \`unverifiable\`. Never guess a design from a URL or a frame name.
+
+## Gates
+
+| Gate | When | Passes when | Blocks when |
+| --- | --- | --- | --- |
+| F1 ${FIGMA_GATES.F1} | planning step 2 for design-led work; for the rest, the first of planning or brief that can get the designs | every ticket in a gated track has its designs or a recorded waiver; for design-led work the user confirmed the frame list | a required-track ticket without designs, a whole-file link, Figma unreadable |
+| F2 ${FIGMA_GATES.F2} | planning step 3, or brief step 1 when planning had no designs | every question is answered and every in-scope screen has its four states | a question open, a state undecided |
+| F3 ${FIGMA_GATES.F3} | planning step 6, and the brief before it writes | ${code(COVERAGE_QUERY)} returns no row | any row |
+| F4 ${FIGMA_GATES.F4} | the brief, each ticket before Explore, the epic close | the re-read elements equal the stored ones | a pinned node changed or is gone |
+| F5 ${FIGMA_GATES.F5} | each ticket after Review, and the whole epic at its close | no open gap whose action is fix or ask | an open ask gap |
+| F6 ${FIGMA_GATES.F6} | the epic close, for the tracks marked yes above | the user approves | feedback still open |
+
+Record every outcome in \`figma_gates\`: the gate, its scope (\`plan\`, an epic ID or a ticket ID), its status (${statuses}), the reason and who decided. A \`waived\` gate is always decided by the user.
+
+### F1 ${FIGMA_GATES.F1}
+
+1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its Figma frame or node URLs, several tickets per question.
+2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in \`figma_designs\` (D1, D2, …) and each element in \`figma_elements\` (E1, E2, …), with copy word for word in \`value\`.
+3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as \`candidate\` designs and ask the user which are in scope.
+4. For design-led work, show the frame list and ask the user to confirm the scope.
+
+### F2 ${FIGMA_GATES.F2}
+
+For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what Figma has and carries a recommended answer. Record the answers in \`decisions\`, and each screen state in \`figma_states\` as a \`node\`, a \`decision\` or \`not_applicable\`. A state Figma lacks is never invented: it is a question.
+
+**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. Figma decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions.
+
+### F3 ${FIGMA_GATES.F3}: nothing missing
+
+Every "done when" criterion of a ticket in a gated track is one row in \`figma_requirements\` (R1, R2, …), traced in \`figma_trace\` to the elements it implements, or \`origin = 'not_in_figma'\` with who decided it. Every in-scope element is traced, or set \`out_of_scope\` or \`deferred\` (to a ticket) with a reason. \`${COVERAGE_VIEW}\` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's \`## Gaps\` instead of blocking.
+
+### F4 ${FIGMA_GATES.F4}
+
+The stored element rows are the pin; \`figma_designs.version\` holds the file version when the tools return one. To check, the designer re-reads the pinned nodes and replies with the elements added, removed or changed. On any change, mark the design \`stale\`, list the affected R# and tickets, record a \`change\` gap, and stop the ticket until the user chooses: adopt the change (update the elements and the trace, reopen the affected tickets) or keep the pin (record it). Never adopt a change in the middle of a ticket on your own.
+
+### F5 ${FIGMA_GATES.F5}
+
+After the ticket's Review, compare the result against Figma, not only against the brief:
+
+- **frontend and design-led**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from \`git diff --stat\`). It reads those files and \`get_screenshot\` and \`get_design_context\` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.
+- **backend**: ${agent(REVIEWER)} (\`${phase("review")}\`) gets the diff range and the ticket's UI-need elements from the store, and compares fields, types and nullability, pagination, sorting and filtering, validation rules and their errors, permission rules, empty results and async behavior. It calls no Figma tool: the stored elements are the snapshot.
+- Code with no requirement behind it is an \`extra\` gap.
+
+Write each gap to \`figma_gaps\` and report:
+
+\`\`\`
+${GAP_REPORT}
+\`\`\`
+
+Kinds: ${GAP_KINDS.map(code).join(", ")}. Actions: **fix** goes to the Fix phase like a review finding, then back to Review; **ask** is a design-versus-code decision for the user, which stops a required-track ticket and is reported for a suggested one; **defer** becomes a gap ticket. The ticket's Final check needs no open fix or ask gap.
+
+### F6 ${FIGMA_GATES.F6}
+
+At the epic close, after the closing review passes and before the epic PR or Done, show the user each screen side by side (the Figma screenshot, and the built screen when the app can run) with the epic's gap report, and ask them to approve or give feedback. Feedback becomes gap tickets that name their node, or an accepted deviation recorded in \`decisions\`. Until the user approves, the epic's status is \`${AWAITING_DESIGN_REVIEW}\`.
+
+## Conflicts and incomplete designs
+
+Figma wins by default. When the design and the code (or a constraint) disagree, or the design is incomplete, record a \`conflict\` gap, ask the user and record the answer. A deviation the user approves is marked in the brief "deviates from Figma: <reason>, approved by the user" and listed under **Design follow-ups**.
+
+## Plan store tables
+
+Create them in the plan store before its first Figma write. Every statement is safe to repeat, and no existing table changes. Start every write with \`${STORE_WRITE_PREFIX}\`.
+
+\`\`\`sql
+${FIGMA_SCHEMA}
+\`\`\`
+
+A Kaneo epic without a plan store keeps its references and its trace in the brief's \`${BRIEF_DESIGN_HEADING}\` section, and each of its tickets in a gated track gets a \`Figma: <node URLs>\` line.
+
+## The brief's Design section
+
+\`\`\`markdown
+${BRIEF_DESIGN_TEMPLATE}
+\`\`\`
+`;
+}
+/** The first lines of every section: where the rules are and which modes apply. */
+function sectionIntro(settings, when) {
+	return `${FIGMA_SECTION_HEADING}
+
+Load the \`${FIGMA_SKILL}\` skill ${when}: it holds the gates (F1 to F6), the store tables and the rules. ${modeSummary(settings)} Tracks whose mode is \`off\` skip every gate.`;
+}
+const READ_ONLY_LINE = "- **Read only**: Figma is never changed; every agent only reads it, and what it should fix goes to the design follow-ups.";
+/** The Figma lines /planning renders when the item is installed at its scope. */
+function figmaPlanningSection(settings) {
+	return `${sectionIntro(settings, "before step 2")}
+
+- **Step 2**: after creating the store, create the skill's tables. Beside the kind, classify the plan's track (design-led, frontend, backend, other) and record it in \`figma_tracks\`. For design-led work, and for any design the request already names, run F1 ${FIGMA_GATES.F1} now.
+- **Step 3**: the design tree gets a **Figma** branch: F2 ${FIGMA_GATES.F2} over every in-scope screen and flow. A design decision Figma does not contain is a question, never an assumption.
+- **Step 4**: one reviewer also takes the **figma** lens: the rows of ${code(COVERAGE_QUERY)} and the design questions still open; each one is a gap.
+- **Step 5**: every draft handoff adds the line \`Figma: record each story's track in figma_tracks; for each story with known designs, write one figma_requirements row per "done when" criterion, traced in figma_trace to its figma_elements, or origin 'not_in_figma' with decided_by.\`
+- **Step 6**: ask for the Figma mockup URLs of every frontend and backend story that has none yet (F1); new designs go through F2 and back to step 3. When the user has none yet, record F1 as \`blocked\` (required) or \`skipped\` (suggested), and /brief asks again. For design-led work, F1 to F3 must pass before step 7; elsewhere F3 must pass for the designs known, and a suggested track's rows are shown as open findings.
+- **Step 8**: the report adds each track's Figma gates and the design follow-ups.
+${READ_ONLY_LINE}`;
+}
+/** The Figma lines /brief renders when the item is installed at its scope. */
+function figmaBriefSection(settings) {
+	return `${sectionIntro(settings, "before step 1")}
+
+- **Step 1**: after the diagnosis, read the epic's Figma state from the store (\`figma_tracks\`, \`figma_designs\`, \`figma_gates\`), creating the skill's tables when they are missing. For every ticket in a gated track without designs, ask for its Figma mockup URLs and run F1 ${FIGMA_GATES.F1} and F2 ${FIGMA_GATES.F2} for them; new decisions can add tickets to step 2's missing-tickets question. Then write the missing requirements and their trace, run F4 ${FIGMA_GATES.F4} on every pinned design, and F3 ${FIGMA_GATES.F3}: confirm nothing from Figma is missing.
+- **Step 2**: in a required track, do not write the brief while F1, F2, F3 or F4 is blocked: ask the open questions, or ask the user for a waiver.
+- **Step 3**: the brief gets a \`${BRIEF_DESIGN_HEADING}\` section after \`## Gaps\`, from the skill's template, and its \`## Loop per ticket\` adds:
+  - before **Explore**: F4 ${FIGMA_GATES.F4} on the ticket's designs;
+  - **Explore** and **Plan** read the ticket's requirements and elements from the store, and each task names the requirements it covers;
+  - after **Review**: **${FIGMA_GATES.F5}** (F5), from the skill, with ${agent(DESIGNER)} for frontend and design-led tickets and ${agent(REVIEWER)} for backend ones; its fix gaps go to **Fix** like review findings, and the Final check needs no open fix or ask gap;
+  - at the epic close: F5 over the whole epic, F4 again, then F6 ${FIGMA_GATES.F6} for ${reviewedTracks(settings)} before the epic PR or Done.
+
+  Its \`## Model routing\` adds the rows \`design check (frontend, design-led)\` → ${agent(DESIGNER)} and \`design check (backend)\` → ${agent(REVIEWER)}.
+${READ_ONLY_LINE}`;
+}
+/** The Figma lines /continue renders when the item is installed at its scope. */
+function figmaContinueSection(settings) {
+	return `${sectionIntro(settings, "before working a ticket")}
+
+A brief's \`${BRIEF_DESIGN_HEADING}\` section and its loop steps apply as written. Without a brief, the same gates run on every ticket from its track (\`figma_tracks\` in the store, otherwise classify it by the skill's rules):
+
+- **Before Explore**: a ticket in a required track with no designs and no waiver stops here: ask for its Figma frame or node URLs (F1), or for the user's waiver. Then F4 ${FIGMA_GATES.F4} on its designs.
+- **Explore and Plan**: read its requirements and elements from the store (or its \`Figma:\` line); each task names the requirements it covers.
+- **After Review**: **${FIGMA_GATES.F5}** (F5) from the skill. Fix gaps go to Fix like review findings; ask gaps go to the user and block a required-track ticket. The Final check needs no open fix or ask gap.
+- **Parallel workers**: every worker's task carries these steps, the ticket's track and the store path.
+- **Epic close**: F5 over the whole epic, F4 again, then F6 ${FIGMA_GATES.F6} for ${reviewedTracks(settings)} before the epic PR or Done.
+${READ_ONLY_LINE}`;
 }
 function defaultConfig() {
 	return {
@@ -6115,7 +6533,7 @@ function detectedRuntimes() {
 * "model-ladder@user"), leaving the other entries alone.
 */
 function buildPlan(config, given) {
-	const only = given && withT3Composed(config, given);
+	const only = given && withComposed(config, given);
 	const manifest = loadManifest().records;
 	const records = new Map(manifest.map((r) => [recordKey(r), r]));
 	const ops = catalogOps(config, only);
@@ -6151,8 +6569,8 @@ function uninstallSelection(selection, force = false) {
 	saveConfig(config);
 	const removed = results.filter((r) => r.outcome !== "kept-modified").map((r) => r.record.path);
 	const restoreErrors = runtimes.length > 0 ? restoreShared(config, removed) : [];
-	if (key !== void 0 && parseEntryKey(key).item === "t3-code-integration") {
-		const composed = withT3Composed(config, [key]).filter((k) => k !== key);
+	if (key !== void 0 && isComposer(parseEntryKey(key).item)) {
+		const composed = withComposed(config, [key]).filter((k) => k !== key);
 		if (composed.length > 0) restoreErrors.push(...applyPlan(buildPlan(config, composed)).errors);
 	}
 	return {
@@ -7129,6 +7547,17 @@ function runtimeOps(runtime, config) {
 }
 //#endregion
 //#region src/catalog.ts
+/** A setting's `normalize` for a fixed list of values: trimmed, lower-cased, one of `choices`. */
+function oneOf(choices) {
+	return (raw) => {
+		const value = raw.trim().toLowerCase();
+		return choices.includes(value) ? value : void 0;
+	};
+}
+/** What a setting's error and prompt show as an example: its choices, or its placeholder. */
+function settingExample(setting) {
+	return setting.choices ? `one of ${setting.choices.join(", ")}` : `a value like ${setting.placeholder}`;
+}
 /** Identifies an entry in the config and its ops in the manifest: "kaneo@user" or "kaneo@/repo". */
 function entryKey(entry) {
 	return `${entry.item}@${entry.project ?? "user"}`;
@@ -7385,7 +7814,7 @@ const kaneo = {
 				component: "catalog",
 				kind: "file",
 				path: join(where.skills, KANEO_SKILL, "SKILL.md"),
-				content: t3Composed(config, entry.project, runtime) ? withT3(kaneoSkillMarkdown(runtime, modelName(runtime, tiers)), t3KaneoSection()) : kaneoSkillMarkdown(runtime, modelName(runtime, tiers)),
+				content: t3Composed(config, entry.project, runtime) ? withSection(kaneoSkillMarkdown(runtime, modelName(runtime, tiers)), t3KaneoSection()) : kaneoSkillMarkdown(runtime, modelName(runtime, tiers)),
 				label: `kaneo skill ${KANEO_SKILL}`
 			},
 			{
@@ -7664,12 +8093,12 @@ function actionOps(runtime, project, name, content, label) {
 }
 function continueOps(runtime, project, config) {
 	const tiers = config.tiers[runtime];
-	const content = continueMarkdown(runtime, {
+	const figma = withFigma(config, project, runtime, continueMarkdown(runtime, {
 		fast: modelName(runtime, tiers),
 		balanced: modelName(runtime, tiers, tiers.balanced.effort, "balanced"),
 		deep: modelName(runtime, tiers, tiers.deep.effort, "deep")
-	}, briefDirText(project));
-	const t3 = t3Composed(config, project, runtime) ? withT3(content, t3ContinueSection(runtime, t3Models(tiers))) : content;
+	}, briefDirText(project)), figmaContinueSection);
+	const t3 = t3Composed(config, project, runtime) ? withSection(figma, t3ContinueSection(runtime, t3Models(tiers))) : figma;
 	return actionOps(runtime, project, CONTINUE, t3, "continue");
 }
 /** How the skill shows the home directory. */
@@ -7695,12 +8124,12 @@ function briefGuardOps(project) {
 }
 function briefOps(runtime, project, config) {
 	const tiers = config.tiers[runtime];
-	const content = briefMarkdown(runtime, {
+	const figma = withFigma(config, project, runtime, briefMarkdown(runtime, {
 		fast: modelName(runtime, tiers),
 		balanced: modelName(runtime, tiers, tiers.balanced.effort, "balanced"),
 		deep: modelName(runtime, tiers, tiers.deep.effort, "deep")
-	}, briefDirText(project));
-	const t3 = t3Composed(config, project, runtime) ? withT3(content, t3BriefSection(runtime)) : content;
+	}, briefDirText(project)), figmaBriefSection);
+	const t3 = t3Composed(config, project, runtime) ? withSection(figma, t3BriefSection(runtime)) : figma;
 	const ops = actionOps(runtime, project, BRIEF, t3, "brief");
 	if (runtime === "claude") ops.push(...briefGuardOps(project));
 	return ops;
@@ -7727,12 +8156,12 @@ function planningGuardOps(project) {
 function planningOps(entry, runtime, config) {
 	const project = entry.project;
 	const tiers = config.tiers[runtime];
-	const content = planningMarkdown(runtime, {
+	const figma = withFigma(config, project, runtime, planningMarkdown(runtime, {
 		fast: modelName(runtime, tiers),
 		balanced: modelName(runtime, tiers, tiers.balanced.effort, "balanced"),
 		deep: modelName(runtime, tiers, tiers.deep.effort, "deep")
-	});
-	const t3 = t3Composed(config, project, runtime) ? withT3(content, t3PlanningSection(runtime)) : content;
+	}), figmaPlanningSection);
+	const t3 = t3Composed(config, project, runtime) ? withSection(figma, t3PlanningSection(runtime)) : figma;
 	const ops = actionOps(runtime, project, PLANNING, t3, "planning");
 	for (const tier of TIERS) {
 		const name = plannerName(tier);
@@ -7871,8 +8300,8 @@ const T3_COMPOSED_ITEMS = [
 function t3Composed(config, project, runtime) {
 	return config.catalog.some((e) => e.item === "t3-code-integration" && e.project === project && e.runtimes.includes(runtime));
 }
-/** An action's text with its T3 Code section appended. */
-function withT3(content, section) {
+/** An action's text with a composed section (T3 Code, Figma) appended. */
+function withSection(content, section) {
 	return `${content.trimEnd()}\n\n${section}\n`;
 }
 /** The rung models as raw IDs, as T3 Code's delegate_task takes them. */
@@ -7883,16 +8312,80 @@ function t3Models(tiers) {
 		deep: tiers.deep.model
 	};
 }
+/** The actions that render Figma lines when the Figma item is installed at their scope. */
+const FIGMA_COMPOSED_ITEMS = [
+	CONTINUE,
+	BRIEF,
+	PLANNING
+];
 /**
-* The keys to plan with the composed actions added: planning the T3 item at a scope also
-* re-renders that scope's continue, brief and planning actions, so their T3 lines follow it.
+* The Figma item's settings when it is installed at this scope for that runtime with any track
+* on; like T3, a user-scope item does not reach a project's committed actions.
 */
-function withT3Composed(config, keys) {
-	const scopes = keys.map(parseEntryKey).filter((k) => k.item === T3_ITEM).map((k) => k.project);
-	if (scopes.length === 0) return keys;
-	const composed = config.catalog.filter((e) => T3_COMPOSED_ITEMS.includes(e.item) && scopes.includes(e.project)).map(entryKey);
+function figmaComposed(config, project, runtime) {
+	const entry = config.catalog.find((e) => e.item === "figma-source-of-truth" && e.project === project && e.runtimes.includes(runtime));
+	const settings = entry && figmaSettings(entry.settings);
+	return settings && figmaActive(settings) ? settings : void 0;
+}
+/** An action's text with its Figma section appended, or unchanged without the item. */
+function withFigma(config, project, runtime, content, section) {
+	const settings = figmaComposed(config, project, runtime);
+	return settings ? withSection(content, section(settings)) : content;
+}
+/** Each item that adds lines to other items, and the items it adds them to. */
+const COMPOSERS = {
+	[T3_ITEM]: T3_COMPOSED_ITEMS,
+	[FIGMA_ITEM]: FIGMA_COMPOSED_ITEMS
+};
+/** Whether planning or removing this item re-renders other items at its scope. */
+function isComposer(item) {
+	return item in COMPOSERS;
+}
+/**
+* The keys to plan with the composed actions added: planning the T3 or Figma item at a scope
+* also re-renders that scope's actions that carry its lines, so they follow it.
+*/
+function withComposed(config, keys) {
+	const targets = keys.map(parseEntryKey).filter((k) => isComposer(k.item)).map((k) => ({
+		items: COMPOSERS[k.item],
+		project: k.project
+	}));
+	if (targets.length === 0) return keys;
+	const composed = config.catalog.filter((e) => targets.some((t) => t.items.includes(e.item) && t.project === e.project)).map(entryKey);
 	return [.../* @__PURE__ */ new Set([...keys, ...composed])];
 }
+const t3Code = {
+	id: T3_ITEM,
+	title: "T3 Code integration",
+	description: "routes agents, background work, worktrees, questions, visuals and thread-to-thread work through the T3 Code MCP tools when a session runs inside T3 Code, and changes nothing outside it: a t3-code skill, an always-on instructions block, and T3 Code lines in the /continue, /brief and /planning actions and the kaneo skill installed at the same scope",
+	settings: [],
+	discover: () => ({}),
+	ops: (entry, runtime, config) => {
+		const where = layout(runtime, entry.project);
+		return [{
+			runtime,
+			component: "catalog",
+			kind: "file",
+			path: join(where.skills, T3_SKILL, "SKILL.md"),
+			content: t3SkillMarkdown(runtime, t3Models(config.tiers[runtime])),
+			label: `t3 code skill ${T3_SKILL}`
+		}, {
+			runtime,
+			component: "catalog",
+			kind: "block",
+			path: where.instructions,
+			content: t3InstructionsBlock(entry.runtimes.filter((r) => layout(r, entry.project).instructions === where.instructions)),
+			markers: [blockMarkers(T3_ITEM, "html")],
+			label: "t3 code instructions block"
+		}];
+	}
+};
+const TRACK_MESSAGES = {
+	"design-led": "Figma for design-led work (planned in Figma first)",
+	frontend: "Figma for frontend work",
+	backend: "Figma for backend work (what the UI needs, no visual details)",
+	other: "Figma for work with no screen (infra, refactors, jobs, hotfixes)"
+};
 const CATALOG = [
 	modelLadder,
 	kaneo,
@@ -7900,31 +8393,37 @@ const CATALOG = [
 	continueItem,
 	briefItem,
 	planningItem,
+	t3Code,
 	{
-		id: T3_ITEM,
-		title: "T3 Code integration",
-		description: "routes agents, background work, worktrees, questions, visuals and thread-to-thread work through the T3 Code MCP tools when a session runs inside T3 Code, and changes nothing outside it: a t3-code skill, an always-on instructions block, and T3 Code lines in the /continue, /brief and /planning actions and the kaneo skill installed at the same scope",
-		settings: [],
+		id: FIGMA_ITEM,
+		title: "Figma source of truth",
+		description: "makes Figma the source of truth for /planning, /brief and /continue at the same scope: a figma-source-of-truth skill and gates that ask for the designs, run the design questions, trace every requirement to a Figma node or mark it not in Figma, check nothing is missing, keep designs fresh and compare the result against Figma; required, suggested or off per track (design-led, frontend, backend, other); Figma is only read",
+		settings: [...FIGMA_TRACKS.map((track) => ({
+			key: track,
+			flag: figmaFlag(track),
+			message: TRACK_MESSAGES[track],
+			placeholder: FIGMA_DEFAULT_MODES[track],
+			normalize: oneOf(FIGMA_MODES),
+			choices: FIGMA_MODES,
+			default: FIGMA_DEFAULT_MODES[track]
+		})), {
+			key: HUMAN_REVIEW_KEY,
+			flag: figmaFlag(HUMAN_REVIEW_KEY),
+			message: "Tracks that end with a human design review",
+			placeholder: FIGMA_DEFAULT_HUMAN_REVIEW,
+			normalize: oneOf(HUMAN_REVIEW_CHOICES),
+			choices: HUMAN_REVIEW_CHOICES,
+			default: FIGMA_DEFAULT_HUMAN_REVIEW
+		}],
 		discover: () => ({}),
-		ops: (entry, runtime, config) => {
-			const where = layout(runtime, entry.project);
-			return [{
-				runtime,
-				component: "catalog",
-				kind: "file",
-				path: join(where.skills, T3_SKILL, "SKILL.md"),
-				content: t3SkillMarkdown(runtime, t3Models(config.tiers[runtime])),
-				label: `t3 code skill ${T3_SKILL}`
-			}, {
-				runtime,
-				component: "catalog",
-				kind: "block",
-				path: where.instructions,
-				content: t3InstructionsBlock(entry.runtimes.filter((r) => layout(r, entry.project).instructions === where.instructions)),
-				markers: [blockMarkers(T3_ITEM, "html")],
-				label: "t3 code instructions block"
-			}];
-		}
+		ops: (entry, runtime) => [{
+			runtime,
+			component: "catalog",
+			kind: "file",
+			path: join(layout(runtime, entry.project).skills, FIGMA_SKILL, "SKILL.md"),
+			content: figmaSkillMarkdown(figmaSettings(entry.settings)),
+			label: `figma source of truth skill ${FIGMA_SKILL}`
+		}]
 	},
 	statusline,
 	bypassPermissions,
@@ -8284,11 +8783,18 @@ async function catalogFlow() {
 	for (const s of item.settings) {
 		const known = defaults.settings[s.key];
 		const from = known?.source === "discovered" ? project ? " (from your user config; written into the repository)" : " (from your existing config)" : "";
-		const raw = ask(await text({
+		const raw = s.choices ? ask(await select({
+			message: `${s.message}${from}`,
+			options: s.choices.map((c) => ({
+				value: c,
+				label: c
+			})),
+			initialValue: known?.value ?? s.default ?? s.choices[0]
+		})) : ask(await text({
 			message: `${s.message}${from}`,
 			placeholder: s.placeholder,
-			initialValue: known?.value ?? "",
-			validate: (v) => s.normalize(v ?? "") ? void 0 : `Enter a value like ${s.placeholder}`
+			initialValue: known?.value ?? s.default ?? "",
+			validate: (v) => s.normalize(v ?? "") ? void 0 : `Enter ${settingExample(s)}`
 		}));
 		const value = s.normalize(raw) ?? "";
 		const warning = s.warning?.(value);
@@ -8907,6 +9413,11 @@ Other flags:
   --project <dir>                catalog item: install into this repository instead of user scope
   --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
+  --figma-design-led <mode>      figma-source-of-truth: required | suggested | off per track
+  --figma-frontend <mode>        (defaults: design-led required, frontend and backend suggested,
+  --figma-backend <mode>         other off; default: saved, else these)
+  --figma-other <mode>
+  --figma-human-review <tracks>  design-led | design-led,frontend | none (default design-led)
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help
@@ -8952,7 +9463,9 @@ const FIX_ONLY = [
 	"password-stdin",
 	"password-file"
 ];
-const CATALOG_ONLY = ["project", "url"];
+/** Flags that set an item's settings, so they only apply to install (or apply), never uninstall. */
+const SETTING_FLAGS = ["url", ...FIGMA_FLAGS];
+const CATALOG_ONLY = ["project", ...SETTING_FLAGS];
 const LADDER_ONLY = [
 	"component",
 	"model",
@@ -9071,17 +9584,18 @@ async function catalogEntryFor(item, project, config, values) {
 		let value;
 		if (raw !== void 0) {
 			const normalized = s.normalize(raw);
-			if (!normalized) throw new UsageError(`--${s.flag} expects a value like ${s.placeholder}`);
+			if (!normalized) throw new UsageError(`--${s.flag} expects ${settingExample(s)}`);
 			value = normalized;
 		} else if (known) {
 			value = known.value;
 			if (known.source === "discovered" && project) process.stderr.write(`agent-config: using ${s.message.toLowerCase()} ${value} from your user config; it is written into ${project}. Pass --${s.flag} to choose another.\n`);
-		} else {
+		} else if (s.default !== void 0) value = s.default;
+		else {
 			if (!process.stdin.isTTY || !process.stdout.isTTY) throw new UsageError(`${item.id} needs --${s.flag} <${s.placeholder}>`);
 			const answer = await text({
 				message: s.message,
 				placeholder: s.placeholder,
-				validate: (v) => s.normalize(v ?? "") ? void 0 : `Enter a value like ${s.placeholder}`
+				validate: (v) => s.normalize(v ?? "") ? void 0 : `Enter ${settingExample(s)}`
 			});
 			if (isCancel(answer)) throw new Cancelled();
 			value = s.normalize(answer) ?? "";
@@ -9174,6 +9688,7 @@ async function main(argv) {
 			"min-lines": { type: "string" },
 			project: { type: "string" },
 			url: { type: "string" },
+			...Object.fromEntries(FIGMA_FLAGS.map((f) => [f, { type: "string" }])),
 			tier: { type: "string" },
 			cwd: { type: "string" },
 			"no-climb": { type: "boolean" },
@@ -9217,7 +9732,8 @@ async function main(argv) {
 		"uninstall"
 	].includes(command) ? positionals[1] : void 0;
 	const catalogFlag = given.find((k) => CATALOG_ONLY.includes(k));
-	if (catalogFlag && (!itemId || catalogFlag === "url" && command === "uninstall")) throw new UsageError(`--${catalogFlag} only applies to ${catalogFlag === "url" ? "install (or apply)" : "install or uninstall"} <item>`);
+	const settingFlag = catalogFlag !== void 0 && SETTING_FLAGS.includes(catalogFlag);
+	if (catalogFlag && (!itemId || settingFlag && command === "uninstall")) throw new UsageError(`--${catalogFlag} only applies to ${settingFlag ? "install (or apply)" : "install or uninstall"} <item>`);
 	const ladderFlag = given.find((k) => LADDER_ONLY.includes(k));
 	if (ladderFlag && itemId && (itemId !== "model-ladder" || command === "uninstall")) throw new UsageError(`--${ladderFlag} configures the model ladder; run \`agent-config install ${LADDER_ITEM}\``);
 	switch (command) {

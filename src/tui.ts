@@ -12,6 +12,7 @@ import {
   entryKey,
   missingProjectWarnings,
   scopeLabel,
+  settingExample,
   upsertEntry,
   type CatalogEntry,
 } from "./catalog.ts";
@@ -362,14 +363,22 @@ async function catalogFlow(): Promise<void> {
           ? " (from your user config; written into the repository)"
           : " (from your existing config)"
         : "";
-    const raw = ask(
-      await p.text({
-        message: `${s.message}${from}`,
-        placeholder: s.placeholder,
-        initialValue: known?.value ?? "",
-        validate: (v) => (s.normalize(v ?? "") ? undefined : `Enter a value like ${s.placeholder}`),
-      }),
-    );
+    const raw = s.choices
+      ? (ask(
+          await p.select({
+            message: `${s.message}${from}`,
+            options: s.choices.map((c) => ({ value: c, label: c })),
+            initialValue: known?.value ?? s.default ?? s.choices[0],
+          }),
+        ) as string)
+      : ask(
+          await p.text({
+            message: `${s.message}${from}`,
+            placeholder: s.placeholder,
+            initialValue: known?.value ?? s.default ?? "",
+            validate: (v) => (s.normalize(v ?? "") ? undefined : `Enter ${settingExample(s)}`),
+          }),
+        );
     const value = s.normalize(raw) ?? "";
     const warning = s.warning?.(value);
     if (warning) p.log.warn(warning);

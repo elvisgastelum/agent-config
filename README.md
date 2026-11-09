@@ -132,13 +132,14 @@ agi install continue                            # /continue: work the next Kaneo
 agi install brief                               # /brief: prepare a /continue brief for a Kaneo epic
 agi install planning                            # /planning: plan work with you, then tickets for /continue
 agi install t3-code-integration                 # inside T3 Code: agents, worktrees, questions and visuals through its MCP
+agi install figma-source-of-truth --project .   # Figma as the source of truth for /planning, /brief and /continue
 agi install statusline                          # compact Claude Code status line
 agi install bypass-permissions                  # Claude Code starts with bypass permissions on
 agi install fix-claude-code-permissions         # skill: unblock a Claude Code binary macOS refuses to launch
 agi uninstall kaneo [--project .]               # remove that copy only
 ```
 
-`--runtime` picks agents (default: the item's saved agents, else the ladder's agents, else detected). Settings come from the flag, else the saved entry, else what is already configured on the machine, else a prompt; outside a terminal a missing setting is a usage error. `agent-config install` without an item re-applies every saved catalog entry. A project entry whose directory is gone is skipped with a warning; `agi uninstall <item> --project <dir>` still forgets it.
+`--runtime` picks agents (default: the item's saved agents, else the ladder's agents, else detected). Settings come from the flag, else the saved entry, else what is already configured on the machine, else the setting's default (the figma modes have one), else a prompt; outside a terminal a missing setting is a usage error. `agent-config install` without an item re-applies every saved catalog entry. A project entry whose directory is gone is skipped with a warning; `agi uninstall <item> --project <dir>` still forgets it.
 
 ### model-ladder
 
@@ -290,6 +291,38 @@ For sessions that T3 Code runs, on any provider it hosts (Claude Code, Codex, Op
 | OpenCode | `~/.config/opencode/skills/t3-code/SKILL.md`, `~/.config/opencode/AGENTS.md` | `.opencode/skills/t3-code/SKILL.md`, `AGENTS.md` |
 | Codex    | `~/.codex/skills/t3-code/SKILL.md`, `~/.codex/AGENTS.md`                     | `.agents/skills/t3-code/SKILL.md`, `AGENTS.md`   |
 | Pi       | `~/.pi/agent/skills/t3-code/SKILL.md`, `~/.pi/agent/AGENTS.md`               | `.pi/skills/t3-code/SKILL.md`, `AGENTS.md`       |
+
+### figma-source-of-truth
+
+Makes Figma the source of truth for the `/planning`, `/brief` and `/continue` actions installed at the same scope. Install it per project, so the whole team gets the same gates; like `t3-code-integration`, a user-scope item does not change a project's committed actions. Figma is only read: agents never change a design, and what Figma should fix is reported as design follow-ups.
+
+```sh
+agi install figma-source-of-truth --project . \
+  --figma-design-led required --figma-frontend suggested --figma-backend suggested \
+  --figma-other off --figma-human-review design-led
+```
+
+- **Modes per track**: `--figma-design-led`, `--figma-frontend`, `--figma-backend` and `--figma-other` each take `required`, `suggested` or `off` (defaults: design-led `required`, frontend and backend `suggested`, other `off`). `--figma-human-review` names the tracks that end with a human design review: `design-led` (default), `design-led,frontend` or `none`. Without flags it takes the saved values, else these defaults, without asking; the TUI offers each as a choice. With every track `off`, or without the item, the actions render exactly as before.
+  - `required`: every gate blocks until it passes or you waive it with a reason.
+  - `suggested`: the agent asks once; without designs, or when Figma cannot be read, it records why (`skipped`, `degraded`) and goes on.
+- **Tracks**: each ticket is `design-led`, `frontend`, `backend` or `other` (no screen: infra, refactors, jobs, hotfixes); the plan's track is the default. Putting work in `other` while a track is `required` needs your confirmation.
+- **Gates**, recorded in the plan store with `passed`, `blocked`, `waived`, `skipped` or `degraded`:
+  - F1 Inventory: collects the Figma references (a frame, section or node; a page only for the design-led inventory; whole files are refused), lists their elements, and asks about related frames nobody referenced.
+  - F2 Design Q&A: flows, states (empty, loading, error, success), edge cases, validation, permissions, copy, the data each screen needs and navigation, asked only where Figma is silent. Backend work derives what the UI needs (data, contracts, validations, errors, pagination, permissions), never visual details.
+  - F3 Coverage: every requirement traces to a Figma element or is marked "not in Figma" with who decided; the `figma_coverage` view must return no row.
+  - F4 Freshness: the stored elements are the pin; a changed node pauses the ticket until you adopt it or keep the pin.
+  - F5 Design check: after each ticket's review, the result is compared against Figma (the designer for frontend and design-led work, the reviewer against the stored UI needs for backend), with a design gap report of `missing`, `differs`, `extra`, `stale` and `unverifiable` gaps whose action is `fix`, `ask` or `defer`.
+  - F6 Human design review: at the epic close, for the tracks in `--figma-human-review`; the epic waits as `awaiting design review`.
+- **Hooks**: `/planning` classifies tracks (step 2), adds a Figma branch to the interview (3), a figma lens (4), requirement rows in every draft (5) and the coverage gate (6). `/brief` runs F1 to F4 in its diagnosis and adds a `## Design` section (pins, coverage, the trace table, "Not in Figma", design follow-ups) and the design steps to its loop. `/continue` runs F4 before Explore and F5 after Review on each ticket, also in parallel workers.
+- **Plan store**: the `figma-source-of-truth` skill creates `figma_*` tables (designs, elements, states, requirements, trace, gates, gaps, tracks) and the `figma_coverage` view with `CREATE ... IF NOT EXISTS`; no existing table changes.
+- Figma is read through the `ladder-designer-*` agents (headless `delegate design` also allows the claude.ai Figma connector), with `get_metadata` for structure and `get_design_context` only for the nodes of the ticket being built, so whole files never enter the context.
+
+| Agent    | User scope                                                 | Project scope                                     |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------- |
+| Claude   | `~/.claude/skills/figma-source-of-truth/SKILL.md`          | `.claude/skills/figma-source-of-truth/SKILL.md`   |
+| OpenCode | `~/.config/opencode/skills/figma-source-of-truth/SKILL.md` | `.opencode/skills/figma-source-of-truth/SKILL.md` |
+| Codex    | `~/.codex/skills/figma-source-of-truth/SKILL.md`           | `.agents/skills/figma-source-of-truth/SKILL.md`   |
+| Pi       | `~/.pi/agent/skills/figma-source-of-truth/SKILL.md`        | `.pi/skills/figma-source-of-truth/SKILL.md`       |
 
 ### statusline
 

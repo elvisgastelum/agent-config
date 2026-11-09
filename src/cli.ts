@@ -14,10 +14,12 @@ import {
   ladderRuntimes,
   missingProjectWarnings,
   scopeLabel,
+  settingExample,
   upsertEntry,
   type CatalogEntry,
   type CatalogItem,
 } from "./catalog.ts";
+import { FIGMA_FLAGS } from "./figma.ts";
 import {
   buildPlan,
   Cancelled,
@@ -126,6 +128,11 @@ Other flags:
   --project <dir>                catalog item: install into this repository instead of user scope
   --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
+  --figma-design-led <mode>      figma-source-of-truth: required | suggested | off per track
+  --figma-frontend <mode>        (defaults: design-led required, frontend and backend suggested,
+  --figma-backend <mode>         other off; default: saved, else these)
+  --figma-other <mode>
+  --figma-human-review <tracks>  design-led | design-led,frontend | none (default design-led)
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help
@@ -163,7 +170,9 @@ const plainReporter: Reporter = {
 
 const DELEGATE_ONLY = ["tier", "cwd", "no-climb", "timeout", "max-time", "verify"];
 const FIX_ONLY = ["binary", "password-stdin", "password-file"];
-const CATALOG_ONLY = ["project", "url"];
+/** Flags that set an item's settings, so they only apply to install (or apply), never uninstall. */
+const SETTING_FLAGS = ["url", ...FIGMA_FLAGS];
+const CATALOG_ONLY = ["project", ...SETTING_FLAGS];
 const LADDER_ONLY = ["component", "model", "effort", "review", "min-lines"];
 const NOT_FOR_DELEGATE = [
   ...CATALOG_ONLY,
@@ -301,7 +310,7 @@ async function catalogEntryFor(
     let value: string;
     if (raw !== undefined) {
       const normalized = s.normalize(raw);
-      if (!normalized) throw new UsageError(`--${s.flag} expects a value like ${s.placeholder}`);
+      if (!normalized) throw new UsageError(`--${s.flag} expects ${settingExample(s)}`);
       value = normalized;
     } else if (known) {
       value = known.value;
@@ -311,13 +320,15 @@ async function catalogEntryFor(
           `agent-config: using ${s.message.toLowerCase()} ${value} from your user config; it is written into ${project}. Pass --${s.flag} to choose another.\n`,
         );
       }
+    } else if (s.default !== undefined) {
+      value = s.default;
     } else {
       if (!process.stdin.isTTY || !process.stdout.isTTY)
         throw new UsageError(`${item.id} needs --${s.flag} <${s.placeholder}>`);
       const answer = await p.text({
         message: s.message,
         placeholder: s.placeholder,
-        validate: (v) => (s.normalize(v ?? "") ? undefined : `Enter a value like ${s.placeholder}`),
+        validate: (v) => (s.normalize(v ?? "") ? undefined : `Enter ${settingExample(s)}`),
       });
       if (p.isCancel(answer)) throw new Cancelled();
       value = s.normalize(answer) ?? "";
@@ -409,6 +420,7 @@ async function main(argv: string[]): Promise<number> {
       "min-lines": { type: "string" },
       project: { type: "string" },
       url: { type: "string" },
+      ...Object.fromEntries(FIGMA_FLAGS.map((f) => [f, { type: "string" as const }])),
       tier: { type: "string" },
       cwd: { type: "string" },
       "no-climb": { type: "boolean" },
@@ -462,9 +474,10 @@ async function main(argv: string[]): Promise<number> {
   }
   const itemId = ["install", "apply", "uninstall"].includes(command) ? positionals[1] : undefined;
   const catalogFlag = given.find((k) => CATALOG_ONLY.includes(k));
-  if (catalogFlag && (!itemId || (catalogFlag === "url" && command === "uninstall"))) {
+  const settingFlag = catalogFlag !== undefined && SETTING_FLAGS.includes(catalogFlag);
+  if (catalogFlag && (!itemId || (settingFlag && command === "uninstall"))) {
     throw new UsageError(
-      `--${catalogFlag} only applies to ${catalogFlag === "url" ? "install (or apply)" : "install or uninstall"} <item>`,
+      `--${catalogFlag} only applies to ${settingFlag ? "install (or apply)" : "install or uninstall"} <item>`,
     );
   }
   const ladderFlag = given.find((k) => LADDER_ONLY.includes(k));

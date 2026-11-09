@@ -31,6 +31,24 @@ import {
   kaneoSkillMarkdown,
   kaneoUrlWarning,
 } from "./kaneo.ts";
+import {
+  FIGMA_DEFAULT_HUMAN_REVIEW,
+  FIGMA_DEFAULT_MODES,
+  FIGMA_ITEM,
+  FIGMA_MODES,
+  FIGMA_SKILL,
+  FIGMA_TRACKS,
+  HUMAN_REVIEW_CHOICES,
+  HUMAN_REVIEW_KEY,
+  figmaActive,
+  figmaBriefSection,
+  figmaContinueSection,
+  figmaFlag,
+  figmaPlanningSection,
+  figmaSettings,
+  figmaSkillMarkdown,
+  type FigmaSettings,
+} from "./figma.ts";
 import { MACFIX_ITEM, MACFIX_SKILL, MACFIX_TITLE, macfixSkillMarkdown } from "./macfix-skill.ts";
 import { LADDER_ITEM, opKey, type Op } from "./ops.ts";
 import { BRIEF, BRIEF_GUARD_FILE, BRIEF_GUARD_MATCHER, briefMarkdown } from "./brief.ts";
@@ -88,6 +106,25 @@ export interface CatalogSetting {
   normalize: (raw: string) => string | undefined;
   /** A caution about a valid value, such as a URL without TLS. */
   warning?: (value: string) => string | undefined;
+  /** The only values it takes: the TUI offers them as a select, the CLI refuses any other. */
+  choices?: readonly string[];
+  /** The value used when neither a flag, a saved entry nor this machine gives one; nothing is asked. */
+  default?: string;
+}
+
+/** A setting's `normalize` for a fixed list of values: trimmed, lower-cased, one of `choices`. */
+export function oneOf(choices: readonly string[]): (raw: string) => string | undefined {
+  return (raw) => {
+    const value = raw.trim().toLowerCase();
+    return choices.includes(value) ? value : undefined;
+  };
+}
+
+/** What a setting's error and prompt show as an example: its choices, or its placeholder. */
+export function settingExample(setting: CatalogSetting): string {
+  return setting.choices
+    ? `one of ${setting.choices.join(", ")}`
+    : `a value like ${setting.placeholder}`;
 }
 
 export interface CatalogItem {
@@ -381,7 +418,7 @@ const kaneo: CatalogItem = {
         kind: "file",
         path: join(where.skills, KANEO_SKILL, "SKILL.md"),
         content: t3Composed(config, entry.project, runtime)
-          ? withT3(kaneoSkillMarkdown(runtime, modelName(runtime, tiers)), t3KaneoSection())
+          ? withSection(kaneoSkillMarkdown(runtime, modelName(runtime, tiers)), t3KaneoSection())
           : kaneoSkillMarkdown(runtime, modelName(runtime, tiers)),
         label: `kaneo skill ${KANEO_SKILL}`,
       },
@@ -700,9 +737,10 @@ function continueOps(runtime: Runtime, project: string | undefined, config: Conf
     },
     briefDirText(project),
   );
+  const figma = withFigma(config, project, runtime, content, figmaContinueSection);
   const t3 = t3Composed(config, project, runtime)
-    ? withT3(content, t3ContinueSection(runtime, t3Models(tiers)))
-    : content;
+    ? withSection(figma, t3ContinueSection(runtime, t3Models(tiers)))
+    : figma;
   return actionOps(runtime, project, CONTINUE, t3, "continue");
 }
 
@@ -750,9 +788,10 @@ function briefOps(runtime: Runtime, project: string | undefined, config: Config)
     },
     briefDirText(project),
   );
+  const figma = withFigma(config, project, runtime, content, figmaBriefSection);
   const t3 = t3Composed(config, project, runtime)
-    ? withT3(content, t3BriefSection(runtime))
-    : content;
+    ? withSection(figma, t3BriefSection(runtime))
+    : figma;
   const ops = actionOps(runtime, project, BRIEF, t3, "brief");
   if (runtime === "claude") ops.push(...briefGuardOps(project));
   return ops;
@@ -782,9 +821,10 @@ function planningOps(entry: CatalogEntry, runtime: Runtime, config: Config): Op[
     balanced: modelName(runtime, tiers, tiers.balanced.effort, "balanced"),
     deep: modelName(runtime, tiers, tiers.deep.effort, "deep"),
   });
+  const figma = withFigma(config, project, runtime, content, figmaPlanningSection);
   const t3 = t3Composed(config, project, runtime)
-    ? withT3(content, t3PlanningSection(runtime))
-    : content;
+    ? withSection(figma, t3PlanningSection(runtime))
+    : figma;
   const ops = actionOps(runtime, project, PLANNING, t3, "planning");
   for (const tier of TIERS) {
     const name = plannerName(tier);
@@ -943,8 +983,8 @@ function t3Composed(config: Config, project: string | undefined, runtime: Runtim
   );
 }
 
-/** An action's text with its T3 Code section appended. */
-function withT3(content: string, section: string): string {
+/** An action's text with a composed section (T3 Code, Figma) appended. */
+function withSection(content: string, section: string): string {
   return `${content.trimEnd()}\n\n${section}\n`;
 }
 
@@ -953,18 +993,60 @@ function t3Models(tiers: TierMap): T3Models {
   return { fast: tiers.fast.model, balanced: tiers.balanced.model, deep: tiers.deep.model };
 }
 
+/** The actions that render Figma lines when the Figma item is installed at their scope. */
+export const FIGMA_COMPOSED_ITEMS = [CONTINUE, BRIEF, PLANNING];
+
 /**
- * The keys to plan with the composed actions added: planning the T3 item at a scope also
- * re-renders that scope's continue, brief and planning actions, so their T3 lines follow it.
+ * The Figma item's settings when it is installed at this scope for that runtime with any track
+ * on; like T3, a user-scope item does not reach a project's committed actions.
  */
-export function withT3Composed(config: Config, keys: string[]): string[] {
-  const scopes = keys
+function figmaComposed(
+  config: Config,
+  project: string | undefined,
+  runtime: Runtime,
+): FigmaSettings | undefined {
+  const entry = config.catalog.find(
+    (e) => e.item === FIGMA_ITEM && e.project === project && e.runtimes.includes(runtime),
+  );
+  const settings = entry && figmaSettings(entry.settings);
+  return settings && figmaActive(settings) ? settings : undefined;
+}
+
+/** An action's text with its Figma section appended, or unchanged without the item. */
+function withFigma(
+  config: Config,
+  project: string | undefined,
+  runtime: Runtime,
+  content: string,
+  section: (settings: FigmaSettings) => string,
+): string {
+  const settings = figmaComposed(config, project, runtime);
+  return settings ? withSection(content, section(settings)) : content;
+}
+
+/** Each item that adds lines to other items, and the items it adds them to. */
+const COMPOSERS: Record<string, string[]> = {
+  [T3_ITEM]: T3_COMPOSED_ITEMS,
+  [FIGMA_ITEM]: FIGMA_COMPOSED_ITEMS,
+};
+
+/** Whether planning or removing this item re-renders other items at its scope. */
+export function isComposer(item: string): boolean {
+  return item in COMPOSERS;
+}
+
+/**
+ * The keys to plan with the composed actions added: planning the T3 or Figma item at a scope
+ * also re-renders that scope's actions that carry its lines, so they follow it.
+ */
+export function withComposed(config: Config, keys: string[]): string[] {
+  const targets = keys
     .map(parseEntryKey)
-    .filter((k) => k.item === T3_ITEM)
-    .map((k) => k.project);
-  if (scopes.length === 0) return keys;
+    .filter((k) => isComposer(k.item))
+    .map((k) => ({ items: COMPOSERS[k.item]!, project: k.project }));
+  if (targets.length === 0) return keys;
   const composed = config.catalog
-    .filter((e) => T3_COMPOSED_ITEMS.includes(e.item) && scopes.includes(e.project))
+    .filter((e) => targets.some((t) => t.items.includes(e.item) && t.project === e.project))
     .map(entryKey);
   return [...new Set([...keys, ...composed])];
 }
@@ -1005,6 +1087,53 @@ const t3Code: CatalogItem = {
   },
 };
 
+// ---------------------------------------------------------------- figma source of truth
+
+const TRACK_MESSAGES: Record<(typeof FIGMA_TRACKS)[number], string> = {
+  "design-led": "Figma for design-led work (planned in Figma first)",
+  frontend: "Figma for frontend work",
+  backend: "Figma for backend work (what the UI needs, no visual details)",
+  other: "Figma for work with no screen (infra, refactors, jobs, hotfixes)",
+};
+
+const figmaSourceOfTruth: CatalogItem = {
+  id: FIGMA_ITEM,
+  title: "Figma source of truth",
+  description:
+    "makes Figma the source of truth for /planning, /brief and /continue at the same scope: a figma-source-of-truth skill and gates that ask for the designs, run the design questions, trace every requirement to a Figma node or mark it not in Figma, check nothing is missing, keep designs fresh and compare the result against Figma; required, suggested or off per track (design-led, frontend, backend, other); Figma is only read",
+  settings: [
+    ...FIGMA_TRACKS.map((track): CatalogSetting => ({
+      key: track,
+      flag: figmaFlag(track),
+      message: TRACK_MESSAGES[track],
+      placeholder: FIGMA_DEFAULT_MODES[track],
+      normalize: oneOf(FIGMA_MODES),
+      choices: FIGMA_MODES,
+      default: FIGMA_DEFAULT_MODES[track],
+    })),
+    {
+      key: HUMAN_REVIEW_KEY,
+      flag: figmaFlag(HUMAN_REVIEW_KEY),
+      message: "Tracks that end with a human design review",
+      placeholder: FIGMA_DEFAULT_HUMAN_REVIEW,
+      normalize: oneOf(HUMAN_REVIEW_CHOICES),
+      choices: HUMAN_REVIEW_CHOICES,
+      default: FIGMA_DEFAULT_HUMAN_REVIEW,
+    },
+  ],
+  discover: () => ({}),
+  ops: (entry, runtime) => [
+    {
+      runtime,
+      component: "catalog",
+      kind: "file",
+      path: join(layout(runtime, entry.project).skills, FIGMA_SKILL, "SKILL.md"),
+      content: figmaSkillMarkdown(figmaSettings(entry.settings)),
+      label: `figma source of truth skill ${FIGMA_SKILL}`,
+    },
+  ],
+};
+
 // ---------------------------------------------------------------- fix claude code permissions
 
 const fixClaudeCodePermissions: CatalogItem = {
@@ -1035,6 +1164,7 @@ export const CATALOG: CatalogItem[] = [
   briefItem,
   planningItem,
   t3Code,
+  figmaSourceOfTruth,
   statusline,
   bypassPermissions,
   fixClaudeCodePermissions,
