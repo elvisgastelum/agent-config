@@ -7152,8 +7152,15 @@ const CLAUDE_MCP_ROLES = {
 		"NotebookEdit"
 	]
 };
-/** Figma MCP servers as Claude names them (plugin and standalone), allowed for headless MCP roles. */
-const CLAUDE_FIGMA_SERVERS = ["mcp__plugin_figma_figma", "mcp__figma"];
+/**
+* Figma MCP servers as Claude names them (plugin, standalone and the claude.ai connector), allowed
+* for headless MCP roles.
+*/
+const CLAUDE_FIGMA_SERVERS = [
+	"mcp__plugin_figma_figma",
+	"mcp__figma",
+	"mcp__claude_ai_Figma"
+];
 /** Each role's tools in Pi's names. Pi has no web tool and cannot limit bash: researchers and reviewers get it. */
 const PI_TOOLS = {
 	read: [

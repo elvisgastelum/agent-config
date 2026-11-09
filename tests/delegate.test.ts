@@ -270,7 +270,9 @@ test("design and ux run their agents read-only, without a shell", () => {
   );
   expect(design?.args).not.toContain("--permission-mode");
   // Headless runs deny tools that are not allowed up front, so the Figma servers are listed.
-  expect(design?.args).toEqual(expect.arrayContaining(["mcp__plugin_figma_figma", "mcp__figma"]));
+  expect(design?.args).toEqual(
+    expect.arrayContaining(["mcp__plugin_figma_figma", "mcp__figma", "mcp__claude_ai_Figma"]),
+  );
   expect(codexUx?.args).toEqual(expect.arrayContaining(["-s", "read-only"]));
   expect(codexUx?.stdin).toContain("You are a user-experience analyst on the model ladder");
   expect(piUx?.args).toEqual(expect.arrayContaining(["--tools", "read,grep,find,ls"]));

@@ -103,8 +103,15 @@ export const CLAUDE_MCP_ROLES: Partial<Record<Role, string[]>> = {
   ux: ["Bash", "Edit", "Write", "NotebookEdit"],
 };
 
-/** Figma MCP servers as Claude names them (plugin and standalone), allowed for headless MCP roles. */
-export const CLAUDE_FIGMA_SERVERS = ["mcp__plugin_figma_figma", "mcp__figma"];
+/**
+ * Figma MCP servers as Claude names them (plugin, standalone and the claude.ai connector), allowed
+ * for headless MCP roles.
+ */
+export const CLAUDE_FIGMA_SERVERS = [
+  "mcp__plugin_figma_figma",
+  "mcp__figma",
+  "mcp__claude_ai_Figma",
+];
 
 /** Each role's tools in Pi's names. Pi has no web tool and cannot limit bash: researchers and reviewers get it. */
 export const PI_TOOLS: Record<Role, string[]> = {
