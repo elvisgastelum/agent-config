@@ -117,6 +117,33 @@ const DESIGNER_DEEP = agentName("design", "deep");
 const UX = agentName("ux", "balanced");
 const REVIEWER = agentName("review", "balanced");
 
+const on = (settings: FigmaSettings, track: FigmaTrack): boolean => settings.modes[track] !== "off";
+
+/** The tracks whose design check compares screens, among those that are on. */
+const screenTracks = (settings: FigmaSettings): FigmaTrack[] =>
+  (["frontend", "design-led"] as const).filter((t) => on(settings, t));
+
+/** Who runs the design check for each track that is on, as a sentence fragment. */
+function checkers(settings: FigmaSettings): string {
+  const screens = screenTracks(settings);
+  return [
+    screens.length > 0 ? `${agent(DESIGNER)} for ${screens.join(" and ")} tickets` : "",
+    on(settings, "backend") ? `${agent(REVIEWER)} for backend tickets` : "",
+  ]
+    .filter(Boolean)
+    .join(" and ");
+}
+
+/** The brief's routing rows for the design check, one per kind of check that is on. */
+function routingRows(settings: FigmaSettings): string {
+  const screens = screenTracks(settings);
+  const rows = [
+    screens.length > 0 ? `\`design check (${screens.join(", ")})\` → ${agent(DESIGNER)}` : "",
+    on(settings, "backend") ? `\`design check (backend)\` → ${agent(REVIEWER)}` : "",
+  ].filter(Boolean);
+  return rows.length > 0 ? `\n\n  Its \`## Model routing\` adds ${rows.join(" and ")}.` : "";
+}
+
 /** The tracks the human review covers, as a sentence fragment. */
 function reviewedTracks(settings: FigmaSettings): string {
   return settings.humanReview.length > 0 ? settings.humanReview.join(", ") : HUMAN_REVIEW_NONE;
@@ -161,7 +188,7 @@ CREATE TABLE IF NOT EXISTS figma_elements (
   value TEXT,
   status TEXT NOT NULL DEFAULT 'in_scope' CHECK (status IN ('in_scope', 'out_of_scope', 'deferred')),
   reason TEXT,
-  deferred_to TEXT REFERENCES tickets(id),
+  deferred_to TEXT REFERENCES tickets(id) ON DELETE SET NULL,
   CHECK (status = 'in_scope' OR reason IS NOT NULL)
 );
 CREATE TABLE IF NOT EXISTS figma_states (
@@ -174,7 +201,7 @@ CREATE TABLE IF NOT EXISTS figma_states (
 );
 CREATE TABLE IF NOT EXISTS figma_requirements (
   id TEXT PRIMARY KEY,
-  ticket_id TEXT REFERENCES tickets(id),
+  ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
   statement TEXT NOT NULL,
   origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_figma')),
   decided_by TEXT CHECK (decided_by IN ('user', 'recommendation')),
@@ -182,7 +209,7 @@ CREATE TABLE IF NOT EXISTS figma_requirements (
   CHECK (origin = 'figma' OR decided_by IS NOT NULL)
 );
 CREATE TABLE IF NOT EXISTS figma_trace (
-  requirement_id TEXT NOT NULL REFERENCES figma_requirements(id),
+  requirement_id TEXT NOT NULL REFERENCES figma_requirements(id) ON DELETE CASCADE,
   element_id TEXT NOT NULL REFERENCES figma_elements(id),
   PRIMARY KEY (requirement_id, element_id)
 );
@@ -200,8 +227,8 @@ CREATE TABLE IF NOT EXISTS figma_gates (
 );
 CREATE TABLE IF NOT EXISTS figma_gaps (
   id INTEGER PRIMARY KEY,
-  ticket_id TEXT REFERENCES tickets(id),
-  epic_id TEXT REFERENCES epics(id),
+  ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
+  epic_id TEXT REFERENCES epics(id) ON DELETE CASCADE,
   element_id TEXT REFERENCES figma_elements(id),
   kind TEXT NOT NULL CHECK (kind IN (${[...GAP_KINDS, "conflict", "change"].map((k) => `'${k}'`).join(", ")})),
   expected TEXT,
@@ -218,6 +245,7 @@ UNION ALL
 SELECT 'stale_design', d.id, d.name FROM figma_designs d WHERE d.status = 'stale'
 UNION ALL
 SELECT 'untraced_element', e.id, e.label FROM figma_elements e
+JOIN figma_designs d ON d.id = e.design_id AND d.status IN ('in_scope', 'stale')
 WHERE e.status = 'in_scope'
   AND NOT EXISTS (SELECT 1 FROM figma_trace t WHERE t.element_id = e.id)
 UNION ALL
@@ -227,6 +255,7 @@ WHERE r.origin = 'figma'
 UNION ALL
 SELECT 'missing_state', s.id || ':' || st.state, s.label
 FROM figma_elements s
+JOIN figma_designs d ON d.id = s.design_id AND d.status IN ('in_scope', 'stale')
 CROSS JOIN (SELECT 'empty' AS state UNION ALL SELECT 'loading' UNION ALL SELECT 'error' UNION ALL SELECT 'success') st
 WHERE s.kind = 'screen' AND s.status = 'in_scope'
   AND NOT EXISTS (SELECT 1 FROM figma_states x WHERE x.screen_id = s.id AND x.state = st.state);`;
@@ -266,6 +295,21 @@ export function figmaSkillMarkdown(settings: FigmaSettings): string {
       `| ${t} | ${code(settings.modes[t])} | ${settings.humanReview.includes(t) ? "yes" : "no"} |`,
   ).join("\n");
   const statuses = GATE_STATUSES.map(code).join(", ");
+  const backendNeeds = on(settings, "backend")
+    ? `\n\n**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. Figma decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions.`
+    : "";
+  const screens = screenTracks(settings);
+  const checks = [
+    screens.length > 0
+      ? `- **${screens.join(" and ")}**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from \`git diff --stat\`). It reads those files and \`get_screenshot\` and \`get_design_context\` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.`
+      : "",
+    on(settings, "backend")
+      ? `- **backend**: ${agent(REVIEWER)} (\`${phase("review")}\`) gets the diff range and the ticket's UI-need elements from the store, and compares fields, types and nullability, pagination, sorting and filtering, validation rules and their errors, permission rules, empty results and async behavior. It calls no Figma tool: the stored elements are the snapshot.`
+      : "",
+    "- Code with no requirement behind it is an `extra` gap.",
+  ]
+    .filter(Boolean)
+    .join("\n");
   return `---
 name: ${FIGMA_SKILL}
 description: Use in this project's /planning, /brief and /continue runs, and before any product decision or code for work that has a Figma design. Figma is the source of truth here; this skill finds and asks for the designs, runs the design questions, traces every requirement to a Figma node or marks it "not in Figma", checks that nothing is missing, keeps designs fresh and compares the result against Figma. Figma is only read, never changed.
@@ -336,9 +380,7 @@ Record every outcome in \`figma_gates\`: the gate, its scope (\`plan\`, an epic 
 
 ### F2 ${FIGMA_GATES.F2}
 
-For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what Figma has and carries a recommended answer. Record the answers in \`decisions\`, and each screen state in \`figma_states\` as a \`node\`, a \`decision\` or \`not_applicable\`. A state Figma lacks is never invented: it is a question.
-
-**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. Figma decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions.
+For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what Figma has and carries a recommended answer. Record the answers in \`decisions\`, and each screen state in \`figma_states\` as a \`node\`, a \`decision\` or \`not_applicable\`. A state Figma lacks is never invented: it is a question.${backendNeeds}
 
 ### F3 ${FIGMA_GATES.F3}: nothing missing
 
@@ -352,9 +394,7 @@ The stored element rows are the pin; \`figma_designs.version\` holds the file ve
 
 After the ticket's Review, compare the result against Figma, not only against the brief:
 
-- **frontend and design-led**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from \`git diff --stat\`). It reads those files and \`get_screenshot\` and \`get_design_context\` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.
-- **backend**: ${agent(REVIEWER)} (\`${phase("review")}\`) gets the diff range and the ticket's UI-need elements from the store, and compares fields, types and nullability, pagination, sorting and filtering, validation rules and their errors, permission rules, empty results and async behavior. It calls no Figma tool: the stored elements are the snapshot.
-- Code with no requirement behind it is an \`extra\` gap.
+${checks}
 
 Write each gap to \`figma_gaps\` and report:
 
@@ -402,13 +442,25 @@ const READ_ONLY_LINE =
 
 /** The Figma lines /planning renders when the item is installed at its scope. */
 export function figmaPlanningSection(settings: FigmaSettings): string {
+  const designLed = on(settings, "design-led");
+  const asked = (["frontend", "backend"] as const).filter((t) => on(settings, t));
+  const firstNow = designLed
+    ? "For design-led work, and for any design the request already names, run"
+    : "For any design the request already names, run";
+  const askLater =
+    asked.length > 0
+      ? `ask for the Figma mockup URLs of every ${asked.join(" and ")} story that has none yet (F1); new designs go through F2 and back to step 3. When the user has none yet, record F1 as \`blocked\` (required) or \`skipped\` (suggested), and /brief asks again. `
+      : "";
+  const passBefore = designLed
+    ? "For design-led work, F1 to F3 must pass before step 7; elsewhere F3 must pass for the designs known"
+    : "F3 must pass for the designs known before step 7";
   return `${sectionIntro(settings, "before step 2")}
 
-- **Step 2**: after creating the store, create the skill's tables. Beside the kind, classify the plan's track (design-led, frontend, backend, other) and record it in \`figma_tracks\`. For design-led work, and for any design the request already names, run F1 ${FIGMA_GATES.F1} now.
+- **Step 2**: after creating the store, create the skill's tables. Beside the kind, classify the plan's track (design-led, frontend, backend, other) and record it in \`figma_tracks\`. ${firstNow} F1 ${FIGMA_GATES.F1} now.
 - **Step 3**: the design tree gets a **Figma** branch: F2 ${FIGMA_GATES.F2} over every in-scope screen and flow. A design decision Figma does not contain is a question, never an assumption.
-- **Step 4**: one reviewer also takes the **figma** lens: the rows of ${code(COVERAGE_QUERY)} and the design questions still open; each one is a gap.
-- **Step 5**: every draft handoff adds the line \`Figma: record each story's track in figma_tracks; for each story with known designs, write one figma_requirements row per "done when" criterion, traced in figma_trace to its figma_elements, or origin 'not_in_figma' with decided_by.\`
-- **Step 6**: ask for the Figma mockup URLs of every frontend and backend story that has none yet (F1); new designs go through F2 and back to step 3. When the user has none yet, record F1 as \`blocked\` (required) or \`skipped\` (suggested), and /brief asks again. For design-led work, F1 to F3 must pass before step 7; elsewhere F3 must pass for the designs known, and a suggested track's rows are shown as open findings.
+- **Step 4**: one reviewer also takes the **figma** lens: the \`unconfirmed_design\`, \`stale_design\` and \`missing_state\` rows of ${code(COVERAGE_QUERY)} and the design questions still open; each one is a gap. Untraced elements and requirements wait for step 6: requirements are written in step 5.
+- **Step 5**: every draft handoff adds the line \`Figma: record each story's track in figma_tracks (INSERT OR REPLACE, so a redraft can rewrite it); for each story with known designs, write one figma_requirements row per "done when" criterion, traced in figma_trace to its figma_elements, or origin 'not_in_figma' with decided_by.\`
+- **Step 6**: ${askLater}${passBefore}, and a suggested track's rows are shown as open findings.
 - **Step 8**: the report adds each track's Figma gates and the design follow-ups.
 ${READ_ONLY_LINE}`;
 }
@@ -422,10 +474,8 @@ export function figmaBriefSection(settings: FigmaSettings): string {
 - **Step 3**: the brief gets a \`${BRIEF_DESIGN_HEADING}\` section after \`## Gaps\`, from the skill's template, and its \`## Loop per ticket\` adds:
   - before **Explore**: F4 ${FIGMA_GATES.F4} on the ticket's designs;
   - **Explore** and **Plan** read the ticket's requirements and elements from the store, and each task names the requirements it covers;
-  - after **Review**: **${FIGMA_GATES.F5}** (F5), from the skill, with ${agent(DESIGNER)} for frontend and design-led tickets and ${agent(REVIEWER)} for backend ones; its fix gaps go to **Fix** like review findings, and the Final check needs no open fix or ask gap;
-  - at the epic close: F5 over the whole epic, F4 again, then F6 ${FIGMA_GATES.F6} for ${reviewedTracks(settings)} before the epic PR or Done.
-
-  Its \`## Model routing\` adds the rows \`design check (frontend, design-led)\` → ${agent(DESIGNER)} and \`design check (backend)\` → ${agent(REVIEWER)}.
+  - after **Review**: **${FIGMA_GATES.F5}** (F5), from the skill${checkers(settings) ? `, with ${checkers(settings)}` : ""}; its fix gaps go to **Fix** like review findings, and the Final check needs no open fix or ask gap;
+  - at the epic close: F5 over the whole epic, F4 again, then F6 ${FIGMA_GATES.F6} for ${reviewedTracks(settings)} before the epic PR or Done.${routingRows(settings)}
 ${READ_ONLY_LINE}`;
 }
 

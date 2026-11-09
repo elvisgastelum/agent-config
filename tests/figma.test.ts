@@ -142,14 +142,51 @@ test("installing the item re-renders the actions at its scope, and uninstalling 
 
 test("with every track off the actions render nothing", () => {
   installActions();
-  const plain = read(action("brief"));
+  const plain = Object.fromEntries(ACTIONS.map((a) => [a, read(action(a))]));
   const off = ["design-led", "frontend", "backend", "other"].flatMap((t) => [
     `--figma-${t}`,
     "off",
   ]);
   expect(run("install", ITEM, "--runtime", "claude", ...off, "--yes").code).toBe(0);
-  expect(read(action("brief"))).toBe(plain);
+  for (const a of ACTIONS) expect(read(action(a))).toBe(plain[a]);
   expect(read(skill())).toContain("| design-led | `off` | no |");
+});
+
+test("a track that is off gets no lines of its own", () => {
+  installActions();
+  const backendOff = run("install", ITEM, "--runtime", "claude", "--figma-backend", "off", "--yes");
+  expect(backendOff.code).toBe(0);
+  let brief = read(action("brief"));
+  expect(brief).toContain("`ladder-designer-balanced` for frontend and design-led tickets");
+  expect(brief).toContain("`design check (frontend, design-led)` → `ladder-designer-balanced`");
+  expect(brief).not.toContain("design check (backend)");
+  expect(brief).not.toContain("for backend tickets");
+  expect(read(action("planning"))).toContain("every frontend story that has none yet");
+  expect(read(skill())).not.toContain("**Backend**: derive what the UI needs");
+  expect(read(skill())).not.toContain("- **backend**: `ladder-reviewer-balanced`");
+
+  const screensOff = run(
+    "install",
+    ITEM,
+    "--runtime",
+    "claude",
+    "--figma-backend",
+    "suggested",
+    "--figma-frontend",
+    "off",
+    "--figma-design-led",
+    "off",
+    "--yes",
+  );
+  expect(screensOff.code).toBe(0);
+  // The brief's own routing table names the designer too, so look at its Figma lines only.
+  brief = read(action("brief")).slice(read(action("brief")).indexOf(SECTION));
+  expect(brief).toContain("`design check (backend)` → `ladder-reviewer-balanced`");
+  expect(brief).not.toContain("ladder-designer-balanced");
+  const planning = read(action("planning"));
+  expect(planning).toContain("every backend story that has none yet");
+  expect(planning).not.toContain("For design-led work");
+  expect(read(skill())).toContain("**Backend**: derive what the UI needs");
 });
 
 test("an action installed after the item gets its Figma lines, before the T3 Code lines", () => {
@@ -170,6 +207,17 @@ test("a project-scope item leaves the user-scope actions alone", () => {
   expect(read(action("brief"))).not.toContain(SECTION);
   expect(read(join(project, ".claude/skills/brief/SKILL.md"))).toContain(SECTION);
   expect(read(join(project, ".claude/skills", ITEM, "SKILL.md"))).toContain(`name: ${ITEM}`);
+});
+
+test("a user-scope item leaves a project's committed actions alone", () => {
+  const project = join(home, "repo");
+  mkdirSync(join(project, ".git"), { recursive: true });
+  installActions();
+  installActions("--project", project);
+  expect(run("install", ITEM, "--runtime", "claude", "--yes").code).toBe(0);
+  expect(read(action("brief"))).toContain(SECTION);
+  for (const a of ACTIONS)
+    expect(read(join(project, ".claude/skills", a, "SKILL.md"))).not.toContain(SECTION);
 });
 
 /** A plan store with the Figma tables, as a run creates it. */
@@ -219,26 +267,57 @@ INSERT INTO figma_states (screen_id, state, source) VALUES ('E1', 'empty', 'not_
   expect(problems(db)).toEqual(["stale_design D1"]);
 });
 
+test("elements of a design no longer in scope are not counted", () => {
+  const db = store();
+  db.exec(`UPDATE figma_designs SET status = 'out_of_scope', reason = 'next epic' WHERE id = 'D2';
+UPDATE figma_designs SET status = 'superseded', reason = 'v2 is current' WHERE id = 'D1';`);
+  expect(problems(db)).toEqual(["untraced_requirement R1"]);
+});
+
+test("a planner redraft can delete its tickets and epics", () => {
+  const db = store();
+  db.exec(`INSERT INTO figma_trace VALUES ('R1', 'E1');
+UPDATE figma_elements SET status = 'deferred', reason = 'later', deferred_to = 'T1' WHERE id = 'E2';
+INSERT INTO figma_gaps (ticket_id, epic_id, element_id, kind, severity, action) VALUES ('T1', 'E-1', 'E1', 'missing', 'high', 'fix');`);
+  // The draft rule deletes the earlier draft's tickets and epics, with foreign keys on.
+  db.exec("PRAGMA foreign_keys = ON; DELETE FROM tickets; DELETE FROM epics;");
+  const count = (table: string) =>
+    (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+  expect(count("figma_requirements")).toBe(0);
+  expect(count("figma_trace")).toBe(0);
+  expect(count("figma_gaps")).toBe(0);
+  expect(count("figma_elements")).toBe(2);
+  expect(db.prepare("SELECT deferred_to FROM figma_elements WHERE id = 'E2'").get()).toEqual({
+    deferred_to: null,
+  });
+});
+
+const CHECK_FAILED = /CHECK constraint failed/;
+
 test("the store refuses records the rules forbid", () => {
   const db = store();
+  // The allowed forms of the same records go in.
+  db.exec(`INSERT INTO figma_gates (gate, scope, status, reason, decided_by) VALUES ('F1', 'plan', 'waived', 'no design yet', 'user');
+INSERT INTO figma_requirements (id, statement, origin, decided_by) VALUES ('R3', 'audit log', 'not_in_figma', 'user');
+INSERT INTO figma_elements (id, design_id, node_id, kind, label, status, reason) VALUES ('E4', 'D1', '1:5', 'copy', 'y', 'out_of_scope', 'next epic');`);
   // A waiver is always the user's.
   expect(() =>
     db.exec(
       "INSERT INTO figma_gates (gate, scope, status, decided_by) VALUES ('F1', 'plan', 'waived', 'recommendation');",
     ),
-  ).toThrow();
+  ).toThrow(CHECK_FAILED);
   // A requirement not in Figma names who decided it.
   expect(() =>
     db.exec(
       "INSERT INTO figma_requirements (id, statement, origin) VALUES ('R2', 'audit log', 'not_in_figma');",
     ),
-  ).toThrow();
+  ).toThrow(CHECK_FAILED);
   // An element left out of scope gives its reason.
   expect(() =>
     db.exec(
       "INSERT INTO figma_elements (id, design_id, node_id, kind, label, status) VALUES ('E3', 'D1', '1:4', 'copy', 'x', 'out_of_scope');",
     ),
-  ).toThrow();
+  ).toThrow(CHECK_FAILED);
 });
 
 test("the README documents the item and its flags", () => {
