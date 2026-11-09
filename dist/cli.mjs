@@ -6096,6 +6096,12 @@ function figmaSkillMarkdown(settings) {
 	const modeRows = FIGMA_TRACKS.map((t) => `| ${t} | ${code(settings.modes[t])} | ${settings.humanReview.includes(t) ? "yes" : "no"} |`).join("\n");
 	const statuses = GATE_STATUSES.map(code).join(", ");
 	const backendNeeds = on(settings, "backend") ? `\n\n**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. Figma decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions.` : "";
+	const designLed = on(settings, "design-led");
+	const minimum = designLed ? "a frame, section or node; a page only for the design-led inventory (F1), whose frames the user then confirms. A whole-file link is refused: ask for the page, section or frames." : "a frame, section or node. A whole-file link is refused: ask for the section or frames.";
+	const planningInput = designLed ? "\n- **Design-led planning input**: FigJam boards and spec documents are read as facts (`facts.source` is the node URL); their screens become elements." : "";
+	const f1When = designLed ? "planning step 2 for design-led work; for the rest, the first of planning or brief that can get the designs" : "the first of planning or brief that can get the designs";
+	const f1Pass = designLed ? "every ticket in a gated track has its designs or a recorded waiver; for design-led work the user confirmed the frame list" : "every ticket in a gated track has its designs or a recorded waiver";
+	const confirmScope = designLed ? "\n4. For design-led work, show the frame list and ask the user to confirm the scope." : "";
 	const screens = screenTracks(settings);
 	const checks = [
 		screens.length > 0 ? `- **${screens.join(" and ")}**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from \`git diff --stat\`). It reads those files and \`get_screenshot\` and \`get_design_context\` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.` : "",
@@ -6137,8 +6143,7 @@ Record each in \`figma_tracks\` with its reason. Putting work in \`other\` while
 ## Figma references
 
 - **URLs**: \`figma.com/design/<fileKey>/<name>?node-id=<a>-<b>\` is node \`<a>:<b>\` of file \`<fileKey>\`; a \`/branch/<branchKey>/\` URL uses the branch key; \`/board/\` is a FigJam board, \`/spec/\` a Figma spec document.
-- **Minimum**: a frame, section or node for frontend and backend; a page only for the design-led inventory (F1), whose frames the user then confirms. A whole-file link is refused: ask for the page, section or frames.
-- **Design-led planning input**: FigJam boards and spec documents are read as facts (\`facts.source\` is the node URL); their screens become elements.
+- **Minimum**: ${minimum}${planningInput}
 - A design-system or library file is a source of tokens and components, not of requirements.
 - Two versions of one screen (\`v2\`, \`final\`): ask which is current and mark the other \`superseded\`.
 - Mobile and desktop frames of one screen are one screen with breakpoint variants.
@@ -6154,7 +6159,7 @@ Record each in \`figma_tracks\` with its reason. Putting work in \`other\` while
 
 | Gate | When | Passes when | Blocks when |
 | --- | --- | --- | --- |
-| F1 ${FIGMA_GATES.F1} | planning step 2 for design-led work; for the rest, the first of planning or brief that can get the designs | every ticket in a gated track has its designs or a recorded waiver; for design-led work the user confirmed the frame list | a required-track ticket without designs, a whole-file link, Figma unreadable |
+| F1 ${FIGMA_GATES.F1} | ${f1When} | ${f1Pass} | a required-track ticket without designs, a whole-file link, Figma unreadable |
 | F2 ${FIGMA_GATES.F2} | planning step 3, or brief step 1 when planning had no designs | every question is answered and every in-scope screen has its four states | a question open, a state undecided |
 | F3 ${FIGMA_GATES.F3} | planning step 6, and the brief before it writes | ${code(COVERAGE_QUERY)} returns no row | any row |
 | F4 ${FIGMA_GATES.F4} | the brief, each ticket before Explore, the epic close | the re-read elements equal the stored ones | a pinned node changed or is gone |
@@ -6167,8 +6172,7 @@ Record every outcome in \`figma_gates\`: the gate, its scope (\`plan\`, an epic 
 
 1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its Figma frame or node URLs, several tickets per question.
 2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in \`figma_designs\` (D1, D2, …) and each element in \`figma_elements\` (E1, E2, …), with copy word for word in \`value\`.
-3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as \`candidate\` designs and ask the user which are in scope.
-4. For design-led work, show the frame list and ask the user to confirm the scope.
+3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as \`candidate\` designs and ask the user which are in scope.${confirmScope}
 
 ### F2 ${FIGMA_GATES.F2}
 

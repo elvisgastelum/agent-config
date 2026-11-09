@@ -46,6 +46,8 @@ test("install with no flags takes the default modes without asking", () => {
   expect(text).toContain("| frontend | `suggested` | no |");
   expect(text).toContain("| backend | `suggested` | no |");
   expect(text).toContain("| other | `off` | no |");
+  expect(text).toContain("Design-led planning input");
+  expect(text).toContain("4. For design-led work, show the frame list");
   expect(text).toContain("CREATE TABLE IF NOT EXISTS figma_requirements");
   expect(text).toContain("Design gap report:");
 });
@@ -186,7 +188,15 @@ test("a track that is off gets no lines of its own", () => {
   const planning = read(action("planning"));
   expect(planning).toContain("every backend story that has none yet");
   expect(planning).not.toContain("For design-led work");
-  expect(read(skill())).toContain("**Backend**: derive what the UI needs");
+  const offSkill = read(skill());
+  expect(offSkill).toContain("**Backend**: derive what the UI needs");
+  expect(offSkill).toContain(
+    "- **Minimum**: a frame, section or node. A whole-file link is refused",
+  );
+  expect(offSkill).not.toContain("Design-led planning input");
+  expect(offSkill).not.toContain("design-led inventory");
+  expect(offSkill).not.toContain("For design-led work");
+  expect(offSkill).not.toContain("planning step 2 for design-led work");
 });
 
 test("an action installed after the item gets its Figma lines, before the T3 Code lines", () => {
