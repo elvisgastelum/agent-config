@@ -1,0 +1,6 @@
+.plans/**/*.sqlite*
+/dist/
+/agi
+/agi.exe
+*.test
+.DS_Store
