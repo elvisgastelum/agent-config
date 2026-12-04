@@ -18,14 +18,29 @@ func (jsonHookHandler) plan(_ *Engine, op manifest.Op, current *string, _ *manif
 	if err != nil {
 		return Planned{}, err
 	}
-	has, err := hasHookStrict(root, op.Event, op.Matcher, op.Command)
+	has, err := hasHookStrict(root, op.Event, op.Matcher, op.Command, op.Args)
 	if err != nil {
 		return Planned{}, err
 	}
 	if has {
+		if op.Args != nil {
+			_, _, h, err := findHookEntry(root, op.Event, op.Matcher, op.Command, op.Args)
+			if err != nil {
+				return Planned{}, err
+			}
+			if h != nil && onFailureOf(h) != op.OnFailure {
+				return Planned{Op: op, Action: ActionUpdate, Reason: "onFailure differs from \"" + op.OnFailure + "\""}, nil
+			}
+		}
 		return Planned{Op: op, Action: ActionUnchanged}, nil
 	}
 	return Planned{Op: op, Action: ActionUpdate}, nil
+}
+
+// hookChanged reports whether the op's hook identity (command and args) differs from the
+// record's.
+func hookChanged(r *manifest.Record, op manifest.Op) bool {
+	return manifest.HookIdentity(*r.Command, r.Args) != manifest.HookIdentity(op.Command, op.Args)
 }
 
 // swapHook adds the new hook and then removes the old one from the result, so the caller
@@ -33,7 +48,7 @@ func (jsonHookHandler) plan(_ *Engine, op manifest.Op, current *string, _ *manif
 // 2026-12-03, ticket RIG-21): adding the new entry before removing the old in one write means
 // a failure cannot lose the hook.
 func swapHook(text string, op manifest.Op, old *manifest.Record) (string, manifest.HookCreated, error) {
-	added, created, err := addHook(text, op.Event, op.Matcher, op.Command)
+	added, created, err := addHook(text, op.Event, op.Matcher, op.Command, op.Args, op.OnFailure)
 	if err != nil {
 		return "", "", err
 	}
@@ -48,7 +63,7 @@ func swapHook(text string, op manifest.Op, old *manifest.Record) (string, manife
 	if old.Command != nil {
 		command = *old.Command
 	}
-	out, err := removeHook(added, event, command, oldCreated)
+	out, err := removeHook(added, event, command, old.Args, oldCreated)
 	if err != nil {
 		return "", "", err
 	}
@@ -76,10 +91,21 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		var next string
 		var created manifest.HookCreated
 		var err error
-		if w.existing != nil && w.existing.Command != nil && *w.existing.Command != op.Command && w.current != nil {
+		swapping := w.existing != nil && w.existing.Command != nil && hookChanged(w.existing, op)
+		fixed := false
+		if op.Args != nil && w.current != nil && !swapping {
+			// The entry is there with another onFailure: fix it in place, add nothing.
+			next, fixed, err = setHookOnFailure(text, op)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if fixed {
+			created = ""
+		} else if swapping && w.current != nil {
 			next, created, err = swapHook(text, op, w.existing)
 		} else {
-			next, created, err = addHook(text, op.Event, op.Matcher, op.Command)
+			next, created, err = addHook(text, op.Event, op.Matcher, op.Command, op.Args, op.OnFailure)
 		}
 		if err != nil {
 			return nil, err
@@ -87,19 +113,20 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		if err := e.writeAtomic(op.Path, next, false); err != nil {
 			return nil, err
 		}
-		if hookCreated == nil || (w.existing != nil && w.existing.Command != nil && *w.existing.Command != op.Command) {
+		if !fixed && (hookCreated == nil || swapping) {
 			hookCreated = &created
 		}
 	}
 	rec := w.base
 	rec.Event = strPtr(op.Event)
 	rec.Command = strPtr(op.Command)
+	rec.Args = op.Args
 	rec.CreatedFile = boolPtr(w.createdFile)
 	rec.HookCreated = hookCreated
-	if w.existing != nil && w.existing.Prev != nil && w.existing.Command != nil && *w.existing.Command != op.Command {
+	if w.existing != nil && w.existing.Prev != nil && w.existing.Command != nil && hookChanged(w.existing, op) {
 		rec.Prev = w.existing.Prev
 	}
-	rec.SetOrder(w.orderWith("event", "command", "createdFile", "hookCreated")...)
+	rec.SetOrder(w.orderWith("event", "command", "args", "createdFile", "hookCreated")...)
 	return rec, nil
 }
 
@@ -115,7 +142,7 @@ func (jsonHookHandler) undo(e *Engine, r *manifest.Record, current string, _ boo
 	if r.HookCreated != nil {
 		created = *r.HookCreated
 	}
-	next, err := removeHook(current, event, command, created)
+	next, err := removeHook(current, event, command, r.Args, created)
 	if err != nil {
 		return UndoResult{}, err
 	}
@@ -147,7 +174,7 @@ func (jsonHookHandler) state(_ *Engine, r *manifest.Record, current string) (Rec
 		if err != nil {
 			return "", err
 		}
-		i, err := hookIndexStrict(hooks, command)
+		i, err := hookIndexStrict(hooks, command, r.Args)
 		if err != nil {
 			return "", err
 		}
