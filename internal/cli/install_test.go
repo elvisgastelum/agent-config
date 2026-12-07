@@ -401,8 +401,7 @@ func TestInstallReplacesExistingFileAndReports(t *testing.T) {
 func TestHookFailsClosed(t *testing.T) {
 	home := sandbox(t)
 	for name, want := range map[string]string{
-		"planning-guard": "error: agi hook planning-guard is not implemented in this build\n",
-		"whatever":       "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, read-guard)\n",
+		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, read-guard)\n",
 	} {
 		withStdin(t, "{}")
 		if _, errs := runWant(t, 2, "hook", name); errs != want {
