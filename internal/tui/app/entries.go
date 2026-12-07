@@ -6,8 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
-	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -137,17 +137,16 @@ func DoctorFlow(env *Env) Flow {
 // ResetMessage is what Reset ladder choices reports, from TS src/tui.ts.
 const ResetMessage = "Ladder choices reset. Re-apply installed items to write them."
 
-// ResetFlow puts the ladder choices back to the defaults and keeps the catalog, like the TS
-// "reset" choice.
+// ResetFlow puts the ladder choices back to the defaults with app.ResetLadder and keeps the
+// catalog, like the TS "reset" choice.
 func ResetFlow(env *Env) Flow {
 	const title = "Reset ladder choices"
 	saved, err := env.App.LoadConfig()
 	if err != nil {
 		return errorFlow(title, err)
 	}
-	cfg := config.Default()
-	cfg.Catalog = saved.Catalog
-	if err := env.App.SaveConfig(cfg); err != nil {
+	app.ResetLadder(&saved)
+	if err := env.App.SaveConfig(saved); err != nil {
 		return errorFlow(title, err)
 	}
 	env.Report(ResetMessage)
