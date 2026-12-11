@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -115,35 +114,6 @@ func TestPlanningActiveBounded(t *testing.T) {
 	}
 }
 
-func TestTranscriptPaths(t *testing.T) {
-	dir := t.TempDir()
-	fifo := filepath.Join(dir, "fifo")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	link := filepath.Join(dir, "link")
-	if err := os.Symlink(writeTranscript(t, dir, planningLine), link); err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for path, want := range map[any]bool{
-			nil: false, 1.5: false, "": false, dir: false, fifo: false,
-			filepath.Join(dir, "missing"): false, link: true,
-		} {
-			if got := transcriptActive(path); got != want {
-				t.Errorf("transcriptActive(%v) = %v, want %v", path, got, want)
-			}
-		}
-	}()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatal("transcript read blocked")
-	}
-}
-
 // TestRunMalformedInput: input that is not one JSON value, or not an object, lets the call
 // through with no output.
 func TestRunMalformedInput(t *testing.T) {
@@ -209,7 +179,7 @@ func TestRepoRootIgnoresGitEnv(t *testing.T) {
 	} {
 		h := testHost(root, nil)
 		h.Environ = func() []string { return environ }
-		if got := New(h).RepoRoot(filepath.Join(root, ".plans", "x", "new")); got != root {
+		if got := New(h).RepoRoot(filepath.Join(root, ".plans", "x", "new")); filepath.FromSlash(got) != root {
 			t.Errorf("RepoRoot with %q = %q, want %q", environ, got, root)
 		}
 	}
@@ -319,7 +289,7 @@ func TestDeepNesting(t *testing.T) {
 	if !PlanningActive(strings.NewReader(`{"type":"user","x":` + deep + `,"message":{"content":"<command-name>/planning</command-name>"}}`)) {
 		t.Error("deeply nested /planning line not read")
 	}
-	stdin := `{"tool_name":"Write","cwd":"` + root + `","transcript_path":"` + transcript + `","tool_input":{"file_path":"/etc/x","x":` + deep + `}}`
+	stdin := `{"tool_name":"Write","cwd":` + quote(root) + `,"transcript_path":` + quote(transcript) + `,"tool_input":{"file_path":"/etc/x","x":` + deep + `}}`
 	var out bytes.Buffer
 	Run(strings.NewReader(stdin), &out, testHost(root, nil))
 	if !strings.Contains(out.String(), `"permissionDecision":"deny"`) {

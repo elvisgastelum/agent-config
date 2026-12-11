@@ -53,7 +53,10 @@ jobs above:
   requests and by hand only.
 - `windows-hooks.yml`, job `go-test`, on `windows-latest` with `bash` as the
   shell (RIG-62): `go vet` and `go test` over `internal/hookcmd`,
-  `internal/shellsplit` and `cmd/agi-hook-shim` (the hook launcher, RIG-105), and `TestInstallWindowsExe`, which runs `make install`
+  `internal/shellsplit`, `cmd/agi-hook-shim` (the hook launcher, RIG-105) and
+  `internal/hooks/planningguard` (RIG-63), `TestStoreCommands`, which runs the
+  skills' `sqlite3`, `python -m sqlite3` and `py -3 -m sqlite3` store commands
+  against the plan schema (RIG-63), and `TestInstallWindowsExe`, which runs `make install`
   with `OS=Windows_NT` and checks that `agi.exe` and the `.exe` aliases install.
   The full Windows runner is RIG-64.
 - `cutover.yml`, job `rehearsal`, the cutover merge rehearsal, on `ubuntu-latest`
