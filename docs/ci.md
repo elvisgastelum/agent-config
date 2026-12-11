@@ -24,12 +24,13 @@ Every job uses `runs-on: [self-hosted, Linux, X64, homelab-lxc]`.
 
 Pull requests also run the snapshot build (`snapshot.yml`) and the Linux install
 test (`install.yml`, job `snapshot-linux`) on the same runner. `snapshot.yml`,
-`install.yml`, `packages.yml`, `parity.yml`, `windows.yml` and `windows-hooks.yml`
-trigger on `pull_request` and `workflow_dispatch`, and nothing else. Jobs in those
-workflows run on the homelab runner or on the GitHub-hosted labels
-`ubuntu-latest` or `macos-latest`; the exceptions are the `windows.yml` job
-`go-test` and the `windows-hooks.yml` job `go-test`, which run on
-`windows-latest`, and no other job may (`TestWindowsHooksWorkflow`).
+`install.yml`, `packages.yml`, `parity.yml`, `windows.yml`, `windows-hooks.yml`
+and `windows-tui.yml` trigger on `pull_request` and `workflow_dispatch`, and
+nothing else. Jobs in those workflows run on the homelab runner or on the
+GitHub-hosted labels `ubuntu-latest` or `macos-latest`; the exceptions are the
+`windows.yml` job `go-test`, the `windows-hooks.yml` job `go-test` and the
+`windows-tui.yml` job `tui`, which run on `windows-latest`, and no other job may
+(`TestWindowsHooksWorkflow`).
 `release.yml` runs only when dispatched by
 hand, and only on the dedicated release runner, `runs-on: [homelab-release]`
 (`TestReleaseWorkflowSelfHosted`); no job in any other workflow may name that
@@ -56,6 +57,8 @@ jobs above:
   The full Windows runner is RIG-64.
 - `cutover.yml`, job `rehearsal`, the cutover merge rehearsal, on `ubuntu-latest`
   and `macos-latest`.
+- `windows-tui.yml`, job `tui`, on `windows-latest`, `go vet` and `go test` on
+  `internal/tui/app` (the TUI app, RIG-66).
 - `install.yml`, job `snapshot-macos`, installs the pull request snapshot served
   by the local release server through `install.sh --pre` and the stable channel,
   the same checks `snapshot-linux` runs on Linux.
@@ -79,9 +82,10 @@ pull request cancels the superseded run.
 The `published-pre` job of `install.yml` (the newest published pre-release, on
 `ubuntu-latest` and `macos-latest`) stays `workflow_dispatch` only:
 `gh workflow run install.yml -f source=published-pre`. The only Windows jobs in
-CI are `windows.yml` `go-test` (pull requests only, three packages) and
+CI are `windows.yml` `go-test` (pull requests only, three packages),
 `windows-hooks.yml` `go-test` (pull requests only, hook, splitter and make-install
-checks); the full Windows CI is RIG-64. Windows builds from a clone ([windows.md](windows.md)), and
+checks) and `windows-tui.yml` `tui` (pull requests only, `internal/tui/app`);
+the full Windows CI is RIG-64. Windows builds from a clone ([windows.md](windows.md)), and
 every OS can install from a git clone with `make install`, which needs Go and git
 ([Build](build.md#make)).
 
