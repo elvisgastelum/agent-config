@@ -1,0 +1,332 @@
+# On every pull request, and when started by hand (Actions tab, "Run workflow",
+# or `gh workflow run install.yml -f source=snapshot`), three jobs build a local
+# snapshot release and test the installers against it. snapshot-linux runs on
+# the self-hosted homelab runner (the unprivileged LXC container described in
+# docs/ci.md) and installs the real snapshot through both channels (--pre, and
+# stable from a stable-versioned rebuild of the same commit). snapshot-macos
+# runs on a GitHub-hosted macOS runner. snapshot-windows runs on a
+# GitHub-hosted Windows runner and tests install.ps1: lint, unit tests, and
+# installs of the snapshot through both channels under PowerShell 7 and
+# Windows PowerShell 5.1.
+#
+# Started by hand with -f source=published-pre, the workflow instead installs
+# the newest published pre-release on GitHub-hosted Linux and macOS runners.
+# That path runs only on workflow_dispatch, never on a pull request.
+#
+# tools/release/config_test.go (TestPRWorkflowRunners) pins these triggers and
+# runners. docs/install.md, "Tests", describes what this workflow checks.
+name: install
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "snapshot: build a local release and test install.sh against it; published-pre: install the newest published pre-release"
+        type: choice
+        options:
+          - snapshot
+          - published-pre
+        default: snapshot
+
+permissions:
+  contents: read
+
+# One run per ref; a new push to a pull request cancels its running install
+# tests, while manual runs always finish.
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  snapshot-linux:
+    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
+    runs-on: [self-hosted, Linux, X64, homelab-lxc]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Unsigned snapshot build: no tag, no publishing, no cosign.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign
+
+      # The one documented way a job starts the local release server: it serves
+      # dist/ as a GitHub release and exports its base URL to later steps.
+      - name: Start release server
+        run: |
+          go run ./tools/releaseserver/cmd/releaseserver -dir dist -url-file "$RUNNER_TEMP/url" > "$RUNNER_TEMP/releaseserver.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            [ -s "$RUNNER_TEMP/url" ] && break
+            sleep 1
+          done
+          if [ ! -s "$RUNNER_TEMP/url" ]; then
+            echo "release server did not write its URL within 60s" >&2
+            cat "$RUNNER_TEMP/releaseserver.log" >&2
+            exit 1
+          fi
+          echo "AGI_RELEASE_BASE_URL=$(cat "$RUNNER_TEMP/url")" >> "$GITHUB_ENV"
+
+      - name: Test install.sh
+        run: go test ./tests/install/
+
+      - name: Install from snapshot (--pre)
+        run: |
+          want="0.30.0-0.snapshot+$(git rev-parse --short HEAD)"
+          mkdir -p "$RUNNER_TEMP/home-pre"
+          HOME="$RUNNER_TEMP/home-pre" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh --pre
+          got="$("$RUNNER_TEMP/bin/agi" --version)"
+          echo "pre channel: agi --version: $got"
+          [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
+
+      # The stable channel skips pre-release versions, and the snapshot version
+      # (0.30.0-0.snapshot+<commit>) is one, so serving dist/ with -stable alone
+      # would find nothing to install. Rebuild the same commit with the stable
+      # version 0.30.0+snapshot.<commit> into $RUNNER_TEMP/dist-stable.
+      - name: Write stable snapshot config
+        run: |
+          sed 's|^  version_template: "0\.30\.0-0\.snapshot+{{ \.ShortCommit }}"$|  version_template: "0.30.0+snapshot.{{ .ShortCommit }}"|' .goreleaser.yaml > "$RUNNER_TEMP/goreleaser-stable.yaml"
+          printf '\ndist: %s\n' "$RUNNER_TEMP/dist-stable" >> "$RUNNER_TEMP/goreleaser-stable.yaml"
+          grep -q '^  version_template: "0.30.0+snapshot.{{ .ShortCommit }}"$' "$RUNNER_TEMP/goreleaser-stable.yaml" || {
+            echo "snapshot.version_template in .goreleaser.yaml changed; update this step" >&2
+            exit 1
+          }
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign --config ${{ runner.temp }}/goreleaser-stable.yaml
+
+      # A second release server serves the stable build as a stable release
+      # (-stable) under both repositories; install.sh without --pre resolves it
+      # through the stable repository's release listing.
+      - name: Start stable release server
+        run: |
+          go run ./tools/releaseserver/cmd/releaseserver -dir "$RUNNER_TEMP/dist-stable" -stable -url-file "$RUNNER_TEMP/url-stable" > "$RUNNER_TEMP/releaseserver-stable.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            [ -s "$RUNNER_TEMP/url-stable" ] && break
+            sleep 1
+          done
+          if [ ! -s "$RUNNER_TEMP/url-stable" ]; then
+            echo "stable release server did not write its URL within 60s" >&2
+            cat "$RUNNER_TEMP/releaseserver-stable.log" >&2
+            exit 1
+          fi
+
+      - name: Install from snapshot (stable)
+        run: |
+          want="0.30.0+snapshot.$(git rev-parse --short HEAD)"
+          mkdir -p "$RUNNER_TEMP/home-stable"
+          HOME="$RUNNER_TEMP/home-stable" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url-stable")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin-stable" sh install.sh
+          got="$("$RUNNER_TEMP/bin-stable/agi" --version)"
+          echo "stable channel: agi --version: $got"
+          [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
+
+  snapshot-macos:
+    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Unsigned snapshot build: no tag, no publishing, no cosign.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign
+
+      # The one documented way a job starts the local release server: it serves
+      # dist/ as a GitHub release and exports its base URL to later steps.
+      - name: Start release server
+        run: |
+          go run ./tools/releaseserver/cmd/releaseserver -dir dist -url-file "$RUNNER_TEMP/url" > "$RUNNER_TEMP/releaseserver.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            [ -s "$RUNNER_TEMP/url" ] && break
+            sleep 1
+          done
+          if [ ! -s "$RUNNER_TEMP/url" ]; then
+            echo "release server did not write its URL within 60s" >&2
+            cat "$RUNNER_TEMP/releaseserver.log" >&2
+            exit 1
+          fi
+          echo "AGI_RELEASE_BASE_URL=$(cat "$RUNNER_TEMP/url")" >> "$GITHUB_ENV"
+
+      - name: Test install.sh
+        run: go test ./tests/install/
+
+      - name: Install from snapshot (--pre)
+        run: |
+          want="0.30.0-0.snapshot+$(git rev-parse --short HEAD)"
+          mkdir -p "$RUNNER_TEMP/home-pre"
+          HOME="$RUNNER_TEMP/home-pre" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh --pre
+          got="$("$RUNNER_TEMP/bin/agi" --version)"
+          echo "pre channel: agi --version: $got"
+          [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
+
+      # The stable channel skips pre-release versions, and the snapshot version
+      # (0.30.0-0.snapshot+<commit>) is one, so serving dist/ with -stable alone
+      # would find nothing to install. Rebuild the same commit with the stable
+      # version 0.30.0+snapshot.<commit> into $RUNNER_TEMP/dist-stable.
+      - name: Write stable snapshot config
+        run: |
+          sed 's|^  version_template: "0\.30\.0-0\.snapshot+{{ \.ShortCommit }}"$|  version_template: "0.30.0+snapshot.{{ .ShortCommit }}"|' .goreleaser.yaml > "$RUNNER_TEMP/goreleaser-stable.yaml"
+          printf '\ndist: %s\n' "$RUNNER_TEMP/dist-stable" >> "$RUNNER_TEMP/goreleaser-stable.yaml"
+          grep -q '^  version_template: "0.30.0+snapshot.{{ .ShortCommit }}"$' "$RUNNER_TEMP/goreleaser-stable.yaml" || {
+            echo "snapshot.version_template in .goreleaser.yaml changed; update this step" >&2
+            exit 1
+          }
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign --config ${{ runner.temp }}/goreleaser-stable.yaml
+
+      # A second release server serves the stable build as a stable release
+      # (-stable) under both repositories; install.sh without --pre resolves it
+      # through the stable repository's release listing.
+      - name: Start stable release server
+        run: |
+          go run ./tools/releaseserver/cmd/releaseserver -dir "$RUNNER_TEMP/dist-stable" -stable -url-file "$RUNNER_TEMP/url-stable" > "$RUNNER_TEMP/releaseserver-stable.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            [ -s "$RUNNER_TEMP/url-stable" ] && break
+            sleep 1
+          done
+          if [ ! -s "$RUNNER_TEMP/url-stable" ]; then
+            echo "stable release server did not write its URL within 60s" >&2
+            cat "$RUNNER_TEMP/releaseserver-stable.log" >&2
+            exit 1
+          fi
+
+      - name: Install from snapshot (stable)
+        run: |
+          want="0.30.0+snapshot.$(git rev-parse --short HEAD)"
+          mkdir -p "$RUNNER_TEMP/home-stable"
+          HOME="$RUNNER_TEMP/home-stable" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url-stable")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin-stable" sh install.sh
+          got="$("$RUNNER_TEMP/bin-stable/agi" --version)"
+          echo "stable channel: agi --version: $got"
+          [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
+
+  snapshot-windows:
+    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Unsigned snapshot build: no tag, no publishing, no cosign.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign
+
+      # The stable channel skips pre-release versions, and the snapshot version
+      # (0.30.0-0.snapshot+<commit>) is one, so serving dist/ with -stable alone
+      # would find nothing to install. Rebuild the same commit with the stable
+      # version 0.30.0+snapshot.<commit> into $RUNNER_TEMP/dist-stable.
+      - name: Write stable snapshot config
+        run: |
+          $config = [IO.File]::ReadAllText("$PWD/.goreleaser.yaml") -replace "`r`n", "`n"
+          $want = '  version_template: "0.30.0+snapshot.{{ .ShortCommit }}"'
+          $config = $config -replace '(?m)^  version_template: "0\.30\.0-0\.snapshot\+\{\{ \.ShortCommit \}\}"$', $want
+          $dist = "$env:RUNNER_TEMP/dist-stable" -replace '\\', '/'
+          $config = $config + "`ndist: `"$dist`"`n"
+          if (-not $config.Contains("`n$want`n")) {
+            [Console]::Error.WriteLine("snapshot.version_template in .goreleaser.yaml changed; update this step")
+            exit 1
+          }
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/goreleaser-stable.yaml", $config)
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign --config ${{ runner.temp }}/goreleaser-stable.yaml
+
+      # The e2e script starts the release servers itself (pre from dist/, stable
+      # from the stable rebuild); this step only builds the server binary.
+      - name: Build release server
+        run: go build -o "$env:RUNNER_TEMP\releaseserver.exe" ./tools/releaseserver/cmd/releaseserver
+
+      - name: Lint install.ps1
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          $results = @('install.ps1', 'tests/install-windows' | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings tests/install-windows/PSScriptAnalyzerSettings.psd1 })
+          $results | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          $bad = @($results | Where-Object { $_.Severity -in 'Error', 'Warning' })
+          if ($bad.Count -gt 0) {
+            [Console]::Error.WriteLine("PSScriptAnalyzer found $($bad.Count) error or warning result(s)")
+            exit 1
+          }
+
+      - name: Unit tests (pwsh)
+        run: pwsh -NoProfile -File tests/install-windows/unit.ps1
+
+      - name: Unit tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests/install-windows/unit.ps1
+
+      - name: Install tests (pwsh)
+        run: |
+          $short = git rev-parse --short HEAD
+          pwsh -NoProfile -File tests/install-windows/e2e.ps1 `
+            -Dist "$PWD\dist" -StableDist "$env:RUNNER_TEMP\dist-stable" `
+            -ReleaseServer "$env:RUNNER_TEMP\releaseserver.exe" `
+            -WantPre "0.30.0-0.snapshot+$short" -WantStable "0.30.0+snapshot.$short"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $short = git rev-parse --short HEAD
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/install-windows/e2e.ps1 `
+            -Dist "$PWD\dist" -StableDist "$env:RUNNER_TEMP\dist-stable" `
+            -ReleaseServer "$env:RUNNER_TEMP\releaseserver.exe" `
+            -WantPre "0.30.0-0.snapshot+$short" -WantStable "0.30.0+snapshot.$short"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  published-pre:
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published-pre'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install published pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENT_CONFIG_BIN_DIR: ${{ runner.temp }}/bin
+        run: sh install.sh --pre --require-signature
+
+      - name: Check installed agi
+        run: |
+          "$RUNNER_TEMP/bin/agi" --version

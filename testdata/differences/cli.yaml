@@ -1,0 +1,39 @@
+# Differences from 0.26 that no recorded cli golden shows (RIG-83). A path entry must match a
+# recorded difference or it fails as stale, so these are listed here as comments only:
+# - Colour: TS paints install/uninstall output with picocolors when stdout is a terminal (and
+#   honours NO_COLOR/FORCE_COLOR); Go output is always plain. The goldens are colourless, and
+#   reading those variables would need internal/paths to expose them. Decision: kept plain.
+# - `agi hook <name>` and `agi statusline` are Go-only commands (TS 0.26 shipped .mjs scripts and
+#   answered `unknown command "hook"`). They parse their own arguments: the global flag table,
+#   the --version answer and the misplaced-flag refusals do not apply to them.
+# - delegate runs its agents like 0.26 (RIG-49); the pre-rename MODEL_LADDER_RUNTIME is not a
+#   fallback for AGENT_CONFIG_RUNTIME, because any MODEL_LADDER_* variable makes the preflight
+#   refuse an older layout.
+# - `self-update` (RIG-51) replaces a verified release binary instead of pulling a git checkout:
+#   the summary lines, --dry-run, --yes, the no-TTY refusal (exit 2) and --json's check/updated
+#   keys follow 0.26, but the check fields differ (no commits). A Homebrew, AUR, Scoop or go
+#   install prints its upgrade command and exits 0. --pre and --stable are Go-only flags;
+#   every other command refuses them ("--pre only applies to self-update") where 0.26 said
+#   "Unknown option".
+# - `fix-claude-code` diagnose, fix and remote <host> run like 0.26 (RIG-50, docs/fix-claude-code.md)
+#   with three decided differences: on a system other than macOS diagnose and fix print one
+#   FAIL line and exit 2 before running anything (0.26 ran codesign and refused the binary);
+#   the remote launcher falls back to agent-config or agi on PATH plus /opt/homebrew/bin and
+#   /usr/local/bin when ~/.local/bin/agent-config is missing; the remote version probe accepts
+#   a semver pre-release such as 0.30.0-dev and orders it before its release. With no
+#   arguments in a terminal it still fails with "not implemented yet": the picker is RIG-48.
+# - Node parseArgs messages are reproduced as Node 24 words them; a different Node version
+#   could word them differently in TS.
+# Root output that carries the binary's version (RIG-35). The goldens recorded the TS package
+# version literally in the help banner and in plain --version; <VERSION> normalisation only covers
+# JSON "version" fields and "at <version>" text.
+differences:
+  - path: "help/0[1-46-9]-*/stdout"
+    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner and in --version, where TS printed 0.26.0."
+    decision: parity
+  - path: "help/1[0-8]-*/stdout"
+    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner, where TS printed 0.26.0."
+    decision: parity
+  - path: "bad-flags/06-no-args-no-tty/stderr"
+    reason: "The help banner printed before the no-TTY error carries Go's build version (0.30.0-replay in the replay) where TS printed 0.26.0."
+    decision: parity

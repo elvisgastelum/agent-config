@@ -1,0 +1,78 @@
+# Runs on every pull request (and by hand: Actions tab, "Run workflow", or
+# `gh workflow run snapshot.yml`) on the self-hosted homelab runner, the
+# unprivileged LXC container described in docs/ci.md. It never runs on a
+# GitHub-hosted runner.
+#
+# docs/release.md, "Local release server", describes the release server this
+# workflow starts and how later install, package and hand-off jobs reuse it.
+name: snapshot
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per ref; a new push to a pull request cancels its running snapshot,
+# while manual runs always finish.
+concurrency:
+  group: snapshot-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  snapshot:
+    runs-on: [self-hosted, Linux, X64, homelab-lxc]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Unsigned snapshot build: no tag, no publishing, no cosign.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign
+
+      # The one documented way a job starts the local release server: it serves
+      # dist/ as a GitHub release and exports its base URL to later steps.
+      - name: Start release server
+        run: |
+          go run ./tools/releaseserver/cmd/releaseserver -dir dist -url-file "$RUNNER_TEMP/release-url" > "$RUNNER_TEMP/releaseserver.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            [ -s "$RUNNER_TEMP/release-url" ] && break
+            sleep 1
+          done
+          if [ ! -s "$RUNNER_TEMP/release-url" ]; then
+            echo "release server did not write its URL within 60s" >&2
+            cat "$RUNNER_TEMP/releaseserver.log" >&2
+            exit 1
+          fi
+          echo "AGI_RELEASE_BASE_URL=$(cat "$RUNNER_TEMP/release-url")" >> "$GITHUB_ENV"
+
+      - name: Smoke test
+        run: |
+          archive=$(ls dist/agent-config_*_linux_amd64.tar.gz)
+          name=$(basename "$archive")
+          version=${name#agent-config_}
+          version=${version%_linux_amd64.tar.gz}
+          tag="v$version"
+          work=$(mktemp -d)
+          # agent-config holds every Go release after the cutover;
+          # agent-config-binary is the archived pre-cutover pre-release source.
+          for repo in agent-config agent-config-binary; do
+            base="$AGI_RELEASE_BASE_URL/elvisgastelum/$repo/releases/download/$tag"
+            mkdir -p "$work/$repo"
+            curl -fsS -o "$work/$repo/checksums.txt" "$base/checksums.txt"
+            curl -fsS -o "$work/$repo/$name" "$base/$name"
+            (cd "$work/$repo" && sha256sum --check --ignore-missing checksums.txt)
+          done
+          for repo in agent-config agent-config-binary; do
+            curl -fsS "$AGI_RELEASE_BASE_URL/repos/elvisgastelum/$repo/releases" | grep -q "$tag"
+          done

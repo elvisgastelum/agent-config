@@ -1,0 +1,163 @@
+# This workflow only runs when started by hand (Actions tab, "Run workflow", or
+# `gh workflow run release.yml -f tag=v0.30.0-alpha.1`). It has no push,
+# pull_request, schedule, tag or release triggers. It runs only on the
+# dedicated self-hosted release runner (label homelab-release, docs/ci.md),
+# which no pull request workflow targets, and shares no state with PR jobs.
+#
+# To switch to tag-triggered releases, replace the `on:` block below with:
+#
+#   on:
+#     push:
+#       tags:
+#         - "v*"
+#
+# and drop the `inputs.tag` references and the "Require main" step (the
+# pushed tag is then the checked-out ref). That also changes the signing
+# identity from ...release.yml@refs/heads/main to ...release.yml@refs/tags/v*;
+# update docs/verify.md and every verifier (internal/verify, install.sh) in
+# the same change. docs/release.md describes the release flow and
+# docs/verify.md how users verify it.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, such as v0.30.0-alpha.1
+        required: true
+        type: string
+
+# contents: write creates the release and uploads assets; id-token: write
+# lets cosign and actions/attest get a GitHub OIDC token for keyless Sigstore
+# signing; attestations: write stores the build provenance attestation.
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  goreleaser:
+    # The dedicated release runner (docs/ci.md): registered with only the
+    # homelab-release label (--no-default-labels), so this must be exactly
+    # that one label. Keyless cosign and actions/attest use this job's GitHub
+    # OIDC token (id-token: write), which self-hosted runners get too, so the
+    # signing identity is unchanged.
+    runs-on: [homelab-release]
+    timeout-minutes: 60
+    steps:
+      # The Sigstore certificate identity is this workflow file at the ref it
+      # ran from, so releases only run from main: every signature then
+      # carries the one identity docs/verify.md documents.
+      - name: Require main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "run this workflow from main (Use workflow from: main), got: $REF" >&2
+            exit 1
+          fi
+
+      # GitHub stores artifact attestations only for public repositories (or
+      # private ones on Enterprise Cloud). Fail here, before GoReleaser
+      # publishes anything, rather than at actions/attest after the release
+      # is already out without its attestation.
+      - name: Require a public repository
+        env:
+          VISIBILITY: ${{ github.event.repository.visibility }}
+        run: |
+          if [ "$VISIBILITY" != "public" ]; then
+            echo "artifact attestations need a public repository, got: $VISIBILITY" >&2
+            exit 1
+          fi
+
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "tag must be v<semver>, got: $TAG" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+
+      # .goreleaser.yaml comes from the tag, so a tag cut before signing was
+      # added would publish an unsigned release. Refuse it.
+      - name: Require signing in the tagged config
+        run: |
+          if ! grep -q '^signs:' .goreleaser.yaml; then
+            echo "the tagged .goreleaser.yaml has no signs: block; tag a newer commit" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # As ci.yml runs it: the hook timing test runs alone, because beside
+      # the other test packages the runner's cores are contended.
+      - name: Test
+        run: |
+          go vet ./...
+          go test -skip '^TestHookMedianRunTime$' ./...
+          go test -count=1 -run '^TestHookMedianRunTime$' ./internal/cli
+
+      # The runner has no gh (used below to upload the attestation bundle);
+      # install a pinned release, checked against its published SHA-256, into
+      # this job's temporary directory before anything is published.
+      - name: Install gh
+        env:
+          GH_VERSION: 2.106.0
+          GH_SHA256: a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033
+        run: |
+          archive="gh_${GH_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$archive"
+          echo "$GH_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gh_${GH_VERSION}_linux_amd64/bin" >> "$GITHUB_PATH"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+          # A fresh, verified cosign every run, not one left in $HOME on the
+          # persistent self-hosted release runner.
+          install-dir: ${{ runner.temp }}/cosign
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.tag }}
+          # Used only by the Homebrew cask, which skips pre-releases (skip_upload: auto).
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          # The AUR SSH private key, read only when GoReleaser pushes agent-config-bin
+          # for a stable release (skip_upload: auto skips it for pre-releases).
+          AUR_KEY: ${{ secrets.AUR_KEY }}
+          # Contents read/write on elvisgastelum/scoop-bucket, read only when GoReleaser
+          # pushes agent-config.json for a stable release (skip_upload: auto skips it
+          # for pre-releases).
+          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+
+      # One SLSA build provenance attestation whose subjects are every archive
+      # listed in checksums.txt, stored in GitHub's attestation store.
+      - id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+
+      # The same attestation bundle as a release asset, so it can be verified
+      # without the attestation API (gh attestation verify --bundle attestation.sigstore.json).
+      - name: Upload the attestation bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" dist/attestation.sigstore.json
+          gh release upload "$TAG" dist/attestation.sigstore.json --clobber

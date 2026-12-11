@@ -1,0 +1,218 @@
+# GoReleaser configuration for agi. docs/release.md documents the release
+# contract (archive names, checksums file, where tags land, secrets); keep the
+# two in sync, and tools/release/config_test.go checks the parts others rely on.
+#
+# The release repository is the repository the workflow runs in (GoReleaser
+# reads it from the git remote), so the same file publishes pre-releases on
+# elvisgastelum/agent-config-binary and, after the cutover merge, stable
+# releases on elvisgastelum/agent-config.
+version: 2
+
+project_name: agent-config
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: agi
+    main: ./cmd/agi
+    binary: agi
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      # .Version is the tag without its leading "v" (bare semver), which is
+      # what internal/version expects.
+      - -s -w -X github.com/elvisgastelum/agent-config/internal/version.Version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+  # The Windows hook launcher (docs/windows.md, "Hook shell, entry form and the
+  # fixed shim"). Windows install channels copy agi-hook-shim.exe to
+  # <data dir>/bin/agi.exe and write agi.target beside it (internal/hookcmd).
+  - id: agi-hook-shim
+    main: ./cmd/agi-hook-shim
+    binary: agi-hook-shim
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: agi
+    ids:
+      - agi
+      # Built for windows only, so only the zips ship it.
+      - agi-hook-shim
+    # The zips hold agi.exe and agi-hook-shim.exe, the tarballs agi alone.
+    allow_different_binary_count: true
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    wrap_in_directory: false
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# Keyless cosign (Sigstore) signature of checksums.txt, written as the bundle
+# checksums.txt.sigstore.json and uploaded with the release. No key or secret:
+# cosign takes the workflow's GitHub OIDC token (id-token: write), so this
+# only signs inside release.yml. docs/verify.md gives the verify commands and
+# the accepted certificate identities; tools/release/config_test.go pins the
+# bundle name and the absence of a key.
+signs:
+  - id: checksums
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+
+snapshot:
+  # A fixed Go-era floor: above 0.30.0-0 (so records a snapshot writes never
+  # look TypeScript-era) and below every real release (so self-update always
+  # offers a release over a snapshot). The commit goes in build metadata
+  # (after "+"), which stays valid semver even when it is all digits.
+  version_template: "0.30.0-0.snapshot+{{ .ShortCommit }}"
+
+changelog:
+  sort: asc
+  use: git
+
+release:
+  # A tag with a semver pre-release part (v0.30.0-alpha.1) publishes a GitHub
+  # pre-release; a plain tag (v0.30.0) publishes a stable release.
+  prerelease: auto
+  draft: false
+  mode: replace
+
+# Package publishers: the Homebrew cask, the AUR package and the Scoop manifest.
+# Every publisher must set `skip_upload: auto` so pre-releases never reach
+# Homebrew, the AUR or the Scoop bucket; tools/release/config_test.go enforces it.
+homebrew_casks:
+  - name: agent-config
+    ids: [agi]
+    binaries: [agi]
+    homepage: https://github.com/elvisgastelum/agent-config
+    description: Install and manage agent configuration for Claude Code, Codex and other runtimes
+    repository:
+      owner: elvisgastelum
+      name: homebrew-tap
+      # GoReleaser accepts only a bare {{ .Env.NAME }} here, and reads it only
+      # when it publishes a stable release (snapshots and pre-releases never do).
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    skip_upload: auto
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/agi"]
+          end
+    # The caveats name the absolute agi path (docs/upgrading.md): TypeScript
+    # wrappers earlier on PATH can shadow a bare `agi`.
+    caveats: |
+      If this machine has a TypeScript agent-config install, finish the upgrade once with:
+        #{HOMEBREW_PREFIX}/bin/agi finish-upgrade
+
+# The AUR package agent-config-bin installs the release archive for stable
+# releases only. GoReleaser renders PKGBUILD and .SRCINFO into dist/aur/ on
+# every run, including snapshots, and pushes them to the AUR only for a stable
+# tag. private_key is read only when it pushes (a bare {{ .Env.NAME }}, as for
+# the Homebrew token above): the repository secret AUR_KEY holds the SSH key.
+aurs:
+  - name: agent-config-bin
+    ids: [agi]
+    homepage: https://github.com/elvisgastelum/agent-config
+    description: Install and manage agent configuration for Claude Code, Codex and other runtimes
+    license: MIT
+    provides: [agent-config]
+    conflicts: [agent-config]
+    private_key: "{{ .Env.AUR_KEY }}"
+    git_url: ssh://aur@aur.archlinux.org/agent-config-bin.git
+    skip_upload: auto
+    # install is a file path: GoReleaser pushes the file to the AUR repo as
+    # agent-config.install and the PKGBUILD names it (install=agent-config.install).
+    # Its post_install prints the finish-upgrade line (docs/upgrading.md).
+    install: ./packaging/aur/agent-config.install
+    # The archive holds agi, LICENSE and README.md at its root. agent-config and
+    # model-ladder are symlinks to agi, as in the Makefile and install.sh.
+    package: |-
+      install -Dm755 "./agi" "${pkgdir}/usr/bin/agi"
+      ln -s agi "${pkgdir}/usr/bin/agent-config"
+      ln -s agi "${pkgdir}/usr/bin/model-ladder"
+      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+
+# The Scoop manifest agent-config.json goes to the bucket elvisgastelum/scoop-bucket
+# for stable releases only. GoReleaser renders it into dist/scoop/ on every run,
+# including snapshots, from the windows zips (amd64 and arm64), with each zip's
+# url and sha256 hash, and lists every binary in the zip as a bin shim (agi.exe
+# and agi-hook-shim.exe). The token is read only when it pushes (a bare
+# {{ .Env.NAME }}, as for the Homebrew token above): the repository secret
+# SCOOP_BUCKET_TOKEN holds it.
+#
+# post_install installs the hook launcher (docs/windows.md, "Scoop"): it copies
+# agi-hook-shim.exe to <data dir>/bin/agi.exe and writes agi.target beside it.
+# Scoop runs post_install after it links apps\agent-config\current to the new
+# version directory, and there $dir is that current junction, so agi.target names
+# ...\scoop\apps\agent-config\current\agi.exe: the path stays valid when
+# `scoop update` swaps the version directory, and post_install rewrites it on
+# every install and update anyway. The data dir follows internal/paths:
+# $XDG_DATA_HOME\agent-config, default %USERPROFILE%\.local\share\agent-config.
+# A launcher a running hook holds open cannot be overwritten, so the old one is
+# renamed aside first. agi.target is plain UTF-8 without a BOM, ending in "\n"
+# (hookcmd.ShimTargetContent).
+scoops:
+  - name: agent-config
+    ids: [agi]
+    homepage: https://github.com/elvisgastelum/agent-config
+    description: Install and manage agent configuration for Claude Code, Codex and other runtimes
+    license: MIT
+    repository:
+      owner: elvisgastelum
+      name: scoop-bucket
+      token: "{{ .Env.SCOOP_BUCKET_TOKEN }}"
+    skip_upload: auto
+    post_install:
+      - "$agiDataRoot = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $env:USERPROFILE '.local\\share' }"
+      - "$agiBin = Join-Path $agiDataRoot 'agent-config\\bin'"
+      - "New-Item -ItemType Directory -Force -Path $agiBin | Out-Null"
+      - "$agiLauncher = Join-Path $agiBin 'agi.exe'"
+      - "$agiShim = Join-Path $dir 'agi-hook-shim.exe'"
+      - "if (-not (Test-Path -LiteralPath $agiLauncher) -or (Get-FileHash -LiteralPath $agiLauncher).Hash -ne (Get-FileHash -LiteralPath $agiShim).Hash) {"
+      - "  Remove-Item -LiteralPath \"$agiLauncher.old\" -Force -ErrorAction SilentlyContinue"
+      - "  if (Test-Path -LiteralPath $agiLauncher) { Move-Item -LiteralPath $agiLauncher -Destination \"$agiLauncher.old\" -Force }"
+      - "  Copy-Item -LiteralPath $agiShim -Destination $agiLauncher -Force"
+      - "  Remove-Item -LiteralPath \"$agiLauncher.old\" -Force -ErrorAction SilentlyContinue"
+      - "}"
+      - "[System.IO.File]::WriteAllText((Join-Path $agiBin 'agi.target'), (Join-Path $dir 'agi.exe') + \"`n\")"
+      # Scoop manifests from GoReleaser have no notes field, so post_install prints
+      # the finish-upgrade line (docs/upgrading.md) with the absolute agi.exe path.
+      - "Write-Host 'If this machine has a TypeScript agent-config install, finish the upgrade once with:'"
+      - "Write-Host ('  ' + (Join-Path $dir 'agi.exe') + ' finish-upgrade')"

@@ -1,0 +1,164 @@
+# This workflow runs three package install tests on every pull request, and when
+# started by hand (workflow_dispatch: Actions tab, "Run workflow", or `gh
+# workflow run packages.yml`). It has no push, schedule or tag triggers.
+#
+# homebrew: on a GitHub-hosted macOS runner, builds an unsigned snapshot,
+# serves it from the local release server, points the rendered Homebrew cask at
+# that server and runs `brew install --cask` from a throwaway tap
+# (tests/packages/homebrew).
+#
+# aur: on a GitHub-hosted Linux runner, builds the same snapshot and builds and
+# installs the rendered AUR package inside an archlinux container
+# (tests/packages/aur).
+#
+# The homebrew, aur and scoop jobs then run a hand-off test: with a real
+# TypeScript agent-config install at TS_REF in a sandbox HOME (built under Git
+# Bash on Windows), they run the installed package's absolute `agi
+# finish-upgrade --yes` and check that the TypeScript checkout and wrappers are
+# replaced by the Go install, that a forced failure leaves the TypeScript CLI
+# working, and that a second run changes nothing.
+# The -handoff flag opts in to those runs.
+#
+# scoop: on a GitHub-hosted Windows runner, builds the same snapshot, installs
+# Scoop, points the rendered Scoop manifest at the local release server and runs
+# `scoop install` from the manifest file (tests/packages/scoop).
+name: packages
+
+# The TypeScript agent-config tag whose install.sh makes the install that the
+# package's finish-upgrade takes over.
+env:
+  TS_REF: v0.26.0
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per ref; a new push to a pull request cancels its running package
+# tests, while manual runs always finish.
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  homebrew:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # The TypeScript CLI (prebuilt dist/cli.mjs) needs node 22.13 or later.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Unsigned snapshot build: no tag, no publishing, no cosign.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign
+
+      # The test starts the release server itself (tools/releaseserver) on
+      # dist/, so no server step is needed here.
+      - name: Test Homebrew cask
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_ANALYTICS: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: go test ./tests/packages/homebrew/ -v -count=1
+
+      # Installs the cask over a TypeScript install and runs the cask's
+      # finish-upgrade (tests/packages/homebrew); -handoff opts in.
+      - name: Test the TypeScript hand-off
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_ANALYTICS: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: go test ./tests/packages/homebrew/ -run Handoff -v -count=1 -handoff -ts-ref "${{ env.TS_REF }}"
+
+  aur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Unsigned snapshot build: no tag, no publishing, no cosign.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign
+
+      # The test starts the release server itself (tools/releaseserver) on
+      # dist/, points the rendered dist/aur PKGBUILD at it, and builds and
+      # installs it with makepkg and pacman in an archlinux:base-devel container
+      # (docker, --network host), then runs agi --version. The -aur-container
+      # flag opts in to the container run.
+      - name: Test AUR package
+        run: go test ./tests/packages/aur/ -v -count=1 -aur-container
+
+      # Installs the package in the container over a TypeScript install and runs
+      # its finish-upgrade (tests/packages/aur/handoff.sh); -handoff opts in.
+      - name: Test the TypeScript hand-off
+        run: go test ./tests/packages/aur/ -run Handoff -v -count=1 -handoff -ts-ref "${{ env.TS_REF }}"
+
+  scoop:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # The TypeScript CLI (prebuilt dist/cli.mjs) needs node 22.13 or later.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Unsigned snapshot build: no tag, no publishing, no cosign.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.5
+          args: release --snapshot --clean --skip=sign
+
+      # The official installer; the runner is an administrator, so it needs
+      # -RunAsAdmin. The shims directory goes on PATH for the later steps.
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          Invoke-RestMethod -Uri https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\install-scoop.ps1"
+          & "$env:RUNNER_TEMP\install-scoop.ps1" -RunAsAdmin
+          Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\scoop\shims"
+
+      # The test starts the release server itself (tools/releaseserver) on
+      # dist/, points the rendered dist/scoop/agent-config.json at it, runs
+      # scoop install from the manifest file, then runs agi --version and checks
+      # the hook launcher and agi.target. The -scoop-install flag opts in to the
+      # install.
+      - name: Test Scoop manifest
+        run: go test ./tests/packages/scoop/ -v -count=1 -scoop-install
+
+      # Installs the app over a TypeScript install (built under Git Bash) and
+      # runs its finish-upgrade (tests/packages/scoop); -handoff opts in.
+      - name: Test the TypeScript hand-off
+        run: go test ./tests/packages/scoop/ -run Handoff -v -count=1 -handoff -ts-ref "${{ env.TS_REF }}"
