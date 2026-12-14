@@ -536,21 +536,18 @@ the TypeScript CLI working. Locally, after
 `go test ./tests/install/handoff/ -v -count=1 -handoff` (Node 22.13+, `git`
 and network access, or `-ts-repo <local clone>`).
 
-`.github/workflows/cutover.yml` runs on every pull request on GitHub-hosted
-`ubuntu-latest` and `macos-latest` and rehearses the cutover merge with
-`scripts/cutover/merge-rehearsal.sh`. The script clones TypeScript
-agent-config read-only, merges its `main` with this repository
-(`git merge --allow-unrelated-histories`), removes every Node file and pushes
+`.github/workflows/cutover.yml` and `scripts/cutover/merge-rehearsal.sh` existed
+only for the cutover (RIG-76) and were removed after it, so no workflow
+rehearses the merge any more. The rehearsal ran on every pull request on
+GitHub-hosted `ubuntu-latest` and `macos-latest`. The script cloned TypeScript
+agent-config read-only, merged its `main` with this repository
+(`git merge --allow-unrelated-histories`), removed every Node file and pushed
 the result without `--tags` to a local bare remote only, never to GitHub. It
-checks that the remote lists only `v0.26.x` tags until `v0.30.0` is tagged on
-the merged `main`, and, with `STRICT=1` (the only mode since RIG-76 deleted
-the `tools/golden/hookrec` recorders), that neither the Go tree nor the
-`v0.30.0` tree holds any Node file. It also drops
-the TypeScript-only `assets/statusline.sh`. A TypeScript 0.26 install that follows
-`main` then runs `agent-config self-update --yes` and must report "the previous
-version is still installed and working" and keep running. Finally the
-`v0.26.0` `install.sh`, taken from the merged copy, installs TypeScript 0.26.0
-with `AGENT_CONFIG_REF=v0.26.0`, and the Go `install.sh` one-liner takes it
-over. Locally, start the release server on a snapshot (as above) and run the
-script with `AGI_RELEASE_BASE_URL` set; without it the takeover step is
-skipped. `TS_REPO`, `GO_REF` and `KEEP_WORK=1` adjust the run.
+checked that the remote listed only `v0.26.x` tags until `v0.30.0` was tagged
+on the merged `main`, that neither the Go tree nor the `v0.30.0` tree held any
+Node file, and that a TypeScript 0.26 install that followed `main` ran
+`agent-config self-update --yes`, reported "the previous version is still
+installed and working" and kept running. Finally the `v0.26.0` `install.sh`
+installed TypeScript 0.26.0 with `AGENT_CONFIG_REF=v0.26.0`, and the Go
+`install.sh` one-liner took it over. The script remains in git history at tag
+`v0.30.0`.

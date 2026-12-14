@@ -46,8 +46,6 @@ jobs above:
   TUI flows and the hook, delegate, macfix, selfupdate and start-up re-apply
   tests) for the Linux + macOS parity milestone. It skips the hook timing test,
   which `ci.yml` measures on the homelab runner.
-- `cutover.yml`, job `rehearsal`, the cutover merge rehearsal, on `ubuntu-latest`
-  and `macos-latest`.
 - `ci.yml`, job `windows`, on GitHub-hosted `windows-latest`, with `bash` as the
   shell. It runs on pull requests only, never on a push to main
   (`TestCIWorkflowWindowsJob` pins the label, the `if` and the steps;

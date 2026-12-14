@@ -43,6 +43,12 @@ decision and its limits.
   checksums, then adds `attestation.sigstore.json` without replacing one. See
   [docs/release.md](docs/release.md#attesting-a-published-release).
 
+### Cutover rehearsal removed (RIG-76)
+
+- The cutover rehearsal workflow `cutover.yml` and
+  `scripts/cutover/merge-rehearsal.sh` were removed after the cutover, which
+  was executed on 2026-12-11. The script remains in git history at `v0.30.0`.
+
 ## v0.30.0-beta.1 (2026-12-10)
 
 ### Linux + macOS parity milestone (RIG-73)
