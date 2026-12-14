@@ -29,8 +29,10 @@ test (`install.yml`, job `snapshot-linux`) on the same runner. `snapshot.yml`,
 homelab runner or on the GitHub-hosted labels `ubuntu-latest` or `macos-latest`.
 The exceptions are the `ci.yml` job `windows`, the `install.yml` job
 `snapshot-windows`, the `packages.yml` job `scoop` and the `handoff.yml` job
-`takeover-windows`, which run on `windows-latest`; no other job may
-(`TestCIWorkflowWindowsJob`).
+`takeover-windows`, which run on `windows-latest`, and the manual-only
+(`workflow_dispatch`) jobs `install.yml` `published-stable-windows`, `handoff.yml`
+`published-takeover-windows` and `packages.yml` `scoop-published`, which also run
+on `windows-latest`; no other job may (`TestCIWorkflowWindowsJob`).
 `release.yml` runs only when dispatched by
 hand, and only on the dedicated release runner, `runs-on: [homelab-release]`
 (`TestReleaseWorkflowSelfHosted`); no job in any other workflow may name that
@@ -106,17 +108,26 @@ jobs above:
   the rendered manifest file, runs `agi --version`, checks the launcher and
   `agi.target` (the `current` path), and checks that the launcher exits 2 without
   a target.
+- `packages.yml`, job `homebrew-published` and job `scoop-published`, the
+  published-app tests, manual only (`workflow_dispatch` with `source=published`),
+  never on pull requests. `homebrew-published` runs on `macos-latest` and
+  `scoop-published` on `windows-latest`; see [Install](install.md).
 
 No `packages.yml` job needs the homelab runner or a secret. A new push to a
 pull request cancels the superseded run.
 
 The `published-pre` job of `install.yml` (the newest published pre-release, on
 `ubuntu-latest` and `macos-latest`) stays `workflow_dispatch` only:
-`gh workflow run install.yml -f source=published-pre`. The only Windows jobs in
+`gh workflow run install.yml -f source=published-pre`. The `published-stable`
+jobs of `install.yml`, `published-takeover` of `handoff.yml` and `homebrew-published`
+of `packages.yml` follow the same rule: they run only by hand (`source=published-stable`,
+`published`) and never on pull requests. The only Windows jobs in
 CI are `ci.yml` `windows` (pull requests only), `install.yml` `snapshot-windows`
 (pull requests and manual snapshot runs, `install.ps1` lint, unit and install
-tests) and `packages.yml` `scoop` (pull requests and by hand, the Scoop install
-test). Windows builds from a clone, or installs with Scoop once a stable release is published ([windows.md](windows.md)), and
+tests), `packages.yml` `scoop` (pull requests and by hand, the Scoop install
+test), and the manual-only published Windows jobs `install.yml`
+`published-stable-windows`, `handoff.yml` `published-takeover-windows` and
+`packages.yml` `scoop-published`. Windows builds from a clone, or installs with Scoop once a stable release is published ([windows.md](windows.md)), and
 every OS can install from a git clone with `make install`, which needs Go and git
 ([Build](build.md#make)).
 
@@ -124,7 +135,7 @@ every OS can install from a git clone with `make install`, which needs Go and gi
 
 | | PR runner | Release runner |
 | --- | --- | --- |
-| Runs | `ci.yml`, `snapshot.yml`, `install.yml` job `snapshot-linux` (the macOS jobs run on GitHub-hosted `macos-latest`, the `packages.yml` `aur` job on `ubuntu-latest`, and every Windows job (`ci.yml` `windows`, `install.yml` `snapshot-windows`, `packages.yml` `scoop` and `handoff.yml` `takeover-windows`) on `windows-latest`, not here) | `release.yml` only |
+| Runs | `ci.yml`, `snapshot.yml`, `install.yml` job `snapshot-linux` (the macOS jobs run on GitHub-hosted `macos-latest`, the `packages.yml` `aur` job on `ubuntu-latest`, and every Windows job (`ci.yml` `windows`, `install.yml` `snapshot-windows`, `packages.yml` `scoop` and `handoff.yml` `takeover-windows`, and the manual-only published Windows jobs) on `windows-latest`, not here) | `release.yml` only |
 | Runner name | `gh-runner-agent-config` | `gh-runner-agent-config-release` |
 | Labels | `self-hosted`, `Linux`, `X64`, `homelab-lxc` | `homelab-release` only (registered with `--no-default-labels`) |
 | Host | Unprivileged LXC container `101` on the Proxmox node `pve-3` | Unprivileged LXC container `116` on the Proxmox node `pve-3` (`192.168.1.53`) |

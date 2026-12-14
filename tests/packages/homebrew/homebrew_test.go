@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +18,30 @@ import (
 )
 
 const tapName = "local/rig57test"
+
+// publishedCask is the cask in the public tap, which `brew install --cask`
+// taps on first use.
+const (
+	publishedTap  = "elvisgastelum/tap"
+	publishedCask = publishedTap + "/agent-config"
+)
+
+// The repository reads no environment outside internal/paths, so the published
+// run is opted in with a test flag instead.
+//
+// publishedVersion switches the install and hand-off tests from the throwaway
+// tap and local release server to the cask published in the public tap, and
+// names the version `agi --version` must print. Empty runs the snapshot path.
+var publishedVersion = flag.String("published-version", "", "install the published cask from "+publishedTap+" instead of the snapshot and expect this agi version (macOS only; installs and uninstalls the cask)")
+
+// caskRef is the cask the install tests use: the public one when
+// -published-version is set, else the throwaway tap's.
+func caskRef() string {
+	if *publishedVersion != "" {
+		return publishedCask
+	}
+	return tapName + "/agent-config"
+}
 
 func repoPath(parts ...string) string {
 	return filepath.Join(append([]string{"..", "..", ".."}, parts...)...)
@@ -213,24 +238,73 @@ func installSnapshotCask(t *testing.T) (version, installOut string) {
 	return version, installOut
 }
 
-func TestBrewInstallsSnapshotCask(t *testing.T) {
-	version, _ := installSnapshotCask(t)
+// installPublishedCask installs the cask published in the public tap and removes
+// it when the test ends. It returns the expected version (-published-version)
+// and the output of `brew install --cask`. The tap is added by the install
+// itself and removed afterwards only when it was not there before.
+func installPublishedCask(t *testing.T) (version, installOut string) {
+	t.Helper()
+	if *publishedVersion == "" {
+		t.Skip("pass -published-version to install the published cask from " + publishedTap)
+	}
+	if runtime.GOOS != "darwin" {
+		t.Skip("brew cask install runs on macOS only")
+	}
+	if _, err := exec.LookPath("brew"); err != nil {
+		t.Skip("brew not found on PATH")
+	}
+	version = strings.TrimPrefix(*publishedVersion, "v")
 
+	tapped := false
+	for _, tap := range strings.Fields(brew(t, "tap")) {
+		if strings.EqualFold(tap, publishedTap) {
+			tapped = true
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = runBrew("uninstall", "--cask", "--force", publishedCask)
+		if !tapped {
+			_, _ = runBrew("untap", "--force", publishedTap)
+		}
+	})
+
+	// Newer Homebrew may ask to trust a tap cask; older versions lack the command.
+	_, _ = runBrew("trust", "--cask", publishedCask)
+	installOut = brew(t, "install", "--cask", publishedCask)
+	return version, installOut
+}
+
+// installedCask installs the cask the flags select: the published one with
+// -published-version, else the snapshot.
+func installedCask(t *testing.T) (version, installOut string) {
+	t.Helper()
+	if *publishedVersion != "" {
+		return installPublishedCask(t)
+	}
+	return installSnapshotCask(t)
+}
+
+// checkInstalledAgi asserts that the agi the cask put on the Homebrew prefix
+// prints version (exactly when exact, else as a substring, as the snapshot
+// always did), and returns its path.
+func checkInstalledAgi(t *testing.T, version string, exact bool) string {
+	t.Helper()
 	agi := filepath.Join(brew(t, "--prefix"), "bin", "agi")
 	out, err := exec.Command(agi, "--version").CombinedOutput()
 	if err != nil {
 		t.Fatalf("agi --version: %v\n%s", err, out)
 	}
-	if !strings.Contains(string(out), version) {
-		t.Errorf("agi --version = %q, want it to contain %q", strings.TrimSpace(string(out)), version)
+	got := strings.TrimSpace(string(out))
+	if exact && got != version || !exact && !strings.Contains(got, version) {
+		t.Errorf("agi --version = %q, want %q (exact %v)", got, version, exact)
 	}
+	return agi
+}
 
-	// Homebrew quarantines cask downloads and the cask's post-install hook
-	// removes the attribute from the agi binary only (the rest of the staged
-	// files, LICENSE and README.md, keep it, which does not affect running agi).
-	// This cannot prove Homebrew set it first on a localhost download, only that
-	// none is left on the binary Gatekeeper would check; the published cask gets
-	// the real check at RIG-76.
+// checkNoQuarantine asserts that no quarantine attribute is left on the binary
+// agi resolves to.
+func checkNoQuarantine(t *testing.T, agi string) {
+	t.Helper()
 	binary, err := filepath.EvalSymlinks(agi)
 	if err != nil {
 		t.Fatalf("resolve %s: %v", agi, err)
@@ -242,4 +316,28 @@ func TestBrewInstallsSnapshotCask(t *testing.T) {
 	if strings.Contains(string(xattrOut), "com.apple.quarantine") {
 		t.Errorf("quarantine attribute left on the installed binary %s:\n%s", binary, xattrOut)
 	}
+}
+
+func TestBrewInstallsSnapshotCask(t *testing.T) {
+	if *publishedVersion != "" {
+		t.Skip("-published-version is set: TestBrewInstallsPublishedCask runs instead")
+	}
+	version, _ := installSnapshotCask(t)
+
+	agi := checkInstalledAgi(t, version, false)
+
+	// Homebrew quarantines cask downloads and the cask's post-install hook
+	// removes the attribute from the agi binary only (the rest of the staged
+	// files, LICENSE and README.md, keep it, which does not affect running agi).
+	// This cannot prove Homebrew set it first on a localhost download, only that
+	// none is left on the binary Gatekeeper would check; the published cask gets
+	// the real check in TestBrewInstallsPublishedCask.
+	checkNoQuarantine(t, agi)
+}
+
+func TestBrewInstallsPublishedCask(t *testing.T) {
+	version, _ := installPublishedCask(t)
+
+	agi := checkInstalledAgi(t, version, true)
+	checkNoQuarantine(t, agi)
 }

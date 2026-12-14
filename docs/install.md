@@ -484,6 +484,30 @@ The `published-pre` source runs only by hand
 published pre-release on `ubuntu-latest` and `macos-latest` and checks the
 signature with `--require-signature`.
 
+The `published-stable` source of `install.yml` runs only by hand
+(`gh workflow run install.yml -f source=published-stable`, with the input
+`version`, default `0.30.0`), never on a pull request. Its `published-stable`
+job runs `install.sh --version V --require-signature` on `ubuntu-latest` and
+`macos-latest`, and its `published-stable-windows` job runs
+`install.ps1 -Version V -RequireSignature` on `windows-latest` under PowerShell 7
+and Windows PowerShell 5.1. Each asserts that `agi --version` prints `V`.
+
+The `published` source of `handoff.yml` runs only by hand
+(`gh workflow run handoff.yml -f source=published`, with the input `version`),
+never on a pull request. Its `published-takeover` job (`ubuntu-latest` and
+`macos-latest`) and `published-takeover-windows` job (`windows-latest`) take over
+a TypeScript 0.26 install with the published installer, then run the take-over
+tests with `-published-version` and `-PublishedVersion`.
+
+The `published` source of `packages.yml` also runs only by hand, never on a pull
+request. Its `homebrew-published` job runs
+`brew install --cask elvisgastelum/tap/agent-config` on `macos-latest`. Its
+`scoop-published` job runs `scoop bucket add elvisgastelum
+https://github.com/elvisgastelum/scoop-bucket` and then
+`scoop install elvisgastelum/agent-config` on `windows-latest`. Each job is
+followed by the take-over test. AUR is not part of 0.30.0, so no AUR job
+publishes a package.
+
 The `snapshot-windows` job tests `install.ps1` on GitHub-hosted `windows-latest`,
 also on every pull request. It builds the snapshot and the stable rebuild the
 same way, lints `install.ps1` and `tests/install-windows/` with PSScriptAnalyzer,

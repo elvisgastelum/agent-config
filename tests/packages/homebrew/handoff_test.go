@@ -29,11 +29,14 @@ func TestBrewHandoff(t *testing.T) {
 			t.Skipf("%s not found on PATH", tool)
 		}
 	}
-	version, installOut := installSnapshotCask(t)
+	version, installOut := installedCask(t)
 
 	prefix := brew(t, "--prefix")
-	info := brew(t, "info", "--cask", tapName+"/agent-config")
+	info := brew(t, "info", "--cask", caskRef())
 	wantAgi := filepath.Join(prefix, "bin", "agi")
+	if *publishedVersion != "" {
+		checkInstalledAgi(t, version, true)
+	}
 	agi := tshandoff.CheckMessage(t, installOut+"\n"+info, wantAgi)
 
 	// The cask is system-wide and the TypeScript installs live in sandbox HOMEs,

@@ -351,7 +351,7 @@ The supported layout is tested: the `takeover-windows` job in `.github/workflows
 
 **Stable release**
 
-Installing the stable 0.30.0 release on Windows, from the published Scoop bucket, is tested at the cutover's retire gate (RIG-76). Until then CI tests snapshot builds.
+The Scoop stable test ran on 2026-12-14 against the published v0.30.0 (job `scoop-published` of `packages.yml`, `-f source=published`) and passed. The install.ps1 stable test ran under pwsh 7 and Windows PowerShell 5.1. See [release.md, Published v0.30.0 install tests (RIG-120)](release.md#published-v0300-install-tests-rig-120). CI tests snapshot builds on every pull request.
 
 ## Sources
 

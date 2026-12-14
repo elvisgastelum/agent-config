@@ -11,7 +11,11 @@
 #
 # Started by hand with -f source=published-pre, the workflow instead installs
 # the newest published pre-release on GitHub-hosted Linux and macOS runners.
-# That path runs only on workflow_dispatch, never on a pull request.
+# That path runs only on workflow_dispatch, never on a pull request. Started
+# with -f source=published-stable (and -f version=<x.y.z>), it installs that
+# published stable release instead: install.sh on GitHub-hosted Linux and macOS
+# runners, install.ps1 on a GitHub-hosted Windows runner under PowerShell 7 and
+# Windows PowerShell 5.1. It is manual only too, never on a pull request.
 #
 # tools/release/config_test.go (TestPRWorkflowRunners) pins these triggers and
 # runners. docs/install.md, "Tests", describes what this workflow checks.
@@ -22,12 +26,17 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "snapshot: build a local release and test install.sh against it; published-pre: install the newest published pre-release"
+        description: "snapshot: build a local release and test install.sh against it; published-pre: install the newest published pre-release; published-stable: install the published stable release given by version"
         type: choice
         options:
           - snapshot
           - published-pre
+          - published-stable
         default: snapshot
+      version:
+        description: "Stable version to install, for source=published-stable"
+        type: string
+        default: "0.30.0"
 
 permissions:
   contents: read
@@ -330,3 +339,75 @@ jobs:
       - name: Check installed agi
         run: |
           "$RUNNER_TEMP/bin/agi" --version
+
+  published-stable:
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published-stable'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The signed-in gh on the runner verifies the release attestation.
+      - name: Install published stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENT_CONFIG_BIN_DIR: ${{ runner.temp }}/bin
+          V: ${{ inputs.version }}
+        run: sh install.sh --version "$V" --require-signature
+
+      - name: Check installed agi
+        env:
+          V: ${{ inputs.version }}
+        run: |
+          uname -sm
+          got="$("$RUNNER_TEMP/bin/agi" --version)"
+          echo "stable: agi --version: $got"
+          test "$got" = "$V" || { echo "agi --version is $got, want $V" >&2; exit 1; }
+
+  published-stable-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published-stable'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The signed-in gh on the runner verifies the release attestation. Each
+      # step installs into its own bin dir and uninstalls again, so the second
+      # starts clean.
+      - name: Install published stable (pwsh)
+        run: |
+          $bin = "$env:RUNNER_TEMP\bin-pwsh"
+          pwsh -NoProfile -File install.ps1 -Version $env:V -RequireSignature -BinDir $bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $got = (& "$bin\agi.exe" --version | Out-String).Trim()
+          Write-Host "pwsh: agi --version: $got"
+          if ($got -cne $env:V) {
+            [Console]::Error.WriteLine("agi --version is $got, want $env:V")
+            exit 1
+          }
+          pwsh -NoProfile -File install.ps1 -Uninstall -BinDir $bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install published stable (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $bin = "$env:RUNNER_TEMP\bin-ps51"
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Version $env:V -RequireSignature -BinDir $bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $got = (& "$bin\agi.exe" --version | Out-String).Trim()
+          Write-Host "powershell: agi --version: $got"
+          if ($got -cne $env:V) {
+            [Console]::Error.WriteLine("agi --version is $got, want $env:V")
+            exit 1
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Uninstall -BinDir $bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

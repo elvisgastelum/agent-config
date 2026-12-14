@@ -49,6 +49,13 @@ decision and its limits.
   `scripts/cutover/merge-rehearsal.sh` were removed after the cutover, which
   was executed on 2026-12-11. The script remains in git history at `v0.30.0`.
 
+### Install tests of the published release (RIG-120)
+
+- Manual `published-stable` (install.yml) and `published` (handoff.yml,
+  packages.yml) sources install the published stable release through
+  install.sh, install.ps1, Homebrew and Scoop, and run the TypeScript 0.26
+  take-over. See [docs/release.md](docs/release.md#published-v0300-install-tests-rig-120).
+
 ## v0.30.0-beta.1 (2026-12-10)
 
 ### Linux + macOS parity milestone (RIG-73)
