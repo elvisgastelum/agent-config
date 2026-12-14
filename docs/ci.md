@@ -127,7 +127,7 @@ CI are `ci.yml` `windows` (pull requests only), `install.yml` `snapshot-windows`
 tests), `packages.yml` `scoop` (pull requests and by hand, the Scoop install
 test), and the manual-only published Windows jobs `install.yml`
 `published-stable-windows`, `handoff.yml` `published-takeover-windows` and
-`packages.yml` `scoop-published`. Windows builds from a clone, or installs with Scoop once a stable release is published ([windows.md](windows.md)), and
+`packages.yml` `scoop-published`. Windows builds from a clone, or installs with Scoop ([windows.md](windows.md)), and
 every OS can install from a git clone with `make install`, which needs Go and git
 ([Build](build.md#make)).
 

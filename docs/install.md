@@ -3,15 +3,14 @@
 `install.sh` installs `agi` from GitHub releases on Linux and macOS. The same
 script is the path `agi` uses to self-update (RIG-51). `install.sh` does not
 support Windows; on Windows use `install.ps1` (see
-[Windows (install.ps1)](#windows-installps1)), install with Scoop once a stable
-release is published, or build from a clone (see the matrix and
+[Windows (install.ps1)](#windows-installps1)), install with Scoop, or build from a clone (see the matrix and
 [windows.md](windows.md)).
 
 | Platform | `git clone` + `make install` | Homebrew cask | AUR | Scoop | `install.sh` / `install.ps1` |
 | --- | --- | --- | --- | --- | --- |
-| Linux | yes | no | yes on Arch Linux, once a stable release is published (`yay -S agent-config-bin`) | no | yes, once releases are published |
-| macOS | yes | yes, once a stable release is published | no | no | yes, once releases are published |
-| Windows | yes, from Git Bash: `agi.exe` plus hard-linked `.exe` aliases, no hook launcher and no `PATH` change (RIG-62) | no | no | yes, once a stable release is published | yes, `install.ps1` (RIG-67) |
+| Linux | yes | no | not in 0.30.0 (the AUR package is not published yet) | no | yes |
+| macOS | yes | yes | no | no | yes |
+| Windows | yes, from Git Bash: `agi.exe` plus hard-linked `.exe` aliases, no hook launcher and no `PATH` change (RIG-62) | no | no | yes | yes, `install.ps1` (RIG-67) |
 
 Building from source needs Go (1.27+, from `go.mod`), `git` and `make`.
 
@@ -121,9 +120,10 @@ leaves it and says so. It keeps the directories and every other file. With
 
 ## From a git clone
 
-There is no stable release yet, so for now the stable channel has nothing to
-install: use `--pre` above, or install with `git clone` + `make install`. The
-clone needs Go (the version in `go.mod`), `git` and `make`:
+The stable `v0.30.0` is published, so the stable channel installs it: use
+`install.sh` (the default, see [Usage](#usage) above), the Homebrew cask or Scoop.
+`--pre` above installs a pre-release instead. To build from source, use the clone
+below, which needs Go (the version in `go.mod`), `git` and `make`:
 
 ```sh
 git clone https://github.com/elvisgastelum/agent-config

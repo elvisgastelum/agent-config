@@ -36,13 +36,15 @@ make install
 
 The version comes from the git tag, so a clone needs its tags (`git fetch --tags`). See
 [Build](docs/build.md) for the details and [Release](docs/release.md) for the release flow.
-There is no stable release yet, so for now install a pre-release with
-`install.sh --pre`, or with `git clone` + `make install`.
+The stable `v0.30.0` is published. Install it with `install.sh` (the one-liner
+above, the default channel), the Homebrew cask or Scoop; see [Install](docs/install.md).
+`install.sh --pre` installs the newest pre-release instead, and `git clone` +
+`make install` builds from source.
 
 | Platform | `git clone` + `make install` | Homebrew cask | `install.sh` |
 | --- | --- | --- | --- |
-| Linux | yes | no | yes, once releases are published |
-| macOS | yes | yes, once a stable release is published | yes, once releases are published |
+| Linux | yes | no | yes |
+| macOS | yes | yes | yes |
 | Windows | yes, from Git Bash; `.exe` naming and PATH unverified (RIG-62) | no | no |
 
 Building from source needs Go (1.27+, from `go.mod`), `git` and `make`.
