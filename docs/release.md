@@ -43,7 +43,7 @@ There are four release workflows: `release.yml`, `snapshot.yml`, `install.yml`
 and `packages.yml`. The repository is public, so GitHub-hosted runners
 (`ubuntu-latest`, `macos-latest`) are free, and `install.yml`, `snapshot.yml` and
 `packages.yml` jobs may use them, as do the pull request test workflows
-`parity.yml`, `handoff.yml` and `cutover.yml`. `release.yml` is manual-only by design, so a
+`parity.yml` and `handoff.yml`. `release.yml` is manual-only by design, so a
 release is always a deliberate dispatch.
 
 | Workflow | Runs on pull requests | Runner |
@@ -60,7 +60,6 @@ release is always a deliberate dispatch.
 | `parity.yml`, job `go-test` | yes | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
 | `handoff.yml`, job `takeover` | yes | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
 | `handoff.yml`, job `takeover-windows` | yes | GitHub-hosted (`windows-latest`) |
-| `cutover.yml`, job `rehearsal` | yes | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
 
 `release.yml` is manual-only: it has a single trigger, `workflow_dispatch`, with
 no push, pull request, schedule, tag or release triggers. `snapshot.yml`,
@@ -605,6 +604,12 @@ ticket.
 
 ## Cutover runbook
 
+> Historical record. The cutover was executed on 2026-12-11 and `v0.30.0` was
+> tagged. The rehearsal workflow `.github/workflows/cutover.yml` and
+> `scripts/cutover/merge-rehearsal.sh` were removed after it (RIG-76); the
+> script remains in git history at tag `v0.30.0` and commit `9b67059` (#108) if
+> the steps are ever needed again.
+
 The one-time merge of this repository into `elvisgastelum/agent-config` and the
 stable `v0.30.0` (RIG-76). No script pushes: the owner runs these steps by
 hand, in order, in one shell, and stops at the first check that fails.
@@ -623,7 +628,7 @@ hand, in order, in one shell, and stops at the first check that fails.
   pushed there.
 
 Needs `git`, `gh` logged in as the owner, `cosign`, and Node 22.13+ (the
-rehearsal installs TypeScript 0.26).
+rehearsal installed TypeScript 0.26).
 
 ### 1. Gate: goldens green on Linux, macOS and Windows
 
@@ -645,7 +650,7 @@ homelab). `gh pr checks` must show every check as `pass`, including `test` and
 `windows` (ci.yml: Linux and the Windows goldens), `go-test (ubuntu-latest)`
 and `go-test (macos-latest)` (parity.yml: the golden replays on Linux and
 macOS) and `rehearsal (ubuntu-latest)` and `rehearsal (macos-latest)`
-(cutover.yml, `STRICT=1`). The pull request must have been up to date with
+(cutover.yml, `STRICT=1`, since removed). The pull request must have been up to date with
 `main` when it merged; otherwise stop and rerun its checks.
 
 ### 2. Clone agent-config and check its tags
@@ -670,10 +675,10 @@ test "$(git rev-parse binary/main)" = "$BIN_SHA" && echo ok
 git tag -l | grep -Ev '^v0\.26\.[0-9]+$' && echo "STOP: stray local tag" || echo ok
 ```
 
-### 4. Merge as the rehearsal does
+### 4. Merge as the rehearsal did
 
 Go wins every conflict, and the TypeScript-only `assets/statusline.sh` and
-every Node file (the `is_node` patterns of `scripts/cutover/merge-rehearsal.sh`)
+every Node file (the `is_node` patterns of `scripts/cutover/merge-rehearsal.sh`, since removed)
 are removed:
 
 ```sh
@@ -690,10 +695,10 @@ MERGE_SHA="$(git rev-parse HEAD)"
 
 ### 5. Rehearse with STRICT=1 and compare
 
-The rehearsal redoes the merge from the same two commits in a scratch
-directory, pushes only to a local bare repository, and checks the tags, that no
-Node file is left, the TypeScript 0.26 self-update rollback and the v0.26.0
-one-liner. The real merge must have its tree and parents:
+The rehearsal (the script, since removed) redid the merge from the same two commits in a scratch
+directory, pushed only to a local bare repository, and checked the tags, that no
+Node file was left, the TypeScript 0.26 self-update rollback and the v0.26.0
+one-liner. The real merge had to have its tree and parents:
 
 ```sh
 RH="$(mktemp -d)"
@@ -703,7 +708,7 @@ test "$(git rev-parse 'HEAD^{tree}')" = "$(git -C "$RH/merged" rev-parse 'HEAD^{
 test "$(git rev-parse HEAD^1) $(git rev-parse HEAD^2)" = "$TS_SHA $BIN_SHA" && echo "ok: parents"
 ```
 
-The rehearsal must end with `ok: cutover rehearsal passed`.
+The rehearsal had to end with `ok: cutover rehearsal passed`.
 
 ### 6. Push main, then tag v0.30.0 on the merge commit
 

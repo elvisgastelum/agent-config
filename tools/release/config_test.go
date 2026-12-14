@@ -371,11 +371,11 @@ func TestWorkflowsAllowed(t *testing.T) {
 		switch name := e.Name(); name {
 		case "release.yml":
 			hasRelease = true
-		case "snapshot.yml", "install.yml", "packages.yml", "handoff.yml", "cutover.yml", "parity.yml", "ci.yml":
+		case "snapshot.yml", "install.yml", "packages.yml", "handoff.yml", "parity.yml", "ci.yml":
 		case "golden-pin.yml":
 			t.Errorf("%s was removed and must stay removed", name)
 		default:
-			t.Errorf("workflows dir may hold only ci.yml, release.yml, snapshot.yml, install.yml, packages.yml, handoff.yml, cutover.yml and parity.yml, found %s", name)
+			t.Errorf("workflows dir may hold only ci.yml, release.yml, snapshot.yml, install.yml, packages.yml, handoff.yml and parity.yml, found %s", name)
 		}
 	}
 	if !hasRelease {
@@ -432,15 +432,14 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 }
 
 // TestPRWorkflowRunners pins the runners of snapshot.yml, install.yml,
-// packages.yml, handoff.yml, cutover.yml and parity.yml: all six run on pull
+// packages.yml, handoff.yml and parity.yml: all five run on pull
 // requests and by hand, snapshot.yml and the Linux snapshot run on the homelab
 // runner, the macOS snapshot and the Homebrew job run on macos-latest (the
 // snapshot on pull requests too), the AUR job runs the container test on
 // ubuntu-latest over a snapshot build, the published pre-release check stays
 // dispatch-only over ubuntu-latest and macos-latest, the hand-off takeover job
 // runs the ./tests/install/handoff/ test with -handoff on both hosted labels,
-// the cutover rehearsal job runs scripts/cutover/merge-rehearsal.sh on both
-// hosted labels, the parity go-test job runs go test ./... on both hosted
+// the parity go-test job runs go test ./... on both hosted
 // labels, the packages.yml scoop job runs the ./tests/packages/scoop/ test with
 // -scoop-install over a snapshot build on exactly windows-latest, the handoff.yml
 // takeover-windows job runs tests/install-windows/handoff.ps1 on exactly
@@ -449,7 +448,7 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 // install.yml snapshot-windows job, the handoff.yml takeover-windows job and the
 // ci.yml windows job (TestCIWorkflowWindowsJob).
 func TestPRWorkflowRunners(t *testing.T) {
-	for _, file := range []string{"snapshot.yml", "install.yml", "packages.yml", "handoff.yml", "cutover.yml", "parity.yml"} {
+	for _, file := range []string{"snapshot.yml", "install.yml", "packages.yml", "handoff.yml", "parity.yml"} {
 		triggers := workflowTriggers(t, file)
 		got := make([]string, 0, len(triggers))
 		for k := range triggers {
@@ -689,26 +688,6 @@ func TestPRWorkflowRunners(t *testing.T) {
 		}
 	}
 
-	cutoverJobs := workflowJobs(t, "cutover.yml")
-	rehearsal, ok := cutoverJobs["rehearsal"].(map[string]any)
-	if !ok {
-		t.Errorf("cutover.yml must have a rehearsal job")
-	} else {
-		assertMatrixBothOS(t, "cutover.yml", "rehearsal", rehearsal)
-		var rehearse bool
-		steps, _ := rehearsal["steps"].([]any)
-		for _, s := range steps {
-			step, _ := s.(map[string]any)
-			run, _ := step["run"].(string)
-			if strings.Contains(run, "scripts/cutover/merge-rehearsal.sh") {
-				rehearse = true
-			}
-		}
-		if !rehearse {
-			t.Errorf("cutover.yml job rehearsal must run scripts/cutover/merge-rehearsal.sh")
-		}
-	}
-
 	parityJobs := workflowJobs(t, "parity.yml")
 	goTest, ok := parityJobs["go-test"].(map[string]any)
 	if !ok {
@@ -734,7 +713,6 @@ func TestPRWorkflowRunners(t *testing.T) {
 		"install.yml":  install,
 		"packages.yml": packagesJobs,
 		"handoff.yml":  handoffJobs,
-		"cutover.yml":  cutoverJobs,
 		"parity.yml":   parityJobs,
 	} {
 		for name, j := range jobs {

@@ -167,8 +167,8 @@ func TestRenderedPKGBUILD(t *testing.T) {
 		if src == "" {
 			t.Errorf("PKGBUILD has no source_%s line", tt.arch)
 		} else {
-			if !strings.Contains(src, "https://github.com/elvisgastelum/agent-config-binary/releases/download/") {
-				t.Errorf("source_%s does not name a releases/download/ URL on elvisgastelum/agent-config-binary: %q", tt.arch, src)
+			if !strings.Contains(src, "https://github.com/elvisgastelum/agent-config/releases/download/") {
+				t.Errorf("source_%s does not name a releases/download/ URL on elvisgastelum/agent-config: %q", tt.arch, src)
 			}
 			if !strings.HasSuffix(src, tt.suffix+`")`) {
 				t.Errorf("source_%s does not end in %s: %q", tt.arch, tt.suffix, src)
