@@ -477,8 +477,8 @@ This matches `internal/selfupdate/channel.go`.
 What is tested where: the snapshot cask is checked by the `homebrew` job of `packages.yml`, which runs
 on every pull request and can be dispatched by hand
 (`gh workflow run packages.yml`). The offline Go checks run
-with `go test ./tests/packages/... ./tools/release/...`. The published cask is
-install-tested on 0.30.0 at the retire gate (RIG-76).
+with `go test ./tests/packages/... ./tools/release/...`. The published cask was
+install-tested on 0.30.0 under RIG-120 ([Published v0.30.0 install tests](#published-v0300-install-tests-rig-120)).
 
 ### AUR
 
@@ -565,8 +565,8 @@ serves `dist/` from the local release server, installs the rendered manifest
 file, runs `agi --version`, checks the launcher and `agi.target` (the `current`
 path), and checks that the launcher exits 2 without a target. Installing from the
 published bucket on stable 0.30.0 (`scoop bucket add`, `scoop install
-elvisgastelum/agent-config`, `agi --version`, the launcher and target check) is
-left for the retire gate (RIG-76).
+elvisgastelum/agent-config`, `agi --version`, the launcher and target check) ran
+under RIG-120 ([Published v0.30.0 install tests](#published-v0300-install-tests-rig-120)).
 
 ### Publishers
 
@@ -781,4 +781,39 @@ only. Then check that the Homebrew cask and the Scoop manifest
 ([Package managers](#package-managers)) show 0.30.0 (the AUR package is not
 expected for 0.30.0, see step 7), record the run
 in [Release runs](#release-runs), and archive (never delete)
-agent-config-binary.
+agent-config-binary. The install tests of the published release are recorded
+below.
+
+#### Published v0.30.0 install tests (RIG-120)
+
+The manual workflows were dispatched from branch `RIG-120/install-test-stable`
+at commit `67d4017` on 2026-12-14, against the published v0.30.0: no snapshot,
+no local release server, and no `--pre`. Each job asserts that `agi --version`
+equals `0.30.0` exactly. To run them again:
+
+```sh
+gh workflow run install.yml -R elvisgastelum/agent-config -f source=published-stable -f version=0.30.0
+gh workflow run handoff.yml -R elvisgastelum/agent-config -f source=published -f version=0.30.0
+gh workflow run packages.yml -R elvisgastelum/agent-config -f source=published -f version=0.30.0
+```
+
+Before this branch merges, add `--ref RIG-120/install-test-stable` to each
+command; once it is on main, the default branch is enough.
+
+| Channel | OS / shell | Result | Run |
+| --- | --- | --- | --- |
+| `install.sh` stable, signature required | `ubuntu-latest` | pass | [49383187133](https://github.com/elvisgastelum/agent-config/actions/runs/49383187133) |
+| `install.sh` stable, signature required | `macos-latest` | pass | same run |
+| `install.ps1` stable, signature required | `windows-latest`, PowerShell 7 and Windows PowerShell 5.1 | pass | same run |
+| `install.sh`, sandboxed on a developer machine (Linux aarch64, cosign verified `checksums.txt`) | local | pass: installed 0.30.0 | n/a |
+| Homebrew cask `elvisgastelum/tap/agent-config` | `macos-latest` | pass (install + `agi --version` + TypeScript 0.26 take-over) | [49383198759](https://github.com/elvisgastelum/agent-config/actions/runs/49383198759) |
+| Scoop `elvisgastelum/agent-config` from the bucket `elvisgastelum/scoop-bucket` | `windows-latest` | pass (install + `agi --version` + TypeScript 0.26 take-over) | same run |
+| TypeScript 0.26 take-over by `install.sh` stable | `ubuntu-latest`, `macos-latest` | pass | [49383193464](https://github.com/elvisgastelum/agent-config/actions/runs/49383193464) |
+| TypeScript 0.26 take-over by `install.ps1` stable | `windows-latest` (pwsh 7 and PowerShell 5.1) | pass | same run |
+| AUR `agent-config-bin` | n/a | not shipped in 0.30.0 (owner decision 2026-12-14), no test | n/a |
+
+The macOS Homebrew check was merged under RIG-72 without ever running on a
+runner. It now runs against the stable release (the Homebrew row above). The
+forced-failure rollback scenario stays on the snapshot ([install.md](install.md),
+Tests). The macOS jobs sometimes sit without a runner and are cancelled after
+15 minutes; re-run them.
