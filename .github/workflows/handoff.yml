@@ -163,7 +163,9 @@ jobs:
       # No snapshot build and no release server: install.sh downloads the
       # published release and verifies its signature.
       - name: Test the hand-off against the published release
-        run: go test ./tests/install/handoff/ -v -count=1 -handoff -ts-ref "$TS_REF" -published-version "${{ inputs.version }}"
+        env:
+          V: ${{ inputs.version }}
+        run: go test ./tests/install/handoff/ -v -count=1 -handoff -ts-ref "$TS_REF" -published-version "$V"
 
   published-takeover-windows:
     if: github.event_name == 'workflow_dispatch' && inputs.source == 'published'
@@ -189,14 +191,18 @@ jobs:
           node-version: 22
 
       - name: Test the hand-off against the published release (pwsh)
+        env:
+          V: ${{ inputs.version }}
         run: |
           pwsh -NoProfile -File tests/install-windows/handoff.ps1 `
-            -PublishedVersion "${{ inputs.version }}" -TsRef "$env:TS_REF"
+            -PublishedVersion $env:V -TsRef "$env:TS_REF"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test the hand-off against the published release (Windows PowerShell 5.1)
         shell: powershell
+        env:
+          V: ${{ inputs.version }}
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/install-windows/handoff.ps1 `
-            -PublishedVersion "${{ inputs.version }}" -TsRef "$env:TS_REF"
+            -PublishedVersion $env:V -TsRef "$env:TS_REF"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -351,6 +351,10 @@ func TestScoopInstallsPublishedApp(t *testing.T) {
 		t.Skip("scoop install runs on Windows only")
 	}
 	clearPSModulePath(t)
+	// post_install puts the launcher under XDG_DATA_HOME when it is set; a
+	// fresh directory keeps the test off the real data directory.
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
 	ref, version := addPublishedBucket(t)
 
 	t.Cleanup(func() { _, _ = ps("scoop uninstall agent-config") })

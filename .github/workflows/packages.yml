@@ -135,7 +135,8 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_ANALYTICS: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: go test ./tests/packages/homebrew/ -run Published -v -count=1 -published-version "${{ inputs.version }}"
+          V: ${{ inputs.version }}
+        run: go test ./tests/packages/homebrew/ -run Published -v -count=1 -published-version "$V"
 
       # Installs the published cask over a TypeScript install and runs its
       # finish-upgrade; -handoff opts in.
@@ -144,7 +145,8 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_ANALYTICS: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: go test ./tests/packages/homebrew/ -run Handoff -v -count=1 -published-version "${{ inputs.version }}" -handoff -ts-ref "${{ env.TS_REF }}"
+          V: ${{ inputs.version }}
+        run: go test ./tests/packages/homebrew/ -run Handoff -v -count=1 -published-version "$V" -handoff -ts-ref "${{ env.TS_REF }}"
 
   aur:
     if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
@@ -259,9 +261,13 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\scoop\shims"
 
       - name: Test the published Scoop app
-        run: go test ./tests/packages/scoop/ -run Published -v -count=1 -published-version "${{ inputs.version }}"
+        env:
+          V: ${{ inputs.version }}
+        run: go test ./tests/packages/scoop/ -run Published -v -count=1 -published-version "$V"
 
       # Installs the published app over a TypeScript install (built under Git
       # Bash) and runs its finish-upgrade; -handoff opts in.
       - name: Test the TypeScript hand-off
-        run: go test ./tests/packages/scoop/ -run Handoff -v -count=1 -published-version "${{ inputs.version }}" -handoff -ts-ref "${{ env.TS_REF }}"
+        env:
+          V: ${{ inputs.version }}
+        run: go test ./tests/packages/scoop/ -run Handoff -v -count=1 -published-version "$V" -handoff -ts-ref "${{ env.TS_REF }}"
