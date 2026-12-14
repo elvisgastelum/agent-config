@@ -1303,6 +1303,119 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 	}
 }
 
+// releaseJobSteps returns the steps of a release.yml job.
+func releaseJobSteps(t *testing.T, jobs map[string]any, name string) []map[string]any {
+	t.Helper()
+	job := asMap(t, jobs[name], "jobs."+name)
+	raw, ok := job["steps"].([]any)
+	if !ok {
+		t.Fatalf("jobs.%s.steps must be a list, got %T", name, job["steps"])
+	}
+	steps := make([]map[string]any, 0, len(raw))
+	for _, s := range raw {
+		steps = append(steps, asMap(t, s, "jobs."+name+" step"))
+	}
+	return steps
+}
+
+// stepUses returns the first step whose uses starts with prefix, and its
+// uses value.
+func stepUses(steps []map[string]any, prefix string) (map[string]any, string) {
+	for _, step := range steps {
+		if uses, ok := step["uses"].(string); ok && strings.HasPrefix(uses, prefix) {
+			return step, uses
+		}
+	}
+	return nil, ""
+}
+
+// stepGHSHA256 returns the GH_SHA256 env value of the step that installs gh.
+func stepGHSHA256(steps []map[string]any) string {
+	for _, step := range steps {
+		if env, ok := step["env"].(map[string]any); ok {
+			if sum, ok := env["GH_SHA256"].(string); ok {
+				return sum
+			}
+		}
+	}
+	return ""
+}
+
+// TestReleaseWorkflowAttestOnly pins the attest_only path of release.yml: the
+// attest-existing job only attests a release that is already published, with
+// the same pinned tools as the goreleaser job and nothing re-published.
+func TestReleaseWorkflowAttestOnly(t *testing.T) {
+	triggers := workflowTriggers(t, "release.yml")
+	dispatch := asMap(t, triggers["workflow_dispatch"], "workflow_dispatch")
+	inputs := asMap(t, dispatch["inputs"], "workflow_dispatch inputs")
+	input := asMap(t, inputs["attest_only"], "workflow_dispatch inputs.attest_only")
+	if input["type"] != "boolean" || input["default"] != false {
+		t.Errorf("input attest_only must be type boolean with default false, got %v", input)
+	}
+
+	jobs := workflowJobs(t, "release.yml")
+	goreleaser := asMap(t, jobs["goreleaser"], "jobs.goreleaser")
+	if cond, _ := goreleaser["if"].(string); !strings.Contains(cond, "!inputs.attest_only") {
+		t.Errorf("jobs.goreleaser if must contain !inputs.attest_only, got %v", goreleaser["if"])
+	}
+	existing := asMap(t, jobs["attest-existing"], "jobs.attest-existing")
+	if want := "${{ inputs.attest_only }}"; existing["if"] != want {
+		t.Errorf("jobs.attest-existing if must be %s, got %v", want, existing["if"])
+	}
+
+	releaseSteps := releaseJobSteps(t, jobs, "goreleaser")
+	steps := releaseJobSteps(t, jobs, "attest-existing")
+
+	pinned := regexp.MustCompile(`@[0-9a-f]{40}$`)
+	for i, step := range steps {
+		if uses, ok := step["uses"].(string); ok && !pinned.MatchString(uses) {
+			t.Errorf("attest-existing steps[%d] uses %q must be pinned to a 40-hex commit SHA", i, uses)
+		}
+	}
+	for _, prefix := range []string{"actions/attest@", "sigstore/cosign-installer@"} {
+		_, want := stepUses(releaseSteps, prefix)
+		_, got := stepUses(steps, prefix)
+		if got == "" || got != want {
+			t.Errorf("attest-existing must use %s pinned to the goreleaser job's %q, got %q", prefix, want, got)
+		}
+	}
+
+	if attest, _ := stepUses(steps, "actions/attest@"); attest != nil {
+		with := asMap(t, attest["with"], "attest-existing attest with")
+		if sum, _ := with["subject-checksums"].(string); !strings.HasSuffix(sum, "/rel/checksums.txt") {
+			t.Errorf("attest-existing subject-checksums must end in /rel/checksums.txt, got %v", with["subject-checksums"])
+		}
+	}
+
+	var requireMain, verifyBlob bool
+	for _, step := range steps {
+		run, _ := step["run"].(string)
+		if name, _ := step["name"].(string); name == "Require main" && strings.Contains(run, `"$REF" != "refs/heads/main"`) {
+			requireMain = true
+		}
+		if strings.Contains(run, "--clobber") {
+			t.Errorf("attest-existing must not overwrite release assets, but a run script contains --clobber: %q", run)
+		}
+		if strings.Contains(run, "cosign verify-blob") {
+			verifyBlob = true
+			if !strings.Contains(run, `release.yml@refs/heads/main"`) {
+				t.Errorf("attest-existing cosign verify-blob must use a certificate identity ending release.yml@refs/heads/main, got %q", run)
+			}
+		}
+	}
+	if !requireMain {
+		t.Errorf("attest-existing must have a step that refuses to run from any ref but refs/heads/main")
+	}
+	if !verifyBlob {
+		t.Errorf("attest-existing must verify checksums.txt with cosign verify-blob")
+	}
+
+	want := stepGHSHA256(releaseSteps)
+	if got := stepGHSHA256(steps); want == "" || got != want {
+		t.Errorf("attest-existing GH_SHA256 must equal the goreleaser job's %q, got %q", want, got)
+	}
+}
+
 func TestVerifyDocConstants(t *testing.T) {
 	// RIG-52 (internal/verify) and RIG-56 (install.sh) rely on these names and
 	// identities; changing any of them is a breaking change.

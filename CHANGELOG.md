@@ -36,6 +36,13 @@ decision and its limits.
   show the absolute briefs path (RIG-110) and the status line the full `C:\...` path (RIG-112). See
   docs/windows.md, "Known limits".
 
+### Attest an existing release
+
+- `release.yml` can attest an already published release with the `attest_only`
+  input. It verifies the `checksums.txt` cosign signature and the archive
+  checksums, then adds `attestation.sigstore.json` without replacing one. See
+  [docs/release.md](docs/release.md#attesting-a-published-release).
+
 ## v0.30.0-beta.1 (2026-12-10)
 
 ### Linux + macOS parity milestone (RIG-73)

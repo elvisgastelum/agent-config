@@ -11,8 +11,10 @@
 #       tags:
 #         - "v*"
 #
-# and drop the `inputs.tag` references and the "Require main" step (the
-# pushed tag is then the checked-out ref). That also changes the signing
+# and drop the `inputs.tag` references, the "Require main" step, and the
+# `attest_only` input with the `attest-existing` job (attest-only needs a
+# manual dispatch, so it has no meaning for tag pushes). The pushed tag is
+# then the checked-out ref. That also changes the signing
 # identity from ...release.yml@refs/heads/main to ...release.yml@refs/tags/v*;
 # update docs/verify.md and every verifier (internal/verify, install.sh) in
 # the same change. docs/release.md describes the release flow and
@@ -26,6 +28,11 @@ on:
         description: Existing tag to release, such as v0.30.0-alpha.1
         required: true
         type: string
+      attest_only:
+        description: Only attest the assets already on the release for `tag` (no build, no goreleaser, nothing re-published)
+        required: false
+        type: boolean
+        default: false
 
 # contents: write creates the release and uploads assets; id-token: write
 # lets cosign and actions/attest get a GitHub OIDC token for keyless Sigstore
@@ -37,6 +44,7 @@ permissions:
 
 jobs:
   goreleaser:
+    if: ${{ !inputs.attest_only }}
     # The dedicated release runner (docs/ci.md): registered with only the
     # homelab-release label (--no-default-labels), so this must be exactly
     # that one label. Keyless cosign and actions/attest use this job's GitHub
@@ -161,3 +169,92 @@ jobs:
         run: |
           cp "$BUNDLE" dist/attestation.sigstore.json
           gh release upload "$TAG" dist/attestation.sigstore.json --clobber
+
+  # Attests a release that is already published, without building or
+  # publishing anything. The attestation records this run, not the run that
+  # built the release; it vouches for a checksums.txt whose cosign signature
+  # was verified and for archives matching it.
+  attest-existing:
+    if: ${{ inputs.attest_only }}
+    runs-on: [homelab-release]
+    timeout-minutes: 20
+    steps:
+      - name: Require main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "run this workflow from main (Use workflow from: main), got: $REF" >&2
+            exit 1
+          fi
+
+      - name: Require a public repository
+        env:
+          VISIBILITY: ${{ github.event.repository.visibility }}
+        run: |
+          if [ "$VISIBILITY" != "public" ]; then
+            echo "artifact attestations need a public repository, got: $VISIBILITY" >&2
+            exit 1
+          fi
+
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "tag must be v<semver>, got: $TAG" >&2
+            exit 1
+          fi
+
+      - name: Install gh
+        env:
+          GH_VERSION: 2.106.0
+          GH_SHA256: a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033
+        run: |
+          archive="gh_${GH_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/cli/cli/releases/download/v${GH_VERSION}/$archive"
+          echo "$GH_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gh_${GH_VERSION}_linux_amd64/bin" >> "$GITHUB_PATH"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.5
+          install-dir: ${{ runner.temp }}/cosign
+
+      # A second attestation would be stored if the release already carries
+      # one, so refuse that before anything is attested.
+      - name: Download the release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          names="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          if printf '%s\n' "$names" | grep -Fxq attestation.sigstore.json; then
+            echo "release $TAG already has attestation.sigstore.json; refusing to attest it again" >&2
+            exit 1
+          fi
+          mkdir "$RUNNER_TEMP/rel"
+          gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p 'agent-config_*' -p checksums.txt -p checksums.txt.sigstore.json
+
+      - name: Verify the assets
+        working-directory: ${{ runner.temp }}/rel
+        run: |
+          cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+          sha256sum --check --strict checksums.txt
+
+      - id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/rel/checksums.txt
+
+      - name: Upload the attestation bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" "$RUNNER_TEMP/rel/attestation.sigstore.json"
+          gh release upload "$TAG" "$RUNNER_TEMP/rel/attestation.sigstore.json"

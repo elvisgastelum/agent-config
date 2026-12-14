@@ -20,6 +20,8 @@ These names are a contract. `internal/verify` (RIG-52) and `install.sh`
 | Certificate identity for pre-releases made before the cutover (agent-config-binary, archived) | `https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main` |
 | Certificate identity for releases after the cutover (stable and pre-releases) | `https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main` |
 
+For a release attested after publication (v0.30.0), the attestation comes from an attest-only run (`attest_only`) of the same workflow ([Attesting a published release](release.md#attesting-a-published-release)), and it records that run.
+
 Accept exactly these two identities, by exact match (no regexp), with that
 issuer.
 

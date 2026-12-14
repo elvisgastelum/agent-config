@@ -152,6 +152,27 @@ on:
       - "v*"
 ```
 
+### Attesting a published release
+
+`release.yml` takes a boolean `attest_only` input. With `-f attest_only=true`
+and `-f tag=<tag>`, the goreleaser job is skipped and job `attest-existing` runs
+from `main` on the release runner. It downloads the release's archives,
+`checksums.txt` and `checksums.txt.sigstore.json`, verifies the `checksums.txt`
+cosign signature (identity `release.yml@refs/heads/main`) and the archive
+SHA-256s, refuses if the release already has `attestation.sigstore.json`, runs
+`actions/attest` on the downloaded `checksums.txt`, and uploads
+`attestation.sigstore.json` without `--clobber`. It builds and publishes nothing
+else.
+
+```sh
+gh workflow run release.yml -R elvisgastelum/agent-config --ref main -f tag=v0.30.0 -f attest_only=true
+```
+
+The attestation records the attest-only run and `main`'s HEAD at dispatch, not
+the run that built the release. It is not build provenance of the original run:
+it vouches for a `checksums.txt` whose cosign signature was verified, and for
+archives that match it.
+
 ## Snapshot check before merging
 
 `snapshot.yml` builds a snapshot on every PR (see below). To check a change to
@@ -722,6 +743,12 @@ printf '\n## Known limits\n\n- Windows: taking over a TypeScript install and rol
 gh release edit v0.30.0 -R "$AC" --notes-file notes.md
 ```
 
+If the attest step did not run (for v0.30.0 the AUR step failed first), run the
+attest-only dispatch in [Attesting a published release](#attesting-a-published-release).
+Never re-dispatch the full release for a published tag. AUR was not published
+for 0.30.0 (owner decision, 2026-12-14); the `aurs:` config stays for a later
+release.
+
 ### 8. Post-release checks (RIG-120)
 
 ```sh
@@ -745,7 +772,8 @@ git ls-remote --tags "https://github.com/$AC.git"
 ```
 
 `agi --version` prints `0.30.0`, and the tags are `v0.26.x` and `v0.30.0`
-only. Then check that the Homebrew cask, the AUR package and the Scoop
-manifest ([Package managers](#package-managers)) show 0.30.0, record the run
+only. Then check that the Homebrew cask and the Scoop manifest
+([Package managers](#package-managers)) show 0.30.0 (the AUR package is not
+expected for 0.30.0, see step 7), record the run
 in [Release runs](#release-runs), and archive (never delete)
 agent-config-binary.
