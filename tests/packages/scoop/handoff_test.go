@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/tests/packages/internal/tshandoff"
@@ -36,23 +37,24 @@ func TestScoopHandoff(t *testing.T) {
 			t.Skipf("%s not found on PATH", tool)
 		}
 	}
-	manifest := readManifest(t)
-	version := snapshotVersion(t)
-	srv := releaseserver.StartT(t, releaseserver.Options{Dir: distDir()})
-	rewritten, err := pointManifestAtServer(manifest, srv.URL, srv.Release.Tag)
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(t.TempDir(), "agent-config.json")
-	if err := os.WriteFile(file, rewritten, 0o644); err != nil {
-		t.Fatalf("write manifest: %v", err)
-	}
-
-	// A test started from pwsh 7 inherits pwsh's PSModulePath, which hides
-	// Windows PowerShell's own Get-FileHash and fails Scoop's hash check.
-	t.Setenv("PSModulePath", "")
-	if err := os.Unsetenv("PSModulePath"); err != nil {
-		t.Fatalf("unset PSModulePath: %v", err)
+	// install is the Scoop argument to install: the local manifest file of the
+	// snapshot, or the published app of the public bucket.
+	var install, version string
+	clearPSModulePath(t)
+	if *publishedVersion != "" {
+		install, version = addPublishedBucket(t)
+	} else {
+		manifest := readManifest(t)
+		version = snapshotVersion(t)
+		srv := releaseserver.StartT(t, releaseserver.Options{Dir: distDir()})
+		rewritten, err := pointManifestAtServer(manifest, srv.URL, srv.Release.Tag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		install = filepath.Join(t.TempDir(), "agent-config.json")
+		if err := os.WriteFile(install, rewritten, 0o644); err != nil {
+			t.Fatalf("write manifest: %v", err)
+		}
 	}
 
 	// scoop runs with the real profile (so the real Scoop root) and only
@@ -63,12 +65,12 @@ func TestScoopHandoff(t *testing.T) {
 	// cleanup (last in, first out) uninstalls while XDG_DATA_HOME still names
 	// that install's data dir, before the restore: an uninstall hook must
 	// never see the real user's data dir.
-	install := func(dataHome string) string {
+	installApp := func(dataHome string) string {
 		t.Helper()
 		uninstall()
 		t.Setenv("XDG_DATA_HOME", dataHome)
 		t.Cleanup(uninstall)
-		out, err := ps("scoop install '" + file + "'")
+		out, err := ps("scoop install '" + install + "'")
 		if err != nil {
 			t.Fatalf("scoop install: %v\n%s", err, out)
 		}
@@ -77,7 +79,7 @@ func TestScoopHandoff(t *testing.T) {
 
 	// A first install in a throwaway data dir gives the install message and
 	// the Scoop root; each scenario then installs again over its own HOME.
-	installOut := install(t.TempDir())
+	installOut := installApp(t.TempDir())
 	prefixOut, err := ps("scoop prefix agent-config")
 	if err != nil {
 		t.Fatalf("scoop prefix: %v\n%s", err, prefixOut)
@@ -86,13 +88,18 @@ func TestScoopHandoff(t *testing.T) {
 	// The shim directory goes on PATH; the post-install message names the
 	// app's own current\agi.exe, an absolute path that needs no PATH.
 	wantAgi := filepath.Join(root, "shims", "agi.exe")
+	if *publishedVersion != "" {
+		if out, code := run(wantAgi, "--version"); code != 0 || strings.TrimSpace(out) != version {
+			t.Errorf("%s --version = %q (exit %d), want %q", wantAgi, strings.TrimSpace(out), code, version)
+		}
+	}
 	wantMessage := filepath.Join(root, "apps", "agent-config", "current", "agi.exe")
 	agi := tshandoff.CheckMessage(t, installOut, wantMessage)
 
 	clone := tshandoff.Clone(t, *tsRepo, *tsRef)
 	tshandoff.CheckHandoff(t, agi, version, func() *tshandoff.Scenario {
 		s := tshandoff.NewScenario(t, clone, *tsRepo, *tsRef, []string{filepath.Dir(wantAgi)})
-		install(filepath.Join(s.Home, ".local", "share"))
+		installApp(filepath.Join(s.Home, ".local", "share"))
 		return s
 	})
 }

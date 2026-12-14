@@ -6,12 +6,18 @@
 # (USERPROFILE, and HOME for Git Bash); the user PATH value in the registry is restored at the
 # end. The shell running this script also runs install.ps1. Bash commands carry no double
 # quotes, and the root path no spaces, so Windows PowerShell 5.1 passes them through too.
+#
+# With -PublishedVersion the take-over runs against that published stable release instead: no
+# release server starts, AGI_RELEASE_BASE_URL is removed, install.ps1 runs with -Version and
+# -RequireSignature (GH_TOKEN passed through), and -Dist, -ReleaseServer and -WantPre are
+# ignored. Without it, -Dist, -ReleaseServer and -WantPre are required.
 param(
-    [Parameter(Mandatory = $true)][string]$Dist,
-    [Parameter(Mandatory = $true)][string]$ReleaseServer,
-    [Parameter(Mandatory = $true)][string]$WantPre,
+    [string]$Dist,
+    [string]$ReleaseServer,
+    [string]$WantPre,
     [Parameter(Mandatory = $true)][string]$TsRef,
-    [string]$TsRepo = 'https://github.com/elvisgastelum/agent-config.git'
+    [string]$TsRepo = 'https://github.com/elvisgastelum/agent-config.git',
+    [string]$PublishedVersion
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -20,8 +26,19 @@ if ($env:OS -ne 'Windows_NT') { throw 'handoff.ps1 runs on Windows only' }
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $installer = Join-Path $repoRoot 'install.ps1'
-$Dist = (Resolve-Path -LiteralPath $Dist).Path
-$ReleaseServer = (Resolve-Path -LiteralPath $ReleaseServer).Path
+$published = -not [string]::IsNullOrEmpty($PublishedVersion)
+if ($published) {
+    $PublishedVersion = $PublishedVersion -replace '^v', ''
+}
+else {
+    foreach ($required in @('Dist', 'ReleaseServer', 'WantPre')) {
+        if ([string]::IsNullOrEmpty((Get-Variable -Name $required -ValueOnly))) { throw "-$required is required without -PublishedVersion" }
+    }
+    $Dist = (Resolve-Path -LiteralPath $Dist).Path
+    $ReleaseServer = (Resolve-Path -LiteralPath $ReleaseServer).Path
+}
+# The token the published installer run passes through to the GitHub API and gh.
+$ghToken = $env:GH_TOKEN
 $shell = (Get-Process -Id $PID).Path
 $shellName = [IO.Path]::GetFileNameWithoutExtension($shell)
 
@@ -153,7 +170,9 @@ function Invoke-Bash([string]$Script) {
 
 function Invoke-Installer([string[]]$ScriptArgs, [string]$BaseUrl) {
     $envVars = $profileEnv.Clone()
+    # A $null base URL removes AGI_RELEASE_BASE_URL, so the installer reads GitHub itself.
     $envVars['AGI_RELEASE_BASE_URL'] = $BaseUrl
+    if ($published) { $envVars['GH_TOKEN'] = $ghToken }
     $all = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $installer) + $ScriptArgs
     return Invoke-Native $shell $all $envVars
 }
@@ -161,17 +180,22 @@ function Invoke-Installer([string[]]$ScriptArgs, [string]$BaseUrl) {
 $originalPath = Get-UserPathState
 $server = $null
 try {
-    $urlFile = Join-Path $root 'pre.url'
-    $server = Start-Process -FilePath $ReleaseServer -ArgumentList @('-dir', ('"{0}"' -f $Dist), '-url-file', ('"{0}"' -f $urlFile)) `
-        -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'server.out.log') `
-        -RedirectStandardError (Join-Path $root 'server.err.log')
-    $deadline = (Get-Date).AddSeconds(60)
-    while (-not (Test-Path -LiteralPath $urlFile)) {
-        if ($server.HasExited) { throw ('release server exited early: ' + (Read-Text (Join-Path $root 'server.err.log'))) }
-        if ((Get-Date) -gt $deadline) { throw "release server did not write $urlFile within 60 s" }
-        Start-Sleep -Milliseconds 200
+    $preUrl = $null
+    $installArgs = @('-Version', $PublishedVersion, '-RequireSignature')
+    if (-not $published) {
+        $urlFile = Join-Path $root 'pre.url'
+        $server = Start-Process -FilePath $ReleaseServer -ArgumentList @('-dir', ('"{0}"' -f $Dist), '-url-file', ('"{0}"' -f $urlFile)) `
+            -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $root 'server.out.log') `
+            -RedirectStandardError (Join-Path $root 'server.err.log')
+        $deadline = (Get-Date).AddSeconds(60)
+        while (-not (Test-Path -LiteralPath $urlFile)) {
+            if ($server.HasExited) { throw ('release server exited early: ' + (Read-Text (Join-Path $root 'server.err.log'))) }
+            if ((Get-Date) -gt $deadline) { throw "release server did not write $urlFile within 60 s" }
+            Start-Sleep -Milliseconds 200
+        }
+        $preUrl = (Read-Text $urlFile).Trim()
+        $installArgs = @('-Pre')
     }
-    $preUrl = (Read-Text $urlFile).Trim()
 
     Write-Step 'TypeScript install under Git Bash'
     [IO.File]::WriteAllText($settings, "{`n  `"theme`": `"dark`"`n}`n")
@@ -199,7 +223,7 @@ try {
     # A read-only settings.json cannot be replaced, so the hook swap fails and rolls back.
     Set-ItemProperty -LiteralPath $settings -Name IsReadOnly -Value $true
     try {
-        $r = Invoke-Installer @('-Pre') $preUrl
+        $r = Invoke-Installer $installArgs $preUrl
     }
     finally {
         Set-ItemProperty -LiteralPath $settings -Name IsReadOnly -Value $false
@@ -219,7 +243,7 @@ try {
     Confirm-That (($r.Code -eq 0) -and $r.Output.Contains('0.26')) 'the TypeScript agent-config no longer runs'
 
     Write-Step 'install.ps1 takes the TypeScript install over'
-    $r = Invoke-Installer @('-Pre') $preUrl
+    $r = Invoke-Installer $installArgs $preUrl
     Confirm-That ($r.Code -eq 0) 'install.ps1 failed to take over the TypeScript install'
     Confirm-That ($r.Output.Contains('finish-upgrade took over the TypeScript install')) 'install.ps1 did not run finish-upgrade'
     $after = Read-Text $settings
@@ -237,14 +261,19 @@ try {
     Confirm-That ((Read-Text (Join-Path $bin 'agi.receipt.json')).Contains('"method": "install.ps1"')) 'the receipt is not an install.ps1 receipt'
 
     $r = Invoke-Native $agi @('--version') $profileEnv
-    Confirm-That ($r.Output.Contains($WantPre)) "agi --version does not report $WantPre"
+    if ($published) {
+        Confirm-That ($r.Output.Trim() -ceq $PublishedVersion) "agi --version is not $PublishedVersion (got $($r.Output.Trim()))"
+    }
+    else {
+        Confirm-That ($r.Output.Contains($WantPre)) "agi --version does not report $WantPre"
+    }
     $r = Invoke-Native $agi @('doctor') $profileEnv
     Confirm-That (-not $r.Output.Contains('typescript install')) 'agi doctor still sees a TypeScript install'
     $r = Invoke-Native $agi @('finish-upgrade', '--dry-run') $profileEnv
     Confirm-That ($r.Code -eq 0) 'a second finish-upgrade fails'
 
     Write-Step 'install.ps1 again finds nothing to take over'
-    $r = Invoke-Installer @('-Pre') $preUrl
+    $r = Invoke-Installer $installArgs $preUrl
     Confirm-That ($r.Code -eq 0) 'reinstall failed'
     Confirm-That (-not $r.Output.Contains('TypeScript')) 'reinstall still finds a TypeScript install'
 

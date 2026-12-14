@@ -1,5 +1,6 @@
 // Package handoff_test takes over a real TypeScript agent-config install with
-// the Go install.sh one-liner, against the GoReleaser snapshot in dist/.
+// the Go install.sh one-liner, against the GoReleaser snapshot in dist/ or, with
+// -published-version, against the published stable release.
 package handoff_test
 
 import (
@@ -35,6 +36,11 @@ var tsRef = flag.String("ts-ref", "v0.26.0", "TypeScript agent-config git ref to
 var tsRepo = flag.String("ts-repo", "https://github.com/elvisgastelum/agent-config.git", "TypeScript agent-config repository (URL or local path)")
 
 var distFlag = flag.String("dist", repoPath("dist"), "GoReleaser snapshot dist directory")
+
+// publishedVersion switches the run from the local snapshot to a published stable release: no
+// release server starts, install.sh gets no AGI_RELEASE_BASE_URL and runs with --version and
+// --require-signature, and GH_TOKEN is passed through for the GitHub API and gh verification.
+var publishedVersion = flag.String("published-version", "", "take over with this published stable agi version instead of the snapshot in -dist (needs network; GH_TOKEN is passed through)")
 
 const cmdTimeout = 5 * time.Minute
 
@@ -75,6 +81,9 @@ func requireHandoff(t *testing.T) {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Fatalf("-handoff is set but %s is not on PATH", tool)
 		}
+	}
+	if *publishedVersion != "" {
+		return
 	}
 	if _, err := os.Stat(filepath.Join(*distFlag, "checksums.txt")); err != nil {
 		t.Fatalf("-handoff is set but the dist has no checksums.txt: run `goreleaser release --snapshot --clean --skip=sign` first (%v)", err)
@@ -117,7 +126,7 @@ type scenario struct {
 	bin     string // bin dir shared by the TypeScript and Go installs
 	data    string // TypeScript checkout (AGENT_CONFIG_HOME)
 	env     []string
-	version string // snapshot version the Go install must report
+	version string // snapshot or published version the Go install must report
 	before  map[string][]byte
 	log     strings.Builder
 }
@@ -128,9 +137,18 @@ func newScenario(t *testing.T, custom bool) *scenario {
 	t.Helper()
 	requireHandoff(t)
 	clone := tsClone(t)
-	srv := releaseserver.StartT(t, releaseserver.Options{Dir: *distFlag})
-
-	s := &scenario{t: t, home: t.TempDir(), version: srv.Release.Version}
+	s := &scenario{t: t, home: t.TempDir()}
+	var releaseEnv []string
+	if *publishedVersion != "" {
+		s.version = strings.TrimPrefix(*publishedVersion, "v")
+		if token := paths.FromOS().Var("GH_TOKEN"); token != "" {
+			releaseEnv = []string{"GH_TOKEN=" + token}
+		}
+	} else {
+		srv := releaseserver.StartT(t, releaseserver.Options{Dir: *distFlag})
+		s.version = srv.Release.Version
+		releaseEnv = []string{"AGI_RELEASE_BASE_URL=" + srv.URL}
+	}
 	s.bin = filepath.Join(s.home, ".local", "bin")
 	s.data = filepath.Join(s.home, ".local", "share", "agent-config")
 	var extra []string
@@ -158,8 +176,7 @@ func newScenario(t *testing.T, custom bool) *scenario {
 		"HOME=" + s.home,
 		"TMPDIR=" + t.TempDir(),
 		"PATH=" + s.bin + string(os.PathListSeparator) + strings.Join(sysPath, string(os.PathListSeparator)),
-		"AGI_RELEASE_BASE_URL=" + srv.URL,
-	}, extra...)
+	}, append(releaseEnv, extra...)...)
 
 	s.write(".claude/settings.json", "{\n  \"theme\": \"dark\"\n}\n")
 	s.write(".claude/CLAUDE.md", "# mine\n")
@@ -312,14 +329,19 @@ func (s *scenario) mustRun(extra []string, name string, args ...string) string {
 	return out
 }
 
-// goOneLiner runs the Go install.sh one-liner for the snapshot (a pre-release).
+// goOneLiner runs the Go install.sh one-liner: for the snapshot (a pre-release), or for the
+// published stable version with its signature required.
 func (s *scenario) goOneLiner() (string, int) {
 	s.t.Helper()
 	script, err := filepath.Abs(repoPath("install.sh"))
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	return s.run(nil, "sh", "-c", `curl -fsSL "file://`+script+`" | sh -s -- --pre`)
+	args := []string{"--pre"}
+	if *publishedVersion != "" {
+		args = []string{"--version", s.version, "--require-signature"}
+	}
+	return s.run(nil, "sh", append([]string{"-c", `curl -fsSL "file://` + script + `" | sh -s -- "$@"`, "sh"}, args...)...)
 }
 
 func (s *scenario) assertSame(want map[string][]byte) {
@@ -383,7 +405,12 @@ func testHandoff(t *testing.T, custom bool) {
 	s.assertSymlinkTo("agent-config", "agi")
 	s.assertSymlinkTo("model-ladder", "agi")
 
-	if got := strings.TrimSpace(s.mustRun(nil, agi, "--version")); !strings.Contains(got, s.version) {
+	got := strings.TrimSpace(s.mustRun(nil, agi, "--version"))
+	if *publishedVersion != "" {
+		if got != s.version {
+			t.Errorf("agi --version = %q, want %q", got, s.version)
+		}
+	} else if !strings.Contains(got, s.version) {
 		t.Errorf("agi --version = %q, want it to contain %q", got, s.version)
 	}
 	out, code = s.run(nil, agi, "doctor")
@@ -409,6 +436,9 @@ func TestHandoffCustomFolders(t *testing.T) { testHandoff(t, true) }
 // finish-upgrade swaps the hooks, then fails removing the .mjs files from a
 // read-only folder, then rolls back.
 func TestHandoffForcedFailureAfterHookSwap(t *testing.T) {
+	if *publishedVersion != "" {
+		t.Skip("needs a failing local release server; not meaningful against the published release")
+	}
 	s := newScenario(t, false)
 
 	hooks := s.hooksDir()

@@ -7,8 +7,10 @@
 // rewritten snapshot manifest from a local file against the release server and
 // checks the shims, the hook launcher and agi.target that post_install writes.
 //
-// Installing from the published bucket on the stable 0.30.0 release is left to
-// the retire gate (RIG-76).
+// The published bucket on the stable release is covered by the
+// `scoop-published` job of the same workflow (RIG-120): run with
+// -published-version, the install and hand-off tests add the public bucket and
+// install from it instead of the snapshot manifest.
 package scoop_test
 
 import (
@@ -41,6 +43,19 @@ import (
 // runInstall opts in to the Scoop install test: it installs and uninstalls a
 // Scoop app on the machine, so a plain `go test ./...` never runs it.
 var runInstall = flag.Bool("scoop-install", false, "install the rendered manifest with Scoop (Windows only; changes the Scoop apps)")
+
+// publishedVersion switches the install and hand-off tests from the rendered
+// snapshot manifest and local release server to the app published in the public
+// bucket, and names the version `agi --version` must print. Empty runs the
+// snapshot path.
+var publishedVersion = flag.String("published-version", "", "install the published app from the "+publishedBucket+" bucket instead of the snapshot and expect this agi version (Windows only; changes the Scoop buckets and apps)")
+
+// The public bucket and the app it publishes (docs/release.md).
+const (
+	publishedBucket    = "elvisgastelum"
+	publishedBucketURL = "https://github.com/elvisgastelum/scoop-bucket"
+	publishedApp       = publishedBucket + "/agent-config"
+)
 
 func repoPath(parts ...string) string {
 	return filepath.Join(append([]string{"..", "..", ".."}, parts...)...)
@@ -298,7 +313,65 @@ func run(exe string, args ...string) (string, int) {
 	}
 }
 
+// clearPSModulePath unsets PSModulePath for the child processes; t.Setenv
+// restores it afterwards. A test started from pwsh 7 (as the CI step is)
+// inherits pwsh's PSModulePath, which hides Windows PowerShell's own
+// Get-FileHash, and Scoop's hash check then fails.
+func clearPSModulePath(t *testing.T) {
+	t.Helper()
+	t.Setenv("PSModulePath", "")
+	if err := os.Unsetenv("PSModulePath"); err != nil {
+		t.Fatalf("unset PSModulePath: %v", err)
+	}
+}
+
+// addPublishedBucket adds the public bucket and removes it when the test ends,
+// unless it was there before. It returns the app to install and the expected
+// version (-published-version).
+func addPublishedBucket(t *testing.T) (ref, version string) {
+	t.Helper()
+	list, err := ps("scoop bucket list")
+	if err != nil {
+		t.Fatalf("scoop bucket list: %v\n%s", err, list)
+	}
+	if !strings.Contains(strings.ToLower(list), publishedBucket) {
+		if out, err := ps("scoop bucket add " + publishedBucket + " " + publishedBucketURL); err != nil {
+			t.Fatalf("scoop bucket add: %v\n%s", err, out)
+		}
+		t.Cleanup(func() { _, _ = ps("scoop bucket rm " + publishedBucket) })
+	}
+	return publishedApp, strings.TrimPrefix(*publishedVersion, "v")
+}
+
+func TestScoopInstallsPublishedApp(t *testing.T) {
+	if *publishedVersion == "" {
+		t.Skip("pass -published-version to install the published app from the " + publishedBucket + " bucket")
+	}
+	if runtime.GOOS != "windows" {
+		t.Skip("scoop install runs on Windows only")
+	}
+	clearPSModulePath(t)
+	ref, version := addPublishedBucket(t)
+
+	t.Cleanup(func() { _, _ = ps("scoop uninstall agent-config") })
+	if out, err := ps("scoop install " + ref); err != nil {
+		t.Fatalf("scoop install %s: %v\n%s", ref, err, out)
+	}
+	prefixOut, err := ps("scoop prefix agent-config")
+	if err != nil {
+		t.Fatalf("scoop prefix: %v\n%s", err, prefixOut)
+	}
+	agi := filepath.Join(scoopRoot(t, lastLine(prefixOut)), "shims", "agi.exe")
+	out, code := run(agi, "--version")
+	if got := strings.TrimSpace(out); code != 0 || got != version {
+		t.Errorf("%s --version = %q (exit %d), want %q", agi, got, code, version)
+	}
+}
+
 func TestScoopInstallsSnapshotManifest(t *testing.T) {
+	if *publishedVersion != "" {
+		t.Skip("-published-version is set: TestScoopInstallsPublishedApp runs instead")
+	}
 	if !*runInstall {
 		t.Skip("pass -scoop-install to install the rendered manifest with Scoop (Windows only)")
 	}

@@ -443,10 +443,12 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 // labels, the packages.yml scoop job runs the ./tests/packages/scoop/ test with
 // -scoop-install over a snapshot build on exactly windows-latest, the handoff.yml
 // takeover-windows job runs tests/install-windows/handoff.ps1 on exactly
-// windows-latest, and every other job runs on the homelab runner or a
+// windows-latest, the published-* jobs run only from workflow_dispatch against a
+// published release, and every other job runs on the homelab runner or a
 // GitHub-hosted one. windows-latest is allowed only for that scoop job, the
-// install.yml snapshot-windows job, the handoff.yml takeover-windows job and the
-// ci.yml windows job (TestCIWorkflowWindowsJob).
+// install.yml snapshot-windows job, the handoff.yml takeover-windows job, the
+// published-stable-windows, published-takeover-windows and scoop-published jobs
+// and the ci.yml windows job (TestCIWorkflowWindowsJob).
 func TestPRWorkflowRunners(t *testing.T) {
 	for _, file := range []string{"snapshot.yml", "install.yml", "packages.yml", "handoff.yml", "parity.yml"} {
 		triggers := workflowTriggers(t, file)
@@ -688,6 +690,44 @@ func TestPRWorkflowRunners(t *testing.T) {
 		}
 	}
 
+	// The published-* jobs run only from a manual dispatch with the matching
+	// source, never on a pull request, on exactly the pinned runners.
+	hostedPair := []string{"macos-latest", "ubuntu-latest"}
+	assertPublishedJob(t, "install.yml", "published-stable", install, "published-stable", "", hostedPair)
+	assertPublishedJob(t, "install.yml", "published-stable-windows", install, "published-stable", windowsLabel, nil)
+	assertPublishedJob(t, "handoff.yml", "published-takeover", handoffJobs, "inputs.source == 'published'", "", hostedPair)
+	assertPublishedJob(t, "handoff.yml", "published-takeover-windows", handoffJobs, "inputs.source == 'published'", windowsLabel, nil)
+	assertPublishedJob(t, "packages.yml", "homebrew-published", packagesJobs, "inputs.source == 'published'", "macos-latest", nil)
+	assertPublishedJob(t, "packages.yml", "scoop-published", packagesJobs, "inputs.source == 'published'", windowsLabel, nil)
+
+	// The snapshot jobs keep running on pull requests and for source snapshot.
+	const snapshotOrPR = "github.event_name == 'pull_request' || inputs.source == 'snapshot'"
+	for file, names := range map[string][]string{"handoff.yml": {"takeover", "takeover-windows"}, "packages.yml": {"homebrew", "aur", "scoop"}} {
+		jobs := map[string]map[string]any{"handoff.yml": handoffJobs, "packages.yml": packagesJobs}[file]
+		for _, name := range names {
+			job, _ := jobs[name].(map[string]any)
+			if cond, _ := job["if"].(string); strings.TrimSpace(cond) != snapshotOrPR {
+				t.Errorf("%s job %s if must be %q, got %q", file, name, snapshotOrPR, cond)
+			}
+		}
+	}
+
+	// The manual inputs: source and version for handoff.yml and packages.yml,
+	// version (default 0.30.0) for install.yml.
+	for _, file := range []string{"handoff.yml", "packages.yml", "install.yml"} {
+		dispatch, _ := workflowTriggers(t, file)["workflow_dispatch"].(map[string]any)
+		inputs, _ := dispatch["inputs"].(map[string]any)
+		for _, name := range []string{"source", "version"} {
+			if _, ok := inputs[name].(map[string]any); !ok {
+				t.Errorf("%s workflow_dispatch must have an input %s", file, name)
+			}
+		}
+		version, _ := inputs["version"].(map[string]any)
+		if def := fmt.Sprint(version["default"]); file == "install.yml" && def != "0.30.0" {
+			t.Errorf("install.yml workflow_dispatch input version default must be 0.30.0, got %q", def)
+		}
+	}
+
 	parityJobs := workflowJobs(t, "parity.yml")
 	goTest, ok := parityJobs["go-test"].(map[string]any)
 	if !ok {
@@ -716,13 +756,15 @@ func TestPRWorkflowRunners(t *testing.T) {
 		"parity.yml":   parityJobs,
 	} {
 		for name, j := range jobs {
-			// The packages.yml scoop job is pinned to windows-latest above.
-			if file == "packages.yml" && name == "scoop" {
+			// The packages.yml scoop and scoop-published jobs are pinned to
+			// windows-latest above.
+			if file == "packages.yml" && (name == "scoop" || name == "scoop-published") {
 				continue
 			}
 			job, _ := j.(map[string]any)
-			if (file == "install.yml" && name == "snapshot-windows") || (file == "handoff.yml" && name == "takeover-windows") {
-				// Pinned above: windows-latest, for these two jobs only.
+			if (file == "install.yml" && (name == "snapshot-windows" || name == "published-stable-windows")) ||
+				(file == "handoff.yml" && (name == "takeover-windows" || name == "published-takeover-windows")) {
+				// Pinned above: windows-latest, for these jobs only.
 				continue
 			}
 			if !onAllowedRunner(job) {
@@ -733,10 +775,48 @@ func TestPRWorkflowRunners(t *testing.T) {
 }
 
 // windowsLabel is the GitHub-hosted Windows label. Only the ci.yml windows job,
-// install.yml job snapshot-windows, handoff.yml job takeover-windows and
-// packages.yml job scoop may use it (docs/ci.md); every other job stays on
+// install.yml jobs snapshot-windows and published-stable-windows, handoff.yml
+// jobs takeover-windows and published-takeover-windows and packages.yml jobs
+// scoop and scoop-published may use it (docs/ci.md); every other job stays on
 // homelab, Ubuntu or macOS.
 const windowsLabel = "windows-latest"
+
+// assertPublishedJob pins a manual-only published job of a workflow: its if
+// contains workflow_dispatch and marker but not pull_request, and it runs on
+// exactly the runner label, or on the matrix os values when runner is empty.
+func assertPublishedJob(t *testing.T, file, name string, jobs map[string]any, marker, runner string, wantOS []string) {
+	t.Helper()
+	job, ok := jobs[name].(map[string]any)
+	if !ok {
+		t.Errorf("%s must have a %s job", file, name)
+		return
+	}
+	cond, _ := job["if"].(string)
+	if !strings.Contains(cond, "workflow_dispatch") || !strings.Contains(cond, marker) || strings.Contains(cond, "pull_request") {
+		t.Errorf("%s job %s if must contain workflow_dispatch and %q and not pull_request, got %q", file, name, marker, cond)
+	}
+	if runner != "" {
+		if !onLabel(job, runner) {
+			t.Errorf("%s job %s runs-on must be exactly %s, got %v", file, name, runner, job["runs-on"])
+		}
+		return
+	}
+	if job["runs-on"] != matrixOS {
+		t.Errorf("%s job %s runs-on must be %s, got %v", file, name, matrixOS, job["runs-on"])
+	}
+	strategy, _ := job["strategy"].(map[string]any)
+	matrix, _ := strategy["matrix"].(map[string]any)
+	var gotOS []string
+	values, _ := matrix["os"].([]any)
+	for _, v := range values {
+		s, _ := v.(string)
+		gotOS = append(gotOS, s)
+	}
+	slices.Sort(gotOS)
+	if !slices.Equal(gotOS, wantOS) {
+		t.Errorf("%s job %s strategy.matrix.os must be exactly %v, got %v", file, name, wantOS, gotOS)
+	}
+}
 
 // workflowUses returns the uses value of every step of every job of a workflow,
 // keyed by action name (the part before @).
@@ -766,8 +846,9 @@ func workflowUses(t *testing.T, file string) map[string]string {
 // windows-latest on pull requests only, pins the same action SHAs as
 // parity.yml, and runs vet, the Windows package list, the self-update swap, the
 // store commands, the doctor Windows checks and the make install check. Only
-// install.yml job snapshot-windows, handoff.yml job takeover-windows and
-// packages.yml job scoop share that label.
+// install.yml jobs snapshot-windows and published-stable-windows, handoff.yml
+// jobs takeover-windows and published-takeover-windows and packages.yml jobs
+// scoop and scoop-published share that label.
 func TestCIWorkflowWindowsJob(t *testing.T) {
 	jobs := workflowJobs(t, "ci.yml")
 	win, ok := jobs["windows"].(map[string]any)
@@ -840,7 +921,9 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 		}
 		for name, j := range workflowJobs(t, e.Name()) {
 			if (e.Name() == "ci.yml" && name == "windows") || (e.Name() == "install.yml" && name == "snapshot-windows") || (e.Name() == "packages.yml" && name == "scoop") ||
-				(e.Name() == "handoff.yml" && name == "takeover-windows") {
+				(e.Name() == "handoff.yml" && name == "takeover-windows") ||
+				(e.Name() == "install.yml" && name == "published-stable-windows") || (e.Name() == "handoff.yml" && name == "published-takeover-windows") ||
+				(e.Name() == "packages.yml" && name == "scoop-published") {
 				continue // the allowed jobs: this test and TestPRWorkflowRunners pin them
 			}
 			job, _ := j.(map[string]any)
@@ -853,7 +936,7 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 				}
 			}
 			if slices.Contains(labels, windowsLabel) {
-				t.Errorf("%s job %s must not run on %s; only the ci.yml windows job, install.yml job snapshot-windows, handoff.yml job takeover-windows and packages.yml job scoop may", e.Name(), name, windowsLabel)
+				t.Errorf("%s job %s must not run on %s; only the ci.yml windows job, install.yml jobs snapshot-windows and published-stable-windows, handoff.yml jobs takeover-windows and published-takeover-windows and packages.yml jobs scoop and scoop-published may", e.Name(), name, windowsLabel)
 			}
 		}
 	}

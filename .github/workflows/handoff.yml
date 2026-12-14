@@ -14,6 +14,12 @@
 # after first checking that a failed finish-upgrade leaves it working
 # (tests/install-windows/handoff.ps1), under pwsh and Windows PowerShell 5.1.
 #
+# published-takeover and published-takeover-windows: the same take-overs against a
+# published stable release (input version, default 0.30.0) instead of the
+# snapshot: no snapshot build, install.sh/install.ps1 run with the version and a
+# required signature. They run only from workflow_dispatch with source
+# "published"; the snapshot jobs run on pull requests and for source "snapshot".
+#
 # tools/release/config_test.go (TestPRWorkflowRunners) pins these triggers and
 # runners. docs/install.md, "Tests", describes what this workflow checks.
 name: handoff
@@ -21,6 +27,16 @@ name: handoff
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      source:
+        description: Take over with the unsigned snapshot build or a published stable release
+        type: choice
+        options: [snapshot, published]
+        default: snapshot
+      version:
+        description: Published stable agi version (used when source is published)
+        type: string
+        default: '0.30.0'
 
 permissions:
   contents: read
@@ -38,6 +54,7 @@ concurrency:
 
 jobs:
   takeover:
+    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -71,6 +88,7 @@ jobs:
         run: go test ./tests/install/handoff/ -v -count=1 -handoff -ts-ref "$TS_REF"
 
   takeover-windows:
+    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -116,4 +134,69 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/install-windows/handoff.ps1 `
             -Dist "$PWD\dist" -ReleaseServer "$env:RUNNER_TEMP\releaseserver.exe" `
             -WantPre "0.30.0-0.snapshot+$short" -TsRef "$env:TS_REF"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  published-takeover:
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # The TypeScript CLI (prebuilt dist/cli.mjs) needs node 22.13 or later.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # No snapshot build and no release server: install.sh downloads the
+      # published release and verifies its signature.
+      - name: Test the hand-off against the published release
+        run: go test ./tests/install/handoff/ -v -count=1 -handoff -ts-ref "$TS_REF" -published-version "${{ inputs.version }}"
+
+  published-takeover-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # The TypeScript CLI (prebuilt dist/cli.mjs) needs node 22.13 or later.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Test the hand-off against the published release (pwsh)
+        run: |
+          pwsh -NoProfile -File tests/install-windows/handoff.ps1 `
+            -PublishedVersion "${{ inputs.version }}" -TsRef "$env:TS_REF"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test the hand-off against the published release (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/install-windows/handoff.ps1 `
+            -PublishedVersion "${{ inputs.version }}" -TsRef "$env:TS_REF"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
