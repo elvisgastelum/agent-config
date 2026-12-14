@@ -13,13 +13,14 @@ dedicated runner, and the runners of the CI, snapshot and install workflows), so
 CI runs on the self-hosted homelab runner, and `release.yml` runs on its own
 dedicated release runner. Pre-releases are published on
 agent-config-binary (the first, `v0.30.0-alpha.1`, is under
-[Release runs](#release-runs)); there is no stable release yet, so no Homebrew
-cask, AUR package or Scoop manifest. Without a release, install a clone of a tag, built and
-installed with `make`:
+[Release runs](#release-runs)). The stable `v0.30.0` is published on
+agent-config with a Homebrew cask and a Scoop manifest (no AUR package for
+0.30.0, see [Package managers](#package-managers)). To build from source
+instead, install a clone of a tag with `make`:
 
 ```sh
-git clone https://github.com/elvisgastelum/agent-config-binary
-cd agent-config-binary
+git clone https://github.com/elvisgastelum/agent-config
+cd agent-config
 git checkout <tag or main>
 make install
 ```
@@ -408,6 +409,7 @@ deleted) for as long as such installs exist.
 | `v0.30.0-alpha.1` | 2026-12-09 | `b032a32` (main after RIG-100) | [48390276328](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48390276328) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-alpha.1) |
 | `v0.30.0-beta.1` | 2026-12-10 | `ac279ab` (main after RIG-73) | [48656502417](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48656502417) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.1) |
 | `v0.30.0-beta.2` | 2026-12-11 | `8ec6d6c` (main after RIG-115 and RIG-114) | [48857092799](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48857092799) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.2) |
+| `v0.30.0` | 2026-12-11 | `7e7ec3e` (the merge of agent-config-binary main `9b67059` into agent-config main, RIG-76) | [48895935281](https://github.com/elvisgastelum/agent-config/actions/runs/48895935281) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.30.0) (run failed at the AUR step after publishing; attested by run 49368084941) |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
@@ -454,6 +456,60 @@ Against a stub releases API (`AGI_RELEASE_BASE_URL`) that lists a newer
 --dry-run --json` picks agent-config-binary's `v0.30.0-beta.2` from the
 beta.1 binary and agent-config's `v0.30.0-beta.3` from the beta.2 binary.
 
+`v0.30.0` is the first stable Go release. It was tagged on 2026-12-11
+on the merge commit `7e7ec3e` on agent-config main and dispatched with `gh
+workflow run release.yml -f tag=v0.30.0` from main (run 48895935281, release
+runner `homelab-release`). The run published the six archives, `checksums.txt`
+and `checksums.txt.sigstore.json` (eight assets at that point; `attestation.sigstore.json` was added later) and the GitHub release,
+then failed in the GoReleaser step at the AUR publisher (the `AUR_KEY` was not
+on the AUR account); the attest step after it was skipped. AUR is not shipped
+in 0.30.0 (owner decision 2026-12-14); the `aurs:` config stays for a later
+release.
+
+The attestation was added afterwards by an attest-only run of the same workflow
+on 2026-12-14, run
+[49368084941](https://github.com/elvisgastelum/agent-config/actions/runs/49368084941).
+It verified the `checksums.txt` cosign signature and the archive checksums
+first, then attested and uploaded `attestation.sigstore.json`; the attestation
+records that run, not the build run (see
+[Attesting a published release](#attesting-a-published-release)). The Known
+limits note (Windows take-over and rollback gaps, RIG-113) was appended to the
+release notes. It was verified on 2026-12-14 with:
+
+```sh
+sha256sum --check --strict checksums.txt          # all six archives OK
+cosign verify-blob --bundle checksums.txt.sigstore.json \
+  --certificate-identity https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  checksums.txt                                   # Verified OK
+gh attestation verify <archive> -R elvisgastelum/agent-config \
+  --signer-workflow elvisgastelum/agent-config/.github/workflows/release.yml
+                                                  # all six archives pass
+gh attestation verify <archive> -R elvisgastelum/agent-config \
+  --bundle attestation.sigstore.json \
+  --signer-workflow elvisgastelum/agent-config/.github/workflows/release.yml
+                                                  # passes for one archive
+git ls-remote --tags https://github.com/elvisgastelum/agent-config.git
+                                                  # v0.26.0 and v0.30.0 only
+```
+
+The tag list on agent-config is `v0.26.0` and `v0.30.0` only: the TypeScript
+0.26.x history keeps its `v0.26.x` tag, and all Go pre-release tags
+(`v0.30.0-alpha.N`, `v0.30.0-beta.N`) stay on the archived agent-config-binary.
+
+The install tests of the published release are in
+[Published v0.30.0 install tests](#published-v0300-install-tests-rig-120):
+`install.sh` on Linux and macOS, `install.ps1` on Windows, Homebrew, Scoop and
+the TypeScript 0.26 take-over all pass; AUR is not shipped.
+
+The `windows` job of `ci.yml` runs on pull requests only, so no run exists on
+the tag itself. It passed in run
+[49385949201](https://github.com/elvisgastelum/agent-config/actions/runs/49385949201/job/151996907448)
+on the head of PR #19 (`e194327`, merged as `8e59112`), and the Go code outside
+tests is identical at `v0.30.0` and `8e59112` (`git diff 7e7ec3e 8e59112 --
+'*.go' ':!*_test.go'` is empty), so that run covers the released code on
+Windows.
+
 ## Package managers
 
 Pre-releases go to GitHub Releases only (agent-config-binary before the cutover,
@@ -492,7 +548,8 @@ downloads the release archives from the GitHub release (`x86_64` is
 installs `agi` to `/usr/bin/agi`, symlinks `/usr/bin/agent-config` and
 `/usr/bin/model-ladder` to it, and installs the `LICENSE` under
 `/usr/share/licenses/agent-config-bin/`. The package provides and conflicts with
-`agent-config`. Users run, once a stable release is published:
+`agent-config`. The package is not published for 0.30.0 (owner decision,
+2026-12-14); once it is, users run:
 
 ```sh
 yay -S agent-config-bin
@@ -533,10 +590,10 @@ The Scoop manifest is `agent-config.json` in the bucket repo
 `elvisgastelum/scoop-bucket` (at the repo root), configured under `scoops:` in
 [`.goreleaser.yaml`](../.goreleaser.yaml) with `skip_upload: auto`. Only stable
 tags publish it; for a pre-release the manifest is rendered to
-`dist/scoop/agent-config.json` but nothing is pushed. Before the first stable
-release publishes it, the owner creates `elvisgastelum/scoop-bucket` as a public
-repository (`scoop bucket add` clones it without credentials) with a default
-branch (an initial commit, such as a README), and only then creates the
+`dist/scoop/agent-config.json` but nothing is pushed. The owner created
+`elvisgastelum/scoop-bucket` as a public repository before v0.30.0 published it
+(`scoop bucket add` clones it without credentials) with a default branch (an
+initial commit, such as a README), and only then created the
 `SCOOP_BUCKET_TOKEN` secret ([Tokens and secrets](#tokens-and-secrets)), since a
 fine-grained token can only be scoped to an existing repository. The
 manifest points at the `windows_amd64` (`64bit`) and `windows_arm64` zips on the
@@ -544,7 +601,7 @@ GitHub release with their sha256 hashes, and shims `agi.exe` and
 `agi-hook-shim.exe` (GoReleaser lists every binary in the zip). GoReleaser cannot
 emit Scoop `bin` aliases, so `agent-config` and `model-ladder` are not shimmed.
 Its `post_install` installs the hook launcher ([windows.md](windows.md#scoop)).
-Users run, once a stable release is published:
+Users run:
 
 ```powershell
 scoop bucket add elvisgastelum https://github.com/elvisgastelum/scoop-bucket
@@ -582,9 +639,9 @@ No token or key is stored in the repository.
 | --- | --- | --- |
 | `GITHUB_TOKEN` | GitHub, automatically per run | Creating the release and uploading assets on the workflow's own repository (the workflow grants `contents: write`), and `gh release upload` of the attestation bundle. |
 | `GitHub OIDC token` | GitHub, per run (`id-token: write`) | Keyless cosign signing and the attestation; nothing stored. |
-| `HOMEBREW_TAP_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; may be empty until the first stable release, since pre-releases never read it | Goreleaser step in `release.yml` pushing the cask to `elvisgastelum/homebrew-tap`. A fine-grained token with Contents read/write on `elvisgastelum/homebrew-tap` only; used only by stable releases. |
-| `AUR_KEY` | Owner, as a repository secret on `elvisgastelum/agent-config`; may be empty until the first stable release, since pre-releases never read it. The owner registers the matching public key on the AUR account; an agent never creates or reads it | Goreleaser step in `release.yml` pushing `agent-config-bin` to the AUR over SSH. The SSH private key; read only when GoReleaser pushes a stable release. |
-| `SCOOP_BUCKET_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; may be empty until the first stable release, since pre-releases never read it | Goreleaser step in `release.yml` pushing the manifest to `elvisgastelum/scoop-bucket`. A fine-grained token with Contents read/write on `elvisgastelum/scoop-bucket` only; read only when a stable release publishes. |
+| `HOMEBREW_TAP_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the cask to `elvisgastelum/homebrew-tap`. A fine-grained token with Contents read/write on `elvisgastelum/homebrew-tap` only; used only by stable releases. |
+| `AUR_KEY` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it. The owner registers the matching public key on the AUR account; an agent never creates or reads it | Goreleaser step in `release.yml` pushing `agent-config-bin` to the AUR over SSH. The SSH private key; read only when GoReleaser pushes a stable release. |
+| `SCOOP_BUCKET_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the manifest to `elvisgastelum/scoop-bucket`. A fine-grained token with Contents read/write on `elvisgastelum/scoop-bucket` only; read only when a stable release publishes. |
 
 ### Stable release prerequisites on agent-config
 
@@ -796,9 +853,6 @@ gh workflow run install.yml -R elvisgastelum/agent-config -f source=published-st
 gh workflow run handoff.yml -R elvisgastelum/agent-config -f source=published -f version=0.30.0
 gh workflow run packages.yml -R elvisgastelum/agent-config -f source=published -f version=0.30.0
 ```
-
-Before this branch merges, add `--ref RIG-120/install-test-stable` to each
-command; once it is on main, the default branch is enough.
 
 | Channel | OS / shell | Result | Run |
 | --- | --- | --- | --- |
