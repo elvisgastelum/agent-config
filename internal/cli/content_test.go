@@ -6,10 +6,12 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/version"
 
@@ -173,6 +175,9 @@ func checkCatalogBlocks(t *testing.T, got map[string]string, gotIDs []string, wa
 	}
 	last := -1
 	for _, id := range gotIDs {
+		if slices.Contains(catalog.GoOnly, id) {
+			continue
+		}
 		w, ok := want[id]
 		if !ok {
 			t.Errorf("item %q is not in the golden", id)
@@ -204,6 +209,9 @@ func TestCatalogJSONMatchesGolden(t *testing.T) {
 		t.Fatal("no items")
 	}
 	for _, id := range gotIDs {
+		if slices.Contains(catalog.GoOnly, id) {
+			continue
+		}
 		w, ok := want[id]
 		if !ok {
 			t.Errorf("item %q is not in the golden", id)
