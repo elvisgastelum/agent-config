@@ -46,9 +46,13 @@ type Options struct {
 	Executable string
 	// Current is the version of Executable; empty means version.Version.
 	Current string
-	// Channel switches the followed channel (ChannelStable or ChannelPre) and
-	// is saved in the receipt; empty keeps the receipt's channel.
+	// Channel switches the followed channel (ChannelStable or ChannelPre, where
+	// pre means development) and is saved in the receipt; empty keeps the
+	// receipt's channel.
 	Channel string
+	// line is the release line to follow; empty means version.ReleaseLine()
+	// (tests set it).
+	line string
 	// Force allows reinstalling the same version and installing an older one.
 	Force bool
 	// BaseURL replaces https://github.com and https://api.github.com; empty
@@ -105,7 +109,8 @@ type Check struct {
 	// Reason says why the binary cannot be updated here when Updatable is
 	// false; for a package-manager install it names the command to run.
 	Reason string
-	// Channel is the channel followed: ChannelStable or ChannelPre.
+	// Channel is the channel followed: ChannelStable or ChannelPre (pre means
+	// development).
 	Channel string
 	// ChannelChanged is true when Options.Channel differs from the receipt.
 	ChannelChanged bool
@@ -193,6 +198,14 @@ func (o Options) timeNow() time.Time {
 	return time.Now()
 }
 
+// releaseLine is the release line to follow.
+func (o Options) releaseLine() string {
+	if o.line != "" {
+		return o.line
+	}
+	return version.ReleaseLine()
+}
+
 // CheckForUpdate detects the install and, for a receipt install, resolves the
 // release its channel follows. It changes nothing. Failures (no network, no
 // release, a bad receipt) come back as a Check with Updatable false and a
@@ -200,6 +213,7 @@ func (o Options) timeNow() time.Time {
 func CheckForUpdate(ctx context.Context, o Options) Check {
 	in := Detect(o.Executable, o.env())
 	c := Check{Install: in, Current: o.current(), Force: o.Force}
+	// The receipt format only knows stable and pre until ACG-14.
 	if o.Channel != "" && o.Channel != ChannelStable && o.Channel != ChannelPre {
 		c.Reason = fmt.Sprintf("unknown channel %q", o.Channel)
 		return c
@@ -218,8 +232,8 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	if o.Channel != "" && o.Channel != c.Channel {
 		c.Channel, c.ChannelChanged = o.Channel, true
 	}
-	if _, err := version.Parse(c.Current); err != nil {
-		c.Reason = fmt.Sprintf("the running version %q is not a release version", c.Current)
+	if !isReleaseVersion(c.Current) {
+		c.Reason = fmt.Sprintf("agi v%s is a development build with no release tag, so self-update cannot tell which release replaces it; install a release with: %s", c.Current, InstallCommand)
 		return c
 	}
 	src, err := o.source()
@@ -230,7 +244,7 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	if src.web != githubWeb {
 		c.Warning = fmt.Sprintf("%s is set; downloading from %s (test only)", EnvBaseURL, src.web)
 	}
-	latest, repo, err := src.resolve(ctx, c.Channel)
+	latest, repo, err := src.resolve(ctx, o.releaseLine(), c.Channel)
 	if err != nil {
 		c.Reason = err.Error()
 		return c
@@ -238,8 +252,8 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	c.Updatable = true
 	c.Latest, c.Repo = latest, repo
 	c.Asset = assetName(latest, o.goos(), o.goarch())
-	c.Downgrade = version.IsNewer(c.Current, latest)
-	c.Available = version.IsNewer(latest, c.Current) || (o.Force && (c.Downgrade || latest == c.Current))
+	c.Downgrade = compareRelease(c.Current, latest) > 0
+	c.Available = compareRelease(latest, c.Current) > 0 || (o.Force && (c.Downgrade || latest == c.Current))
 	return c
 }
 
