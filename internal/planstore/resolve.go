@@ -1,0 +1,268 @@
+package planstore
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
+)
+
+// PlanJSON is the file name of a JSON ("text") plan inside its plan directory.
+const PlanJSON = "plan.json"
+
+// Format is how a plan is stored.
+type Format string
+
+const (
+	// FormatText is a JSON plan (plan.json); its plan.sqlite is only a cache.
+	FormatText Format = "text"
+	// FormatSQLite is a plan whose store is plan.sqlite.
+	FormatSQLite Format = "sqlite"
+)
+
+// Plan is one resolved plan directory.
+type Plan struct {
+	ID     string // "<MM-yyyy>/<slug>", always forward slashes
+	Month  string
+	Slug   string
+	Format Format
+	Dir    string // plan directory: text -> <Root>/.plans/<id>; sqlite -> <MainCheckout>/.plans/<id>
+	DB     string // always <MainCheckout>/.plans/<id>/plan.sqlite; may not exist yet for a text plan
+}
+
+// ErrInvalidName means the --plan value is refused.
+var ErrInvalidName = errors.New("invalid plan name")
+
+// NotInRepoError means the directory is not inside a git work tree.
+type NotInRepoError struct {
+	Dir string
+	Err error
+}
+
+// Error tells the user how to point agi at a project.
+func (e *NotInRepoError) Error() string {
+	if errors.Is(e.Err, gitroot.ErrNoWorkTree) {
+		return fmt.Sprintf("%s is in a git repository with no working tree; run agi from a checkout or pass --project <dir>", e.Dir)
+	}
+	return fmt.Sprintf("%s is not inside a git repository; run agi from a checkout or pass --project <dir>", e.Dir)
+}
+
+// Unwrap returns the underlying gitroot error.
+func (e *NotInRepoError) Unwrap() error { return e.Err }
+
+// AmbiguousError means a plan name matches more than one plan.
+type AmbiguousError struct {
+	Name       string
+	Candidates []string
+}
+
+// Error lists the plan IDs to choose from.
+func (e *AmbiguousError) Error() string {
+	return fmt.Sprintf("plan %q is ambiguous; use one of: %s", e.Name, strings.Join(e.Candidates, ", "))
+}
+
+// UnknownError means a plan name matches no plan.
+type UnknownError struct {
+	Name  string
+	Plans []string
+}
+
+// Error lists the plan IDs that exist.
+func (e *UnknownError) Error() string {
+	if len(e.Plans) == 0 {
+		return fmt.Sprintf("no plan %q; no plans under %s", e.Name, content.PlansDir)
+	}
+	return fmt.Sprintf("no plan %q; plans: %s", e.Name, strings.Join(e.Plans, ", "))
+}
+
+// ValidateName refuses a --plan value that is not "<slug>" or "<month>/<slug>".
+func ValidateName(name string) error {
+	bad := func(why string) error { return fmt.Errorf("%w: %q %s", ErrInvalidName, name, why) }
+	if name == "" {
+		return bad("is empty")
+	}
+	if strings.ContainsAny(name, "\x00\\:") {
+		return bad("contains NUL, a backslash or a colon")
+	}
+	if strings.HasPrefix(name, "/") || filepath.IsAbs(name) {
+		return bad("is an absolute path")
+	}
+	parts := strings.Split(name, "/")
+	if len(parts) > 2 {
+		return bad("has more than two segments")
+	}
+	for _, p := range parts {
+		if p == "" || p == "." || p == ".." {
+			return bad("has an empty, . or .. segment")
+		}
+	}
+	return nil
+}
+
+// Resolve resolves name to one plan for the checkout that contains dir.
+func Resolve(dir, name string) (Plan, error) { return ResolveWith(nil, dir, name) }
+
+// ResolveWith is Resolve with an injected git runner (nil runs git).
+func ResolveWith(run gitroot.Runner, dir, name string) (Plan, error) {
+	if err := ValidateName(name); err != nil {
+		return Plan{}, err
+	}
+	info, err := gitroot.ResolveWith(run, dir)
+	if err != nil {
+		if errors.Is(err, gitroot.ErrNotInRepo) || errors.Is(err, gitroot.ErrNoWorkTree) {
+			return Plan{}, &NotInRepoError{Dir: dir, Err: err}
+		}
+		return Plan{}, fmt.Errorf("resolve plan %q: %w", name, err)
+	}
+	plans, err := ListPlans(info)
+	if err != nil {
+		return Plan{}, err
+	}
+	var found []Plan
+	for _, p := range plans {
+		if (strings.Contains(name, "/") && p.ID == name) || (!strings.Contains(name, "/") && p.Slug == name) {
+			found = append(found, p)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return Plan{}, &UnknownError{Name: name, Plans: planIDs(plans)}
+	case 1:
+		return found[0], nil
+	}
+	return Plan{}, &AmbiguousError{Name: name, Candidates: planIDs(found)}
+}
+
+func planIDs(plans []Plan) []string {
+	ids := make([]string, 0, len(plans))
+	for _, p := range plans {
+		ids = append(ids, p.ID)
+	}
+	return ids
+}
+
+// ListPlans lists every plan visible from info: JSON plans in the current checkout and
+// sqlite plans in the main checkout, newest month first, then by slug.
+func ListPlans(info gitroot.Info) ([]Plan, error) {
+	text, err := scan(info.Root, PlanJSON)
+	if err != nil {
+		return nil, err
+	}
+	stores, err := scan(info.MainCheckout, content.PlanDB)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[string]Plan{}
+	for _, id := range text {
+		byID[id[0]+"/"+id[1]] = Plan{Format: FormatText, Month: id[0], Slug: id[1]}
+	}
+	for _, id := range stores {
+		key := id[0] + "/" + id[1]
+		if _, ok := byID[key]; !ok {
+			byID[key] = Plan{Format: FormatSQLite, Month: id[0], Slug: id[1]}
+		}
+	}
+	plans := make([]Plan, 0, len(byID))
+	for key, p := range byID {
+		p.ID = key
+		base := info.MainCheckout
+		if p.Format == FormatText {
+			base = info.Root
+		}
+		p.Dir = filepath.Join(base, content.PlansDir, p.Month, p.Slug)
+		p.DB = filepath.Join(info.MainCheckout, content.PlansDir, p.Month, p.Slug, content.PlanDB)
+		plans = append(plans, p)
+	}
+	sort.Slice(plans, func(i, j int) bool { return planLess(plans[i], plans[j]) })
+	return plans, nil
+}
+
+// scan returns [month, slug] pairs under base/.plans whose directory holds file.
+// Symlinks are skipped: a .plans that is not a real directory (a symlink, a Windows
+// junction or a plain file) yields nothing, and a symlinked month or slug directory,
+// or a symlinked plan file, is not a plan.
+func scan(base, file string) ([][2]string, error) {
+	var out [][2]string
+	root := filepath.Join(base, content.PlansDir)
+	if st, err := os.Lstat(root); err == nil && !st.IsDir() {
+		return nil, nil
+	}
+	months, err := dirs(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, month := range months {
+		// An unreadable month folder holds no plan this scan can see; the other months still count.
+		slugs, err := dirs(filepath.Join(root, month))
+		if err != nil {
+			continue
+		}
+		for _, slug := range slugs {
+			st, err := os.Lstat(filepath.Join(root, month, slug, file))
+			if err == nil && st.Mode().IsRegular() {
+				out = append(out, [2]string{month, slug})
+			}
+		}
+	}
+	return out, nil
+}
+
+// dirs names the directory entries of dir; a missing dir is empty.
+func dirs(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read %s: %w", dir, err)
+	}
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
+	return names, nil
+}
+
+// parseMonth reads "MM-yyyy".
+func parseMonth(s string) (year, month int, ok bool) {
+	m, y, found := strings.Cut(s, "-")
+	if !found {
+		return 0, 0, false
+	}
+	mi, err1 := strconv.Atoi(m)
+	yi, err2 := strconv.Atoi(y)
+	if err1 != nil || err2 != nil || mi < 1 || mi > 12 {
+		return 0, 0, false
+	}
+	return yi, mi, true
+}
+
+func planLess(a, b Plan) bool {
+	if a.Month != b.Month {
+		ay, am, aok := parseMonth(a.Month)
+		by, bm, bok := parseMonth(b.Month)
+		switch {
+		case aok && bok:
+			if ay != by {
+				return ay > by
+			}
+			if am != bm {
+				return am > bm
+			}
+			// "1-2026" and "01-2026" parse to the same month; the spelling breaks the tie.
+			return a.Month < b.Month
+		case aok != bok:
+			return aok
+		}
+		return a.Month < b.Month
+	}
+	return a.Slug < b.Slug
+}
