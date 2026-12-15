@@ -162,8 +162,8 @@ func writeRelease(t *testing.T, spec relSpec, repo string) release {
 	return release{dir: dir, archive: name, archiveSHA: archiveSHA, version: spec.version}
 }
 
-// newWorld serves a stable release on Repo and a pre release on LegacyPreRepo
-// (the pre-cutover world) behind one URL; a nil spec means no release there.
+// newWorld serves a stable release and a pre release, both on Repo, behind
+// one URL; a nil spec means no such release.
 func newWorld(t *testing.T, stable, pre *relSpec) string {
 	t.Helper()
 	var s, p *release
@@ -172,14 +172,13 @@ func newWorld(t *testing.T, stable, pre *relSpec) string {
 		s = &r
 	}
 	if pre != nil {
-		r := writeRelease(t, *pre, LegacyPreRepo)
+		r := writeRelease(t, *pre, Repo)
 		p = &r
 	}
 	return serveReleases(t, s, p)
 }
 
-// serveReleases serves written releases: stable on Repo, pre on LegacyPreRepo;
-// nil means that repo has none.
+// serveReleases serves written releases, both on Repo; nil means none.
 func serveReleases(t *testing.T, stable, pre *release) string {
 	t.Helper()
 	var pairs []served
@@ -187,7 +186,7 @@ func serveReleases(t *testing.T, stable, pre *release) string {
 		pairs = append(pairs, served{Repo, *stable})
 	}
 	if pre != nil {
-		pairs = append(pairs, served{LegacyPreRepo, *pre})
+		pairs = append(pairs, served{Repo, *pre})
 	}
 	return serveWorld(t, pairs...)
 }
