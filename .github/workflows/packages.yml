@@ -31,6 +31,8 @@
 # the elvisgastelum bucket, then `scoop install elvisgastelum/agent-config`),
 # check `agi --version` and run the TypeScript hand-off through them. They
 # build no snapshot and start no release server.
+# Package managers get stable releases only, so a published version with a
+# -dev, -exp or -gueyp pre-release part skips both published jobs.
 name: packages
 
 # The TypeScript agent-config tag whose install.sh makes the install that the
@@ -111,7 +113,7 @@ jobs:
   # server. -published-version switches tests/packages/homebrew to
   # `brew install --cask elvisgastelum/tap/agent-config`.
   homebrew-published:
-    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published'
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published' && !contains(inputs.version, '-dev') && !contains(inputs.version, '-exp') && !contains(inputs.version, '-gueyp')
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -232,7 +234,7 @@ jobs:
   # server. -published-version switches tests/packages/scoop to `scoop bucket
   # add elvisgastelum` and `scoop install elvisgastelum/agent-config`.
   scoop-published:
-    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published'
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published' && !contains(inputs.version, '-dev') && !contains(inputs.version, '-exp') && !contains(inputs.version, '-gueyp')
     runs-on: windows-latest
     timeout-minutes: 30
     env:
