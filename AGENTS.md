@@ -3,9 +3,11 @@
 Go rewrite of agent-config (`agi`) with strict parity to the TypeScript 0.26.x CLI. Developed in the temporary repo elvisgastelum/agent-config-binary and merged into elvisgastelum/agent-config at the cutover; that repo is archived.
 
 - Go module path: `github.com/elvisgastelum/agent-config` (set from day one so the rename needs no import rewrite).
-- Work is tracked in Kaneo project RIG. The plan lives as text under `.plans`; SQLite files (`.plans/**/*.sqlite*`) are never committed.
-- The TypeScript CLI is the reference for every port; goldens recorded from it are the parity test.
-- Every ticket branch is `RIG-<n>/<short-kebab-description>` from `origin/main`, merged by PR into `main`.
+- Work is tracked in Kaneo project ACG. The plan lives as text under `.plans`; SQLite files (`.plans/**/*.sqlite*`) are never committed.
+- The TypeScript CLI is the reference for every port; goldens recorded from it are the parity test. Go-only commands (products, company) have no TypeScript counterpart and carry their own goldens.
+- Long-lived branches: `main` (stable releases), `next` (development), `gueyp` (experimental). CI runs on pull requests and on every push to them.
+- An epic gets an integration branch `ACG-<n>/<short-kebab-description>` named after the epic ticket; its ticket branches start from it and merge back into it by PR, and the epic branch merges by PR into its target long-lived branch.
+- A ticket branch is `ACG-<n>/<short-kebab-description>`, created from its epic's integration branch, or from `origin/main` when the ticket has no epic, and merged by PR.
 - Commits are one title line with no body or trailers.
 
 <!-- BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten -->
