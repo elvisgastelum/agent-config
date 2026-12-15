@@ -47,6 +47,9 @@ type NotInRepoError struct {
 
 // Error tells the user how to point agi at a project.
 func (e *NotInRepoError) Error() string {
+	if errors.Is(e.Err, gitroot.ErrNoWorkTree) {
+		return fmt.Sprintf("%s is in a git repository with no working tree; run agi from a checkout or pass --project <dir>", e.Dir)
+	}
 	return fmt.Sprintf("%s is not inside a git repository; run agi from a checkout or pass --project <dir>", e.Dir)
 }
 
@@ -195,9 +198,10 @@ func scan(base, file string) ([][2]string, error) {
 		return nil, err
 	}
 	for _, month := range months {
+		// An unreadable month folder holds no plan this scan can see; the other months still count.
 		slugs, err := dirs(filepath.Join(root, month))
 		if err != nil {
-			return nil, err
+			continue
 		}
 		for _, slug := range slugs {
 			st, err := os.Lstat(filepath.Join(root, month, slug, file))

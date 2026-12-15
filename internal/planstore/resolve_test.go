@@ -6,6 +6,7 @@ import (
 	osexec "os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -240,6 +241,75 @@ func TestResolveNotInRepo(t *testing.T) {
 	}
 	if !errors.Is(err, gitroot.ErrNotInRepo) || !strings.Contains(err.Error(), "--project <dir>") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestNotInRepoMessage(t *testing.T) {
+	if _, err := osexec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	cases := []struct {
+		name, want string
+		setup      func(t *testing.T) string
+	}{
+		{
+			name: "bare repo",
+			want: "is in a git repository with no working tree; ",
+			setup: func(t *testing.T) string {
+				dir := t.TempDir()
+				gitCmd(t, dir, "init", "--bare")
+				return dir
+			},
+		},
+		{
+			name: "outside any repo",
+			want: "is not inside a git repository; ",
+			setup: func(t *testing.T) string {
+				dir := t.TempDir()
+				t.Setenv("GIT_CEILING_DIRECTORIES", real(t, filepath.Dir(dir)))
+				return dir
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := c.setup(t)
+			_, err := Resolve(dir, "x")
+			var ne *NotInRepoError
+			if !errors.As(err, &ne) {
+				t.Fatalf("got %v, want NotInRepoError", err)
+			}
+			if !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "--project <dir>") {
+				t.Fatalf("message %q, want %q and the --project hint", err, c.want)
+			}
+		})
+	}
+}
+
+func TestResolveSkipsUnreadableMonth(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("mode 0 directories do not block reads on Windows")
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root reads mode 0 directories")
+	}
+	repo := newRepo(t)
+	put(t, repo, "11-2026/ok", "plan.json", "{}")
+	locked := filepath.Join(repo, ".plans", "12-2026")
+	if err := os.MkdirAll(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	// Restore the mode before t.TempDir cleanup removes the repo.
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	got, err := Resolve(repo, "ok")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != "11-2026/ok" || got.Format != FormatText {
+		t.Fatalf("got %+v, want 11-2026/ok text plan", got)
 	}
 }
 
