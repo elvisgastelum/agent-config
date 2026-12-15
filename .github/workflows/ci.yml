@@ -1,7 +1,8 @@
 # Linux CI on the self-hosted homelab runner: an unprivileged LXC container on
 # the Proxmox node pve-3 (runner gh-runner-agent-config, labels self-hosted,
 # Linux, X64, homelab-lxc). It runs on every pull request and every push to
-# main, next or gueyp.
+# main, next or gueyp. The test job also runs the pure-Go check and the
+# cross-build of every release target (RIG-158).
 #
 # The windows job is the one exception: it runs on GitHub-hosted windows-latest,
 # on pull requests only (the repository is public, so hosted runners are free;
@@ -54,6 +55,16 @@ jobs:
         run: |
           go vet ./...
           go test -skip '^TestHookMedianRunTime$' ./...
+
+      # Release builds are CGO_ENABLED=0; fails when mattn/go-sqlite3 or another
+      # cgo sqlite driver enters the module or build graph (RIG-158).
+      - name: Pure-Go check
+        run: make check-pure-go
+
+      # Every GOOS/GOARCH pair of .goreleaser.yaml, linux/darwin/windows on amd64
+      # and arm64, cross-compiled with CGO_ENABLED=0 on this runner (RIG-158).
+      - name: Cross-build release targets
+        run: make cross-build
 
       # TestHookMedianRunTime bounds the median `agi hook read-guard` run at
       # 30ms (RIG-39). Run beside every other test package, the runner's 4
