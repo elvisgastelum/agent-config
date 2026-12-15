@@ -1,6 +1,7 @@
-# This workflow runs the whole Go suite on every pull request, and when started
-# by hand (workflow_dispatch: Actions tab, "Run workflow", or `gh workflow run
-# parity.yml`). It has no push, schedule or tag triggers.
+# This workflow runs the whole Go suite on every pull request and every push to
+# main, next and gueyp, and when started by hand (workflow_dispatch: Actions
+# tab, "Run workflow", or `gh workflow run parity.yml`). It has no schedule or
+# tag triggers.
 #
 # go-test: runs go vet and go test ./... on GitHub-hosted Ubuntu and macOS for
 # the Linux + macOS parity milestone (RIG-73). That covers the golden replays,
@@ -15,6 +16,11 @@ name: parity
 
 on:
   pull_request:
+  push:
+    branches:
+      - main
+      - next
+      - gueyp
   workflow_dispatch:
 
 permissions:

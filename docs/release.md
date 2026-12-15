@@ -49,7 +49,7 @@ release is always a deliberate dispatch.
 
 | Workflow | Runs on pull requests | Runner |
 |---|---|---|
-| `ci.yml` | yes, and on every push to `main` | homelab |
+| `ci.yml` | yes, and on every push to `main`, `next` and `gueyp` | homelab |
 | `snapshot.yml` | yes | homelab |
 | `install.yml`, job `snapshot-linux` | yes | homelab |
 | `install.yml`, job `snapshot-macos` | yes | GitHub-hosted (`macos-latest`) |
@@ -65,7 +65,8 @@ release is always a deliberate dispatch.
 `release.yml` is manual-only: it has a single trigger, `workflow_dispatch`, with
 no push, pull request, schedule, tag or release triggers. `snapshot.yml`,
 `install.yml` and `packages.yml` trigger on `pull_request` and
-`workflow_dispatch`, with a 30-minute job timeout, and a new push to a pull
+`workflow_dispatch` (`install.yml` also on every push to `main`, `next` and
+`gueyp`), with a 30-minute job timeout, and a new push to a pull
 request cancels the run still in progress. On a pull request, `install.yml` runs
 `snapshot-linux` on the homelab runner, which runs the `tests/install` harness
 and installs the real snapshot with `install.sh --pre` and, from a
@@ -92,12 +93,13 @@ release server. No job needs the homelab runner or a secret.
 [`ci.yml`](../.github/workflows/ci.yml) is Linux CI
 on the self-hosted homelab runner. It runs
 `go vet ./...` and `go test ./...` (the hook timing test in a step of its own) and a `make install` /
-`make uninstall` round trip on every pull request and every push to `main`.
+`make uninstall` round trip on every pull request and every push to `main`, `next` and `gueyp`.
 [CI](ci.md) describes the runner. `golden-pin.yml` stays removed, and
 [`tools/release/config_test.go`](../tools/release/config_test.go) fails on any
 other workflow, on any trigger but `workflow_dispatch` in `release.yml`, on any
-trigger but `pull_request` and `workflow_dispatch` in `snapshot.yml`,
-`install.yml` and `packages.yml`, on a `packages.yml` `homebrew` job that does
+trigger but `pull_request` and `workflow_dispatch` in `snapshot.yml`
+and `packages.yml`, on any trigger but `pull_request`, `push` and
+`workflow_dispatch` in `install.yml` and `parity.yml`, on a `packages.yml` `homebrew` job that does
 not run on `macos-latest`, on a `packages.yml` `aur` job that does not run on
 `ubuntu-latest` or does not run the AUR test with `-aur-container`, on a
 `packages.yml` `scoop` job that does not run on `windows-latest`, on a

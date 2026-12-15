@@ -9,7 +9,7 @@ and package workflows may use them.
 ## What runs
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every pull
-request, every push to `main`, and by hand (`gh workflow run ci.yml`):
+request, every push to `main`, `next` or `gueyp`, and by hand (`gh workflow run ci.yml`):
 
 - `go vet ./...` and `go test ./...`, the merge gate (what `make test` runs).
   The hook timing test (`TestHookMedianRunTime`, a 30ms median bound) runs in
@@ -23,9 +23,10 @@ Every job uses `runs-on: [self-hosted, Linux, X64, homelab-lxc]`.
 (`TestCIWorkflowSelfHosted`) fails when a `ci.yml` job runs anywhere else.
 
 Pull requests also run the snapshot build (`snapshot.yml`) and the Linux install
-test (`install.yml`, job `snapshot-linux`) on the same runner. `snapshot.yml`,
-`install.yml`, `packages.yml` and `parity.yml` trigger on `pull_request` and
-`workflow_dispatch`, and nothing else. Jobs in those workflows run on the
+test (`install.yml`, job `snapshot-linux`) on the same runner. `snapshot.yml`
+and `packages.yml` trigger on `pull_request` and `workflow_dispatch` only;
+`install.yml` and `parity.yml` also trigger on every push to `main`, `next` and
+`gueyp`, as `ci.yml` does. Jobs in those workflows run on the
 homelab runner or on the GitHub-hosted labels `ubuntu-latest` or `macos-latest`.
 The exceptions are the `ci.yml` job `windows`, the `install.yml` job
 `snapshot-windows`, the `packages.yml` job `scoop` and the `handoff.yml` job
@@ -49,7 +50,7 @@ jobs above:
   tests) for the Linux + macOS parity milestone. It skips the hook timing test,
   which `ci.yml` measures on the homelab runner.
 - `ci.yml`, job `windows`, on GitHub-hosted `windows-latest`, with `bash` as the
-  shell. It runs on pull requests only, never on a push to main
+  shell. It runs on pull requests only, never on a push
   (`TestCIWorkflowWindowsJob` pins the label, the `if` and the steps;
   `TestCIWorkflowSelfHosted` pins that it is the only job off the homelab
   runner). It runs:
