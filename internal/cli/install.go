@@ -40,6 +40,10 @@ var (
 	ladderOnlyFlags   = app.LadderFlags
 	// updateOnlyFlags are Go-only: TS 0.26 answered them with "Unknown option".
 	updateOnlyFlags = []string{"pre", "stable"}
+	// productsFlags and companyFlags are Go-only: the products and company commands own them,
+	// every other command refuses them. --url-template is in both.
+	productsFlags = []string{"name", "prd-path", "url-template", "saas-default"}
+	companyFlags  = []string{"path", "url-template"}
 )
 
 // useGlobalFlags registers the global flags on a command, hidden where they do not belong, so

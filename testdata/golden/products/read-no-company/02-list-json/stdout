@@ -1,0 +1,11 @@
+{
+  "path": "<HOME>/.config/agent-config/products.json",
+  "products": [
+    {
+      "id": "yoomi",
+      "name": "Yoomi",
+      "prd_path": "<HOME>/Development/yoomi-prds",
+      "url_template": "https://docs.example.ts.net/yoomi/{slug}"
+    }
+  ]
+}

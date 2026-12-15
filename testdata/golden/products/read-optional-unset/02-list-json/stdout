@@ -1,0 +1,9 @@
+{
+  "path": "<HOME>/.config/agent-config/products.json",
+  "products": [
+    {
+      "id": "solo",
+      "prd_path": "<HOME>/solo-prds"
+    }
+  ]
+}

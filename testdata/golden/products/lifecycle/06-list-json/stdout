@@ -1,0 +1,22 @@
+{
+  "path": "<HOME>/.config/agent-config/products.json",
+  "products": [
+    {
+      "id": "amp",
+      "prd_path": "<HOME>/amp",
+      "url_template": "https://x/{slug}?a=1&b=<2>"
+    },
+    {
+      "id": "boxha",
+      "name": "Boxha Boox",
+      "prd_path": "<HOME>/boxha-prds",
+      "saas_default": "n/a"
+    },
+    {
+      "id": "yoomi",
+      "name": "Yoomi",
+      "prd_path": "<CWD>/prds/yoomi",
+      "url_template": "https://docs.example.ts.net/yoomi/{slug}"
+    }
+  ]
+}

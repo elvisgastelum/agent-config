@@ -1,0 +1,2 @@
+error: --url-template "https://x/{slug" has an unmatched brace
+Run agent-config --help for usage.

@@ -1,0 +1,2 @@
+error: unknown company subcommand "frob"; expected show or set
+Run agent-config --help for usage.

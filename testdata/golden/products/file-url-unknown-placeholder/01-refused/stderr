@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: products[0].url_template has unknown placeholder "{x}"; allowed: {product}, {slug}
