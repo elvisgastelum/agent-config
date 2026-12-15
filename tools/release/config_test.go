@@ -139,6 +139,14 @@ func TestGoreleaserContract(t *testing.T) {
 	if !hasFlag {
 		t.Errorf("build ldflags must stamp the version with %q, got %v", wantFlag, build["ldflags"])
 	}
+	wantLine := "-X " + modulePath(t) + "/internal/version.Line=main"
+	hasLine := false
+	for _, f := range strList(t, build["ldflags"], "build ldflags") {
+		hasLine = hasLine || strings.Contains(f, wantLine)
+	}
+	if !hasLine {
+		t.Errorf("build ldflags must stamp the release line with %q, got %v", wantLine, build["ldflags"])
+	}
 
 	shim := entryByID(t, doc, "builds", "agi-hook-shim")
 	if shim["main"] != "./cmd/agi-hook-shim" {
