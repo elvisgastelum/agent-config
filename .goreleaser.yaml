@@ -31,8 +31,9 @@ builds:
       - -trimpath
     ldflags:
       # .Version is the tag without its leading "v" (bare semver), which is
-      # what internal/version expects.
-      - -s -w -X github.com/elvisgastelum/agent-config/internal/version.Version={{ .Version }}
+      # what internal/version expects. Line is the release line of the source
+      # tree this config lives in.
+      - -s -w -X github.com/elvisgastelum/agent-config/internal/version.Version={{ .Version }} -X github.com/elvisgastelum/agent-config/internal/version.Line=main
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   # The Windows hook launcher (docs/windows.md, "Hook shell, entry form and the

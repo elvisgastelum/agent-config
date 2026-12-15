@@ -21,6 +21,7 @@
 #            (bare when HEAD is the tag and the tree is clean, otherwise
 #            <tag>+<commits>.g<sha>[.dirty]). Empty keeps the dev version, so
 #            make VERSION= forces a dev build.
+#   LINE     release line stamped into the binary: main (default) or gueyp
 
 GO ?= go
 PREFIX ?= $(HOME)/.local
@@ -30,15 +31,19 @@ EXE ?= $(if $(filter Windows_NT,$(OS)),.exe,)
 OUT ?= agi$(EXE)
 VERSION ?= $(shell (git describe --tags --long --match 'v[0-9]*' --dirty=.dirty 2>/dev/null) | sed -n 's/^v\(.*\)-0-g[0-9a-f]*$$/\1/p; s/^v\(.*\)-\([0-9][0-9]*\)-g\([0-9a-f]*\)\(.*\)$$/\1+\2.g\3\4/p')
 
+LINE ?= main
+
 VERSION_PKG = github.com/elvisgastelum/agent-config/internal/version
 ALIASES = agent-config model-ladder
 
 .PHONY: build install uninstall test clean
 
 build:
-	@ver='$(VERSION)'; flags='-s -w'; \
+	@ver='$(VERSION)'; line='$(LINE)'; flags='-s -w'; \
+	case "$$line" in ''|main|gueyp) ;; *) echo "LINE must be main or gueyp, got $$line" >&2; exit 1;; esac; \
 	if [ -n "$$ver" ]; then flags="$$flags -X $(VERSION_PKG).Version=$$ver"; fi; \
-	echo "building agi $${ver:-dev}"; \
+	if [ -n "$$line" ]; then flags="$$flags -X $(VERSION_PKG).Line=$$line"; fi; \
+	echo "building agi $${ver:-dev} (line $${line:-main})"; \
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$$flags" -o "$(OUT)" ./cmd/agi
 
 ifeq ($(EXE),)
