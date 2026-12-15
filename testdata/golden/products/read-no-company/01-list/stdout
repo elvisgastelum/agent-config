@@ -1,0 +1,4 @@
+yoomi  Yoomi
+  prd_path:      <HOME>/Development/yoomi-prds
+  url_template:  https://docs.example.ts.net/yoomi/{slug}
+  saas_default:  (not set)

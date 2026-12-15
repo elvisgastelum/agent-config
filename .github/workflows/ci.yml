@@ -1,11 +1,11 @@
 # Linux CI on the self-hosted homelab runner: an unprivileged LXC container on
 # the Proxmox node pve-3 (runner gh-runner-agent-config, labels self-hosted,
 # Linux, X64, homelab-lxc). It runs on every pull request and every push to
-# main.
+# main, next or gueyp.
 #
 # The windows job is the one exception: it runs on GitHub-hosted windows-latest,
 # on pull requests only (the repository is public, so hosted runners are free;
-# a push to main never waits on hosted capacity). It replays the Windows goldens
+# a push never waits on hosted capacity). It replays the Windows goldens
 # (testdata/golden/windows, RIG-64) and runs go test ./... (RIG-109), plus the
 # Windows self-update, store-command and make install checks
 # that windows.yml, windows-hooks.yml and windows-tui.yml ran before RIG-64.
@@ -21,6 +21,8 @@ on:
   push:
     branches:
       - main
+      - next
+      - gueyp
   workflow_dispatch:
 
 permissions:

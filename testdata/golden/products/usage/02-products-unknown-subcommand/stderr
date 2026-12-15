@@ -1,0 +1,2 @@
+error: unknown products subcommand "frob"; expected list, add, set or remove
+Run agent-config --help for usage.

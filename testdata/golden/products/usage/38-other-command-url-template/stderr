@@ -1,0 +1,2 @@
+error: --url-template only applies to products and company
+Run agent-config --help for usage.

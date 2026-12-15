@@ -384,7 +384,7 @@ func TestWorkflowsAllowed(t *testing.T) {
 }
 
 // TestCIWorkflowSelfHosted pins ci.yml to the homelab runner: it runs on
-// every pull request and push to main, so every job but windows must run on
+// every pull request and push to main, next or gueyp, so every job but windows must run on
 // the self-hosted Linux runner and the main test run does not depend on hosted
 // capacity. The windows job is pinned by TestCIWorkflowWindowsJob.
 func TestCIWorkflowSelfHosted(t *testing.T) {
@@ -432,8 +432,10 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 }
 
 // TestPRWorkflowRunners pins the runners of snapshot.yml, install.yml,
-// packages.yml, handoff.yml and parity.yml: all five run on pull
-// requests and by hand, snapshot.yml and the Linux snapshot run on the homelab
+// packages.yml, handoff.yml and parity.yml: snapshot.yml, packages.yml and
+// handoff.yml run on pull requests and by hand, install.yml and parity.yml also
+// run on every push to main, next and gueyp (their push.branches, like
+// ci.yml's, are pinned here), snapshot.yml and the Linux snapshot run on the homelab
 // runner, the macOS snapshot and the Homebrew job run on macos-latest (the
 // snapshot on pull requests too), the AUR job runs the container test on
 // ubuntu-latest over a snapshot build, the published pre-release check stays
@@ -457,8 +459,26 @@ func TestPRWorkflowRunners(t *testing.T) {
 			got = append(got, k)
 		}
 		slices.Sort(got)
-		if want := []string{"pull_request", "workflow_dispatch"}; !slices.Equal(got, want) {
+		want := []string{"pull_request", "workflow_dispatch"}
+		if file == "install.yml" || file == "parity.yml" {
+			want = []string{"pull_request", "push", "workflow_dispatch"}
+		}
+		if !slices.Equal(got, want) {
 			t.Errorf("%s triggers must be exactly %v, got %v", file, want, got)
+		}
+	}
+
+	for _, file := range []string{"ci.yml", "install.yml", "parity.yml"} {
+		push, _ := workflowTriggers(t, file)["push"].(map[string]any)
+		var branches []string
+		list, _ := push["branches"].([]any)
+		for _, b := range list {
+			s, _ := b.(string)
+			branches = append(branches, s)
+		}
+		slices.Sort(branches)
+		if want := []string{"gueyp", "main", "next"}; !slices.Equal(branches, want) {
+			t.Errorf("%s push.branches must be exactly %v, got %v", file, want, branches)
 		}
 	}
 
@@ -553,11 +573,11 @@ func TestPRWorkflowRunners(t *testing.T) {
 			t.Errorf("install.yml job snapshot-macos runs-on must be exactly macos-latest, got %v", macos["runs-on"])
 		}
 		// Both snapshot jobs share one condition, which runs them on pull
-		// requests and on a dispatch with source=snapshot.
-		const snapshotIf = "github.event_name == 'pull_request' || inputs.source == 'snapshot'"
+		// requests, on pushes and on a dispatch with source=snapshot.
+		const snapshotIf = "github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'"
 		for name, job := range map[string]map[string]any{"snapshot-linux": linux, "snapshot-macos": macos} {
 			if cond, _ := job["if"].(string); strings.TrimSpace(cond) != snapshotIf {
-				t.Errorf("install.yml job %s if must be %q so it runs on pull requests, got %q", name, snapshotIf, cond)
+				t.Errorf("install.yml job %s if must be %q so it runs on pull requests and pushes, got %q", name, snapshotIf, cond)
 			}
 		}
 	}
@@ -571,9 +591,9 @@ func TestPRWorkflowRunners(t *testing.T) {
 		if !onLabel(winSnap, windowsLabel) {
 			t.Errorf("install.yml job snapshot-windows runs-on must be exactly %s, got %v", windowsLabel, winSnap["runs-on"])
 		}
-		const snapshotIf = "github.event_name == 'pull_request' || inputs.source == 'snapshot'"
+		const snapshotIf = "github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'"
 		if cond, _ := winSnap["if"].(string); strings.TrimSpace(cond) != snapshotIf {
-			t.Errorf("install.yml job snapshot-windows if must be %q so it runs on pull requests, got %q", snapshotIf, cond)
+			t.Errorf("install.yml job snapshot-windows if must be %q so it runs on pull requests and pushes, got %q", snapshotIf, cond)
 		}
 		defaults, _ := winSnap["defaults"].(map[string]any)
 		defRun, _ := defaults["run"].(map[string]any)

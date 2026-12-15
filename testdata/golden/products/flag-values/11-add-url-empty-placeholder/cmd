@@ -1,0 +1,1 @@
+agent-config products add yoomi --prd-path ~/p --url-template https://x/{}/{slug}

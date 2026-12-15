@@ -81,5 +81,6 @@ Breaking change: every machine runs the upgrade once, and 0.26 cannot read the r
 - [Golden recorder](docs/golden.md)
 - [Install](docs/install.md)
 - [Intentional differences](docs/intentional-differences.md)
+- [Products and company](docs/products.md)
 - [Release](docs/release.md)
 - [Upgrading](docs/upgrading.md)

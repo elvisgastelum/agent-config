@@ -1,0 +1,2 @@
+error: products remove needs exactly one product id
+Run agent-config --help for usage.
