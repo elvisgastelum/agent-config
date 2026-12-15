@@ -308,9 +308,10 @@ func TestMarshalJSON(t *testing.T) {
 }
 
 func TestDefaultPath(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", "/xdg")
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
 	p, err := DefaultPath()
-	if err != nil || p != filepath.Join("/xdg", "agent-config", "products.json") {
+	if err != nil || p != filepath.Join(xdg, "agent-config", "products.json") {
 		t.Fatalf("got %q, %v", p, err)
 	}
 }
