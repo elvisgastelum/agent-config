@@ -1,5 +1,6 @@
-# On every pull request, and when started by hand (Actions tab, "Run workflow",
-# or `gh workflow run install.yml -f source=snapshot`), three jobs build a local
+# On every pull request and every push to main, next or gueyp, and when started
+# by hand (Actions tab, "Run workflow", or `gh workflow run install.yml -f
+# source=snapshot`), three jobs build a local
 # snapshot release and test the installers against it. snapshot-linux runs on
 # the self-hosted homelab runner (the unprivileged LXC container described in
 # docs/ci.md) and installs the real snapshot through both channels (--pre, and
@@ -23,6 +24,11 @@ name: install
 
 on:
   pull_request:
+  push:
+    branches:
+      - main
+      - next
+      - gueyp
   workflow_dispatch:
     inputs:
       source:
@@ -49,7 +55,7 @@ concurrency:
 
 jobs:
   snapshot-linux:
-    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'
     runs-on: [self-hosted, Linux, X64, homelab-lxc]
     timeout-minutes: 30
     steps:
@@ -141,7 +147,7 @@ jobs:
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
 
   snapshot-macos:
-    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -233,7 +239,7 @@ jobs:
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
 
   snapshot-windows:
-    if: github.event_name == 'pull_request' || inputs.source == 'snapshot'
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
