@@ -5,15 +5,18 @@
 ```
 agi prd id <product>
 agi prd find <id|url>
+agi prd check <file>
 ```
 
-Both commands take no flag. Any flag fails with `--<flag> does not apply to prd <sub>` (exit 2). Only `*.md` regular files directly in `prd_path` count: subfolders such as `templates/` are skipped. A file counts as a PRD when it has frontmatter (a block between a first line `---` and the next `---`) with a non-empty `id`. Both subcommands read every `*.md` file directly in `prd_path` and refuse (exit 1), naming the file, when any of them has invalid frontmatter or a duplicate id.
+`agi prd check` is the mechanical ready gate of one PRD file and needs no `products.json`; see [prd-check.md](prd-check.md).
+
+The subcommands take no flag. Any flag fails with `--<flag> does not apply to prd <sub>` (exit 2). Only `*.md` regular files directly in `prd_path` count: subfolders such as `templates/` are skipped. A file counts as a PRD when it has frontmatter (a block between a first line `---` and the next `---`) with a non-empty `id`. `id` and `find` read every `*.md` file directly in `prd_path` and refuse (exit 1), naming the file, when any of them has invalid frontmatter or a duplicate id.
 
 Without a subcommand, or with an unknown one, they fail with exit code 2:
 
 ```
-prd needs a subcommand: id or find
-unknown prd subcommand "<name>"; expected id or find
+prd needs a subcommand: id, find or check
+unknown prd subcommand "<name>"; expected id, find or check
 ```
 
 ## agi prd id
@@ -61,4 +64,4 @@ Errors, all exit 1 unless noted:
 
 ## Later subcommands
 
-[docs/prd-check.md](prd-check.md) and [docs/prd-scan.md](prd-scan.md) specify the subcommands that join this group later.
+[docs/prd-scan.md](prd-scan.md) specifies the subcommand that joins this group later.
