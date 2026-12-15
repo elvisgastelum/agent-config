@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: products[1].id "Yoomi" is not a valid product id; use 1-32 lowercase letters, digits and hyphens, starting with a letter, not ending with a hyphen

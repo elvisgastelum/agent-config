@@ -1,0 +1,2 @@
+error: products needs a subcommand: list, add, set or remove
+Run agent-config --help for usage.

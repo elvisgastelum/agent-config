@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "boxha",
+      "name": "Boxha Boox",
+      "prd_path": "<HOME>/Development/boxha-prds",
+      "url_template": "https://docs.example.ts.net/boxha/{slug}",
+      "saas_default": "n/a"
+    },
+    {
+      "id": "yoomi",
+      "prd_path": "<HOME>/Development/yoomi-prds",
+      "url_template": "https://docs.example.ts.net/yoomi/{slug}"
+    }
+  ],
+  "company": {
+    "path": "<HOME>/Development/company",
+    "url_template": "https://docs.example.ts.net/company/{slug}"
+  }
+}

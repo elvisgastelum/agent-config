@@ -1,0 +1,2 @@
+error: company set needs at least one of --path, --url-template
+Run agent-config --help for usage.

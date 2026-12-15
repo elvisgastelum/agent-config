@@ -21,6 +21,14 @@ Usage:
   agent-config uninstall <item>    remove only that catalog item (--project <dir> for its project copy)
   agent-config doctor              check runtimes and prerequisites
   agent-config config              print the saved configuration and its path
+  agent-config products list [--json]
+                                   list the products in products.json (PRD folder, URL template)
+  agent-config products add <id> --prd-path <dir> [--name <name>] [--url-template <tpl>] [--saas-default <value>]
+  agent-config products set <id> [--name <name>] [--prd-path <dir>] [--url-template <tpl>] [--saas-default <value>]
+  agent-config products remove <id>
+  agent-config company show [--json]
+                                   show the company location in products.json
+  agent-config company set [--path <dir>] [--url-template <tpl>]
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    ` + "`" + `agent-config update` + "`" + ` and ` + "`" + `agi u` + "`" + ` are the same command
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
@@ -62,6 +70,13 @@ Other flags:
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help
+
+Products and company flags (` + "`" + `products add|set` + "`" + `, ` + "`" + `company set` + "`" + `; see docs/products.md):
+  --name <name>                  products: display name (set: "" removes it)
+  --prd-path <dir>               products: folder where /prd keeps the PRDs (relative: resolved here; ~/ ok)
+  --url-template <tpl>           products, company: public URL of one page, with {slug} (products: {product})
+  --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
+  --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap
 
 Fix flags (` + "`" + `fix-claude-code` + "`" + `):
   --binary <path>                target this claude binary instead of finding it

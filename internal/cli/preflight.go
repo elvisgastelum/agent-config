@@ -18,6 +18,8 @@ func notForDelegateFlags() []string {
 	out = append(out, fixOnlyFlags...)
 	out = append(out, ladderOnlyFlags...)
 	out = append(out, updateOnlyFlags...)
+	out = append(out, productsFlags...)
+	out = append(out, companyFlags...)
 	return append(out, "yes", "dry-run", "force")
 }
 
@@ -29,6 +31,8 @@ func refuseMisplaced(v flagValues, command string) error {
 		if g, ok := v.firstGiven(notForDelegateFlags()...); ok {
 			return usageErrorf("--%s does not apply to delegate", g)
 		}
+	case "products", "company":
+		return refuseForProductsCommand(v, command)
 	case "fix-claude-code":
 		for _, g := range v.given {
 			if slices.Contains(delegateOnlyFlags, g) && g != "timeout" {
@@ -38,6 +42,7 @@ func refuseMisplaced(v flagValues, command string) error {
 				return usageErrorf("--%s only applies to self-update", g)
 			}
 		}
+		return refuseProductsFlags(v)
 	default:
 		if command != "self-update" {
 			if g, ok := v.firstGiven(updateOnlyFlags...); ok {
@@ -49,6 +54,48 @@ func refuseMisplaced(v flagValues, command string) error {
 				return usageErrorf("--%s only applies to fix-claude-code", g)
 			}
 			return usageErrorf("--%s only applies to delegate", g)
+		}
+		return refuseProductsFlags(v)
+	}
+	return nil
+}
+
+// refuseProductsFlags refuses the flags of products and company on every other command.
+func refuseProductsFlags(v flagValues) error {
+	g, ok := v.firstGiven(append(slices.Clone(productsFlags), companyFlags...)...)
+	if !ok {
+		return nil
+	}
+	switch g {
+	case "path":
+		return usageErrorf("--path only applies to company")
+	case "url-template":
+		return usageErrorf("--url-template only applies to products and company")
+	}
+	return usageErrorf("--%s only applies to products", g)
+}
+
+// refuseForProductsCommand is steps 1 and 2 of the flag rule of products and company (see
+// docs/products.md): a flag of delegate, self-update or fix-claude-code keeps its own message,
+// then any flag that is not the command's own does not apply to it.
+func refuseForProductsCommand(v flagValues, command string) error {
+	for _, g := range v.given {
+		switch {
+		case slices.Contains(delegateOnlyFlags, g):
+			return usageErrorf("--%s only applies to delegate", g)
+		case slices.Contains(fixOnlyFlags, g):
+			return usageErrorf("--%s only applies to fix-claude-code", g)
+		case slices.Contains(updateOnlyFlags, g):
+			return usageErrorf("--%s only applies to self-update", g)
+		}
+	}
+	own := append(slices.Clone(productsFlags), "json")
+	if command == "company" {
+		own = append(slices.Clone(companyFlags), "json")
+	}
+	for _, g := range v.given {
+		if g != "help" && g != "version" && !slices.Contains(own, g) {
+			return usageErrorf("--%s does not apply to %s", g, command)
 		}
 	}
 	return nil

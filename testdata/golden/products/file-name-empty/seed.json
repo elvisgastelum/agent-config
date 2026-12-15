@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "a",
+      "prd_path": "<HOME>/a",
+      "name": ""
+    }
+  ]
+}

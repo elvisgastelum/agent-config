@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: products[0].url_template "https://x/{product}" must contain {slug}

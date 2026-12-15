@@ -1,0 +1,1 @@
+agent-config company set --path ~/c --url-template https://x/{product}/{slug}
