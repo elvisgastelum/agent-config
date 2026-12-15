@@ -12,8 +12,8 @@ Both commands take no flag. Any flag fails with `--<flag> does not apply to prd 
 Without a subcommand, or with an unknown one, they fail with exit code 2:
 
 ```
-prd needs a subcommand: id or find
-unknown prd subcommand "<name>"; expected id or find
+prd needs a subcommand: id, find or scan
+unknown prd subcommand "<name>"; expected id, find or scan
 ```
 
 ## agi prd id

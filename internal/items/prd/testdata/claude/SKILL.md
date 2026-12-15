@@ -68,9 +68,14 @@ Before the status becomes ready, in this order:
 
 Only then set the status to ready.
 
-## 7. Commit
+## 7. Scan, commit and push
 
-After every write, commit only the PRD file with a single title-line message (no body, no trailers) and always push.
+After every write, in this order:
+
+1. Run `agent-config prd scan <file>`. When it exits non-zero, stop: do not commit; show the user each `file:line` it reports and remove the secret before trying again.
+2. Commit only the PRD file with a single title-line message (no body, no trailers).
+3. Push with a plain `git push` to the PRD repository's current default branch, every time (also while draft).
+4. When the push is rejected or fails, stop: report the rejection to the user with git's message and leave the commit in place. Do not retry, pull, rebase, or force the push.
 
 ## PRD template
 

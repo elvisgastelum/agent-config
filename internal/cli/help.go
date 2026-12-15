@@ -32,6 +32,8 @@ Usage:
   agent-config prd id <product>    print the next free PRD id of a product (PRD-<PRODUCT>-NNN)
   agent-config prd find <id|url>   print the local file of a PRD, found by its id or by its public
                                    URL (never downloads)
+  agent-config prd scan <path>...   block on secrets (private keys, AWS/GitHub/Slack tokens, .env
+                                   secrets) in PRD files
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    ` + "`" + `agent-config update` + "`" + ` and ` + "`" + `agi u` + "`" + ` are the same command
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
