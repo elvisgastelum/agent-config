@@ -117,6 +117,12 @@
       ]
     },
     {
+      "id": "prd",
+      "title": "Write PRDs with you",
+      "description": "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it",
+      "entries": []
+    },
+    {
       "id": "t3-code-integration",
       "title": "T3 Code integration",
       "description": "routes agents, background work, worktrees, questions, visuals and thread-to-thread work through the T3 Code MCP tools when a session runs inside T3 Code, and changes nothing outside it: a t3-code skill, an always-on instructions block, and T3 Code lines in the /continue, /brief and /planning actions and the kaneo skill installed at the same scope",
