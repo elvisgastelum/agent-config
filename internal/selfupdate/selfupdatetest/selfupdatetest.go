@@ -183,10 +183,14 @@ func WithTestVerifier(o selfupdate.Options) selfupdate.Options {
 }
 
 // fakeVerify stands in for Sigstore: it accepts only the fake bundle made for
-// this identity and these checksums.
-func fakeVerify(checksums, bundle []byte, identity string) (selfupdate.FileVerifier, error) {
-	if !bytes.Equal(bundle, FakeBundle(identity, checksums)) {
-		return nil, fmt.Errorf("fake bundle does not match checksums for %s", identity)
+// one of these identities and these checksums.
+func fakeVerify(checksums, bundle []byte, identities []string) (selfupdate.FileVerifier, error) {
+	ok := false
+	for _, identity := range identities {
+		ok = ok || bytes.Equal(bundle, FakeBundle(identity, checksums))
+	}
+	if !ok {
+		return nil, fmt.Errorf("fake bundle does not match checksums for %v", identities)
 	}
 	sums := map[string]string{}
 	for _, line := range strings.Split(string(checksums), "\n") {

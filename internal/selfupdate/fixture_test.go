@@ -36,6 +36,9 @@ const (
 // relSpec describes one release in a fixture repo.
 type relSpec struct {
 	version string
+	// signer is the identity that signs the release; empty means
+	// verify.IdentityStable.
+	signer string
 	// script is the whole agi script; empty means one printing version.
 	script string
 	tamper tamper
@@ -68,10 +71,14 @@ func fakeBundle(identity string, checksums []byte) []byte {
 }
 
 // fakeVerify stands in for Sigstore: it accepts only the fake bundle made for
-// this identity and these checksums.
-func fakeVerify(checksums, bundle []byte, identity string) (FileVerifier, error) {
-	if !bytes.Equal(bundle, fakeBundle(identity, checksums)) {
-		return nil, fmt.Errorf("fake bundle does not match checksums for %s", identity)
+// one of these identities and these checksums.
+func fakeVerify(checksums, bundle []byte, identities []string) (FileVerifier, error) {
+	ok := false
+	for _, identity := range identities {
+		ok = ok || bytes.Equal(bundle, fakeBundle(identity, checksums))
+	}
+	if !ok {
+		return nil, fmt.Errorf("fake bundle does not match checksums for %v", identities)
 	}
 	sums := map[string]string{}
 	for _, line := range strings.Split(string(checksums), "\n") {
@@ -135,6 +142,9 @@ func writeRelease(t *testing.T, spec relSpec, repo string) release {
 	archiveSHA := sha256Hex(archive)
 	checksums := []byte(archiveSHA + "  " + name + "\n")
 	identity := verify.IdentityStable
+	if spec.signer != "" {
+		identity = spec.signer
+	}
 	bundle := fakeBundle(identity, checksums)
 
 	switch spec.tamper {

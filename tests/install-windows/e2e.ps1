@@ -245,11 +245,14 @@ try {
     Confirm-That ($receipt.schema -eq 1 -and $receipt.method -ceq 'install.ps1') 'receipt schema/method'
     Confirm-That ($receipt.sha256 -ceq $sha) 'receipt sha256 differs from the served zip'
 
-    # agi must accept the receipt as an install it may update.
+    # agi must accept the receipt (method install.ps1). The snapshot build has
+    # no release tag, so self-update refuses it with the installer hint and a
+    # non-zero exit instead of guessing which release replaces it.
     $su = Invoke-Native (Join-Path $bin 'agi.exe') @('self-update', '--dry-run', '--json') @{ AGI_RELEASE_BASE_URL = $preUrl }
-    Confirm-That ($su.Code -eq 0) "self-update --dry-run --json exited $($su.Code)"
+    Confirm-That ($su.Code -ne 0) "self-update --dry-run --json on an untagged build exited $($su.Code), want non-zero"
     $suJson = $su.Stdout | ConvertFrom-Json
-    Confirm-That ($suJson.check.updatable -eq $true) 'self-update did not accept the install receipt (check.updatable is not true)'
+    Confirm-That ($suJson.check.updatable -eq $false) 'self-update reported an untagged build as updatable'
+    Confirm-That ($suJson.check.reason -clike '*development build with no release tag*install a release with:*') "self-update reason is [$($suJson.check.reason)]"
     Confirm-That ($suJson.check.method -ceq 'install.ps1') "self-update method is [$($suJson.check.method)]"
     Confirm-That ($suJson.check.current.version -ceq $WantPre) "self-update current version is [$($suJson.check.current.version)]"
     Confirm-That ($suJson.updated -eq $false) 'self-update --dry-run reported updated'

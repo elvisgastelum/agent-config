@@ -48,10 +48,10 @@ certificate identity is the workflow file at the ref the workflow ran from ("Use
 `gh workflow run --ref`). It is not the tag the workflow checks out and
 releases. Each release branch signs with its own identity: `main` for the main
 line's stable releases, `next` for its development and experimental releases,
-and `gueyp` for the gueyp line. Today `release.yml` still refuses any ref but
-`main`, so every published release carries the `main` identity; the `next` and
-`gueyp` identities are trusted ahead of the workflow change that releases from
-those branches.
+and `gueyp` for the gueyp line. `release.yml` releases stable tags from `main`
+and `-dev.N`/`-exp.N` tags from `next`, so a development or experimental
+release carries the `next` identity. Only the `gueyp` identity is trusted ahead
+of a workflow that releases from that branch.
 
 The certificate therefore binds a release to this repository's `release.yml`
 on one branch. Its commit extension is the head of that branch at dispatch

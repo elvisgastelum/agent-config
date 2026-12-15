@@ -5,8 +5,8 @@ started by [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 [`tools/release/config_test.go`](../tools/release/config_test.go) checks the
 parts of this contract that other tooling relies on (targets, version ldflag,
 archive and checksum names, `prerelease: auto`, `skip_upload: auto`, the
-cosign signing and attestation setup, the release workflow's manual trigger and
-dedicated runner, and the runners of the CI, snapshot and install workflows), so `go test ./...` fails if they drift.
+cosign signing and attestation setup, the release workflow's manual trigger,
+branch refusal and concurrency and its dedicated runner, the package manager skips for pre-releases, and the runners of the CI, snapshot and install workflows), so `go test ./...` fails if they drift.
 
 ## Releases today
 
@@ -113,32 +113,63 @@ job or the `install.yml` `snapshot-linux` job that does not run on the homelab
 runner, on a job of `install.yml`, `snapshot.yml` or `packages.yml` that runs on
 neither the homelab runner nor the GitHub-hosted labels `ubuntu-latest` and
 `macos-latest` (a `matrix.os` made only of those counts), on a `release.yml` job
-that does not run on exactly `[homelab-release]`, and on any other workflow that
-names `homelab-release`.
+that does not run on exactly `[homelab-release]`, on a `release.yml` job that does
+not refuse every ref but `main` and `next` before running any action or does not
+resolve its tag with `tools/release/releasetag`, on a `release.yml` concurrency
+other than one never-cancelled group per ref, on a `packages.yml` published job
+that does not skip `-dev`, `-exp` and `-gueyp` versions, and on any other
+workflow that names `homelab-release`.
 
-Run a release once the tag exists on the remote:
+`release.yml` runs only from `main` or `next`. Its first step, "Require main or
+next", refuses every other ref, including `gueyp`, before any other action runs.
+[`tools/release/releasetag`](../tools/release/releasetag) then decides which tags
+each branch may release:
 
-```sh
-git tag v0.30.0-alpha.1 && git push origin v0.30.0-alpha.1
-gh workflow run release.yml -f tag=v0.30.0-alpha.1
-```
+- `main` releases only stable `vX.Y.Z`, and the tag must already exist on the
+  remote:
 
-The workflow must be run from `main` (it fails from any other ref), and the
-repository must be public. agent-config-binary was made public before the first
+  ```sh
+  git tag v0.31.0 && git push origin v0.31.0
+  gh workflow run release.yml --ref main -f tag=v0.31.0
+  ```
+
+- `next` releases only `vX.Y.Z-dev.N` (development) and `vX.Y.Z-exp.N`
+  (experimental). `gh workflow run release.yml --ref next -f tag=v0.31.0-dev`
+  numbers the tag: N is one more than the highest existing N for that version
+  and channel among the remote's tags (read with `git ls-remote`), starting at
+  1. Dev and exp are numbered separately. The run creates the tag on the
+  dispatched commit and pushes it without force, so the push fails if the tag
+  already exists. An existing `vX.Y.Z-dev.N` or `vX.Y.Z-exp.N` may be given in
+  full to release it as is. The tag is pushed before the tests and GoReleaser
+  run, so if a later step fails the tag stays without a release; dispatch again
+  with that full tag (`-f tag=v0.31.0-dev.3`) to release it, or the next
+  base-form dispatch takes the following N.
+
+Each branch has one release run at a time (`concurrency: release-${{ github.ref }}`,
+never cancelled). A run that waits for another one numbers its tag after the
+running one has pushed its tag. GitHub keeps only one waiting run per group, so a
+third dispatch while one waits cancels the waiting one; dispatch it again.
+
+The signing identity is `release.yml@refs/heads/main` for stable tags and
+`release.yml@refs/heads/next` for dev and exp tags. `attest_only` verifies with
+the identity of the branch it runs from, so attest a stable tag from `main` and a
+dev or exp tag from `next`.
+
+The repository must be public. agent-config-binary was made public before the first
 dispatch ([Release runs](#release-runs)), with the
 fork pull request approval setting in [CI](ci.md#public-repository-risk) on: GitHub stores artifact attestations only for public repositories (or
 private ones on GitHub Enterprise Cloud), so the "Require a public repository"
 gate stays and the workflow refuses to start on a private repository rather
 than publish a release it cannot attest. Only tags whose `.goreleaser.yaml` has the `signs:` block (tags
 cut after RIG-55 merged) are releasable; the workflow refuses older ones. It
-checks that the input is `v<semver>`, checks out that tag, runs `go vet ./...` and
+resolves the tag with `tools/release/releasetag` (see above), checks out that tag, runs `go vet ./...` and
 `go test ./...` (the hook timing test on its own, as `ci.yml` does), then
 `goreleaser release --clean`, which signs `checksums.txt` with cosign. It then
 attests the archives and uploads the attestation bundle with `gh`. It runs on
 the dedicated self-hosted release runner (label `homelab-release`,
 [CI](ci.md#the-runners)); cosign and the attestation sign with the job's GitHub
 OIDC token, which self-hosted runners get too, so the signing identity
-(`release.yml@refs/heads/main`) depends on the workflow file and ref, not on
+(`release.yml@refs/heads/main` for stable, `release.yml@refs/heads/next` for dev and exp) depends on the workflow file and ref, not on
 the runner. No other workflow may name that runner's label, so no pull request
 job in the repository's workflows runs on the runner that holds the release
 signing identity. A fork's pull request could still edit `runs-on` to reach it,
@@ -158,9 +189,12 @@ on:
 
 `release.yml` takes a boolean `attest_only` input. With `-f attest_only=true`
 and `-f tag=<tag>`, the goreleaser job is skipped and job `attest-existing` runs
-from `main` on the release runner. It downloads the release's archives,
+on the release runner from the branch it is dispatched from (`main` for a stable
+tag, `next` for a dev or exp tag). `-f tag` must be the full tag, such as
+`v0.31.0-dev.2`, not `v0.31.0-dev`. It downloads the release's archives,
 `checksums.txt` and `checksums.txt.sigstore.json`, verifies the `checksums.txt`
-cosign signature (identity `release.yml@refs/heads/main`) and the archive
+cosign signature (the identity of that branch: `release.yml@refs/heads/main` or
+`release.yml@refs/heads/next`) and the archive
 SHA-256s, refuses if the release already has `attestation.sigstore.json`, runs
 `actions/attest` on the downloaded `checksums.txt`, and uploads
 `attestation.sigstore.json` without `--clobber`. It builds and publishes nothing
@@ -293,9 +327,12 @@ the `v`, and the build injects it with
 ```
 
 so `agi --version` prints bare semver (`0.30.0-alpha.1`, `0.30.0`). Builds use
-`CGO_ENABLED=0`, `-trimpath` and `-s -w`. Go releases start at `0.30.0`;
-pre-releases are `0.30.0-alpha.N` and `0.30.0-beta.N`. Versions below
-`0.30.0-0` are the TypeScript era (0.26.x).
+`CGO_ENABLED=0`, `-trimpath` and `-s -w`. Go releases start at `0.30.0`.
+From `main`, releases are stable `X.Y.Z`. From `next`, releases are
+`X.Y.Z-dev.N` and `X.Y.Z-exp.N`. `-gueyp` tags are not released yet. Before the
+cutover, pre-releases were `0.30.0-alpha.N` and `0.30.0-beta.N` (history, see
+[Release runs](#release-runs)). Versions below `0.30.0-0` are the TypeScript era
+(0.26.x).
 
 ## Release assets
 
@@ -370,10 +407,13 @@ Decided on 2026-12-11 (RIG-115):
    made before the cutover with `--pre` keeps updating.
 4. agent-config-binary's tags and releases are not moved.
 
-`install.sh`, `install.ps1` and `agi self-update` (`internal/selfupdate`)
-resolve a channel the same way, from two repositories named once near the
-top of each (`AGI_REPO` and `LEGACY_PRE_REPO`, `$script:AgiRepo` and
-`$script:AgiLegacyPreRepo`, `selfupdate.Repo` and `selfupdate.LegacyPreRepo`):
+`agi self-update` (`internal/selfupdate`) lists releases only on agent-config
+(`selfupdate.Repo`), never on agent-config-binary, and verifies them against
+the identities of its build's line (`verify.IdentitiesFor`, [verify.md](verify.md)).
+
+`install.sh` and `install.ps1` still resolve a channel from two repositories
+named once near the top of each (`AGI_REPO` and `LEGACY_PRE_REPO`,
+`$script:AgiRepo` and `$script:AgiLegacyPreRepo`):
 
 - A release counts only when its tag is `v` plus well-formed semver at or
   above `0.30.0-0`, so agent-config's TypeScript `v0.26.x` releases never
@@ -515,7 +555,9 @@ Windows.
 ## Package managers
 
 Pre-releases go to GitHub Releases only (agent-config-binary before the cutover,
-agent-config after it), never to a package manager.
+agent-config after it), never to a package manager. Package managers get stable
+releases only: GoReleaser's `skip_upload: auto` skips pre-releases, and the
+published jobs in `packages.yml` skip versions with `-dev`, `-exp` or `-gueyp`.
 
 ### Homebrew
 

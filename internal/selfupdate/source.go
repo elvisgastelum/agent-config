@@ -23,14 +23,9 @@ const (
 	Repo = "elvisgastelum/agent-config"
 	// StableRepo hosts the stable Go releases.
 	StableRepo = Repo
-	// PreRepo hosts the Go pre-releases: GitHub pre-releases on Repo.
+	// PreRepo hosts the development and experimental Go pre-releases: GitHub
+	// pre-releases on Repo.
 	PreRepo = Repo
-)
-
-// Channels a receipt install follows.
-const (
-	ChannelStable = "stable"
-	ChannelPre    = "pre"
 )
 
 // EnvBaseURL replaces both https://github.com and https://api.github.com, for
@@ -199,39 +194,5 @@ func (s *source) versions(ctx context.Context, repo string, withPre bool) ([]str
 	return out, nil
 }
 
-// newest returns the highest semver in vs, or "".
-func newest(vs []string) string {
-	best := ""
-	for _, v := range vs {
-		if best == "" || version.IsNewer(v, best) {
-			best = v
-		}
-	}
-	return best
-}
-
 // errNoStable is the stable channel with no Go stable release yet.
 var errNoStable = errors.New("no stable agi release exists yet in " + StableRepo + "; run agi self-update --pre to follow the newest pre-release")
-
-// resolve picks the release a channel follows, as install.sh does: stable is
-// the newest stable release on Repo; pre is the newest release on Repo,
-// pre-releases included. The archived pre-cutover repository is never
-// listed: its releases are signed by an identity no line trusts
-// (docs/verify.md).
-func (s *source) resolve(ctx context.Context, channel string) (ver, repo string, err error) {
-	vs, err := s.versions(ctx, Repo, channel == ChannelPre)
-	if err != nil {
-		return "", "", err
-	}
-	best := newest(vs)
-	if channel == ChannelStable {
-		if best == "" {
-			return "", "", errNoStable
-		}
-		return best, Repo, nil
-	}
-	if best == "" {
-		return "", "", fmt.Errorf("no agi release found in %s", Repo)
-	}
-	return best, Repo, nil
-}
