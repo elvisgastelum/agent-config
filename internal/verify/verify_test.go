@@ -59,11 +59,11 @@ func opts(vs *ca.VirtualSigstore) Options {
 	return Options{TrustedMaterial: vs, skipSCT: true}
 }
 
-// verified returns VerifiedChecksums for data signed by IdentityBinary.
+// verified returns VerifiedChecksums for data signed by IdentityStable.
 func verified(t *testing.T, data []byte) VerifiedChecksums {
 	t.Helper()
 	vs := newSigstore(t)
-	c, err := VerifyChecksums(data, signBundle(t, vs, IdentityBinary, Issuer, data), opts(vs))
+	c, err := VerifyChecksums(data, signBundle(t, vs, IdentityStable, Issuer, data), opts(vs))
 	if err != nil {
 		t.Fatalf("VerifyChecksums: %v", err)
 	}
@@ -282,7 +282,7 @@ func tamperSignature(t *testing.T, bundleJSON []byte) []byte {
 func TestVerifyChecksums(t *testing.T) {
 	vs := newSigstore(t)
 	checksums := goodChecksums()
-	const evil = "https://github.com/evil/agent-config-binary/.github/workflows/release.yml@refs/heads/main"
+	const evil = "https://github.com/evil/agent-config/.github/workflows/release.yml@refs/heads/main"
 
 	t.Run("accepted identities", func(t *testing.T) {
 		for _, id := range Identities() {
@@ -298,8 +298,8 @@ func TestVerifyChecksums(t *testing.T) {
 
 	otherVS := newSigstore(t)
 	tampered := flipByte(checksums)
-	good := signBundle(t, vs, IdentityBinary, Issuer, checksums)
-	skewed := signBundleAt(t, vs, IdentityBinary, Issuer, checksums, time.Now().Add(-2*time.Hour))
+	good := signBundle(t, vs, IdentityStable, Issuer, checksums)
+	skewed := signBundleAt(t, vs, IdentityStable, Issuer, checksums, time.Now().Add(-2*time.Hour))
 
 	cases := []struct {
 		name      string
@@ -309,10 +309,10 @@ func TestVerifyChecksums(t *testing.T) {
 		want      error
 	}{
 		{"wrong repo identity", checksums, signBundle(t, vs, evil, Issuer, checksums), opts(vs), ErrSignature},
-		{"wrong ref identity", checksums, signBundle(t, vs, strings.Replace(IdentityBinary, "main", "dev", 1), Issuer, checksums), opts(vs), ErrSignature},
-		{"wrong issuer", checksums, signBundle(t, vs, IdentityBinary, "https://accounts.google.com", checksums), opts(vs), ErrSignature},
+		{"wrong ref identity", checksums, signBundle(t, vs, strings.Replace(IdentityStable, "main", "dev", 1), Issuer, checksums), opts(vs), ErrSignature},
+		{"wrong issuer", checksums, signBundle(t, vs, IdentityStable, "https://accounts.google.com", checksums), opts(vs), ErrSignature},
 		{"tampered checksums", tampered, good, opts(vs), ErrSignature},
-		{"untrusted CA", checksums, signBundle(t, otherVS, IdentityBinary, Issuer, checksums), opts(vs), ErrSignature},
+		{"untrusted CA", checksums, signBundle(t, otherVS, IdentityStable, Issuer, checksums), opts(vs), ErrSignature},
 		{"time outside cert validity", checksums, skewed, opts(vs), ErrSignature},
 		{"nil bundle", checksums, nil, opts(vs), ErrMissingBundle},
 		{"empty bundle", checksums, []byte{}, opts(vs), ErrMissingBundle},
@@ -321,9 +321,10 @@ func TestVerifyChecksums(t *testing.T) {
 		{"empty object bundle", checksums, []byte("{}"), opts(vs), ErrInvalidBundle},
 		{"tampered signature", checksums, tamperSignature(t, good), opts(vs), ErrSignature},
 		{"nil trusted root", checksums, good, Options{skipSCT: true}, ErrNoTrustedRoot},
-		{"stable only, binary signed", checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityStable}, skipSCT: true}, ErrSignature},
+		{"next only, stable signed", checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityNext}, skipSCT: true}, ErrSignature},
+		{"other line identity requested", checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityGueyp}, skipSCT: true}, ErrIdentityNotAllowed},
 		{"empty identities", checksums, good, Options{TrustedMaterial: vs, Identities: []string{}, skipSCT: true}, ErrIdentityNotAllowed},
-		{"unknown identity", checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityBinary, evil}, skipSCT: true}, ErrIdentityNotAllowed},
+		{"unknown identity", checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityStable, evil}, skipSCT: true}, ErrIdentityNotAllowed},
 		{"SCT required", checksums, good, Options{TrustedMaterial: vs}, ErrSignature},
 	}
 	for _, tc := range cases {
@@ -344,13 +345,13 @@ func TestVerifyChecksums(t *testing.T) {
 		})
 	}
 
-	t.Run("binary only passes", func(t *testing.T) {
-		c, err := VerifyChecksums(checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityBinary}, skipSCT: true})
-		if err != nil || c.Identity() != IdentityBinary {
+	t.Run("stable only passes", func(t *testing.T) {
+		c, err := VerifyChecksums(checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityStable}, skipSCT: true})
+		if err != nil || c.Identity() != IdentityStable {
 			t.Fatalf("got %q, %v", c.Identity(), err)
 		}
 	})
-	t.Run("both listed passes", func(t *testing.T) {
+	t.Run("all listed passes", func(t *testing.T) {
 		if _, err := VerifyChecksums(checksums, good, Options{TrustedMaterial: vs, Identities: Identities(), skipSCT: true}); err != nil {
 			t.Fatal(err)
 		}
@@ -373,7 +374,7 @@ func TestVerifyChecksumsSignedButBadContent(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data := []byte(tc.data)
-			c, err := VerifyChecksums(data, signBundle(t, vs, IdentityBinary, Issuer, data), opts(vs))
+			c, err := VerifyChecksums(data, signBundle(t, vs, IdentityStable, Issuer, data), opts(vs))
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
@@ -387,7 +388,7 @@ func TestVerifyChecksumsSignedButBadContent(t *testing.T) {
 func TestVerifyRelease(t *testing.T) {
 	vs := newSigstore(t)
 	checksums := goodChecksums()
-	b := signBundle(t, vs, IdentityBinary, Issuer, checksums)
+	b := signBundle(t, vs, IdentityStable, Issuer, checksums)
 	linux := writeFile(t, linuxAsset, linuxBytes)
 
 	if err := VerifyRelease(linux, linuxAsset, checksums, b, opts(vs)); err != nil {
@@ -411,7 +412,7 @@ func TestVerifyRelease(t *testing.T) {
 func TestVerifyChecksumsRefusesUnsupportedBundleShapes(t *testing.T) {
 	vs := newSigstore(t)
 	checksums := goodChecksums()
-	good := signBundle(t, vs, IdentityBinary, Issuer, checksums)
+	good := signBundle(t, vs, IdentityStable, Issuer, checksums)
 
 	mutate := func(t *testing.T, f func(*protobundle.Bundle)) []byte {
 		t.Helper()

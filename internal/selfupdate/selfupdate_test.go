@@ -87,6 +87,10 @@ func TestStableReceiptSHAIsArchiveSHA(t *testing.T) {
 	}
 }
 
+// archivedRepo is the archived pre-cutover repository. Self-update never
+// lists it; old receipts may still name it.
+const archivedRepo = "elvisgastelum/agent-config-binary"
+
 func TestPreChannel(t *testing.T) {
 	skipWindows(t)
 	url := newWorld(t, spec("0.30.0"), spec("0.31.0-alpha.1"))
@@ -94,7 +98,7 @@ func TestPreChannel(t *testing.T) {
 	o := in.options(url)
 	o.Channel = ChannelPre
 	c := CheckForUpdate(context.Background(), o)
-	if !c.Updatable || !c.ChannelChanged || !c.Available || c.Latest != "0.31.0-alpha.1" || c.Repo != LegacyPreRepo {
+	if !c.Updatable || !c.ChannelChanged || !c.Available || c.Latest != "0.31.0-alpha.1" || c.Repo != Repo {
 		t.Fatalf("check = %+v", c)
 	}
 	res := Run(context.Background(), c, o)
@@ -105,7 +109,7 @@ func TestPreChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Channel != ChannelPre || r.Repo != LegacyPreRepo || r.Version != "0.31.0-alpha.1" {
+	if r.Channel != ChannelPre || r.Repo != Repo || r.Version != "0.31.0-alpha.1" {
 		t.Fatalf("receipt = %+v", r)
 	}
 	out, _ := exec.Command(in.exe, "--version").Output()
@@ -399,7 +403,7 @@ func TestNewSource(t *testing.T) {
 
 func TestReceiptRoundTrip(t *testing.T) {
 	want := Receipt{
-		Schema: 1, Method: "install.sh", Channel: ChannelPre, Version: "0.31.0-alpha.1", Repo: LegacyPreRepo,
+		Schema: 1, Method: "install.sh", Channel: ChannelPre, Version: "0.31.0-alpha.1", Repo: archivedRepo,
 		Asset: "agent-config_0.31.0-alpha.1_linux_amd64.tar.gz", SHA256: strings.Repeat("cd", 32),
 		Signature: SignatureSigstore, InstalledAt: "2026-02-03T04:05:06Z",
 	}
@@ -509,13 +513,13 @@ func TestChannelSwitchToOlderChannel(t *testing.T) {
 }
 
 func TestIdentityFor(t *testing.T) {
-	for repo, want := range map[string]string{Repo: verify.IdentityStable, LegacyPreRepo: verify.IdentityBinary} {
-		if got, err := identityFor(repo); err != nil || got != want {
-			t.Errorf("identityFor(%s) = %q, %v", repo, got, err)
-		}
+	if got, err := identityFor(Repo); err != nil || got != verify.IdentityStable {
+		t.Errorf("identityFor(%s) = %q, %v", Repo, got, err)
 	}
-	if _, err := identityFor("someone/else"); err == nil {
-		t.Error("identityFor accepted an unknown repository")
+	for _, repo := range []string{archivedRepo, "someone/else"} {
+		if _, err := identityFor(repo); err == nil {
+			t.Errorf("identityFor accepted %s", repo)
+		}
 	}
 }
 
@@ -621,11 +625,11 @@ func TestUpdateWithoutManifestWritesNoMarker(t *testing.T) {
 }
 
 // oldStyleInstall is a pre-channel install as install.sh wrote it before the
-// cutover: receipt repo LegacyPreRepo, signature sigstore.
+// cutover: receipt repo archivedRepo, signature sigstore.
 func oldStyleInstall(t *testing.T) installed {
 	t.Helper()
 	in := newInstall(t, "0.31.0-alpha.1", ChannelPre)
-	in.rec.Repo, in.rec.Signature = LegacyPreRepo, SignatureSigstore
+	in.rec.Repo, in.rec.Signature = archivedRepo, SignatureSigstore
 	if err := os.WriteFile(in.receipt, in.rec.marshal(), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -652,7 +656,7 @@ func updatePre(t *testing.T, in installed, url string) (Check, Receipt) {
 
 func TestPreChannelFollowsRepo(t *testing.T) {
 	skipWindows(t)
-	pairs := append(world(t, Repo, "0.31.0", "0.32.0-alpha.1"), world(t, LegacyPreRepo, "0.31.0-alpha.9")...)
+	pairs := append(world(t, Repo, "0.31.0", "0.32.0-alpha.1"), world(t, archivedRepo, "0.31.0-alpha.9")...)
 	url := serveWorld(t, pairs...)
 	in := newInstall(t, "0.30.0", ChannelStable)
 	c, r := updatePre(t, in, url)
@@ -669,7 +673,7 @@ func TestPreChannelFollowsRepo(t *testing.T) {
 }
 
 func TestStableIgnoresPrereleaseAndLegacy(t *testing.T) {
-	pairs := append(world(t, Repo, "0.31.0", "0.32.0-alpha.1"), world(t, LegacyPreRepo, "0.33.0-alpha.1")...)
+	pairs := append(world(t, Repo, "0.31.0", "0.32.0-alpha.1"), world(t, archivedRepo, "0.33.0-alpha.1")...)
 	url := serveWorld(t, pairs...)
 	in := newInstall(t, "0.30.0", ChannelStable)
 	c := CheckForUpdate(context.Background(), in.options(url))
@@ -691,32 +695,36 @@ func TestOldStyleReceiptMovesToRepo(t *testing.T) {
 	}
 }
 
-func TestOldStyleReceiptStaysOnLegacyWhenNewer(t *testing.T) {
+// TestOldStyleReceiptIgnoresArchivedRepo: a newer release on the archived
+// repository is never picked; the update comes from Repo.
+func TestOldStyleReceiptIgnoresArchivedRepo(t *testing.T) {
 	skipWindows(t)
-	pairs := append(world(t, Repo, "0.30.0"), world(t, LegacyPreRepo, "0.31.0-alpha.2")...)
+	pairs := append(world(t, Repo, "0.31.0-alpha.3"), world(t, archivedRepo, "0.31.0-alpha.4")...)
 	url := serveWorld(t, pairs...)
 	in := oldStyleInstall(t)
 	c, r := updatePre(t, in, url)
-	if c.Latest != "0.31.0-alpha.2" || c.Repo != LegacyPreRepo {
+	if c.Latest != "0.31.0-alpha.3" || c.Repo != Repo {
 		t.Fatalf("check = %+v", c)
 	}
-	if r.Repo != LegacyPreRepo || r.Channel != ChannelPre || r.Version != "0.31.0-alpha.2" {
+	if r.Repo != Repo || r.Channel != ChannelPre || r.Version != "0.31.0-alpha.3" {
 		t.Fatalf("receipt = %+v", r)
 	}
 }
 
-func TestPreTieStaysOnRepo(t *testing.T) {
-	skipWindows(t)
-	pairs := append(world(t, Repo, "0.31.0-alpha.2"), world(t, LegacyPreRepo, "0.31.0-alpha.2")...)
-	url := serveWorld(t, pairs...)
+// TestPreChannelWithOnlyArchivedReleases: the archived repository's releases
+// never count, so a pre channel with none on Repo finds no release.
+func TestPreChannelWithOnlyArchivedReleases(t *testing.T) {
+	url := serveWorld(t, world(t, archivedRepo, "0.31.0-alpha.2")...)
 	in := oldStyleInstall(t)
-	c, r := updatePre(t, in, url)
-	if c.Repo != Repo || r.Repo != Repo {
-		t.Fatalf("check = %+v, receipt = %+v", c, r)
+	o := in.options(url)
+	o.Channel = ChannelPre
+	c := CheckForUpdate(context.Background(), o)
+	if c.Updatable || c.Available || c.Repo != "" || !strings.Contains(c.Reason, "no agi release found in "+Repo) {
+		t.Fatalf("check = %+v", c)
 	}
 }
 
-func TestRepoReleaseSignedByBinaryIdentityIsRejected(t *testing.T) {
+func TestRepoReleaseSignedByOtherLineIdentityIsRejected(t *testing.T) {
 	skipWindows(t)
 	rel := writeRelease(t, relSpec{version: "0.31.0-alpha.2", tamper: tamperIdentity}, Repo)
 	url := serveWorld(t, served{Repo, rel})
