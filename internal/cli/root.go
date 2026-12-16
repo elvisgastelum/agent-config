@@ -90,6 +90,7 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newHookCommand())
 	root.AddCommand(newStatuslineCommand())
 	root.AddCommand(newPlanCommand())
+	root.AddCommand(newQueryCommand())
 
 	// These commands parse their own arguments: no preflight, no global flags.
 	for _, sub := range root.Commands() {

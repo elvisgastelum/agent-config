@@ -1,0 +1,153 @@
+package cli
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/planstore"
+)
+
+// queryRepo builds a git checkout with one sqlite plan (12-2026/demo) holding a small ticket set.
+func queryRepo(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	dir := t.TempDir()
+	git := func(a ...string) {
+		t.Helper()
+		full := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com",
+			"-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"}, a...)
+		if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", a, err, out)
+		}
+	}
+	git("init", "-q")
+	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "f.txt")
+	git("commit", "-q", "-m", "init")
+	planDir := filepath.Join(dir, ".plans", "12-2026", "demo")
+	if err := os.MkdirAll(planDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := planstore.Open(filepath.Join(planDir, "plan.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := planstore.Apply(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		"INSERT INTO plan (id, title, kind, request) VALUES (1, 'P', 'feat', 'r')",
+		"INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 't', 'g', 'd', 1)",
+		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, status, pr_url) VALUES ('T1', 'E1', 'first', 'o', 'd', 'P2', 'x', 'done', 'http://t')",
+		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, status) VALUES ('T22', 'E1', 'second', 'o', 'd', 'P2', 'x', 'todo')",
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	return dir
+}
+
+func TestQueryOutput(t *testing.T) {
+	repo := queryRepo(t)
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"table with NULL and widths", []string{"SELECT id, status, pr_url FROM tickets ORDER BY id"},
+			"id   status  pr_url\n---  ------  --------\nT1   done    http://t\nT22  todo    NULL\n"},
+		{"table escapes", []string{"SELECT 'a' || char(10) || 'b' || char(9) || 'c\\d' AS v, 1.5 AS f"},
+			"v          f\n---------  ---\na\\nb\\tc\\d  1.5\n"},
+		{"json", []string{"--json", "SELECT id, pr_url, 9007199254740993 AS big, 2.5 AS f, '<&>' AS s FROM tickets WHERE id = 'T22'"},
+			"[\n  {\n    \"id\": \"T22\",\n    \"pr_url\": null,\n    \"big\": 9007199254740993,\n    \"f\": 2.5,\n    \"s\": \"<&>\"\n  }\n]\n"},
+		{"table control characters", []string{"SELECT 'a' || char(27) || '[2Jb' AS v"},
+			"v\n---------\na\\x1b[2Jb\n"},
+		{"sql after --", []string{"--", "-- note\nSELECT 1 AS one"}, "one\n---\n1\n"},
+		{"json empty", []string{"--json", "SELECT id FROM tickets WHERE id = 'none'"}, "[]\n"},
+		{"table empty", []string{"SELECT id FROM tickets WHERE id = 'none'"}, "id\n--\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out, errs := run(append([]string{"query", "--project", repo}, tc.args...)...)
+			if code != ExitOK || out != tc.want || errs != "" {
+				t.Errorf("code=%d stderr=%q stdout:\n%q\nwant:\n%q", code, errs, out, tc.want)
+			}
+		})
+	}
+}
+
+func TestQueryWrites(t *testing.T) {
+	repo := queryRepo(t)
+	insert := "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l', 'd', 'w')"
+	code, out, errs := run("query", "--project", repo, insert)
+	if code != ExitOK || out != "changed 1 row\n" || errs != "" {
+		t.Fatalf("insert: code=%d out=%q err=%q", code, out, errs)
+	}
+	code, out, _ = run("query", "--project", repo, "SELECT count(*) AS n FROM findings")
+	if code != ExitOK || out != "n\n-\n1\n" {
+		t.Fatalf("count: code=%d out=%q", code, out)
+	}
+	code, out, _ = run("query", "--project", repo, "--json", insert)
+	if code != ExitOK || out != "{\n  \"changes\": 1\n}\n" {
+		t.Fatalf("json write: code=%d out=%q", code, out)
+	}
+	code, out, _ = run("query", "--project", repo, "--json", insert+" RETURNING id")
+	if code != ExitOK || out != "[\n  {\n    \"id\": 3\n  }\n]\n" {
+		t.Fatalf("returning json: code=%d out=%q", code, out)
+	}
+	code, out, _ = run("query", "--project", repo, "DELETE FROM findings RETURNING id")
+	if code != ExitOK || out != "id\n--\n1\n2\n3\nchanged 3 rows\n" {
+		t.Fatalf("returning table: code=%d out=%q", code, out)
+	}
+}
+
+func TestQueryFailures(t *testing.T) {
+	repo := queryRepo(t)
+	json := filepath.Join(repo, ".plans", "12-2026", "only-json")
+	if err := os.MkdirAll(json, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(json, "plan.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		code int
+		msg  string
+	}{
+		{"attach", []string{"--plan", "demo", "ATTACH DATABASE 'x.db' AS x"}, ExitUsage, ""},
+		{"two statements", []string{"--plan", "demo", "SELECT 1; SELECT 2"}, ExitUsage, ""},
+		{"foreign key", []string{"--plan", "demo", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T9', 'nope', 't', 'o', 'd', 'P2', 'x')"}, ExitFailure, ""},
+		{"json plan", []string{"--plan", "only-json", "SELECT 1"}, ExitUsage, "JSON"},
+		{"no args", nil, ExitUsage, ""},
+		{"two args", []string{"SELECT 1", "SELECT 2"}, ExitUsage, ""},
+		{"unknown flag", []string{"--nope", "SELECT 1"}, ExitUsage, ""},
+		{"unknown plan", []string{"--plan", "ghost", "SELECT 1"}, ExitUsage, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out, errs := run(append([]string{"query", "--project", repo}, tc.args...)...)
+			if code != tc.code || out != "" || errs == "" || !strings.Contains(errs, tc.msg) {
+				t.Errorf("code=%d (want %d) stdout=%q stderr=%q", code, tc.code, out, errs)
+			}
+		})
+	}
+	// the failed insert left nothing behind.
+	if code, out, _ := run("query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM tickets"); code != ExitOK || out != "n\n-\n2\n" {
+		t.Errorf("after failure: code=%d out=%q", code, out)
+	}
+}
