@@ -11,9 +11,9 @@
 //   - FileWriteRule: file edits are denied unless they land under .plans/ at the repository root;
 //   - WriterAgentRule: sub-agents on the writer denylist, or started without subagent_type;
 //   - T3LaunchRule: T3 Code tools that start a child agent, a thread, a worktree or a scheduled run;
-//   - ShellWriteRule: Bash commands that write outside .plans/ (redirects, known writing
-//     commands, wrapped, nested and substituted commands) or change git history, branches or
-//     the checked-out tree.
+//   - ShellWriteRule: Bash commands that are not on the planning allow-list (policy.go), that
+//     write outside .plans/ (redirects, known writing commands, wrapped, nested and
+//     substituted commands) or that change git history, branches or the checked-out tree.
 //
 // Unexpected hook input or an error outside a rule lets the call through: the guard never
 // breaks a session, so it always exits 0. Inside a rule, a malformed call it guards (no file
@@ -36,6 +36,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/elvisgastelum/agent-config/internal/shellsplit"
 )
 
 // Name is the hook name: `agi hook planning-guard`.
@@ -59,12 +61,27 @@ type Guard struct {
 	roots map[string]string
 	// memo caches commandWrites, so nested substitutions are checked once per depth.
 	memo map[memoKey]string
-	// policy is the boundary the write checks apply; the zero Policy is planning's.
+	// policy is the boundary the write checks apply; New gives planning's allow-list policy.
 	policy Policy
+	// storeSeen is set once the shell check sees a store command (sqlite3, or python as the
+	// store fallback); loopSeen once it sees a for, select, while or until; inputSeen once any
+	// command has an input redirect; passthrough while the command being checked is
+	// `command -v NAME`, which only prints. The planning policy reads them across the commands
+	// of one run.
+	storeSeen, loopSeen, passthrough, inputSeen bool
+	// cdSeen is set once the shell check sees a cd command: the planning policy then limits
+	// how the run joins its commands.
+	cdSeen bool
+	// escapeSeen is set once a command other than a store command has an argument holding a
+	// character escape (\x, \u, \0-\7): echo and printf %b turn those into text such as
+	// .shell. Store commands never decode escapes, so their own arguments, a Windows path
+	// such as C:\Users\x among them, are not looked at.
+	escapeSeen bool
 }
 
 // Policy lets another guard reuse the file and shell write checks with its own boundary. The
-// zero Policy is planning's: writes only under .plans/, commands per the planning checks.
+// zero Policy is the bare write check: writes only under .plans/, commands per the writer
+// checks and no allow-list. Planning itself runs with planningPolicy, which New installs.
 type Policy struct {
 	// Allowed reports whether a write to path, resolved from cwd, may pass. Nil means
 	// UnderPlans.
@@ -80,11 +97,22 @@ type Policy struct {
 	// detail denies. dir is the folder it runs in, "" when it cannot be known. Nil changes
 	// nothing; it is not called for the commands a writer such as xargs or find runs.
 	Words func(g *Guard, words []string, dir string) (detail string)
+	// Stage, when set, sees every simple command the shell check finds as stage i of its
+	// pipeline (redirect words included), before Words: a non-empty detail denies. dir is the
+	// folder it runs in, "" when it cannot be known. Nil changes nothing.
+	Stage func(g *Guard, pipeline []shellsplit.Command, i int, dir string) (detail string)
+	// Pre, when set, sees the raw Bash command before the shell check does: a non-empty detail
+	// denies. Nil changes nothing.
+	Pre func(g *Guard, command string) (detail string)
+	// Raw, when set, sees the raw Bash command once the shell check passed it: a non-empty
+	// detail denies. Nil changes nothing.
+	Raw func(g *Guard, command string) (detail string)
 }
 
-// New returns a guard for one hook run.
+// New returns a guard for one hook run with planning's policy: Bash runs only the commands on
+// the planning allow-list, and writes land only under .plans/.
 func New(h Host) *Guard {
-	return NewWithPolicy(h, Policy{})
+	return NewWithPolicy(h, planningPolicy())
 }
 
 // NewWithPolicy returns a guard for one hook run that checks writes against p.
@@ -589,7 +617,18 @@ func ShellWriteRule(g *Guard, input any) string {
 		if !ok || command == "" {
 			return ShellWriteDetail
 		}
-		return g.commandWrites(command, known(cwd), 0)
+		if g.policy.Pre != nil {
+			if detail := g.policy.Pre(g, command); detail != "" {
+				return detail
+			}
+		}
+		if detail := g.commandWrites(command, known(cwd), 0); detail != "" {
+			return detail
+		}
+		if g.policy.Raw != nil {
+			return g.policy.Raw(g, command)
+		}
+		return ""
 	})
 }
 

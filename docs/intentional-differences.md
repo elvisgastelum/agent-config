@@ -506,6 +506,64 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `model-ladder-user-claude-custom/03-status/stdout`
   - `model-ladder-user-claude-existing/03-status/stdout`
   - `seeded-user-edited/03-status/stdout`
+- The planning allow-list (ACG-51) denies this recorded case, or denies it with a new detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-16 (ACG-51): planning-guard uses an allow-list like prd-guard)
+  - `hooks-e2e/planning-guard/145-decide/*/stdout`
+  - `hooks-e2e/planning-guard/146-decide/*/stdout`
+  - `hooks-e2e/planning-guard/147-decide/*/stdout`
+  - `hooks-e2e/planning-guard/148-decide/*/stdout`
+  - `hooks-e2e/planning-guard/149-decide/*/stdout`
+  - `hooks-e2e/planning-guard/156-decide/*/stdout`
+  - `hooks-e2e/planning-guard/157-decide/*/stdout`
+  - `hooks-e2e/planning-guard/158-decide/*/stdout`
+  - `hooks-e2e/planning-guard/159-decide/*/stdout`
+  - `hooks-e2e/planning-guard/160-decide/*/stdout`
+  - `hooks-e2e/planning-guard/161-decide/*/stdout`
+  - `hooks-e2e/planning-guard/162-decide/*/stdout`
+  - `hooks-e2e/planning-guard/163-decide/*/stdout`
+  - `hooks-e2e/planning-guard/166-decide/*/stdout`
+  - `hooks-e2e/planning-guard/167-decide/*/stdout`
+  - `hooks-e2e/planning-guard/168-decide/*/stdout`
+  - `hooks-e2e/planning-guard/172-decide/*/stdout`
+  - `hooks-e2e/planning-guard/175-decide/*/stdout`
+  - `hooks-e2e/planning-guard/176-decide/*/stdout`
+  - `hooks-e2e/planning-guard/213-decide/*/stdout`
+  - `hooks-e2e/planning-guard/214-decide/*/stdout`
+  - `hooks-e2e/planning-guard/217-decide/*/stdout`
+  - `hooks-e2e/planning-guard/225-decide/*/stdout`
+  - `hooks-e2e/planning-guard/239-decide/*/stdout`
+  - `hooks-e2e/planning-guard/241-decide/*/stdout`
+  - `hooks-e2e/planning-guard/253-decide/*/stdout`
+  - `hooks-e2e/planning-guard/256-decide/*/stdout`
+  - `hooks-e2e/planning-guard/257-decide/*/stdout`
+  - `hooks-e2e/planning-guard/258-decide/*/stdout`
+  - `hooks-e2e/planning-guard/260-decide/*/stdout`
+  - `hooks-e2e/planning-guard/261-decide/*/stdout`
+  - `hooks-e2e/planning-guard/264-decide/*/stdout`
+  - `hooks-e2e/planning-guard/265-decide/*/stdout`
+  - `hooks-e2e/planning-guard/279-decide/*/stdout`
+  - `hooks-e2e/planning-guard/282-decide/*/stdout`
+  - `hooks-e2e/planning-guard/283-decide/*/stdout`
+  - `hooks-e2e/planning-guard/293-decide/*/stdout`
+  - `hooks-e2e/planning-guard/294-decide/*/stdout`
+  - `hooks-e2e/planning-guard/295-decide/*/stdout`
+  - `hooks-e2e/planning-guard/296-decide/*/stdout`
+  - `hooks-e2e/planning-guard/297-decide/*/stdout`
+  - `hooks-e2e/planning-guard/298-decide/*/stdout`
+  - `hooks-e2e/planning-guard/299-decide/*/stdout`
+  - `hooks-e2e/planning-guard/300-decide/*/stdout`
+  - `hooks-e2e/planning-guard/301-decide/*/stdout`
+  - `hooks-e2e/planning-guard/302-decide/*/stdout`
+  - `hooks-e2e/planning-guard/303-decide/*/stdout`
+  - `hooks-e2e/planning-guard/304-decide/*/stdout`
+  - `hooks-e2e/planning-guard/305-decide/*/stdout`
+  - `hooks-e2e/planning-guard/306-decide/*/stdout`
+  - `hooks-e2e/planning-guard/307-decide/*/stdout`
+  - `hooks-e2e/planning-guard/308-decide/*/stdout`
+  - `hooks-e2e/planning-guard/309-decide/*/stdout`
+  - `hooks-e2e/planning-guard/312-decide/*/stdout`
+  - `hooks-e2e/planning-guard/313-decide/*/stdout`
+  - `hooks-e2e/planning-guard/314-decide/*/stdout`
+  - `hooks-e2e/planning-guard/285-decide/*/stdout`
 
 ### ladder.yaml
 

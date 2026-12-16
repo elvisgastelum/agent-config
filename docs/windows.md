@@ -261,10 +261,10 @@ The decision: guards that act on commands (planning-guard, brief guard) treat as
 
 Guard matchers are `Bash|PowerShell`. Command names are matched case-insensitively with an optional `.exe` on Windows.
 
-As built (RIG-63), only planning-guard applies these rules (`internal/hooks/planningguard/windows.go`). It denies every `PowerShell` tool call while planning is active, and treats as opaque a Bash command that runs `powershell`, `pwsh`, `cmd`, `wsl`, a WSL distribution launcher, `winpty`, `start`, `conhost`, `wt`, `runas` or an 8.3 short name, or that holds a `-Command`, `/c`, `//c`, `/k`, `//k`, `/r`, `//r`, `-EncodedCommand`, `-enc` or `-ec` word. Limits:
+As built (RIG-63), only planning-guard applies these rules (`internal/hooks/planningguard/windows.go`). Its Bash check is also an allow-list (ACG-51): only the commands listed in [planning-guard.md](planning-guard.md) run while planning is active, matched case-insensitively with `.exe` trimmed. It denies every `PowerShell` tool call while planning is active, and treats as opaque a Bash command that runs `powershell`, `pwsh`, `cmd`, `wsl`, a WSL distribution launcher, `winpty`, `start`, `conhost`, `wt`, `runas` or an 8.3 short name, or that holds a `-Command`, `/c`, `//c`, `/k`, `//k`, `/r`, `//r`, `-EncodedCommand`, `-enc` or `-ec` word. Limits:
 
 - brief-guard lists `PowerShell` in its matcher on Windows but has no rule for it, so it lets every `PowerShell` tool call through, as it does any tool it does not check.
-- `wmic`, `cscript`, `wscript`, `mshta` and `.bat` or `.cmd` runners are not on the opaque list. planning-guard does not look inside what they run, so a write they make is unchecked.
+- `wmic`, `cscript`, `wscript`, `mshta` and `.bat` or `.cmd` runners are not on the opaque list, but they are not on planning-guard's Bash allow-list either, so they are denied by name (see [planning-guard.md](planning-guard.md)).
 
 On Windows, planning and brief (and any action whose guard reads shell commands) require Git for Windows, so store commands come through the Bash tool (Git Bash). Without Git Bash every command arrives through the PowerShell tool, so every PowerShell tool call is denied while planning is active (brief-guard lets it through), with a message to install Git for Windows. `agi doctor` on Windows warns when Git Bash is not found. The `git bash` line looks at `CLAUDE_CODE_GIT_BASH_PATH`, then `Git\bin\bash.exe` and `Git\usr\bin\bash.exe` under `ProgramFiles`, `ProgramW6432`, `ProgramFiles(x86)` and `LocalAppData\Programs`, then `bash` on PATH, ignoring the WSL launcher in `System32` and `WindowsApps` (RIG-107). The planning skill text also says Git for Windows is required on Windows.
 
@@ -293,7 +293,7 @@ The Windows text also renders at project scope. A project-scope skill applied on
 
 A second project-scope difference: the planning-guard and brief-guard hook matchers read `Bash|PowerShell` on Windows only (`content.WindowsShellTools`), so a project-scope `.claude/settings.json` applied on Windows differs from one applied on Linux or macOS in the same way. It is listed in the same file.
 
-planning-guard on Windows accepts `sqlite3` and `sqlite3.exe`, `python`, `python3` and `python3.x` (with `.exe`), and `py -3[.x]`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted.
+planning-guard on Windows accepts `sqlite3` and `sqlite3.exe`, and `python`, `python3`, `python3.x` (with `.exe`) and `py -3[.x]` only as `-m sqlite3 <store>`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted.
 
 `agi doctor` on Windows checks that one of these runs `SELECT 1`. It reports the Store stub as missing Python. The `sqlite` line tries `sqlite3`, `python3 -m sqlite3`, `python -m sqlite3` and `py -3 -m sqlite3` in that order, each with `:memory:` and `SELECT 1;`, and stops at the first that prints a `1` (RIG-107).
 

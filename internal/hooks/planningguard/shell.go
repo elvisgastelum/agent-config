@@ -235,17 +235,25 @@ func writerFor(name string) writer {
 	if w := windowsWriter(name); w != nil {
 		return w
 	}
-	if pythonName.MatchString(name) {
+	if pythonLike(name) {
 		return shellWriteCommands["python"]
 	}
 	return shellWriteCommands[name]
 }
 
 // operands are the non-option words of a command.
+//
+// Words after the first -- are operands even when they start with a dash.
 func operands(args []string) []string {
 	var out []string
+	dashes := false
 	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
+		switch {
+		case dashes:
+			out = append(out, a)
+		case a == "--":
+			dashes = true
+		case !strings.HasPrefix(a, "-"):
 			out = append(out, a)
 		}
 	}
@@ -862,6 +870,13 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	kinds := quoteKinds(command)
 	found := substitutions(command, kinds)
 	for _, sub := range found {
+		// A substitution body gets its own quoting, so the policy's raw pre-checks (a # comment
+		// inside "$( ... )" or "` ... `") run on it too.
+		if g.policy.Pre != nil {
+			if detail := g.policy.Pre(g, sub.body); detail != "" {
+				return detail
+			}
+		}
 		if inner := g.commandWrites(sub.body, cwd, depth+1); inner != "" {
 			return inner
 		}
@@ -871,7 +886,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	here := cwd
 	masked := maskUnknowns(command, kinds, found)
 	for _, pipeline := range shellsplit.Parse(masked, g.splitEnv(masked)) {
-		for _, words := range pipeline {
+		for stage, words := range pipeline {
 			if onWindows() && opaqueWindows(words) {
 				return OpaqueShellDetail
 			}
@@ -892,6 +907,20 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 			case "esac":
 				inCase = false
 			}
+			dir := ""
+			if here.known {
+				dir = here.dir
+			}
+			if g.policy.Stage != nil {
+				if detail := g.policy.Stage(g, pipeline, stage, dir); detail != "" {
+					return detail
+				}
+			}
+			if g.policy.Words != nil {
+				if detail := g.policy.Words(g, texts, dir); detail != "" {
+					return detail
+				}
+			}
 			// Inside a case, or after a `{` that opens a function body, any word may start a
 			// command.
 			if inCase || (len(texts) > 1 && slices.Contains(texts[1:], "{")) {
@@ -899,15 +928,6 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 					if verdict := g.runsWriter(texts[k:], here, depth); verdict != "" {
 						return verdict
 					}
-				}
-			}
-			if g.policy.Words != nil {
-				dir := ""
-				if here.known {
-					dir = here.dir
-				}
-				if detail := g.policy.Words(g, texts, dir); detail != "" {
-					return detail
 				}
 			}
 			name, args, ok := commandWords(texts)

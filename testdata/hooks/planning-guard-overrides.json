@@ -1,0 +1,290 @@
+{
+ "note": "Recorded cases of planning-guard.json whose result changed with the allow-list (ACG-51). planning-guard.json stays frozen: TestRecordedCases expects BlockMessage(detail) from the decide call, and the matching deny on stdout from the hook run, of each case named here, and fails if a case does not exist or its recorded result already was that. Every other recorded case is unchanged.",
+ "overrides": [
+  {
+   "case": "145-decide",
+   "detail": "the command sed is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "sed is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "146-decide",
+   "detail": "the command sed is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "sed is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "147-decide",
+   "detail": "the command sed is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "sed is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "148-decide",
+   "detail": "the command sed is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "sed is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "149-decide",
+   "detail": "the command sed is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "'sed -n 1p src/a.ts' used to pass; sed is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "156-decide",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass.",
+   "reason": "git apply is not a read form of git: the allow-list denies it as a git change instead of a shell write"
+  },
+  {
+   "case": "157-decide",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass.",
+   "reason": "git apply is not a read form of git: the allow-list denies it as a git change instead of a shell write"
+  },
+  {
+   "case": "158-decide",
+   "detail": "the command npm is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "npm is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "159-decide",
+   "detail": "the command npm is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "npm is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "160-decide",
+   "detail": "the command pnpm is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "pnpm is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "161-decide",
+   "detail": "the command pip is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "pip is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "162-decide",
+   "detail": "the command brew is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "brew is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "163-decide",
+   "detail": "the command patch is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "patch is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "166-decide",
+   "detail": "the command env is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "env is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "167-decide",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments.",
+   "reason": "a NAME= assignment in command position is denied before the command runs"
+  },
+  {
+   "case": "168-decide",
+   "detail": "the command sudo is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "sudo is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "172-decide",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs.",
+   "reason": "a store command may not read SQL from a file redirect"
+  },
+  {
+   "case": "175-decide",
+   "detail": "the command env is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "env is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "176-decide",
+   "detail": "the command command is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "command is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "213-decide",
+   "detail": "the command sh is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "sh is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "214-decide",
+   "detail": "the command eval is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "eval is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "217-decide",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments.",
+   "reason": "a NAME= assignment in command position is denied before the command runs"
+  },
+  {
+   "case": "225-decide",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked.",
+   "reason": "'git branch --format %(refname) --list feat' used to pass; an unquoted ( glued to the character before it (here %(refname)) is read as a zsh glob qualifier; quoting the format passes"
+  },
+  {
+   "case": "239-decide",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked.",
+   "reason": "python runs only as python3 -m sqlite3 STORE: any other python form is denied"
+  },
+  {
+   "case": "241-decide",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked.",
+   "reason": "python runs only as python3 -m sqlite3 STORE: any other python form is denied"
+  },
+  {
+   "case": "253-decide",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked.",
+   "reason": "'python3 -c \"open(\\'src/a.ts\\',\\'w\\').write(\\'x\\')\"' used to pass; python runs only as python3 -m sqlite3 STORE: any other python form is denied"
+  },
+  {
+   "case": "256-decide",
+   "detail": "the command ln is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "ln is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "257-decide",
+   "detail": "the command ln is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "ln is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "258-decide",
+   "detail": "the command ln is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "'ln .plans/a .plans/b' used to pass; ln is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "260-decide",
+   "detail": "the command bash is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "bash is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "261-decide",
+   "detail": "the command eval is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "eval is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "264-decide",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls.",
+   "reason": "find -exec, -delete and the other writing actions are denied by the find check"
+  },
+  {
+   "case": "265-decide",
+   "detail": "the command xargs is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "xargs is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "279-decide",
+   "detail": "the command read is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "read is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "282-decide",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments.",
+   "reason": "a NAME= assignment in command position is denied before the command runs"
+  },
+  {
+   "case": "283-decide",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments.",
+   "reason": "a NAME= assignment in command position is denied before the command runs"
+  },
+  {
+   "case": "293-decide",
+   "detail": "the command env is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "'env echo rm x' used to pass; env is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "294-decide",
+   "detail": "the command xargs is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "'xargs grep -n cp' used to pass; xargs is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "295-decide",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls.",
+   "reason": "'find . -exec grep -l rm {} +' used to pass; find -exec, -delete and the other writing actions are denied by the find check"
+  },
+  {
+   "case": "296-decide",
+   "detail": "the command sudo is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "sudo is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "297-decide",
+   "detail": "the command timeout is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "timeout is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "298-decide",
+   "detail": "the command nice is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "nice is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "299-decide",
+   "detail": "the command xargs is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "xargs is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "300-decide",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls.",
+   "reason": "find -exec, -delete and the other writing actions are denied by the find check"
+  },
+  {
+   "case": "301-decide",
+   "detail": "the command chmod is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "'chmod 644 .plans/p/x' used to pass; chmod is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "302-decide",
+   "detail": "the command chmod is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "'chmod +x .plans/p/x' used to pass; chmod is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "303-decide",
+   "detail": "the command chmod is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "chmod is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "304-decide",
+   "detail": "the command chmod is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "chmod is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "305-decide",
+   "detail": "case statements cannot be checked: run each command on its own.",
+   "reason": "case statements are denied: the guard cannot read their branches"
+  },
+  {
+   "case": "306-decide",
+   "detail": "case statements cannot be checked: run each command on its own.",
+   "reason": "case statements are denied: the guard cannot read their branches"
+  },
+  {
+   "case": "307-decide",
+   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "f is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "308-decide",
+   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "f is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "309-decide",
+   "detail": "case statements cannot be checked: run each command on its own.",
+   "reason": "'case x in a) ls ;; esac' used to pass; case statements are denied: the guard cannot read their branches"
+  },
+  {
+   "case": "312-decide",
+   "detail": "the command stdbuf is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "stdbuf is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "313-decide",
+   "detail": "the command ionice is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "ionice is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "314-decide",
+   "detail": "the command caffeinate is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
+   "reason": "caffeinate is not on the planning allow-list, so it is denied by name before any write check"
+  },
+  {
+   "case": "285-decide",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes.",
+   "reason": "a variable in a store command can hide a dot-command (\"$NOPE.shell ...\"), so store commands take no $ expansions"
+  }
+ ]
+}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/hookfixtures"
+	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -23,10 +24,21 @@ func TestRunReplaysPlanningGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	over, err := hookfixtures.LoadOverrides(dir, "planning-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
 	runs := 0
 	for _, c := range suite.Cases {
 		if c.Hook == nil {
 			continue
+		}
+		want := c.Hook.Stdout
+		if o, ok := over[c.Name]; ok {
+			// The recorded result changed on purpose (planning-guard-overrides.json).
+			var deny bytes.Buffer
+			planningguard.WriteDeny(&deny, planningguard.BlockMessage(o.Detail))
+			want = deny.String()
 		}
 		runs++
 		t.Run(c.Name, func(t *testing.T) {
@@ -44,7 +56,7 @@ func TestRunReplaysPlanningGuard(t *testing.T) {
 				Env:    paths.FromOS().Var,
 				Getwd:  os.Getwd,
 			})
-			if want := hookfixtures.Expand(h.Stdout, sandbox); code != h.ExitCode || out.String() != want || errb.String() != h.Stderr {
+			if want := hookfixtures.Expand(want, sandbox); code != h.ExitCode || out.String() != want || errb.String() != h.Stderr {
 				t.Errorf("%s: %s\ngot code %d stdout %q stderr %q\nwant code %d stdout %q stderr %q",
 					c.Src, c.Assert, code, out.String(), errb.String(), h.ExitCode, want, h.Stderr)
 			}

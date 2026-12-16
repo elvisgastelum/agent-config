@@ -50,7 +50,11 @@ var assignmentWord = regexp.MustCompile(`^\w+\+?=`)
 // Reserved words such as `then` or `{` are skipped as commandWords skips them; a loop head
 // (`for`, `select`) has no command. A leading `(` of a subshell is dropped from the word it is
 // glued to, and a lone `(` is skipped, so `(python3 -c x)` is checked as python3.
-func (l AllowList) Check(texts []string) Verdict {
+func (l AllowList) Check(texts []string) Verdict { return l.CheckFunc(texts, nil) }
+
+// CheckFunc is Check with one more way to be listed: a name that extra (when not nil) accepts,
+// such as the python3.N names a list cannot spell out.
+func (l AllowList) CheckFunc(texts []string, extra func(name string) bool) Verdict {
 	for _, text := range texts {
 		text = strings.TrimLeft(text, "(")
 		switch {
@@ -66,7 +70,7 @@ func (l AllowList) Check(texts []string) Verdict {
 			return Verdict{Kind: KindPath}
 		}
 		name := strings.TrimSuffix(strings.ToLower(text), ".exe")
-		if l[name] {
+		if l[name] || (extra != nil && extra(name)) {
 			return Verdict{}
 		}
 		return Verdict{Kind: KindNotListed, Name: name}
