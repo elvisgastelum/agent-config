@@ -55,9 +55,14 @@ func hookOps(t *testing.T, scope, home, project string) []goldenHook {
 			matcher = strings.Replace(matcher, withPS, "|Bash|", 1)
 			label = strings.Replace(label, withPS, "|Bash|", 1)
 		}
+		// The user-scope command is the shim, which carries ".exe" on Windows (hookcmd.ShimPath).
+		command := rel(op.Command)
+		if runtime.GOOS == "windows" {
+			command = strings.TrimSuffix(command, ".exe")
+		}
 		out = append(out, goldenHook{
 			Scope: scope, Kind: string(op.Kind), Path: rel(op.Path), Label: label, Event: op.Event,
-			Matcher: matcher, Command: rel(op.Command), Args: op.Args, OnFailure: op.OnFailure,
+			Matcher: matcher, Command: command, Args: op.Args, OnFailure: op.OnFailure,
 		})
 	}
 	return out
