@@ -1,0 +1,1 @@
+agent-config products set boxha --prd-remote http://gitlab.com/gueyp/boxha/prds

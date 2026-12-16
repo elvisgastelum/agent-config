@@ -1,0 +1,2 @@
+error: --prd-remote "http://gitlab.com/gueyp/boxha/prds" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path
+Run agent-config --help for usage.
