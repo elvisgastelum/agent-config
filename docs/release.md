@@ -337,6 +337,56 @@ cutover, pre-releases were `0.30.0-alpha.N` and `0.30.0-beta.N` (history, see
 [Release runs](#release-runs)). Versions below `0.30.0-0` are the TypeScript era
 (0.26.x).
 
+## Channels and lines
+
+Every build belongs to one release line, `version.Line` in
+[`internal/version`](../internal/version): `main` or `gueyp`. `.goreleaser.yaml`
+builds with `-X github.com/elvisgastelum/agent-config/internal/version.Line=main`,
+and an empty or unknown value reads as `main`. Each line has three channels,
+each with its own tag form (`classifyTag` in
+[`internal/selfupdate/source_channel.go`](../internal/selfupdate/source_channel.go)):
+
+| Line | Channel | Tag form | Released from | Signer identity (`release.yml@…`) |
+| --- | --- | --- | --- | --- |
+| `main` | `stable` | `vX.Y.Z` | `main` | `refs/heads/main` |
+| `main` | `development` | `vX.Y.Z-dev.N` | `next` | `refs/heads/next` |
+| `main` | `experimental` | `vX.Y.Z-exp.N` | `next` | `refs/heads/next` |
+| `gueyp` | `stable` | `vX.Y.Z-gueyp.N` | not released yet | `refs/heads/gueyp` |
+| `gueyp` | `development` | `vX.Y.Z-gueyp.dev.N` | not released yet | `refs/heads/gueyp` |
+| `gueyp` | `experimental` | `vX.Y.Z-gueyp.exp.N` | not released yet | `refs/heads/gueyp` |
+
+- Each channel follows the newest tag of its own form on its own line.
+  `development` and `experimental` also take a newer stable tag of the same
+  line, so a follower is not left behind once the stable ships; development
+  never takes an `-exp` tag and experimental never a `-dev` tag. Lines never
+  mix: a main build never picks a `-gueyp` tag and a gueyp build never picks a
+  main tag. Any other form (`-alpha`, `-beta`, `-rc`, a marker without a
+  counter, build metadata) belongs to no channel.
+- A build trusts only the signer identities of its own line
+  (`verify.IdentitiesFor`, [verify.md](verify.md)): a main build accepts
+  `release.yml` on `main` or `next`, a gueyp build only `release.yml` on
+  `gueyp`. The archived agent-config-binary identity is no longer trusted.
+- The gueyp tag forms are what the resolver assumes today. `release.yml`
+  refuses the `gueyp` branch and nothing builds a gueyp binary yet; a later
+  gueyp ticket confirms the forms.
+- A build whose version is not a release (the untagged `0.30.0-dev`, a
+  GoReleaser snapshot) refuses `agi self-update` and names the install
+  command instead.
+
+Which installer carries what:
+
+| Installer | Main stable | Main development and experimental | Gueyp line |
+| --- | --- | --- | --- |
+| `install.sh`, `install.ps1` | default (`--channel stable`) | `--channel development` (`--pre`, `-Pre`), `--channel experimental` | no channel picks a gueyp tag |
+| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | only from a gueyp build |
+| Homebrew cask, AUR (`agent-config-bin`), Scoop | yes | no | no |
+
+Package managers get main stable releases only: every GoReleaser publisher
+sets `skip_upload: auto`, and the published jobs of `packages.yml` skip
+`-dev`, `-exp` and `-gueyp` versions ([Package managers](#package-managers)).
+Channels, the receipt and the install options are in
+[install.md](install.md#release-selection).
+
 ## Release assets
 
 Every release (pre-release or stable) carries exactly these assets, where
@@ -431,6 +481,37 @@ agent-config at the first release there that its channel takes, and the receipt
 is rewritten with the new `repo`. agent-config-binary must stay readable
 (archived, not deleted) for as long as binaries released before the cutover,
 which list only agent-config-binary for pre-releases, are still installed.
+
+### Old 0.30.x binaries on the pre channel
+
+A binary released before this scheme (`v0.30.0`, and any build of `main` before
+the channels and lines change) knows only the channels `stable` and `pre`. Its
+resolver (`internal/selfupdate/source.go` at `v0.30.0`) gives `pre` the newest
+Go release on agent-config of any form, pre-releases included, or the newest
+agent-config-binary release when that one is newer. It does not tell `-dev`
+from `-exp`: semver orders `-exp.N` above `-dev.N` of the same `X.Y.Z`, so once
+`next` publishes, the newest release it sees can be an `-exp` build.
+
+It verifies that release only against `release.yml` on `main`
+(`identityFor` at `v0.30.0`). `-dev` and `-exp` releases are signed by
+`release.yml` on `next`, so `agi self-update` on an old binary picks the newest
+pre-release, fails with `verification failed`, and replaces nothing. It never
+installs the `-exp` build; it stays on its version until one of these:
+
+1. The newest release on agent-config is a stable `vX.Y.Z` (signed on `main`):
+   the old binary updates to it, and the receipt keeps `"channel": "pre"`.
+2. The user reinstalls with `install.sh --channel development` (or `--pre`,
+   `install.ps1 -Pre`).
+3. The user runs `agi self-update --stable` on the old binary: it records the
+   `stable` channel and updates to the newest stable once one is newer than
+   the installed version, leaving the pre-release channels.
+
+From then on (cases 1 and 2) the new binary follows `development`: a
+receipt with `"channel": "pre"` and no `channel_name` reads as `development`,
+and a reinstall writes `"channel_name": "development"`. It
+follows `vX.Y.Z-dev.N` and newer stables, never `-exp`, until the user runs
+`agi self-update --channel experimental`. A `stable` receipt is not affected:
+the old resolver never offers a pre-release to it.
 
 ## Release runs
 
@@ -690,6 +771,41 @@ No token or key is stored in the repository.
 These are owner-only steps (runners in [CI](ci.md#operating-them)); none of them
 are done by an agent, and secret values are never written to the repository or a
 ticket.
+
+## Rollback
+
+A bad release is never deleted. Releases are signed and attested, installs and
+receipts name them, and `install.sh --version` and `install.ps1 -Version`
+download a pinned tag from the release, so deleting one breaks every pinned
+install. Roll back by publishing a higher version built from a revert:
+
+1. Revert the bad change on the branch that released it (`main` for stable,
+   `next` for `-dev` and `-exp`).
+2. Release the next version of the same channel: the next patch version from
+   `main` (for example `v0.31.1` after `v0.31.0`, tagged on the revert first,
+   as every `main` release), or
+   `vX.Y.Z-dev` or `vX.Y.Z-exp` from `next`, which `tools/release/releasetag`
+   numbers with the next counter. On the gueyp line it is `vX.Y.Z-gueyp.N`
+   with the next counter, once gueyp releases exist.
+3. Every follower of the channel then updates to it: each channel follows its
+   newest tag, so `agi self-update` and the install scripts move past the bad
+   release.
+
+Until the fix ships, a user pins an earlier tag:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --version <earlier version>
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Version <earlier version>
+```
+
+The pinned install is still verified against the main-line identities. `agi
+self-update` on it offers the newest release of the receipt's channel again,
+the bad one included, so wait for the fixed release before running it. Package
+manager users install the earlier version the way their package manager
+allows; only stable releases reach them.
 
 ## Cutover runbook
 

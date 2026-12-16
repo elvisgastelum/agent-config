@@ -221,6 +221,21 @@ without one, a version without a pre-release part records `stable`, an
 
 `install.ps1` takes the same channels as `-Channel` and `-Pre`.
 
+The scripts install the main line only. The gueyp line, which tags each
+channel, which branch releases it and which installer carries it are in
+[release.md](release.md#channels-and-lines): Homebrew, AUR and Scoop get main
+stable releases only.
+
+An install made by a `v0.30.0` binary with `--pre` (receipt `"channel": "pre"`
+without `channel_name`) cannot update itself onto a `-dev` or `-exp` release,
+which `release.yml` signs on `next`; reinstall with `--channel development`.
+After that the receipt carries `"channel_name": "development"` beside the legacy `"channel": "pre"`. See
+[release.md](release.md#old-030x-binaries-on-the-pre-channel).
+
+To roll back, pin an earlier version with `--version` (`-Version` for
+`install.ps1`); bad releases are fixed by a newer release, never deleted
+([release.md](release.md#rollback)).
+
 The release listing comes from the GitHub API, which limits anonymous requests
 per IP address; shared CI runners often hit that limit (HTTP 403). When
 `GH_TOKEN` (or else `GITHUB_TOKEN`) is set, the script sends it as a bearer

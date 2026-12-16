@@ -96,3 +96,40 @@ func TestDocsMatchConstants(t *testing.T) {
 		t.Errorf("docs list identities for %d lines, want 2", len(ids))
 	}
 }
+
+// TestReleaseDocsSections pins the channel, old --pre and rollback sections of
+// docs/release.md and the links that the release notes template and the
+// install and upgrading docs make to them.
+func TestReleaseDocsSections(t *testing.T) {
+	read := func(path string) string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	release := read("../../docs/release.md")
+	for _, heading := range []string{
+		"\n## Channels and lines\n",
+		"\n### Old 0.30.x binaries on the pre channel\n",
+		"\n## Rollback\n",
+	} {
+		if !strings.Contains(release, heading) {
+			t.Errorf("docs/release.md has no heading %q", strings.TrimSpace(heading))
+		}
+	}
+	links := map[string][]string{
+		"../../.github/release-notes.md": {"release.md#old-030x-binaries-on-the-pre-channel", "release.md#rollback"},
+		"../../docs/install.md":          {"release.md#channels-and-lines", "release.md#old-030x-binaries-on-the-pre-channel", "release.md#rollback"},
+		"../../docs/upgrading.md":        {"release.md#channels-and-lines", "release.md#old-030x-binaries-on-the-pre-channel", "release.md#rollback"},
+	}
+	for path, want := range links {
+		text := read(path)
+		for _, link := range want {
+			if !strings.Contains(text, link) {
+				t.Errorf("%s does not link %s", strings.TrimPrefix(path, "../../"), link)
+			}
+		}
+	}
+}
