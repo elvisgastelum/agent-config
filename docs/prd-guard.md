@@ -9,12 +9,13 @@ Claude only. Other runtimes (OpenCode, Codex, Pi) keep the text rule in the `/pr
 The guard reads the session transcript and is active only while `/prd` is the most recently invoked action.
 
 - The latest slash command the user typed decides: `/prd` then `/brief` is inactive, `/brief` then `/prd` is active.
+- Built-in maintenance commands do not count as an action, so `/prd` then `/compact` stays active. They are `/add-dir`, `/agents`, `/bug`, `/clear`, `/compact`, `/config`, `/context`, `/cost`, `/doctor`, `/exit`, `/export`, `/feedback`, `/help`, `/hooks`, `/ide`, `/login`, `/logout`, `/mcp`, `/memory`, `/model`, `/output-style`, `/permissions`, `/privacy-settings`, `/release-notes`, `/resume`, `/rewind`, `/status`, `/statusline`, `/terminal-setup`, `/theme`, `/todos`, `/usage` and `/vim`. Any other slash command ends the run.
 - A `Skill` call of `prd` by the assistant also counts as `/prd`.
-- Entries marked `isMeta` (skill expansions) are ignored.
+- Entries marked `isMeta` (skill expansions) or `isCompactSummary` (the summary `/compact` writes) are ignored.
 - A `Skill` call of any other skill does not change the state, so helper skills a `/prd` run loads (for example `commit`) do not end it.
 - With no `/prd` in the transcript, the guard lets every call through.
 
-To do other work after `/prd`, start a fresh session (`/clear` or a new session) or run another slash command.
+To do other work after `/prd`, start a fresh session (`/clear` or a new session) or run another slash command that is not a maintenance command. `/clear` ends the run because it starts a new transcript, not because it counts as an action.
 
 ## What it allows
 

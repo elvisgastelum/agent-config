@@ -807,6 +807,183 @@
    "decision": "allow"
   },
   {
+   "name": "active after prd then compact",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/compact</command-name><command-args>keep the prd</command-args>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/other/a.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: file writes are allowed only inside a product's prd_path that has an origin remote. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "active after prd then maintenance commands",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/cost</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/model</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/context</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/status</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/other/a.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: file writes are allowed only inside a product's prd_path that has an origin remote. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "inactive after prd then compact then brief",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/compact</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/brief</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/other/a.md",
+    "content": "x"
+   },
+   "decision": "allow"
+  },
+  {
    "name": "inactive without action",
    "transcript": [],
    "repos": {
