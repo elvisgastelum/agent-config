@@ -80,6 +80,12 @@ jobs above:
   1.25.0, and runs `tests/install-windows/unit.ps1` and `e2e.ps1` under `pwsh` and
   under Windows PowerShell 5.1 (RIG-67). `e2e.ps1` starts the release servers
   itself and installs the pre and stable snapshots pinned with `-Version`.
+- `install.yml`, jobs `snapshot-linux`, `snapshot-macos` and `snapshot-windows`
+  also stage signed main-line releases (`TestStageSignedReleases`, a local trust
+  root and a test cosign) and run `tests/install/tagforms.sh` or
+  `tests/install-windows/tagforms.ps1`: the tag forms `0.30.1`, `0.31.0-dev.1`
+  and `0.31.0-exp.1` install with `--require-signature`, `--version 0.30.0` pins
+  an earlier main tag, and a gueyp-signed release is refused.
 - `handoff.yml`, job `takeover-windows`, on `windows-latest` with `pwsh` as the
   shell. It builds the snapshot and the release server, then runs
   `tests/install-windows/handoff.ps1`: TypeScript agent-config is installed with

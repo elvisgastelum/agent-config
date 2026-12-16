@@ -1098,6 +1098,74 @@ func TestInstallWorkflowBothChannels(t *testing.T) {
 	}
 }
 
+// TestInstallWorkflowMainTagForms keeps install.yml installing the main-line
+// tag forms against signed local releases: each snapshot job stages the signed
+// releases (main, next and gueyp identities) and runs the tag-form script.
+func TestInstallWorkflowMainTagForms(t *testing.T) {
+	jobs := workflowJobs(t, "install.yml")
+	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp"}
+	// stagedWith returns the step that runs TestStageSignedReleases, checking its env.
+	stagedWith := func(t *testing.T, name string, steps []any) {
+		t.Helper()
+		for _, s := range steps {
+			step, _ := s.(map[string]any)
+			run, _ := step["run"].(string)
+			if !strings.Contains(run, "TestStageSignedReleases") {
+				continue
+			}
+			env, _ := step["env"].(map[string]any)
+			got, _ := env["AGI_STAGE_RELEASES"].(string)
+			for _, want := range releases {
+				if !slices.Contains(strings.Fields(got), want) {
+					t.Errorf("install.yml %s staging step AGI_STAGE_RELEASES %q must contain %s", name, got, want)
+				}
+			}
+			return
+		}
+		t.Errorf("install.yml %s must have a step running TestStageSignedReleases", name)
+	}
+	for _, name := range []string{"snapshot-linux", "snapshot-macos", "snapshot-windows"} {
+		job, ok := jobs[name].(map[string]any)
+		if !ok {
+			t.Errorf("install.yml must have a %s job", name)
+			continue
+		}
+		steps, _ := job["steps"].([]any)
+		stagedWith(t, name, steps)
+		var script, pwsh, ps51 bool
+		for _, s := range steps {
+			step, _ := s.(map[string]any)
+			run, _ := step["run"].(string)
+			shell, _ := step["shell"].(string)
+			if name != "snapshot-windows" {
+				if strings.Contains(run, "sh tests/install/tagforms.sh") {
+					script = true
+				}
+				continue
+			}
+			if !strings.Contains(run, "tests/install-windows/tagforms.ps1") {
+				continue
+			}
+			switch {
+			case shell == "powershell" && strings.Contains(run, "powershell -NoProfile"):
+				ps51 = true
+			case shell == "" && strings.Contains(run, "pwsh -NoProfile"):
+				pwsh = true
+			}
+		}
+		if name == "snapshot-windows" {
+			if !pwsh {
+				t.Errorf("install.yml %s must run tests/install-windows/tagforms.ps1 under pwsh", name)
+			}
+			if !ps51 {
+				t.Errorf("install.yml %s must run tests/install-windows/tagforms.ps1 under Windows PowerShell 5.1 (shell: powershell)", name)
+			}
+		} else if !script {
+			t.Errorf("install.yml %s must run a step with `sh tests/install/tagforms.sh`", name)
+		}
+	}
+}
+
 // TestReleaseWorkflowSelfHosted pins release.yml to the dedicated release
 // runner, which holds nothing shared with pull request jobs, and keeps it
 // manual only.

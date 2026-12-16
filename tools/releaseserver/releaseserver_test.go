@@ -594,3 +594,108 @@ func TestRejectAuth(t *testing.T) {
 		t.Errorf("recorded %d requests, want 2", n)
 	}
 }
+
+// multiDist writes a dist dir for one version: six archives and checksums.txt.
+func multiDist(t *testing.T, ver string) string {
+	t.Helper()
+	dir := t.TempDir()
+	names := writeArchives(t, dir, ver)
+	writeFile(t, filepath.Join(dir, "checksums.txt"), []byte("sums for "+ver+" ("+names[0]+")\n"))
+	return dir
+}
+
+func TestMultipleReleases(t *testing.T) {
+	stable := multiDist(t, "0.30.0")
+	dev := multiDist(t, "0.30.0-dev.1")
+	older := multiDist(t, "0.29.0")
+	s := releaseserver.StartT(t, releaseserver.Options{
+		Dir: dev, Dirs: []string{stable, older}, Repos: []string{repoMain},
+	})
+	if got := len(s.Releases); got != 3 || s.Release.Tag != "v0.30.0-dev.1" {
+		t.Fatalf("releases = %d, Release.Tag = %q", got, s.Release.Tag)
+	}
+
+	_, body := get(t, s.URL+"/repos/"+repoMain+"/releases")
+	var list []apiRelease
+	if err := json.Unmarshal(body, &list); err != nil {
+		t.Fatal(err)
+	}
+	var tags []string
+	for _, r := range list {
+		tags = append(tags, r.TagName)
+	}
+	if want := []string{"v0.30.0-dev.1", "v0.30.0", "v0.29.0"}; !slices.Equal(tags, want) {
+		t.Fatalf("listed tags = %v, want %v", tags, want)
+	}
+
+	// Each tag serves its own bytes, through download and tags routes.
+	for _, tg := range []string{"v0.30.0-dev.1", "v0.30.0", "v0.29.0"} {
+		resp, body := get(t, s.URL+downloadPath(repoMain, tg, "checksums.txt"))
+		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "sums for "+strings.TrimPrefix(tg, "v")+" ") {
+			t.Errorf("%s checksums: %d %q", tg, resp.StatusCode, body)
+		}
+		resp, body = get(t, s.URL+"/repos/"+repoMain+"/releases/tags/"+tg)
+		var r apiRelease
+		if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &r) != nil || r.TagName != tg {
+			t.Errorf("tags/%s: %d %s", tg, resp.StatusCode, body)
+		}
+	}
+	if resp, _ := get(t, s.URL+downloadPath(repoMain, "v0.28.0", "checksums.txt")); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown tag download: %d, want 404", resp.StatusCode)
+	}
+	if resp, _ := get(t, s.URL+"/repos/"+repoMain+"/releases/tags/v0.28.0"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown tag: %d, want 404", resp.StatusCode)
+	}
+
+	// latest is the first non-pre-release in order: v0.30.0, not the dev one before it.
+	_, body = get(t, s.URL+"/repos/"+repoMain+"/releases/latest")
+	var latest apiRelease
+	if err := json.Unmarshal(body, &latest); err != nil || latest.TagName != "v0.30.0" {
+		t.Fatalf("latest = %q (%v)", latest.TagName, err)
+	}
+	resp, body := get(t, s.URL+"/"+repoMain+"/releases/latest/download/checksums.txt")
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "sums for 0.30.0 ") {
+		t.Errorf("latest/download: %d %q", resp.StatusCode, body)
+	}
+}
+
+func TestMultipleReleasesNoStableLatest(t *testing.T) {
+	s := releaseserver.StartT(t, releaseserver.Options{
+		Dir: multiDist(t, "0.30.0-dev.2"), Dirs: []string{multiDist(t, "0.30.0-dev.1")}, Repos: []string{repoMain},
+	})
+	if resp, _ := get(t, s.URL+"/repos/"+repoMain+"/releases/latest"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("latest: %d, want 404", resp.StatusCode)
+	}
+	if resp, _ := get(t, s.URL+"/"+repoMain+"/releases/latest/download/checksums.txt"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("latest/download: %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestMultipleReleasesStableApplies(t *testing.T) {
+	s := releaseserver.StartT(t, releaseserver.Options{
+		Dir: multiDist(t, "0.30.0-dev.2"), Dirs: []string{multiDist(t, "0.30.0-dev.1")}, Repos: []string{repoMain}, Stable: true,
+	})
+	for _, r := range s.Releases {
+		if r.Prerelease {
+			t.Errorf("%s is a pre-release with Stable", r.Tag)
+		}
+	}
+	_, body := get(t, s.URL+"/repos/"+repoMain+"/releases/latest")
+	var latest apiRelease
+	if err := json.Unmarshal(body, &latest); err != nil || latest.TagName != "v0.30.0-dev.2" {
+		t.Fatalf("latest = %q (%v)", latest.TagName, err)
+	}
+}
+
+func TestMultipleReleasesErrors(t *testing.T) {
+	a, b := multiDist(t, "0.30.0"), multiDist(t, "0.29.0")
+	if _, err := releaseserver.Start(releaseserver.Options{Dir: a, Dirs: []string{b}, Tag: "v1"}); err == nil || !strings.Contains(err.Error(), "Tag") {
+		t.Errorf("Tag with Dirs: %v", err)
+	}
+	if _, err := releaseserver.Start(releaseserver.Options{Dir: a, Dirs: []string{multiDist(t, "0.30.0")}}); err == nil || !strings.Contains(err.Error(), "twice") {
+		t.Errorf("duplicate tag: %v", err)
+	}
+	if _, err := releaseserver.Start(releaseserver.Options{Dir: a, Dirs: []string{t.TempDir()}}); err == nil {
+		t.Error("empty extra dir: want an error")
+	}
+}

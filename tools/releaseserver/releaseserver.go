@@ -13,10 +13,11 @@
 //
 //	GET /<owner>/<repo>/releases/download/<tag>/<asset>   asset bytes
 //	GET /<owner>/<repo>/releases/latest/download/<asset>  asset bytes, if the release is not a pre-release
-//	GET /repos/<owner>/<repo>/releases                    JSON list with the one release
-//	GET /repos/<owner>/<repo>/releases/latest             JSON release; 404 for a pre-release, as on GitHub
+//	GET /repos/<owner>/<repo>/releases                    JSON list of every release, in the order given
+//	GET /repos/<owner>/<repo>/releases/latest             JSON release; the first non-pre-release, 404 when none
 //	GET /repos/<owner>/<repo>/releases/tags/<tag>         JSON release
 //
+// With Options.Dirs one server serves several releases, each picked by its tag.
 // Everything else is a 404.
 package releaseserver
 
@@ -64,17 +65,21 @@ var repoRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`)
 type Options struct {
 	// Dir is the GoReleaser dist directory. Required.
 	Dir string
+	// Dirs are more dist directories, each one release, served after Dir; list
+	// newest first, as GitHub lists releases. Tag must be empty with Dirs.
+	Dirs []string
 	// Addr is host:port to listen on; the host must be a loopback IP
 	// literal. Empty means DefaultAddr.
 	Addr string
 	// Repos are the <owner>/<repo> names served. Empty means DefaultRepos.
 	Repos []string
 	// Tag overrides the release tag. Empty means "v" + the version read from
-	// the archive names.
+	// the archive names. It cannot be combined with Dirs.
 	Tag string
 	// Stable marks the release as not a pre-release even when its version has
 	// a pre-release part, so /releases/latest serves it. Snapshot versions
-	// (0.30.0-0.snapshot+<commit>) are pre-releases otherwise.
+	// (0.30.0-0.snapshot+<commit>) are pre-releases otherwise. It applies to
+	// every release.
 	Stable bool
 	// RejectAuth answers 401 to any request that carries an Authorization
 	// header, as GitHub does for a bad token. The request is still recorded.
@@ -169,9 +174,12 @@ func Load(dir, tag string, stable bool) (Release, error) {
 type Server struct {
 	// URL is the base URL, http://127.0.0.1:<port>, with no trailing slash.
 	// Set EnvBaseURL to it for the code under test.
-	URL     string
+	URL string
+	// Release is the release loaded from Options.Dir.
 	Release Release
-	Repos   []string
+	// Releases is every served release: Dir's first, then Dirs in order.
+	Releases []Release
+	Repos    []string
 
 	srv        *http.Server
 	ln         net.Listener
@@ -181,8 +189,8 @@ type Server struct {
 	reqs []Request
 }
 
-// Start loads the release from opts.Dir and serves it on a loopback listener
-// until Close.
+// Start loads the release from opts.Dir (and opts.Dirs) and serves it on a
+// loopback listener until Close.
 func Start(opts Options) (*Server, error) {
 	if opts.Dir == "" {
 		return nil, errors.New("releaseserver: Dir is required")
@@ -208,19 +216,36 @@ func Start(opts Options) (*Server, error) {
 		}
 		seen[r] = true
 	}
+	if opts.Tag != "" && len(opts.Dirs) > 0 {
+		return nil, errors.New("releaseserver: Tag cannot be combined with Dirs")
+	}
 	rel, err := Load(opts.Dir, opts.Tag, opts.Stable)
 	if err != nil {
 		return nil, fmt.Errorf("releaseserver: %w", err)
+	}
+	releases := []Release{rel}
+	tags := map[string]bool{rel.Tag: true}
+	for _, d := range opts.Dirs {
+		r, err := Load(d, "", opts.Stable)
+		if err != nil {
+			return nil, fmt.Errorf("releaseserver: %w", err)
+		}
+		if tags[r.Tag] {
+			return nil, fmt.Errorf("releaseserver: tag %q given twice (%s)", r.Tag, d)
+		}
+		tags[r.Tag] = true
+		releases = append(releases, r)
 	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("releaseserver: listen: %w", err)
 	}
 	s := &Server{
-		URL:     "http://" + ln.Addr().String(),
-		Release: rel,
-		Repos:   slices.Clone(repos),
-		ln:      ln,
+		URL:      "http://" + ln.Addr().String(),
+		Release:  rel,
+		Releases: releases,
+		Repos:    slices.Clone(repos),
+		ln:       ln,
 
 		rejectAuth: opts.RejectAuth,
 	}
@@ -254,9 +279,33 @@ func (s *Server) Close() error { return s.srv.Close() }
 // Addr is the listener address.
 func (s *Server) Addr() net.Addr { return s.ln.Addr() }
 
-// DownloadURL is the browser download URL of an asset for one repo.
+// DownloadURL is the browser download URL of an asset of the Dir release for one repo.
 func (s *Server) DownloadURL(repo, asset string) string {
-	return s.URL + "/" + repo + "/releases/download/" + url.PathEscape(s.Release.Tag) + "/" + url.PathEscape(asset)
+	return s.downloadURL(repo, s.Release, asset)
+}
+
+func (s *Server) downloadURL(repo string, rel Release, asset string) string {
+	return s.URL + "/" + repo + "/releases/download/" + url.PathEscape(rel.Tag) + "/" + url.PathEscape(asset)
+}
+
+// byTag returns the served release with that tag.
+func (s *Server) byTag(tag string) (Release, bool) {
+	for _, r := range s.Releases {
+		if r.Tag == tag {
+			return r, true
+		}
+	}
+	return Release{}, false
+}
+
+// latest returns the first release that is not a pre-release.
+func (s *Server) latest() (Release, bool) {
+	for _, r := range s.Releases {
+		if !r.Prerelease {
+			return r, true
+		}
+	}
+	return Release{}, false
 }
 
 func checkLoopback(addr string) error {
@@ -298,45 +347,53 @@ func (s *Server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	for _, repo := range s.Repos {
 		mux.HandleFunc("GET /"+repo+"/releases/download/{tag}/{asset}", func(w http.ResponseWriter, r *http.Request) {
-			if r.PathValue("tag") != s.Release.Tag {
+			rel, ok := s.byTag(r.PathValue("tag"))
+			if !ok {
 				http.NotFound(w, r)
 				return
 			}
-			s.serveAsset(w, r, r.PathValue("asset"))
+			s.serveAsset(w, r, rel, r.PathValue("asset"))
 		})
 		mux.HandleFunc("GET /"+repo+"/releases/latest/download/{asset}", func(w http.ResponseWriter, r *http.Request) {
-			if s.Release.Prerelease {
+			rel, ok := s.latest()
+			if !ok {
 				http.NotFound(w, r)
 				return
 			}
-			s.serveAsset(w, r, r.PathValue("asset"))
+			s.serveAsset(w, r, rel, r.PathValue("asset"))
 		})
 		mux.HandleFunc("GET /repos/"+repo+"/releases", func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, []releaseJSON{s.releaseJSON(repo)})
+			list := make([]releaseJSON, 0, len(s.Releases))
+			for _, rel := range s.Releases {
+				list = append(list, s.releaseJSON(repo, rel))
+			}
+			writeJSON(w, list)
 		})
 		mux.HandleFunc("GET /repos/"+repo+"/releases/latest", func(w http.ResponseWriter, r *http.Request) {
-			if s.Release.Prerelease {
+			rel, ok := s.latest()
+			if !ok {
 				notFoundJSON(w)
 				return
 			}
-			writeJSON(w, s.releaseJSON(repo))
+			writeJSON(w, s.releaseJSON(repo, rel))
 		})
 		mux.HandleFunc("GET /repos/"+repo+"/releases/tags/{tag}", func(w http.ResponseWriter, r *http.Request) {
-			if r.PathValue("tag") != s.Release.Tag {
+			rel, ok := s.byTag(r.PathValue("tag"))
+			if !ok {
 				notFoundJSON(w)
 				return
 			}
-			writeJSON(w, s.releaseJSON(repo))
+			writeJSON(w, s.releaseJSON(repo, rel))
 		})
 	}
 	return mux
 }
 
-// serveAsset serves only names from the loaded asset list, so a request can
+// serveAsset serves only names from the release's loaded asset list, so a request can
 // never reach any other file, and only while that name is still a regular file
 // (not swapped for a symlink after Load).
-func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, name string) {
-	a, ok := s.Release.Asset(name)
+func (s *Server) serveAsset(w http.ResponseWriter, r *http.Request, rel Release, name string) {
+	a, ok := rel.Asset(name)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -379,21 +436,21 @@ type releaseJSON struct {
 	Assets     []assetJSON `json:"assets"`
 }
 
-func (s *Server) releaseJSON(repo string) releaseJSON {
+func (s *Server) releaseJSON(repo string, rel Release) releaseJSON {
 	out := releaseJSON{
-		TagName:    s.Release.Tag,
-		Name:       s.Release.Tag,
-		Prerelease: s.Release.Prerelease,
-		HTMLURL:    s.URL + "/" + repo + "/releases/tag/" + url.PathEscape(s.Release.Tag),
+		TagName:    rel.Tag,
+		Name:       rel.Tag,
+		Prerelease: rel.Prerelease,
+		HTMLURL:    s.URL + "/" + repo + "/releases/tag/" + url.PathEscape(rel.Tag),
 		Assets:     []assetJSON{},
 	}
-	for _, a := range s.Release.Assets {
+	for _, a := range rel.Assets {
 		out.Assets = append(out.Assets, assetJSON{
 			Name:               a.Name,
 			Size:               a.Size,
 			ContentType:        "application/octet-stream",
 			State:              "uploaded",
-			BrowserDownloadURL: s.DownloadURL(repo, a.Name),
+			BrowserDownloadURL: s.downloadURL(repo, rel, a.Name),
 		})
 	}
 	return out
