@@ -2162,6 +2162,52 @@
    "decision": "deny",
    "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes.",
    "not_on": "windows"
+  },
+  {
+   "name": "store printf double-quoted octal",
+   "command": "printf \"\\056shell echo x\\n\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store printf double-quoted hex",
+   "command": "printf \"\\x2eshell echo x\\n\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo double-quoted hex",
+   "command": "echo \"\\x2eshell echo x\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo double-quoted escape after store",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT 1;\" && echo \"\\0056\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo newline across quotes",
+   "command": "echo 'SELECT 1;\\'n.shell\\ echo\\ x | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo escaped backslash newline",
+   "command": "echo \"SELECT 1;\\\\\"n.shell echo x | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store printf quoted newline",
+   "command": "printf 'SELECT 1;\\n' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "store echo plain",
+   "command": "echo 'SELECT 1;' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
   }
  ]
 }

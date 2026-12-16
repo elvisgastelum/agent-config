@@ -814,7 +814,7 @@ func planningRaw(g *Guard, command string) string {
 	if g.loopSeen || storeExpansion(command, kinds) {
 		return StoreDetail
 	}
-	if g.escapeSeen {
+	if g.escapeSeen || producerBackslash(text, textKinds) {
 		return StoreDetail
 	}
 	stripped := strings.NewReplacer("'", "", `"`, "", `\`, "").Replace(command)
@@ -868,6 +868,54 @@ func equalsWord(command string, kinds []byte) bool {
 		if c := command[i+1]; c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
 			return true
 		}
+	}
+	return false
+}
+
+// producerBackslash reports whether a command of the top-level text other than a store command
+// (sqlite3, python, py) holds a backslash other than a quoted \n or \t whose backslash and
+// letter share one quoting. echo and printf %b decode such escapes into the SQL they feed a
+// store, and the split words cannot show them: the splitter drops backslashes inside double
+// quotes, and an escape can be put together across a quote boundary ('SELECT 1;\'n.shell).
+// Store commands never decode escapes, so their own words, Windows paths among them, pass.
+func producerBackslash(text string, kinds []byte) bool {
+	start := 0
+	for i := 0; i <= len(text); i++ {
+		if i < len(text) && (kinds[i] != kindNone || !strings.ContainsRune("|;&\n", rune(text[i]))) {
+			continue
+		}
+		if segmentBackslash(text[start:i], kinds[start:i]) {
+			return true
+		}
+		start = i + 1
+	}
+	return false
+}
+
+// segmentBackslash is producerBackslash for one command's raw text.
+func segmentBackslash(seg string, kinds []byte) bool {
+	i := 0
+	for i < len(seg) && strings.ContainsRune(" \t({!", rune(seg[i])) && kinds[i] == kindNone {
+		i++
+	}
+	j := i
+	for j < len(seg) && !(kinds[j] == kindNone && (seg[j] == ' ' || seg[j] == '\t')) {
+		j++
+	}
+	name := strings.NewReplacer("'", "", `"`, "").Replace(seg[i:j])
+	name = strings.TrimSuffix(strings.ToLower(name), ".exe")
+	if name == "sqlite3" || pythonCommand(name) {
+		return false
+	}
+	for k := i; k < len(seg); k++ {
+		if seg[k] != '\\' {
+			continue
+		}
+		if k+1 < len(seg) && kinds[k] != kindNone && kinds[k+1] == kinds[k] && (seg[k+1] == 'n' || seg[k+1] == 't') {
+			k++
+			continue
+		}
+		return true
 	}
 	return false
 }
