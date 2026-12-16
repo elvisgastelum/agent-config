@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -43,9 +44,20 @@ func hookOps(t *testing.T, scope, home, project string) []goldenHook {
 			}
 			return strings.ReplaceAll(s, home, "~")
 		}
+		// On Windows the matcher also lists the PowerShell tool after Bash
+		// (content.WindowsShellTools); the golden keeps the macOS and Linux text.
+		matcher, label := op.Matcher, op.Label
+		if runtime.GOOS == "windows" {
+			const withPS = "|Bash|PowerShell|"
+			if !strings.Contains(matcher, withPS) {
+				t.Errorf("%s matcher %q lacks PowerShell on Windows", scope, matcher)
+			}
+			matcher = strings.Replace(matcher, withPS, "|Bash|", 1)
+			label = strings.Replace(label, withPS, "|Bash|", 1)
+		}
 		out = append(out, goldenHook{
-			Scope: scope, Kind: string(op.Kind), Path: rel(op.Path), Label: op.Label, Event: op.Event,
-			Matcher: op.Matcher, Command: rel(op.Command), Args: op.Args, OnFailure: op.OnFailure,
+			Scope: scope, Kind: string(op.Kind), Path: rel(op.Path), Label: label, Event: op.Event,
+			Matcher: matcher, Command: rel(op.Command), Args: op.Args, OnFailure: op.OnFailure,
 		})
 	}
 	return out
