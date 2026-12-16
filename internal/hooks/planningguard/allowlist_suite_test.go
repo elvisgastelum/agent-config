@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -19,6 +20,8 @@ type probeCase struct {
 	Path     string `json:"path"`
 	Cwd      string `json:"cwd"`
 	Goos     string `json:"goos"`
+	NotOn    string `json:"not_on"`
+	OnlyOn   string `json:"only_on"`
 	Decision string `json:"decision"`
 	Detail   string `json:"detail"`
 }
@@ -60,6 +63,9 @@ func TestAllowListProbes(t *testing.T) {
 // named after a case such as "cd x && touch" would put shell syntax in the paths.
 func runProbe(t, suite *testing.T, c probeCase) {
 	t.Helper()
+	if c.NotOn == runtime.GOOS || c.OnlyOn != "" && c.OnlyOn != runtime.GOOS {
+		t.Skipf("not run on %s", runtime.GOOS)
+	}
 	root := gitRepo(suite)
 	outside, err := filepath.EvalSymlinks(suite.TempDir())
 	if err != nil {

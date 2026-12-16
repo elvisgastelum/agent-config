@@ -1,6 +1,6 @@
 {
  "name": "planning-guard-allowlist",
- "note": "Go-only probe suite for the planning guard allow-list (ACG-51), replayed by TestAllowListProbes in internal/hooks/planningguard. Each case builds a sandbox under t.TempDir(): a git repository ({repo}) holding .plans/x/plan.sqlite, .plans/x/plan.md and src/a, an unrelated folder ({outside}) and a transcript whose user message is the /planning command. It runs Decide(input, Rules) with tool_name 'tool' (default Bash; 'command' is tool_input.command, 'path' is tool_input.file_path), cwd 'cwd' (default {repo}) and, when 'goos' is set, the rules for that OS. 'decision' is allow (no deny) or deny, and a deny must carry BlockMessage('detail') exactly. {repo} and {outside} are replaced in command, path, cwd and detail.",
+ "note": "Go-only probe suite for the planning guard allow-list (ACG-51), replayed by TestAllowListProbes in internal/hooks/planningguard. Each case builds a sandbox under t.TempDir(): a git repository ({repo}) holding .plans/x/plan.sqlite, .plans/x/plan.md and src/a, an unrelated folder ({outside}) and a transcript whose user message is the /planning command. It runs Decide(input, Rules) with tool_name 'tool' (default Bash; 'command' is tool_input.command, 'path' is tool_input.file_path), cwd 'cwd' (default {repo}) and, when 'goos' is set, the rules for that OS. 'decision' is allow (no deny) or deny, and a deny must carry BlockMessage('detail') exactly. {repo} and {outside} are replaced in command, path, cwd and detail. 'not_on' names a GOOS on which the case is skipped and 'only_on' the only GOOS it runs on: on Windows an unquoted glob or brace word is first refused as a write path, so those cases carry their own Windows detail.",
  "cases": [
   {
    "name": "python3 -c",
@@ -1445,7 +1445,8 @@
    "name": "store glob cd",
    "command": "cd .plans/a?.shell* && sqlite3 ../x/plan.sqlite \"$PWD\"",
    "decision": "deny",
-   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes.",
+   "not_on": "windows"
   },
   {
    "name": "store glob [",
@@ -1663,19 +1664,22 @@
    "name": "glob cp",
    "command": "cd .plans && cp * x",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
   },
   {
    "name": "glob mv",
    "command": "cd .plans && mv * x",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
   },
   {
    "name": "glob rm",
    "command": "rm .plans/*",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
   },
   {
    "name": "glob find",
@@ -1693,7 +1697,8 @@
    "name": "glob touch question",
    "command": "touch .plans/x/a?",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
   },
   {
    "name": "glob mkdir bracket",
@@ -1709,7 +1714,8 @@
   {
    "name": "glob after double dash",
    "command": "cd .plans/x && rm -- *",
-   "decision": "allow"
+   "decision": "allow",
+   "not_on": "windows"
   },
   {
    "name": "glob in ls",
@@ -1777,25 +1783,29 @@
    "name": "brace touch",
    "command": "touch .plans/{a,../../out/m1}",
    "decision": "deny",
-   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
   },
   {
    "name": "brace mkdir",
    "command": "mkdir .plans/{a,../../out/m5}",
    "decision": "deny",
-   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
   },
   {
    "name": "brace tee",
    "command": "echo hi | tee .plans/{a,../../out/m6}",
    "decision": "deny",
-   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
   },
   {
    "name": "brace redirect",
    "command": "echo x > .plans/{a,../../out/mR}",
    "decision": "deny",
-   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
   },
   {
    "name": "brace find exec",
@@ -2107,6 +2117,18 @@
   {
    "name": "printf newline escape",
    "command": "printf 'a\\tb\\n'",
+   "decision": "allow"
+  },
+  {
+   "name": "windows host glob cp",
+   "command": "cd .plans && cp * x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root.",
+   "only_on": "windows"
+  },
+  {
+   "name": "store file with escape-like name",
+   "command": "sqlite3 '.plans/x/a\\x41.sqlite' \"SELECT 1;\"",
    "decision": "allow"
   }
  ]

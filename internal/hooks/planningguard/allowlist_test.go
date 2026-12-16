@@ -37,3 +37,22 @@ func TestAllowListCheck(t *testing.T) {
 		})
 	}
 }
+
+func TestWithoutStoreFiles(t *testing.T) {
+	for name, tc := range map[string]struct {
+		command string
+		files   []string
+		want    string
+	}{
+		"windows path once":     {`sqlite3 'C:\Users\x\.plans\p.sqlite' "SELECT 1"`, []string{`C:\Users\x\.plans\p.sqlite`}, `sqlite3 '' "SELECT 1"`},
+		"operand twice stays":   {`printf '%b' 'a\x2e' | sqlite3 'a\x2e'`, []string{`a\x2e`}, `printf '%b' 'a\x2e' | sqlite3 'a\x2e'`},
+		"empty operand ignored": {`sqlite3 "" x`, []string{""}, `sqlite3 "" x`},
+		"no store files":        {`sqlite3 db`, nil, `sqlite3 db`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := withoutStoreFiles(tc.command, tc.files); got != tc.want {
+				t.Errorf("withoutStoreFiles = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

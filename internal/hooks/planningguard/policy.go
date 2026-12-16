@@ -651,6 +651,9 @@ func (g *Guard) planningSqlite(args []string, dir string) string {
 			return StoreDetail
 		}
 	}
+	if at := firstOperand(args, 0, sqliteValueOptions); at != -1 {
+		g.storeFiles = append(g.storeFiles, args[at])
+	}
 	return sqliteWrites(g, args, whereOf(dir), 0)
 }
 
@@ -681,6 +684,7 @@ func (g *Guard) planningPython(name string, args []string, dir string) string {
 	if detail := sqliteWrites(g, rest, whereOf(dir), 0); detail != "" {
 		return detail
 	}
+	g.storeFiles = append(g.storeFiles, rest[0])
 	if !g.plansFree(dir) {
 		return StoreDirDetail
 	}
@@ -807,8 +811,9 @@ func planningRaw(g *Guard, command string) string {
 	if g.loopSeen || storeExpansion(command, kinds) {
 		return StoreDetail
 	}
-	stripped := strings.NewReplacer("'", "", `"`, "", `\`, "").Replace(command)
-	for _, text := range []string{command, stripped} {
+	checked := withoutStoreFiles(command, g.storeFiles)
+	stripped := strings.NewReplacer("'", "", `"`, "", `\`, "").Replace(checked)
+	for _, text := range []string{checked, stripped} {
 		if storeText(text) {
 			return StoreDetail
 		}
@@ -860,6 +865,19 @@ func equalsWord(command string, kinds []byte) bool {
 		}
 	}
 	return false
+}
+
+// withoutStoreFiles is command with each store database operand removed, when the operand is
+// not empty and occurs exactly once in command: then that one place is the operand itself and
+// cannot also be text a producer such as printf feeds to the store. An operand that occurs more
+// than once stays, so its text is still checked.
+func withoutStoreFiles(command string, files []string) string {
+	for _, f := range files {
+		if f != "" && strings.Count(command, f) == 1 {
+			command = strings.Replace(command, f, "", 1)
+		}
+	}
+	return command
 }
 
 // storeText reports whether text holds a dot-command, SQL that touches other files, a

@@ -72,6 +72,10 @@ type Guard struct {
 	// cdSeen is set once the shell check sees a cd command: the planning policy then limits
 	// how the run joins its commands.
 	cdSeen bool
+	// storeFiles are the database operands of the run's store commands. The final store text
+	// check leaves them out when each occurs once: a Windows path such as C:\Users\x reads
+	// like a \u escape, but a store operand is a file name, never SQL a producer could emit.
+	storeFiles []string
 }
 
 // Policy lets another guard reuse the file and shell write checks with its own boundary. The
