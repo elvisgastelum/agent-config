@@ -18,7 +18,9 @@
 // matches one of the Err* sentinels with errors.Is; callers must treat any
 // error as "unverified" and never run or install the archive. The constants
 // below are the contract documented in docs/verify.md, and a test keeps the
-// two in sync.
+// two in sync. A build trusts only the identities of its own release line
+// (version.ReleaseLine), so a main-line build rejects a gueyp-line release
+// and the reverse.
 package verify
 
 import (
@@ -37,6 +39,8 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/tuf"
 	sgverify "github.com/sigstore/sigstore-go/pkg/verify"
+
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // Release asset names and certificate identities. They mirror the "Stable
@@ -49,19 +53,37 @@ const (
 	BundleAsset = "checksums.txt.sigstore.json"
 	// Issuer is the OIDC issuer of the signing certificate: GitHub Actions.
 	Issuer = "https://token.actions.githubusercontent.com"
-	// IdentityBinary is the certificate identity of pre-releases and
-	// pre-merge builds, signed by agent-config-binary's release workflow.
-	IdentityBinary = "https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main"
-	// IdentityStable is the certificate identity of releases signed by
-	// agent-config's release workflow after the cutover merge.
+	// IdentityStable is the certificate identity of the main line's stable
+	// releases, signed by agent-config's release workflow on branch main.
 	IdentityStable = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main"
+	// IdentityNext is the certificate identity of the main line's
+	// development and experimental releases, signed by agent-config's release
+	// workflow on branch next.
+	IdentityNext = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next"
+	// IdentityGueyp is the certificate identity of the gueyp line's releases,
+	// signed by agent-config's release workflow on branch gueyp.
+	IdentityGueyp = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp"
 )
 
-// Identities returns the certificate identities a release may be signed
-// with: exactly IdentityBinary and IdentityStable. Each is matched exactly,
-// never as a pattern.
+// IdentitiesFor returns the certificate identities a release of line may be
+// signed with: IdentityStable and IdentityNext for version.LineMain,
+// IdentityGueyp for version.LineGueyp, and none for any other value. Each is
+// matched exactly, never as a pattern.
+func IdentitiesFor(line string) []string {
+	switch line {
+	case version.LineMain:
+		return []string{IdentityStable, IdentityNext}
+	case version.LineGueyp:
+		return []string{IdentityGueyp}
+	}
+	return nil
+}
+
+// Identities returns the certificate identities this build trusts: those of
+// its own release line, IdentitiesFor(version.ReleaseLine()). A build never
+// accepts a release signed for another line.
 func Identities() []string {
-	return []string{IdentityBinary, IdentityStable}
+	return IdentitiesFor(version.ReleaseLine())
 }
 
 // Errors returned by this package. Every error matches exactly one of them
@@ -101,7 +123,8 @@ type Options struct {
 	// for releases signed by the Sigstore public-good instance.
 	TrustedMaterial root.TrustedMaterial
 	// Identities restricts the accepted certificate identities to a subset of
-	// Identities(). Nil accepts both. Any other value is ErrIdentityNotAllowed.
+	// Identities(). Nil accepts all of them. Any other value is
+	// ErrIdentityNotAllowed.
 	Identities []string
 
 	// skipSCT drops the signed certificate timestamp requirement. Tests only:
@@ -211,6 +234,9 @@ func VerifyChecksums(checksums, bundleJSON []byte, opts Options) (VerifiedChecks
 
 func acceptedIdentities(requested []string) ([]string, error) {
 	all := Identities()
+	if len(all) == 0 {
+		return nil, fmt.Errorf("%w: no identity for release line %q", ErrIdentityNotAllowed, version.ReleaseLine())
+	}
 	if requested == nil {
 		return all, nil
 	}

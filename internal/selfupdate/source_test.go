@@ -22,8 +22,6 @@ func TestSourceIgnoresTypeScriptAndDraftReleases(t *testing.T) {
 		switch r.URL.Path {
 		case "/repos/" + Repo + "/releases":
 			_, _ = w.Write([]byte(listing))
-		case "/repos/" + LegacyPreRepo + "/releases":
-			_, _ = w.Write([]byte("[]"))
 		default:
 			http.NotFound(w, r)
 		}

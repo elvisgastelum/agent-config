@@ -88,6 +88,10 @@ func TestStableReceiptSHAIsArchiveSHA(t *testing.T) {
 	}
 }
 
+// archivedRepo is the archived pre-cutover repository. Self-update never
+// lists it; old receipts may still name it.
+const archivedRepo = "elvisgastelum/agent-config-binary"
+
 func TestPreChannel(t *testing.T) {
 	skipWindows(t)
 	url := newWorld(t, spec("0.30.0"), spec("0.31.0-dev.1"))
@@ -400,7 +404,7 @@ func TestNewSource(t *testing.T) {
 
 func TestReceiptRoundTrip(t *testing.T) {
 	want := Receipt{
-		Schema: 1, Method: "install.sh", Channel: ChannelPre, Version: "0.31.0-alpha.1", Repo: LegacyPreRepo,
+		Schema: 1, Method: "install.sh", Channel: ChannelPre, Version: "0.31.0-alpha.1", Repo: archivedRepo,
 		Asset: "agent-config_0.31.0-alpha.1_linux_amd64.tar.gz", SHA256: strings.Repeat("cd", 32),
 		Signature: SignatureSigstore, InstalledAt: "2026-02-03T04:05:06Z",
 	}
@@ -509,14 +513,18 @@ func TestChannelSwitchToOlderChannel(t *testing.T) {
 	}
 }
 
-func TestIdentityFor(t *testing.T) {
-	for repo, want := range map[string]string{Repo: verify.IdentityStable, LegacyPreRepo: verify.IdentityBinary} {
-		if got, err := identityFor(repo); err != nil || got != want {
-			t.Errorf("identityFor(%s) = %q, %v", repo, got, err)
-		}
+func TestIdentitiesFor(t *testing.T) {
+	got, err := identitiesFor(Repo, version.LineMain)
+	if err != nil || len(got) != 2 || got[0] != verify.IdentityStable || got[1] != verify.IdentityNext {
+		t.Errorf("identitiesFor(%s, main) = %q, %v", Repo, got, err)
 	}
-	if _, err := identityFor("someone/else"); err == nil {
-		t.Error("identityFor accepted an unknown repository")
+	if got, err := identitiesFor(Repo, version.LineGueyp); err != nil || len(got) != 1 || got[0] != verify.IdentityGueyp {
+		t.Errorf("identitiesFor(%s, gueyp) = %q, %v", Repo, got, err)
+	}
+	for _, repo := range []string{archivedRepo, "someone/else"} {
+		if _, err := identitiesFor(repo, version.LineMain); err == nil {
+			t.Errorf("identitiesFor accepted %s", repo)
+		}
 	}
 }
 
@@ -622,11 +630,11 @@ func TestUpdateWithoutManifestWritesNoMarker(t *testing.T) {
 }
 
 // oldStyleInstall is a pre-channel install as install.sh wrote it before the
-// cutover: receipt repo LegacyPreRepo, signature sigstore.
+// cutover: receipt repo archivedRepo, signature sigstore.
 func oldStyleInstall(t *testing.T) installed {
 	t.Helper()
 	in := newInstall(t, "0.31.0-alpha.1", ChannelPre)
-	in.rec.Repo, in.rec.Signature = LegacyPreRepo, SignatureSigstore
+	in.rec.Repo, in.rec.Signature = archivedRepo, SignatureSigstore
 	if err := os.WriteFile(in.receipt, in.rec.marshal(), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -653,7 +661,7 @@ func updatePre(t *testing.T, in installed, url string) (Check, Receipt) {
 
 func TestPreChannelFollowsRepo(t *testing.T) {
 	skipWindows(t)
-	pairs := append(world(t, Repo, "0.31.0", "0.32.0-dev.1"), world(t, LegacyPreRepo, "0.31.0-alpha.9")...)
+	pairs := append(world(t, Repo, "0.31.0", "0.32.0-dev.1"), world(t, archivedRepo, "0.31.0-alpha.9")...)
 	url := serveWorld(t, pairs...)
 	in := newInstall(t, "0.30.0", ChannelStable)
 	c, r := updatePre(t, in, url)
@@ -670,7 +678,7 @@ func TestPreChannelFollowsRepo(t *testing.T) {
 }
 
 func TestStableIgnoresPrereleaseAndLegacy(t *testing.T) {
-	pairs := append(world(t, Repo, "0.31.0", "0.32.0-dev.1"), world(t, LegacyPreRepo, "0.33.0-alpha.1")...)
+	pairs := append(world(t, Repo, "0.31.0", "0.32.0-dev.1"), world(t, archivedRepo, "0.33.0-alpha.1")...)
 	url := serveWorld(t, pairs...)
 	in := newInstall(t, "0.30.0", ChannelStable)
 	c := CheckForUpdate(context.Background(), in.options(url))
@@ -692,9 +700,22 @@ func TestOldStyleReceiptMovesToRepo(t *testing.T) {
 	}
 }
 
-// Development ignores LegacyPreRepo and tags that are not -dev.N (alpha, rc).
-func TestDevelopmentIgnoresLegacyRepoAndOtherPrereleases(t *testing.T) {
-	pairs := append(world(t, Repo, "0.30.0", "0.31.0-dev.1", "0.32.0-rc.1", "0.32.0-alpha.1"), world(t, LegacyPreRepo, "0.33.0-alpha.1", "0.33.0-dev.5")...)
+// TestPreChannelWithOnlyArchivedReleases: the archived repository's releases
+// never count, so a pre channel with none on Repo finds no release.
+func TestPreChannelWithOnlyArchivedReleases(t *testing.T) {
+	url := serveWorld(t, world(t, archivedRepo, "0.31.0-dev.2")...)
+	in := oldStyleInstall(t)
+	o := in.options(url)
+	o.Channel = ChannelPre
+	c := CheckForUpdate(context.Background(), o)
+	if c.Updatable || c.Available || c.Repo != "" || !strings.Contains(c.Reason, "no development agi release for the main line exists yet in "+Repo) {
+		t.Fatalf("check = %+v", c)
+	}
+}
+
+// Development ignores the archived repo and tags that are not -dev.N (alpha, rc).
+func TestDevelopmentIgnoresArchivedRepoAndOtherPrereleases(t *testing.T) {
+	pairs := append(world(t, Repo, "0.30.0", "0.31.0-dev.1", "0.32.0-rc.1", "0.32.0-alpha.1"), world(t, archivedRepo, "0.33.0-alpha.1", "0.33.0-dev.5")...)
 	url := serveWorld(t, pairs...)
 	in := oldStyleInstall(t)
 	o := in.options(url)
@@ -751,7 +772,7 @@ func TestGueypStableOfferedToDevelopmentFollower(t *testing.T) {
 	}
 }
 
-func TestRepoReleaseSignedByBinaryIdentityIsRejected(t *testing.T) {
+func TestRepoReleaseSignedByOtherLineIdentityIsRejected(t *testing.T) {
 	skipWindows(t)
 	rel := writeRelease(t, relSpec{version: "0.31.0-dev.2", tamper: tamperIdentity}, Repo)
 	url := serveWorld(t, served{Repo, rel})
@@ -770,5 +791,36 @@ func TestRepoReleaseSignedByBinaryIdentityIsRejected(t *testing.T) {
 	sameSnapshot(t, before, snapshot(t, in.dir))
 	if got := readFile(t, in.exe); got != oldBinary {
 		t.Fatalf("agi = %q", got)
+	}
+}
+
+// A -dev release signed from refs/heads/next verifies on the main line.
+func TestRepoReleaseSignedByNextIdentityVerifies(t *testing.T) {
+	skipWindows(t)
+	rel := writeRelease(t, relSpec{version: "0.31.0-dev.2", signer: verify.IdentityNext}, Repo)
+	url := serveWorld(t, served{Repo, rel})
+	in := oldStyleInstall(t)
+	o := in.options(url)
+	o.Channel = ChannelPre
+	o.line = version.LineMain
+	c := CheckForUpdate(context.Background(), o)
+	res := Run(context.Background(), c, o)
+	if res.Err != nil || !res.Updated {
+		t.Fatalf("run = %+v", res)
+	}
+}
+
+// On the main line a release signed with the gueyp identity is rejected.
+func TestMainLineRejectsGueypIdentity(t *testing.T) {
+	skipWindows(t)
+	rel := writeRelease(t, relSpec{version: "0.31.0-dev.2", signer: verify.IdentityGueyp}, Repo)
+	url := serveWorld(t, served{Repo, rel})
+	in := oldStyleInstall(t)
+	o := in.options(url)
+	o.Channel = ChannelPre
+	o.line = version.LineMain
+	c := CheckForUpdate(context.Background(), o)
+	if res := Run(context.Background(), c, o); res.Err == nil || res.Updated {
+		t.Fatalf("run = %+v", res)
 	}
 }

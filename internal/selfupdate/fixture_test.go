@@ -36,6 +36,9 @@ const (
 // relSpec describes one release in a fixture repo.
 type relSpec struct {
 	version string
+	// signer is the identity that signs the release; empty means
+	// verify.IdentityStable.
+	signer string
 	// script is the whole agi script; empty means one printing version.
 	script string
 	tamper tamper
@@ -68,10 +71,14 @@ func fakeBundle(identity string, checksums []byte) []byte {
 }
 
 // fakeVerify stands in for Sigstore: it accepts only the fake bundle made for
-// this identity and these checksums.
-func fakeVerify(checksums, bundle []byte, identity string) (FileVerifier, error) {
-	if !bytes.Equal(bundle, fakeBundle(identity, checksums)) {
-		return nil, fmt.Errorf("fake bundle does not match checksums for %s", identity)
+// one of these identities and these checksums.
+func fakeVerify(checksums, bundle []byte, identities []string) (FileVerifier, error) {
+	ok := false
+	for _, identity := range identities {
+		ok = ok || bytes.Equal(bundle, fakeBundle(identity, checksums))
+	}
+	if !ok {
+		return nil, fmt.Errorf("fake bundle does not match checksums for %v", identities)
 	}
 	sums := map[string]string{}
 	for _, line := range strings.Split(string(checksums), "\n") {
@@ -108,7 +115,8 @@ type release struct {
 	version    string
 }
 
-// writeRelease writes a GoReleaser-like dist dir for spec, signed (fake) as repo.
+// writeRelease writes a GoReleaser-like dist dir for spec, signed (fake) by
+// Repo's release workflow whatever repo serves it.
 func writeRelease(t *testing.T, spec relSpec, repo string) release {
 	t.Helper()
 	dir := t.TempDir()
@@ -134,8 +142,8 @@ func writeRelease(t *testing.T, spec relSpec, repo string) release {
 	archiveSHA := sha256Hex(archive)
 	checksums := []byte(archiveSHA + "  " + name + "\n")
 	identity := verify.IdentityStable
-	if repo == LegacyPreRepo {
-		identity = verify.IdentityBinary
+	if spec.signer != "" {
+		identity = spec.signer
 	}
 	bundle := fakeBundle(identity, checksums)
 
@@ -147,12 +155,8 @@ func writeRelease(t *testing.T, spec relSpec, repo string) release {
 	case tamperBundle:
 		bundle = append(bytes.Clone(bundle), 'x')
 	case tamperIdentity:
-		// Signed by the other repository's workflow.
-		other := verify.IdentityBinary
-		if identity == verify.IdentityBinary {
-			other = verify.IdentityStable
-		}
-		bundle = fakeBundle(other, checksums)
+		// Signed by another release line's workflow.
+		bundle = fakeBundle(verify.IdentityGueyp, checksums)
 	}
 	for n, data := range map[string][]byte{name: archive, verify.ChecksumsAsset: checksums, verify.BundleAsset: bundle} {
 		if err := os.WriteFile(filepath.Join(dir, n), data, 0o644); err != nil {
@@ -178,7 +182,8 @@ func newWorld(t *testing.T, stable, pre *relSpec) string {
 	return serveReleases(t, s, p)
 }
 
-// serveReleases serves written releases, both on Repo; nil means none.
+// serveReleases serves written releases, both on Repo; nil means no such
+// release.
 func serveReleases(t *testing.T, stable, pre *release) string {
 	t.Helper()
 	var pairs []served
@@ -225,7 +230,7 @@ func serveWorld(t *testing.T, pairs ...served) string {
 	}
 	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		for _, repo := range []string{Repo, LegacyPreRepo} {
+		for _, repo := range []string{Repo, archivedRepo} {
 			if path != "/repos/"+repo+"/releases" {
 				continue
 			}

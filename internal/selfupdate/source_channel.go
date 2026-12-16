@@ -172,8 +172,8 @@ func cmpCore(a, b version.Semver) int {
 }
 
 // resolve picks the release a release line and channel follow, listing Repo
-// once (see pick for the rule). LegacyPreRepo is no longer listed: its tags
-// (alpha, beta) are not of any channel's form.
+// once (see pick for the rule). The archived pre-cutover repository is never
+// listed: its tags (alpha, beta) are not of any channel's form.
 func (s *source) resolve(ctx context.Context, line, channel string) (ver, repo string, err error) {
 	channel, err = ParseChannel(channel)
 	if err != nil {

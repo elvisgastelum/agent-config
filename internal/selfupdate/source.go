@@ -26,12 +26,6 @@ const (
 	// PreRepo hosts the development and experimental Go pre-releases: GitHub
 	// pre-releases on Repo.
 	PreRepo = Repo
-	// LegacyPreRepo hosted the Go pre-releases before the cutover. It is
-	// archived and no longer listed by resolve (its alpha and beta tags are
-	// not of any channel's form); the constant stays so receipts naming it
-	// still parse and its identity check stays until ACG-10. Its tags and
-	// releases are never moved.
-	LegacyPreRepo = "elvisgastelum/agent-config-binary"
 )
 
 // EnvBaseURL replaces both https://github.com and https://api.github.com, for

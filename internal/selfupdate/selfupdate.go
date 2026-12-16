@@ -378,7 +378,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 
 	o.progress(StepVerify, "verifying the signature and checksum of "+c.Asset)
-	identity, err := identityFor(c.Repo)
+	identities, err := identitiesFor(c.Repo, o.releaseLine())
 	if err != nil {
 		return Result{}, err
 	}
@@ -386,7 +386,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	if verifier == nil {
 		verifier = o.sigstoreVerifier
 	}
-	vc, err := verifier(checksums, bundle, identity)
+	vc, err := verifier(checksums, bundle, identities)
 	if err != nil {
 		return Result{}, fmt.Errorf("verification failed: %w", err)
 	}
@@ -485,15 +485,19 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	return res, nil
 }
 
-// identityFor is the only certificate identity accepted for repo's releases.
-func identityFor(repo string) (string, error) {
-	switch repo {
-	case Repo:
-		return verify.IdentityStable, nil
-	case LegacyPreRepo:
-		return verify.IdentityBinary, nil
+// identitiesFor is the set of certificate identities accepted for repo's
+// releases: the ones the verifier trusts for line (verify.IdentitiesFor).
+// Releases of any other repository, the archived pre-cutover one included,
+// are refused.
+func identitiesFor(repo, line string) ([]string, error) {
+	if repo != Repo {
+		return nil, fmt.Errorf("unknown release repository %s", repo)
 	}
-	return "", fmt.Errorf("unknown release repository %s", repo)
+	ids := verify.IdentitiesFor(line)
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("no trusted release identity for release line %q", line)
+	}
+	return ids, nil
 }
 
 // FileVerifier checks an archive against verified checksums.
@@ -501,9 +505,9 @@ type FileVerifier interface {
 	VerifyFile(assetName, path string) error
 }
 
-// ChecksumVerifier verifies the checksums file against its bundle for one
-// identity; only the result may check archives.
-type ChecksumVerifier func(checksums, bundle []byte, identity string) (FileVerifier, error)
+// ChecksumVerifier verifies the checksums file against its bundle for any one
+// of identities; only the result may check archives.
+type ChecksumVerifier func(checksums, bundle []byte, identities []string) (FileVerifier, error)
 
 // WithChecksumVerifier returns o with v replacing the Sigstore check of the
 // checksums file, for tests (see selfupdatetest.WithTestVerifier). Outside a
@@ -523,8 +527,8 @@ func withChecksumVerifier(o Options, v ChecksumVerifier, underTest bool) Options
 }
 
 // sigstoreVerifier is the production verifier: internal/verify against the
-// configured or public-good trust root, narrowed to one identity.
-func (o Options) sigstoreVerifier(checksums, bundle []byte, identity string) (FileVerifier, error) {
+// configured or public-good trust root, narrowed to identities.
+func (o Options) sigstoreVerifier(checksums, bundle []byte, identities []string) (FileVerifier, error) {
 	tm := o.TrustedMaterial
 	if tm == nil {
 		tr, err := verify.PublicGoodTrustedRoot("")
@@ -535,7 +539,7 @@ func (o Options) sigstoreVerifier(checksums, bundle []byte, identity string) (Fi
 	}
 	vc, err := verify.VerifyChecksums(checksums, bundle, verify.Options{
 		TrustedMaterial: tm,
-		Identities:      []string{identity},
+		Identities:      identities,
 	})
 	if err != nil {
 		return nil, err

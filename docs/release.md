@@ -407,10 +407,13 @@ Decided on 2026-12-11 (RIG-115):
    made before the cutover with `--pre` keeps updating.
 4. agent-config-binary's tags and releases are not moved.
 
-`install.sh`, `install.ps1` and `agi self-update` (`internal/selfupdate`)
-resolve a channel the same way, from two repositories named once near the
-top of each (`AGI_REPO` and `LEGACY_PRE_REPO`, `$script:AgiRepo` and
-`$script:AgiLegacyPreRepo`, `selfupdate.Repo` and `selfupdate.LegacyPreRepo`):
+`agi self-update` (`internal/selfupdate`) lists releases only on agent-config
+(`selfupdate.Repo`), never on agent-config-binary, and verifies them against
+the identities of its build's line (`verify.IdentitiesFor`, [verify.md](verify.md)).
+
+`install.sh` and `install.ps1` still resolve a channel from two repositories
+named once near the top of each (`AGI_REPO` and `LEGACY_PRE_REPO`,
+`$script:AgiRepo` and `$script:AgiLegacyPreRepo`):
 
 - A release counts only when its tag is `v` plus well-formed semver at or
   above `0.30.0-0`, so agent-config's TypeScript `v0.26.x` releases never

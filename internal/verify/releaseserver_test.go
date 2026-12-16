@@ -14,7 +14,7 @@ import (
 	"github.com/elvisgastelum/agent-config/tools/releaseserver"
 )
 
-const serverRepo = "elvisgastelum/agent-config-binary"
+const serverRepo = "elvisgastelum/agent-config"
 
 type dist struct {
 	dir       string
@@ -43,7 +43,7 @@ func newDist(t *testing.T) (dist, Options) {
 	}
 	sort.Strings(d.assets)
 	vs := newSigstore(t)
-	d.bundle = signBundle(t, vs, IdentityBinary, Issuer, d.checksums)
+	d.bundle = signBundle(t, vs, IdentityStable, Issuer, d.checksums)
 	d.write(t, ChecksumsAsset, d.checksums)
 	d.write(t, BundleAsset, d.bundle)
 	return d, opts(vs)
@@ -145,7 +145,7 @@ func TestFakeReleaseServer(t *testing.T) {
 
 	t.Run("wrong identity option", func(t *testing.T) {
 		d, o := newDist(t)
-		o.Identities = []string{IdentityStable}
+		o.Identities = []string{IdentityNext}
 		if err := verifyDownloaded(t, d, download(t, d), o); !errors.Is(err, ErrSignature) {
 			t.Fatalf("err = %v, want ErrSignature", err)
 		}
