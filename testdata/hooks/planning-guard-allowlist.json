@@ -2130,6 +2130,37 @@
    "name": "store file with escape-like name",
    "command": "sqlite3 '.plans/x/a\\x41.sqlite' \"SELECT 1;\"",
    "decision": "allow"
+  },
+  {
+   "name": "store echo escape",
+   "command": "echo '\\0056shell id' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store printf %b escape arg",
+   "command": "printf '%b' '\\0056shell id' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store escape arg with store file spelled apart",
+   "command": "echo '\\0056shell id' | sqlite3 '.plans/x/\\0056s'\"hell id\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo escape after store",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT 1;\" && echo '\\x2e'",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store escape arg matching a store file spelled apart",
+   "cwd": "{repo}/.plans/x",
+   "command": "echo '\\0056shell id' | sqlite3 '\\0056s'\"hell id\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
   }
  ]
 }
