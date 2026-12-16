@@ -37,7 +37,10 @@ const (
 	CpLinkDetail = "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
 	// ArithSubscriptDetail is the detail a printf, test or [ argument holding a command
 	// substitution or a subscript is denied with.
-	ArithSubscriptDetail = "printf, test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric arguments as arithmetic, which can run commands."
+	ArithSubscriptDetail = "test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric operands as arithmetic, which can run commands."
+	// PrintfFormatDetail is the detail a printf whose format is unknown or converts numbers is
+	// denied with.
+	PrintfFormatDetail = "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
 	// CaseDetail is the detail a case statement is denied with.
 	CaseDetail = "case statements cannot be checked: run each command on its own."
 	// LoopVarDetail is the detail a for or select loop with a variable that could change which
@@ -302,7 +305,7 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 		if hasTargetDir(args) {
 			return TargetDirDetail, true
 		}
-		if name == "cp" && hasLinkFlag(args) {
+		if name == "cp" && HasLinkFlag(args) {
 			return CpLinkDetail, true
 		}
 	case name == "find":
@@ -311,23 +314,9 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 				return FindDetail, true
 			}
 		}
-	case name == "test" || name == "[":
-		for _, a := range args {
-			if arithTest[a] {
-				return TestArithDetail, true
-			}
-		}
-		if hasArithSink(args) {
-			return ArithSubscriptDetail, true
-		}
-	case name == "printf":
-		if hasArithSink(args) {
-			return ArithSubscriptDetail, true
-		}
-		for _, a := range args {
-			if strings.HasPrefix(a, "-v") {
-				return EnvAssignDetail, true
-			}
+	case name == "test" || name == "[" || name == "printf":
+		if d := ArithCallDetail(name, args); d != "" {
+			return d, true
 		}
 	case name == "agent-config" || name == "agi":
 		return planningAgentConfig(args), true
@@ -347,6 +336,66 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 // arithTest are the test and [ operators whose operands the shell evaluates as arithmetic.
 var arithTest = set("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-t", "-v")
 
+// ArithCallDetail is the deny detail for a test, [ or printf call whose arguments zsh could
+// evaluate as arithmetic, or "" when the call is safe. test and [ may not use an arithmetic
+// operator or carry $(, a backquote or [ in an argument; printf may not set a variable (-v) and
+// its format must be a literal that uses only string conversions, because zsh evaluates the
+// argument of %d, %f, %x and the like (and of a * width) as arithmetic, recursively through
+// variable names, so even printf '%d' x runs code when x holds NAME[$(cmd)].
+func ArithCallDetail(name string, args []string) string {
+	if name != "printf" {
+		for _, a := range args {
+			if arithTest[a] {
+				return TestArithDetail
+			}
+		}
+		if hasArithSink(args) {
+			return ArithSubscriptDetail
+		}
+		return ""
+	}
+	for _, a := range args {
+		if strings.HasPrefix(a, "-v") {
+			return EnvAssignDetail
+		}
+	}
+	format := args
+	if len(format) > 0 && format[0] == "--" {
+		format = format[1:]
+	}
+	if len(format) == 0 {
+		return ""
+	}
+	if !safePrintfFormat(format[0]) {
+		return PrintfFormatDetail
+	}
+	return ""
+}
+
+// safePrintfFormat reports whether a printf format is a known literal whose conversions are
+// only %s, %b, %c, %q and %%, with flags, digit widths, precisions and n$ positions but no *.
+func safePrintfFormat(f string) bool {
+	if Unknown(f) || strings.Contains(f, "$(") || strings.Contains(f, "${") || strings.Contains(f, "`") {
+		return false
+	}
+	for i := 0; i < len(f); i++ {
+		if f[i] != '%' {
+			continue
+		}
+		i++
+		for i < len(f) && strings.IndexByte("-+ #0'123456789.$", f[i]) >= 0 {
+			i++
+		}
+		if i >= len(f) {
+			return false
+		}
+		if strings.IndexByte("sbcq%", f[i]) < 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // hasArithSink reports whether an argument holds a command substitution ($( or a backquote) or
 // a [ subscript. zsh evaluates the numeric arguments of printf (%d and the like) and of test
 // operators as arithmetic, where NAME[$(cmd)] runs cmd even inside single quotes.
@@ -359,10 +408,10 @@ func hasArithSink(args []string) bool {
 	return false
 }
 
-// hasLinkFlag reports whether cp args ask for links instead of copies: a short-option cluster
+// HasLinkFlag reports whether cp args ask for links instead of copies: a short-option cluster
 // containing s or l, or a long option that is a prefix of --symbolic-link (--sy and longer) or
 // of --link (--l and longer). Words after a -- end-of-options marker are operands.
-func hasLinkFlag(args []string) bool {
+func HasLinkFlag(args []string) bool {
 	for _, a := range args {
 		if a == "--" {
 			return false

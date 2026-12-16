@@ -64,6 +64,8 @@ const (
 	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
 	// TargetDirDetail is the detail a cp or mv with a target-directory option is denied with.
 	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
+	CpLinkDetail = "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside the PRD folder."
 )
 
 // allowedNames are the only commands a /prd Bash call may run.
@@ -289,6 +291,9 @@ func (d *dirs) command(g *planningguard.Guard, name string, args []string, dir s
 		if hasTargetDir(args) {
 			return TargetDirDetail, true
 		}
+		if name == "cp" && planningguard.HasLinkFlag(args) {
+			return CpLinkDetail, true
+		}
 		return d.afterDashes(g, args, dir)
 	case "rm", "touch", "mkdir":
 		return d.afterDashes(g, args, dir)
@@ -302,11 +307,11 @@ func (d *dirs) command(g *planningguard.Guard, name string, args []string, dir s
 				return FindDetail, true
 			}
 		}
-	case "printf":
-		for _, a := range args {
-			if strings.HasPrefix(a, "-v") {
-				return EnvAssignDetail, true
-			}
+	case "printf", "test", "[":
+		// The planning guard's rule: zsh evaluates numeric printf arguments and test operands
+		// as arithmetic, where NAME[$(cmd)] runs cmd.
+		if detail := planningguard.ArithCallDetail(name, args); detail != "" {
+			return detail, true
 		}
 	}
 	return "", false
