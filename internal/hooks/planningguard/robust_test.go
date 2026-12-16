@@ -135,7 +135,7 @@ func TestRunMalformedInput(t *testing.T) {
 // TestRulesFailClosed: inside a rule, a malformed call or an error denies.
 func TestRulesFailClosed(t *testing.T) {
 	root := gitRepo(t)
-	g := New(testHost(root, errors.New("cwd gone")))
+	g := bareGuard(testHost(root, errors.New("cwd gone")))
 	for _, c := range []struct {
 		rule  Rule
 		input any

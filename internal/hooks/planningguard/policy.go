@@ -1,0 +1,1025 @@
+package planningguard
+
+import (
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/shellsplit"
+)
+
+// The planning policy: while /planning is active Bash may run only the commands on the
+// allow-list below, each with its own limits, and writes land only under .plans/. The write
+// checks in shell.go still judge every listed command that can write. A block-list cannot
+// hold: an interpreter (python3 -c, node -e, perl, awk system()), a script (bash x.sh, ./x.sh,
+// source), a wrapper (env, exec, xargs), a PATH= assignment or tar -C all write outside .plans/
+// in ways the guard cannot read, so what is not listed is denied. docs/planning-guard.md
+// describes the policy.
+
+const (
+	// NotAllowedPrefix starts the detail a command outside the allow-list is denied with.
+	NotAllowedPrefix = "the command "
+	// UnknownCommandDetail is the detail a command whose name cannot be known is denied with.
+	UnknownCommandDetail = "a command whose name comes from a variable or substitution cannot be checked."
+	// PathCommandDetail is the detail a command run by path is denied with.
+	PathCommandDetail = "commands run by path (./x, /usr/bin/x, dir/x) cannot be checked: name an allow-listed command instead."
+	// EnvAssignDetail is the detail a command that sets a variable in command position, or
+	// through printf -v, is denied with.
+	EnvAssignDetail = "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments."
+	// FindDetail is the detail a find that runs a command or writes a file is denied with.
+	FindDetail = "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls."
+	// GitOutputDetail is the detail a git read form that writes a file (--output) or runs a
+	// command (git grep -O or --open-files-in-pager) is denied with.
+	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
+	// TargetDirDetail is the detail a cp or mv with a target-directory option is denied with.
+	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+	// CaseDetail is the detail a case statement is denied with.
+	CaseDetail = "case statements cannot be checked: run each command on its own."
+	// LoopVarDetail is the detail a for or select loop with a variable that could change which
+	// program runs is denied with.
+	LoopVarDetail = "loop variables must be lower-case names that do not end in path: a loop may not set PATH or other variables that change which program runs."
+	// CLIDetail is the detail an agent-config call outside its read-only forms is denied with.
+	CLIDetail = "agent-config runs only its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+	// GitConfigDetail is the detail a git call with a global option that points it at other
+	// state is denied with.
+	GitConfigDetail = "git may not take -c, --git-dir, --work-tree, --namespace, --config-env, --exec-path, --super-prefix or --bare: they point git at other state or run commands."
+	// GitPlansDetail is the detail a git call that runs inside .plans/, or in a folder the guard
+	// cannot tell, is denied with.
+	GitPlansDetail = "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+	// InterpreterDetail is the detail a python call outside the store fallback is denied with.
+	InterpreterDetail = "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+	// StoreDirDetail is the detail the store fallback is denied with when it runs inside .plans/
+	// or in a folder the guard cannot tell.
+	StoreDirDetail = "python3 -m sqlite3 may not run inside .plans/ or in a folder the guard cannot tell: Python loads modules from the current folder, so a sqlite3.py written there would run."
+	// StoreDetail is the detail a store command with dot-commands, file-touching SQL or built SQL
+	// is denied with.
+	StoreDetail = "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+	// StoreInputDetail is the detail a store command fed from a file or another command is
+	// denied with.
+	StoreInputDetail = "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+	// ShortFormDetail is the detail a zsh short form of a loop, if, while, until or brace group
+	// is denied with.
+	ShortFormDetail = "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+	// TestArithDetail is the detail a test or [ call with an arithmetic operator is denied with.
+	TestArithDetail = "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+	// ExpansionDetail is the detail a parameter expansion other than ${NAME} is denied with.
+	ExpansionDetail = "parameter expansions other than ${NAME} (${x:=y}, ${(e)x}, ...) cannot be checked: they assign variables or run code."
+	// ArithDetail is the detail a $[...] or $((...)) arithmetic expansion is denied with.
+	ArithDetail = "$[...] and $((...)) arithmetic cannot be checked: it can run commands through array subscripts."
+	// CdChainDetail is the detail a run with a cd that is joined to other commands in a way
+	// that lets them run after a failed cd is denied with.
+	CdChainDetail = "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+	// GlobArgsDetail is the detail a cp, mv, rm, touch, tee, mkdir or find with an unquoted
+	// glob is denied with.
+	GlobArgsDetail = "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+	// BraceDetail is the detail an unquoted brace expansion is denied with.
+	BraceDetail = "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+	// CdArgsDetail is the detail a cd with more than one operand is denied with.
+	CdArgsDetail = "cd takes one folder: zsh's cd OLD NEW rewrites the current path."
+	// EqualsDetail is the detail a word starting with = is denied with.
+	EqualsDetail = "zsh expands a word starting with = to a command's path, so =name cannot be checked."
+	// GlobDetail is the detail a zsh glob qualifier, =(...) or function definition is denied
+	// with.
+	GlobDetail = "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+)
+
+// allowedNames are the only commands a /planning Bash call may run, and python3.N for any N.
+var allowedNames = []string{"cd", "pwd", "ls", "cat", "head", "tail", "wc", "grep", "find", "echo",
+	"printf", "test", "[", "true", "false", "which", "type", "git", "agent-config", "agi",
+	"sqlite3", "python", "python3", "py", "mkdir", "touch", "cp", "mv", "rm", "tee"}
+
+var planningAllow = NewAllowList(allowedNames...)
+
+// NotAllowedDetail is the detail a command outside the allow-list is denied with.
+func NotAllowedDetail(name string) string {
+	return NotAllowedPrefix + name + " is not on the planning allow-list: Bash may run only " +
+		strings.Join(allowedNames[:len(allowedNames)-1], ", ") + " and " + allowedNames[len(allowedNames)-1] + "."
+}
+
+var (
+	loopVariable = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+	pyVersion    = regexp.MustCompile(`^-3(\.[0-9]+)?$`)
+	pySafeFlags  = regexp.MustCompile(`^-[IEsBP]+$`)
+	// plainBrace is a ${NAME} reference at the start of the text.
+	plainBrace = regexp.MustCompile(`^\$\{\w+\}`)
+	// dotCommand finds a word that starts like a sqlite3 dot-command: at the start, after
+	// whitespace or a quote, or after a literal \n.
+	dotCommand = regexp.MustCompile(`(?i)(?:^|\s|['"]|\\n)\.([a-z]+)`)
+	// storeSQL is SQL that opens, writes or runs another file.
+	storeSQL = regexp.MustCompile(`(?is)load_extension|writefile|edit\s*\(|fts3_tokenizer|zipfile|\battach\b.*\bas\b|\bvacuum\b.*\binto\b`)
+	// storeEscapes are escapes that write a character by code.
+	storeEscapes = regexp.MustCompile(`(?i)\\[xu0-7]`)
+)
+
+// dotCommands are the sqlite3 dot-commands that run programs or open, read or write files; a
+// word that is a prefix of one counts (sqlite3 accepts abbreviations: .sh is .shell).
+var dotCommands = []string{"shell", "system", "output", "once", "save", "backup", "clone", "load",
+	"open", "excel", "log", "cd", "read", "import", "archive", "restore", "nonce", "testctrl",
+	"trace", "iotrace", "dbconfig", "filectrl", "imposter", "connection", "recover", "www",
+	"session", "selftest", "testcase", "check"}
+
+// sqliteFlags are the only sqlite3 options a planning call may carry; sqliteValued are the
+// ones among them that take the next word as their value. A leading -- reads as -.
+var (
+	sqliteFlags = set("-ascii", "-box", "-column", "-csv", "-html", "-json", "-line", "-list",
+		"-markdown", "-quote", "-table", "-tabs", "-header", "-noheader", "-bail", "-batch", "-echo",
+		"-readonly", "-safe", "-nofollow", "-version", "-help")
+	sqliteValued = set("-cmd", "-separator", "-newline", "-nullvalue")
+)
+
+// pythonLike reports whether a folded command name is a python interpreter name (python,
+// python3, python3.12): the planning check for the names a list cannot spell out.
+func pythonLike(name string) bool { return pythonName.MatchString(name) }
+
+// pythonCommand reports whether a folded command name is the py launcher or a python name.
+func pythonCommand(name string) bool { return name == "py" || pythonLike(name) }
+
+// planningPolicy is the policy New installs.
+func planningPolicy() Policy {
+	return Policy{
+		Allowed: planningAllowed,
+		Command: planningCommand,
+		Words:   planningWords,
+		Stage:   planningStage,
+		Pre:     planningPre,
+		Raw:     planningRaw,
+	}
+}
+
+// ---------------------------------------------------------------- file writes
+
+// planningAllowed is Policy.Allowed: a write must land under .plans/ and in no .git folder,
+// whose config or hooks would run code. The raw path and its resolved path are both checked.
+func planningAllowed(g *Guard, path, cwd string) bool {
+	if !g.UnderPlans(path, cwd) || hasGitPart(path) {
+		return false
+	}
+	placed, _ := windowsPath(path)
+	here, _ := windowsPath(cwd)
+	target, okTarget := g.realOf(g.resolve(here, placed))
+	root, okRoot := g.realOf(g.RepoRoot(here))
+	if !okTarget || !okRoot {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Join(root, PlansDir), target)
+	return err == nil && !hasGitPart(rel)
+}
+
+// hasGitPart reports whether any component of path is .git, in any letter case.
+func hasGitPart(path string) bool {
+	for _, part := range strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if strings.EqualFold(part, ".git") {
+			return true
+		}
+	}
+	return false
+}
+
+// plansFree reports whether folder is known to lie outside .plans/: its real path holds no
+// .plans component. A repository or a sqlite3.py written under .plans/ could run code.
+func (g *Guard) plansFree(folder string) bool {
+	if folder == "" {
+		return false
+	}
+	real, ok := g.realOf(folder)
+	if !ok {
+		return false
+	}
+	for _, part := range strings.FieldsFunc(real, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if strings.EqualFold(part, PlansDir) {
+			return false
+		}
+	}
+	return true
+}
+
+// ---------------------------------------------------------------- words
+
+// planningWords is Policy.Words: the command word of every simple command must be on the
+// allow-list, and a few shapes of it are judged here.
+func planningWords(g *Guard, texts []string, _ string) string {
+	g.passthrough = false
+	lead := -1
+	for i, text := range texts {
+		text = strings.TrimLeft(text, "(")
+		switch {
+		case text == "":
+			continue
+		case text == "}" && i+1 < len(texts):
+			// zsh runs the words after a closing } as a command.
+			return ShortFormDetail
+		case text == "case":
+			return CaseDetail
+		case text == "while" || text == "until":
+			g.loopSeen = true
+			continue
+		case reservedWords[text]:
+			continue
+		}
+		lead = i
+		break
+	}
+	if lead >= 0 {
+		switch strings.TrimLeft(texts[lead], "(") {
+		case "for", "select":
+			// zsh ties path, cdpath, fpath, manpath and module_path to PATH-like variables.
+			g.loopSeen = true
+			if lead+1 >= len(texts) || !loopVariable.MatchString(texts[lead+1]) || strings.HasSuffix(texts[lead+1], "path") {
+				return LoopVarDetail
+			}
+			// zsh runs `for x (a b) cmd` and `for x a b cmd`: only `for x in LIST` is checked.
+			if lead+2 < len(texts) && texts[lead+2] != "in" {
+				return ShortFormDetail
+			}
+		case "[", "[[":
+			// zsh runs the words after a closing ] or ]] as a command.
+			for _, text := range texts[lead+1:] {
+				if (text == "]" || text == "]]") && text != texts[len(texts)-1] {
+					return ShortFormDetail
+				}
+			}
+		case "command":
+			// `command -v NAME` only prints where NAME is; any other command runs one.
+			if rest := texts[lead+1:]; len(rest) == 2 && (rest[0] == "-v" || rest[0] == "-V") &&
+				!strings.HasPrefix(rest[1], "-") && !Unknown(rest[1]) {
+				g.passthrough = true
+				return ""
+			}
+		}
+	}
+	v := planningAllow.CheckFunc(texts, pythonLike)
+	switch v.Kind {
+	case KindNotListed:
+		return NotAllowedDetail(v.Name)
+	case KindPath:
+		return PathCommandDetail
+	case KindAssignment:
+		return EnvAssignDetail
+	case KindUnknown:
+		return UnknownCommandDetail
+	}
+	return ""
+}
+
+// ---------------------------------------------------------------- commands
+
+// findDenied are the find actions that run a command or write a file.
+var findDenied = set("-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls")
+
+func whereOf(dir string) where {
+	if dir == "" {
+		return where{}
+	}
+	return known(dir)
+}
+
+// planningCommand is Policy.Command: the limits of each allow-listed command. Whatever it does
+// not judge falls to the writer checks of shell.go.
+func planningCommand(g *Guard, name string, args []string, dir string) (string, bool) {
+	if g.passthrough {
+		return "", true
+	}
+	if Unknown(name) {
+		return UnknownCommandDetail, true
+	}
+	// Command names are matched in lower case without .exe: Git, GIT and git.exe are git.
+	name = strings.TrimSuffix(strings.ToLower(name), ".exe")
+	if planningAllow.CheckFunc([]string{name}, pythonLike).Kind != KindOK {
+		return NotAllowedDetail(name), true
+	}
+	switch {
+	case name == "cd":
+		g.cdSeen = true
+		if len(operands(args)) > 1 {
+			return CdArgsDetail, true
+		}
+	case name == "cp" || name == "mv":
+		if hasTargetDir(args) {
+			return TargetDirDetail, true
+		}
+	case name == "find":
+		for _, a := range args {
+			if findDenied[a] {
+				return FindDetail, true
+			}
+		}
+	case name == "test" || name == "[":
+		for _, a := range args {
+			if arithTest[a] {
+				return TestArithDetail, true
+			}
+		}
+	case name == "printf":
+		for _, a := range args {
+			if strings.HasPrefix(a, "-v") {
+				return EnvAssignDetail, true
+			}
+		}
+	case name == "agent-config" || name == "agi":
+		return planningAgentConfig(args), true
+	case name == "git":
+		return g.planningGit(args, dir), true
+	case name == "sqlite3":
+		return g.planningSqlite(args, dir), true
+	case pythonCommand(name):
+		return g.planningPython(name, args, dir), true
+	}
+	if w := writerFor(name); w != nil {
+		return w(g, args, whereOf(dir), 0), true
+	}
+	return "", true
+}
+
+// arithTest are the test and [ operators whose operands the shell evaluates as arithmetic.
+var arithTest = set("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v")
+
+// hasTargetDir reports whether args carry a target-directory option: a word starting with --t
+// (any prefix of --target-directory) or a short-option cluster containing t. Words after a --
+// end-of-options marker are operands.
+func hasTargetDir(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if strings.HasPrefix(a, "--t") || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "t")) {
+			return true
+		}
+	}
+	return false
+}
+
+func anyUnknown(words []string) bool {
+	for _, w := range words {
+		if Unknown(w) {
+			return true
+		}
+	}
+	return false
+}
+
+// planningAgentConfig checks an agent-config call: only the read-only forms pass. `delegate`
+// is not one of them: it starts a headless agent this guard does not see.
+func planningAgentConfig(args []string) string {
+	if anyUnknown(args) {
+		return CLIDetail
+	}
+	if len(args) > 0 && args[0] == "delegate" {
+		return CLIDetail
+	}
+	// Any option other than --json, --help and -h (and --version first) may change what the
+	// command does: only the options named here pass, before a -- end-of-options marker.
+	for i, a := range args {
+		if a == "--" {
+			break
+		}
+		if strings.HasPrefix(a, "-") && a != "--json" && a != "--help" && a != "-h" && !(i == 0 && a == "--version") {
+			return CLIDetail
+		}
+	}
+	// --help counts only before a -- end-of-options marker.
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if a == "--help" || a == "-h" {
+			return ""
+		}
+	}
+	switch {
+	case len(args) == 0:
+	case args[0] == "catalog", args[0] == "version", args[0] == "--version", args[0] == "help":
+		return ""
+	case len(args) >= 2 && args[0] == "products" && args[1] == "list":
+		if rest := args[2:]; len(rest) == 0 || (len(rest) == 1 && rest[0] == "--json") {
+			return ""
+		}
+	case len(args) >= 2 && args[0] == "prd":
+		switch args[1] {
+		case "id", "find", "check", "scan":
+			return ""
+		}
+	}
+	return CLIDetail
+}
+
+// ---------------------------------------------------------------- git
+
+// gitUnsafe are the git global options that can point git at other state.
+var gitUnsafe = set("-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path",
+	"--super-prefix", "--bare")
+
+// readGit are the git subcommands that pass: they read, or they are the branch, tag, stash and
+// worktree forms gitWrites judges itself.
+var readGit = set("status", "diff", "log", "show", "rev-parse", "ls-files", "ls-tree", "cat-file",
+	"blame", "describe", "shortlog", "grep", "rev-list", "show-ref", "check-ignore",
+	"version", "var", "branch", "tag", "stash", "worktree")
+
+// configReadOptions are the options a read-only git config may carry; configQueryOptions are
+// the ones that make it a read.
+var (
+	configReadOptions = set("--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin",
+		"--name-only", "-z", "--null", "--local")
+	configQueryOptions = set("--get", "--get-all", "--get-regexp", "--list", "-l")
+)
+
+// planningGit checks a git call: read forms only, in a folder outside .plans/, with no global
+// option that points git at other state.
+func (g *Guard) planningGit(args []string, dir string) string {
+	folder, folderKnown := dir, dir != ""
+	i := 0
+	for ; i < len(args); i++ {
+		arg := args[i]
+		if !strings.HasPrefix(arg, "-") {
+			break
+		}
+		switch {
+		case arg == "-C":
+			if i+1 >= len(args) || Unknown(args[i+1]) || strings.HasPrefix(args[i+1], "~") {
+				return GitPlansDetail
+			}
+			i++
+			placed, ok := windowsPath(args[i])
+			if !ok {
+				return GitPlansDetail
+			}
+			switch {
+			case filepath.IsAbs(placed):
+				folder, folderKnown = placed, true
+			case folderKnown:
+				folder = filepath.Join(folder, placed)
+			}
+		case strings.HasPrefix(arg, "-C"), gitUnsafe[arg], strings.HasPrefix(arg, "-c"), gitUnsafeEqual(arg):
+			return GitConfigDetail
+		}
+	}
+	if i >= len(args) {
+		return ""
+	}
+	if anyUnknown(args) {
+		return GitWriteDetail
+	}
+	sub, rest := args[i], args[i+1:]
+	if gitWritesOrRuns(sub, rest) {
+		return GitOutputDetail
+	}
+	switch {
+	case readGit[sub]:
+	case sub == "config" && configReads(rest), sub == "remote" && remoteReads(rest):
+	default:
+		return GitWriteDetail
+	}
+	// A repository written under .plans/ could carry a config that runs commands.
+	if !folderKnown || !g.plansFree(folder) {
+		return GitPlansDetail
+	}
+	if readGit[sub] {
+		return gitWrites(g, args, where{}, 0)
+	}
+	return ""
+}
+
+// gitUnsafeEqual reports whether arg is an unsafe global option in its `--name=value` form.
+func gitUnsafeEqual(arg string) bool {
+	name, _, ok := strings.Cut(arg, "=")
+	return ok && gitUnsafe[name]
+}
+
+// gitWritesOrRuns reports whether a git read form carries an option that writes a file
+// (--output, also in the abbreviations git accepts) or, for git grep, runs a pager command
+// (-O, also inside a cluster such as -nOless, and --open-files-in-pager).
+func gitWritesOrRuns(sub string, rest []string) bool {
+	for _, a := range rest {
+		if strings.HasPrefix(a, "--out") {
+			return true
+		}
+		if sub == "grep" && (strings.HasPrefix(a, "--op") || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "O"))) {
+			return true
+		}
+	}
+	return false
+}
+
+// configReads reports whether the words after `git config` only read: every option is a read
+// option and one of them queries.
+func configReads(rest []string) bool {
+	query := false
+	for _, a := range rest {
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
+		if !configReadOptions[a] {
+			return false
+		}
+		query = query || configQueryOptions[a]
+	}
+	return query
+}
+
+// remoteReads reports whether the words after `git remote` only read.
+func remoteReads(rest []string) bool {
+	switch {
+	case len(rest) == 0:
+		return true
+	case len(rest) == 1 && (rest[0] == "-v" || rest[0] == "--verbose" || rest[0] == "show"):
+		return true
+	case len(rest) == 2 && (rest[0] == "get-url" || rest[0] == "show") && !strings.HasPrefix(rest[1], "-"):
+		return true
+	}
+	return false
+}
+
+// ---------------------------------------------------------------- the store
+
+// planningSqlite checks a sqlite3 call: the store check of shell.go plus a fixed list of
+// options (StoreDetail otherwise); any other option can load an init file, open another file or run a command.
+func (g *Guard) planningSqlite(args []string, dir string) string {
+	g.storeSeen = true
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
+		// sqlite3 reads --X as -X.
+		if strings.HasPrefix(a, "--") {
+			a = a[1:]
+		}
+		switch {
+		case sqliteValued[a]:
+			i++
+		case !sqliteFlags[a]:
+			return StoreDetail
+		}
+	}
+	return sqliteWrites(g, args, whereOf(dir), 0)
+}
+
+// planningPython allows python only as the store fallback: `[py -3] [-I -E -s -B -P] -m
+// sqlite3 STORE`, run outside .plans/ (Python puts the folder it runs in on its path, so a
+// sqlite3.py written there would run).
+func (g *Guard) planningPython(name string, args []string, dir string) string {
+	g.storeSeen = true
+	i := 0
+	if name == "py" && i < len(args) && pyVersion.MatchString(args[i]) {
+		i++
+	}
+	for i < len(args) && pySafeFlags.MatchString(args[i]) {
+		i++
+	}
+	switch {
+	case i+1 < len(args) && args[i] == "-m" && args[i+1] == "sqlite3":
+		i += 2
+	case i < len(args) && args[i] == "-msqlite3":
+		i++
+	default:
+		return InterpreterDetail
+	}
+	rest := args[i:]
+	if len(rest) != 1 || strings.HasPrefix(rest[0], "-") || hasFoldedPrefix(rest[0], "file:") {
+		return InterpreterDetail
+	}
+	if detail := sqliteWrites(g, rest, whereOf(dir), 0); detail != "" {
+		return detail
+	}
+	if !g.plansFree(dir) {
+		return StoreDirDetail
+	}
+	return ""
+}
+
+// foldedCommand is the folded name and arguments of a command's non-redirect words, and false
+// when it runs nothing.
+func foldedCommand(c shellsplit.Command) (string, []string, bool) {
+	var texts []string
+	for _, w := range c {
+		if !w.Output && !w.Input {
+			texts = append(texts, w.Text)
+		}
+	}
+	name, args, ok := commandWords(texts)
+	if !ok {
+		return "", nil, false
+	}
+	return strings.TrimSuffix(strings.ToLower(name), ".exe"), args, true
+}
+
+// isStoreName reports whether a folded command name is a store command: sqlite3, or python as
+// the store fallback.
+func isStoreName(name string) bool {
+	return name == "sqlite3" || pythonCommand(name)
+}
+
+// planningStage is Policy.Stage: a store command reads SQL only from its arguments, a heredoc
+// or a here-string, or from a single echo or printf piped in. A file or another command could
+// feed it dot-commands that run programs, and printf joins its pieces.
+func planningStage(g *Guard, pipeline []shellsplit.Command, i int, _ string) string {
+	for _, w := range pipeline[i] {
+		if w.Input {
+			// Any command of the run may hold the redirect: { sqlite3 STORE; } < file.
+			g.inputSeen = true
+		}
+	}
+	name, _, ok := foldedCommand(pipeline[i])
+	// A cd in a pipeline runs in a subshell, and its failure does not stop the rest.
+	if ok && len(pipeline) > 1 && cdCommands[name] {
+		return CdChainDetail
+	}
+	if !ok || !isStoreName(name) {
+		return ""
+	}
+	if g.inputSeen {
+		return StoreInputDetail
+	}
+	if i == 0 {
+		return ""
+	}
+	producer, args, ok := foldedCommand(pipeline[i-1])
+	if !ok || (producer != "echo" && producer != "printf") {
+		return StoreInputDetail
+	}
+	operands := 0
+	for _, a := range args {
+		if strings.HasPrefix(a, "-") {
+			if a != "-n" {
+				return StoreInputDetail
+			}
+			continue
+		}
+		operands++
+	}
+	if producer == "printf" && operands > 1 {
+		return StoreInputDetail
+	}
+	return ""
+}
+
+// ---------------------------------------------------------------- raw text
+
+// planningPre is Policy.Pre: bash arithmetic is denied before the shell check reads the
+// command, which would take $((x)) for a substitution of a command named x.
+func planningPre(_ *Guard, command string) string {
+	if arithExpansion(command, quoteKinds(command)) {
+		return ArithDetail
+	}
+	return ""
+}
+
+// planningRaw is Policy.Raw: checks on the command text the splitter cannot make.
+func planningRaw(g *Guard, command string) string {
+	for i := 0; i+1 < len(command); i++ {
+		if command[i] == '$' && command[i+1] == '{' && !plainBrace.MatchString(command[i:]) {
+			return ExpansionDetail
+		}
+	}
+	kinds := quoteKinds(command)
+	if braceExpansion(command, kinds) {
+		return BraceDetail
+	}
+	if equalsWord(command, kinds) {
+		return EqualsDetail
+	}
+	// An unquoted ( glued to the character before it is a zsh glob qualifier (*(e:cmd:)), =(cmd)
+	// or a function definition (f() { ...; }).
+	for i := 1; i < len(command); i++ {
+		if command[i] != '(' || kinds[i] != kindNone {
+			continue
+		}
+		if prev := command[i-1]; !isJSSpace(rune(prev)) && !strings.ContainsRune("$<>(|&;", rune(prev)) {
+			return GlobDetail
+		}
+	}
+	if forParen(command, kinds) {
+		return ShortFormDetail
+	}
+	text, textKinds := topLevel(command, kinds)
+	if globArgs(text, textKinds) {
+		return GlobArgsDetail
+	}
+	if g.cdSeen && cdChained(text, textKinds) {
+		return CdChainDetail
+	}
+	if !g.storeSeen {
+		return ""
+	}
+	if g.inputSeen || storeInputText(command, kinds) {
+		return StoreInputDetail
+	}
+	if g.loopSeen || storeExpansion(command, kinds) {
+		return StoreDetail
+	}
+	stripped := strings.NewReplacer("'", "", `"`, "", `\`, "").Replace(command)
+	for _, text := range []string{command, stripped} {
+		if storeText(text) {
+			return StoreDetail
+		}
+	}
+	return ""
+}
+
+// braceExpansion reports whether the command holds an unquoted {...} with a , or .. inside and
+// no unquoted whitespace, which the shell expands into several words.
+func braceExpansion(command string, kinds []byte) bool {
+	for i := 0; i < len(command); i++ {
+		if command[i] != '{' || kinds[i] != kindNone || (i > 0 && command[i-1] == '$') {
+			continue
+		}
+		list := false
+		for j := i + 1; j < len(command); j++ {
+			if kinds[j] != kindNone {
+				continue
+			}
+			if command[j] == '}' {
+				if list {
+					return true
+				}
+				break
+			}
+			if isJSSpace(rune(command[j])) {
+				break
+			}
+			if command[j] == ',' || strings.HasPrefix(command[j:], "..") {
+				list = true
+			}
+		}
+	}
+	return false
+}
+
+// equalsWord reports whether an unquoted word starts with = and a letter or digit: zsh expands
+// it to the path of the command of that name.
+func equalsWord(command string, kinds []byte) bool {
+	for i := 0; i+1 < len(command); i++ {
+		if command[i] != '=' || kinds[i] != kindNone || kinds[i+1] != kindNone {
+			continue
+		}
+		if i > 0 && !isJSSpace(rune(command[i-1])) && !strings.ContainsRune(";&|(){<>", rune(command[i-1])) {
+			continue
+		}
+		if c := command[i+1]; c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
+			return true
+		}
+	}
+	return false
+}
+
+// storeText reports whether text holds a dot-command, SQL that touches other files, a
+// substitution or an escape: anything that could make a store command run a program.
+func storeText(text string) bool {
+	for _, m := range dotCommand.FindAllStringSubmatch(text, -1) {
+		word := strings.ToLower(m[1])
+		for _, name := range dotCommands {
+			if strings.HasPrefix(name, word) {
+				return true
+			}
+		}
+	}
+	if storeSQL.MatchString(text) || storeEscapes.MatchString(text) {
+		return true
+	}
+	for _, s := range []string{"$(", "`", "<(", ">(", "$'"} {
+		if strings.Contains(text, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// storeInputText reports whether the command text feeds input to a store command in a way the
+// splitter does not mark: a <> redirect, or a pipe into a compound command ({ ...; }, ( ... ),
+// if, while...), whose inner commands could read what the pipe carries.
+func storeInputText(command string, kinds []byte) bool {
+	for i := 0; i < len(command); i++ {
+		if kinds[i] != kindNone {
+			continue
+		}
+		switch {
+		case command[i] == '<' && i+1 < len(command) && command[i+1] == '>':
+			return true
+		case command[i] == '|':
+			j := i + 1
+			if j < len(command) && command[j] == '&' {
+				j++
+			}
+			for j < len(command) && isJSSpace(rune(command[j])) {
+				j++
+			}
+			if j < len(command) && command[j] == '(' {
+				return true
+			}
+			end := j
+			for end < len(command) && !isJSSpace(rune(command[end])) && !strings.ContainsRune("();&|<>", rune(command[end])) {
+				end++
+			}
+			if j < end && reservedWords[command[j:end]] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// storeExpansion reports whether a run with a store command holds an expansion the guard
+// cannot read: any $ expansion outside single quotes (a variable can hide a dot-command, as in
+// "$NOPE.shell ..."), an unquoted brace expansion or an unquoted glob character, any of which
+// can build a dot-command from names or values. A $ before whitespace, the end or a " is
+// literal.
+func storeExpansion(command string, kinds []byte) bool {
+	for i := 0; i < len(command); i++ {
+		c := command[i]
+		switch {
+		case c == '$' && (kinds[i] == kindNone || kinds[i] == kindDouble):
+			if i+1 >= len(command) || isJSSpace(rune(command[i+1])) || command[i+1] == '"' {
+				continue
+			}
+			return true
+		case kinds[i] != kindNone:
+		case c == '*' || c == '?':
+			return true
+		case c == '[':
+			// A lone [ is the test command, not a glob.
+			if i+1 < len(command) && !isJSSpace(rune(command[i+1])) {
+				return true
+			}
+		case c == '{' && (i == 0 || command[i-1] != '$') && i+1 < len(command) && !isJSSpace(rune(command[i+1])):
+			for end := i + 1; end < len(command); end++ {
+				if command[end] == '}' && kinds[end] == kindNone {
+					inside := command[i+1 : end]
+					for k := 0; k < len(inside); k++ {
+						if kinds[i+1+k] == kindNone && (inside[k] == ',' || strings.HasPrefix(inside[k:], "..")) {
+							return true
+						}
+					}
+					break
+				}
+			}
+		}
+	}
+	return false
+}
+
+// forParen reports whether a for or select head holds an unquoted ( after a space: the zsh
+// short form `for x (in) cmd` reads like a `for x in LIST` loop once the splitter drops the
+// parentheses.
+func forParen(command string, kinds []byte) bool {
+	start := 0
+	for i := 0; i < len(command); i++ {
+		if kinds[i] != kindNone {
+			continue
+		}
+		switch command[i] {
+		case ';', '&', '|', '\n', '{':
+			start = i + 1
+		case '(':
+			if i > 0 && isJSSpace(rune(command[i-1])) {
+				for _, w := range strings.Fields(command[start:i]) {
+					if reservedWords[w] {
+						continue
+					}
+					if w == "for" || w == "select" {
+						return true
+					}
+					break
+				}
+			}
+			start = i + 1
+		}
+	}
+	return false
+}
+
+// arithExpansion reports whether the command holds a bash $[...] or $((...)) arithmetic
+// expansion outside single quotes: bash evaluates array subscripts in them, which can run
+// commands.
+func arithExpansion(command string, kinds []byte) bool {
+	for i := 0; i+1 < len(command); i++ {
+		if command[i] != '$' || (kinds[i] != kindNone && kinds[i] != kindDouble) {
+			continue
+		}
+		if command[i+1] == '[' || strings.HasPrefix(command[i+1:], "((") {
+			return true
+		}
+	}
+	return false
+}
+
+// topLevel is the command text without heredoc bodies, with the quoting of each kept byte. A
+// newline that opens a heredoc body stays, so what follows the body still reads as a new line.
+func topLevel(command string, kinds []byte) (string, []byte) {
+	text := make([]byte, 0, len(command))
+	kept := make([]byte, 0, len(command))
+	for i := 0; i < len(command); i++ {
+		text = append(text, command[i])
+		kept = append(kept, kinds[i])
+		// A quoted byte right after an unquoted newline can only be a heredoc body.
+		if command[i] == '\n' && kinds[i] == kindNone && i+1 < len(command) && kinds[i+1] != kindNone {
+			j := i + 1
+			for j < len(command) && kinds[j] != kindNone {
+				j++
+			}
+			i = j - 1
+		}
+	}
+	return string(text), kept
+}
+
+// cdChained reports whether the top-level text joins commands in a way that lets one run after
+// a failed cd: ;, ||, a single &, a ! word, or a newline with more text after it. Only && is
+// left. Pipelines are checked by planningStage.
+func cdChained(text string, kinds []byte) bool {
+	for i := 0; i < len(text); i++ {
+		if kinds[i] != kindNone {
+			continue
+		}
+		switch text[i] {
+		case ';':
+			return true
+		case '\n':
+			if strings.TrimSpace(text[i+1:]) != "" {
+				return true
+			}
+		case '|':
+			if i+1 < len(text) && text[i+1] == '|' {
+				return true
+			}
+		case '&':
+			switch {
+			case i+1 < len(text) && (text[i+1] == '&' || text[i+1] == '>'):
+				i++
+			case i > 0 && (text[i-1] == '>' || text[i-1] == '<' || text[i-1] == '|'):
+			default:
+				return true
+			}
+		case '!':
+			if (i == 0 || isJSSpace(rune(text[i-1]))) && (i+1 == len(text) || isJSSpace(rune(text[i+1]))) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// globCommands are the commands whose arguments may not hold an unquoted glob: a file name that
+// the glob expands into could be an option such as --target-directory.
+var globCommands = set("cp", "mv", "rm", "touch", "tee", "mkdir", "find")
+
+var redirectWord = regexp.MustCompile(`^\d*[<>]`)
+
+// globArgs reports whether a cp, mv, rm, touch, tee, mkdir or find in the top-level text takes
+// an unquoted *, ? or [ among the words before a -- end-of-options marker.
+func globArgs(text string, kinds []byte) bool {
+	start := 0
+	for i := 0; i <= len(text); i++ {
+		if i < len(text) && (kinds[i] != kindNone || !strings.ContainsRune(";&|\n()`", rune(text[i]))) {
+			continue
+		}
+		if segmentGlobs(text[start:i], kinds[start:i]) {
+			return true
+		}
+		start = i + 1
+	}
+	return false
+}
+
+// segmentGlobs is globArgs for one simple command's text.
+func segmentGlobs(seg string, kinds []byte) bool {
+	named, skipNext := false, false
+	for i := 0; i < len(seg); {
+		if kinds[i] == kindNone && isJSSpace(rune(seg[i])) {
+			i++
+			continue
+		}
+		end := i
+		for end < len(seg) && !(kinds[end] == kindNone && isJSSpace(rune(seg[end]))) {
+			end++
+		}
+		word, wordKinds := seg[i:end], kinds[i:end]
+		i = end
+		if skipNext {
+			skipNext = false
+			continue
+		}
+		if redirectWord.MatchString(word) {
+			skipNext = strings.Trim(word, "0123456789<>&") == "" && !strings.HasSuffix(word, "&")
+			continue
+		}
+		plain := strings.ToLower(strings.NewReplacer("'", "", `"`, "", `\`, "").Replace(word))
+		if !named {
+			if assignment.MatchString(plain) || reservedWords[plain] {
+				continue
+			}
+			if !globCommands[strings.TrimSuffix(plain, ".exe")] {
+				return false
+			}
+			named = true
+			continue
+		}
+		if plain == "--" {
+			return false
+		}
+		for k := 0; k < len(word); k++ {
+			if wordKinds[k] == kindNone && (word[k] == '*' || word[k] == '?' || word[k] == '[') {
+				return true
+			}
+		}
+	}
+	return false
+}
