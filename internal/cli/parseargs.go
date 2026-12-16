@@ -12,7 +12,7 @@ import (
 )
 
 // ownArgsCommands are the commands that parse their own arguments: no global flag table, no preflight.
-var ownArgsCommands = []string{"hook", "statusline", "plan"}
+var ownArgsCommands = []string{"hook", "statusline", "plan", "query"}
 
 // globalOption is one entry of the options table the TS CLI hands to util.parseArgs.
 type globalOption struct {

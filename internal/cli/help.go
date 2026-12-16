@@ -44,6 +44,11 @@ Usage:
   agent-config plan import [--plan <name>]
                                    rebuild plan.sqlite from those JSON files, keeping its local
                                    ticket progress (both take --project <dir>)
+  agent-config query [--plan <name>] [--json] "<SQL>"
+                                   run one SQL statement on a sqlite plan store: reads print a
+                                   table (--json: an array of objects); INSERT, UPDATE, DELETE and
+                                   REPLACE commit in one checked transaction (--project <dir>;
+                                   put SQL that starts with - after --)
 
 Flags:
   --runtime <id>                 claude | opencode | codex | pi (repeatable; default: saved, else detected)
