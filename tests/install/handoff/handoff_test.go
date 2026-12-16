@@ -329,17 +329,18 @@ func (s *scenario) mustRun(extra []string, name string, args ...string) string {
 	return out
 }
 
-// goOneLiner runs the Go install.sh one-liner: for the snapshot (a pre-release), or for the
-// published stable version with its signature required.
+// goOneLiner runs the Go install.sh one-liner: pinned to the snapshot, or to the published
+// stable version with its signature required.
 func (s *scenario) goOneLiner() (string, int) {
 	s.t.Helper()
 	script, err := filepath.Abs(repoPath("install.sh"))
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	args := []string{"--pre"}
+	// No channel picks a snapshot version, so both runs pin it.
+	args := []string{"--version", s.version}
 	if *publishedVersion != "" {
-		args = []string{"--version", s.version, "--require-signature"}
+		args = append(args, "--require-signature")
 	}
 	return s.run(nil, "sh", append([]string{"-c", `curl -fsSL "file://` + script + `" | sh -s -- "$@"`, "sh"}, args...)...)
 }

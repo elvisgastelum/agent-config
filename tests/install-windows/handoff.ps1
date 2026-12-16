@@ -194,7 +194,7 @@ try {
             Start-Sleep -Milliseconds 200
         }
         $preUrl = (Read-Text $urlFile).Trim()
-        $installArgs = @('-Pre')
+        $installArgs = @('-Version', $WantPre)
     }
 
     Write-Step 'TypeScript install under Git Bash'

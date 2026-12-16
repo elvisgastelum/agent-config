@@ -3,11 +3,13 @@
 # source=snapshot`), three jobs build a local
 # snapshot release and test the installers against it. snapshot-linux runs on
 # the self-hosted homelab runner (the unprivileged LXC container described in
-# docs/ci.md) and installs the real snapshot through both channels (--pre, and
-# stable from a stable-versioned rebuild of the same commit). snapshot-macos
+# docs/ci.md) and installs the real snapshot pinned with --version, as a
+# pre-release (--pre) and as a stable-versioned rebuild of the same commit.
+# Snapshot versions carry build metadata, so no channel picks them; tag picking
+# by channel is tested in tests/install against fixture release lists. snapshot-macos
 # runs on a GitHub-hosted macOS runner. snapshot-windows runs on a
 # GitHub-hosted Windows runner and tests install.ps1: lint, unit tests, and
-# installs of the snapshot through both channels under PowerShell 7 and
+# pinned installs (-Version) of the pre and stable snapshots under PowerShell 7 and
 # Windows PowerShell 5.1.
 #
 # Started by hand with -f source=published-pre, the workflow instead installs
@@ -97,7 +99,7 @@ jobs:
         run: |
           want="0.30.0-0.snapshot+$(git rev-parse --short HEAD)"
           mkdir -p "$RUNNER_TEMP/home-pre"
-          HOME="$RUNNER_TEMP/home-pre" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh --pre
+          HOME="$RUNNER_TEMP/home-pre" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh --pre --version "$want"
           got="$("$RUNNER_TEMP/bin/agi" --version)"
           echo "pre channel: agi --version: $got"
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
@@ -122,8 +124,7 @@ jobs:
           args: release --snapshot --clean --skip=sign --config ${{ runner.temp }}/goreleaser-stable.yaml
 
       # A second release server serves the stable build as a stable release
-      # (-stable) under both repositories; install.sh without --pre resolves it
-      # through the stable repository's release listing.
+      # (-stable); install.sh pins its version with --version.
       - name: Start stable release server
         run: |
           go run ./tools/releaseserver/cmd/releaseserver -dir "$RUNNER_TEMP/dist-stable" -stable -url-file "$RUNNER_TEMP/url-stable" > "$RUNNER_TEMP/releaseserver-stable.log" 2>&1 &
@@ -141,7 +142,7 @@ jobs:
         run: |
           want="0.30.0+snapshot.$(git rev-parse --short HEAD)"
           mkdir -p "$RUNNER_TEMP/home-stable"
-          HOME="$RUNNER_TEMP/home-stable" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url-stable")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin-stable" sh install.sh
+          HOME="$RUNNER_TEMP/home-stable" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url-stable")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin-stable" sh install.sh --version "$want"
           got="$("$RUNNER_TEMP/bin-stable/agi" --version)"
           echo "stable channel: agi --version: $got"
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
@@ -189,7 +190,7 @@ jobs:
         run: |
           want="0.30.0-0.snapshot+$(git rev-parse --short HEAD)"
           mkdir -p "$RUNNER_TEMP/home-pre"
-          HOME="$RUNNER_TEMP/home-pre" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh --pre
+          HOME="$RUNNER_TEMP/home-pre" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin" sh install.sh --pre --version "$want"
           got="$("$RUNNER_TEMP/bin/agi" --version)"
           echo "pre channel: agi --version: $got"
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
@@ -214,8 +215,7 @@ jobs:
           args: release --snapshot --clean --skip=sign --config ${{ runner.temp }}/goreleaser-stable.yaml
 
       # A second release server serves the stable build as a stable release
-      # (-stable) under both repositories; install.sh without --pre resolves it
-      # through the stable repository's release listing.
+      # (-stable); install.sh pins its version with --version.
       - name: Start stable release server
         run: |
           go run ./tools/releaseserver/cmd/releaseserver -dir "$RUNNER_TEMP/dist-stable" -stable -url-file "$RUNNER_TEMP/url-stable" > "$RUNNER_TEMP/releaseserver-stable.log" 2>&1 &
@@ -233,7 +233,7 @@ jobs:
         run: |
           want="0.30.0+snapshot.$(git rev-parse --short HEAD)"
           mkdir -p "$RUNNER_TEMP/home-stable"
-          HOME="$RUNNER_TEMP/home-stable" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url-stable")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin-stable" sh install.sh
+          HOME="$RUNNER_TEMP/home-stable" AGI_RELEASE_BASE_URL="$(cat "$RUNNER_TEMP/url-stable")" AGENT_CONFIG_BIN_DIR="$RUNNER_TEMP/bin-stable" sh install.sh --version "$want"
           got="$("$RUNNER_TEMP/bin-stable/agi" --version)"
           echo "stable channel: agi --version: $got"
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
