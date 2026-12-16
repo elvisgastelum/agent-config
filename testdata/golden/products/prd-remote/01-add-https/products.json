@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "yoomi",
+      "prd_path": "<HOME>/yoomi-prds",
+      "prd_remote": "https://gitlab.com/gueyp/yoomi/prds"
+    }
+  ]
+}

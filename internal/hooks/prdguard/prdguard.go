@@ -5,9 +5,10 @@
 // the call.
 //
 // A /prd run may write only inside the prd_path of a product in products.json whose checkout
-// has an origin remote (products.json has no remote field, so the checkout's own remote is the
-// check), commit and push there, and run the read-only forms of agent-config: `products list
-// --json` and `prd id|find|check|scan`. Everything else the planning rules refuse is refused
+// has an origin remote, commit there, push there only when every push URL of origin names the
+// product's prd_remote (products.RemoteKey decides; an unset prd_remote denies every push),
+// and run the read-only forms of agent-config: `products list --json` and
+// `prd id|find|check|scan`. Everything else the planning rules refuse is refused
 // here too: writes elsewhere, writer sub-agents, T3 Code launch tools and history-changing git.
 //
 // Like the planning guard, unexpected hook input or an error outside a rule lets the call
@@ -18,6 +19,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
@@ -73,6 +75,23 @@ var allowedNames = []string{"cd", "git", "agent-config", "agi", "pwd", "ls", "ca
 	"grep", "find", "mkdir", "mv", "cp", "rm", "touch", "echo", "printf", "test", "["}
 
 var allowList = planningguard.NewAllowList(allowedNames...)
+
+// PRDRemoteUnsetDetail is the detail a git push is denied with when the product that owns the
+// checkout has no prd_remote in products.json.
+func PRDRemoteUnsetDetail(id string) string {
+	return "git push needs the prd_remote of product " + id + " in products.json, and it is not set: the user sets it with agent-config products set " + id + " --prd-remote <url> (see docs/products.md)."
+}
+
+// PRDRemoteMismatchDetail is the detail a git push is denied with when a push URL of origin
+// does not name the product's prd_remote. origin is shown as host/path (no credentials), or as
+// "an unsupported URL" when it has no such form.
+func PRDRemoteMismatchDetail(id, remote, origin string) string {
+	shown := "an unsupported URL"
+	if key, ok := products.RemoteKey(origin); ok {
+		shown = key
+	}
+	return "git push goes only to the prd_remote of product " + id + " (" + remote + "), and origin pushes to " + shown + ": the user fixes the origin remote or prd_remote (see docs/products.md)."
+}
 
 // NotAllowedDetail is the detail a command outside the allow-list is denied with.
 func NotAllowedDetail(name string) string {
@@ -164,19 +183,22 @@ func transcriptActive(path any) bool {
 
 // ---------------------------------------------------------------- policy
 
+// product is a qualified PRD folder and the product it belongs to.
+type product struct{ id, dir, remote string }
+
 // dirs are the PRD folders of a run: loaded once, on first use.
 type dirs struct {
 	loaded bool
-	list   []string
+	list   []product
 	// gitWrite is set once the shell check sees a git add, commit or push; others once it sees
 	// any command but cd and git. Together they deny the command: whatever else runs beside a
 	// git write could set up its environment (set -a with read or printf -v, source, ...).
 	gitWrite, others bool
 }
 
-// get returns the prd_path of every product whose checkout has an origin remote. A products.json
-// that cannot be loaded gives none, so everything is denied.
-func (d *dirs) get(g *planningguard.Guard) []string {
+// get returns every product whose prd_path checkout has an origin remote. A products.json that
+// cannot be loaded gives none, so everything is denied.
+func (d *dirs) get(g *planningguard.Guard) []product {
 	if d.loaded {
 		return d.list
 	}
@@ -194,7 +216,7 @@ func (d *dirs) get(g *planningguard.Guard) []string {
 			continue
 		}
 		if url, err := g.Git(p.PRDPath, "config", "--get", "remote.origin.url"); err == nil && url != "" {
-			d.list = append(d.list, p.PRDPath)
+			d.list = append(d.list, product{p.ID, p.PRDPath, p.PRDRemote})
 		}
 	}
 	return d.list
@@ -203,8 +225,8 @@ func (d *dirs) get(g *planningguard.Guard) []string {
 // allowed reports whether path, resolved from cwd, lies strictly inside a qualified PRD folder:
 // the folder itself is never a write target.
 func (d *dirs) allowed(g *planningguard.Guard, path, cwd string) bool {
-	for _, dir := range d.get(g) {
-		if rel, ok := g.Rel(dir, path, cwd); ok && rel != "." && !hasGitComponent(rel) {
+	for _, p := range d.get(g) {
+		if rel, ok := g.Rel(p.dir, path, cwd); ok && rel != "." && !hasGitComponent(rel) {
 			return true
 		}
 	}
@@ -224,13 +246,60 @@ func hasGitComponent(rel string) bool {
 
 // inside reports whether folder's repository root is a qualified PRD folder or inside one.
 func (d *dirs) inside(g *planningguard.Guard, folder string) bool {
+	return len(d.owners(g, folder)) > 0
+}
+
+// owners returns the products whose qualified PRD folder holds folder's repository root, the
+// most specific folder only: of nested prd_paths the deepest wins, and products that share it
+// all own the checkout.
+func (d *dirs) owners(g *planningguard.Guard, folder string) []product {
 	root := g.RepoRoot(folder)
-	for _, dir := range d.get(g) {
-		if _, ok := g.Rel(dir, root, folder); ok {
-			return true
+	var found []product
+	best := -1
+	for _, p := range d.get(g) {
+		rel, ok := g.Rel(p.dir, root, folder)
+		if !ok {
+			continue
+		}
+		// A smaller rel means a deeper folder: count the components rel still has to walk.
+		depth := 0
+		if rel != "." {
+			depth = len(strings.Split(filepath.ToSlash(rel), "/"))
+		}
+		switch {
+		case best < 0 || depth < best:
+			best, found = depth, []product{p}
+		case depth == best:
+			found = append(found, p)
 		}
 	}
-	return false
+	return found
+}
+
+// pushRemote checks a git push from folder: every product that owns the checkout must have a
+// prd_remote, and every push URL of origin (pushurl and insteadOf rewrites applied, as git
+// remote get-url --push --all reports them) must name it.
+func (d *dirs) pushRemote(g *planningguard.Guard, folder string) string {
+	owners := d.owners(g, folder)
+	if len(owners) == 0 {
+		return GitDetail
+	}
+	out, err := g.Git(g.RepoRoot(folder), "remote", "get-url", "--push", "--all", "origin")
+	urls := slices.DeleteFunc(strings.Split(out, "\n"), func(s string) bool { return strings.TrimSpace(s) == "" })
+	for _, p := range owners {
+		if p.remote == "" {
+			return PRDRemoteUnsetDetail(p.id)
+		}
+		if err != nil || len(urls) == 0 {
+			return PRDRemoteMismatchDetail(p.id, p.remote, "")
+		}
+		for _, u := range urls {
+			if !products.SameRemote(p.remote, strings.TrimSpace(u)) {
+				return PRDRemoteMismatchDetail(p.id, p.remote, strings.TrimSpace(u))
+			}
+		}
+	}
+	return ""
 }
 
 // gitUnsafe are the git global options that can point git at other state.
@@ -403,8 +472,13 @@ func (d *dirs) git(g *planningguard.Guard, args []string, dir string) (string, b
 		if unsafe || !known || !d.inside(g, folder) {
 			return GitDetail, true
 		}
-		if sub == "push" && !pushAllowed(rest) {
-			return GitDetail, true
+		if sub == "push" {
+			if !pushAllowed(rest) {
+				return GitDetail, true
+			}
+			if detail := d.pushRemote(g, folder); detail != "" {
+				return detail, true
+			}
 		}
 		return "", true
 	}

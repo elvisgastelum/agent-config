@@ -1,0 +1,2 @@
+error: --prd-remote "/srv/amp.git" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path
+Run agent-config --help for usage.

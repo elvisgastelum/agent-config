@@ -22,11 +22,16 @@ type prdGuardCase struct {
 	Transcript []json.RawMessage `json:"transcript"`
 	Repos      map[string]struct {
 		Origin bool `json:"origin"`
+		// OriginURL replaces the default origin URL https://example.invalid/<folder>.git.
+		OriginURL string `json:"origin_url"`
+		// PushURL, when set, is origin's remote.origin.pushurl.
+		PushURL string `json:"push_url"`
 	} `json:"repos"`
 	Products []struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
-		PRDPath string `json:"prd_path"`
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		PRDPath   string `json:"prd_path"`
+		PRDRemote string `json:"prd_remote"`
 	} `json:"products"`
 	Cwd       string         `json:"cwd"`
 	ToolName  string         `json:"tool_name"`
@@ -55,7 +60,7 @@ func loadPRDGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	if suite.Name != "prd-guard" {
 		t.Fatalf("suite name %q", suite.Name)
 	}
-	const want = 104
+	const want = 116
 	if len(suite.Cases) != want {
 		t.Fatalf("%d prd-guard cases, want %d", len(suite.Cases), want)
 	}
@@ -111,12 +116,19 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 				}
 				gitSetup(t, dir, "init", "-q")
 				if repo.Origin {
-					gitSetup(t, dir, "remote", "add", "origin", "https://example.invalid/"+filepath.Base(dir)+".git")
+					url := repo.OriginURL
+					if url == "" {
+						url = "https://example.invalid/" + filepath.Base(dir) + ".git"
+					}
+					gitSetup(t, dir, "remote", "add", "origin", url)
+					if repo.PushURL != "" {
+						gitSetup(t, dir, "config", "remote.origin.pushurl", repo.PushURL)
+					}
 				}
 			}
 			file := &products.File{}
 			for _, p := range c.Products {
-				file.Products = append(file.Products, products.Product{ID: p.ID, Name: p.Name, PRDPath: p.PRDPath})
+				file.Products = append(file.Products, products.Product{ID: p.ID, Name: p.Name, PRDPath: p.PRDPath, PRDRemote: p.PRDRemote})
 			}
 			path, err := products.DefaultPath()
 			if err != nil {
@@ -154,7 +166,12 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 			code, out, errs := run("hook", "prd-guard")
 			want := ""
 			if c.Decision == "deny" {
-				reason, _ := json.Marshal(c.Reason)
+				// The hook writes < and > as they are, so the expected JSON does too.
+				var buf bytes.Buffer
+				enc := json.NewEncoder(&buf)
+				enc.SetEscapeHTML(false)
+				_ = enc.Encode(c.Reason)
+				reason := bytes.TrimRight(buf.Bytes(), "\n")
 				want = `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":` + string(reason) + `}}`
 			} else if c.Decision != "allow" {
 				t.Fatalf("decision %q", c.Decision)

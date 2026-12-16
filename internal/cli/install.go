@@ -42,7 +42,7 @@ var (
 	updateOnlyFlags = []string{"pre", "stable"}
 	// productsFlags and companyFlags are Go-only: the products and company commands own them,
 	// every other command refuses them. --url-template is in both.
-	productsFlags = []string{"name", "prd-path", "url-template", "saas-default"}
+	productsFlags = []string{"name", "prd-path", "prd-remote", "url-template", "saas-default"}
 	companyFlags  = []string{"path", "url-template"}
 )
 

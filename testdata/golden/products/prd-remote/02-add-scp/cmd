@@ -1,0 +1,1 @@
+agent-config products add boxha --prd-path ~/boxha-prds --prd-remote git@gitlab.com:gueyp/boxha/prds.git

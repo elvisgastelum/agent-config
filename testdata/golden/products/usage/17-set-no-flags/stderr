@@ -1,2 +1,2 @@
-error: products set needs at least one of --name, --prd-path, --url-template, --saas-default
+error: products set needs at least one of --name, --prd-path, --prd-remote, --url-template, --saas-default
 Run agent-config --help for usage.

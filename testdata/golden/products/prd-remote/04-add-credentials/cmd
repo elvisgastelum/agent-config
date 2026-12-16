@@ -1,0 +1,1 @@
+agent-config products add amp --prd-path ~/amp --prd-remote https://oauth2:tok@gitlab.com/gueyp/amp/prds
