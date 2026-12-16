@@ -26,7 +26,7 @@ A simple command may be named only `cd`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc
 
 Writes are checked against `.plans/`: redirects are checked, and `tee`, `cp`, `mv`, `rm`, `touch` and `mkdir` path-check every operand. The check reads the command text; it is not a sandbox, see Residual limits. Words after a `--` are operands even when they start with a dash, so `cd /elsewhere && touch -- -x` and `rm -- -x` are checked as paths.
 
-A shell comment is denied: an unquoted `#` at the start of a word (`ls #note`, `# note`). The guard does not read comments, so a quote inside one (`ls #'`) would hide every command up to the matching quote on a later line. A `#` inside a word (`notes#1`), in quotes or in `$#` passes.
+A shell comment is denied: an unquoted `#` passes only right after `$` (`$#`) or an unquoted letter, digit or one of `._-/:=+,@%` (`notes#1`); anywhere else (`ls #note`, `# note`, after an escaped character, a backslash-newline, `}`, `<` or `>`) it counts as a comment. The guard does not read comments, so a quote inside one (`ls #'`) would hide every command up to the matching quote on a later line. A quoted `#` passes.
 
 Limits of the listed commands:
 

@@ -870,6 +870,13 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	kinds := quoteKinds(command)
 	found := substitutions(command, kinds)
 	for _, sub := range found {
+		// A substitution body gets its own quoting, so the policy's raw pre-checks (a # comment
+		// inside "$( ... )" or "` ... `") run on it too.
+		if g.policy.Pre != nil {
+			if detail := g.policy.Pre(g, sub.body); detail != "" {
+				return detail
+			}
+		}
 		if inner := g.commandWrites(sub.body, cwd, depth+1); inner != "" {
 			return inner
 		}

@@ -2252,6 +2252,47 @@
    "name": "store printf double-quoted newline",
    "command": "printf \"SELECT 1;\\n\" | sqlite3 .plans/x/plan.sqlite",
    "decision": "allow"
+  },
+  {
+   "name": "comment after backslash-newline",
+   "command": "ls \\\n#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment after escaped space",
+   "command": "ls \\ #'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment after brace",
+   "command": "{ ls; }#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment in double-quoted substitution",
+   "command": "echo \"$(true #'\ntouch {outside}/x #'\n)\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment in double-quoted backquotes",
+   "command": "echo \"`true #'\ntouch {outside}/x #'\n`\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment in substitution hiding store",
+   "command": "ls \"$(ls #'\necho '\\0056shell id' | sqlite3 .plans/x/plan.sqlite >&2 #'\n)\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "hash in double-quoted substitution word",
+   "command": "echo \"$(echo notes#1)\"",
+   "decision": "allow"
   }
  ]
 }

@@ -778,18 +778,26 @@ func planningPre(g *Guard, command string) string {
 
 // CommentPre is a Policy.Pre that denies shell comments. Neither the splitter nor quoteKinds
 // knows #, so a quote inside a comment (ls #') would open a string that hides every command up
-// to the matching quote on a later line.
+// to the matching quote on a later line. It fails closed: an unquoted # passes only right after
+// $ ($#) or an unquoted word character (notes#1); after anything else (a space, an operator, a
+// backslash-escaped character, a backslash-newline, `, <, >, {) it counts as a comment.
 func CommentPre(_ *Guard, command string) string {
 	kinds := quoteKinds(command)
 	for i := 0; i < len(command); i++ {
 		if command[i] != '#' || kinds[i] != kindNone {
 			continue
 		}
-		if i == 0 || kinds[i-1] == kindNone && strings.ContainsRune(" \t\n;&|()", rune(command[i-1])) {
+		if i == 0 || kinds[i-1] != kindNone || !inWordBeforeHash(command[i-1]) {
 			return CommentDetail
 		}
 	}
 	return ""
+}
+
+// inWordBeforeHash reports whether c, unquoted right before a #, keeps the # inside a word.
+func inWordBeforeHash(c byte) bool {
+	return c == '$' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+		strings.IndexByte("._-/:=+,@%", c) >= 0
 }
 
 // planningRaw is Policy.Raw: checks on the command text the splitter cannot make.
