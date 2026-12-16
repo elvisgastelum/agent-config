@@ -120,23 +120,44 @@ func ResolveWith(run gitroot.Runner, dir, name string) (Plan, error) {
 		}
 		return Plan{}, fmt.Errorf("resolve plan %q: %w", name, err)
 	}
-	plans, err := ListPlans(info)
+	plans, orphans, err := listPlans(info)
 	if err != nil {
 		return Plan{}, err
 	}
+	found := matchPlans(plans, name)
+	switch len(found) {
+	case 0:
+		switch cached := matchPlans(orphans, name); len(cached) {
+		case 0:
+		case 1:
+			p := cached[0]
+			runFrom := ""
+			if info.MainCheckout != info.Root {
+				st, err := os.Lstat(filepath.Join(info.MainCheckout, content.PlansDir, p.Month, p.Slug, PlanJSON))
+				if err == nil && st.Mode().IsRegular() {
+					runFrom = info.MainCheckout
+				}
+			}
+			return Plan{}, &CacheWithoutPlanError{ID: p.ID, Cache: p.DB, Checkout: info.Root, RunFrom: runFrom}
+		default:
+			return Plan{}, &AmbiguousError{Name: name, Candidates: planIDs(cached)}
+		}
+		return Plan{}, &UnknownError{Name: name, Plans: planIDs(plans)}
+	case 1:
+		return found[0], nil
+	}
+	return Plan{}, &AmbiguousError{Name: name, Candidates: planIDs(found)}
+}
+
+// matchPlans picks the plans a --plan name refers to: an id when it has a slash, else a slug.
+func matchPlans(plans []Plan, name string) []Plan {
 	var found []Plan
 	for _, p := range plans {
 		if (strings.Contains(name, "/") && p.ID == name) || (!strings.Contains(name, "/") && p.Slug == name) {
 			found = append(found, p)
 		}
 	}
-	switch len(found) {
-	case 0:
-		return Plan{}, &UnknownError{Name: name, Plans: planIDs(plans)}
-	case 1:
-		return found[0], nil
-	}
-	return Plan{}, &AmbiguousError{Name: name, Candidates: planIDs(found)}
+	return found
 }
 
 func planIDs(plans []Plan) []string {
@@ -148,15 +169,23 @@ func planIDs(plans []Plan) []string {
 }
 
 // ListPlans lists every plan visible from info: JSON plans in the current checkout and
-// sqlite plans in the main checkout, newest month first, then by slug.
+// sqlite plans in the main checkout, newest month first, then by slug. A plan.sqlite marked
+// as a cache (IsCache) without a plan.json in the current checkout is not listed.
 func ListPlans(info gitroot.Info) ([]Plan, error) {
+	plans, _, err := listPlans(info)
+	return plans, err
+}
+
+// listPlans is ListPlans plus the orphan caches: marked plan.sqlite files whose plan.json is
+// not in the current checkout.
+func listPlans(info gitroot.Info) (plans []Plan, orphans []Plan, err error) {
 	text, err := scan(info.Root, PlanJSON)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	stores, err := scan(info.MainCheckout, content.PlanDB)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	byID := map[string]Plan{}
 	for _, id := range text {
@@ -164,11 +193,19 @@ func ListPlans(info gitroot.Info) ([]Plan, error) {
 	}
 	for _, id := range stores {
 		key := id[0] + "/" + id[1]
-		if _, ok := byID[key]; !ok {
-			byID[key] = Plan{Format: FormatSQLite, Month: id[0], Slug: id[1]}
+		if _, ok := byID[key]; ok {
+			continue
 		}
+		storePath := filepath.Join(info.MainCheckout, content.PlansDir, id[0], id[1], content.PlanDB)
+		// An unreadable, empty or corrupt plan.sqlite stays a sqlite plan.
+		if cache, err := IsCache(storePath); err == nil && cache {
+			orphans = append(orphans, Plan{ID: key, Month: id[0], Slug: id[1], Format: FormatText,
+				Dir: filepath.Join(info.Root, content.PlansDir, id[0], id[1]), DB: storePath})
+			continue
+		}
+		byID[key] = Plan{Format: FormatSQLite, Month: id[0], Slug: id[1]}
 	}
-	plans := make([]Plan, 0, len(byID))
+	plans = make([]Plan, 0, len(byID))
 	for key, p := range byID {
 		p.ID = key
 		base := info.MainCheckout
@@ -180,7 +217,8 @@ func ListPlans(info gitroot.Info) ([]Plan, error) {
 		plans = append(plans, p)
 	}
 	sort.Slice(plans, func(i, j int) bool { return planLess(plans[i], plans[j]) })
-	return plans, nil
+	sort.Slice(orphans, func(i, j int) bool { return planLess(orphans[i], orphans[j]) })
+	return plans, orphans, nil
 }
 
 // scan returns [month, slug] pairs under base/.plans whose directory holds file.

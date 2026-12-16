@@ -212,6 +212,30 @@ func TestResolveWorktree(t *testing.T) {
 	if got.Format != FormatSQLite {
 		t.Fatalf("main-only json with sqlite: %+v", got)
 	}
+
+	// A marked cache without this checkout's plan.json points at main.
+	cache := filepath.Join(repo, ".plans", "12-2026", "main-json", "plan.sqlite")
+	if err := os.Remove(cache); err != nil {
+		t.Fatal(err)
+	}
+	makeStore(t, cache, true)
+	_, err = Resolve(sub, "main-json")
+	var ce *CacheWithoutPlanError
+	if !errors.As(err, &ce) {
+		t.Fatalf("marked cache: got %v, want CacheWithoutPlanError", err)
+	}
+	if ce.RunFrom != main || ce.Checkout != tree || !strings.Contains(err.Error(), main) {
+		t.Fatalf("marked cache: %+v / %v", ce, err)
+	}
+	listed, err := ListPlans(gitroot.Info{Root: tree, MainCheckout: main})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range planIDs(listed) {
+		if id == "12-2026/main-json" {
+			t.Fatalf("orphan cache listed: %v", planIDs(listed))
+		}
+	}
 }
 
 func isUnknown(err error) bool {
