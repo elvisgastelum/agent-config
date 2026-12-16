@@ -22,9 +22,9 @@ Usage:
   agent-config doctor              check runtimes and prerequisites
   agent-config config              print the saved configuration and its path
   agent-config products list [--json]
-                                   list the products in products.json (PRD folder, URL template)
-  agent-config products add <id> --prd-path <dir> [--name <name>] [--url-template <tpl>] [--saas-default <value>]
-  agent-config products set <id> [--name <name>] [--prd-path <dir>] [--url-template <tpl>] [--saas-default <value>]
+                                   list the products in products.json (PRD folder, PRD remote, URL template)
+  agent-config products add <id> --prd-path <dir> [--name <name>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
+  agent-config products set <id> [--name <name>] [--prd-path <dir>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
   agent-config products remove <id>
   agent-config company show [--json]
                                    show the company location in products.json
@@ -82,6 +82,7 @@ Other flags:
 Products and company flags (` + "`" + `products add|set` + "`" + `, ` + "`" + `company set` + "`" + `; see docs/products.md):
   --name <name>                  products: display name (set: "" removes it)
   --prd-path <dir>               products: folder where /prd keeps the PRDs (relative: resolved here; ~/ ok)
+  --prd-remote <url>             products: the PRD repository URL /prd may push to (set: "" removes it)
   --url-template <tpl>           products, company: public URL of one page, with {slug} (products: {product})
   --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
   --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap

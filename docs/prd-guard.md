@@ -18,15 +18,36 @@ To do other work after `/prd`, start a fresh session (`/clear` or a new session)
 
 ## What it allows
 
-A product is a PRD folder when it is listed in `products.json` (`agent-config products list --json`), has a `prd_path`, and that folder is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). `products.json` has no remote field, so the checkout's own remote is the check that the folder is a real, pushable PRD repository. A `products.json` that cannot be read gives no PRD folders, and everything is denied.
+A product is a PRD folder when it is listed in `products.json` (`agent-config products list --json`), has a `prd_path`, and that folder is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). The checkout's own `origin` remote is the check that the folder is a real PRD repository; whether it may be pushed to is decided by the product's `prd_remote` (see the push rule below). A `products.json` that cannot be read gives no PRD folders, and everything is denied.
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) strictly inside such a folder. The folder itself is never a write target, and neither is anything under a `.git` folder (any letter case): hooks and config there would run code or move git elsewhere.
 - Shell writes (redirects and known writing commands) strictly inside such a folder.
-- `git add`, `git commit` and `git push` run in such a checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path).
+- `git add` and `git commit` run in such a checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path); `git push` too, under the push rule below.
 - `git push` only to `origin`: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; `origin` must be written as the first operand (a bare `git push` or `git push -u` is denied); refspecs may not start with `+` (force) or contain `:` (delete or rename).
 - Read-only `agent-config` (or `agi`) forms: `products list --json` and `prd id`, `prd find`, `prd check` and `prd scan`, plus `--help` and `-h`.
 - Read forms of git: `status`, `diff`, `log`, `show`, `rev-parse`, `ls-files`, `ls-tree`, `cat-file`, `blame`, `describe`, `shortlog`, `grep`, `rev-list`, `show-ref`, `check-ignore`, `help`, `version`, `var`, and the `branch`, `tag`, `stash` and `worktree` forms the planning checks allow. `git config` passes only with read options (`--get`, `--get-all`, `--get-regexp`, `--list`, `-l`, plus `--show-origin`, `--name-only`, `-z`, `--null`, `--local`); `git remote` only bare, with `-v`, `get-url <name>` or `show [name]`.
 - Every tool the planning guard does not guard.
+
+### Push rule
+
+`git push` (always `git push origin ...` without force or delete, as above) is allowed only when:
+
+- the product that owns the checkout has `prd_remote` set in `products.json`. The owner is the product whose `prd_path` is the deepest folder holding the repository root; when several products share that folder, every one of them must pass;
+- every push URL of `origin`, as `git remote get-url --push --all origin` reports it (`pushurl` and `insteadOf` rewrites applied), equals `prd_remote` by the comparison rules of [Remote URL comparison](products.md#remote-url-comparison): `https://gitlab.com/gueyp/yoomi/prds` equals `git@gitlab.com:gueyp/yoomi/prds.git`.
+
+An unset `prd_remote` denies the push and says how to set it:
+
+```
+git push needs the prd_remote of product <id> in products.json, and it is not set: the user sets it with agent-config products set <id> --prd-remote <url> (see docs/products.md).
+```
+
+A push URL that does not equal `prd_remote` denies it:
+
+```
+git push goes only to the prd_remote of product <id> (<prd_remote>), and origin pushes to <origin host/path or "an unsupported URL">: the user fixes the origin remote or prd_remote (see docs/products.md).
+```
+
+`origin` is shown as `host/path` (its key), never as the raw URL, so credentials never reach the transcript. It is `an unsupported URL` when the URL has no such form, or when `git remote get-url --push --all origin` fails or prints nothing. File writes, `git add` and `git commit` are unchanged: they still need only an `origin` remote.
 
 ### Bash allow-list
 

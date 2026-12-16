@@ -34,6 +34,7 @@ func buildGlobalOptions() []globalOption {
 		{name: "url", str: true},
 		{name: "name", str: true},
 		{name: "prd-path", str: true},
+		{name: "prd-remote", str: true},
 		{name: "url-template", str: true},
 		{name: "saas-default", str: true},
 		{name: "path", str: true},
