@@ -324,7 +324,7 @@ func TestQueryExplainWrite(t *testing.T) {
 func TestQueryPlans(t *testing.T) {
 	ctx := context.Background()
 	repo := newRepo(t)
-	put(t, repo, "12-2026/json-plan", "plan.json", "{}")
+	put(t, repo, "12-2026/json-plan", "plan.json", `{"kind":"feat","request":"r","title":"P"}`)
 	put(t, repo, "12-2026/db-plan", "plan.sqlite", "")
 
 	t.Run("text plan", func(t *testing.T) {
@@ -332,10 +332,15 @@ func TestQueryPlans(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = Query(ctx, p, "SELECT 1", Options{})
-		var j *JSONPlanError
-		if !errors.As(err, &j) || !strings.Contains(err.Error(), "JSON") {
-			t.Fatalf("err = %v, want *JSONPlanError", err)
+		res, err := Query(ctx, p, "SELECT count(*) FROM plan", Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Rows) != 1 || res.Rows[0][0] != int64(1) {
+			t.Fatalf("rows = %#v, want one row holding 1", res.Rows)
+		}
+		if ok, err := IsCache(p.DB); err != nil || !ok {
+			t.Errorf("IsCache(%s) = %v, %v, want true", p.DB, ok, err)
 		}
 	})
 	t.Run("missing store", func(t *testing.T) {

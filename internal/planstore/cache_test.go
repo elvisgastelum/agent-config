@@ -2,6 +2,7 @@ package planstore
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 )
@@ -228,5 +230,248 @@ func TestResolveCacheFromWorktree(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "run agi from "+ce.RunFrom) {
 		t.Fatalf("message %q", err)
+	}
+}
+
+func TestOpenCacheBeginsImmediate(t *testing.T) {
+	cases := []struct {
+		name string
+		open func(string) (*sql.DB, error)
+		busy bool
+	}{
+		{"cache", OpenCache, true},
+		{"plain", Open, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			path := filepath.Join(t.TempDir(), "plan.sqlite")
+			first, err := c.open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer first.Close()
+			if err := Apply(ctx, first); err != nil {
+				t.Fatal(err)
+			}
+			tx, err := first.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+
+			second, err := Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer second.Close()
+			conn, err := second.Conn(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout = 50"); err != nil {
+				t.Fatal(err)
+			}
+			_, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE")
+			if c.busy {
+				if err == nil || !strings.Contains(err.Error(), "database is locked") {
+					t.Fatalf("got %v, want database is locked", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("a deferred transaction holds no lock: %v", err)
+			}
+			_, _ = conn.ExecContext(ctx, "ROLLBACK")
+		})
+	}
+	if _, err := OpenCache("a?b"); err == nil {
+		t.Error("OpenCache accepted a path with a ?")
+	}
+}
+
+func TestHashFiles(t *testing.T) {
+	base := map[string][]byte{"plan.json": []byte("{}"), "tickets/T1.json": []byte("a")}
+	same := map[string][]byte{"tickets/T1.json": []byte("a"), "plan.json": []byte("{}")}
+	if hashFiles(base) != hashFiles(same) {
+		t.Error("hash depends on map order")
+	}
+	cases := []struct {
+		name  string
+		files map[string][]byte
+	}{
+		{"other name", map[string][]byte{"plan.json": []byte("{}"), "tickets/T2.json": []byte("a")}},
+		{"other byte", map[string][]byte{"plan.json": []byte("{}"), "tickets/T1.json": []byte("b")}},
+		{"extra file", map[string][]byte{"plan.json": []byte("{}"), "tickets/T1.json": []byte("a"), "x.json": nil}},
+		{"moved byte", map[string][]byte{"plan.json": []byte("{}a"), "tickets/T1.json": nil}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if hashFiles(c.files) == hashFiles(base) {
+				t.Error("hash did not change")
+			}
+		})
+	}
+}
+
+func TestImportAndExportJSONPlan(t *testing.T) {
+	ctx := context.Background()
+	tmp := t.TempDir()
+
+	src := applied(t)
+	seedPlan(t, src)
+	dir := filepath.Join(tmp, "plan")
+	if _, err := Export(ctx, src, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(tmp, "cache", "plan.sqlite")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ImportJSONPlan(ctx, path, dir); err != nil {
+		t.Fatal(err)
+	}
+	db, err := OpenCache(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if !isCache(t, path) {
+		t.Error("store lost the cache mark")
+	}
+
+	files, err := recordFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rendered, _, err := renderRecords(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := readCacheHashes(ctx, db)
+	if err != nil || !ok {
+		t.Fatalf("readCacheHashes = (%+v, %v, %v)", got, ok, err)
+	}
+	want := cacheHashes{Records: hashFiles(files), Knowledge: hashFiles(rendered)}
+	if got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if got.Records != got.Knowledge {
+		t.Error("an exported store should render to the same bytes as its files")
+	}
+
+	// agi_cache holds rows now, and export still works.
+	if n := count(t, db, "SELECT count(*) FROM agi_cache"); n != 2 {
+		t.Fatalf("agi_cache holds %d rows, want 2", n)
+	}
+	if _, err := Export(ctx, db, filepath.Join(tmp, "again")); err != nil {
+		t.Fatalf("export with agi_cache rows: %v", err)
+	}
+
+	// Exporting the cache again stores the hashes of the files as written.
+	again := filepath.Join(tmp, "again")
+	if _, err := ExportJSONPlan(ctx, path, again); err != nil {
+		t.Fatal(err)
+	}
+	againFiles, err := recordFiles(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok, err := readCacheHashes(ctx, db); err != nil || !ok || got.Records != hashFiles(againFiles) {
+		t.Errorf("hashes after export = (%+v, %v, %v), want records %s", got, ok, err, hashFiles(againFiles))
+	}
+
+	// Hashes are absent on a store that never had them.
+	if _, ok, err := readCacheHashes(ctx, src); err != nil || ok {
+		t.Errorf("plain store: ok=%v err=%v, want false, nil", ok, err)
+	}
+	mustExec(t, db, "DELETE FROM agi_cache WHERE key = 'knowledge'")
+	if _, ok, err := readCacheHashes(ctx, db); err != nil || ok {
+		t.Errorf("one row missing: ok=%v err=%v, want false, nil", ok, err)
+	}
+}
+
+func TestJSONPlanImportExportHoldTheLock(t *testing.T) {
+	ctx := context.Background()
+	tmp := t.TempDir()
+	src := applied(t)
+	seedPlan(t, src)
+	dir := filepath.Join(tmp, "plan")
+	if _, err := Export(ctx, src, dir); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(tmp, "plan.sqlite")
+	if _, err := ImportJSONPlan(ctx, path, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		run  func() error
+	}{
+		{"import", func() error { _, err := ImportJSONPlan(ctx, path, dir); return err }},
+		{"export", func() error { _, err := ExportJSONPlan(ctx, path, dir); return err }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			holder, err := OpenCache(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer holder.Close()
+			tx, err := holder.BeginTx(ctx, nil) // BEGIN IMMEDIATE: holds the write lock
+			if err != nil {
+				t.Fatal(err)
+			}
+			start := time.Now()
+			done := make(chan error, 1)
+			go func() { done <- c.run() }()
+			time.Sleep(200 * time.Millisecond)
+			select {
+			case err := <-done:
+				t.Fatalf("%s did not wait for the lock: %v", c.name, err)
+			default:
+			}
+			if err := tx.Rollback(); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-done; err != nil {
+				t.Fatalf("%s failed after the lock was released: %v", c.name, err)
+			}
+			if time.Since(start) < 200*time.Millisecond {
+				t.Errorf("%s finished before the lock was released", c.name)
+			}
+		})
+	}
+}
+
+func TestRecordFiles(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := recordFiles(dir); err == nil {
+		t.Fatal("a missing plan.json should be an error")
+	}
+	write("plan.json", "{}")
+	write("tickets/T1.json", "t1")
+	write("tickets/notes.txt", "ignored")
+	write("tickets/sub.json/inner.json", "ignored")
+	write("other/x.json", "ignored")
+	write("readme.json", "ignored")
+	got, err := recordFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]byte{"plan.json": []byte("{}"), "tickets/T1.json": []byte("t1")}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }

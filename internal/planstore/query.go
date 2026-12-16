@@ -36,25 +36,19 @@ type RefusedError struct{ Reason string }
 
 func (e *RefusedError) Error() string { return e.Reason }
 
-// JSONPlanError means the plan is stored as JSON records, which agi query does not read yet.
-type JSONPlanError struct{ ID string }
-
-func (e *JSONPlanError) Error() string {
-	return fmt.Sprintf("plan %s is stored as JSON records (%s); agi query reads only sqlite plans until the JSON backend ships (RIG-131)", e.ID, PlanJSON)
-}
-
 // Query runs one SQL statement on the plan p. Reads return their rows; INSERT, UPDATE, DELETE
 // and REPLACE run in one transaction with foreign keys and CHECK constraints on, an empty
 // PRAGMA foreign_key_check before the commit, and a rollback on any error. Statements that
 // would reach outside the plan (ATTACH, VACUUM INTO, load_extension, PRAGMA writes) or change
-// its schema are refused with a *RefusedError. Each plan format has its own backend; a JSON
-// plan is refused with a *JSONPlanError until its backend ships.
+// its schema are refused with a *RefusedError. Each plan format has its own backend: a sqlite
+// plan runs on its plan.sqlite, a JSON plan on its cache, which a write then writes back to
+// the plan's JSON records.
 func Query(ctx context.Context, p Plan, sqlText string, _ Options) (Result, error) {
 	switch p.Format {
 	case FormatSQLite:
 		return querySQLite(ctx, p, sqlText)
 	case FormatText:
-		return Result{}, &JSONPlanError{ID: p.ID}
+		return queryText(ctx, p, sqlText)
 	}
 	return Result{}, fmt.Errorf("planstore: plan %s has an unknown format %q", p.ID, p.Format)
 }
@@ -80,7 +74,7 @@ func querySQLite(ctx context.Context, p Plan, sqlText string) (Result, error) {
 		return Result{}, err
 	}
 	defer func() { _ = db.Close() }()
-	return runStatement(ctx, db, st)
+	return runStatement(ctx, db, st, nil)
 }
 
 // queryDB parses and runs one statement on an open store; tests call it directly.
@@ -89,13 +83,24 @@ func queryDB(ctx context.Context, db *sql.DB, sqlText string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return runStatement(ctx, db, st)
+	return runStatement(ctx, db, st, nil)
+}
+
+// txHooks are a backend's steps inside the statement's transaction.
+type txHooks interface {
+	// prepare runs after BEGIN, before the statement, with the authorizer inactive. dirty means
+	// it changed the store, so the transaction commits even when the statement only reads.
+	prepare(ctx context.Context, tx *sql.Tx) (dirty bool, err error)
+	// finish runs after a write passed the foreign key check, instead of the plain commit; it
+	// must call commit exactly once as its last store step, and on any error leave the files
+	// as they were (the caller rolls back when commit was not called or failed).
+	finish(ctx context.Context, tx *sql.Tx, commit func() error) error
 }
 
 // runStatement upgrades an older store (its own transaction; the upgrade only adds columns and
 // tables, so it stays even when the statement then fails), then runs st on one connection
 // under the authorizer.
-func runStatement(ctx context.Context, db *sql.DB, st statement) (res Result, err error) {
+func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) (res Result, err error) {
 	if err := upgrade(ctx, db); err != nil {
 		return Result{}, err
 	}
@@ -133,6 +138,21 @@ func runStatement(ctx context.Context, db *sql.DB, st statement) (res Result, er
 		}
 	}()
 
+	dirty := false
+	if hooks != nil {
+		if dirty, err = hooks.prepare(ctx, tx); err != nil {
+			return Result{}, err
+		}
+	}
+	commit := func() error {
+		cerr := tx.Commit()
+		committed = true // a failed commit ends the transaction too
+		if cerr != nil {
+			return fmt.Errorf("planstore: commit: %w", cerr)
+		}
+		return nil
+	}
+
 	g.active.Store(true)
 	res, err = collect(ctx, tx, st.text)
 	g.active.Store(false)
@@ -147,8 +167,14 @@ func runStatement(ctx context.Context, db *sql.DB, st statement) (res Result, er
 		}
 		return Result{}, err
 	}
-	// EXPLAIN compiles a write without running it; reads change nothing. Both roll back.
+	// EXPLAIN compiles a write without running it; reads change nothing. Both roll back, unless
+	// the backend's prepare changed the store.
 	if !g.wrote.Load() || st.explain {
+		if dirty {
+			if err := commit(); err != nil {
+				return Result{}, err
+			}
+		}
 		return res, nil
 	}
 	if err := tx.QueryRowContext(ctx, "SELECT changes()").Scan(&res.Changes); err != nil {
@@ -157,10 +183,13 @@ func runStatement(ctx context.Context, db *sql.DB, st statement) (res Result, er
 	if err := foreignKeyCheck(ctx, tx); err != nil {
 		return Result{}, err
 	}
-	if err := tx.Commit(); err != nil {
-		return Result{}, fmt.Errorf("planstore: commit: %w", err)
+	if hooks != nil {
+		if err := hooks.finish(ctx, tx, commit); err != nil {
+			return Result{}, err
+		}
+	} else if err := commit(); err != nil {
+		return Result{}, err
 	}
-	committed = true
 	res.Write = true
 	return res, nil
 }
@@ -332,6 +361,10 @@ func (g *guard) authorize(action sqlite.AuthorizerActionCode, arg1, arg2, dbName
 		}
 		if strings.HasPrefix(strings.ToLower(arg1), "sqlite_") {
 			return g.deny("writing to " + arg1)
+		}
+		if strings.EqualFold(arg1, cacheMetaTable) {
+			g.denied.CompareAndSwap(nil, "writing to "+cacheMetaTable+" is refused: it holds the cache's record hashes")
+			return sqlite.AuthorizerDeny
 		}
 		g.wrote.Store(true)
 		return sqlite.AuthorizerOK

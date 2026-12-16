@@ -2,13 +2,19 @@ package planstore
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strconv"
+	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 )
 
 // CacheApplicationID is the PRAGMA application_id that marks a plan.sqlite as a JSON plan's
@@ -24,17 +30,215 @@ const (
 	applicationIDSize = 4
 )
 
+// cacheMetaTable is created only in a JSON plan's cache. It is never part of Schema(), holds the
+// record hashes (see ImportJSONPlan), and agi query refuses writes to it.
+const cacheMetaTable = "agi_cache"
+
+// OpenCache opens a JSON plan's cache like Open, and starts every transaction with BEGIN
+// IMMEDIATE (_txlock=immediate), so only one writer at a time works on the cache across checkouts.
+func OpenCache(path string) (*sql.DB, error) {
+	if strings.ContainsRune(path, '?') {
+		return nil, fmt.Errorf("planstore: open %s: the path holds a ?, which the driver reads as the start of its options", path)
+	}
+	dsn := path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("planstore: open %s: %w", path, err)
+	}
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("planstore: open %s: %w", path, err)
+	}
+	return db, nil
+}
+
 // MarkCache marks db as a JSON plan's cache.
 func MarkCache(ctx context.Context, db *sql.DB) error {
-	// application_id is a signed 32-bit int; 0x41474943 fits as a positive value.
-	if _, err := db.ExecContext(ctx, "PRAGMA application_id = "+strconv.FormatInt(int64(int32(CacheApplicationID)), 10)); err != nil {
-		return fmt.Errorf("planstore: mark cache: %w", err)
+	if err := markCache(ctx, db); err != nil {
+		return err
 	}
 	// Harmless in rollback mode; makes the header current on disk if a WAL is ever used.
 	if _, err := db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
 		return fmt.Errorf("planstore: mark cache: %w", err)
 	}
 	return nil
+}
+
+// markCache sets the application_id; it can run inside a transaction.
+func markCache(ctx context.Context, ex interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}) error {
+	// application_id is a signed 32-bit int; 0x41474943 fits as a positive value.
+	if _, err := ex.ExecContext(ctx, "PRAGMA application_id = "+strconv.FormatInt(int64(int32(CacheApplicationID)), 10)); err != nil {
+		return fmt.Errorf("planstore: mark cache: %w", err)
+	}
+	return nil
+}
+
+// cacheHashes are the two hashes a cache keeps in cacheMetaTable: Records of the plan's JSON
+// files, Knowledge of what the cache's rows render to.
+type cacheHashes struct{ Records, Knowledge string }
+
+// readCacheHashes reads the hashes; false means the table or either row is missing.
+func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) {
+	var h cacheHashes
+	cols, err := tableColumns(ctx, q, cacheMetaTable)
+	if err != nil {
+		return h, false, fmt.Errorf("planstore: read cache hashes: %w", err)
+	}
+	if len(cols) == 0 {
+		return h, false, nil
+	}
+	rows, err := q.QueryContext(ctx, "SELECT key, value FROM "+cacheMetaTable+" WHERE key IN ('records', 'knowledge')")
+	if err != nil {
+		return h, false, fmt.Errorf("planstore: read cache hashes: %w", err)
+	}
+	defer rows.Close()
+	var hasRecords, hasKnowledge bool
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return h, false, fmt.Errorf("planstore: read cache hashes: %w", err)
+		}
+		switch k {
+		case "records":
+			h.Records, hasRecords = v, true
+		case "knowledge":
+			h.Knowledge, hasKnowledge = v, true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return h, false, fmt.Errorf("planstore: read cache hashes: %w", err)
+	}
+	return h, hasRecords && hasKnowledge, nil
+}
+
+// writeCacheHashes creates cacheMetaTable when missing and stores both hashes.
+func writeCacheHashes(ctx context.Context, q querier, h cacheHashes) error {
+	if _, err := q.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cacheMetaTable+" (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); err != nil {
+		return fmt.Errorf("planstore: write cache hashes: %w", err)
+	}
+	for _, kv := range [][2]string{{"records", h.Records}, {"knowledge", h.Knowledge}} {
+		if _, err := q.ExecContext(ctx, "INSERT OR REPLACE INTO "+cacheMetaTable+" (key, value) VALUES (?, ?)", kv[0], kv[1]); err != nil {
+			return fmt.Errorf("planstore: write cache hashes: %w", err)
+		}
+	}
+	return nil
+}
+
+// hashFiles is the sha256 hex of the files: the names sorted bytewise, each written as name, 0x00,
+// the decimal length of the content, 0x00, then the content.
+func hashFiles(files map[string][]byte) string {
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	h := sha256.New()
+	for _, name := range names {
+		h.Write([]byte(name))
+		h.Write([]byte{0})
+		h.Write([]byte(strconv.Itoa(len(files[name]))))
+		h.Write([]byte{0})
+		h.Write(files[name])
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// ImportJSONPlan rebuilds a JSON plan's cache at dbPath from the records in dir, under the cache's
+// write lock and in one transaction, so a concurrent agi query cannot interleave. It marks the
+// cache and stores the record hashes, so a later run can tell whether the cache still matches the
+// files. A failure rolls the cache back.
+func ImportJSONPlan(ctx context.Context, dbPath, dir string) (ImportResult, error) {
+	var res ImportResult
+	db, err := OpenCache(dbPath)
+	if err != nil {
+		return res, err
+	}
+	defer func() { _ = db.Close() }()
+	if err := Apply(ctx, db); err != nil {
+		return res, err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return res, fmt.Errorf("planstore: import: begin: %w", err)
+	}
+	defer tx.Rollback()
+	recs, err := readRecords(dir)
+	if err != nil {
+		return res, err
+	}
+	files, err := recordFiles(dir)
+	if err != nil {
+		return res, err
+	}
+	if res, err = importRecords(ctx, tx, recs); err != nil {
+		return res, err
+	}
+	if _, err := ensureFigma(ctx, tx); err != nil {
+		return res, err
+	}
+	if err := markCache(ctx, tx); err != nil {
+		return res, err
+	}
+	rendered, _, err := renderRecords(ctx, tx)
+	if err != nil {
+		return res, err
+	}
+	if err := writeCacheHashes(ctx, tx, cacheHashes{Records: hashFiles(files), Knowledge: hashFiles(rendered)}); err != nil {
+		return res, err
+	}
+	if err := tx.Commit(); err != nil {
+		return res, fmt.Errorf("planstore: import: commit: %w", err)
+	}
+	return res, nil
+}
+
+// ExportJSONPlan writes the rows of a JSON plan's cache at dbPath to the records in dir, under the
+// cache's write lock and in one transaction, so a concurrent agi query cannot interleave. It marks
+// the cache and stores the hashes of the files as written and of the rows. If the commit fails
+// after the files were written, the next query sees changed records on a cache that did not
+// diverge and rebuilds it to the same rows.
+func ExportJSONPlan(ctx context.Context, dbPath, dir string) (ExportResult, error) {
+	var res ExportResult
+	db, err := OpenCache(dbPath)
+	if err != nil {
+		return res, err
+	}
+	defer func() { _ = db.Close() }()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return res, fmt.Errorf("planstore: export: begin: %w", err)
+	}
+	defer tx.Rollback()
+	rendered, n, err := renderRecords(ctx, tx)
+	if err != nil {
+		return res, err
+	}
+	res.Records = n
+	if res.Written, res.Removed, err = writeRecordFiles(dir, rendered); err != nil {
+		return res, err
+	}
+	files, err := recordFiles(dir)
+	if err != nil {
+		return res, err
+	}
+	if err := markCache(ctx, tx); err != nil {
+		return res, err
+	}
+	if err := writeCacheHashes(ctx, tx, cacheHashes{Records: hashFiles(files), Knowledge: hashFiles(rendered)}); err != nil {
+		return res, err
+	}
+	if err := tx.Commit(); err != nil {
+		return res, fmt.Errorf("planstore: export: commit: %w", err)
+	}
+	return res, nil
+}
+
+// OrphanCaches lists the caches of JSON plans whose plan.json this checkout does not have.
+func OrphanCaches(info gitroot.Info) ([]Plan, error) {
+	_, orphans, err := listPlans(info)
+	return orphans, err
 }
 
 // IsCache reports whether the sqlite file at path carries the cache mark. It reads only the

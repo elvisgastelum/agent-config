@@ -38,8 +38,7 @@ func newQueryCommand() *cobra.Command {
 			res, err := planstore.Query(cmd.Context(), p, args[0], planstore.Options{})
 			if err != nil {
 				var refused *planstore.RefusedError
-				var jsonPlan *planstore.JSONPlanError
-				if errors.As(err, &refused) || errors.As(err, &jsonPlan) {
+				if errors.As(err, &refused) {
 					return &ExitError{Code: ExitUsage, Err: err}
 				}
 				return err
