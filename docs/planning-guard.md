@@ -31,10 +31,11 @@ Limits of the listed commands:
 | Command | Limit |
 | --- | --- |
 | `cp`, `mv` | no `-t` or `--target-directory`, in any abbreviation or glued form (`-t/tmp`, `-t$OUT`, `--target-directory=dir`): name the destination as the last operand. |
+| `cp` | no `-s`, `-l`, `--symbolic-link` or `--link`, in a short-option cluster (`-Rs`) or any abbreviation (`--sy`, `--l`): a link could send a later write outside `.plans/`. |
 | `cp`, `mv`, `rm`, `touch`, `tee`, `mkdir`, `find` | no unquoted `*`, `?` or `[` among the arguments before a `--`: a file name the glob expands into could be an option such as `--target-directory`. Quote the pattern (`find . -name '*.go'`). |
 | `find` | no `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`. |
-| `printf` | no `-v` (it sets a variable). |
-| `test`, `[` | no `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge` or `-v`: the shell evaluates their operands as arithmetic, so `[ 1 -eq 'x[$(touch F)]' ]` runs code. `[[` is not on the list for the same reason. |
+| `printf` | no `-v` (it sets a variable), and no `$(`, backquote or `[` in any argument: zsh evaluates the arguments of `%d` and similar conversions as arithmetic, so `printf '%d' 'HOME[$(touch F)]'` runs code. |
+| `test`, `[` | no `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge`, `-t` or `-v`, and no `$(`, backquote or `[` in any argument: the shell evaluates their operands as arithmetic, so `[ 1 -eq 'x[$(touch F)]' ]` runs code. `[[` is not on the list for the same reason. |
 | `git` | read forms only, see below. |
 | `agent-config`, `agi` | `catalog ...`, `products list [--json]`, `prd id`, `prd find`, `prd check`, `prd scan`, `--version`, `version`, `help`, and any form with `--help` or `-h` before a `--` (never after `delegate`); a variable or substitution among the arguments is denied, and so is any argument starting with `-` other than `--json`, `--help` and `-h` (and a leading `--version`) before a `--` (`agi catalog --json --yes`, `agi prd scan --dry-run` and `agi catalog --project /tmp` are denied). `delegate` is denied: it starts a headless agent this guard does not see. Anything else gets `agent-config runs only its read-only forms while planning`. |
 | `cd` | one operand: `cd OLD NEW` is denied, because zsh rewrites the current path with it. |

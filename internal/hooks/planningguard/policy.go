@@ -33,6 +33,11 @@ const (
 	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
 	// TargetDirDetail is the detail a cp or mv with a target-directory option is denied with.
 	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
+	CpLinkDetail = "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+	// ArithSubscriptDetail is the detail a printf, test or [ argument holding a command
+	// substitution or a subscript is denied with.
+	ArithSubscriptDetail = "printf, test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric arguments as arithmetic, which can run commands."
 	// CaseDetail is the detail a case statement is denied with.
 	CaseDetail = "case statements cannot be checked: run each command on its own."
 	// LoopVarDetail is the detail a for or select loop with a variable that could change which
@@ -61,7 +66,7 @@ const (
 	// is denied with.
 	ShortFormDetail = "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
 	// TestArithDetail is the detail a test or [ call with an arithmetic operator is denied with.
-	TestArithDetail = "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+	TestArithDetail = "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
 	// ExpansionDetail is the detail a parameter expansion other than ${NAME} is denied with.
 	ExpansionDetail = "parameter expansions other than ${NAME} (${x:=y}, ${(e)x}, ...) cannot be checked: they assign variables or run code."
 	// ArithDetail is the detail a $[...] or $((...)) arithmetic expansion is denied with.
@@ -297,6 +302,9 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 		if hasTargetDir(args) {
 			return TargetDirDetail, true
 		}
+		if name == "cp" && hasLinkFlag(args) {
+			return CpLinkDetail, true
+		}
 	case name == "find":
 		for _, a := range args {
 			if findDenied[a] {
@@ -309,7 +317,13 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 				return TestArithDetail, true
 			}
 		}
+		if hasArithSink(args) {
+			return ArithSubscriptDetail, true
+		}
 	case name == "printf":
+		if hasArithSink(args) {
+			return ArithSubscriptDetail, true
+		}
 		for _, a := range args {
 			if strings.HasPrefix(a, "-v") {
 				return EnvAssignDetail, true
@@ -331,7 +345,40 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 }
 
 // arithTest are the test and [ operators whose operands the shell evaluates as arithmetic.
-var arithTest = set("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v")
+var arithTest = set("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-t", "-v")
+
+// hasArithSink reports whether an argument holds a command substitution ($( or a backquote) or
+// a [ subscript. zsh evaluates the numeric arguments of printf (%d and the like) and of test
+// operators as arithmetic, where NAME[$(cmd)] runs cmd even inside single quotes.
+func hasArithSink(args []string) bool {
+	for _, a := range args {
+		if strings.Contains(a, "$(") || strings.ContainsAny(a, "`[") {
+			return true
+		}
+	}
+	return false
+}
+
+// hasLinkFlag reports whether cp args ask for links instead of copies: a short-option cluster
+// containing s or l, or a long option that is a prefix of --symbolic-link (--sy and longer) or
+// of --link (--l and longer). Words after a -- end-of-options marker are operands.
+func hasLinkFlag(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if strings.HasPrefix(a, "--") {
+			if len(a) > 3 && strings.HasPrefix("--symbolic-link", a) || len(a) > 2 && strings.HasPrefix("--link", a) {
+				return true
+			}
+			continue
+		}
+		if strings.HasPrefix(a, "-") && strings.ContainsAny(a[1:], "sl") {
+			return true
+		}
+	}
+	return false
+}
 
 // hasTargetDir reports whether args carry a target-directory option: a word starting with --t
 // (any prefix of --target-directory) or a short-option cluster containing t. Words after a --

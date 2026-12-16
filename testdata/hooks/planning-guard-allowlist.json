@@ -1273,49 +1273,49 @@
    "name": "test -eq",
    "command": "test 1 -eq 1",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "[ -eq",
    "command": "[ 1 -eq 1 ]",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "[ -ne",
    "command": "[ 1 -ne 1 ]",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "[ -lt",
    "command": "[ 1 -lt 1 ]",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "[ -le",
    "command": "[ 1 -le 1 ]",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "[ -gt",
    "command": "[ 1 -gt 1 ]",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "[ -ge",
    "command": "[ 1 -ge 1 ]",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "test -v",
    "command": "test -v 'x[$(touch F)]'",
    "decision": "deny",
-   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge or -v: the shell evaluates their operands as arithmetic, which can run commands."
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   },
   {
    "name": "test -e passes",
@@ -1920,6 +1920,93 @@
    "command": "sqlite3 .plans/x/plan.sqlite '.check a' 'SELECT 1;'",
    "decision": "deny",
    "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "printf arithmetic subscript",
+   "command": "printf '%d\\n' 'HOME[$(touch {outside}/x)]'",
+   "decision": "deny",
+   "detail": "printf, test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric arguments as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf backquote subscript",
+   "command": "printf '%d' 'HOME[`touch {outside}/x`]'",
+   "decision": "deny",
+   "detail": "printf, test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric arguments as arithmetic, which can run commands."
+  },
+  {
+   "name": "test -n arithmetic subscript",
+   "command": "[ -n 'HOME[$(touch {outside}/x)]' ]",
+   "decision": "deny",
+   "detail": "printf, test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric arguments as arithmetic, which can run commands."
+  },
+  {
+   "name": "test -t",
+   "command": "test -t 1",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf plain",
+   "command": "printf '%s\\n' done",
+   "decision": "allow"
+  },
+  {
+   "name": "test -f plain",
+   "command": "test -f .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "cp -s",
+   "command": "cp -s {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp -l",
+   "command": "cp -l {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp cluster -Rs",
+   "command": "cp -Rs {outside} .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp --symbolic-link",
+   "command": "cp --symbolic-link {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp --sym prefix",
+   "command": "cp --sym {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp --link",
+   "command": "cp --link {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp -R plain",
+   "command": "cp -R .plans/x .plans/y",
+   "decision": "allow"
+  },
+  {
+   "name": "cp --l prefix",
+   "command": "cp --l {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "test -t arithmetic subscript",
+   "command": "[ -t 'HOME[$(touch {outside}/x)]' ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
   }
  ]
 }
