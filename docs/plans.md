@@ -4,6 +4,9 @@ A plan lives in the main checkout's `plan.sqlite`, which is gitignored. `agi pla
 its records as JSON files into the plan directory of the current checkout so they can be
 committed, and `agi plan import` rebuilds `plan.sqlite` from those files.
 
+`agi query` also runs on a plan stored as JSON records; its `plan.sqlite` is then a marked cache
+built from the records. See [Querying a plan](plan-query.md#json-plans).
+
 ## Layout
 
 ```
@@ -54,11 +57,13 @@ Reads `plan.json` and the record files of the current checkout and rebuilds the 
 `plan.sqlite` in one transaction. It refuses a repeated id, naming both files (decision 59), unknown
 keys, and records that reference missing rows.
 
-## Until `agi query` ships
+## Writes and `agi query`
 
-Agents and the `/planning`, `/brief` and `/continue` actions still write `plan.sqlite`. Run
-`agi plan export` again after each change to keep the committed JSON current, and run
-`agi plan import` after pulling someone else's records.
+`agi query` on a JSON plan writes the record files itself. The `/planning`, `/brief` and
+`/continue` actions and the agents may still write `plan.sqlite` directly. A write made straight to
+`plan.sqlite` stays out of the records until `agi plan export` runs, so run it after such a change
+to keep the committed JSON current. After pulling someone else's records, `agi query` rebuilds the
+cache by itself; `agi plan import` rebuilds it at once.
 
 ## Exit codes
 

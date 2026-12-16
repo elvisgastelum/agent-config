@@ -58,15 +58,26 @@ func newPlanExportCommand() *cobra.Command {
 			}
 			plansDir := filepath.Join(root, content.PlansDir)
 			dir := filepath.Join(plansDir, filepath.FromSlash(p.ID))
-			db, err := planstore.Open(p.DB)
-			if err != nil {
-				return err
-			}
-			defer func() { _ = db.Close() }()
-			// Export creates the directories it writes into; a refused export writes nothing.
-			res, err := planstore.Export(cmd.Context(), db, dir)
-			if err != nil {
-				return err
+			// On a JSON plan the store is its cache: writing the current checkout's records from it
+			// runs under the cache's write lock, marks it and stores the record hashes, so agi query
+			// uses it again. A sqlite plan's store stays a sqlite plan (other checkouts without
+			// plan.json still see it), and an export to another checkout leaves the hashes of this
+			// one alone.
+			var res planstore.ExportResult
+			if p.Format == planstore.FormatText && (out == "" || sameCheckout(root, info.Root)) {
+				if res, err = planstore.ExportJSONPlan(cmd.Context(), p.DB, dir); err != nil {
+					return err
+				}
+			} else {
+				db, err := planstore.Open(p.DB)
+				if err != nil {
+					return err
+				}
+				defer func() { _ = db.Close() }()
+				// Export creates the directories it writes into; a refused export writes nothing.
+				if res, err = planstore.Export(cmd.Context(), db, dir); err != nil {
+					return err
+				}
 			}
 			if _, err := planstore.EnsureGitignore(plansDir); err != nil {
 				return err
@@ -102,17 +113,23 @@ func newPlanImportCommand() *cobra.Command {
 			if err := os.MkdirAll(filepath.Dir(p.DB), 0o755); err != nil {
 				return err
 			}
-			db, err := planstore.Open(p.DB)
-			if err != nil {
-				return err
-			}
-			defer func() { _ = db.Close() }()
-			if err := planstore.Apply(cmd.Context(), db); err != nil {
-				return err
-			}
-			res, err := planstore.Import(cmd.Context(), dir, db)
-			if err != nil {
-				return err
+			var res planstore.ImportResult
+			if p.Format == planstore.FormatText {
+				if res, err = planstore.ImportJSONPlan(cmd.Context(), p.DB, dir); err != nil {
+					return err
+				}
+			} else {
+				db, err := planstore.Open(p.DB)
+				if err != nil {
+					return err
+				}
+				defer func() { _ = db.Close() }()
+				if err := planstore.Apply(cmd.Context(), db); err != nil {
+					return err
+				}
+				if res, err = planstore.Import(cmd.Context(), dir, db); err != nil {
+					return err
+				}
 			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "imported %s: %d records into %s\n", p.ID, res.Records, p.DB)
 			return nil
@@ -154,7 +171,7 @@ func resolvePlan(project, name string) (gitroot.Info, planstore.Plan, error) {
 	}
 	switch len(plans) {
 	case 0:
-		return info, planstore.Plan{}, usageErrorf("no plans under %s", content.PlansDir)
+		return info, planstore.Plan{}, orphanCacheError(info)
 	case 1:
 		return info, plans[0], nil
 	}
@@ -165,11 +182,50 @@ func resolvePlan(project, name string) (gitroot.Info, planstore.Plan, error) {
 	return info, planstore.Plan{}, usageErrorf("pass --plan <name>; plans: %s", strings.Join(ids, ", "))
 }
 
+// orphanCacheError explains that a checkout with no plans may hold the caches of JSON plans whose
+// plan.json it lacks. With no caches it is the plain no-plans error.
+func orphanCacheError(info gitroot.Info) error {
+	orphans, err := planstore.OrphanCaches(info)
+	if err != nil {
+		return err
+	}
+	switch len(orphans) {
+	case 0:
+		return usageErrorf("no plans under %s", content.PlansDir)
+	case 1:
+		p := orphans[0]
+		runFrom := ""
+		if info.MainCheckout != info.Root {
+			st, err := os.Lstat(filepath.Join(info.MainCheckout, content.PlansDir, filepath.FromSlash(p.ID), planstore.PlanJSON))
+			if err == nil && st.Mode().IsRegular() {
+				runFrom = info.MainCheckout
+			}
+		}
+		return planUsageError(&planstore.CacheWithoutPlanError{ID: p.ID, Cache: p.DB, Checkout: info.Root, RunFrom: runFrom})
+	}
+	ids := make([]string, 0, len(orphans))
+	for _, p := range orphans {
+		ids = append(ids, p.ID)
+	}
+	return usageErrorf("no plans in this checkout; %s are caches of JSON plans whose plan.json this checkout does not have; run agi from a checkout whose branch has them", strings.Join(ids, ", "))
+}
+
+// sameCheckout reports whether dir and root name the same directory, after resolving symlinks.
+func sameCheckout(dir, root string) bool {
+	a, errA := filepath.EvalSymlinks(dir)
+	b, errB := filepath.EvalSymlinks(root)
+	if errA != nil || errB != nil {
+		return filepath.Clean(dir) == filepath.Clean(root)
+	}
+	return a == b
+}
+
 // planUsageError turns a plan naming error into a usage error and passes others through.
 func planUsageError(err error) error {
 	var unknown *planstore.UnknownError
 	var ambiguous *planstore.AmbiguousError
-	if errors.Is(err, planstore.ErrInvalidName) || errors.As(err, &unknown) || errors.As(err, &ambiguous) {
+	var cacheOnly *planstore.CacheWithoutPlanError
+	if errors.Is(err, planstore.ErrInvalidName) || errors.As(err, &unknown) || errors.As(err, &ambiguous) || errors.As(err, &cacheOnly) {
 		return &ExitError{Code: ExitUsage, Err: err}
 	}
 	return err

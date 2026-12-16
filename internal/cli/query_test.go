@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -133,7 +135,7 @@ func TestQueryFailures(t *testing.T) {
 		{"attach", []string{"--plan", "demo", "ATTACH DATABASE 'x.db' AS x"}, ExitUsage, ""},
 		{"two statements", []string{"--plan", "demo", "SELECT 1; SELECT 2"}, ExitUsage, ""},
 		{"foreign key", []string{"--plan", "demo", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T9', 'nope', 't', 'o', 'd', 'P2', 'x')"}, ExitFailure, ""},
-		{"json plan", []string{"--plan", "only-json", "SELECT 1"}, ExitUsage, "JSON"},
+		{"json plan with an invalid record", []string{"--plan", "only-json", "SELECT 1"}, ExitFailure, "plan.json"},
 		{"no args", nil, ExitUsage, ""},
 		{"two args", []string{"SELECT 1", "SELECT 2"}, ExitUsage, ""},
 		{"unknown flag", []string{"--nope", "SELECT 1"}, ExitUsage, ""},
@@ -149,5 +151,76 @@ func TestQueryFailures(t *testing.T) {
 	// the failed insert left nothing behind.
 	if code, out, _ := run("query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM tickets"); code != ExitOK || out != "n\n-\n2\n" {
 		t.Errorf("after failure: code=%d out=%q", code, out)
+	}
+}
+
+// hashTree maps every file under dir (except the cache) to the sha256 of its bytes.
+func hashTree(t *testing.T, dir string) map[string][32]byte {
+	t.Helper()
+	out := map[string][32]byte{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), "plan.sqlite") {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		out[filepath.ToSlash(rel)] = sha256.Sum256(b)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestQueryJSONPlan(t *testing.T) {
+	repo := queryRepo(t)
+	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
+	store := filepath.Join(planDir, "plan.sqlite")
+	db, err := planstore.Open(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := planstore.Export(context.Background(), db, planDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+		if err := os.Remove(store + suffix); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	before := hashTree(t, planDir)
+
+	code, out, errs := run("query", "--project", repo, "--plan", "demo", "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap','l','d','w')")
+	if code != ExitOK || out != "changed 1 row\n" || errs != "" {
+		t.Fatalf("insert: code=%d out=%q err=%q", code, out, errs)
+	}
+	after := hashTree(t, planDir)
+	var added []string
+	for name, sum := range after {
+		old, ok := before[name]
+		switch {
+		case !ok:
+			added = append(added, name)
+		case old != sum:
+			t.Errorf("%s changed", name)
+		}
+	}
+	for name := range before {
+		if _, ok := after[name]; !ok {
+			t.Errorf("%s was removed", name)
+		}
+	}
+	if len(added) != 1 || !strings.HasPrefix(added[0], "findings/") {
+		t.Errorf("new files = %v, want exactly one under findings/", added)
+	}
+	if code, out, _ = run("query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM findings"); code != ExitOK || out != "n\n-\n1\n" {
+		t.Errorf("count: code=%d out=%q", code, out)
 	}
 }

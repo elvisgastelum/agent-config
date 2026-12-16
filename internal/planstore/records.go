@@ -146,6 +146,8 @@ func quoteAll(ids []string) []string {
 
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
 // tableColumns returns the table's columns in order; none means the table does not exist.
@@ -182,34 +184,22 @@ func Export(ctx context.Context, db *sql.DB, dir string) (ExportResult, error) {
 	}
 	defer tx.Rollback()
 
-	if err := refuseUnknown(ctx, tx); err != nil {
+	files, n, err := renderRecords(ctx, tx)
+	if err != nil {
 		return res, err
 	}
-	files := map[string][]byte{} // relative path -> content
-	for _, k := range Kinds() {
-		cols, err := tableColumns(ctx, tx, k.Table)
-		if err != nil {
-			return res, fmt.Errorf("planstore: export %s: %w", k.Table, err)
-		}
-		if len(cols) == 0 {
-			if k.Optional {
-				continue
-			}
-			return res, fmt.Errorf("planstore: export: the store has no %s table", k.Table)
-		}
-		n, err := exportKind(ctx, tx, k, cols, files)
-		if err != nil {
-			return res, err
-		}
-		if k.File != "" && n == 0 {
-			return res, fmt.Errorf("planstore: export: the store has no plan row")
-		}
-		res.Records += n
-	}
+	res.Records = n
 	if err := tx.Commit(); err != nil {
 		return res, fmt.Errorf("planstore: export: commit: %w", err)
 	}
 
+	res.Written, res.Removed, err = writeRecordFiles(dir, files)
+	return res, err
+}
+
+// writeRecordFiles writes the files under dir (each only when its bytes changed) and prunes the
+// *.json files of the Kind directories that files no longer holds.
+func writeRecordFiles(dir string, files map[string][]byte) (written, removed int, err error) {
 	names := make([]string, 0, len(files))
 	for name := range files {
 		names = append(names, name)
@@ -218,10 +208,10 @@ func Export(ctx context.Context, db *sql.DB, dir string) (ExportResult, error) {
 	for _, name := range names {
 		wrote, err := writeIfChanged(filepath.Join(dir, filepath.FromSlash(name)), files[name])
 		if err != nil {
-			return res, err
+			return written, removed, err
 		}
 		if wrote {
-			res.Written++
+			written++
 		}
 	}
 	for _, k := range Kinds() {
@@ -230,14 +220,46 @@ func Export(ctx context.Context, db *sql.DB, dir string) (ExportResult, error) {
 		}
 		n, err := prune(dir, k.Table, files)
 		if err != nil {
-			return res, err
+			return written, removed, err
 		}
-		res.Removed += n
+		removed += n
 	}
-	return res, nil
+	return written, removed, nil
 }
 
-func refuseUnknown(ctx context.Context, tx *sql.Tx) error {
+// renderRecords is the in-memory part of Export: it refuses a store that holds rows in unknown
+// tables, then encodes every row of every Kind into files keyed by relative path (forward
+// slashes). It returns the files and the record count.
+func renderRecords(ctx context.Context, q querier) (map[string][]byte, int, error) {
+	if err := refuseUnknown(ctx, q); err != nil {
+		return nil, 0, err
+	}
+	files := map[string][]byte{}
+	total := 0
+	for _, k := range Kinds() {
+		cols, err := tableColumns(ctx, q, k.Table)
+		if err != nil {
+			return nil, 0, fmt.Errorf("planstore: export %s: %w", k.Table, err)
+		}
+		if len(cols) == 0 {
+			if k.Optional {
+				continue
+			}
+			return nil, 0, fmt.Errorf("planstore: export: the store has no %s table", k.Table)
+		}
+		n, err := exportKind(ctx, q, k, cols, files)
+		if err != nil {
+			return nil, 0, err
+		}
+		if k.File != "" && n == 0 {
+			return nil, 0, fmt.Errorf("planstore: export: the store has no plan row")
+		}
+		total += n
+	}
+	return files, total, nil
+}
+
+func refuseUnknown(ctx context.Context, tx querier) error {
 	rows, err := tx.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
 	if err != nil {
 		return fmt.Errorf("planstore: export: list tables: %w", err)
@@ -258,7 +280,7 @@ func refuseUnknown(ctx context.Context, tx *sql.Tx) error {
 	known := KnownTables()
 	var unknown []string
 	for _, name := range tables {
-		if _, found := slices.BinarySearch(known, name); found {
+		if _, found := slices.BinarySearch(known, name); found || name == cacheMetaTable {
 			continue
 		}
 		var has bool
@@ -277,7 +299,7 @@ func refuseUnknown(ctx context.Context, tx *sql.Tx) error {
 }
 
 // exportKind encodes every row of one table into files and returns the row count.
-func exportKind(ctx context.Context, tx *sql.Tx, k Kind, cols []string, files map[string][]byte) (int, error) {
+func exportKind(ctx context.Context, tx querier, k Kind, cols []string, files map[string][]byte) (int, error) {
 	for _, c := range k.Key {
 		if !slices.Contains(cols, c) {
 			return 0, fmt.Errorf("planstore: export: %s has no %s column", k.Table, c)
@@ -447,6 +469,27 @@ type record struct {
 // rolls the whole import back.
 func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 	var res ImportResult
+	recs, err := readRecords(dir)
+	if err != nil {
+		return res, err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return res, fmt.Errorf("planstore: import: begin: %w", err)
+	}
+	defer tx.Rollback()
+	res, err = importRecords(ctx, tx, recs)
+	if err != nil {
+		return res, err
+	}
+	if err := tx.Commit(); err != nil {
+		return res, fmt.Errorf("planstore: import: commit: %w", err)
+	}
+	return res, nil
+}
+
+// readRecords reads and checks every file Import reads, before any database work.
+func readRecords(dir string) ([]record, error) {
 	var recs []record
 	for _, k := range Kinds() {
 		var paths []string
@@ -455,7 +498,7 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 		} else {
 			entries, err := os.ReadDir(filepath.Join(dir, k.Table))
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return res, fmt.Errorf("planstore: import: read %s: %w", k.Table, err)
+				return nil, fmt.Errorf("planstore: import: read %s: %w", k.Table, err)
 			}
 			for _, e := range entries {
 				if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
@@ -468,7 +511,7 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 		for _, p := range paths {
 			vals, err := readRecord(filepath.Join(dir, filepath.FromSlash(p)), p)
 			if err != nil {
-				return res, err
+				return nil, err
 			}
 			var texts []string
 			for _, c := range k.Key {
@@ -477,11 +520,11 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 				}
 				v, ok := vals[c]
 				if !ok || v == nil {
-					return res, fmt.Errorf("planstore: import %s: the key column %s is missing or null", p, c)
+					return nil, fmt.Errorf("planstore: import %s: the key column %s is missing or null", p, c)
 				}
 				s, err := keyString(v)
 				if err != nil {
-					return res, fmt.Errorf("planstore: import %s: %s: %w", p, c, err)
+					return nil, fmt.Errorf("planstore: import %s: %s: %w", p, c, err)
 				}
 				texts = append(texts, s)
 			}
@@ -491,7 +534,7 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 			} else {
 				id := strings.Join(texts, "\x00")
 				if other, dup := seen[id]; dup {
-					return res, fmt.Errorf("planstore: import: %s and %s both hold %s %s %s", other, p, k.Table, strings.Join(k.Key, ", "), strings.Join(texts, ", "))
+					return nil, fmt.Errorf("planstore: import: %s and %s both hold %s %s %s", other, p, k.Table, strings.Join(k.Key, ", "), strings.Join(texts, ", "))
 				}
 				seen[id] = p
 			}
@@ -502,11 +545,13 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 		}
 	}
 
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return res, fmt.Errorf("planstore: import: begin: %w", err)
-	}
-	defer tx.Rollback()
+	return recs, nil
+}
+
+// importRecords replaces the store's rows with recs inside the caller's transaction, which it
+// neither begins nor commits, and leaves PRAGMA defer_foreign_keys off again.
+func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult, error) {
+	var res ImportResult
 	if _, err := tx.ExecContext(ctx, "PRAGMA defer_foreign_keys = ON"); err != nil {
 		return res, fmt.Errorf("planstore: import: %w", err)
 	}
@@ -587,10 +632,41 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 	if err := checkForeignKeys(ctx, tx); err != nil {
 		return res, err
 	}
-	if err := tx.Commit(); err != nil {
-		return res, fmt.Errorf("planstore: import: commit: %w", err)
+	if _, err := tx.ExecContext(ctx, "PRAGMA defer_foreign_keys = OFF"); err != nil {
+		return res, fmt.Errorf("planstore: import: %w", err)
 	}
 	return res, nil
+}
+
+// recordFiles returns the raw bytes of exactly the files Import reads: plan.json at the root (a
+// missing one is an error) and the *.json files of every other Kind's directory (a missing
+// directory holds none), keyed by relative path with forward slashes.
+func recordFiles(dir string) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	for _, k := range Kinds() {
+		var paths []string
+		if k.File != "" {
+			paths = []string{k.File}
+		} else {
+			entries, err := os.ReadDir(filepath.Join(dir, k.Table))
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return nil, fmt.Errorf("planstore: read %s: %w", k.Table, err)
+			}
+			for _, e := range entries {
+				if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+					paths = append(paths, k.Table+"/"+e.Name())
+				}
+			}
+		}
+		for _, p := range paths {
+			data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+			if err != nil {
+				return nil, fmt.Errorf("planstore: read %s: %w", p, err)
+			}
+			files[p] = data
+		}
+	}
+	return files, nil
 }
 
 func figmaHasFiles(recs []record, k Kind) bool {
@@ -655,7 +731,7 @@ type progressSnapshot struct {
 	tables map[string]progressTable
 }
 
-func readAll(ctx context.Context, tx *sql.Tx, table string, keyCols, cols []string) ([]progressRow, error) {
+func readAll(ctx context.Context, tx querier, table string, keyCols, cols []string) ([]progressRow, error) {
 	sel := append(slices.Clone(keyCols), cols...)
 	rows, err := tx.QueryContext(ctx, "SELECT "+strings.Join(quoteAll(sel), ", ")+" FROM "+quote(table))
 	if err != nil {
@@ -677,7 +753,7 @@ func readAll(ctx context.Context, tx *sql.Tx, table string, keyCols, cols []stri
 	return out, rows.Err()
 }
 
-func snapshotProgress(ctx context.Context, tx *sql.Tx, columns map[string][]string) (progressSnapshot, error) {
+func snapshotProgress(ctx context.Context, tx querier, columns map[string][]string) (progressSnapshot, error) {
 	snap := progressSnapshot{kinds: map[string]progressTable{}, tables: map[string]progressTable{}}
 	for _, k := range Kinds() {
 		if len(k.Progress) == 0 || len(columns[k.Table]) == 0 {
@@ -712,7 +788,7 @@ func snapshotProgress(ctx context.Context, tx *sql.Tx, columns map[string][]stri
 	return snap, nil
 }
 
-func restoreProgress(ctx context.Context, tx *sql.Tx, snap progressSnapshot) error {
+func restoreProgress(ctx context.Context, tx querier, snap progressSnapshot) error {
 	for _, k := range Kinds() {
 		pt, ok := snap.kinds[k.Table]
 		if !ok || len(pt.cols) == 0 {
@@ -759,7 +835,7 @@ func restoreProgress(ctx context.Context, tx *sql.Tx, snap progressSnapshot) err
 	return nil
 }
 
-func checkForeignKeys(ctx context.Context, tx *sql.Tx) error {
+func checkForeignKeys(ctx context.Context, tx querier) error {
 	rows, err := tx.QueryContext(ctx, "PRAGMA foreign_key_check")
 	if err != nil {
 		return fmt.Errorf("planstore: import: foreign key check: %w", err)
