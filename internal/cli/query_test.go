@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -176,8 +178,10 @@ func hashTree(t *testing.T, dir string) map[string][32]byte {
 	return out
 }
 
-func TestQueryJSONPlan(t *testing.T) {
-	repo := queryRepo(t)
+// toJSONPlan turns the sqlite plan of queryRepo into a JSON plan (records only, no cache) and
+// returns its directory.
+func toJSONPlan(t *testing.T, repo string) string {
+	t.Helper()
 	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
 	store := filepath.Join(planDir, "plan.sqlite")
 	db, err := planstore.Open(store)
@@ -195,6 +199,12 @@ func TestQueryJSONPlan(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return planDir
+}
+
+func TestQueryJSONPlan(t *testing.T) {
+	repo := queryRepo(t)
+	planDir := toJSONPlan(t, repo)
 	before := hashTree(t, planDir)
 
 	code, out, errs := run("query", "--project", repo, "--plan", "demo", "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap','l','d','w')")
@@ -222,5 +232,106 @@ func TestQueryJSONPlan(t *testing.T) {
 	}
 	if code, out, _ = run("query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM findings"); code != ExitOK || out != "n\n-\n1\n" {
 		t.Errorf("count: code=%d out=%q", code, out)
+	}
+}
+
+// hashAll maps every file under dir, the plan.sqlite cache and its sidecars included, to the
+// sha256 of its bytes.
+func hashAll(t *testing.T, dir string) map[string][32]byte {
+	t.Helper()
+	out := map[string][32]byte{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		out[filepath.ToSlash(rel)] = sha256.Sum256(b)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// changedNames lists the files added, removed or modified between two hashAll maps, sorted.
+func changedNames(before, after map[string][32]byte) []string {
+	var out []string
+	for name, sum := range after {
+		if old, ok := before[name]; !ok || old != sum {
+			out = append(out, name)
+		}
+	}
+	for name := range before {
+		if _, ok := after[name]; !ok {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// A failed write changes no file under the plan dir, and a good write changes only what it must,
+// on both backends, without a sqlite3 binary (PATH holds only git).
+func TestQueryWriteSafety(t *testing.T) {
+	for _, backend := range []string{"sqlite", "json"} {
+		t.Run(backend, func(t *testing.T) {
+			repo := queryRepo(t)
+			planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
+			if backend == "json" {
+				planDir = toJSONPlan(t, repo)
+			}
+			git, err := exec.LookPath("git")
+			if err != nil {
+				t.Skip("git not installed")
+			}
+			binDir := t.TempDir()
+			if err := os.Symlink(git, filepath.Join(binDir, "git")); err != nil {
+				t.Skip("cannot symlink git: " + err.Error())
+			}
+			t.Setenv("PATH", binDir)
+			if _, err := exec.LookPath("sqlite3"); err == nil {
+				t.Fatal("sqlite3 is still on PATH")
+			}
+			query := func(sql string) (int, string, string) {
+				return run("query", "--project", repo, "--plan", "demo", sql)
+			}
+			// Warm-up: builds the JSON cache, or runs the store migration of the sqlite plan, so
+			// the failing writes below are measured against a current store.
+			if code, _, errs := query("SELECT 1"); code != ExitOK {
+				t.Fatalf("warm-up: code=%d stderr=%q", code, errs)
+			}
+			for _, tc := range []struct{ name, sql, want string }{
+				{"foreign key", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T9', 'nope', 't', 'o', 'd', 'P2', 'x')", "foreign key"},
+				{"check", "UPDATE tickets SET status = 'bogus'", "check"},
+			} {
+				before := hashAll(t, planDir)
+				code, out, errs := query(tc.sql)
+				if code != ExitFailure || out != "" || !strings.Contains(strings.ToLower(errs), tc.want) {
+					t.Errorf("%s: code=%d stdout=%q stderr=%q", tc.name, code, out, errs)
+				}
+				if got := changedNames(before, hashAll(t, planDir)); len(got) != 0 {
+					t.Errorf("%s: files changed: %v", tc.name, got)
+				}
+			}
+			before := hashAll(t, planDir)
+			code, out, errs := query("UPDATE tickets SET title = 'new' WHERE id = 'T1'")
+			if code != ExitOK || out != "changed 1 row\n" || errs != "" {
+				t.Fatalf("write: code=%d out=%q err=%q", code, out, errs)
+			}
+			got := changedNames(before, hashAll(t, planDir))
+			want := []string{"plan.sqlite"}
+			if backend == "json" {
+				// The cache changes too, as its rows and record hashes follow the records.
+				want = []string{"plan.sqlite", "tickets/T1.json"}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("changed files = %v, want %v", got, want)
+			}
+		})
 	}
 }
