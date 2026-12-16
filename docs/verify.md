@@ -23,8 +23,9 @@ These names are a contract. `internal/verify` (RIG-52) and `install.sh`
 
 For a release attested after publication (v0.30.0), the attestation comes from an attest-only run (`attest_only`) of the same workflow ([Attesting a published release](release.md#attesting-a-published-release)), and it records that run.
 
-Accept only the identities of your build's release line, by exact match (no
-regexp), with that issuer. A main-line build accepts the `main` and `next`
+Accept only the identities of your build's release line, by exact match, with
+that issuer (`install.sh` and `install.ps1` pass an anchored regular expression
+that matches exactly those strings and nothing else). A main-line build accepts the `main` and `next`
 identities and rejects a `gueyp` signature; a gueyp-line build accepts only the
 `gueyp` identity. The line is stamped at build time (`version.Line`, see
 `internal/version`); an unstamped or unknown value is the main line.
@@ -34,10 +35,10 @@ signed by the archived `elvisgastelum/agent-config-binary` repository's
 `release.yml`. `internal/verify` (and so `agi self-update`) trusts that
 identity on no line, so those bundles no longer verify there, and
 `agi self-update` no longer lists or installs releases of the archived
-repository. `install.sh` and `install.ps1` still list the archived repository
-and accept the `@refs/heads/main` identity of the repository a release comes
-from, the archived one included; they move to the per-line identities in a
-later change. To check one by hand, download it from
+repository. `install.sh` and `install.ps1` do the same: they list only
+`elvisgastelum/agent-config` and accept only the main-line identities, which
+they pass to cosign and `gh` as one anchored regular expression matching
+exactly the `main` and `next` identities above. To check one by hand, download it from
 `elvisgastelum/agent-config-binary` and give cosign that repository's identity,
 `https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main`.
 

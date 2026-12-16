@@ -72,14 +72,14 @@ jobs above:
   produced on Windows, in the golden layout, for re-reviewing the Windows goldens
   in `testdata/golden/windows`.
 - `install.yml`, job `snapshot-macos`, installs the pull request snapshot served
-  by the local release server through `install.sh --pre` and the stable channel,
+  by the local release server pinned with `install.sh --pre --version <v>` and the stable rebuild with `install.sh --version <v>`,
   the same checks `snapshot-linux` runs on Linux.
 - `install.yml`, job `snapshot-windows`, on `windows-latest` with `pwsh` as the
   default shell. It builds the snapshot and the stable rebuild, builds the release
   server, lints `install.ps1` and `tests/install-windows/` with PSScriptAnalyzer
   1.25.0, and runs `tests/install-windows/unit.ps1` and `e2e.ps1` under `pwsh` and
   under Windows PowerShell 5.1 (RIG-67). `e2e.ps1` starts the release servers
-  itself and installs through both channels.
+  itself and installs the pre and stable snapshots pinned with `-Version`.
 - `handoff.yml`, job `takeover-windows`, on `windows-latest` with `pwsh` as the
   shell. It builds the snapshot and the release server, then runs
   `tests/install-windows/handoff.ps1`: TypeScript agent-config is installed with

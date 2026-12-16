@@ -69,10 +69,10 @@ no push, pull request, schedule, tag or release triggers. `snapshot.yml`,
 `gueyp`), with a 30-minute job timeout, and a new push to a pull
 request cancels the run still in progress. On a pull request, `install.yml` runs
 `snapshot-linux` on the homelab runner, which runs the `tests/install` harness
-and installs the real snapshot with `install.sh --pre` and, from a
-stable-versioned rebuild, with plain `install.sh`
-([docs/install.md, "Tests"](install.md#tests)), and `snapshot-macos` on
-GitHub-hosted `macos-latest`, which installs the snapshot through both channels
+and installs the real snapshot with `install.sh --pre --version <v>` and, from
+a stable-versioned rebuild, with `install.sh --version <v>` (no channel picks a
+snapshot version; [docs/install.md, "Tests"](install.md#tests)), and
+`snapshot-macos` on GitHub-hosted `macos-latest`, which installs the snapshot
 the same way. `published-pre`, which installs the newest published pre-release on
 `ubuntu-latest` and `macos-latest` with `--require-signature`, stays
 `workflow_dispatch` only (`gh workflow run install.yml -f source=published-pre`);
@@ -411,38 +411,23 @@ Decided on 2026-12-11 (RIG-115):
 (`selfupdate.Repo`), never on agent-config-binary, and verifies them against
 the identities of its build's line (`verify.IdentitiesFor`, [verify.md](verify.md)).
 
-`install.sh` and `install.ps1` still resolve a channel from two repositories
-named once near the top of each (`AGI_REPO` and `LEGACY_PRE_REPO`,
-`$script:AgiRepo` and `$script:AgiLegacyPreRepo`):
-
-- A release counts only when its tag is `v` plus well-formed semver at or
-  above `0.30.0-0`, so agent-config's TypeScript `v0.26.x` releases never
-  count, and it is a pre-release exactly when its version has a semver
-  pre-release part (what `prerelease: auto` marks).
-- **stable** is the newest stable release on agent-config. It never takes a
-  pre-release and never reads agent-config-binary.
-- **pre** is the newest release on agent-config, pre-releases included, unless
-  the newest release on agent-config-binary is strictly newer; a tie stays on
-  agent-config. Before the cutover (and until the first pre-release lands on
-  agent-config) this is agent-config-binary's newest pre-release, as before.
-- A pinned pre-release version is taken from agent-config when it is listed
-  there, else from agent-config-binary.
-- The signing identity follows the repository the release came from:
-  agent-config's `release.yml` for agent-config, agent-config-binary's for
-  agent-config-binary ([verify.md](verify.md)).
+`install.sh` and `install.ps1` list only agent-config (`AGI_REPO`,
+`$script:AgiRepo`) too, and pick a release by the main line's tag forms and the
+channel (`--channel`/`-Channel`; `--pre`/`-Pre` is `development`), with the same
+rule as `agi self-update` ([install.md](install.md#release-selection)). They
+never read agent-config-binary, and they verify every release, a pinned one
+included, against the main-line identities only (`release.yml` on `main` or
+`next`, [verify.md](verify.md)). The archived pre-releases therefore no longer
+install through the scripts; an install made before the cutover with `--pre`
+moves to agent-config by reinstalling with the one-liner.
 
 The receipt's `repo` only records where the installed binary came from; the
 channel decides where updates come from. A receipt written before the cutover
-(`"channel": "pre"`, `"repo": "elvisgastelum/agent-config-binary"`) therefore
-moves onto agent-config at the first pre-release (or stable release) there
-that is newer, and the receipt is rewritten with the new `repo`. Binaries
-released before this change list only agent-config-binary for pre-releases:
-they move forward when agent-config has a newer stable release, or by
-reinstalling with the one-liner and `--pre`. So before agent-config-binary is
-archived, the cutover publishes one last pre-release there from a commit that
-contains this change: every `--pre` install updates to it and from then on also
-lists agent-config. agent-config-binary must stay readable (archived, not
-deleted) for as long as such installs exist.
+(`"channel": "pre"`, `"repo": "elvisgastelum/agent-config-binary"`) moves onto
+agent-config at the first release there that its channel takes, and the receipt
+is rewritten with the new `repo`. agent-config-binary must stay readable
+(archived, not deleted) for as long as binaries released before the cutover,
+which list only agent-config-binary for pre-releases, are still installed.
 
 ## Release runs
 
