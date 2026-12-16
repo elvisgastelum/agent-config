@@ -50,7 +50,7 @@ The anchor of a rule is derived from its heading text the way Hugo and GitHub do
 
 An H2 heading is a section; its number prefix (`7. `) and its case are ignored. A section runs until the next heading of level 1 or 2. Headings inside fenced code blocks are ignored here too. A fence left open at the end of the file would hide everything after it, so it fails at the line of its opener.
 
-- **Out of scope**: `Fuera de alcance` or `Out of scope`. It is empty when all its lines are blank or HTML comments.
+- **Out of scope**: `Fuera de alcance` or `Out of scope`. It is empty when all its lines are blank, HTML comments, or guide text: a line identical (trimmed) to a non-heading line of the PRD template (`prd-template.md`), such as `Lo que explícitamente no hace esta versión.`; guide text does not count.
 - **Open questions**: `Preguntas abiertas` or `Open questions`. A question line names what it blocks after `bloquea:` (or `blocks:`; case is ignored, and `**Bloquea**:` or `bloquea :` also match), up to the next `·` or the end of the line:
 
   ```
