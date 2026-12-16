@@ -11,17 +11,18 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/products"
 )
 
-// prdSubcommands maps each prd subcommand to its runner; a later ticket adds check.
+// prdSubcommands maps each prd subcommand to its runner.
 var prdSubcommands = map[string]func(cmd *cobra.Command, args []string) error{
-	"id":   prdID,
-	"find": prdFind,
-	"scan": prdScan,
+	"id":    prdID,
+	"find":  prdFind,
+	"check": prdCheck,
+	"scan":  prdScan,
 }
 
 func newPrdCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "prd",
-		Short: "find PRDs and number new ones from products.json",
+		Short: "find, check and number PRDs",
 		Args:  cobra.ArbitraryArgs,
 		RunE:  runPrd,
 	}
@@ -31,7 +32,7 @@ func newPrdCommand() *cobra.Command {
 
 // prdSubOrder is the order the subcommands are named in messages; keep it in step with
 // prdSubcommands.
-var prdSubOrder = []string{"id", "find", "scan"}
+var prdSubOrder = []string{"id", "find", "check", "scan"}
 
 // prdSubNames is the subcommand names as "a, b or c".
 func prdSubNames() string {

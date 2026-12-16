@@ -32,6 +32,9 @@ Usage:
   agent-config prd id <product>    print the next free PRD id of a product (PRD-<PRODUCT>-NNN)
   agent-config prd find <id|url>   print the local file of a PRD, found by its id or by its public
                                    URL (never downloads)
+  agent-config prd check <file>    check a PRD against the ready gate: every live R# has an
+                                   Ejemplo line, saas_scope is set, out of scope is not empty and
+                                   no open question blocks a live R# (exit 0 ready, 1 not)
   agent-config prd scan <path>...   block on secrets (private keys, AWS/GitHub/Slack tokens, .env
                                    secrets) in PRD files
   agent-config self-update         update agent-config itself (--dry-run only checks);
