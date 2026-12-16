@@ -771,7 +771,7 @@ func planningStage(g *Guard, pipeline []shellsplit.Command, i int, _ string) str
 func planningPre(g *Guard, command string) string {
 	// $'...' quoting takes \' as a quote inside the string, which the splitter and quoteKinds
 	// read as its end: the commands after it would look quoted.
-	if strings.Contains(command, "$'") {
+	if HasAnsiQuote(command) {
 		return AnsiQuoteDetail
 	}
 	if detail := CommentPre(g, command); detail != "" {
@@ -781,6 +781,13 @@ func planningPre(g *Guard, command string) string {
 		return ArithDetail
 	}
 	return ""
+}
+
+// HasAnsiQuote reports whether command holds $'...' quoting, also when a backslash-newline line
+// continuation splits the $ from the quote ($\<newline>'), which the shell joins again.
+func HasAnsiQuote(command string) bool {
+	joined := strings.NewReplacer("\\\r\n", "", "\\\n", "").Replace(command)
+	return strings.Contains(joined, "$'")
 }
 
 // CommentPre is a Policy.Pre that denies shell comments. Neither the splitter nor quoteKinds

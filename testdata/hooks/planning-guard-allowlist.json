@@ -2311,6 +2311,12 @@
    "command": "echo \"$(echo $'\\'' ; touch {outside}/x ; echo $'\\'')\"",
    "decision": "deny",
    "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "ansi quote split by line continuation",
+   "command": "echo $\\\n'\\'' ; touch {outside}/x ; echo $\\\n'\\''",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
   }
  ]
 }

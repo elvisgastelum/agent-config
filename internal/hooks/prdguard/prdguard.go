@@ -630,7 +630,7 @@ func gitEnvRule(_ *planningguard.Guard, input any) string {
 	}
 	command, _ := planningguard.Field(planningguard.Field(input, "tool_input"), "command").(string)
 	// $'...' quoting writes any character by code: $'\x47IT_DIR' is GIT_DIR.
-	if strings.Contains(command, "$'") {
+	if planningguard.HasAnsiQuote(command) {
 		return GitEnvDetail
 	}
 	// Quotes and backslashes split a name the shell joins again: GI"T_DIR" is GIT_DIR.
