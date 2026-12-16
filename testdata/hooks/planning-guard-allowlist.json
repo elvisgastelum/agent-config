@@ -2208,6 +2208,50 @@
    "name": "store echo plain",
    "command": "echo 'SELECT 1;' | sqlite3 .plans/x/plan.sqlite",
    "decision": "allow"
+  },
+  {
+   "name": "comment quote hides store producer",
+   "command": "ls #'\necho '\\0056shell id' | sqlite3 .plans/x/plan.sqlite #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment double quote hides write",
+   "command": "ls #\"\ntouch {outside}/x #\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment after semicolon",
+   "command": "ls;#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment at start",
+   "command": "# note\nls",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "hash inside word",
+   "command": "ls .plans/x#1",
+   "decision": "allow"
+  },
+  {
+   "name": "hash in quotes",
+   "command": "grep '#' .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "dollar hash",
+   "command": "echo $#",
+   "decision": "allow"
+  },
+  {
+   "name": "store printf double-quoted newline",
+   "command": "printf \"SELECT 1;\\n\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
   }
  ]
 }

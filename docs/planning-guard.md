@@ -26,6 +26,8 @@ A simple command may be named only `cd`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc
 
 Writes are checked against `.plans/`: redirects are checked, and `tee`, `cp`, `mv`, `rm`, `touch` and `mkdir` path-check every operand. The check reads the command text; it is not a sandbox, see Residual limits. Words after a `--` are operands even when they start with a dash, so `cd /elsewhere && touch -- -x` and `rm -- -x` are checked as paths.
 
+A shell comment is denied: an unquoted `#` at the start of a word (`ls #note`, `# note`). The guard does not read comments, so a quote inside one (`ls #'`) would hide every command up to the matching quote on a later line. A `#` inside a word (`notes#1`), in quotes or in `$#` passes.
+
 Limits of the listed commands:
 
 | Command | Limit |
@@ -88,7 +90,7 @@ The planning skill reads and writes its SQLite store (`.plans/<name>/plan.sqlite
 - SQL comes only from the arguments, a heredoc, a here-string, or a single `echo` or `printf` piped in. A `<` redirect from a file, or any other producer (`cat x.sql | sqlite3 ...`), is denied; so is `printf` with more than one word besides the format (it can join pieces such as `.sh` and `ell`) and `echo` or `printf` with an option other than `-n`. In a run with a store command, no command may have a `<` or `<>` redirect, and a pipe may not feed a compound command (`cat x | { sqlite3 ...; }`, `| ( ... )`, `| if ...`).
 - In a run with a store command, no `$` expansion outside single quotes passes (`$NAME`, `${NAME}`, `$1`, `$@`, ...; only a `$` before whitespace, the end or a `"` is literal), nor do unquoted brace expansions (`{a,b}`, `{1..3}`) or unquoted `*`, `?` or `[` globs: a variable can hide a dot-command (`"$NOPE.shell ..."`), and the others can build a dot-command or a file name holding one.
 - The command text is checked, with and without its quotes and backslashes, case-insensitively. These are denied: a sqlite3 dot-command or any prefix of one that runs programs or touches files (`.shell`, `.system`, `.output`, `.once`, `.read`, `.import`, `.open`, `.save`, `.backup`, `.load`, `.log`, `.cd`, `.excel`, `.recover`, `.www`, `.session`, `.selftest`, `.testcase`, `.check`, ... so `.sh` counts); `load_extension`, `writefile`, `edit(`, `fts3_tokenizer`, `zipfile`, `ATTACH ... AS`, `VACUUM ... INTO`; `$(`, backticks, `<(`, `>(`, `$'`; and any `for`, `select`, `while` or `until` loop in the same command.
-- Escapes are checked only outside the store commands, because `sqlite3` and `python -m sqlite3` never decode them (a Windows path such as `C:\Users\x\.plans\p.sqlite` passes). In any other command of the run, such as an `echo` or `printf` feeding the store, an argument holding `\x`, `\u`, `\U` or `\0`-`\7` is denied, and so is any backslash in its raw text except a quoted `\n` or `\t`: double quotes keep backslashes the splitter drops, and an escape can be built across a quote boundary (`'SELECT 1;\'n.shell`).
+- Escapes are checked only outside the store commands, because `sqlite3` and `python -m sqlite3` never decode them (a Windows path such as `C:\Users\x\.plans\p.sqlite` passes). In any other command of the run, such as an `echo` or `printf` feeding the store, an argument holding `\x`, `\u`, `\U` or `\0`-`\7` is denied, and so is any backslash in its raw text except a `\n` or `\t` inside single or double quotes: double quotes keep backslashes the splitter drops, and an escape can be built across a quote boundary (`'SELECT 1;\'n.shell`).
 
 ## Residual limits
 

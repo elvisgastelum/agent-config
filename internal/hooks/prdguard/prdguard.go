@@ -695,7 +695,7 @@ func Run(stdin io.Reader, stdout io.Writer, h Host) (code int) {
 		return 0
 	}
 	d := &dirs{}
-	g := planningguard.NewWithPolicy(h, planningguard.Policy{Allowed: d.allowed, Command: d.command, Words: d.words})
+	g := planningguard.NewWithPolicy(h, planningguard.Policy{Allowed: d.allowed, Command: d.command, Words: d.words, Pre: planningguard.CommentPre})
 	for _, rule := range Rules {
 		if detail := rule(g, input); detail != "" {
 			planningguard.WriteDeny(stdout, BlockMessage(detail))

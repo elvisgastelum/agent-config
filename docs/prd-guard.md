@@ -90,6 +90,8 @@ Uninstall the `prd` item (`agent-config uninstall`, or remove it with `agent-con
 
 `cp` and `mv` may not use `-t` or `--target-directory` (in any abbreviation or glued form): name the destination as the last operand. For `cp`, `mv`, `rm`, `touch` and `mkdir`, every word after a `--` is a write target and is path-checked against the PRD folders.
 
+A shell comment (an unquoted `#` at the start of a word) is denied, as in the planning guard: a quote inside one would hide the commands after it.
+
 `cp` may not use `-s`, `-l`, `--symbolic-link` or `--link`: a link could send a later write outside the PRD folder. `printf`, `test` and `[` follow the planning guard's arithmetic rules (see [planning-guard.md](planning-guard.md)): `printf` formats use only `%s`, `%b`, `%c`, `%q` and `%%`, and `test` and `[` may not use `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge`, `-t` or `-v` or carry `$(`, a backquote or `[` in an argument, because zsh evaluates those operands as arithmetic, which can run commands.
 
 ## Tests
