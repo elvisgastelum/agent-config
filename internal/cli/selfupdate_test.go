@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 )
 
 // The test binary has no install receipt next to it, so self-update refuses, like 0.26
@@ -59,6 +61,13 @@ func TestSelfUpdateChannelFlags(t *testing.T) {
 		{[]string{"status", "--stable"}, "--stable only applies to self-update"},
 		{[]string{"fix-claude-code", "--pre"}, "--pre only applies to self-update"},
 		{[]string{"delegate", "read", "--pre", "task"}, "--pre does not apply to delegate"},
+		{[]string{"self-update", "--channel", "development", "--pre"}, "--channel and --pre cannot be used together"},
+		{[]string{"self-update", "--stable", "--channel=stable"}, "--channel and --stable cannot be used together"},
+		{[]string{"self-update", "--channel", "beta"}, `--channel: unknown channel "beta" (want stable, development or experimental)`},
+		{[]string{"self-update", "--channel", "Stable"}, `--channel: unknown channel "Stable"`},
+		{[]string{"install", "--channel", "stable"}, "--channel only applies to self-update"},
+		{[]string{"fix-claude-code", "--channel", "stable"}, "--channel only applies to self-update"},
+		{[]string{"delegate", "read", "--channel", "stable", "task"}, "--channel does not apply to delegate"},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			t.Setenv("AGENT_CONFIG_DELEGATED", "")
@@ -67,5 +76,30 @@ func TestSelfUpdateChannelFlags(t *testing.T) {
 				t.Errorf("code=%d stderr=%q, want %q", code, errs, tc.want)
 			}
 		})
+	}
+}
+
+// --pre is the alias of --channel development, and --channel pre is accepted too.
+func TestSelfUpdateChannelFromFlags(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, ""},
+		{[]string{"--pre"}, selfupdate.ChannelDevelopment},
+		{[]string{"--channel", "development"}, selfupdate.ChannelDevelopment},
+		{[]string{"--channel=pre"}, selfupdate.ChannelDevelopment},
+		{[]string{"--stable"}, selfupdate.ChannelStable},
+		{[]string{"--channel", "stable"}, selfupdate.ChannelStable},
+		{[]string{"--channel", "experimental"}, selfupdate.ChannelExperimental},
+	} {
+		cmd := newSelfUpdateCommand()
+		if err := cmd.ParseFlags(tc.args); err != nil {
+			t.Fatalf("%v: %v", tc.args, err)
+		}
+		got, err := selfUpdateChannel(newFlagValues(cmd))
+		if err != nil || got != tc.want {
+			t.Errorf("%v: got %q, %v; want %q", tc.args, got, err, tc.want)
+		}
 	}
 }

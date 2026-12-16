@@ -46,6 +46,7 @@ func buildGlobalOptions() []globalOption {
 		globalOption{name: "binary", str: true},
 		globalOption{name: "password-stdin"},
 		globalOption{name: "password-file", str: true},
+		globalOption{name: "channel", str: true},
 		globalOption{name: "pre"},
 		globalOption{name: "stable"},
 		globalOption{name: "yes", short: "y"},

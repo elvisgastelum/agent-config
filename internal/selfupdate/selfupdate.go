@@ -46,9 +46,9 @@ type Options struct {
 	Executable string
 	// Current is the version of Executable; empty means version.Version.
 	Current string
-	// Channel switches the followed channel (ChannelStable or ChannelPre, where
-	// pre means development) and is saved in the receipt; empty keeps the
-	// receipt's channel.
+	// Channel switches the followed channel (stable, development or
+	// experimental; pre means development) and is saved in the receipt; empty
+	// keeps the receipt's channel.
 	Channel string
 	// line is the release line to follow; empty means version.ReleaseLine()
 	// (tests set it).
@@ -109,8 +109,8 @@ type Check struct {
 	// Reason says why the binary cannot be updated here when Updatable is
 	// false; for a package-manager install it names the command to run.
 	Reason string
-	// Channel is the channel followed: ChannelStable or ChannelPre (pre means
-	// development).
+	// Channel is the channel followed: ChannelStable, ChannelDevelopment or
+	// ChannelExperimental.
 	Channel string
 	// ChannelChanged is true when Options.Channel differs from the receipt.
 	ChannelChanged bool
@@ -213,10 +213,13 @@ func (o Options) releaseLine() string {
 func CheckForUpdate(ctx context.Context, o Options) Check {
 	in := Detect(o.Executable, o.env())
 	c := Check{Install: in, Current: o.current(), Force: o.Force}
-	// The receipt format only knows stable and pre until ACG-14.
-	if o.Channel != "" && o.Channel != ChannelStable && o.Channel != ChannelPre {
-		c.Reason = fmt.Sprintf("unknown channel %q", o.Channel)
-		return c
+	if o.Channel != "" {
+		ch, err := ParseChannel(o.Channel)
+		if err != nil {
+			c.Reason = err.Error()
+			return c
+		}
+		o.Channel = ch
 	}
 	if !in.SelfManaged() {
 		if in.ReceiptErr != nil {
@@ -228,7 +231,7 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 		}
 		return c
 	}
-	c.Channel = in.Receipt.Channel
+	c.Channel = in.Receipt.ChannelName
 	if o.Channel != "" && o.Channel != c.Channel {
 		c.Channel, c.ChannelChanged = o.Channel, true
 	}
@@ -298,7 +301,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 			return Result{Version: c.Current, Channel: c.Channel, Message: c.Summary()}
 		}
 		r := *in.Receipt
-		r.Channel = c.Channel
+		r.follow(o.releaseLine(), c.Channel)
 		if err := writeReceipt(in.ReceiptPath, r); err != nil {
 			return fail(err)
 		}
@@ -326,7 +329,7 @@ func (i Install) receiptChannel() string {
 	if i.Receipt == nil {
 		return ""
 	}
-	return i.Receipt.Channel
+	return i.Receipt.ChannelName
 }
 
 func (o Options) progress(step Step, detail string) {
@@ -410,7 +413,8 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 
 	receipt := *in.Receipt
-	receipt.Channel, receipt.Version, receipt.Repo, receipt.Asset = c.Channel, c.Latest, c.Repo, c.Asset
+	receipt.follow(o.releaseLine(), c.Channel)
+	receipt.Version, receipt.Repo, receipt.Asset = c.Latest, c.Repo, c.Asset
 	receipt.SHA256, receipt.Signature = sum, SignatureSigstore
 	receipt.InstalledAt = receiptTime(o.timeNow())
 	staged, err := stageReceipt(in.ReceiptPath, receipt)
