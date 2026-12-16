@@ -822,10 +822,11 @@ func TestQueryTextLinkedWorktree(t *testing.T) {
 		t.Fatalf("cache path = %s, want %s", p.DB, wantDB)
 	}
 	main := snapshot(t, planDir)
-	res := mustQuery(t, p, "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l2', 'd2', 'w2')")
-	if !res.Write || res.Changes != 1 {
+	res := mustQuery(t, p, "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l2', 'd2', 'w2') RETURNING id")
+	if !res.Write || res.Changes != 1 || len(res.Rows) != 1 {
 		t.Fatalf("result = %+v", res)
 	}
+	newFile := fmt.Sprintf("%d.json", res.Rows[0][0])
 	if ok, err := IsCache(wantDB); err != nil || !ok {
 		t.Errorf("IsCache(%s) = %v, %v, want a marked cache in the main checkout", wantDB, ok, err)
 	}
@@ -839,10 +840,10 @@ func TestQueryTextLinkedWorktree(t *testing.T) {
 	if got := changedFiles(main, after); len(got) != 0 {
 		t.Errorf("the main checkout's records changed: %v", got)
 	}
-	if got := readFile(t, filepath.Join(p.Dir, "findings", "2.json")); !strings.Contains(got, "l2") {
+	if got := readFile(t, filepath.Join(p.Dir, "findings", newFile)); !strings.Contains(got, "l2") {
 		t.Errorf("the worktree's new record = %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(planDir, "findings", "2.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(planDir, "findings", newFile)); err == nil {
 		t.Error("the new record appeared in the main checkout")
 	}
 	if real(t, p.Dir) == real(t, planDir) {

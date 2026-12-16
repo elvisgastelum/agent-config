@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -107,12 +108,15 @@ func TestQueryWrites(t *testing.T) {
 	if code != ExitOK || out != "{\n  \"changes\": 1\n}\n" {
 		t.Fatalf("json write: code=%d out=%q", code, out)
 	}
+	// A new row gets a time+random id above 2^53, printed exactly.
 	code, out, _ = run("query", "--project", repo, "--json", insert+" RETURNING id")
-	if code != ExitOK || out != "[\n  {\n    \"id\": 3\n  }\n]\n" {
+	id := strings.TrimSuffix(strings.TrimPrefix(out, "[\n  {\n    \"id\": "), "\n  }\n]\n")
+	if n, err := strconv.ParseInt(id, 10, 64); code != ExitOK || err != nil || n <= 1<<53 {
 		t.Fatalf("returning json: code=%d out=%q", code, out)
 	}
 	code, out, _ = run("query", "--project", repo, "DELETE FROM findings RETURNING id")
-	if code != ExitOK || out != "id\n--\n1\n2\n3\nchanged 3 rows\n" {
+	lines := strings.Split(out, "\n")
+	if code != ExitOK || len(lines) != 7 || lines[0] != "id" || lines[4] != id || lines[5] != "changed 3 rows" {
 		t.Fatalf("returning table: code=%d out=%q", code, out)
 	}
 }
