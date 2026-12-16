@@ -914,7 +914,7 @@
    "name": "sqlite3 $'",
    "command": "sqlite3 .plans/x/plan.sqlite $'SELECT 1;'",
    "decision": "deny",
-   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
   },
   {
    "name": "sqlite3 heredoc INSERT",
@@ -2100,13 +2100,13 @@
    "name": "printf ANSI-C quoted %d",
    "command": "printf $'\\045d' x",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
   },
   {
    "name": "printf ANSI-C quoted hex %d",
    "command": "printf $'\\x25d' x",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
   },
   {
    "name": "printf octal escape",
@@ -2293,6 +2293,24 @@
    "name": "hash in double-quoted substitution word",
    "command": "echo \"$(echo notes#1)\"",
    "decision": "allow"
+  },
+  {
+   "name": "ansi quote hides a comment",
+   "command": "echo $'\\'' #\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "ansi quote hides commands",
+   "command": "echo $'\\'' ; touch {outside}/x ; echo $'\\''",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "ansi quote in substitution",
+   "command": "echo \"$(echo $'\\'' ; touch {outside}/x ; echo $'\\'')\"",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
   }
  ]
 }

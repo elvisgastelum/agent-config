@@ -33,6 +33,8 @@ const (
 	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
 	// TargetDirDetail is the detail a cp or mv with a target-directory option is denied with.
 	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+	// AnsiQuoteDetail is the detail a command holding $'...' quoting is denied with.
+	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
 	// CommentDetail is the detail a command holding a shell comment is denied with.
 	CommentDetail = "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
 	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
@@ -767,6 +769,11 @@ func planningStage(g *Guard, pipeline []shellsplit.Command, i int, _ string) str
 // planningPre is Policy.Pre: bash arithmetic is denied before the shell check reads the
 // command, which would take $((x)) for a substitution of a command named x.
 func planningPre(g *Guard, command string) string {
+	// $'...' quoting takes \' as a quote inside the string, which the splitter and quoteKinds
+	// read as its end: the commands after it would look quoted.
+	if strings.Contains(command, "$'") {
+		return AnsiQuoteDetail
+	}
 	if detail := CommentPre(g, command); detail != "" {
 		return detail
 	}
