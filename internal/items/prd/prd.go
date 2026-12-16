@@ -13,6 +13,9 @@ import (
 // PRD is the item's id and the action's name.
 const PRD = "prd"
 
+// PRDGuardName is the prd guard hook's name, run as `agi hook prd-guard`.
+const PRDGuardName = "prd-guard"
+
 // description is the action's summary.
 const description = "Interview you about what a partner asked for and write the PRD file into the product's checkout: business rules with examples, SaaS scope, edge cases, open questions and decisions, checked and committed."
 

@@ -59,12 +59,53 @@ type Guard struct {
 	roots map[string]string
 	// memo caches commandWrites, so nested substitutions are checked once per depth.
 	memo map[memoKey]string
+	// policy is the boundary the write checks apply; the zero Policy is planning's.
+	policy Policy
+}
+
+// Policy lets another guard reuse the file and shell write checks with its own boundary. The
+// zero Policy is planning's: writes only under .plans/, commands per the planning checks.
+type Policy struct {
+	// Allowed reports whether a write to path, resolved from cwd, may pass. Nil means
+	// UnderPlans.
+	Allowed func(g *Guard, path, cwd string) bool
+	// Command, when set, sees every command the shell check finds before the planning checks
+	// do: name is the command's matched name, args the words after it (Unknown tells which
+	// hold a value the guard cannot know) and dir the folder it runs in, "" when it cannot be
+	// known. handled false falls back to the planning checks; otherwise detail is the verdict,
+	// "" to pass.
+	Command func(g *Guard, name string, args []string, dir string) (detail string, handled bool)
+	// Words, when set, sees the raw words of every simple command the shell check finds
+	// (assignment-only ones too) right before wrappers and assignments are skipped: a non-empty
+	// detail denies. dir is the folder it runs in, "" when it cannot be known. Nil changes
+	// nothing; it is not called for the commands a writer such as xargs or find runs.
+	Words func(g *Guard, words []string, dir string) (detail string)
 }
 
 // New returns a guard for one hook run.
 func New(h Host) *Guard {
-	return &Guard{host: h, roots: map[string]string{}, memo: map[memoKey]string{}}
+	return NewWithPolicy(h, Policy{})
 }
+
+// NewWithPolicy returns a guard for one hook run that checks writes against p.
+func NewWithPolicy(h Host, p Policy) *Guard {
+	return &Guard{host: h, roots: map[string]string{}, memo: map[memoKey]string{}, policy: p}
+}
+
+// allowed reports whether a write to path, resolved from cwd, passes the guard's policy.
+func (g *Guard) allowed(path, cwd string) bool {
+	if g.policy.Allowed != nil {
+		return g.policy.Allowed(g, path, cwd)
+	}
+	return g.UnderPlans(path, cwd)
+}
+
+// Field is the JavaScript `v?.[key]` for decoded hook JSON: only objects have fields.
+func Field(v any, key string) any { return get(v, key) }
+
+// InputCwd is the hook input's cwd, or the process working directory when it has none. It
+// panics when that is gone; rules run it inside their fail-closed recovery.
+func (g *Guard) InputCwd(input any) string { return g.inputCwd(input) }
 
 // Rule returns a detail sentence to deny the call, or "" to let it pass.
 type Rule func(g *Guard, input any) string
@@ -140,6 +181,13 @@ func startsPlanning(entry any) bool {
 // Skill call. It streams the lines and stops at the first that starts planning; lines longer
 // than MaxTranscriptLine and lines that are not JSON are skipped. A read error ends the scan.
 func PlanningActive(r io.Reader) bool {
+	return ScanTranscript(r, lineStartsPlanning)
+}
+
+// ScanTranscript streams the JSONL transcript lines to visit, without the newline, until visit
+// returns true; it reports whether one did. Lines longer than MaxTranscriptLine are skipped. A
+// read error ends the scan.
+func ScanTranscript(r io.Reader, visit func(line []byte) bool) bool {
 	br := bufio.NewReaderSize(r, 64<<10)
 	var line []byte
 	skip := false
@@ -155,7 +203,7 @@ func PlanningActive(r io.Reader) bool {
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
-		if !skip && lineStartsPlanning(bytes.TrimSuffix(line, []byte("\n"))) {
+		if !skip && visit(bytes.TrimSuffix(line, []byte("\n"))) {
 			return true
 		}
 		line, skip = line[:0], false
@@ -176,6 +224,15 @@ func lineStartsPlanning(line []byte) bool {
 // transcriptActive reads the transcript at path; a missing, unreadable or non-regular file
 // reads as no transcript (readTranscript returns "").
 func transcriptActive(path any) bool {
+	return ReadTranscript(path, lineStartsPlanning)
+}
+
+// ParseLine decodes one transcript line as the guard decodes JSON; false when it is not JSON.
+func ParseLine(line []byte) (any, bool) { return parseJSON(line) }
+
+// ReadTranscript runs ScanTranscript over the regular file at path and reports whether visit
+// stopped it; a missing, unreadable or non-regular file reads as an empty transcript.
+func ReadTranscript(path any, visit func(line []byte) bool) bool {
 	p, ok := path.(string)
 	if !ok || p == "" {
 		return false
@@ -192,7 +249,7 @@ func transcriptActive(path any) bool {
 	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
 		return false
 	}
-	return PlanningActive(f)
+	return ScanTranscript(f, visit)
 }
 
 // ---------------------------------------------------------------- deny message
@@ -352,6 +409,50 @@ func (g *Guard) UnderPlans(path, cwd string) bool {
 	return rel != "" && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
+// Rel is the path from dir to path (resolved from cwd), both through symlinks, and true when
+// path really is dir or lies inside it. A leading ~, a Windows device or drive-relative form, a
+// relative dir, an entry that exists but cannot be resolved, a reparse point under dir on
+// Windows or a missing working directory give false.
+func (g *Guard) Rel(dir, path, cwd string) (rel string, ok bool) {
+	defer func() {
+		if recover() != nil {
+			rel, ok = "", false
+		}
+	}()
+	if strings.HasPrefix(path, "~") || strings.HasPrefix(dir, "~") {
+		return "", false
+	}
+	path, okPath := windowsPath(path)
+	cwd, okCwd := windowsPath(cwd)
+	dir, okDir := windowsPath(dir)
+	if !okPath || !okCwd || !okDir || !filepath.IsAbs(dir) {
+		return "", false
+	}
+	target, okTarget := g.realOf(g.resolve(cwd, path))
+	base, okBase := g.realOf(filepath.Clean(dir))
+	if !okTarget || !okBase {
+		return "", false
+	}
+	rel, err := filepath.Rel(base, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	if rel != "." && !reparseFree(base, rel) {
+		return "", false
+	}
+	return rel, true
+}
+
+// Git runs git with args from dir, the way the guard runs it (stdin closed, GIT_* removed from
+// the environment), and returns its trimmed standard output.
+func (g *Guard) Git(dir string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = existingDir(dir)
+	cmd.Env = g.gitEnv()
+	out, err := cmd.Output()
+	return jsTrim(string(out)), err
+}
+
 // FileWriteRule denies a file write unless it lands under .plans/; it fails closed on any error.
 func FileWriteRule(g *Guard, input any) string {
 	name, _ := get(input, "tool_name").(string)
@@ -365,7 +466,7 @@ func FileWriteRule(g *Guard, input any) string {
 			field = "notebook_path"
 		}
 		path, ok := get(get(input, "tool_input"), field).(string)
-		if !ok || path == "" || !g.UnderPlans(path, cwd) {
+		if !ok || path == "" || !g.allowed(path, cwd) {
 			return FileWriteDetail
 		}
 		return ""
@@ -529,9 +630,17 @@ func Run(stdin io.Reader, stdout io.Writer, h Host) (code int) {
 	if !deny {
 		return 0
 	}
-	_, _ = io.WriteString(stdout, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":`+quote(reason)+`}}`)
+	WriteDeny(stdout, reason)
 	return 0
 }
+
+// WriteDeny writes the PreToolUse deny decision with reason to stdout.
+func WriteDeny(stdout io.Writer, reason string) {
+	_, _ = io.WriteString(stdout, `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":`+quote(reason)+`}}`)
+}
+
+// ParseInput decodes the hook JSON as the guard does; false when it is not JSON.
+func ParseInput(data []byte) (any, bool) { return parseJSON(data) }
 
 // ---------------------------------------------------------------- JavaScript helpers
 
