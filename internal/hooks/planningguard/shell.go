@@ -204,6 +204,31 @@ func init() {
 	}
 }
 
+// writer is the check of the command name under the guard's policy: Policy.Command first, then
+// the planning checks; nil when nothing checks it.
+func (g *Guard) writer(name string) writer {
+	if g.policy.Command == nil {
+		return writerFor(name)
+	}
+	return func(g *Guard, args []string, cwd where, depth int) string {
+		dir := ""
+		if cwd.known {
+			dir = cwd.dir
+		}
+		if detail, handled := g.policy.Command(g, name, args, dir); handled {
+			return detail
+		}
+		if w := writerFor(name); w != nil {
+			return w(g, args, cwd, depth)
+		}
+		return ""
+	}
+}
+
+// Unknown reports whether a command word holds a value the guard cannot know (a variable, a
+// substitution, or the operands xargs appends).
+func Unknown(word string) bool { return strings.Contains(word, unknownValue) }
+
 // writerFor is the writer check for a command name: a python interpreter name (python3.12)
 // resolves to the python check.
 func writerFor(name string) writer {
@@ -236,11 +261,11 @@ func (g *Guard) outsidePlans(path string, cwd where) bool {
 	if !cwd.known {
 		if windowsFS {
 			placed, ok := windowsPath(path)
-			return !ok || !filepath.IsAbs(placed) || !g.UnderPlans(placed, g.processCwd())
+			return !ok || !filepath.IsAbs(placed) || !g.allowed(placed, g.processCwd())
 		}
-		return !strings.HasPrefix(path, "/") || !g.UnderPlans(path, g.processCwd())
+		return !strings.HasPrefix(path, "/") || !g.allowed(path, g.processCwd())
 	}
-	return !g.UnderPlans(path, cwd.dir)
+	return !g.allowed(path, cwd.dir)
 }
 
 func writesPaths(g *Guard, args []string, cwd where, _ int) string {
@@ -431,7 +456,7 @@ func (g *Guard) runsWriter(words []string, cwd where, depth int, extra ...string
 	if !ok {
 		return ""
 	}
-	w := writerFor(name)
+	w := g.writer(name)
 	if w == nil {
 		return ""
 	}
@@ -895,7 +920,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 			} else if name == "popd" {
 				here = where{}
 			}
-			if w := writerFor(name); w != nil {
+			if w := g.writer(name); w != nil {
 				if verdict := w(g, args, here, depth); verdict != "" {
 					return verdict
 				}

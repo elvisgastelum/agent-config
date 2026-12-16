@@ -1,0 +1,92 @@
+package prd
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
+)
+
+// goldenHook is the Claude hook op as the golden records it; the home folder is "~" and the
+// project folder "<project>".
+type goldenHook struct {
+	Scope     string   `json:"scope"`
+	Kind      string   `json:"kind"`
+	Path      string   `json:"path"`
+	Label     string   `json:"label"`
+	Event     string   `json:"event"`
+	Matcher   string   `json:"matcher"`
+	Command   string   `json:"command"`
+	Args      []string `json:"args"`
+	OnFailure string   `json:"onFailure"`
+}
+
+func hookOps(t *testing.T, scope, home, project string) []goldenHook {
+	t.Helper()
+	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
+	ctx := catalog.Context{Config: config.Default(), Paths: p}
+	var out []goldenHook
+	for _, op := range Item().Ops(ctx, config.Entry{Item: PRD, Project: project}, tiers.Claude) {
+		if op.Kind != manifest.KindJSONHook {
+			continue
+		}
+		rel := func(s string) string {
+			if project != "" {
+				s = strings.ReplaceAll(s, project, "<project>")
+			}
+			return strings.ReplaceAll(s, home, "~")
+		}
+		out = append(out, goldenHook{
+			Scope: scope, Kind: string(op.Kind), Path: rel(op.Path), Label: op.Label, Event: op.Event,
+			Matcher: op.Matcher, Command: rel(op.Command), Args: op.Args, OnFailure: op.OnFailure,
+		})
+	}
+	return out
+}
+
+func TestGoldenHook(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	got := append(hookOps(t, "user", home, ""), hookOps(t, "project", home, project)...)
+	if len(got) != 2 {
+		t.Fatalf("%d hook ops, want 2", len(got))
+	}
+	data, err := json.MarshalIndent(got, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, '\n')
+	path := filepath.Join("testdata", "claude", "prd-guard-hook.json")
+	if *update {
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(want) != string(data) {
+		t.Errorf("%s differs from the rendered hook ops; run go test -update", path)
+	}
+}
+
+func TestOtherRuntimesHaveNoHook(t *testing.T) {
+	home := t.TempDir()
+	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
+	ctx := catalog.Context{Config: config.Default(), Paths: p}
+	for _, rt := range []tiers.Runtime{tiers.OpenCode, tiers.Codex, tiers.Pi} {
+		for _, op := range Item().Ops(ctx, config.Entry{Item: PRD}, rt) {
+			if op.Kind == manifest.KindJSONHook {
+				t.Errorf("%s has a hook op %q", rt, op.Label)
+			}
+		}
+	}
+}

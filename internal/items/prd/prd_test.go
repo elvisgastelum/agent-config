@@ -51,7 +51,10 @@ func TestInstall(t *testing.T) {
 	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
 	ctx := catalog.Context{Config: config.Default(), Paths: p}
 	want := map[tiers.Runtime][]string{
-		tiers.Claude:   {filepath.Join(p.ClaudeDir(), "skills", "prd", "SKILL.md")},
+		tiers.Claude: {
+			filepath.Join(p.ClaudeDir(), "skills", "prd", "SKILL.md"),
+			filepath.Join(p.ClaudeDir(), "settings.json"),
+		},
 		tiers.OpenCode: {filepath.Join(p.OpencodeDir(), "commands", "prd.md")},
 		tiers.Codex: {
 			filepath.Join(p.CodexDir(), "skills", "prd", "SKILL.md"),
@@ -78,7 +81,10 @@ func TestInstallProject(t *testing.T) {
 	ctx := catalog.Context{Config: config.Default(), Paths: p}
 	skills := func(rt tiers.Runtime) string { return catalog.LayoutFor(p, rt, project).Skills }
 	want := map[tiers.Runtime][]string{
-		tiers.Claude:   {filepath.Join(skills(tiers.Claude), "prd", "SKILL.md")},
+		tiers.Claude: {
+			filepath.Join(skills(tiers.Claude), "prd", "SKILL.md"),
+			filepath.Join(project, ".claude", "settings.json"),
+		},
 		tiers.OpenCode: {filepath.Join(project, ".opencode", "commands", "prd.md")},
 		tiers.Codex: {
 			filepath.Join(skills(tiers.Codex), "prd", "SKILL.md"),
