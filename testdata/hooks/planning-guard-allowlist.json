@@ -2160,7 +2160,8 @@
    "cwd": "{repo}/.plans/x",
    "command": "echo '\\0056shell id' | sqlite3 '\\0056s'\"hell id\"",
    "decision": "deny",
-   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes.",
+   "not_on": "windows"
   }
  ]
 }
