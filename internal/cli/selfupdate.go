@@ -17,20 +17,45 @@ func newSelfUpdateCommand() *cobra.Command {
 		Args:    cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
-			o := selfupdate.Options{Force: v.flag("force")}
-			switch {
-			case v.flag("pre") && v.flag("stable"):
-				return usageErrorf("--pre and --stable cannot be used together")
-			case v.flag("pre"):
-				o.Channel = selfupdate.ChannelPre
-			case v.flag("stable"):
-				o.Channel = selfupdate.ChannelStable
+			channel, err := selfUpdateChannel(v)
+			if err != nil {
+				return err
 			}
+			o := selfupdate.Options{Force: v.flag("force"), Channel: channel}
 			return newRunner(cmd).selfUpdate(cmd.Context(), v, o)
 		},
 	}
 	useGlobalFlags(cmd)
 	return cmd
+}
+
+// selfUpdateChannel is the channel self-update switches to: --channel
+// stable|development|experimental, --pre (the alias of --channel development)
+// or --stable; empty keeps the receipt's channel. Two of them together are a
+// usage error.
+func selfUpdateChannel(v flagValues) (string, error) {
+	var given []string
+	for _, f := range []string{"channel", "pre", "stable"} {
+		if v.has(f) {
+			given = append(given, "--"+f)
+		}
+	}
+	if len(given) > 1 {
+		return "", usageErrorf("%s and %s cannot be used together", given[0], given[1])
+	}
+	switch {
+	case v.has("channel"):
+		ch, err := selfupdate.ParseChannel(v.str("channel"))
+		if err != nil {
+			return "", usageErrorf("--channel: %v", err)
+		}
+		return ch, nil
+	case v.flag("pre"):
+		return selfupdate.ChannelDevelopment, nil
+	case v.flag("stable"):
+		return selfupdate.ChannelStable, nil
+	}
+	return "", nil
 }
 
 // selfUpdate checks, prints the summary, asks unless --yes, then updates, as the self-update

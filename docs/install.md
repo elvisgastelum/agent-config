@@ -369,13 +369,40 @@ the aliases. The file looks like this:
 | --- | --- |
 | `schema` | Receipt format version. Always `1`. |
 | `method` | `install.sh`, or `install.ps1` on Windows. `--uninstall` (`-Uninstall` for `install.ps1`) only removes a receipt written by its own script. `agi self-update` replaces only binaries whose receipt says `install.sh` or `install.ps1`. |
-| `channel` | `stable` or `pre`. `agi self-update --pre` or `--stable` switches it. |
+| `channel` | `stable` or `pre`, the legacy channel field that older `agi` binaries and the install scripts read. `pre` stands for every channel but `stable`: `development` and `experimental` both write `pre`. |
+| `channel_name` | `stable`, `development` or `experimental`: the channel `agi self-update` follows. Written by `agi self-update`; absent in receipts the install scripts and older binaries write. |
+| `line` | `main` or `gueyp`: the release line of the installed binary. Written by `agi self-update`; absent in older receipts. |
 | `version` | The installed version, without a leading `v`. |
 | `repo` | The release repository the archive came from. |
 | `asset` | The archive name. |
 | `sha256` | The SHA-256 of the downloaded archive. |
 | `signature` | `cosign`, `gh` or `none`, for the check that ran; `sigstore` after `agi self-update`, which verifies the bundle natively (internal/verify). |
 | `installed_at` | The install time in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. |
+
+`agi self-update` writes `channel_name` and `line` after `channel`, and keeps
+`channel` so that an older `agi` can still read the receipt. After
+`agi self-update --channel experimental` on the main line the receipt starts:
+
+```json
+{
+  "schema": 1,
+  "method": "install.sh",
+  "channel": "pre",
+  "channel_name": "experimental",
+  "line": "main",
+  "version": "0.31.0-exp.1",
+```
+
+`agi self-update` reads both forms. It takes the channel from `channel_name`
+when it is set, else from `channel`, where `pre` means `development`. A
+receipt without `line` is on `main`. It refuses a receipt whose `channel` is
+not `stable` or `pre`, or whose `channel_name` or `line` is unknown.
+
+`agi self-update --channel stable|development|experimental` switches the
+channel and rewrites the receipt; `--pre` is the same as
+`--channel development` and `--stable` the same as `--channel stable`. Only
+one of the three may be given. When the new channel has no newer release, the
+switch only rewrites the receipt.
 
 ## JSON output
 

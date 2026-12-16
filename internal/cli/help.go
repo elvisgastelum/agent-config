@@ -23,6 +23,7 @@ Usage:
   agent-config config              print the saved configuration and its path
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    ` + "`" + `agent-config update` + "`" + ` and ` + "`" + `agi u` + "`" + ` are the same command
+                                   --channel stable|development|experimental switches the channel
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
                                    diagnose or fix, with the admin password typed hidden
   agent-config fix-claude-code diagnose|fix

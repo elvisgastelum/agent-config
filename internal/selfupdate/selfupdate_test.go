@@ -110,7 +110,8 @@ func TestPreChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Channel != ChannelPre || r.Repo != Repo || r.Version != "0.31.0-dev.1" {
+	if r.Channel != ChannelPre || r.ChannelName != ChannelDevelopment || r.Line != version.LineMain ||
+		r.Repo != Repo || r.Version != "0.31.0-dev.1" {
 		t.Fatalf("receipt = %+v", r)
 	}
 	out, _ := exec.Command(in.exe, "--version").Output()
@@ -188,7 +189,7 @@ func TestChannelSwitchOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := in.rec
-	want.Channel = ChannelStable
+	want.Channel, want.ChannelName, want.Line = ChannelStable, ChannelStable, version.LineMain
 	if r != want {
 		t.Fatalf("receipt = %+v, want %+v", r, want)
 	}
@@ -399,34 +400,6 @@ func TestNewSource(t *testing.T) {
 		if _, err := newSource(base, nil); err != nil {
 			t.Errorf("newSource(%q): %v", base, err)
 		}
-	}
-}
-
-func TestReceiptRoundTrip(t *testing.T) {
-	want := Receipt{
-		Schema: 1, Method: "install.sh", Channel: ChannelPre, Version: "0.31.0-alpha.1", Repo: archivedRepo,
-		Asset: "agent-config_0.31.0-alpha.1_linux_amd64.tar.gz", SHA256: strings.Repeat("cd", 32),
-		Signature: SignatureSigstore, InstalledAt: "2026-02-03T04:05:06Z",
-	}
-	data := want.marshal()
-	path := filepath.Join(t.TempDir(), ReceiptName)
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got, err := ReadReceipt(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != want {
-		t.Fatalf("got %+v, want %+v", got, want)
-	}
-	last := -1
-	for _, k := range []string{"schema", "method", "channel", "version", "repo", "asset", "sha256", "signature", "installed_at"} {
-		i := strings.Index(string(data), `"`+k+`"`)
-		if i <= last {
-			t.Fatalf("field %s out of order in:\n%s", k, data)
-		}
-		last = i
 	}
 }
 

@@ -8,8 +8,8 @@ import (
 )
 
 // Channels an install can follow. ChannelPre is the legacy name of
-// ChannelDevelopment: receipts and the --pre flag still write it until ACG-14
-// changes them, and it means development.
+// ChannelDevelopment: the receipt's legacy channel field holds it for any
+// channel but stable, and --pre is the alias of --channel development.
 const (
 	ChannelStable = "stable"
 	ChannelPre    = "pre"
