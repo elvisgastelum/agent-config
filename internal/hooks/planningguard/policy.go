@@ -40,7 +40,7 @@ const (
 	ArithSubscriptDetail = "test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric operands as arithmetic, which can run commands."
 	// PrintfFormatDetail is the detail a printf whose format is unknown or converts numbers is
 	// denied with.
-	PrintfFormatDetail = "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+	PrintfFormatDetail = "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
 	// CaseDetail is the detail a case statement is denied with.
 	CaseDetail = "case statements cannot be checked: run each command on its own."
 	// LoopVarDetail is the detail a for or select loop with a variable that could change which
@@ -373,12 +373,17 @@ func ArithCallDetail(name string, args []string) string {
 }
 
 // safePrintfFormat reports whether a printf format is a known literal whose conversions are
-// only %s, %b, %c, %q and %%, with flags, digit widths, precisions and n$ positions but no *.
+// only %s, %b, %c, %q and %%, with flags, digit widths, precisions and n$ positions but no *,
+// and that holds no octal, hex or unicode escape.
 func safePrintfFormat(f string) bool {
 	if Unknown(f) || strings.Contains(f, "$(") || strings.Contains(f, "${") || strings.Contains(f, "`") {
 		return false
 	}
 	for i := 0; i < len(f); i++ {
+		// A numeric escape could spell a % the check cannot see: $'\045d' reaches printf as %d.
+		if f[i] == '\\' && i+1 < len(f) && strings.IndexByte("01234567xuU", f[i+1]) >= 0 {
+			return false
+		}
 		if f[i] != '%' {
 			continue
 		}

@@ -869,7 +869,7 @@
    "name": "printf \\x escape",
    "command": "printf '\\x2eshell id' | sqlite3 .plans/x/plan.sqlite",
    "decision": "deny",
-   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf | sqlite3",
@@ -1555,7 +1555,7 @@
    "name": "store printf ${NOPE} piped",
    "command": "printf \"${NOPE}.shell touch z\" | sqlite3 .plans/x/plan.sqlite",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "store single-quoted dollar",
@@ -1925,13 +1925,13 @@
    "name": "printf arithmetic subscript",
    "command": "printf '%d\\n' 'HOME[$(touch {outside}/x)]'",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf backquote subscript",
    "command": "printf '%d' 'HOME[`touch {outside}/x`]'",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "test -n arithmetic subscript",
@@ -2012,49 +2012,49 @@
    "name": "printf %d from substitution",
    "command": "echo 'HOME[$(touch {outside}/x)]' > .plans/x/p && printf '%d' \"$(cat .plans/x/p)\"",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf %d loop variable",
    "command": "for x in 'HOME[$(touch {outside}/x)]'; do printf '%d' x; done",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf %f",
    "command": "printf '%f' x",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf %x",
    "command": "printf '%x' x",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf star width",
    "command": "printf '%*s' x y",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf star precision",
    "command": "printf '%.*s' x y",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf trailing percent",
    "command": "printf 'a%'",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf -- %d",
    "command": "printf -- '%d' x",
    "decision": "deny",
-   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "printf %5s",
@@ -2084,6 +2084,29 @@
   {
    "name": "printf json brackets",
    "command": "printf '%s' '[\"a\"]'",
+   "decision": "allow"
+  },
+  {
+   "name": "printf ANSI-C quoted %d",
+   "command": "printf $'\\045d' x",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf ANSI-C quoted hex %d",
+   "command": "printf $'\\x25d' x",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf octal escape",
+   "command": "printf '\\045d\\n'",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf newline escape",
+   "command": "printf 'a\\tb\\n'",
    "decision": "allow"
   }
  ]
