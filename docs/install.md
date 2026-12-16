@@ -542,6 +542,18 @@ The `published-pre` source runs only by hand
 development release (or a newer stable) on `ubuntu-latest` and `macos-latest` and checks the
 signature with `--require-signature`.
 
+All three snapshot jobs also install the main-line tag forms with real
+signatures. `TestStageSignedReleases` rebuilds agi into the host snapshot archive as each
+version and signs it under the main identity as `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0`, and
+under the gueyp identity as `0.31.0-dev.2`; a test cosign verifies them against
+a local trust root. `tests/install/tagforms.sh` (and
+`tests/install-windows/tagforms.ps1` on Windows, under PowerShell 7 and
+Windows PowerShell 5.1) runs `--require-signature` installs: no channel
+installs `0.30.1`, `--channel development` and `--pre` install `0.31.0-dev.1`,
+`--channel experimental` installs `0.31.0-exp.1`, and `--version 0.30.0` pins
+an earlier main tag while `0.30.1` is newest. A release signed for
+`refs/heads/gueyp` is refused and leaves nothing installed.
+
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml -f source=published-stable`, with the input
 `version`, default `0.30.0`), never on a pull request. Its `published-stable`

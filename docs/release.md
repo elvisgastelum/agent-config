@@ -248,13 +248,16 @@ URL stands in for both `https://github.com` and `https://api.github.com`:
 | Endpoint | Returns |
 | --- | --- |
 | `GET /<owner>/<repo>/releases/download/<tag>/<asset>` | Asset bytes |
-| `GET /<owner>/<repo>/releases/latest/download/<asset>` | Asset bytes, if the release is not a pre-release |
-| `GET /repos/<owner>/<repo>/releases` | JSON list with the one release |
-| `GET /repos/<owner>/<repo>/releases/latest` | JSON release; 404 for a pre-release |
-| `GET /repos/<owner>/<repo>/releases/tags/<tag>` | JSON release |
+| `GET /<owner>/<repo>/releases/latest/download/<asset>` | Asset bytes of the latest release (the first that is not a pre-release) |
+| `GET /repos/<owner>/<repo>/releases` | JSON list of every release, in `-dir` order |
+| `GET /repos/<owner>/<repo>/releases/latest` | JSON of the first release that is not a pre-release; 404 when there is none |
+| `GET /repos/<owner>/<repo>/releases/tags/<tag>` | JSON release with that tag |
 
 Snapshot versions are pre-releases, so `/releases/latest` answers 404, as on
 GitHub, unless the server runs with `-stable`. Everything else is a 404.
+
+`-dir` may repeat: each directory is one release, listed newest first, and
+`/releases/latest` is the first one that is not a pre-release.
 
 ### CLI
 
@@ -264,11 +267,11 @@ go run ./tools/releaseserver/cmd/releaseserver -dir dist
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-dir` | `dist` | GoReleaser dist directory to serve |
+| `-dir` | `dist` | GoReleaser dist directory to serve, one release each; repeatable, newest first |
 | `-addr` | `127.0.0.1:0` | Loopback host:port to listen on; port 0 picks a free one |
 | `-repo` | both repositories | `owner/name` to serve, repeatable |
-| `-tag` | `v<version>` | Release tag; by default read from the archive names |
-| `-stable` | off | Publish as a stable release, so `/releases/latest` serves it |
+| `-tag` | `v<version>` | Release tag; by default read from the archive names. Only with a single `-dir` |
+| `-stable` | off | Publish every release as stable, so `/releases/latest` serves it |
 | `-url-file` | none | Also write the bare base URL to this file once listening |
 
 On start it prints `AGI_RELEASE_BASE_URL=http://127.0.0.1:<port>` on stdout,

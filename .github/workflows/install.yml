@@ -12,6 +12,12 @@
 # pinned installs (-Version) of the pre and stable snapshots under PowerShell 7 and
 # Windows PowerShell 5.1.
 #
+# All three jobs also stage signed main-line releases (agi rebuilt as v0.30.1,
+# v0.31.0-dev.1, v0.31.0-exp.1, v0.30.0, signed with a local test trust root) and install
+# them with --require-signature: no channel, development, --pre and experimental
+# pick the right tag form, --version pins the earlier main tag v0.30.0 while
+# v0.30.1 is newest, and a bundle signed for refs/heads/gueyp is refused.
+#
 # Started by hand with -f source=published-pre, the workflow instead installs
 # the newest published pre-release on GitHub-hosted Linux and macOS runners.
 # That path runs only on workflow_dispatch, never on a pull request. Started
@@ -94,6 +100,31 @@ jobs:
 
       - name: Test install.sh
         run: go test ./tests/install/
+
+      # Main-line tag forms with real signatures: agi is rebuilt into the host
+      # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
+      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
+      - name: Stage signed main-line releases
+        env:
+          # go test runs in internal/verify, so the dist path is absolute.
+          AGI_STAGE_FROM: ${{ github.workspace }}/dist
+          AGI_STAGE_TO: ${{ runner.temp }}/staged
+          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+        run: |
+          go test -count=1 -run '^TestStageSignedReleases$' ./internal/verify/
+          test -s "$RUNNER_TEMP/staged/trusted_root.json"
+
+      # The test cosign verifies against the staged trusted root; the release
+      # server serves several releases, one -dir each.
+      - name: Build test cosign and release server
+        run: |
+          go build -o "$RUNNER_TEMP/testcosign/cosign" ./tools/releaseserver/cmd/testcosign
+          go build -o "$RUNNER_TEMP/releaseserver" ./tools/releaseserver/cmd/releaseserver
+
+      # Channel picking, --version pinning of an earlier main tag, and the
+      # refusal of a gueyp-signed bundle, all with --require-signature.
+      - name: Install main-line tag forms
+        run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
 
       - name: Install from snapshot (--pre)
         run: |
@@ -185,6 +216,31 @@ jobs:
 
       - name: Test install.sh
         run: go test ./tests/install/
+
+      # Main-line tag forms with real signatures: agi is rebuilt into the host
+      # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
+      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
+      - name: Stage signed main-line releases
+        env:
+          # go test runs in internal/verify, so the dist path is absolute.
+          AGI_STAGE_FROM: ${{ github.workspace }}/dist
+          AGI_STAGE_TO: ${{ runner.temp }}/staged
+          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+        run: |
+          go test -count=1 -run '^TestStageSignedReleases$' ./internal/verify/
+          test -s "$RUNNER_TEMP/staged/trusted_root.json"
+
+      # The test cosign verifies against the staged trusted root; the release
+      # server serves several releases, one -dir each.
+      - name: Build test cosign and release server
+        run: |
+          go build -o "$RUNNER_TEMP/testcosign/cosign" ./tools/releaseserver/cmd/testcosign
+          go build -o "$RUNNER_TEMP/releaseserver" ./tools/releaseserver/cmd/releaseserver
+
+      # Channel picking, --version pinning of an earlier main tag, and the
+      # refusal of a gueyp-signed bundle, all with --require-signature.
+      - name: Install main-line tag forms
+        run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
 
       - name: Install from snapshot (--pre)
         run: |
@@ -284,6 +340,27 @@ jobs:
           version: v2.20.5
           args: release --snapshot --clean --skip=sign --config ${{ runner.temp }}/goreleaser-stable.yaml
 
+      # Main-line tag forms with real signatures: agi is rebuilt into the host
+      # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
+      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
+      - name: Stage signed main-line releases
+        env:
+          # go test runs in internal/verify, so the dist path is absolute.
+          AGI_STAGE_FROM: ${{ github.workspace }}\dist
+          AGI_STAGE_TO: ${{ runner.temp }}\staged
+          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+        run: |
+          if (-not (Test-Path -LiteralPath dist)) {
+            [Console]::Error.WriteLine("dist was not built")
+            exit 1
+          }
+          go test -count=1 -run '^TestStageSignedReleases$' ./internal/verify/
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath "$env:RUNNER_TEMP\staged\trusted_root.json")) {
+            [Console]::Error.WriteLine("staging wrote no trusted_root.json")
+            exit 1
+          }
+
       # The e2e script starts the release servers itself (pre from dist/, stable
       # from the stable rebuild); this step only builds the server binary.
       - name: Build release server
@@ -324,6 +401,29 @@ jobs:
             -Dist "$PWD\dist" -StableDist "$env:RUNNER_TEMP\dist-stable" `
             -ReleaseServer "$env:RUNNER_TEMP\releaseserver.exe" `
             -WantPre "0.30.0-0.snapshot+$short" -WantStable "0.30.0+snapshot.$short"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The test cosign verifies against the staged trusted root.
+      - name: Build test cosign
+        run: go build -o "$env:RUNNER_TEMP\testcosign\cosign.exe" ./tools/releaseserver/cmd/testcosign
+
+      # Main-line tag forms, gueyp refusal and pinning an earlier main tag, with
+      # --require-signature.
+      - name: Install main-line tag forms (pwsh)
+        run: |
+          pwsh -NoProfile -File tests/install-windows/tagforms.ps1 `
+            -Staged "$env:RUNNER_TEMP\staged" `
+            -ReleaseServer "$env:RUNNER_TEMP\releaseserver.exe" `
+            -CosignDir "$env:RUNNER_TEMP\testcosign"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install main-line tag forms (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/install-windows/tagforms.ps1 `
+            -Staged "$env:RUNNER_TEMP\staged" `
+            -ReleaseServer "$env:RUNNER_TEMP\releaseserver.exe" `
+            -CosignDir "$env:RUNNER_TEMP\testcosign"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   published-pre:
