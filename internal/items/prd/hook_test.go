@@ -42,7 +42,8 @@ func hookOps(t *testing.T, scope, home, project string) []goldenHook {
 			if project != "" {
 				s = strings.ReplaceAll(s, project, "<project>")
 			}
-			return strings.ReplaceAll(s, home, "~")
+			// On Windows the shim path is built with backslashes (hookcmd.ShimPath).
+			return filepath.ToSlash(strings.ReplaceAll(s, home, "~"))
 		}
 		// On Windows the matcher also lists the PowerShell tool after Bash
 		// (content.WindowsShellTools); the golden keeps the macOS and Linux text.
@@ -91,7 +92,14 @@ func TestGoldenHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(want) != string(data) {
-		t.Errorf("%s differs from the rendered hook ops; run go test -update", path)
+		w, g := strings.Split(string(want), "\n"), strings.Split(string(data), "\n")
+		for i := 0; i < len(w) && i < len(g); i++ {
+			if w[i] != g[i] {
+				t.Errorf("%s differs from the rendered hook ops at line %d:\nwant %s\ngot  %s\nrun go test -update", path, i+1, w[i], g[i])
+				return
+			}
+		}
+		t.Errorf("%s differs from the rendered hook ops (%d vs %d lines); run go test -update", path, len(w), len(g))
 	}
 }
 
