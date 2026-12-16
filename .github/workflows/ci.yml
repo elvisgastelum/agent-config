@@ -1,20 +1,22 @@
 # Linux CI on the self-hosted homelab runner: an unprivileged LXC container on
 # the Proxmox node pve-3 (runner gh-runner-agent-config, labels self-hosted,
-# Linux, X64, homelab-lxc). It runs on every pull request and every push to
-# main, next or gueyp. The test job also runs the pure-Go check and the
-# cross-build of every release target (RIG-158).
+# Linux, X64, homelab-lxc). Pull requests and pushes to main, next or gueyp run
+# only the test job, on that runner. The test job also runs the pure-Go check and
+# the cross-build of every release target (RIG-158).
 #
-# The windows job is the one exception: it runs on GitHub-hosted windows-latest,
-# on pull requests only (the repository is public, so hosted runners are free;
-# a push never waits on hosted capacity). It replays the Windows goldens
-# (testdata/golden/windows, RIG-64) and runs go test ./... (RIG-109), plus the
-# Windows self-update, store-command and make install checks
-# that windows.yml, windows-hooks.yml and windows-tui.yml ran before RIG-64.
+# The windows job runs only when the workflow is dispatched by hand
+# (`gh workflow run ci.yml --ref <branch>`), before a release. It runs on
+# GitHub-hosted windows-latest (the repository is public, so hosted runners are
+# free). It replays the Windows goldens (testdata/golden/windows, RIG-64) and
+# runs go test ./... (RIG-109), plus the Windows self-update, store-command and
+# make install checks that windows.yml, windows-hooks.yml and windows-tui.yml ran
+# before RIG-64. Its golden-windows artifact is what testdata/golden/windows is
+# refreshed from.
 #
-# macOS is covered by GitHub-hosted jobs in parity.yml, install.yml and
-# packages.yml, and every OS can build from a git clone with `make install`,
-# which needs Go and git. docs/ci.md describes the runners and how to rebuild
-# the homelab one.
+# macOS is covered by dispatching parity.yml, install.yml and packages.yml before
+# a release; pull requests no longer run them. Every OS can build from a git
+# clone with `make install`, which needs Go and git. docs/ci.md describes the
+# runners and how to rebuild the homelab one.
 name: ci
 
 on:
@@ -29,8 +31,10 @@ on:
 permissions:
   contents: read
 
+# One run per event and ref: a new push to a pull request cancels its running
+# run, and a dispatched run (windows) never cancels, or is cancelled by, a push.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -84,11 +88,13 @@ jobs:
           test ! -e "$prefix/bin/agi"
           rm -rf "$prefix"
 
-  # GitHub-hosted, pull requests only (tools/release/config_test.go,
-  # TestCIWorkflowWindowsJob). "Test" runs ./... (RIG-109); a test that cannot
-  # compare on Windows skips there with the remaining gap as its reason.
+  # GitHub-hosted, runs only when dispatched by hand before a release
+  # (tools/release/config_test.go, TestCIWorkflowWindowsJob). Its golden-windows
+  # artifact is what testdata/golden/windows is refreshed from. "Test" runs ./...
+  # (RIG-109); a test that cannot compare on Windows skips there with the
+  # remaining gap as its reason.
   windows:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 40
     # Release builds are CGO_ENABLED=0 (.goreleaser.yaml); the plan store's sqlite driver is pure Go (RIG-126).
