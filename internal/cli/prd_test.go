@@ -75,7 +75,7 @@ func TestPrdFind(t *testing.T) {
 	dir := prdEnv(t)
 	writeCLIPRD(t, dir, "PRD-YOOMI-001.md", "PRD-YOOMI-001")
 	p := writeCLIPRD(t, dir, "PRD-YOOMI-002.md", "PRD-YOOMI-002")
-	for _, arg := range []string{"PRD-YOOMI-002", "https://docs.example.ts.net/yoomi/prd-yoomi-002#r4"} {
+	for _, arg := range []string{"PRD-YOOMI-002", "https://docs.example.ts.net/yoomi/prd-yoomi-002#r4", "https://docs.example.ts.net/yoomi/prd-yoomi-002/", "https://docs.example.ts.net/yoomi/prd-yoomi-002/#r4"} {
 		code, out, errs := run("prd", "find", arg)
 		if code != 0 || out != p+"\n" || errs != "" {
 			t.Errorf("%s: %d %q %q", arg, code, out, errs)
@@ -85,10 +85,12 @@ func TestPrdFind(t *testing.T) {
 
 func TestPrdFindUnknownURL(t *testing.T) {
 	prdEnv(t)
-	code, out, errs := run("prd", "find", "https://other.example/x")
-	want := "error: no product url_template matches \"https://other.example/x\"\n"
-	if code != 1 || out != "" || errs != want {
-		t.Errorf("%d %q %q", code, out, errs)
+	for _, u := range []string{"https://other.example/x", "https://other.example/x/", "https://other.example/x/#r4"} {
+		code, out, errs := run("prd", "find", u)
+		want := "error: no product url_template matches \"" + u + "\"\n"
+		if code != 1 || out != "" || errs != want {
+			t.Errorf("%s: %d %q %q", u, code, out, errs)
+		}
 	}
 }
 
