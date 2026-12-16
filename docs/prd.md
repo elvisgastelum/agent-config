@@ -15,8 +15,8 @@ The subcommands take no flag. Any flag fails with `--<flag> does not apply to pr
 Without a subcommand, or with an unknown one, they fail with exit code 2:
 
 ```
-prd needs a subcommand: id, find or check
-unknown prd subcommand "<name>"; expected id, find or check
+prd needs a subcommand: id, find, check or scan
+unknown prd subcommand "<name>"; expected id, find, check or scan
 ```
 
 ## agi prd id

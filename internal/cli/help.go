@@ -35,6 +35,8 @@ Usage:
   agent-config prd check <file>    check a PRD against the ready gate: every live R# has an
                                    Ejemplo line, saas_scope is set, out of scope is not empty and
                                    no open question blocks a live R# (exit 0 ready, 1 not)
+  agent-config prd scan <path>...   block on secrets (private keys, AWS/GitHub/Slack tokens, .env
+                                   secrets) in PRD files
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    ` + "`" + `agent-config update` + "`" + ` and ` + "`" + `agi u` + "`" + ` are the same command
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
