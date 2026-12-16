@@ -1,0 +1,792 @@
+package planstore
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/elvisgastelum/agent-config/internal/items/figma"
+)
+
+// Kind is one table of the plan store as it is written to the plan directory.
+type Kind struct {
+	Table    string   // SQLite table; also the directory name under the plan dir
+	Key      []string // columns that name a row's file, joined by "--": tickets/T1.json, blocks/<blocker>--<blocked>.json
+	Progress []string // local progress columns, never exported or imported (decision 56)
+	File     string   // set only for the singleton plan row: "plan.json" (PlanJSON) at the plan dir root; its key column id is left out of the JSON and is always 1 on import
+	Optional bool     // table may be absent from a store (figma_*)
+}
+
+// ProgressTables are whole tables that are local progress: never exported, kept across an import.
+var ProgressTables = []string{"ticket_sessions"}
+
+// Kinds lists the exported tables: the core tables, then the figma item's tables (Optional).
+func Kinds() []Kind {
+	kinds := []Kind{
+		{Table: "plan", Key: []string{"id"}, File: PlanJSON},
+		{Table: "facts", Key: []string{"id"}},
+		{Table: "decisions", Key: []string{"id"}},
+		{Table: "epics", Key: []string{"id"}, Progress: []string{"pr_url", "merged_at"}},
+		{Table: "tickets", Key: []string{"id"}, Progress: []string{"status", "pr_url"}},
+		{Table: "blocks", Key: []string{"blocker", "blocked"}},
+		{Table: "findings", Key: []string{"id"}},
+	}
+	for _, t := range figma.Tables() {
+		kinds = append(kinds, Kind{Table: t.Name, Key: t.Key, Optional: true})
+	}
+	return kinds
+}
+
+// KnownTables lists, sorted, every table a plan store may hold: each Kind table and ProgressTables.
+func KnownTables() []string {
+	var out []string
+	for _, k := range Kinds() {
+		out = append(out, k.Table)
+	}
+	out = append(out, ProgressTables...)
+	sort.Strings(out)
+	return out
+}
+
+// FileName is the path of a row's file relative to the plan dir, with forward slashes, such as
+// "tickets/T1.json". Every key value is escaped so no value can traverse out of the directory or
+// break a Windows name: a byte outside [A-Za-z0-9._-] becomes %XX (uppercase hex), as does a
+// trailing '.' and the first character of a Windows device name (CON, NUL, COM1 ...).
+func FileName(k Kind, key []any) (string, error) {
+	if k.File != "" {
+		return k.File, nil
+	}
+	if len(key) != len(k.Key) {
+		return "", fmt.Errorf("planstore: %s takes %d key values, got %d", k.Table, len(k.Key), len(key))
+	}
+	parts := make([]string, len(key))
+	for i, v := range key {
+		s, err := keyString(v)
+		if err != nil {
+			return "", fmt.Errorf("planstore: %s %s: %w", k.Table, k.Key[i], err)
+		}
+		if s == "" || s == "." || s == ".." {
+			return "", fmt.Errorf("planstore: %s %s: the key value %q cannot name a file", k.Table, k.Key[i], s)
+		}
+		parts[i] = escapePart(s)
+	}
+	return k.Table + "/" + strings.Join(parts, "--") + ".json", nil
+}
+
+func keyString(v any) (string, error) {
+	switch x := v.(type) {
+	case int64:
+		return strconv.FormatInt(x, 10), nil
+	case string:
+		return x, nil
+	case nil:
+		return "", errors.New("the key value is null")
+	}
+	return "", fmt.Errorf("the key value %v (%T) is neither an integer nor a string", v, v)
+}
+
+func escapePart(s string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '.', c == '_', c == '-':
+			b.WriteByte(c)
+		default:
+			b.WriteByte('%')
+			b.WriteByte(hex[c>>4])
+			b.WriteByte(hex[c&15])
+		}
+	}
+	out := b.String()
+	if strings.HasSuffix(out, ".") {
+		out = out[:len(out)-1] + "%2E"
+	}
+	if isDeviceName(s) {
+		out = fmt.Sprintf("%%%02X", out[0]) + out[1:]
+	}
+	return out
+}
+
+// isDeviceName reports whether Windows would read s as a device (CON, PRN, AUX, NUL, COM0-9,
+// LPT0-9): the part before the first '.', compared without case.
+func isDeviceName(s string) bool {
+	base, _, _ := strings.Cut(s, ".")
+	base = strings.ToUpper(base)
+	switch base {
+	case "CON", "PRN", "AUX", "NUL":
+		return true
+	}
+	return len(base) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && base[3] >= '0' && base[3] <= '9'
+}
+
+func quote(id string) string { return `"` + strings.ReplaceAll(id, `"`, `""`) + `"` }
+
+func quoteAll(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = quote(id)
+	}
+	return out
+}
+
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// tableColumns returns the table's columns in order; none means the table does not exist.
+func tableColumns(ctx context.Context, q querier, table string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, "SELECT name FROM pragma_table_info(?) ORDER BY cid", table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var cols []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			return nil, err
+		}
+		cols = append(cols, c)
+	}
+	return cols, rows.Err()
+}
+
+// ExportResult counts what Export did: rows read, files written (changed or new) and files pruned.
+type ExportResult struct{ Records, Written, Removed int }
+
+// Export writes every row of the plan store to JSON files in dir, one file per row, and removes
+// the *.json files of the Kind directories that the store no longer produces. The store is read
+// in one transaction; a file whose bytes are already right is left alone. Progress columns and
+// ProgressTables are not exported. It refuses a store that holds rows in a table it does not
+// know, and writes nothing then.
+func Export(ctx context.Context, db *sql.DB, dir string) (ExportResult, error) {
+	var res ExportResult
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return res, fmt.Errorf("planstore: export: begin: %w", err)
+	}
+	defer tx.Rollback()
+
+	if err := refuseUnknown(ctx, tx); err != nil {
+		return res, err
+	}
+	files := map[string][]byte{} // relative path -> content
+	for _, k := range Kinds() {
+		cols, err := tableColumns(ctx, tx, k.Table)
+		if err != nil {
+			return res, fmt.Errorf("planstore: export %s: %w", k.Table, err)
+		}
+		if len(cols) == 0 {
+			if k.Optional {
+				continue
+			}
+			return res, fmt.Errorf("planstore: export: the store has no %s table", k.Table)
+		}
+		n, err := exportKind(ctx, tx, k, cols, files)
+		if err != nil {
+			return res, err
+		}
+		if k.File != "" && n == 0 {
+			return res, fmt.Errorf("planstore: export: the store has no plan row")
+		}
+		res.Records += n
+	}
+	if err := tx.Commit(); err != nil {
+		return res, fmt.Errorf("planstore: export: commit: %w", err)
+	}
+
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		wrote, err := writeIfChanged(filepath.Join(dir, filepath.FromSlash(name)), files[name])
+		if err != nil {
+			return res, err
+		}
+		if wrote {
+			res.Written++
+		}
+	}
+	for _, k := range Kinds() {
+		if k.File != "" {
+			continue
+		}
+		n, err := prune(dir, k.Table, files)
+		if err != nil {
+			return res, err
+		}
+		res.Removed += n
+	}
+	return res, nil
+}
+
+func refuseUnknown(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+	if err != nil {
+		return fmt.Errorf("planstore: export: list tables: %w", err)
+	}
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return fmt.Errorf("planstore: export: list tables: %w", err)
+		}
+		tables = append(tables, name)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("planstore: export: list tables: %w", err)
+	}
+	known := KnownTables()
+	var unknown []string
+	for _, name := range tables {
+		if _, found := slices.BinarySearch(known, name); found {
+			continue
+		}
+		var has bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+quote(name)+")").Scan(&has); err != nil {
+			return fmt.Errorf("planstore: export: read %s: %w", name, err)
+		}
+		if has {
+			unknown = append(unknown, name)
+		}
+	}
+	if len(unknown) > 0 {
+		sort.Strings(unknown)
+		return fmt.Errorf("planstore: export: the store holds rows in tables the plan files cannot hold: %s", strings.Join(unknown, ", "))
+	}
+	return nil
+}
+
+// exportKind encodes every row of one table into files and returns the row count.
+func exportKind(ctx context.Context, tx *sql.Tx, k Kind, cols []string, files map[string][]byte) (int, error) {
+	for _, c := range k.Key {
+		if !slices.Contains(cols, c) {
+			return 0, fmt.Errorf("planstore: export: %s has no %s column", k.Table, c)
+		}
+	}
+	query := "SELECT " + strings.Join(quoteAll(cols), ", ") + " FROM " + quote(k.Table)
+	if k.File != "" {
+		query += " WHERE " + quote(k.Key[0]) + " = 1"
+	}
+	query += " ORDER BY " + strings.Join(quoteAll(k.Key), ", ")
+	rows, err := tx.QueryContext(ctx, query)
+	if err != nil {
+		return 0, fmt.Errorf("planstore: export %s: %w", k.Table, err)
+	}
+	defer rows.Close()
+	n := 0
+	folded := map[string]string{} // lower-case file name -> key text
+	for rows.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return 0, fmt.Errorf("planstore: export %s: %w", k.Table, err)
+		}
+		obj := map[string]any{}
+		byName := map[string]any{}
+		for i, c := range cols {
+			byName[c] = vals[i]
+			if slices.Contains(k.Progress, c) || (k.File != "" && slices.Contains(k.Key, c)) {
+				continue
+			}
+			v, err := jsonValue(vals[i])
+			if err != nil {
+				return 0, fmt.Errorf("planstore: export %s.%s: %w", k.Table, c, err)
+			}
+			obj[c] = v
+		}
+		key := make([]any, len(k.Key))
+		for i, c := range k.Key {
+			key[i] = byName[c]
+		}
+		name, err := FileName(k, key)
+		if err != nil {
+			return 0, err
+		}
+		if _, dup := files[name]; dup {
+			return 0, fmt.Errorf("planstore: export: two %s rows map to the file %s", k.Table, name)
+		}
+		keyText := make([]string, len(key))
+		for i, v := range key {
+			keyText[i], _ = keyString(v)
+		}
+		id := strings.Join(keyText, ", ")
+		if other, dup := folded[strings.ToLower(name)]; dup {
+			return 0, fmt.Errorf("planstore: export: %s ids %s and %s differ only in letter case, so their files collide on Windows and macOS", k.Table, other, id)
+		}
+		folded[strings.ToLower(name)] = id
+		var buf bytes.Buffer
+		enc := json.NewEncoder(&buf)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(obj); err != nil {
+			return 0, fmt.Errorf("planstore: export %s: %w", name, err)
+		}
+		files[name] = buf.Bytes()
+		n++
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("planstore: export %s: %w", k.Table, err)
+	}
+	return n, nil
+}
+
+func jsonValue(v any) (any, error) {
+	switch x := v.(type) {
+	case nil, int64, string:
+		return x, nil
+	case []byte:
+		if !utf8.Valid(x) {
+			return nil, errors.New("a blob that is not valid UTF-8 cannot be written as JSON")
+		}
+		return string(x), nil
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return nil, fmt.Errorf("the number %v is not finite", x)
+		}
+		return x, nil
+	}
+	return nil, fmt.Errorf("the value %v (%T) cannot be written as JSON", v, v)
+}
+
+// writeIfChanged writes data to path through a temp file and a rename, and reports whether it wrote.
+func writeIfChanged(path string, data []byte) (bool, error) {
+	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, data) {
+		return false, nil
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return false, fmt.Errorf("planstore: create %s: %w", dir, err)
+	}
+	tmp, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return false, fmt.Errorf("planstore: write %s: %w", path, err)
+	}
+	_, werr := tmp.Write(data)
+	cerr := tmp.Close()
+	if err := errors.Join(werr, cerr, os.Chmod(tmp.Name(), 0o644)); err != nil {
+		os.Remove(tmp.Name())
+		return false, fmt.Errorf("planstore: write %s: %w", path, err)
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		os.Remove(tmp.Name())
+		return false, fmt.Errorf("planstore: write %s: %w", path, err)
+	}
+	return true, nil
+}
+
+// prune removes the *.json files of dir/table that keep does not hold, and the directory when it
+// ends up empty. It returns how many files it removed.
+func prune(dir, table string, keep map[string][]byte) (int, error) {
+	sub := filepath.Join(dir, table)
+	entries, err := os.ReadDir(sub)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("planstore: read %s: %w", sub, err)
+	}
+	removed, left := 0, 0
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			left++
+			continue
+		}
+		if _, ok := keep[table+"/"+e.Name()]; ok {
+			left++
+			continue
+		}
+		if err := os.Remove(filepath.Join(sub, e.Name())); err != nil {
+			return removed, fmt.Errorf("planstore: remove %s: %w", filepath.Join(sub, e.Name()), err)
+		}
+		removed++
+	}
+	if left == 0 {
+		if err := os.Remove(sub); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return removed, fmt.Errorf("planstore: remove %s: %w", sub, err)
+		}
+	}
+	return removed, nil
+}
+
+// ImportResult counts the rows Import wrote.
+type ImportResult struct{ Records int }
+
+type record struct {
+	kind Kind
+	path string // relative, forward slashes
+	vals map[string]any
+}
+
+// Import replaces the store's plan rows with the JSON files in dir, all or nothing. Every file is
+// read and checked first; then one transaction deletes the rows of every Kind table and of
+// ProgressTables, inserts the files' rows and puts the local progress back on the rows that
+// still exist (and the ProgressTables rows whose ticket still exists). A dangling reference
+// rolls the whole import back.
+func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
+	var res ImportResult
+	var recs []record
+	for _, k := range Kinds() {
+		var paths []string
+		if k.File != "" {
+			paths = []string{k.File}
+		} else {
+			entries, err := os.ReadDir(filepath.Join(dir, k.Table))
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return res, fmt.Errorf("planstore: import: read %s: %w", k.Table, err)
+			}
+			for _, e := range entries {
+				if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+					paths = append(paths, k.Table+"/"+e.Name())
+				}
+			}
+			sort.Strings(paths)
+		}
+		seen := map[string]string{} // key text -> path
+		for _, p := range paths {
+			vals, err := readRecord(filepath.Join(dir, filepath.FromSlash(p)), p)
+			if err != nil {
+				return res, err
+			}
+			var texts []string
+			for _, c := range k.Key {
+				if k.File != "" {
+					break // the plan row's id is always 1
+				}
+				v, ok := vals[c]
+				if !ok || v == nil {
+					return res, fmt.Errorf("planstore: import %s: the key column %s is missing or null", p, c)
+				}
+				s, err := keyString(v)
+				if err != nil {
+					return res, fmt.Errorf("planstore: import %s: %s: %w", p, c, err)
+				}
+				texts = append(texts, s)
+			}
+			if k.File != "" {
+				delete(vals, k.Key[0])
+				vals[k.Key[0]] = int64(1)
+			} else {
+				id := strings.Join(texts, "\x00")
+				if other, dup := seen[id]; dup {
+					return res, fmt.Errorf("planstore: import: %s and %s both hold %s %s %s", other, p, k.Table, strings.Join(k.Key, ", "), strings.Join(texts, ", "))
+				}
+				seen[id] = p
+			}
+			for _, c := range k.Progress {
+				delete(vals, c)
+			}
+			recs = append(recs, record{k, p, vals})
+		}
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return res, fmt.Errorf("planstore: import: begin: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "PRAGMA defer_foreign_keys = ON"); err != nil {
+		return res, fmt.Errorf("planstore: import: %w", err)
+	}
+
+	columns := map[string][]string{}
+	for _, k := range Kinds() {
+		cols, err := tableColumns(ctx, tx, k.Table)
+		if err != nil {
+			return res, fmt.Errorf("planstore: import %s: %w", k.Table, err)
+		}
+		if len(cols) == 0 && k.Optional && figmaHasFiles(recs, k) {
+			if _, err := tx.ExecContext(ctx, figma.Schema()); err != nil {
+				return res, fmt.Errorf("planstore: import: figma schema: %w", err)
+			}
+			if cols, err = tableColumns(ctx, tx, k.Table); err != nil {
+				return res, fmt.Errorf("planstore: import %s: %w", k.Table, err)
+			}
+		}
+		if len(cols) == 0 && !k.Optional {
+			return res, fmt.Errorf("planstore: import: the store has no %s table", k.Table)
+		}
+		columns[k.Table] = cols
+	}
+	for _, r := range recs {
+		for c := range r.vals {
+			if !slices.Contains(columns[r.kind.Table], c) {
+				return res, fmt.Errorf("planstore: import %s: %q is not a column of %s", r.path, c, r.kind.Table)
+			}
+		}
+	}
+
+	snap, err := snapshotProgress(ctx, tx, columns)
+	if err != nil {
+		return res, err
+	}
+	for _, k := range Kinds() {
+		if len(columns[k.Table]) == 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+quote(k.Table)); err != nil {
+			return res, fmt.Errorf("planstore: import: clear %s: %w", k.Table, err)
+		}
+	}
+	for _, t := range ProgressTables {
+		if len(snap.tables[t].cols) == 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+quote(t)); err != nil {
+			return res, fmt.Errorf("planstore: import: clear %s: %w", t, err)
+		}
+	}
+
+	for _, r := range recs {
+		names := make([]string, 0, len(r.vals))
+		for c := range r.vals {
+			names = append(names, c)
+		}
+		sort.Strings(names)
+		args := make([]any, len(names))
+		marks := make([]string, len(names))
+		for i, c := range names {
+			args[i] = r.vals[c]
+			marks[i] = "?"
+		}
+		query := "INSERT INTO " + quote(r.kind.Table) + " (" + strings.Join(quoteAll(names), ", ") + ") VALUES (" + strings.Join(marks, ", ") + ")"
+		if len(names) == 0 {
+			query = "INSERT INTO " + quote(r.kind.Table) + " DEFAULT VALUES"
+		}
+		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+			return res, fmt.Errorf("planstore: import %s: %w", r.path, err)
+		}
+		res.Records++
+	}
+
+	if err := restoreProgress(ctx, tx, snap); err != nil {
+		return res, err
+	}
+	if err := checkForeignKeys(ctx, tx); err != nil {
+		return res, err
+	}
+	if err := tx.Commit(); err != nil {
+		return res, fmt.Errorf("planstore: import: commit: %w", err)
+	}
+	return res, nil
+}
+
+func figmaHasFiles(recs []record, k Kind) bool {
+	for _, r := range recs {
+		if r.kind.Table == k.Table {
+			return true
+		}
+	}
+	return false
+}
+
+// readRecord decodes one file: exactly one JSON object whose values are scalars.
+func readRecord(path, rel string) (map[string]any, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("planstore: import %s: %w", rel, err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var raw map[string]any
+	if err := dec.Decode(&raw); err != nil {
+		return nil, fmt.Errorf("planstore: import %s: %w", rel, err)
+	}
+	if raw == nil {
+		return nil, fmt.Errorf("planstore: import %s: the file is not a JSON object", rel)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("planstore: import %s: the file holds more than one JSON value", rel)
+	}
+	out := make(map[string]any, len(raw))
+	for c, v := range raw {
+		switch x := v.(type) {
+		case nil, string:
+			out[c] = x
+		case json.Number:
+			if i, err := strconv.ParseInt(string(x), 10, 64); err == nil {
+				out[c] = i
+			} else if f, err := strconv.ParseFloat(string(x), 64); err == nil && !math.IsInf(f, 0) && !math.IsNaN(f) {
+				out[c] = f
+			} else {
+				return nil, fmt.Errorf("planstore: import %s: %s: the number %s is not valid", rel, c, x)
+			}
+		default:
+			return nil, fmt.Errorf("planstore: import %s: %s must be a string, number or null", rel, c)
+		}
+	}
+	return out, nil
+}
+
+type progressRow struct {
+	key  []any
+	vals []any
+}
+
+type progressTable struct {
+	cols []string // progress columns (Kind) or every column (ProgressTables)
+	rows []progressRow
+}
+
+type progressSnapshot struct {
+	kinds  map[string]progressTable
+	tables map[string]progressTable
+}
+
+func readAll(ctx context.Context, tx *sql.Tx, table string, keyCols, cols []string) ([]progressRow, error) {
+	sel := append(slices.Clone(keyCols), cols...)
+	rows, err := tx.QueryContext(ctx, "SELECT "+strings.Join(quoteAll(sel), ", ")+" FROM "+quote(table))
+	if err != nil {
+		return nil, fmt.Errorf("planstore: import: read %s: %w", table, err)
+	}
+	defer rows.Close()
+	var out []progressRow
+	for rows.Next() {
+		vals := make([]any, len(sel))
+		ptrs := make([]any, len(sel))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, fmt.Errorf("planstore: import: read %s: %w", table, err)
+		}
+		out = append(out, progressRow{vals[:len(keyCols)], vals[len(keyCols):]})
+	}
+	return out, rows.Err()
+}
+
+func snapshotProgress(ctx context.Context, tx *sql.Tx, columns map[string][]string) (progressSnapshot, error) {
+	snap := progressSnapshot{kinds: map[string]progressTable{}, tables: map[string]progressTable{}}
+	for _, k := range Kinds() {
+		if len(k.Progress) == 0 || len(columns[k.Table]) == 0 {
+			continue
+		}
+		var cols []string
+		for _, c := range k.Progress {
+			if slices.Contains(columns[k.Table], c) {
+				cols = append(cols, c)
+			}
+		}
+		rows, err := readAll(ctx, tx, k.Table, k.Key, cols)
+		if err != nil {
+			return snap, err
+		}
+		snap.kinds[k.Table] = progressTable{cols, rows}
+	}
+	for _, t := range ProgressTables {
+		cols, err := tableColumns(ctx, tx, t)
+		if err != nil {
+			return snap, fmt.Errorf("planstore: import: read %s: %w", t, err)
+		}
+		if len(cols) == 0 {
+			continue
+		}
+		rows, err := readAll(ctx, tx, t, nil, cols)
+		if err != nil {
+			return snap, err
+		}
+		snap.tables[t] = progressTable{cols, rows}
+	}
+	return snap, nil
+}
+
+func restoreProgress(ctx context.Context, tx *sql.Tx, snap progressSnapshot) error {
+	for _, k := range Kinds() {
+		pt, ok := snap.kinds[k.Table]
+		if !ok || len(pt.cols) == 0 {
+			continue
+		}
+		sets := make([]string, len(pt.cols))
+		for i, c := range pt.cols {
+			sets[i] = quote(c) + " = ?"
+		}
+		wheres := make([]string, len(k.Key))
+		for i, c := range k.Key {
+			wheres[i] = quote(c) + " = ?"
+		}
+		query := "UPDATE " + quote(k.Table) + " SET " + strings.Join(sets, ", ") + " WHERE " + strings.Join(wheres, " AND ")
+		for _, r := range pt.rows {
+			if _, err := tx.ExecContext(ctx, query, append(slices.Clone(r.vals), r.key...)...); err != nil {
+				return fmt.Errorf("planstore: import: restore progress of %s: %w", k.Table, err)
+			}
+		}
+	}
+	for _, t := range ProgressTables {
+		pt, ok := snap.tables[t]
+		if !ok {
+			continue
+		}
+		marks := strings.TrimSuffix(strings.Repeat("?, ", len(pt.cols)), ", ")
+		query := "INSERT OR IGNORE INTO " + quote(t) + " (" + strings.Join(quoteAll(pt.cols), ", ") + ") VALUES (" + marks + ")"
+		ticketAt := slices.Index(pt.cols, "ticket_id")
+		for _, r := range pt.rows {
+			if ticketAt >= 0 {
+				var has bool
+				if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM tickets WHERE id = ?)", r.vals[ticketAt]).Scan(&has); err != nil {
+					return fmt.Errorf("planstore: import: restore progress of %s: %w", t, err)
+				}
+				if !has {
+					continue
+				}
+			}
+			if _, err := tx.ExecContext(ctx, query, r.vals...); err != nil {
+				return fmt.Errorf("planstore: import: restore progress of %s: %w", t, err)
+			}
+		}
+	}
+	return nil
+}
+
+func checkForeignKeys(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return fmt.Errorf("planstore: import: foreign key check: %w", err)
+	}
+	defer rows.Close()
+	var bad []string
+	total := 0
+	for rows.Next() {
+		var table, parent string
+		var rowid, fkid any
+		if err := rows.Scan(&table, &rowid, &parent, &fkid); err != nil {
+			return fmt.Errorf("planstore: import: foreign key check: %w", err)
+		}
+		total++
+		if len(bad) < 5 {
+			bad = append(bad, fmt.Sprintf("%s row %v references missing %s", table, rowid, parent))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("planstore: import: foreign key check: %w", err)
+	}
+	if total > 0 {
+		more := ""
+		if total > len(bad) {
+			more = fmt.Sprintf(" (and %d more)", total-len(bad))
+		}
+		return fmt.Errorf("planstore: import: the files hold dangling references: %s%s", strings.Join(bad, "; "), more)
+	}
+	return nil
+}

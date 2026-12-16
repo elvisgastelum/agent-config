@@ -263,6 +263,26 @@ func quoted(list []string) string {
 	return strings.Join(out, ", ")
 }
 
+// RecordTable is one of the item's plan-store tables and the columns that name one row.
+type RecordTable struct {
+	Name string
+	Key  []string
+}
+
+// Tables lists the item's tables in Schema order with their key columns (plan export and import).
+func Tables() []RecordTable {
+	return []RecordTable{
+		{"figma_tracks", []string{"scope"}},
+		{"figma_designs", []string{"id"}},
+		{"figma_elements", []string{"id"}},
+		{"figma_states", []string{"screen_id", "state"}},
+		{"figma_requirements", []string{"id"}},
+		{"figma_trace", []string{"requirement_id", "element_id"}},
+		{"figma_gates", []string{"id"}},
+		{"figma_gaps", []string{"id"}},
+	}
+}
+
 // Schema is the tables the item adds to a plan store. Every statement is idempotent and none
 // changes an existing table, so a store without the item stays as it was and running it twice
 // is safe. figma_coverage lists what is still missing, one row per problem (figma.ts

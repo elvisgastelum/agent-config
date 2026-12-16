@@ -6,6 +6,8 @@
 # - `agi hook <name>` and `agi statusline` are Go-only commands (TS 0.26 shipped .mjs scripts and
 #   answered `unknown command "hook"`). They parse their own arguments: the global flag table,
 #   the --version answer and the misplaced-flag refusals do not apply to them.
+# - `agi plan export` / `agi plan import` are Go-only commands (RIG-133) that parse their own
+#   arguments like hook and statusline; Go's help lists them, TS 0.26 had no plan command.
 # - delegate runs its agents like 0.26 (RIG-49); the pre-rename MODEL_LADDER_RUNTIME is not a
 #   fallback for AGENT_CONFIG_RUNTIME, because any MODEL_LADDER_* variable makes the preflight
 #   refuse an older layout.
@@ -29,11 +31,11 @@
 # JSON "version" fields and "at <version>" text.
 differences:
   - path: "help/0[1-46-9]-*/stdout"
-    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner and in --version, where TS printed 0.26.0."
+    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner and in --version, where TS printed 0.26.0. Go's help also lists the Go-only plan export and plan import commands, which TS 0.26 did not have."
     decision: parity
   - path: "help/1[0-8]-*/stdout"
-    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner, where TS printed 0.26.0."
+    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner, where TS printed 0.26.0. Go's help also lists the Go-only plan export and plan import commands, which TS 0.26 did not have."
     decision: parity
   - path: "bad-flags/06-no-args-no-tty/stderr"
-    reason: "The help banner printed before the no-TTY error carries Go's build version (0.30.0-replay in the replay) where TS printed 0.26.0."
+    reason: "The help banner printed before the no-TTY error carries Go's build version (0.30.0-replay in the replay) where TS printed 0.26.0. Go's help also lists the Go-only plan export and plan import commands, which TS 0.26 did not have."
     decision: parity
