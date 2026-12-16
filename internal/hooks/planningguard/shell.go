@@ -901,6 +901,15 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 					}
 				}
 			}
+			if g.policy.Words != nil {
+				dir := ""
+				if here.known {
+					dir = here.dir
+				}
+				if detail := g.policy.Words(g, texts, dir); detail != "" {
+					return detail
+				}
+			}
 			name, args, ok := commandWords(texts)
 			if !ok {
 				continue

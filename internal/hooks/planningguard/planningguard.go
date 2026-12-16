@@ -75,6 +75,11 @@ type Policy struct {
 	// known. handled false falls back to the planning checks; otherwise detail is the verdict,
 	// "" to pass.
 	Command func(g *Guard, name string, args []string, dir string) (detail string, handled bool)
+	// Words, when set, sees the raw words of every simple command the shell check finds
+	// (assignment-only ones too) right before wrappers and assignments are skipped: a non-empty
+	// detail denies. dir is the folder it runs in, "" when it cannot be known. Nil changes
+	// nothing; it is not called for the commands a writer such as xargs or find runs.
+	Words func(g *Guard, words []string, dir string) (detail string)
 }
 
 // New returns a guard for one hook run.

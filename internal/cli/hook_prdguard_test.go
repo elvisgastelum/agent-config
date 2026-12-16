@@ -55,7 +55,7 @@ func loadPRDGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	if suite.Name != "prd-guard" {
 		t.Fatalf("suite name %q", suite.Name)
 	}
-	const want = 56
+	const want = 98
 	if len(suite.Cases) != want {
 		t.Fatalf("%d prd-guard cases, want %d", len(suite.Cases), want)
 	}

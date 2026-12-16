@@ -23,10 +23,24 @@ A product is a PRD folder when it is listed in `products.json` (`agent-config pr
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) strictly inside such a folder. The folder itself is never a write target, and neither is anything under a `.git` folder (any letter case): hooks and config there would run code or move git elsewhere.
 - Shell writes (redirects and known writing commands) strictly inside such a folder.
 - `git add`, `git commit` and `git push` run in such a checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path).
-- `git push` only to `origin`: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; the first operand must be `origin`; refspecs may not start with `+` (force) or contain `:` (delete or rename).
+- `git push` only to `origin`: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; `origin` must be written as the first operand (a bare `git push` or `git push -u` is denied); refspecs may not start with `+` (force) or contain `:` (delete or rename).
 - Read-only `agent-config` (or `agi`) forms: `products list --json` and `prd id`, `prd find`, `prd check` and `prd scan`, plus `--help` and `-h`.
 - Read forms of git: `status`, `diff`, `log`, `show`, `rev-parse`, `ls-files`, `ls-tree`, `cat-file`, `blame`, `describe`, `shortlog`, `grep`, `rev-list`, `show-ref`, `check-ignore`, `help`, `version`, `var`, and the `branch`, `tag`, `stash` and `worktree` forms the planning checks allow. `git config` passes only with read options (`--get`, `--get-all`, `--get-regexp`, `--list`, `-l`, plus `--show-origin`, `--name-only`, `-z`, `--null`, `--local`); `git remote` only bare, with `-v`, `get-url <name>` or `show [name]`.
 - Every tool the planning guard does not guard.
+
+### Bash allow-list
+
+Bash is an allow-list: a simple command may be named only `cd`, `git`, `agent-config`, `agi`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `mkdir`, `mv`, `cp`, `rm`, `touch`, `echo`, `printf`, `test` or `[` (lower case, `.exe` trimmed). Each keeps the path rules above: writes only strictly inside a PRD folder, redirects checked, nothing under `.git`.
+
+Everything else is denied with `the command <name> is not on the /prd allow-list: ...`:
+
+- interpreters and shells (`python3`, `node`, `perl`, `bash`, `sh`, ...) run code the guard cannot read;
+- `sed` and `awk` (`sed -i`, `w` commands, `system()`), `tar`, `make`, `ssh`, `scp`, `rsync`, `curl`, `wget`, `xargs`, `eval`, `source`, `.`, `export`, `declare`, `alias`, `hash`, `builtin`, `npx` and `pnpm` launchers, and every wrapper (`env`, `sudo`, `exec`, `command`, `nohup`, `time`, ...) can write elsewhere or run another program;
+- commands run by path (`./x.sh`, `/usr/bin/git`, `dir/x`): the file behind the path cannot be checked, so name the allow-listed command instead;
+- an assignment in command position, standalone or before a command (`FOO=1 ls`, `PATH=dir:$PATH git push origin`, `PATH+=...`): it can change which program a name runs. Any `PATH=` or `PATH+=` anywhere in the command is denied too (this includes `MANPATH=` and `GOPATH=`);
+- `find` with `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`; `printf -v` (it sets a variable);
+- git read forms that write files or run commands: any `--output` option (git log, diff and show write the file it names; abbreviations such as `--outp` count), and for `git grep` `-O` (also inside a cluster such as `-nOless`) and `--open-files-in-pager`;
+- brace groups and `case` statements may be denied: every word inside them can start a command, so each word is checked as a command name.
 
 ## What it denies
 
@@ -37,11 +51,11 @@ Everything else the planning guard refuses, with a reason that names what was re
 - `git add`, `git commit` or `git push` anywhere else, with `-c`, `--git-dir`, `--work-tree`, `--namespace`, `--config-env` or `--exec-path`, with a non-literal folder or argument, or any push other than the form above;
 - every git subcommand not listed above (an allowlist): `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `notes`, `gc`, `remote add` or `set-url`, `config` writes such as `core.hooksPath`, and so on; read subcommands with `-c`, `--git-dir` or the like are denied too;
 - a git command with a variable or substitution among its words, such as `echo ... | xargs git -C`;
-- any `agent-config` command outside the read-only forms above, also when a launcher runs it (`npx agent-config ...`, `pnpm dlx agent-config@latest ...`, `env`, `xargs`): the words after a word named `agent-config`, `agi`, `agent-config@...` or `@elvisgastelum/agent-config...` must be an allowed form;
+- any `agent-config` command outside the read-only forms above (launchers such as `npx` and `pnpm`, and wrappers such as `env` and `xargs`, are not on the Bash allow-list);
 - a command whose name comes from a variable or substitution (`a=agi; $a products add x`), which cannot be checked;
-- command names are matched in lower case without `.exe`, so `Git`, `GIT` and `AGI` are checked like `git` and `agi`; `node .../agi.js` and any word holding `elvisgastelum/agent-config` (the npm package or Go module path) count as agent-config too;
+- command names are matched in lower case without `.exe`, so `Git`, `GIT` and `AGI` are checked like `git` and `agi`;
 - any Bash command that uses `$'...'` quoting (it can spell any name by code), mentions `HOME=` or `XDG_`, or has a word with a `$` before its first `=` (a variable-built assignment name such as `${G}T_DIR=x`);
-- any Bash command that mentions `GIT_*` after quotes and backslashes are removed (`GI"T_DIR"=x` counts), and `export`, `declare`, `typeset`, `readonly` or `local` with a variable, `GIT_*`, `HOME` or `XDG_*` argument (an assignment like `GIT_DIR=x git commit` would point git at other state);
+- any Bash command that mentions `GIT_*` after quotes and backslashes are removed (`GI"T_DIR"=x` counts; an assignment like `GIT_DIR=x git commit` would point git at other state);
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
 
 A denied call returns a PreToolUse deny decision whose reason starts with `This session is running /prd:` and ends with how to leave the run.
@@ -51,6 +65,8 @@ Unexpected hook input, or an error outside a rule, lets the call through: the gu
 ## Disable it
 
 Uninstall the `prd` item (`agent-config uninstall`, or remove it with `agent-config install` choices); the hook entry in Claude's `settings.json` goes with it. The `/prd` action itself keeps its text rule.
+
+`cp` and `mv` may not use `-t` or `--target-directory` (in any abbreviation or glued form): name the destination as the last operand. For `cp`, `mv`, `rm`, `touch` and `mkdir`, every word after a `--` is a write target and is path-checked against the PRD folders.
 
 ## Tests
 

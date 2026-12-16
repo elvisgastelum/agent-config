@@ -52,7 +52,51 @@ const (
 	GitAloneDetail = "git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call."
 	// GitEnvDetail is the detail a command that sets GIT_* variables is denied with.
 	GitEnvDetail = "commands may not set GIT_*, HOME or XDG_* variables, build a variable name at run time, or use $'...' quoting."
+	// PathCommandDetail is the detail a command run by path is denied with.
+	PathCommandDetail = "commands run by path (./x, /usr/bin/x, dir/x) cannot be checked: name an allow-listed command instead."
+	// EnvAssignDetail is the detail a command that sets a variable in command position, or
+	// through printf -v, is denied with.
+	EnvAssignDetail = "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments."
+	// FindDetail is the detail a find that runs a command or writes a file is denied with.
+	FindDetail = "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls."
+	// GitOutputDetail is the detail a git read form that writes a file (--output) or runs a
+	// command (git grep -O or --open-files-in-pager) is denied with.
+	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
+	// TargetDirDetail is the detail a cp or mv with a target-directory option is denied with.
+	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
 )
+
+// allowedNames are the only commands a /prd Bash call may run.
+var allowedNames = []string{"cd", "git", "agent-config", "agi", "pwd", "ls", "cat", "head", "tail", "wc",
+	"grep", "find", "mkdir", "mv", "cp", "rm", "touch", "echo", "printf", "test", "["}
+
+var allowList = planningguard.NewAllowList(allowedNames...)
+
+// NotAllowedDetail is the detail a command outside the allow-list is denied with.
+func NotAllowedDetail(name string) string {
+	return "the command " + name + " is not on the /prd allow-list: Bash may run only " +
+		strings.Join(allowedNames[:len(allowedNames)-1], ", ") + " and " + allowedNames[len(allowedNames)-1] + "."
+}
+
+// words is Policy.Words: the command word of every simple command must be on the allow-list.
+func (d *dirs) words(_ *planningguard.Guard, texts []string, _ string) string {
+	v := allowList.Check(texts)
+	switch v.Kind {
+	case planningguard.KindNotListed:
+		d.others = true
+		return NotAllowedDetail(v.Name)
+	case planningguard.KindPath:
+		d.others = true
+		return PathCommandDetail
+	case planningguard.KindAssignment:
+		d.others = true
+		return EnvAssignDetail
+	case planningguard.KindUnknown:
+		d.others = true
+		return UnknownCommandDetail
+	}
+	return ""
+}
 
 // BlockMessage is the deny message every rule shares; detail is one sentence saying what was
 // refused.
@@ -225,9 +269,6 @@ var (
 	}
 )
 
-// envSetters are the shell builtins that set the environment: GIT_* must not be set through them.
-var envSetters = map[string]bool{"export": true, "declare": true, "typeset": true, "readonly": true, "local": true}
-
 // command is Policy.Command.
 func (d *dirs) command(g *planningguard.Guard, name string, args []string, dir string) (string, bool) {
 	if planningguard.Unknown(name) {
@@ -236,42 +277,77 @@ func (d *dirs) command(g *planningguard.Guard, name string, args []string, dir s
 	}
 	// Command names are matched in lower case without .exe: Git, GIT and git.exe are git.
 	name = strings.TrimSuffix(strings.ToLower(name), ".exe")
+	if !allowList[name] {
+		d.others = true
+		return NotAllowedDetail(name), true
+	}
 	if name != "cd" && name != "git" {
 		d.others = true
 	}
-	if envSetters[name] {
-		for _, a := range args {
-			if planningguard.Unknown(a) || strings.Contains(a, "GIT_") || strings.HasPrefix(a, "HOME") || strings.HasPrefix(a, "XDG_") {
-				return GitEnvDetail, true
-			}
-		}
-		return "", false
-	}
 	switch name {
+	case "cp", "mv":
+		if hasTargetDir(args) {
+			return TargetDirDetail, true
+		}
+		return d.afterDashes(g, args, dir)
+	case "rm", "touch", "mkdir":
+		return d.afterDashes(g, args, dir)
 	case "git":
 		return d.git(g, args, dir)
 	case "agent-config", "agi":
 		return agentConfig(args), true
-	}
-	// A launcher (npx, pnpm dlx, env, xargs, ...) runs agent-config as one of its words: what
-	// follows it must be an allowed form.
-	for i, a := range args {
-		if isAgentConfig(a) {
-			if detail := agentConfig(args[i+1:]); detail != "" {
-				return detail, true
+	case "find":
+		for _, a := range args {
+			if findForbidden[a] {
+				return FindDetail, true
+			}
+		}
+	case "printf":
+		for _, a := range args {
+			if strings.HasPrefix(a, "-v") {
+				return EnvAssignDetail, true
 			}
 		}
 	}
 	return "", false
 }
 
-// isAgentConfig reports whether word names the agent-config binary or package.
-func isAgentConfig(word string) bool {
-	word = strings.ToLower(filepath.ToSlash(word))
-	base := strings.TrimSuffix(filepath.Base(word), ".exe")
-	return base == "agent-config" || base == "agi" || base == "agent-config.js" || base == "agi.js" ||
-		strings.HasPrefix(word, "agent-config@") ||
-		strings.Contains(word, "elvisgastelum/agent-config")
+// hasTargetDir reports whether args carry a target-directory option: a word starting with --t
+// (any prefix of --target-directory) or a short-option cluster containing t. Words after a --
+// end-of-options marker are operands.
+func hasTargetDir(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if strings.HasPrefix(a, "--t") || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "t")) {
+			return true
+		}
+	}
+	return false
+}
+
+// afterDashes checks the words after the first -- of a writer: each is a write target that must
+// lie inside a qualified PRD folder. Without a --, the planning writers judge the command.
+func (d *dirs) afterDashes(g *planningguard.Guard, args []string, dir string) (string, bool) {
+	for i, a := range args {
+		if a != "--" {
+			continue
+		}
+		for _, w := range args[i+1:] {
+			if dir == "" || !d.allowed(g, w, dir) {
+				return ShellWriteDetail, true
+			}
+		}
+		break
+	}
+	return "", false
+}
+
+// findForbidden are the find actions that run a command or write a file.
+var findForbidden = map[string]bool{
+	"-exec": true, "-execdir": true, "-ok": true, "-okdir": true, "-delete": true,
+	"-fprint": true, "-fprint0": true, "-fprintf": true, "-fls": true,
 }
 
 // git checks git add, commit and push: they run only in a qualified PRD checkout, and push goes
@@ -327,6 +403,9 @@ func (d *dirs) git(g *planningguard.Guard, args []string, dir string) (string, b
 		}
 		return "", true
 	}
+	if gitWritesOrRuns(sub, rest) {
+		return GitOutputDetail, true
+	}
 	switch {
 	case unsafe:
 		return GitHistoryDetail, true
@@ -336,6 +415,21 @@ func (d *dirs) git(g *planningguard.Guard, args []string, dir string) (string, b
 		return "", true
 	}
 	return GitHistoryDetail, true
+}
+
+// gitWritesOrRuns reports whether a git read form carries an option that writes a file
+// (--output, also in the abbreviations git accepts) or, for git grep, runs a pager command
+// (-O, also inside a cluster such as -nOless, and --open-files-in-pager).
+func gitWritesOrRuns(sub string, rest []string) bool {
+	for _, a := range rest {
+		if strings.HasPrefix(a, "--out") {
+			return true
+		}
+		if sub == "grep" && (strings.HasPrefix(a, "--op") || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "O"))) {
+			return true
+		}
+	}
+	return false
 }
 
 // configReads reports whether the words after `git config` only read: every option is a read
@@ -384,7 +478,7 @@ func anyUnknown(words []string) bool {
 
 // pushAllowed reports whether the words after `git push` push to origin without force, delete
 // or a refspec that renames or deletes: only the listed options, origin as the first operand
-// and plain branch or tag names after it.
+// (required: a bare `git push` goes where the config says) and plain branch or tag names after it.
 func pushAllowed(rest []string) bool {
 	operands := 0
 	for _, a := range rest {
@@ -403,7 +497,7 @@ func pushAllowed(rest []string) bool {
 		}
 		operands++
 	}
-	return true
+	return operands > 0
 }
 
 // agentConfig checks an agent-config call: only the read-only forms pass.
@@ -446,6 +540,10 @@ func gitEnvRule(_ *planningguard.Guard, input any) string {
 	command = strings.NewReplacer("'", "", `"`, "", `\`, "").Replace(command)
 	if strings.Contains(command, "GIT_") || strings.Contains(command, "HOME=") || strings.Contains(command, "XDG_") {
 		return GitEnvDetail
+	}
+	// PATH= (also MANPATH=, GOPATH=) changes which program a command name runs.
+	if strings.Contains(command, "PATH=") || strings.Contains(command, "PATH+=") {
+		return EnvAssignDetail
 	}
 	// A variable before the first = builds an assignment name at run time: ${G}T_DIR=x.
 	for _, field := range strings.Fields(command) {
@@ -500,7 +598,7 @@ func Run(stdin io.Reader, stdout io.Writer, h Host) (code int) {
 		return 0
 	}
 	d := &dirs{}
-	g := planningguard.NewWithPolicy(h, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+	g := planningguard.NewWithPolicy(h, planningguard.Policy{Allowed: d.allowed, Command: d.command, Words: d.words})
 	for _, rule := range Rules {
 		if detail := rule(g, input); detail != "" {
 			planningguard.WriteDeny(stdout, BlockMessage(detail))
