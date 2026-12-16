@@ -51,7 +51,7 @@ func FindByID(list []products.Product, id string) (string, error) {
 
 // templateRegexp builds the anchored expression of a url_template with {product} substituted.
 func templateRegexp(tpl, productID string) *regexp.Regexp {
-	tpl = strings.ReplaceAll(tpl, "{product}", productID)
+	tpl = strings.TrimSuffix(strings.ReplaceAll(tpl, "{product}", productID), "/")
 	parts := strings.Split(tpl, "{slug}")
 	for i, p := range parts {
 		parts[i] = regexp.QuoteMeta(p)
@@ -60,11 +60,13 @@ func templateRegexp(tpl, productID string) *regexp.Regexp {
 }
 
 // FindByURL inverts the url_template of each product: the slug of the URL names the PRD file.
+// A trailing slash on the URL or the template is ignored.
 func FindByURL(list []products.Product, rawURL string) (string, error) {
 	u := rawURL
 	if i := strings.IndexAny(u, "#?"); i >= 0 {
 		u = u[:i]
 	}
+	u = strings.TrimSuffix(u, "/")
 	var matched []products.Product
 	var slugs []string
 	for _, p := range list {

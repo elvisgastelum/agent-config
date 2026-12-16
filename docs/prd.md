@@ -40,7 +40,7 @@ Prints the local file of a PRD, found by its id or by its public URL, and exits 
 
 **By id.** The id is uppercased, then matched to the product whose prefix it carries and whose rest is digits; with several candidates the longest prefix wins. The file is the one whose frontmatter `id` is that id.
 
-**By URL.** An argument starting with `http://` or `https://` is a URL. Its `#fragment` (`#r4`) and `?query` are dropped. Each product with a `url_template` is inverted: `{product}` is replaced by the product id, and `{slug}` matches one URL segment (anything except `/`, `?` and `#`). The whole URL must match, and a template with several `{slug}` needs them all equal. The file is the `*.md` directly in `prd_path` whose name without `.md` equals the slug, ignoring case.
+**By URL.** An argument starting with `http://` or `https://` is a URL. Its `#fragment` (`#r4`) and `?query` are dropped. A trailing `/`, the canonical form the docs site serves (`.../yoomi/<slug>/` or `.../yoomi/<slug>/#r4`), is dropped too, from the URL and from the template. Each product with a `url_template` is inverted: `{product}` is replaced by the product id, and `{slug}` matches one URL segment (anything except `/`, `?` and `#`). The whole URL must match, and a template with several `{slug}` needs them all equal. The file is the `*.md` directly in `prd_path` whose name without `.md` equals the slug, ignoring case.
 
 Errors, all exit 1 unless noted:
 

@@ -30,7 +30,7 @@ func TestFindByID(t *testing.T) {
 
 func TestFindByURL(t *testing.T) {
 	_, list, want := fixture(t)
-	for _, u := range []string{tpl[:len(tpl)-6] + "prd-yoomi-002#r4", tpl[:len(tpl)-6] + "prd-yoomi-002?x=1#r4", tpl[:len(tpl)-6] + "PRD-YOOMI-002"} {
+	for _, u := range []string{tpl[:len(tpl)-6] + "prd-yoomi-002#r4", tpl[:len(tpl)-6] + "prd-yoomi-002?x=1#r4", tpl[:len(tpl)-6] + "PRD-YOOMI-002", tpl[:len(tpl)-6] + "prd-yoomi-002/", tpl[:len(tpl)-6] + "prd-yoomi-002/#r4"} {
 		got, err := Find(list, u)
 		if err != nil || got != want {
 			t.Errorf("%s: got %q err %v", u, got, err)
