@@ -37,6 +37,13 @@ Usage:
                                    read | explore | research | design | ux | edit | review;
                                    for agents that cannot spawn subagents ("-" reads the task from
                                    stdin; put a task that starts with - after --)
+  agent-config plan export [--plan <name>] [--out <dir>]
+                                   write a plan's plan.sqlite as plan.json plus one JSON file per
+                                   record in .plans/<MM-yyyy>/<slug>
+                                   (--out <dir>: into that checkout)
+  agent-config plan import [--plan <name>]
+                                   rebuild plan.sqlite from those JSON files, keeping its local
+                                   ticket progress (both take --project <dir>)
 
 Flags:
   --runtime <id>                 claude | opencode | codex | pi (repeatable; default: saved, else detected)

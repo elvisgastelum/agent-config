@@ -11,6 +11,9 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/items/figma"
 )
 
+// ownArgsCommands are the commands that parse their own arguments: no global flag table, no preflight.
+var ownArgsCommands = []string{"hook", "statusline", "plan"}
+
 // globalOption is one entry of the options table the TS CLI hands to util.parseArgs.
 type globalOption struct {
 	name     string
