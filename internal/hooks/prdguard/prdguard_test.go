@@ -1,9 +1,38 @@
 package prdguard
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
+
+// TestMaintenanceDocumented keeps the list in docs/prd-guard.md equal to the code's.
+func TestMaintenanceDocumented(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "prd-guard.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile("(?m)^- Built-in maintenance commands.*$").Find(doc)
+	var got []string
+	for _, m := range regexp.MustCompile("`/([^`]+)`").FindAllSubmatch(line, -1) {
+		if string(m[1]) != "prd" {
+			got = append(got, string(m[1]))
+		}
+	}
+	slices.Sort(got)
+	got = slices.Compact(got)
+	var want []string
+	for name := range maintenance {
+		want = append(want, name)
+	}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("documented maintenance commands = %v, want %v", got, want)
+	}
+}
 
 func TestPRDActive(t *testing.T) {
 	user := func(cmd string) string {
@@ -16,17 +45,25 @@ func TestPRDActive(t *testing.T) {
 		lines []string
 		want  bool
 	}{
-		"none":                    {nil, false},
-		"prd only":                {[]string{user("prd")}, true},
-		"prd then brief":          {[]string{user("prd"), user("brief")}, false},
-		"brief then prd":          {[]string{user("brief"), user("prd")}, true},
-		"assistant skill prd":     {[]string{skill("prd")}, true},
-		"prd then helper skill":   {[]string{user("prd"), skill("commit")}, true},
-		"brief then skill prd":    {[]string{user("brief"), skill("prd")}, true},
-		"non json lines skipped":  {[]string{"not json command-name Skill", user("prd"), "{bad command-name"}, true},
-		"meta skill expansion":    {[]string{user("brief"), `{"type":"user","isMeta":true,"message":{"role":"user","content":"<command-name>/prd</command-name>"}}`}, false},
-		"other command only":      {[]string{user("brief")}, false},
-		"assistant text mentions": {[]string{`{"type":"assistant","message":{"content":"<command-name>/prd</command-name>"}}`}, false},
+		"none":                     {nil, false},
+		"prd only":                 {[]string{user("prd")}, true},
+		"prd then brief":           {[]string{user("prd"), user("brief")}, false},
+		"brief then prd":           {[]string{user("brief"), user("prd")}, true},
+		"assistant skill prd":      {[]string{skill("prd")}, true},
+		"prd then helper skill":    {[]string{user("prd"), skill("commit")}, true},
+		"brief then skill prd":     {[]string{user("brief"), skill("prd")}, true},
+		"non json lines skipped":   {[]string{"not json command-name Skill", user("prd"), "{bad command-name"}, true},
+		"meta skill expansion":     {[]string{user("brief"), `{"type":"user","isMeta":true,"message":{"role":"user","content":"<command-name>/prd</command-name>"}}`}, false},
+		"other command only":       {[]string{user("brief")}, false},
+		"prd then compact":         {[]string{user("prd"), user("compact")}, true},
+		"prd then maintenance":     {[]string{user("prd"), user("cost"), user("model"), user("status"), user("help"), user("context"), user("clear")}, true},
+		"compact then brief":       {[]string{user("prd"), user("compact"), user("brief")}, false},
+		"brief then compact":       {[]string{user("brief"), user("compact")}, false},
+		"compact only":             {[]string{user("compact")}, false},
+		"compact with args":        {[]string{user("prd"), `{"type":"user","message":{"role":"user","content":"<command-name>/compact</command-name><command-args>keep prd</command-args>"}}`}, true},
+		"compact summary ignored":  {[]string{user("prd"), user("compact"), `{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"<command-name>/brief</command-name>"}}`}, true},
+		"prd then exit and rewind": {[]string{user("prd"), user("rewind"), user("exit")}, true},
+		"assistant text mentions":  {[]string{`{"type":"assistant","message":{"content":"<command-name>/prd</command-name>"}}`}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := PRDActive(strings.NewReader(strings.Join(tc.lines, "\n"))); got != tc.want {

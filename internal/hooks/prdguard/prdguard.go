@@ -127,9 +127,23 @@ func BlockMessage(detail string) string {
 
 var commandName = regexp.MustCompile(`<command-name>/([^<]+)</command-name>`)
 
+// maintenance lists the built-in Claude Code slash commands that are not actions: they look
+// after the session (its context, model, cost, settings) and never end a /prd run, so /prd
+// then /compact stays active. Any other slash command, /brief or a plugin command, ends it.
+var maintenance = map[string]bool{
+	"add-dir": true, "agents": true, "bug": true, "clear": true, "compact": true, "config": true,
+	"context": true, "cost": true, "doctor": true, "exit": true, "export": true, "feedback": true,
+	"help": true, "hooks": true, "ide": true, "login": true, "logout": true, "mcp": true,
+	"memory": true, "model": true, "output-style": true, "permissions": true,
+	"privacy-settings": true, "release-notes": true, "resume": true, "rewind": true,
+	"status": true, "statusline": true, "terminal-setup": true, "theme": true, "todos": true,
+	"usage": true, "vim": true,
+}
+
 // tracker follows the transcript for the latest action: the latest slash command the user
-// typed decides. A Skill call of prd from the assistant counts as /prd, but a call of any other
-// skill does not change it, so helper skills a /prd run loads do not end it.
+// typed decides, maintenance commands aside. A Skill call of prd from the assistant counts as
+// /prd, but a call of any other skill does not change it, so helper skills a /prd run loads do
+// not end it.
 type tracker struct{ last string }
 
 // visit reads one transcript line; it never stops the scan.
@@ -141,7 +155,8 @@ func (t *tracker) visit(line []byte) bool {
 	if !ok {
 		return false
 	}
-	if planningguard.Field(entry, "isMeta") == true {
+	// A compact summary retells earlier turns, command tags included; it is not a new action.
+	if planningguard.Field(entry, "isMeta") == true || planningguard.Field(entry, "isCompactSummary") == true {
 		return false
 	}
 	content := planningguard.Field(planningguard.Field(entry, "message"), "content")
@@ -149,7 +164,9 @@ func (t *tracker) visit(line []byte) bool {
 	case "user":
 		if s, ok := content.(string); ok {
 			for _, m := range commandName.FindAllStringSubmatch(s, -1) {
-				t.last = m[1]
+				if !maintenance[m[1]] {
+					t.last = m[1]
+				}
 			}
 		}
 	case "assistant":
@@ -166,7 +183,8 @@ func (t *tracker) visit(line []byte) bool {
 
 // PRDActive reports whether /prd is the most recent action in the JSONL transcript. The latest
 // slash command the user typed decides: /prd then /brief is inactive, /brief then /prd is
-// active. Lines that are not JSON are skipped.
+// active. Maintenance commands do not count: /prd then /compact is active. Lines that are not
+// JSON are skipped.
 func PRDActive(r io.Reader) bool {
 	var t tracker
 	planningguard.ScanTranscript(r, t.visit)
