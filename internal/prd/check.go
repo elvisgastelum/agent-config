@@ -5,7 +5,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
+
+	"github.com/elvisgastelum/agent-config/internal/content"
 )
 
 // Rule is one "### R#" rule of a PRD.
@@ -275,12 +278,44 @@ func sections(lines []string, start int) []section {
 	return out
 }
 
+// templateGuideLines holds the trimmed non-heading body lines of the PRD
+// template: guide text that does not count as content. The path must match
+// internal/items/prd's prdTemplate (not imported: its deps may import this package).
+var templateGuideLines = sync.OnceValue(func() map[string]bool {
+	body := content.MustRender("prd/templates/prd.md.tmpl", nil)
+	lines := strings.Split(body, "\n")
+	if len(lines) > 0 && strings.TrimSpace(lines[0]) == "---" {
+		for i := 1; i < len(lines); i++ {
+			if strings.TrimSpace(lines[i]) == "---" {
+				lines = lines[i+1:]
+				break
+			}
+		}
+	}
+	guide := map[string]bool{}
+	for _, l := range lines {
+		l = strings.TrimSpace(l)
+		if l != "" && !strings.HasPrefix(l, "#") {
+			guide[l] = true
+		}
+	}
+	return guide
+})
+
 func checkOutOfScope(lines []string, start int, add func(int, string, ...any)) {
 	for _, s := range sections(lines, start) {
 		if s.Title != "fuera de alcance" && s.Title != "out of scope" {
 			continue
 		}
-		if strings.TrimSpace(commentRE.ReplaceAllString(strings.Join(s.Lines, "\n"), "")) == "" {
+		empty := true
+		guide := templateGuideLines()
+		for _, l := range strings.Split(commentRE.ReplaceAllString(strings.Join(s.Lines, "\n"), ""), "\n") {
+			if l = strings.TrimSpace(l); l != "" && !guide[l] {
+				empty = false
+				break
+			}
+		}
+		if empty {
 			add(s.Head, "out of scope: section is empty")
 		}
 		return
