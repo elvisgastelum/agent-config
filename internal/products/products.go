@@ -27,10 +27,11 @@ type Product struct {
 	SaaSDefault string
 }
 
-// Company is the company block. An empty URLTemplate means the key is unset.
+// Company is the company block. An empty URLTemplate or Remote means the key is unset.
 type Company struct {
 	Path        string
 	URLTemplate string
+	Remote      string
 }
 
 // File is the validated content of products.json. A missing file is the zero File.
@@ -58,11 +59,12 @@ func (p Product) MarshalJSON() ([]byte, error) {
 	}(p))
 }
 
-// MarshalJSON writes the written form: schema key order, unset url_template left out.
+// MarshalJSON writes the written form: schema key order, unset url_template and remote left out.
 func (c Company) MarshalJSON() ([]byte, error) {
 	return marshalNoEscape(struct {
 		Path        string `json:"path"`
 		URLTemplate string `json:"url_template,omitempty"`
+		Remote      string `json:"remote,omitempty"`
 	}(c))
 }
 
@@ -183,7 +185,7 @@ func ValidateSaaSDefault(subject, v string) error {
 // rawProduct and rawCompany carry keys with presence (nil = absent) so that a present empty
 // value is checked by the value rules while an absent optional key is not.
 type rawProduct struct{ id, name, prd, remote, url, saas *string }
-type rawCompany struct{ path, url *string }
+type rawCompany struct{ path, url, remote *string }
 
 func val(p *string) string {
 	if p == nil {
@@ -233,7 +235,12 @@ func checkCompany(prefix string, c rawCompany) error {
 		return err
 	}
 	if c.url != nil {
-		return ValidateCompanyURLTemplate(prefix+".url_template", *c.url)
+		if err := ValidateCompanyURLTemplate(prefix+".url_template", *c.url); err != nil {
+			return err
+		}
+	}
+	if c.remote != nil {
+		return ValidateCompanyRemote(prefix+".remote", *c.remote)
 	}
 	return nil
 }
@@ -269,7 +276,7 @@ func isKind(raw json.RawMessage, first byte) bool {
 
 var (
 	productKeys = []string{"id", "name", "prd_path", "prd_remote", "url_template", "saas_default"}
-	companyKeys = []string{"path", "url_template"}
+	companyKeys = []string{"path", "url_template", "remote"}
 )
 
 func contains(list []string, s string) bool {
@@ -398,7 +405,7 @@ func Load(path string) (*File, error) {
 		if err != nil {
 			return nil, err
 		}
-		rc = rawCompany{m["path"], m["url_template"]}
+		rc = rawCompany{m["path"], m["url_template"], m["remote"]}
 	}
 
 	seen := map[string]bool{}
@@ -423,7 +430,7 @@ func Load(path string) (*File, error) {
 		if err := checkCompany(path+": company", rc); err != nil {
 			return nil, &FileError{msg: err.Error()}
 		}
-		f.Company = &Company{Path: *rc.path, URLTemplate: val(rc.url)}
+		f.Company = &Company{Path: *rc.path, URLTemplate: val(rc.url), Remote: val(rc.remote)}
 	}
 	return f, nil
 }
@@ -443,7 +450,7 @@ func validateFile(path string, f *File) error {
 		}
 	}
 	if f.Company != nil {
-		if err := checkCompany(path+": company", rawCompany{&f.Company.Path, opt(f.Company.URLTemplate)}); err != nil {
+		if err := checkCompany(path+": company", rawCompany{&f.Company.Path, opt(f.Company.URLTemplate), opt(f.Company.Remote)}); err != nil {
 			return &FileError{msg: err.Error()}
 		}
 	}

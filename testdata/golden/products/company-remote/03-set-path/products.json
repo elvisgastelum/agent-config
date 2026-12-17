@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "yoomi",
+      "prd_path": "<HOME>/Development/yoomi-prds"
+    }
+  ],
+  "company": {
+    "path": "<HOME>/moved",
+    "url_template": "https://docs.example.ts.net/company/{slug}",
+    "remote": "git@gitlab.com:gueyp/company.git"
+  }
+}

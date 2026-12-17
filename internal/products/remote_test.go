@@ -1,6 +1,9 @@
 package products
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestRemoteKey(t *testing.T) {
 	cases := []struct{ in, want string }{
@@ -134,5 +137,77 @@ func quote(s string) string {
 func TestRemoteKeyWindowsDrive(t *testing.T) {
 	if k, ok := RemoteKey("C:/srv/prds"); ok {
 		t.Fatalf("a drive path must have no key, got %q", k)
+	}
+}
+
+func TestLoadCompanyRemote(t *testing.T) {
+	p := writeDoc(t, `{"version":1,"products":[],"company":{"path":"ABS","remote":"git@gitlab.com:gueyp/company.git"}}`)
+	f, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Company == nil || f.Company.Remote != "git@gitlab.com:gueyp/company.git" {
+		t.Fatalf("unexpected %+v", f.Company)
+	}
+
+	p = writeDoc(t, `{"version":1,"products":[],"company":{"path":"ABS"}}`)
+	f, err = Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Company.Remote != "" {
+		t.Fatalf("unset remote must load empty, got %q", f.Company.Remote)
+	}
+
+	for name, c := range map[string]struct{ doc, want string }{
+		"invalid": {`{"version":1,"products":[],"company":{"path":"ABS","remote":"not a url"}}`,
+			`company.remote "not a url" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path`},
+		"empty": {`{"version":1,"products":[],"company":{"path":"ABS","remote":""}}`,
+				`company.remote "" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path`},
+			"credentials": {`{"version":1,"products":[],"company":{"path":"ABS","remote":"https://user:tok@github.com/o/r.git"}}`,
+			`company.remote "https://user:tok@github.com/o/r.git" must not carry credentials`},
+		"type": {`{"version":1,"products":[],"company":{"path":"ABS","remote":5}}`,
+			`company.remote must be a string`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := writeDoc(t, c.doc)
+			_, err := Load(p)
+			if err == nil || err.Error() != p+": "+c.want {
+				t.Fatalf("got %v\nwant %q", err, p+": "+c.want)
+			}
+		})
+	}
+}
+
+func TestSaveCompanyRemoteKeyOrder(t *testing.T) {
+	d, _ := absDir(t)
+	b, err := Company{Path: d, URLTemplate: "https://d/{slug}", Remote: "https://github.com/o/r.git"}.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"path":` + quote(d) + `,"url_template":"https://d/{slug}","remote":"https://github.com/o/r.git"}`
+	if string(b) != want {
+		t.Fatalf("got  %s\nwant %s", b, want)
+	}
+
+	b, err = Company{Path: d}.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"path":` + quote(d) + `}`; string(b) != want {
+		t.Fatalf("got  %s\nwant %s", b, want)
+	}
+
+	// Save validates and round-trips the key.
+	p := filepath.Join(t.TempDir(), "products.json")
+	if err := Save(p, &File{Company: &Company{Path: d, Remote: "https://github.com/o/r.git"}}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(p)
+	if err != nil || f.Company.Remote != "https://github.com/o/r.git" {
+		t.Fatalf("round trip: %v %+v", err, f.Company)
+	}
+	if err := Save(p, &File{Company: &Company{Path: d, Remote: "https://u:t@h/o/r"}}); err == nil {
+		t.Fatal("Save must reject a credential-bearing remote")
 	}
 }
