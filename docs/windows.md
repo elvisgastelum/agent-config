@@ -322,7 +322,7 @@ Detection is `tuiapp.Terminal.Mintty` in `internal/tui/app/terminal.go`. The con
 
 **Windows test (RIG-66)**
 
-- The `windows` job in `.github/workflows/ci.yml` runs `go vet` and `go test` on `internal/tui/app` on `windows-latest` on every pull request.
+- The `windows` job in `.github/workflows/ci.yml` runs `go vet` and `go test` on `internal/tui/app` on `windows-latest`. It runs only when dispatched by hand before a release (`gh workflow run ci.yml --ref <branch>`), not on pull requests.
 - A real console session in Windows Terminal or conhost is a manual check.
 
 ## Known limits
@@ -342,7 +342,7 @@ The guard recognises a brief only by a `/`-separated `agent-config/briefs/<ID>.m
 - Rolling back an upgrade that restores a symlinked directory fails in the Windows test with `mkdir ...\.claude\skills: Cannot create a file when that file already exists`.
 - A TypeScript-era install laid out with sh wrappers and POSIX records is not detected as a TypeScript install on Windows, so the TUI's finish banner does not show.
 
-The supported layout is tested: the `takeover-windows` job in `.github/workflows/handoff.yml` installs TypeScript agent-config under Git Bash and takes it over with `install.ps1` (RIG-69), under pwsh and Windows PowerShell 5.1, on every pull request.
+The supported layout is tested by `tests/install-windows/handoff.ps1` (RIG-69), which installs TypeScript agent-config under Git Bash and takes it over with `install.ps1`, under pwsh and Windows PowerShell 5.1. CI no longer runs it: `handoff.yml` was removed in RIG-160, so run the script locally on Windows.
 
 **Cosmetic follow-ups**
 
@@ -351,7 +351,7 @@ The supported layout is tested: the `takeover-windows` job in `.github/workflows
 
 **Stable release**
 
-The Scoop stable test ran on 2026-12-14 against the published v0.30.0 (job `scoop-published` of `packages.yml`, `-f source=published`) and passed. The install.ps1 stable test ran under pwsh 7 and Windows PowerShell 5.1. See [release.md, Published v0.30.0 install tests (RIG-120)](release.md#published-v0300-install-tests-rig-120). CI tests snapshot builds on every pull request.
+The Scoop stable test ran on 2026-12-14 against the published v0.30.0 (job `scoop-published` of `packages.yml`, `-f source=published`) and passed. The install.ps1 stable test ran under pwsh 7 and Windows PowerShell 5.1. See [release.md, Published v0.30.0 install tests (RIG-120)](release.md#published-v0300-install-tests-rig-120). Snapshot builds are tested by hand before a release (`gh workflow run install.yml --ref <branch>`, job `snapshot-windows`; pull requests no longer run it).
 
 ## Sources
 
