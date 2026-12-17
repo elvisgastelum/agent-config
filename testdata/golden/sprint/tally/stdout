@@ -1,0 +1,85 @@
+{
+  "sprint": "sprint-2026-01",
+  "points": {
+    "done": 3,
+    "in_progress": 8
+  },
+  "tasks": [
+    {
+      "id": "ACG-3",
+      "title": "Add the thing",
+      "status": "done",
+      "state": "done",
+      "points": 3
+    },
+    {
+      "id": "ACG-6",
+      "title": "Cancelled before the sprint ended",
+      "status": "cancelled",
+      "state": "other",
+      "points": 8
+    },
+    {
+      "id": "ACG-7",
+      "title": "Later",
+      "status": "to-do",
+      "state": "to_do",
+      "points": 2
+    },
+    {
+      "id": "ACG-8",
+      "title": "Created after until",
+      "status": "to-do",
+      "state": "to_do",
+      "points": 1
+    },
+    {
+      "id": "ACG-9",
+      "title": "Two P labels",
+      "status": "in-review",
+      "state": "in_progress",
+      "points": 3
+    },
+    {
+      "id": "ACG-10",
+      "title": "No P label",
+      "status": "in-progress",
+      "state": "in_progress",
+      "points": 0
+    },
+    {
+      "id": "ACG-12",
+      "title": "Replayed to in progress",
+      "status": "in-progress",
+      "state": "in_progress",
+      "points": 5
+    }
+  ],
+  "flags": [
+    {
+      "id": "ACG-9",
+      "flag": "two_p",
+      "labels": [
+        "P2",
+        "P3"
+      ],
+      "points": 3
+    },
+    {
+      "id": "ACG-10",
+      "flag": "no_p",
+      "labels": [],
+      "points": 0
+    }
+  ],
+  "excluded": [
+    {
+      "id": "ACG-1",
+      "reason": "epic"
+    },
+    {
+      "id": "ACG-2",
+      "reason": "epic"
+    }
+  ]
+}

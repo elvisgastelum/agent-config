@@ -4,7 +4,7 @@ HOME/.config/agent-config/config.json	0644	da38d166798613e6f84b09b0758cabad34c05
 HOME/.config/opencode/	dir
 HOME/.config/opencode/AGENTS.md	0644	fbca55442e4f8e8ef83764559ae57129a7eb4713aae86a8655e0e9ab3cb3be0a
 HOME/.config/opencode/agents/	dir
-HOME/.config/opencode/agents/kaneo-scribe.md	0644	6006b57c4209ad2e224ee5f564fd7c78e90cab9cde31db5158ebb53d6f947239
+HOME/.config/opencode/agents/kaneo-scribe.md	0644	47572ea1f553f3d6caf0f62fd448676a56ebb910405932a10a2367b7f1ee8a7e
 HOME/.config/opencode/agents/ladder-designer-balanced.md	0644	138cfd69f0aefeee4bb33e6cd7181ed738716b0152e0d44bb7e2c31f8ee0405c
 HOME/.config/opencode/agents/ladder-designer-deep.md	0644	99030a7a840a00fe5e8f5361cd5031c8b93089341522607b75f36f81dfba7239
 HOME/.config/opencode/agents/ladder-designer-fast.md	0644	bf07847c08a19e6c7656e0286a20b028b17be8f8cf3bffc3c26cc5f2c33f2983
@@ -36,4 +36,4 @@ HOME/.config/opencode/skills/model-ladder/SKILL.md	0644	998a9ef7d68a4adf2256b6b6
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	29744525f60c73c2a45717ad869024b143a916617a4dc70fdc7df87ed799ef9d
+HOME/.local/state/agent-config/manifest.json	0644	877378077e1a12ba5b73fca1064447b46aa19991663fc6f447ab2d607c5cee13

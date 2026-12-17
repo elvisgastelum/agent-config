@@ -7,6 +7,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
 	"github.com/elvisgastelum/agent-config/internal/items/prd"
+	"github.com/elvisgastelum/agent-config/internal/items/sprint"
 
 	// Each of these registers its item (and any composer) in its init.
 	_ "github.com/elvisgastelum/agent-config/internal/items/brief"
@@ -26,4 +27,6 @@ import (
 func init() {
 	catalog.Register(planning.Item())
 	catalog.Register(prd.Item())
+	catalog.Register(sprint.Item())
+	catalog.RegisterComposer(sprint.Composer)
 }

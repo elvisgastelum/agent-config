@@ -12,11 +12,11 @@ import (
 
 // order is the 0.26 CATALOG order plus the Go-only items (GoOnly): Items lists these first, in
 // this order, and any other registered item after them in registration order.
-var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
+var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "sprint", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 
 // GoOnly lists the catalog items the TypeScript CLI never had, so goldens recorded from it lack
 // them: parity checks skip these ids.
-var GoOnly = []string{"prd"}
+var GoOnly = []string{"prd", "sprint"}
 
 var (
 	registered []Item

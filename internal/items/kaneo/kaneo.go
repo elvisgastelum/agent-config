@@ -312,12 +312,14 @@ var toolNames = []string{
 	"create_task_relation",
 	"delete_task_relation",
 	"list_task_comments",
+	"list_task_activity",
 	"create_task_comment",
 	"list_workspace_members",
 }
 
 // Tools returns the Kaneo MCP tools the scribe may call, as Claude Code lists them by name
-// (kaneo.ts KANEO_TOOLS). It returns a fresh slice on each call.
+// (kaneo.ts KANEO_TOOLS plus list_task_activity, which is Go-only, ACG-8; see
+// docs/intentional-differences.md). It returns a fresh slice on each call.
 func Tools() []string {
 	out := make([]string, len(toolNames))
 	for i, t := range toolNames {

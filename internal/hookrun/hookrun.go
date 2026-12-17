@@ -18,7 +18,7 @@ import (
 const ExitBlock = 2
 
 // Known lists every hook name agi installs entries for, implemented or not.
-var Known = []string{"brief-guard", "commit-guard", "planning-guard", "prd-guard", "read-guard"}
+var Known = []string{"brief-guard", "commit-guard", "planning-guard", "prd-guard", "read-guard", "sprint-guard"}
 
 // Request is one hook run.
 type Request struct {

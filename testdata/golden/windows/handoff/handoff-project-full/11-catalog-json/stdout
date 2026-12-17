@@ -128,6 +128,12 @@
       "entries": []
     },
     {
+      "id": "sprint",
+      "title": "Run sprints with you",
+      "description": "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, then commits and pushes the PRD frontmatter and the sprint page",
+      "entries": []
+    },
+    {
       "id": "t3-code-integration",
       "title": "T3 Code integration",
       "description": "routes agents, background work, worktrees, questions, visuals and thread-to-thread work through the T3 Code MCP tools when a session runs inside T3 Code, and changes nothing outside it: a t3-code skill, an always-on instructions block, and T3 Code lines in the /continue, /brief and /planning actions and the kaneo skill installed at the same scope",

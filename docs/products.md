@@ -42,7 +42,8 @@ A missing file means no products and no company. Read commands treat it as empty
   ],
   "company": {
     "path": "/Users/jesus/Development/company",
-    "url_template": "https://docs.example.ts.net/company/{slug}"
+    "url_template": "https://docs.example.ts.net/company/{slug}",
+    "remote": "git@gitlab.com:gueyp/company.git"
   }
 }
 ```
@@ -68,7 +69,7 @@ A missing file means no products and no company. Read commands treat it as empty
 
 `saas_default` is one of `all-tenants`, `configurable`, `single-tenant` or `n/a`, the same enum as the PRD frontmatter `saas_scope`. For the products in use today: Yoomi, a multi-tenant SaaS, has no fixed default, so `saas_default` stays absent and `/prd` asks; Boxha records `n/a` (user decision 2026-12-14). It is only a pre-fill: the PRD's own `saas_scope` is what the ready gate checks.
 
-`prd_remote` is optional and `version` stays `1`: a `products.json` written before the key existed loads unchanged. Only products have it; `company` has no `prd_remote`. It is one of the accepted forms under [Remote URL comparison](#remote-url-comparison), and it must not carry credentials (see the value rules), so the file never holds a token.
+`prd_remote` is optional and `version` stays `1`: a `products.json` written before the key existed loads unchanged. Products have it as `prd_remote` and `company` carries its own [`remote`](#company) with the same accepted forms and the same no-credentials rule. `prd_remote` is one of the accepted forms under [Remote URL comparison](#remote-url-comparison), and it must not carry credentials (see the value rules), so the file never holds a token.
 
 ### `company`
 
@@ -76,6 +77,7 @@ A missing file means no products and no company. Read commands treat it as empty
 | --- | --- | --- | --- |
 | `path` | string | yes | Absolute path of the local checkout of the company repository, where `/sprint` reads and writes the sprint pages and the roadmap. |
 | `url_template` | string | no | Public URL of one sprint page or the roadmap. Absent means no public URL. |
+| `remote` | string | no | URL of the git remote the company checkout may push to. Absent means `/sprint` cannot push company pages; the [sprint guard](sprint-guard.md) compares pushes against it. One of the accepted forms under [Remote URL comparison](#remote-url-comparison), with no credentials. |
 
 The file names inside `prd_path` and `company.path` (`<slug>.md`, `sprint-YYYY-NN.md`, the roadmap's name) belong to the `/prd` and `/sprint` actions, not to this file.
 
@@ -90,7 +92,7 @@ No other placeholder is allowed, and the rest of the template is copied as is. A
 
 ### Remote URL comparison
 
-`prd_remote` is checked against a checkout's `origin` by comparing keys, not strings. The key of a URL is `host/path`, from these rules (`RemoteKey` in `internal/products/remote.go`):
+`prd_remote` and `company.remote` (same rules) are checked against a checkout's `origin` by comparing keys, not strings. The key of a URL is `host/path`, from these rules (`RemoteKey` in `internal/products/remote.go`):
 
 - Accepted forms: `https://[userinfo@]host[:port]/path`, `ssh://[user@]host[:port]/path` and the scp-like `[user@]host:path`. `http`, `git` and `file` URLs and local paths have no key and are refused.
 - A one-letter host (a Windows drive such as `C:/x`) is refused: git reads it as a local path.
@@ -154,6 +156,8 @@ The version check runs right after JSON parsing and the top-level object check, 
 | `name` is not empty when present. | `<subject> must not be empty` |
 | `prd_remote` is one of the accepted forms of [Remote URL comparison](#remote-url-comparison). | `<subject> "<value>" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path` |
 | `prd_remote` carries no credentials: no userinfo in `https` form (`user@` or `user:token@`), no password in `ssh://` userinfo (`user:pw@`), no `@` after the first `:` in scp-like form (`oauth2:tok@host:path`). | `<subject> "<value>" must not carry credentials` |
+| `company.remote` is one of the accepted forms of [Remote URL comparison](#remote-url-comparison). | `<subject> "<value>" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path` |
+| `company.remote` carries no credentials (same rule as `prd_remote`). | `<subject> "<value>" must not carry credentials` |
 | `url_template` starts with `https://` or `http://`. | `<subject> "<value>" must start with https:// or http://` |
 | Every `{` in `url_template` is closed by a `}` before the next `{`, and every `}` is opened (so `{{slug}}` is an unmatched brace). | `<subject> "<value>" has an unmatched brace` |
 | `url_template` placeholders are `{product}` or `{slug}` (products) or `{slug}` (company). | `<subject> has unknown placeholder "{<name>}"; allowed: {product}, {slug}` (company: `allowed: {slug}`); `{}` is the unknown placeholder `"{}"` |
@@ -281,9 +285,10 @@ Without `--json`:
 ```
 path:          /Users/jesus/Development/company
 url_template:  https://docs.example.ts.net/company/{slug}
+remote:        git@gitlab.com:gueyp/company.git
 ```
 
-An unset `url_template` prints `(not set)`. With no `company` block it prints `No company location. Set one with: agent-config company set --path <dir>` and exits 0.
+An unset `url_template` prints `(not set)`. The `remote:` line is printed only when `company.remote` is set. With no `company` block it prints `No company location. Set one with: agent-config company set --path <dir>` and exits 0.
 
 `--json` prints `{"path": "<products.json path>", "company": {…}}` in the same style as `products list --json`; `company` is `null` when unset, so the key is always present.
 

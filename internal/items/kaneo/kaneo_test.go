@@ -569,13 +569,21 @@ func TestScribeBody(t *testing.T) {
 		"Never retry a create (task, label, relation, comment)",
 		"- <unknown | skipped | error> | <call and its target> | <error>",
 		"instead of the shape below",
-		"For a write request, reply in exactly this shape:")
+		"For a write request, reply in exactly this shape:",
+		"For an activity request, call `list_task_activity`")
 }
 
 func TestToolsAreNamedAfterTheServer(t *testing.T) {
 	tools := kaneo.Tools()
-	if len(tools) != 24 || tools[0] != "mcp__kaneo__whoami" || tools[23] != "mcp__kaneo__list_workspace_members" {
+	if len(tools) != 25 || tools[0] != "mcp__kaneo__whoami" || tools[24] != "mcp__kaneo__list_workspace_members" {
 		t.Errorf("tools = %v", tools)
+	}
+	found := false
+	for _, tool := range tools {
+		found = found || tool == "mcp__kaneo__list_task_activity"
+	}
+	if !found {
+		t.Error("list_task_activity missing")
 	}
 	tools[0] = "x"
 	if kaneo.Tools()[0] != "mcp__kaneo__whoami" {
