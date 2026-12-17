@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<PROJECT>\\.claude\\skills\\kaneo-work-tracking\\SKILL.md",
+      "label": "kaneo skill kaneo-work-tracking",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.claude\\skills\\kaneo-work-tracking",
+        "<PROJECT>\\.claude\\skills",
+        "<PROJECT>\\.claude"
+      ],
+      "sha": "acae953ba60d1078e9f2579fb15e2914c474ed1f64cf339e99876b89cb40ccc2",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<PROJECT>\\.claude\\agents\\kaneo-scribe.md",
+      "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.claude\\agents"
+      ],
+      "sha": "f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<PROJECT>\\CLAUDE.md",
+      "label": "kaneo instructions block",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:kaneo -->"
+        ],
+        [
+          "<!-- BEGIN kaneo-work-tracking-skill: managed by install.sh, edits inside this block are overwritten -->",
+          "<!-- END kaneo-work-tracking-skill -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "json-set",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<PROJECT>\\.mcp.json",
+      "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [],
+      "pointer": [
+        "mcpServers",
+        "kaneo"
+      ],
+      "value": {
+        "type": "http",
+        "url": "https://kaneo.example.com/api/mcp"
+      },
+      "prev": {
+        "present": false
+      },
+      "existingDepth": 0,
+      "createdFile": true,
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\.opencode\\skills\\kaneo-work-tracking\\SKILL.md",
+      "label": "kaneo skill kaneo-work-tracking",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.opencode\\skills\\kaneo-work-tracking",
+        "<PROJECT>\\.opencode\\skills",
+        "<PROJECT>\\.opencode"
+      ],
+      "sha": "77b5326873f9366286714d5a3316015995b62fc9f8aa4ea4a92ec7a6cb015566",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\.opencode\\agents\\kaneo-scribe.md",
+      "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.opencode\\agents"
+      ],
+      "sha": "47572ea1f553f3d6caf0f62fd448676a56ebb910405932a10a2367b7f1ee8a7e",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\AGENTS.md",
+      "label": "kaneo instructions block",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:kaneo -->"
+        ],
+        [
+          "<!-- BEGIN kaneo-work-tracking-skill: managed by install.sh, edits inside this block are overwritten -->",
+          "<!-- END kaneo-work-tracking-skill -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "json-set",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\opencode.json",
+      "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [],
+      "pointer": [
+        "mcp",
+        "kaneo"
+      ],
+      "value": {
+        "enabled": true,
+        "type": "remote",
+        "url": "https://kaneo.example.com/api/mcp"
+      },
+      "prev": {
+        "present": false
+      },
+      "existingDepth": 0,
+      "createdFile": true,
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\kaneo-work-tracking\\SKILL.md",
+      "label": "kaneo skill kaneo-work-tracking",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\kaneo-work-tracking",
+        "<PROJECT>\\.agents\\skills",
+        "<PROJECT>\\.agents"
+      ],
+      "sha": "6f3633e1e94fbc86e9c4afd899556b5933e0db7c4ccdd931c48b2d62978c2fce",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.codex\\agents\\kaneo-scribe.toml",
+      "label": "kaneo agent kaneo-scribe (session model, low effort)",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.codex\\agents",
+        "<PROJECT>\\.codex"
+      ],
+      "sha": "872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.codex\\config.toml",
+      "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "# BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten",
+          "# END agent-config:kaneo"
+        ]
+      ],
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<PROJECT>\\.pi\\skills\\kaneo-work-tracking\\SKILL.md",
+      "label": "kaneo skill kaneo-work-tracking",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.pi\\skills\\kaneo-work-tracking",
+        "<PROJECT>\\.pi\\skills",
+        "<PROJECT>\\.pi"
+      ],
+      "sha": "56af416c9236a9390257f48c44d441fe35762288c060afeac5b17c3e4a8105de",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<PROJECT>\\.pi\\agents\\kaneo-scribe.md",
+      "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.pi\\agents"
+      ],
+      "sha": "113068a0c66f336c909df1b1365d2a43a006802c761aa0b4c355ae736ea32439",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "json-set",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<PROJECT>\\.pi\\mcp.json",
+      "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
+      "item": "kaneo@<PROJECT>",
+      "createdDirs": [],
+      "pointer": [
+        "mcpServers",
+        "kaneo"
+      ],
+      "value": {
+        "url": "https://kaneo.example.com/api/mcp"
+      },
+      "prev": {
+        "present": false
+      },
+      "existingDepth": 0,
+      "createdFile": true,
+      "version": "<VERSION>"
+    }
+  ]
+}

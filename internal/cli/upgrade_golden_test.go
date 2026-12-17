@@ -215,6 +215,30 @@ func (h tsHome) snapshotTree(t *testing.T) map[string]treeEntry {
 	return out
 }
 
+// stripScribeActivity re-hashes each kaneo-scribe agent file without the two Go-only additions
+// (ACG-8, testdata/differences/kaneo.yaml): the list_task_activity tool token and the
+// activity-request rule line. The rest of the file is still compared with TypeScript's.
+func stripScribeActivity(t *testing.T, h tsHome, tr map[string]treeEntry) map[string]treeEntry {
+	t.Helper()
+	for k, e := range tr {
+		if e.kind != "file" || !strings.Contains(k, "/agents/kaneo-scribe.") {
+			continue
+		}
+		data, err := os.ReadFile(h.hostPath(t, k))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := strings.ReplaceAll(h.normalise(string(data)), ", mcp__kaneo__list_task_activity", "")
+		lines := slices.DeleteFunc(strings.SplitAfter(text, "\n"), func(l string) bool {
+			return strings.HasPrefix(l, "- For an activity request")
+		})
+		sum := sha256.Sum256([]byte(strings.Join(lines, "")))
+		e.sha = hex.EncodeToString(sum[:])
+		tr[k] = e
+	}
+	return tr
+}
+
 // emptyDir reports whether key is a folder with nothing in it in tree. TypeScript leaves the
 // hooks folder empty when the item whose script created it goes before another item's
 // script; after the take-over that folder is pruned with the last script, so it may be missing.
@@ -437,7 +461,7 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 				if partial = hasTSHookFiles(want); partial {
 					continue
 				}
-				if d := diffTrees(want, h.snapshotTree(t)); len(d) > 0 {
+				if d := diffTrees(want, stripScribeActivity(t, h, h.snapshotTree(t))); len(d) > 0 {
 					t.Errorf("%s after the take-over differs from TypeScript's:\n%s", filepath.Base(u), strings.Join(d, "\n"))
 				}
 			}
