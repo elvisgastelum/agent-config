@@ -11,6 +11,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	sprintpages "github.com/elvisgastelum/agent-config/internal/sprint"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -75,7 +76,7 @@ func TestGoldenKaneo(t *testing.T) {
 		cfg := config.Default()
 		cfg.Catalog = append(cfg.Catalog, config.Entry{Item: content.KaneoItem, Runtimes: []tiers.Runtime{rt}})
 		ctx := catalog.Context{Config: cfg, Paths: p}
-		ops := Item().Ops(ctx, config.Entry{Item: Sprint}, rt)
+		ops := fileOps(Item().Ops(ctx, config.Entry{Item: Sprint}, rt))
 		got := ops[0].Content
 		for _, want := range []string{"## Kaneo", "list_task_activity"} {
 			if !strings.Contains(got, want) {
@@ -84,6 +85,17 @@ func TestGoldenKaneo(t *testing.T) {
 		}
 		checkGolden(t, kaneoFile(file), got)
 	}
+}
+
+// fileOps drops the hook ops: hook_test.go pins them.
+func fileOps(ops []manifest.Op) []manifest.Op {
+	var out []manifest.Op
+	for _, op := range ops {
+		if op.Kind != manifest.KindJSONHook {
+			out = append(out, op)
+		}
+	}
+	return out
 }
 
 func TestInstall(t *testing.T) {
@@ -100,7 +112,7 @@ func TestInstall(t *testing.T) {
 		tiers.Pi: {filepath.Join(p.PiDir(), "prompts", "sprint.md")},
 	}
 	for rt, paths := range want {
-		ops := Item().Ops(ctx, config.Entry{Item: Sprint}, rt)
+		ops := fileOps(Item().Ops(ctx, config.Entry{Item: Sprint}, rt))
 		if len(ops) != len(paths) {
 			t.Fatalf("%s: %d ops, want %d", rt, len(ops), len(paths))
 		}
@@ -127,7 +139,7 @@ func TestInstallProject(t *testing.T) {
 		tiers.Pi: {filepath.Join(project, ".pi", "prompts", "sprint.md")},
 	}
 	for rt, paths := range want {
-		ops := Item().Ops(ctx, config.Entry{Item: Sprint, Project: project}, rt)
+		ops := fileOps(Item().Ops(ctx, config.Entry{Item: Sprint, Project: project}, rt))
 		if len(ops) != len(paths) {
 			t.Fatalf("%s: %d ops, want %d", rt, len(ops), len(paths))
 		}

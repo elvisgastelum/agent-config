@@ -14,6 +14,9 @@ import (
 // Sprint is the item's id and the action's name.
 const Sprint = "sprint"
 
+// SprintGuardName is the sprint guard hook's name, run as `agi hook sprint-guard`.
+const SprintGuardName = "sprint-guard"
+
 // description is the action's summary.
 const description = "Plan a sprint from the ready PRDs, report its progress from the tracker, and close it with its velocity: PRD frontmatter and the sprint page, checked, committed and pushed."
 

@@ -403,7 +403,7 @@ func TestInstallReplacesExistingFileAndReports(t *testing.T) {
 func TestHookFailsClosed(t *testing.T) {
 	home := sandbox(t)
 	for name, want := range map[string]string{
-		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard)\n",
+		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard)\n",
 	} {
 		withStdin(t, "{}")
 		if _, errs := runWant(t, 2, "hook", name); errs != want {

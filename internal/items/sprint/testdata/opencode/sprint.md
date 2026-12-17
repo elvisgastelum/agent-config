@@ -54,8 +54,8 @@ Read only: `status` never writes a file or the tracker.
 
 Every write is pushed, in this order:
 
-1. **PRD frontmatter first.** For each PRD to change, in its product's checkout: run `agent-config prd check <file>` and fix the frontmatter until it passes, commit only that file with a single title-line message (no body, no trailers), and push with a plain `git push` to the current default branch.
-2. **Sprint page and roadmap second.** In the company checkout: commit only `<sprint label>.md` and `roadmap.md` (when changed) the same way and push them.
+1. **PRD frontmatter first.** For each PRD to change, in its product's checkout: run `agent-config prd check <file>` and fix the frontmatter until it passes, commit only that file with a single title-line message (no body, no trailers), and push with `git push origin <branch>` to the current default branch (a bare `git push` is refused).
+2. **Sprint page and roadmap second.** In the company checkout: commit only `<sprint label>.md` and `roadmap.md` (when changed) the same way and push them with `git push origin <branch>`.
 
 **Stop on the first rejection.** When a check fails or a push is rejected, stop there: report git's message to the user, leave the commit in place and do not touch the writes after it. Do not retry, pull, rebase or force the push.
 
