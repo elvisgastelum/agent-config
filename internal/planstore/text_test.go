@@ -903,3 +903,23 @@ func TestQueryTextBigIntegerID(t *testing.T) {
 		t.Errorf("rewritten file = %s", got)
 	}
 }
+
+func TestQueryTextRefusesCaseOnlyIDRename(t *testing.T) {
+	p := textPlan(t)
+	// A ticket nothing refers to, so the rename is not stopped by a foreign key first.
+	mustQuery(t, p, "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('Z9', 'E1', 't', 'o', 'd', 'P2', 'x')")
+	ageFiles(t, p.Dir)
+	files := snapshot(t, p.Dir)
+	rows := dumpCache(t, p)
+	_, err := Query(context.Background(), p, "UPDATE tickets SET id = 'z9' WHERE id = 'Z9'", Options{})
+	if err == nil || !strings.Contains(err.Error(), "differ only in letter case") {
+		t.Fatalf("err = %v, want one naming the letter-case collision", err)
+	}
+	if got := snapshot(t, p.Dir); !reflect.DeepEqual(got, files) {
+		t.Errorf("record files changed: %v", changedFiles(files, got))
+	}
+	noTempFiles(t, p.Dir)
+	if got := dumpCache(t, p); !reflect.DeepEqual(got, rows) {
+		t.Error("the cache changed after the refusal")
+	}
+}
