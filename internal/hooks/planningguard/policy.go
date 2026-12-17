@@ -35,6 +35,8 @@ const (
 	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
 	// AnsiQuoteDetail is the detail a command holding $'...' quoting is denied with.
 	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+	// SubscriptDetail is the detail a parameter with a subscript is denied with.
+	SubscriptDetail = "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
 	// CommentDetail is the detail a command holding a shell comment is denied with.
 	CommentDetail = "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
 	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
@@ -769,25 +771,183 @@ func planningStage(g *Guard, pipeline []shellsplit.Command, i int, _ string) str
 // planningPre is Policy.Pre: bash arithmetic is denied before the shell check reads the
 // command, which would take $((x)) for a substitution of a command named x.
 func planningPre(g *Guard, command string) string {
-	// $'...' quoting takes \' as a quote inside the string, which the splitter and quoteKinds
-	// read as its end: the commands after it would look quoted.
-	if HasAnsiQuote(command) {
-		return AnsiQuoteDetail
-	}
-	if detail := CommentPre(g, command); detail != "" {
-		return detail
-	}
-	if arithExpansion(command, quoteKinds(command)) {
-		return ArithDetail
-	}
-	return ""
+	return SharedPre(g, command)
 }
 
 // HasAnsiQuote reports whether command holds $'...' quoting, also when a backslash-newline line
 // continuation splits the $ from the quote ($\<newline>'), which the shell joins again.
 func HasAnsiQuote(command string) bool {
-	joined := strings.NewReplacer("\\\r\n", "", "\\\n", "").Replace(command)
-	return strings.Contains(joined, "$'")
+	return strings.Contains(joinContinuations(command), "$'")
+}
+
+// SharedPre is the Policy.Pre both the planning and prd guards run, on the command with its
+// line continuations joined (the shell joins them before reading anything): $'...' quoting,
+// shell comments, $[...] and $((...)) arithmetic, ${...} other than ${NAME}, and zsh parameter
+// flags and subscripts. The splitter cannot see any of them. It also runs on every
+// substitution body.
+func SharedPre(g *Guard, command string) string {
+	// The checks run on the text as written and with continuations joined: a blind join can
+	// misread an escaped backslash before a newline, so either reading denies.
+	for _, text := range []string{command, joinContinuations(command)} {
+		if detail := sharedText(g, text); detail != "" {
+			return detail
+		}
+	}
+	return ""
+}
+
+// sharedText is SharedPre for one reading of the command.
+func sharedText(g *Guard, text string) string {
+	if strings.Contains(text, "$'") {
+		return AnsiQuoteDetail
+	}
+	if detail := CommentPre(g, text); detail != "" {
+		return detail
+	}
+	kinds := quoteKinds(text)
+	if arithExpansion(text, kinds) {
+		return ArithDetail
+	}
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] == '$' && text[i+1] == '{' && !plainBrace.MatchString(text[i:]) {
+			return ExpansionDetail
+		}
+	}
+	if subscriptExpansion(text, kinds) {
+		return SubscriptDetail
+	}
+	return ""
+}
+
+// StrictPre is SharedPre plus the zsh forms the planning guard checks later, in its Raw step:
+// =word and an unquoted ( glued to the character before it (glob qualifiers such as
+// *(e:cmd:) and *([1,y]), =(cmd), function definitions), and the for x (a) cmd short form. The
+// prd guard has no Raw step.
+func StrictPre(g *Guard, command string) string {
+	if detail := SharedPre(g, command); detail != "" {
+		return detail
+	}
+	for _, text := range []string{command, joinContinuations(command)} {
+		kinds := quoteKinds(text)
+		if equalsWord(text, kinds) {
+			return EqualsDetail
+		}
+		if gluedParen(text, kinds) {
+			return GlobDetail
+		}
+		if forParen(text, kinds) {
+			return ShortFormDetail
+		}
+	}
+	return ""
+}
+
+// LoopHeadDetail judges the for or select head of a simple command's words: the loop variable
+// must be a lower-case name that does not end in path, and only `for NAME in LIST` is checked
+// (zsh also runs `for x a b cmd`). It returns "" for any other command.
+func LoopHeadDetail(texts []string) string {
+	for i, text := range texts {
+		text = strings.TrimLeft(text, "(")
+		if text == "" || reservedWords[text] {
+			continue
+		}
+		if text != "for" && text != "select" {
+			return ""
+		}
+		if i+1 >= len(texts) || !loopVariable.MatchString(texts[i+1]) || strings.HasSuffix(texts[i+1], "path") {
+			return LoopVarDetail
+		}
+		if i+2 < len(texts) && texts[i+2] != "in" {
+			return ShortFormDetail
+		}
+		return ""
+	}
+	return ""
+}
+
+// gluedParen reports whether an unquoted ( is glued to the character before it: a zsh glob
+// qualifier (*(e:cmd:), *([1,y]) whose subscript is arithmetic), =(cmd) or a function
+// definition (f() { ...; }).
+func gluedParen(command string, kinds []byte) bool {
+	for i := 1; i < len(command); i++ {
+		if command[i] != '(' || kinds[i] != kindNone {
+			continue
+		}
+		if prev := command[i-1]; !isJSSpace(rune(prev)) && !strings.ContainsRune("$<>(|&;", rune(prev)) {
+			return true
+		}
+	}
+	return false
+}
+
+// joinContinuations removes backslash-newline (and backslash-CRLF) line continuations.
+func joinContinuations(command string) string {
+	if !strings.Contains(command, "\\\n") && !strings.Contains(command, "\\\r\n") {
+		return command
+	}
+	// Only a backslash that is neither single-quoted nor itself escaped starts a continuation,
+	// so the joined text keeps the quoting zsh sees.
+	kinds := quoteKinds(command)
+	var b strings.Builder
+	for i := 0; i < len(command); i++ {
+		if command[i] == '\\' && kinds[i] != kindSingle && kinds[i] != kindEscape {
+			if i+1 < len(command) && command[i+1] == '\n' {
+				i++
+				continue
+			}
+			if i+2 < len(command) && command[i+1] == '\r' && command[i+2] == '\n' {
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(command[i])
+	}
+	return b.String()
+}
+
+// subscriptExpansion reports whether command, outside single quotes, holds a parameter with
+// zsh flags ($~NAME, $^NAME, $=NAME, $+NAME, $##NAME; a lone # as in $#NAME is the length and
+// passes) or a parameter followed by a subscript: $NAME[, $#NAME[, $?[, $#[ ... zsh evaluates a
+// subscript as arithmetic, reading variable names in it recursively, so $HOME[y] runs code when
+// a loop variable y holds NAME[$(cmd)]. ${...} forms are left to the ${NAME} check.
+func subscriptExpansion(command string, kinds []byte) bool {
+	for i := 0; i+1 < len(command); i++ {
+		if command[i] != '$' || (kinds[i] != kindNone && kinds[i] != kindDouble) {
+			continue
+		}
+		j := i + 1
+		for j < len(command) && strings.IndexByte("~^=+#", command[j]) >= 0 {
+			j++
+		}
+		if flags := command[i+1 : j]; flags != "" && flags != "#" {
+			return true
+		}
+		switch {
+		case j < len(command) && isNameChar(command[j]):
+			for j < len(command) && isNameChar(command[j]) {
+				j++
+			}
+		case j < len(command) && strings.IndexByte("?-$!@*", command[j]) >= 0:
+			j++
+		}
+		if j < len(command) && command[j] == '[' {
+			return true
+		}
+		// A history modifier (:h, :s/x/y/, :F:expr:) on an unbraced parameter: :F evaluates its
+		// expression as arithmetic, and the rest are not worth telling apart.
+		if j > i+1 && j+1 < len(command) && command[j] == ':' && isLetter(command[j+1]) {
+			return true
+		}
+	}
+	return false
+}
+
+// isLetter reports whether c is an ASCII letter.
+func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
+// isNameChar reports whether c can be part of a parameter name: a letter, digit or _.
+func isNameChar(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
 }
 
 // CommentPre is a Policy.Pre that denies shell comments. Neither the splitter nor quoteKinds
@@ -828,13 +988,15 @@ func planningRaw(g *Guard, command string) string {
 	if equalsWord(command, kinds) {
 		return EqualsDetail
 	}
-	// An unquoted ( glued to the character before it is a zsh glob qualifier (*(e:cmd:)), =(cmd)
-	// or a function definition (f() { ...; }).
-	for i := 1; i < len(command); i++ {
-		if command[i] != '(' || kinds[i] != kindNone {
-			continue
+	if gluedParen(command, kinds) {
+		return GlobDetail
+	}
+	if joined := joinContinuations(command); joined != command {
+		joinedKinds := quoteKinds(joined)
+		if equalsWord(joined, joinedKinds) {
+			return EqualsDetail
 		}
-		if prev := command[i-1]; !isJSSpace(rune(prev)) && !strings.ContainsRune("$<>(|&;", rune(prev)) {
+		if gluedParen(joined, joinedKinds) {
 			return GlobDetail
 		}
 	}

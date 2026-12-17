@@ -101,6 +101,10 @@ func NotAllowedDetail(name string) string {
 
 // words is Policy.Words: the command word of every simple command must be on the allow-list.
 func (d *dirs) words(_ *planningguard.Guard, texts []string, _ string) string {
+	if detail := planningguard.LoopHeadDetail(texts); detail != "" {
+		d.others = true
+		return detail
+	}
 	v := allowList.Check(texts)
 	switch v.Kind {
 	case planningguard.KindNotListed:
@@ -695,7 +699,7 @@ func Run(stdin io.Reader, stdout io.Writer, h Host) (code int) {
 		return 0
 	}
 	d := &dirs{}
-	g := planningguard.NewWithPolicy(h, planningguard.Policy{Allowed: d.allowed, Command: d.command, Words: d.words, Pre: planningguard.CommentPre})
+	g := planningguard.NewWithPolicy(h, planningguard.Policy{Allowed: d.allowed, Command: d.command, Words: d.words, Pre: planningguard.StrictPre})
 	for _, rule := range Rules {
 		if detail := rule(g, input); detail != "" {
 			planningguard.WriteDeny(stdout, BlockMessage(detail))

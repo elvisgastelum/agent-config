@@ -1421,7 +1421,7 @@
    "name": "store $=x",
    "command": "sqlite3 .plans/x/plan.sqlite \"$=x\"",
    "decision": "deny",
-   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
   },
   {
    "name": "store brace expansion",
@@ -2317,6 +2317,158 @@
    "command": "echo $\\\n'\\'' ; touch {outside}/x ; echo $\\\n'\\''",
    "decision": "deny",
    "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "subscript via loop variable",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript in double quotes",
+   "command": "for y in a; do echo \"$HOME[y]\"; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript length form",
+   "command": "echo $#HOME[1]",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript positional",
+   "command": "echo $1[1]",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript single-quoted text",
+   "command": "grep '$HOME[1]' .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "plain parameter then bracket text",
+   "command": "echo \"$HOME\" '[x]'",
+   "decision": "allow"
+  },
+  {
+   "name": "subscript flag ~ subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $~HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript flag ^ subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $^HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript flag + subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $+path[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript flag ~ quoted subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \"$~HOME[y]\"; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript double flag",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $~~HOME; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript special ? subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $?[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript length special subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $#[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript length ? subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $#?[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript continuation before subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $HOME\\\n[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript continuation after dollar",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $\\\nHOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "length form passes",
+   "command": "echo $#HOME",
+   "decision": "allow"
+  },
+  {
+   "name": "modifier F arithmetic",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $HOME:F:y:h; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "modifier F quoted",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \"$HOME:F:y:h\"; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "glob qualifier split by continuation",
+   "command": "ls -d /*\\\n(e:'touch {outside}/x':)",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "glob subscript split by continuation",
+   "command": "ls -d /*\\\n([1,y])",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "equals substitution split by continuation",
+   "command": "ls =\\\n(touch {outside}/x)",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "escaped backslash before newline then comment",
+   "command": "echo \\\\\\\n#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "escaped backslash before newline then subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \\\\\\\n$HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "colon after parameter in a path",
+   "command": "echo \"$HOME:/x\"",
+   "decision": "allow"
+  },
+  {
+   "name": "escaped backslash before newline then split subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \\\\\n$HO\\\nME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
   }
  ]
 }
