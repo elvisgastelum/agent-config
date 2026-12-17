@@ -25,7 +25,7 @@
 #            (bare when HEAD is the tag and the tree is clean, otherwise
 #            <tag>+<commits>.g<sha>[.dirty]). Empty keeps the dev version, so
 #            make VERSION= forces a dev build.
-#   LINE     release line stamped into the binary: main (default) or gueyp
+#   LINE     release line that build (and install) stamp into the binary: main (default) or gueyp; cross-build does not stamp it
 #   CROSS_DIR  cross-build output root (default dist/cross)
 #   PURE_GO_PKGS  packages whose build graph check-pure-go inspects (default ./...)
 
