@@ -24,7 +24,9 @@ const (
 	version  = "0.30.0-0.snapshot+abc1234"
 	tag      = "v" + version
 	repoMain = "elvisgastelum/agent-config"
-	repoBin  = "elvisgastelum/agent-config-binary"
+	// repoArchived is the archived pre-cutover repository; the default no
+	// longer serves it.
+	repoArchived = "elvisgastelum/agent-config-binary"
 )
 
 var secret = []byte("TOP-SECRET-DO-NOT-SERVE")
@@ -133,25 +135,40 @@ func downloadPath(repo, tg, asset string) string {
 	return "/" + repo + "/releases/download/" + tg + "/" + asset
 }
 
-func TestServesAssetsFromBothRepos(t *testing.T) {
+func TestDefaultReposIsAgentConfigOnly(t *testing.T) {
+	if want := []string{repoMain}; !slices.Equal(releaseserver.DefaultRepos, want) {
+		t.Fatalf("DefaultRepos = %v, want %v", releaseserver.DefaultRepos, want)
+	}
+	d := newDist(t)
+	s := releaseserver.StartT(t, releaseserver.Options{Dir: d.dir})
+	for _, p := range []string{
+		downloadPath(repoArchived, tag, "checksums.txt"),
+		"/repos/" + repoArchived + "/releases",
+	} {
+		if resp, _ := get(t, s.URL+p); resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s: %d, want 404 by default", p, resp.StatusCode)
+		}
+	}
+}
+
+func TestServesAssetsFromDefaultRepo(t *testing.T) {
 	d := newDist(t)
 	s := releaseserver.StartT(t, releaseserver.Options{Dir: d.dir})
 
-	for _, repo := range []string{repoMain, repoBin} {
-		for _, name := range []string{archiveNames()[0], "checksums.txt"} {
-			resp, body := get(t, s.URL+downloadPath(repo, tag, name))
-			if resp.StatusCode != http.StatusOK {
-				t.Fatalf("%s %s: status %d", repo, name, resp.StatusCode)
-			}
-			if !bytes.Equal(body, d.assets[name]) {
-				t.Errorf("%s %s: body differs from file", repo, name)
-			}
-			if ct := resp.Header.Get("Content-Type"); ct != "application/octet-stream" {
-				t.Errorf("%s %s: Content-Type %q", repo, name, ct)
-			}
-			if cl := resp.Header.Get("Content-Length"); cl != strconv.Itoa(len(d.assets[name])) {
-				t.Errorf("%s %s: Content-Length %q, want %d", repo, name, cl, len(d.assets[name]))
-			}
+	repo := repoMain
+	for _, name := range []string{archiveNames()[0], "checksums.txt"} {
+		resp, body := get(t, s.URL+downloadPath(repo, tag, name))
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s %s: status %d", repo, name, resp.StatusCode)
+		}
+		if !bytes.Equal(body, d.assets[name]) {
+			t.Errorf("%s %s: body differs from file", repo, name)
+		}
+		if ct := resp.Header.Get("Content-Type"); ct != "application/octet-stream" {
+			t.Errorf("%s %s: Content-Type %q", repo, name, ct)
+		}
+		if cl := resp.Header.Get("Content-Length"); cl != strconv.Itoa(len(d.assets[name])) {
+			t.Errorf("%s %s: Content-Length %q, want %d", repo, name, cl, len(d.assets[name]))
 		}
 	}
 
@@ -212,36 +229,35 @@ func TestAPI(t *testing.T) {
 	d := newDist(t)
 	s := releaseserver.StartT(t, releaseserver.Options{Dir: d.dir})
 
-	for _, repo := range []string{repoMain, repoBin} {
-		resp, body := get(t, s.URL+"/repos/"+repo+"/releases")
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("list %s: %d", repo, resp.StatusCode)
-		}
-		var list []apiRelease
-		if err := json.Unmarshal(body, &list); err != nil {
-			t.Fatalf("list %s: %v", repo, err)
-		}
-		if len(list) != 1 {
-			t.Fatalf("list %s: %d releases, want 1", repo, len(list))
-		}
-		checkRelease(t, d, list[0], tag, true)
+	repo := repoMain
+	resp, body := get(t, s.URL+"/repos/"+repo+"/releases")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("list %s: %d", repo, resp.StatusCode)
+	}
+	var list []apiRelease
+	if err := json.Unmarshal(body, &list); err != nil {
+		t.Fatalf("list %s: %v", repo, err)
+	}
+	if len(list) != 1 {
+		t.Fatalf("list %s: %d releases, want 1", repo, len(list))
+	}
+	checkRelease(t, d, list[0], tag, true)
 
-		resp, body = get(t, s.URL+"/repos/"+repo+"/releases/tags/"+tag)
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("tags %s: %d", repo, resp.StatusCode)
-		}
-		var one apiRelease
-		if err := json.Unmarshal(body, &one); err != nil {
-			t.Fatal(err)
-		}
-		checkRelease(t, d, one, tag, true)
+	resp, body = get(t, s.URL+"/repos/"+repo+"/releases/tags/"+tag)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("tags %s: %d", repo, resp.StatusCode)
+	}
+	var one apiRelease
+	if err := json.Unmarshal(body, &one); err != nil {
+		t.Fatal(err)
+	}
+	checkRelease(t, d, one, tag, true)
 
-		if resp, _ := get(t, s.URL+"/repos/"+repo+"/releases/latest"); resp.StatusCode != http.StatusNotFound {
-			t.Errorf("latest %s: %d, want 404 for a pre-release", repo, resp.StatusCode)
-		}
-		if resp, _ := get(t, s.URL+"/"+repo+"/releases/latest/download/checksums.txt"); resp.StatusCode != http.StatusNotFound {
-			t.Errorf("latest/download %s: %d, want 404 for a pre-release", repo, resp.StatusCode)
-		}
+	if resp, _ := get(t, s.URL+"/repos/"+repo+"/releases/latest"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("latest %s: %d, want 404 for a pre-release", repo, resp.StatusCode)
+	}
+	if resp, _ := get(t, s.URL+"/"+repo+"/releases/latest/download/checksums.txt"); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("latest/download %s: %d, want 404 for a pre-release", repo, resp.StatusCode)
 	}
 }
 
@@ -483,7 +499,7 @@ func TestRepos(t *testing.T) {
 	if resp, body := get(t, s.URL+downloadPath("me/x", tag, "checksums.txt")); resp.StatusCode != http.StatusOK || !bytes.Equal(body, d.assets["checksums.txt"]) {
 		t.Errorf("me/x download: %d", resp.StatusCode)
 	}
-	for _, repo := range []string{repoMain, repoBin} {
+	for _, repo := range []string{repoMain, repoArchived} {
 		if resp, _ := get(t, s.URL+downloadPath(repo, tag, "checksums.txt")); resp.StatusCode != http.StatusNotFound {
 			t.Errorf("%s served with custom Repos: %d", repo, resp.StatusCode)
 		}

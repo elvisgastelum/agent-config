@@ -43,9 +43,10 @@ import (
 // Production never sets it.
 const EnvBaseURL = "AGI_RELEASE_BASE_URL"
 
-// DefaultRepos are served when Options.Repos is empty: the stable repository
-// and the pre-release repository (docs/release.md, "Where releases and tags land").
-var DefaultRepos = []string{"elvisgastelum/agent-config", "elvisgastelum/agent-config-binary"}
+// DefaultRepos are served when Options.Repos is empty: agent-config, which
+// publishes every release of every channel (docs/release.md, "Where releases
+// and tags land").
+var DefaultRepos = []string{"elvisgastelum/agent-config"}
 
 // DefaultAddr binds an ephemeral port on the IPv4 loopback.
 const DefaultAddr = "127.0.0.1:0"
