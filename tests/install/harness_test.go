@@ -27,10 +27,7 @@ import (
 	"github.com/elvisgastelum/agent-config/tools/releaseserver"
 )
 
-const (
-	repoStable    = "elvisgastelum/agent-config"
-	repoLegacyPre = "elvisgastelum/agent-config-binary"
-)
+const repoStable = "elvisgastelum/agent-config"
 
 // sanitizedSet is a shared directory of symlinks to host executables.
 type sanitizedSet struct {
@@ -295,24 +292,21 @@ func serveRepos(t *testing.T, repos map[string][]repoRelease, overrides map[stri
 	return front.URL
 }
 
-// serveSplit serves stable (repoStable, marked stable) and pre (repoLegacyPre)
-// from different dists behind one URL: the world before the cutover.
-func serveSplit(t *testing.T, stable, pre dist, overrides map[string]string) string {
-	t.Helper()
-	return serveRepos(t, map[string][]repoRelease{
-		repoStable:    {{stable, true}},
-		repoLegacyPre: {{pre, false}},
-	}, overrides)
+// listingOf is a release listing body holding one release per tag.
+func listingOf(tags ...string) string {
+	var items []string
+	for _, tag := range tags {
+		items = append(items, `{"tag_name":"`+tag+`","prerelease":false}`)
+	}
+	return "[" + strings.Join(items, ",") + "]"
 }
 
-// servePreCutover serves one pre-release on repoLegacyPre and nothing on
-// repoStable.
-func servePreCutover(t *testing.T, pre dist) string {
+// serveListing serves only a release listing of tags for repoStable; nothing
+// can be downloaded, so it suits --dry-run and selection-failure tests.
+func serveListing(t *testing.T, tags ...string) string {
 	t.Helper()
-	return serveRepos(t, map[string][]repoRelease{
-		repoStable:    nil,
-		repoLegacyPre: {{pre, false}},
-	}, nil)
+	return serveRepos(t, map[string][]repoRelease{repoStable: nil},
+		map[string]string{"/repos/" + repoStable + "/releases": listingOf(tags...)})
 }
 
 // --- runner ---

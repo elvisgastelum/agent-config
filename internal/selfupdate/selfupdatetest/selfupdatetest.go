@@ -38,9 +38,10 @@ func assetName(version string) string {
 	return "agent-config_" + version + "_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
 }
 
-// WriteRelease writes a GoReleaser-like dist dir for version, signed (fake) as
-// the stable repo, or as the legacy pre repo when pre is set. An empty script means a
-// shell script printing version. It returns the dir.
+// WriteRelease writes a GoReleaser-like dist dir for version, signed (fake)
+// as selfupdate.Repo's release workflow; pre marks it a pre-release, which
+// changes nothing in the files written. An empty script means a shell script
+// printing version. It returns the dir.
 func WriteRelease(t testing.TB, version, script string, pre bool) string {
 	t.Helper()
 	skipWindows(t)
@@ -69,9 +70,6 @@ func WriteRelease(t testing.TB, version, script string, pre bool) string {
 	name := assetName(version)
 	checksums := []byte(hex.EncodeToString(sum[:]) + "  " + name + "\n")
 	identity := verify.IdentityStable
-	if pre {
-		identity = verify.IdentityBinary
-	}
 	files := map[string][]byte{
 		name:                  archive,
 		verify.ChecksumsAsset: checksums,
@@ -85,31 +83,48 @@ func WriteRelease(t testing.TB, version, script string, pre bool) string {
 	return dir
 }
 
-// Serve serves the stable release dir on selfupdate.Repo and the pre release
-// dir on selfupdate.LegacyPreRepo behind one URL; "" means that
-// repo has no release. It returns the base URL.
+// Serve serves the stable release dir and the pre release dir, both on
+// selfupdate.Repo, behind one URL; "" means no such release. The listing holds
+// both releases, and an asset comes from whichever dir has it. It returns the
+// base URL.
 func Serve(t testing.TB, stableDir, preDir string) string {
 	t.Helper()
-	var stableH, preH http.Handler
+	var handlers []http.Handler
 	if stableDir != "" {
-		stableH = releaseserver.StartT(t, releaseserver.Options{Dir: stableDir, Repos: []string{selfupdate.StableRepo}, Stable: true}).Handler()
+		handlers = append(handlers, releaseserver.StartT(t, releaseserver.Options{Dir: stableDir, Repos: []string{selfupdate.Repo}, Stable: true}).Handler())
 	}
 	if preDir != "" {
-		preH = releaseserver.StartT(t, releaseserver.Options{Dir: preDir, Repos: []string{selfupdate.LegacyPreRepo}}).Handler()
+		handlers = append(handlers, releaseserver.StartT(t, releaseserver.Options{Dir: preDir, Repos: []string{selfupdate.Repo}}).Handler())
 	}
 	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h, repo := stableH, selfupdate.StableRepo
-		if strings.Contains(r.URL.Path, "/"+selfupdate.LegacyPreRepo+"/") {
-			h, repo = preH, selfupdate.LegacyPreRepo
+		if r.URL.Path == "/repos/"+selfupdate.Repo+"/releases" {
+			all := []json.RawMessage{}
+			for _, h := range handlers {
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, r)
+				var one []json.RawMessage
+				if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+				all = append(all, one...)
+			}
+			_ = json.NewEncoder(w).Encode(all)
+			return
 		}
-		switch {
-		case h != nil:
-			h.ServeHTTP(w, r)
-		case r.URL.Path == "/repos/"+repo+"/releases":
-			_, _ = w.Write([]byte("[]"))
-		default:
-			http.NotFound(w, r)
+		for _, h := range handlers {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, r)
+			if rec.Code != http.StatusNotFound {
+				for k, v := range rec.Header() {
+					w.Header()[k] = v
+				}
+				w.WriteHeader(rec.Code)
+				_, _ = w.Write(rec.Body.Bytes())
+				return
+			}
 		}
+		http.NotFound(w, r)
 	}))
 	t.Cleanup(front.Close)
 	return front.URL
@@ -168,10 +183,14 @@ func WithTestVerifier(o selfupdate.Options) selfupdate.Options {
 }
 
 // fakeVerify stands in for Sigstore: it accepts only the fake bundle made for
-// this identity and these checksums.
-func fakeVerify(checksums, bundle []byte, identity string) (selfupdate.FileVerifier, error) {
-	if !bytes.Equal(bundle, FakeBundle(identity, checksums)) {
-		return nil, fmt.Errorf("fake bundle does not match checksums for %s", identity)
+// one of these identities and these checksums.
+func fakeVerify(checksums, bundle []byte, identities []string) (selfupdate.FileVerifier, error) {
+	ok := false
+	for _, identity := range identities {
+		ok = ok || bytes.Equal(bundle, FakeBundle(identity, checksums))
+	}
+	if !ok {
+		return nil, fmt.Errorf("fake bundle does not match checksums for %v", identities)
 	}
 	sums := map[string]string{}
 	for _, line := range strings.Split(string(checksums), "\n") {

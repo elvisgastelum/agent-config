@@ -139,6 +139,14 @@ func TestGoreleaserContract(t *testing.T) {
 	if !hasFlag {
 		t.Errorf("build ldflags must stamp the version with %q, got %v", wantFlag, build["ldflags"])
 	}
+	wantLine := "-X " + modulePath(t) + "/internal/version.Line=main"
+	hasLine := false
+	for _, f := range strList(t, build["ldflags"], "build ldflags") {
+		hasLine = hasLine || strings.Contains(f, wantLine)
+	}
+	if !hasLine {
+		t.Errorf("build ldflags must stamp the release line with %q, got %v", wantLine, build["ldflags"])
+	}
 
 	shim := entryByID(t, doc, "builds", "agi-hook-shim")
 	if shim["main"] != "./cmd/agi-hook-shim" {
@@ -1090,6 +1098,74 @@ func TestInstallWorkflowBothChannels(t *testing.T) {
 	}
 }
 
+// TestInstallWorkflowMainTagForms keeps install.yml installing the main-line
+// tag forms against signed local releases: each snapshot job stages the signed
+// releases (main, next and gueyp identities) and runs the tag-form script.
+func TestInstallWorkflowMainTagForms(t *testing.T) {
+	jobs := workflowJobs(t, "install.yml")
+	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp"}
+	// stagedWith returns the step that runs TestStageSignedReleases, checking its env.
+	stagedWith := func(t *testing.T, name string, steps []any) {
+		t.Helper()
+		for _, s := range steps {
+			step, _ := s.(map[string]any)
+			run, _ := step["run"].(string)
+			if !strings.Contains(run, "TestStageSignedReleases") {
+				continue
+			}
+			env, _ := step["env"].(map[string]any)
+			got, _ := env["AGI_STAGE_RELEASES"].(string)
+			for _, want := range releases {
+				if !slices.Contains(strings.Fields(got), want) {
+					t.Errorf("install.yml %s staging step AGI_STAGE_RELEASES %q must contain %s", name, got, want)
+				}
+			}
+			return
+		}
+		t.Errorf("install.yml %s must have a step running TestStageSignedReleases", name)
+	}
+	for _, name := range []string{"snapshot-linux", "snapshot-macos", "snapshot-windows"} {
+		job, ok := jobs[name].(map[string]any)
+		if !ok {
+			t.Errorf("install.yml must have a %s job", name)
+			continue
+		}
+		steps, _ := job["steps"].([]any)
+		stagedWith(t, name, steps)
+		var script, pwsh, ps51 bool
+		for _, s := range steps {
+			step, _ := s.(map[string]any)
+			run, _ := step["run"].(string)
+			shell, _ := step["shell"].(string)
+			if name != "snapshot-windows" {
+				if strings.Contains(run, "sh tests/install/tagforms.sh") {
+					script = true
+				}
+				continue
+			}
+			if !strings.Contains(run, "tests/install-windows/tagforms.ps1") {
+				continue
+			}
+			switch {
+			case shell == "powershell" && strings.Contains(run, "powershell -NoProfile"):
+				ps51 = true
+			case shell == "" && strings.Contains(run, "pwsh -NoProfile"):
+				pwsh = true
+			}
+		}
+		if name == "snapshot-windows" {
+			if !pwsh {
+				t.Errorf("install.yml %s must run tests/install-windows/tagforms.ps1 under pwsh", name)
+			}
+			if !ps51 {
+				t.Errorf("install.yml %s must run tests/install-windows/tagforms.ps1 under Windows PowerShell 5.1 (shell: powershell)", name)
+			}
+		} else if !script {
+			t.Errorf("install.yml %s must run a step with `sh tests/install/tagforms.sh`", name)
+		}
+	}
+}
+
 // TestReleaseWorkflowSelfHosted pins release.yml to the dedicated release
 // runner, which holds nothing shared with pull request jobs, and keeps it
 // manual only.
@@ -1369,10 +1445,8 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 				}
 			}
 		}
-		if run, ok := step["run"].(string); ok && strings.Contains(run, "refs/heads/main") {
-			requireMain = true
-		}
 	}
+	requireMain = assertReleaseGuard(t, "goreleaser", releaseJobSteps(t, jobs, "goreleaser"), false)
 	if !cosign {
 		t.Errorf("release.yml must install cosign with sigstore/cosign-installer")
 	}
@@ -1380,7 +1454,91 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 		t.Errorf("release.yml must attest with actions/attest")
 	}
 	if !requireMain {
-		t.Errorf("release.yml must have a step that refuses to run from any ref but refs/heads/main")
+		t.Errorf("release.yml must have a step that refuses to run from any ref but refs/heads/main and refs/heads/next")
+	}
+}
+
+// assertReleaseGuard checks that a release.yml job refuses every ref but main
+// and next before checkout, then resolves its tag with tools/release/releasetag
+// and uses only the resolved tag afterwards. It reports whether the guard
+// step was found.
+func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attestOnly bool) bool {
+	t.Helper()
+	guard, resolve := -1, -1
+	for i, step := range steps {
+		run, _ := step["run"].(string)
+		name, _ := step["name"].(string)
+		if name == "Require main or next" && strings.Contains(run, "refs/heads/main | refs/heads/next) ;;") && strings.Contains(run, "exit 1") {
+			guard = i
+		}
+		if step["id"] == "tag" {
+			resolve = i
+			if !strings.Contains(run, "go run ./tools/release/releasetag/cmd/releasetag") || !strings.Contains(run, `>> "$GITHUB_OUTPUT"`) {
+				t.Errorf("%s step tag must run tools/release/releasetag into $GITHUB_OUTPUT, got %q", job, run)
+			}
+			if got := strings.Contains(run, "-attest-only"); got != attestOnly {
+				t.Errorf("%s step tag -attest-only must be %v, got %q", job, attestOnly, run)
+			}
+			if !attestOnly && !strings.Contains(run, "git ls-remote --tags origin") {
+				t.Errorf("%s step tag must read the remote's tags with git ls-remote, got %q", job, run)
+			}
+		}
+		if uses, _ := step["uses"].(string); uses != "" && guard < 0 {
+			t.Errorf("%s must refuse other refs before any action runs, but steps[%d] uses %q first", job, i, uses)
+		}
+		if i > resolve && resolve >= 0 {
+			for _, v := range []any{step["run"], step["env"], step["with"]} {
+				if strings.Contains(fmt.Sprint(v), "inputs.tag") {
+					t.Errorf("%s steps[%d] after step tag must use steps.tag.outputs.tag, not inputs.tag", job, i)
+				}
+			}
+		}
+	}
+	if resolve < 0 {
+		t.Errorf("%s must have a step with id tag that resolves the tag", job)
+	} else if guard > resolve {
+		t.Errorf("%s must refuse other refs before resolving the tag", job)
+	}
+	return guard >= 0
+}
+
+// TestReleaseWorkflowConcurrency pins one release run per branch, never
+// cancelled, and the numbered tag created on the dispatched commit.
+func TestReleaseWorkflowConcurrency(t *testing.T) {
+	doc := loadYAML(t, repoPath(".github", "workflows", "release.yml"))
+	conc := asMap(t, doc["concurrency"], "concurrency")
+	if conc["group"] != "release-${{ github.ref }}" || conc["cancel-in-progress"] != false {
+		t.Errorf("concurrency must be group release-${{ github.ref }} with cancel-in-progress false, got %v", conc)
+	}
+	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
+	var create bool
+	for _, step := range steps {
+		if step["name"] != "Create the tag" {
+			continue
+		}
+		create = true
+		run, _ := step["run"].(string)
+		if step["if"] != "steps.tag.outputs.create == 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
+			t.Errorf("Create the tag must run only when step tag says create, push $GITHUB_SHA to the tag without force, got if %v run %q", step["if"], run)
+		}
+	}
+	if !create {
+		t.Errorf("jobs.goreleaser must have a Create the tag step")
+	}
+}
+
+// TestPackagesSkipChannelTags pins that the published package jobs skip
+// -dev, -exp and -gueyp versions: package managers get stable only.
+func TestPackagesSkipChannelTags(t *testing.T) {
+	jobs := workflowJobs(t, "packages.yml")
+	for _, name := range []string{"homebrew-published", "scoop-published"} {
+		job := asMap(t, jobs[name], "jobs."+name)
+		cond, _ := job["if"].(string)
+		for _, ch := range []string{"-dev", "-exp", "-gueyp"} {
+			if !strings.Contains(cond, "!contains(inputs.version, '"+ch+"')") {
+				t.Errorf("packages.yml job %s if must skip %s versions, got %q", name, ch, cond)
+			}
+		}
 	}
 }
 
@@ -1468,24 +1626,23 @@ func TestReleaseWorkflowAttestOnly(t *testing.T) {
 		}
 	}
 
-	var requireMain, verifyBlob bool
+	requireMain := assertReleaseGuard(t, "attest-existing", steps, true)
+	var verifyBlob bool
 	for _, step := range steps {
 		run, _ := step["run"].(string)
-		if name, _ := step["name"].(string); name == "Require main" && strings.Contains(run, `"$REF" != "refs/heads/main"`) {
-			requireMain = true
-		}
 		if strings.Contains(run, "--clobber") {
 			t.Errorf("attest-existing must not overwrite release assets, but a run script contains --clobber: %q", run)
 		}
 		if strings.Contains(run, "cosign verify-blob") {
 			verifyBlob = true
-			if !strings.Contains(run, `release.yml@refs/heads/main"`) {
-				t.Errorf("attest-existing cosign verify-blob must use a certificate identity ending release.yml@refs/heads/main, got %q", run)
+			env, _ := step["env"].(map[string]any)
+			if !strings.Contains(run, `--certificate-identity "$IDENTITY"`) || env["IDENTITY"] != "${{ steps.tag.outputs.identity }}" {
+				t.Errorf("attest-existing cosign verify-blob must use the resolved identity (env IDENTITY ${{ steps.tag.outputs.identity }}), got %q env %v", run, env)
 			}
 		}
 	}
 	if !requireMain {
-		t.Errorf("attest-existing must have a step that refuses to run from any ref but refs/heads/main")
+		t.Errorf("attest-existing must have a step that refuses to run from any ref but refs/heads/main and refs/heads/next")
 	}
 	if !verifyBlob {
 		t.Errorf("attest-existing must verify checksums.txt with cosign verify-blob")
