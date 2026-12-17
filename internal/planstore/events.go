@@ -749,13 +749,33 @@ func progressChanges(ctx context.Context, q querier, events []Event) ([]Event, e
 	return out, nil
 }
 
-// stampEvents gives new events their ids, in order, and the time now.
-func stampEvents(events []Event, now time.Time) {
+// stampEvents gives new events their ids, in order, and the time now. Every id sorts after floor,
+// the newest event id known (see newestEventID), so a new event wins the fold even when events
+// pulled from another machine carry ids ahead of this clock.
+func stampEvents(events []Event, now time.Time, floor string) error {
 	stamp := now.UTC().Format("2006-01-02T15:04:05.000Z")
 	for i := range events {
-		events[i].ID = ids.text()
-		events[i].Time = stamp
+		id, err := ids.textAfter(floor)
+		if err != nil {
+			return err
+		}
+		events[i].ID, events[i].Time = id, stamp
+		floor = id
 	}
+	return nil
+}
+
+// newestEventID is the greatest id among the events of the sets, keyed by id ("" for none).
+func newestEventID(sets ...map[string][]byte) string {
+	newest := ""
+	for _, set := range sets {
+		for id := range set {
+			if id > newest {
+				newest = id
+			}
+		}
+	}
+	return newest
 }
 
 // rowKey maps key columns to the scanned key values.

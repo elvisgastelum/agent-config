@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -143,4 +144,29 @@ func TestExportPlanRefusals(t *testing.T) {
 	sameBytes(t, file, before)
 	noTempFiles(t, p.Dir)
 	noTempFiles(t, filepath.Dir(file))
+}
+
+func TestExportTempIsNotAQueryLeftover(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, true)
+	p := importedPlan(t, info, "alpha")
+	planted := filepath.Join(p.Dir, ".export.sqlite.agi-export-123")
+	writeFile(t, planted, "an export being written\n")
+
+	mustQuery(t, p, "UPDATE tickets SET title = 'x' WHERE id = 'T1'")
+	if _, err := os.Stat(planted); err != nil {
+		t.Fatalf("agi query removed the export temp file: %v", err)
+	}
+	if _, err := ExportPlan(ctx, p, ""); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(p.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".agi-export-") && filepath.Join(p.Dir, e.Name()) != planted {
+			t.Errorf("ExportPlan left %s behind", e.Name())
+		}
+	}
 }

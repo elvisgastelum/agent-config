@@ -304,10 +304,31 @@ func importState(ctx context.Context, p Plan, hasEngine bool, files map[string][
 	if err != nil {
 		return ImportInSync, err
 	}
+	// The same decisions as ImportPlan.
 	if !ok {
 		empty, err := cacheIsEmpty(ctx, tx)
 		if err != nil || empty {
 			return ImportInSync, err
+		}
+		// An engine agi never synced with this JSON plan: import takes it only when it renders
+		// the same records.
+		render, _, err := renderRecords(ctx, tx)
+		if err != nil {
+			return ImportInSync, err
+		}
+		legacy, err := legacyRecords(render)
+		if err != nil {
+			return ImportInSync, err
+		}
+		if !sameFiles(render, files) && !sameFiles(legacy, files) {
+			return ImportConflict, nil
+		}
+		none, err := progressIsDefault(ctx, tx)
+		if err != nil {
+			return ImportInSync, err
+		}
+		if none && sameFiles(render, files) {
+			return ImportInSync, nil
 		}
 		return ImportNewer, nil
 	}
@@ -318,7 +339,7 @@ func importState(ctx context.Context, p Plan, hasEngine bool, files map[string][
 		return ImportInSync, nil
 	case !errors.As(kerr, &state):
 		return ImportInSync, kerr
-	case hashFiles(files) != h.Records:
+	case hashFiles(files) != h.Records && state.Reason != CacheLegacyProgress:
 		return ImportConflict, nil
 	}
 	return ImportNewer, nil

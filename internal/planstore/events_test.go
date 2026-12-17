@@ -417,3 +417,44 @@ func TestLegacyCacheUpgrade(t *testing.T) {
 		}
 	})
 }
+
+func TestNewEventSortsAfterAFutureEvent(t *testing.T) {
+	p := textPlan(t)
+	mustQuery(t, p, "SELECT 1")
+
+	// An id two digits ahead of the clock, as another machine with a fast clock would make.
+	future := ids.text()
+	i := strings.IndexByte(base32Digits, future[0])
+	if i < 0 || i+2 >= len(base32Digits) {
+		t.Fatalf("cannot move %q ahead", future)
+	}
+	future = string(base32Digits[i+2]) + future[1:]
+	body, err := encodeEvent(Event{ID: future, Table: "tickets", Key: map[string]any{"id": "T1"}, Field: "status", Value: "in_progress", Time: "2026-01-01T00:00:00.000Z"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(p.Dir, EventsDir, future+".json"), string(body))
+	const status = "SELECT status FROM tickets WHERE id = 'T1'"
+	if res := mustQuery(t, p, status); res.Rows[0][0] != "in_progress" {
+		t.Fatalf("status = %v, want in_progress", res.Rows[0][0])
+	}
+
+	ageFiles(t, p.Dir)
+	before := snapshot(t, p.Dir)
+	mustQuery(t, p, "UPDATE tickets SET status = 'done' WHERE id = 'T1'")
+	changed := changedFiles(before, snapshot(t, p.Dir))
+	if len(changed) != 1 {
+		t.Fatalf("changed = %v, want one new event", changed)
+	}
+	name := strings.TrimSuffix(strings.TrimPrefix(changed[0], EventsDir+"/"), ".json")
+	if !strings.HasPrefix(changed[0], EventsDir+"/") || name <= future {
+		t.Errorf("new event %s does not sort after %s", changed[0], future)
+	}
+	if res := mustQuery(t, p, status); res.Rows[0][0] != "done" {
+		t.Errorf("status = %v, want done", res.Rows[0][0])
+	}
+	removeEngine(t, p)
+	if res := mustQuery(t, p, status); res.Rows[0][0] != "done" {
+		t.Errorf("status after a rebuild = %v, want done", res.Rows[0][0])
+	}
+}

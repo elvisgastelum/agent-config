@@ -134,6 +134,11 @@ func (g *idGen) text() string {
 		}
 	}
 	g.lastMS, g.lastRand = ms, r
+	return formatTextID(ms, r)
+}
+
+// formatTextID writes a text id: 9 base32 digits of ms, then 5 of r.
+func formatTextID(ms, r uint64) string {
 	var b [textTimeLen + textRandLen]byte
 	for i := textTimeLen - 1; i >= 0; i-- {
 		b[i] = base32Digits[ms&31]
@@ -144,6 +149,51 @@ func (g *idGen) text() string {
 		r >>= 5
 	}
 	return string(b[:])
+}
+
+// textAfter returns a new text id that sorts after floor, the newest id already in use ("" for
+// none), as ids made on another machine or by another process can be ahead of this clock. Past a
+// floor shaped like a text id it keeps the floor's millisecond with fresh randomness above the
+// floor's, or takes the next millisecond, so two checkouts past the same floor still differ; any
+// other floor (a hand-made id) gets a digit appended. The generator itself is left as it is.
+func (g *idGen) textAfter(floor string) (string, error) {
+	if id := g.text(); id > floor {
+		return id, nil
+	}
+	if ms, r, ok := parseTextID(floor); ok {
+		g.mu.Lock()
+		nr := g.random() & (1<<textRandBits - 1)
+		g.mu.Unlock()
+		if nr <= r {
+			ms++
+		}
+		if ms < 1<<(5*textTimeLen) {
+			return formatTextID(ms, nr), nil
+		}
+	}
+	if len(floor) < 64 {
+		return floor + "0", nil
+	}
+	return "", fmt.Errorf("planstore: no new id sorts after %q", floor)
+}
+
+// parseTextID splits an id made by text into its time and random parts.
+func parseTextID(id string) (ms, r uint64, ok bool) {
+	if len(id) != textTimeLen+textRandLen {
+		return 0, 0, false
+	}
+	for i := 0; i < len(id); i++ {
+		d := strings.IndexByte(base32Digits, id[i])
+		if d < 0 {
+			return 0, 0, false
+		}
+		if i < textTimeLen {
+			ms = ms<<5 | uint64(d)
+		} else {
+			r = r<<5 | uint64(d)
+		}
+	}
+	return ms, r, true
 }
 
 // withNewIDs rewrites an INSERT or REPLACE into a table of newIDTables so that every row it

@@ -483,7 +483,10 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 			return fmt.Errorf("record files of %s do not match their ids (%s); run \"agi plan import --plan %s\" to rename them", b.plan.ID, strings.Join(diff, ", "), b.plan.ID)
 		}
 	}
-	stampEvents(changes, eventClock())
+	// The engine's events include this checkout's files, which prepare added.
+	if err := stampEvents(changes, eventClock(), newestEventID(bodies)); err != nil {
+		return err
+	}
 	newEvents, err := addEvents(ctx, tx, changes)
 	if err != nil {
 		return err

@@ -6,9 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 )
 
 // addBlockedTodo adds T3 (todo) blocked by T4 (in progress) to the seeded plan.
@@ -142,4 +144,42 @@ func TestLoadViewWaves(t *testing.T) {
 	if v.Done != 1 || v.Todo != 4 {
 		t.Errorf("counts = %d done, %d todo", v.Done, v.Todo)
 	}
+}
+
+func TestSummaryImportStateOfAnUnsyncedEngine(t *testing.T) {
+	ctx := context.Background()
+	importState := func(t *testing.T, info gitroot.Info) ImportState {
+		t.Helper()
+		sums, err := Summaries(ctx, info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(sums) != 1 || sums[0].Err != nil {
+			t.Fatalf("summaries = %+v", sums)
+		}
+		return sums[0].Import
+	}
+
+	t.Run("records differ", func(t *testing.T) {
+		info, p := jsonPlanWithEngine(t)
+		cacheSQL(t, p, "DELETE FROM agi_cache WHERE key = 'knowledge'")
+		cacheSQL(t, p, "UPDATE tickets SET title = 'x' WHERE id = 'T1'")
+		if got := importState(t, info); got != ImportConflict {
+			t.Errorf("Import = %v, want ImportConflict", got)
+		}
+		before := snapshot(t, p.Dir)
+		if _, err := ImportPlan(ctx, info.Root, p); err == nil || !strings.Contains(err.Error(), "differs") {
+			t.Errorf("ImportPlan err = %v, want a refusal", err)
+		}
+		if c := changedJSON(before, snapshot(t, p.Dir)); len(c) != 0 {
+			t.Errorf("files changed: %v", c)
+		}
+	})
+	t.Run("same records, default progress", func(t *testing.T) {
+		info, p := jsonPlanWithEngine(t)
+		cacheSQL(t, p, "DELETE FROM agi_cache WHERE key = 'knowledge'")
+		if got := importState(t, info); got != ImportInSync {
+			t.Errorf("Import = %v, want ImportInSync", got)
+		}
+	})
 }

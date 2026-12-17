@@ -388,3 +388,136 @@ func TestImportPlanFaults(t *testing.T) {
 		})
 	}
 }
+
+// jsonPlanWithEngine builds a JSON plan with default progress in a fresh checkout, with its engine
+// in the plan folder (built by a first query), and returns the checkout and the plan.
+func jsonPlanWithEngine(t *testing.T) (gitroot.Info, Plan) {
+	t.Helper()
+	info := testInfo(t, false)
+	db := applied(t)
+	seedPlan(t, db)
+	dir := filepath.Join(info.Root, content.PlansDir, "12-2026", "alpha")
+	if _, err := Export(context.Background(), db, dir); err != nil {
+		t.Fatal(err)
+	}
+	p := findPlan(t, info, "alpha")
+	if p.Format != FormatText {
+		t.Fatalf("format = %s", p.Format)
+	}
+	mustQuery(t, p, "SELECT 1")
+	return info, p
+}
+
+// downgradeEngine makes p's engine one from before progress events, as legacyFixture does.
+func downgradeEngine(t *testing.T, p Plan) {
+	t.Helper()
+	ctx := context.Background()
+	db, err := OpenCache(p.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	render, _, err := renderRecords(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := legacyRecords(render)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, db, "DELETE FROM agi_cache WHERE key IN ('format', 'checkout')")
+	mustExec(t, db, "DROP TABLE agi_events")
+	mustExec(t, db, "UPDATE agi_cache SET value = ? WHERE key = 'knowledge'", hashFiles(legacy))
+}
+
+func TestImportPlanLegacyEngineAfterPull(t *testing.T) {
+	ctx := context.Background()
+	info, p := jsonPlanWithEngine(t)
+	downgradeEngine(t, p)
+	cacheSQL(t, p, "UPDATE tickets SET status = 'done', pr_url = 'http://pr' WHERE id = 'T1'")
+
+	// A pull changes another ticket's record on disk.
+	t2 := filepath.Join(p.Dir, "tickets", "T2.json")
+	body := readFile(t, t2)
+	edited := strings.Replace(body, `"title": "t"`, `"title": "edited"`, 1)
+	if edited == body {
+		t.Fatalf("could not edit %s", body)
+	}
+	writeFile(t, t2, edited)
+
+	var state *CacheStateError
+	if _, err := Query(ctx, p, "SELECT 1", Options{}); !errors.As(err, &state) || state.Reason != CacheLegacyProgress {
+		t.Fatalf("Query err = %v, want CacheLegacyProgress", err)
+	}
+	sums, err := Summaries(ctx, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sums) != 1 || sums[0].Err != nil || sums[0].Import != ImportNewer {
+		t.Fatalf("summaries = %+v, want ImportNewer", sums)
+	}
+
+	rep, err := ImportPlan(ctx, info.Root, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Events != 2 {
+		t.Errorf("report = %+v, want 2 events (status and pr_url)", rep)
+	}
+	if n := eventCount(t, p.Dir); n != 2 {
+		t.Errorf("event files = %d, want 2", n)
+	}
+	if got := readFile(t, t2); got != edited {
+		t.Errorf("the edited ticket file was overwritten:\n%s", got)
+	}
+	const q = "SELECT id, title, status, coalesce(pr_url, '') FROM tickets ORDER BY id"
+	want := "[[T1 t done http://pr] [T2 edited todo ]]"
+	if got := fmt.Sprint(mustQuery(t, p, q).Rows); got != want {
+		t.Errorf("tickets = %s, want %s", got, want)
+	}
+	removeEngine(t, p)
+	if got := fmt.Sprint(mustQuery(t, p, q).Rows); got != want {
+		t.Errorf("tickets after a rebuild = %s, want %s", got, want)
+	}
+}
+
+func TestImportPlanRefusesEngineOfAPlanThisCheckoutLacks(t *testing.T) {
+	ctx := context.Background()
+	a := t.TempDir()
+	gitCmd(t, a, "init", "-b", "main")
+	gitCmd(t, a, "commit", "--allow-empty", "-m", "base")
+	b := filepath.Join(t.TempDir(), "wt")
+	gitCmd(t, a, "worktree", "add", "-b", "b", b)
+	legacyPlan(t, a, "alpha")
+
+	stale, err := Resolve(b, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stale.Format != FormatSQLite {
+		t.Fatalf("format in B = %s, want sqlite", stale.Format)
+	}
+	inA, err := Resolve(a, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ImportPlan(ctx, a, inA); err != nil {
+		t.Fatal(err)
+	}
+
+	engine := hashFile(t, stale.DB)
+	_, err = ImportPlan(ctx, b, stale)
+	var without *CacheWithoutPlanError
+	if !errors.As(err, &without) {
+		t.Fatalf("err = %v, want *CacheWithoutPlanError", err)
+	}
+	if without.RunFrom != a {
+		t.Errorf("RunFrom = %q, want %q", without.RunFrom, a)
+	}
+	if _, err := os.Stat(filepath.Join(b, content.PlansDir)); err == nil {
+		t.Error("the refused import wrote under B's .plans")
+	}
+	if hashFile(t, stale.DB) != engine {
+		t.Error("the engine changed")
+	}
+}

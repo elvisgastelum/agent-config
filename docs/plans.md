@@ -105,7 +105,18 @@ It refuses, and writes nothing, in two cases:
 - a `plan.json` is already there that the engine never synced with and that differs.
 
 It also refuses a repeated id (naming both files), unknown keys, and records that reference missing
-rows. Record files whose names do not match their ids are renamed.
+rows. Record files whose names do not match their ids are renamed. If a table it does not know holds
+rows, it refuses and names those tables. It also refuses two ids of one table that differ only in
+letter case (their files would collide on Windows and macOS). Names such as `CON`, `NUL` or `COM1`
+and a trailing `.` are percent-escaped in the file name.
+
+An engine made before progress events, by an earlier build, may hold progress the JSON plan has
+never seen. If the JSON records changed since that engine last synced (a pull, for example), the
+engine's progress becomes events first and the newer JSON records replace the engine's.
+
+A checkout that does not have the plan's `plan.json` while its SQLite file is already a JSON plan's
+engine (the plan was imported in another checkout whose branch is not here) is refused: run agi
+from a checkout whose branch has the `plan.json`, or merge that branch.
 
 Output:
 
@@ -115,7 +126,8 @@ imported <plan>: nothing to import, the JSON plan in <dir> is in sync
 ```
 
 In a terminal with no flags it opens the import picker. A plan's status there is `not imported`,
-`imported · in sync`, `imported · SQLite has newer changes` or `imported · both changed`.
+`imported · in sync`, `imported · SQLite has newer changes` or `imported · JSON and SQLite both
+changed`.
 
 ## `agi plan export [--plan <name>] [--project <dir>] [--out <file>]`
 
@@ -133,10 +145,6 @@ It refuses:
 - the engine's path, and any file named `plan.sqlite`;
 - an existing file that is not an export;
 - an `--out` that is a directory.
-
-If a table it does not know holds rows, it refuses and names those tables. It also refuses two ids
-of one table that differ only in letter case (their files would collide on Windows and macOS).
-Names such as `CON`, `NUL` or `COM1` and a trailing `.` are percent-escaped in the file name.
 
 Output:
 

@@ -72,11 +72,13 @@ func ExportPlan(ctx context.Context, p Plan, out string) (ExportReport, error) {
 		return rep, err
 	}
 
-	recs, err := readRecords(p.Dir)
+	// One read of the files feeds both the export and its source mark, so the mark never
+	// describes files newer than the export holds.
+	files, err := recordFiles(p.Dir)
 	if err != nil {
 		return rep, err
 	}
-	files, err := recordFiles(p.Dir)
+	recs, err := parseRecords(files)
 	if err != nil {
 		return rep, err
 	}
@@ -98,7 +100,9 @@ func ExportPlan(ctx context.Context, p Plan, out string) (ExportReport, error) {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return rep, fmt.Errorf("planstore: create %s: %w", filepath.Dir(out), err)
 	}
-	tmpFile, err := os.CreateTemp(filepath.Dir(out), "."+filepath.Base(out)+".agi-tmp-*")
+	// Not ".agi-tmp-": agi query removes those leftovers from the plan directory under the
+	// engine's lock, which an export does not take.
+	tmpFile, err := os.CreateTemp(filepath.Dir(out), "."+filepath.Base(out)+".agi-export-*")
 	if err != nil {
 		return rep, fmt.Errorf("planstore: export: %w", err)
 	}

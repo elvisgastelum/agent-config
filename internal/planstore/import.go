@@ -47,9 +47,11 @@ func (e *ImportConflictError) Error() string {
 // plan whose engine was changed outside agi query (for example by an agent with sqlite3), it
 // brings those changes into the JSON plan. It never overwrites JSON records silently: when the
 // records changed since the engine was synced as well, or when a plan.json the engine never synced
-// with differs from the engine, it refuses and writes nothing. Everything runs under the engine's
-// write lock; the files are staged, renamed into place and the engine commits last, so a failure
-// leaves the files and the engine as they were.
+// with differs from the engine, it refuses and writes nothing. An engine from before progress
+// events keeps its progress as new events while the JSON records it fell behind replace its rows.
+// The engine of a JSON plan this checkout lacks is refused (CacheWithoutPlanError). Everything
+// runs under the engine's write lock; the files are staged, renamed into place and the engine
+// commits last, so a failure leaves the files and the engine as they were.
 func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
 	dir := filepath.Join(root, content.PlansDir, filepath.FromSlash(p.ID))
 	rep := ImportReport{Dir: dir}
@@ -103,6 +105,18 @@ func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	if err != nil {
 		return rep, err
 	}
+	// The engine of a JSON plan this checkout does not have (p was resolved before another
+	// checkout imported it): writing that plan here would leave out its events, so it is refused,
+	// as Resolve refuses it.
+	if !hasJSON && hashed {
+		runFrom := ""
+		if h.Checkout != "" && h.Checkout != root {
+			if ok, err := isRegular(filepath.Join(h.Checkout, content.PlansDir, filepath.FromSlash(p.ID), PlanJSON)); err == nil && ok {
+				runFrom = h.Checkout
+			}
+		}
+		return rep, &CacheWithoutPlanError{ID: p.ID, Cache: p.DB, Checkout: root, RunFrom: runFrom}
+	}
 	if hasJSON && !hashed {
 		empty, err := cacheIsEmpty(ctx, tx)
 		if err != nil {
@@ -118,6 +132,10 @@ func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		return rep, err
 	}
 	rep.Records = n
+	// stale: the engine predates progress events and only its progress is newer than the JSON
+	// records, which changed since it synced; its records are replaced by the JSON ones below,
+	// after its progress became events.
+	stale := false
 	if hasJSON {
 		if hashed {
 			kerr := checkKnowledge(ctx, tx, p, h)
@@ -126,13 +144,18 @@ func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 				return rep, kerr
 			}
 			if hashFiles(disk) != h.Records {
-				if kerr == nil {
+				switch {
+				case kerr == nil:
 					// The records changed and the engine did not: the engine is only behind, and
 					// agi query rebuilds it from the JSON plan. Nothing to bring in.
 					rep.InSync = true
 					return rep, nil
+				case state.Reason != CacheLegacyProgress:
+					return rep, &ImportConflictError{Plan: p.ID, Dir: dir, Engine: p.DB, Checkout: h.Checkout}
 				}
-				return rep, &ImportConflictError{Plan: p.ID, Dir: dir, Engine: p.DB, Checkout: h.Checkout}
+				// CacheLegacyProgress: the engine's records still match the files it last synced
+				// with (checkKnowledge compared them first), so only its progress is its own.
+				stale = true
 			}
 			// The files are the ones the engine was synced with, so writing what the engine
 			// renders loses nothing: it brings in the engine's changes, if any, and renames
@@ -163,10 +186,32 @@ func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	if err != nil {
 		return rep, err
 	}
-	stampEvents(changes, eventClock())
+	if err := stampEvents(changes, eventClock(), newestEventID(bodies, fileEvents)); err != nil {
+		return rep, err
+	}
 	newEvents, err := addEvents(ctx, tx, changes)
 	if err != nil {
 		return rep, err
+	}
+	if stale {
+		// The engine's progress is in its events now; the newer JSON records replace its rows,
+		// and the progress is folded again over them.
+		recs, err := parseRecords(disk)
+		if err != nil {
+			return rep, err
+		}
+		if _, err := importRecords(ctx, tx, recs); err != nil {
+			return rep, err
+		}
+		if _, err := ensureFigma(ctx, tx); err != nil {
+			return rep, err
+		}
+		if err := refold(ctx, tx); err != nil {
+			return rep, err
+		}
+		if render, rep.Records, err = renderRecords(ctx, tx); err != nil {
+			return rep, err
+		}
 	}
 	added, err := unionEvents(ctx, tx, fileEvents)
 	if err != nil {

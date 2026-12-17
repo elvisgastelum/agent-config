@@ -408,3 +408,46 @@ func TestQueryNewIDsEdgeForms(t *testing.T) {
 		t.Errorf("wrong value count error = %v", err)
 	}
 }
+
+func TestTextAfter(t *testing.T) {
+	ms, n := int64(1_800_000_000_000), uint64(0)
+	g := &idGen{
+		now:    func() time.Time { return time.UnixMilli(ms) },
+		random: func() uint64 { n++; return n },
+	}
+	must := func(floor string) string {
+		t.Helper()
+		id, err := g.textAfter(floor)
+		if err != nil {
+			t.Fatalf("textAfter(%q): %v", floor, err)
+		}
+		return id
+	}
+
+	if id := must(""); len(id) != 14 {
+		t.Errorf("no floor: %q", id)
+	}
+	ahead := formatTextID(uint64(ms)+1_000_000, 5)
+	a, b := must(ahead), must(ahead)
+	if len(a) != 14 || len(b) != 14 || a <= ahead || b <= ahead {
+		t.Errorf("ahead of the clock: %q, %q after %q", a, b, ahead)
+	}
+	if a == b {
+		t.Errorf("two calls past one floor gave %q twice", a)
+	}
+	if id := must("zzzzzzzzzzzzzz"); id != "zzzzzzzzzzzzzz0" {
+		t.Errorf("largest floor: %q", id)
+	}
+	if id := must("zzzzzzzzzzzzzi"); id <= "zzzzzzzzzzzzzi" {
+		t.Errorf("hand-made floor: %q", id)
+	}
+	if id, err := g.textAfter(strings.Repeat("z", 64)); err == nil {
+		t.Errorf("a 64-character floor gave %q", id)
+	}
+
+	const wantMS, wantR = uint64(123456789012), uint64(0x1abcde)
+	id := formatTextID(wantMS, wantR)
+	if gotMS, gotR, ok := parseTextID(id); !ok || gotMS != wantMS || gotR != wantR {
+		t.Errorf("parseTextID(%q) = %d, %d, %v", id, gotMS, gotR, ok)
+	}
+}
