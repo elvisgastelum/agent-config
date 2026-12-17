@@ -27,6 +27,7 @@ type actionsMenu struct {
 	items  []menuItem
 	cursor int
 	err    error
+	busy   bool // a state change is in flight
 }
 
 // stateDone carries the result of a state change.
@@ -111,6 +112,7 @@ func (m *actionsMenu) transfer(kind runKind) (tuiapp.Flow, tea.Cmd) {
 // setState changes the plan's state at once; it is reversible.
 func (m *actionsMenu) setState(to string) (tuiapp.Flow, tea.Cmd) {
 	deps, plan := m.page.deps, m.page.sum.Plan
+	m.busy = true
 	return m, func() tea.Msg { return stateDone{to: to, err: deps.SetState(deps.Ctx, plan, to)} }
 }
 
@@ -126,13 +128,17 @@ func (m *actionsMenu) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case stateDone:
+		m.busy = false
 		if msg.err != nil {
 			m.err = msg.err
 			return m, nil
 		}
 		m.page.notice = "state " + m.look.to() + " " + msg.to
-		return m.page, m.page.Init()
+		return m.page, m.page.reload()
 	case tea.KeyMsg:
+		if m.busy {
+			return m, nil
+		}
 		m.err = nil
 		switch msg.String() {
 		case "esc":
@@ -155,6 +161,9 @@ func (m *actionsMenu) View() string {
 	l := m.look
 	width, _ := m.dims()
 	lines := []string{l.bold(m.page.sum.ID + l.sep() + "actions")}
+	if m.busy {
+		lines = append(lines, l.dim("saving"+l.ellipsis()))
+	}
 	if m.err != nil {
 		lines = append(lines, l.red(l.cut("error: "+firstLine(m.err), width)))
 	}
@@ -268,7 +277,7 @@ func (f *editForm) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 			return f, nil
 		}
 		f.page.notice = "saved"
-		return f.page, f.page.Init()
+		return f.page, f.page.reload()
 	case tea.KeyMsg:
 		return f.key(msg)
 	}
@@ -294,10 +303,15 @@ func (f *editForm) key(k tea.KeyMsg) (tuiapp.Flow, tea.Cmd) {
 	case "enter":
 		switch f.focus {
 		case focusSave:
+			// Only what the user changed is saved: the rest keeps what the plan holds now.
+			e := planstore.PlanEdit{Title: f.title.changed(), Kind: f.kind.changed(), Request: f.request.changed(),
+				Outcome: f.outcome.changed(), Status: f.status.changed()}
+			if e == (planstore.PlanEdit{}) {
+				f.page.notice = "nothing changed"
+				return f.page, f.page.reload()
+			}
 			f.saving = true
 			deps, plan := f.page.deps, f.page.sum.Plan
-			e := planstore.PlanEdit{Title: f.title.String(), Kind: f.kind.value(), Request: f.request.String(),
-				Outcome: f.outcome.String(), Status: f.status.value()}
 			return f, func() tea.Msg { return editDone{err: deps.EditPlan(deps.Ctx, plan, e)} }
 		case focusCancel:
 			return f.page, nil
@@ -514,7 +528,7 @@ func (t *ticketScreen) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 			return t, nil
 		}
 		t.page.notice = t.ticket.ID + " " + t.look.to() + " " + statusLabel(msg.to)
-		return t.page, t.page.Init()
+		return t.page, t.page.reload()
 	case tea.KeyMsg:
 		if t.busy {
 			return t, nil

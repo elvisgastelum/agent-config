@@ -325,6 +325,8 @@ func TestEventFileRefusals(t *testing.T) {
 		{"record field", "0000000000000b.json", strings.Replace(valid, `"status"`, `"title"`, 1)},
 		{"table without progress", "0000000000000b.json", strings.Replace(valid, `"tickets"`, `"facts"`, 1)},
 		{"bad file name", "Bad-Name.json", valid},
+		{"hand-made id", "fix1.json", valid},
+		{"letter agi never uses", "0000000000000i.json", valid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := textPlan(t)

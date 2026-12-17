@@ -25,6 +25,14 @@ func newTextField(s string) *textField {
 	return f
 }
 
+// changed is the text when the user edited it to something else than it opened with, else nil.
+func (f *textField) changed() *string {
+	if s := f.String(); f.edited && s != f.orig {
+		return &s
+	}
+	return nil
+}
+
 // String is the field's text.
 func (f *textField) String() string {
 	if !f.edited {
@@ -140,6 +148,7 @@ func (f *textField) render(l look, w int, focused bool) string {
 type choice struct {
 	opts []string
 	i    int
+	orig string // the value it opened with
 }
 
 // newChoice selects cur; a value that is not an option is added so saving it changes nothing.
@@ -150,10 +159,18 @@ func newChoice(opts []string, cur string) *choice {
 		opts = append(opts, cur)
 		i = len(opts) - 1
 	}
-	return &choice{opts: opts, i: i}
+	return &choice{opts: opts, i: i, orig: cur}
 }
 
 func (c *choice) value() string { return c.opts[c.i] }
+
+// changed is the value when the user chose another one than it opened with, else nil.
+func (c *choice) changed() *string {
+	if v := c.value(); v != c.orig {
+		return &v
+	}
+	return nil
+}
 
 func (c *choice) move(d int) { c.i = (c.i + d + len(c.opts)) % len(c.opts) }
 

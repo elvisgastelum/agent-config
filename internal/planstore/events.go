@@ -82,19 +82,12 @@ func progressKinds() []Kind {
 	return out
 }
 
-// validEventID reports whether id can name an event file: lowercase letters and digits only, as
-// the id generator makes them, so ids sort as text and need no escaping.
+// validEventID reports whether id can name an event file: an id the generator makes (14 digits and
+// lowercase letters of Crockford's base32), so ids sort as text in the order they were made, need
+// no escaping, and a new id can always sort after the newest one (see idGen.textAfter).
 func validEventID(id string) bool {
-	if id == "" || len(id) > 64 {
-		return false
-	}
-	for i := 0; i < len(id); i++ {
-		c := id[i]
-		if (c < '0' || c > '9') && (c < 'a' || c > 'z') {
-			return false
-		}
-	}
-	return true
+	_, _, ok := parseTextID(id)
+	return ok
 }
 
 // eventRel is the path of an event file relative to the plan directory.
@@ -122,7 +115,7 @@ func decodeEvent(id, where string, data []byte) (Event, error) {
 		return Event{}, fmt.Errorf("planstore: event %s: %s", where, fmt.Sprintf(format, args...))
 	}
 	if !validEventID(id) {
-		return bad("the id %q is not lowercase letters and digits", id)
+		return bad("the id %q is not an id agi makes (14 digits and lowercase letters, no i, l, o or u)", id)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -260,7 +253,7 @@ func eventFiles(dir string) (map[string][]byte, error) {
 		}
 		id := strings.TrimSuffix(name, ".json")
 		if !validEventID(id) {
-			return nil, fmt.Errorf("planstore: %s/%s: an event file is named <id>.json, with an id of lowercase letters and digits", EventsDir, name)
+			return nil, fmt.Errorf("planstore: %s/%s: an event file is named <id>.json, with an id agi makes (14 digits and lowercase letters, no i, l, o or u)", EventsDir, name)
 		}
 		data, err := os.ReadFile(filepath.Join(sub, name))
 		if err != nil {
@@ -384,6 +377,31 @@ func keyText(cols []string, key map[string]any) string {
 	}
 	b, _ := json.Marshal(vals)
 	return string(b)
+}
+
+// eventSlot names what an event sets: one field of a row, or for ticket_sessions the whole row,
+// which its row and column events share.
+func eventSlot(e Event) string {
+	slot := e.Table + "\x00" + keyText(eventKeyColumns(e.Table), e.Key)
+	if e.Table == "ticket_sessions" {
+		return slot
+	}
+	return slot + "\x00" + e.Field
+}
+
+// uncovered returns the changes whose slot none of events sets.
+func uncovered(changes, events []Event) []Event {
+	set := make(map[string]bool, len(events))
+	for _, e := range events {
+		set[eventSlot(e)] = true
+	}
+	out := changes[:0:0]
+	for _, c := range changes {
+		if !set[eventSlot(c)] {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // folded is what a list of events comes to: the newest value of every progress field, and the

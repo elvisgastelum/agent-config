@@ -435,14 +435,11 @@ func TestTextAfter(t *testing.T) {
 	if a == b {
 		t.Errorf("two calls past one floor gave %q twice", a)
 	}
-	if id := must("zzzzzzzzzzzzzz"); id != "zzzzzzzzzzzzzz0" {
-		t.Errorf("largest floor: %q", id)
-	}
-	if id := must("zzzzzzzzzzzzzi"); id <= "zzzzzzzzzzzzzi" {
-		t.Errorf("hand-made floor: %q", id)
-	}
-	if id, err := g.textAfter(strings.Repeat("z", 64)); err == nil {
-		t.Errorf("a 64-character floor gave %q", id)
+	// Past the last id there is, or past an id the generator never makes, there is no new id.
+	for _, floor := range []string{"zzzzzzzzzzzzzz", "zzzzzzzzzzzzzi", "fix1", strings.Repeat("z", 64)} {
+		if id, err := g.textAfter(floor); err == nil {
+			t.Errorf("textAfter(%q) = %q, want an error", floor, id)
+		}
 	}
 
 	const wantMS, wantR = uint64(123456789012), uint64(0x1abcde)

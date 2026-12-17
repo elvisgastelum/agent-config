@@ -62,6 +62,13 @@ func (p *page) Init() tea.Cmd {
 	})
 }
 
+// reload loads the view again; until it arrives the page ignores every key but esc, so what a
+// screen opened from it reads is fresh.
+func (p *page) reload() tea.Cmd {
+	p.loaded = false
+	return p.Init()
+}
+
 // Keys implements tuiapp.KeyLiner.
 func (p *page) Keys() string {
 	if p.err != nil || !p.loaded {

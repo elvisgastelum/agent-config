@@ -521,3 +521,63 @@ func TestImportPlanRefusesEngineOfAPlanThisCheckoutLacks(t *testing.T) {
 		t.Error("the engine changed")
 	}
 }
+
+func TestImportPlanLegacyEngineKeepsPulledEvents(t *testing.T) {
+	for _, stale := range []bool{false, true} {
+		name := "records unchanged"
+		if stale {
+			name = "records changed on disk"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			info, p := jsonPlanWithEngine(t)
+			downgradeEngine(t, p)
+			cacheSQL(t, p, "UPDATE tickets SET status = 'done', pr_url = 'https://example.com/pr/1' WHERE id = 'T1'")
+
+			// A teammate's event, pulled into the checkout, sets T1's status.
+			id := ids.text()
+			body, err := encodeEvent(Event{ID: id, Table: "tickets", Key: map[string]any{"id": "T1"}, Field: "status", Value: "in_progress", Time: "2026-01-01T00:00:00.000Z"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(p.Dir, EventsDir, id+".json"), string(body))
+			if stale {
+				t2 := filepath.Join(p.Dir, "tickets", "T2.json")
+				text := readFile(t, t2)
+				edited := strings.Replace(text, `"title": "t"`, `"title": "edited"`, 1)
+				if edited == text {
+					t.Fatalf("could not edit %s", text)
+				}
+				writeFile(t, t2, edited)
+			}
+			before := snapshot(t, p.Dir)
+
+			if _, err := ImportPlan(ctx, info.Root, p); err != nil {
+				t.Fatal(err)
+			}
+			var added []string
+			for _, f := range changedFiles(before, snapshot(t, p.Dir)) {
+				if strings.HasPrefix(f, EventsDir+"/") {
+					added = append(added, f)
+				}
+			}
+			if len(added) != 1 || eventCount(t, p.Dir) != 2 {
+				t.Fatalf("new event files = %v (total %d), want exactly one", added, eventCount(t, p.Dir))
+			}
+			newBody := readFile(t, filepath.Join(p.Dir, added[0]))
+			if !strings.Contains(newBody, `"pr_url"`) || strings.Contains(newBody, `"status"`) {
+				t.Errorf("the new event is not for pr_url only:\n%s", newBody)
+			}
+
+			const q = "SELECT status, coalesce(pr_url, '') FROM tickets WHERE id = 'T1'"
+			want := "[[in_progress https://example.com/pr/1]]"
+			if got := fmt.Sprint(mustQuery(t, p, q).Rows); got != want {
+				t.Errorf("T1 = %s, want %s", got, want)
+			}
+			removeEngine(t, p)
+			if got := fmt.Sprint(mustQuery(t, p, q).Rows); got != want {
+				t.Errorf("T1 after a rebuild = %s, want %s", got, want)
+			}
+		})
+	}
+}

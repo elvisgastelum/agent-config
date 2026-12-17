@@ -178,8 +178,18 @@ func TestSummaryImportStateOfAnUnsyncedEngine(t *testing.T) {
 	t.Run("same records, default progress", func(t *testing.T) {
 		info, p := jsonPlanWithEngine(t)
 		cacheSQL(t, p, "DELETE FROM agi_cache WHERE key = 'knowledge'")
+		// agi query refuses an engine without hashes, so it needs an import, which stores them.
+		if got := importState(t, info); got != ImportNewer {
+			t.Errorf("Import = %v, want ImportNewer", got)
+		}
+		if _, err := ImportPlan(ctx, info.Root, p); err != nil {
+			t.Fatal(err)
+		}
 		if got := importState(t, info); got != ImportInSync {
-			t.Errorf("Import = %v, want ImportInSync", got)
+			t.Errorf("Import after ImportPlan = %v, want ImportInSync", got)
+		}
+		if _, err := Query(ctx, p, "SELECT 1", Options{}); err != nil {
+			t.Errorf("query after ImportPlan: %v", err)
 		}
 	})
 }

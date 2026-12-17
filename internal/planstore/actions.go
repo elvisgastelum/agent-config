@@ -19,9 +19,11 @@ var TicketStatuses = []string{"todo", "in_progress", "done"}
 // PlanStatuses are the values of plan.status.
 var PlanStatuses = []string{"interview", "review", "written"}
 
-// PlanEdit is the plan row as the edit form changes it. An empty Outcome is stored as NULL.
+// PlanEdit is what the edit form changed. Each field that is not nil is saved; the others keep
+// what the plan holds when it is saved, so a change made meanwhile (by an agent, say) to a field
+// the form left alone is kept. An empty or blank Outcome is stored as NULL.
 type PlanEdit struct {
-	Title, Kind, Request, Outcome, Status string
+	Title, Kind, Request, Outcome, Status *string
 }
 
 // sqlText quotes s as an SQL string literal.
@@ -35,20 +37,35 @@ func requireJSON(p Plan) error {
 	return nil
 }
 
-// EditPlan saves the plan row through agi query's checked transaction, so only plan.json changes.
+// EditPlan saves the fields the edit changed through agi query's checked transaction, so only
+// plan.json changes. An edit that changes nothing writes nothing.
 func EditPlan(ctx context.Context, p Plan, e PlanEdit) error {
 	if err := requireJSON(p); err != nil {
 		return err
 	}
-	if strings.TrimSpace(e.Title) == "" || strings.TrimSpace(e.Request) == "" {
+	if (e.Title != nil && strings.TrimSpace(*e.Title) == "") || (e.Request != nil && strings.TrimSpace(*e.Request) == "") {
 		return errors.New("the title and the request cannot be empty")
 	}
-	outcome := "NULL"
-	if strings.TrimSpace(e.Outcome) != "" {
-		outcome = sqlText(e.Outcome)
+	var set []string
+	for _, f := range []struct {
+		col string
+		val *string
+	}{{"title", e.Title}, {"kind", e.Kind}, {"request", e.Request}, {"status", e.Status}} {
+		if f.val != nil {
+			set = append(set, f.col+" = "+sqlText(*f.val))
+		}
 	}
-	_, err := Query(ctx, p, "UPDATE plan SET title = "+sqlText(e.Title)+", kind = "+sqlText(e.Kind)+
-		", request = "+sqlText(e.Request)+", outcome = "+outcome+", status = "+sqlText(e.Status)+" WHERE id = 1", Options{})
+	if e.Outcome != nil {
+		outcome := "NULL"
+		if strings.TrimSpace(*e.Outcome) != "" {
+			outcome = sqlText(*e.Outcome)
+		}
+		set = append(set, "outcome = "+outcome)
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	_, err := Query(ctx, p, "UPDATE plan SET "+strings.Join(set, ", ")+" WHERE id = 1", Options{})
 	return err
 }
 

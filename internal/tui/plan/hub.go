@@ -71,7 +71,10 @@ func (h *hub) load() tea.Cmd {
 }
 
 // reopen is how a child flow returns to the hub: the same hub, reloaded so changes show.
-func (h *hub) reopen() (tuiapp.Flow, tea.Cmd) { return h, h.Init() }
+func (h *hub) reopen() (tuiapp.Flow, tea.Cmd) {
+	h.loaded = false
+	return h, h.Init()
+}
 
 // CapturesInput implements tuiapp.InputCapturer: the filter reads text.
 func (h *hub) CapturesInput() bool { return h.list.captures() }
@@ -110,6 +113,13 @@ func (h *hub) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 }
 
 func (h *hub) key(k tea.KeyMsg) (tuiapp.Flow, tea.Cmd) {
+	if !h.loaded && h.err == nil {
+		// The plans are loading: nothing is opened from a list that may be stale.
+		if k.String() == "esc" {
+			return nil, nil
+		}
+		return h, nil
+	}
 	if h.list.editing {
 		h.list.keyed(k)
 		return h, nil

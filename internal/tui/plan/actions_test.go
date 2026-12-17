@@ -10,9 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
+
+func ptr(s string) *string { return &s }
 
 // choose moves the menu cursor to label and presses enter.
 func choose(t *testing.T, h *rig, label string) {
@@ -245,11 +249,11 @@ func TestActionsEditKeepsText(t *testing.T) {
 	const id = "12-2026/figma-source"
 	request := "line one\nline two\n\nüñí  spaced  \n"
 	if err := planstore.EditPlan(context.Background(), find(t, info, id), planstore.PlanEdit{
-		Title: "Figma as a plan source", Kind: "feat", Request: request, Status: "interview"}); err != nil {
+		Title: ptr("Figma as a plan source"), Kind: ptr("feat"), Request: &request, Status: ptr("interview")}); err != nil {
 		t.Fatal(err)
 	}
 	h := openPage(t, deps, false, "figma")
-	h.Press("a", "enter", "tab", "tab", "tab")
+	h.Press("a", "enter", "x", "tab", "tab", "tab")
 	waitFor(t, h, "› Request  line one↵line two↵↵üñí  spaced  ↵█")
 	h.Press("tab", "tab", "enter")
 	waitFor(t, h, "saved")
@@ -264,7 +268,7 @@ func TestActionsEditScrolls(t *testing.T) {
 	info, deps := fixture(t)
 	long := strings.Repeat("0123456789 ", 12)
 	if err := planstore.EditPlan(context.Background(), find(t, info, "12-2026/figma-source"), planstore.PlanEdit{
-		Title: long, Kind: "feat", Request: "r", Status: "interview"}); err != nil {
+		Title: &long, Kind: ptr("feat"), Request: ptr("r"), Status: ptr("interview")}); err != nil {
 		t.Fatal(err)
 	}
 	h := openPage(t, deps, false, "figma")
@@ -455,6 +459,152 @@ func TestActionsFit80x24(t *testing.T) {
 	fits(t, waitFor(t, h, "Type the slug"))
 	h.Press("t", "e", "a", "m", "enter")
 	fits(t, waitFor(t, h, "type team-sync to delete it"))
+	h.Press("ctrl+c")
+	h.Finish()
+}
+
+// planJSON is the plan.json text of a plan.
+func planJSON(t *testing.T, info gitroot.Info, id string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(info.Root, ".plans", filepath.FromSlash(id), "plan.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// behindBack runs a query on the plan as an agent would, while a screen is open.
+func behindBack(t *testing.T, info gitroot.Info, id, sql string) {
+	t.Helper()
+	if _, err := planstore.Query(context.Background(), find(t, info, id), sql, planstore.Options{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// pressHeld sends one key and returns the command it started without running it.
+func pressHeld(h *rig, name string) tea.Cmd {
+	h.t.Helper()
+	_, cmd := h.m.Update(tea.KeyMsg{Type: keyNames[name]})
+	return cmd
+}
+
+func TestActionsEditSavesOnlyChanges(t *testing.T) {
+	info, deps := fixture(t)
+	const id = "12-2026/figma-source"
+	h := openPage(t, deps, false, "figma")
+	h.Press("a", "enter")
+	waitFor(t, h, "Edit "+id)
+	behindBack(t, info, id, "UPDATE plan SET status = 'written', outcome = 'shipped'")
+	h.Press("x", "tab", "tab", "tab", "tab", "tab", "enter")
+	waitFor(t, h, "saved")
+	v := view(t, info, id)
+	if v.Title != "Figma as a plan sourcex" || v.Status != "written" || v.Outcome != "shipped" {
+		t.Errorf("saved plan = %q %q %q, want the new title with the agent's status and outcome", v.Title, v.Status, v.Outcome)
+	}
+	if js := planJSON(t, info, id); !strings.Contains(js, "shipped") || !strings.Contains(js, "written") {
+		t.Errorf("plan.json lost the agent's change:\n%s", js)
+	}
+	h.Press("ctrl+c")
+	h.Finish()
+}
+
+func TestActionsEditKeepsEmptyOutcome(t *testing.T) {
+	info, deps := fixture(t)
+	const id = "12-2026/figma-source"
+	behindBack(t, info, id, "UPDATE plan SET outcome = ''")
+	if js := planJSON(t, info, id); !regexp.MustCompile(`"outcome":\s*""`).MatchString(js) {
+		t.Fatalf("the setup did not write an empty outcome:\n%s", js)
+	}
+	h := openPage(t, deps, false, "figma")
+	h.Press("a", "enter", "x", "tab", "tab", "tab", "tab", "tab", "enter")
+	waitFor(t, h, "saved")
+	js := planJSON(t, info, id)
+	if !regexp.MustCompile(`"outcome":\s*""`).MatchString(js) || strings.Contains(js, `"outcome": null`) {
+		t.Errorf("an untouched outcome changed in plan.json:\n%s", js)
+	}
+	h.Press("ctrl+c")
+	h.Finish()
+}
+
+func TestActionsEditNothingChanged(t *testing.T) {
+	info, deps := fixture(t)
+	const id = "12-2026/figma-source"
+	deps.EditPlan = func(context.Context, planstore.Plan, planstore.PlanEdit) error {
+		t.Error("EditPlan was called for a form with no change")
+		return nil
+	}
+	h := openPage(t, deps, false, "figma")
+	h.Press("a", "enter", "tab", "tab", "tab", "tab", "tab", "enter")
+	waitFor(t, h, "nothing changed", "Overall")
+	// A change undone is no change either.
+	h.Press("a", "enter", "x", "backspace", "tab", "right", "left", "tab", "tab", "tab", "tab", "enter")
+	waitFor(t, h, "nothing changed", "Overall")
+	if got := view(t, info, id).Title; got != "Figma as a plan source" {
+		t.Errorf("title = %q", got)
+	}
+	h.Press("ctrl+c")
+	h.Finish()
+}
+
+func TestActionsStateIgnoresKeysInFlight(t *testing.T) {
+	info, deps := fixture(t)
+	const id = "12-2026/team-sync"
+	h := openPage(t, deps, false, "team")
+	h.Press("a")
+	for range 12 {
+		if strings.Contains(h.m.View(), "› Cancel plan") {
+			break
+		}
+		h.Press("down")
+	}
+	cmd := pressHeld(h, "enter") // the state change starts; its result is not delivered yet
+	waitFor(t, h, "saving…", id+" · actions")
+	h.Press("esc", "enter", "down", "enter")
+	waitFor(t, h, "saving…", id+" · actions")
+	waitGone(t, h, "Overall")
+	h.run(cmd)
+	waitFor(t, h, "state → cancelled", "cancelled · interview", "Overall")
+	if got := summary(t, info, id).State; got != "cancelled" {
+		t.Errorf("state = %q", got)
+	}
+	h.Press("ctrl+c")
+	h.Finish()
+
+	h = openPage(t, deps, true, "figma")
+	h.Press("a")
+	for range 12 {
+		if strings.Contains(h.m.View(), "> Archive plan") {
+			break
+		}
+		h.Press("down")
+	}
+	pressHeld(h, "enter")
+	waitFor(t, h, "saving...")
+	waitGone(t, h, "…")
+	h.Press("ctrl+c")
+	h.Finish()
+}
+
+func TestTicketStatusReloadsBeforeActing(t *testing.T) {
+	_, deps := fixture(t)
+	h := openPage(t, deps, false, "team")
+	h.Press("enter", "right", "enter")
+	waitFor(t, h, "S21 → done", "6 of 10 done")
+	// Change a status and hold the reload: the page must not act until it arrives.
+	h.Press("enter", "right")
+	msg := pressHeld(h, "enter")()
+	_, reload := h.m.Update(msg)
+	waitFor(t, h, "Loading plan")
+	h.Press("enter", "a", "t")
+	s := waitFor(t, h, "Loading plan")
+	waitGone(t, h, "actions", "enter: save")
+	if !strings.Contains(s, "esc: back") {
+		t.Errorf("the page offers more than esc before it reloads:\n%s", s)
+	}
+	h.run(reload)
+	waitFor(t, h, "Overall", "a: actions")
+	h.Press("enter")
+	waitFor(t, h, "enter: save")
 	h.Press("ctrl+c")
 	h.Finish()
 }

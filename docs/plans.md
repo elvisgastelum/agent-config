@@ -62,7 +62,9 @@ rewrites nothing in `progress/`:
 ```
 
 - Ids come from the same generator as new record ids (time plus randomness), so they sort in the
-  order they were made.
+  order they were made: 14 digits and lowercase letters (no `i`, `l`, `o` or `u`). Other file
+  names under `progress/events/` are refused. A new event's id sorts after every event already
+  known, even one pulled from a machine whose clock is ahead.
 - A field's current value is its newest event in id order. A field without events has its column
   default.
 - `ticket_sessions` rows: field `*` with an object of the other columns creates a row, `*` with

@@ -27,7 +27,8 @@ func TestEditPlan(t *testing.T) {
 	ageFiles(t, p.Dir)
 	before := snapshot(t, p.Dir)
 
-	edit := PlanEdit{Title: "New title", Kind: "feat", Request: "new request", Outcome: "", Status: "review"}
+	str := func(s string) *string { return &s }
+	edit := PlanEdit{Title: str("New title"), Kind: str("feat"), Request: str("new request"), Outcome: str(""), Status: str("review")}
 	if err := EditPlan(ctx, p, edit); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestEditPlan(t *testing.T) {
 	if m["title"] != "New title" || m["request"] != "new request" || m["status"] != "review" {
 		t.Errorf("plan.json = %v", m)
 	}
-	edit.Outcome = "done well"
+	edit.Outcome = str("done well")
 	if err := EditPlan(ctx, p, edit); err != nil {
 		t.Fatal(err)
 	}
@@ -49,16 +50,33 @@ func TestEditPlan(t *testing.T) {
 		t.Errorf("outcome = %v", m["outcome"])
 	}
 
+	// Only the fields given are saved: a change made meanwhile to another field is kept.
+	if _, err := Query(ctx, p, "UPDATE plan SET status = 'written', outcome = 'agent outcome' WHERE id = 1", Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := EditPlan(ctx, p, PlanEdit{Title: str("Only the title")}); err != nil {
+		t.Fatal(err)
+	}
+	if m = readPlanJSON(t, p); m["title"] != "Only the title" || m["status"] != "written" || m["outcome"] != "agent outcome" || m["request"] != "new request" {
+		t.Errorf("plan.json after a title-only edit = %v", m)
+	}
+
 	ageFiles(t, p.Dir)
 	before = snapshot(t, p.Dir)
-	if err := EditPlan(ctx, p, PlanEdit{Title: "  ", Kind: "feat", Request: "r", Status: "review"}); err == nil {
+	if err := EditPlan(ctx, p, PlanEdit{}); err != nil {
+		t.Errorf("an empty edit: %v", err)
+	}
+	if err := EditPlan(ctx, p, PlanEdit{Title: str("  ")}); err == nil {
 		t.Error("an empty title was accepted")
 	}
-	if err := EditPlan(ctx, p, PlanEdit{Title: "t", Kind: "bogus", Request: "r", Status: "review"}); err == nil || !strings.Contains(strings.ToLower(err.Error()), "check") {
+	if err := EditPlan(ctx, p, PlanEdit{Request: str("")}); err == nil {
+		t.Error("an empty request was accepted")
+	}
+	if err := EditPlan(ctx, p, PlanEdit{Kind: str("bogus")}); err == nil || !strings.Contains(strings.ToLower(err.Error()), "check") {
 		t.Errorf("invalid kind err = %v, want a CHECK failure", err)
 	}
 	if c := changedJSON(before, snapshot(t, p.Dir)); len(c) != 0 {
-		t.Errorf("refused edits changed %v", c)
+		t.Errorf("refused or empty edits changed %v", c)
 	}
 	noTempFiles(t, p.Dir)
 }

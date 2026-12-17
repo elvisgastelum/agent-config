@@ -323,13 +323,7 @@ func importState(ctx context.Context, p Plan, hasEngine bool, files map[string][
 		if !sameFiles(render, files) && !sameFiles(legacy, files) {
 			return ImportConflict, nil
 		}
-		none, err := progressIsDefault(ctx, tx)
-		if err != nil {
-			return ImportInSync, err
-		}
-		if none && sameFiles(render, files) {
-			return ImportInSync, nil
-		}
+		// agi query refuses an engine without hashes until import stores them.
 		return ImportNewer, nil
 	}
 	kerr := checkKnowledge(ctx, tx, p, h)

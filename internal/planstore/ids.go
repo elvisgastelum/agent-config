@@ -152,10 +152,10 @@ func formatTextID(ms, r uint64) string {
 }
 
 // textAfter returns a new text id that sorts after floor, the newest id already in use ("" for
-// none), as ids made on another machine or by another process can be ahead of this clock. Past a
-// floor shaped like a text id it keeps the floor's millisecond with fresh randomness above the
-// floor's, or takes the next millisecond, so two checkouts past the same floor still differ; any
-// other floor (a hand-made id) gets a digit appended. The generator itself is left as it is.
+// none), as ids made on another machine or by another process can be ahead of this clock. Past
+// such a floor it keeps the floor's millisecond with fresh randomness above the floor's, or takes
+// the next millisecond, so two checkouts past the same floor still differ. The generator itself
+// is left as it is. A floor that is not a text id, or the last one there is, is an error.
 func (g *idGen) textAfter(floor string) (string, error) {
 	if id := g.text(); id > floor {
 		return id, nil
@@ -170,9 +170,6 @@ func (g *idGen) textAfter(floor string) (string, error) {
 		if ms < 1<<(5*textTimeLen) {
 			return formatTextID(ms, nr), nil
 		}
-	}
-	if len(floor) < 64 {
-		return floor + "0", nil
 	}
 	return "", fmt.Errorf("planstore: no new id sorts after %q", floor)
 }
