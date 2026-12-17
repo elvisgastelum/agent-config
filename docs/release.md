@@ -93,7 +93,8 @@ No job needs the homelab runner or a secret.
 [`ci.yml`](../.github/workflows/ci.yml) is Linux CI
 on the self-hosted homelab runner. Its job `test` runs
 `go vet ./...` and `go test ./...` (the hook timing test in a step of its own), a `make install` /
-`make uninstall` round trip on every pull request and every push to `main`, `next` and `gueyp`.
+`make uninstall` round trip, the pure-Go check and the cross-build of every
+release target on every pull request and every push to `main`, `next` and `gueyp`.
 Job `windows` runs only by hand.
 [CI](ci.md) describes the runner. `golden-pin.yml`, `handoff.yml` and
 `snapshot.yml` stay removed, and
