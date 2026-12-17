@@ -12,7 +12,7 @@ import (
 // companyFlagsFor is the flags each company subcommand accepts (step 3 of the flag rule).
 var companyFlagsFor = map[string][]string{
 	"show": {"json"},
-	"set":  {"path", "url-template"},
+	"set":  {"path", "url-template", "remote"},
 }
 
 func newCompanyCommand() *cobra.Command {
@@ -80,8 +80,8 @@ func companyShow(cmd *cobra.Command, v flagValues) error {
 }
 
 func companySet(cmd *cobra.Command, v flagValues) error {
-	if !v.has("path") && !v.has("url-template") {
-		return usageErrorf("company set needs at least one of --path, --url-template")
+	if !v.has("path") && !v.has("url-template") && !v.has("remote") {
+		return usageErrorf("company set needs at least one of --path, --url-template, --remote")
 	}
 	var dir string
 	if v.has("path") {
@@ -92,6 +92,10 @@ func companySet(cmd *cobra.Command, v flagValues) error {
 		dir = p
 	}
 	tpl, tplGiven, err := optionalValue(v, "url-template", true, products.ValidateCompanyURLTemplate)
+	if err != nil {
+		return err
+	}
+	remote, remoteGiven, err := optionalValue(v, "remote", true, products.ValidateCompanyRemote)
 	if err != nil {
 		return err
 	}
@@ -110,6 +114,9 @@ func companySet(cmd *cobra.Command, v flagValues) error {
 	}
 	if tplGiven {
 		f.Company.URLTemplate = tpl
+	}
+	if remoteGiven {
+		f.Company.Remote = remote
 	}
 	if err := saveProducts(path, f); err != nil {
 		return err

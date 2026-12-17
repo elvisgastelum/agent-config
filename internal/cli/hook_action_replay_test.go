@@ -36,6 +36,12 @@ var actionExemptions = []actionExemption{
 	},
 	{
 		action:  "sprint",
+		command: "agent-config company set --remote <url>",
+		context: "tell the user to run `agent-config company set --remote <url>`",
+		why:     "the user runs it, the agent only tells them to",
+	},
+	{
+		action:  "sprint",
 		command: "git push",
 		context: "(a bare `git push` is refused)",
 		why:     "negative mention: the text says the bare push is refused",

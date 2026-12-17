@@ -38,6 +38,7 @@ func buildGlobalOptions() []globalOption {
 		{name: "url-template", str: true},
 		{name: "saas-default", str: true},
 		{name: "path", str: true},
+		{name: "remote", str: true},
 	}
 	for _, f := range figma.Flags() {
 		opts = append(opts, globalOption{name: f, str: true})
