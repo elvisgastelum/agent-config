@@ -19,6 +19,7 @@ merge gate (RIG-160); nothing is a required check. Job `test`:
   contended and its median drifts past the bound.
 - A `make install` / `make uninstall` round trip into a temporary `PREFIX`,
   which also runs `agi --version` and `agent-config --version`.
+- The pure-Go check and the cross-build of every release target (RIG-158).
 
 `test` runs on `runs-on: [self-hosted, Linux, X64, homelab-lxc]`.
 [`tools/release/config_test.go`](../tools/release/config_test.go)
