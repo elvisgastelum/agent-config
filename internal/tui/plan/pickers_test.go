@@ -128,8 +128,8 @@ func TestImportRunsForReal(t *testing.T) {
 	info, deps := fixture(t)
 	h := openPicker(t, deps, false, "i")
 	h.Press("enter")
-	// A long temp folder (Windows) is clipped at 80 columns, so only the start of the line is checked.
-	s := waitFor(t, h, "Import 1 plan into "+info.Root[:min(len(info.Root), 20)], "12-2026/sqlite-only  → .plans/12-2026/sqlite-only/",
+	// A long temp folder (Windows) is shortened from the left at 80 columns, keeping its end.
+	s := waitFor(t, h, "Import 1 plan into ", filepath.Base(info.Root)+"?", "12-2026/sqlite-only  → .plans/12-2026/sqlite-only/",
 		"SQLite stays as the plan's engine (gitignored). Nothing is committed.", "› Import", "  Cancel", "↑/↓: move · enter: select · esc: back")
 	fits(t, strings.ReplaceAll(s, info.Root, "/r"))
 	h.Press("esc") // back to the picker with the pick kept

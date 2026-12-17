@@ -131,6 +131,16 @@ func (l look) fit(s string, w int) string {
 }
 
 // cut cuts s to at most w cells, without padding.
+// cutLeft keeps the end of s within w cells, for paths whose last folders tell them apart.
+func (l look) cutLeft(s string, w int) string {
+	over := ansi.StringWidth(s) - max(w, 0)
+	if over <= 0 {
+		return s
+	}
+	e := l.ellipsis()
+	return ansi.TruncateLeft(s, min(over+ansi.StringWidth(e), ansi.StringWidth(s)), e)
+}
+
 func (l look) cut(s string, w int) string {
 	if ansi.StringWidth(s) <= w {
 		return s

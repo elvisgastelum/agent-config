@@ -7,8 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 )
@@ -173,6 +175,9 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 		}
 		err = os.RemoveAll(filepath.Join(dir, e.Name()))
 	}
+	if err == nil {
+		deleteLocked()
+	}
 	release()
 	if err != nil {
 		return rep, fmt.Errorf("planstore: delete %s: %w", dir, err)
@@ -180,7 +185,7 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 	if engine {
 		rep.Engine = p.DB
 		for _, suffix := range engineFiles {
-			if err := os.Remove(p.DB + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := removeEngineFile(p.DB + suffix); err != nil {
 				return rep, fmt.Errorf("planstore: delete %s: %w", p.DB+suffix, err)
 			}
 		}
@@ -194,4 +199,27 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 		_ = os.Remove(filepath.Dir(filepath.Dir(p.DB)))
 	}
 	return rep, nil
+}
+
+// deleteLocked runs after the plan's files are gone and before the engine lock is released (tests).
+var deleteLocked = func() {}
+
+// engineRemoveWait is how long removeEngineFile keeps retrying on Windows: an agi query that was
+// waiting on the lock holds the file open until it finds plan.json gone, within the busy timeout.
+var engineRemoveWait = 5 * time.Second
+
+// removeEngineFile removes one engine file; a missing file is fine. Windows refuses to delete a
+// file another process has open, so there it retries until engineRemoveWait runs out.
+func removeEngineFile(path string) error {
+	deadline := time.Now().Add(engineRemoveWait)
+	for {
+		err := os.Remove(path)
+		if err == nil || errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if runtime.GOOS != "windows" || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }

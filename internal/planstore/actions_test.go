@@ -3,6 +3,9 @@ package planstore
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -225,4 +228,53 @@ func TestDeletePlan(t *testing.T) {
 			t.Errorf("changed %v", c)
 		}
 	})
+}
+
+func TestDeletePlanHoldsTheEngineLock(t *testing.T) {
+	ctx := context.Background()
+	for _, worktree := range []bool{false, true} {
+		t.Run(fmt.Sprint("worktree=", worktree), func(t *testing.T) {
+			info := testInfo(t, worktree)
+			p := importedPlan(t, info, "alpha")
+			called := false
+			deleteLocked = func() {
+				called = true
+				if _, err := os.Lstat(filepath.Join(p.Dir, PlanJSON)); !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("plan.json is still there under the lock: %v", err)
+				}
+				if _, err := os.Lstat(p.DB); err != nil {
+					t.Errorf("the engine is gone before the lock is released: %v", err)
+				}
+				second, err := OpenCache(p.DB)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer second.Close()
+				conn, err := second.Conn(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer conn.Close()
+				if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout = 50"); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err == nil || !strings.Contains(err.Error(), "database is locked") {
+					_, _ = conn.ExecContext(ctx, "ROLLBACK")
+					t.Errorf("BEGIN IMMEDIATE during the delete = %v, want database is locked", err)
+				}
+			}
+			t.Cleanup(func() { deleteLocked = func() {} })
+			if _, err := DeletePlan(ctx, info.Root, p, "alpha"); err != nil {
+				t.Fatal(err)
+			}
+			if !called {
+				t.Fatal("the delete never reached its locked step")
+			}
+			for _, path := range []string{p.Dir, p.DB} {
+				if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("%s still exists: %v", path, err)
+				}
+			}
+		})
+	}
 }

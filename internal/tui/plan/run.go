@@ -190,7 +190,8 @@ func (r *runFlow) View() string {
 	}
 	q := fmt.Sprintf("Export %s?", plansWord(len(r.targets)))
 	if r.kind == runImport {
-		q = fmt.Sprintf("Import %s into %s?", plansWord(len(r.targets)), r.deps.Info.Root)
+		head := fmt.Sprintf("Import %s into ", plansWord(len(r.targets)))
+		q = head + l.cutLeft(r.deps.Info.Root, width-ansi.StringWidth(head)-1) + "?"
 	}
 	idW := 0
 	for _, s := range r.targets {
