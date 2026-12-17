@@ -68,10 +68,14 @@ func companyShow(cmd *cobra.Command, v flagValues) error {
 	if tpl == "" {
 		tpl = "(not set)"
 	}
-	_, err = fmt.Fprintln(out, strings.Join([]string{
+	lines := []string{
 		fmt.Sprintf("%-15s%s", "path:", f.Company.Path),
 		fmt.Sprintf("%-15s%s", "url_template:", tpl),
-	}, "\n"))
+	}
+	if f.Company.Remote != "" {
+		lines = append(lines, fmt.Sprintf("%-15s%s", "remote:", f.Company.Remote))
+	}
+	_, err = fmt.Fprintln(out, strings.Join(lines, "\n"))
 	return err
 }
 
