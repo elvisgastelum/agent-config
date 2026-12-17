@@ -3,7 +3,7 @@ HOME/.claude/	dir
 HOME/.claude/CLAUDE.md	0644	6277f411fc834ab23d6ca81f65d82d9eae0d1eba664d317afd4203827491451c
 HOME/.claude/agents/	dir
 HOME/.claude/agents/commit-writer.md	0644	1238df4ad9f762beb62ab1353ecd4986555137b815eb656d51078941c4bbb6b3
-HOME/.claude/agents/kaneo-scribe.md	0644	31a0900c71a1003f34cf14ff5bf90a8d6d8a407815410a58f6de1aba44def33f
+HOME/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038
 HOME/.claude/agents/ladder-designer-balanced.md	0644	114be48a93e85b91aacaa8ab9523ff048a71694684803c315bb208b536ac3a67
 HOME/.claude/agents/ladder-designer-deep.md	0644	67d25bd7fe4cfc505160105f41d859885a41e73a801dbe11676922c1f5cd9d64
 HOME/.claude/agents/ladder-designer-fast.md	0644	3db395c5a542cc13429ee91699fdb69d84f52fa2536ee79a186c258d1ff25425
@@ -53,7 +53,7 @@ HOME/.codex/	dir
 HOME/.codex/AGENTS.md	0644	6e83b1eda5e6492c2f1c971a11c9a3a9606ed852962f3a08182a59c6c374d5ad
 HOME/.codex/agents/	dir
 HOME/.codex/agents/commit-writer.toml	0644	fd6ab6ec0467feb65591c8059c635dfd44836b7990e7b84aebd10bd42da2d382
-HOME/.codex/agents/kaneo-scribe.toml	0644	b332d70b8f99ea25489520f938bff6e901222e7677d5e4e607131731a3b24cd3
+HOME/.codex/agents/kaneo-scribe.toml	0644	872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932
 HOME/.codex/agents/ladder-designer-balanced.toml	0644	d6ad8253533b510d7efdc332286db63ab980bb689a59fd459deb4ca9612ea39f
 HOME/.codex/agents/ladder-designer-deep.toml	0644	92062ac4d4aa2e80b9b06c790a488d475c9f554f06283ddb1b10e6876edecea3
 HOME/.codex/agents/ladder-designer-fast.toml	0644	897faafa0604e9674eb2f5e1c32969af829c76552daad579e0f8055c59590613
@@ -112,7 +112,7 @@ HOME/.config/opencode/	dir
 HOME/.config/opencode/AGENTS.md	0644	fc6806b2ef944ff22e3639e228e97ad847718eab7f07ca99a00c3d73c649fc2d
 HOME/.config/opencode/agents/	dir
 HOME/.config/opencode/agents/commit-writer.md	0644	ae7037906bcd01277adf92c1a9f1d7928a035b608fd26e6eb01ddccd4026a3f8
-HOME/.config/opencode/agents/kaneo-scribe.md	0644	6006b57c4209ad2e224ee5f564fd7c78e90cab9cde31db5158ebb53d6f947239
+HOME/.config/opencode/agents/kaneo-scribe.md	0644	47572ea1f553f3d6caf0f62fd448676a56ebb910405932a10a2367b7f1ee8a7e
 HOME/.config/opencode/agents/ladder-designer-balanced.md	0644	138cfd69f0aefeee4bb33e6cd7181ed738716b0152e0d44bb7e2c31f8ee0405c
 HOME/.config/opencode/agents/ladder-designer-deep.md	0644	99030a7a840a00fe5e8f5361cd5031c8b93089341522607b75f36f81dfba7239
 HOME/.config/opencode/agents/ladder-designer-fast.md	0644	bf07847c08a19e6c7656e0286a20b028b17be8f8cf3bffc3c26cc5f2c33f2983
@@ -159,13 +159,13 @@ HOME/.config/opencode/skills/t3-code/SKILL.md	0644	e795dfed3835bce566c55f9ca99b6
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	ead3b5fc44635d14d78419bb0680f3e9246d969cca2ec394324591eda517e8ab
+HOME/.local/state/agent-config/manifest.json	0644	5cf35dcd1c48e51afb9919a5f3c40beb95cf7ee3c4b7d45d45b6008aaf8cc090
 HOME/.pi/	dir
 HOME/.pi/agent/	dir
 HOME/.pi/agent/AGENTS.md	0644	2afb55c01ba75e2174dd74d47cea082a231a914c55ab28d0df8ce51072eab607
 HOME/.pi/agent/agents/	dir
 HOME/.pi/agent/agents/commit-writer.md	0644	5dd760ff0702580e708ac2ced4f0a59e63d88cdd379f0f3f2bf3b0e8c3235638
-HOME/.pi/agent/agents/kaneo-scribe.md	0644	35440b1054e079d23a19e6880838547fe1d869dce3213d8f82cab326b20352eb
+HOME/.pi/agent/agents/kaneo-scribe.md	0644	113068a0c66f336c909df1b1365d2a43a006802c761aa0b4c355ae736ea32439
 HOME/.pi/agent/agents/ladder-designer-balanced.md	0644	5da54d4c1245faac982164a4f71135e175a3eb9ab298c35eed5b9f075dfc6ab8
 HOME/.pi/agent/agents/ladder-designer-deep.md	0644	511272e4ea85fab80bf26df612ba4e3e41b70b3e16aa350b5809c54f2b2ef336
 HOME/.pi/agent/agents/ladder-designer-fast.md	0644	63bd1190e1fe73b6bd30e335497f345bc95f6c6f7ab404c976fe60325ddece13

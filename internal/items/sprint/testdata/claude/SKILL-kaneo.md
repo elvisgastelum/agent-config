@@ -23,7 +23,7 @@ Argument: `$ARGUMENTS`. It is `plan`, `status` or `close`, optionally followed b
 
 ## 2. plan
 
-1. Run `agent-config sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. The pilot sprint is `sprint-2026-piloto`.
+1. Run `agent-config sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. When no sprint page exists yet, it prints the pilot label `sprint-2026-piloto`.
 2. **Capacity.** While fewer than 3 sprints are closed, the source is the tech lead's estimate: ask the user for the capacity in points and record it with `capacity_source: estimate`. From the third closed sprint on, use the capacity `agent-config sprint next` prints and its source.
 3. **Pick PRDs.** List every PRD whose status is `ready`, with its open tasks and their points. Ask with the AskUserQuestion tool which PRDs (or which of their R# as slices) the sprint takes, the recommended set first: the most important PRDs that fit the capacity.
 4. **Label.** Attach the sprint label to the tracker tasks of the chosen slices.
@@ -64,7 +64,7 @@ Every write is pushed, in this order:
 
 Kaneo is the tracker. Every tracker read and write goes through the `kaneo-scribe` agent, started with the Agent tool with `subagent_type: "kaneo-scribe"`; never call the Kaneo tools yourself. Hand it one request at a time and use the identifiers and task IDs it replies with.
 
-- **Find the tasks.** Ask it to list the tasks of each sprint PRD's Kaneo project with their labels and column, and to skip tasks that carry an epic label.
+- **Find the tasks.** Ask it to list the tasks of each sprint PRD's Kaneo project (the project its `tracker` frontmatter names) with their labels and column, and to skip tasks that carry an epic label.
 - **Label.** Ask it to label each task the sprint takes with `<sprint label>` (it creates the label on each task with `create_label` and that task's id), skipping tasks that already carry it, so a re-run adds no second label.
 - **Activity.** For `status` and `close`, ask it to call `list_task_activity` on each sprint-labelled task and reply with JSON: each task's identifier, labels, column and `status_changed` events (from and to columns, with dates), plus each project's columns with their slugs. Pipe that JSON to `agent-config sprint tally --json`.
 - **Read only for status.** `status` never asks the scribe to write.

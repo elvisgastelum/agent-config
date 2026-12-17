@@ -23,7 +23,7 @@ Argument: `$ARGUMENTS`. It is `plan`, `status` or `close`, optionally followed b
 
 ## 2. plan
 
-1. Run `agent-config sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. The pilot sprint is `sprint-2026-piloto`.
+1. Run `agent-config sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. When no sprint page exists yet, it prints the pilot label `sprint-2026-piloto`.
 2. **Capacity.** While fewer than 3 sprints are closed, the source is the tech lead's estimate: ask the user for the capacity in points and record it with `capacity_source: estimate`. From the third closed sprint on, use the capacity `agent-config sprint next` prints and its source.
 3. **Pick PRDs.** List every PRD whose status is `ready`, with its open tasks and their points. Ask with the AskUserQuestion tool which PRDs (or which of their R# as slices) the sprint takes, the recommended set first: the most important PRDs that fit the capacity.
 4. **Label.** Attach the sprint label to the tracker tasks of the chosen slices.

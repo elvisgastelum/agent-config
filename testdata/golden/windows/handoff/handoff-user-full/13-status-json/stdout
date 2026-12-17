@@ -1244,7 +1244,7 @@
       "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "31a0900c71a1003f34cf14ff5bf90a8d6d8a407815410a58f6de1aba44def33f",
+      "sha": "f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1317,7 +1317,7 @@
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "6006b57c4209ad2e224ee5f564fd7c78e90cab9cde31db5158ebb53d6f947239",
+      "sha": "47572ea1f553f3d6caf0f62fd448676a56ebb910405932a10a2367b7f1ee8a7e",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1391,7 +1391,7 @@
       "label": "kaneo agent kaneo-scribe (session model, low effort)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "b332d70b8f99ea25489520f938bff6e901222e7677d5e4e607131731a3b24cd3",
+      "sha": "872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1459,7 +1459,7 @@
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "35440b1054e079d23a19e6880838547fe1d869dce3213d8f82cab326b20352eb",
+      "sha": "113068a0c66f336c909df1b1365d2a43a006802c761aa0b4c355ae736ea32439",
       "version": "<VERSION>",
       "state": "ok"
     },

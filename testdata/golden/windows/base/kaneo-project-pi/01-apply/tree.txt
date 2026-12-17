@@ -4,10 +4,10 @@ HOME/.config/agent-config/config.json	0644	7302cbd4c72176413d6ec4f2b66e3016f39d7
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	fc0453459567263bca6a8875524bdeb23c4fae651d8f171ccdedfeda16572653
+HOME/.local/state/agent-config/manifest.json	0644	7e53527252efea0fe188531c59eb35a4fbfce23a50d97515a35ab4e45b807fea
 PROJECT/.pi/	dir
 PROJECT/.pi/agents/	dir
-PROJECT/.pi/agents/kaneo-scribe.md	0644	35440b1054e079d23a19e6880838547fe1d869dce3213d8f82cab326b20352eb
+PROJECT/.pi/agents/kaneo-scribe.md	0644	113068a0c66f336c909df1b1365d2a43a006802c761aa0b4c355ae736ea32439
 PROJECT/.pi/mcp.json	0644	7c375ac8c3bab24671968ac602b8e01212d860d1f67bccb194a3896079090f0e
 PROJECT/.pi/skills/	dir
 PROJECT/.pi/skills/kaneo-work-tracking/	dir
