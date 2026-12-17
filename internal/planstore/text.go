@@ -401,6 +401,9 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 	if len(write) == 0 && len(del) == 0 {
 		return commit()
 	}
+	if err := caseOnlyRenames(write, del); err != nil {
+		return err
+	}
 
 	if diff := keyDiff(b.disk, b.before); len(diff) > 0 {
 		if len(diff) > 5 {
@@ -486,6 +489,22 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 	}
 	if err := commitHook(commit); err != nil {
 		return fail(err)
+	}
+	return nil
+}
+
+// caseOnlyRenames refuses a write that deletes one record file and writes another whose name differs
+// only in letter case. On a case-insensitive file system (macOS, Windows) both names are the same
+// file, so the rename would replace it and the delete would then remove the new record.
+func caseOnlyRenames(write, del []string) error {
+	written := make(map[string]string, len(write))
+	for _, rel := range write {
+		written[strings.ToLower(rel)] = rel
+	}
+	for _, rel := range del {
+		if w, ok := written[strings.ToLower(rel)]; ok {
+			return fmt.Errorf("planstore: %s and %s differ only in letter case, so their files collide on Windows and macOS; choose an id that differs by more than case", rel, w)
+		}
 	}
 	return nil
 }
