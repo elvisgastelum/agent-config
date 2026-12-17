@@ -23,7 +23,7 @@ func textPlan(t *testing.T) Plan {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := t.TempDir()
-	if _, err := Export(context.Background(), db, dir); err != nil {
+	if _, err := WriteRecordDir(context.Background(), db, dir); err != nil {
 		t.Fatal(err)
 	}
 	return Plan{ID: "12-2026/text", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
@@ -481,7 +481,7 @@ func TestQueryTextNoStoredHash(t *testing.T) {
 	if err := Apply(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Import(ctx, p.Dir, db); err != nil {
+	if _, err := LoadRecordDir(ctx, p.Dir, db); err != nil {
 		t.Fatal(err)
 	}
 	var tables int
@@ -557,7 +557,7 @@ func TestQueryTextFigmaRows(t *testing.T) {
 	seedPlan(t, db)
 	seedFigma(t, db)
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	p := Plan{ID: "12-2026/figma", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
@@ -820,7 +820,7 @@ func TestQueryTextLinkedWorktree(t *testing.T) {
 	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
 	db := applied(t)
 	seedPlan(t, db)
-	if _, err := Export(ctx, db, planDir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, planDir); err != nil {
 		t.Fatal(err)
 	}
 	gitCmd(t, repo, "add", ".plans")

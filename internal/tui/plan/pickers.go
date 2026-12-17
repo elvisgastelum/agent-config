@@ -209,7 +209,7 @@ func (p *picker) View() string {
 	l := p.look
 	width, height := p.dims()
 	head := "Import plans" + l.sep() + "SQLite " + l.to() + " JSON"
-	expl := "Writes plan.json and one file per record here. Local progress stays."
+	expl := "Writes plan.json, one file per record and the progress as events here."
 	last := "IMPORT"
 	if p.kind == runExport {
 		head = "Export plans" + l.sep() + "JSON " + l.to() + " SQLite file"

@@ -157,7 +157,7 @@ func TestImportPlanLegacy(t *testing.T) {
 				want[i] = sqlRows(t, ldb, q)
 			}
 			refDir := t.TempDir()
-			if _, err := Export(ctx, ldb, refDir); err != nil {
+			if _, err := WriteRecordDir(ctx, ldb, refDir); err != nil {
 				t.Fatal(err)
 			}
 			ldb.Close()
@@ -397,7 +397,7 @@ func jsonPlanWithEngine(t *testing.T) (gitroot.Info, Plan) {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := filepath.Join(info.Root, content.PlansDir, "12-2026", "alpha")
-	if _, err := Export(context.Background(), db, dir); err != nil {
+	if _, err := WriteRecordDir(context.Background(), db, dir); err != nil {
 		t.Fatal(err)
 	}
 	p := findPlan(t, info, "alpha")
