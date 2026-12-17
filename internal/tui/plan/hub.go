@@ -145,31 +145,18 @@ func (h *hub) key(k tea.KeyMsg) (tuiapp.Flow, tea.Cmd) {
 	return h, nil
 }
 
-// notice is a sub-flow of text that returns to the hub.
-type notice struct {
-	tuiapp.TextFlow
-	back func() (tuiapp.Flow, tea.Cmd)
-}
-
-// Update implements tuiapp.Flow.
-func (n notice) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
-	if k, ok := msg.(tea.KeyMsg); ok {
-		switch k.String() {
-		case "esc", "enter", "q":
-			return n.back()
-		}
-	}
-	return n, nil
-}
-
-// openImport opens the import picker; part A shows a placeholder.
+// openImport opens the import picker.
 func (h *hub) openImport() (tuiapp.Flow, tea.Cmd) {
-	return notice{TextFlow: tuiapp.TextFlow{Title: "Import plans", Lines: []string{"Not built yet."}}, back: h.reopen}, nil
+	f := newPicker(h.env, h.deps, runImport, false, h.reopen)
+	f.width, f.height = h.width, h.height
+	return f, f.Init()
 }
 
-// openExport opens the export picker; part A shows a placeholder.
+// openExport opens the export picker.
 func (h *hub) openExport() (tuiapp.Flow, tea.Cmd) {
-	return notice{TextFlow: tuiapp.TextFlow{Title: "Export plans", Lines: []string{"Not built yet."}}, back: h.reopen}, nil
+	f := newPicker(h.env, h.deps, runExport, false, h.reopen)
+	f.width, f.height = h.width, h.height
+	return f, f.Init()
 }
 
 // importCount is the plans with something to import; archived plans are hidden from the pickers.

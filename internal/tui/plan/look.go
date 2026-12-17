@@ -137,3 +137,25 @@ func (l look) cut(s string, w int) string {
 	}
 	return ansi.Truncate(s, max(w, 0), l.ellipsis())
 }
+
+// to points from a plan to where a step puts it.
+func (l look) to() string {
+	if l.env.Accessible {
+		return "->"
+	}
+	return "→"
+}
+
+// screen is the size a sub-screen was given; zero means the default terminal.
+type screen struct{ width, height int }
+
+func (s screen) dims() (int, int) {
+	w, h := s.width, s.height
+	if w == 0 {
+		w = defWidth
+	}
+	if h == 0 {
+		h = defHeight
+	}
+	return w, h
+}

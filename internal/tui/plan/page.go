@@ -33,6 +33,7 @@ type page struct {
 	loaded        bool
 	err           error
 	view          planstore.View
+	notice        string // one line under the heading, cleared by the next key
 
 	all    bool                       // All tickets instead of To do
 	items  []planstore.TicketProgress // the ticket list shown
@@ -82,6 +83,7 @@ func (p *page) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 		p.loaded, p.err, p.view = true, msg.err, msg.view
 		p.rebuild()
 	case tea.KeyMsg:
+		p.notice = ""
 		if msg.String() == "esc" {
 			return p.back()
 		}
@@ -113,11 +115,16 @@ func (p *page) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 	return p, nil
 }
 
-// openActions opens the plan's actions; part B builds it.
-func (p *page) openActions() (tuiapp.Flow, tea.Cmd) { return p, nil }
+// openActions opens the plan's actions menu.
+func (p *page) openActions() (tuiapp.Flow, tea.Cmd) { return newActionsMenu(p), nil }
 
-// openTicket opens the ticket under the cursor; part B builds it.
-func (p *page) openTicket() (tuiapp.Flow, tea.Cmd) { return p, nil }
+// openTicket opens the ticket under the cursor.
+func (p *page) openTicket() (tuiapp.Flow, tea.Cmd) {
+	if p.cursor < 0 || p.cursor >= len(p.items) {
+		return p, nil
+	}
+	return newTicketScreen(p, p.items[p.cursor]), nil
+}
 
 // rebuild lists the tickets again, keeping the cursor on the same ticket when it is still there.
 func (p *page) rebuild() {
@@ -238,7 +245,11 @@ func (p *page) View() string {
 	v := p.view
 	room := height - 4 // the shell's header, blanks and key line
 
-	head := []string{p.heading(), l.cut(v.Title, width)}
+	head := []string{p.heading()}
+	if p.notice != "" {
+		head = append(head, l.cut(p.notice, width))
+	}
+	head = append(head, l.cut(v.Title, width))
 	switch {
 	case !v.HasJSON:
 		head = append(head, l.cut("Stored only as SQLite: import it as JSON to change it.", width))
