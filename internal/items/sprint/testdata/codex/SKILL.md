@@ -23,7 +23,7 @@ Argument: the user's message after `$sprint`. It is `plan`, `status` or `close`,
 
 ## 2. plan
 
-1. Run `agent-config sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. When no sprint page exists yet, it prints the pilot label `sprint-2026-piloto`.
+1. Run `agent-config sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. When no numbered sprint page exists for the year yet, it prints `sprint-YYYY-01`; pilot pages do not count.
 2. **Capacity.** While fewer than 3 sprints are closed, the source is the tech lead's estimate: ask the user for the capacity in points and record it with `capacity_source: estimate`. From the third closed sprint on, use the capacity `agent-config sprint next` prints and its source.
 3. **Pick PRDs.** List every PRD whose status is `ready`, reading every product's `prd_path` from step 1.1, with its open tasks and their points. Ask in one message, numbered, with lettered options which PRDs (or which of their R# as slices) the sprint takes, the recommended set first: the most important PRDs that fit the capacity. The roadmap's `Ahora` list (from `roadmap.md`, when it exists) ranks the recommendation.
 4. **Label.** Attach the sprint label to the tracker tasks of the chosen slices.

@@ -147,7 +147,7 @@ func TestActionText(t *testing.T) {
 		text := SprintMarkdown(rt)
 		for _, want := range []string{
 			"PRD frontmatter first", "Sprint page and roadmap second", "Stop on the first rejection",
-			"agent-config sprint next", "agent-config sprint tally --json", "sprint-2026-piloto",
+			"agent-config sprint next", "agent-config sprint tally --json", "sprint-YYYY-01",
 			"velocity_done", "velocity_in_progress", "roadmap.md", "Resumen para socios",
 		} {
 			if !strings.Contains(text, want) {
