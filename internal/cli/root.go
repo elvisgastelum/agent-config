@@ -87,12 +87,16 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newSelfUpdateCommand())
 	root.AddCommand(newFixClaudeCodeCommand())
 	root.AddCommand(newDelegateCommand())
-	newHookCmd, newStatuslineCmd := newHookCommand(), newStatuslineCommand()
-	root.AddCommand(newHookCmd)
-	root.AddCommand(newStatuslineCmd)
+	root.AddCommand(newHookCommand())
+	root.AddCommand(newStatuslineCommand())
+	root.AddCommand(newPlanCommand())
+	root.AddCommand(newQueryCommand())
 
-	// hook and statusline parse their own arguments: no preflight, no global flags.
-	for _, sub := range []*cobra.Command{newHookCmd, newStatuslineCmd} {
+	// These commands parse their own arguments: no preflight, no global flags.
+	for _, sub := range root.Commands() {
+		if !slices.Contains(ownArgsCommands, sub.Name()) {
+			continue
+		}
 		sub.PersistentPreRunE = noPreflight
 		sub.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 			return &ExitError{Code: ExitUsage, Err: err}
@@ -133,7 +137,7 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// One parseArgs call covers every command in TS; hook and statusline parse their own.
 	positionals, err := checkParseArgs(args)
 	if err != nil {
-		if c, _, ferr := root.Find(args); ferr != nil || (c.Name() != "hook" && c.Name() != "statusline") {
+		if c, _, ferr := root.Find(args); ferr != nil || !slices.Contains(ownArgsCommands, topCommand(root, c).Name()) {
 			report(stderr, err)
 			return ExitCode(err)
 		}
@@ -150,6 +154,14 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return ExitCode(err)
 	}
 	return ExitOK
+}
+
+// topCommand walks c up to the root's direct child, so a subcommand maps to its command.
+func topCommand(root, c *cobra.Command) *cobra.Command {
+	for c.HasParent() && c.Parent() != root {
+		c = c.Parent()
+	}
+	return c
 }
 
 // hoistCommand moves a command that only appears after "--" to just before it: TS takes the
