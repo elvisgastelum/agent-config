@@ -2,11 +2,14 @@ package planstore
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -386,4 +389,306 @@ func TestQuerySchemaWriteWordingIsNotARefusal(t *testing.T) {
 			t.Errorf("%s: err = %v, want a plain error", q, err)
 		}
 	}
+}
+
+// hashFile is the sha256 of the bytes of one file.
+func hashFile(t *testing.T, path string) [32]byte {
+	t.Helper()
+	return sha256.Sum256(fileBytes(t, path))
+}
+
+// hashDir maps every regular file under dir (slash paths relative to dir) to the sha256 of its bytes.
+func hashDir(t *testing.T, dir string) map[string][32]byte {
+	t.Helper()
+	out := map[string][32]byte{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		out[filepath.ToSlash(rel)] = hashFile(t, p)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// changedSet is the sorted names that were added, removed or modified between two hashDir maps.
+func changedSet(before, after map[string][32]byte) []string {
+	var out []string
+	for name, sum := range after {
+		if old, ok := before[name]; !ok || old != sum {
+			out = append(out, name)
+		}
+	}
+	for name := range before {
+		if _, ok := after[name]; !ok {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// noJournal asserts no rollback journal or WAL sidecar is left beside the database. The DSN sets
+// no journal_mode, so SQLite uses its default rollback journal, which it deletes after each
+// transaction; a -wal or -shm file would mean the mode changed.
+func noJournal(t *testing.T, dbPath string) {
+	t.Helper()
+	for _, suffix := range []string{"-journal", "-wal", "-shm"} {
+		if _, err := os.Stat(dbPath + suffix); err == nil {
+			t.Errorf("%s was left behind", dbPath+suffix)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			t.Error(err)
+		}
+	}
+}
+
+// A failed agi query write changes no byte of the store. upgrade() persists the store migration
+// (its own transaction) even when the statement then fails (RIG-128), so every case first runs a
+// SELECT 1 to bring the store current; only then are "bytes identical" claims meaningful. The
+// last subtest documents that limit. Nothing here may shell out, hence the empty PATH.
+func TestQueryWriteSafetySQLite(t *testing.T) {
+	t.Setenv("PATH", "")
+	ctx := context.Background()
+	newPlan := func(t *testing.T) (Plan, string) {
+		t.Helper()
+		db, path := queryStore(t)
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return Plan{ID: "12-2026/s", Format: FormatSQLite, DB: path}, path
+	}
+	cases := []struct {
+		name, sql, want, check string
+		wantRows               int64
+		dangling               bool
+	}{
+		{"foreign key insert", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T9', 'NOPE', 't', 'o', 'd', 'P2', 'x')", "foreign key", "SELECT count(*) FROM tickets", 2, false},
+		{"foreign key update", "UPDATE tickets SET epic_id = 'nope' WHERE id = 'T1'", "foreign key", "SELECT count(*) FROM tickets WHERE epic_id = 'E1'", 2, false},
+		{"check update", "UPDATE tickets SET status = 'bogus'", "check", "SELECT count(*) FROM tickets WHERE status = 'done'", 2, false},
+		{"check insert", "INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (57, 't', 'q', 'a', 'bogus')", "check", "SELECT count(*) FROM decisions", 1, false},
+		{"foreign key check", "INSERT INTO facts (id, topic, fact, source) VALUES (5, 't', 'f', 's')", "foreign key check failed", "SELECT count(*) FROM facts", 1, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, path := newPlan(t)
+			if tc.dangling {
+				raw, err := sql.Open("sqlite", path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				conn, err := raw.Conn(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := conn.ExecContext(ctx, "INSERT INTO blocks (blocker, blocked) VALUES ('T1', 'MISSING')"); err != nil {
+					t.Fatal(err)
+				}
+				conn.Close()
+				raw.Close()
+			}
+			// Warm-up: bring the store current, see the function comment.
+			if _, err := Query(ctx, p, "SELECT 1", Options{}); err != nil {
+				t.Fatal(err)
+			}
+			before := hashFile(t, path)
+			_, err := Query(ctx, p, tc.sql, Options{})
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), tc.want) {
+				t.Fatalf("err = %v, want one containing %q", err, tc.want)
+			}
+			if hashFile(t, path) != before {
+				t.Error("the store bytes changed after a failed write")
+			}
+			noJournal(t, path)
+			res, err := Query(ctx, p, tc.check, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Rows[0][0] != tc.wantRows {
+				t.Errorf("%s = %#v, want %d", tc.check, res.Rows[0][0], tc.wantRows)
+			}
+			if hashFile(t, path) != before {
+				t.Error("the store bytes changed after the follow-up read")
+			}
+		})
+	}
+
+	// The limit: the migration of an old store is persisted before the statement runs, so a
+	// failed write on an old store still changes the file, but only by the migration.
+	t.Run("old store migrates even when the write fails", func(t *testing.T) {
+		db, path := queryStore(t)
+		mustExec(t, db, "DROP TABLE ticket_sessions")
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		p := Plan{ID: "12-2026/s", Format: FormatSQLite, DB: path}
+		before := hashFile(t, path)
+		_, err := Query(ctx, p, "UPDATE tickets SET epic_id = 'nope' WHERE id = 'T1'", Options{})
+		if err == nil || !strings.Contains(strings.ToLower(err.Error()), "foreign key") {
+			t.Fatalf("err = %v", err)
+		}
+		if hashFile(t, path) == before {
+			t.Error("the migration was not persisted")
+		}
+		noJournal(t, path)
+		res, err := Query(ctx, p, "SELECT count(*) FROM sqlite_master WHERE name = 'ticket_sessions'", Options{})
+		if err != nil || res.Rows[0][0] != int64(1) {
+			t.Errorf("ticket_sessions = %+v, %v, want recreated", res, err)
+		}
+		if res, err := Query(ctx, p, "SELECT count(*) FROM tickets WHERE epic_id = 'E1'", Options{}); err != nil || res.Rows[0][0] != int64(2) {
+			t.Errorf("tickets = %+v, %v, want the failed write undone", res, err)
+		}
+	})
+}
+
+// A failed write to a JSON plan changes no record file and not the cache. A crash partway through
+// the renames can leave a mix of old and new files; that limit is not asserted, because it is not
+// guaranteed. Nothing here may shell out, hence the empty PATH.
+func TestQueryWriteSafetyText(t *testing.T) {
+	t.Setenv("PATH", "")
+	ctx := context.Background()
+	injected := errors.New("injected fault")
+	nth := func(n int) func() bool {
+		calls := 0
+		return func() bool { calls++; return calls == n }
+	}
+	bump := "UPDATE tickets SET title = title || 'x'"
+	failing := []struct {
+		name, sql, want string
+		inject          func()
+	}{
+		{"check", "INSERT INTO figma_tracks (scope, track, reason, decided_by) VALUES ('plan', 'bogus', 'r', 'user')", "check", func() {}},
+		{"check on tickets", "UPDATE tickets SET status = 'bogus'", "check", func() {}},
+		{"foreign key update", "UPDATE tickets SET epic_id = 'nope' WHERE id = 'T1'", "foreign key", func() {}},
+		{"foreign key insert", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T9', 'NOPE', 't', 'o', 'd', 'P2', 'x')", "foreign key", func() {}},
+		{"createTemp fails on the second file", bump, "injected fault", func() {
+			fail := nth(2)
+			recordFS.createTemp = func(dir, pattern string) (*os.File, error) {
+				if fail() {
+					return nil, injected
+				}
+				return os.CreateTemp(dir, pattern)
+			}
+		}},
+		{"rename fails on the second file", bump, "injected fault", func() {
+			fail := nth(2)
+			recordFS.rename = func(from, to string) error {
+				if fail() {
+					return injected
+				}
+				return os.Rename(from, to)
+			}
+		}},
+		{"remove fails on the second file", "DELETE FROM facts", "injected fault", func() {
+			fail := nth(2)
+			recordFS.remove = func(name string) error {
+				if fail() {
+					return injected
+				}
+				return os.Remove(name)
+			}
+		}},
+		{"writeHashes fails", bump, "injected fault", func() {
+			writeHashes = func(context.Context, querier, cacheHashes) error { return injected }
+		}},
+		{"commit fails before committing", bump, "injected fault", func() {
+			commitHook = func(func() error) error { return injected }
+		}},
+		{"commit reports busy without committing", bump, "database is locked", func() {
+			commitHook = func(func() error) error {
+				return errors.New("planstore: commit: database is locked (5) (SQLITE_BUSY)")
+			}
+		}},
+	}
+	for _, tc := range failing {
+		t.Run("fails: "+tc.name, func(t *testing.T) {
+			faultVars(t)
+			p := textPlan(t)
+			// Warm-up: builds the cache, and adds a second fact for the remove fault.
+			mustQuery(t, p, "INSERT INTO facts (id, topic, fact, source) VALUES (2, 't2', 'f2', 's2')")
+			recs := hashDir(t, p.Dir)
+			cache := hashFile(t, p.DB)
+			tc.inject()
+			_, err := Query(ctx, p, tc.sql, Options{})
+			if err == nil || !strings.Contains(strings.ToLower(err.Error()), tc.want) {
+				t.Fatalf("err = %v, want one containing %q", err, tc.want)
+			}
+			if got := hashDir(t, p.Dir); !reflect.DeepEqual(got, recs) {
+				t.Errorf("record files changed: %v", changedSet(recs, got))
+			}
+			if hashFile(t, p.DB) != cache {
+				t.Error("the cache bytes changed after a failed write")
+			}
+			noTempFiles(t, p.Dir)
+			noJournal(t, p.DB)
+		})
+	}
+
+	good := []struct {
+		name, sql string
+		want      []string
+	}{
+		{"one title", "UPDATE tickets SET title = 'new' WHERE id = 'T1'", []string{"tickets/T1.json"}},
+		{"every title", bump, []string{"tickets/T1.json", "tickets/T2.json"}},
+		{"insert a fact", "INSERT INTO facts (id, topic, fact, source) VALUES (2, 't2', 'f2', 's2')", []string{"facts/2.json"}},
+		{"delete a finding", "DELETE FROM findings WHERE id = 1", []string{"findings/1.json"}},
+		{"progress only", "UPDATE tickets SET status = 'todo'", nil},
+		{"no-op", "UPDATE tickets SET title = title", nil},
+	}
+	for _, tc := range good {
+		t.Run("writes: "+tc.name, func(t *testing.T) {
+			p := textPlan(t)
+			mustQuery(t, p, "SELECT 1")
+			before := hashDir(t, p.Dir)
+			mustQuery(t, p, tc.sql)
+			after := hashDir(t, p.Dir)
+			if got := changedSet(before, after); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("changed files = %v, want %v", got, tc.want)
+			}
+			hashesMatchFiles(t, p)
+			noTempFiles(t, p.Dir)
+		})
+	}
+
+	// The cache bytes are not asserted here: the cache committed, and the next query rebuilds it
+	// from the old files.
+	t.Run("commit reports busy after it committed", func(t *testing.T) {
+		faultVars(t)
+		p := textPlan(t)
+		mustQuery(t, p, "SELECT 1")
+		before := hashDir(t, p.Dir)
+		busy := errors.New("planstore: commit: database is locked (5) (SQLITE_BUSY)")
+		commitHook = func(commit func() error) error {
+			if err := commit(); err != nil {
+				return err
+			}
+			return busy
+		}
+		_, err := Query(ctx, p, "UPDATE tickets SET title = 'after' WHERE id = 'T1'", Options{})
+		if !errors.Is(err, busy) {
+			t.Fatalf("err = %v, want the busy error", err)
+		}
+		if got := hashDir(t, p.Dir); !reflect.DeepEqual(got, before) {
+			t.Errorf("record files were not restored: %v", changedSet(before, got))
+		}
+		commitHook = func(commit func() error) error { return commit() }
+		res, err := Query(ctx, p, "SELECT title FROM tickets WHERE id = 'T1'", Options{})
+		var cse *CacheStateError
+		if errors.As(err, &cse) {
+			t.Fatalf("the next query is stuck: %v", err)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Rows[0][0] != "t" {
+			t.Errorf("title = %#v, want the old value t", res.Rows[0][0])
+		}
+		hashesMatchFiles(t, p)
+	})
 }
