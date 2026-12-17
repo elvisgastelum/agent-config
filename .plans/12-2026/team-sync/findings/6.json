@@ -1,0 +1,11 @@
+{
+  "detail": "Finding 21 question C: wording of the Local tab versus the existing --project scope.",
+  "id": 6,
+  "kind": "gap",
+  "lens": "experience",
+  "recommendation": "Ask in the interview.",
+  "resolution": "Decision 49 (Repository tab, Team/Personal sections).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Two words for one idea confuse users."
+}

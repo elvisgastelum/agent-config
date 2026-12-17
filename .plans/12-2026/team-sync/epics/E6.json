@@ -1,0 +1,8 @@
+{
+  "done_when": "- `agi plan progress` shows status and owner per ticket from kaneo, git or local source without polling or a background process.\n- `agi plan publish` refuses invalid schema, secrets or a dirty tree, and plain git keeps working.",
+  "goal": "Plan progress shows after a push, from Kaneo when tracking uses it, otherwise from git branches and PRs, with local-only still possible; `agi plan publish` is an optional checked commit-and-push (decisions 43, 44, 45).",
+  "id": "E6",
+  "position": 6,
+  "title": "Progress and publishing",
+  "tracker_id": "RIG-146"
+}

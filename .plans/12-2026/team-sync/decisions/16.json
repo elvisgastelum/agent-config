@@ -1,0 +1,8 @@
+{
+  "answer": "Shared + personal override: .plans/settings.json is committed (the team's mode for the repo); a gitignored .plans/settings.local.json lets one developer override it. Precedence: global, then repo, then personal. The TUI Local tab offers both.",
+  "decided_by": "user",
+  "id": 16,
+  "question": "Is .plans/settings.json shared or personal?",
+  "topic": "settings-override",
+  "why": "Carried over (decision 16): user choice."
+}

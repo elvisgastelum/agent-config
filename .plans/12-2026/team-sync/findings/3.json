@@ -1,0 +1,11 @@
+{
+  "detail": "Deferred decision 15 (plan publishing): how does plan text reach the team (agi plan publish / push / manual)?",
+  "id": 3,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Ask in the interview.",
+  "resolution": "Decision 45 (plain git plus optional agi plan publish).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Decides whether publishing is a command or plain git."
+}

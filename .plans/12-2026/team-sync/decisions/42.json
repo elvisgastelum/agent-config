@@ -1,0 +1,8 @@
+{
+  "answer": "Met: Linux + macOS parity reached (RIG-73 Done, v0.30.0 stable released), so team-sync features may start in Go.",
+  "decided_by": "user",
+  "id": 42,
+  "question": "When can new features land in the Go repo?",
+  "topic": "freeze-end",
+  "why": "Carried over (decision 42); condition fulfilled."
+}

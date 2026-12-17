@@ -1,0 +1,11 @@
+{
+  "done_when": "- Allowed during planning: query, plan new/export/import/progress, status, doctor, catalog, config, delegate read/explore/research/design/ux/review, --help/--version.\n- Denied: install, uninstall, self-update/update, finish-upgrade, fix-claude-code fix, delegate edit, plan publish.\n- Tests cover the agi, agent-config and model-ladder spellings and chained commands.\n- The guard difference is noted as a comment in testdata/differences/hooks.yaml citing decision 4 (as cli.yaml's header does), not as a path entry.\n- Regenerates docs/intentional-differences.md with `go test ./internal/golden -run TestIntentionalDifferencesDoc -update` (generated file, not a touches path: on a merge conflict, regenerate it, never hand-merge).\n- `agi plan export` is allowed only without --out or with --out inside .plans/ (outsidePlans, shell.go:232); every agi subcommand not on the allow list (bare agi/TUI, hook, statusline, unknown) is denied. Tests.",
+  "epic_id": "E7",
+  "id": "S19",
+  "kind": "story",
+  "outcome": "During a planning run agi query and agi plan export/import/new pass the guard; agi plan publish and other writing agi commands stay denied.",
+  "size": "P3",
+  "title": "Planning guard allows agi query and plan export/import writes",
+  "touches": "internal/hooks/planningguard/shell.go, internal/hooks/planningguard/planningguard_test.go, internal/cli/hook_planningguard_test.go, testdata/differences/hooks.yaml",
+  "tracker_id": "RIG-152"
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "Root .gitignore ignores only .plans/**/*.sqlite*; JSON plan text is not ignored.",
+  "id": 10,
+  "source": ".gitignore:1",
+  "topic": "gitignore"
+}

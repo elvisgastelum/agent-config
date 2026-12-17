@@ -1,0 +1,11 @@
+{
+  "done_when": "- Matches tracker_id, else the store ticket id.\n- Reads branches with git ls-remote (never fetch) and gh PR data once per call; no polling.\n- A store ticket matches a PR only when the PR body's Plan: line (loop.StorePRLine) names this plan's directory, with or without a trailing file name; both forms tested; a test has two plans that both have S01.\n- Tests with a temporary repo and a fake gh runner.",
+  "epic_id": "E6",
+  "id": "S16",
+  "kind": "story",
+  "outcome": "Ticket status and owner come from <ID>/... branches on the remote and their PRs (open = in progress or review, merged = done).",
+  "size": "P3",
+  "title": "Progress from git branches and PRs",
+  "touches": "internal/progress/git.go, internal/progress/git_test.go",
+  "tracker_id": "RIG-148"
+}

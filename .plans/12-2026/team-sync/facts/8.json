@@ -1,0 +1,6 @@
+{
+  "fact": "The Go code was merged into the agent-config repo at the cutover (RIG-76, v0.30.0); origin/main is the Go repo. The agent-config-binary checkout is the former Go repo. The local main checkout /home/dev/Projects/agent-config is still the stale TypeScript tree; Go work uses origin/main worktrees.",
+  "id": 8,
+  "source": "git log origin/main (7e7ec3e, a2ff29d)",
+  "topic": "repo"
+}

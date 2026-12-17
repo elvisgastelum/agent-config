@@ -1,0 +1,8 @@
+{
+  "answer": "Yes. figma_* tables are shared plan knowledge: export and import handle them like the core record kinds, one JSON file per record, and the cache rebuild restores them.",
+  "decided_by": "user",
+  "id": 58,
+  "question": "Are the figma item's tables (figma_*: design pins, trace) committed when plans become JSON?",
+  "topic": "figma-records",
+  "why": "User choice (2026-12-15), after the second plan review found the figma tables would otherwise be dropped."
+}

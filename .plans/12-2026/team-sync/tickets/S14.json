@@ -1,0 +1,11 @@
+{
+  "done_when": "- httptest covers two instances with distinct tokens, list tasks and get task by identifier.\n- 401 names the instance and how to set its token; no token appears in errors or logs.\n- docs/kaneo.md documents instances and credentials.\n- Uses the endpoints and Bearer auth of fact kaneo-api; confirms the status/assignee/number field names against the Kaneo source before coding them, and handles the paginated board shape and the 404/409 cases of by-ticket-id.\n- Never sends a token to a non-https URL except localhost (reuses internal/items/kaneo URLWarning, kaneo.go:272-284); errors and debug output redact Authorization.",
+  "epic_id": "E5",
+  "id": "S14",
+  "kind": "story",
+  "outcome": "agi reads tasks (status, assignee) of a Kaneo project on any configured instance with that instance token.",
+  "size": "P5",
+  "title": "Kaneo API client for several instances",
+  "touches": "internal/kaneo/client.go, internal/kaneo/client_test.go, docs/kaneo.md",
+  "tracker_id": "RIG-145"
+}

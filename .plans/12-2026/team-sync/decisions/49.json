@@ -1,0 +1,8 @@
+{
+  "answer": "Tabs are Global and Repository. Inside Repository two sections: Team (committed) = .plans/settings.json and Personal (this machine) = .plans/settings.local.json. Help text says Repository is the same scope that --project selects. Replaces the Global settings / Local settings wording of decision 6.",
+  "decided_by": "user",
+  "id": 49,
+  "question": "How does the screen name the repo scope versus --project? (finding 21 C)",
+  "topic": "naming",
+  "why": "User choice (2026-12-15). One word per idea."
+}

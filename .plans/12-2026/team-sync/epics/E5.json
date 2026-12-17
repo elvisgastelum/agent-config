@@ -1,0 +1,8 @@
+{
+  "done_when": "- Two instances with distinct tokens work side by side in tests.\n- No settings file, repo file, log line or error message ever holds a token.",
+  "goal": "agi talks to several Kaneo instances with tokens entered masked and kept only in ~/.config/agent-config/credentials.json mode 0600 (decisions 14, 50).",
+  "id": "E5",
+  "position": 5,
+  "title": "Kaneo client and credentials",
+  "tracker_id": "RIG-143"
+}

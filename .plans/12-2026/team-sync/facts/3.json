@@ -1,0 +1,6 @@
+{
+  "fact": "Planning guard must allow agi query writes during a planning run.",
+  "id": 3,
+  "source": "internal/hooks/planningguard/planningguard.go, shell.go",
+  "topic": "guard"
+}

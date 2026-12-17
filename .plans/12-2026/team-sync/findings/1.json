@@ -1,0 +1,11 @@
+{
+  "detail": "Deferred decision 5 (freshness): how quickly must a developer see a teammate's progress?",
+  "id": 1,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Ask in the interview.",
+  "resolution": "Decision 43 (after a push is fine).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "It sets whether progress is read live from Kaneo or git, or only after a push; the earlier suggestion (after a push is fine) is not binding."
+}
