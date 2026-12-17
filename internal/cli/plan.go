@@ -12,16 +12,22 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
+	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
+	tuiplan "github.com/elvisgastelum/agent-config/internal/tui/plan"
 )
 
-// newPlanCommand is `agi plan`: export a plan's sqlite store to JSON records and import them
-// back. It parses its own flags with no preflight (see NewRootCommand).
+// newPlanCommand is `agi plan`: in a terminal the plan hub; `agi plan import` brings SQLite
+// plans into the checkout as JSON plans and `agi plan export` writes a JSON plan as a standalone
+// SQLite file. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "plan export|import",
-		Short: "export or import a plan's JSON records",
+		Use:   "plan [import|export]",
+		Short: "list, import and export plans",
 		Args:  cobra.ArbitraryArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 && planTerminal(cmd) {
+				return runPlanTUI(cmd, planHub)
+			}
 			return usageErrorf("agi plan needs export or import")
 		},
 	}
@@ -29,66 +35,86 @@ func newPlanCommand() *cobra.Command {
 	return cmd
 }
 
+// The screens `agi plan` opens in a terminal.
+const (
+	planHub = iota
+	planImportPicker
+	planExportPicker
+)
+
+// planTerminal reports whether stdin and stdout are a terminal, so `agi plan` may open its TUI.
+// Agents, pipes and CI never get it.
+var planTerminal = func(cmd *cobra.Command) bool {
+	return isTerminal(cmd.InOrStdin()) && isTerminal(cmd.OutOrStdout())
+}
+
+// runPlanTUI opens the full-screen app straight on a plan screen of the current checkout.
+var runPlanTUI = func(cmd *cobra.Command, screen int) error {
+	wd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	info, err := gitroot.Resolve(wd)
+	if err != nil {
+		if errors.Is(err, gitroot.ErrNotInRepo) || errors.Is(err, gitroot.ErrNoWorkTree) {
+			err = &planstore.NotInRepoError{Dir: wd, Err: err}
+		}
+		return err
+	}
+	a := newApp(cmd)
+	deps := tuiplan.Default(cmd.Context(), info)
+	code, err := tuiapp.Run(tuiapp.Options{
+		App:    a,
+		Getenv: a.Paths().Var,
+		In:     cmd.InOrStdin(),
+		Out:    cmd.OutOrStdout(),
+		Stdout: cmd.OutOrStdout(),
+		Start: func(env *tuiapp.Env) tuiapp.Flow {
+			switch screen {
+			case planImportPicker:
+				return tuiplan.NewImportPicker(env, deps, true)
+			case planExportPicker:
+				return tuiplan.NewExportPicker(env, deps, true)
+			}
+			return tuiplan.NewHub(env, deps, true)
+		},
+	})
+	if err != nil {
+		return err
+	}
+	return exitWith(code)
+}
+
 func newPlanExportCommand() *cobra.Command {
 	var plan, project, out string
 	cmd := &cobra.Command{
 		Use:   "export",
-		Short: "write a plan's sqlite store as JSON records",
+		Short: "write a JSON plan as a standalone SQLite file",
 		Args:  noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			info, p, err := resolvePlan(project, plan)
+			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
+				return runPlanTUI(cmd, planExportPicker)
+			}
+			_, p, err := resolvePlan(project, plan)
 			if err != nil {
 				return err
 			}
-			if _, err := os.Stat(p.DB); err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					return fmt.Errorf("no %s for %s at %s", content.PlanDB, p.ID, p.DB)
-				}
-				return err
-			}
-			root := info.Root
 			if out != "" {
-				st, err := os.Stat(out)
-				if err != nil || !st.IsDir() {
-					return usageErrorf("--out %s is not an existing directory", out)
-				}
-				if root, err = filepath.Abs(out); err != nil {
-					return err
+				if st, err := os.Stat(out); err == nil && st.IsDir() {
+					return usageErrorf("--out %s is a directory; give the path of the SQLite file to write", out)
 				}
 			}
-			plansDir := filepath.Join(root, content.PlansDir)
-			dir := filepath.Join(plansDir, filepath.FromSlash(p.ID))
-			// On a JSON plan the store is its cache: writing the current checkout's records from it
-			// runs under the cache's write lock, marks it and stores the record hashes, so agi query
-			// uses it again. A sqlite plan's store stays a sqlite plan (other checkouts without
-			// plan.json still see it), and an export to another checkout leaves the hashes of this
-			// one alone.
-			var res planstore.ExportResult
-			if p.Format == planstore.FormatText && (out == "" || sameCheckout(root, info.Root)) {
-				if res, err = planstore.ExportJSONPlan(cmd.Context(), p.DB, dir); err != nil {
-					return err
-				}
-			} else {
-				db, err := planstore.Open(p.DB)
-				if err != nil {
-					return err
-				}
-				defer func() { _ = db.Close() }()
-				// Export creates the directories it writes into; a refused export writes nothing.
-				if res, err = planstore.Export(cmd.Context(), db, dir); err != nil {
-					return err
-				}
-			}
-			if _, err := planstore.EnsureGitignore(plansDir); err != nil {
+			rep, err := planstore.ExportPlan(cmd.Context(), p, out)
+			if err != nil {
 				return err
 			}
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "exported %s: %d records to %s (%d written, %d removed)\n",
-				p.ID, res.Records, dir, res.Written, res.Removed)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "exported %s: %d records and %d progress events to %s\n",
+				p.ID, rep.Records, rep.Events, rep.Path)
 			return nil
 		},
 	}
 	addPlanFlags(cmd, &plan, &project)
-	cmd.Flags().StringVar(&out, "out", "", "root of another checkout to write the records to")
+	cmd.Flags().StringVar(&out, "out", "", "the SQLite file to write (default: .plans/<MM-yyyy>/<slug>/export.sqlite)")
 	return cmd
 }
 
@@ -96,42 +122,26 @@ func newPlanImportCommand() *cobra.Command {
 	var plan, project string
 	cmd := &cobra.Command{
 		Use:   "import",
-		Short: "load a plan's JSON records into its sqlite store",
+		Short: "bring a SQLite plan into the checkout as a JSON plan",
 		Args:  noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
+				return runPlanTUI(cmd, planImportPicker)
+			}
 			info, p, err := resolvePlan(project, plan)
 			if err != nil {
 				return err
 			}
-			dir := filepath.Join(info.Root, content.PlansDir, filepath.FromSlash(p.ID))
-			if _, err := os.Stat(filepath.Join(dir, planstore.PlanJSON)); err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					return fmt.Errorf("no %s for %s in %s; run agi plan export first", planstore.PlanJSON, p.ID, dir)
-				}
+			rep, err := planstore.ImportPlan(cmd.Context(), info.Root, p)
+			if err != nil {
 				return err
 			}
-			if err := os.MkdirAll(filepath.Dir(p.DB), 0o755); err != nil {
-				return err
+			if rep.InSync {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "imported %s: nothing to import, the JSON plan in %s is in sync\n", p.ID, rep.Dir)
+				return nil
 			}
-			var res planstore.ImportResult
-			if p.Format == planstore.FormatText {
-				if res, err = planstore.ImportJSONPlan(cmd.Context(), p.DB, dir); err != nil {
-					return err
-				}
-			} else {
-				db, err := planstore.Open(p.DB)
-				if err != nil {
-					return err
-				}
-				defer func() { _ = db.Close() }()
-				if err := planstore.Apply(cmd.Context(), db); err != nil {
-					return err
-				}
-				if res, err = planstore.Import(cmd.Context(), dir, db); err != nil {
-					return err
-				}
-			}
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "imported %s: %d records into %s\n", p.ID, res.Records, p.DB)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "imported %s: %d records and %d new progress events to %s (%d written, %d removed); %s is its engine\n",
+				p.ID, rep.Records, rep.Events, rep.Dir, rep.Written, rep.Removed, p.DB)
 			return nil
 		},
 	}
@@ -208,16 +218,6 @@ func orphanCacheError(info gitroot.Info) error {
 		ids = append(ids, p.ID)
 	}
 	return usageErrorf("no plans in this checkout; %s are caches of JSON plans whose plan.json this checkout does not have; run agi from a checkout whose branch has them", strings.Join(ids, ", "))
-}
-
-// sameCheckout reports whether dir and root name the same directory, after resolving symlinks.
-func sameCheckout(dir, root string) bool {
-	a, errA := filepath.EvalSymlinks(dir)
-	b, errB := filepath.EvalSymlinks(root)
-	if errA != nil || errB != nil {
-		return filepath.Clean(dir) == filepath.Clean(root)
-	}
-	return a == b
 }
 
 // planUsageError turns a plan naming error into a usage error and passes others through.

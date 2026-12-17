@@ -67,6 +67,9 @@ func queryRepo(t *testing.T) string {
 	return dir
 }
 
+// sqliteHint is the stderr line agi query prints for the SQLite-only plan of queryRepo.
+const sqliteHint = "hint: plan 12-2026/demo is stored only as SQLite; run \"agi plan import --plan 12-2026/demo\" to make it a JSON plan\n"
+
 func TestQueryOutput(t *testing.T) {
 	repo := queryRepo(t)
 	for _, tc := range []struct {
@@ -88,7 +91,7 @@ func TestQueryOutput(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			code, out, errs := run(append([]string{"query", "--project", repo}, tc.args...)...)
-			if code != ExitOK || out != tc.want || errs != "" {
+			if code != ExitOK || out != tc.want || errs != sqliteHint {
 				t.Errorf("code=%d stderr=%q stdout:\n%q\nwant:\n%q", code, errs, out, tc.want)
 			}
 		})
@@ -99,7 +102,7 @@ func TestQueryWrites(t *testing.T) {
 	repo := queryRepo(t)
 	insert := "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l', 'd', 'w')"
 	code, out, errs := run("query", "--project", repo, insert)
-	if code != ExitOK || out != "changed 1 row\n" || errs != "" {
+	if code != ExitOK || out != "changed 1 row\n" || errs != sqliteHint {
 		t.Fatalf("insert: code=%d out=%q err=%q", code, out, errs)
 	}
 	code, out, _ = run("query", "--project", repo, "SELECT count(*) AS n FROM findings")
@@ -324,7 +327,11 @@ func TestQueryWriteSafety(t *testing.T) {
 			}
 			before := hashAll(t, planDir)
 			code, out, errs := query("UPDATE tickets SET title = 'new' WHERE id = 'T1'")
-			if code != ExitOK || out != "changed 1 row\n" || errs != "" {
+			wantErr := ""
+			if backend == "sqlite" {
+				wantErr = sqliteHint
+			}
+			if code != ExitOK || out != "changed 1 row\n" || errs != wantErr {
 				t.Fatalf("write: code=%d out=%q err=%q", code, out, errs)
 			}
 			got := changedNames(before, hashAll(t, planDir))

@@ -43,9 +43,20 @@ func Schema() string {
 	return strings.TrimSpace(strings.TrimPrefix(planning.PlanSchema(), content.StoreWritePrefix))
 }
 
+// PlanStates are the values of plan.state: an active plan is worked, a cancelled one stays listed
+// and agents skip it, an archived one is hidden from the hub and the pickers.
+var PlanStates = []string{"active", "cancelled", "archived"}
+
+// planStateCheck and addPlanState add plan.state to a store made before it existed; every plan
+// starts active. The column is added by migration, so the planning schema text stays as it is.
+const (
+	planStateCheck = "SELECT 1 FROM pragma_table_info('plan') WHERE name = 'state';"
+	addPlanState   = "ALTER TABLE plan ADD COLUMN state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'cancelled', 'archived'));"
+)
+
 // Apply creates the schema and migrates an older store in one transaction: it adds
-// tickets.pr_url, epics.pr_url and epics.merged_at when missing and creates ticket_sessions.
-// It is idempotent; any error rolls the whole change back.
+// tickets.pr_url, epics.pr_url, epics.merged_at and plan.state when missing and creates
+// ticket_sessions. It is idempotent; any error rolls the whole change back.
 func Apply(ctx context.Context, db *sql.DB) (err error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -64,6 +75,7 @@ func Apply(ctx context.Context, db *sql.DB) (err error) {
 		{m.Check, m.AddPRURL},
 		{m.EpicsCheck, m.AddEpicPRURL},
 		{m.EpicsMergedCheck, m.AddEpicMergedAt},
+		{planStateCheck, addPlanState},
 	} {
 		var has bool
 		if has, err = rowExists(ctx, tx, step[0]); err != nil {

@@ -16,14 +16,15 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
-// newQueryCommand is `agi query`: run one SQL statement on a plan's sqlite store. It parses its
+// newQueryCommand is `agi query`: run one SQL statement on a plan: a JSON plan through its engine,
+// which writes the changes back to the JSON files, or a SQLite-only plan's store. It parses its
 // own flags with no preflight (see NewRootCommand).
 func newQueryCommand() *cobra.Command {
 	var plan, project string
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "query [--plan <name>] [--json] \"<SQL>\"",
-		Short: "run one SQL statement on a plan's sqlite store",
+		Short: "run one SQL statement on a plan",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 				return &ExitError{Code: ExitUsage, Err: err}
@@ -34,6 +35,10 @@ func newQueryCommand() *cobra.Command {
 			_, p, err := resolvePlan(project, plan)
 			if err != nil {
 				return err
+			}
+			if p.Format == planstore.FormatSQLite {
+				// A SQLite-only plan keeps working; it is never converted on its own.
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "hint: plan %s is stored only as SQLite; run \"agi plan import --plan %s\" to make it a JSON plan\n", p.ID, p.ID)
 			}
 			res, err := planstore.Query(cmd.Context(), p, args[0], planstore.Options{})
 			if err != nil {

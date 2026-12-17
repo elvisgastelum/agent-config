@@ -45,6 +45,13 @@ type InputCapturer interface {
 	CapturesInput() bool
 }
 
+// KeyLiner is implemented by a flow that has its own key line: when Keys returns text, the shell
+// shows it instead of the default "esc: back · ?: help · ctrl+c: quit" (a scrolling Pager still
+// shows the scroll keys). Accessible mode still swaps the arrows and separators.
+type KeyLiner interface {
+	Keys() string
+}
+
 // Pager is implemented by a read-only flow whose text can be longer or wider than the screen,
 // such as Status and Doctor. In full-screen mode the shell pins its title, wraps every line to
 // the width without dropping a character and scrolls the lines with ↑/↓ (k/j), PgUp/PgDn,
@@ -319,6 +326,9 @@ func (m *Model) View() string {
 		body, keys = helpText(m.env.Accessible), "esc/?: close help"
 	case m.flow != nil:
 		body, keys = m.flow.View(), "esc: back · ?: help · ctrl+c: quit"
+		if kl, ok := m.flow.(KeyLiner); ok && kl.Keys() != "" {
+			keys = kl.Keys()
+		}
 		if p, ok := m.flow.(Pager); ok && m.paging() {
 			var scrolls bool
 			if body, scrolls = m.pageView(p); scrolls {

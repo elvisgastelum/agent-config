@@ -1,0 +1,146 @@
+package planstore
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestExportPlan(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, true)
+	p := importedPlan(t, info, "alpha")
+	out := filepath.Join(p.Dir, ExportFile)
+
+	rep, err := ExportPlan(ctx, p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Path != out || rep.Records != 8 || rep.Events != 7 {
+		t.Errorf("report = %+v", rep)
+	}
+	if ok, err := IsExport(out); err != nil || !ok {
+		t.Errorf("IsExport = %v, %v", ok, err)
+	}
+	if ok, err := IsCache(out); err != nil || ok {
+		t.Errorf("IsCache = %v, %v", ok, err)
+	}
+	plans, err := ListPlans(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plans) != 1 || plans[0].ID != p.ID {
+		t.Errorf("plans = %+v, want only %s", plans, p.ID)
+	}
+	db, err := Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, "SELECT count(*) FROM tickets"); n != 2 {
+		t.Errorf("tickets = %d", n)
+	}
+	if n := count(t, db, "SELECT count(*) FROM tickets WHERE id = 'T1' AND status = 'done'"); n != 1 {
+		t.Error("T1 is not done in the export")
+	}
+	if n := count(t, db, "SELECT count(*) FROM ticket_sessions WHERE session_id = 's1'"); n != 1 {
+		t.Error("session s1 missing from the export")
+	}
+	if w := waves(t, db); len(w) != 0 {
+		t.Errorf("waves = %v, want none while every ticket is done", w)
+	}
+	db.Close()
+
+	v, err := LoadView(ctx, info, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Export != ExportCurrent || v.ExportedAt.IsZero() {
+		t.Errorf("Export = %v at %v", v.Export, v.ExportedAt)
+	}
+
+	// A new event outdates it; exporting again replaces it.
+	old := fileBytes(t, out)
+	if err := SetTicketStatus(ctx, p, "T1", "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+	if v, err = LoadView(ctx, info, p); err != nil {
+		t.Fatal(err)
+	} else if v.Export != ExportOutdated {
+		t.Errorf("Export after an event = %v, want ExportOutdated", v.Export)
+	}
+	if _, err := ExportPlan(ctx, p, ""); err != nil {
+		t.Fatal(err)
+	}
+	if v, err = LoadView(ctx, info, p); err != nil {
+		t.Fatal(err)
+	} else if v.Export != ExportCurrent {
+		t.Errorf("Export after re-export = %v, want ExportCurrent", v.Export)
+	}
+	if bytes.Equal(old, fileBytes(t, out)) {
+		t.Error("the export was not replaced")
+	}
+	db, err = Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, "SELECT count(*) FROM tickets WHERE id = 'T1' AND status = 'in_progress'"); n != 1 {
+		t.Error("the new export lacks the new status")
+	}
+	if w := waves(t, db); len(w) != 1 || w[0] != (wave{"T1", 1}) {
+		t.Errorf("waves = %v, want T1 in wave 1", w)
+	}
+	db.Close()
+	noTempFiles(t, p.Dir)
+
+	// --out elsewhere.
+	other := filepath.Join(t.TempDir(), "deep", "mine.sqlite")
+	if rep, err = ExportPlan(ctx, p, other); err != nil {
+		t.Fatal(err)
+	}
+	if rep.Path != other {
+		t.Errorf("Path = %s", rep.Path)
+	}
+	if ok, err := IsExport(other); err != nil || !ok {
+		t.Errorf("IsExport(other) = %v, %v", ok, err)
+	}
+	noTempFiles(t, filepath.Dir(other))
+}
+
+func TestExportPlanRefusals(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, true)
+	p := importedPlan(t, info, "alpha")
+	legacy := legacyPlan(t, info.MainCheckout, "beta")
+
+	if _, err := ExportPlan(ctx, legacy, ""); err == nil {
+		t.Error("a SQLite plan was exported")
+	}
+	if _, err := os.Stat(filepath.Join(legacy.Dir, ExportFile)); err == nil {
+		t.Error("an export was written for a SQLite plan")
+	}
+	engine := hashFile(t, p.DB)
+	if _, err := ExportPlan(ctx, p, p.DB); err == nil {
+		t.Error("the engine path was accepted as out")
+	}
+	if hashFile(t, p.DB) != engine {
+		t.Error("the engine changed")
+	}
+	elsewhere := filepath.Join(t.TempDir(), "plan.sqlite")
+	if _, err := ExportPlan(ctx, p, elsewhere); err == nil {
+		t.Error("a plan.sqlite name was accepted as out")
+	}
+	if _, err := os.Stat(elsewhere); err == nil {
+		t.Error("plan.sqlite was written")
+	}
+	file := filepath.Join(t.TempDir(), "notes.sqlite")
+	writeFile(t, file, "not an export\n")
+	before := fileBytes(t, file)
+	if _, err := ExportPlan(ctx, p, file); err == nil {
+		t.Error("an existing non-export file was replaced")
+	}
+	sameBytes(t, file, before)
+	noTempFiles(t, p.Dir)
+	noTempFiles(t, filepath.Dir(file))
+}

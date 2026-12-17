@@ -559,6 +559,37 @@ func TestQueryWriteSafetyText(t *testing.T) {
 		return func() bool { calls++; return calls == n }
 	}
 	bump := "UPDATE tickets SET title = title || 'x'"
+	progress := "UPDATE tickets SET status = 'done', pr_url = 'u' WHERE id = 'T1'"
+	mixed := "UPDATE tickets SET title = 'x', status = 'done' WHERE id = 'T1'"
+	createFails := func() {
+		fail := nth(2)
+		recordFS.createTemp = func(dir, pattern string) (*os.File, error) {
+			if fail() {
+				return nil, injected
+			}
+			return os.CreateTemp(dir, pattern)
+		}
+	}
+	renameFails := func() {
+		fail := nth(2)
+		recordFS.rename = func(from, to string) error {
+			if fail() {
+				return injected
+			}
+			return os.Rename(from, to)
+		}
+	}
+	hashesFail := func() {
+		writeHashes = func(context.Context, querier, cacheHashes) error { return injected }
+	}
+	commitFails := func() {
+		commitHook = func(func() error) error { return injected }
+	}
+	commitBusy := func() {
+		commitHook = func(func() error) error {
+			return errors.New("planstore: commit: database is locked (5) (SQLITE_BUSY)")
+		}
+	}
 	failing := []struct {
 		name, sql, want string
 		inject          func()
@@ -567,24 +598,8 @@ func TestQueryWriteSafetyText(t *testing.T) {
 		{"check on tickets", "UPDATE tickets SET status = 'bogus'", "check", func() {}},
 		{"foreign key update", "UPDATE tickets SET epic_id = 'nope' WHERE id = 'T1'", "foreign key", func() {}},
 		{"foreign key insert", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T9', 'NOPE', 't', 'o', 'd', 'P2', 'x')", "foreign key", func() {}},
-		{"createTemp fails on the second file", bump, "injected fault", func() {
-			fail := nth(2)
-			recordFS.createTemp = func(dir, pattern string) (*os.File, error) {
-				if fail() {
-					return nil, injected
-				}
-				return os.CreateTemp(dir, pattern)
-			}
-		}},
-		{"rename fails on the second file", bump, "injected fault", func() {
-			fail := nth(2)
-			recordFS.rename = func(from, to string) error {
-				if fail() {
-					return injected
-				}
-				return os.Rename(from, to)
-			}
-		}},
+		{"createTemp fails on the second file", bump, "injected fault", createFails},
+		{"rename fails on the second file", bump, "injected fault", renameFails},
 		{"remove fails on the second file", "DELETE FROM facts", "injected fault", func() {
 			fail := nth(2)
 			recordFS.remove = func(name string) error {
@@ -594,17 +609,16 @@ func TestQueryWriteSafetyText(t *testing.T) {
 				return os.Remove(name)
 			}
 		}},
-		{"writeHashes fails", bump, "injected fault", func() {
-			writeHashes = func(context.Context, querier, cacheHashes) error { return injected }
-		}},
-		{"commit fails before committing", bump, "injected fault", func() {
-			commitHook = func(func() error) error { return injected }
-		}},
-		{"commit reports busy without committing", bump, "database is locked", func() {
-			commitHook = func(func() error) error {
-				return errors.New("planstore: commit: database is locked (5) (SQLITE_BUSY)")
-			}
-		}},
+		{"writeHashes fails", bump, "injected fault", hashesFail},
+		{"commit fails before committing", bump, "injected fault", commitFails},
+		{"commit reports busy without committing", bump, "database is locked", commitBusy},
+		{"progress: createTemp fails on the second event", progress, "injected fault", createFails},
+		{"progress: rename fails on the second event", progress, "injected fault", renameFails},
+		{"progress: writeHashes fails", progress, "injected fault", hashesFail},
+		{"progress: commit fails before committing", progress, "injected fault", commitFails},
+		{"progress: commit reports busy without committing", progress, "database is locked", commitBusy},
+		{"record and event: rename fails on the event", mixed, "injected fault", renameFails},
+		{"record and event: commit fails before committing", mixed, "injected fault", commitFails},
 	}
 	for _, tc := range failing {
 		t.Run("fails: "+tc.name, func(t *testing.T) {
@@ -633,13 +647,15 @@ func TestQueryWriteSafetyText(t *testing.T) {
 	good := []struct {
 		name, sql string
 		want      []string
+		events    int // new files under progress/events (their names are random)
 	}{
-		{"one title", "UPDATE tickets SET title = 'new' WHERE id = 'T1'", []string{"tickets/T1.json"}},
-		{"every title", bump, []string{"tickets/T1.json", "tickets/T2.json"}},
-		{"insert a fact", "INSERT INTO facts (id, topic, fact, source) VALUES (2, 't2', 'f2', 's2')", []string{"facts/2.json"}},
-		{"delete a finding", "DELETE FROM findings WHERE id = 1", []string{"findings/1.json"}},
-		{"progress only", "UPDATE tickets SET status = 'todo'", nil},
-		{"no-op", "UPDATE tickets SET title = title", nil},
+		{"one title", "UPDATE tickets SET title = 'new' WHERE id = 'T1'", []string{"tickets/T1.json"}, 0},
+		{"every title", bump, []string{"tickets/T1.json", "tickets/T2.json"}, 0},
+		{"insert a fact", "INSERT INTO facts (id, topic, fact, source) VALUES (2, 't2', 'f2', 's2')", []string{"facts/2.json"}, 0},
+		{"delete a finding", "DELETE FROM findings WHERE id = 1", []string{"findings/1.json"}, 0},
+		{"progress only", "UPDATE tickets SET status = 'todo'", nil, 0},
+		{"progress", "UPDATE tickets SET status = 'done' WHERE id = 'T1'", nil, 1},
+		{"no-op", "UPDATE tickets SET title = title", nil, 0},
 	}
 	for _, tc := range good {
 		t.Run("writes: "+tc.name, func(t *testing.T) {
@@ -648,8 +664,16 @@ func TestQueryWriteSafetyText(t *testing.T) {
 			before := hashDir(t, p.Dir)
 			mustQuery(t, p, tc.sql)
 			after := hashDir(t, p.Dir)
-			if got := changedSet(before, after); !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("changed files = %v, want %v", got, tc.want)
+			var records, events []string
+			for _, name := range changedSet(before, after) {
+				if strings.HasPrefix(name, EventsDir+"/") && strings.HasSuffix(name, ".json") {
+					events = append(events, name)
+				} else {
+					records = append(records, name)
+				}
+			}
+			if !reflect.DeepEqual(records, tc.want) || len(events) != tc.events {
+				t.Errorf("changed files = %v and %v, want %v and %d events", records, events, tc.want, tc.events)
 			}
 			hashesMatchFiles(t, p)
 			noTempFiles(t, p.Dir)

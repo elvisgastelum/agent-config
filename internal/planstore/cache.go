@@ -1,11 +1,13 @@
 package planstore
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -75,11 +77,18 @@ func markCache(ctx context.Context, ex interface {
 	return nil
 }
 
-// cacheHashes are the two hashes a cache keeps in cacheMetaTable: Records of the plan's JSON
-// files, Knowledge of what the cache's rows render to.
-type cacheHashes struct{ Records, Knowledge string }
+// cacheHashes are what a cache keeps in cacheMetaTable: Records, the hash of the plan's record
+// files it was built from; Knowledge, the hash of what its rows and progress render to (see
+// knowledgeHash); Format, how Knowledge was made (knowledgeFormat, or "" for a cache made before
+// progress events, whose Knowledge covers the record rows only); and Checkout, the root of the
+// checkout whose records it was last synced with.
+type cacheHashes struct{ Records, Knowledge, Format, Checkout string }
 
-// readCacheHashes reads the hashes; false means the table or either row is missing.
+// knowledgeFormat is the Format of a Knowledge hash that covers the record rows and the progress.
+const knowledgeFormat = "2"
+
+// readCacheHashes reads the hashes; false means the table or the records or knowledge row is
+// missing.
 func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) {
 	var h cacheHashes
 	cols, err := tableColumns(ctx, q, cacheMetaTable)
@@ -89,7 +98,7 @@ func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) 
 	if len(cols) == 0 {
 		return h, false, nil
 	}
-	rows, err := q.QueryContext(ctx, "SELECT key, value FROM "+cacheMetaTable+" WHERE key IN ('records', 'knowledge')")
+	rows, err := q.QueryContext(ctx, "SELECT key, value FROM "+cacheMetaTable+" WHERE key IN ('records', 'knowledge', 'format', 'checkout')")
 	if err != nil {
 		return h, false, fmt.Errorf("planstore: read cache hashes: %w", err)
 	}
@@ -105,6 +114,10 @@ func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) 
 			h.Records, hasRecords = v, true
 		case "knowledge":
 			h.Knowledge, hasKnowledge = v, true
+		case "format":
+			h.Format = v
+		case "checkout":
+			h.Checkout = v
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -113,15 +126,106 @@ func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) 
 	return h, hasRecords && hasKnowledge, nil
 }
 
-// writeCacheHashes creates cacheMetaTable when missing and stores both hashes.
+// writeCacheHashes creates cacheMetaTable when missing and stores Records and Knowledge with the
+// current knowledgeFormat, and Checkout when it is set.
 func writeCacheHashes(ctx context.Context, q querier, h cacheHashes) error {
 	if _, err := q.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cacheMetaTable+" (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); err != nil {
 		return fmt.Errorf("planstore: write cache hashes: %w", err)
 	}
-	for _, kv := range [][2]string{{"records", h.Records}, {"knowledge", h.Knowledge}} {
+	kvs := [][2]string{{"records", h.Records}, {"knowledge", h.Knowledge}, {"format", knowledgeFormat}}
+	if h.Checkout != "" {
+		kvs = append(kvs, [2]string{"checkout", h.Checkout})
+	}
+	for _, kv := range kvs {
 		if _, err := q.ExecContext(ctx, "INSERT OR REPLACE INTO "+cacheMetaTable+" (key, value) VALUES (?, ?)", kv[0], kv[1]); err != nil {
 			return fmt.Errorf("planstore: write cache hashes: %w", err)
 		}
+	}
+	return nil
+}
+
+// knowledgeHash is the Knowledge hash of a store whose record rows render to records: the hash of
+// those files together with its rendered progress (renderProgress), so a change made outside agi
+// to a record row or to progress shows.
+func knowledgeHash(ctx context.Context, q querier, records map[string][]byte) (string, error) {
+	progress, err := renderProgress(ctx, q)
+	if err != nil {
+		return "", err
+	}
+	all := make(map[string][]byte, len(records)+len(progress))
+	for k, v := range records {
+		all[k] = v
+	}
+	for k, v := range progress {
+		all[k] = v
+	}
+	return hashFiles(all), nil
+}
+
+// legacyRecords is records as a cache made before the plan's state column rendered them: plan.json
+// without "state" when it is "active" (the default the migration gave every plan).
+func legacyRecords(records map[string][]byte) (map[string][]byte, error) {
+	data, ok := records[PlanJSON]
+	if !ok {
+		return records, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var obj map[string]any
+	if err := dec.Decode(&obj); err != nil {
+		return nil, fmt.Errorf("planstore: render %s: %w", PlanJSON, err)
+	}
+	if obj["state"] != "active" {
+		return records, nil
+	}
+	delete(obj, "state")
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(obj); err != nil {
+		return nil, fmt.Errorf("planstore: render %s: %w", PlanJSON, err)
+	}
+	out := make(map[string][]byte, len(records))
+	for k, v := range records {
+		out[k] = v
+	}
+	out[PlanJSON] = buf.Bytes()
+	return out, nil
+}
+
+// checkKnowledge returns a *CacheStateError when the cache was changed outside agi: its record rows
+// or progress no longer match its Knowledge hash. A cache made before progress events passes only
+// when its record rows match and it holds no progress, which would otherwise be lost: that
+// progress is not in the JSON plan yet.
+func checkKnowledge(ctx context.Context, q querier, p Plan, h cacheHashes) error {
+	render, _, err := renderRecords(ctx, q)
+	if err != nil {
+		return err
+	}
+	if h.Format == knowledgeFormat {
+		k, err := knowledgeHash(ctx, q, render)
+		if err != nil {
+			return err
+		}
+		if k != h.Knowledge {
+			return &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheDiverged}
+		}
+		return nil
+	}
+	legacy, err := legacyRecords(render)
+	if err != nil {
+		return err
+	}
+	if hashFiles(legacy) != h.Knowledge {
+		return &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheDiverged}
+	}
+	none, err := progressIsDefault(ctx, q)
+	if err != nil {
+		return err
+	}
+	if !none {
+		return &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheLegacyProgress}
 	}
 	return nil
 }
@@ -143,96 +247,6 @@ func hashFiles(files map[string][]byte) string {
 		h.Write(files[name])
 	}
 	return hex.EncodeToString(h.Sum(nil))
-}
-
-// ImportJSONPlan rebuilds a JSON plan's cache at dbPath from the records in dir, under the cache's
-// write lock and in one transaction, so a concurrent agi query cannot interleave. It marks the
-// cache and stores the record hashes, so a later run can tell whether the cache still matches the
-// files. A failure rolls the cache back.
-func ImportJSONPlan(ctx context.Context, dbPath, dir string) (ImportResult, error) {
-	var res ImportResult
-	db, err := OpenCache(dbPath)
-	if err != nil {
-		return res, err
-	}
-	defer func() { _ = db.Close() }()
-	if err := Apply(ctx, db); err != nil {
-		return res, err
-	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return res, fmt.Errorf("planstore: import: begin: %w", err)
-	}
-	defer tx.Rollback()
-	recs, err := readRecords(dir)
-	if err != nil {
-		return res, err
-	}
-	files, err := recordFiles(dir)
-	if err != nil {
-		return res, err
-	}
-	if res, err = importRecords(ctx, tx, recs); err != nil {
-		return res, err
-	}
-	if _, err := ensureFigma(ctx, tx); err != nil {
-		return res, err
-	}
-	if err := markCache(ctx, tx); err != nil {
-		return res, err
-	}
-	rendered, _, err := renderRecords(ctx, tx)
-	if err != nil {
-		return res, err
-	}
-	if err := writeCacheHashes(ctx, tx, cacheHashes{Records: hashFiles(files), Knowledge: hashFiles(rendered)}); err != nil {
-		return res, err
-	}
-	if err := tx.Commit(); err != nil {
-		return res, fmt.Errorf("planstore: import: commit: %w", err)
-	}
-	return res, nil
-}
-
-// ExportJSONPlan writes the rows of a JSON plan's cache at dbPath to the records in dir, under the
-// cache's write lock and in one transaction, so a concurrent agi query cannot interleave. It marks
-// the cache and stores the hashes of the files as written and of the rows. If the commit fails
-// after the files were written, the next query sees changed records on a cache that did not
-// diverge and rebuilds it to the same rows.
-func ExportJSONPlan(ctx context.Context, dbPath, dir string) (ExportResult, error) {
-	var res ExportResult
-	db, err := OpenCache(dbPath)
-	if err != nil {
-		return res, err
-	}
-	defer func() { _ = db.Close() }()
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return res, fmt.Errorf("planstore: export: begin: %w", err)
-	}
-	defer tx.Rollback()
-	rendered, n, err := renderRecords(ctx, tx)
-	if err != nil {
-		return res, err
-	}
-	res.Records = n
-	if res.Written, res.Removed, err = writeRecordFiles(dir, rendered); err != nil {
-		return res, err
-	}
-	files, err := recordFiles(dir)
-	if err != nil {
-		return res, err
-	}
-	if err := markCache(ctx, tx); err != nil {
-		return res, err
-	}
-	if err := writeCacheHashes(ctx, tx, cacheHashes{Records: hashFiles(files), Knowledge: hashFiles(rendered)}); err != nil {
-		return res, err
-	}
-	if err := tx.Commit(); err != nil {
-		return res, fmt.Errorf("planstore: export: commit: %w", err)
-	}
-	return res, nil
 }
 
 // OrphanCaches lists the caches of JSON plans whose plan.json this checkout does not have.
