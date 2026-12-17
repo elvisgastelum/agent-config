@@ -5,6 +5,8 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -105,7 +107,30 @@ type Config struct {
 	MinLines    int
 	// Catalog lists the items to install.
 	Catalog []Entry
+	// Plans is the global layer of the plan settings.
+	Plans PlanSettings
+	// KaneoInstances names the Kaneo servers plan settings can point at.
+	KaneoInstances []KaneoInstance
+	// PlansErr is not saved: why the saved "plans" or "kaneoInstances" members could not be
+	// read; nil when fine.
+	PlansErr error
 }
+
+// PlanSettings is one layer of the plan settings: the global layer lives under "plans" in
+// config.json, the repo and personal layers in .plans/settings.json and .plans/settings.local.json
+// (internal/plansettings resolves them). Empty strings mean unset.
+type PlanSettings struct {
+	Tracking      string // "local" | "git" | "kaneo"
+	KaneoInstance string // JSON kaneo.instance: a name from Config.KaneoInstances
+	KaneoURL      string // JSON kaneo.url: http(s) URL of a Kaneo instance
+	KaneoProject  string // JSON kaneo.project
+}
+
+// IsZero reports whether no setting is set.
+func (p PlanSettings) IsZero() bool { return p == PlanSettings{} }
+
+// KaneoInstance names a Kaneo server. Tokens never live in config files.
+type KaneoInstance struct{ Name, URL string }
 
 // Default returns the config used when nothing is saved.
 func Default() Config {
@@ -217,7 +242,202 @@ func Parse(data []byte, opts Options) (Config, error) {
 	if len(legacy) > 0 && !slices.ContainsFunc(config.Catalog, func(e Entry) bool { return e.Item == LadderItem }) {
 		config.Catalog = slices.Insert(config.Catalog, 0, Entry{Item: LadderItem, Runtimes: legacy, Settings: Settings{}})
 	}
+
+	// Plans never fail the load: keep what is typed right and report the first problem.
+	if v, ok := raw.get("plans"); ok {
+		config.Plans, config.PlansErr = parsePlans(v, "plans")
+	}
+	if v, ok := raw.get("kaneoInstances"); ok {
+		var err error
+		config.KaneoInstances, err = parseInstances(v)
+		if config.PlansErr == nil {
+			config.PlansErr = err
+		}
+	}
 	return config, nil
+}
+
+// ParsePlanSettings decodes a standalone plan settings layer file. Its errors never name the
+// file: callers prefix it.
+func ParsePlanSettings(data []byte) (PlanSettings, error) {
+	raw, err := decodeDocument(data)
+	if err != nil {
+		return PlanSettings{}, fmt.Errorf("invalid JSON: %v", err)
+	}
+	if raw.kind != kindObject {
+		return PlanSettings{}, errors.New("must be a JSON object")
+	}
+	return parsePlans(raw, "")
+}
+
+func joinPath(prefix, key string) string {
+	if prefix == "" {
+		return key
+	}
+	return prefix + "." + key
+}
+
+// tokenKeyErr reports the first key of an object that looks like a token.
+func tokenKeyErr(v value, prefix string) error {
+	for _, k := range v.keys {
+		if strings.Contains(strings.ToLower(k), "token") {
+			return fmt.Errorf("%s: token fields are not allowed in settings files; keep Kaneo tokens out of them", joinPath(prefix, k))
+		}
+	}
+	return nil
+}
+
+// checkURL is the rule for every saved Kaneo URL.
+func checkURL(s, path string) error {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("%s: must be an http or https URL", path)
+	}
+	return nil
+}
+
+// parsePlans validates one plan settings object. It returns the string fields it recognized
+// even when a value is invalid, together with the first error found.
+func parsePlans(v value, prefix string) (PlanSettings, error) {
+	var ps PlanSettings
+	if v.kind != kindObject {
+		if prefix == "" {
+			return ps, errors.New("must be a JSON object")
+		}
+		return ps, fmt.Errorf("%s: must be an object", prefix)
+	}
+	var first error
+	fail := func(err error) {
+		if first == nil {
+			first = err
+		}
+	}
+	fail(tokenKeyErr(v, prefix))
+	for _, k := range v.keys {
+		path := joinPath(prefix, k)
+		m := v.obj[k]
+		switch k {
+		case "tracking":
+			if !m.isString() {
+				fail(fmt.Errorf("%s: must be a string", path))
+				continue
+			}
+			ps.Tracking = m.str
+			switch m.str {
+			case "":
+				fail(fmt.Errorf("%s: must not be empty", path))
+			case "local", "git", "kaneo":
+			default:
+				fail(fmt.Errorf("%s: unknown value %q (want local, git or kaneo)", path, m.str))
+			}
+		case "kaneo":
+			if m.kind != kindObject {
+				fail(fmt.Errorf("%s: must be an object", path))
+				continue
+			}
+			fail(tokenKeyErr(m, path))
+			for _, kk := range m.keys {
+				kpath := path + "." + kk
+				kv := m.obj[kk]
+				if kk != "instance" && kk != "url" && kk != "project" {
+					if !strings.Contains(strings.ToLower(kk), "token") {
+						fail(fmt.Errorf("%s: unknown field", kpath))
+					}
+					continue
+				}
+				if !kv.isString() {
+					fail(fmt.Errorf("%s: must be a string", kpath))
+					continue
+				}
+				switch kk {
+				case "instance":
+					ps.KaneoInstance = kv.str
+				case "url":
+					ps.KaneoURL = kv.str
+				case "project":
+					ps.KaneoProject = kv.str
+				}
+				if kv.str == "" {
+					fail(fmt.Errorf("%s: must not be empty", kpath))
+				} else if kk == "url" {
+					if err := checkURL(kv.str, kpath); err != nil {
+						fail(err)
+					}
+				}
+			}
+			if ps.KaneoInstance != "" && ps.KaneoURL != "" {
+				fail(fmt.Errorf("%s: set instance or url, not both", path))
+			}
+		default:
+			if !strings.Contains(strings.ToLower(k), "token") {
+				fail(fmt.Errorf("%s: unknown field", path))
+			}
+		}
+	}
+	return ps, first
+}
+
+// parseInstances validates "kaneoInstances", keeping every instance whose name and url are
+// strings, and returns the first error found.
+func parseInstances(v value) ([]KaneoInstance, error) {
+	if v.kind != kindArray {
+		return nil, errors.New("kaneoInstances: must be an array")
+	}
+	var first error
+	fail := func(err error) {
+		if first == nil {
+			first = err
+		}
+	}
+	var list []KaneoInstance
+	seen := map[string]bool{}
+	for i, item := range v.arr {
+		path := fmt.Sprintf("kaneoInstances[%d]", i)
+		if item.kind != kindObject {
+			fail(fmt.Errorf("%s: must be an object", path))
+			continue
+		}
+		fail(tokenKeyErr(item, path))
+		var inst KaneoInstance
+		typed := 0
+		for _, k := range item.keys {
+			kpath := path + "." + k
+			m := item.obj[k]
+			if k != "name" && k != "url" {
+				if !strings.Contains(strings.ToLower(k), "token") {
+					fail(fmt.Errorf("%s: unknown field", kpath))
+				}
+				continue
+			}
+			if !m.isString() {
+				fail(fmt.Errorf("%s: must be a string", kpath))
+				continue
+			}
+			typed++
+			if k == "name" {
+				inst.Name = m.str
+			} else {
+				inst.URL = m.str
+			}
+			if m.str == "" {
+				fail(fmt.Errorf("%s: must not be empty", kpath))
+			} else if k == "url" {
+				if err := checkURL(m.str, kpath); err != nil {
+					fail(err)
+				}
+			} else if seen[m.str] {
+				fail(fmt.Errorf("%s: duplicate name %q", kpath, m.str))
+			} else {
+				seen[m.str] = true
+			}
+		}
+		if typed == 2 {
+			list = append(list, inst)
+		} else if first == nil {
+			fail(fmt.Errorf("%s: needs name and url", path))
+		}
+	}
+	return list, first
 }
 
 // runtimesOf keeps the array elements that are runtime names, in order.
@@ -377,14 +597,42 @@ func (c Config) Marshal() []byte {
 		m = append(m, member{"runtimes", outArray(rts)}, member{"settings", outObject(settings)})
 		catalog = append(catalog, outObject(m))
 	}
-	doc := outObject([]member{
+	docMembers := []member{
 		{"version", outInt(c.Version)},
 		{"components", outArray(comps)},
 		{"tiers", outObject(tierMembers)},
 		{"reviewTiers", outObject(reviewMembers)},
 		{"minLines", outInt(c.MinLines)},
 		{"catalog", outArray(catalog)},
-	})
+	}
+	if !c.Plans.IsZero() {
+		plans := []member{}
+		if c.Plans.Tracking != "" {
+			plans = append(plans, member{"tracking", outString(c.Plans.Tracking)})
+		}
+		kaneo := []member{}
+		if c.Plans.KaneoInstance != "" {
+			kaneo = append(kaneo, member{"instance", outString(c.Plans.KaneoInstance)})
+		}
+		if c.Plans.KaneoURL != "" {
+			kaneo = append(kaneo, member{"url", outString(c.Plans.KaneoURL)})
+		}
+		if c.Plans.KaneoProject != "" {
+			kaneo = append(kaneo, member{"project", outString(c.Plans.KaneoProject)})
+		}
+		if len(kaneo) > 0 {
+			plans = append(plans, member{"kaneo", outObject(kaneo)})
+		}
+		docMembers = append(docMembers, member{"plans", outObject(plans)})
+	}
+	if len(c.KaneoInstances) > 0 {
+		insts := []out{}
+		for _, in := range c.KaneoInstances {
+			insts = append(insts, outObject([]member{{"name", outString(in.Name)}, {"url", outString(in.URL)}}))
+		}
+		docMembers = append(docMembers, member{"kaneoInstances", outArray(insts)})
+	}
+	doc := outObject(docMembers)
 	var b strings.Builder
 	doc.render(&b, 0)
 	b.WriteByte('\n')

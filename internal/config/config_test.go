@@ -229,3 +229,80 @@ func TestSettingsSet(t *testing.T) {
 		t.Errorf("settings = %v", s)
 	}
 }
+
+func TestParsePlanSettings(t *testing.T) {
+	const tokenMsg = "token fields are not allowed in settings files; keep Kaneo tokens out of them"
+	tests := []struct {
+		name, in string
+		want     PlanSettings
+		errHas   string
+	}{
+		{"full", `{"kaneo":{"project":"rig","url":"https://k.example.com"},"tracking":"kaneo"}`,
+			PlanSettings{Tracking: "kaneo", KaneoURL: "https://k.example.com", KaneoProject: "rig"}, ""},
+		{"instance", `{"kaneo":{"instance":"work"}}`, PlanSettings{KaneoInstance: "work"}, ""},
+		{"unknown key", `{"foo":1}`, PlanSettings{}, "foo: unknown field"},
+		{"kaneo token", `{"kaneo":{"token":"x"}}`, PlanSettings{}, "kaneo.token: " + tokenMsg},
+		{"api token", `{"apiToken":"x"}`, PlanSettings{}, "apiToken: " + tokenMsg},
+		{"bad tracking", `{"tracking":"svn"}`, PlanSettings{Tracking: "svn"}, `tracking: unknown value "svn" (want local, git or kaneo)`},
+		{"bad url", `{"kaneo":{"url":"ftp://x"}}`, PlanSettings{KaneoURL: "ftp://x"}, "kaneo.url: must be an http or https URL"},
+		{"both", `{"kaneo":{"instance":"a","url":"https://x.io"}}`, PlanSettings{KaneoInstance: "a", KaneoURL: "https://x.io"}, "kaneo: set instance or url, not both"},
+		{"wrong type", `{"tracking":3}`, PlanSettings{}, "tracking: must be a string"},
+		{"empty", `{"kaneo":{"project":""}}`, PlanSettings{}, "kaneo.project: must not be empty"},
+		{"null", `null`, PlanSettings{}, "must be a JSON object"},
+		{"invalid json", `{`, PlanSettings{}, "invalid JSON: "},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ParsePlanSettings([]byte(tc.in))
+			if tc.errHas == "" {
+				if err != nil || got != tc.want {
+					t.Fatalf("got %+v, %v; want %+v", got, err, tc.want)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.errHas) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.errHas)
+			}
+		})
+	}
+}
+
+func TestInvalidPlansLoadLeniently(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	src := `{"plans":{"tracking":"svn","foo":1,"token":"s","kaneo":{"url":"https://k.io","apiToken":"s"}}}`
+	if err := os.WriteFile(path, []byte(src), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil || !strings.Contains(cfg.PlansErr.Error(), "plans.token") {
+		t.Fatalf("PlansErr = %v", cfg.PlansErr)
+	}
+	if cfg.Plans.Tracking != "svn" || cfg.Plans.KaneoURL != "https://k.io" {
+		t.Fatalf("Plans = %+v", cfg.Plans)
+	}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := os.ReadFile(path)
+	s := string(saved)
+	if !strings.Contains(s, `"tracking": "svn"`) || strings.Contains(s, "foo") || strings.Contains(strings.ToLower(s), "token") {
+		t.Errorf("saved:\n%s", s)
+	}
+}
+
+func TestDuplicateKaneoInstances(t *testing.T) {
+	src := `{"kaneoInstances":[{"name":"x","url":"https://a.io"},{"name":"x","url":"https://b.io"}]}`
+	cfg, err := Parse([]byte(src), DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil || !strings.Contains(cfg.PlansErr.Error(), `kaneoInstances[1].name: duplicate name "x"`) {
+		t.Fatalf("PlansErr = %v", cfg.PlansErr)
+	}
+	if len(cfg.KaneoInstances) != 2 {
+		t.Errorf("instances = %+v", cfg.KaneoInstances)
+	}
+}
