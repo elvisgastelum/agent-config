@@ -346,7 +346,7 @@ func TestNewIDsMergeTwoBranchesWithoutConflict(t *testing.T) {
 	}
 	db := applied(t)
 	seedPlan(t, db)
-	if _, err := Export(ctx, db, planDir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, planDir); err != nil {
 		t.Fatal(err)
 	}
 	gitCmd(t, repo, "init")

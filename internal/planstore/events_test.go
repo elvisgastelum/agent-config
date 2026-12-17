@@ -277,7 +277,7 @@ func TestEventMergeHasNoConflict(t *testing.T) {
 		Dir: filepath.Join(repo, ".plans", "12-2026", "text"), DB: filepath.Join(t.TempDir(), "plan.sqlite")}
 	db := applied(t)
 	seedPlan(t, db)
-	if _, err := Export(context.Background(), db, p.Dir); err != nil {
+	if _, err := WriteRecordDir(context.Background(), db, p.Dir); err != nil {
 		t.Fatal(err)
 	}
 	gitCmd(t, repo, "init", "-b", "main")

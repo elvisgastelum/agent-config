@@ -196,7 +196,7 @@ func toJSONPlan(t *testing.T, repo string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := planstore.Export(context.Background(), db, planDir); err != nil {
+	if _, err := planstore.WriteRecordDir(context.Background(), db, planDir); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {

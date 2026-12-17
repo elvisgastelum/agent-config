@@ -52,7 +52,7 @@ func TestRecordsRoundTrip(t *testing.T) {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := t.TempDir()
-	res, err := Export(ctx, db, dir)
+	res, err := WriteRecordDir(ctx, db, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,12 +78,12 @@ func TestRecordsRoundTrip(t *testing.T) {
 	if strings.Contains(first["plan.json"], `"id"`) || !strings.Contains(first["plan.json"], "P <&>") {
 		t.Errorf("plan.json = %s", first["plan.json"])
 	}
-	if res, err = Export(ctx, db, dir); err != nil || res.Written != 0 {
+	if res, err = WriteRecordDir(ctx, db, dir); err != nil || res.Written != 0 {
 		t.Fatalf("second export = %+v, %v", res, err)
 	}
 
 	fresh := applied(t)
-	imp, err := Import(ctx, dir, fresh)
+	imp, err := LoadRecordDir(ctx, dir, fresh)
 	if err != nil || imp.Records != 8 {
 		t.Fatalf("import = %+v, %v", imp, err)
 	}
@@ -91,7 +91,7 @@ func TestRecordsRoundTrip(t *testing.T) {
 		t.Error("progress columns were imported")
 	}
 	other := t.TempDir()
-	if _, err := Export(ctx, fresh, other); err != nil {
+	if _, err := WriteRecordDir(ctx, fresh, other); err != nil {
 		t.Fatal(err)
 	}
 	if second := readTree(t, other); !reflect.DeepEqual(first, second) {
@@ -99,7 +99,7 @@ func TestRecordsRoundTrip(t *testing.T) {
 	}
 
 	// importing again over the original store keeps its progress.
-	if _, err := Import(ctx, dir, db); err != nil {
+	if _, err := LoadRecordDir(ctx, dir, db); err != nil {
 		t.Fatal(err)
 	}
 	if count(t, db, "SELECT count(*) FROM tickets WHERE status = 'done' AND pr_url = 'http://t'") != 2 ||
@@ -118,7 +118,7 @@ func TestExportRefusesUnknownTables(t *testing.T) {
 	mustExec(t, db, "INSERT INTO zeta VALUES (1)")
 	mustExec(t, db, "INSERT INTO alpha VALUES (1)")
 	dir := t.TempDir()
-	_, err := Export(context.Background(), db, dir)
+	_, err := WriteRecordDir(context.Background(), db, dir)
 	if err == nil || !strings.Contains(err.Error(), "alpha, zeta") || strings.Contains(err.Error(), "empty_one") {
 		t.Fatalf("err = %v", err)
 	}
@@ -161,7 +161,7 @@ func TestExportRefusesCaseOnlyIDs(t *testing.T) {
 	seedPlan(t, db)
 	mustExec(t, db, "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('t1', 'E1', 't', 'o', 'd', 'P2', 'x')")
 	dir := t.TempDir()
-	_, err := Export(context.Background(), db, dir)
+	_, err := WriteRecordDir(context.Background(), db, dir)
 	if err == nil || !strings.Contains(err.Error(), "differ only in letter case") {
 		t.Fatalf("err = %v", err)
 	}
@@ -175,14 +175,14 @@ func TestImportNamesBothDuplicateFiles(t *testing.T) {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	body, _ := os.ReadFile(filepath.Join(dir, "tickets", "T1.json"))
 	if err := os.WriteFile(filepath.Join(dir, "tickets", "T1-copy.json"), body, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Import(ctx, dir, applied(t))
+	_, err := LoadRecordDir(ctx, dir, applied(t))
 	if err == nil || !strings.Contains(err.Error(), "tickets/T1-copy.json and tickets/T1.json both hold tickets id T1") {
 		t.Fatalf("err = %v", err)
 	}
@@ -234,7 +234,7 @@ func TestFigmaRecordsRoundTrip(t *testing.T) {
 	seedPlan(t, db)
 	seedFigma(t, db)
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	first := readTree(t, dir)
@@ -263,7 +263,7 @@ func TestFigmaRecordsRoundTrip(t *testing.T) {
 	if count(t, fresh, "SELECT count(*) FROM sqlite_master WHERE name = 'figma_elements'") != 0 {
 		t.Fatal("fresh store already has figma tables")
 	}
-	if _, err := Import(ctx, dir, fresh); err != nil {
+	if _, err := LoadRecordDir(ctx, dir, fresh); err != nil {
 		t.Fatal(err)
 	}
 	for _, tb := range figma.Tables() {
@@ -272,7 +272,7 @@ func TestFigmaRecordsRoundTrip(t *testing.T) {
 		}
 	}
 	other := t.TempDir()
-	if _, err := Export(ctx, fresh, other); err != nil {
+	if _, err := WriteRecordDir(ctx, fresh, other); err != nil {
 		t.Fatal(err)
 	}
 	if second := readTree(t, other); !reflect.DeepEqual(first, second) {
@@ -324,11 +324,11 @@ func TestExportKnowledgeRowsIdentical(t *testing.T) {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	fresh := applied(t)
-	if _, err := Import(ctx, dir, fresh); err != nil {
+	if _, err := LoadRecordDir(ctx, dir, fresh); err != nil {
 		t.Fatal(err)
 	}
 	skip := map[string][]string{"tickets": {"status", "pr_url"}, "epics": {"pr_url", "merged_at"}}
@@ -350,7 +350,7 @@ func TestLargeIntegerIDs(t *testing.T) {
 	mustExec(t, db, "INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (9007199254740993, 't', 'q', 'a', 'user')")
 	mustExec(t, db, "INSERT INTO facts (id, topic, fact, source) VALUES (9223372036854775807, 't', 'f', 's')")
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	tree := readTree(t, dir)
@@ -361,7 +361,7 @@ func TestLargeIntegerIDs(t *testing.T) {
 		t.Errorf("no facts/9223372036854775807.json")
 	}
 	fresh := applied(t)
-	if _, err := Import(ctx, dir, fresh); err != nil {
+	if _, err := LoadRecordDir(ctx, dir, fresh); err != nil {
 		t.Fatal(err)
 	}
 	var d, f int64
@@ -378,7 +378,7 @@ func TestExportPrunesRemovedRecords(t *testing.T) {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"settings.local.json", "plan.sqlite-wal"} {
@@ -388,7 +388,7 @@ func TestExportPrunesRemovedRecords(t *testing.T) {
 	}
 	mustExec(t, db, "DELETE FROM facts")
 	mustExec(t, db, "DELETE FROM blocks")
-	res, err := Export(ctx, db, dir)
+	res, err := WriteRecordDir(ctx, db, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +428,7 @@ func TestImportRefusesUnknownKey(t *testing.T) {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "tickets", "T1.json")
@@ -438,7 +438,7 @@ func TestImportRefusesUnknownKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := storeCounts(t, db)
-	_, err := Import(ctx, dir, db)
+	_, err := LoadRecordDir(ctx, dir, db)
 	if err == nil || !strings.Contains(err.Error(), "bogus") {
 		t.Fatalf("err = %v", err)
 	}
@@ -452,7 +452,7 @@ func TestImportRefusesDanglingReference(t *testing.T) {
 	db := applied(t)
 	seedPlan(t, db)
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "tickets", "T1.json")
@@ -464,7 +464,7 @@ func TestImportRefusesDanglingReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := storeCounts(t, db)
-	_, err := Import(ctx, dir, db)
+	_, err := LoadRecordDir(ctx, dir, db)
 	if err == nil || !strings.Contains(err.Error(), "dangling") {
 		t.Fatalf("err = %v", err)
 	}
@@ -483,7 +483,7 @@ func TestImportKeepsProgressForNewAndRemovedTickets(t *testing.T) {
 	mustExec(t, db, "UPDATE tickets SET status = 'in_progress', pr_url = NULL WHERE id = 'T2'")
 	mustExec(t, db, "INSERT INTO ticket_sessions (ticket_id, session_id, started_at, last_seen_at) VALUES ('T2', 's2', 'a', 'b')")
 	dir := t.TempDir()
-	if _, err := Export(ctx, db, dir); err != nil {
+	if _, err := WriteRecordDir(ctx, db, dir); err != nil {
 		t.Fatal(err)
 	}
 	body, _ := os.ReadFile(filepath.Join(dir, "tickets", "T1.json"))
@@ -496,7 +496,7 @@ func TestImportKeepsProgressForNewAndRemovedTickets(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "blocks", "T1--T2.json")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Import(ctx, dir, db); err != nil {
+	if _, err := LoadRecordDir(ctx, dir, db); err != nil {
 		t.Fatal(err)
 	}
 	if count(t, db, "SELECT count(*) FROM tickets WHERE id = 'T1' AND status = 'done' AND pr_url = 'http://t'") != 1 {

@@ -55,7 +55,7 @@ func TestImportPickerRows(t *testing.T) {
 	_, deps := fixture(t)
 	h := openPicker(t, deps, false, "i")
 	s := waitFor(t, h, "Import plans · SQLite → JSON", "sort: updated ↓ · 4 of 4 shown",
-		"Writes plan.json and one file per record here. Local progress stays.",
+		"Writes plan.json, one file per record and the progress as events here.",
 		"PLAN", "STATUS", "UPDATED", "IMPORT", "not imported", "imported · in sync",
 		"space: toggle · a: all · enter: import 1 · s/r: sort · /: filter · esc: back")
 	waitGone(t, h, "old-thing")

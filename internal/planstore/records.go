@@ -169,15 +169,15 @@ func tableColumns(ctx context.Context, q querier, table string) ([]string, error
 	return cols, rows.Err()
 }
 
-// ExportResult counts what Export did: rows read, files written (changed or new) and files pruned.
+// ExportResult counts what WriteRecordDir did: rows read, files written (changed or new) and files pruned.
 type ExportResult struct{ Records, Written, Removed int }
 
-// Export writes every row of the plan store to JSON files in dir, one file per row, and removes
-// the *.json files of the Kind directories that the store no longer produces. The store is read
-// in one transaction; a file whose bytes are already right is left alone. Progress columns and
-// ProgressTables are not exported. It refuses a store that holds rows in a table it does not
-// know, and writes nothing then.
-func Export(ctx context.Context, db *sql.DB, dir string) (ExportResult, error) {
+// WriteRecordDir writes every plan row of the store as a record file in dir, one file per row, and
+// removes the *.json files of the Kind directories that the store no longer produces. The store is
+// read in one transaction; a file whose bytes are already right is left alone. Progress columns and
+// ProgressTables are left out: progress travels as event files in progress/events. It refuses a
+// store that holds rows in a table it does not know, and writes nothing then.
+func WriteRecordDir(ctx context.Context, db *sql.DB, dir string) (ExportResult, error) {
 	var res ExportResult
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -228,7 +228,7 @@ func writeRecordFiles(dir string, files map[string][]byte) (written, removed int
 	return written, removed, nil
 }
 
-// renderRecords is the in-memory part of Export: it refuses a store that holds rows in unknown
+// renderRecords is the in-memory part of WriteRecordDir: it refuses a store that holds rows in unknown
 // tables, then encodes every row of every Kind into files keyed by relative path (forward
 // slashes). It returns the files and the record count.
 func renderRecords(ctx context.Context, q querier) (map[string][]byte, int, error) {
@@ -454,7 +454,7 @@ func prune(dir, table string, keep map[string][]byte) (int, error) {
 	return removed, nil
 }
 
-// ImportResult counts the rows Import wrote.
+// ImportResult counts the rows LoadRecordDir wrote.
 type ImportResult struct{ Records int }
 
 type record struct {
@@ -463,12 +463,12 @@ type record struct {
 	vals map[string]any
 }
 
-// Import replaces the store's plan rows with the JSON files in dir, all or nothing. Every file is
+// LoadRecordDir replaces the store's plan rows with the record files in dir, all or nothing. Every file is
 // read and checked first; then one transaction deletes the rows of every Kind table and of
-// ProgressTables, inserts the files' rows and puts the local progress back on the rows that
+// ProgressTables, inserts the files' rows and puts back the progress of the rows that
 // still exist (and the ProgressTables rows whose ticket still exists). A dangling reference
 // rolls the whole import back.
-func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
+func LoadRecordDir(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 	var res ImportResult
 	recs, err := readRecords(dir)
 	if err != nil {
@@ -489,7 +489,7 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 	return res, nil
 }
 
-// readRecords reads and checks every file Import reads, before any database work.
+// readRecords reads and checks every file LoadRecordDir reads, before any database work.
 func readRecords(dir string) ([]record, error) {
 	files, err := recordFiles(dir)
 	if err != nil {
@@ -648,7 +648,7 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 	return res, nil
 }
 
-// recordFiles returns the raw bytes of exactly the files Import reads: plan.json at the root (a
+// recordFiles returns the raw bytes of exactly the files LoadRecordDir reads: plan.json at the root (a
 // missing one is an error) and the *.json files of every other Kind's directory (a missing
 // directory holds none), keyed by relative path with forward slashes.
 func recordFiles(dir string) (map[string][]byte, error) { return recordFilesIn(dir, true) }

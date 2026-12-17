@@ -9,7 +9,8 @@ import (
 	"strings"
 )
 
-// GitignoreLines are the lines the first export puts in .plans/.gitignore.
+// GitignoreLines are the lines the plans store keeps in .plans/.gitignore: the local settings and the
+// internal plan.sqlite engine files. Records and progress events are committed.
 var GitignoreLines = []string{"settings.local.json", "*.sqlite*"}
 
 // EnsureGitignore makes plansDir/.gitignore hold every GitignoreLines line once: it creates the
