@@ -141,8 +141,12 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 	if err != nil {
 		return rep, err
 	}
-	// Hold the engine's write lock while the folder goes, so an agi query that starts meanwhile
-	// waits and then finds no plan instead of writing record files into a half-deleted folder.
+	// Hold the engine's write lock while the plan's files go, so an agi query that starts meanwhile
+	// waits and then finds no plan instead of writing record files into a half-deleted folder. The
+	// engine files themselves go after the lock is released: Windows cannot delete a file this
+	// connection still has open.
+	engineFiles := []string{"", "-journal", "-wal", "-shm"}
+	release := func() {}
 	if engine {
 		db, err := OpenCache(p.DB)
 		if err != nil {
@@ -153,23 +157,39 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 			_ = db.Close()
 			return rep, fmt.Errorf("planstore: delete %s: the engine is busy: %w", p.ID, err)
 		}
-		defer func() {
+		release = func() {
 			_ = tx.Rollback()
 			_ = db.Close()
-		}()
+		}
 	}
 	rep.Dir = dir
+	entries, err := os.ReadDir(dir)
+	for _, e := range entries {
+		if err != nil {
+			break
+		}
+		if slices.ContainsFunc(engineFiles, func(s string) bool { return e.Name() == content.PlanDB+s }) {
+			continue
+		}
+		err = os.RemoveAll(filepath.Join(dir, e.Name()))
+	}
+	release()
+	if err != nil {
+		return rep, fmt.Errorf("planstore: delete %s: %w", dir, err)
+	}
+	if engine {
+		rep.Engine = p.DB
+		for _, suffix := range engineFiles {
+			if err := os.Remove(p.DB + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return rep, fmt.Errorf("planstore: delete %s: %w", p.DB+suffix, err)
+			}
+		}
+	}
 	if err := os.RemoveAll(dir); err != nil {
 		return rep, fmt.Errorf("planstore: delete %s: %w", dir, err)
 	}
 	_ = os.Remove(filepath.Dir(dir)) // the month folder, when empty
 	if engine {
-		rep.Engine = p.DB
-		for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
-			if err := os.Remove(p.DB + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return rep, fmt.Errorf("planstore: delete %s: %w", p.DB+suffix, err)
-			}
-		}
 		_ = os.Remove(filepath.Dir(p.DB))
 		_ = os.Remove(filepath.Dir(filepath.Dir(p.DB)))
 	}
