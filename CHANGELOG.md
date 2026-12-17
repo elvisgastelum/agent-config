@@ -5,6 +5,25 @@ from the git history by GoReleaser; this file records milestones.
 
 ## Unreleased
 
+### Pull-request CI trimmed to the Linux test job (RIG-160)
+
+- Pull requests, and pushes to `main`, `next` and `gueyp`, run only the
+  `ci.yml` job `test` on the homelab runner. Nothing else is a required check.
+- The `ci.yml` job `windows` and the `parity.yml`, `install.yml` and
+  `packages.yml` workflows now trigger on `workflow_dispatch` only. Run them by
+  hand before a release: `gh workflow run ci.yml --ref <branch>`,
+  `gh workflow run parity.yml --ref <branch>`,
+  `gh workflow run install.yml --ref <branch>` (snapshot by default;
+  `-f source=published-pre`, or `-f source=published-stable -f version=<x.y.z>`)
+  and `gh workflow run packages.yml --ref <branch>` (snapshot by default;
+  `-f source=published -f version=<x.y.z>`). The Windows goldens come from the
+  `golden-windows` artifact of the `ci.yml` run
+  (`gh run download <run-id> -n golden-windows -D <dir>`).
+- `handoff.yml` and `snapshot.yml` were deleted. `packages.yml` no longer runs
+  the TypeScript hand-off or installs Node. The hand-off Go tests still exist
+  and run locally.
+- `tools/release/config_test.go` pins the new setup.
+
 ### Windows (RIG-7)
 
 `agi` runs on native Windows. [docs/windows.md](docs/windows.md) records each
@@ -51,10 +70,10 @@ decision and its limits.
 
 ### Install tests of the published release (RIG-120)
 
-- Manual `published-stable` (install.yml) and `published` (handoff.yml,
-  packages.yml) sources install the published stable release through
-  install.sh, install.ps1, Homebrew and Scoop, and run the TypeScript 0.26
-  take-over. See [docs/release.md](docs/release.md#published-v0300-install-tests-rig-120).
+- Manual `published-stable` (install.yml) and `published` (packages.yml, and
+  handoff.yml until RIG-160 removed it) sources install the published stable
+  release through install.sh, install.ps1, Homebrew and Scoop, and ran the
+  TypeScript 0.26 take-over. See [docs/release.md](docs/release.md#published-v0300-install-tests-rig-120).
 
 ## v0.30.0-beta.1 (2026-12-10)
 

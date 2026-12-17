@@ -1,7 +1,6 @@
-# On every pull request and every push to main, next or gueyp, and when started
-# by hand (Actions tab, "Run workflow", or `gh workflow run install.yml -f
-# source=snapshot`), three jobs build a local
-# snapshot release and test the installers against it. snapshot-linux runs on
+# Started by hand (Actions tab, "Run workflow", or `gh workflow run install.yml`,
+# which defaults to source=snapshot), e.g. before a release, three jobs build a
+# local snapshot release and test the installers against it. snapshot-linux runs on
 # the self-hosted homelab runner (the unprivileged LXC container described in
 # docs/ci.md) and installs the real snapshot pinned with --version, as a
 # pre-release (--pre) and as a stable-versioned rebuild of the same commit.
@@ -20,23 +19,17 @@
 #
 # Started by hand with -f source=published-pre, the workflow instead installs
 # the newest published pre-release on GitHub-hosted Linux and macOS runners.
-# That path runs only on workflow_dispatch, never on a pull request. Started
+# That path runs only on workflow_dispatch. Started
 # with -f source=published-stable (and -f version=<x.y.z>), it installs that
 # published stable release instead: install.sh on GitHub-hosted Linux and macOS
 # runners, install.ps1 on a GitHub-hosted Windows runner under PowerShell 7 and
-# Windows PowerShell 5.1. It is manual only too, never on a pull request.
+# Windows PowerShell 5.1. It is manual only too.
 #
-# tools/release/config_test.go (TestPRWorkflowRunners) pins these triggers and
+# tools/release/config_test.go (TestDispatchWorkflowRunners) pins these triggers and
 # runners. docs/install.md, "Tests", describes what this workflow checks.
 name: install
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
-      - next
-      - gueyp
   workflow_dispatch:
     inputs:
       source:
@@ -55,15 +48,9 @@ on:
 permissions:
   contents: read
 
-# One run per ref; a new push to a pull request cancels its running install
-# tests, while manual runs always finish.
-concurrency:
-  group: install-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   snapshot-linux:
-    if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'
+    if: inputs.source == 'snapshot'
     runs-on: [self-hosted, Linux, X64, homelab-lxc]
     timeout-minutes: 30
     steps:
@@ -179,7 +166,7 @@ jobs:
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
 
   snapshot-macos:
-    if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'
+    if: inputs.source == 'snapshot'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -295,7 +282,7 @@ jobs:
           [ "$got" = "$want" ] || { echo "want $want" >&2; exit 1; }
 
   snapshot-windows:
-    if: github.event_name == 'pull_request' || github.event_name == 'push' || inputs.source == 'snapshot'
+    if: inputs.source == 'snapshot'
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
