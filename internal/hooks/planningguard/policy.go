@@ -36,7 +36,7 @@ const (
 	// AnsiQuoteDetail is the detail a command holding $'...' quoting is denied with.
 	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
 	// SubscriptDetail is the detail a parameter with a subscript is denied with.
-	SubscriptDetail = "parameter flags and subscripts ($~NAME, $NAME[...], $?[...]) cannot be checked: zsh evaluates subscripts as arithmetic, which can run commands."
+	SubscriptDetail = "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
 	// CommentDetail is the detail a command holding a shell comment is denied with.
 	CommentDetail = "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
 	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
@@ -786,26 +786,71 @@ func HasAnsiQuote(command string) bool {
 // flags and subscripts. The splitter cannot see any of them. It also runs on every
 // substitution body.
 func SharedPre(g *Guard, command string) string {
-	joined := joinContinuations(command)
-	if strings.Contains(joined, "$'") {
+	// The checks run on the text as written and with continuations joined: a blind join can
+	// misread an escaped backslash before a newline, so either reading denies.
+	for _, text := range []string{command, joinContinuations(command)} {
+		if detail := sharedText(g, text); detail != "" {
+			return detail
+		}
+	}
+	return ""
+}
+
+// sharedText is SharedPre for one reading of the command.
+func sharedText(g *Guard, text string) string {
+	if strings.Contains(text, "$'") {
 		return AnsiQuoteDetail
 	}
-	if detail := CommentPre(g, joined); detail != "" {
+	if detail := CommentPre(g, text); detail != "" {
 		return detail
 	}
-	kinds := quoteKinds(joined)
-	if arithExpansion(joined, kinds) {
+	kinds := quoteKinds(text)
+	if arithExpansion(text, kinds) {
 		return ArithDetail
 	}
-	for i := 0; i+1 < len(joined); i++ {
-		if joined[i] == '$' && joined[i+1] == '{' && !plainBrace.MatchString(joined[i:]) {
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] == '$' && text[i+1] == '{' && !plainBrace.MatchString(text[i:]) {
 			return ExpansionDetail
 		}
 	}
-	if subscriptExpansion(joined, kinds) {
+	if subscriptExpansion(text, kinds) {
 		return SubscriptDetail
 	}
 	return ""
+}
+
+// StrictPre is SharedPre plus the zsh forms the planning guard checks later, in its Raw step:
+// =word and an unquoted ( glued to the character before it (glob qualifiers such as
+// *(e:cmd:) and *([1,y]), =(cmd), function definitions). The prd guard has no Raw step.
+func StrictPre(g *Guard, command string) string {
+	if detail := SharedPre(g, command); detail != "" {
+		return detail
+	}
+	for _, text := range []string{command, joinContinuations(command)} {
+		kinds := quoteKinds(text)
+		if equalsWord(text, kinds) {
+			return EqualsDetail
+		}
+		if gluedParen(text, kinds) {
+			return GlobDetail
+		}
+	}
+	return ""
+}
+
+// gluedParen reports whether an unquoted ( is glued to the character before it: a zsh glob
+// qualifier (*(e:cmd:), *([1,y]) whose subscript is arithmetic), =(cmd) or a function
+// definition (f() { ...; }).
+func gluedParen(command string, kinds []byte) bool {
+	for i := 1; i < len(command); i++ {
+		if command[i] != '(' || kinds[i] != kindNone {
+			continue
+		}
+		if prev := command[i-1]; !isJSSpace(rune(prev)) && !strings.ContainsRune("$<>(|&;", rune(prev)) {
+			return true
+		}
+	}
+	return false
 }
 
 // joinContinuations removes backslash-newline (and backslash-CRLF) line continuations.
@@ -841,9 +886,17 @@ func subscriptExpansion(command string, kinds []byte) bool {
 		if j < len(command) && command[j] == '[' {
 			return true
 		}
+		// A history modifier (:h, :s/x/y/, :F:expr:) on an unbraced parameter: :F evaluates its
+		// expression as arithmetic, and the rest are not worth telling apart.
+		if j > i+1 && j+1 < len(command) && command[j] == ':' && isLetter(command[j+1]) {
+			return true
+		}
 	}
 	return false
 }
+
+// isLetter reports whether c is an ASCII letter.
+func isLetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 // isNameChar reports whether c can be part of a parameter name: a letter, digit or _.
 func isNameChar(c byte) bool {
@@ -888,15 +941,8 @@ func planningRaw(g *Guard, command string) string {
 	if equalsWord(command, kinds) {
 		return EqualsDetail
 	}
-	// An unquoted ( glued to the character before it is a zsh glob qualifier (*(e:cmd:)), =(cmd)
-	// or a function definition (f() { ...; }).
-	for i := 1; i < len(command); i++ {
-		if command[i] != '(' || kinds[i] != kindNone {
-			continue
-		}
-		if prev := command[i-1]; !isJSSpace(rune(prev)) && !strings.ContainsRune("$<>(|&;", rune(prev)) {
-			return GlobDetail
-		}
+	if gluedParen(command, kinds) {
+		return GlobDetail
 	}
 	if forParen(command, kinds) {
 		return ShortFormDetail
