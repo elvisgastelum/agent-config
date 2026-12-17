@@ -19,7 +19,7 @@ func request(stdin string) (Request, *bytes.Buffer, *bytes.Buffer) {
 
 func TestImplemented(t *testing.T) {
 	// Each guard's ticket flips its own name by adding internal/hookrun/<guard>.go.
-	want := map[string]bool{"read-guard": true, "commit-guard": true, "brief-guard": true, "planning-guard": true, "prd-guard": true, "nope": false}
+	want := map[string]bool{"read-guard": true, "commit-guard": true, "brief-guard": true, "planning-guard": true, "prd-guard": true, "sprint-guard": true, "nope": false}
 	for name, ok := range want {
 		if Implemented(name) != ok {
 			t.Errorf("Implemented(%q) = %v, want %v", name, !ok, ok)
@@ -41,7 +41,7 @@ func TestRunDispatches(t *testing.T) {
 
 func TestRunFailsClosed(t *testing.T) {
 	for name, want := range map[string]string{
-		"x": "error: unknown hook \"x\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard)\n",
+		"x": "error: unknown hook \"x\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard)\n",
 	} {
 		req, out, errb := request("{}")
 		if code := Run(name, req); code != ExitBlock || out.Len() != 0 || errb.String() != want {

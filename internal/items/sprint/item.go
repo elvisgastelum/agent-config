@@ -1,19 +1,47 @@
 package sprint
 
 import (
+	"path/filepath"
+
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gueypaction"
+	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	"github.com/elvisgastelum/agent-config/internal/items/planning"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
+// sprintGuardOps is Claude only: the guard that keeps a /sprint run to the sprint page and roadmap
+// in company.path and the PRD frontmatter in prd_path (and their commit and push). The hook runs
+// `agi hook sprint-guard`, so no script file is installed. Other runtimes keep the text rule in
+// the action.
+func sprintGuardOps(p paths.Paths, project string) []manifest.Op {
+	if !hookcmd.Implemented(SprintGuardName) {
+		return nil
+	}
+	dir, scope := p.ClaudeDir(), hookcmd.ScopeUser
+	if project != "" {
+		dir, scope = filepath.Join(project, ".claude"), hookcmd.ScopeProject
+	}
+	op := hookcmd.Hook{
+		Runtime: tiers.Claude, Component: "catalog", Settings: filepath.Join(dir, "settings.json"),
+		Event: "PreToolUse", Matcher: planning.PlanningGuardMatcher, Name: SprintGuardName, Scope: scope,
+	}.Op(p)
+	op.Label = "PreToolUse hook (" + planning.PlanningGuardMatcher + ") sprint guard"
+	return []manifest.Op{op}
+}
+
 // sprintOps plans the item's edits for one entry and runtime.
 func sprintOps(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {
 	text := catalog.Compose(ctx, Sprint, entry.Project, runtime, SprintMarkdown(runtime))
-	return gueypaction.ActionOps(ctx.Paths, runtime, entry.Project, Sprint, text, Sprint)
+	ops := gueypaction.ActionOps(ctx.Paths, runtime, entry.Project, Sprint, text, Sprint)
+	if runtime == tiers.Claude {
+		ops = append(ops, sprintGuardOps(ctx.Paths, entry.Project)...)
+	}
+	return ops
 }
 
 // Item returns the sprint catalog item. It is not registered here: internal/items/all registers it.

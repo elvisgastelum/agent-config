@@ -14,6 +14,8 @@ The sprint pages live in `company.path` of `products.json` (see [products.md](pr
 
 `YYYY` is the four-digit year and `NN` the two-digit number of the sprint in that year, from `01` to `99`. Numbering restarts at `01` every year.
 
+On Claude, writes of a `/sprint` run are held to these files by the sprint guard: see [sprint-guard.md](sprint-guard.md).
+
 Only a file whose name matches `sprint-YYYY-NN.md` exactly is a numbered page. Any other file is ignored by both rules below: a pilot page (`sprint-pilot.md`, `sprint-2026-pilot.md`), the roadmap, sub-folders.
 
 ### Velocity frontmatter

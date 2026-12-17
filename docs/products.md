@@ -77,7 +77,7 @@ A missing file means no products and no company. Read commands treat it as empty
 | --- | --- | --- | --- |
 | `path` | string | yes | Absolute path of the local checkout of the company repository, where `/sprint` reads and writes the sprint pages and the roadmap. |
 | `url_template` | string | no | Public URL of one sprint page or the roadmap. Absent means no public URL. |
-| `remote` | string | no | URL of the git remote the company checkout may push to. Absent means `/sprint` cannot push company pages; the sprint guard compares pushes against it. One of the accepted forms under [Remote URL comparison](#remote-url-comparison), with no credentials. |
+| `remote` | string | no | URL of the git remote the company checkout may push to. Absent means `/sprint` cannot push company pages; the [sprint guard](sprint-guard.md) compares pushes against it. One of the accepted forms under [Remote URL comparison](#remote-url-comparison), with no credentials. |
 
 The file names inside `prd_path` and `company.path` (`<slug>.md`, `sprint-YYYY-NN.md`, the roadmap's name) belong to the `/prd` and `/sprint` actions, not to this file.
 
