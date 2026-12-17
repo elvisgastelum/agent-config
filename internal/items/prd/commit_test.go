@@ -114,7 +114,7 @@ func TestRejectedPush(t *testing.T) {
 	if m == nil {
 		t.Fatal("section 7 names no backticked git push command")
 	}
-	args := strings.Split(m[1], " ")[1:] // drops "git"
+	args := strings.Split(strings.ReplaceAll(m[1], "<branch>", "main"), " ")[1:] // drops "git"
 	out, err := git(clone, args...)
 	if err == nil {
 		t.Fatalf("push succeeded, want rejection:\n%s", out)
