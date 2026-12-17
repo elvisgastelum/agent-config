@@ -37,6 +37,20 @@ func init() {
 		},
 	})
 	catalog.Register(catalog.Item{
+		ID:       "fake-experimental",
+		Maturity: catalog.MaturityExperimental,
+		Ops: func(ctx catalog.Context, entry config.Entry, rt tiers.Runtime) []manifest.Op {
+			return []manifest.Op{{
+				Kind:      manifest.KindFile,
+				Runtime:   rt,
+				Component: "catalog",
+				Path:      catalog.LayoutFor(ctx.Paths, rt, entry.Project).Skills + "/fake-experimental/SKILL.md",
+				Label:     "fake experimental",
+				Content:   "fake experimental body\n",
+			}}
+		},
+	})
+	catalog.Register(catalog.Item{
 		ID:       "fake-shared",
 		Runtimes: []tiers.Runtime{tiers.OpenCode, tiers.Codex, tiers.Pi},
 		Ops: func(_ catalog.Context, entry config.Entry, rt tiers.Runtime) []manifest.Op {
@@ -369,6 +383,22 @@ func removals(plan app.Plan) []ops.Planned {
 		}
 	}
 	return out
+}
+
+func TestHiddenItemIsNotRetired(t *testing.T) {
+	e := newEnv(t)
+	cfg := cfgWith(entry("fake-experimental", "", tiers.Claude))
+	install(t, e, cfg, nil)
+	t.Cleanup(catalog.SetChannel("stable"))
+	for name, c := range map[string]config.Config{"saved entry": cfg, "no entry": cfgWith()} {
+		plan, err := e.a.BuildPlan(c, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rm := removals(plan); len(rm) != 0 {
+			t.Errorf("%s: removals = %+v", name, rm)
+		}
+	}
 }
 
 func TestRetiredItems(t *testing.T) {

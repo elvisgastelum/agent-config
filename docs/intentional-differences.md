@@ -24,6 +24,10 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 `install.sh`, `install.ps1`, Homebrew, AUR and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
 
+### Item maturity
+
+Every item has a maturity: `stable`, `development` or `experimental` (an item that sets none is `stable`; every current item is). The binary's channel comes from its version: `X.Y.Z` (or `X.Y.Z-gueyp.N`) is stable, `-dev.N` development and `-exp.N` experimental; a build whose version is not a release (a plain `make install`, a snapshot) counts as experimental. A channel shows the items at its maturity or below, in the order stable < development < experimental. `agi catalog`, `catalog --json`, the TUI and the install error's list of items show only those; `catalog --json` adds `"maturity"` to every item (`testdata/differences/maturity.yaml`). Saved entries of hidden items stay in the config and survive `apply`. TypeScript 0.26 has no maturity.
+
 ### Self-update
 
 `agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. See [install.md](install.md#receipt).
@@ -73,7 +77,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### commit.yaml
 
-- Go writes no commit-guard.mjs, so the "commit-guard hook script" line, op or record is gone from apply, reapply, status, status --json and uninstall output, and project-scope apply prints "Applied 7 change(s)" instead of 8; at user scope the fixed hook shim's line or record takes its place. In status --json the hook record runs agi (project scope) or the shim (user scope) with args ["hook", "commit-guard"] instead of node on commit-guard.mjs, and catalog --json counts "files": 7 instead of 8 for the commit entry. Doctor prints no hook script line; its node and project hooks lines are listed in doctor.yaml. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- Go writes no commit-guard.mjs, so the "commit-guard hook script" line, op or record is gone from apply, reapply, status, status --json and uninstall output, and project-scope apply prints "Applied 7 change(s)" instead of 8; at user scope the fixed hook shim's line or record takes its place. In status --json the hook record runs agi (project scope) or the shim (user scope) with args ["hook", "commit-guard"] instead of node on commit-guard.mjs, and catalog --json counts "files": 7 instead of 8 for the commit entry. catalog --json also adds a "maturity" member to every item (ACG-18, see maturity.yaml). Doctor prints no hook script line; its node and project hooks lines are listed in doctor.yaml. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `commit-*-claude/0[^56]-*/stdout`
 
 ### content-windows.yaml
@@ -469,7 +473,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `uninstall-edited-exit-3/01-install/stdout`
   - `uninstall-edited-exit-3/03-uninstall/stdout`
   - `uninstall-runtime-exit-3/01-install/stdout`
-- "files" counts one file less: Go writes no <name>-guard hook script (or statusline.sh) for this entry; the hook shim record belongs to no catalog entry. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- "files" counts one file less: Go writes no <name>-guard hook script (or statusline.sh) for this entry; the hook shim record belongs to no catalog entry. Every item also carries a "maturity" member (ACG-18, see maturity.yaml). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `brief-project-claude/07-catalog-json/stdout`
   - `brief-user-claude/07-catalog-json/stdout`
   - `content-installed/04-catalog-json/stdout`
@@ -523,6 +527,82 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `model-ladder-user-claude-existing/01-apply/stdout`
   - `model-ladder-user-claude-existing/02-reapply/stdout`
   - `model-ladder-user-claude-existing/08-uninstall/stdout`
+
+### maturity.yaml
+
+- Every item carries a "maturity" member (stable, development or experimental; every current item is stable), and the list holds only the items the binary's channel shows (ACG-18). TypeScript 0.26 has no maturity. (decision: Go-only: item maturity filtered by the binary channel (ACG-43, ACG-18))
+  - `brief-project-codex/07-catalog-json/stdout`
+  - `brief-project-opencode/07-catalog-json/stdout`
+  - `brief-project-pi/07-catalog-json/stdout`
+  - `brief-user-codex/07-catalog-json/stdout`
+  - `brief-user-opencode/07-catalog-json/stdout`
+  - `brief-user-pi/07-catalog-json/stdout`
+  - `bypass-permissions-user-claude/07-catalog-json/stdout`
+  - `bypass-permissions-user-codex/07-catalog-json/stdout`
+  - `commit-project-codex/07-catalog-json/stdout`
+  - `commit-project-opencode/07-catalog-json/stdout`
+  - `commit-project-pi/07-catalog-json/stdout`
+  - `commit-user-codex/07-catalog-json/stdout`
+  - `commit-user-opencode/07-catalog-json/stdout`
+  - `commit-user-pi/07-catalog-json/stdout`
+  - `content-empty/02-catalog-json/stdout`
+  - `continue-project-claude/07-catalog-json/stdout`
+  - `continue-project-codex/07-catalog-json/stdout`
+  - `continue-project-opencode/07-catalog-json/stdout`
+  - `continue-project-pi/07-catalog-json/stdout`
+  - `continue-user-claude/07-catalog-json/stdout`
+  - `continue-user-codex/07-catalog-json/stdout`
+  - `continue-user-opencode/07-catalog-json/stdout`
+  - `continue-user-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-pi/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-claude/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-codex/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-opencode/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-pi/07-catalog-json/stdout`
+  - `kaneo-project-claude/07-catalog-json/stdout`
+  - `kaneo-project-codex/07-catalog-json/stdout`
+  - `kaneo-project-opencode/07-catalog-json/stdout`
+  - `kaneo-project-pi/07-catalog-json/stdout`
+  - `kaneo-user-claude-no-url/07-catalog-json/stdout`
+  - `kaneo-user-claude/07-catalog-json/stdout`
+  - `kaneo-user-codex/07-catalog-json/stdout`
+  - `kaneo-user-opencode/07-catalog-json/stdout`
+  - `kaneo-user-pi/07-catalog-json/stdout`
+  - `model-ladder-project-claude/07-catalog-json/stdout`
+  - `model-ladder-user-claude-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-custom/07-catalog-json/stdout`
+  - `model-ladder-user-codex/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-components/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-custom/07-catalog-json/stdout`
+  - `model-ladder-user-opencode/07-catalog-json/stdout`
+  - `model-ladder-user-pi-components/07-catalog-json/stdout`
+  - `model-ladder-user-pi-custom/07-catalog-json/stdout`
+  - `model-ladder-user-pi/07-catalog-json/stdout`
+  - `planning-project-codex/07-catalog-json/stdout`
+  - `planning-project-opencode/07-catalog-json/stdout`
+  - `planning-project-pi/07-catalog-json/stdout`
+  - `planning-user-codex/07-catalog-json/stdout`
+  - `planning-user-opencode/07-catalog-json/stdout`
+  - `planning-user-pi/07-catalog-json/stdout`
+  - `statusline-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-claude/07-catalog-json/stdout`
+  - `t3-code-integration-project-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-project-pi/07-catalog-json/stdout`
+  - `t3-code-integration-user-claude/07-catalog-json/stdout`
+  - `t3-code-integration-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-user-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-user-pi/07-catalog-json/stdout`
 
 ### planning.yaml
 

@@ -62,3 +62,10 @@ what agi produced on that runner, replayed from the base goldens. To refresh the
    in a `*-windows.yaml` file, and each entry that has gone stale.
 
 Never copy a recording here without reviewing it.
+
+## Catalog maturity
+
+The `catalog --json` steps gained a `"maturity": "stable"` member after each item's
+`description` in ACG-18. It was added by hand, the same line Linux prints (every
+current item is stable), not re-recorded on Windows; the next Windows recording
+should match it unchanged.

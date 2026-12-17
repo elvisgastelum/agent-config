@@ -11,11 +11,11 @@ import (
 // ChannelDevelopment: the receipt's legacy channel field holds it for any
 // channel but stable, and --pre is the alias of --channel development.
 const (
-	ChannelStable = "stable"
+	ChannelStable = version.ChannelStable
 	ChannelPre    = "pre"
 
-	ChannelDevelopment  = "development"
-	ChannelExperimental = "experimental"
+	ChannelDevelopment  = version.ChannelDevelopment
+	ChannelExperimental = version.ChannelExperimental
 )
 
 // ParseChannel maps a channel name to its canonical value: "pre" is the
@@ -33,38 +33,9 @@ func ParseChannel(s string) (string, error) {
 }
 
 // classifyTag returns the release line and channel of a release version (no
-// leading "v"). The tag forms are:
-//
-//	main line:  X.Y.Z, X.Y.Z-dev.N, X.Y.Z-exp.N
-//	gueyp line: X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N, X.Y.Z-gueyp.exp.N
-//
-// N is a numeric identifier. Any other form (alpha, beta, rc, a marker
-// without a counter, build metadata) is not a release of any channel.
+// leading "v"); see version.Classify for the tag forms.
 func classifyTag(v string) (line, channel string, ok bool) {
-	sv, err := version.Parse(v)
-	if err != nil || sv.String() != v || sv.Build != "" {
-		return "", "", false
-	}
-	pre := sv.Pre
-	if len(pre) == 0 {
-		return version.LineMain, ChannelStable, true
-	}
-	line = version.LineMain
-	if pre[0] == "gueyp" {
-		line, pre = version.LineGueyp, pre[1:]
-		if len(pre) == 1 && isDigits(pre[0]) {
-			return line, ChannelStable, true
-		}
-	}
-	if len(pre) == 2 && isDigits(pre[1]) {
-		switch pre[0] {
-		case "dev":
-			return line, ChannelDevelopment, true
-		case "exp":
-			return line, ChannelExperimental, true
-		}
-	}
-	return "", "", false
+	return version.Classify(v)
 }
 
 func isDigits(s string) bool {
