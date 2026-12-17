@@ -36,7 +36,7 @@ const (
 	// AnsiQuoteDetail is the detail a command holding $'...' quoting is denied with.
 	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
 	// SubscriptDetail is the detail a parameter with a subscript is denied with.
-	SubscriptDetail = "parameter subscripts ($NAME[...], ${NAME[...]}) cannot be checked: zsh evaluates them as arithmetic, which can run commands."
+	SubscriptDetail = "parameter flags and subscripts ($~NAME, $NAME[...], $?[...]) cannot be checked: zsh evaluates subscripts as arithmetic, which can run commands."
 	// CommentDetail is the detail a command holding a shell comment is denied with.
 	CommentDetail = "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
 	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
@@ -771,69 +771,83 @@ func planningStage(g *Guard, pipeline []shellsplit.Command, i int, _ string) str
 // planningPre is Policy.Pre: bash arithmetic is denied before the shell check reads the
 // command, which would take $((x)) for a substitution of a command named x.
 func planningPre(g *Guard, command string) string {
-	// $'...' quoting takes \' as a quote inside the string, which the splitter and quoteKinds
-	// read as its end: the commands after it would look quoted.
-	if HasAnsiQuote(command) {
-		return AnsiQuoteDetail
-	}
-	if detail := SharedPre(g, command); detail != "" {
-		return detail
-	}
-	if arithExpansion(command, quoteKinds(command)) {
-		return ArithDetail
-	}
-	return ""
+	return SharedPre(g, command)
 }
 
 // HasAnsiQuote reports whether command holds $'...' quoting, also when a backslash-newline line
 // continuation splits the $ from the quote ($\<newline>'), which the shell joins again.
 func HasAnsiQuote(command string) bool {
-	joined := strings.NewReplacer("\\\r\n", "", "\\\n", "").Replace(command)
-	return strings.Contains(joined, "$'")
+	return strings.Contains(joinContinuations(command), "$'")
 }
 
-// SharedPre is the Policy.Pre both the planning and prd guards run: shell comments and zsh
-// subscripts, which the splitter cannot see.
+// SharedPre is the Policy.Pre both the planning and prd guards run, on the command with its
+// line continuations joined (the shell joins them before reading anything): $'...' quoting,
+// shell comments, $[...] and $((...)) arithmetic, ${...} other than ${NAME}, and zsh parameter
+// flags and subscripts. The splitter cannot see any of them. It also runs on every
+// substitution body.
 func SharedPre(g *Guard, command string) string {
-	if detail := CommentPre(g, command); detail != "" {
+	joined := joinContinuations(command)
+	if strings.Contains(joined, "$'") {
+		return AnsiQuoteDetail
+	}
+	if detail := CommentPre(g, joined); detail != "" {
 		return detail
 	}
-	if subscriptExpansion(command, quoteKinds(command)) {
+	kinds := quoteKinds(joined)
+	if arithExpansion(joined, kinds) {
+		return ArithDetail
+	}
+	for i := 0; i+1 < len(joined); i++ {
+		if joined[i] == '$' && joined[i+1] == '{' && !plainBrace.MatchString(joined[i:]) {
+			return ExpansionDetail
+		}
+	}
+	if subscriptExpansion(joined, kinds) {
 		return SubscriptDetail
 	}
 	return ""
 }
 
-// subscriptExpansion reports whether command holds a parameter followed by a subscript outside
-// single quotes: $NAME[, $#NAME[ or ${NAME[ (also for $1, $@, $*). zsh evaluates the subscript
-// as arithmetic, reading variable names in it recursively, so $HOME[y] runs code when a loop
-// variable y holds NAME[$(cmd)].
+// joinContinuations removes backslash-newline (and backslash-CRLF) line continuations.
+func joinContinuations(command string) string {
+	return strings.NewReplacer("\\\r\n", "", "\\\n", "").Replace(command)
+}
+
+// subscriptExpansion reports whether command, outside single quotes, holds a parameter with
+// zsh flags ($~NAME, $^NAME, $=NAME, $+NAME, $##NAME; a lone # as in $#NAME is the length and
+// passes) or a parameter followed by a subscript: $NAME[, $#NAME[, $?[, $#[ ... zsh evaluates a
+// subscript as arithmetic, reading variable names in it recursively, so $HOME[y] runs code when
+// a loop variable y holds NAME[$(cmd)]. ${...} forms are left to the ${NAME} check.
 func subscriptExpansion(command string, kinds []byte) bool {
 	for i := 0; i+1 < len(command); i++ {
 		if command[i] != '$' || (kinds[i] != kindNone && kinds[i] != kindDouble) {
 			continue
 		}
 		j := i + 1
-		if command[j] == '{' {
+		for j < len(command) && strings.IndexByte("~^=+#", command[j]) >= 0 {
 			j++
 		}
-		if j < len(command) && command[j] == '#' {
+		if flags := command[i+1 : j]; flags != "" && flags != "#" {
+			return true
+		}
+		switch {
+		case j < len(command) && isNameChar(command[j]):
+			for j < len(command) && isNameChar(command[j]) {
+				j++
+			}
+		case j < len(command) && strings.IndexByte("?-$!@*", command[j]) >= 0:
 			j++
 		}
-		start := j
-		for j < len(command) && isParamChar(command[j]) {
-			j++
-		}
-		if j > start && j < len(command) && command[j] == '[' {
+		if j < len(command) && command[j] == '[' {
 			return true
 		}
 	}
 	return false
 }
 
-// isParamChar reports whether c can be part of a parameter name: a letter, digit, _, @ or *.
-func isParamChar(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '@' || c == '*'
+// isNameChar reports whether c can be part of a parameter name: a letter, digit or _.
+func isNameChar(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
 }
 
 // CommentPre is a Policy.Pre that denies shell comments. Neither the splitter nor quoteKinds
