@@ -5,13 +5,15 @@ description: "Plan a sprint from the ready PRDs, report its progress from the tr
 
 ## Arguments
 
-Argument: the user's message after `$sprint`. It is `plan`, `status` or `close`, optionally followed by a sprint label such as `sprint-2026-07`. With no label, `status` and `close` take the open sprint: the newest sprint page without `velocity` in its frontmatter. With no argument, ask which of the three to run.
+Argument: the user's message after `$sprint`. It is `plan`, `status` or `close`, optionally followed by a sprint label such as `sprint-2026-07`. With no label, `status` and `close` take the open sprint: the newest sprint page without `velocity_done` in its frontmatter. With no argument, ask which of the three to run.
 
 ## Ground rules
 
 - **Facts are yours, decisions are the user's.** Read the products list, the PRD files, the sprint pages and the tracker for anything they can answer; ask the user only what they alone decide, such as which PRDs fit the sprint or the capacity estimate.
 - **The tracker is abstract.** This text names tracker operations (find tasks, label tasks, read their status changes); the tracker section at the end, when there is one, says how. With no tracker section, ask the user for the task list and its status changes as JSON, or stop at the step that needs them.
-- **Two places to write.** Write only the PRD files under each product's `prd_path` and the sprint page `<sprint label>.md` under the company's `path`. Never write any other file.
+- **Three places to write.** Write only the PRD files under each product's `prd_path`, the sprint page `<sprint label>.md` and the roadmap `roadmap.md`, both under the company's `path`. Never write any other file.
+- **File names** are lowercase kebab-case: `<sprint label>.md` such as `sprint-2026-07.md`, and `roadmap.md`.
+- **Spanish for readers.** The sprint page, the roadmap and the partner summary are in plain Spanish, from the templates in section 6; keys, labels and commands stay as written.
 - **Frontmatter keys** are lowercase snake_case at column 0, in YAML between `---` lines starting on the file's first line. Never add a key a step does not name.
 
 ## 1. Locations
@@ -23,11 +25,12 @@ Argument: the user's message after `$sprint`. It is `plan`, `status` or `close`,
 
 1. Run `agent-config sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. When no sprint page exists yet, it prints the pilot label `sprint-2026-piloto`.
 2. **Capacity.** While fewer than 3 sprints are closed, the source is the tech lead's estimate: ask the user for the capacity in points and record it with `capacity_source: estimate`. From the third closed sprint on, use the capacity `agent-config sprint next` prints and its source.
-3. **Pick PRDs.** List every PRD whose status is `ready`, with its open tasks and their points. Ask in one message, numbered, with lettered options which PRDs (or which of their R# as slices) the sprint takes, the recommended set first: the most important PRDs that fit the capacity.
+3. **Pick PRDs.** List every PRD whose status is `ready`, reading every product's `prd_path` from step 1.1, with its open tasks and their points. Ask in one message, numbered, with lettered options which PRDs (or which of their R# as slices) the sprint takes, the recommended set first: the most important PRDs that fit the capacity. The roadmap's `Ahora` list (from `roadmap.md`, when it exists) ranks the recommendation.
 4. **Label.** Attach the sprint label to the tracker tasks of the chosen slices.
 5. **Write**, following section 5:
    1. Each chosen PRD: move its status from `ready` to `building`, append the sprint label to `sprints`, and set `updated` to today.
-   2. The sprint page `<sprint label>.md`: frontmatter `title`, `sprint` (the label), `start`, `end`, `capacity`, `capacity_source` and `prds` (the PRD ids), then one line per slice: the PRD id, its title and the R# it takes.
+   2. The sprint page `<sprint label>.md` from the sprint page template: frontmatter `title`, `sprint` (the label), `start`, `end`, `capacity`, `capacity_source` and `prds` (the PRD ids), without `velocity_done`, `velocity_in_progress` and `closed`, which only `close` writes; then one table row per deliverable: its product, the deliverable, its state and its PRD link, or its tracker projects when it has no PRD. Leave the partner summary placeholders until `close`.
+   3. The roadmap `roadmap.md`: when it does not exist, create it from the roadmap template with the chosen PRDs under `Ahora`; when it exists, leave it unless the user asks to change it.
 
 ## 3. status
 
@@ -42,19 +45,77 @@ Read only: `status` never writes a file or the tracker.
 ## 4. close
 
 1. Run `status` for the sprint and show the result.
-2. **Velocity.** Write the points done into the sprint page frontmatter as `velocity`, plus `closed` set to today.
+2. **Velocity.** From the `agent-config sprint tally --json` output of step 1, write `points.done` into the sprint page frontmatter as `velocity_done` and `points.in_progress` as `velocity_in_progress`, both whole numbers, plus `closed` set to today.
 3. **Shipped.** An R# is shipped when every task that names it is done. Move a sprint PRD from `building` to `shipped` only when every R# it has is shipped, and set its `updated` to today. Leave the others `building` and list what is left.
-4. **Write**, following section 5: the shipped PRDs first, then the sprint page.
-5. Suggest `/retro` only when the retro skill is installed; otherwise say nothing about a retro.
+4. **Partner summary.** Fill the sprint page's `Resumen para socios (al cierre)` in plain Spanish from the summary block at the end of the sprint page template: what reached production, what moved to the next sprint and why, the unplanned work the 25% reserve absorbed, and what comes next. Update each deliverable's `Estado` and move shipped PRDs out of the roadmap's `Ahora`.
+5. **Write**, following section 5: the shipped PRDs first, then the sprint page and the roadmap.
+6. Suggest `/retro` only when the retro skill is installed; otherwise say nothing about a retro.
 
 ## 5. Writes and push order
 
 Every write is pushed, in this order:
 
 1. **PRD frontmatter first.** For each PRD to change, in its product's checkout: run `agent-config prd check <file>` and fix the frontmatter until it passes, commit only that file with a single title-line message (no body, no trailers), and push with a plain `git push` to the current default branch.
-2. **Sprint page second.** In the company checkout: commit only `<sprint label>.md` the same way and push it.
+2. **Sprint page and roadmap second.** In the company checkout: commit only `<sprint label>.md` and `roadmap.md` (when changed) the same way and push them.
 
 **Stop on the first rejection.** When a check fails or a push is rejected, stop there: report git's message to the user, leave the commit in place and do not touch the writes after it. Do not retry, pull, rebase or force the push.
 
-**Re-running is idempotent.** Before each write, read the file: when the change is already there (status already moved, label already in `sprints`, velocity already written), skip it and its commit. A re-run after a rejection resumes at the first write not yet pushed.
+**Re-running is idempotent.** Before each write, read the file: when the change is already there (status already moved, label already in `sprints`, `velocity_done` already written), skip it and its commit. A re-run after a rejection resumes at the first write not yet pushed.
+
+## 6. Templates
+
+### Sprint page
+
+```markdown
+---
+title: Sprint <AAAA-NN> · <fecha inicio> – <fecha fin>
+sprint: <etiqueta del sprint>
+start: <AAAA-MM-DD>
+end: <AAAA-MM-DD>
+capacity: <puntos planeados>
+capacity_source: <estimate | mean_of_last_3>
+prds: []
+velocity_done: <puntos hechos al cierre>
+velocity_in_progress: <puntos en curso al cierre>
+closed: <AAAA-MM-DD>
+---
+
+# Sprint <AAAA-NN> · <fecha inicio> – <fecha fin>
+
+**Meta del sprint:** <una oración en lenguaje de negocio>
+
+| Producto | Entregable | Estado | PRD o proyectos |
+| --- | --- | --- | --- |
+| <producto> | <qué podrá hacer el cliente> | 🟢 En producción / 🟡 En curso (70%) / 🔴 Bloqueado: <por qué> | <enlace al PRD, o proyectos del tracker cuando no hay PRD> |
+
+**Capacidad:** <velocidad> × 75% = <puntos planeados> (25% reservado para lo no planeado)
+
+**No planeado:** <bugs, soporte, incidentes atendidos>
+
+**Cambios durante el sprint:** <qué entró, qué salió y por qué>
+
+**Demo:** <fecha y hora>
+
+---
+### Resumen para socios (al cierre)
+- En producción: <qué ya puede usar el cliente>
+- Se movió al siguiente sprint: <qué> (por qué)
+- No planeado: <qué se atendió con el 25% reservado>
+- Siguiente sprint: <qué sigue>
+```
+
+### Roadmap
+
+```markdown
+# Roadmap · actualizado <AAAA-MM-DD>
+
+## Ahora (este sprint y el siguiente)
+- <PRD o idea> — por qué ahora
+
+## Siguiente (1–2 meses)
+- <PRD o idea>
+
+## Después (ideas sin fecha)
+- <idea>
+```
 
