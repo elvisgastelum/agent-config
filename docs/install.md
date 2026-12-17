@@ -468,48 +468,43 @@ against `tools/releaseserver`, a loopback release server, serving synthetic
 GoReleaser-shaped dists whose `agi` is a small shell script. The harness sets
 `AGI_RELEASE_BASE_URL` to that server.
 
-`.github/workflows/install.yml` runs the harness on every pull request, in its
-`snapshot-linux` job on the self-hosted homelab runner, and also installs the
-real snapshot of the pull request through both channels, each into its own bin
+`.github/workflows/install.yml` runs only by hand, before a release
+(`gh workflow run install.yml --ref <branch>`; pull requests run only `ci.yml`
+job `test`, RIG-160). Its `snapshot-linux` job runs the harness on the
+self-hosted homelab runner, and also installs the
+real snapshot of the branch through both channels, each into its own bin
 directory and `HOME`, checking that `agi --version` prints the snapshot
 version. The `snapshot-macos` job does the same install on GitHub-hosted
-`macos-latest`, also on every pull request. `install.sh --pre` installs the GoReleaser snapshot
+`macos-latest`. `install.sh --pre` installs the GoReleaser snapshot
 (`0.30.0-0.snapshot+<commit>`) from the release server. Because the stable
 channel skips pre-release versions, plain `install.sh` installs a rebuild of the
 same commit versioned `0.30.0+snapshot.<commit>`, served by a second release
-server started with `-stable`. Started by hand
-(`gh workflow run install.yml -f source=snapshot`), it runs both snapshot jobs.
-The `published-pre` source runs only by hand
-(`gh workflow run install.yml -f source=published-pre`): it installs the newest
+server started with `-stable`. The default `source=snapshot` runs all three
+snapshot jobs. The `published-pre` source runs only by hand
+(`gh workflow run install.yml --ref <branch> -f source=published-pre`): it installs the newest
 published pre-release on `ubuntu-latest` and `macos-latest` and checks the
 signature with `--require-signature`.
 
 The `published-stable` source of `install.yml` runs only by hand
-(`gh workflow run install.yml -f source=published-stable`, with the input
-`version`, default `0.30.0`), never on a pull request. Its `published-stable`
+(`gh workflow run install.yml --ref <branch> -f source=published-stable -f
+version=<x.y.z>`, the input `version` defaults to `0.30.0`). Its `published-stable`
 job runs `install.sh --version V --require-signature` on `ubuntu-latest` and
 `macos-latest`, and its `published-stable-windows` job runs
 `install.ps1 -Version V -RequireSignature` on `windows-latest` under PowerShell 7
 and Windows PowerShell 5.1. Each asserts that `agi --version` prints `V`.
 
-The `published` source of `handoff.yml` runs only by hand
-(`gh workflow run handoff.yml -f source=published`, with the input `version`),
-never on a pull request. Its `published-takeover` job (`ubuntu-latest` and
-`macos-latest`) and `published-takeover-windows` job (`windows-latest`) take over
-a TypeScript 0.26 install with the published installer, then run the take-over
-tests with `-published-version` and `-PublishedVersion`.
-
-The `published` source of `packages.yml` also runs only by hand, never on a pull
-request. Its `homebrew-published` job runs
+The `published` source of `packages.yml` also runs only by hand
+(`gh workflow run packages.yml --ref <branch> -f source=published -f
+version=<x.y.z>`). Its `homebrew-published` job runs
 `brew install --cask elvisgastelum/tap/agent-config` on `macos-latest`. Its
 `scoop-published` job runs `scoop bucket add elvisgastelum
 https://github.com/elvisgastelum/scoop-bucket` and then
-`scoop install elvisgastelum/agent-config` on `windows-latest`. Each job is
-followed by the take-over test. AUR is not part of 0.30.0, so no AUR job
+`scoop install elvisgastelum/agent-config` on `windows-latest`, then checks
+`agi --version`. AUR is not part of 0.30.0, so no AUR job
 publishes a package.
 
 The `snapshot-windows` job tests `install.ps1` on GitHub-hosted `windows-latest`,
-also on every pull request. It builds the snapshot and the stable rebuild the
+when `install.yml` is dispatched with the default `source=snapshot`. It builds the snapshot and the stable rebuild the
 same way, lints `install.ps1` and `tests/install-windows/` with PSScriptAnalyzer,
 and runs `tests/install-windows/unit.ps1` (pure functions: versions, URLs,
 checksums, receipt, PATH helpers) and `tests/install-windows/e2e.ps1`, each under
@@ -521,48 +516,23 @@ covers the take-over helpers: `ConvertFrom-AgiShellPath`, `Read-AgiTsWrapper`,
 `Test-AgiHandoffPartial`, the wrapper backup and restore, and `Find-AgiTsInstall`
 (on Windows only).
 
-The `takeover-windows` job of `.github/workflows/handoff.yml` runs on
-GitHub-hosted `windows-latest` with `pwsh`, on pull requests and by hand. It
-builds the snapshot and the release server and runs
-`tests/install-windows/handoff.ps1`, once under PowerShell 7 and once under
-Windows PowerShell 5.1. The script installs TypeScript
-agent-config at `TS_REF` with its `install.sh` under Git Bash into a temporary
-profile (`USERPROFILE`, and `HOME` for Git Bash), then installs `model-ladder`,
-`commit`, `statusline` and `planning` at user scope. It checks four cases:
-
-1. With `settings.json` read-only, `finish-upgrade` fails: `install.ps1 -Pre`
-   exits 1, settings, `.mjs` hooks and wrappers are unchanged, there is no
-   `agi.exe`, receipt or `agi.target`, and the TypeScript CLI still runs.
-2. `install.ps1 -Pre` takes the install over: the hooks run `agi.exe`, no `.mjs`
-   is left, the checkout's `dist\cli.mjs` and `.git` and the wrappers are gone,
-   and `agi.exe`, the launcher, `agi.target` and an `install.ps1` receipt exist.
-   `agi --version` works, `agi doctor` no longer sees a TypeScript install and a
-   second `finish-upgrade --dry-run` succeeds.
-3. A reinstall finds nothing to take over.
-4. `-Uninstall` removes `agi.exe` and `agi.target`.
-
-The script restores the user `PATH` registry value. `TestPRWorkflowRunners` in
-`tools/release/config_test.go` pins the job to `windows-latest` and requires it
-to run `handoff.ps1`.
-
-`.github/workflows/handoff.yml` runs on every pull request on GitHub-hosted
-`ubuntu-latest` and `macos-latest`. It builds the snapshot and installs
-TypeScript agent-config with the TypeScript `install.sh` at `TS_REF` (every
-item at user scope plus one project scope). It then takes that install over
-with the Go `install.sh` one-liner from the snapshot, once with the default
-folders and once with custom `AGENT_CONFIG_HOME` and `AGENT_CONFIG_BIN_DIR`,
-and checks the swapped hooks, the removed checkout and wrappers and
-`agi doctor`. `agi uninstall --yes` follows (the pre-install files come back
-and the files the user edited are kept). A forced `finish-upgrade` failure
-after the hook swap (a read-only hooks folder) must leave the `.mjs` hooks and
-the TypeScript CLI working. Locally, after
-`goreleaser release --snapshot --clean --skip=sign`, run
-`go test ./tests/install/handoff/ -v -count=1 -handoff` (Node 22.13+, `git`
-and network access, or `-ts-repo <local clone>`).
+The TypeScript hand-off is no longer run in CI. `handoff.yml` (jobs `takeover`,
+`takeover-windows`, `published-takeover` and `published-takeover-windows`) and
+the hand-off steps of `packages.yml` were removed in RIG-160, together with the
+`TS_REF` install they used. The hand-off tests still exist and run locally:
+`tests/install/handoff` (after `goreleaser release --snapshot --clean
+--skip=sign`, run `go test ./tests/install/handoff/ -v -count=1 -handoff`, with
+Node 22.13+, `git` and network access, or `-ts-repo <local clone>`),
+`tests/install-windows/handoff.ps1` on Windows, and
+`tests/packages/*/handoff_test.go` with `-handoff`. They install TypeScript
+agent-config with its `install.sh`, take it over with the Go installer or
+package, and check the swapped hooks, the removed checkout and wrappers and
+`agi doctor`. A forced `finish-upgrade` failure must leave the TypeScript CLI
+working.
 
 `.github/workflows/cutover.yml` and `scripts/cutover/merge-rehearsal.sh` existed
 only for the cutover (RIG-76) and were removed after it, so no workflow
-rehearses the merge any more. The rehearsal ran on every pull request on
+rehearses the merge any more. The rehearsal ran on pull requests on
 GitHub-hosted `ubuntu-latest` and `macos-latest`. The script cloned TypeScript
 agent-config read-only, merged its `main` with this repository
 (`git merge --allow-unrelated-histories`), removed every Node file and pushed
