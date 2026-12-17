@@ -92,6 +92,27 @@ In a terminal, `agi plan` opens the hub: the checkout's plans, each with a `[JSO
 
 Without a terminal, bare `agi plan` is a usage error (exit 2).
 
+## `agi plan new <kind> <name> "<request>" [--project <dir>]`
+
+Starts a JSON plan in `.plans/<MM-yyyy>/<name>/` of the checkout (`MM-yyyy` is the current month).
+It writes only `plan.json`: the title is `<name>`, the kind, the request, status `interview` and
+state `active`.
+
+- `kind` is `fix`, `ticket`, `feat`, `epic` or `project`.
+- `name` is a short kebab-case slug. A name that any existing plan already uses, in any month, is
+  refused.
+- `tracker` is `kaneo` when the tracking resolves to kaneo in the plan settings (global, then repo,
+  then personal; see [settings](settings.md)), otherwise `store`.
+- It adds the lines `settings.local.json` and `*.sqlite*` to `.plans/.gitignore` when they are
+  missing. It creates no `plan.sqlite`: the first `agi query` builds the engine.
+- An invalid kind, name or empty request is a usage error (exit 2). A duplicate name exits 1.
+- Put a request that starts with `-` after `--`.
+
+```
+$ agi plan new feat import-csv "Import CSV exports from the billing page"
+created 12-2026/import-csv in /work/app/.plans/12-2026/import-csv (tracker kaneo)
+```
+
 ## `agi plan import [--plan <name>] [--project <dir>]`
 
 One step from a legacy SQLite plan to a JSON plan in the current checkout: it writes the records,

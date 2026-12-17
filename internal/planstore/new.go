@@ -1,0 +1,182 @@
+package planstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
+)
+
+// PlanKinds are the values of plan.kind (the planning schema's CHECK).
+var PlanKinds = []string{"fix", "ticket", "feat", "epic", "project"}
+
+// PlanTrackers are the values of plan.tracker.
+var PlanTrackers = []string{"store", "kaneo"}
+
+// ErrInvalidNew means a kind, name, request or tracker given to NewPlan is refused.
+var ErrInvalidNew = errors.New("invalid new plan")
+
+// maxNameLen is the longest plan name NewPlan accepts, in bytes.
+const maxNameLen = 64
+
+var newNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// NewOptions describes the plan NewPlan starts.
+type NewOptions struct {
+	Kind    string // one of PlanKinds
+	Name    string // kebab-case slug of the plan directory
+	Request string // the user's request, stored as given
+	Tracker string // one of PlanTrackers
+	// Now picks the month directory as given (callers pass local time); created_at is Now.UTC().
+	Now time.Time
+}
+
+// NewReport is what NewPlan created.
+type NewReport struct {
+	Plan      Plan // the new plan: FormatText, Dir in the current checkout
+	Gitignore bool // EnsureGitignore wrote .plans/.gitignore
+}
+
+// ExistsError means a plan with that name exists already.
+type ExistsError struct {
+	Name string
+	ID   string
+}
+
+// Error names the plan in the way and asks for another name.
+func (e *ExistsError) Error() string {
+	return fmt.Sprintf("plan %q already exists: %s/%s; pick another name", e.Name, content.PlansDir, e.ID)
+}
+
+// NewPlan starts a JSON plan: it writes <Root>/.plans/<MM-yyyy>/<name>/plan.json and nothing
+// else (the plan.sqlite engine is built by the first query), and makes sure .plans/.gitignore
+// holds GitignoreLines. It touches nothing when an option is invalid or the name is taken.
+// On any failure after the plan directory is made it removes that directory, and the month
+// directory too when NewPlan created it and it is empty.
+func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, error) {
+	if err := validateNew(o); err != nil {
+		return NewReport{}, err
+	}
+	plans, orphans, err := listPlans(info)
+	if err != nil {
+		return NewReport{}, err
+	}
+	for _, p := range append(plans, orphans...) {
+		if p.Slug == o.Name {
+			return NewReport{}, &ExistsError{Name: o.Name, ID: p.ID}
+		}
+	}
+	month := o.Now.Format("01-2006")
+	id := month + "/" + o.Name
+	planDir := filepath.Join(info.Root, content.PlansDir, month, o.Name)
+	for _, dir := range []string{planDir, filepath.Join(info.MainCheckout, content.PlansDir, month, o.Name)} {
+		if _, err := os.Lstat(dir); err == nil {
+			return NewReport{}, &ExistsError{Name: o.Name, ID: id}
+		}
+	}
+
+	files, err := renderNew(ctx, o)
+	if err != nil {
+		return NewReport{}, err
+	}
+
+	monthDir := filepath.Join(info.Root, content.PlansDir, month)
+	_, statErr := os.Lstat(monthDir)
+	madeMonth := errors.Is(statErr, fs.ErrNotExist)
+	// removeMonth undoes the month directory only when this call created it; Remove leaves a non-empty one alone.
+	removeMonth := func() {
+		if madeMonth {
+			_ = os.Remove(monthDir)
+		}
+	}
+	if err := os.MkdirAll(monthDir, 0o755); err != nil {
+		return NewReport{}, fmt.Errorf("planstore: create %s: %w", month, err)
+	}
+	if err := os.Mkdir(planDir, 0o755); err != nil {
+		removeMonth()
+		if errors.Is(err, fs.ErrExist) {
+			return NewReport{}, &ExistsError{Name: o.Name, ID: id}
+		}
+		return NewReport{}, fmt.Errorf("planstore: create %s: %w", planDir, err)
+	}
+	if _, _, err := writeRecordFiles(planDir, files); err != nil {
+		_ = os.RemoveAll(planDir)
+		removeMonth()
+		return NewReport{}, err
+	}
+	wrote, err := EnsureGitignore(filepath.Join(info.Root, content.PlansDir))
+	if err != nil {
+		_ = os.RemoveAll(planDir)
+		removeMonth()
+		return NewReport{}, err
+	}
+	return NewReport{
+		Plan: Plan{ID: id, Month: month, Slug: o.Name, Format: FormatText, Dir: planDir,
+			DB: filepath.Join(info.MainCheckout, content.PlansDir, month, o.Name, content.PlanDB)},
+		Gitignore: wrote,
+	}, nil
+}
+
+// validateNew refuses a kind, name, request or tracker NewPlan does not accept.
+func validateNew(o NewOptions) error {
+	if !contains(PlanKinds, o.Kind) {
+		return fmt.Errorf("%w: kind %q is not one of %s", ErrInvalidNew, o.Kind, strings.Join(PlanKinds, ", "))
+	}
+	if !newNamePattern.MatchString(o.Name) || len(o.Name) > maxNameLen {
+		return fmt.Errorf("%w: name %q must be lowercase kebab-case of at most %d bytes; use a short kebab-case name such as team-sync",
+			ErrInvalidNew, o.Name, maxNameLen)
+	}
+	if isDeviceName(o.Name) {
+		return fmt.Errorf("%w: name %q is reserved on Windows", ErrInvalidNew, o.Name)
+	}
+	if strings.TrimSpace(o.Request) == "" {
+		return fmt.Errorf("%w: the request is empty; say what the plan is for", ErrInvalidNew)
+	}
+	if !contains(PlanTrackers, o.Tracker) {
+		return fmt.Errorf("%w: tracker %q is not one of %s", ErrInvalidNew, o.Tracker, strings.Join(PlanTrackers, ", "))
+	}
+	return nil
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+// renderNew renders the new plan's record files through the exporter, so their bytes match
+// export and import exactly.
+func renderNew(ctx context.Context, o NewOptions) (map[string][]byte, error) {
+	tmp, err := os.MkdirTemp("", "agi-plan-new-")
+	if err != nil {
+		return nil, fmt.Errorf("planstore: new plan: %w", err)
+	}
+	defer os.RemoveAll(tmp)
+	db, err := Open(filepath.Join(tmp, "new.sqlite"))
+	if err != nil {
+		return nil, err
+	}
+	// Closed before RemoveAll runs (Windows cannot delete an open file).
+	defer db.Close()
+	if err := Apply(ctx, db); err != nil {
+		return nil, err
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO plan (id, title, kind, request, tracker, created_at) VALUES (1, ?, ?, ?, ?, ?)`,
+		o.Name, o.Kind, o.Request, o.Tracker, o.Now.UTC().Format("2006-01-02 15:04:05")); err != nil {
+		return nil, fmt.Errorf("planstore: new plan: %w", err)
+	}
+	files, _, err := renderRecords(ctx, db)
+	return files, err
+}
