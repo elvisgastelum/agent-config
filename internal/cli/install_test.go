@@ -8,7 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -471,5 +475,28 @@ func TestBooleanFlagRefusesValue(t *testing.T) {
 		if errs != "error: "+want+"\n"+parseArgsHint+"\nRun agent-config --help for usage.\n" {
 			t.Errorf("%s: stderr = %q", args, errs)
 		}
+	}
+}
+
+// withExperimentalItem registers an experimental item for the test only.
+func withExperimentalItem(t *testing.T, id string) {
+	t.Helper()
+	t.Cleanup(catalog.RegisterTemporary(catalog.Item{
+		ID:       id,
+		Maturity: catalog.MaturityExperimental,
+		Ops:      func(catalog.Context, config.Entry, tiers.Runtime) []manifest.Op { return nil },
+	}))
+}
+
+func TestInstallExperimentalItemOnStableIsRefused(t *testing.T) {
+	home := sandbox(t)
+	withExperimentalItem(t, "cli-fake-experimental")
+	t.Cleanup(catalog.SetChannel("stable"))
+	code, _, errs := run("install", "cli-fake-experimental", "--runtime", "claude")
+	if code != ExitUsage || !strings.Contains(errs, "agent-config self-update --channel experimental") {
+		t.Errorf("code = %d, stderr = %q", code, errs)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config/agent-config/config.json")); err == nil {
+		t.Error("a config was saved")
 	}
 }

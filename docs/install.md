@@ -441,7 +441,10 @@ not `stable` or `pre`, or whose `channel_name` or `line` is unknown.
 channel and rewrites the receipt; `--pre` is the same as
 `--channel development` and `--stable` the same as `--channel stable`. Only
 one of the three may be given. When the new channel has no newer release, the
-switch only rewrites the receipt.
+switch only rewrites the receipt. Switching to a lower channel keeps the
+installed items that the new channel hides. Every self-update that ends on a
+channel hiding installed items prints one warning for each, naming the command
+to switch back; it changes neither the config nor the files on disk.
 
 ## JSON output
 
