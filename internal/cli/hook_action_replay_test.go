@@ -1,0 +1,212 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/items/prd"
+	"github.com/elvisgastelum/agent-config/internal/items/sprint"
+	"github.com/elvisgastelum/agent-config/internal/products"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
+)
+
+// actionExemption excuses one command span of an action text from the replay. It is keyed by the
+// line the span sits on (context), never by the command alone, so the same command used as an
+// instruction elsewhere in the text is still replayed.
+type actionExemption struct {
+	action  string
+	command string
+	context string
+	why     string
+}
+
+// actionExemptions lists the only spans allowed to be denied: commands the user runs, not the
+// agent, and negative mentions of a command the guard refuses on purpose.
+var actionExemptions = []actionExemption{
+	{
+		action:  "sprint",
+		command: "agent-config company set --path <dir>",
+		context: "tell the user to run `agent-config company set --path <dir>`",
+		why:     "the user runs it, the agent only tells them to",
+	},
+	{
+		action:  "sprint",
+		command: "git push",
+		context: "(a bare `git push` is refused)",
+		why:     "negative mention: the text says the bare push is refused",
+	},
+	{
+		action:  "prd",
+		command: "git push",
+		context: "(a bare `git push` is refused)",
+		why:     "negative mention: the text says the bare push is refused",
+	},
+}
+
+var (
+	inlineSpan  = regexp.MustCompile("`([^`\n]+)`")
+	placeholder = regexp.MustCompile(`<[^<>\n]+>`)
+)
+
+// actionSpan is one inline command span of an action text.
+type actionSpan struct {
+	raw  string // the span as written, placeholders included
+	line string // the line it sits on
+}
+
+// commandSpans returns every inline backtick span that starts with `git ` or `agent-config `,
+// outside fenced code blocks. Fenced blocks hold the PRD, sprint page and roadmap templates, not
+// commands the agent runs. Slash commands ({{.Cmd}} renders to /prd, /sprint) never start with
+// either word, so the prefix filter skips them.
+func commandSpans(text string) []actionSpan {
+	var spans []actionSpan
+	fenced := false
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			continue
+		}
+		for _, m := range inlineSpan.FindAllStringSubmatch(line, -1) {
+			if strings.HasPrefix(m[1], "git ") || strings.HasPrefix(m[1], "agent-config ") {
+				spans = append(spans, actionSpan{raw: m[1], line: line})
+			}
+		}
+	}
+	return spans
+}
+
+// exemptionFor returns the exemption that covers span, if any. Every occurrence of the span on
+// its line must sit inside the exemption's context, so a second, real use of the same command on
+// that line is still replayed.
+func exemptionFor(action string, s actionSpan) *actionExemption {
+	quoted := "`" + s.raw + "`"
+	for i, e := range actionExemptions {
+		inContext := strings.Count(s.line, e.context) * strings.Count(e.context, quoted)
+		if e.action == action && e.command == s.raw && inContext > 0 && strings.Count(s.line, quoted) == inContext {
+			return &actionExemptions[i]
+		}
+	}
+	return nil
+}
+
+// replayCommand runs one Bash command through `agi hook <guard>` and reports whether it was denied.
+func replayCommand(t *testing.T, guard, transcript, cwd, command string) bool {
+	t.Helper()
+	stdin, err := json.Marshal(map[string]any{
+		"session_id": "s", "transcript_path": transcript, "cwd": cwd,
+		"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": map[string]any{"command": command},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(cwd)
+	withStdin(t, string(stdin))
+	code, out, errs := run("hook", guard)
+	if code != 0 || errs != "" {
+		t.Fatalf("hook %s on %q: code %d stderr %q", guard, command, code, errs)
+	}
+	return strings.Contains(out, `"permissionDecision":"deny"`)
+}
+
+// TestActionTemplateCommandsPassGuards renders the real prd and sprint action texts for every
+// runtime and replays each inline git and agent-config command through the action's guard, so a
+// text that tells the agent to run a command its own guard denies fails here.
+func TestActionTemplateCommandsPassGuards(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the guards replay POSIX paths and commands")
+	}
+	actions := []struct {
+		name, guard, slash string
+		text               func(tiers.Runtime) string
+		cwd                string // sandbox folder the action pushes from
+	}{
+		{"prd", "prd-guard", "/prd", prd.PRDMarkdown, "prds"},
+		{"sprint", "sprint-guard", "/sprint", sprint.SprintMarkdown, "company"},
+	}
+	for _, a := range actions {
+		for _, rt := range tiers.Runtimes {
+			t.Run(a.name+"/"+string(rt), func(t *testing.T) {
+				text := a.text(rt)
+				sandbox, err := filepath.EvalSymlinks(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("HOME", filepath.Join(sandbox, "home"))
+				t.Setenv("XDG_CONFIG_HOME", "")
+				t.Setenv("CLAUDE_CONFIG_DIR", "")
+				prds, company := filepath.Join(sandbox, "prds"), filepath.Join(sandbox, "company")
+				for _, dir := range []string{prds, company} {
+					if err := os.MkdirAll(dir, 0o755); err != nil {
+						t.Fatal(err)
+					}
+					gitSetup(t, dir, "init", "-q")
+					gitSetup(t, dir, "remote", "add", "origin", "https://example.invalid/"+filepath.Base(dir)+".git")
+				}
+				file := filepath.Join(prds, "a.md")
+				if err := os.WriteFile(file, nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				pf := &products.File{
+					Products: []products.Product{{ID: "alpha", Name: "Alpha", PRDPath: prds, PRDRemote: "https://example.invalid/prds.git"}},
+					Company:  &products.Company{Path: company, Remote: "https://example.invalid/company.git"},
+				}
+				path, err := products.DefaultPath()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := products.Save(path, pf); err != nil {
+					t.Fatal(err)
+				}
+				line, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": "<command-name>" + a.slash + "</command-name>"}})
+				transcript := filepath.Join(sandbox, "transcript.jsonl")
+				if err := os.WriteFile(transcript, append(line, '\n'), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				cwd := filepath.Join(sandbox, a.cwd)
+
+				// Concrete values for the placeholders the texts use; any other placeholder is a
+				// plain word.
+				fill := strings.NewReplacer("<branch>", "main", "<file>", file, "<product>", "alpha", "<dir>", company)
+				spans := commandSpans(text)
+				if len(spans) == 0 {
+					t.Fatalf("%s %s: no command spans found", a.name, rt)
+				}
+				used := map[int]bool{}
+				for _, s := range spans {
+					command := placeholder.ReplaceAllString(fill.Replace(s.raw), "x")
+					denied := replayCommand(t, a.guard, transcript, cwd, command)
+					if e := exemptionFor(a.name, s); e != nil {
+						for i := range actionExemptions {
+							if &actionExemptions[i] == e {
+								used[i] = true
+							}
+						}
+						if !denied {
+							t.Errorf("%s %s: stale exemption, %q (%s) is no longer denied by %s", a.name, rt, s.raw, e.why, a.guard)
+						}
+						continue
+					}
+					if denied {
+						t.Errorf("%s %s: command %q (replayed as %q) is DENIED by %s\n  in: %s", a.name, rt, s.raw, command, a.guard, strings.TrimSpace(s.line))
+					}
+				}
+				for i, e := range actionExemptions {
+					if e.action == a.name && !used[i] {
+						t.Errorf("%s %s: stale exemption, %q with context %q no longer appears in the text", a.name, rt, e.command, e.context)
+					}
+				}
+			})
+		}
+	}
+}
