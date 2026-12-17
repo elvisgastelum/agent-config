@@ -3,9 +3,8 @@
 # two in sync, and tools/release/config_test.go checks the parts others rely on.
 #
 # The release repository is the repository the workflow runs in (GoReleaser
-# reads it from the git remote), so the same file publishes pre-releases on
-# elvisgastelum/agent-config-binary and, after the cutover merge, stable
-# releases on elvisgastelum/agent-config.
+# reads it from the git remote): elvisgastelum/agent-config, which publishes
+# every release, stable from main and -dev.N/-exp.N pre-releases from next.
 version: 2
 
 project_name: agent-config

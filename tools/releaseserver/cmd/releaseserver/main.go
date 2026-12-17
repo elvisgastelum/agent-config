@@ -36,7 +36,7 @@ func main() {
 	var urlFile string
 	flag.Var(&dirs, "dir", "GoReleaser dist directory to serve, repeatable, newest first (default: dist)")
 	flag.StringVar(&opts.Addr, "addr", releaseserver.DefaultAddr, "loopback host:port to listen on (port 0 picks a free one)")
-	flag.Var(&repos, "repo", "owner/name to serve, repeatable (default: "+strings.Join(releaseserver.DefaultRepos, " and ")+")")
+	flag.Var(&repos, "repo", "owner/name to serve, repeatable (default: "+strings.Join(releaseserver.DefaultRepos, ", ")+")")
 	flag.StringVar(&opts.Tag, "tag", "", "release tag (default: v<version from the archive names>)")
 	flag.BoolVar(&opts.Stable, "stable", false, "publish as a stable release, so /releases/latest serves it")
 	flag.StringVar(&urlFile, "url-file", "", "also write the base URL to this file once listening")

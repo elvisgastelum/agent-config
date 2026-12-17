@@ -11,10 +11,12 @@ branch refusal and concurrency and its dedicated runner, the package manager ski
 ## Releases today
 
 CI runs on the self-hosted homelab runner, and `release.yml` runs on its own
-dedicated release runner. Pre-releases are published on
-agent-config-binary (the first, `v0.30.0-alpha.1`, is under
-[Release runs](#release-runs)). The stable `v0.30.0` is published on
-agent-config with a Homebrew cask and a Scoop manifest (no AUR package for
+dedicated release runner. Every release is published and signed on
+agent-config: stable releases from `main`, and `-dev.N` and `-exp.N`
+pre-releases from `next` (see [Channels and lines](#channels-and-lines)). The
+pre-cutover pre-releases, the first being `v0.30.0-alpha.1` (see
+[Release runs](#release-runs)), stay on the archived agent-config-binary.
+The stable `v0.30.0` is published on agent-config with a Homebrew cask and a Scoop manifest (no AUR package for
 0.30.0, see [Package managers](#package-managers)). To build from source
 instead, install a clone of a tag with `make`:
 
@@ -240,10 +242,10 @@ assets of a dist directory in the GitHub Releases layout: the archives,
 directory is served.
 
 It listens on a loopback IP only: `127.0.0.1` on an ephemeral port by default,
-and non-loopback addresses are refused. It serves the release under both
-`elvisgastelum/agent-config` (every Go release after the cutover) and
-`elvisgastelum/agent-config-binary` (the pre-cutover pre-releases). One base
-URL stands in for both `https://github.com` and `https://api.github.com`:
+and non-loopback addresses are refused. By default it serves the release under
+`elvisgastelum/agent-config`, which publishes every Go release after the
+cutover; `-repo` (repeatable) serves it under other repositories instead. One
+base URL stands in for both `https://github.com` and `https://api.github.com`:
 
 | Endpoint | Returns |
 | --- | --- |
@@ -269,7 +271,7 @@ go run ./tools/releaseserver/cmd/releaseserver -dir dist
 | --- | --- | --- |
 | `-dir` | `dist` | GoReleaser dist directory to serve, one release each; repeatable, newest first |
 | `-addr` | `127.0.0.1:0` | Loopback host:port to listen on; port 0 picks a free one |
-| `-repo` | both repositories | `owner/name` to serve, repeatable |
+| `-repo` | `elvisgastelum/agent-config` | `owner/name` to serve, repeatable |
 | `-tag` | `v<version>` | Release tag; by default read from the archive names. Only with a single `-dir` |
 | `-stable` | off | Publish every release as stable, so `/releases/latest` serves it |
 | `-url-file` | none | Also write the bare base URL to this file once listening |
@@ -423,8 +425,10 @@ release server ([RIG-59](#local-release-server)), install.sh (RIG-56) and releas
 
 The release repository is the repository the workflow runs in: the config sets
 no `release.github` owner or name, so GoReleaser takes it from the checkout's
-git remote. The same file therefore publishes on agent-config-binary now and
-on agent-config after the cutover merge. `prerelease: auto` marks a release as
+git remote. Every release is therefore published on agent-config: stable from
+`main`, `-dev.N` and `-exp.N` pre-releases from `next`. Before the cutover
+merge, the same file published the alpha and beta pre-releases on the now
+archived agent-config-binary. `prerelease: auto` marks a release as
 a GitHub pre-release when its tag has a semver pre-release part.
 
 | Tags | Repository | Notes |
@@ -432,10 +436,10 @@ a GitHub pre-release when its tag has a semver pre-release part.
 | `v0.30.0-alpha.N`, `v0.30.0-beta.N` (Go pre-releases before the cutover) | `elvisgastelum/agent-config-binary` only | Never pushed to agent-config, and never moved: they stay there after the repository is archived. |
 | `v0.26.x` (TypeScript) | `elvisgastelum/agent-config` | On TS commits; expected and left as is. |
 | `v0.30.0` and later (Go stable) | `elvisgastelum/agent-config` main | The first, `v0.30.0`, is tagged on agent-config main right after the cutover merge. |
-| Go pre-releases after the cutover | `elvisgastelum/agent-config` main | GitHub pre-releases on the same repository as stable, published by the same `release.yml`. |
+| Go pre-releases after the cutover (`-dev.N`, `-exp.N`) | `elvisgastelum/agent-config` next | GitHub pre-releases on the same repository as stable, published by the same `release.yml`. |
 
-Nothing is tagged or published on agent-config before the merge. After a
-pre-release, this still lists only `v0.26.x` tags:
+Before the cutover merge, nothing was tagged or published on agent-config:
+after a pre-cutover pre-release, this listed only `v0.26.x` tags:
 
 ```sh
 git ls-remote --tags https://github.com/elvisgastelum/agent-config
