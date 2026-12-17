@@ -98,6 +98,11 @@ func ValidatePRDRemote(subject, v string) error {
 	return nil
 }
 
+// ValidateCompanyRemote checks company.remote by the same rules as prd_remote.
+func ValidateCompanyRemote(subject, v string) error {
+	return ValidatePRDRemote(subject, v)
+}
+
 // credentials reports whether a URL RemoteKey accepts carries a password or token.
 func credentials(v string) bool {
 	if rest, ok := strings.CutPrefix(v, "https://"); ok {
