@@ -379,31 +379,6 @@ func keyText(cols []string, key map[string]any) string {
 	return string(b)
 }
 
-// eventSlot names what an event sets: one field of a row, or for ticket_sessions the whole row,
-// which its row and column events share.
-func eventSlot(e Event) string {
-	slot := e.Table + "\x00" + keyText(eventKeyColumns(e.Table), e.Key)
-	if e.Table == "ticket_sessions" {
-		return slot
-	}
-	return slot + "\x00" + e.Field
-}
-
-// uncovered returns the changes whose slot none of events sets.
-func uncovered(changes, events []Event) []Event {
-	set := make(map[string]bool, len(events))
-	for _, e := range events {
-		set[eventSlot(e)] = true
-	}
-	out := changes[:0:0]
-	for _, c := range changes {
-		if !set[eventSlot(c)] {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
 // folded is what a list of events comes to: the newest value of every progress field, and the
 // rows of the ProgressTables.
 type folded struct {

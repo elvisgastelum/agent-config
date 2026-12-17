@@ -522,7 +522,9 @@ func TestImportPlanRefusesEngineOfAPlanThisCheckoutLacks(t *testing.T) {
 	}
 }
 
-func TestImportPlanLegacyEngineKeepsPulledEvents(t *testing.T) {
+// An engine from before progress events keeps its own progress: each value becomes a new event,
+// newer than the event files pulled into the checkout, which stay in the log, so no value is lost.
+func TestImportPlanLegacyEngineProgressBecomesNewestEvents(t *testing.T) {
 	for _, stale := range []bool{false, true} {
 		name := "records unchanged"
 		if stale {
@@ -552,8 +554,12 @@ func TestImportPlanLegacyEngineKeepsPulledEvents(t *testing.T) {
 			}
 			before := snapshot(t, p.Dir)
 
-			if _, err := ImportPlan(ctx, info.Root, p); err != nil {
+			rep, err := ImportPlan(ctx, info.Root, p)
+			if err != nil {
 				t.Fatal(err)
+			}
+			if rep.InSync || rep.Events != 2 {
+				t.Errorf("report = %+v, want 2 new events", rep)
 			}
 			var added []string
 			for _, f := range changedFiles(before, snapshot(t, p.Dir)) {
@@ -561,16 +567,20 @@ func TestImportPlanLegacyEngineKeepsPulledEvents(t *testing.T) {
 					added = append(added, f)
 				}
 			}
-			if len(added) != 1 || eventCount(t, p.Dir) != 2 {
-				t.Fatalf("new event files = %v (total %d), want exactly one", added, eventCount(t, p.Dir))
+			if len(added) != 2 || eventCount(t, p.Dir) != 3 {
+				t.Fatalf("new event files = %v (total %d), want two new beside the pulled one", added, eventCount(t, p.Dir))
 			}
-			newBody := readFile(t, filepath.Join(p.Dir, added[0]))
-			if !strings.Contains(newBody, `"pr_url"`) || strings.Contains(newBody, `"status"`) {
-				t.Errorf("the new event is not for pr_url only:\n%s", newBody)
+			if _, err := os.Stat(filepath.Join(p.Dir, EventsDir, id+".json")); err != nil {
+				t.Errorf("the pulled event is gone: %v", err)
+			}
+			for _, f := range added {
+				if name := strings.TrimSuffix(strings.TrimPrefix(f, EventsDir+"/"), ".json"); name <= id {
+					t.Errorf("new event %s does not sort after the pulled %s", name, id)
+				}
 			}
 
 			const q = "SELECT status, coalesce(pr_url, '') FROM tickets WHERE id = 'T1'"
-			want := "[[in_progress https://example.com/pr/1]]"
+			want := "[[done https://example.com/pr/1]]"
 			if got := fmt.Sprint(mustQuery(t, p, q).Rows); got != want {
 				t.Errorf("T1 = %s, want %s", got, want)
 			}

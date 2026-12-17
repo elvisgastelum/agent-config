@@ -186,15 +186,6 @@ func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	if err != nil {
 		return rep, err
 	}
-	if hashed && h.Format != knowledgeFormat {
-		// An engine from before progress events: its progress predates every event, so the
-		// checkout's event files (pulled from others) keep the fields they set.
-		pulled, err := decodeEvents(fileEvents, fileWhere)
-		if err != nil {
-			return rep, err
-		}
-		changes = uncovered(changes, pulled)
-	}
 	if err := stampEvents(changes, eventClock(), newestEventID(bodies, fileEvents)); err != nil {
 		return rep, err
 	}

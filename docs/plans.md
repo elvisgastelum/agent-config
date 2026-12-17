@@ -62,7 +62,7 @@ rewrites nothing in `progress/`:
 ```
 
 - Ids come from the same generator as new record ids (time plus randomness), so they sort in the
-  order they were made: 14 digits and lowercase letters (no `i`, `l`, `o` or `u`). Other file
+  order they were made: 14 digits and lowercase letters (no `i`, `l`, `o` or `u`). Other `.json`
   names under `progress/events/` are refused. A new event's id sorts after every event already
   known, even one pulled from a machine whose clock is ahead.
 - A field's current value is its newest event in id order. A field without events has its column
@@ -114,7 +114,8 @@ and a trailing `.` are percent-escaped in the file name.
 
 An engine made before progress events, by an earlier build, may hold progress the JSON plan has
 never seen. If the JSON records changed since that engine last synced (a pull, for example), the
-engine's progress becomes events first and the newer JSON records replace the engine's.
+engine's progress becomes events first and the newer JSON records replace the engine's. Those
+events are newer than the event files already in the checkout, which stay in the log.
 
 A checkout that does not have the plan's `plan.json` while its SQLite file is already a JSON plan's
 engine (the plan was imported in another checkout whose branch is not here) is refused: run agi
