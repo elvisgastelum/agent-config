@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +16,8 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
+
+var maturityLine = regexp.MustCompile(`(?m)^ *"maturity": "stable",\n`)
 
 const goldenBase = "../../testdata/golden/base"
 
@@ -583,7 +586,13 @@ func TestJSONGolden(t *testing.T) {
 				t.Fatal("golden has no entries")
 			}
 			v := jsonFor(items, cfg, func(k string) int { return counts[k] })
-			if got := jsonc.MarshalIndent(v, "  ") + "\n"; got != string(raw) {
+			got := jsonc.MarshalIndent(v, "  ") + "\n"
+			// The TypeScript golden predates the maturity member: every real item is stable.
+			if n := strings.Count(got, "\"maturity\": \"stable\","); n != len(items) {
+				t.Errorf("maturity members = %d, want %d", n, len(items))
+			}
+			got = maturityLine.ReplaceAllString(got, "")
+			if got != string(raw) {
 				t.Errorf("catalog json differs:\n%s", got)
 			}
 		})

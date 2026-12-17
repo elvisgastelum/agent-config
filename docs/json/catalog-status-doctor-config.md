@@ -6,7 +6,7 @@ The examples come from the recorded goldens under `testdata/golden/cli`. Long ar
 
 ## agi catalog --json
 
-Prints every registered item, and for each item the catalog entries that are saved for it.
+Prints every registered item the binary's channel shows (see [Item maturity](../intentional-differences.md#item-maturity)), and for each item the catalog entries that are saved for it.
 
 | key | type | meaning |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Prints every registered item, and for each item the catalog entries that are sav
 | `items[].id` | string | Item ID, such as `model-ladder`. |
 | `items[].title` | string | Short title. |
 | `items[].description` | string | One-line description. |
+| `items[].maturity` | string | `stable`, `development` or `experimental`. Go only; TypeScript 0.26 has no maturity. |
 | `items[].entries` | array | Saved catalog entries for this item. Empty when none is installed. |
 | `entries[].item` | string | Item ID of the entry. |
 | `entries[].project` | string | Project directory. Only present on project-scope entries. |
@@ -31,6 +32,7 @@ Example, with the kaneo entry shortened:
       "id": "model-ladder",
       "title": "Model ladder",
       "description": "Route reads and edits to the cheapest capable model (fast → balanced → deep): ladder agents, skill, instructions, read guard, review models.",
+      "maturity": "stable",
       "entries": [
         {
           "item": "model-ladder",

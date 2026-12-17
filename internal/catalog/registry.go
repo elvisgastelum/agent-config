@@ -8,6 +8,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // order is the 0.26 CATALOG order: Items lists these first, in this order, and any other
@@ -28,6 +29,9 @@ func Register(item Item) {
 	if item.Ops == nil {
 		panic("catalog: item " + item.ID + " has no Ops")
 	}
+	if item.Maturity != "" && rank(string(item.Maturity)) < 0 {
+		panic("catalog: item " + item.ID + " has unknown maturity " + string(item.Maturity))
+	}
 	if _, dup := byID[item.ID]; dup {
 		panic("catalog: duplicate item " + item.ID)
 	}
@@ -35,8 +39,36 @@ func Register(item Item) {
 	byID[item.ID] = item
 }
 
-// Items returns the registered items in catalog order. The slice is a copy.
+// currentChannel is the channel of this binary; tests override it.
+var currentChannel = version.CurrentChannel
+
+// SetChannel overrides the channel Items filters by and returns a function that restores it.
+// It is a seam for tests.
+func SetChannel(channel string) (restore func()) {
+	old := currentChannel
+	currentChannel = func() string { return channel }
+	return func() { currentChannel = old }
+}
+
+// Items returns the registered items visible on this binary's channel, in catalog order. The
+// slice is a copy.
 func Items() []Item {
+	limit := rank(currentChannel())
+	var out []Item
+	for _, it := range All() {
+		if rank(string(it.EffectiveMaturity())) <= limit {
+			out = append(out, it)
+		}
+	}
+	if out == nil {
+		out = []Item{}
+	}
+	return out
+}
+
+// All returns every registered item in catalog order, whatever its maturity. The slice is a
+// copy.
+func All() []Item {
 	out := make([]Item, 0, len(registered))
 	for _, id := range order {
 		if it, ok := byID[id]; ok {
@@ -62,7 +94,7 @@ func Lookup(id string) (Item, bool) {
 // the renames, all from the registry.
 func ConfigOptions() config.Options {
 	var items []config.Item
-	for _, it := range Items() {
+	for _, it := range All() {
 		items = append(items, config.Item{ID: it.ID, UserOnly: it.UserOnly})
 	}
 	return config.Options{Items: items, Renames: config.RenamedItems}
