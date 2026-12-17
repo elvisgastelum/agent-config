@@ -1,0 +1,11 @@
+{
+  "done_when": "- solo = text + local, team = text + git, solo-with-kaneo = text + kaneo, team-with-kaneo = text + kaneo (decision 53).\n- sqlite storage stays selectable and reports custom.\n- Settings matching no preset report custom; table test.",
+  "epic_id": "E3",
+  "id": "S10",
+  "kind": "story",
+  "outcome": "A preset sets storage and tracking together; every preset stores plans as JSON text; other settings show as custom.",
+  "size": "P1",
+  "title": "Presets solo, team, solo-with-kaneo, team-with-kaneo",
+  "touches": "internal/plansettings/presets.go, internal/plansettings/presets_test.go",
+  "tracker_id": "RIG-140"
+}

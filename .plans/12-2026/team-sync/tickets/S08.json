@@ -1,0 +1,11 @@
+{
+  "done_when": "- Global fields live in internal/config; old config files still load (config testdata passes).\n- The personal file is read from the main checkout; precedence global < repo < personal holds in tests.\n- Unknown values fail with a message naming the file; a token field is rejected.\n- docs/settings.md documents the files and precedence.\n- A config without plan settings or Kaneo instances saves byte-identical to today; base goldens' config.json unchanged.",
+  "epic_id": "E3",
+  "id": "S08",
+  "kind": "story",
+  "outcome": "Effective storage mode (sqlite|text), tracking mode (local|git|kaneo) and Kaneo instance URL and project come from the three layers.",
+  "size": "P3",
+  "title": "Layered plan settings: global < team < personal",
+  "touches": "internal/config/config.go, internal/config/config_test.go, internal/config/testdata/, internal/plansettings/settings.go, internal/plansettings/settings_test.go, docs/settings.md",
+  "tracker_id": "RIG-137"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- Help text says Repository is the same scope that --project selects; --project <dir> opens that repo.\n- Outside a repo the tab is disabled with a message pointing at --project <dir>.\n- teatest covers Team save, Personal save in a worktree, outside-a-repo.\n- docs/settings.md updated.",
+  "epic_id": "E4",
+  "id": "S12",
+  "kind": "story",
+  "outcome": "The Repository tab edits .plans/settings.json (Team, committed) and .plans/settings.local.json (Personal, this machine) and shows which layer sets each value.",
+  "size": "P5",
+  "title": "Repository tab with Team and Personal sections",
+  "touches": "internal/tui/configscreen/repository.go, internal/tui/configscreen/repository_test.go, internal/cli/tui.go, docs/settings.md, internal/tui/configscreen/screen.go",
+  "tracker_id": "RIG-142"
+}

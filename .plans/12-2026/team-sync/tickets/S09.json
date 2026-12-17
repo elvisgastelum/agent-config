@@ -1,0 +1,11 @@
+{
+  "done_when": "- Team saves to the current worktree; Personal saves to the main checkout.\n- .plans/.gitignore lists settings.local.json and *.sqlite*, is written once and never duplicated.\n- Tests cover a fresh repo and a worktree.",
+  "epic_id": "E3",
+  "id": "S09",
+  "kind": "story",
+  "outcome": "agi saves .plans/settings.json and .plans/settings.local.json and writes .plans/.gitignore the first time it creates the personal file.",
+  "size": "P2",
+  "title": "Write team and personal settings and .plans/.gitignore",
+  "touches": "internal/plansettings/write.go, internal/plansettings/write_test.go",
+  "tracker_id": "RIG-139"
+}

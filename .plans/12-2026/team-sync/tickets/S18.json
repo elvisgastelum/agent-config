@@ -1,0 +1,11 @@
+{
+  "done_when": "- Refuses when the records fail the schema or foreign_key_check, when a record matches a token pattern or a stored credential, or when the tree has changes outside the plan.\n- On success one commit with only the plan directory is pushed; tests use a temporary repo and remote.\n- docs/plans.md says plain git always works.\n- The help reasons in testdata/differences/cli.yaml name the new command; docs/intentional-differences.md regenerated.\n- Regenerates docs/intentional-differences.md with `go test ./internal/golden -run TestIntentionalDifferencesDoc -update` (generated file, not a touches path: on a merge conflict, regenerate it, never hand-merge).\n- testdata/golden/base untouched; testdata/golden/windows refreshed from the PR's golden-windows artifact per testdata/golden/windows/README.md \"Recording again\"; stale *-windows.yaml entries removed; TestReplayRealAgi and TestWindowsGoldensJustified pass.",
+  "epic_id": "E6",
+  "id": "S18",
+  "kind": "story",
+  "outcome": "An optional command checks a plan and commits and pushes only its directory.",
+  "size": "P3",
+  "title": "agi plan publish with schema, secret and clean-tree checks",
+  "touches": "internal/planstore/publish.go, internal/planstore/publish_test.go, internal/cli/planpublish.go, internal/cli/plan.go, internal/cli/help.go, docs/plans.md, testdata/differences/cli.yaml, testdata/golden/windows/",
+  "tracker_id": "RIG-151"
+}

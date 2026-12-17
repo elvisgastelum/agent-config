@@ -1,0 +1,8 @@
+{
+  "answer": "After a push is fine. Progress shows once the teammate pushes or Kaneo is updated; no live polling and no background process.",
+  "decided_by": "user",
+  "id": 43,
+  "question": "How quickly must a developer see a teammate's progress? (deferred decision 5)",
+  "topic": "freshness",
+  "why": "User choice (RIG-79 interview, 2026-12-15). Keeps agi query offline-capable and cheap."
+}

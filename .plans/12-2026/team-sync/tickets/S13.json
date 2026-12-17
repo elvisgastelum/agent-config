@@ -1,0 +1,11 @@
+{
+  "done_when": "- Set/Get/Delete per URL; file created 0600 in a 0700 directory, wider modes tightened; atomic write.\n- Tests run with a temporary HOME.\n- On Windows the file gets an owner-only DACL (golang.org/x/sys/windows) and a test checks it.\n- The path is the paths config root (XDG_CONFIG_HOME aware, internal/paths/paths.go:206-233) + agent-config/credentials.json.",
+  "epic_id": "E5",
+  "id": "S13",
+  "kind": "story",
+  "outcome": "Tokens are stored per normalized instance URL in ~/.config/agent-config/credentials.json, mode 0600, outside every repo.",
+  "size": "P2",
+  "title": "Credentials file per Kaneo instance",
+  "touches": "internal/credentials/credentials.go, internal/credentials/credentials_test.go, internal/paths/paths.go, docs/windows.md, go.mod, go.sum",
+  "tracker_id": "RIG-144"
+}

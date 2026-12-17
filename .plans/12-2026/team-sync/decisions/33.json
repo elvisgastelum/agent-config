@@ -1,0 +1,8 @@
+{
+  "answer": "Cross-repo Kaneo organization (its own plan); design-tool providers such as FigCraft (its own plan); a shared database server; new features in the TypeScript repo (it is archived at the cutover).",
+  "decided_by": "recommendation",
+  "id": 33,
+  "question": "What is out of scope?",
+  "topic": "out-of-scope",
+  "why": "Carried over (decision 33), updated for the cutover."
+}

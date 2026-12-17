@@ -1,0 +1,8 @@
+{
+  "answer": "Git root, shared personal file. Subdirectory: use the repo root (git rev-parse --show-toplevel). Worktree: the committed .plans/settings.json is the worktree's own checkout copy; the personal .plans/settings.local.json is read from the main checkout so overrides follow the developer across worktrees. Outside a git repo: the Repository tab is disabled with a message pointing at --project <dir>.",
+  "decided_by": "user",
+  "id": 47,
+  "question": "Where do repo settings go in a subdirectory, a worktree or outside a repo? (finding 21 A)",
+  "topic": "repo-root",
+  "why": "User choice (2026-12-15). A wrong root would write settings to the wrong place."
+}

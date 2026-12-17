@@ -1,0 +1,8 @@
+{
+  "done_when": "- Global and Repository tabs read and write the right files in teatest tests.\n- Repository is disabled outside a repo with a message pointing at --project <dir>.",
+  "goal": "The TUI has a Configuration screen with tabs Global and Repository (sections Team and Personal) for storage mode, tracking mode and presets (decision 49).",
+  "id": "E4",
+  "position": 4,
+  "title": "Configuration screen in the TUI",
+  "tracker_id": "RIG-138"
+}

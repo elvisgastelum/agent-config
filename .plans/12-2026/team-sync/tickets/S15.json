@@ -1,0 +1,11 @@
+{
+  "done_when": "- Token input never echoes or renders the token; it is saved only to credentials.json.\n- A test asserts no config or settings file contains the token; repo settings name the instance by URL only.\n- docs/kaneo.md updated.\n- Reuses internal/tui/macfix/secret.go for the masked input.",
+  "epic_id": "E5",
+  "id": "S15",
+  "kind": "story",
+  "outcome": "The Global tab adds, edits and removes Kaneo instances and takes each token masked.",
+  "size": "P3",
+  "title": "Kaneo instances and masked token entry in Configuration",
+  "touches": "internal/tui/configscreen/kaneo.go, internal/tui/configscreen/kaneo_test.go, internal/tui/configscreen/global.go, docs/kaneo.md",
+  "tracker_id": "RIG-147"
+}

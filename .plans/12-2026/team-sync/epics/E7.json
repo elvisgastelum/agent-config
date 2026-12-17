@@ -1,0 +1,8 @@
+{
+  "done_when": "- No raw sqlite3 or python3 -m sqlite3 store instruction remains in content/.\n- Guard tests allow agi query and export/import, deny agi plan publish during planning.\n- go test ./..., golden parity and CI workflows pass.",
+  "goal": "The planning guard keeps allowing agi query writes during a planning run and the planning, continue and brief content uses agi query instead of raw sqlite3, with golden parity kept (facts 3, 7).",
+  "id": "E7",
+  "position": 7,
+  "title": "Planning guard and skill content on agi query",
+  "tracker_id": "RIG-149"
+}
