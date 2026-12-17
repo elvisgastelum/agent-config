@@ -1,0 +1,8 @@
+{
+  "answer": "Per-developer global settings under ~/.config/agent-config/ plus a repo file .plans/settings.json that overrides them locally. The agi TUI gets a Configuration section with two tabs, Global settings and Local settings (local writes the repo settings file when agi is opened in that repo), choosing the plan storage mode (sqlite, text, ...), the Kaneo tracking mode, and presets (solo, team, solo-with-kaneo, team-with-kaneo, ...).",
+  "decided_by": "user",
+  "id": 6,
+  "question": "How does a developer or repo choose solo or team mode?",
+  "topic": "settings",
+  "why": "Carried over (decision 6): user choice."
+}

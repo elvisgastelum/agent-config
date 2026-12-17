@@ -1,0 +1,11 @@
+{
+  "done_when": "- Entry registered in entries.go/register.go; Global saves through internal/config.\n- teatest covers choose preset, save, reload.\n- docs/settings.md shows the screen.",
+  "epic_id": "E4",
+  "id": "S11",
+  "kind": "story",
+  "outcome": "The TUI menu has Configuration; its Global tab edits storage mode, tracking mode and preset in the global config.",
+  "size": "P5",
+  "title": "Configuration screen with the Global tab",
+  "touches": "internal/tui/configscreen/screen.go, internal/tui/configscreen/global.go, internal/tui/configscreen/screen_test.go, internal/tui/app/entries.go, internal/cli/tui.go, internal/tui/app/shell_test.go, docs/settings.md",
+  "tracker_id": "RIG-141"
+}

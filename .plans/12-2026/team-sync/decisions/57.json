@@ -1,0 +1,8 @@
+{
+  "answer": "No. It is generated from testdata/differences/*.yaml, so it is not a touches path: each story regenerates it, and a merge conflict on it is resolved by regenerating it in the merge loop. Serializing edges that existed only for that file are removed (S20->S17, S21->S18); S17->S18 is kept for the shared CLI files.",
+  "decided_by": "recommendation",
+  "id": 57,
+  "question": "Does the generated docs/intentional-differences.md serialize every story that changes a differences yaml?",
+  "topic": "generated-doc",
+  "why": "Recommendation: a generated file never needs a hand merge; keeps the plan at 6 waves instead of 8."
+}

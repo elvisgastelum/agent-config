@@ -1,0 +1,8 @@
+{
+  "answer": "Derive progress from git branches and PRs (ticket branches <ID>/... and their PRs give status and owner). Local-only tracking stays possible as its own mode, because some companies do not allow indie organization methods.",
+  "decided_by": "user",
+  "id": 44,
+  "question": "Where does a team without Kaneo see who works on what? (deferred decision 11)",
+  "topic": "progress-source",
+  "why": "User choice (2026-12-15). Nothing extra to host; works with plain git."
+}

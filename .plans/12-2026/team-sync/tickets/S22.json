@@ -1,0 +1,11 @@
+{
+  "done_when": "- The cache is rebuilt from the records, figma_* rows included (decision 58), when their hashes change, keeping the progress fields already in it.\n- A cache has diverged when its knowledge rows differ from the snapshot of its stored record hash (changed outside agi); a diverged cache, or one with no stored hash, is never rebuilt: agi query stops and names `agi plan export` or `agi plan import`. A hash change on a cache that has not diverged rebuilds silently. Both cases tested.\n- agi plan import and export on a JSON plan mark the cache (S26) and store the record hash; the next agi query then runs (test).\n- Schema on a JSON plan belongs to agi: CREATE TABLE/VIEW IF NOT EXISTS matching a known plan or figma schema is a no-op, every other CREATE, ALTER or DROP is refused with a message (test).\n- One writer at a time: BEGIN IMMEDIATE on the cache with busy_timeout 5000.\n- Only changed, new or deleted record files are written, each through temp file + rename; a hash test proves the others are untouched; any failure changes no file.\n- On a JSON plan, writes to progress fields go only to the gitignored plan.sqlite cache in the main checkout and never touch a JSON file (test).\n- End to end: `agi query --plan <json plan> \"INSERT …\"` writes exactly one new record file; the S05 refusal of JSON plans is lifted.\n- A missing plan.sqlite cache is built from the records, marked and hashed, without stopping (test).",
+  "epic_id": "E1",
+  "id": "S22",
+  "kind": "story",
+  "outcome": "agi query runs on JSON plans through the gitignored plan.sqlite cache and writes back only the changed record files.",
+  "size": "P5",
+  "title": "JSON plan backend for agi query",
+  "touches": "internal/planstore/text.go, internal/planstore/text_test.go, internal/planstore/query.go, internal/cli/query.go, internal/planstore/records.go",
+  "tracker_id": "RIG-131"
+}

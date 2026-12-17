@@ -1,0 +1,8 @@
+{
+  "answer": "Agents never read .plans text directly. `agi query --plan \"<plan-name-or-id>\" \"<SQL>\"` extracts exactly the rows asked for, with SQLite-like SQL.",
+  "decided_by": "user",
+  "id": 4,
+  "question": "How do agents read the plan once it is text?",
+  "topic": "query-tool",
+  "why": "Carried over (decision 4): exact rows without flooding context; text stays git-compatible."
+}

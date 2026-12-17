@@ -1,0 +1,11 @@
+{
+  "done_when": "- The cache carries a mark (PRAGMA application_id or a meta row).\n- A marked cache with no plan.json in the current checkout is an error naming the checkout to run from (test).\n- The plan listing in resolve.go does not treat a marked cache as a sqlite plan (test); StoreGlob's value and all rendered content stay unchanged.",
+  "epic_id": "E1",
+  "id": "S26",
+  "kind": "story",
+  "outcome": "A JSON plan's plan.sqlite cache is marked and never mistaken for a sqlite plan.",
+  "size": "P2",
+  "title": "Mark the JSON-plan cache and keep it out of plan discovery",
+  "touches": "internal/planstore/cache.go, internal/planstore/cache_test.go, internal/planstore/resolve.go",
+  "tracker_id": "RIG-129"
+}

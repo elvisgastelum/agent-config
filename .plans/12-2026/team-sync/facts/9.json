@@ -1,0 +1,6 @@
+{
+  "fact": "Release builds use CGO_ENABLED=0 for every platform target.",
+  "id": 9,
+  "source": ".goreleaser.yaml:22,45",
+  "topic": "release"
+}
