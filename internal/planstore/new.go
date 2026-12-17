@@ -60,7 +60,7 @@ func (e *ExistsError) Error() string {
 // else (the plan.sqlite engine is built by the first query), and makes sure .plans/.gitignore
 // holds GitignoreLines. It touches nothing when an option is invalid or the name is taken.
 // On any failure after the plan directory is made it removes that directory, and the month
-// directory too when NewPlan created it and it is empty.
+// and .plans directories when NewPlan created them and they are empty.
 func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, error) {
 	if err := validateNew(o); err != nil {
 		return NewReport{}, err
@@ -88,20 +88,26 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 		return NewReport{}, err
 	}
 
-	monthDir := filepath.Join(info.Root, content.PlansDir, month)
-	_, statErr := os.Lstat(monthDir)
-	madeMonth := errors.Is(statErr, fs.ErrNotExist)
-	// removeMonth undoes the month directory only when this call created it; Remove leaves a non-empty one alone.
-	removeMonth := func() {
+	plansDir := filepath.Join(info.Root, content.PlansDir)
+	monthDir := filepath.Join(plansDir, month)
+	_, plansErr := os.Lstat(plansDir)
+	madePlans := errors.Is(plansErr, fs.ErrNotExist)
+	_, monthErr := os.Lstat(monthDir)
+	madeMonth := errors.Is(monthErr, fs.ErrNotExist)
+	// undoDirs undoes the month and .plans directories only when this call created them; Remove leaves a non-empty one alone.
+	undoDirs := func() {
 		if madeMonth {
 			_ = os.Remove(monthDir)
+		}
+		if madePlans {
+			_ = os.Remove(plansDir)
 		}
 	}
 	if err := os.MkdirAll(monthDir, 0o755); err != nil {
 		return NewReport{}, fmt.Errorf("planstore: create %s: %w", month, err)
 	}
 	if err := os.Mkdir(planDir, 0o755); err != nil {
-		removeMonth()
+		undoDirs()
 		if errors.Is(err, fs.ErrExist) {
 			return NewReport{}, &ExistsError{Name: o.Name, ID: id}
 		}
@@ -109,13 +115,13 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 	}
 	if _, _, err := writeRecordFiles(planDir, files); err != nil {
 		_ = os.RemoveAll(planDir)
-		removeMonth()
+		undoDirs()
 		return NewReport{}, err
 	}
-	wrote, err := EnsureGitignore(filepath.Join(info.Root, content.PlansDir))
+	wrote, err := EnsureGitignore(plansDir)
 	if err != nil {
 		_ = os.RemoveAll(planDir)
-		removeMonth()
+		undoDirs()
 		return NewReport{}, err
 	}
 	return NewReport{

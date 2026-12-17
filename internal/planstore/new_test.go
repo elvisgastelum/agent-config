@@ -3,6 +3,7 @@ package planstore
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -152,6 +153,50 @@ func TestNewPlanRefusesExisting(t *testing.T) {
 	if !errors.As(err, &ex) || ex.ID != "12-2026/other" {
 		t.Fatalf("err = %v, want ExistsError for 12-2026/other", err)
 	}
+}
+
+func TestNewPlanCleansUpOnFailure(t *testing.T) {
+	// a directory at .plans/.gitignore makes EnsureGitignore fail after the plan is written
+	t.Run("made month dir", func(t *testing.T) {
+		info := testInfo(t, false)
+		plans := filepath.Join(info.Root, ".plans")
+		if err := os.MkdirAll(filepath.Join(plans, ".gitignore"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := NewPlan(context.Background(), info, newOpts()); err == nil {
+			t.Fatal("NewPlan succeeded with a directory at .plans/.gitignore")
+		}
+		if _, err := os.Lstat(filepath.Join(plans, "12-2026")); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("failed NewPlan left its month directory: %v", err)
+		}
+		if _, err := os.Lstat(plans); err != nil {
+			t.Fatalf(".plans that existed before NewPlan was removed: %v", err)
+		}
+	})
+
+	t.Run("kept month dir", func(t *testing.T) {
+		info := testInfo(t, false)
+		plans := filepath.Join(info.Root, ".plans")
+		if err := os.MkdirAll(filepath.Join(plans, ".gitignore"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		other := filepath.Join(plans, "12-2026", "other")
+		if err := os.MkdirAll(other, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(other, "keep.txt"), []byte("keep"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := NewPlan(context.Background(), info, newOpts()); err == nil {
+			t.Fatal("NewPlan succeeded with a directory at .plans/.gitignore")
+		}
+		if _, err := os.Lstat(filepath.Join(plans, "12-2026", "demo")); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("failed NewPlan left its plan directory: %v", err)
+		}
+		if _, err := os.Lstat(filepath.Join(other, "keep.txt")); err != nil {
+			t.Fatalf("NewPlan removed another plan's files: %v", err)
+		}
+	})
 }
 
 func TestNewPlanRefusesSQLitePlans(t *testing.T) {
