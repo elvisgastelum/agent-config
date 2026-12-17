@@ -821,7 +821,8 @@ func sharedText(g *Guard, text string) string {
 
 // StrictPre is SharedPre plus the zsh forms the planning guard checks later, in its Raw step:
 // =word and an unquoted ( glued to the character before it (glob qualifiers such as
-// *(e:cmd:) and *([1,y]), =(cmd), function definitions). The prd guard has no Raw step.
+// *(e:cmd:) and *([1,y]), =(cmd), function definitions), and the for x (a) cmd short form. The
+// prd guard has no Raw step.
 func StrictPre(g *Guard, command string) string {
 	if detail := SharedPre(g, command); detail != "" {
 		return detail
@@ -834,6 +835,32 @@ func StrictPre(g *Guard, command string) string {
 		if gluedParen(text, kinds) {
 			return GlobDetail
 		}
+		if forParen(text, kinds) {
+			return ShortFormDetail
+		}
+	}
+	return ""
+}
+
+// LoopHeadDetail judges the for or select head of a simple command's words: the loop variable
+// must be a lower-case name that does not end in path, and only `for NAME in LIST` is checked
+// (zsh also runs `for x a b cmd`). It returns "" for any other command.
+func LoopHeadDetail(texts []string) string {
+	for i, text := range texts {
+		text = strings.TrimLeft(text, "(")
+		if text == "" || reservedWords[text] {
+			continue
+		}
+		if text != "for" && text != "select" {
+			return ""
+		}
+		if i+1 >= len(texts) || !loopVariable.MatchString(texts[i+1]) || strings.HasSuffix(texts[i+1], "path") {
+			return LoopVarDetail
+		}
+		if i+2 < len(texts) && texts[i+2] != "in" {
+			return ShortFormDetail
+		}
+		return ""
 	}
 	return ""
 }
@@ -855,7 +882,27 @@ func gluedParen(command string, kinds []byte) bool {
 
 // joinContinuations removes backslash-newline (and backslash-CRLF) line continuations.
 func joinContinuations(command string) string {
-	return strings.NewReplacer("\\\r\n", "", "\\\n", "").Replace(command)
+	if !strings.Contains(command, "\\\n") && !strings.Contains(command, "\\\r\n") {
+		return command
+	}
+	// Only a backslash that is neither single-quoted nor itself escaped starts a continuation,
+	// so the joined text keeps the quoting zsh sees.
+	kinds := quoteKinds(command)
+	var b strings.Builder
+	for i := 0; i < len(command); i++ {
+		if command[i] == '\\' && kinds[i] != kindSingle && kinds[i] != kindEscape {
+			if i+1 < len(command) && command[i+1] == '\n' {
+				i++
+				continue
+			}
+			if i+2 < len(command) && command[i+1] == '\r' && command[i+2] == '\n' {
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(command[i])
+	}
+	return b.String()
 }
 
 // subscriptExpansion reports whether command, outside single quotes, holds a parameter with
@@ -943,6 +990,15 @@ func planningRaw(g *Guard, command string) string {
 	}
 	if gluedParen(command, kinds) {
 		return GlobDetail
+	}
+	if joined := joinContinuations(command); joined != command {
+		joinedKinds := quoteKinds(joined)
+		if equalsWord(joined, joinedKinds) {
+			return EqualsDetail
+		}
+		if gluedParen(joined, joinedKinds) {
+			return GlobDetail
+		}
 	}
 	if forParen(command, kinds) {
 		return ShortFormDetail
