@@ -40,6 +40,10 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 `agi products` and `agi company` manage `products.json`, the PRD and sprint locations that the `/prd`, `/sprint` and `/planning` actions read. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
 
+### kaneo-scribe reads task activity
+
+The Go `kaneo-scribe` agent may also call `list_task_activity`, so `/sprint` can read `status_changed` events. TypeScript `KANEO_TOOLS` has 24 tools, Go 25, and the agent body gains an activity request rule.
+
 ## Listed differences
 
 Below is every entry of `testdata/differences/*.yaml` and `testdata/differences/windows/*.yaml`. A test keeps it in sync with those files. Regenerate it with:
@@ -565,6 +569,33 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `hooks-e2e/planning-guard/314-decide/*/stdout`
   - `hooks-e2e/planning-guard/285-decide/*/stdout`
 
+### kaneo.yaml
+
+- Go's kaneo-scribe agent may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/**/kaneo-scribe.md`
+  - `kaneo-*-codex/**/kaneo-scribe.toml`
+  - `kaneo-*-opencode/**/kaneo-scribe.md`
+  - `kaneo-*-pi/**/kaneo-scribe.md`
+  - `seeded-jsonc-opencode/**/kaneo-scribe.md`
+  - `content-installed/02-install-kaneo/HOME/.claude/agents/kaneo-scribe.md`
+  - `handoff-*-full/**/kaneo-scribe.*`
+  - `combo-shared-files-*/**/kaneo-scribe.*`
+  - `combo-t3-composed-user-claude/**/kaneo-scribe.md`
+  - `combo-t3-first-project-codex/**/kaneo-scribe.toml`
+- The sha of the kaneo-scribe agent file in the manifest is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/**/manifest.json`
+  - `kaneo-*-codex/**/manifest.json`
+  - `kaneo-*-opencode/**/manifest.json`
+  - `kaneo-*-pi/**/manifest.json`
+  - `seeded-jsonc-opencode/**/manifest.json`
+  - `combo-t3-first-project-codex/**/manifest.json`
+- The sha of the kaneo-scribe agent file in status --json is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/04-status-json/stdout`
+  - `kaneo-*-codex/04-status-json/stdout`
+  - `kaneo-*-opencode/04-status-json/stdout`
+  - `kaneo-*-pi/04-status-json/stdout`
+  - `combo-t3-first-project-codex/08-status-json/stdout`
+
 ### ladder.yaml
 
 - The manifest file differs as listed for manifest.json (shim record and exec-form json-hook records); this is its tree entry. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
@@ -595,7 +626,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### prd.yaml
 
-- Go lists the Go-only prd catalog item (the /prd action, ACG-4) after planning; prd is Go-only, so the TypeScript CLI never printed it. Every other line equals the golden. (decision: ACG-4: prd is Go-only)
+- Go lists the Go-only prd and sprint catalog items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning; they are Go-only, so the TypeScript CLI never printed them. Every other line equals the golden. (decision: ACG-4: prd is Go-only)
   - `bad-flags/11-install-unknown-item/stderr`
   - `brief-project-codex/07-catalog-json/stdout`
   - `brief-project-opencode/07-catalog-json/stdout`
@@ -711,6 +742,35 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `*/*-doctor/stdout`
 - Two Windows-only check records between `gentle-ai` and `managed files`: `git bash` and `sqlite`, as in the text doctor. (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax; Skills calling sqlite3 or python3 (RIG-107))
   - `*/*-doctor-json/stdout`
+
+### windows/kaneo-windows.yaml
+
+- Go's kaneo-scribe agent may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/**/kaneo-scribe.md`
+  - `kaneo-*-codex/**/kaneo-scribe.toml`
+  - `kaneo-*-opencode/**/kaneo-scribe.md`
+  - `kaneo-*-pi/**/kaneo-scribe.md`
+  - `seeded-jsonc-opencode/**/kaneo-scribe.md`
+  - `content-installed/02-install-kaneo/HOME/.claude/agents/kaneo-scribe.md`
+  - `handoff-*-full/**/kaneo-scribe.*`
+  - `combo-shared-files-*/**/kaneo-scribe.*`
+  - `combo-t3-composed-user-claude/**/kaneo-scribe.md`
+  - `combo-t3-first-project-codex/**/kaneo-scribe.toml`
+- The sha of the kaneo-scribe agent file in the manifest is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/**/manifest.json`
+  - `kaneo-*-codex/**/manifest.json`
+  - `kaneo-*-opencode/**/manifest.json`
+  - `kaneo-*-pi/**/manifest.json`
+  - `seeded-jsonc-opencode/**/manifest.json`
+  - `combo-t3-first-project-codex/**/manifest.json`
+- The sha of the kaneo-scribe agent file in status --json is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/04-status-json/stdout`
+  - `kaneo-*-codex/04-status-json/stdout`
+  - `kaneo-*-opencode/04-status-json/stdout`
+  - `kaneo-*-pi/04-status-json/stdout`
+  - `combo-t3-first-project-codex/08-status-json/stdout`
+- Go lists the Go-only sprint catalog item (the /sprint action, ACG-8) after prd; the Windows goldens were recorded before it existed. Every other line equals the golden. (decision: ACG-8: sprint is Go-only)
+  - `*/*-catalog*/stdout`
 
 ### windows/paths-windows.yaml
 
