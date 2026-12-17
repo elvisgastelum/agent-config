@@ -51,7 +51,7 @@ as `CON`, `NUL` or `COM1` and a trailing `.` are percent-escaped in the file nam
 
 The first export of a plan that is still a `plan.sqlite` leaves the store unmarked, so the first
 `agi query` after it stops and asks for a second `agi plan export` (or an `agi plan import`).
-`agi query` also refuses to change an id only in letter case, for the same reason.
+`agi query` also refuses to change an id only in letter case, because the old and new files would collide on Windows and macOS.
 
 `--plan` takes `<slug>` or `<MM-yyyy>/<slug>`. It may be left out when there is only one plan.
 
