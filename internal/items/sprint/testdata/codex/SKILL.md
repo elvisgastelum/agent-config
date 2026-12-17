@@ -10,7 +10,7 @@ Argument: the user's message after `$sprint`. It is `plan`, `status` or `close`,
 ## Ground rules
 
 - **Facts are yours, decisions are the user's.** Read the products list, the PRD files, the sprint pages and the tracker for anything they can answer; ask the user only what they alone decide, such as which PRDs fit the sprint or the capacity estimate.
-- **The tracker is abstract.** This text names tracker operations (find tasks, label tasks, read their status changes); the tracker section at the end, when there is one, says how. With no tracker section, ask the user for the task list and its status changes as JSON, or stop at the step that needs them.
+- **The tracker is abstract.** This text names tracker operations (find tasks, label tasks, read their status changes); the tracker section at the end, when there is one, says how. With no tracker section, ask the user for the task list and its status changes as JSON in the `sprint tally` input shape of step 3.2, or stop at the step that needs them.
 - **Three places to write.** Write only the PRD files under each product's `prd_path`, the sprint page `<sprint label>.md` and the roadmap `roadmap.md`, both under the company's `path`. Never write any other file.
 - **File names** are lowercase kebab-case: `<sprint label>.md` such as `sprint-2026-07.md`, and `roadmap.md`.
 - **Spanish for readers.** The sprint page, the roadmap and the partner summary are in plain Spanish, from the templates in section 6; keys, labels and commands stay as written.
@@ -37,7 +37,13 @@ Argument: the user's message after `$sprint`. It is `plan`, `status` or `close`,
 Read only: `status` never writes a file or the tracker.
 
 1. Find the tracker tasks labelled with the sprint label. Leave out tasks that carry an epic label: epics are not counted.
-2. Read each task's labels, its column and its `status_changed` events, and pipe them as JSON to `agent-config sprint tally --json`.
+2. Read each task's labels, its column and its `status_changed` events, and pipe them, one project at a time, to `agent-config sprint tally --json` as one JSON document:
+   - `sprint`: the sprint label; `project`: the project slug, such as `ACG`.
+   - `until`: the sprint page's `end` date at `23:59:59` in RFC 3339, such as `2026-01-14T23:59:59Z`, so each task counts with the status it had when the sprint ended, replayed from its `status_changed` events. Leave it out only while the sprint is still running.
+   - `columns`: the board's columns in board order, each with `slug` and `isFinal`.
+   - `tasks`: each task's `number`, `title`, `status` (its column slug), `labels` (each with `name`) and `activity` (its `list_task_activity` entries; only `type: "status_changed"` with `createdAt`, `eventData.oldStatus` and `eventData.newStatus` is read).
+
+   Add the `points` of every project's output together; a PRD spread over several projects counts once per task.
 3. Progress counts a task as done when a `status_changed` event moved it into the final column, whose slug is `done`; any other column after the first counts as in progress.
 4. A task with two P labels is flagged in the report and counted at the larger of the two.
 5. Report points done and in progress against the capacity, each PRD's slices with their state, and every flagged task.
@@ -45,7 +51,7 @@ Read only: `status` never writes a file or the tracker.
 ## 4. close
 
 1. Run `status` for the sprint and show the result.
-2. **Velocity.** From the `agent-config sprint tally --json` output of step 1, write `points.done` into the sprint page frontmatter as `velocity_done` and `points.in_progress` as `velocity_in_progress`, both whole numbers, plus `closed` set to today.
+2. **Velocity.** From the `agent-config sprint tally --json` output of step 1, with `until` set and the points of every project added together, write `points.done` into the sprint page frontmatter as `velocity_done` and `points.in_progress` as `velocity_in_progress`, both whole numbers, plus `closed` set to today.
 3. **Shipped.** An R# is shipped when every task that names it is done. Move a sprint PRD from `building` to `shipped` only when every R# it has is shipped, and set its `updated` to today. Leave the others `building` and list what is left.
 4. **Partner summary.** Fill the sprint page's `Resumen para socios (al cierre)` in plain Spanish from the summary block at the end of the sprint page template: what reached production, what moved to the next sprint and why, the unplanned work the 25% reserve absorbed, and what comes next. Update each deliverable's `Estado` and move shipped PRDs out of the roadmap's `Ahora`.
 5. **Write**, following section 5: the shipped PRDs first, then the sprint page and the roadmap.
@@ -55,10 +61,10 @@ Read only: `status` never writes a file or the tracker.
 
 Every write is pushed, in this order:
 
-1. **PRD frontmatter first.** For each PRD to change, in its product's checkout: run `agent-config prd check <file>` and fix the frontmatter until it passes, commit only that file with a single title-line message (no body, no trailers), and push with `git push origin <branch>` to the current default branch (a bare `git push` is refused).
+1. **PRD frontmatter first.** For each PRD to change, in its product's checkout: run `agent-config prd check <file>`; when it fails, stop as a rejection below. Commit only that file with a single title-line message (no body, no trailers), and push with `git push origin <branch>` to the current default branch (a bare `git push` is refused).
 2. **Sprint page and roadmap second.** In the company checkout: commit only `<sprint label>.md` and `roadmap.md` (when changed) the same way and push them with `git push origin <branch>`.
 
-**Stop on the first rejection.** When a check fails or a push is rejected, stop there: report git's message to the user, leave the commit in place and do not touch the writes after it. Do not retry, pull, rebase or force the push.
+**Stop on the first rejection.** When a check fails or a push is rejected, stop there: report git's message to the user, leave any commit already made in place and do not touch the writes after it. Do not retry, pull, rebase or force the push.
 
 **Re-running is idempotent.** Before each write, read the file: when the change is already there (status already moved, label already in `sprints`, `velocity_done` already written), skip it and its commit. A re-run after a rejection resumes at the first write not yet pushed.
 
