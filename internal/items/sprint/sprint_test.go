@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	sprintpages "github.com/elvisgastelum/agent-config/internal/sprint"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -144,16 +146,72 @@ func TestActionText(t *testing.T) {
 	for _, rt := range tiers.Runtimes {
 		text := SprintMarkdown(rt)
 		for _, want := range []string{
-			"PRD frontmatter first", "Sprint page second", "Stop on the first rejection",
-			"agent-config sprint next", "agent-config sprint tally --json", "sprint-2026-piloto",
+			"PRD frontmatter first", "Sprint page and roadmap second", "Stop on the first rejection",
+			"agent-config sprint next", "agent-config sprint tally --json", "sprint-YYYY-01",
+			"velocity_done", "velocity_in_progress", "roadmap.md", "Resumen para socios",
 		} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: text lacks %q", rt, want)
 			}
 		}
-		if strings.Index(text, "PRD frontmatter first") > strings.Index(text, "Sprint page second") {
+		if strings.Index(text, "PRD frontmatter first") > strings.Index(text, "Sprint page and roadmap second") {
 			t.Errorf("%s: PRD frontmatter must be pushed before the sprint page", rt)
 		}
+	}
+}
+
+func TestTemplates(t *testing.T) {
+	cases := []struct {
+		name, got, golden string
+		want              []string
+	}{
+		{"page", PageTemplate(), "templates/sprint.md", []string{
+			"| Producto | Entregable | Estado | PRD o proyectos |", "velocity_done:",
+			"velocity_in_progress:", "### Resumen para socios (al cierre)",
+		}},
+		{"roadmap", RoadmapTemplate(), "templates/roadmap.md", []string{"## Ahora", "## Siguiente", "## Después"}},
+		{"partner summary", PartnerSummaryTemplate(), "templates/partner-summary.md", []string{"- En producción:"}},
+	}
+	for _, c := range cases {
+		for _, want := range c.want {
+			if !strings.Contains(c.got, want) {
+				t.Errorf("%s template lacks %q", c.name, want)
+			}
+		}
+		if !strings.HasSuffix(c.got, "\n") || strings.HasSuffix(c.got, "\n\n") {
+			t.Errorf("%s template must end with exactly one newline", c.name)
+		}
+		checkGolden(t, c.golden, c.got)
+	}
+}
+
+// The page template's velocity keys are the ones the sprint page parser reads.
+func TestPageFrontmatterRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	page := PageTemplate()
+	if err := os.WriteFile(filepath.Join(dir, "sprint-2026-01.md"), []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sprintpages.ReadPages(dir); err == nil {
+		t.Error("the unmodified template parsed; its placeholders are not whole numbers")
+	}
+	page = regexp.MustCompile(`(?m)^velocity_done: .*$`).ReplaceAllString(page, "velocity_done: 13")
+	page = regexp.MustCompile(`(?m)^velocity_in_progress: .*$`).ReplaceAllString(page, "velocity_in_progress: 5")
+	if err := os.WriteFile(filepath.Join(dir, "sprint-2026-01.md"), []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pages, err := sprintpages.ReadPages(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 1 {
+		t.Fatalf("%d pages, want 1", len(pages))
+	}
+	if d := pages[0].VelocityDone; d == nil || *d != 13 {
+		t.Errorf("VelocityDone = %v, want 13", d)
+	}
+	if p := pages[0].VelocityInProgress; p == nil || *p != 5 {
+		t.Errorf("VelocityInProgress = %v, want 5", p)
 	}
 }
 

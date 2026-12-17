@@ -23,10 +23,33 @@ const hint = "[plan | status | close] [<sprint label>]"
 // claudeQuestionTool is Claude's tool for asking the user a question with options.
 const claudeQuestionTool = "AskUserQuestion"
 
-const actionTemplate = "sprint/sprint.md.tmpl"
+const (
+	actionTemplate         = "sprint/sprint.md.tmpl"
+	pageTemplate           = "sprint/templates/sprint.md.tmpl"
+	roadmapTemplate        = "sprint/templates/roadmap.md.tmpl"
+	partnerSummaryTemplate = "sprint/templates/partner-summary.md.tmpl"
+)
+
+// PageTemplate returns the sprint page template, in Spanish, with the partner summary injected.
+func PageTemplate() string {
+	return content.MustRender(pageTemplate, pageData{
+		PartnerSummary: strings.TrimRight(PartnerSummaryTemplate(), "\n"),
+	})
+}
+
+// RoadmapTemplate returns the roadmap file template, in Spanish.
+func RoadmapTemplate() string { return content.MustRender(roadmapTemplate, nil) }
+
+// PartnerSummaryTemplate returns the partner summary block the sprint page ends with, in Spanish.
+func PartnerSummaryTemplate() string { return content.MustRender(partnerSummaryTemplate, nil) }
+
+type pageData struct {
+	PartnerSummary string
+}
 
 type sprintData struct {
 	Part, Frontmatter, Args, Ask, Scribe, ScribeCall string
+	Page, Roadmap                                    string
 }
 
 // SprintMarkdown returns the action's text for a runtime, without any tracker section.
@@ -42,7 +65,7 @@ func SprintMarkdown(runtime tiers.Runtime) string {
 	}
 	return content.MustRender(actionTemplate, sprintData{
 		Frontmatter: gueypaction.ActionFrontmatter(runtime, Sprint, description, hint),
-		Args:        args, Ask: ask,
+		Args:        args, Ask: ask, Page: PageTemplate(), Roadmap: RoadmapTemplate(),
 	}) + "\n"
 }
 
@@ -55,9 +78,14 @@ func KaneoSection(runtime tiers.Runtime) string {
 }
 
 // Outputs lists every text the sprint item renders from content/sprint. One template renders
-// both the action and its Kaneo section, so it is one output.
+// both the action and its Kaneo section, so it is one output; the page, roadmap and partner
+// summary templates are one each.
 func Outputs() []content.Output {
+	const kind = content.Kind("text")
 	return []content.Output{
-		{Kind: content.Kind("text"), Name: "sprintMarkdown", Template: actionTemplate},
+		{Kind: kind, Name: "sprintMarkdown", Template: actionTemplate},
+		{Kind: kind, Name: "sprintPageTemplate", Template: pageTemplate},
+		{Kind: kind, Name: "sprintRoadmapTemplate", Template: roadmapTemplate},
+		{Kind: kind, Name: "sprintPartnerSummaryTemplate", Template: partnerSummaryTemplate},
 	}
 }
