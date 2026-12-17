@@ -50,13 +50,32 @@ func SetChannel(channel string) (restore func()) {
 	return func() { currentChannel = old }
 }
 
+// Channel is the channel Items filters by: this binary's channel, or the test override.
+func Channel() string { return currentChannel() }
+
+// Visible reports whether an item of maturity m is shown on the channel: it is when the item
+// is not more experimental than the channel.
+func Visible(m Maturity, channel string) bool {
+	return rank(string(m)) <= rank(channel)
+}
+
+// RegisterTemporary registers the item like Register and returns a function that removes it
+// again. It is for tests that need an extra item without leaking it into other tests.
+func RegisterTemporary(it Item) (remove func()) {
+	Register(it)
+	return func() {
+		delete(byID, it.ID)
+		registered = slices.DeleteFunc(registered, func(x Item) bool { return x.ID == it.ID })
+	}
+}
+
 // Items returns the registered items visible on this binary's channel, in catalog order. The
 // slice is a copy.
 func Items() []Item {
-	limit := rank(currentChannel())
+	ch := currentChannel()
 	var out []Item
 	for _, it := range All() {
-		if rank(string(it.EffectiveMaturity())) <= limit {
+		if Visible(it.EffectiveMaturity(), ch) {
 			out = append(out, it)
 		}
 	}

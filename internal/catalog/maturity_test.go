@@ -78,3 +78,40 @@ func TestRegisterPanicsOnUnknownMaturity(t *testing.T) {
 	}()
 	Register(Item{ID: "m-beta", Maturity: "beta", Ops: noOps})
 }
+
+func TestVisibleAndChannel(t *testing.T) {
+	for _, c := range []struct {
+		m, ch string
+		want  bool
+	}{
+		{"", "stable", true},
+		{"stable", "stable", true},
+		{"development", "stable", false},
+		{"experimental", "stable", false},
+		{"experimental", "development", false},
+		{"development", "development", true},
+		{"experimental", "experimental", true},
+	} {
+		if got := Visible(Maturity(c.m), c.ch); got != c.want {
+			t.Errorf("Visible(%q, %q) = %v", c.m, c.ch, got)
+		}
+	}
+	defer SetChannel("development")()
+	if Channel() != "development" {
+		t.Errorf("Channel = %q", Channel())
+	}
+}
+
+func TestRegisterTemporaryLeavesNoTrace(t *testing.T) {
+	withRegistry(t)
+	Register(Item{ID: "keep", Ops: noOps})
+	remove := RegisterTemporary(Item{ID: "temp", Maturity: MaturityExperimental, Ops: noOps})
+	if _, ok := Lookup("temp"); !ok || len(All()) != 2 {
+		t.Fatalf("not registered: %v", ids(All()))
+	}
+	remove()
+	if _, ok := Lookup("temp"); ok || !slices.Equal(ids(All()), []string{"keep"}) {
+		t.Errorf("left behind: %v", ids(All()))
+	}
+	RegisterTemporary(Item{ID: "temp", Ops: noOps})() // the id is free again
+}

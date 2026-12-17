@@ -227,6 +227,9 @@ func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (cata
 		}
 		return item, "", usageErrorf("unknown catalog item %q; available: %s", id, strings.Join(ids, ", "))
 	}
+	if m := item.EffectiveMaturity(); !forUninstall && !catalog.Visible(m, catalog.Channel()) {
+		return item, "", usageErrorf("item %q is %s, but this agent-config is on the %s channel; to install it, switch channel with: agent-config self-update --channel %s", id, m, catalog.Channel(), m)
+	}
 	if project == nil {
 		return item, "", nil
 	}
