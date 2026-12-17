@@ -35,6 +35,8 @@ const (
 	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
 	// AnsiQuoteDetail is the detail a command holding $'...' quoting is denied with.
 	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+	// SubscriptDetail is the detail a parameter with a subscript is denied with.
+	SubscriptDetail = "parameter subscripts ($NAME[...], ${NAME[...]}) cannot be checked: zsh evaluates them as arithmetic, which can run commands."
 	// CommentDetail is the detail a command holding a shell comment is denied with.
 	CommentDetail = "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
 	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
@@ -774,7 +776,7 @@ func planningPre(g *Guard, command string) string {
 	if HasAnsiQuote(command) {
 		return AnsiQuoteDetail
 	}
-	if detail := CommentPre(g, command); detail != "" {
+	if detail := SharedPre(g, command); detail != "" {
 		return detail
 	}
 	if arithExpansion(command, quoteKinds(command)) {
@@ -788,6 +790,50 @@ func planningPre(g *Guard, command string) string {
 func HasAnsiQuote(command string) bool {
 	joined := strings.NewReplacer("\\\r\n", "", "\\\n", "").Replace(command)
 	return strings.Contains(joined, "$'")
+}
+
+// SharedPre is the Policy.Pre both the planning and prd guards run: shell comments and zsh
+// subscripts, which the splitter cannot see.
+func SharedPre(g *Guard, command string) string {
+	if detail := CommentPre(g, command); detail != "" {
+		return detail
+	}
+	if subscriptExpansion(command, quoteKinds(command)) {
+		return SubscriptDetail
+	}
+	return ""
+}
+
+// subscriptExpansion reports whether command holds a parameter followed by a subscript outside
+// single quotes: $NAME[, $#NAME[ or ${NAME[ (also for $1, $@, $*). zsh evaluates the subscript
+// as arithmetic, reading variable names in it recursively, so $HOME[y] runs code when a loop
+// variable y holds NAME[$(cmd)].
+func subscriptExpansion(command string, kinds []byte) bool {
+	for i := 0; i+1 < len(command); i++ {
+		if command[i] != '$' || (kinds[i] != kindNone && kinds[i] != kindDouble) {
+			continue
+		}
+		j := i + 1
+		if command[j] == '{' {
+			j++
+		}
+		if j < len(command) && command[j] == '#' {
+			j++
+		}
+		start := j
+		for j < len(command) && isParamChar(command[j]) {
+			j++
+		}
+		if j > start && j < len(command) && command[j] == '[' {
+			return true
+		}
+	}
+	return false
+}
+
+// isParamChar reports whether c can be part of a parameter name: a letter, digit, _, @ or *.
+func isParamChar(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '@' || c == '*'
 }
 
 // CommentPre is a Policy.Pre that denies shell comments. Neither the splitter nor quoteKinds

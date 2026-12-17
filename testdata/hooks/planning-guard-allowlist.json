@@ -2317,6 +2317,40 @@
    "command": "echo $\\\n'\\'' ; touch {outside}/x ; echo $\\\n'\\''",
    "decision": "deny",
    "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "subscript via loop variable",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter subscripts ($NAME[...], ${NAME[...]}) cannot be checked: zsh evaluates them as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript in double quotes",
+   "command": "for y in a; do echo \"$HOME[y]\"; done",
+   "decision": "deny",
+   "detail": "parameter subscripts ($NAME[...], ${NAME[...]}) cannot be checked: zsh evaluates them as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript length form",
+   "command": "echo $#HOME[1]",
+   "decision": "deny",
+   "detail": "parameter subscripts ($NAME[...], ${NAME[...]}) cannot be checked: zsh evaluates them as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript positional",
+   "command": "echo $1[1]",
+   "decision": "deny",
+   "detail": "parameter subscripts ($NAME[...], ${NAME[...]}) cannot be checked: zsh evaluates them as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript single-quoted text",
+   "command": "grep '$HOME[1]' .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "plain parameter then bracket text",
+   "command": "echo \"$HOME\" '[x]'",
+   "decision": "allow"
   }
  ]
 }

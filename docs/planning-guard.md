@@ -28,6 +28,8 @@ Writes are checked against `.plans/`: redirects are checked, and `tee`, `cp`, `m
 
 `$'...'` quoting is denied anywhere in the command: inside it `\'` is a quote, which the guard would read as the end of the string, so the commands after it would look quoted.
 
+A parameter with a subscript is denied outside single quotes (`$NAME[`, `$#NAME[`, `${NAME[`, also `$1[`, `$@[`): zsh evaluates the subscript as arithmetic and reads variable names in it recursively, so `for y in 'HOME[$(touch F)]'; do echo $HOME[y]; done` runs `touch`.
+
 A shell comment is denied: an unquoted `#` passes only right after `$` (`$#`) or an unquoted letter, digit or one of `._-/:=+,@%` (`notes#1`); anywhere else (`ls #note`, `# note`, after an escaped character, a backslash-newline, `}`, `<` or `>`) it counts as a comment. The guard does not read comments, so a quote inside one (`ls #'`) would hide every command up to the matching quote on a later line. A quoted `#` passes.
 
 Limits of the listed commands:
