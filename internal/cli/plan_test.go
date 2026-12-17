@@ -163,7 +163,10 @@ func TestPlanExportWritesAStandaloneFile(t *testing.T) {
 	}
 	code, out, errs := run("plan", "export", "--project", repo)
 	want := filepath.Join(planDir, planstore.ExportFile)
-	if code != ExitOK || errs != "" || !strings.HasPrefix(out, "exported 12-2026/demo: ") || !strings.HasSuffix(out, " to "+want+"\n") {
+	// The printed path comes from git, which can spell the temp folder differently from Go on
+	// Windows (a short 8.3 name against the long one), so only its plan part is compared.
+	tail := filepath.Join(".plans", "12-2026", "demo", planstore.ExportFile)
+	if code != ExitOK || errs != "" || !strings.HasPrefix(out, "exported 12-2026/demo: ") || !strings.HasSuffix(out, tail+"\n") {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out, errs)
 	}
 	if ok, err := planstore.IsExport(want); err != nil || !ok {

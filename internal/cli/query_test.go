@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"reflect"
 	"sort"
 	"strconv"
@@ -297,7 +298,12 @@ func TestQueryWriteSafety(t *testing.T) {
 				t.Skip("git not installed")
 			}
 			binDir := t.TempDir()
-			if err := os.Symlink(git, filepath.Join(binDir, "git")); err != nil {
+			if runtime.GOOS == "windows" {
+				// Git for Windows finds its own install from git.exe's real folder, so a link to it
+				// fails; its cmd folder holds only git's launchers, and the check below proves sqlite3
+				// is not among them.
+				binDir = filepath.Dir(git)
+			} else if err := os.Symlink(git, filepath.Join(binDir, "git")); err != nil {
 				t.Skip("cannot symlink git: " + err.Error())
 			}
 			t.Setenv("PATH", binDir)
