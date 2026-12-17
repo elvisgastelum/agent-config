@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: company.remote "not a url" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path

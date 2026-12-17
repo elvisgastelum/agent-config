@@ -28,7 +28,7 @@ func TestHelpIsTheRootUsageEverywhere(t *testing.T) {
 		{"uninstall", "--help"}, {"catalog", "--help"}, {"status", "--help"}, {"doctor", "--help"},
 		{"config", "--help"}, {"delegate", "--help"}, {"self-update", "--help"},
 		{"update", "--help"}, {"u", "--help"}, {"fix-claude-code", "--help"},
-		{"products", "--help"}, {"company", "--help"},
+		{"products", "--help"}, {"company", "--help"}, {"sprint", "--help"},
 	} {
 		code, out, errs := run(args...)
 		if code != ExitOK || out != want || errs != "" {

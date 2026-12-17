@@ -1,0 +1,3 @@
+path:          <HOME>/Development/company
+url_template:  https://docs.example.ts.net/company/{slug}
+remote:        git@gitlab.com:gueyp/company.git
