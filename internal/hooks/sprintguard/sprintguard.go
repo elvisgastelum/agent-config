@@ -22,7 +22,6 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
@@ -220,17 +219,11 @@ func transcriptActive(path any) bool {
 
 // ---------------------------------------------------------------- policy
 
-// owner is a qualified folder of a run: the company folder (company set) or a product's PRD
-// folder, with the remote its checkout may push to.
-type owner struct {
-	id, dir, remote string
-	company         bool
-}
-
-// dirs are the folders of a run: loaded once, on first use.
+// dirs are the folders of a run: loaded once, on first use. An owner with Company set is the
+// company folder; the others are products' PRD folders.
 type dirs struct {
 	loaded bool
-	list   []owner
+	list   []planningguard.Owner
 	// companyRemote is company.remote from products.json; empty denies every push.
 	companyRemote string
 	// gitWrite is set once the shell check sees a git add, commit or push; others once it sees
@@ -241,7 +234,7 @@ type dirs struct {
 
 // get returns the company folder and every product's prd_path whose checkout has an origin
 // remote. A products.json that cannot be loaded gives none, so everything is denied.
-func (d *dirs) get(g *planningguard.Guard) []owner {
+func (d *dirs) get(g *planningguard.Guard) []planningguard.Owner {
 	if d.loaded {
 		return d.list
 	}
@@ -254,19 +247,15 @@ func (d *dirs) get(g *planningguard.Guard) []owner {
 	if err != nil {
 		return nil
 	}
-	hasOrigin := func(dir string) bool {
-		url, err := g.Git(dir, "config", "--get", "remote.origin.url")
-		return err == nil && url != ""
-	}
 	if c := file.Company; c != nil {
 		d.companyRemote = c.Remote
-		if c.Path != "" && hasOrigin(c.Path) {
-			d.list = append(d.list, owner{id: "company", dir: c.Path, remote: c.Remote, company: true})
+		if c.Path != "" && g.HasOrigin(c.Path) {
+			d.list = append(d.list, planningguard.Owner{ID: "company", Dir: c.Path, Remote: c.Remote, Company: true})
 		}
 	}
 	for _, p := range file.Products {
-		if p.PRDPath != "" && hasOrigin(p.PRDPath) {
-			d.list = append(d.list, owner{id: p.ID, dir: p.PRDPath, remote: p.PRDRemote})
+		if p.PRDPath != "" && g.HasOrigin(p.PRDPath) {
+			d.list = append(d.list, planningguard.Owner{ID: p.ID, Dir: p.PRDPath, Remote: p.PRDRemote})
 		}
 	}
 	return d.list
@@ -277,11 +266,11 @@ func (d *dirs) get(g *planningguard.Guard) []owner {
 // a PRD folder. No component may be .git.
 func (d *dirs) allowed(g *planningguard.Guard, path, cwd string) bool {
 	for _, f := range d.get(g) {
-		rel, ok := g.Rel(f.dir, path, cwd)
-		if !ok || rel == "." || hasGitComponent(rel) {
+		rel, ok := g.Rel(f.Dir, path, cwd)
+		if !ok || rel == "." || planningguard.HasGitComponent(rel) {
 			continue
 		}
-		if f.company && companyFile(rel) || !f.company && strings.HasSuffix(strings.ToLower(rel), ".md") {
+		if f.Company && companyFile(rel) || !f.Company && strings.HasSuffix(strings.ToLower(rel), ".md") {
 			return true
 		}
 	}
@@ -303,79 +292,35 @@ func companyFile(rel string) bool {
 	return ok && strings.HasPrefix(name, "sprint-") && len(name) > len("sprint-")
 }
 
-// hasGitComponent reports whether any component of rel is .git, in any letter case: a write
-// there (hooks, config) would run code or move git elsewhere.
-func hasGitComponent(rel string) bool {
-	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
-		if strings.EqualFold(part, ".git") {
-			return true
-		}
-	}
-	return false
-}
-
 // inside reports whether folder's repository root is a qualified folder or inside one.
 func (d *dirs) inside(g *planningguard.Guard, folder string) bool {
-	return len(d.owners(g, folder)) > 0
-}
-
-// owners returns the qualified folders that hold dir's repository root, the most specific
-// only: of nested folders the deepest wins, and folders that share it all own the checkout.
-func (d *dirs) owners(g *planningguard.Guard, dir string) []owner {
-	root := g.RepoRoot(dir)
-	var found []owner
-	best := -1
-	for _, p := range d.get(g) {
-		rel, ok := g.Rel(p.dir, root, dir)
-		if !ok {
-			continue
-		}
-		// A smaller rel means a deeper folder: count the components rel still has to walk.
-		depth := 0
-		if rel != "." {
-			depth = len(strings.Split(filepath.ToSlash(rel), "/"))
-		}
-		switch {
-		case best < 0 || depth < best:
-			best, found = depth, []owner{p}
-		case depth == best:
-			found = append(found, p)
-		}
-	}
-	return found
+	return len(g.OwnersOf(d.get(g), folder)) > 0
 }
 
 // pushRemote checks a git push from dir: company.remote must be set (unset denies every push,
 // PRD pushes too), every folder that owns the checkout must have its remote (company.remote or
-// prd_remote), and every push URL of origin (pushurl and insteadOf rewrites applied, as git
-// remote get-url --push --all reports them) must name it.
+// prd_remote), and every push URL of origin must name it (planningguard.Guard.PushDenial).
 func (d *dirs) pushRemote(g *planningguard.Guard, dir string) string {
-	owners := d.owners(g, dir)
+	owners := g.OwnersOf(d.get(g), dir)
 	if len(owners) == 0 {
 		return GitDetail
 	}
 	if d.companyRemote == "" {
 		return CompanyRemoteUnsetDetail
 	}
-	out, err := g.Git(g.RepoRoot(dir), "remote", "get-url", "--push", "--all", "origin")
-	urls := slices.DeleteFunc(strings.Split(out, "\n"), func(s string) bool { return strings.TrimSpace(s) == "" })
-	for _, f := range owners {
-		mismatch := func(origin string) string { return PRDRemoteMismatchDetail(f.id, f.remote, origin) }
-		if f.company {
-			mismatch = func(origin string) string { return CompanyRemoteMismatchDetail(f.remote, origin) }
-		} else if f.remote == "" {
-			return PRDRemoteUnsetDetail(f.id)
-		}
-		if err != nil || len(urls) == 0 {
-			return mismatch("")
-		}
-		for _, u := range urls {
-			if !products.SameRemote(f.remote, strings.TrimSpace(u)) {
-				return mismatch(strings.TrimSpace(u))
+	return g.PushDenial(owners, dir,
+		func(o planningguard.Owner) string {
+			if o.Company {
+				return ""
 			}
-		}
-	}
-	return ""
+			return PRDRemoteUnsetDetail(o.ID)
+		},
+		func(o planningguard.Owner, origin string) string {
+			if o.Company {
+				return CompanyRemoteMismatchDetail(o.Remote, origin)
+			}
+			return PRDRemoteMismatchDetail(o.ID, o.Remote, origin)
+		})
 }
 
 // gitUnsafe are the git global options that can point git at other state.
