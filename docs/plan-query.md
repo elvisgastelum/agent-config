@@ -23,6 +23,36 @@ One statement.
   constraints on. `PRAGMA foreign_key_check` must be empty before the commit; any error rolls
   the transaction back. `RETURNING` is supported.
 
+## New record ids
+
+A row inserted without an id, or with a `NULL` id, gets a new id made from the time and
+randomness, so two branches that each add records never create the same record file. Ids are
+short and sort in the order they were made. An id given in the statement is kept, and rows that
+already exist keep theirs (`E1`, `T1`, `56`).
+
+- `facts`, `decisions`, `findings`, `figma_gates` and `figma_gaps` (`INTEGER` ids): a positive
+  63-bit integer, the Unix time in milliseconds in the high 44 bits over 19 random bits, such as
+  `942389067899233545`. The schema does not change.
+- `epics`, `tickets`, `figma_designs`, `figma_elements` and `figma_requirements` (`TEXT` ids): 14
+  lowercase base32 characters (`0-9a-z` without `i`, `l`, `o`, `u`), 9 for the time and 5 random,
+  such as `1ma0kqa0cah824`.
+- `plan`, `blocks`, `ticket_sessions`, `figma_tracks`, `figma_states` and `figma_trace` keep the keys
+  the statement gives them.
+
+This works for `VALUES` and `SELECT` sources, a leading `WITH`, an `INSERT` without a column list,
+`DEFAULT VALUES`, upserts and `INSERT OR ...`/`REPLACE`. `RETURNING id` prints the id the row got:
+
+```
+$ agi query "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user') RETURNING id"
+id
+------------------
+942389067899233545
+changed 1 row
+```
+
+Ids above 2^53 are exact everywhere: in `--json` output, in the record files and through
+`agi plan export`, `agi plan import` and a cache rebuild.
+
 Older stores are upgraded first with the `loop.StoreMigration` columns and tables (`pr_url`,
 `merged_at`, `ticket_sessions`). The upgrade only adds, so it stays even when the statement then
 fails.

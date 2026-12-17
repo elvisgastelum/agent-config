@@ -153,8 +153,15 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 		return nil
 	}
 
+	text := st.text
+	if !st.explain && (st.verb == "INSERT" || st.verb == "REPLACE" || st.verb == "WITH") {
+		// New rows get collision-free ids here, so both backends assign them alike.
+		if text, err = withNewIDs(ctx, tx, text); err != nil {
+			return Result{}, err
+		}
+	}
 	g.active.Store(true)
-	res, err = collect(ctx, tx, st.text)
+	res, err = collect(ctx, tx, text)
 	g.active.Store(false)
 	if err != nil {
 		if reason := g.reason(); reason != "" {
@@ -498,6 +505,7 @@ func checkPragma(toks []token) error {
 type token struct {
 	text string
 	word bool
+	pos  int // byte offset in the tokenized text
 }
 
 // tokenize returns the tokens of the first statement in s and the offset where it ends (its ;
@@ -531,7 +539,7 @@ func tokenize(s string) ([]token, int, error) {
 				return nil, 0, &RefusedError{Reason: "agi query runs one statement per call; remove everything after the first ;"}
 			}
 			n, word := scanToken(s[i:])
-			toks = append(toks, token{text: s[i : i+n], word: word})
+			toks = append(toks, token{text: s[i : i+n], word: word, pos: i})
 			i += n
 		}
 	}
