@@ -1,6 +1,7 @@
 # Querying a plan
 
-`agi query` runs one SQL statement on a plan's `plan.sqlite`.
+`agi query` runs one SQL statement on a plan: on the engine (`plan.sqlite`) of a JSON plan, or on
+the `plan.sqlite` of a plan stored only as SQLite.
 
 ```
 agi query [--plan <name>] [--project <dir>] [--json] "<SQL>"
@@ -51,11 +52,11 @@ changed 1 row
 ```
 
 Ids above 2^53 are exact everywhere: in `--json` output, in the record files and through
-`agi plan export`, `agi plan import` and a cache rebuild.
+`agi plan export`, `agi plan import` and an engine rebuild.
 
 Older stores are upgraded first with the `loop.StoreMigration` columns and tables (`pr_url`,
-`merged_at`, `ticket_sessions`). The upgrade only adds, so it stays even when the statement then
-fails.
+`merged_at`, `ticket_sessions`) and the plan's `state` column. The upgrade only adds, so it stays
+even when the statement then fails.
 
 ## What is refused
 
@@ -66,56 +67,71 @@ fails.
 - pragma writes, and pragmas other than the schema-query ones and a few readable settings;
 - writes to `sqlite_*` tables or to another database.
 
-A missing `plan.sqlite` of a plan stored as SQLite is never created. A JSON plan's cache is built
+A missing `plan.sqlite` of a plan stored as SQLite is never created. A JSON plan's engine is built
 from its records (see JSON plans).
+
+## SQLite-only plans
+
+`agi query` still runs on a plan stored only as SQLite. It prints one hint on stderr and never
+converts the plan on its own:
+
+```
+hint: plan <id> is stored only as SQLite; run "agi plan import --plan <id>" to make it a JSON plan
+```
 
 ## JSON plans
 
-A plan stored as JSON records has its records (`plan.json` and one file per record) in the current
-checkout's `.plans/<MM-yyyy>/<slug>/`. Its `plan.sqlite` is a cache. The cache always lives in the
-main checkout, so every worktree shares it. It is gitignored and marked as a cache.
+A plan stored as JSON has its records (`plan.json` and one file per record) and its progress events
+in the current checkout's `.plans/<MM-yyyy>/<slug>/`. Its `plan.sqlite` is the plan's engine. The
+code and some messages call it the cache; engine and cache are the same file. It always lives in the
+main checkout, so every worktree shares it. It is gitignored and marked as an engine.
 
-Every `agi query` on a JSON plan takes the cache's write lock first (`BEGIN IMMEDIATE`, waiting up
+Every `agi query` on a JSON plan takes the engine's write lock first (`BEGIN IMMEDIATE`, waiting up
 to 5 seconds), so one writer runs at a time across checkouts.
 
-The cache stores two hashes in its own `agi_cache` table: the hash of the record files it was built
-from, and the hash of its plan rows rendered as records.
+The engine's `agi_cache` table stores the hash of the record files it was built from (records), the
+hash of what its rows and progress render to (knowledge), the format of that hash, and the checkout
+it was synced with.
 
-- A missing cache is built from the records, marked and hashed.
-- When the record files changed (a pull, a branch switch, an edit by hand) and the cache did not
-  diverge, the cache is rebuilt silently from the records. Its local progress is kept:
-  `tickets.status`, `tickets.pr_url`, `epics.pr_url`, `epics.merged_at` and `ticket_sessions`.
-- A cache whose plan rows no longer match its stored hash was changed outside agi (it diverged).
-  A cache with no stored hash is never rebuilt either. In both cases `agi query` stops. Run
-  `agi plan export --plan <name>` to keep the cache's rows (it writes them to the records), or
-  `agi plan import --plan <name>` to rebuild the cache from the records. Both commands mark the
-  cache and store its hashes.
+- A missing engine is built from the records and events, marked and hashed.
+- When the record files changed (a pull, a branch switch, an edit by hand) and the engine did not
+  diverge, the engine is rebuilt silently from the records. Its progress is kept, because every
+  event it has seen stays in its `agi_events` table and the events in git join them.
+- The knowledge hash covers the record rows and the progress. An engine whose rows or progress no
+  longer match it was changed outside agi query (it diverged). A progress change made outside
+  `agi query` is divergence too. An engine with no stored hash is never rebuilt either. In both
+  cases `agi query` stops. Run `agi plan import --plan <name>` to bring the engine's changes into
+  the JSON plan, or delete the engine to rebuild it from the JSON plan without them.
+- An engine made before progress events that holds progress stops with a message to run
+  `agi plan import --plan <name>`, which writes that progress as events.
 
 Writes run with the same refusals, transaction and foreign key check as on a SQLite plan. Then only
 the record files whose rows changed, were added or were deleted are written, each through a temp
-file and a rename. The other record files keep their bytes and modification time. Progress columns
-and `ticket_sessions` are written to the cache only, never to a JSON file.
+file and a rename. The other record files keep their bytes and modification time. Each progress
+change writes one new event file in `progress/events/` and the event also goes into the engine's
+`agi_events` table. Writes to `agi_events` and `agi_cache` are refused.
 
 If anything fails (the statement, the foreign key check, a temp write, a rename, the hash update or
-the commit), no record file changes and the cache stays as it was. A write is refused when a record
-file's name does not match its id; `agi plan export` renames them.
+the commit), no record or event file changes and the engine stays as it was: a failed write leaves
+`progress/` and the engine as they were. A write is refused when a record file's name does not match
+its id; `agi plan import` renames them.
 
 Schema belongs to agi on a JSON plan. `CREATE TABLE IF NOT EXISTS` and `CREATE VIEW IF NOT EXISTS`
 equal to a table or view of the plan or figma schema are accepted and change nothing. Every other
-`CREATE`, `ALTER` or `DROP` is refused. The `agi_cache` table cannot be written.
+`CREATE`, `ALTER` or `DROP` is refused.
 
-`agi plan export` and `agi plan import` on a JSON plan take the same write lock and do their work in
-one transaction, so a concurrent `agi query` cannot interleave.
+`agi plan import` takes the same write lock and does its work in one transaction, so a concurrent
+`agi query` cannot interleave. `agi plan export` only reads the JSON plan and the engine's events.
 
-Recovery: if the process crashes between the file renames and the cache commit, some record files
-can be new and others old. The next query sees the changed records and rebuilds the cache from
+Recovery: if the process crashes between the file renames and the engine commit, some record files
+can be new and others old. The next query sees the changed records and rebuilds the engine from
 that set. If the set breaks a foreign key, the query fails on the import until the files are fixed
-(or `git checkout` restores them). Leftover `.*.agi-tmp-*` files in the plan directory and its
-table directories are removed by the next query.
+(or `git checkout` restores them). Leftover `.*.agi-tmp-*` files in the plan directory, its table
+directories and `progress/events` are removed by the next query.
 
-Limitation: the cache is shared by every worktree. A rebuild from a branch that lacks some tickets
-or epics drops their local progress (`status`, `pr_url`, `merged_at`, `ticket_sessions`) from the
-cache.
+Limitation: if a commit reports a failure after it actually committed, the record and event files
+are put back while the engine keeps the change. Record changes are rebuilt away by the next query,
+but a progress-only event stays in the engine only.
 
 ## Output
 

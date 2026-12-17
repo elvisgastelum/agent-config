@@ -1,13 +1,16 @@
 package cli
 
 import (
-	"context"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
@@ -22,98 +25,175 @@ func gitIn(t *testing.T, dir string, a ...string) {
 	}
 }
 
-// jsonPlanRepo is queryRepo with its plan turned into a JSON plan: the records are exported and
-// plan.sqlite is removed, so only plan.json is left for import to read.
-func jsonPlanRepo(t *testing.T) string {
+// planSeams replaces the terminal check and the TUI launcher; it records the screens opened.
+func planSeams(t *testing.T, terminal bool) *[]int {
 	t.Helper()
-	repo := queryRepo(t)
-	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
-	db, err := planstore.Open(filepath.Join(planDir, "plan.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := planstore.Export(context.Background(), db, planDir); err != nil {
-		t.Fatal(err)
-	}
-	_ = db.Close()
-	if err := os.Remove(filepath.Join(planDir, "plan.sqlite")); err != nil {
-		t.Fatal(err)
-	}
-	return repo
+	oldTerm, oldRun := planTerminal, runPlanTUI
+	t.Cleanup(func() { planTerminal, runPlanTUI = oldTerm, oldRun })
+	var opened []int
+	planTerminal = func(*cobra.Command) bool { return terminal }
+	runPlanTUI = func(_ *cobra.Command, screen int) error { opened = append(opened, screen); return nil }
+	return &opened
 }
 
-func TestPlanImportMarksCache(t *testing.T) {
-	repo := jsonPlanRepo(t)
-	dbPath := filepath.Join(repo, ".plans", "12-2026", "demo", "plan.sqlite")
+// inEmptyRepo moves the test into a new git repo with no plans, so a command run without
+// --project resolves that repo and never this checkout or its main checkout, whose .plans are
+// real.
+func inEmptyRepo(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	t.Chdir(dir)
+}
+
+func TestPlanOpensTUIOnlyInATerminalWithoutFlags(t *testing.T) {
+	inEmptyRepo(t)
+	for _, tc := range []struct {
+		args     []string
+		terminal bool
+		want     []int
+	}{
+		{[]string{"plan"}, true, []int{planHub}},
+		{[]string{"plan", "import"}, true, []int{planImportPicker}},
+		{[]string{"plan", "export"}, true, []int{planExportPicker}},
+		{[]string{"plan"}, false, nil},
+		{[]string{"plan", "import"}, false, nil},
+		{[]string{"plan", "export"}, false, nil},
+		{[]string{"plan", "import", "--plan", "nope", "--project", t.TempDir()}, true, nil},
+		{[]string{"plan", "export", "--project", t.TempDir()}, true, nil},
+		{[]string{"plan", "export", "--out", filepath.Join(t.TempDir(), "x.sqlite")}, true, nil},
+	} {
+		opened := planSeams(t, tc.terminal)
+		code, _, errs := run(tc.args...)
+		if !slices.Equal(*opened, tc.want) {
+			t.Errorf("%v (terminal %v): opened %v, want %v (code %d, stderr %q)", tc.args, tc.terminal, *opened, tc.want, code, errs)
+		}
+		if tc.want != nil && code != ExitOK {
+			t.Errorf("%v: code %d, stderr %q", tc.args, code, errs)
+		}
+	}
+}
+
+func TestPlanBareWithoutTerminalIsAUsageError(t *testing.T) {
+	inEmptyRepo(t)
+	planSeams(t, false)
+	code, out, errs := run("plan")
+	if code != ExitUsage || out != "" || !strings.Contains(errs, "agi plan needs export or import") {
+		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
+	}
+}
+
+func TestPlanImportMakesAJSONPlanInOneStep(t *testing.T) {
+	repo := queryRepo(t)
+	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
+	dbPath := filepath.Join(planDir, "plan.sqlite")
+	if code, _, errs := run("query", "--project", repo, "UPDATE tickets SET status = 'done' WHERE id = 'T1'"); code != ExitOK {
+		t.Fatalf("query: code=%d err=%q", code, errs)
+	}
 	code, out, errs := run("plan", "import", "--project", repo)
-	if code != ExitOK || errs != "" {
+	if code != ExitOK || errs != "" || !strings.HasPrefix(out, "imported 12-2026/demo: ") || !strings.Contains(out, "progress events") {
 		t.Fatalf("import: code=%d out=%q err=%q", code, out, errs)
+	}
+	if _, err := os.Stat(filepath.Join(planDir, planstore.PlanJSON)); err != nil {
+		t.Fatalf("no plan.json after import: %v", err)
+	}
+	events, err := os.ReadDir(filepath.Join(planDir, "progress", "events"))
+	if err != nil || len(events) == 0 {
+		t.Fatalf("no progress events after import: %v, %v", events, err)
 	}
 	if ok, err := planstore.IsCache(dbPath); err != nil || !ok {
 		t.Fatalf("IsCache after import = %v, %v; want true", ok, err)
 	}
-	// The query assertion needs the query command to accept a cache; it is left in place for that.
-	if code, out, errs := run("query", "--project", repo, "--plan", "demo", "SELECT count(*) FROM tickets"); code != ExitOK {
-		t.Errorf("query after import: code=%d out=%q err=%q", code, out, errs)
+	// The JSON plan answers queries with no hint, and progress survives a rebuild from JSON.
+	if err := os.Remove(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs = run("query", "--project", repo, "SELECT status FROM tickets WHERE id = 'T1'")
+	if code != ExitOK || errs != "" || out != "status\n------\ndone\n" {
+		t.Fatalf("query after import: code=%d out=%q err=%q", code, out, errs)
+	}
+	code, out, errs = run("plan", "import", "--project", repo)
+	if code != ExitOK || errs != "" || !strings.Contains(out, "nothing to import") {
+		t.Fatalf("second import: code=%d out=%q err=%q", code, out, errs)
 	}
 }
 
-func TestPlanExportMarksCurrentCheckout(t *testing.T) {
+func TestPlanImportRefusesWhenBothSidesChanged(t *testing.T) {
 	repo := queryRepo(t)
-	dbPath := filepath.Join(repo, ".plans", "12-2026", "demo", "plan.sqlite")
-	if ok, err := planstore.IsCache(dbPath); err != nil || ok {
-		t.Fatalf("IsCache before export = %v, %v; want false", ok, err)
+	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
+	if code, _, errs := run("plan", "import", "--project", repo); code != ExitOK {
+		t.Fatalf("import: code=%d err=%q", code, errs)
 	}
-	// The first export turns a sqlite plan into a JSON plan; its store stays unmarked.
+	db, err := planstore.OpenCache(filepath.Join(planDir, "plan.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE tickets SET title = 'engine' WHERE id = 'T1'"); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	t22 := filepath.Join(planDir, "tickets", "T22.json")
+	data, err := os.ReadFile(t22)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(t22, append(data, '\n'), 0o644); err != nil { // an edit of the records
+		t.Fatal(err)
+	}
+	before := hashTree(t, planDir)
+	code, out, errs := run("plan", "import", "--project", repo)
+	if code != ExitFailure || out != "" || !strings.Contains(errs, "nothing was written") {
+		t.Fatalf("import: code=%d out=%q err=%q", code, out, errs)
+	}
+	if after := hashTree(t, planDir); !maps.Equal(before, after) {
+		t.Error("a refused import changed the plan folder")
+	}
+}
+
+func TestPlanExportWritesAStandaloneFile(t *testing.T) {
+	repo := queryRepo(t)
+	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
+	// A SQLite-only plan is not exported: it is imported first.
+	code, _, errs := run("plan", "export", "--project", repo)
+	if code != ExitFailure || !strings.Contains(errs, "agi plan import") {
+		t.Fatalf("export of a SQLite plan: code=%d err=%q", code, errs)
+	}
+	if code, _, errs := run("plan", "import", "--project", repo); code != ExitOK {
+		t.Fatalf("import: code=%d err=%q", code, errs)
+	}
 	code, out, errs := run("plan", "export", "--project", repo)
-	if code != ExitOK || errs != "" {
+	want := filepath.Join(planDir, planstore.ExportFile)
+	// The printed path comes from git, which can spell the temp folder differently from Go on
+	// Windows (a short 8.3 name against the long one), so only its plan part is compared.
+	tail := filepath.Join(".plans", "12-2026", "demo", planstore.ExportFile)
+	if code != ExitOK || errs != "" || !strings.HasPrefix(out, "exported 12-2026/demo: ") || !strings.HasSuffix(out, tail+"\n") {
 		t.Fatalf("export: code=%d out=%q err=%q", code, out, errs)
 	}
-	if ok, err := planstore.IsCache(dbPath); err != nil || ok {
-		t.Fatalf("IsCache after exporting a sqlite plan = %v, %v; want false", ok, err)
+	if ok, err := planstore.IsExport(want); err != nil || !ok {
+		t.Fatalf("IsExport = %v, %v", ok, err)
 	}
-	// Now a JSON plan with an unhashed cache: agi query refuses it and names export and import.
-	code, _, errs = run("query", "--project", repo, "--plan", "demo", "SELECT count(*) FROM tickets")
-	if code == ExitOK || !strings.Contains(errs, "agi plan export") || !strings.Contains(errs, "agi plan import") {
-		t.Fatalf("query on an unhashed cache: code=%d err=%q", code, errs)
+	other := filepath.Join(t.TempDir(), "copy.sqlite")
+	if code, _, errs := run("plan", "export", "--project", repo, "--out", other); code != ExitOK {
+		t.Fatalf("export --out: code=%d err=%q", code, errs)
 	}
-	// Exporting the JSON plan marks the cache and stores the hashes; the next query runs.
-	if code, out, errs = run("plan", "export", "--project", repo); code != ExitOK || errs != "" {
-		t.Fatalf("second export: code=%d out=%q err=%q", code, out, errs)
+	if ok, err := planstore.IsExport(other); err != nil || !ok {
+		t.Fatalf("IsExport(--out) = %v, %v", ok, err)
 	}
-	if ok, err := planstore.IsCache(dbPath); err != nil || !ok {
-		t.Fatalf("IsCache after exporting the JSON plan = %v, %v; want true", ok, err)
+	if code, _, errs := run("plan", "export", "--project", repo, "--out", t.TempDir()); code != ExitUsage || !strings.Contains(errs, "is a directory") {
+		t.Fatalf("export --out <dir>: code=%d err=%q", code, errs)
 	}
-	if code, out, errs = run("query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM tickets"); code != ExitOK || out != "n\n-\n2\n" {
-		t.Fatalf("query after export: code=%d out=%q err=%q", code, out, errs)
-	}
-}
-
-func TestPlanExportOutLeavesSourceAlone(t *testing.T) {
-	repo := queryRepo(t)
-	other := t.TempDir()
-	dbPath := filepath.Join(repo, ".plans", "12-2026", "demo", "plan.sqlite")
-	code, out, errs := run("plan", "export", "--project", repo, "--out", other)
-	if code != ExitOK || errs != "" {
-		t.Fatalf("export: code=%d out=%q err=%q", code, out, errs)
-	}
-	if _, err := os.Stat(filepath.Join(other, ".plans", "12-2026", "demo", planstore.PlanJSON)); err != nil {
-		t.Fatalf("export wrote no plan.json into --out: %v", err)
-	}
-	if ok, err := planstore.IsCache(dbPath); err != nil || ok {
-		t.Fatalf("IsCache of source after --out export = %v, %v; want false", ok, err)
+	// The export is never listed as a plan.
+	if code, out, errs := run("query", "--project", repo, "SELECT count(*) AS n FROM tickets"); code != ExitOK || out != "n\n-\n2\n" {
+		t.Fatalf("query: code=%d out=%q err=%q", code, out, errs)
 	}
 }
 
 func TestPlanOrphanCacheNamesPlanJSON(t *testing.T) {
 	repo := queryRepo(t)
-	// Marking the main checkout's store and committing nothing leaves a cache with no plan.json
-	// in a worktree of the same repository.
-	// The first export makes it a JSON plan, the second marks its store as the cache.
-	for range 2 {
-		if code, _, errs := run("plan", "export", "--project", repo); code != ExitOK {
-			t.Fatalf("export: code=%d err=%q", code, errs)
-		}
+	// The import makes the main checkout's plan a JSON plan and its store the engine; with
+	// nothing committed, a worktree of the same repository has the engine but no plan.json.
+	if code, _, errs := run("plan", "import", "--project", repo); code != ExitOK {
+		t.Fatalf("import: code=%d err=%q", code, errs)
 	}
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitIn(t, repo, "worktree", "add", "-q", wt, "-b", "wt")

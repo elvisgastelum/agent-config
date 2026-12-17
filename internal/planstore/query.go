@@ -205,12 +205,12 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 // text quoted in another error (no such column: ...) cannot match.
 var schemaWrite = regexp.MustCompile(`^SQL logic error: table sqlite_\w+ may not be modified \(1\)$`)
 
-// upgrade runs Apply only when the store misses a column or table of loop.StoreMigration, so a
-// read of an up-to-date store takes no write lock.
+// upgrade runs Apply only when the store misses a column or table of loop.StoreMigration or the
+// plan's state column, so a read of an up-to-date store takes no write lock.
 func upgrade(ctx context.Context, db *sql.DB) error {
 	m := loop.StoreMigration
 	for _, check := range []string{
-		m.Check, m.EpicsCheck, m.EpicsMergedCheck,
+		m.Check, m.EpicsCheck, m.EpicsMergedCheck, planStateCheck,
 		"SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '" + loop.SessionsTable + "';",
 	} {
 		var one int
@@ -371,6 +371,10 @@ func (g *guard) authorize(action sqlite.AuthorizerActionCode, arg1, arg2, dbName
 		}
 		if strings.EqualFold(arg1, cacheMetaTable) {
 			g.denied.CompareAndSwap(nil, "writing to "+cacheMetaTable+" is refused: it holds the cache's record hashes")
+			return sqlite.AuthorizerDeny
+		}
+		if strings.EqualFold(arg1, eventsTable) {
+			g.denied.CompareAndSwap(nil, "writing to "+eventsTable+" is refused: it holds the plan's progress events, which agi writes when progress changes")
 			return sqlite.AuthorizerDeny
 		}
 		g.wrote.Store(true)

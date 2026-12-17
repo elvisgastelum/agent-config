@@ -161,33 +161,6 @@ func TestQueryTextInsertWritesOneFile(t *testing.T) {
 	}
 }
 
-func TestQueryTextProgressWritesNoFile(t *testing.T) {
-	ctx := context.Background()
-	p := textPlan(t)
-	ageFiles(t, p.Dir)
-	before := snapshot(t, p.Dir)
-	res, err := Query(ctx, p, "UPDATE tickets SET status = 'todo'", Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !res.Write || res.Changes != 2 {
-		t.Fatalf("result = %+v", res)
-	}
-	after := snapshot(t, p.Dir)
-	if len(after) != len(before) {
-		t.Fatalf("files %d -> %d", len(before), len(after))
-	}
-	for name, st := range after {
-		if st != before[name] {
-			t.Errorf("%s changed", name)
-		}
-	}
-	got, err := Query(ctx, p, "SELECT count(*) FROM tickets WHERE status = 'todo'", Options{})
-	if err != nil || got.Rows[0][0] != int64(2) {
-		t.Fatalf("progress not kept in the cache: %v, %v", got.Rows, err)
-	}
-}
-
 func TestQueryTextSchemaStatements(t *testing.T) {
 	ctx := context.Background()
 	p := textPlan(t)
@@ -235,8 +208,18 @@ func TestQueryTextRefusesCacheMetaWrites(t *testing.T) {
 			t.Errorf("%s: err = %v, want a refusal naming agi_cache", sql, err)
 		}
 	}
+	for _, sql := range []string{
+		"INSERT INTO agi_events (id, body) VALUES ('x', 'y')",
+		"UPDATE agi_events SET body = 'x'",
+		"DELETE FROM agi_events",
+	} {
+		_, err := Query(ctx, p, sql, Options{})
+		if !isRefused(err) || !strings.Contains(err.Error(), "agi_events") {
+			t.Errorf("%s: err = %v, want a refusal naming agi_events", sql, err)
+		}
+	}
 	res, err := Query(ctx, p, "SELECT count(*) FROM agi_cache", Options{})
-	if err != nil || res.Rows[0][0] != int64(2) {
+	if err != nil || res.Rows[0][0] != int64(4) {
 		t.Errorf("reading agi_cache: %v, %v", res.Rows, err)
 	}
 }
@@ -416,8 +399,8 @@ func TestQueryTextDiverged(t *testing.T) {
 		if !errors.As(err, &cse) || cse.Reason != reason {
 			t.Fatalf("err = %v, want *CacheStateError with reason %v", err, reason)
 		}
-		if !strings.Contains(err.Error(), "agi plan export") || !strings.Contains(err.Error(), "agi plan import") {
-			t.Errorf("message does not name both commands: %v", err)
+		if !strings.Contains(err.Error(), "agi plan import") {
+			t.Errorf("message does not name agi plan import: %v", err)
 		}
 	}
 	t.Run("knowledge row changed", func(t *testing.T) {
@@ -447,12 +430,42 @@ func TestQueryTextDiverged(t *testing.T) {
 			t.Error("cache rows or hashes changed")
 		}
 	})
-	t.Run("progress column is not divergence", func(t *testing.T) {
-		p := textPlan(t)
+	t.Run("progress written outside agi is divergence", func(t *testing.T) {
+		root, p := importLayout(t, textPlan(t))
 		mustQuery(t, p, "SELECT 1")
 		cacheSQL(t, p, "UPDATE tickets SET status = 'done'")
+		files := snapshot(t, p.Dir)
+		_, err := Query(ctx, p, "SELECT 1", Options{})
+		check(t, err, CacheDiverged)
+		if got := snapshot(t, p.Dir); !reflect.DeepEqual(got, files) {
+			t.Errorf("the refused query changed files: %v", changedFiles(files, got))
+		}
+		rep, err := ImportPlan(ctx, root, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Events != 2 || rep.Written != 0 || rep.Removed != 0 {
+			t.Errorf("report = %+v, want 2 events and no record file", rep)
+		}
+		wrote := changedFiles(files, snapshot(t, p.Dir))
+		if len(wrote) != 2 {
+			t.Fatalf("changed files = %v, want 2 new events", wrote)
+		}
+		for _, name := range wrote {
+			if _, ok := files[name]; ok || !strings.HasPrefix(name, EventsDir+"/") {
+				t.Errorf("unexpected file %s", name)
+			}
+		}
 		if res := mustQuery(t, p, "SELECT count(*) FROM tickets WHERE status = 'done'"); res.Rows[0][0] != int64(2) {
 			t.Errorf("rows = %#v", res.Rows)
+		}
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			if err := os.Remove(p.DB + suffix); err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+		}
+		if res := mustQuery(t, p, "SELECT count(*) FROM tickets WHERE status = 'done'"); res.Rows[0][0] != int64(2) {
+			t.Errorf("rows after the rebuild = %#v, want both done", res.Rows)
 		}
 	})
 }
@@ -491,10 +504,15 @@ func TestQueryTextNoStoredHash(t *testing.T) {
 	if got := snapshot(t, p.Dir); !reflect.DeepEqual(got, files) {
 		t.Errorf("record files changed: %v", changedFiles(files, got))
 	}
-	if _, err := ImportJSONPlan(ctx, p.DB, p.Dir); err != nil {
+	root, q := importLayout(t, p)
+	rep, err := ImportPlan(ctx, root, q)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if res := mustQuery(t, p, "SELECT count(*) FROM tickets"); res.Rows[0][0] != int64(2) {
+	if rep.Written != 0 || rep.Removed != 0 {
+		t.Errorf("report = %+v, want the records equal", rep)
+	}
+	if res := mustQuery(t, q, "SELECT count(*) FROM tickets"); res.Rows[0][0] != int64(2) {
 		t.Errorf("rows = %#v", res.Rows)
 	}
 }
@@ -863,8 +881,8 @@ func TestQueryTextMisnamedRecordFile(t *testing.T) {
 	files := snapshot(t, p.Dir)
 	rows := dumpCache(t, p)
 	_, err := Query(context.Background(), p, "UPDATE tickets SET title = 'x'", Options{})
-	if err == nil || !strings.Contains(err.Error(), "agi plan export") {
-		t.Fatalf("err = %v, want one naming agi plan export", err)
+	if err == nil || !strings.Contains(err.Error(), "agi plan import") {
+		t.Fatalf("err = %v, want one naming agi plan import", err)
 	}
 	if got := snapshot(t, p.Dir); !reflect.DeepEqual(got, files) {
 		t.Errorf("record files changed: %v", changedFiles(files, got))
@@ -872,6 +890,19 @@ func TestQueryTextMisnamedRecordFile(t *testing.T) {
 	noTempFiles(t, p.Dir)
 	if got := dumpCache(t, p); !reflect.DeepEqual(got, rows) {
 		t.Error("the cache changed after the refusal")
+	}
+	root, q := importLayout(t, p)
+	if _, err := ImportPlan(context.Background(), root, q); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(q.Dir, "tickets", "odd.json")); err == nil {
+		t.Error("odd.json is still there")
+	}
+	if got := readFile(t, filepath.Join(q.Dir, "tickets", "T1.json")); got == "" {
+		t.Error("tickets/T1.json is empty")
+	}
+	if res := mustQuery(t, q, "UPDATE tickets SET title = 'x'"); res.Changes != 2 {
+		t.Errorf("result = %+v", res)
 	}
 }
 

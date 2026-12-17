@@ -315,34 +315,19 @@ func TestHashFiles(t *testing.T) {
 	}
 }
 
-func TestImportAndExportJSONPlan(t *testing.T) {
+func TestQueryBuildsEngineWithHashes(t *testing.T) {
 	ctx := context.Background()
-	tmp := t.TempDir()
-
-	src := applied(t)
-	seedPlan(t, src)
-	dir := filepath.Join(tmp, "plan")
-	if _, err := Export(ctx, src, dir); err != nil {
-		t.Fatal(err)
-	}
-
-	path := filepath.Join(tmp, "cache", "plan.sqlite")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ImportJSONPlan(ctx, path, dir); err != nil {
-		t.Fatal(err)
-	}
-	db, err := OpenCache(path)
+	p := textPlan(t)
+	mustQuery(t, p, "SELECT 1")
+	db, err := OpenCache(p.DB)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if !isCache(t, path) {
-		t.Error("store lost the cache mark")
+	if !isCache(t, p.DB) {
+		t.Error("the engine lacks the cache mark")
 	}
-
-	files, err := recordFiles(dir)
+	files, err := recordFiles(p.Dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,98 +335,76 @@ func TestImportAndExportJSONPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	knowledge, err := knowledgeHash(ctx, db, rendered)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, ok, err := readCacheHashes(ctx, db)
 	if err != nil || !ok {
 		t.Fatalf("readCacheHashes = (%+v, %v, %v)", got, ok, err)
 	}
-	want := cacheHashes{Records: hashFiles(files), Knowledge: hashFiles(rendered)}
+	checkout := filepath.Dir(filepath.Dir(filepath.Dir(p.Dir)))
+	want := cacheHashes{Records: hashFiles(files), Knowledge: knowledge, Format: "2", Checkout: checkout}
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
-	if got.Records != got.Knowledge {
-		t.Error("an exported store should render to the same bytes as its files")
+	if n := count(t, db, "SELECT count(*) FROM agi_cache"); n != 4 {
+		t.Errorf("agi_cache holds %d rows, want 4", n)
 	}
-
-	// agi_cache holds rows now, and export still works.
-	if n := count(t, db, "SELECT count(*) FROM agi_cache"); n != 2 {
-		t.Fatalf("agi_cache holds %d rows, want 2", n)
-	}
-	if _, err := Export(ctx, db, filepath.Join(tmp, "again")); err != nil {
-		t.Fatalf("export with agi_cache rows: %v", err)
-	}
-
-	// Exporting the cache again stores the hashes of the files as written.
-	again := filepath.Join(tmp, "again")
-	if _, err := ExportJSONPlan(ctx, path, again); err != nil {
-		t.Fatal(err)
-	}
-	againFiles, err := recordFiles(again)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, ok, err := readCacheHashes(ctx, db); err != nil || !ok || got.Records != hashFiles(againFiles) {
-		t.Errorf("hashes after export = (%+v, %v, %v), want records %s", got, ok, err, hashFiles(againFiles))
-	}
-
 	// Hashes are absent on a store that never had them.
-	if _, ok, err := readCacheHashes(ctx, src); err != nil || ok {
-		t.Errorf("plain store: ok=%v err=%v, want false, nil", ok, err)
-	}
 	mustExec(t, db, "DELETE FROM agi_cache WHERE key = 'knowledge'")
 	if _, ok, err := readCacheHashes(ctx, db); err != nil || ok {
 		t.Errorf("one row missing: ok=%v err=%v, want false, nil", ok, err)
 	}
 }
 
-func TestJSONPlanImportExportHoldTheLock(t *testing.T) {
+// importLayout copies the plan's files into <root>/.plans/<id> and returns root and a Plan whose
+// Dir is that copy and whose engine is p's.
+func importLayout(t *testing.T, p Plan) (string, Plan) {
+	t.Helper()
+	root := t.TempDir()
+	q := p
+	q.Dir = filepath.Join(root, ".plans", filepath.FromSlash(p.ID))
+	for rel, st := range snapshot(t, p.Dir) {
+		writeFile(t, filepath.Join(q.Dir, filepath.FromSlash(rel)), st.data)
+	}
+	return root, q
+}
+
+func TestImportPlanHoldsTheLock(t *testing.T) {
 	ctx := context.Background()
-	tmp := t.TempDir()
-	src := applied(t)
-	seedPlan(t, src)
-	dir := filepath.Join(tmp, "plan")
-	if _, err := Export(ctx, src, dir); err != nil {
+	p := textPlan(t)
+	mustQuery(t, p, "SELECT 1")
+	root, q := importLayout(t, p)
+	holder, err := OpenCache(p.DB)
+	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(tmp, "plan.sqlite")
-	if _, err := ImportJSONPlan(ctx, path, dir); err != nil {
+	defer holder.Close()
+	tx, err := holder.BeginTx(ctx, nil) // BEGIN IMMEDIATE: holds the write lock
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []struct {
-		name string
-		run  func() error
-	}{
-		{"import", func() error { _, err := ImportJSONPlan(ctx, path, dir); return err }},
-		{"export", func() error { _, err := ExportJSONPlan(ctx, path, dir); return err }},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			holder, err := OpenCache(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer holder.Close()
-			tx, err := holder.BeginTx(ctx, nil) // BEGIN IMMEDIATE: holds the write lock
-			if err != nil {
-				t.Fatal(err)
-			}
-			start := time.Now()
-			done := make(chan error, 1)
-			go func() { done <- c.run() }()
-			time.Sleep(200 * time.Millisecond)
-			select {
-			case err := <-done:
-				t.Fatalf("%s did not wait for the lock: %v", c.name, err)
-			default:
-			}
-			if err := tx.Rollback(); err != nil {
-				t.Fatal(err)
-			}
-			if err := <-done; err != nil {
-				t.Fatalf("%s failed after the lock was released: %v", c.name, err)
-			}
-			if time.Since(start) < 200*time.Millisecond {
-				t.Errorf("%s finished before the lock was released", c.name)
-			}
-		})
+	start := time.Now()
+	done := make(chan error, 1)
+	go func() {
+		_, err := ImportPlan(ctx, root, q)
+		done <- err
+	}()
+	time.Sleep(200 * time.Millisecond)
+	select {
+	case err := <-done:
+		t.Fatalf("ImportPlan did not wait for the lock: %v", err)
+	default:
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("ImportPlan failed after the lock was released: %v", err)
+	}
+	if time.Since(start) < 200*time.Millisecond {
+		t.Error("ImportPlan finished before the lock was released")
 	}
 }
 

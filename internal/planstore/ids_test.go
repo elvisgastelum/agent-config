@@ -274,21 +274,32 @@ func TestNewIDAboveTwoTo53RoundTripsByteForByte(t *testing.T) {
 		t.Fatalf("%s lacks the exact id:\n%s", file, got)
 	}
 	before := readTree(t, p.Dir)
+	file = filepath.Join(p.Dir, "decisions", fmt.Sprintf("%d.json", id))
+	want := readFile(t, file)
 
-	// (a) import into a fresh cache and export to a new dir.
-	fresh := filepath.Join(t.TempDir(), "fresh.sqlite")
-	if _, err := ImportJSONPlan(ctx, fresh, p.Dir); err != nil {
+	// (a) a legacy SQLite plan holding the id, imported into a checkout as a JSON plan.
+	legacy := filepath.Join(t.TempDir(), "plan.sqlite")
+	ldb, err := Open(legacy)
+	if err != nil {
 		t.Fatal(err)
 	}
-	dir2 := t.TempDir()
-	if _, err := ExportJSONPlan(ctx, fresh, dir2); err != nil {
+	defer ldb.Close()
+	if err := Apply(ctx, ldb); err != nil {
 		t.Fatal(err)
 	}
-	if after := readTree(t, dir2); !reflect.DeepEqual(after, before) {
-		t.Errorf("import then export changed the records:\nbefore %v\nafter  %v", keys(before), keys(after))
+	seedPlan(t, ldb)
+	mustExec(t, ldb, "INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (?, 'big', 'q', 'a', 'user')", id)
+	root := t.TempDir()
+	lp := Plan{ID: "12-2026/big", Month: "12-2026", Slug: "big", Format: FormatSQLite, Dir: filepath.Dir(legacy), DB: legacy}
+	if _, err := ImportPlan(ctx, root, lp); err != nil {
+		t.Fatal(err)
+	}
+	imported := filepath.Join(root, ".plans", "12-2026", "big", "decisions", fmt.Sprintf("%d.json", id))
+	if got := readFile(t, imported); got != want {
+		t.Errorf("import wrote %q, want %q", got, want)
 	}
 
-	// (b) drop the cache, let a query rebuild it, export over the plan dir.
+	// (b) drop the cache and let a query rebuild it.
 	for _, suffix := range []string{"", "-wal", "-shm"} {
 		if err := os.Remove(p.DB + suffix); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
@@ -298,11 +309,23 @@ func TestNewIDAboveTwoTo53RoundTripsByteForByte(t *testing.T) {
 	if len(res.Rows) != 1 || res.Rows[0][0] != id {
 		t.Fatalf("rebuilt id = %v, want %d", res.Rows, id)
 	}
-	if _, err := ExportJSONPlan(ctx, p.DB, p.Dir); err != nil {
+	if after := readTree(t, p.Dir); !reflect.DeepEqual(after, before) {
+		t.Errorf("the rebuild changed the records:\nbefore %v\nafter  %v", keys(before), keys(after))
+	}
+
+	// (c) export to a standalone SQLite file.
+	out := filepath.Join(t.TempDir(), "x.sqlite")
+	if _, err := ExportPlan(ctx, p, out); err != nil {
 		t.Fatal(err)
 	}
-	if after := readTree(t, p.Dir); !reflect.DeepEqual(after, before) {
-		t.Errorf("rebuild then export changed the records:\nbefore %v\nafter  %v", keys(before), keys(after))
+	edb, err := Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer edb.Close()
+	var got int64
+	if err := edb.QueryRow("SELECT id FROM decisions WHERE topic = 'big'").Scan(&got); err != nil || got != id {
+		t.Errorf("exported id = %d, %v, want %d", got, err, id)
 	}
 }
 
@@ -345,22 +368,10 @@ func TestNewIDsMergeTwoBranchesWithoutConflict(t *testing.T) {
 	gitCmd(t, repo, "merge", "--no-edit", "a")
 	gitCmd(t, repo, "merge", "--no-edit", "b")
 
-	cache := filepath.Join(t.TempDir(), "merged.sqlite")
-	if _, err := ImportJSONPlan(ctx, cache, planDir); err != nil {
-		t.Fatal(err)
-	}
-	cdb, err := OpenCache(cache)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer cdb.Close()
-	for table, want := range map[string]int{"decisions": 3, "tickets": 4} {
-		var n int
-		if err := cdb.QueryRow("SELECT count(*) FROM " + table).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		if n != want {
-			t.Errorf("%s: %d rows, want %d", table, n, want)
+	merged := Plan{ID: "12-2026/demo", Format: FormatText, Dir: planDir, DB: filepath.Join(t.TempDir(), "merged.sqlite")}
+	for table, want := range map[string]int64{"decisions": 3, "tickets": 4} {
+		if res := mustQuery(t, merged, "SELECT count(*) FROM "+table); res.Rows[0][0] != want {
+			t.Errorf("%s: %v rows, want %d", table, res.Rows[0][0], want)
 		}
 	}
 }
@@ -395,5 +406,45 @@ func TestQueryNewIDsEdgeForms(t *testing.T) {
 	_, err := queryDB(ctx, db, cols+"VALUES ('x', 'q', 'a')")
 	if err == nil || !strings.Contains(err.Error(), "3 values for 4 columns") || strings.Contains(err.Error(), "agi_new_rows") {
 		t.Errorf("wrong value count error = %v", err)
+	}
+}
+
+func TestTextAfter(t *testing.T) {
+	ms, n := int64(1_800_000_000_000), uint64(0)
+	g := &idGen{
+		now:    func() time.Time { return time.UnixMilli(ms) },
+		random: func() uint64 { n++; return n },
+	}
+	must := func(floor string) string {
+		t.Helper()
+		id, err := g.textAfter(floor)
+		if err != nil {
+			t.Fatalf("textAfter(%q): %v", floor, err)
+		}
+		return id
+	}
+
+	if id := must(""); len(id) != 14 {
+		t.Errorf("no floor: %q", id)
+	}
+	ahead := formatTextID(uint64(ms)+1_000_000, 5)
+	a, b := must(ahead), must(ahead)
+	if len(a) != 14 || len(b) != 14 || a <= ahead || b <= ahead {
+		t.Errorf("ahead of the clock: %q, %q after %q", a, b, ahead)
+	}
+	if a == b {
+		t.Errorf("two calls past one floor gave %q twice", a)
+	}
+	// Past the last id there is, or past an id the generator never makes, there is no new id.
+	for _, floor := range []string{"zzzzzzzzzzzzzz", "zzzzzzzzzzzzzi", "fix1", strings.Repeat("z", 64)} {
+		if id, err := g.textAfter(floor); err == nil {
+			t.Errorf("textAfter(%q) = %q, want an error", floor, id)
+		}
+	}
+
+	const wantMS, wantR = uint64(123456789012), uint64(0x1abcde)
+	id := formatTextID(wantMS, wantR)
+	if gotMS, gotR, ok := parseTextID(id); !ok || gotMS != wantMS || gotR != wantR {
+		t.Errorf("parseTextID(%q) = %d, %d, %v", id, gotMS, gotR, ok)
 	}
 }

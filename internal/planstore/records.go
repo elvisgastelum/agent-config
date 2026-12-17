@@ -25,12 +25,13 @@ import (
 type Kind struct {
 	Table    string   // SQLite table; also the directory name under the plan dir
 	Key      []string // columns that name a row's file, joined by "--": tickets/T1.json, blocks/<blocker>--<blocked>.json
-	Progress []string // local progress columns, never exported or imported (decision 56)
+	Progress []string // progress columns: kept out of the record files and written as progress events (see events.go)
 	File     string   // set only for the singleton plan row: "plan.json" (PlanJSON) at the plan dir root; its key column id is left out of the JSON and is always 1 on import
 	Optional bool     // table may be absent from a store (figma_*)
 }
 
-// ProgressTables are whole tables that are local progress: never exported, kept across an import.
+// ProgressTables are whole tables of progress: kept out of the record files and written as
+// progress events (see events.go).
 var ProgressTables = []string{"ticket_sessions"}
 
 // Kinds lists the exported tables: the core tables, then the figma item's tables (Optional).
@@ -280,7 +281,7 @@ func refuseUnknown(ctx context.Context, tx querier) error {
 	known := KnownTables()
 	var unknown []string
 	for _, name := range tables {
-		if _, found := slices.BinarySearch(known, name); found || name == cacheMetaTable {
+		if _, found := slices.BinarySearch(known, name); found || name == cacheMetaTable || name == eventsTable || name == exportMetaTable {
 			continue
 		}
 		var has bool
@@ -490,26 +491,35 @@ func Import(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 
 // readRecords reads and checks every file Import reads, before any database work.
 func readRecords(dir string) ([]record, error) {
+	files, err := recordFiles(dir)
+	if err != nil {
+		return nil, err
+	}
+	return parseRecords(files)
+}
+
+// parseRecords decodes and checks record files keyed by relative path (plan.json and the *.json
+// files of each Kind's directory), in Kind order and then by path.
+func parseRecords(files map[string][]byte) ([]record, error) {
 	var recs []record
 	for _, k := range Kinds() {
 		var paths []string
 		if k.File != "" {
+			if _, ok := files[k.File]; !ok {
+				return nil, fmt.Errorf("planstore: import: no %s", k.File)
+			}
 			paths = []string{k.File}
 		} else {
-			entries, err := os.ReadDir(filepath.Join(dir, k.Table))
-			if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return nil, fmt.Errorf("planstore: import: read %s: %w", k.Table, err)
-			}
-			for _, e := range entries {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-					paths = append(paths, k.Table+"/"+e.Name())
+			for p := range files {
+				if strings.HasPrefix(p, k.Table+"/") && !strings.Contains(p[len(k.Table)+1:], "/") {
+					paths = append(paths, p)
 				}
 			}
 			sort.Strings(paths)
 		}
 		seen := map[string]string{} // key text -> path
 		for _, p := range paths {
-			vals, err := readRecord(filepath.Join(dir, filepath.FromSlash(p)), p)
+			vals, err := decodeRecord(files[p], p)
 			if err != nil {
 				return nil, err
 			}
@@ -641,11 +651,21 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 // recordFiles returns the raw bytes of exactly the files Import reads: plan.json at the root (a
 // missing one is an error) and the *.json files of every other Kind's directory (a missing
 // directory holds none), keyed by relative path with forward slashes.
-func recordFiles(dir string) (map[string][]byte, error) {
+func recordFiles(dir string) (map[string][]byte, error) { return recordFilesIn(dir, true) }
+
+// recordFilesIn is recordFiles; with requirePlan false a missing plan.json is left out instead.
+func recordFilesIn(dir string, requirePlan bool) (map[string][]byte, error) {
 	files := map[string][]byte{}
 	for _, k := range Kinds() {
 		var paths []string
 		if k.File != "" {
+			if !requirePlan {
+				if ok, err := isRegular(filepath.Join(dir, k.File)); err != nil {
+					return nil, err
+				} else if !ok {
+					continue
+				}
+			}
 			paths = []string{k.File}
 		} else {
 			entries, err := os.ReadDir(filepath.Join(dir, k.Table))
@@ -678,12 +698,8 @@ func figmaHasFiles(recs []record, k Kind) bool {
 	return false
 }
 
-// readRecord decodes one file: exactly one JSON object whose values are scalars.
-func readRecord(path, rel string) (map[string]any, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("planstore: import %s: %w", rel, err)
-	}
+// decodeRecord decodes one file: exactly one JSON object whose values are scalars.
+func decodeRecord(data []byte, rel string) (map[string]any, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var raw map[string]any
