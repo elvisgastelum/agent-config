@@ -506,6 +506,64 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `model-ladder-user-claude-custom/03-status/stdout`
   - `model-ladder-user-claude-existing/03-status/stdout`
   - `seeded-user-edited/03-status/stdout`
+- The planning allow-list (ACG-51) denies this recorded case, or denies it with a new detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-16 (ACG-51): planning-guard uses an allow-list like prd-guard)
+  - `hooks-e2e/planning-guard/145-decide/*/stdout`
+  - `hooks-e2e/planning-guard/146-decide/*/stdout`
+  - `hooks-e2e/planning-guard/147-decide/*/stdout`
+  - `hooks-e2e/planning-guard/148-decide/*/stdout`
+  - `hooks-e2e/planning-guard/149-decide/*/stdout`
+  - `hooks-e2e/planning-guard/156-decide/*/stdout`
+  - `hooks-e2e/planning-guard/157-decide/*/stdout`
+  - `hooks-e2e/planning-guard/158-decide/*/stdout`
+  - `hooks-e2e/planning-guard/159-decide/*/stdout`
+  - `hooks-e2e/planning-guard/160-decide/*/stdout`
+  - `hooks-e2e/planning-guard/161-decide/*/stdout`
+  - `hooks-e2e/planning-guard/162-decide/*/stdout`
+  - `hooks-e2e/planning-guard/163-decide/*/stdout`
+  - `hooks-e2e/planning-guard/166-decide/*/stdout`
+  - `hooks-e2e/planning-guard/167-decide/*/stdout`
+  - `hooks-e2e/planning-guard/168-decide/*/stdout`
+  - `hooks-e2e/planning-guard/172-decide/*/stdout`
+  - `hooks-e2e/planning-guard/175-decide/*/stdout`
+  - `hooks-e2e/planning-guard/176-decide/*/stdout`
+  - `hooks-e2e/planning-guard/213-decide/*/stdout`
+  - `hooks-e2e/planning-guard/214-decide/*/stdout`
+  - `hooks-e2e/planning-guard/217-decide/*/stdout`
+  - `hooks-e2e/planning-guard/225-decide/*/stdout`
+  - `hooks-e2e/planning-guard/239-decide/*/stdout`
+  - `hooks-e2e/planning-guard/241-decide/*/stdout`
+  - `hooks-e2e/planning-guard/253-decide/*/stdout`
+  - `hooks-e2e/planning-guard/256-decide/*/stdout`
+  - `hooks-e2e/planning-guard/257-decide/*/stdout`
+  - `hooks-e2e/planning-guard/258-decide/*/stdout`
+  - `hooks-e2e/planning-guard/260-decide/*/stdout`
+  - `hooks-e2e/planning-guard/261-decide/*/stdout`
+  - `hooks-e2e/planning-guard/264-decide/*/stdout`
+  - `hooks-e2e/planning-guard/265-decide/*/stdout`
+  - `hooks-e2e/planning-guard/279-decide/*/stdout`
+  - `hooks-e2e/planning-guard/282-decide/*/stdout`
+  - `hooks-e2e/planning-guard/283-decide/*/stdout`
+  - `hooks-e2e/planning-guard/293-decide/*/stdout`
+  - `hooks-e2e/planning-guard/294-decide/*/stdout`
+  - `hooks-e2e/planning-guard/295-decide/*/stdout`
+  - `hooks-e2e/planning-guard/296-decide/*/stdout`
+  - `hooks-e2e/planning-guard/297-decide/*/stdout`
+  - `hooks-e2e/planning-guard/298-decide/*/stdout`
+  - `hooks-e2e/planning-guard/299-decide/*/stdout`
+  - `hooks-e2e/planning-guard/300-decide/*/stdout`
+  - `hooks-e2e/planning-guard/301-decide/*/stdout`
+  - `hooks-e2e/planning-guard/302-decide/*/stdout`
+  - `hooks-e2e/planning-guard/303-decide/*/stdout`
+  - `hooks-e2e/planning-guard/304-decide/*/stdout`
+  - `hooks-e2e/planning-guard/305-decide/*/stdout`
+  - `hooks-e2e/planning-guard/306-decide/*/stdout`
+  - `hooks-e2e/planning-guard/307-decide/*/stdout`
+  - `hooks-e2e/planning-guard/308-decide/*/stdout`
+  - `hooks-e2e/planning-guard/309-decide/*/stdout`
+  - `hooks-e2e/planning-guard/312-decide/*/stdout`
+  - `hooks-e2e/planning-guard/313-decide/*/stdout`
+  - `hooks-e2e/planning-guard/314-decide/*/stdout`
+  - `hooks-e2e/planning-guard/285-decide/*/stdout`
 
 ### ladder.yaml
 
@@ -534,6 +592,85 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `planning-*-claude/0[1-4]-*/stdout`
 - No "removed planning-guard hook script" line for planning-guard.mjs (Go writes no hook script); at user scope the removed hook shim is reported instead. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `planning-*-claude/08-uninstall/stdout`
+
+### prd.yaml
+
+- Go lists the Go-only prd catalog item (the /prd action, ACG-4) after planning; prd is Go-only, so the TypeScript CLI never printed it. Every other line equals the golden. (decision: ACG-4: prd is Go-only)
+  - `bad-flags/11-install-unknown-item/stderr`
+  - `brief-project-codex/07-catalog-json/stdout`
+  - `brief-project-opencode/07-catalog-json/stdout`
+  - `brief-project-pi/07-catalog-json/stdout`
+  - `brief-user-codex/07-catalog-json/stdout`
+  - `brief-user-opencode/07-catalog-json/stdout`
+  - `brief-user-pi/07-catalog-json/stdout`
+  - `bypass-permissions-user-claude/07-catalog-json/stdout`
+  - `bypass-permissions-user-codex/07-catalog-json/stdout`
+  - `commit-project-codex/07-catalog-json/stdout`
+  - `commit-project-opencode/07-catalog-json/stdout`
+  - `commit-project-pi/07-catalog-json/stdout`
+  - `commit-user-codex/07-catalog-json/stdout`
+  - `commit-user-opencode/07-catalog-json/stdout`
+  - `commit-user-pi/07-catalog-json/stdout`
+  - `content-empty/01-catalog/stdout`
+  - `content-empty/02-catalog-json/stdout`
+  - `content-installed/03-catalog/stdout`
+  - `continue-project-claude/07-catalog-json/stdout`
+  - `continue-project-codex/07-catalog-json/stdout`
+  - `continue-project-opencode/07-catalog-json/stdout`
+  - `continue-project-pi/07-catalog-json/stdout`
+  - `continue-user-claude/07-catalog-json/stdout`
+  - `continue-user-codex/07-catalog-json/stdout`
+  - `continue-user-opencode/07-catalog-json/stdout`
+  - `continue-user-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-pi/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-claude/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-codex/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-opencode/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-pi/07-catalog-json/stdout`
+  - `kaneo-project-claude/07-catalog-json/stdout`
+  - `kaneo-project-codex/07-catalog-json/stdout`
+  - `kaneo-project-opencode/07-catalog-json/stdout`
+  - `kaneo-project-pi/07-catalog-json/stdout`
+  - `kaneo-user-claude-no-url/07-catalog-json/stdout`
+  - `kaneo-user-claude/07-catalog-json/stdout`
+  - `kaneo-user-codex/07-catalog-json/stdout`
+  - `kaneo-user-opencode/07-catalog-json/stdout`
+  - `kaneo-user-pi/07-catalog-json/stdout`
+  - `model-ladder-project-claude/07-catalog-json/stdout`
+  - `model-ladder-user-claude-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-custom/07-catalog-json/stdout`
+  - `model-ladder-user-codex/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-components/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-custom/07-catalog-json/stdout`
+  - `model-ladder-user-opencode/07-catalog-json/stdout`
+  - `model-ladder-user-pi-components/07-catalog-json/stdout`
+  - `model-ladder-user-pi-custom/07-catalog-json/stdout`
+  - `model-ladder-user-pi/07-catalog-json/stdout`
+  - `planning-project-codex/07-catalog-json/stdout`
+  - `planning-project-opencode/07-catalog-json/stdout`
+  - `planning-project-pi/07-catalog-json/stdout`
+  - `planning-user-codex/07-catalog-json/stdout`
+  - `planning-user-opencode/07-catalog-json/stdout`
+  - `planning-user-pi/07-catalog-json/stdout`
+  - `statusline-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-claude/07-catalog-json/stdout`
+  - `t3-code-integration-project-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-project-pi/07-catalog-json/stdout`
+  - `t3-code-integration-user-claude/07-catalog-json/stdout`
+  - `t3-code-integration-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-user-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-user-pi/07-catalog-json/stdout`
 
 ### statusline.yaml
 

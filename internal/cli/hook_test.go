@@ -167,7 +167,7 @@ func TestHookBinaryFailsClosed(t *testing.T) {
 	bin := builtAgi(t)
 	cwd := t.TempDir()
 	for name, want := range map[string]string{
-		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, read-guard)\n",
+		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard)\n",
 	} {
 		code, out, errs := runAgiHook(t, bin, name, "{}", cwd, []string{"HOME=" + cwd})
 		if code != 2 || out != "" || errs != want {

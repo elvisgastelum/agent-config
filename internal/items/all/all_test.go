@@ -10,7 +10,7 @@ import (
 
 // TestCatalogOrder pins the registry to the 0.26 catalog: every item once, in CATALOG order.
 func TestCatalogOrder(t *testing.T) {
-	want := []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
+	want := []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 	var got []string
 	for _, it := range catalog.Items() {
 		got = append(got, it.ID)

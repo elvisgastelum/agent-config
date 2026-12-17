@@ -22,6 +22,7 @@ type Product struct {
 	ID          string
 	Name        string
 	PRDPath     string
+	PRDRemote   string
 	URLTemplate string
 	SaaSDefault string
 }
@@ -51,6 +52,7 @@ func (p Product) MarshalJSON() ([]byte, error) {
 		ID          string `json:"id"`
 		Name        string `json:"name,omitempty"`
 		PRDPath     string `json:"prd_path"`
+		PRDRemote   string `json:"prd_remote,omitempty"`
 		URLTemplate string `json:"url_template,omitempty"`
 		SaaSDefault string `json:"saas_default,omitempty"`
 	}(p))
@@ -180,7 +182,7 @@ func ValidateSaaSDefault(subject, v string) error {
 
 // rawProduct and rawCompany carry keys with presence (nil = absent) so that a present empty
 // value is checked by the value rules while an absent optional key is not.
-type rawProduct struct{ id, name, prd, url, saas *string }
+type rawProduct struct{ id, name, prd, remote, url, saas *string }
 type rawCompany struct{ path, url *string }
 
 func val(p *string) string {
@@ -209,6 +211,11 @@ func checkProduct(prefix string, p rawProduct) error {
 	}
 	if err := ValidatePath(prefix+".prd_path", val(p.prd)); err != nil {
 		return err
+	}
+	if p.remote != nil {
+		if err := ValidatePRDRemote(prefix+".prd_remote", *p.remote); err != nil {
+			return err
+		}
 	}
 	if p.url != nil {
 		if err := ValidateProductURLTemplate(prefix+".url_template", *p.url); err != nil {
@@ -261,7 +268,7 @@ func isKind(raw json.RawMessage, first byte) bool {
 }
 
 var (
-	productKeys = []string{"id", "name", "prd_path", "url_template", "saas_default"}
+	productKeys = []string{"id", "name", "prd_path", "prd_remote", "url_template", "saas_default"}
 	companyKeys = []string{"path", "url_template"}
 )
 
@@ -383,7 +390,7 @@ func Load(path string) (*File, error) {
 		if err != nil {
 			return nil, err
 		}
-		raws[i] = rawProduct{m["id"], m["name"], m["prd_path"], m["url_template"], m["saas_default"]}
+		raws[i] = rawProduct{m["id"], m["name"], m["prd_path"], m["prd_remote"], m["url_template"], m["saas_default"]}
 	}
 	var rc rawCompany
 	if hasCompany {
@@ -410,7 +417,7 @@ func Load(path string) (*File, error) {
 		if err := checkProduct(fmt.Sprintf("%s: products[%d]", path, i), r); err != nil {
 			return nil, &FileError{msg: err.Error()}
 		}
-		f.Products = append(f.Products, Product{*r.id, val(r.name), *r.prd, val(r.url), val(r.saas)})
+		f.Products = append(f.Products, Product{*r.id, val(r.name), *r.prd, val(r.remote), val(r.url), val(r.saas)})
 	}
 	if hasCompany {
 		if err := checkCompany(path+": company", rc); err != nil {
@@ -430,7 +437,7 @@ func validateFile(path string, f *File) error {
 		seen[p.ID] = true
 	}
 	for i, p := range f.Products {
-		r := rawProduct{&p.ID, opt(p.Name), &p.PRDPath, opt(p.URLTemplate), opt(p.SaaSDefault)}
+		r := rawProduct{&p.ID, opt(p.Name), &p.PRDPath, opt(p.PRDRemote), opt(p.URLTemplate), opt(p.SaaSDefault)}
 		if err := checkProduct(fmt.Sprintf("%s: products[%d]", path, i), r); err != nil {
 			return &FileError{msg: err.Error()}
 		}

@@ -204,23 +204,56 @@ func init() {
 	}
 }
 
+// writer is the check of the command name under the guard's policy: Policy.Command first, then
+// the planning checks; nil when nothing checks it.
+func (g *Guard) writer(name string) writer {
+	if g.policy.Command == nil {
+		return writerFor(name)
+	}
+	return func(g *Guard, args []string, cwd where, depth int) string {
+		dir := ""
+		if cwd.known {
+			dir = cwd.dir
+		}
+		if detail, handled := g.policy.Command(g, name, args, dir); handled {
+			return detail
+		}
+		if w := writerFor(name); w != nil {
+			return w(g, args, cwd, depth)
+		}
+		return ""
+	}
+}
+
+// Unknown reports whether a command word holds a value the guard cannot know (a variable, a
+// substitution, or the operands xargs appends).
+func Unknown(word string) bool { return strings.Contains(word, unknownValue) }
+
 // writerFor is the writer check for a command name: a python interpreter name (python3.12)
 // resolves to the python check.
 func writerFor(name string) writer {
 	if w := windowsWriter(name); w != nil {
 		return w
 	}
-	if pythonName.MatchString(name) {
+	if pythonLike(name) {
 		return shellWriteCommands["python"]
 	}
 	return shellWriteCommands[name]
 }
 
 // operands are the non-option words of a command.
+//
+// Words after the first -- are operands even when they start with a dash.
 func operands(args []string) []string {
 	var out []string
+	dashes := false
 	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
+		switch {
+		case dashes:
+			out = append(out, a)
+		case a == "--":
+			dashes = true
+		case !strings.HasPrefix(a, "-"):
 			out = append(out, a)
 		}
 	}
@@ -236,11 +269,11 @@ func (g *Guard) outsidePlans(path string, cwd where) bool {
 	if !cwd.known {
 		if windowsFS {
 			placed, ok := windowsPath(path)
-			return !ok || !filepath.IsAbs(placed) || !g.UnderPlans(placed, g.processCwd())
+			return !ok || !filepath.IsAbs(placed) || !g.allowed(placed, g.processCwd())
 		}
-		return !strings.HasPrefix(path, "/") || !g.UnderPlans(path, g.processCwd())
+		return !strings.HasPrefix(path, "/") || !g.allowed(path, g.processCwd())
 	}
-	return !g.UnderPlans(path, cwd.dir)
+	return !g.allowed(path, cwd.dir)
 }
 
 func writesPaths(g *Guard, args []string, cwd where, _ int) string {
@@ -431,7 +464,7 @@ func (g *Guard) runsWriter(words []string, cwd where, depth int, extra ...string
 	if !ok {
 		return ""
 	}
-	w := writerFor(name)
+	w := g.writer(name)
 	if w == nil {
 		return ""
 	}
@@ -837,6 +870,13 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	kinds := quoteKinds(command)
 	found := substitutions(command, kinds)
 	for _, sub := range found {
+		// A substitution body gets its own quoting, so the policy's raw pre-checks (a # comment
+		// inside "$( ... )" or "` ... `") run on it too.
+		if g.policy.Pre != nil {
+			if detail := g.policy.Pre(g, sub.body); detail != "" {
+				return detail
+			}
+		}
 		if inner := g.commandWrites(sub.body, cwd, depth+1); inner != "" {
 			return inner
 		}
@@ -846,7 +886,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	here := cwd
 	masked := maskUnknowns(command, kinds, found)
 	for _, pipeline := range shellsplit.Parse(masked, g.splitEnv(masked)) {
-		for _, words := range pipeline {
+		for stage, words := range pipeline {
 			if onWindows() && opaqueWindows(words) {
 				return OpaqueShellDetail
 			}
@@ -866,6 +906,20 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 				inCase = true
 			case "esac":
 				inCase = false
+			}
+			dir := ""
+			if here.known {
+				dir = here.dir
+			}
+			if g.policy.Stage != nil {
+				if detail := g.policy.Stage(g, pipeline, stage, dir); detail != "" {
+					return detail
+				}
+			}
+			if g.policy.Words != nil {
+				if detail := g.policy.Words(g, texts, dir); detail != "" {
+					return detail
+				}
 			}
 			// Inside a case, or after a `{` that opens a function body, any word may start a
 			// command.
@@ -895,7 +949,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 			} else if name == "popd" {
 				here = where{}
 			}
-			if w := writerFor(name); w != nil {
+			if w := g.writer(name); w != nil {
 				if verdict := w(g, args, here, depth); verdict != "" {
 					return verdict
 				}

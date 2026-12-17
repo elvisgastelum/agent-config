@@ -6,6 +6,7 @@ package all
 import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
+	"github.com/elvisgastelum/agent-config/internal/items/prd"
 
 	// Each of these registers its item (and any composer) in its init.
 	_ "github.com/elvisgastelum/agent-config/internal/items/brief"
@@ -22,4 +23,7 @@ import (
 
 // The planning package leaves its registration to the catalog wiring, so its own tests can
 // register it without a duplicate.
-func init() { catalog.Register(planning.Item()) }
+func init() {
+	catalog.Register(planning.Item())
+	catalog.Register(prd.Item())
+}

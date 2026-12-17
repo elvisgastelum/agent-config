@@ -19,8 +19,8 @@ import (
 // docs/products.md).
 var productsFlagsFor = map[string][]string{
 	"list":   {"json"},
-	"add":    {"name", "prd-path", "url-template", "saas-default"},
-	"set":    {"name", "prd-path", "url-template", "saas-default"},
+	"add":    {"name", "prd-path", "prd-remote", "url-template", "saas-default"},
+	"set":    {"name", "prd-path", "prd-remote", "url-template", "saas-default"},
 	"remove": {},
 }
 
@@ -183,6 +183,7 @@ func productsList(cmd *cobra.Command, v flagValues) error {
 		blocks = append(blocks, strings.Join([]string{
 			head,
 			fmt.Sprintf("  %-15s%s", "prd_path:", p.PRDPath),
+			fmt.Sprintf("  %-15s%s", "prd_remote:", notSet(p.PRDRemote)),
 			fmt.Sprintf("  %-15s%s", "url_template:", notSet(p.URLTemplate)),
 			fmt.Sprintf("  %-15s%s", "saas_default:", notSet(p.SaaSDefault)),
 		}, "\n"))
@@ -209,8 +210,8 @@ func optionalValue(v flagValues, flagName string, clearEmpty bool, validate func
 
 func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
 	set := sub == "set"
-	if set && !v.has("name") && !v.has("prd-path") && !v.has("url-template") && !v.has("saas-default") {
-		return usageErrorf("products set needs at least one of --name, --prd-path, --url-template, --saas-default")
+	if set && !v.has("name") && !v.has("prd-path") && !v.has("prd-remote") && !v.has("url-template") && !v.has("saas-default") {
+		return usageErrorf("products set needs at least one of --name, --prd-path, --prd-remote, --url-template, --saas-default")
 	}
 	var prd string
 	var prdGiven bool
@@ -225,11 +226,15 @@ func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
 		prd, prdGiven = p, err == nil
 		return err
 	}
-	var name, tpl, saas string
-	var nameGiven, tplGiven, saasGiven bool
+	var name, remote, tpl, saas string
+	var nameGiven, remoteGiven, tplGiven, saasGiven bool
 	var err error
 	steps := []func() error{
 		func() (e error) { name, nameGiven, e = optionalValue(v, "name", set, products.ValidateName); return },
+		func() (e error) {
+			remote, remoteGiven, e = optionalValue(v, "prd-remote", set, products.ValidatePRDRemote)
+			return
+		},
 		func() (e error) {
 			tpl, tplGiven, e = optionalValue(v, "url-template", set, products.ValidateProductURLTemplate)
 			return
@@ -240,9 +245,9 @@ func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
 		},
 	}
 	// Values are checked in the order of the synopsis: add has --prd-path first, set has it second.
-	order := []func() error{readPath, steps[0], steps[1], steps[2]}
+	order := []func() error{readPath, steps[0], steps[1], steps[2], steps[3]}
 	if set {
-		order = []func() error{steps[0], readPath, steps[1], steps[2]}
+		order = []func() error{steps[0], readPath, steps[1], steps[2], steps[3]}
 	}
 	for _, step := range order {
 		if err = step(); err != nil {
@@ -259,7 +264,7 @@ func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
 		if idx >= 0 {
 			return usageErrorf("product %q already exists; change it with agent-config products set %s", id, id)
 		}
-		f.Products = append(f.Products, products.Product{ID: id, Name: name, PRDPath: prd, URLTemplate: tpl, SaaSDefault: saas})
+		f.Products = append(f.Products, products.Product{ID: id, Name: name, PRDPath: prd, PRDRemote: remote, URLTemplate: tpl, SaaSDefault: saas})
 	} else {
 		if idx < 0 {
 			return usageErrorf("product %q not found; see agent-config products list", id)
@@ -270,6 +275,9 @@ func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
 		}
 		if prdGiven {
 			p.PRDPath = prd
+		}
+		if remoteGiven {
+			p.PRDRemote = remote
 		}
 		if tplGiven {
 			p.URLTemplate = tpl

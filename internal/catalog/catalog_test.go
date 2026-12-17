@@ -576,7 +576,8 @@ func TestJSONGolden(t *testing.T) {
 					cfg.Catalog = append(cfg.Catalog, entry)
 				}
 			}
-			if !slices.Equal(ids, order) {
+			tsOrder := slices.DeleteFunc(slices.Clone(order), func(id string) bool { return slices.Contains(GoOnly, id) })
+			if !slices.Equal(ids, tsOrder) {
 				t.Errorf("golden ids %v != order", ids)
 			}
 			if len(cfg.Catalog) == 0 {
