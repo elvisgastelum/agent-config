@@ -141,19 +141,22 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 	if err != nil {
 		return rep, err
 	}
+	// Hold the engine's write lock while the folder goes, so an agi query that starts meanwhile
+	// waits and then finds no plan instead of writing record files into a half-deleted folder.
 	if engine {
 		db, err := OpenCache(p.DB)
 		if err != nil {
 			return rep, err
 		}
 		tx, err := db.BeginTx(ctx, nil) // waits for a writer to finish
-		if err == nil {
-			_ = tx.Rollback()
-		}
-		_ = db.Close()
 		if err != nil {
+			_ = db.Close()
 			return rep, fmt.Errorf("planstore: delete %s: the engine is busy: %w", p.ID, err)
 		}
+		defer func() {
+			_ = tx.Rollback()
+			_ = db.Close()
+		}()
 	}
 	rep.Dir = dir
 	if err := os.RemoveAll(dir); err != nil {
