@@ -169,14 +169,14 @@ func tableColumns(ctx context.Context, q querier, table string) ([]string, error
 	return cols, rows.Err()
 }
 
-// ExportResult counts what Export did: rows read, files written (changed or new) and files pruned.
+// ExportResult counts what WriteRecordDir did: rows read, files written (changed or new) and files pruned.
 type ExportResult struct{ Records, Written, Removed int }
 
 // WriteRecordDir writes every plan row of the store as a record file in dir, one file per row, and
 // removes the *.json files of the Kind directories that the store no longer produces. The store is
 // read in one transaction; a file whose bytes are already right is left alone. Progress columns and
-// ProgressTables are left out: progress travels as event files in progress/events. It refuses a store that holds rows in a table it does not
-// know, and writes nothing then.
+// ProgressTables are left out: progress travels as event files in progress/events. It refuses a
+// store that holds rows in a table it does not know, and writes nothing then.
 func WriteRecordDir(ctx context.Context, db *sql.DB, dir string) (ExportResult, error) {
 	var res ExportResult
 	tx, err := db.BeginTx(ctx, nil)
@@ -454,7 +454,7 @@ func prune(dir, table string, keep map[string][]byte) (int, error) {
 	return removed, nil
 }
 
-// ImportResult counts the rows Import wrote.
+// ImportResult counts the rows LoadRecordDir wrote.
 type ImportResult struct{ Records int }
 
 type record struct {
