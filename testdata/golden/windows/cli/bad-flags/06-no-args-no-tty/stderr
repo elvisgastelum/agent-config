@@ -33,6 +33,12 @@ Usage:
                                    no open question blocks a live R# (exit 0 ready, 1 not)
   agent-config prd scan <path>...   block on secrets (private keys, AWS/GitHub/Slack tokens, .env
                                    secrets) in PRD files
+  agent-config sprint next [--json]
+                                   print the next sprint page label (sprint-YYYY-NN) and where its
+                                   capacity comes from
+  agent-config sprint tally [--json]
+                                   read the tasks JSON on stdin and print the sprint points done
+                                   and in progress
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    `agent-config update` and `agi u` are the same command
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then

@@ -85,6 +85,7 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newProductsCommand())
 	root.AddCommand(newCompanyCommand())
 	root.AddCommand(newPrdCommand())
+	root.AddCommand(newSprintCommand())
 	root.AddCommand(newUninstallCommand())
 	root.AddCommand(newFinishUpgradeCommand())
 	root.AddCommand(newSelfUpdateCommand())
