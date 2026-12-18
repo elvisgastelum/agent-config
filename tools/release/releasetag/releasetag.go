@@ -1,11 +1,13 @@
 // Package releasetag validates the tag a release.yml run is asked to publish
-// and allocates the next -dev.N or -exp.N number on the next branch.
+// and allocates the next -dev.N or -exp.N number on the next branch, and the
+// next -gueyp.exp.N number on the gueyp branch.
 package releasetag
 
 import (
 	"bufio"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -54,15 +56,51 @@ func Resolve(ref, input string, existing []string, attestOnly bool) (Result, err
 		return Result{Tag: input}, nil
 	case "refs/heads/next":
 		return resolveNext(input, existing, attestOnly)
+	case "refs/heads/gueyp":
+		return resolveGueyp(input, existing, attestOnly)
 	}
-	return Result{}, fmt.Errorf("release.yml runs only from main or next, got: %s", ref)
+	return Result{}, fmt.Errorf("release.yml runs only from main, next or gueyp, got: %s", ref)
+}
+
+// gueypChannel is the only channel the gueyp branch releases.
+const gueypChannel = "gueyp.exp"
+
+// resolveGueyp accepts vX.Y.Z-gueyp.exp (numbered automatically),
+// vX.Y.Z-gueyp.exp.N (an existing tag, or any for attest-only) and, for a
+// push to gueyp, an empty input: the base is then the highest stable vX.Y.Z
+// tag in existing, so the first gueyp release after v0.30.0 is
+// v0.30.0-gueyp.exp.1.
+func resolveGueyp(input string, existing []string, attestOnly bool) (Result, error) {
+	if input == "" {
+		if attestOnly {
+			return Result{}, fmt.Errorf("attest_only needs a full tag such as vX.Y.Z-gueyp.exp.N, got an empty tag")
+		}
+		base, ok := highestStable(existing)
+		if !ok {
+			return Result{}, fmt.Errorf("gueyp releases need a stable vX.Y.Z tag to number from, found none")
+		}
+		input = "v" + base + "-" + gueypChannel
+	}
+	v, ok := parse(input)
+	if !ok || v.channel != gueypChannel {
+		return Result{}, fmt.Errorf("gueyp releases only vX.Y.Z-gueyp.exp[.N], got: %s", input)
+	}
+	return number(v, input, existing, attestOnly, "vX.Y.Z-gueyp.exp", "vX.Y.Z-gueyp.exp.N")
 }
 
 func resolveNext(input string, existing []string, attestOnly bool) (Result, error) {
 	v, ok := parse(input)
-	if !ok || v.channel == "" {
+	if !ok || (v.channel != "dev" && v.channel != "exp") {
 		return Result{}, fmt.Errorf("next releases only vX.Y.Z-dev[.N] or vX.Y.Z-exp[.N], got: %s", input)
 	}
+	return number(v, input, existing, attestOnly, "vX.Y.Z-dev or vX.Y.Z-exp", "vX.Y.Z-dev.N")
+}
+
+// number returns input when it is a full tag that exists (or any full tag
+// for attest-only), or the base form numbered one above the highest existing
+// N of the same core and channel. base names the base forms and full a full
+// form, for errors.
+func number(v version, input string, existing []string, attestOnly bool, base, full string) (Result, error) {
 	if v.n != 0 {
 		if attestOnly {
 			return Result{Tag: input}, nil
@@ -72,10 +110,10 @@ func resolveNext(input string, existing []string, attestOnly bool) (Result, erro
 				return Result{Tag: input}, nil
 			}
 		}
-		return Result{}, fmt.Errorf("%s does not exist; give vX.Y.Z-dev or vX.Y.Z-exp to number it automatically", input)
+		return Result{}, fmt.Errorf("%s does not exist; give %s to number it automatically", input, base)
 	}
 	if attestOnly {
-		return Result{}, fmt.Errorf("attest_only needs a full tag such as vX.Y.Z-dev.N, got: %s", input)
+		return Result{}, fmt.Errorf("attest_only needs a full tag such as %s, got: %s", full, input)
 	}
 	highest := 0
 	for _, t := range existing {
@@ -87,6 +125,35 @@ func resolveNext(input string, existing []string, attestOnly bool) (Result, erro
 	return Result{Tag: fmt.Sprintf("v%s-%s.%d", v.core, v.channel, highest+1), Create: true}, nil
 }
 
+// highestStable returns the core of the highest stable vX.Y.Z in tags,
+// compared numerically.
+func highestStable(tags []string) (string, bool) {
+	var best []int
+	var core string
+	for _, t := range tags {
+		v, ok := parse(t)
+		if !ok || v.channel != "" {
+			continue
+		}
+		nums := make([]int, 3)
+		for i, p := range strings.Split(v.core, ".") {
+			n, err := strconv.Atoi(p)
+			if err != nil {
+				nums = nil
+				break
+			}
+			nums[i] = n
+		}
+		if nums == nil {
+			continue
+		}
+		if best == nil || slices.Compare(nums, best) > 0 {
+			best, core = nums, v.core
+		}
+	}
+	return core, best != nil
+}
+
 // version is a parsed tag; channel is empty for stable, n is 0 for base form.
 type version struct {
 	core    string
@@ -94,7 +161,8 @@ type version struct {
 	n       int
 }
 
-// parse accepts vX.Y.Z, vX.Y.Z-dev|exp and vX.Y.Z-dev|exp.N, nothing else.
+// parse accepts vX.Y.Z, vX.Y.Z-dev|exp|gueyp.exp and
+// vX.Y.Z-dev|exp|gueyp.exp.N, nothing else.
 func parse(s string) (version, bool) {
 	rest, ok := strings.CutPrefix(s, "v")
 	if !ok {
@@ -114,8 +182,17 @@ func parse(s string) (version, bool) {
 	if !hasPre {
 		return v, true
 	}
-	channel, num, hasNum := strings.Cut(pre, ".")
-	if channel != "dev" && channel != "exp" {
+	channel := pre
+	if rest, ok := strings.CutPrefix(pre, gueypChannel); ok && (rest == "" || rest[0] == '.') {
+		channel = gueypChannel
+	}
+	num, hasNum := "", false
+	if channel == gueypChannel {
+		num, hasNum = strings.CutPrefix(pre[len(gueypChannel):], ".")
+	} else {
+		channel, num, hasNum = strings.Cut(pre, ".")
+	}
+	if channel != "dev" && channel != "exp" && channel != gueypChannel {
 		return version{}, false
 	}
 	v.channel = channel

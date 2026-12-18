@@ -5,12 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/verify"
 	"github.com/elvisgastelum/agent-config/tools/release/releasetag"
 )
 
 const (
-	main = "refs/heads/main"
-	next = "refs/heads/next"
+	main  = "refs/heads/main"
+	next  = "refs/heads/next"
+	gueyp = "refs/heads/gueyp"
 )
 
 func TestResolveMain(t *testing.T) {
@@ -23,7 +25,7 @@ func TestResolveMain(t *testing.T) {
 		}
 	}
 	for _, in := range []string{
-		"v0.30.0-alpha.1", "v0.31.0-dev.1", "v0.31.0-exp.1", "v1.0.0-gueyp.1",
+		"v0.30.0-alpha.1", "v0.31.0-dev.1", "v0.31.0-exp.1", "v1.0.0-gueyp.1", "v0.30.0-gueyp.exp.1", "v0.30.0-gueyp.exp",
 		"v0.30.0+meta", "0.30.0", "v01.2.3", "v0.30", "v0.31.0-dev", "", " v0.30.0",
 	} {
 		_, err := releasetag.Resolve(main, in, nil, false)
@@ -55,7 +57,7 @@ func TestResolveNext(t *testing.T) {
 	}
 	for _, in := range []string{
 		"v0.31.0", "v0.31.0-alpha.1", "v0.31.0-gueyp.1", "v0.31.0-dev.0", "v0.31.0-dev.01",
-		"v0.31.0-dev.1.2", " v0.31.0-dev", "v0.31.0-dev ", "v0.31.0-dev.1+meta", "0.31.0-dev", "v01.31.0-dev", "",
+		"v0.31.0-dev.1.2", "v0.31.0-gueyp.exp", "v0.31.0-gueyp.exp.1", " v0.31.0-dev", "v0.31.0-dev ", "v0.31.0-dev.1+meta", "0.31.0-dev", "v01.31.0-dev", "",
 	} {
 		tests = append(tests, struct {
 			name     string
@@ -83,13 +85,69 @@ func TestResolveNext(t *testing.T) {
 }
 
 func TestResolveRefs(t *testing.T) {
-	for _, ref := range []string{"refs/heads/gueyp", "refs/heads/feature", "refs/tags/v0.30.0", "refs/pull/1/merge", ""} {
+	for _, ref := range []string{"refs/heads/feature", "refs/tags/v0.30.0", "refs/pull/1/merge", ""} {
 		for _, attest := range []bool{false, true} {
 			_, err := releasetag.Resolve(ref, "v0.30.0", nil, attest)
-			if want := "release.yml runs only from main or next, got: " + ref; err == nil || err.Error() != want {
+			if want := "release.yml runs only from main, next or gueyp, got: " + ref; err == nil || err.Error() != want {
 				t.Errorf("%q attest=%v: err = %v, want %q", ref, attest, err, want)
 			}
 		}
+	}
+}
+
+func TestResolveGueyp(t *testing.T) {
+	stable := []string{"v0.26.0", "v0.30.0"}
+	tests := []struct {
+		name     string
+		input    string
+		existing []string
+		attest   bool
+		want     releasetag.Result
+		err      string
+	}{
+		{name: "push first", existing: stable, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.1", Create: true}},
+		{name: "push numeric base", existing: []string{"v0.9.0", "v0.10.0"}, want: releasetag.Result{Tag: "v0.10.0-gueyp.exp.1", Create: true}},
+		{name: "push overflowing stable skipped", existing: []string{"v0.30.0", "v99999999999999999999.0.0"}, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.1", Create: true}},
+		{name: "push prereleases ignored for base", existing: []string{"v0.30.0", "v0.31.0-dev.1", "v0.31.0-exp.1", "v0.32.0-gueyp.exp.1"}, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.1", Create: true}},
+		{name: "push numbering numeric", existing: []string{"v0.30.0", "v0.30.0-gueyp.exp.1", "v0.30.0-gueyp.exp.2", "v0.30.0-gueyp.exp.10"}, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.11", Create: true}},
+		{name: "push other core ignored", existing: []string{"v0.30.0", "v0.29.0-gueyp.exp.5"}, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.1", Create: true}},
+		{name: "push dev and exp ignored", existing: []string{"v0.30.0", "v0.30.0-dev.4", "v0.30.0-exp.4"}, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.1", Create: true}},
+		{name: "push restarts after new stable", existing: []string{"v0.30.0", "v0.31.0", "v0.30.0-gueyp.exp.3"}, want: releasetag.Result{Tag: "v0.31.0-gueyp.exp.1", Create: true}},
+		{name: "push no stable tags", existing: []string{"v0.31.0-dev.1"}, err: "gueyp releases need a stable vX.Y.Z tag to number from, found none"},
+		{name: "base form", input: "v0.30.0-gueyp.exp", existing: []string{"v0.30.0-gueyp.exp.1"}, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.2", Create: true}},
+		{name: "explicit existing", input: "v0.30.0-gueyp.exp.2", existing: []string{"v0.30.0-gueyp.exp.2"}, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.2"}},
+		{name: "explicit missing", input: "v0.30.0-gueyp.exp.3", existing: []string{"v0.30.0-gueyp.exp.2"}, err: "v0.30.0-gueyp.exp.3 does not exist; give vX.Y.Z-gueyp.exp to number it automatically"},
+		{name: "attest full", input: "v0.30.0-gueyp.exp.4", attest: true, want: releasetag.Result{Tag: "v0.30.0-gueyp.exp.4"}},
+		{name: "attest base", input: "v0.30.0-gueyp.exp", attest: true, err: "attest_only needs a full tag such as vX.Y.Z-gueyp.exp.N, got: v0.30.0-gueyp.exp"},
+		{name: "attest empty", attest: true, existing: stable, err: "attest_only needs a full tag such as vX.Y.Z-gueyp.exp.N, got an empty tag"},
+	}
+	for _, in := range []string{
+		"v0.30.0", "v0.30.0-exp", "v0.30.0-dev.1", "v0.30.0-gueyp.1", "v0.30.0-gueyp.dev.1",
+		"v0.30.0-gueyp.exp.0", "v0.30.0-gueyp.exp.01", "v0.30.0-gueyp.exp.1.2", "v0.30.0-gueyp.expx",
+		"v0.30.0-gueyp.exp.", " v0.30.0-gueyp.exp",
+	} {
+		tests = append(tests, struct {
+			name     string
+			input    string
+			existing []string
+			attest   bool
+			want     releasetag.Result
+			err      string
+		}{name: "refuse " + in, input: in, existing: stable, err: "gueyp releases only vX.Y.Z-gueyp.exp[.N], got: " + in})
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := releasetag.Resolve(gueyp, tc.input, tc.existing, tc.attest)
+			if tc.err != "" {
+				if err == nil || err.Error() != tc.err {
+					t.Fatalf("err = %v, want %q", err, tc.err)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("got %+v, %v; want %+v", got, err, tc.want)
+			}
+		})
 	}
 }
 
@@ -115,5 +173,17 @@ func TestIdentity(t *testing.T) {
 	want := "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestIdentityMatchesVerify(t *testing.T) {
+	for ref, want := range map[string]string{
+		main:  verify.IdentityStable,
+		next:  verify.IdentityNext,
+		gueyp: verify.IdentityGueyp,
+	} {
+		if got := releasetag.Identity("elvisgastelum/agent-config", ref); got != want {
+			t.Errorf("%s: got %q, want %q", ref, got, want)
+		}
 	}
 }

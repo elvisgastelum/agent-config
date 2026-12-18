@@ -1108,12 +1108,21 @@ func TestInstallWorkflowMainTagForms(t *testing.T) {
 }
 
 // TestReleaseWorkflowSelfHosted pins release.yml to the dedicated release
-// runner, which holds nothing shared with pull request jobs, and keeps it
-// manual only.
+// runner, which holds nothing shared with pull request jobs, and keeps its
+// triggers to a manual dispatch and a push to gueyp only.
 func TestReleaseWorkflowSelfHosted(t *testing.T) {
 	triggers := workflowTriggers(t, "release.yml")
-	if _, ok := triggers["workflow_dispatch"]; len(triggers) != 1 || !ok {
-		t.Errorf("release.yml must be manual only (exactly workflow_dispatch), got triggers %v", triggers)
+	_, dispatch := triggers["workflow_dispatch"]
+	push, hasPush := triggers["push"]
+	if len(triggers) != 2 || !dispatch || !hasPush {
+		t.Errorf("release.yml triggers must be exactly workflow_dispatch and push, got triggers %v", triggers)
+	}
+	if hasPush {
+		pm := asMap(t, push, "push trigger")
+		branches, _ := pm["branches"].([]any)
+		if len(pm) != 1 || len(branches) != 1 || fmt.Sprint(branches[0]) != "gueyp" {
+			t.Errorf("release.yml push must hold only branches: [gueyp] (no tags, paths or branches-ignore), got %v", push)
+		}
 	}
 	for name, j := range workflowJobs(t, "release.yml") {
 		job, _ := j.(map[string]any)
@@ -1395,12 +1404,12 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 		t.Errorf("release.yml must attest with actions/attest")
 	}
 	if !requireMain {
-		t.Errorf("release.yml must have a step that refuses to run from any ref but refs/heads/main and refs/heads/next")
+		t.Errorf("release.yml must have a step that refuses to run from any ref but refs/heads/main, refs/heads/next and refs/heads/gueyp")
 	}
 }
 
 // assertReleaseGuard checks that a release.yml job refuses every ref but main
-// and next before checkout, then resolves its tag with tools/release/releasetag
+// next and gueyp before checkout, then resolves its tag with tools/release/releasetag
 // and uses only the resolved tag afterwards. It reports whether the guard
 // step was found.
 func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attestOnly bool) bool {
@@ -1409,8 +1418,12 @@ func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attest
 	for i, step := range steps {
 		run, _ := step["run"].(string)
 		name, _ := step["name"].(string)
-		if name == "Require main or next" && strings.Contains(run, "refs/heads/main | refs/heads/next) ;;") && strings.Contains(run, "exit 1") {
+		if name == "Require main, next or gueyp" && strings.Contains(run, "refs/heads/main | refs/heads/next | refs/heads/gueyp) ;;") && strings.Contains(run, "exit 1") {
 			guard = i
+			// Only the goreleaser job runs on a push, and only for gueyp.
+			if !attestOnly && !strings.Contains(run, "push:refs/heads/gueyp) ;;") {
+				t.Errorf("%s guard must refuse every push event but push:refs/heads/gueyp, got %q", job, run)
+			}
 		}
 		if step["id"] == "tag" {
 			resolve = i
@@ -1441,6 +1454,48 @@ func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attest
 		t.Errorf("%s must refuse other refs before resolving the tag", job)
 	}
 	return guard >= 0
+}
+
+// TestReleaseWorkflowGueypVerify pins the gueyp-only signature check between
+// the goreleaser step and the attestation.
+func TestReleaseWorkflowGueypVerify(t *testing.T) {
+	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
+	goreleaser, verifyStep, attest := -1, -1, -1
+	for i, step := range steps {
+		uses, _ := step["uses"].(string)
+		switch {
+		case strings.HasPrefix(uses, "goreleaser/goreleaser-action@"):
+			goreleaser = i
+		case strings.HasPrefix(uses, "actions/attest@"):
+			attest = i
+		case step["name"] == "Verify the gueyp signature":
+			verifyStep = i
+		}
+	}
+	if verifyStep < 0 {
+		t.Fatalf("goreleaser job must have a step named Verify the gueyp signature")
+	}
+	if !(goreleaser >= 0 && goreleaser < verifyStep && verifyStep < attest) {
+		t.Errorf("Verify the gueyp signature (steps[%d]) must come after goreleaser (%d) and before attest (%d)", verifyStep, goreleaser, attest)
+	}
+	step := steps[verifyStep]
+	if step["if"] != "github.ref == 'refs/heads/gueyp'" {
+		t.Errorf("Verify the gueyp signature if must be github.ref == 'refs/heads/gueyp', got %v", step["if"])
+	}
+	run, _ := step["run"].(string)
+	for _, want := range []string{
+		"cosign verify-blob",
+		`--certificate-identity "$IDENTITY"`,
+		"https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp",
+	} {
+		if !strings.Contains(run, want) {
+			t.Errorf("Verify the gueyp signature run must contain %q, got %q", want, run)
+		}
+	}
+	env, _ := step["env"].(map[string]any)
+	if env["IDENTITY"] != "${{ steps.tag.outputs.identity }}" {
+		t.Errorf("Verify the gueyp signature env IDENTITY must be ${{ steps.tag.outputs.identity }}, got %v", env["IDENTITY"])
+	}
 }
 
 // TestReleaseWorkflowConcurrency pins one release run per branch, never
@@ -1583,7 +1638,7 @@ func TestReleaseWorkflowAttestOnly(t *testing.T) {
 		}
 	}
 	if !requireMain {
-		t.Errorf("attest-existing must have a step that refuses to run from any ref but refs/heads/main and refs/heads/next")
+		t.Errorf("attest-existing must have a step that refuses to run from any ref but refs/heads/main, refs/heads/next and refs/heads/gueyp")
 	}
 	if !verifyBlob {
 		t.Errorf("attest-existing must verify checksums.txt with cosign verify-blob")
