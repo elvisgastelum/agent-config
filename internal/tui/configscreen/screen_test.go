@@ -329,10 +329,25 @@ func TestEscEndsTheScreen(t *testing.T) {
 	s.AssertUnchanged(before)
 }
 
-func TestOneTabStaysPut(t *testing.T) {
+func TestTabKeysSwitchBetweenTwoTabs(t *testing.T) {
 	s := start(t, nil)
 	s.wait("[Global]", "team-with-kaneo")
-	s.key(tea.KeyTab, tea.KeyRight, tea.KeyLeft, tea.KeyShiftTab)
+	steps := []struct {
+		key  tea.KeyType
+		want string
+	}{
+		{tea.KeyTab, "[Repository]"},
+		{tea.KeyTab, "[Global]"},
+		{tea.KeyShiftTab, "[Repository]"},
+		{tea.KeyShiftTab, "[Global]"},
+		{tea.KeyRight, "[Repository]"},
+		{tea.KeyLeft, "[Global]"},
+	}
+	for _, st := range steps {
+		s.key(st.key)
+		s.wait(st.want)
+	}
+	// Back on Global the tab keys did not move its cursor.
 	s.Press("down", "enter")
 	out := s.waitMore("Saved team to")
 	if !strings.Contains(s.seen.String(), "[Global]") {

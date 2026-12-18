@@ -45,8 +45,7 @@ Example global `config.json` excerpt:
 ## Configuration screen
 
 The TUI main menu has a "Configuration" entry, after "Doctor", that opens the Configuration screen.
-The screen has tabs. Only the Global tab exists today. A Repository tab with Team and Personal
-sections is planned (RIG-142) and covers the same scope that `--project` selects.
+The screen has two tabs: Global and Repository.
 
 The Global tab lists the four presets and what each one sets. A preset sets only `plans.tracking`:
 
@@ -69,6 +68,31 @@ rewritten in the normal format, so members this version does not recognize are d
 - When `config.json` is not valid JSON or not a JSON object, or when its `plans` or
   `kaneoInstances` member does not parse, the tab shows the error and refuses to save, so a bad
   file is never overwritten. Fix the file and open the screen again.
+
+### Repository tab
+
+The Repository tab covers the same scope that `--project <dir>` selects: the repository containing
+that directory, or the current directory when none is given. It has two sections:
+
+- Team (committed): `.plans/settings.json` in the checkout you are in.
+- Personal (this machine): `.plans/settings.local.json` in the repository's main checkout. In a
+  linked worktree that is the main checkout, not the worktree; a linked worktree of a bare
+  repository has no main checkout, so it uses its own `.plans`. The file is git-ignored, and
+  `.plans/.gitignore` is created to list it.
+
+Each section lists `inherit` and the four presets. Enter on a row saves it to that section's file
+and changes only `tracking`. `inherit` clears `tracking`, so the layer below decides: Team inherits
+the global setting and Personal inherits the Team setting. Kaneo fields already in the file are kept.
+When the section's tracking is `kaneo`, both Kaneo presets are marked (current), as on the Global tab.
+
+Precedence is unchanged: global < team < personal.
+
+Outside a repository, or when no project directory is known, the tab is disabled and says to run
+`agi` from a checkout or pass `--project <dir>`. The Global tab still works.
+
+An unusable layer file (invalid JSON, not a JSON object, a bad value, an unknown member, or a key
+whose name contains `token`) is shown as an error for that section and is never rewritten, so
+nothing in it is silently dropped. The other section keeps working.
 
 Keys: left or right (or tab) switch tabs, up and down move the cursor, enter saves, and esc goes back.
 
