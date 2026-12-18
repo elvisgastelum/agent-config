@@ -52,3 +52,14 @@ func Item() catalog.Item {
 		Ops:         prdOps,
 	}
 }
+
+// Composer adds the PRD input section to the planning action: installing or removing prd at a
+// scope re-renders planning there and adds or drops that section (the same-scope rule of
+// catalog.Compose). It is not registered here: internal/items/all registers it.
+var Composer = catalog.Composer{
+	Item:    PRD,
+	Targets: []string{planning.Planning},
+	Section: func(_ catalog.Context, _ config.Entry, _ string, runtime tiers.Runtime) (string, bool) {
+		return PlanningSection(runtime), true
+	},
+}
