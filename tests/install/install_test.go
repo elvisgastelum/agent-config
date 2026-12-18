@@ -59,7 +59,7 @@ func parseJSON(t *testing.T, stdout string) map[string]any {
 
 func TestStableHappyPath(t *testing.T) {
 	t.Parallel()
-	d := buildDist(t, "0.30.0")
+	d := buildDist(t, tv("0.30.0"))
 	r := newRig(t, serve(t, d, true).URL)
 
 	res := r.run()
@@ -67,12 +67,12 @@ func TestStableHappyPath(t *testing.T) {
 	if res.stdout != "" {
 		t.Errorf("stdout = %q, want empty", res.stdout)
 	}
-	if got := r.agiVersion(); got != "0.30.0" {
+	if got := r.agiVersion(); got != tv("0.30.0") {
 		t.Errorf("agi --version = %q", got)
 	}
 	r.assertAliases()
 	rc := r.receipt()
-	if rc.Schema != 1 || rc.Method != "install.sh" || rc.Channel != "stable" || rc.Version != "0.30.0" ||
+	if rc.Schema != 1 || rc.Method != "install.sh" || rc.Channel != "stable" || rc.Version != tv("0.30.0") ||
 		rc.Repo != repoStable || rc.Signature != "none" {
 		t.Errorf("receipt = %+v", rc)
 	}
@@ -88,34 +88,40 @@ func TestStableHappyPath(t *testing.T) {
 
 func TestNoStableRelease(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serveListing(t, "v0.30.0-dev.1"))
+	r := newRig(t, serveListing(t, "v"+tv("0.30.0-dev.1")))
 	r.assertFailed(r.run(), "no stable agi release exists yet in "+repoStable+"; run with --channel development to install the newest development release")
 	r.assertNothingInstalled()
 }
 
 func TestNoReleaseForChannel(t *testing.T) {
 	t.Parallel()
-	for _, ch := range []string{"development", "experimental"} {
-		t.Run(ch, func(t *testing.T) {
-			t.Parallel()
-			r := newRig(t, serveListing(t, "v0.50.0-alpha.1", "v0.40.0-gueyp.1"))
-			r.assertFailed(r.run("--channel", ch), "no "+ch+" agi release for the main line exists yet in "+repoStable)
-			r.assertNothingInstalled()
-		})
+	listings := map[string][]string{
+		"main":  {"v0.50.0-alpha.1", "v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1"},
+		"gueyp": {"v0.50.0-alpha.1", "v0.40.0", "v0.40.0-dev.1", "v0.40.0-exp.1"},
+	}
+	for _, line := range []string{"main", "gueyp"} {
+		for _, ch := range []string{"development", "experimental"} {
+			t.Run(line+" "+ch, func(t *testing.T) {
+				t.Parallel()
+				r := newRigLine(t, serveListing(t, listings[line]...), line)
+				r.assertFailed(r.run("--channel", ch), "no "+ch+" agi release for the "+line+" line exists yet in "+repoStable)
+				r.assertNothingInstalled()
+			})
+		}
 	}
 }
 
 func TestPreJSON(t *testing.T) {
 	t.Parallel()
-	d := buildDist(t, "0.30.0-dev.1")
+	d := buildDist(t, tv("0.30.0-dev.1"))
 	r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{d, false}}}, nil))
 
 	res := r.run("--pre", "--json")
 	r.assertOK(res)
 	doc := parseJSON(t, res.stdout)
 	for k, want := range map[string]any{
-		"ok": true, "action": "install", "channel": "pre", "channel_name": "development", "line": "main",
-		"version": "0.30.0-dev.1", "repo": repoStable, "signature": "none",
+		"ok": true, "action": "install", "channel": "pre", "channel_name": "development", "line": defaultLine,
+		"version": tv("0.30.0-dev.1"), "repo": repoStable, "signature": "none",
 	} {
 		if doc[k] != want {
 			t.Errorf("%s = %v, want %v", k, doc[k], want)
@@ -124,58 +130,95 @@ func TestPreJSON(t *testing.T) {
 	if aliases, _ := doc["aliases"].([]any); len(aliases) != 2 {
 		t.Errorf("aliases = %v, want 2 paths", doc["aliases"])
 	}
-	if got := r.agiVersion(); got != "0.30.0-dev.1" {
+	if got := r.agiVersion(); got != tv("0.30.0-dev.1") {
 		t.Errorf("agi --version = %q", got)
 	}
 }
 
-// fixtureTags is a mixed release list: TypeScript, stable, dev, exp, gueyp and
-// tags no channel accepts.
-var fixtureTags = []string{
+// mainFixtureTags is a mixed release list: TypeScript, stable, dev, exp, gueyp
+// and tags no channel of the main line accepts.
+var mainFixtureTags = []string{
 	"v0.29.0", "v0.30.0", "v0.31.0", "v0.31.1-dev.1", "v0.32.0-dev.2", "v0.32.0-dev.10",
 	"v0.31.5-exp.1", "v0.33.0-exp.3", "v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1",
 	"v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1", "v0.34.0-dev",
 }
 
-// TestChannelSelection picks the main-line tag of every channel from a
-// fixture listing, through --dry-run --json.
+// gueypFixtureTags is the gueyp-line counterpart: TypeScript, gueyp stable,
+// development and experimental, and tags no channel of the gueyp line accepts
+// (main forms included).
+var gueypFixtureTags = []string{
+	"v0.29.0", "v0.30.0-gueyp.1", "v0.31.0-gueyp.1", "v0.31.1-gueyp.dev.1", "v0.32.0-gueyp.dev.2",
+	"v0.32.0-gueyp.dev.10", "v0.31.5-gueyp.exp.1", "v0.33.0-gueyp.exp.3", "v0.40.0", "v0.40.0-dev.1",
+	"v0.40.0-exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1", "v0.34.0-gueyp.dev",
+}
+
+type selectionCase struct {
+	name string
+	tags []string
+	args []string
+	want string // version, or "" for a failure
+}
+
+// TestChannelSelection picks the tag of every channel from a fixture listing,
+// through --dry-run --json, on each release line.
 func TestChannelSelection(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name string
-		tags []string
-		args []string
-		want string // version, or "" for a failure
-	}{
-		{"stable default", fixtureTags, nil, "0.31.0"},
-		{"stable flag", fixtureTags, []string{"--channel", "stable"}, "0.31.0"},
-		{"development", fixtureTags, []string{"--channel", "development"}, "0.32.0-dev.10"},
-		{"development equals form", fixtureTags, []string{"--channel=development"}, "0.32.0-dev.10"},
-		{"pre", fixtureTags, []string{"--pre"}, "0.32.0-dev.10"},
-		{"experimental", fixtureTags, []string{"--channel", "experimental"}, "0.33.0-exp.3"},
-		{"development takes a newer stable", []string{"v0.32.0", "v0.32.0-dev.5"}, []string{"--pre"}, "0.32.0"},
-		{"experimental takes a newer stable", []string{"v0.32.0", "v0.32.0-exp.5"}, []string{"--channel", "experimental"}, "0.32.0"},
-		{"dev and exp never mix", []string{"v0.30.0", "v0.34.0-exp.1"}, []string{"--pre"}, "0.30.0"},
-		{"gueyp-only stable", []string{"v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1", "v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}, nil, ""},
-		{"gueyp-only development", []string{"v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1", "v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}, []string{"--pre"}, ""},
-		{"gueyp-only experimental", []string{"v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1", "v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}, []string{"--channel", "experimental"}, ""},
-		{"snapshot versions are never picked", []string{"v0.30.0-0.snapshot+abc", "v0.30.0+snapshot.abc"}, []string{"--pre"}, ""},
+	mainOnly := []string{"v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1", "v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}
+	gueypOnly := []string{"v0.40.0", "v0.40.0-dev.1", "v0.40.0-exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}
+	tables := map[string][]selectionCase{
+		"main": {
+			{"stable default", mainFixtureTags, nil, "0.31.0"},
+			{"stable flag", mainFixtureTags, []string{"--channel", "stable"}, "0.31.0"},
+			{"development", mainFixtureTags, []string{"--channel", "development"}, "0.32.0-dev.10"},
+			{"development equals form", mainFixtureTags, []string{"--channel=development"}, "0.32.0-dev.10"},
+			{"pre", mainFixtureTags, []string{"--pre"}, "0.32.0-dev.10"},
+			{"experimental", mainFixtureTags, []string{"--channel", "experimental"}, "0.33.0-exp.3"},
+			{"development takes a newer stable", []string{"v0.32.0", "v0.32.0-dev.5"}, []string{"--pre"}, "0.32.0"},
+			{"experimental takes a newer stable", []string{"v0.32.0", "v0.32.0-exp.5"}, []string{"--channel", "experimental"}, "0.32.0"},
+			{"dev and exp never mix", []string{"v0.30.0", "v0.34.0-exp.1"}, []string{"--pre"}, "0.30.0"},
+			{"gueyp-only stable", mainOnly, nil, ""},
+			{"gueyp-only development", mainOnly, []string{"--pre"}, ""},
+			{"gueyp-only experimental", mainOnly, []string{"--channel", "experimental"}, ""},
+			{"snapshot versions are never picked", []string{"v0.30.0-0.snapshot+abc", "v0.30.0+snapshot.abc"}, []string{"--pre"}, ""},
+		},
+		"gueyp": {
+			{"stable default", gueypFixtureTags, nil, "0.31.0-gueyp.1"},
+			{"stable flag", gueypFixtureTags, []string{"--channel", "stable"}, "0.31.0-gueyp.1"},
+			{"development", gueypFixtureTags, []string{"--channel", "development"}, "0.32.0-gueyp.dev.10"},
+			{"development equals form", gueypFixtureTags, []string{"--channel=development"}, "0.32.0-gueyp.dev.10"},
+			{"pre", gueypFixtureTags, []string{"--pre"}, "0.32.0-gueyp.dev.10"},
+			{"experimental", gueypFixtureTags, []string{"--channel", "experimental"}, "0.33.0-gueyp.exp.3"},
+			// -gueyp.dev.N outranks -gueyp.M of the same version: a number sorts below a word.
+			{"development takes the dev of the same version", []string{"v0.32.0-gueyp.1", "v0.32.0-gueyp.dev.5"}, []string{"--pre"}, "0.32.0-gueyp.dev.5"},
+			{"experimental takes the exp of the same version", []string{"v0.32.0-gueyp.1", "v0.32.0-gueyp.exp.5"}, []string{"--channel", "experimental"}, "0.32.0-gueyp.exp.5"},
+			{"development takes a newer stable", []string{"v0.33.0-gueyp.1", "v0.32.0-gueyp.dev.5"}, []string{"--pre"}, "0.33.0-gueyp.1"},
+			{"experimental takes a newer stable", []string{"v0.33.0-gueyp.1", "v0.32.0-gueyp.exp.5"}, []string{"--channel", "experimental"}, "0.33.0-gueyp.1"},
+			{"stable ignores a newer dev", []string{"v0.30.0-gueyp.1", "v0.34.0-gueyp.dev.1"}, nil, "0.30.0-gueyp.1"},
+			{"dev never takes an exp", []string{"v0.30.0-gueyp.1", "v0.34.0-gueyp.exp.1"}, []string{"--pre"}, "0.30.0-gueyp.1"},
+			{"exp never takes a dev", []string{"v0.30.0-gueyp.1", "v0.34.0-gueyp.dev.1"}, []string{"--channel", "experimental"}, "0.30.0-gueyp.1"},
+			{"main-only stable", gueypOnly, nil, ""},
+			{"main-only development", gueypOnly, []string{"--pre"}, ""},
+			{"main-only experimental", gueypOnly, []string{"--channel", "experimental"}, ""},
+			{"snapshot versions are never picked", []string{"v0.30.0-gueyp.1-0.snapshot+abc", "v0.30.0-gueyp.1+snapshot.abc", "v0.30.0-0.snapshot+abc"}, []string{"--pre"}, ""},
+		},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			r := newRig(t, serveListing(t, tc.tags...))
-			res := r.run(append([]string{"--dry-run", "--json"}, tc.args...)...)
-			if tc.want == "" {
-				r.assertFailed(res, "agi release")
-				return
-			}
-			r.assertOK(res)
-			doc := parseJSON(t, res.stdout)
-			if doc["version"] != tc.want || doc["repo"] != repoStable || doc["line"] != "main" {
-				t.Errorf("doc = %v, want version %s", doc, tc.want)
-			}
-		})
+	for _, line := range []string{"main", "gueyp"} {
+		for _, tc := range tables[line] {
+			t.Run(line+" "+tc.name, func(t *testing.T) {
+				t.Parallel()
+				r := newRigLine(t, serveListing(t, tc.tags...), line)
+				res := r.run(append([]string{"--dry-run", "--json"}, tc.args...)...)
+				if tc.want == "" {
+					r.assertFailed(res, "agi release")
+					return
+				}
+				r.assertOK(res)
+				doc := parseJSON(t, res.stdout)
+				if doc["version"] != tc.want || doc["repo"] != repoStable || doc["line"] != line {
+					t.Errorf("doc = %v, want version %s", doc, tc.want)
+				}
+			})
+		}
 	}
 }
 
@@ -183,14 +226,14 @@ func TestChannelSelection(t *testing.T) {
 // and compares the receipts.
 func TestPreMatchesDevelopment(t *testing.T) {
 	t.Parallel()
-	d := buildDist(t, "0.30.0-dev.1")
+	d := buildDist(t, tv("0.30.0-dev.1"))
 	url := serveRepos(t, map[string][]repoRelease{repoStable: {{d, false}}}, nil)
 	var raws []string
 	for _, args := range [][]string{{"--pre"}, {"--channel", "development"}} {
 		r := newRig(t, url)
 		r.assertOK(r.run(args...))
 		rc := r.receipt()
-		if rc.Channel != "pre" || rc.ChannelName != "development" || rc.Line != "main" {
+		if rc.Channel != "pre" || rc.ChannelName != "development" || rc.Line != defaultLine {
 			t.Errorf("%v: receipt = %+v", args, rc)
 		}
 		raws = append(raws, installedAt.ReplaceAllString(r.rawReceipt(), ""))
@@ -240,17 +283,18 @@ func TestChannelUsageErrors(t *testing.T) {
 
 func TestReceiptLayout(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 	r.assertOK(r.run())
+	ver := regexp.QuoteMeta(tv("0.30.0"))
 	want := regexp.MustCompile(`^\{\n` +
 		`  "schema": 1,\n` +
 		`  "method": "install\.sh",\n` +
 		`  "channel": "stable",\n` +
 		`  "channel_name": "stable",\n` +
-		`  "line": "main",\n` +
-		`  "version": "0\.30\.0",\n` +
+		`  "line": "` + defaultLine + `",\n` +
+		`  "version": "` + ver + `",\n` +
 		`  "repo": "elvisgastelum/agent-config",\n` +
-		`  "asset": "agent-config_0\.30\.0_[a-z]+_[a-z0-9]+\.tar\.gz",\n` +
+		`  "asset": "agent-config_` + ver + `_[a-z]+_[a-z0-9]+\.tar\.gz",\n` +
 		`  "sha256": "[0-9a-f]{64}",\n` +
 		`  "signature": "none",\n` +
 		`  "installed_at": "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"\n` +
@@ -268,9 +312,9 @@ func TestReceiptParity(t *testing.T) {
 		args          []string
 		channel, line string
 	}{
-		{"stable", "0.30.0", nil, "stable", "main"},
-		{"development", "0.30.0-dev.1", []string{"--pre"}, "development", "main"},
-		{"experimental", "0.30.0-exp.1", []string{"--channel", "experimental"}, "experimental", "main"},
+		{"stable", tv("0.30.0"), nil, "stable", defaultLine},
+		{"development", tv("0.30.0-dev.1"), []string{"--pre"}, "development", defaultLine},
+		{"experimental", tv("0.30.0-exp.1"), []string{"--channel", "experimental"}, "experimental", defaultLine},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -323,28 +367,40 @@ func TestChecksumFailures(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			r := newRig(t, serve(t, buildDist(t, "0.30.0", tc.mutate), true).URL)
+			r := newRig(t, serve(t, buildDist(t, tv("0.30.0"), tc.mutate), true).URL)
 			r.assertFailed(r.run(), tc.want)
 			r.assertNothingInstalled()
 		})
 	}
 }
 
-// identityRegex is the main line's signing identity pattern.
-const identityRegex = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$`
+// The signing identity patterns of the two lines, as install.sh's
+// line_identity_regex prints them.
+const (
+	identityRegexMain  = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$`
+	identityRegexGueyp = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$`
+)
+
+// identityRegexFor is the signing identity pattern of a release line.
+func identityRegexFor(line string) string {
+	if line == "gueyp" {
+		return identityRegexGueyp
+	}
+	return identityRegexMain
+}
 
 func TestSignatures(t *testing.T) {
 	t.Parallel()
 	t.Run("cosign fails", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addCosign(1)
 		r.assertFailed(r.run(), "signature verification")
 		r.assertNothingInstalled()
 	})
 	t.Run("cosign passes", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addCosign(0)
 		r.assertOK(r.run())
 		if sig := r.receipt().Signature; sig != "cosign" {
@@ -352,7 +408,7 @@ func TestSignatures(t *testing.T) {
 		}
 		log := r.cosignLog()
 		for _, want := range []string{
-			"--certificate-identity-regexp " + identityRegex,
+			"--certificate-identity-regexp " + identityRegexFor(defaultLine),
 			"--certificate-oidc-issuer https://token.actions.githubusercontent.com",
 			"--bundle",
 		} {
@@ -363,7 +419,7 @@ func TestSignatures(t *testing.T) {
 	})
 	t.Run("require signature without tools", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		res := r.run("--require-signature")
 		r.assertFailed(res, "--require-signature")
 		r.assertNothingInstalled()
@@ -379,7 +435,7 @@ func TestUnsupportedPlatform(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.os+"/"+tc.arch, func(t *testing.T) {
 			t.Parallel()
-			r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+			r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 			res := r.runEnv([]string{"FAKE_OS=" + tc.os, "FAKE_ARCH=" + tc.arch})
 			r.assertFailed(res, tc.want)
 			r.assertNothingInstalled()
@@ -387,9 +443,9 @@ func TestUnsupportedPlatform(t *testing.T) {
 	}
 	t.Run("Darwin/arm64 installs", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.assertOK(r.runEnv([]string{"FAKE_OS=Darwin", "FAKE_ARCH=arm64"}))
-		if got := r.receipt().Asset; got != "agent-config_0.30.0_darwin_arm64.tar.gz" {
+		if got := r.receipt().Asset; got != "agent-config_"+tv("0.30.0")+"_darwin_arm64.tar.gz" {
 			t.Errorf("asset = %q", got)
 		}
 	})
@@ -397,19 +453,19 @@ func TestUnsupportedPlatform(t *testing.T) {
 
 func TestReplaceExisting(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 	r.assertOK(r.run())
-	if got := r.agiVersion(); got != "0.30.0" {
+	if got := r.agiVersion(); got != tv("0.30.0") {
 		t.Fatalf("first install: %q", got)
 	}
 
-	r.url = serve(t, buildDist(t, "0.30.1"), true).URL
+	r.url = serve(t, buildDist(t, tv("0.30.1")), true).URL
 	for i := 0; i < 2; i++ {
 		r.assertOK(r.run())
-		if got := r.agiVersion(); got != "0.30.1" {
+		if got := r.agiVersion(); got != tv("0.30.1") {
 			t.Errorf("run %d: agi --version = %q", i, got)
 		}
-		if v := r.receipt().Version; v != "0.30.1" {
+		if v := r.receipt().Version; v != tv("0.30.1") {
 			t.Errorf("run %d: receipt version = %q", i, v)
 		}
 		r.assertAliases()
@@ -418,11 +474,11 @@ func TestReplaceExisting(t *testing.T) {
 
 func TestDryRun(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 	res := r.run("--dry-run", "--json")
 	r.assertOK(res)
 	doc := parseJSON(t, res.stdout)
-	if doc["dry_run"] != true || doc["version"] != "0.30.0" {
+	if doc["dry_run"] != true || doc["version"] != tv("0.30.0") {
 		t.Errorf("doc = %v", doc)
 	}
 	if _, err := os.Stat(r.binDir()); !os.IsNotExist(err) {
@@ -430,63 +486,80 @@ func TestDryRun(t *testing.T) {
 	}
 }
 
+type pinCase struct {
+	version, channel, name string
+	args                   []string
+}
+
 func TestPins(t *testing.T) {
 	t.Parallel()
 	t.Run("AGI_VERSION pre-release", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0-dev.1"), false).URL)
-		r.assertOK(r.runEnv([]string{"AGI_VERSION=0.30.0-dev.1"}))
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0-dev.1")), false).URL)
+		r.assertOK(r.runEnv([]string{"AGI_VERSION=" + tv("0.30.0-dev.1")}))
 		if rc := r.receipt(); rc.Repo != repoStable || rc.Channel != "pre" || rc.ChannelName != "development" {
 			t.Errorf("receipt = %+v", rc)
 		}
 	})
-	pins := []struct {
-		version, channel, name string
-		args                   []string
-	}{
-		{"0.32.0-exp.1", "pre", "experimental", nil},
-		{"0.32.0-dev.1", "pre", "development", nil},
-		{"0.32.0-alpha.1", "pre", "development", nil},
-		{"0.32.0-exp.beta", "pre", "development", nil},
-		{"0.32.0-rc.1-exp.2", "pre", "development", nil},
-		{"0.32.0", "stable", "stable", nil},
-		{"0.32.0+snapshot.abc", "stable", "stable", nil},
-		{"0.32.0-exp.1", "pre", "development", []string{"--pre"}},
-		{"0.32.0", "pre", "experimental", []string{"--channel", "experimental"}},
+	pins := map[string][]pinCase{
+		"main": {
+			{"0.32.0-exp.1", "pre", "experimental", nil},
+			{"0.32.0-dev.1", "pre", "development", nil},
+			{"0.32.0-alpha.1", "pre", "development", nil},
+			{"0.32.0-exp.beta", "pre", "development", nil},
+			{"0.32.0-rc.1-exp.2", "pre", "development", nil},
+			{"0.32.0", "stable", "stable", nil},
+			{"0.32.0+snapshot.abc", "stable", "stable", nil},
+			{"0.32.0-exp.1", "pre", "development", []string{"--pre"}},
+			{"0.32.0", "pre", "experimental", []string{"--channel", "experimental"}},
+		},
+		"gueyp": {
+			{"0.32.0-gueyp.1", "stable", "stable", nil},
+			{"0.32.0-gueyp.dev.1", "pre", "development", nil},
+			{"0.32.0-gueyp.exp.1", "pre", "experimental", nil},
+			{"0.32.0-gueyp.exp.1", "pre", "development", []string{"--pre"}},
+			{"0.32.0-gueyp.1", "pre", "experimental", []string{"--channel", "experimental"}},
+			// A main-form pre-release is no gueyp tag: the shape rule decides.
+			{"0.32.0-exp.1", "pre", "experimental", nil},
+			{"0.32.0-dev.1", "pre", "development", nil},
+			{"0.32.0", "stable", "stable", nil},
+		},
 	}
-	for _, p := range pins {
-		t.Run("pin "+p.version+" "+strings.Join(p.args, " "), func(t *testing.T) {
-			t.Parallel()
-			// The pin never lists releases: the server holds only the tag.
-			r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{buildDist(t, p.version), false}}}, map[string]string{
-				"/repos/" + repoStable + "/releases": "[]",
-			}))
-			r.assertOK(r.run(append([]string{"--version", p.version}, p.args...)...))
-			rc := r.receipt()
-			if rc.Version != p.version || rc.Repo != repoStable || rc.Channel != p.channel || rc.ChannelName != p.name || rc.Line != "main" {
-				t.Errorf("receipt = %+v", rc)
-			}
-		})
+	for _, line := range []string{"main", "gueyp"} {
+		for _, p := range pins[line] {
+			t.Run(line+" pin "+p.version+" "+strings.Join(p.args, " "), func(t *testing.T) {
+				t.Parallel()
+				// The pin never lists releases: the server holds only the tag.
+				r := newRigLine(t, serveRepos(t, map[string][]repoRelease{repoStable: {{buildDist(t, p.version), false}}}, map[string]string{
+					"/repos/" + repoStable + "/releases": "[]",
+				}), line)
+				r.assertOK(r.run(append([]string{"--version", p.version}, p.args...)...))
+				rc := r.receipt()
+				if rc.Version != p.version || rc.Repo != repoStable || rc.Channel != p.channel || rc.ChannelName != p.name || rc.Line != line {
+					t.Errorf("receipt = %+v", rc)
+				}
+			})
+		}
 	}
 	t.Run("pin whose signature fails is not installed", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.40.0-gueyp.1"), false).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.40.0-dev.1")), false).URL)
 		r.addCosign(1)
-		r.assertFailed(r.run("--version", "0.40.0-gueyp.1"), "signature verification")
+		r.assertFailed(r.run("--version", tv("0.40.0-dev.1")), "signature verification")
 		r.assertNothingInstalled()
 	})
 	t.Run("--version stable", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
-		r.assertOK(r.run("--version", "0.30.0"))
-		if rc := r.receipt(); rc.Repo != repoStable || rc.Version != "0.30.0" {
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
+		r.assertOK(r.run("--version", tv("0.30.0")))
+		if rc := r.receipt(); rc.Repo != repoStable || rc.Version != tv("0.30.0") {
 			t.Errorf("receipt = %+v", rc)
 		}
 	})
 	for _, v := range []string{"0.26.0", "x;y"} {
 		t.Run("rejects "+v, func(t *testing.T) {
 			t.Parallel()
-			r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+			r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 			res := r.run("--version", v)
 			if res.code == 0 {
 				t.Errorf("exit 0, want failure")
@@ -496,11 +569,79 @@ func TestPins(t *testing.T) {
 	}
 }
 
+// TestSignerIdentityByLine pins the security property of a release line: it
+// accepts only the signing identities of its own branches, through cosign and
+// through gh.
+func TestSignerIdentityByLine(t *testing.T) {
+	t.Parallel()
+	type tc struct {
+		name, version, signer string
+		ok                    bool
+	}
+	tables := map[string][]tc{
+		"main": {
+			{"main-signed", "0.30.0", "main", true},
+			{"next-signed", "0.30.0-dev.1", "next", true},
+			{"gueyp-signed", "0.30.0", "gueyp", false},
+			{"gueyp-signed pre-release", "0.30.0-dev.1", "gueyp", false},
+		},
+		"gueyp": {
+			{"gueyp-signed", "0.30.0-gueyp.1", "gueyp", true},
+			{"gueyp-signed dev", "0.30.0-gueyp.dev.1", "gueyp", true},
+			{"main-signed gueyp tag", "0.30.0-gueyp.1", "main", false},
+			{"next-signed gueyp tag", "0.30.0-gueyp.1", "next", false},
+			{"main-signed gueyp dev tag", "0.30.0-gueyp.dev.1", "main", false},
+			{"main-signed main-form pin", "0.30.0", "main", false},
+			{"next-signed main-form pin", "0.30.0-dev.1", "next", false},
+		},
+	}
+	for _, line := range []string{"main", "gueyp"} {
+		for _, tool := range []string{"cosign", "gh"} {
+			for _, c := range tables[line] {
+				t.Run(line+" "+tool+" "+c.name, func(t *testing.T) {
+					t.Parallel()
+					d := buildDistSigned(t, c.version, c.signer)
+					r := newRigLine(t, serve(t, d, false).URL, line)
+					var wantFlag string
+					if tool == "cosign" {
+						r.addCosign(0)
+						wantFlag = "--certificate-identity-regexp "
+					} else {
+						r.addGh(0, 0)
+						wantFlag = "--cert-identity-regex "
+					}
+					res := r.run("--version", c.version)
+					log := r.readLog(r.cosign)
+					if tool == "gh" {
+						log = r.readLog(r.ghLog)
+					}
+					if want := wantFlag + identityRegexFor(line); !strings.Contains(log, want) {
+						t.Errorf("%s log lacks %q:\n%s", tool, want, log)
+					}
+					if c.ok {
+						r.assertOK(res)
+						if sig := r.receipt().Signature; sig != tool {
+							t.Errorf("receipt signature = %q, want %s", sig, tool)
+						}
+						return
+					}
+					want := "signature verification of checksums.txt failed"
+					if tool == "gh" {
+						want = "attestation verification"
+					}
+					r.assertFailed(res, want)
+					r.assertNothingInstalled()
+				})
+			}
+		}
+	}
+}
+
 func TestUninstall(t *testing.T) {
 	t.Parallel()
 	t.Run("after install", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.assertOK(r.run())
 		res := r.run("--uninstall", "--json")
 		r.assertOK(res)
@@ -511,7 +652,7 @@ func TestUninstall(t *testing.T) {
 	})
 	t.Run("without receipt", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		if err := os.MkdirAll(r.binDir(), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -526,7 +667,7 @@ func TestUninstall(t *testing.T) {
 
 func TestForeignAliasKept(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 	if err := os.MkdirAll(r.binDir(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -722,7 +863,7 @@ func TestShellcheck(t *testing.T) {
 
 func TestChecksumBinaryMarker(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serve(t, buildDist(t, "0.30.0", func(s []sumEntry) []sumEntry {
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0"), func(s []sumEntry) []sumEntry {
 		for i := range s {
 			s[i].hash = strings.ToUpper(s[i].hash)
 			s[i].name = "*" + s[i].name
@@ -737,7 +878,7 @@ func TestChecksumBinaryMarker(t *testing.T) {
 
 func TestOldCosignFallsBack(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 	r.addCosignVersion("v2.4.1", 0)
 	res := r.run()
 	r.assertOK(res)
@@ -756,7 +897,7 @@ func TestGhAttestation(t *testing.T) {
 	t.Parallel()
 	t.Run("signed in passes", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addGh(0, 0)
 		r.assertOK(r.run())
 		if sig := r.receipt().Signature; sig != "gh" {
@@ -767,7 +908,7 @@ func TestGhAttestation(t *testing.T) {
 			"attestation verify",
 			"--bundle",
 			"--repo elvisgastelum/agent-config",
-			"--cert-identity-regex " + identityRegex,
+			"--cert-identity-regex " + identityRegexFor(defaultLine),
 			"--cert-oidc-issuer https://token.actions.githubusercontent.com",
 		} {
 			if !strings.Contains(log, want) {
@@ -777,14 +918,14 @@ func TestGhAttestation(t *testing.T) {
 	})
 	t.Run("signed in fails", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addGh(0, 1)
 		r.assertFailed(r.run(), "attestation verification")
 		r.assertNothingInstalled()
 	})
 	t.Run("not signed in", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addGh(1, 0)
 		res := r.run()
 		r.assertOK(res)
@@ -800,7 +941,7 @@ func TestGhAttestation(t *testing.T) {
 	})
 	t.Run("not signed in with require-signature", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addGh(1, 0)
 		r.assertFailed(r.run("--require-signature"), "--require-signature")
 		r.assertNothingInstalled()
@@ -812,14 +953,14 @@ func TestWgetFetcher(t *testing.T) {
 	if _, err := exec.LookPath("wget"); err != nil {
 		t.Skip("wget not found on PATH")
 	}
-	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 	r.noCurl = true
 	res := r.run()
 	r.assertOK(res)
 	if !strings.Contains(res.stderr, "wget cannot refuse a redirect") {
 		t.Errorf("stderr lacks wget warning:\n%s", res.stderr)
 	}
-	if got := r.agiVersion(); got != "0.30.0" {
+	if got := r.agiVersion(); got != tv("0.30.0") {
 		t.Errorf("agi --version = %q", got)
 	}
 }
@@ -869,7 +1010,7 @@ func assertNoToken(t *testing.T, res result, token string) {
 
 func TestTokenSentOnlyToAPIListing(t *testing.T) {
 	t.Parallel()
-	srv := serve(t, buildDist(t, "0.30.0"), true)
+	srv := serve(t, buildDist(t, tv("0.30.0")), true)
 	r := proxyRig(t, srv)
 	res := r.runEnv([]string{"GH_TOKEN=ghp_testtoken123"})
 	r.assertOK(res)
@@ -879,7 +1020,7 @@ func TestTokenSentOnlyToAPIListing(t *testing.T) {
 
 func TestGithubTokenFallback(t *testing.T) {
 	t.Parallel()
-	srv := serve(t, buildDist(t, "0.30.0"), true)
+	srv := serve(t, buildDist(t, tv("0.30.0")), true)
 	r := proxyRig(t, srv)
 	res := r.runEnv([]string{"GITHUB_TOKEN=ghp_fallback456"})
 	r.assertOK(res)
@@ -889,7 +1030,7 @@ func TestGithubTokenFallback(t *testing.T) {
 
 func TestGhTokenWinsOverGithubToken(t *testing.T) {
 	t.Parallel()
-	srv := serve(t, buildDist(t, "0.30.0"), true)
+	srv := serve(t, buildDist(t, tv("0.30.0")), true)
 	r := proxyRig(t, srv)
 	res := r.runEnv([]string{"GH_TOKEN=ghp_first", "GITHUB_TOKEN=ghp_second"})
 	r.assertOK(res)
@@ -900,7 +1041,7 @@ func TestGhTokenWinsOverGithubToken(t *testing.T) {
 
 func TestTokenWithBadCharactersIgnored(t *testing.T) {
 	t.Parallel()
-	srv := serve(t, buildDist(t, "0.30.0"), true)
+	srv := serve(t, buildDist(t, tv("0.30.0")), true)
 	r := proxyRig(t, srv)
 	res := r.runEnv([]string{"GH_TOKEN=ghp_bad\ntoken"})
 	r.assertOK(res)
@@ -913,7 +1054,7 @@ func TestTokenWithBadCharactersIgnored(t *testing.T) {
 
 func TestNoTokenNoAuthorization(t *testing.T) {
 	t.Parallel()
-	srv := serve(t, buildDist(t, "0.30.0"), true)
+	srv := serve(t, buildDist(t, tv("0.30.0")), true)
 	r := proxyRig(t, srv)
 	r.assertOK(r.run())
 	assertAuth(t, srv, "", "")
@@ -921,7 +1062,7 @@ func TestNoTokenNoAuthorization(t *testing.T) {
 
 func TestTokenNotSentToReleaseBase(t *testing.T) {
 	t.Parallel()
-	srv := serve(t, buildDist(t, "0.30.0"), true)
+	srv := serve(t, buildDist(t, tv("0.30.0")), true)
 	r := newRig(t, srv.URL)
 	res := r.runEnv([]string{"GH_TOKEN=ghp_testtoken123"})
 	r.assertOK(res)
@@ -938,7 +1079,7 @@ func TestTokenNotSentToReleaseBase(t *testing.T) {
 
 func TestRejectedTokenFallsBackAnonymously(t *testing.T) {
 	t.Parallel()
-	srv := releaseserver.StartT(t, releaseserver.Options{Dir: buildDist(t, "0.30.0").dir, Stable: true, RejectAuth: true})
+	srv := releaseserver.StartT(t, releaseserver.Options{Dir: buildDist(t, tv("0.30.0")).dir, Stable: true, RejectAuth: true})
 	r := proxyRig(t, srv)
 	res := r.runEnv([]string{"GH_TOKEN=ghp_testtoken123"})
 	r.assertOK(res)
@@ -964,7 +1105,7 @@ func TestRejectedTokenFallsBackAnonymously(t *testing.T) {
 
 func TestTokenNotInXtrace(t *testing.T) {
 	t.Parallel()
-	srv := serve(t, buildDist(t, "0.30.0"), true)
+	srv := serve(t, buildDist(t, tv("0.30.0")), true)
 	r := proxyRig(t, srv)
 	r.xtrace = true
 	res := r.runEnv([]string{"GH_TOKEN=ghp_testtoken123"})
@@ -979,7 +1120,7 @@ func TestAgiSymlink(t *testing.T) {
 	t.Parallel()
 	t.Run("symlink is replaced", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		if err := os.MkdirAll(r.binDir(), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -996,7 +1137,7 @@ func TestAgiSymlink(t *testing.T) {
 		if info, err := os.Lstat(agi); err != nil || !info.Mode().IsRegular() {
 			t.Errorf("agi is not a regular file (err %v)", err)
 		}
-		if got := r.agiVersion(); got != "0.30.0" {
+		if got := r.agiVersion(); got != tv("0.30.0") {
 			t.Errorf("agi --version = %q", got)
 		}
 		if data, _ := os.ReadFile(target); string(data) != wrapper {
@@ -1008,7 +1149,7 @@ func TestAgiSymlink(t *testing.T) {
 	})
 	t.Run("directory is refused", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		agi := filepath.Join(r.binDir(), "agi")
 		if err := os.MkdirAll(agi, 0o755); err != nil {
 			t.Fatal(err)
@@ -1028,7 +1169,7 @@ func TestAgiSymlink(t *testing.T) {
 
 func TestBinDirGlobRejected(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 	res := r.run("--bin-dir", filepath.Join(r.home, "b*n"))
 	r.assertFailed(res, "must not contain")
 	r.assertNothingInstalled()
@@ -1067,31 +1208,31 @@ func TestShellMatrix(t *testing.T) {
 			}
 			t.Run("stable happy path", func(t *testing.T) {
 				t.Parallel()
-				r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+				r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 				r.shell = argv
 				r.assertOK(r.run())
-				if got := r.agiVersion(); got != "0.30.0" {
+				if got := r.agiVersion(); got != tv("0.30.0") {
 					t.Errorf("agi --version = %q", got)
 				}
 				r.assertAliases()
-				if rc := r.receipt(); rc.Version != "0.30.0" || rc.Signature != "none" {
+				if rc := r.receipt(); rc.Version != tv("0.30.0") || rc.Signature != "none" {
 					t.Errorf("receipt = %+v", rc)
 				}
 			})
 			t.Run("pre json", func(t *testing.T) {
 				t.Parallel()
-				r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{buildDist(t, "0.30.0-dev.1"), false}}}, nil))
+				r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{buildDist(t, tv("0.30.0-dev.1")), false}}}, nil))
 				r.shell = argv
 				res := r.run("--pre", "--json")
 				r.assertOK(res)
 				doc := parseJSON(t, res.stdout)
-				if doc["ok"] != true || doc["version"] != "0.30.0-dev.1" || doc["repo"] != repoStable {
+				if doc["ok"] != true || doc["version"] != tv("0.30.0-dev.1") || doc["repo"] != repoStable {
 					t.Errorf("doc = %v", doc)
 				}
 			})
 			t.Run("checksum mismatch", func(t *testing.T) {
 				t.Parallel()
-				r := newRig(t, serve(t, buildDist(t, "0.30.0", func(s []sumEntry) []sumEntry {
+				r := newRig(t, serve(t, buildDist(t, tv("0.30.0"), func(s []sumEntry) []sumEntry {
 					for i := range s {
 						s[i].hash = strings.Repeat("0", 64)
 					}
@@ -1103,7 +1244,7 @@ func TestShellMatrix(t *testing.T) {
 			})
 			t.Run("dry run", func(t *testing.T) {
 				t.Parallel()
-				r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+				r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 				r.shell = argv
 				res := r.run("--dry-run", "--json")
 				r.assertOK(res)
@@ -1116,7 +1257,7 @@ func TestShellMatrix(t *testing.T) {
 			})
 			t.Run("uninstall", func(t *testing.T) {
 				t.Parallel()
-				r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+				r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 				r.shell = argv
 				r.assertOK(r.run())
 				r.assertOK(r.run("--uninstall"))

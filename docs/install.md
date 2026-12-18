@@ -190,39 +190,45 @@ Production never sets it. See [release.md](release.md).
 
 ## Release selection
 
-The scripts are the main-line installers: they list the releases of
-`elvisgastelum/agent-config` once and pick by the tag forms of the main line,
-the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
+Each script installs one release line, set by `AGI_LINE` in `install.sh` and
+`$script:AgiLine` in `install.ps1`. The scripts of the `gueyp` branch install
+the gueyp line; those of `main` and `next` install the main line. They list
+the releases of `elvisgastelum/agent-config` once and pick by the tag forms of
+their line, the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
 when it is `v` plus well-formed semver at or above 0.30.0; older tags are the
 TypeScript CLI and are never installed.
 
-| Channel | Tags it takes |
-| --- | --- |
-| `stable` (default) | `vX.Y.Z` |
-| `development` (`--pre`) | `vX.Y.Z-dev.N`, or a newer `vX.Y.Z` |
-| `experimental` | `vX.Y.Z-exp.N`, or a newer `vX.Y.Z` |
+| Channel | Main line takes | Gueyp line takes |
+| --- | --- | --- |
+| `stable` (default) | `vX.Y.Z` | `vX.Y.Z-gueyp.N` |
+| `development` (`--pre`) | `vX.Y.Z-dev.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.dev.N`, or a newer `vX.Y.Z-gueyp.N` |
+| `experimental` | `vX.Y.Z-exp.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.exp.N`, or a newer `vX.Y.Z-gueyp.N` |
 
-The newest qualifying tag wins; `X.Y.Z` outranks every `X.Y.Z-dev.N` and
+The newest qualifying tag wins. On the main line `X.Y.Z` outranks every `X.Y.Z-dev.N` and
 `X.Y.Z-exp.N`, so a follower of a pre-release channel is not left behind once
-the stable ships. Development never takes an `-exp` tag and experimental never
-takes a `-dev` tag. Every other form is picked by no channel: gueyp-line tags
-(`-gueyp.N`, `-gueyp.dev.N`, `-gueyp.exp.N`), `-alpha`, `-rc`, a marker without
-a counter, and build metadata.
+the stable ships. On the gueyp line `X.Y.Z-gueyp.dev.N` and
+`X.Y.Z-gueyp.exp.N` outrank `X.Y.Z-gueyp.M` of the same `X.Y.Z` (semver ranks
+a numeric identifier below a word), so there a newer stable needs a higher
+`X.Y.Z`. Development never takes an `-exp` tag and experimental never
+takes a `-dev` tag. Every other form is picked by no channel: the other
+line's tags, `-alpha`, `-rc`, a marker without a counter, and build metadata.
 
 If the channel has no release, the script exits non-zero; on `stable` the
 message names `--channel development`.
 
 A pinned version (`--version` or `AGI_VERSION`) is installed as given, from
 `elvisgastelum/agent-config`, whatever its form; a leading `v` is allowed and a
-version below 0.30.0 is refused. It is still verified against the main-line
-identities. The receipt records the channel given with `--channel` or `--pre`;
-without one, a version without a pre-release part records `stable`, an
-`-exp.N` version `experimental`, and any other pre-release `development`.
+version below 0.30.0 is refused. It is still verified against the identities
+of the script's line. The receipt records the channel given with `--channel`
+or `--pre`; without one, a tag form of the script's line records its channel
+(on the gueyp line `-gueyp.N` is `stable`), and any other version records
+`stable` without a pre-release part, `experimental` for `-exp.N` and
+`development` for any other pre-release.
 
 `install.ps1` takes the same channels as `-Channel` and `-Pre`.
 
-The scripts install the main line only. The gueyp line, which tags each
-channel, which branch releases it and which installer carries it are in
+Which tags each line uses, which branch releases it and which installer
+carries it are in
 [release.md](release.md#channels-and-lines): Homebrew, AUR and Scoop get main
 stable releases only.
 
@@ -265,10 +271,12 @@ Every download is checked in this order:
    with CRLF endings or a malformed line makes the entry invalid.
 
 The certificate identities and the OIDC issuer are the ones listed in
-[verify.md](verify.md) for the main line: the `agent-config` `release.yml`
-workflow on branch `main` or `next`. The scripts pass them to cosign
+[verify.md](verify.md) for the script's line: on the main line the
+`agent-config` `release.yml` workflow on branch `main` or `next`, on the gueyp
+line that workflow on branch `gueyp` only. The scripts pass them to cosign
 (`--certificate-identity-regexp`) and `gh` (`--cert-identity-regex`) as one
-anchored regular expression that matches exactly those two identities.
+anchored regular expression that matches exactly those identities, so a
+gueyp-line script refuses a release signed on `main` or `next`.
 
 `--require-signature` turns the warning into a failure. A signature that fails
 to verify is always a failure.
@@ -561,17 +569,24 @@ snapshot jobs. The `published-pre` source runs only by hand
 development release (or a newer stable) on `ubuntu-latest` and `macos-latest` and checks the
 signature with `--require-signature`.
 
-All three snapshot jobs also install the main-line tag forms with real
-signatures. `TestStageSignedReleases` rebuilds agi into the host snapshot archive as each
-version and signs it under the main identity as `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0`, and
-under the gueyp identity as `0.31.0-dev.2`; a test cosign verifies them against
-a local trust root. `tests/install/tagforms.sh` (and
+All three snapshot jobs also install the tag forms of the installers' line
+with real signatures. `TestStageSignedReleases` rebuilds agi into the host
+snapshot archive as each version and signs it; a test cosign verifies them
+against a local trust root. `tests/install/tagforms.sh` (and
 `tests/install-windows/tagforms.ps1` on Windows, under PowerShell 7 and
-Windows PowerShell 5.1) runs `--require-signature` installs: no channel
-installs `0.30.1`, `--channel development` and `--pre` install `0.31.0-dev.1`,
-`--channel experimental` installs `0.31.0-exp.1`, and `--version 0.30.0` pins
-an earlier main tag while `0.30.1` is newest. A release signed for
-`refs/heads/gueyp` is refused and leaves nothing installed.
+Windows PowerShell 5.1) reads the line from the installer and runs
+`--require-signature` installs:
+
+- Main line: `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0` signed
+  under the main identity. No channel installs `0.30.1`, `--channel
+  development` and `--pre` install `0.31.0-dev.1`, `--channel experimental`
+  installs `0.31.0-exp.1`, and `--version 0.30.0` pins an earlier main tag
+  while `0.30.1` is newest. `0.31.0-dev.2`, signed for `refs/heads/gueyp`, is
+  refused and leaves nothing installed.
+- Gueyp line: `0.30.1-gueyp.1`, `0.31.0-gueyp.dev.1`, `0.31.0-gueyp.exp.1` and
+  `0.30.0-gueyp.1` signed under the gueyp identity, picked the same way.
+  `0.31.0-gueyp.dev.2`, signed for `refs/heads/main`, is refused and leaves
+  nothing installed.
 
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-stable -f

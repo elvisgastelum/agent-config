@@ -27,8 +27,9 @@ $ErrorActionPreference = 'Stop'
 $script:AgiRepo = 'elvisgastelum/agent-config'
 # This script selects its signing identity and its tag forms by AgiLine: the
 # main line trusts releases of the main and next branches, the gueyp line
-# releases of the gueyp branch only (internal/verify IdentitiesFor).
-$script:AgiLine = 'main'
+# releases of the gueyp branch only (internal/verify IdentitiesFor). The
+# install.ps1 of the gueyp branch installs the gueyp line.
+$script:AgiLine = 'gueyp'
 $script:AgiOidcIssuer = 'https://token.actions.githubusercontent.com'
 
 # Get-AgiLineIdentityRegexp returns the anchored signing-identity regexp of a
@@ -724,6 +725,9 @@ function Resolve-AgiVersion {
             Stop-AgiInstall "version $v predates the Go agi (0.30.0); TypeScript versions are not installed by this script"
         }
         $name = $Channel
+        if ([string]::IsNullOrEmpty($name)) {
+            $name = Get-AgiTagChannel -Line $line -Version $v.Split('+')[0]
+        }
         if ([string]::IsNullOrEmpty($name)) {
             if (-not (Test-AgiPrerelease $v)) {
                 $name = 'stable'

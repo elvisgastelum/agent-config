@@ -9,12 +9,14 @@ import (
 	"testing"
 )
 
-const handoffVersion = "0.30.0"
+// handoffVersion is the version the fake finish-upgrade agi reports.
+func handoffVersion() string { return tv("0.30.0") }
 
 // fakeFinishAgi is an agi that logs finish-upgrade calls and acts by FAKE_FU.
-const fakeFinishAgi = `#!/bin/sh
+func fakeFinishAgi() string {
+	return `#!/bin/sh
 case "${1:-}" in
---version) echo ` + handoffVersion + ` ;;
+--version) echo ` + handoffVersion() + ` ;;
 finish-upgrade)
 	if read -r _; then s=data; else s=empty; fi
 	echo "$* stdin=$s path=${PATH%%:*}" >> "$FAKE_FU_LOG"
@@ -34,6 +36,7 @@ finish-upgrade)
 	esac ;;
 esac
 `
+}
 
 // tsInstall is a fake TypeScript install written by writeTS.
 type tsInstall struct {
@@ -65,7 +68,7 @@ func writeTS(t *testing.T, home, bin string) tsInstall {
 // handoffRig serves the fake-finish dist and returns a rig plus the log path.
 func handoffRig(t *testing.T) (*rig, string) {
 	t.Helper()
-	d := buildDistAgi(t, handoffVersion, []byte(fakeFinishAgi))
+	d := buildDistAgi(t, handoffVersion(), []byte(fakeFinishAgi()))
 	r := newRig(t, serve(t, d, true).URL)
 	return r, filepath.Join(t.TempDir(), "fu.log")
 }
@@ -154,7 +157,7 @@ func TestHandoffDefaultFolders(t *testing.T) {
 
 	res := r.runEnv(r.fuEnv(ts, "ok", log), "--json")
 	r.assertOK(res)
-	if got := r.agiVersion(); got != handoffVersion {
+	if got := r.agiVersion(); got != handoffVersion() {
 		t.Errorf("agi --version = %q", got)
 	}
 	assertGoAgiIn(t, r.binDir())
@@ -235,7 +238,7 @@ func TestHandoffPartialInstallsAgi(t *testing.T) {
 	res := r.runEnv(r.fuEnv(ts, "partial", log))
 	r.assertFailed(res, "run install.sh again")
 	assertGoAgiIn(t, r.binDir())
-	if got := r.agiVersion(); got != handoffVersion {
+	if got := r.agiVersion(); got != handoffVersion() {
 		t.Errorf("agi --version = %q", got)
 	}
 }
@@ -251,7 +254,7 @@ func TestNoTSInstallNoHandoff(t *testing.T) {
 	if _, ok := parseJSON(t, res.stdout)["handoff"]; ok {
 		t.Errorf("JSON has a handoff key:\n%s", res.stdout)
 	}
-	if got := r.agiVersion(); got != handoffVersion {
+	if got := r.agiVersion(); got != handoffVersion() {
 		t.Errorf("agi --version = %q", got)
 	}
 	r.assertAliases()
