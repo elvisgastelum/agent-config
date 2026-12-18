@@ -28,4 +28,14 @@ A non-2xx response returns `*kaneo.Error` with the instance, method, path and st
 
 ## Configuration screen
 
-The Configuration screen arrives with RIG-147, whose author appends its section below.
+The Configuration screen (agi TUI) has a Kaneo tab next to Global and Repository. It lists every configured instance with its name, URL and whether a token is saved ("(token saved)" or "(no token)"), plus an "Add instance" row.
+
+Add instance asks for a name, the instance URL, then the API token. Enter moves to the next step; esc cancels the whole entry and saves nothing. Names must be unique. URLs must be http or https, with no credentials, query or fragment, and are saved in normalized form (the same normalization as the credentials store).
+
+Enter on an instance row replaces its token.
+
+Storage: name and URL go to `kaneoInstances` in the user configuration file (`~/.config/agent-config/config.json`, or under `$XDG_CONFIG_HOME`). The token goes only to `~/.config/agent-config/credentials.json` (mode 0600), keyed by the normalized URL, through the credentials store. The config file never holds a token; the loader rejects token fields in it.
+
+Masked entry: the token field reuses the shared masked secret input (`internal/tui/secretinput`). The screen shows one mask symbol per typed character ("•", or "*" in accessible mode), never the token. The buffer is wiped after saving or cancelling, and status and error lines never include it. Leaving the token empty while adding saves the instance without a token.
+
+Removing an instance and its stored token is not part of this screen yet (RIG-172).
