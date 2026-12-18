@@ -17,21 +17,21 @@ import (
 )
 
 // newPlanCommand is `agi plan`: in a terminal the plan hub; `agi plan new` starts a JSON plan,
-// `agi plan import` brings SQLite plans into the checkout as JSON plans and `agi plan export`
-// writes a JSON plan as a standalone SQLite file. It parses its own flags with no preflight (see NewRootCommand).
+// `agi plan import` brings SQLite plans into the checkout as JSON plans, `agi plan export`
+// writes a JSON plan as a standalone SQLite file and `agi plan progress` shows each ticket's status and owner. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "plan [new|import|export]",
+		Use:   "plan [new|import|export|progress]",
 		Short: "start, list, import and export plans",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planHub)
 			}
-			return usageErrorf("agi plan needs new, export or import")
+			return usageErrorf("agi plan needs new, export, import or progress")
 		},
 	}
-	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand())
+	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand(), newPlanProgressCommand())
 	return cmd
 }
 
