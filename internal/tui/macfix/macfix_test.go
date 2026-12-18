@@ -511,8 +511,8 @@ func TestMenuEntryOpensAndEscReturns(t *testing.T) {
 			teatest.WithDuration(apptest.Timeout), teatest.WithCheckInterval(5*time.Millisecond))
 	}
 	wait(tuiapp.FixTitle)
-	// Catalog, Status, Doctor, then the fix entry (Re-apply is hidden without a saved catalog).
-	h.Press("down", "down", "down", "enter")
+	// Catalog, Status, Doctor, Configuration, then the fix entry (Re-apply is hidden without a saved catalog).
+	h.Press("down", "down", "down", "down", "enter")
 	wait("which Mac?")
 	h.Press("esc")
 	wait("What do you want to do?")

@@ -31,6 +31,7 @@ func DefaultEntries() []Entry {
 			Hint: hint("write the saved catalog items again, e.g. after an update")},
 		{ID: "status", Label: "Status", Hint: hint("what is installed and whether it changed"), Open: StatusFlow},
 		{ID: "doctor", Label: "Doctor", Hint: hint("check runtimes and prerequisites"), Open: DoctorFlow},
+		{ID: "configuration", Label: "Configuration", Hint: hint("tracking mode and presets")},
 		{ID: "fix-claude", Label: FixTitle, Hint: hint("unblock a Claude Code binary macOS refuses to launch, here or over ssh")},
 		{ID: "uninstall", Label: "Uninstall", Hint: hint("remove and restore")},
 		{ID: "self-update", Label: "Update agent-config version", Hint: func(*Env) string {

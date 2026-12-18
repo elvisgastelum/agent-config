@@ -164,6 +164,26 @@ func LoadWith(path string, opts Options) (Config, error) {
 	return Parse(data, opts)
 }
 
+// CheckFile reports why the file at path would be loaded as the defaults although it exists, so
+// a screen that saves can refuse to overwrite it. A file that does not exist is fine.
+func CheckFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("%s cannot be read: %w", filepath.Base(path), err)
+	}
+	raw, err := decodeDocument(data)
+	if err != nil {
+		return fmt.Errorf("%s is not valid JSON", filepath.Base(path))
+	}
+	if raw.kind != kindObject {
+		return fmt.Errorf("%s is not a JSON object", filepath.Base(path))
+	}
+	return nil
+}
+
 // Parse applies saved JSON bytes over the defaults.
 func Parse(data []byte, opts Options) (Config, error) {
 	config := Default()

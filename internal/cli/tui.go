@@ -12,6 +12,7 @@ import (
 	// The flows the app opens register themselves in init.
 	_ "github.com/elvisgastelum/agent-config/internal/tui/admin"
 	_ "github.com/elvisgastelum/agent-config/internal/tui/catalog"
+	_ "github.com/elvisgastelum/agent-config/internal/tui/configscreen"
 	_ "github.com/elvisgastelum/agent-config/internal/tui/ladder"
 	_ "github.com/elvisgastelum/agent-config/internal/tui/macfix"
 )
