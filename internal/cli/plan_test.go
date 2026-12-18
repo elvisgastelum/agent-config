@@ -78,7 +78,7 @@ func TestPlanBareWithoutTerminalIsAUsageError(t *testing.T) {
 	inEmptyRepo(t)
 	planSeams(t, false)
 	code, out, errs := run("plan")
-	if code != ExitUsage || out != "" || !strings.Contains(errs, "agi plan needs new, export or import") {
+	if code != ExitUsage || out != "" || !strings.Contains(errs, "agi plan needs new, export, import or progress") {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
 }
