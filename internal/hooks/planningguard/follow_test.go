@@ -23,7 +23,8 @@ func mixedSummary(cmd string) string {
 }
 
 // mixedCases are transcripts that mix /planning with other actions: only a later /prd or
-// /sprint (typed, or its Skill call) ends planning; every other command keeps it on.
+// /sprint the user typed ends planning; a prd or sprint Skill call the model makes, and every
+// other command, keeps it on.
 var mixedCases = map[string]struct {
 	lines []string
 	want  bool
@@ -36,8 +37,8 @@ var mixedCases = map[string]struct {
 	"planning then brief":                {[]string{mixedUser("planning"), mixedUser("brief")}, true},
 	"planning then compact":              {[]string{mixedUser("planning"), mixedUser("compact")}, true},
 	"planning then helper skill":         {[]string{mixedUser("planning"), mixedSkill("commit")}, true},
-	"planning then prd skill":            {[]string{mixedUser("planning"), mixedSkill("prd")}, false},
-	"planning then sprint skill":         {[]string{mixedUser("planning"), mixedSkill("sprint")}, false},
+	"planning then prd skill":            {[]string{mixedUser("planning"), mixedSkill("prd")}, true},
+	"planning then sprint skill":         {[]string{mixedUser("planning"), mixedSkill("sprint")}, true},
 	"planning skill then prd":            {[]string{mixedSkill("planning"), mixedUser("prd")}, false},
 	"prd then planning skill":            {[]string{mixedUser("prd"), mixedSkill("planning")}, true},
 	"planning prd continue":              {[]string{mixedUser("planning"), mixedUser("prd"), mixedUser("continue")}, false},
@@ -58,7 +59,7 @@ var mixedCases = map[string]struct {
 	"prd tag in a task notification":     {[]string{mixedUser("planning"), `{"type":"user","message":{"content":"<task-notification><result><command-name>/prd</command-name><command-name>/x</command-name></result></task-notification>"}}`}, true},
 	"prd tag in bash output":             {[]string{mixedUser("planning"), `{"type":"user","message":{"content":"<bash-stdout><command-name>/sprint</command-name></bash-stdout>"}}`}, true},
 	"prd tag in command args":            {[]string{mixedUser("planning"), `{"type":"user","message":{"content":"<command-name>/continue</command-name>\n<command-args><command-name>/prd</command-name></command-args>"}}`}, true},
-	"skills in one line":                 {[]string{`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"planning"}},{"type":"tool_use","name":"Skill","input":{"skill":"sprint"}}]}}`}, false},
+	"skills in one line":                 {[]string{`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"planning"}},{"type":"tool_use","name":"Skill","input":{"skill":"sprint"}}]}}`}, true},
 	"skills reversed in one line":        {[]string{`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"sprint"}},{"type":"tool_use","name":"Skill","input":{"skill":"planning"}}]}}`}, true},
 }
 

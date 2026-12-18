@@ -5,8 +5,8 @@
 //
 // It holds a /planning session to planning: once the transcript shows /planning was started
 // (a /planning command or a planning Skill call, scanned from the first line, so a compact, a
-// later /continue or a resume keeps it on) and no /prd or /sprint came after it (their guards
-// take over then), tool calls run through Rules and the first rule that objects denies the call:
+// later /continue or a resume keeps it on) and no /prd or /sprint the user typed came after it
+// (their guards take over then), tool calls run through Rules and the first rule that objects denies the call:
 //
 //   - FileWriteRule: file edits are denied unless they land under .plans/ at the repository root;
 //   - WriterAgentRule: sub-agents on the writer denylist, or started without subagent_type;
@@ -190,8 +190,9 @@ const MaxTranscriptLine = 32 << 20
 var planningEnders = []string{"prd", "sprint"}
 
 // planningEvents returns, in transcript order, the planning starts (true) and ends (false) one
-// entry records: the slash command a user line types and the Skill calls an assistant line
-// makes. Anything else records none.
+// entry records: the slash command a user line types and the planning Skill calls an assistant
+// line makes. A prd or sprint Skill call never ends planning: the model makes it, and the
+// model must not switch itself out of planning. Anything else records none.
 func planningEvents(entry any) []bool {
 	var events []bool
 	note := func(name string) {
@@ -225,8 +226,8 @@ func planningEvents(entry any) []bool {
 			if get(item, "type") != "tool_use" || get(item, "name") != "Skill" {
 				continue
 			}
-			if skill, ok := get(get(item, "input"), "skill").(string); ok {
-				note(skill)
+			if get(get(item, "input"), "skill") == PlanningSkill {
+				note(PlanningSkill)
 			}
 		}
 	}
@@ -266,8 +267,8 @@ func (t *planningTracker) visit(line []byte) bool {
 }
 
 // PlanningActive reports whether planning is on in the JSONL transcript: a /planning command or
-// a planning Skill call appears, and no /prd or /sprint command or Skill call comes after the
-// latest of them. /planning then /prd is off, /prd then /planning is on, /planning then
+// a planning Skill call appears, and no /prd or /sprint command the user typed comes after the
+// latest of them; a prd or sprint Skill call does not end it. /planning then /prd is off, /prd then /planning is on, /planning then
 // /continue is on. Lines longer than MaxTranscriptLine and lines that are not JSON are skipped.
 // A read error ends the scan.
 func PlanningActive(r io.Reader) bool {
