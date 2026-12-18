@@ -1,11 +1,11 @@
 HOME/.codex/	dir
 HOME/.codex/skills/	dir
 HOME/.codex/skills/design-source-of-truth/	dir
-HOME/.codex/skills/design-source-of-truth/SKILL.md	0644	b89d4c57ddbf02c5d3e2feb007cbe0d522045a529174f723feb11c6118fc66a9
+HOME/.codex/skills/design-source-of-truth/SKILL.md	0644	39bd1cb592abf1673453e44cc05de2d2503a8b1c860b110a764546e937a710e7
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	43840971eedee55f18d2c9504a274c8b672840a12593f1bfe67f8d1f13a2479a
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	96d93dfbd46d754fa1778eb64ca64024be2e1b8aa7e9a25541cf2e8b1d0d0cbf
+HOME/.local/state/agent-config/manifest.json	0644	1528fcac2dd9162cd60428033eabdd886d3a0f1fc7b8d2fb9b79f1ab1a040a78

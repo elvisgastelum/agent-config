@@ -88,14 +88,14 @@ func TestQueryNewIDsEveryKind(t *testing.T) {
 	}{
 		{"epics", true, "INSERT INTO epics (title, goal, done_when, position) VALUES ('t', 'g', 'd', 2)"},
 		{"tickets", true, "INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('E1', 't', 'o', 'd', 'P2', 'x')"},
-		{"figma_designs", true, "INSERT INTO figma_designs (url, file_key, scope_kind, name) VALUES ('http://x', 'fk', 'page', 'n')"},
-		{"figma_elements", true, "INSERT INTO figma_elements (design_id, node_id, kind, label) VALUES ('D1', '9:9', 'screen', 'L')"},
-		{"figma_requirements", true, "INSERT INTO figma_requirements (statement, origin) VALUES ('s', 'figma')"},
+		{"design_designs", true, "INSERT INTO design_designs (url, file_key, scope_kind, name) VALUES ('http://x', 'fk', 'page', 'n')"},
+		{"design_elements", true, "INSERT INTO design_elements (design_id, node_id, kind, label) VALUES ('D1', '9:9', 'screen', 'L')"},
+		{"design_requirements", true, "INSERT INTO design_requirements (statement, origin) VALUES ('s', 'figma')"},
 		{"facts", false, "INSERT INTO facts (topic, fact, source) VALUES ('t', 'f', 's')"},
 		{"decisions", false, "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user')"},
 		{"findings", false, "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l', 'd', 'w')"},
-		{"figma_gates", false, "INSERT INTO figma_gates (gate, scope, status) VALUES ('F1', 'plan', 'passed')"},
-		{"figma_gaps", false, "INSERT INTO figma_gaps (element_id, kind, severity, action) VALUES ('E:1', 'missing', 'low', 'fix')"},
+		{"design_gates", false, "INSERT INTO design_gates (gate, scope, status) VALUES ('F1', 'plan', 'passed')"},
+		{"design_gaps", false, "INSERT INTO design_gaps (element_id, kind, severity, action) VALUES ('E:1', 'missing', 'low', 'fix')"},
 	}
 	for _, c := range cases {
 		t.Run(c.table, func(t *testing.T) {
@@ -242,9 +242,9 @@ func TestWithNewIDsLeavesOtherStatements(t *testing.T) {
 		"INSERT INTO plan (id, title, kind, request) VALUES (1, 't', 'feat', 'r')",
 		"INSERT INTO blocks (blocker, blocked) VALUES ('T2', 'T1')",
 		"INSERT INTO ticket_sessions (ticket_id, session_id, started_at, last_seen_at) VALUES ('T2', 's', 'a', 'b')",
-		"INSERT INTO figma_tracks (scope, track, reason, decided_by) VALUES ('x', 'frontend', 'r', 'user')",
-		"INSERT INTO figma_states (screen_id, state, source) VALUES ('E:1', 'error', 'not_applicable')",
-		"INSERT INTO figma_trace (requirement_id, element_id) VALUES ('R1', 'E:1')",
+		"INSERT INTO design_tracks (scope, track, reason, decided_by) VALUES ('x', 'frontend', 'r', 'user')",
+		"INSERT INTO design_states (screen_id, state, source) VALUES ('E:1', 'error', 'not_applicable')",
+		"INSERT INTO design_trace (requirement_id, element_id) VALUES ('R1', 'E:1')",
 		"SELECT * FROM decisions",
 		"UPDATE decisions SET topic = 'x'",
 		"WITH x AS (SELECT 1) SELECT * FROM x",

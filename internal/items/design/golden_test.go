@@ -118,7 +118,7 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 		if strings.HasSuffix(rel, ".json") {
 			sw = jswap
 		}
-		gotText := string(got)
+		gotText := normalizeDesign(rel, string(got))
 		if runtime.GOOS == "windows" {
 			// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
 			gotText = strings.ReplaceAll(gotText, content.PythonFallbackWindows, content.PythonFallback)
@@ -163,6 +163,32 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 			t.Fatal(err)
 		}
 	}
+}
+
+// normalizeDesign turns the Go text of the design item (its skill and the sections the actions
+// render) back into the text the TypeScript goldens hold: it strips what ACG-28 added (the
+// migration paragraph and block, MigrationLine, the compat views of Schema) and maps the design_
+// table names to their figma_ names. Every other file is returned as it is.
+func normalizeDesign(rel, text string) string {
+	if !strings.Contains(rel, "/skills/"+design.DesignSkill+"/") && !strings.Contains(text, design.SectionHeading) {
+		return text
+	}
+	const lead = "A store made before the rename"
+	if i := strings.Index(text, lead); i >= 0 {
+		block := design.MigrationSQL() + "\n```\n\n"
+		if j := strings.Index(text[i:], block); j >= 0 {
+			text = text[:i] + text[i+j+len(block):]
+		}
+	}
+	text = strings.ReplaceAll(text, design.MigrationLine+"\n", "")
+	var names []string
+	for _, t := range design.Tables() {
+		text = strings.ReplaceAll(text, "\nCREATE VIEW IF NOT EXISTS "+t.Legacy+" AS SELECT * FROM "+t.Name+";", "")
+		names = append(names, t.Name, t.Legacy)
+	}
+	text = strings.ReplaceAll(text, "\nCREATE VIEW IF NOT EXISTS "+design.LegacyCoverageView+" AS SELECT * FROM "+design.CoverageView+";", "")
+	names = append(names, design.CoverageView, design.LegacyCoverageView)
+	return strings.NewReplacer(names...).Replace(text)
 }
 
 // jsonPath escapes the backslashes of a Windows path for a JSON string; it is the identity for

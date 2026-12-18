@@ -28,7 +28,7 @@ Every ticket has a track; the plan's track is its tickets' default.
 - **backend**: the data, contracts and rules those screens use.
 - **other**: no screen is involved (infra, refactors, jobs, hotfixes that change no UI).
 
-Record each in `figma_tracks` with its reason. Putting work in `other` while any track is `required` needs the user's confirmation (decided by the user); otherwise record your reason (decided by recommendation). A ticket's mode is its track's mode.
+Record each in `design_tracks` with its reason. Putting work in `other` while any track is `required` needs the user's confirmation (decided by the user); otherwise record your reason (decided by recommendation). A ticket's mode is its track's mode.
 
 ## Figma references
 
@@ -56,25 +56,25 @@ Record each in `figma_tracks` with its reason. Putting work in `other` while any
 | F5 {{.Gates.F5}} | each ticket after Review, and the whole epic at its close | no open gap whose action is fix or ask | an open ask gap |
 | F6 {{.Gates.F6}} | the epic close, for the tracks marked yes above | the user approves | feedback still open |
 
-Record every outcome in `figma_gates`: the gate, its scope (`plan`, an epic ID or a ticket ID), its status ({{.Statuses}}), the reason and who decided. A `waived` gate is always decided by the user.
+Record every outcome in `design_gates`: the gate, its scope (`plan`, an epic ID or a ticket ID), its status ({{.Statuses}}), the reason and who decided. A `waived` gate is always decided by the user.
 
 ### F1 {{.Gates.F1}}
 
 1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its Figma frame or node URLs, several tickets per question.
-2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `figma_designs` (D1, D2, …) and each element in `figma_elements` (E1, E2, …), with copy word for word in `value`.
+2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `design_designs` (D1, D2, …) and each element in `design_elements` (E1, E2, …), with copy word for word in `value`.
 3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as `candidate` designs and ask the user which are in scope.{{.ConfirmScope}}
 
 ### F2 {{.Gates.F2}}
 
-For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what Figma has and carries a recommended answer. Record the answers in `decisions`, and each screen state in `figma_states` as a `node`, a `decision` or `not_applicable`. A state Figma lacks is never invented: it is a question.{{.BackendNeeds}}
+For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what Figma has and carries a recommended answer. Record the answers in `decisions`, and each screen state in `design_states` as a `node`, a `decision` or `not_applicable`. A state Figma lacks is never invented: it is a question.{{.BackendNeeds}}
 
 ### F3 {{.Gates.F3}}: nothing missing
 
-Every "done when" criterion of a ticket in a gated track is one row in `figma_requirements` (R1, R2, …), traced in `figma_trace` to the elements it implements, or `origin = 'not_in_figma'` with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `{{.CoverageView}}` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
+Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_figma'` with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `{{.CoverageView}}` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
 
 ### F4 {{.Gates.F4}}
 
-The stored element rows are the pin; `figma_designs.version` holds the file version when the tools return one. To check, the designer re-reads the pinned nodes and replies with the elements added, removed or changed. On any change, mark the design `stale`, list the affected R# and tickets, record a `change` gap, and stop the ticket until the user chooses: adopt the change (update the elements and the trace, reopen the affected tickets) or keep the pin (record it). Never adopt a change in the middle of a ticket on your own.
+The stored element rows are the pin; `design_designs.version` holds the file version when the tools return one. To check, the designer re-reads the pinned nodes and replies with the elements added, removed or changed. On any change, mark the design `stale`, list the affected R# and tickets, record a `change` gap, and stop the ticket until the user chooses: adopt the change (update the elements and the trace, reopen the affected tickets) or keep the pin (record it). Never adopt a change in the middle of a ticket on your own.
 
 ### F5 {{.Gates.F5}}
 
@@ -82,7 +82,7 @@ After the ticket's Review, compare the result against Figma, not only against th
 
 {{.Checks}}
 
-Write each gap to `figma_gaps` and report:
+Write each gap to `design_gaps` and report:
 
 ```
 {{.GapReport}}
@@ -104,6 +104,12 @@ Create them in the plan store before its first Figma write. Every statement is s
 
 ```sql
 {{.Schema}}
+```
+
+A store made before the rename still holds the `figma_*` tables: `{{.MigrationCheck}}` returns `table`. `agi query` migrates it on its first run, after a backup to `<store>{{.BackupSuffix}}`. Anywhere else, back the store up (`VACUUM INTO '<store>{{.BackupSuffix}}'`) and run this once; the old names stay as read-only views:
+
+```sql
+{{.MigrationSQL}}
 ```
 
 A Kaneo epic without a plan store keeps its references and its trace in the brief's `{{.DesignHeading}}` section, and each of its tickets in a gated track gets a `Figma: <node URLs>` line.
