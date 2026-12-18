@@ -287,6 +287,36 @@ func TestRunExit(t *testing.T) {
 	}
 }
 
+func TestRunPassesTheProjectToTheEnv(t *testing.T) {
+	_, a := apptest.NewApp(t)
+	dir := t.TempDir()
+	var got *tuiapp.Env
+	code, err := tuiapp.Run(tuiapp.Options{
+		App:     a,
+		Project: dir,
+		Getenv: func(k string) string {
+			if k == "TERM" {
+				return "dumb"
+			}
+			return ""
+		},
+		In:     strings.NewReader("\x03"),
+		Out:    io.Discard,
+		Stdout: io.Discard,
+		Start: func(env *tuiapp.Env) tuiapp.Flow {
+			got = env
+			return tuiapp.TextFlow{Title: "T", Lines: []string{"x"}}
+		},
+		ProgramOptions: []tea.ProgramOption{tea.WithoutSignals()},
+	})
+	if err != nil || code != tuiapp.ExitCancelled {
+		t.Fatalf("Run = %d, %v", code, err)
+	}
+	if got == nil || got.Project != dir {
+		t.Errorf("Env.Project = %v, want %q", got, dir)
+	}
+}
+
 // keyedFlow is a flow with its own key line.
 type keyedFlow struct{ keys string }
 

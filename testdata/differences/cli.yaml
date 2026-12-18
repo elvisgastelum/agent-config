@@ -26,6 +26,9 @@
 #   /usr/local/bin when ~/.local/bin/agent-config is missing; the remote version probe accepts
 #   a semver pre-release such as 0.30.0-dev and orders it before its release. With no
 #   arguments in a terminal it still fails with "not implemented yet": the picker is RIG-48.
+# - Bare `agi --project <dir>` opens the TUI on that directory (a --project that is not a
+#   directory is a usage error, exit 2); TS refused --project without an install or uninstall
+#   item. Every other command still refuses it. No recorded golden shows it.
 # - Node parseArgs messages are reproduced as Node 24 words them; a different Node version
 #   could word them differently in TS.
 # Root output that carries the binary's version (RIG-35). The goldens recorded the TS package

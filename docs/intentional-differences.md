@@ -36,6 +36,10 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 `agi finish-upgrade` takes over a TypeScript install without losing uninstall information. See [handoff.md](handoff.md#finishing-the-upgrade) and [upgrading.md](upgrading.md).
 
+### Bare `--project`
+
+`agi --project <dir>` with no command opens the TUI on that directory. TypeScript refused `--project` without an install or uninstall item. Go still refuses it on every other command, and a value that is not a directory is a usage error.
+
 ## Listed differences
 
 Below is every entry of `testdata/differences/*.yaml` and `testdata/differences/windows/*.yaml`. A test keeps it in sync with those files. Regenerate it with:
