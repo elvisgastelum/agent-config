@@ -47,19 +47,27 @@ func Item() catalog.Item {
 	return catalog.Item{
 		ID:          PRD,
 		Title:       "Write PRDs with you",
-		Description: "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it",
+		Description: "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it; installed at the same scope as planning or design-source-of-truth, it adds its PRD input to /planning and its PRD rules to the design skill there",
+		Maturity:    catalog.MaturityExperimental,
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         prdOps,
 	}
 }
 
-// Composer adds the PRD input section to the planning action: installing or removing prd at a
-// scope re-renders planning there and adds or drops that section (the same-scope rule of
-// catalog.Compose). It is not registered here: internal/items/all registers it.
+// DesignItem is the design-source-of-truth item's id; the string keeps prd from importing design.
+const DesignItem = "design-source-of-truth"
+
+// Composer adds the PRD input section to the planning action and the PRD rules section to the
+// design-source-of-truth skill: installing or removing prd at a scope re-renders those items
+// there and adds or drops their section (the same-scope rule of catalog.Compose). It is not
+// registered here: internal/items/all registers it.
 var Composer = catalog.Composer{
 	Item:    PRD,
-	Targets: []string{planning.Planning},
-	Section: func(_ catalog.Context, _ config.Entry, _ string, runtime tiers.Runtime) (string, bool) {
+	Targets: []string{planning.Planning, DesignItem},
+	Section: func(_ catalog.Context, _ config.Entry, target string, runtime tiers.Runtime) (string, bool) {
+		if target == DesignItem {
+			return DesignSection(runtime), true
+		}
 		return PlanningSection(runtime), true
 	},
 }

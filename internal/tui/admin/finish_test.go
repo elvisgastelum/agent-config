@@ -276,7 +276,7 @@ func TestFinishCustomCheckout(t *testing.T) {
 	t.Run("dirty working tree is left", func(t *testing.T) {
 		finishOptions(t, " M x\n")
 		var checkout, wrapper string
-		h := apptest.Start(t, apptest.Options{Width: 240, Height: 40, Setup: func(t testing.TB, a *app.App) {
+		h := apptest.Start(t, apptest.Options{Width: 240, Height: 60, Setup: func(t testing.TB, a *app.App) {
 			finishSeed(t, a)
 			checkout, wrapper = finishCustomCheckout(t, a)
 		}})

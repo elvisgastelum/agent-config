@@ -1,8 +1,20 @@
-# This workflow only runs when started by hand (Actions tab, "Run workflow", or
-# `gh workflow run release.yml -f tag=v0.30.0-alpha.1`). It has no push,
-# pull_request, schedule, tag or release triggers. It runs only on the
-# dedicated self-hosted release runner (label homelab-release, docs/ci.md),
-# which no pull request workflow targets, and shares no state with PR jobs.
+# This workflow runs when started by hand (Actions tab, "Run workflow", or
+# `gh workflow run release.yml --ref main -f tag=v0.31.0`), and on every push
+# to the gueyp branch (a merged pull request), never on a push to any other
+# branch. It has no pull_request, schedule, tag or release triggers. It runs
+# only on the dedicated self-hosted release runner (label homelab-release,
+# docs/ci.md), which no pull request workflow targets, and shares no state
+# with PR jobs.
+#
+# It runs only from main, next or gueyp, and tools/release/releasetag decides
+# which tags each may release: main only stable vX.Y.Z (an existing tag); next
+# only vX.Y.Z-dev.N and vX.Y.Z-exp.N; gueyp only vX.Y.Z-gueyp.exp.N. On next,
+# `-f tag=v0.31.0-dev` (or -exp) numbers the tag itself: N is one more than
+# the highest existing N for that version and channel, and the run tags the
+# dispatched commit. A push to gueyp gives no tag: the resolver takes the
+# highest stable vX.Y.Z tag as the version and numbers vX.Y.Z-gueyp.exp.N the
+# same way, on the pushed commit. Every other branch is refused.
+# docs/release.md describes the rules.
 #
 # To switch to tag-triggered releases, replace the `on:` block below with:
 #
@@ -11,21 +23,27 @@
 #       tags:
 #         - "v*"
 #
-# and drop the `inputs.tag` references, the "Require main" step, and the
-# `attest_only` input with the `attest-existing` job (attest-only needs a
-# manual dispatch, so it has no meaning for tag pushes). The pushed tag is
-# then the checked-out ref. That also changes the signing
-# identity from ...release.yml@refs/heads/main to ...release.yml@refs/tags/v*;
+# and drop the `inputs.tag` references, the "Require main or next" and
+# "Resolve the tag" steps, and the `attest_only` input with the
+# `attest-existing` job (attest-only needs a manual dispatch, so it has no
+# meaning for tag pushes). The pushed tag is then the checked-out ref. That
+# also changes the signing identity from ...release.yml@refs/heads/main (or
+# refs/heads/next, refs/heads/gueyp) to ...release.yml@refs/tags/v*;
 # update docs/verify.md and every verifier (internal/verify, install.sh) in
 # the same change. docs/release.md describes the release flow and
 # docs/verify.md how users verify it.
 name: release
 
 on:
+  # Only the gueyp branch releases on push: each merge into gueyp publishes
+  # the next vX.Y.Z-gueyp.exp.N. No other branch, tag or path filter.
+  push:
+    branches:
+      - gueyp
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to release, such as v0.30.0-alpha.1
+        description: "From main: an existing stable tag, such as v0.31.0. From next: v0.31.0-dev or v0.31.0-exp to number it automatically, or an existing v0.31.0-dev.N / v0.31.0-exp.N. From gueyp: v0.30.0-gueyp.exp to number it, or an existing v0.30.0-gueyp.exp.N"
         required: true
         type: string
       attest_only:
@@ -42,6 +60,17 @@ permissions:
   id-token: write
   attestations: write
 
+# One release run per branch at a time, never cancelled: the next run on the
+# same branch waits, then numbers its tag from the tags this one pushed. GitHub
+# keeps only one waiting run per group, so a third dispatch while one waits
+# cancels the waiting one; dispatch it again. On gueyp the cancelled run is a
+# push whose commit the newer waiting push already contains, so the newer run
+# releases it. The tag push itself refuses a tag that already exists, so two
+# runs can never publish the same N.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   goreleaser:
     if: ${{ !inputs.attest_only }}
@@ -54,16 +83,28 @@ jobs:
     timeout-minutes: 60
     steps:
       # The Sigstore certificate identity is this workflow file at the ref it
-      # ran from, so releases only run from main: every signature then
-      # carries the one identity docs/verify.md documents.
-      - name: Require main
+      # ran from, so releases only run from main (stable), next (dev and exp)
+      # or gueyp (gueyp exp): every signature then carries one of three
+      # identities (docs/verify.md). Only gueyp releases on push.
+      - name: Require main, next or gueyp
         env:
           REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
         run: |
-          if [ "$REF" != "refs/heads/main" ]; then
-            echo "run this workflow from main (Use workflow from: main), got: $REF" >&2
-            exit 1
-          fi
+          case "$REF" in
+            refs/heads/main | refs/heads/next | refs/heads/gueyp) ;;
+            *)
+              echo "run this workflow from main, next or gueyp (Use workflow from: main, next or gueyp), got: $REF" >&2
+              exit 1
+              ;;
+          esac
+          case "$EVENT:$REF" in
+            workflow_dispatch:* | push:refs/heads/gueyp) ;;
+            *)
+              echo "only a push to gueyp releases on push, got: $EVENT on $REF" >&2
+              exit 1
+              ;;
+          esac
 
       # GitHub stores artifact attestations only for public repositories (or
       # private ones on Enterprise Cloud). Fail here, before GoReleaser
@@ -78,18 +119,43 @@ jobs:
             exit 1
           fi
 
-      - name: Check the tag
+      # The dispatched commit, for the resolver below (and, on next, the
+      # commit a numbered tag is created on).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Checks the tag against the branch (tools/release/releasetag) and, for
+      # vX.Y.Z-dev or vX.Y.Z-exp on next and vX.Y.Z-gueyp.exp on gueyp,
+      # numbers it from the remote's tags. A push to gueyp has no inputs, so
+      # TAG is empty and the resolver takes the highest stable tag's version.
+      - id: tag
+        name: Resolve the tag
         env:
+          REF: ${{ github.ref }}
           TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
         run: |
-          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "tag must be v<semver>, got: $TAG" >&2
-            exit 1
-          fi
+          git ls-remote --tags origin 'refs/tags/v*' > "$RUNNER_TEMP/tags"
+          go run ./tools/release/releasetag/cmd/releasetag -ref "$REF" -tag "$TAG" -repo "$REPO" -tags-file "$RUNNER_TEMP/tags" >> "$GITHUB_OUTPUT"
+
+      # A numbered tag goes on the dispatched commit, pushed straight to the
+      # remote (no local tag is left on the runner). The push is not forced,
+      # so it fails if another run already took this tag. If a later step
+      # fails, the tag stays without a release: dispatch again with that full
+      # tag to release it.
+      - name: Create the tag
+        if: steps.tag.outputs.create == 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git push origin "$GITHUB_SHA:refs/tags/$TAG"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
           fetch-depth: 0
 
       # .goreleaser.yaml comes from the tag, so a tag cut before signing was
@@ -141,7 +207,7 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: ${{ inputs.tag }}
+          GORELEASER_CURRENT_TAG: ${{ steps.tag.outputs.tag }}
           # Used only by the Homebrew cask, which skips pre-releases (skip_upload: auto).
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           # The AUR SSH private key, read only when GoReleaser pushes agent-config-bin
@@ -151,6 +217,22 @@ jobs:
           # pushes agent-config.json for a stable release (skip_upload: auto skips it
           # for pre-releases).
           SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+
+      # A gueyp release checks its own signature against the gueyp identity,
+      # the only one a gueyp build trusts, before it is attested. main and
+      # next keep their flow unchanged.
+      - name: Verify the gueyp signature
+        if: github.ref == 'refs/heads/gueyp'
+        working-directory: dist
+        env:
+          IDENTITY: ${{ steps.tag.outputs.identity }}
+        run: |
+          if [ "$IDENTITY" != "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp" ]; then
+            echo "unexpected gueyp signing identity: $IDENTITY" >&2
+            exit 1
+          fi
+          cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity "$IDENTITY" --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+          sha256sum --check --strict checksums.txt
 
       # One SLSA build provenance attestation whose subjects are every archive
       # listed in checksums.txt, stored in GitHub's attestation store.
@@ -164,7 +246,7 @@ jobs:
       - name: Upload the attestation bundle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           cp "$BUNDLE" dist/attestation.sigstore.json
@@ -179,14 +261,17 @@ jobs:
     runs-on: [homelab-release]
     timeout-minutes: 20
     steps:
-      - name: Require main
+      - name: Require main, next or gueyp
         env:
           REF: ${{ github.ref }}
         run: |
-          if [ "$REF" != "refs/heads/main" ]; then
-            echo "run this workflow from main (Use workflow from: main), got: $REF" >&2
-            exit 1
-          fi
+          case "$REF" in
+            refs/heads/main | refs/heads/next | refs/heads/gueyp) ;;
+            *)
+              echo "run this workflow from main, next or gueyp (Use workflow from: main, next or gueyp), got: $REF" >&2
+              exit 1
+              ;;
+          esac
 
       - name: Require a public repository
         env:
@@ -197,14 +282,24 @@ jobs:
             exit 1
           fi
 
-      - name: Check the tag
+      # The dispatched commit, for the resolver below (and, on next, the
+      # commit a numbered tag is created on).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Checks the tag against the branch (tools/release/releasetag): main
+      # attests only stable tags, next only vX.Y.Z-dev.N and vX.Y.Z-exp.N,
+      # gueyp only vX.Y.Z-gueyp.exp.N.
+      - id: tag
+        name: Resolve the tag
         env:
+          REF: ${{ github.ref }}
           TAG: ${{ inputs.tag }}
-        run: |
-          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "tag must be v<semver>, got: $TAG" >&2
-            exit 1
-          fi
+          REPO: ${{ github.repository }}
+        run: go run ./tools/release/releasetag/cmd/releasetag -attest-only -ref "$REF" -tag "$TAG" -repo "$REPO" >> "$GITHUB_OUTPUT"
 
       - name: Install gh
         env:
@@ -228,7 +323,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           names="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
           if printf '%s\n' "$names" | grep -Fxq attestation.sigstore.json; then
@@ -238,10 +333,14 @@ jobs:
           mkdir "$RUNNER_TEMP/rel"
           gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p 'agent-config_*' -p checksums.txt -p checksums.txt.sigstore.json
 
+      # The identity of the branch this run releases from: main signed the
+      # stable tags, next the dev and exp tags, gueyp the gueyp exp tags.
       - name: Verify the assets
         working-directory: ${{ runner.temp }}/rel
+        env:
+          IDENTITY: ${{ steps.tag.outputs.identity }}
         run: |
-          cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+          cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity "$IDENTITY" --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
           sha256sum --check --strict checksums.txt
 
       - id: attest
@@ -253,7 +352,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           cp "$BUNDLE" "$RUNNER_TEMP/rel/attestation.sigstore.json"

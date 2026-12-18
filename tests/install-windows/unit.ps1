@@ -88,15 +88,77 @@ Confirm-Equal 'compare: pre-release below its release (0.30.0-0.snapshot+abc < 0
 Confirm-Equal 'compare: numeric identifier below alphanumeric' -1 (Compare-AgiSemver '1.0.0-1' '1.0.0-a')
 Confirm-Equal 'compare: shorter identifier list is lower' -1 (Compare-AgiSemver '1.0.0-alpha' '1.0.0-alpha.0')
 
-# ---- Select-AgiNewest
-$tags = @('v0.26.5', 'v0.30.0', 'v0.31.0-rc.1', 'v0.30.1', '0.99.0', 'vfoo', 'v01.0.0', 'v0.31.0-beta.1')
-Confirm-Equal 'select: stable skips pre, old, non-v and invalid' '0.30.1' (Select-AgiNewest -Tags $tags -IncludePre $false)
-Confirm-Equal 'select: pre channel takes the newest pre-release' '0.31.0-rc.1' (Select-AgiNewest -Tags $tags -IncludePre $true)
-Confirm-Equal 'select: only an old tag gives null' $null (Select-AgiNewest -Tags @('v0.26.5') -IncludePre $true)
-Confirm-Equal 'select: only pre with stable gives null' $null (Select-AgiNewest -Tags @('v0.31.0-rc.1') -IncludePre $false)
-Confirm-Equal 'select: only junk gives null' $null (Select-AgiNewest -Tags @('latest', '0.31.0') -IncludePre $true)
-Confirm-Equal 'select: minimum version 0.30.0-0 is accepted' '0.30.0-0' (Select-AgiNewest -Tags @('v0.30.0-0') -IncludePre $true)
-Confirm-Equal 'select: release beats its pre-release' '0.30.0' (Select-AgiNewest -Tags @('v0.30.0-0', 'v0.30.0') -IncludePre $true)
+# ---- Select-AgiRelease (the main line, mirrors Go pick)
+$fixture = @(
+    'v0.29.0', 'v0.30.0', 'v0.31.0', 'v0.31.1-dev.1', 'v0.32.0-dev.2', 'v0.32.0-dev.10',
+    'v0.31.5-exp.1', 'v0.33.0-exp.3', 'v0.40.0-gueyp.1', 'v0.40.0-gueyp.dev.1',
+    'v0.40.0-gueyp.exp.1', 'v0.50.0-alpha.1', 'v0.50.0-rc.1', 'v0.34.0-dev'
+)
+Confirm-Equal 'select: stable picks the newest stable tag' '0.31.0' (Select-AgiRelease -Tags $fixture -Line 'main' -Channel 'stable')
+Confirm-Equal 'select: development picks the highest -dev.N numerically' '0.32.0-dev.10' (Select-AgiRelease -Tags $fixture -Line 'main' -Channel 'development')
+Confirm-Equal 'select: experimental picks the highest -exp.N' '0.33.0-exp.3' (Select-AgiRelease -Tags $fixture -Line 'main' -Channel 'experimental')
+foreach ($ch in @('stable', 'development', 'experimental')) {
+    $picked = Select-AgiRelease -Tags $fixture -Line 'main' -Channel $ch
+    Confirm-Equal "select: $ch never picks a gueyp, alpha, rc or counterless tag" $false ([bool]($picked -match 'gueyp|alpha|rc|-dev$'))
+    Confirm-Equal "select: $ch gueyp-only list gives null" $null (Select-AgiRelease -Tags @('v0.40.0-gueyp.1', 'v0.40.0-gueyp.dev.1', 'v0.40.0-gueyp.exp.1') -Line 'main' -Channel $ch)
+    Confirm-Equal "select: $ch alpha-only list gives null" $null (Select-AgiRelease -Tags @('v0.50.0-alpha.1', 'v0.50.0-rc.1', 'v0.34.0-dev') -Line 'main' -Channel $ch)
+    Confirm-Equal "select: $ch below-minimum list gives null" $null (Select-AgiRelease -Tags @('v0.29.0', 'v0.26.5') -Line 'main' -Channel $ch)
+}
+Confirm-Equal 'select: development takes a stable of the same core over its dev tag' '0.32.0' (Select-AgiRelease -Tags @('v0.32.0', 'v0.32.0-dev.5') -Line 'main' -Channel 'development')
+Confirm-Equal 'select: experimental takes a stable of the same core over its exp tag' '0.32.0' (Select-AgiRelease -Tags @('v0.32.0-exp.5', 'v0.32.0') -Line 'main' -Channel 'experimental')
+Confirm-Equal 'select: development never takes an exp tag' '0.31.0' (Select-AgiRelease -Tags @('v0.31.0', 'v0.33.0-exp.3') -Line 'main' -Channel 'development')
+Confirm-Equal 'select: experimental never takes a dev tag' '0.31.0' (Select-AgiRelease -Tags @('v0.31.0', 'v0.33.0-dev.3') -Line 'main' -Channel 'experimental')
+Confirm-Equal 'select: build metadata is on no channel' $null (Select-AgiRelease -Tags @('v0.31.0+snapshot.abc', 'v0.31.0-dev.1+abc') -Line 'main' -Channel 'development')
+Confirm-Equal 'select: leading-zero counter is on no channel' $null (Select-AgiRelease -Tags @('v0.31.0-dev.01') -Line 'main' -Channel 'development')
+Confirm-Equal 'select: skips non-v and invalid tags' '0.30.1' (Select-AgiRelease -Tags @('0.99.0', 'vfoo', 'v01.0.0', 'v0.30.1') -Line 'main' -Channel 'stable')
+Confirm-Equal 'select: gueyp stable picks the gueyp stable tag' '0.40.0-gueyp.1' (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'stable')
+Confirm-Equal 'select: gueyp development picks the highest gueyp dev tag' '0.40.0-gueyp.dev.2' (Select-AgiRelease -Tags ($fixture + 'v0.40.0-gueyp.dev.2') -Line 'gueyp' -Channel 'development')
+Confirm-Equal 'select: gueyp experimental picks the gueyp exp tag' '0.40.0-gueyp.exp.1' (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'experimental')
+Confirm-Equal 'select: gueyp never takes main-form tags' $null (Select-AgiRelease -Tags @('v0.31.0', 'v0.32.0-dev.2', 'v0.33.0-exp.3') -Line 'gueyp' -Channel 'development')
+Confirm-Equal 'select: an unknown line has no tags' $null (Select-AgiRelease -Tags $fixture -Line 'other' -Channel 'stable')
+Confirm-Equal 'select: empty list gives null' $null (Select-AgiRelease -Tags @() -Line 'main' -Channel 'stable')
+
+# ---- Get-AgiTagChannel
+Confirm-Equal 'tag channel: stable' 'stable' (Get-AgiTagChannel -Line 'main' -Version '0.30.0')
+Confirm-Equal 'tag channel: dev' 'development' (Get-AgiTagChannel -Line 'main' -Version '0.30.0-dev.0')
+Confirm-Equal 'tag channel: exp' 'experimental' (Get-AgiTagChannel -Line 'main' -Version '0.30.0-exp.12')
+Confirm-Equal 'tag channel: gueyp is none' $null (Get-AgiTagChannel -Line 'main' -Version '0.30.0-gueyp.1')
+Confirm-Equal 'tag channel: dev without counter is none' $null (Get-AgiTagChannel -Line 'main' -Version '0.30.0-dev')
+Confirm-Equal 'tag channel: gueyp stable' 'stable' (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.1')
+Confirm-Equal 'tag channel: gueyp dev' 'development' (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.dev.3')
+Confirm-Equal 'tag channel: gueyp exp' 'experimental' (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.exp.12')
+Confirm-Equal 'tag channel: main form is none on gueyp' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0')
+Confirm-Equal 'tag channel: main dev form is none on gueyp' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-dev.1')
+Confirm-Equal 'tag channel: gueyp without counter is none' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp')
+Confirm-Equal 'tag channel: gueyp leading-zero counter is none' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.01')
+Confirm-Equal 'tag channel: gueyp build metadata is none' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.1+abc')
+Confirm-Equal 'tag channel: unknown line is none' $null (Get-AgiTagChannel -Line 'Main' -Version '0.30.0')
+
+# ---- Get-AgiLineIdentityRegexp
+$idMain = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main'
+$idNext = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next'
+$idGueyp = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp'
+$reMain = Get-AgiLineIdentityRegexp 'main'
+$reGueyp = Get-AgiLineIdentityRegexp 'gueyp'
+Confirm-Equal 'identity: main matches main' $true ($idMain -cmatch $reMain)
+Confirm-Equal 'identity: main matches next' $true ($idNext -cmatch $reMain)
+Confirm-Equal 'identity: main rejects gueyp' $false ($idGueyp -cmatch $reMain)
+Confirm-Equal 'identity: gueyp matches gueyp' $true ($idGueyp -cmatch $reGueyp)
+Confirm-Equal 'identity: gueyp rejects main' $false ($idMain -cmatch $reGueyp)
+Confirm-Equal 'identity: gueyp rejects next' $false ($idNext -cmatch $reGueyp)
+Confirm-Equal 'identity: unknown line is null' $null (Get-AgiLineIdentityRegexp 'Main')
+
+# ---- Resolve-AgiChannel
+Confirm-Equal 'channel: none given is empty' '' (Resolve-AgiChannel -Channel '' -ChannelGiven $false -Pre $false)
+Confirm-Equal 'channel: -Pre is development' 'development' (Resolve-AgiChannel -Channel '' -ChannelGiven $false -Pre $true)
+foreach ($ch in @('stable', 'development', 'experimental')) {
+    Confirm-Equal "channel: -Channel $ch" $ch (Resolve-AgiChannel -Channel $ch -ChannelGiven $true -Pre $false)
+}
+Confirm-Throw 'channel: -Pre with -Channel' { Resolve-AgiChannel -Channel 'development' -ChannelGiven $true -Pre $true } @('give only one of -Channel and -Pre')
+Confirm-Throw 'channel: -Pre with an unknown -Channel is still the one-flag error' { Resolve-AgiChannel -Channel 'x' -ChannelGiven $true -Pre $true } @('give only one of -Channel and -Pre')
+Confirm-Throw 'channel: unknown value' { Resolve-AgiChannel -Channel 'nightly' -ChannelGiven $true -Pre $false } @('unknown channel: nightly (want stable, development or experimental)')
+Confirm-Throw 'channel: case-sensitive' { Resolve-AgiChannel -Channel 'Stable' -ChannelGiven $true -Pre $false } @('unknown channel: Stable')
+Confirm-Throw 'channel: empty value' { Resolve-AgiChannel -Channel '' -ChannelGiven $true -Pre $false } @('-Channel needs a value')
 
 # ---- Resolve-AgiReleaseBase
 Confirm-Equal 'base: https host' 'https://x' (Resolve-AgiReleaseBase 'https://x')
@@ -213,7 +275,7 @@ finally {
 Confirm-Equal 'asset name amd64' 'agent-config_0.30.0_windows_amd64.zip' (Get-AgiAssetName -Version '0.30.0' -Arch 'amd64')
 Confirm-Equal 'asset name arm64 pre' 'agent-config_0.30.0-0.snapshot+abc_windows_arm64.zip' (Get-AgiAssetName -Version '0.30.0-0.snapshot+abc' -Arch 'arm64')
 Confirm-Equal 'download url' 'https://github.com/elvisgastelum/agent-config/releases/download/v0.30.0/checksums.txt' (Get-AgiDownloadUrl -WebBase 'https://github.com' -Repo 'elvisgastelum/agent-config' -Version '0.30.0' -File 'checksums.txt')
-Confirm-Equal 'download url on a test base' 'http://127.0.0.1:5/elvisgastelum/agent-config-binary/releases/download/v0.30.0-0/a.zip' (Get-AgiDownloadUrl -WebBase 'http://127.0.0.1:5' -Repo 'elvisgastelum/agent-config-binary' -Version '0.30.0-0' -File 'a.zip')
+Confirm-Equal 'download url on a test base' 'http://127.0.0.1:5/elvisgastelum/agent-config/releases/download/v0.30.0-0/a.zip' (Get-AgiDownloadUrl -WebBase 'http://127.0.0.1:5' -Repo 'elvisgastelum/agent-config' -Version '0.30.0-0' -File 'a.zip')
 
 # ---- Get-AgiChecksum
 $asset = 'agent-config_0.30.0_windows_amd64.zip'
@@ -238,6 +300,8 @@ $wantReceipt = (@(
         '  "schema": 1,',
         '  "method": "install.ps1",',
         '  "channel": "stable",',
+        '  "channel_name": "stable",',
+        '  "line": "main",',
         '  "version": "0.30.0",',
         '  "repo": "elvisgastelum/agent-config",',
         '  "asset": "agent-config_0.30.0_windows_amd64.zip",',
@@ -246,9 +310,26 @@ $wantReceipt = (@(
         '  "installed_at": "2026-01-02T03:04:05Z"',
         '}'
     ) -join "`n") + "`n"
-Confirm-Equal 'receipt: exact text' $wantReceipt (Format-AgiReceipt -Channel 'stable' -Version '0.30.0' -Repo 'elvisgastelum/agent-config' -Asset 'agent-config_0.30.0_windows_amd64.zip' -Sha256 $hA -Signature 'cosign' -InstalledAt $when)
+Confirm-Equal 'receipt: exact text' $wantReceipt (Format-AgiReceipt -Channel 'stable' -ChannelName 'stable' -Line 'main' -Version '0.30.0' -Repo 'elvisgastelum/agent-config' -Asset 'agent-config_0.30.0_windows_amd64.zip' -Sha256 $hA -Signature 'cosign' -InstalledAt $when)
 $wantEscaped = $wantReceipt.Replace('"asset": "agent-config_0.30.0_windows_amd64.zip"', '"asset": "a\"b\\c.zip"')
-Confirm-Equal 'receipt: quote and backslash are JSON-escaped' $wantEscaped (Format-AgiReceipt -Channel 'stable' -Version '0.30.0' -Repo 'elvisgastelum/agent-config' -Asset 'a"b\c.zip' -Sha256 $hA -Signature 'cosign' -InstalledAt $when)
+Confirm-Equal 'receipt: quote and backslash are JSON-escaped' $wantEscaped (Format-AgiReceipt -Channel 'stable' -ChannelName 'stable' -Line 'main' -Version '0.30.0' -Repo 'elvisgastelum/agent-config' -Asset 'a"b\c.zip' -Sha256 $hA -Signature 'cosign' -InstalledAt $when)
+
+$wantExp = (@(
+        '{',
+        '  "schema": 1,',
+        '  "method": "install.ps1",',
+        '  "channel": "pre",',
+        '  "channel_name": "experimental",',
+        '  "line": "main",',
+        '  "version": "0.32.0-exp.1",',
+        '  "repo": "elvisgastelum/agent-config",',
+        '  "asset": "a.zip",',
+        "  `"sha256`": `"$hA`",",
+        '  "signature": "none",',
+        '  "installed_at": "2026-01-02T03:04:05Z"',
+        '}'
+    ) -join "`n") + "`n"
+Confirm-Equal 'receipt: pre channel with channel_name and line' $wantExp (Format-AgiReceipt -Channel 'pre' -ChannelName 'experimental' -Line 'main' -Version '0.32.0-exp.1' -Repo 'elvisgastelum/agent-config' -Asset 'a.zip' -Sha256 $hA -Signature 'none' -InstalledAt $when)
 
 # ---- Format-AgiTarget / Read-AgiTarget
 $exe = 'C:\Users\Jane Doe\.local\bin\agi.exe'
@@ -429,37 +510,85 @@ $createCalls = @($ast.FindAll({
         }, $true))
 Confirm-Equal 'install.ps1: no [scriptblock]::Create' 0 $createCalls.Count
 
-# ---- Resolve-AgiVersion (the tag listing is mocked per repo)
+# ---- signing identity (the gueyp line trusts the release workflow on gueyp only)
+$identityRe = $script:AgiIdentityRegexp
+Confirm-Equal 'identity: regexp constant' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' $identityRe
+$idBase = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/'
+Confirm-Equal 'identity: gueyp matches' $true ($idBase + 'gueyp' -cmatch $identityRe)
+Confirm-Equal 'identity: main does not match' $false ($idBase + 'main' -cmatch $identityRe)
+Confirm-Equal 'identity: next does not match' $false ($idBase + 'next' -cmatch $identityRe)
+Confirm-Equal 'identity: suffix after gueyp does not match' $false ($idBase + 'gueyp-x' -cmatch $identityRe)
+Confirm-Equal 'identity: another repo does not match' $false (($idBase + 'gueyp').Replace('agent-config/', 'agent-config-binary/') -cmatch $identityRe)
+Confirm-Equal 'identity: a prefix does not match' $false ('x' + $idBase + 'gueyp' -cmatch $identityRe)
+$cosignArgs = @(Get-AgiCosignArgument -Bundle 'b.json' -Checksums 'sums.txt')
+Confirm-Equal 'cosign args: regexp flag and value' $identityRe $cosignArgs[$cosignArgs.IndexOf('--certificate-identity-regexp') + 1]
+Confirm-Equal 'cosign args: no exact identity flag' $false ($cosignArgs -contains '--certificate-identity')
+Confirm-Equal 'cosign args: issuer' $script:AgiOidcIssuer $cosignArgs[$cosignArgs.IndexOf('--certificate-oidc-issuer') + 1]
+Confirm-Equal 'cosign args: checksums last' 'sums.txt' $cosignArgs[$cosignArgs.Count - 1]
+$ghArgs = @(Get-AgiGhArgument -Archive 'a.zip' -Bundle 'b.json' -Repo 'elvisgastelum/agent-config')
+Confirm-Equal 'gh args: regex flag and value' $identityRe $ghArgs[$ghArgs.IndexOf('--cert-identity-regex') + 1]
+Confirm-Equal 'gh args: no exact identity flag' $false ($ghArgs -contains '--cert-identity')
+Confirm-Equal 'gh args: repo' 'elvisgastelum/agent-config' $ghArgs[$ghArgs.IndexOf('--repo') + 1]
+
+# ---- Resolve-AgiVersion (the tag listing is mocked)
 $agiRepoName = 'elvisgastelum/agent-config'
-$legacyRepoName = 'elvisgastelum/agent-config-binary'
 Confirm-Equal 'resolve: repo constant' $agiRepoName $script:AgiRepo
-Confirm-Equal 'resolve: legacy repo constant' $legacyRepoName $script:AgiLegacyPreRepo
+Confirm-Equal 'resolve: line constant' 'gueyp' $script:AgiLine
 $script:FakeTags = @{}
+$script:ListCalls = @()
 function Get-AgiReleaseTag {
     param([string]$ApiBase, [string]$Repo, [string]$Token)
     $null = $ApiBase, $Token # same signature as the real function; the mock only keys on $Repo
+    $script:ListCalls += $Repo
     return (, @($script:FakeTags[$Repo]))
 }
 function Resolve-Fake {
-    param([string[]]$Main, [string[]]$Legacy, [string]$Pin = '', [bool]$Pre = $false)
-    $script:FakeTags = @{ $agiRepoName = $Main; $legacyRepoName = $Legacy }
-    $r = Resolve-AgiVersion -Pin $Pin -Pre $Pre -ApiBase 'http://127.0.0.1:1' -Token ''
-    return "$($r.Version)|$($r.Repo)|$($r.Channel)"
+    param([string[]]$Main, [string]$Pin = '', [string]$Channel = '')
+    $script:FakeTags = @{ $agiRepoName = $Main }
+    $script:ListCalls = @()
+    $r = Resolve-AgiVersion -Pin $Pin -Channel $Channel -ApiBase 'http://127.0.0.1:1' -Token ''
+    return "$($r.Version)|$($r.Repo)|$($r.Channel)|$($r.ChannelName)|$($r.Line)"
 }
-Confirm-Equal 'resolve: pre newer on agent-config wins' "0.31.0-rc.2|$agiRepoName|pre" (Resolve-Fake -Main @('v0.31.0-rc.2', 'v0.30.0') -Legacy @('v0.31.0-rc.1') -Pre $true)
-Confirm-Equal 'resolve: pre newer on legacy wins' "0.31.0-rc.3|$legacyRepoName|pre" (Resolve-Fake -Main @('v0.31.0-rc.2', 'v0.30.0') -Legacy @('v0.31.0-rc.3') -Pre $true)
-Confirm-Equal 'resolve: pre tie goes to agent-config' "0.31.0-rc.1|$agiRepoName|pre" (Resolve-Fake -Main @('v0.31.0-rc.1') -Legacy @('v0.31.0-rc.1') -Pre $true)
-Confirm-Equal 'resolve: pre with an empty agent-config uses legacy' "0.31.0-rc.1|$legacyRepoName|pre" (Resolve-Fake -Main @('v0.26.5') -Legacy @('v0.31.0-rc.1') -Pre $true)
-Confirm-Equal 'resolve: pre falls back to the stable on agent-config' "0.30.0|$agiRepoName|pre" (Resolve-Fake -Main @('v0.30.0') -Legacy @() -Pre $true)
-Confirm-Equal 'resolve: stable ignores a newer pre-release' "0.30.0|$agiRepoName|stable" (Resolve-Fake -Main @('v0.31.0-rc.2', 'v0.30.0') -Legacy @('v0.32.0-rc.1'))
-Confirm-Throw 'resolve: stable with only pre-releases fails' { Resolve-Fake -Main @('v0.31.0-rc.2') -Legacy @() } @('no stable agi release')
-Confirm-Throw 'resolve: nothing anywhere fails' { Resolve-Fake -Main @('v0.26.5') -Legacy @() -Pre $true } @('no agi release found in', $agiRepoName, $legacyRepoName)
-Confirm-Equal 'resolve: pinned pre only on agent-config' "0.31.0-rc.2|$agiRepoName|pre" (Resolve-Fake -Main @('v0.31.0-rc.2') -Legacy @('v0.31.0-rc.1') -Pin '0.31.0-rc.2')
-Confirm-Equal 'resolve: pinned pre only on legacy' "0.31.0-rc.1|$legacyRepoName|pre" (Resolve-Fake -Main @('v0.31.0-rc.2') -Legacy @('v0.31.0-rc.1') -Pin 'v0.31.0-rc.1')
-Confirm-Equal 'resolve: pinned pre on both uses agent-config' "0.31.0-rc.1|$agiRepoName|pre" (Resolve-Fake -Main @('v0.31.0-rc.1') -Legacy @('v0.31.0-rc.1') -Pin '0.31.0-rc.1')
-Confirm-Equal 'resolve: pinned pre on neither uses agent-config' "0.31.0-rc.9|$agiRepoName|pre" (Resolve-Fake -Main @() -Legacy @() -Pin '0.31.0-rc.9')
-Confirm-Equal 'resolve: pinned stable uses agent-config' "0.30.1|$agiRepoName|stable" (Resolve-Fake -Main @() -Legacy @() -Pin '0.30.1')
-Confirm-Equal 'resolve: pinned stable with -Pre keeps the pre channel' "0.30.1|$agiRepoName|pre" (Resolve-Fake -Main @() -Legacy @() -Pin '0.30.1' -Pre $true)
+Confirm-Equal 'resolve: default is stable' "0.40.0-gueyp.1|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main $fixture)
+Confirm-Equal 'resolve: stable channel' "0.40.0-gueyp.1|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main $fixture -Channel 'stable')
+Confirm-Equal 'resolve: development channel' "0.40.0-gueyp.dev.1|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main $fixture -Channel 'development')
+Confirm-Equal 'resolve: experimental channel' "0.40.0-gueyp.exp.1|$agiRepoName|pre|experimental|gueyp" (Resolve-Fake -Main $fixture -Channel 'experimental')
+Confirm-Equal 'resolve: development can land on a newer stable' "0.33.0-gueyp.1|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @('v0.33.0-gueyp.1', 'v0.32.0-gueyp.dev.5') -Channel 'development')
+Confirm-Equal 'resolve: -Pre equals -Channel development' (Resolve-Fake -Main $fixture -Channel 'development') (Resolve-Fake -Main $fixture -Channel (Resolve-AgiChannel -Channel '' -ChannelGiven $false -Pre $true))
+Confirm-Equal 'resolve: only the main repo is listed' "$agiRepoName" ($script:ListCalls -join ',')
+Confirm-Throw 'resolve: stable with only dev tags fails' { Resolve-Fake -Main @('v0.31.0-gueyp.dev.2') } @('no stable agi release exists yet in elvisgastelum/agent-config; run with -Channel development to install the newest development release')
+Confirm-Throw 'resolve: development with only main-line tags fails' { Resolve-Fake -Main @('v0.40.0', 'v0.40.0-dev.1') -Channel 'development' } @('no development agi release for the gueyp line exists yet in elvisgastelum/agent-config')
+Confirm-Throw 'resolve: experimental with only dev tags fails' { Resolve-Fake -Main @('v0.31.0-gueyp.dev.2') -Channel 'experimental' } @('no experimental agi release for the gueyp line exists yet in elvisgastelum/agent-config')
+Confirm-Equal 'resolve: pinned main tag keeps its version, channel derived (experimental)' "0.32.0-exp.1|$agiRepoName|pre|experimental|gueyp" (Resolve-Fake -Main @() -Pin '0.32.0-exp.1')
+Confirm-Equal 'resolve: pin with a v prefix' "0.32.0-exp.1|$agiRepoName|pre|experimental|gueyp" (Resolve-Fake -Main @() -Pin 'v0.32.0-exp.1')
+Confirm-Equal 'resolve: pinned dev tag derives development' "0.32.0-dev.4|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @() -Pin '0.32.0-dev.4')
+Confirm-Equal 'resolve: pinned stable derives stable' "0.30.1|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main @() -Pin '0.30.1')
+Confirm-Equal 'resolve: pinned other pre-release derives development' "0.31.0-rc.9|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @() -Pin '0.31.0-rc.9')
+Confirm-Equal 'resolve: pinned gueyp stable tag derives stable' "0.40.0-gueyp.1|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main @() -Pin '0.40.0-gueyp.1')
+Confirm-Equal 'resolve: pinned gueyp dev tag derives development' "0.40.0-gueyp.dev.2|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @() -Pin '0.40.0-gueyp.dev.2')
+Confirm-Equal 'resolve: pinned gueyp exp tag derives experimental' "0.40.0-gueyp.exp.1|$agiRepoName|pre|experimental|gueyp" (Resolve-Fake -Main @() -Pin '0.40.0-gueyp.exp.1')
+Confirm-Equal 'resolve: CI pre snapshot pin is development' "0.30.0-0.snapshot+abc|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @() -Pin '0.30.0-0.snapshot+abc')
+Confirm-Equal 'resolve: CI stable snapshot pin is stable' "0.30.0+snapshot.abc|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main @() -Pin '0.30.0+snapshot.abc')
+Confirm-Equal 'resolve: exp marker without a counter pins development' "0.32.0-exp.beta|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @() -Pin '0.32.0-exp.beta')
+Confirm-Equal 'resolve: exp after another pre-release pins development' "0.32.0-rc.1-exp.2|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @() -Pin '0.32.0-rc.1-exp.2')
+Confirm-Equal 'resolve: exp pin with build metadata is experimental' "0.32.0-exp.1+abc|$agiRepoName|pre|experimental|gueyp" (Resolve-Fake -Main @() -Pin '0.32.0-exp.1+abc')
+Confirm-Equal 'resolve: pin does not list releases' '' ($script:ListCalls -join ',')
+Confirm-Equal 'resolve: explicit channel overrides a pin (stable pin, development)' "0.30.1|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @() -Pin '0.30.1' -Channel 'development')
+Confirm-Equal 'resolve: explicit stable overrides a pre-release pin' "0.32.0-exp.1|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main @() -Pin '0.32.0-exp.1' -Channel 'stable')
+Confirm-Throw 'resolve: invalid pin' { Resolve-Fake -Main @() -Pin 'nope' } @('invalid version: nope')
+Confirm-Throw 'resolve: pin below the minimum' { Resolve-Fake -Main @() -Pin '0.26.5' } @('predates the Go agi')
+
+# The pin cases above run on the script's gueyp line; the main line derives from the same tags.
+$script:AgiLine = 'main'
+try {
+    Confirm-Equal 'resolve (main line): pinned gueyp tag derives development' "0.40.0-gueyp.1|$agiRepoName|pre|development|main" (Resolve-Fake -Main @() -Pin '0.40.0-gueyp.1')
+    Confirm-Equal 'resolve (main line): pinned exp tag derives experimental' "0.32.0-exp.1|$agiRepoName|pre|experimental|main" (Resolve-Fake -Main @() -Pin '0.32.0-exp.1')
+    Confirm-Equal 'resolve (main line): pinned stable derives stable' "0.30.1|$agiRepoName|stable|stable|main" (Resolve-Fake -Main @() -Pin '0.30.1')
+    Confirm-Equal 'resolve (main line): pinned dev tag derives development' "0.32.0-dev.4|$agiRepoName|pre|development|main" (Resolve-Fake -Main @() -Pin '0.32.0-dev.4')
+}
+finally {
+    $script:AgiLine = 'gueyp'
+}
 
 Write-Host ''
 Write-Host "unit: $($script:Passed) passed, $($script:Failed) failed"

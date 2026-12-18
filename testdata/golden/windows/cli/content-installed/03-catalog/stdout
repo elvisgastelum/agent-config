@@ -29,7 +29,7 @@ planning                    Plan work with you
                             install: agent-config install planning [--project <dir>]
 
 prd                         Write PRDs with you
-                            manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it
+                            manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it; installed at the same scope as planning or design-source-of-truth, it adds its PRD input to /planning and its PRD rules to the design skill there
                             installed: no
                             install: agent-config install prd [--project <dir>]
 
@@ -43,10 +43,10 @@ t3-code-integration         T3 Code integration
                             installed: no
                             install: agent-config install t3-code-integration [--project <dir>]
 
-figma-source-of-truth       Figma source of truth
-                            makes Figma the source of truth for /planning, /brief and /continue at the same scope: a figma-source-of-truth skill and gates that ask for the designs, run the design questions, trace every requirement to a Figma node or mark it not in Figma, check nothing is missing, keep designs fresh and compare the result against Figma; required, suggested or off per track (design-led, frontend, backend, other); Figma is only read
+design-source-of-truth      Figma source of truth
+                            makes Figma the source of truth for /planning, /brief and /continue at the same scope: a design-source-of-truth skill and gates that ask for the designs, run the design questions, trace every requirement to a Figma node or mark it not in Figma, check nothing is missing, keep designs fresh and compare the result against Figma; required, suggested or off per track (design-led, frontend, backend, other); Figma is only read
                             installed: no
-                            install: agent-config install figma-source-of-truth [--project <dir>]
+                            install: agent-config install design-source-of-truth [--project <dir>]
 
 statusline                  Status line
                             compact Claude Code status line: directory, git branch and dirty mark, model, context and rate-limit usage

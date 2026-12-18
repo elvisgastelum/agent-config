@@ -1,7 +1,8 @@
 # Linux CI on the self-hosted homelab runner: an unprivileged LXC container on
 # the Proxmox node pve-3 (runner gh-runner-agent-config, labels self-hosted,
 # Linux, X64, homelab-lxc). Pull requests and pushes to main, next or gueyp run
-# only the test job, on that runner.
+# only the test job, on that runner. The test job also runs the pure-Go check and
+# the cross-build of every release target (RIG-158).
 #
 # The windows job runs only when the workflow is dispatched by hand
 # (`gh workflow run ci.yml --ref <branch>`), before a release. It runs on
@@ -40,6 +41,9 @@ jobs:
   test:
     runs-on: [self-hosted, Linux, X64, homelab-lxc]
     timeout-minutes: 30
+    # Release builds are CGO_ENABLED=0 (.goreleaser.yaml); the plan store's sqlite driver is pure Go (RIG-126).
+    env:
+      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +59,16 @@ jobs:
         run: |
           go vet ./...
           go test -skip '^TestHookMedianRunTime$' ./...
+
+      # Release builds are CGO_ENABLED=0; fails when mattn/go-sqlite3 or another
+      # cgo sqlite driver enters the module or build graph (RIG-158).
+      - name: Pure-Go check
+        run: make check-pure-go
+
+      # Every GOOS/GOARCH pair of .goreleaser.yaml, linux/darwin/windows on amd64
+      # and arm64, cross-compiled with CGO_ENABLED=0 on this runner (RIG-158).
+      - name: Cross-build release targets
+        run: make cross-build
 
       # TestHookMedianRunTime bounds the median `agi hook read-guard` run at
       # 30ms (RIG-39). Run beside every other test package, the runner's 4
@@ -83,6 +97,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     timeout-minutes: 40
+    # Release builds are CGO_ENABLED=0 (.goreleaser.yaml); the plan store's sqlite driver is pure Go (RIG-126).
+    env:
+      CGO_ENABLED: "0"
     defaults:
       run:
         shell: bash

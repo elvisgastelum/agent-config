@@ -3,9 +3,9 @@
 # two in sync, and tools/release/config_test.go checks the parts others rely on.
 #
 # The release repository is the repository the workflow runs in (GoReleaser
-# reads it from the git remote), so the same file publishes pre-releases on
-# elvisgastelum/agent-config-binary and, after the cutover merge, stable
-# releases on elvisgastelum/agent-config.
+# reads it from the git remote): elvisgastelum/agent-config, which publishes
+# every release, stable from main, -dev.N/-exp.N pre-releases from next and
+# -gueyp.exp.N pre-releases from gueyp.
 version: 2
 
 project_name: agent-config
@@ -31,8 +31,9 @@ builds:
       - -trimpath
     ldflags:
       # .Version is the tag without its leading "v" (bare semver), which is
-      # what internal/version expects.
-      - -s -w -X github.com/elvisgastelum/agent-config/internal/version.Version={{ .Version }}
+      # what internal/version expects. Line is the release line of the source
+      # tree this config lives in.
+      - -s -w -X github.com/elvisgastelum/agent-config/internal/version.Version={{ .Version }} -X github.com/elvisgastelum/agent-config/internal/version.Line=main
     mod_timestamp: "{{ .CommitTimestamp }}"
 
   # The Windows hook launcher (docs/windows.md, "Hook shell, entry form and the
@@ -116,6 +117,8 @@ release:
 # Package publishers: the Homebrew cask, the AUR package and the Scoop manifest.
 # Every publisher must set `skip_upload: auto` so pre-releases never reach
 # Homebrew, the AUR or the Scoop bucket; tools/release/config_test.go enforces it.
+# Every -dev.N, -exp.N and -gueyp.exp.N tag has a semver pre-release part, so
+# GoReleaser marks it a pre-release (prerelease: auto above) and skips them all.
 homebrew_casks:
   - name: agent-config
     ids: [agi]

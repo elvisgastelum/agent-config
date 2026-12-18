@@ -19,6 +19,7 @@ merge gate (RIG-160); nothing is a required check. Job `test`:
   contended and its median drifts past the bound.
 - A `make install` / `make uninstall` round trip into a temporary `PREFIX`,
   which also runs `agi --version` and `agent-config --version`.
+- The pure-Go check and the cross-build of every release target (RIG-158).
 
 `test` runs on `runs-on: [self-hosted, Linux, X64, homelab-lxc]`.
 [`tools/release/config_test.go`](../tools/release/config_test.go)
@@ -36,8 +37,8 @@ only. Dispatched jobs run on the homelab runner or on the GitHub-hosted labels
 `windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows` and
 `published-stable-windows`, and `packages.yml` `scoop` and `scoop-published`; no
 other job may (`TestCIWorkflowWindowsJob`).
-`release.yml` runs only when dispatched by
-hand, and only on the dedicated release runner, `runs-on: [homelab-release]`
+`release.yml` runs when dispatched by
+hand and on every push to `gueyp`, and only on the dedicated release runner, `runs-on: [homelab-release]`
 (`TestReleaseWorkflowSelfHosted`); no job in any other workflow may name that
 label (`TestReleaseRunnerReserved`), so no pull request job can run on the
 runner that holds the release signing identity
@@ -79,16 +80,22 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   macOS parity milestone. It skips the hook timing test, which `ci.yml` measures
   on the homelab runner.
 - `install.yml` (`gh workflow run install.yml --ref <branch>`, which defaults to
-  `source=snapshot`). Job `snapshot-linux` runs on the homelab runner and tests
-  the snapshot served by the local release server through `install.sh --pre` and
-  the stable channel. Job `snapshot-macos` runs the same checks on
-  `macos-latest`.
+  `source=snapshot`). Job `snapshot-linux` runs on the homelab runner and installs
+  the snapshot served by the local release server pinned with `install.sh --pre
+  --version <v>` and the stable rebuild with `install.sh --version <v>`. Job
+  `snapshot-macos` runs the same checks on `macos-latest`.
 - `install.yml`, job `snapshot-windows`, on `windows-latest` with `pwsh` as the
   default shell. It builds the snapshot and the stable rebuild, builds the release
   server, lints `install.ps1` and `tests/install-windows/` with PSScriptAnalyzer
   1.25.0, and runs `tests/install-windows/unit.ps1` and `e2e.ps1` under `pwsh` and
   under Windows PowerShell 5.1 (RIG-67). `e2e.ps1` starts the release servers
-  itself and installs through both channels.
+  itself and installs the pre and stable snapshots pinned with `-Version`.
+- `install.yml`, jobs `snapshot-linux`, `snapshot-macos` and `snapshot-windows`
+  also stage signed main-line releases (`TestStageSignedReleases`, a local trust
+  root and a test cosign) and run `tests/install/tagforms.sh` or
+  `tests/install-windows/tagforms.ps1`: the tag forms `0.30.1`, `0.31.0-dev.1`
+  and `0.31.0-exp.1` install with `--require-signature`, `--version 0.30.0` pins
+  an earlier main tag, and a gueyp-signed release is refused.
 - `packages.yml` (`gh workflow run packages.yml --ref <branch>`, which defaults to
   `source=snapshot`), job `homebrew`, the Homebrew cask install test. It builds an
   unsigned snapshot, serves it from the local release server, points the rendered

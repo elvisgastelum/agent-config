@@ -2,6 +2,8 @@
 
 `agi sprint next` and `agi sprint tally` are the mechanical half of the `/sprint` action: `next` names the next sprint page and says where its capacity comes from, `tally` adds up the points of a sprint from the tracker's data. The `/sprint` action does the rest (asking, writing the page, publishing).
 
+The sprint catalog item (the `/sprint` action) is `experimental` (see [Item maturity](intentional-differences.md#item-maturity)): a stable or development build hides it from `agi catalog` and refuses `agi install sprint` with the command to switch channel. A sprint entry saved before stays installed. The `agi sprint` commands work on every channel.
+
 These commands are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded from it covers them; their goldens are Go's own output, reviewed by hand (see [Goldens](#goldens)).
 
 ## Sprint pages

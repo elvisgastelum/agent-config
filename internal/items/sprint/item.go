@@ -50,6 +50,7 @@ func Item() catalog.Item {
 		ID:          Sprint,
 		Title:       "Run sprints with you",
 		Description: "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, then commits and pushes the PRD frontmatter and the sprint page",
+		Maturity:    catalog.MaturityExperimental,
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         sprintOps,
 	}

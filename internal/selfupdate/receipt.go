@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // ReceiptName is the install receipt written next to agi (docs/install.md, "Receipt").
@@ -16,10 +18,17 @@ const ReceiptName = "agi.receipt.json"
 
 // Receipt is the install receipt install.sh and install.ps1 write, and
 // self-update rewrites after a swap or a channel switch.
+//
+// Channel is the legacy field that older binaries and the install scripts
+// read: stable, or pre for any other channel. ChannelName and Line are the
+// channel and release line self-update follows; ReadReceipt fills them from
+// Channel and main when the receipt predates them.
 type Receipt struct {
 	Schema      int    `json:"schema"`
 	Method      string `json:"method"`
 	Channel     string `json:"channel"`
+	ChannelName string `json:"channel_name,omitempty"`
+	Line        string `json:"line,omitempty"`
 	Version     string `json:"version"`
 	Repo        string `json:"repo"`
 	Asset       string `json:"asset"`
@@ -36,7 +45,9 @@ const SignatureSigstore = "sigstore"
 const maxReceiptSize = 64 << 10
 
 // ReadReceipt reads and checks the receipt at path. It fails on a missing,
-// oversized or malformed file, an unknown schema or channel.
+// oversized or malformed file, an unknown schema, channel or line. The
+// returned receipt has ChannelName in canonical form (channel_name when set,
+// else channel, where pre means development) and Line set (main when absent).
 func ReadReceipt(path string) (Receipt, error) {
 	st, err := os.Lstat(path)
 	if err != nil {
@@ -62,10 +73,41 @@ func ReadReceipt(path string) (Receipt, error) {
 	if r.Channel != ChannelStable && r.Channel != ChannelPre {
 		return Receipt{}, fmt.Errorf("%s: unknown channel %q", path, r.Channel)
 	}
+	name := r.ChannelName
+	if name == "" {
+		name = r.Channel
+	}
+	canonical, err := ParseChannel(name)
+	if err != nil {
+		return Receipt{}, fmt.Errorf("%s: %w", path, err)
+	}
+	r.ChannelName = canonical
+	if r.Line == "" {
+		r.Line = version.LineMain
+	}
+	if !version.IsLine(r.Line) {
+		return Receipt{}, fmt.Errorf("%s: unknown release line %q", path, r.Line)
+	}
 	return r, nil
 }
 
-// marshal writes the receipt in install.sh's field order and layout.
+// legacyChannel is the channel field value for a canonical channel name:
+// older binaries and the install scripts know only stable and pre.
+func legacyChannel(name string) string {
+	if name == ChannelStable {
+		return ChannelStable
+	}
+	return ChannelPre
+}
+
+// follow records line and the canonical channel name in r, with the legacy
+// channel field older binaries read.
+func (r *Receipt) follow(line, channel string) {
+	r.Line, r.ChannelName, r.Channel = line, channel, legacyChannel(channel)
+}
+
+// marshal writes the receipt in install.sh's field order and layout, with
+// channel_name and line after channel when they are set.
 func (r Receipt) marshal() []byte {
 	var b strings.Builder
 	field := func(k, v string, last bool) {
@@ -80,6 +122,12 @@ func (r Receipt) marshal() []byte {
 	b.WriteString("  \"schema\": " + strconv.Itoa(r.Schema) + ",\n")
 	field("method", r.Method, false)
 	field("channel", r.Channel, false)
+	if r.ChannelName != "" {
+		field("channel_name", r.ChannelName, false)
+	}
+	if r.Line != "" {
+		field("line", r.Line, false)
+	}
 	field("version", r.Version, false)
 	field("repo", r.Repo, false)
 	field("asset", r.Asset, false)

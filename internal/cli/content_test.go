@@ -12,6 +12,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/version"
 
@@ -19,7 +20,7 @@ import (
 	_ "github.com/elvisgastelum/agent-config/internal/items/bypass"
 	_ "github.com/elvisgastelum/agent-config/internal/items/commit"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
-	_ "github.com/elvisgastelum/agent-config/internal/items/figma"
+	_ "github.com/elvisgastelum/agent-config/internal/items/design"
 	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	_ "github.com/elvisgastelum/agent-config/internal/items/macfixskill"
 	_ "github.com/elvisgastelum/agent-config/internal/items/statusline"
@@ -62,7 +63,14 @@ func readGolden(t *testing.T, rel string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	// The TypeScript goldens name the item figma-source-of-truth; Go renamed it (ACG-27).
+	return tsrename.Text(string(b))
+}
+
+// catalogText is a TypeScript catalog golden after the rename. The id column has a fixed width,
+// and the new id is one character longer, so the gap before the title loses one space.
+func catalogText(s string) string {
+	return strings.ReplaceAll(s, "design-source-of-truth       Figma", "design-source-of-truth      Figma")
 }
 
 func expand(s, home string) string {
@@ -134,6 +142,17 @@ func parseItems(t *testing.T, s string) (jsonItems, []string) {
 	return items, ids
 }
 
+// withoutMaturity is the item without its maturity member, which the TypeScript golden lacks.
+func withoutMaturity(it map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range it {
+		if k != "maturity" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 func parseJSON(t *testing.T, s string) map[string]any {
 	t.Helper()
 	var v map[string]any
@@ -162,7 +181,7 @@ func installKaneoState(t *testing.T, home string) {
 func TestCatalogTextMatchesGolden(t *testing.T) {
 	home := contentEnv(t)
 	out := runOK(t, "catalog")
-	want, wantIDs := textBlocks(t, expand(readGolden(t, "content-empty/01-catalog/stdout"), home))
+	want, wantIDs := textBlocks(t, catalogText(expand(readGolden(t, "content-empty/01-catalog/stdout"), home)))
 	got, gotIDs := textBlocks(t, out)
 	checkCatalogBlocks(t, got, gotIDs, want, wantIDs)
 }
@@ -191,7 +210,7 @@ func checkCatalogBlocks(t *testing.T, got map[string]string, gotIDs []string, wa
 		}
 		last = pos[id]
 	}
-	for _, id := range []string{"kaneo", "commit", "continue", "brief", "bypass", "figma-source-of-truth", "mac-fix-skill", "statusline", "t3-code-integration"} {
+	for _, id := range []string{"kaneo", "commit", "continue", "brief", "bypass", "design-source-of-truth", "mac-fix-skill", "statusline", "t3-code-integration"} {
 		_, inGolden := want[id]
 		_, inGot := got[id]
 		if inGolden && !inGot {
@@ -217,10 +236,13 @@ func TestCatalogJSONMatchesGolden(t *testing.T) {
 			t.Errorf("item %q is not in the golden", id)
 			continue
 		}
-		if !reflect.DeepEqual(got[id], w) {
+		if got[id]["maturity"] != "stable" {
+			t.Errorf("item %q maturity = %v, want stable", id, got[id]["maturity"])
+		}
+		if !reflect.DeepEqual(withoutMaturity(got[id]), w) {
 			t.Errorf("item %q differs:\n got: %v\nwant: %v", id, got[id], w)
 		}
-		if len(got[id]) != 4 {
+		if len(got[id]) != 5 {
 			t.Errorf("item %q keys = %v", id, got[id])
 		}
 		for _, k := range []string{"id", "title", "description"} {
@@ -252,7 +274,7 @@ func TestCatalogWithSavedEntry(t *testing.T) {
 	installKaneoState(t, home)
 
 	out := runOKWithTSNotice(t, "catalog")
-	want, _ := textBlocks(t, expand(readGolden(t, "content-installed/03-catalog/stdout"), home))
+	want, _ := textBlocks(t, catalogText(expand(readGolden(t, "content-installed/03-catalog/stdout"), home)))
 	got, _ := textBlocks(t, out)
 	if got["kaneo"] != want["kaneo"] {
 		t.Errorf("kaneo block:\n got: %q\nwant: %q", got["kaneo"], want["kaneo"])
@@ -261,7 +283,10 @@ func TestCatalogWithSavedEntry(t *testing.T) {
 	jout := runOKWithTSNotice(t, "catalog", "--json")
 	gotItems, _ := parseItems(t, jout)
 	wantItems, _ := parseItems(t, expand(readGolden(t, "content-installed/04-catalog-json/stdout"), home))
-	if !reflect.DeepEqual(gotItems["kaneo"], wantItems["kaneo"]) {
+	if gotItems["kaneo"]["maturity"] != "stable" {
+		t.Errorf("kaneo maturity = %v, want stable", gotItems["kaneo"]["maturity"])
+	}
+	if !reflect.DeepEqual(withoutMaturity(gotItems["kaneo"]), wantItems["kaneo"]) {
 		t.Errorf("kaneo item:\n got: %v\nwant: %v", gotItems["kaneo"], wantItems["kaneo"])
 	}
 }

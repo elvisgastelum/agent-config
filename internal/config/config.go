@@ -21,6 +21,11 @@ const DefaultMinLines = 350
 // LadderItem is the catalog item that says which runtimes get the ladder.
 const LadderItem = "model-ladder"
 
+// DesignRootKey is the config key naming the per-machine folder FigCraft
+// `figcraft:<path>#<node>` links resolve against; it is the same key as the gueyp branch's
+// products `design_root`.
+const DesignRootKey = "design_root"
+
 // Components lists the ladder's installable components in display order.
 var Components = []string{"agents", "skill", "instructions", "read-guard", "review-models"}
 
@@ -39,7 +44,7 @@ var Items = []Item{
 	{ID: "brief"},
 	{ID: "planning"},
 	{ID: "t3-code-integration"},
-	{ID: "figma-source-of-truth"},
+	{ID: "design-source-of-truth"},
 	{ID: "statusline", UserOnly: true},
 	{ID: "bypass-permissions", UserOnly: true},
 	{ID: "fix-claude-code-permissions", UserOnly: true},
@@ -48,7 +53,7 @@ var Items = []Item{
 // RenamedItems maps catalog items saved under their old id to the new one. Only the saved
 // entry is renamed: the manifest keeps the old item's records, which a full re-apply undoes
 // as retired while it installs the new ones.
-var RenamedItems = map[string]string{"kick-off": "brief"}
+var RenamedItems = map[string]string{"kick-off": "brief", "figma-source-of-truth": "design-source-of-truth"}
 
 // Options is the catalog knowledge Parse checks saved entries against.
 type Options struct {
@@ -105,6 +110,9 @@ type Config struct {
 	MinLines    int
 	// Catalog lists the items to install.
 	Catalog []Entry
+	// DesignRoot is the per-machine design root; empty means unset. It is Go-only:
+	// TypeScript 0.26 drops it.
+	DesignRoot string
 }
 
 // Default returns the config used when nothing is saved.
@@ -207,6 +215,10 @@ func Parse(data []byte, opts Options) (Config, error) {
 				config.Catalog = append(config.Catalog, entry)
 			}
 		}
+	}
+
+	if v, ok := raw.get(DesignRootKey); ok && v.isString() && strings.TrimSpace(v.str) != "" {
+		config.DesignRoot = v.str
 	}
 
 	// Before 0.5.0 the ladder's runtimes were saved on their own; they become its catalog entry.
@@ -377,14 +389,18 @@ func (c Config) Marshal() []byte {
 		m = append(m, member{"runtimes", outArray(rts)}, member{"settings", outObject(settings)})
 		catalog = append(catalog, outObject(m))
 	}
-	doc := outObject([]member{
+	members := []member{
 		{"version", outInt(c.Version)},
 		{"components", outArray(comps)},
 		{"tiers", outObject(tierMembers)},
 		{"reviewTiers", outObject(reviewMembers)},
 		{"minLines", outInt(c.MinLines)},
 		{"catalog", outArray(catalog)},
-	})
+	}
+	if c.DesignRoot != "" {
+		members = append(members, member{DesignRootKey, outString(c.DesignRoot)})
+	}
+	doc := outObject(members)
 	var b strings.Builder
 	doc.render(&b, 0)
 	b.WriteByte('\n')

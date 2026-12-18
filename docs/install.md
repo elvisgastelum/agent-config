@@ -25,10 +25,12 @@ Install the newest stable release:
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
 ```
 
-Install the newest release, pre-releases included:
+Install the newest development release (`--pre` is the same as
+`--channel development`; `--channel experimental` follows the experimental
+releases):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --pre
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --channel development
 ```
 
 Run `install.sh --help` for the options. To see what would happen without
@@ -49,7 +51,7 @@ irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\install.ps1
 ```
 
-To run it in one line, with pre-releases included:
+To run it in one line, following the development channel:
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Pre
@@ -60,7 +62,8 @@ changing anything, add `-DryRun`.
 
 | Parameter | Meaning |
 | --- | --- |
-| `-Pre` | Pick the newest release, pre-releases included. |
+| `-Channel <name>` | Follow `stable` (default), `development` or `experimental`. See [Release selection](#release-selection). |
+| `-Pre` | The same as `-Channel development`. Only one of `-Channel` and `-Pre` may be given. |
 | `-Version <ver>` | Install this version. Default from `AGI_VERSION`. |
 | `-BinDir <dir>` | The install directory. Default from `AGENT_CONFIG_BIN_DIR`, else `%USERPROFILE%\.local\bin`. It must be an absolute path; spaces are allowed. |
 | `-RequireSignature` | Fail unless `cosign` (v3+) or a signed-in `gh` verifies the signature. |
@@ -122,7 +125,7 @@ leaves it and says so. It keeps the directories and every other file. With
 
 The stable `v0.30.0` is published, so the stable channel installs it: use
 `install.sh` (the default, see [Usage](#usage) above), the Homebrew cask or Scoop.
-`--pre` above installs a pre-release instead. To build from source, use the clone
+`--channel development` above installs a development release instead. To build from source, use the clone
 below, which needs Go (the version in `go.mod`), `git` and `make`:
 
 ```sh
@@ -167,7 +170,8 @@ fail closed: the launcher exits 2 and guarded tool calls are blocked.
 
 | Option | Meaning |
 | --- | --- |
-| `--pre` | Install the newest release, pre-releases included. |
+| `--channel <name>` | Follow `stable` (default), `development` or `experimental`. Also `--channel=<name>`. See [Release selection](#release-selection). |
+| `--pre` | The same as `--channel development`. Only one of `--channel` and `--pre` may be given. |
 | `--version <v>` | Install exactly this version. Also `--version=<v>` or `AGI_VERSION`. |
 | `--bin-dir <dir>` | Install into `<dir>`. Also `--bin-dir=<dir>` or `AGENT_CONFIG_BIN_DIR`. Default: `$HOME/.local/bin`. |
 | `--require-signature` | Fail unless cosign or `gh` verifies the signature. |
@@ -186,20 +190,57 @@ Production never sets it. See [release.md](release.md).
 
 ## Release selection
 
-- Stable (default): the newest release tag in `elvisgastelum/agent-config`
-  that is not a pre-release and is at least 0.30.0. Older tags are the
-  TypeScript CLI and are never installed. If no stable release exists yet, the
-  script exits non-zero and names `--pre` in its message.
-- `--pre`: the newest release in `elvisgastelum/agent-config`, pre-releases
-  included, unless the newest release in the archived
-  `elvisgastelum/agent-config-binary` (pre-cutover pre-releases) is strictly
-  newer. A tie stays on `agent-config`.
-- Pinned version (`--version` or `AGI_VERSION`): a version with a pre-release
-  part, such as `0.31.0-rc.1`, sets the channel to `pre` and comes from
-  `elvisgastelum/agent-config` when listed there, else from the archived
-  `elvisgastelum/agent-config-binary` (pre-cutover pre-releases). Any other
-  version comes from `elvisgastelum/agent-config`. A leading `v` is allowed. A
-  version below 0.30.0 is refused.
+Each script installs one release line, set by `AGI_LINE` in `install.sh` and
+`$script:AgiLine` in `install.ps1`. The scripts of the `gueyp` branch install
+the gueyp line; those of `main` and `next` install the main line. They list
+the releases of `elvisgastelum/agent-config` once and pick by the tag forms of
+their line, the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
+when it is `v` plus well-formed semver at or above 0.30.0; older tags are the
+TypeScript CLI and are never installed.
+
+| Channel | Main line takes | Gueyp line takes |
+| --- | --- | --- |
+| `stable` (default) | `vX.Y.Z` | `vX.Y.Z-gueyp.N` |
+| `development` (`--pre`) | `vX.Y.Z-dev.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.dev.N`, or a newer `vX.Y.Z-gueyp.N` |
+| `experimental` | `vX.Y.Z-exp.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.exp.N`, or a newer `vX.Y.Z-gueyp.N` |
+
+The newest qualifying tag wins. On the main line `X.Y.Z` outranks every `X.Y.Z-dev.N` and
+`X.Y.Z-exp.N`, so a follower of a pre-release channel is not left behind once
+the stable ships. On the gueyp line `X.Y.Z-gueyp.dev.N` and
+`X.Y.Z-gueyp.exp.N` outrank `X.Y.Z-gueyp.M` of the same `X.Y.Z` (semver ranks
+a numeric identifier below a word), so there a newer stable needs a higher
+`X.Y.Z`. Development never takes an `-exp` tag and experimental never
+takes a `-dev` tag. Every other form is picked by no channel: the other
+line's tags, `-alpha`, `-rc`, a marker without a counter, and build metadata.
+
+If the channel has no release, the script exits non-zero; on `stable` the
+message names `--channel development`.
+
+A pinned version (`--version` or `AGI_VERSION`) is installed as given, from
+`elvisgastelum/agent-config`, whatever its form; a leading `v` is allowed and a
+version below 0.30.0 is refused. It is still verified against the identities
+of the script's line. The receipt records the channel given with `--channel`
+or `--pre`; without one, a tag form of the script's line records its channel
+(on the gueyp line `-gueyp.N` is `stable`), and any other version records
+`stable` without a pre-release part, `experimental` for `-exp.N` and
+`development` for any other pre-release.
+
+`install.ps1` takes the same channels as `-Channel` and `-Pre`.
+
+Which tags each line uses, which branch releases it and which installer
+carries it are in
+[release.md](release.md#channels-and-lines): Homebrew, AUR and Scoop get main
+stable releases only.
+
+An install made by a `v0.30.0` binary with `--pre` (receipt `"channel": "pre"`
+without `channel_name`) cannot update itself onto a `-dev` or `-exp` release,
+which `release.yml` signs on `next`; reinstall with `--channel development`.
+After that the receipt carries `"channel_name": "development"` beside the legacy `"channel": "pre"`. See
+[release.md](release.md#old-030x-binaries-on-the-pre-channel).
+
+To roll back, pin an earlier version with `--version` (`-Version` for
+`install.ps1`); bad releases are fixed by a newer release, never deleted
+([release.md](release.md#rollback)).
 
 The release listing comes from the GitHub API, which limits anonymous requests
 per IP address; shared CI runners often hit that limit (HTTP 403). When
@@ -230,9 +271,12 @@ Every download is checked in this order:
    with CRLF endings or a malformed line makes the entry invalid.
 
 The certificate identities and the OIDC issuer are the ones listed in
-[verify.md](verify.md). The identity follows the repository the release
-came from: the `agent-config` workflow for releases on `agent-config`, and the
-`agent-config-binary` workflow for its pre-cutover pre-releases.
+[verify.md](verify.md) for the script's line: on the main line the
+`agent-config` `release.yml` workflow on branch `main` or `next`, on the gueyp
+line that workflow on branch `gueyp` only. The scripts pass them to cosign
+(`--certificate-identity-regexp`) and `gh` (`--cert-identity-regex`) as one
+anchored regular expression that matches exactly those identities, so a
+gueyp-line script refuses a release signed on `main` or `next`.
 
 `--require-signature` turns the warning into a failure. A signature that fails
 to verify is always a failure.
@@ -356,6 +400,8 @@ the aliases. The file looks like this:
   "schema": 1,
   "method": "install.sh",
   "channel": "stable",
+  "channel_name": "stable",
+  "line": "main",
   "version": "0.30.0",
   "repo": "elvisgastelum/agent-config",
   "asset": "agent-config_0.30.0_linux_amd64.tar.gz",
@@ -369,13 +415,44 @@ the aliases. The file looks like this:
 | --- | --- |
 | `schema` | Receipt format version. Always `1`. |
 | `method` | `install.sh`, or `install.ps1` on Windows. `--uninstall` (`-Uninstall` for `install.ps1`) only removes a receipt written by its own script. `agi self-update` replaces only binaries whose receipt says `install.sh` or `install.ps1`. |
-| `channel` | `stable` or `pre`. `agi self-update --pre` or `--stable` switches it. |
+| `channel` | `stable` or `pre`, the legacy channel field that older `agi` binaries and the install scripts read. `pre` stands for every channel but `stable`: `development` and `experimental` both write `pre`. |
+| `channel_name` | `stable`, `development` or `experimental`: the channel `agi self-update` follows. Absent in receipts written by older scripts and binaries. |
+| `line` | `main` or `gueyp`: the release line of the installed binary; the install scripts write `main`. Absent in older receipts. |
 | `version` | The installed version, without a leading `v`. |
 | `repo` | The release repository the archive came from. |
 | `asset` | The archive name. |
 | `sha256` | The SHA-256 of the downloaded archive. |
 | `signature` | `cosign`, `gh` or `none`, for the check that ran; `sigstore` after `agi self-update`, which verifies the bundle natively (internal/verify). |
 | `installed_at` | The install time in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. |
+
+The install scripts and `agi self-update` write `channel_name` and `line`
+after `channel`, and keep `channel` so that an older `agi` can still read the
+receipt. After
+`agi self-update --channel experimental` on the main line the receipt starts:
+
+```json
+{
+  "schema": 1,
+  "method": "install.sh",
+  "channel": "pre",
+  "channel_name": "experimental",
+  "line": "main",
+  "version": "0.31.0-exp.1",
+```
+
+`agi self-update` reads both forms. It takes the channel from `channel_name`
+when it is set, else from `channel`, where `pre` means `development`. A
+receipt without `line` is on `main`. It refuses a receipt whose `channel` is
+not `stable` or `pre`, or whose `channel_name` or `line` is unknown.
+
+`agi self-update --channel stable|development|experimental` switches the
+channel and rewrites the receipt; `--pre` is the same as
+`--channel development` and `--stable` the same as `--channel stable`. Only
+one of the three may be given. When the new channel has no newer release, the
+switch only rewrites the receipt. Switching to a lower channel keeps the
+installed items that the new channel hides. Every self-update that ends on a
+channel hiding installed items prints one warning for each, naming the command
+to switch back; it changes neither the config nor the files on disk.
 
 ## JSON output
 
@@ -391,6 +468,8 @@ Install:
   "dry_run": false,
   "version": "0.30.0",
   "channel": "stable",
+  "channel_name": "stable",
+  "line": "main",
   "repo": "elvisgastelum/agent-config",
   "asset": "agent-config_0.30.0_linux_amd64.tar.gz",
   "bin_dir": "/home/user/.local/bin",
@@ -413,6 +492,8 @@ Dry run:
   "dry_run": true,
   "version": "0.30.0",
   "channel": "stable",
+  "channel_name": "stable",
+  "line": "main",
   "repo": "elvisgastelum/agent-config",
   "asset": "agent-config_0.30.0_linux_amd64.tar.gz",
   "bin_dir": "/home/user/.local/bin"
@@ -472,18 +553,40 @@ GoReleaser-shaped dists whose `agi` is a small shell script. The harness sets
 (`gh workflow run install.yml --ref <branch>`; pull requests run only `ci.yml`
 job `test`, RIG-160). Its `snapshot-linux` job runs the harness on the
 self-hosted homelab runner, and also installs the
-real snapshot of the branch through both channels, each into its own bin
+real snapshot of the branch twice, each into its own bin
 directory and `HOME`, checking that `agi --version` prints the snapshot
 version. The `snapshot-macos` job does the same install on GitHub-hosted
-`macos-latest`. `install.sh --pre` installs the GoReleaser snapshot
-(`0.30.0-0.snapshot+<commit>`) from the release server. Because the stable
-channel skips pre-release versions, plain `install.sh` installs a rebuild of the
-same commit versioned `0.30.0+snapshot.<commit>`, served by a second release
-server started with `-stable`. The default `source=snapshot` runs all three
+`macos-latest`. Snapshot versions are picked by no
+channel (see [Release selection](#release-selection)), so both installs pin
+them: `install.sh --pre --version <v>` installs the GoReleaser snapshot
+(`0.30.0-0.snapshot+<commit>`) from the release server, and
+`install.sh --version <v>` installs a rebuild of the same commit versioned
+`0.30.0+snapshot.<commit>`, served by a second release server started with
+`-stable`. Channel picking itself is covered by the harness's fixture release
+lists. The default `source=snapshot` runs all three
 snapshot jobs. The `published-pre` source runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-pre`): it installs the newest
-published pre-release on `ubuntu-latest` and `macos-latest` and checks the
+development release (or a newer stable) on `ubuntu-latest` and `macos-latest` and checks the
 signature with `--require-signature`.
+
+All three snapshot jobs also install the tag forms of the installers' line
+with real signatures. `TestStageSignedReleases` rebuilds agi into the host
+snapshot archive as each version and signs it; a test cosign verifies them
+against a local trust root. `tests/install/tagforms.sh` (and
+`tests/install-windows/tagforms.ps1` on Windows, under PowerShell 7 and
+Windows PowerShell 5.1) reads the line from the installer and runs
+`--require-signature` installs:
+
+- Main line: `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0` signed
+  under the main identity. No channel installs `0.30.1`, `--channel
+  development` and `--pre` install `0.31.0-dev.1`, `--channel experimental`
+  installs `0.31.0-exp.1`, and `--version 0.30.0` pins an earlier main tag
+  while `0.30.1` is newest. `0.31.0-dev.2`, signed for `refs/heads/gueyp`, is
+  refused and leaves nothing installed.
+- Gueyp line: `0.30.1-gueyp.1`, `0.31.0-gueyp.dev.1`, `0.31.0-gueyp.exp.1` and
+  `0.30.0-gueyp.1` signed under the gueyp identity, picked the same way.
+  `0.31.0-gueyp.dev.2`, signed for `refs/heads/main`, is refused and leaves
+  nothing installed.
 
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-stable -f
@@ -509,7 +612,7 @@ same way, lints `install.ps1` and `tests/install-windows/` with PSScriptAnalyzer
 and runs `tests/install-windows/unit.ps1` (pure functions: versions, URLs,
 checksums, receipt, PATH helpers) and `tests/install-windows/e2e.ps1`, each under
 PowerShell 7 and Windows PowerShell 5.1. `e2e.ps1` starts the release servers and
-installs the snapshot through both channels, checks the receipt, the hook
+installs the pre and stable snapshots pinned with `-Version`, checks the receipt, the hook
 launcher, the user `PATH`, the checksum and `-RequireSignature` failures, the
 one-line `[scriptblock]::Create` form and the uninstall cases. `unit.ps1` also
 covers the take-over helpers: `ConvertFrom-AgiShellPath`, `Read-AgiTsWrapper`,

@@ -1,7 +1,7 @@
 # install.ps1: install a verified agi (agent-config) on Windows.
 #
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1)))
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Pre
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Channel development
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Pre
 #
 # Port of install.sh for Windows PowerShell 5.1 and PowerShell 7+. It needs no
@@ -10,6 +10,7 @@
 # otherwise a warning says only the checksum was checked. Any failed check
 # aborts with nothing installed. See docs/install.md and docs/windows.md.
 param(
+    [string]$Channel,
     [switch]$Pre,
     [string]$Version,
     [string]$BinDir,
@@ -24,11 +25,29 @@ $ErrorActionPreference = 'Stop'
 
 # Release sources (docs/release.md) and signing identities (docs/verify.md).
 $script:AgiRepo = 'elvisgastelum/agent-config'
-# Pre-cutover pre-releases: archived, still listed by -Pre so it keeps working
-# until the first pre-release lands on AgiRepo.
-$script:AgiLegacyPreRepo = 'elvisgastelum/agent-config-binary'
+# This script selects its signing identity and its tag forms by AgiLine: the
+# main line trusts releases of the main and next branches, the gueyp line
+# releases of the gueyp branch only (internal/verify IdentitiesFor). The
+# install.ps1 of the gueyp branch installs the gueyp line.
+$script:AgiLine = 'gueyp'
 $script:AgiOidcIssuer = 'https://token.actions.githubusercontent.com'
-$script:AgiIdentitySuffix = '/.github/workflows/release.yml@refs/heads/main'
+
+# Get-AgiLineIdentityRegexp returns the anchored signing-identity regexp of a
+# release line, matched case-sensitively, or $null for an unknown line. The two
+# regexps never match each other's identities.
+function Get-AgiLineIdentityRegexp {
+    param([string]$Line)
+    switch -CaseSensitive ($Line) {
+        'main' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' }
+        'gueyp' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' }
+        default { return $null }
+    }
+}
+
+$script:AgiIdentityRegexp = Get-AgiLineIdentityRegexp $script:AgiLine
+if ($null -eq $script:AgiIdentityRegexp) {
+    throw "install.ps1: unknown release line: $($script:AgiLine)"
+}
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 $script:AgiMinVersion = '0.30.0-0'
@@ -71,8 +90,11 @@ Run it in one of two ways:
   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 [options]
 
 Options:
-  -Pre                  Install the newest release, pre-releases included.
-  -Version <v>          Install exactly this version (also: AGI_VERSION).
+  -Channel <name>       Install the newest release of a channel: stable
+                        (default), development or experimental.
+  -Pre                  Same as -Channel development.
+  -Version <v>          Install exactly this version, any tag of the main
+                        line (also: AGI_VERSION).
   -BinDir <dir>         Install into <dir> (also: AGENT_CONFIG_BIN_DIR;
                         default: %USERPROFILE%\.local\bin).
   -RequireSignature     Fail unless cosign or gh verifies the signature.
@@ -169,22 +191,63 @@ function Compare-AgiSemver {
     return 0
 }
 
-# Select-AgiNewest returns the highest version (without the leading v) among
-# the tags that is at least the minimum, keeping pre-releases only when
-# $IncludePre; it returns $null when none qualifies.
-function Select-AgiNewest {
-    param([string[]]$Tags, [bool]$IncludePre)
+# Get-AgiTagChannel classifies a version (no leading v) for a release line, as
+# classifyTag in internal/selfupdate/source_channel.go: stable, development or
+# experimental, or $null when it belongs to no channel of the line. The main
+# line knows X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N; the gueyp line knows
+# X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N (N has no leading zero).
+function Get-AgiTagChannel {
+    param([string]$Line, [string]$Version)
+    $n = '(0|[1-9][0-9]*)'
+    $core = '^' + $n + '\.' + $n + '\.' + $n
+    if ($Line -ceq 'main') {
+        if ($Version -cmatch ($core + '\z')) { return 'stable' }
+        if ($Version -cmatch ($core + '-dev\.' + $n + '\z')) { return 'development' }
+        if ($Version -cmatch ($core + '-exp\.' + $n + '\z')) { return 'experimental' }
+        return $null
+    }
+    if ($Line -ceq 'gueyp') {
+        if ($Version -cmatch ($core + '-gueyp\.' + $n + '\z')) { return 'stable' }
+        if ($Version -cmatch ($core + '-gueyp\.dev\.' + $n + '\z')) { return 'development' }
+        if ($Version -cmatch ($core + '-gueyp\.exp\.' + $n + '\z')) { return 'experimental' }
+        return $null
+    }
+    return $null
+}
+
+# Select-AgiRelease returns the highest version (without the leading v) among
+# the tags of a line and channel that is at least the minimum, or $null when
+# none qualifies (Go pick). stable keeps stable tags; development keeps stable
+# and -dev.N; experimental keeps stable and -exp.N.
+function Select-AgiRelease {
+    param([string[]]$Tags, [string]$Line, [string]$Channel)
     $best = $null
     foreach ($tag in @($Tags)) {
         if ([string]::IsNullOrEmpty($tag)) { continue }
         if (-not $tag.StartsWith('v', [StringComparison]::Ordinal)) { continue }
         $v = $tag.Substring(1)
         if (-not (Test-AgiSemver $v)) { continue }
-        if ((-not $IncludePre) -and (Test-AgiPrerelease $v)) { continue }
+        $class = Get-AgiTagChannel $Line $v
+        if ($null -eq $class) { continue }
+        if (($class -cne 'stable') -and ($class -cne $Channel)) { continue }
         if ((Compare-AgiSemver $v $script:AgiMinVersion) -lt 0) { continue }
         if (($null -eq $best) -or ((Compare-AgiSemver $v $best) -gt 0)) { $best = $v }
     }
     return $best
+}
+
+# Resolve-AgiChannel validates the channel flags and returns the explicit
+# channel name, or '' when no flag was given. -Pre is -Channel development.
+function Resolve-AgiChannel {
+    param([string]$Channel, [bool]$ChannelGiven, [bool]$Pre)
+    if ($ChannelGiven -and $Pre) { Stop-AgiInstall 'give only one of -Channel and -Pre' }
+    if ($Pre) { return 'development' }
+    if (-not $ChannelGiven) { return '' }
+    if ([string]::IsNullOrEmpty($Channel)) { Stop-AgiInstall '-Channel needs a value' }
+    if (($Channel -cne 'stable') -and ($Channel -cne 'development') -and ($Channel -cne 'experimental')) {
+        Stop-AgiInstall "unknown channel: $Channel (want stable, development or experimental)"
+    }
+    return $Channel
 }
 
 # ---- sources and names (install.sh set_base, auth_header) ------------------
@@ -366,10 +429,12 @@ function ConvertTo-AgiJsonString {
 }
 
 # Format-AgiReceipt returns the install receipt in the field order and layout
-# of install.sh and internal/selfupdate/receipt.go.
+# of install.sh and internal/selfupdate/receipt.go: $Channel is the legacy
+# stable or pre, $ChannelName the channel (stable, development, experimental)
+# and $Line the release line.
 function Format-AgiReceipt {
     param(
-        [string]$Channel, [string]$Version, [string]$Repo, [string]$Asset,
+        [string]$Channel, [string]$ChannelName, [string]$Line, [string]$Version, [string]$Repo, [string]$Asset,
         [string]$Sha256, [string]$Signature, [datetime]$InstalledAt
     )
     $stamp = $InstalledAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
@@ -378,6 +443,8 @@ function Format-AgiReceipt {
         '  "schema": 1,',
         '  "method": "install.ps1",',
         ('  "channel": ' + (ConvertTo-AgiJsonString $Channel) + ','),
+        ('  "channel_name": ' + (ConvertTo-AgiJsonString $ChannelName) + ','),
+        ('  "line": ' + (ConvertTo-AgiJsonString $Line) + ','),
         ('  "version": ' + (ConvertTo-AgiJsonString $Version) + ','),
         ('  "repo": ' + (ConvertTo-AgiJsonString $Repo) + ','),
         ('  "asset": ' + (ConvertTo-AgiJsonString $Asset) + ','),
@@ -641,12 +708,15 @@ function Get-AgiReleaseTag {
     Stop-AgiInstall "could not list the releases of $Repo"
 }
 
-# Resolve-AgiVersion picks the version, repo and channel (install.sh
-# resolve_version).
+# Resolve-AgiVersion picks the version, repo, channel (stable or pre, as the
+# receipt keeps it) and channel name (install.sh resolve_version). $Channel is
+# the explicit channel name or '' for none. A pin is any valid version of at
+# least the minimum, taken from AgiRepo without listing its releases; its
+# channel is the explicit one, else derived from the tag.
 function Resolve-AgiVersion {
-    param([string]$Pin, [bool]$Pre, [string]$ApiBase, [string]$Token)
+    param([string]$Pin, [string]$Channel, [string]$ApiBase, [string]$Token)
     $repo = $script:AgiRepo
-    $legacyRepo = $script:AgiLegacyPreRepo
+    $line = $script:AgiLine
     if (-not [string]::IsNullOrEmpty($Pin)) {
         $v = $Pin
         if ($v.StartsWith('v', [StringComparison]::Ordinal)) { $v = $v.Substring(1) }
@@ -654,40 +724,38 @@ function Resolve-AgiVersion {
         if ((Compare-AgiSemver $v $script:AgiMinVersion) -lt 0) {
             Stop-AgiInstall "version $v predates the Go agi (0.30.0); TypeScript versions are not installed by this script"
         }
-        if (Test-AgiPrerelease $v) {
-            # A pre-release lives on AgiRepo, or only on the archived legacy repo.
-            $pickRepo = $repo
-            # Get-AgiReleaseTag returns its array wrapped (, @(...)): assign the
-            # result, never wrap it in @() again, or -ccontains sees a nested array.
-            $mainTags = Get-AgiReleaseTag $ApiBase $repo $Token
-            if (-not ($mainTags -ccontains "v$v")) {
-                $legacyTags = Get-AgiReleaseTag $ApiBase $legacyRepo $Token
-                if ($legacyTags -ccontains "v$v") { $pickRepo = $legacyRepo }
+        $name = $Channel
+        if ([string]::IsNullOrEmpty($name)) {
+            $name = Get-AgiTagChannel -Line $line -Version $v.Split('+')[0]
+        }
+        if ([string]::IsNullOrEmpty($name)) {
+            if (-not (Test-AgiPrerelease $v)) {
+                $name = 'stable'
+            } elseif ($v.Split('+')[0] -cmatch '^[^-]+-exp\.[0-9]+\z') {
+                $name = 'experimental'
+            } else {
+                $name = 'development'
             }
-            return [pscustomobject]@{ Version = $v; Repo = $pickRepo; Channel = 'pre' }
         }
-        $channel = 'stable'
-        if ($Pre) { $channel = 'pre' }
-        return [pscustomobject]@{ Version = $v; Repo = $repo; Channel = $channel }
+        $legacy = 'pre'
+        if ($name -ceq 'stable') { $legacy = 'stable' }
+        return [pscustomobject]@{ Version = $v; Repo = $repo; Channel = $legacy; ChannelName = $name; Line = $line }
     }
+    $name = $Channel
+    if ([string]::IsNullOrEmpty($name)) { $name = 'stable' }
+    # Get-AgiReleaseTag returns its array wrapped (, @(...)): assign the
+    # result, never wrap it in @() again.
     $tags = Get-AgiReleaseTag $ApiBase $repo $Token
-    if (-not $Pre) {
-        $stable = Select-AgiNewest $tags $false
-        if ($null -eq $stable) {
-            Stop-AgiInstall "no stable agi release exists yet in $repo; run with -Pre to install the newest pre-release"
+    $best = Select-AgiRelease $tags $line $name
+    if ($null -eq $best) {
+        if ($name -ceq 'stable') {
+            Stop-AgiInstall "no stable agi release exists yet in $repo; run with -Channel development to install the newest development release"
         }
-        return [pscustomobject]@{ Version = $stable; Repo = $repo; Channel = 'stable' }
+        Stop-AgiInstall "no $name agi release for the $line line exists yet in $repo"
     }
-    $best = Select-AgiNewest $tags $true
-    $legacy = Select-AgiNewest (Get-AgiReleaseTag $ApiBase $legacyRepo $Token) $true
-    # The legacy repo wins only when strictly newer.
-    if (($null -ne $legacy) -and (($null -eq $best) -or ((Compare-AgiSemver $legacy $best) -gt 0))) {
-        return [pscustomobject]@{ Version = $legacy; Repo = $legacyRepo; Channel = 'pre' }
-    }
-    if ($null -ne $best) {
-        return [pscustomobject]@{ Version = $best; Repo = $repo; Channel = 'pre' }
-    }
-    Stop-AgiInstall "no agi release found in $repo or $legacyRepo"
+    $legacy = 'pre'
+    if ($name -ceq 'stable') { $legacy = 'stable' }
+    return [pscustomobject]@{ Version = $best; Repo = $repo; Channel = $legacy; ChannelName = $name; Line = $line }
 }
 
 # Invoke-AgiNative runs an external program and returns its exit code and
@@ -746,6 +814,24 @@ function Test-AgiGhUsable {
     return $true
 }
 
+# Get-AgiCosignArgument and Get-AgiGhArgument are the verification arguments; both
+# match the signing identity against the line's regexp, never a single name.
+function Get-AgiCosignArgument {
+    param([string]$Bundle, [string]$Checksums)
+    return @('verify-blob', '--bundle', $Bundle,
+        '--certificate-identity-regexp', $script:AgiIdentityRegexp,
+        '--certificate-oidc-issuer', $script:AgiOidcIssuer,
+        $Checksums)
+}
+
+function Get-AgiGhArgument {
+    param([string]$Archive, [string]$Bundle, [string]$Repo)
+    return @('attestation', 'verify', $Archive,
+        '--bundle', $Bundle, '--repo', $Repo,
+        '--cert-identity-regex', $script:AgiIdentityRegexp,
+        '--cert-oidc-issuer', $script:AgiOidcIssuer)
+}
+
 # Test-AgiSignature checks the signed checksums.txt (cosign) or the archive's
 # attestation (gh) and returns cosign, gh or none (install.sh verify_signature).
 function Test-AgiSignature {
@@ -753,7 +839,6 @@ function Test-AgiSignature {
         [string]$WebBase, [string]$Repo, [string]$Version, [string]$TmpDir,
         [string]$Asset, [bool]$RequireSignature
     )
-    $identity = "https://github.com/$Repo$($script:AgiIdentitySuffix)"
     if (Test-AgiCosignUsable) {
         $bundle = Join-Path $TmpDir 'checksums.txt.sigstore.json'
         $url = Get-AgiDownloadUrl $WebBase $Repo $Version 'checksums.txt.sigstore.json'
@@ -761,10 +846,7 @@ function Test-AgiSignature {
             Stop-AgiInstall 'could not download the signature bundle checksums.txt.sigstore.json'
         }
         Write-AgiLog 'verifying the signature of checksums.txt with cosign'
-        $r = Invoke-AgiNative 'cosign' @('verify-blob', '--bundle', $bundle,
-            '--certificate-identity', $identity,
-            '--certificate-oidc-issuer', $script:AgiOidcIssuer,
-            (Join-Path $TmpDir 'checksums.txt'))
+        $r = Invoke-AgiNative 'cosign' (Get-AgiCosignArgument $bundle (Join-Path $TmpDir 'checksums.txt'))
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {
             Stop-AgiInstall 'signature verification of checksums.txt failed; nothing was installed'
@@ -778,10 +860,7 @@ function Test-AgiSignature {
             Stop-AgiInstall 'could not download the attestation bundle attestation.sigstore.json'
         }
         Write-AgiLog "verifying the build attestation of $Asset with gh"
-        $r = Invoke-AgiNative 'gh' @('attestation', 'verify', (Join-Path $TmpDir $Asset),
-            '--bundle', $bundle, '--repo', $Repo,
-            '--cert-identity', $identity,
-            '--cert-oidc-issuer', $script:AgiOidcIssuer)
+        $r = Invoke-AgiNative 'gh' (Get-AgiGhArgument (Join-Path $TmpDir $Asset) $bundle $Repo)
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {
             Stop-AgiInstall "attestation verification of $Asset failed; nothing was installed"
@@ -1351,9 +1430,10 @@ function Invoke-AgiUninstall {
 # handling. Its output is discarded, so it only writes to stderr.
 function Invoke-AgiRun {
     param(
-        [bool]$Pre, [string]$VersionPin, [string]$BinDirArg, [bool]$RequireSignature,
-        [bool]$DryRun, [bool]$Uninstall
+        [string]$Channel, [bool]$ChannelGiven, [bool]$Pre, [string]$VersionPin,
+        [string]$BinDirArg, [bool]$RequireSignature, [bool]$DryRun, [bool]$Uninstall
     )
+    $chosen = Resolve-AgiChannel $Channel $ChannelGiven $Pre
     $envMap = Get-AgiEnvMap
     if ([string]::IsNullOrEmpty($VersionPin)) { $VersionPin = $envMap['AGI_VERSION'] }
     if ([string]::IsNullOrEmpty($BinDirArg)) { $BinDirArg = $envMap['AGENT_CONFIG_BIN_DIR'] }
@@ -1394,13 +1474,15 @@ function Invoke-AgiRun {
     Initialize-AgiNetwork
 
     $token = Get-AgiListingToken $apiBase $envMap
-    $pick = Resolve-AgiVersion $VersionPin $Pre $apiBase $token
+    $pick = Resolve-AgiVersion $VersionPin $chosen $apiBase $token
     $ver = $pick.Version
     $repo = $pick.Repo
-    $channel = $pick.Channel
+    $legacyChannel = $pick.Channel
+    $channelName = $pick.ChannelName
+    $line = $pick.Line
     $asset = Get-AgiAssetName $ver $arch
     $dirUrl = Get-AgiDownloadUrl $webBase $repo $ver ''
-    Write-AgiLog "selected agi $ver ($channel) from $repo for windows/$arch"
+    Write-AgiLog "selected agi $ver ($channelName) from $repo for windows/$arch"
 
     $agiPath = $binPath + '\agi.exe'
     if ($DryRun) {
@@ -1489,7 +1571,7 @@ function Invoke-AgiRun {
                 Install-AgiFileSet @(@($newAgi, $agiPath), @($newShim, $launcherPath)) $handoff
                 Write-AgiLog "installed $agiPath ($ver)"
 
-                $receiptText = Format-AgiReceipt $channel $ver $repo $asset $got $signature ([datetime]::UtcNow)
+                $receiptText = Format-AgiReceipt $legacyChannel $channelName $line $ver $repo $asset $got $signature ([datetime]::UtcNow)
                 Write-AgiTextFile $receiptPath $receiptText "could not write the install receipt $receiptPath"
 
                 Write-AgiTextFile $targetPath (Format-AgiTarget $agiPath) "could not write the hook launcher target $targetPath"
@@ -1525,15 +1607,16 @@ function Invoke-AgiRun {
 # Invoke-AgiInstall is the entry point: it returns the exit code (0 or 1).
 function Invoke-AgiInstall {
     param(
-        [bool]$Pre, [string]$VersionPin, [string]$BinDirArg, [bool]$RequireSignature,
-        [bool]$DryRun, [bool]$Uninstall, [bool]$Help
+        [string]$Channel, [bool]$ChannelGiven, [bool]$Pre, [string]$VersionPin,
+        [string]$BinDirArg, [bool]$RequireSignature, [bool]$DryRun, [bool]$Uninstall,
+        [bool]$Help
     )
     if ($Help) {
         Write-AgiUsage
         return 0
     }
     try {
-        $null = Invoke-AgiRun -Pre $Pre -VersionPin $VersionPin -BinDirArg $BinDirArg `
+        $null = Invoke-AgiRun -Channel $Channel -ChannelGiven $ChannelGiven -Pre $Pre -VersionPin $VersionPin -BinDirArg $BinDirArg `
             -RequireSignature $RequireSignature -DryRun $DryRun -Uninstall $Uninstall
         return 0
     } catch {
@@ -1544,7 +1627,7 @@ function Invoke-AgiInstall {
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }   # dot-sourced by tests: define functions only
-$agiCode = Invoke-AgiInstall -Pre $Pre.IsPresent -VersionPin $Version -BinDirArg $BinDir `
+$agiCode = Invoke-AgiInstall -Channel $Channel -ChannelGiven $PSBoundParameters.ContainsKey('Channel') -Pre $Pre.IsPresent -VersionPin $Version -BinDirArg $BinDir `
     -RequireSignature $RequireSignature.IsPresent -DryRun $DryRun.IsPresent `
     -Uninstall $Uninstall.IsPresent -Help $Help.IsPresent
 if ($PSCommandPath) { exit $agiCode }                   # run with -File

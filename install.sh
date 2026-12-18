@@ -2,7 +2,7 @@
 # install.sh: install a verified agi (agent-config) on Linux or macOS.
 #
 #   curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
-#   curl -fsSL .../install.sh | sh -s -- --pre
+#   curl -fsSL .../install.sh | sh -s -- --channel development
 #
 # It needs only a POSIX shell, curl (or wget), tar, awk and sha256sum or
 # shasum. It never uses sudo and never evaluates downloaded content. The
@@ -16,13 +16,31 @@
 # Any failed check aborts with nothing installed. See docs/install.md.
 set -eu
 
-# Release sources (docs/release.md) and signing identities (docs/verify.md).
+# Release source (docs/release.md) and signing identities (docs/verify.md).
 AGI_REPO="elvisgastelum/agent-config"
-# Pre-cutover pre-releases: archived, still listed by --pre so it keeps working
-# until the first pre-release lands on AGI_REPO.
-LEGACY_PRE_REPO="elvisgastelum/agent-config-binary"
+# This script selects its signing identity and its tag forms by AGI_LINE: the
+# main line picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N tags and trusts the
+# releases of the main and next branches; the gueyp line picks X.Y.Z-gueyp.N,
+# X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N tags and trusts the gueyp branch only.
+# The install.sh of the gueyp branch installs the gueyp line.
+AGI_LINE="gueyp"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
-IDENTITY_SUFFIX="/.github/workflows/release.yml@refs/heads/main"
+
+# line_identity_regex LINE prints the anchored signing-identity regex of a
+# release line (internal/verify IdentitiesFor), or nothing and returns 1 for an
+# unknown line. The two regexes never match each other's identities.
+line_identity_regex() {
+	case "$1" in
+	main) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' ;;
+	gueyp) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' ;;
+	*) return 1 ;;
+	esac
+}
+
+IDENTITY_REGEX=$(line_identity_regex "$AGI_LINE") || {
+	printf 'install.sh: unknown release line: %s\n' "$AGI_LINE" >&2
+	exit 1
+}
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 MIN_VERSION="0.30.0-0"
@@ -33,7 +51,9 @@ TMP_DIR=""
 STAGED=""
 JSON=0
 DRY_RUN=0
+CHANNEL_NAME="stable"
 CHANNEL="stable"
+CHANNEL_FLAGS=0
 VERSION_PIN="${AGI_VERSION:-}"
 REQUIRE_SIGNATURE=0
 UNINSTALL=0
@@ -60,7 +80,10 @@ install working if that fails. Its wrapper directory is the default install
 directory.
 
 Options:
-  --pre                 Install the newest release, pre-releases included.
+  --channel <name>      Follow a channel: stable (default), development
+                        (newest stable or -dev.N release) or experimental
+                        (newest stable or -exp.N release).
+  --pre                 The same as --channel development.
   --version <v>         Install exactly this version (also: AGI_VERSION).
   --bin-dir <dir>       Install into <dir> (also: AGENT_CONFIG_BIN_DIR;
                         default: the TypeScript wrapper directory, else
@@ -118,10 +141,31 @@ need() {
 	command -v "$1" >/dev/null 2>&1 || die "$1 is required but was not found on PATH"
 }
 
+# set_channel NAME records the channel of a --channel or --pre flag; only one
+# of them may be given.
+set_channel() {
+	[ "$CHANNEL_FLAGS" = 0 ] || die "give only one of --channel and --pre"
+	case "$1" in
+	stable | development | experimental) ;;
+	*) die "unknown channel: $1 (want stable, development or experimental)" ;;
+	esac
+	CHANNEL_FLAGS=1
+	CHANNEL_NAME="$1"
+}
+
 parse_args() {
 	while [ $# -gt 0 ]; do
 		case "$1" in
-		--pre) CHANNEL="pre" ;;
+		--channel)
+			[ $# -ge 2 ] || die "--channel needs a value"
+			set_channel "$2"
+			shift
+			;;
+		--channel=*)
+			[ -n "${1#--channel=}" ] || die "--channel needs a value"
+			set_channel "${1#--channel=}"
+			;;
+		--pre) set_channel development ;;
 		--version)
 			[ $# -ge 2 ] || die "--version needs a value"
 			VERSION_PIN="$2"
@@ -341,58 +385,92 @@ list_versions() {
 		done
 }
 
-# newest prints the highest version on stdin that is at least MIN_VERSION,
-# keeping pre-releases only when $1 is 1.
-newest() {
+# line_kind LINE VERSION prints the channel kind of a release version on a
+# release line (stable, development or experimental), or nothing when the
+# version is no release of that line or the line is unknown: alpha, rc, tags of
+# another line, build metadata and a marker without a counter belong to no
+# channel. main knows X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N; gueyp knows
+# X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N.
+line_kind() {
+	n='(0|[1-9][0-9]*)'
+	case "$1" in
+	main)
+		if printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n\$"; then
+			printf 'stable'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-dev\\.$n\$"; then
+			printf 'development'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-exp\\.$n\$"; then
+			printf 'experimental'
+		fi
+		;;
+	gueyp)
+		if printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-gueyp\\.$n\$"; then
+			printf 'stable'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-gueyp\\.dev\\.$n\$"; then
+			printf 'development'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-gueyp\\.exp\\.$n\$"; then
+			printf 'experimental'
+		fi
+		;;
+	esac
+}
+
+# pick_release CHANNEL prints the highest version on stdin that is at least
+# MIN_VERSION and belongs to CHANNEL of the AGI_LINE line: stable keeps stable
+# releases, development stable and -dev.N, experimental stable and -exp.N.
+pick_release() {
 	best=""
 	while IFS= read -r v; do
-		if [ "$1" != 1 ] && is_prerelease "$v"; then continue; fi
+		kind=$(line_kind "$AGI_LINE" "$v")
+		case "$kind" in
+		stable) ;;
+		"") continue ;;
+		*) [ "$kind" = "$1" ] || continue ;;
+		esac
 		[ "$(semver_cmp "$v" "$MIN_VERSION")" -ge 0 ] || continue
 		if [ -z "$best" ] || [ "$(semver_cmp "$v" "$best")" -gt 0 ]; then best="$v"; fi
 	done
 	printf '%s' "$best"
 }
 
+# pin_channel VERSION prints the channel a pinned version belongs to: the
+# channel of its tag form on the AGI_LINE line (build metadata allowed), else
+# stable without a pre-release part, experimental for -exp.N and development
+# for any other pre-release.
+pin_channel() {
+	core="${1%%+*}"
+	kind=$(line_kind "$AGI_LINE" "$core")
+	if [ -n "$kind" ]; then
+		printf '%s' "$kind"
+	elif printf '%s\n' "$core" | grep -Eq '^[^-]+-exp\.[0-9]+$'; then
+		printf 'experimental'
+	elif is_prerelease "$core"; then
+		printf 'development'
+	else
+		printf 'stable'
+	fi
+}
+
 resolve_version() {
+	REPO="$AGI_REPO"
 	if [ -n "$VERSION_PIN" ]; then
 		VERSION="${VERSION_PIN#v}"
 		valid_version "$VERSION" || die "invalid version: $VERSION_PIN"
 		[ "$(semver_cmp "$VERSION" "$MIN_VERSION")" -ge 0 ] ||
 			die "version $VERSION predates the Go agi (0.30.0); TypeScript versions are not installed by this script"
-		REPO="$AGI_REPO"
-		if is_prerelease "$VERSION"; then
-			CHANNEL="pre"
-			fetch_releases "$AGI_REPO" "$TMP_DIR/agi.json"
-			if ! list_versions "$TMP_DIR/agi.json" | grep -Fxq -- "$VERSION"; then
-				fetch_releases "$LEGACY_PRE_REPO" "$TMP_DIR/legacy.json"
-				if list_versions "$TMP_DIR/legacy.json" | grep -Fxq -- "$VERSION"; then
-					REPO="$LEGACY_PRE_REPO"
-				fi
-			fi
-		fi
-		return
-	fi
-	fetch_releases "$AGI_REPO" "$TMP_DIR/agi.json"
-	if [ "$CHANNEL" = stable ]; then
-		stable=$(list_versions "$TMP_DIR/agi.json" | newest 0)
-		[ -n "$stable" ] ||
-			die "no stable agi release exists yet in $AGI_REPO; run with --pre to install the newest pre-release"
-		VERSION="$stable"
-		REPO="$AGI_REPO"
-		return
-	fi
-	best=$(list_versions "$TMP_DIR/agi.json" | newest 1)
-	fetch_releases "$LEGACY_PRE_REPO" "$TMP_DIR/legacy.json"
-	legacy=$(list_versions "$TMP_DIR/legacy.json" | newest 1)
-	if [ -n "$legacy" ] && { [ -z "$best" ] || [ "$(semver_cmp "$legacy" "$best")" -gt 0 ]; }; then
-		VERSION="$legacy"
-		REPO="$LEGACY_PRE_REPO"
-	elif [ -n "$best" ]; then
-		VERSION="$best"
-		REPO="$AGI_REPO"
+		if [ "$CHANNEL_FLAGS" = 0 ]; then CHANNEL_NAME=$(pin_channel "$VERSION"); fi
 	else
-		die "no agi release found in $AGI_REPO or $LEGACY_PRE_REPO"
+		fetch_releases "$AGI_REPO" "$TMP_DIR/agi.json"
+		VERSION=$(list_versions "$TMP_DIR/agi.json" | pick_release "$CHANNEL_NAME")
+		if [ -z "$VERSION" ]; then
+			if [ "$CHANNEL_NAME" = stable ]; then
+				die "no stable agi release exists yet in $AGI_REPO; run with --channel development to install the newest development release"
+			fi
+			die "no $CHANNEL_NAME agi release for the $AGI_LINE line exists yet in $AGI_REPO"
+		fi
 	fi
+	# The receipt's legacy channel field knows only stable and pre.
+	if [ "$CHANNEL_NAME" = stable ]; then CHANNEL="stable"; else CHANNEL="pre"; fi
 }
 
 pick_hasher() {
@@ -440,14 +518,13 @@ gh_usable() {
 # verify_signature checks the signed checksums.txt (cosign) or the archive's
 # attestation (gh). It sets SIGNATURE to cosign, gh or none.
 verify_signature() {
-	identity="https://github.com/$REPO$IDENTITY_SUFFIX"
 	SIGNATURE="none"
 	if cosign_usable; then
 		fetch "$WEB_BASE/$REPO/releases/download/v$VERSION/checksums.txt.sigstore.json" "$TMP_DIR/checksums.txt.sigstore.json" ||
 			die "could not download the signature bundle checksums.txt.sigstore.json"
 		log "verifying the signature of checksums.txt with cosign"
 		cosign verify-blob --bundle "$TMP_DIR/checksums.txt.sigstore.json" \
-			--certificate-identity "$identity" \
+			--certificate-identity-regexp "$IDENTITY_REGEX" \
 			--certificate-oidc-issuer "$OIDC_ISSUER" \
 			"$TMP_DIR/checksums.txt" >&2 ||
 			die "signature verification of checksums.txt failed; nothing was installed"
@@ -459,7 +536,7 @@ verify_signature() {
 		gh attestation verify "$TMP_DIR/$ASSET" \
 			--bundle "$TMP_DIR/attestation.sigstore.json" \
 			--repo "$REPO" \
-			--cert-identity "$identity" \
+			--cert-identity-regex "$IDENTITY_REGEX" \
 			--cert-oidc-issuer "$OIDC_ISSUER" >&2 ||
 			die "attestation verification of $ASSET failed; nothing was installed"
 		SIGNATURE="gh"
@@ -734,7 +811,7 @@ main() {
 	resolve_version
 	ASSET="agent-config_${VERSION}_${OS}_${ARCH}.tar.gz"
 	URL="$WEB_BASE/$REPO/releases/download/v$VERSION"
-	log "selected agi $VERSION ($CHANNEL) from $REPO for $OS/$ARCH"
+	log "selected agi $VERSION ($CHANNEL_NAME) from $REPO for $OS/$ARCH"
 
 	if [ "$DRY_RUN" = 1 ]; then
 		log "dry run: would download $URL/$ASSET, verify it and install $BIN_DIR/agi"
@@ -745,9 +822,9 @@ main() {
 			fi
 		fi
 		if [ "$JSON" = 1 ]; then
-			printf '{\n  "ok": true,\n  "action": "install",\n  "dry_run": true,\n  "version": %s,\n  "channel": %s,\n  "repo": %s,\n  "asset": %s,\n  "bin_dir": %s%s\n}\n' \
-				"$(json_str "$VERSION")" "$(json_str "$CHANNEL")" "$(json_str "$REPO")" \
-				"$(json_str "$ASSET")" "$(json_str "$BIN_DIR")" "$(handoff_field)"
+			printf '{\n  "ok": true,\n  "action": "install",\n  "dry_run": true,\n  "version": %s,\n  "channel": %s,\n  "channel_name": %s,\n  "line": %s,\n  "repo": %s,\n  "asset": %s,\n  "bin_dir": %s%s\n}\n' \
+				"$(json_str "$VERSION")" "$(json_str "$CHANNEL")" "$(json_str "$CHANNEL_NAME")" "$(json_str "$AGI_LINE")" \
+				"$(json_str "$REPO")" "$(json_str "$ASSET")" "$(json_str "$BIN_DIR")" "$(handoff_field)"
 		fi
 		return
 	fi
@@ -817,6 +894,8 @@ main() {
 		printf '  "schema": 1,\n'
 		printf '  "method": "install.sh",\n'
 		printf '  "channel": %s,\n' "$(json_str "$CHANNEL")"
+		printf '  "channel_name": %s,\n' "$(json_str "$CHANNEL_NAME")"
+		printf '  "line": %s,\n' "$(json_str "$AGI_LINE")"
 		printf '  "version": %s,\n' "$(json_str "$VERSION")"
 		printf '  "repo": %s,\n' "$(json_str "$REPO")"
 		printf '  "asset": %s,\n' "$(json_str "$ASSET")"
@@ -853,9 +932,9 @@ main() {
 
 	if [ "$JSON" = 1 ]; then
 		# shellcheck disable=SC2086 # paths are split on purpose; BIN_DIR has no whitespace
-		printf '{\n  "ok": true,\n  "action": "install",\n  "dry_run": false,\n  "version": %s,\n  "channel": %s,\n  "repo": %s,\n  "asset": %s,\n  "bin_dir": %s,\n  "binary": %s,\n  "aliases": %s,\n  "receipt": %s,\n  "signature": %s%s\n}\n' \
-			"$(json_str "$VERSION")" "$(json_str "$CHANNEL")" "$(json_str "$REPO")" \
-			"$(json_str "$ASSET")" "$(json_str "$BIN_DIR")" "$(json_str "$BIN_DIR/agi")" \
+		printf '{\n  "ok": true,\n  "action": "install",\n  "dry_run": false,\n  "version": %s,\n  "channel": %s,\n  "channel_name": %s,\n  "line": %s,\n  "repo": %s,\n  "asset": %s,\n  "bin_dir": %s,\n  "binary": %s,\n  "aliases": %s,\n  "receipt": %s,\n  "signature": %s%s\n}\n' \
+			"$(json_str "$VERSION")" "$(json_str "$CHANNEL")" "$(json_str "$CHANNEL_NAME")" "$(json_str "$AGI_LINE")" \
+			"$(json_str "$REPO")" "$(json_str "$ASSET")" "$(json_str "$BIN_DIR")" "$(json_str "$BIN_DIR/agi")" \
 			"$(json_list $linked)" "$(json_str "$receipt")" "$(json_str "$SIGNATURE")" "$(handoff_field)"
 	else
 		log "done: run 'agi --version' to check"

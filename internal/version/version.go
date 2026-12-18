@@ -5,6 +5,35 @@ package version
 // -ldflags "-X github.com/elvisgastelum/agent-config/internal/version.Version=X.Y.Z".
 var Version = "0.30.0-dev"
 
+// Release lines. A line is the source tree a build comes from; every release
+// channel publishes builds of one line.
+const (
+	// LineMain is the main line, the default.
+	LineMain = "main"
+	// LineGueyp is the gueyp line.
+	LineGueyp = "gueyp"
+)
+
+// Line is the release line of this build. It is set at build time with
+// -ldflags "-X github.com/elvisgastelum/agent-config/internal/version.Line=main".
+// Read it through ReleaseLine, which maps an empty or unknown value to
+// LineMain.
+var Line = LineMain
+
+// ReleaseLine returns the release line of this build: Line when it is a known
+// line, otherwise LineMain.
+func ReleaseLine() string {
+	if IsLine(Line) {
+		return Line
+	}
+	return LineMain
+}
+
+// IsLine reports whether s names a known release line.
+func IsLine(s string) bool {
+	return s == LineMain || s == LineGueyp
+}
+
 // FirstGoVersion is the lowest version of the Go era; anything below it is
 // the TypeScript era.
 const FirstGoVersion = "0.30.0-0"

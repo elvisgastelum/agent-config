@@ -1,4 +1,4 @@
 Pi
-  create    figma source of truth skill figma-source-of-truth <PROJECT>\.pi\skills\figma-source-of-truth\SKILL.md
+  create    design source of truth skill design-source-of-truth <PROJECT>\.pi\skills\design-source-of-truth\SKILL.md
 
 Applied 1 change(s). Restart running agent sessions to load them.
