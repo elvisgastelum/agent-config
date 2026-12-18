@@ -1,0 +1,8 @@
+{
+  "answer": "No. agi plan progress is display-only: it reads Kaneo, git branches/PRs or the local store at query time and never writes plan files, so status changes never create commits or merge conflicts (decision 3).",
+  "decided_by": "user",
+  "id": 55,
+  "question": "Does agi plan progress write status back into plan text?",
+  "topic": "progress-display",
+  "why": "User choice (2026-12-15)."
+}

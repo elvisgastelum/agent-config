@@ -1,0 +1,8 @@
+{
+  "answer": "An early story of this plan builds `agi plan export` and `agi plan import` (SQLite <-> one JSON file per record, decision 9). Once it ships, team-sync itself is exported with it and committed through a normal PR; other existing plans migrate the same way on demand. No throwaway export script.",
+  "decided_by": "user",
+  "id": 51,
+  "question": "What does migrating plans to committed JSON cover, and who does it?",
+  "topic": "json-migration",
+  "why": "User choice (2026-12-15): the real command proves the format, nothing reads or writes the JSON before agi query exists."
+}

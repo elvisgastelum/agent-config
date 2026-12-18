@@ -16,22 +16,22 @@ import (
 	tuiplan "github.com/elvisgastelum/agent-config/internal/tui/plan"
 )
 
-// newPlanCommand is `agi plan`: in a terminal the plan hub; `agi plan import` brings SQLite
-// plans into the checkout as JSON plans and `agi plan export` writes a JSON plan as a standalone
-// SQLite file. It parses its own flags with no preflight (see NewRootCommand).
+// newPlanCommand is `agi plan`: in a terminal the plan hub; `agi plan new` starts a JSON plan,
+// `agi plan import` brings SQLite plans into the checkout as JSON plans and `agi plan export`
+// writes a JSON plan as a standalone SQLite file. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "plan [import|export]",
-		Short: "list, import and export plans",
+		Use:   "plan [new|import|export]",
+		Short: "start, list, import and export plans",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planHub)
 			}
-			return usageErrorf("agi plan needs export or import")
+			return usageErrorf("agi plan needs new, export or import")
 		},
 	}
-	cmd.AddCommand(newPlanExportCommand(), newPlanImportCommand())
+	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand())
 	return cmd
 }
 

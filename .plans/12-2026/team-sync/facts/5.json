@@ -1,0 +1,6 @@
+{
+  "fact": "No Configuration screen; existing --project <dir> scope.",
+  "id": 5,
+  "source": "internal/tui/app/entries.go, register.go; internal/cli/help.go:54; internal/cli/catalog.go:63",
+  "topic": "tui"
+}

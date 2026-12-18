@@ -1,0 +1,6 @@
+{
+  "fact": "go test ./..., golden parity, CI workflows.",
+  "id": 7,
+  "source": "internal/golden, testdata, .github/workflows/ci.yml:46-107, parity.yml, release.yml",
+  "topic": "ci"
+}

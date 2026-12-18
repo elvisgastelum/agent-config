@@ -1,0 +1,11 @@
+{
+  "detail": "Deferred decision 11 (progress source in team mode without Kaneo): derive progress from git branches/PRs, keep it in Kaneo, or track only locally. Local-only tracking must stay possible (large companies may not allow indie organization methods).",
+  "id": 2,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Ask in the interview.",
+  "resolution": "Decision 44 (derive from git branches and PRs; local-only stays possible).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Without it a team without Kaneo cannot see who works on what."
+}

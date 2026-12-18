@@ -1,0 +1,8 @@
+{
+  "answer": "Pure-Go modernc.org/sqlite. Release builds run with CGO_ENABLED=0 on every platform (.goreleaser.yaml:22,45), so a cgo driver would break the cross-compiled releases and the install.sh/install.ps1 channels.",
+  "decided_by": "recommendation",
+  "id": 52,
+  "question": "Which SQLite driver does agi query use?",
+  "topic": "sqlite-driver",
+  "why": "Recommendation from the repo facts (fact 1, release config); not asked."
+}

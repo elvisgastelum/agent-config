@@ -1,0 +1,8 @@
+{
+  "done_when": "- Release builds stay CGO_ENABLED=0 on every target and still pass.\n- `agi query` answers SELECTs and runs INSERT/UPDATE/DELETE in one checked transaction on text and sqlite plans.\n- A failed write changes no file; a good write rewrites only the changed JSON records.",
+  "goal": "Agents read and change any plan only through `agi query --plan \"<name-or-id>\" \"<SQL>\"`, on the pure-Go modernc.org/sqlite driver, with schema checks in one transaction (decisions 4, 10, 52).",
+  "id": "E1",
+  "position": 1,
+  "title": "Pure-Go plan store and agi query",
+  "tracker_id": "RIG-124"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Every preset stores plans as committed JSON text, so a solo plan can be shared later without migration. Presets differ only in tracking: solo = text + local-only progress; team = text + progress from git branches/PRs; solo-with-kaneo = text + Kaneo; team-with-kaneo = text + Kaneo. The sqlite storage mode stays available as a custom setting.",
+  "decided_by": "user",
+  "id": 53,
+  "question": "What do the four presets set?",
+  "topic": "presets",
+  "why": "User choice (2026-12-15), over a mapping where solo presets used SQLite."
+}

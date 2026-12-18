@@ -1,0 +1,8 @@
+{
+  "answer": "INTEGER-keyed kinds (facts, decisions, findings and figma rows with integer keys) keep their INTEGER PRIMARY KEY: a new id is a positive 63-bit integer from the millisecond time in the high bits and random low bits, so ids stay sortable, the schema does not change and existing small ids stay valid. TEXT-keyed kinds (epics, tickets) get a short lowercase base32 time+random string; existing ids such as S01 and E1 are kept.",
+  "decided_by": "recommendation",
+  "id": 60,
+  "question": "What shape do the collision-free ids of decision 59 take for INTEGER-keyed kinds?",
+  "topic": "record-id-shape",
+  "why": "Recommendation: no schema migration, no renumbering, still collision-free across branches."
+}

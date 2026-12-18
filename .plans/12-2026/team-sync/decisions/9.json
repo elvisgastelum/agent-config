@@ -1,0 +1,8 @@
+{
+  "answer": "One JSON file per record (for example decisions/<id>.json), so simultaneous additions never conflict and parsing/validation is trivial.",
+  "decided_by": "user",
+  "id": 9,
+  "question": "Which text format do plans use in git?",
+  "topic": "text-format",
+  "why": "Carried over (decision 9): user choice over Markdown-per-record."
+}

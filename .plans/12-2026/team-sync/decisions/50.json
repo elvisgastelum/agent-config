@@ -1,0 +1,8 @@
+{
+  "answer": "Masked entry (never echoed), stored per instance URL in ~/.config/agent-config/credentials.json with mode 0600, outside every repo. Settings files name the instance but never hold a token. No keyring dependency.",
+  "decided_by": "user",
+  "id": 50,
+  "question": "How are Kaneo tokens typed in the TUI stored per instance? (finding 21 D)",
+  "topic": "tokens",
+  "why": "User choice (2026-12-15). Several Kaneo instances (work, personal) each have their own credentials (decision 14)."
+}

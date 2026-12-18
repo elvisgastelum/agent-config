@@ -35,6 +35,11 @@ Usage:
                                    stdin; put a task that starts with - after --)
   agent-config plan                in a terminal: this checkout's plans with their progress,
                                    their actions and the import and export pickers
+  agent-config plan new <kind> <name> "<request>"
+                                   start a JSON plan in .plans/<MM-yyyy>/<name>: plan.json with
+                                   the request, kind fix | ticket | feat | epic | project and
+                                   the tracker from the plan settings (--project <dir>;
+                                   put a request that starts with - after --)
   agent-config plan import [--plan <name>]
                                    bring a SQLite plan into .plans/<MM-yyyy>/<slug> as plan.json,
                                    one JSON file per record and its progress as events; its

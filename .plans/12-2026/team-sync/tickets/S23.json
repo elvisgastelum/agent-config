@@ -1,0 +1,11 @@
+{
+  "done_when": "- agi query gives INSERTs without an id a collision-free time+random id, short and sortable; existing ids are kept. Base32 ids: epics, tickets, figma_designs, figma_elements, figma_requirements. 63-bit ids: facts, decisions, findings, figma_gates, figma_gaps. Keys kept as they are: plan, blocks, ticket_sessions, figma_tracks, figma_states, figma_trace.\n- A test merges two branches that each add a decision and a ticket and gets no conflict.\n- docs/plan-query.md documents the id rule.\n- Id shape per decision 60: INTEGER-keyed kinds get a positive 63-bit time+random integer (no schema change); TEXT-keyed kinds get a short lowercase base32 time+random string; existing ids are untouched (test).\n- INSERT … RETURNING id prints the final assigned id (test).\n- An id above 2^53 survives export, import, cache rebuild and export byte for byte (json.Number/UseNumber; test).",
+  "epic_id": "E1",
+  "id": "S23",
+  "kind": "story",
+  "outcome": "New records of every kind get short, sortable time+random ids, so two branches never create the same file (decision 59).",
+  "size": "P3",
+  "title": "Collision-free time+random ids for new records",
+  "touches": "internal/planstore/ids.go, internal/planstore/ids_test.go, internal/planstore/text.go, internal/planstore/query.go, docs/plan-query.md, internal/planstore/records.go",
+  "tracker_id": "RIG-132"
+}
