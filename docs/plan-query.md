@@ -60,6 +60,12 @@ Older stores are upgraded first with the `loop.StoreMigration` columns and table
 `merged_at`, `ticket_sessions`) and the plan's `state` column. The upgrade only adds, so it stays
 even when the statement then fails.
 
+A SQLite-format store that still has the pre-rename `figma_*` tables is migrated to the `design_*`
+tables on the first query, after a backup at `<store>.before-design`. When the store file or its
+folder is not writable, the query skips the migration and runs against the tables as they are: the
+`figma_*` names read fine, and a `design_*` name fails with a message saying the store is in a
+read-only location. Copy it somewhere writable, or run `agi query` where it can be written.
+
 ## What is refused
 
 - more than one statement;

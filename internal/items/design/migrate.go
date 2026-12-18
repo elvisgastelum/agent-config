@@ -139,7 +139,9 @@ func Migrate(ctx context.Context, db *sql.DB, storePath string) (backup string, 
 	if _, err := conn.ExecContext(ctx, MigrationSQL()); err != nil {
 		_, _ = conn.ExecContext(ctx, "ROLLBACK")
 		if still, cerr := needsMigration(ctx, conn); cerr == nil && !still {
-			return backup, nil
+			// Another process migrated first and holds the real backup; drop this run's copy.
+			_ = os.Remove(backup)
+			return "", nil
 		}
 		return backup, migrateError(ctx, conn, err)
 	}

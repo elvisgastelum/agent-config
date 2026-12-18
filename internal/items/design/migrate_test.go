@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -419,5 +420,65 @@ CREATE TABLE design_gaps (id INTEGER PRIMARY KEY)`); err != nil {
 	_, err = design.MigrateTx(context.Background(), tx)
 	if err == nil || !strings.Contains(err.Error(), "figma_requirements") || !strings.Contains(err.Error(), "foreign key") {
 		t.Errorf("MigrateTx error does not name the rows: %v", err)
+	}
+}
+
+// Two processes migrating one store at once: both succeed, the rows move once, and only the
+// run that migrated keeps a backup.
+func TestMigrateConcurrentRunsMigrateOnce(t *testing.T) {
+	for iter := 0; iter < 5; iter++ {
+		path, _ := legacyStore(t)
+		want := map[string]int{}
+		pre := openDB(t, path)
+		for _, tb := range design.Tables() {
+			want[tb.Name] = count(t, pre, tb.Legacy)
+		}
+		pre.Close()
+		var dbs [2]*sql.DB
+		for i := range dbs {
+			db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { db.Close() })
+			dbs[i] = db
+		}
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		var backups [2]string
+		var errs [2]error
+		for i := range dbs {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				backups[i], errs[i] = design.Migrate(context.Background(), dbs[i], path)
+			}()
+		}
+		close(start)
+		wg.Wait()
+		for i, err := range errs {
+			if err != nil {
+				t.Fatalf("iter %d: run %d: %v", iter, i, err)
+			}
+		}
+		if (backups[0] == "") == (backups[1] == "") {
+			t.Errorf("iter %d: backups = %q, want exactly one non-empty", iter, backups)
+		}
+		files, err := filepath.Glob(path + "*.before-design*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files) != 1 {
+			t.Errorf("iter %d: backup files = %v, want exactly one", iter, files)
+		}
+		for name, n := range want {
+			if got := count(t, dbs[0], name); got != n {
+				t.Errorf("iter %d: %s holds %d rows, want %d", iter, name, got, n)
+			}
+		}
+		if typ := typeOf(t, dbs[0], "figma_tracks"); typ != "view" {
+			t.Errorf("iter %d: figma_tracks is %q, want view", iter, typ)
+		}
 	}
 }

@@ -1,11 +1,13 @@
 package planstore
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -456,5 +458,59 @@ func TestLoadSQLiteReadsLegacyTablesWithoutMigrating(t *testing.T) {
 	defer st.Close()
 	if typ := sqlString(t, st, "SELECT type FROM sqlite_master WHERE name = 'figma_tracks'"); typ != "table" {
 		t.Errorf("the read changed the store: figma_tracks is a %q", typ)
+	}
+}
+
+// A legacy store in a read-only place is read as it is: no backup, no migration, and the design_
+// names fail with a message that says why.
+func TestQuerySQLiteReadOnlyLegacyStoreIsReadAsIs(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs permission bits that bind the current user")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "plan.sqlite")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Apply(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	seedPlan(t, db)
+	seedFigma(t, db)
+	counts := legacyLayout(t, db)
+	db.Close()
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(dir, 0o755)
+		_ = os.Chmod(path, 0o644)
+	})
+	p := Plan{ID: "12-2026/ro", Format: FormatSQLite, DB: path}
+	res := mustQuery(t, p, "SELECT count(*) FROM figma_tracks")
+	if res.Rows[0][0] != int64(counts["figma_tracks"]) {
+		t.Errorf("figma_tracks rows = %v, want %d", res.Rows[0][0], counts["figma_tracks"])
+	}
+	_, err = Query(context.Background(), p, "SELECT count(*) FROM design_tracks", Options{})
+	if err == nil || !strings.Contains(err.Error(), "pre-rename figma_* tables") || !strings.Contains(err.Error(), "read-only location") {
+		t.Errorf("design_tracks: err = %v, want the read-only migration message", err)
+	}
+	if matches, _ := filepath.Glob(path + "*" + design.BackupSuffix + "*"); len(matches) != 0 {
+		t.Errorf("backup files created: %v", matches)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Error("the store changed")
 	}
 }
