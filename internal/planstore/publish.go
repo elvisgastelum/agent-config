@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -63,11 +64,30 @@ func (ExecGit) Git(ctx context.Context, dir string, env []string, stdin []byte, 
 	return stdout.Bytes(), nil
 }
 
+// PushTarget picks where Publish pushes when the branch's upstream is not origin's same-named branch.
+type PushTarget string
+
+const (
+	PushAsk      PushTarget = ""         // ask through PublishOptions.Ask, or refuse when it is nil
+	PushUpstream PushTarget = "upstream" // the remote branch the branch tracks
+	PushOrigin   PushTarget = "origin"   // origin, under the branch's own name
+	PushCancel   PushTarget = "cancel"   // only as an Ask answer
+)
+
+// PushQuestion is what Ask shows; every value is redacted.
+type PushQuestion struct {
+	Branch    string // current branch
+	OriginURL string // origin's URL, redacted
+	Upstream  string // "<remote>/<branch>", remote redacted
+}
+
 // PublishOptions tunes Publish.
 type PublishOptions struct {
-	Git     GitRunner                // nil -> ExecGit{}
-	Tokens  func() ([]string, error) // stored credential tokens to look for; nil -> none. Never printed.
-	Message string                   // commit title; "" -> "plan: publish <plan id>"
+	Git     GitRunner                              // nil -> ExecGit{}
+	Tokens  func() ([]string, error)               // stored credential tokens to look for; nil -> none. Never printed.
+	Message string                                 // commit title; "" -> "plan: publish <plan id>"
+	Target  PushTarget                             // where to push when the upstream is not origin's same-named branch
+	Ask     func(PushQuestion) (PushTarget, error) // answers that question; nil: cannot ask, no terminal
 }
 
 // PublishReport says what Publish did.
@@ -78,12 +98,14 @@ type PublishReport struct {
 	RemoteDisplay    string // Remote with credentials redacted: the one to print
 	SetUpstream      bool   // the branch had no upstream, so the push set one
 	NothingToPublish bool   // the plan directory matches HEAD: no commit, no push
+	Asked            bool   // the push target question was asked
+	Cancelled        bool   // the user cancelled the question: nothing was committed or pushed
 }
 
 // PublishRefusedError means a check failed before anything was committed.
 type PublishRefusedError struct {
 	Plan     string
-	Check    string   // plan, branch, clean tree, schema, foreign keys, files or secrets
+	Check    string   // plan, branch, push target, clean tree, schema, foreign keys, files or secrets
 	Problems []string // never holds a secret value
 	Fix      string
 }
@@ -317,6 +339,16 @@ func redact(s string, tokens []string) string {
 // entries are synced to it. A failed push returns a *PushError and keeps the commit; a failed index
 // sync returns an *IndexSyncError after the push was tried. A git hook that changes the files after
 // the checks ran makes Publish undo its commit and refuse on "hooks".
+//
+// Push target: without an upstream the branch goes to origin under its own name and sets the
+// upstream (no origin: refused). An upstream that is origin's same-named branch is pushed to
+// without a question. Another upstream (for example a fork) is chosen with opt.Target; with
+// PushAsk, opt.Ask is called after all checks and before the commit (PushCancel commits nothing and
+// sets rep.Cancelled), and without opt.Ask Publish refuses there, before committing. Pushing to origin
+// never changes the branch's upstream. With an upstream but no origin remote it pushes to the upstream.
+//
+// First run: an untracked or modified .plans/.gitignore (a regular file) does not count as outside
+// the plan; it is committed with the plan and scanned for secrets like the plan's files.
 func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (PublishReport, error) {
 	rep := PublishReport{}
 	var tokens []string
@@ -376,12 +408,46 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 	if len(busy) > 0 {
 		return rep, refuse("branch", "finish or abort it with git, then publish again", busy...)
 	}
-	rep.Remote, rep.Ref = "origin", "refs/heads/"+branch
-	rep.SetUpstream = true
 	remote, _ := git(nil, nil, "config", "--get", "branch."+branch+".remote")
 	merge, _ := git(nil, nil, "config", "--get", "branch."+branch+".merge")
-	if r, m := strings.TrimSpace(string(remote)), strings.TrimSpace(string(merge)); r != "" && m != "" {
-		rep.Remote, rep.Ref, rep.SetUpstream = r, m, false
+	upR, upM := strings.TrimSpace(string(remote)), strings.TrimSpace(string(merge))
+	originOut, originErr := git(nil, nil, "remote", "get-url", "origin")
+	originURL, hasOrigin := strings.TrimSpace(string(originOut)), originErr == nil
+	switch opt.Target {
+	case PushAsk, PushUpstream, PushOrigin:
+	default:
+		return rep, fmt.Errorf("planstore: publish: unknown push target %q", string(opt.Target))
+	}
+	needAsk, noTerminal := false, false
+	upDisplay := ""
+	useOrigin := func() {
+		rep.Remote, rep.Ref, rep.SetUpstream = "origin", "refs/heads/"+branch, false
+	}
+	if upR == "" || upM == "" {
+		if opt.Target == PushUpstream {
+			return rep, refuse("push target", "publish with --to origin, or set an upstream with \"git branch --set-upstream-to\"",
+				fmt.Sprintf("branch %s has no upstream to push to", branch))
+		}
+		rep.Remote, rep.Ref, rep.SetUpstream = "origin", "refs/heads/"+branch, true
+	} else {
+		upDisplay = redact(upR, tokens) + "/" + strings.TrimPrefix(upM, "refs/heads/")
+		rep.Remote, rep.Ref, rep.SetUpstream = upR, upM, false
+		same := upR == "origin" && upM == "refs/heads/"+branch
+		switch {
+		case same:
+		case !hasOrigin:
+			if opt.Target == PushOrigin {
+				return rep, refuse("push target", "add it with \"git remote add origin <url>\", or publish with --to upstream",
+					"there is no remote named origin to push to")
+			}
+		case opt.Target == PushOrigin:
+			useOrigin()
+		case opt.Target == PushUpstream:
+		case opt.Ask == nil:
+			noTerminal = true // refused after the checks, where the question would be asked
+		default:
+			needAsk = true // the upstream stands in for the checks below
+		}
 	}
 	rep.RemoteDisplay = redact(rep.Remote, tokens)
 	// A remote that is a URL or a path (or ".") is not a name `git remote` knows.
@@ -398,6 +464,8 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 		return rep, err
 	}
 	inPlan := func(path string) bool { return path == rel || strings.HasPrefix(path, rel+"/") }
+	gi := content.PlansDir + "/.gitignore"
+	giChanged := false
 	var outside []string
 	seenOutside := map[string]bool{}
 	entries := strings.Split(string(st), "\x00")
@@ -412,6 +480,10 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 			names = append(names, entries[i])
 		}
 		for _, path := range names {
+			if path == gi {
+				giChanged = true
+				continue
+			}
 			if !inPlan(path) && !seenOutside[path] {
 				seenOutside[path] = true
 				outside = append(outside, path)
@@ -419,15 +491,26 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 		}
 	}
 	if len(outside) > 0 {
-		fix := "commit or stash those changes with git first (plain git always works)"
-		gi := ".plans/.gitignore"
-		if first, _, ok := strings.Cut(rel, "/"); ok {
-			gi = first + "/.gitignore"
+		return rep, refuse("clean tree", "commit or stash those changes with git first (plain git always works)", outside...)
+	}
+	// .plans/.gitignore is published with the plan, as a regular file only.
+	if giChanged {
+		fi, err := os.Lstat(filepath.Join(root, filepath.FromSlash(gi)))
+		switch {
+		case err != nil:
+			return rep, refuse("clean tree", "restore it with \"git checkout HEAD -- "+gi+"\", or commit the deletion with plain git, then publish again",
+				gi+" is deleted")
+		case !fi.Mode().IsRegular():
+			return rep, refuse("clean tree", "replace it with a regular file, or commit it with plain git, then publish again",
+				gi+" is not a regular file (a symlink or other special file); publish only includes it as a regular file")
 		}
-		if seenOutside[gi] {
-			fix += fmt.Sprintf("\n%s keeps plan.sqlite out of git; commit it once with \"git add %s\" and \"git commit\", then publish again", gi, gi)
-		}
-		return rep, refuse("clean tree", fix, outside...)
+	}
+	// paths is what the commit may hold: the plan directory, and .plans/.gitignore when it changed.
+	pubPaths := []string{rel}
+	syncRel := rel
+	if giChanged {
+		pubPaths = append(pubPaths, gi)
+		syncRel = rel + " " + gi
 	}
 
 	// 4. schema
@@ -474,11 +557,12 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 			return rep, err
 		}
 	}
-	if _, err := git(idx, nil, "add", "-A", "--", rel,
-		":(exclude,glob)"+rel+"/**/*.sqlite*", ":(exclude,glob)"+rel+"/**/settings.local.json"); err != nil {
+	addArgs := append([]string{"add", "-A", "--"}, pubPaths...)
+	addArgs = append(addArgs, ":(exclude,glob)"+rel+"/**/*.sqlite*", ":(exclude,glob)"+rel+"/**/settings.local.json")
+	if _, err := git(idx, nil, addArgs...); err != nil {
 		return rep, err
 	}
-	staged, err := git(idx, nil, "ls-files", "-z", "-s", "--", rel)
+	staged, err := git(idx, nil, append([]string{"ls-files", "-z", "-s", "--"}, pubPaths...)...)
 	if err != nil {
 		return rep, err
 	}
@@ -550,6 +634,31 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 		return rep, refuse("secrets", "remove the value (rotate it if it was ever pushed), then publish again", found...)
 	}
 
+	// The push target question comes after every check and before anything is committed.
+	if noTerminal {
+		return rep, refuse("push target",
+			fmt.Sprintf("agi cannot ask without a terminal: publish with --to upstream to push to %s, or --to origin to push to origin %s", upDisplay, branch),
+			fmt.Sprintf("branch %s tracks %s, not origin %s: the upstream is the remote branch this branch tracks and can be on another remote, such as a fork; origin is this repository's default remote", branch, upDisplay, branch))
+	}
+	if needAsk {
+		rep.Asked = true
+		ans, err := opt.Ask(PushQuestion{Branch: branch, OriginURL: redact(originURL, tokens), Upstream: upDisplay})
+		if err != nil {
+			return rep, err
+		}
+		switch ans {
+		case PushUpstream:
+		case PushOrigin:
+			useOrigin()
+			rep.RemoteDisplay = redact(rep.Remote, tokens)
+		case PushCancel, PushAsk:
+			rep.Cancelled = true
+			return rep, nil
+		default:
+			return rep, fmt.Errorf("planstore: publish: unknown push target answer %q", string(ans))
+		}
+	}
+
 	// 8. commit
 	if head != "" {
 		now, err := git(nil, nil, "rev-parse", "-q", "--verify", "HEAD")
@@ -590,7 +699,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 		return rep, refuse("hooks", "commit the plan with plain git, or let the hook's changes land first and publish again",
 			"a git hook changed the files after the checks ran")
 	}
-	_, syncErr := git(nil, nil, "reset", "-q", "--", rel)
+	_, syncErr := git(nil, nil, append([]string{"reset", "-q", "--"}, pubPaths...)...)
 
 	// 9. push (also after a failed index sync: the commit is good)
 	args := []string{"push", rep.Remote, "HEAD:" + rep.Ref}
@@ -599,7 +708,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 	}
 	_, pushErr := git(nil, nil, args...)
 	if syncErr != nil {
-		return rep, &IndexSyncError{Plan: p.ID, Commit: rep.Commit, Rel: rel, Remote: rep.RemoteDisplay, Ref: rep.Ref,
+		return rep, &IndexSyncError{Plan: p.ID, Commit: rep.Commit, Rel: syncRel, Remote: rep.RemoteDisplay, Ref: rep.Ref,
 			Pushed: pushErr == nil, SetUpstream: rep.SetUpstream, PushErr: pushErr, Err: syncErr}
 	}
 	if pushErr != nil {

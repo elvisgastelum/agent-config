@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bufio"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -19,29 +21,46 @@ var publishTokens = func(p paths.Paths) func() ([]string, error) {
 	return credentials.ForPaths(p).Tokens
 }
 
-// newPlanPublishCommand is `agi plan publish [--plan <name>] [--project <dir>]`: it checks a JSON
+// newPlanPublishCommand is `agi plan publish [--plan <name>] [--project <dir>] [--to upstream|origin]`: it checks a JSON
 // plan, then commits and pushes only its directory. It is optional; plain git always works, and
 // see docs/plans.md for what the checks refuse.
 func newPlanPublishCommand() *cobra.Command {
-	var plan, project string
+	var plan, project, to string
 	cmd := &cobra.Command{
 		Use:   "publish",
 		Short: "check a JSON plan, then commit and push only its directory",
 		Args:  noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if to != "" && to != "upstream" && to != "origin" {
+				return usageErrorf("--to expects upstream or origin")
+			}
 			info, p, err := resolvePlan(project, plan)
 			if err != nil {
 				return err
 			}
 			app := newApp(cmd)
+			var ask func(planstore.PushQuestion) (planstore.PushTarget, error)
+			if planTerminal(cmd) {
+				in := bufio.NewReader(cmd.InOrStdin())
+				out := cmd.OutOrStdout()
+				ask = func(q planstore.PushQuestion) (planstore.PushTarget, error) {
+					return askPushTarget(in, out, q)
+				}
+			}
 			rep, err := planstore.Publish(cmd.Context(), info.Root, p, planstore.PublishOptions{
 				Git:    publishGit,
 				Tokens: publishTokens(app.Paths()),
+				Target: planstore.PushTarget(to),
+				Ask:    ask,
 			})
 			if err != nil {
 				return err
 			}
 			w := cmd.OutOrStdout()
+			if rep.Cancelled {
+				_, _ = fmt.Fprintf(w, "cancelled; plan %s was not committed or pushed\n", p.ID)
+				return nil
+			}
 			if rep.NothingToPublish {
 				_, _ = fmt.Fprintf(w, "plan %s has no changes to publish; nothing committed or pushed\n", p.ID)
 				return nil
@@ -64,5 +83,32 @@ func newPlanPublishCommand() *cobra.Command {
 		},
 	}
 	addPlanFlags(cmd, &plan, &project)
+	cmd.Flags().StringVar(&to, "to", "", "push target when the branch's upstream is not origin's same-named branch: upstream or origin")
 	return cmd
+}
+
+// askPushTarget shows the push target question on out and reads the answer from in: 1 or upstream,
+// 2 or origin, 3 or cancel. Anything else asks again; the end of input cancels.
+func askPushTarget(in *bufio.Reader, out io.Writer, q planstore.PushQuestion) (planstore.PushTarget, error) {
+	_, _ = fmt.Fprintf(out, "origin is the default remote of this repository (%s).\n", q.OriginURL)
+	_, _ = fmt.Fprintf(out, "The upstream of this branch is %s, the remote branch %s tracks; it can be on a different remote, for example a fork.\n", q.Upstream, q.Branch)
+	_, _ = fmt.Fprintf(out, "Where should the plan be pushed?\n  1) upstream: %s\n  2) origin: origin %s\n  3) cancel\nChoose 1, 2 or 3: ", q.Upstream, q.Branch)
+	for {
+		line, err := in.ReadString('\n')
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "1", "upstream":
+			return planstore.PushUpstream, nil
+		case "2", "origin":
+			return planstore.PushOrigin, nil
+		case "3", "cancel":
+			return planstore.PushCancel, nil
+		}
+		if err != nil {
+			if err == io.EOF {
+				return planstore.PushCancel, nil
+			}
+			return planstore.PushCancel, err
+		}
+		_, _ = fmt.Fprint(out, "Enter 1, 2 or 3: ")
+	}
 }
