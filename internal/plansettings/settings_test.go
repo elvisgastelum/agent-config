@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
 func writeLayer(t *testing.T, root, name, body string) string {
@@ -184,4 +185,124 @@ func TestLoad(t *testing.T) {
 	if got.Tracking != TrackingGit {
 		t.Errorf("in repo: %+v", got)
 	}
+}
+
+func gitCmd(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com",
+		"-c", "init.defaultBranch=main", "-c", "init.templateDir=", "-c", "commit.gpgsign=false"}, args...)
+	cmd := exec.Command("git", full...)
+	cmd.Dir = dir
+	var env []string
+	for _, kv := range paths.FromOS().Environ() {
+		switch strings.ToUpper(strings.SplitN(kv, "=", 2)[0]) {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE":
+			continue
+		}
+		env = append(env, kv)
+	}
+	cmd.Env = append(env, "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+}
+
+func realPath(t *testing.T, p string) string {
+	t.Helper()
+	r, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		t.Fatalf("EvalSymlinks(%s): %v", p, err)
+	}
+	return filepath.Clean(r)
+}
+
+func newRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	gitCmd(t, dir, "init")
+	if err := os.WriteFile(filepath.Join(dir, "f.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitCmd(t, dir, "add", "f.txt")
+	gitCmd(t, dir, "commit", "-q", "-m", "init")
+	return dir
+}
+
+func loadEnv(t *testing.T, ceilings ...string) string {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CEILING_DIRECTORIES", strings.Join(ceilings, string(os.PathListSeparator)))
+	cfgPath := filepath.Join(t.TempDir(), "config.json")
+	body := `{"plans":{"tracking":"local","kaneo":{"url":"https://global.example","project":"G"}}}`
+	if err := os.WriteFile(cfgPath, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return cfgPath
+}
+
+func checkSources(t *testing.T, got, want map[string]string) {
+	t.Helper()
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("Sources[%q] = %q, want %q", k, got[k], v)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("Sources = %v, want %v", got, want)
+	}
+}
+
+func TestLoadFromSubdirectory(t *testing.T) {
+	repo := newRepo(t)
+	cfgPath := loadEnv(t, filepath.Dir(repo))
+	writeLayer(t, repo, RepoFile, `{"tracking":"git","kaneo":{"project":"R"}}`)
+	writeLayer(t, repo, PersonalFile, `{"kaneo":{"project":"P"}}`)
+	sub := filepath.Join(repo, "a", "b")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(sub)
+	got, err := Load(cfgPath, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Tracking != TrackingGit || got.KaneoURL != "https://global.example" || got.KaneoProject != "P" {
+		t.Errorf("got %+v", got)
+	}
+	root := realPath(t, repo)
+	checkSources(t, got.Sources, map[string]string{
+		"tracking":      filepath.Join(root, Dir, RepoFile),
+		"kaneo.url":     cfgPath,
+		"kaneo.project": filepath.Join(root, Dir, PersonalFile),
+	})
+}
+
+func TestLoadFromLinkedWorktree(t *testing.T) {
+	main := newRepo(t)
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitCmd(t, main, "worktree", "add", "-q", "-b", "feature", wt)
+	cfgPath := loadEnv(t, filepath.Dir(main), filepath.Dir(wt))
+	writeLayer(t, wt, RepoFile, `{"tracking":"git","kaneo":{"project":"W"}}`)
+	writeLayer(t, main, RepoFile, `{"kaneo":{"url":"https://main-repo.example"}}`)
+	writeLayer(t, main, PersonalFile, `{"kaneo":{"project":"P"}}`)
+	writeLayer(t, wt, PersonalFile, `{"tracking":"local","kaneo":{"url":"https://wt-personal.example"}}`)
+	t.Chdir(wt)
+	got, err := Load(cfgPath, wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Tracking != TrackingGit || got.KaneoURL != "https://global.example" || got.KaneoProject != "P" {
+		t.Errorf("got %+v", got)
+	}
+	checkSources(t, got.Sources, map[string]string{
+		"tracking":      filepath.Join(realPath(t, wt), Dir, RepoFile),
+		"kaneo.url":     cfgPath,
+		"kaneo.project": filepath.Join(realPath(t, main), Dir, PersonalFile),
+	})
 }
