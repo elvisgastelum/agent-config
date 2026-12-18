@@ -5,6 +5,27 @@ from the git history by GoReleaser; this file records milestones.
 
 ## Unreleased
 
+### JSON-only plans, `agi query` and the `agi plan` TUI (RIG-124)
+
+Plans are JSON. [docs/plans.md](docs/plans.md) and
+[docs/plan-query.md](docs/plan-query.md) record the layout and the query rules.
+
+- A plan is `plan.json` plus one JSON file per record, all committed.
+  `plan.sqlite` is an internal, gitignored engine (pure-Go modernc.org/sqlite),
+  built on the first query and shared by all worktrees.
+- `agi query --plan <name> "<SQL>"` runs one checked statement and writes the
+  JSON at once, with collision-free ids for new records.
+- Progress is a committed event log in `progress/events/`: each change is a
+  new file with a unique name, so merges never conflict, and the newest event
+  wins.
+- `agi plan import` brings a legacy SQLite plan into JSON in one step (records
+  and progress); `agi plan export` writes a standalone `export.sqlite`.
+- `agi plan` in a terminal opens a hub with progress bars, import and export
+  pickers and plan actions: edit, ticket status, cancel, archive, reactivate
+  and delete.
+- Release builds stay `CGO_ENABLED=0` (`make check-pure-go`,
+  `make cross-build`).
+
 ### Pull-request CI trimmed to the Linux test job (RIG-160)
 
 - Pull requests, and pushes to `main`, `next` and `gueyp`, run only the

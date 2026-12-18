@@ -45,6 +45,7 @@ Usage:
                                    and in progress
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    ` + "`" + `agent-config update` + "`" + ` and ` + "`" + `agi u` + "`" + ` are the same command
+                                   --channel stable|development|experimental switches the channel
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
                                    diagnose or fix, with the admin password typed hidden
   agent-config fix-claude-code diagnose|fix
@@ -59,6 +60,20 @@ Usage:
                                    read | explore | research | design | ux | edit | review;
                                    for agents that cannot spawn subagents ("-" reads the task from
                                    stdin; put a task that starts with - after --)
+  agent-config plan                in a terminal: this checkout's plans with their progress,
+                                   their actions and the import and export pickers
+  agent-config plan import [--plan <name>]
+                                   bring a SQLite plan into .plans/<MM-yyyy>/<slug> as plan.json,
+                                   one JSON file per record and its progress as events; its
+                                   plan.sqlite becomes the plan's engine
+  agent-config plan export [--plan <name>] [--out <file>]
+                                   write a JSON plan as a standalone SQLite file (default:
+                                   export.sqlite in the plan; both take --project <dir>)
+  agent-config query [--plan <name>] [--json] "<SQL>"
+                                   run one SQL statement on a plan: reads print a table (--json:
+                                   an array of objects); INSERT, UPDATE, DELETE and REPLACE commit
+                                   in one checked transaction and write the JSON plan (--project
+                                   <dir>; put SQL that starts with - after --)
 
 Flags:
   --runtime <id>                 claude | opencode | codex | pi (repeatable; default: saved, else detected)
@@ -76,11 +91,11 @@ Other flags:
   --project <dir>                catalog item: install into this repository instead of user scope
   --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
-  --figma-design-led <mode>      figma-source-of-truth: required | suggested | off per track
-  --figma-frontend <mode>        (defaults: design-led required, frontend and backend suggested,
-  --figma-backend <mode>         other off; default: saved, else these)
-  --figma-other <mode>
-  --figma-human-review <tracks>  design-led | design-led,frontend | none (default design-led)
+  --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
+  --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,
+  --design-backend <mode>        other off; default: saved, else these)
+  --design-other <mode>
+  --design-human-review <tracks> design-led | design-led,frontend | none (default design-led)
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help

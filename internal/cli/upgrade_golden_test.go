@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 )
 
 // The TypeScript installs these tests take over are the trees the goldens recorded from the
@@ -452,7 +454,7 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 			lastCode, partial := ExitOK, true
 			for _, u := range c.uninstalls {
 				h.applyEdits(t, u)
-				args := strings.Fields(h.denormalise(strings.TrimSpace(readFile(t, filepath.Join(u, "cmd")))))[1:]
+				args := tsrename.Args(strings.Fields(h.denormalise(strings.TrimSpace(readFile(t, filepath.Join(u, "cmd")))))[1:])
 				if _, err := fmt.Sscan(readFile(t, filepath.Join(u, "exit_code")), &lastCode); err != nil {
 					t.Fatal(err)
 				}

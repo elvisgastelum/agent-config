@@ -1,0 +1,349 @@
+package planstore
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
+)
+
+// ImportReport says what ImportPlan did.
+type ImportReport struct {
+	Dir     string // the plan directory of the checkout it wrote to
+	Records int    // records of the plan
+	Written int    // record files written (new or changed)
+	Removed int    // record files removed
+	Events  int    // new progress event files
+	InSync  bool   // the JSON plan already held everything: nothing was written
+}
+
+// ImportConflictError means both sides changed: the JSON records of the checkout changed since
+// the engine was last synced, and the engine was changed outside agi query. Importing would
+// overwrite the JSON changes, so ImportPlan writes nothing.
+type ImportConflictError struct {
+	Plan, Dir, Engine string
+	Checkout          string // the checkout the engine was last synced with; "" when unknown
+}
+
+func (e *ImportConflictError) Error() string {
+	from := ""
+	if e.Checkout != "" {
+		from = " with " + e.Checkout
+	}
+	return fmt.Sprintf("plan %s: the JSON records in %s changed since the engine %s was last synced%s (a pull, a branch switch or an edit), and the engine was changed outside agi query; importing would overwrite those JSON changes, so nothing was written. Run agi plan import from the checkout the engine was synced with, or delete the engine to keep the JSON plan and drop the engine's changes",
+		e.Plan, e.Dir, e.Engine, from)
+}
+
+// ImportPlan brings a plan's SQLite store into the checkout at root as a JSON plan, in one step:
+// it writes plan.json and one file per record, writes every progress value the JSON plan does not
+// hold yet as a new event file, and marks the SQLite file as the plan's engine. Run again on a JSON
+// plan whose engine was changed outside agi query (for example by an agent with sqlite3), it
+// brings those changes into the JSON plan. It never overwrites JSON records silently: when the
+// records changed since the engine was synced as well, or when a plan.json the engine never synced
+// with differs from the engine, it refuses and writes nothing. An engine from before progress
+// events keeps its progress as new events while the JSON records it fell behind replace its rows.
+// The engine of a JSON plan this checkout lacks is refused (CacheWithoutPlanError). Everything
+// runs under the engine's write lock; the files are staged, renamed into place and the engine
+// commits last, so a failure leaves the files and the engine as they were.
+func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
+	dir := filepath.Join(root, content.PlansDir, filepath.FromSlash(p.ID))
+	rep := ImportReport{Dir: dir}
+	hasJSON, err := isRegular(filepath.Join(dir, PlanJSON))
+	if err != nil {
+		return rep, err
+	}
+	st, err := os.Lstat(p.DB)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		if hasJSON {
+			rep.InSync = true // a JSON plan without an engine yet: agi query builds it
+			return rep, nil
+		}
+		return rep, fmt.Errorf("no %s for %s at %s", content.PlanDB, p.ID, p.DB)
+	case err != nil:
+		return rep, err
+	case !st.Mode().IsRegular():
+		return rep, fmt.Errorf("%s is not a regular file", p.DB)
+	}
+	db, err := OpenCache(p.DB)
+	if err != nil {
+		return rep, err
+	}
+	defer func() { _ = db.Close() }()
+	// A store made before the design_ rename moves to the new tables, after a backup, before
+	// anything reads it.
+	if _, err := design.Migrate(ctx, db, p.DB); err != nil {
+		return rep, err
+	}
+	if err := Apply(ctx, db); err != nil {
+		return rep, err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return rep, fmt.Errorf("planstore: import: begin: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+
+	// The lock is held, so no other agi is mid-write: any staged temp file is a leftover.
+	removeTempFiles(dir)
+	disk, legacyFiles, err := recordFilesLegacy(dir, false)
+	if err != nil {
+		return rep, err
+	}
+	fileEvents, err := eventFiles(dir)
+	if err != nil {
+		return rep, err
+	}
+	h, hashed, err := readCacheHashes(ctx, tx)
+	if err != nil {
+		return rep, err
+	}
+	// The engine of a JSON plan this checkout does not have (p was resolved before another
+	// checkout imported it): writing that plan here would leave out its events, so it is refused,
+	// as Resolve refuses it.
+	if !hasJSON && hashed {
+		runFrom := ""
+		if h.Checkout != "" && h.Checkout != root {
+			if ok, err := isRegular(filepath.Join(h.Checkout, content.PlansDir, filepath.FromSlash(p.ID), PlanJSON)); err == nil && ok {
+				runFrom = h.Checkout
+			}
+		}
+		return rep, &CacheWithoutPlanError{ID: p.ID, Cache: p.DB, Checkout: root, RunFrom: runFrom}
+	}
+	if hasJSON && !hashed {
+		empty, err := cacheIsEmpty(ctx, tx)
+		if err != nil {
+			return rep, err
+		}
+		if empty {
+			rep.InSync = true
+			return rep, nil
+		}
+	}
+	render, n, err := renderRecords(ctx, tx)
+	if err != nil {
+		return rep, err
+	}
+	rep.Records = n
+	// stale: the engine predates progress events and only its progress is newer than the JSON
+	// records, which changed since it synced; its records are replaced by the JSON ones below,
+	// after its progress became events.
+	stale := false
+	if hasJSON {
+		if hashed {
+			kerr := checkKnowledge(ctx, tx, p, h)
+			var state *CacheStateError
+			if kerr != nil && !errors.As(kerr, &state) {
+				return rep, kerr
+			}
+			if same, _ := recordsHashMatches(disk, h.Records); !same {
+				switch {
+				case kerr == nil:
+					// The records changed and the engine did not: the engine is only behind, and
+					// agi query rebuilds it from the JSON plan. Nothing to bring in.
+					rep.InSync = true
+					return rep, nil
+				case state.Reason != CacheLegacyProgress:
+					return rep, &ImportConflictError{Plan: p.ID, Dir: dir, Engine: p.DB, Checkout: h.Checkout}
+				}
+				// CacheLegacyProgress: the engine's records still match the files it last synced
+				// with (checkKnowledge compared them first), so only its progress is its own.
+				stale = true
+			}
+			// The files are the ones the engine was synced with, so writing what the engine
+			// renders loses nothing: it brings in the engine's changes, if any, and renames
+			// record files that do not match their ids.
+		} else {
+			legacy, err := legacyRecords(render)
+			if err != nil {
+				return rep, err
+			}
+			if !sameFiles(render, disk) && !sameFiles(legacy, disk) {
+				return rep, fmt.Errorf("plan %s: %s already holds a JSON plan that differs from %s, which agi never synced with it; importing would overwrite it, so nothing was written. Move one of them away first", p.ID, dir, p.DB)
+			}
+		}
+	}
+
+	// Progress: the engine's values that its own events do not fold to were changed outside agi
+	// query; each becomes a new event, newer than every event so far. Then this checkout's event
+	// files join the engine's events, and the progress is folded again from all of them.
+	bodies, err := engineEventBodies(ctx, tx)
+	if err != nil {
+		return rep, err
+	}
+	known, err := decodeEvents(bodies, engineWhere)
+	if err != nil {
+		return rep, err
+	}
+	changes, err := progressChanges(ctx, tx, known)
+	if err != nil {
+		return rep, err
+	}
+	if err := stampEvents(changes, eventClock(), newestEventID(bodies, fileEvents)); err != nil {
+		return rep, err
+	}
+	newEvents, err := addEvents(ctx, tx, changes)
+	if err != nil {
+		return rep, err
+	}
+	if stale {
+		// The engine's progress is in its events now; the newer JSON records replace its rows,
+		// and the progress is folded again over them.
+		recs, err := parseRecords(disk)
+		if err != nil {
+			return rep, err
+		}
+		if _, err := importRecords(ctx, tx, recs); err != nil {
+			return rep, err
+		}
+		if _, err := ensureDesign(ctx, tx); err != nil {
+			return rep, err
+		}
+		if err := refold(ctx, tx); err != nil {
+			return rep, err
+		}
+		if render, rep.Records, err = renderRecords(ctx, tx); err != nil {
+			return rep, err
+		}
+	}
+	added, err := unionEvents(ctx, tx, fileEvents)
+	if err != nil {
+		return rep, err
+	}
+	if added {
+		if err := refold(ctx, tx); err != nil {
+			return rep, err
+		}
+	}
+
+	var write, del []string
+	for rel, data := range render {
+		if old, ok := disk[rel]; !ok || !bytes.Equal(old, data) {
+			write = append(write, rel)
+		}
+	}
+	for rel := range disk {
+		if _, ok := render[rel]; !ok {
+			del = append(del, rel)
+		}
+	}
+	sort.Strings(write)
+	sort.Strings(del)
+	if err := caseOnlyRenames(write, del); err != nil {
+		return rep, err
+	}
+	if err := markCache(ctx, tx); err != nil {
+		return rep, err
+	}
+	knowledge, err := knowledgeHash(ctx, tx, render)
+	if err != nil {
+		return rep, err
+	}
+	if err := writeHashes(ctx, tx, cacheHashes{Records: hashFiles(render), Knowledge: knowledge, Checkout: root}); err != nil {
+		return rep, err
+	}
+
+	files := make(map[string][]byte, len(write)+len(newEvents))
+	for _, rel := range write {
+		files[rel] = render[rel]
+	}
+	eventRels := make([]string, 0, len(newEvents))
+	for rel, data := range newEvents {
+		files[rel] = data
+		eventRels = append(eventRels, rel)
+	}
+	sort.Strings(eventRels)
+	// Legacy figma_ files move to their design_ names: they are not "existing" files under the
+	// design_ path, and a successful import removes them.
+	onDisk, write, del := moveLegacy(dir, disk, legacyFiles, render, files, write, del)
+	rep.Written, rep.Removed = len(write), len(del)
+	commit := func() error {
+		cerr := tx.Commit()
+		committed = true // a failed commit ends the transaction too
+		if cerr != nil {
+			return fmt.Errorf("planstore: import: commit: %w", cerr)
+		}
+		return nil
+	}
+	ft := &fileTx{dir: dir, disk: onDisk}
+	if err := ft.apply(files, append(write, eventRels...), del, commit); err != nil {
+		return rep, err
+	}
+	rep.Events = len(newEvents)
+	rep.InSync = len(write) == 0 && len(del) == 0 && len(newEvents) == 0
+	if _, err := EnsureGitignore(filepath.Join(root, content.PlansDir)); err != nil {
+		return rep, err
+	}
+	return rep, nil
+}
+
+// isRegular reports whether path is a regular file (not a symlink); a missing path is not.
+func isRegular(path string) (bool, error) {
+	st, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return st.Mode().IsRegular(), nil
+}
+
+// sameFiles reports whether a and b hold the same paths with the same bytes.
+func sameFiles(a, b map[string][]byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if w, ok := b[k]; !ok || !bytes.Equal(v, w) {
+			return false
+		}
+	}
+	return true
+}
+
+// planSource is the hash of what a JSON plan is made of: its record files and the events it
+// folds (by id, under EventsDir). An export stores it to tell when it is outdated.
+func planSource(records map[string][]byte, events map[string][]byte) string {
+	all := make(map[string][]byte, len(records)+len(events))
+	for k, v := range records {
+		all[k] = v
+	}
+	for id, v := range events {
+		all[eventRel(id)] = v
+	}
+	return hashFiles(all)
+}
+
+// unionBodies is the union of engine and file events by id; a file wins over an engine copy.
+func unionBodies(engine, files map[string][]byte) map[string][]byte {
+	out := make(map[string][]byte, len(engine)+len(files))
+	for id, b := range engine {
+		out[id] = b
+	}
+	for id, b := range files {
+		out[id] = b
+	}
+	return out
+}
+
+// checkSlug refuses a month or slug that could leave .plans.
+func checkSegment(s string) error {
+	if s == "" || s == "." || s == ".." || strings.ContainsAny(s, `/\:`) || strings.ContainsRune(s, 0) {
+		return fmt.Errorf("planstore: %q cannot name a plan folder", s)
+	}
+	return nil
+}

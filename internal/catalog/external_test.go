@@ -131,4 +131,7 @@ func TestExternalConfigNormalisation(t *testing.T) {
 	if got := catalog.ConfigOptions().Renames["kick-off"]; got != "brief" {
 		t.Errorf("Renames[kick-off] = %q", got)
 	}
+	if got := catalog.ConfigOptions().Renames["figma-source-of-truth"]; got != "design-source-of-truth" {
+		t.Errorf("Renames[figma-source-of-truth] = %q", got)
+	}
 }

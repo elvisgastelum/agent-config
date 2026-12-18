@@ -133,3 +133,46 @@ func TestDefaultVersionParses(t *testing.T) {
 		t.Errorf("String() = %q, want %q", String(), Version)
 	}
 }
+
+func TestDefaultLineIsMain(t *testing.T) {
+	if Line != "main" {
+		t.Fatalf("Line = %q, want main", Line)
+	}
+	if got := ReleaseLine(); got != "main" {
+		t.Fatalf("ReleaseLine() = %q, want main", got)
+	}
+}
+
+func TestReleaseLine(t *testing.T) {
+	saved := Line
+	t.Cleanup(func() { Line = saved })
+	for _, tc := range []struct{ in, want string }{
+		{"main", "main"},
+		{"gueyp", "gueyp"},
+		{"", "main"},
+		{"next", "main"},
+		{"Main", "main"},
+	} {
+		Line = tc.in
+		if got := ReleaseLine(); got != tc.want {
+			t.Errorf("ReleaseLine() with Line=%q = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestIsLine(t *testing.T) {
+	for s, want := range map[string]bool{"main": true, "gueyp": true, "": false, "next": false, "GUEYP": false} {
+		if got := IsLine(s); got != want {
+			t.Errorf("IsLine(%q) = %v, want %v", s, got, want)
+		}
+	}
+}
+
+func TestStringUnaffectedByLine(t *testing.T) {
+	saved := Line
+	t.Cleanup(func() { Line = saved })
+	Line = LineGueyp
+	if got := String(); got != Version {
+		t.Fatalf("String() = %q, want %q: the line must not change the version text", got, Version)
+	}
+}
