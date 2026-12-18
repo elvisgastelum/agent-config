@@ -1,6 +1,11 @@
 package cli
 
-import "testing"
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestOtherCommandsRefuseTheProductsFlags(t *testing.T) {
 	contentEnv(t)
@@ -30,5 +35,47 @@ func TestOtherCommandsRefuseTheProductsFlags(t *testing.T) {
 		if code != ExitUsage || out != "" || errs != tt.want {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q, want stderr %q", tt.args, code, out, errs, tt.want)
 		}
+	}
+}
+
+// writeDesignRootConfig writes a config.json holding only design_root (when non-empty).
+func writeDesignRootConfig(t *testing.T, home, root string) {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	if root == "" {
+		return
+	}
+	dir := filepath.Join(home, ".config", "agent-config")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]string{"design_root": root})
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProductsListJSONDesignRoot(t *testing.T) {
+	home := contentEnv(t)
+	root := filepath.ToSlash(filepath.Join(home, "designs"))
+	writeDesignRootConfig(t, home, root)
+	var got map[string]any
+	if err := json.Unmarshal([]byte(runOK(t, "products", "list", "--json")), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["design_root"] != root {
+		t.Errorf("design_root = %v, want %q", got["design_root"], root)
+	}
+}
+
+func TestProductsListJSONNoDesignRoot(t *testing.T) {
+	home := contentEnv(t)
+	writeDesignRootConfig(t, home, "")
+	var got map[string]any
+	if err := json.Unmarshal([]byte(runOK(t, "products", "list", "--json")), &got); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got["design_root"]; ok {
+		t.Errorf("design_root present without config: %v", got["design_root"])
 	}
 }

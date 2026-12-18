@@ -63,6 +63,17 @@ func loadProducts() (string, *products.File, error) {
 	return path, f, nil
 }
 
+// designRoot is this machine's design root from agent-config's config, the folder FigCraft
+// links resolve against, or empty when it is unset or the config cannot be read: products list
+// never fails because of the config.
+func designRoot(cmd *cobra.Command) string {
+	cfg, err := newApp(cmd).LoadConfig()
+	if err != nil {
+		return ""
+	}
+	return cfg.DesignRoot
+}
+
 // saveProducts writes the file; a failure is exit 1.
 func saveProducts(path string, f *products.File) error {
 	if err := products.Save(path, f); err != nil {
@@ -160,9 +171,10 @@ func productsList(cmd *cobra.Command, v flagValues) error {
 	sorted := slices.SortedStableFunc(slices.Values(list), func(a, b products.Product) int { return strings.Compare(a.ID, b.ID) })
 	if v.flag("json") {
 		return writeJSON(out, struct {
-			Path     string             `json:"path"`
-			Products []products.Product `json:"products"`
-		}{path, append([]products.Product{}, sorted...)})
+			Path       string             `json:"path"`
+			Products   []products.Product `json:"products"`
+			DesignRoot string             `json:"design_root,omitempty"`
+		}{path, append([]products.Product{}, sorted...), designRoot(cmd)})
 	}
 	if len(sorted) == 0 {
 		_, err := fmt.Fprintln(out, "No products. Add one with: agent-config products add <id> --prd-path <dir>")
