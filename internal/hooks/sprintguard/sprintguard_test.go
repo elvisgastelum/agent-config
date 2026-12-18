@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 )
 
 // TestMaintenanceDocumented keeps the list in docs/sprint-guard.md equal to the code's.
@@ -24,11 +26,7 @@ func TestMaintenanceDocumented(t *testing.T) {
 	}
 	slices.Sort(got)
 	got = slices.Compact(got)
-	var want []string
-	for name := range maintenance {
-		want = append(want, name)
-	}
-	slices.Sort(want)
+	want := planningguard.MaintenanceCommands()
 	if !slices.Equal(got, want) {
 		t.Errorf("documented maintenance commands = %v, want %v", got, want)
 	}
