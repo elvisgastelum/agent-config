@@ -191,22 +191,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `content-empty/01-catalog/stdout`
   - `content-installed/03-catalog/stdout`
 
-### design-store.yaml
-
-- Go renamed the design store tables figma_* to design_* and added the migration SQL for older stores to the design-source-of-truth skill and its sections (ACG-28); the TypeScript 0.26 golden has the figma_* names and no migration text; the skill text differs in the table names, the compat views and the migration paragraph. (decision: Go-only: design store migration (ACG-28))
-  - `figma-source-of-truth-*/*/**/skills/design-source-of-truth/SKILL.md`
-  - `handoff-*-full/*/**/skills/design-source-of-truth/SKILL.md`
-  - `combo-figma-on-off/*/**/skills/design-source-of-truth/SKILL.md`
-- Go renamed the design store tables figma_* to design_* and added the migration SQL for older stores to the design-source-of-truth skill and its sections (ACG-28); the TypeScript 0.26 golden has the figma_* names and no migration text; the sha of the skill file in manifest.json follows from that text. (decision: Go-only: design store migration (ACG-28))
-  - `figma-source-of-truth-*/*/manifest.json`
-  - `figma-source-of-truth-*/*/HOME/.local/state/agent-config/manifest.json`
-  - `handoff-*-full/*/manifest.json`
-  - `handoff-*-full/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-figma-on-off/*/manifest.json`
-  - `combo-figma-on-off/*/HOME/.local/state/agent-config/manifest.json`
-- Go renamed the design store tables figma_* to design_* and added the migration SQL for older stores to the design-source-of-truth skill and its sections (ACG-28); the TypeScript 0.26 golden has the figma_* names and no migration text; the sha of the skill file in the status JSON follows from that text. (decision: Go-only: design store migration (ACG-28))
-  - `figma-source-of-truth-*/04-status-json/stdout`
-
 ### doctor.yaml
 
 - Missing first line `ok node <NODE_VERSION>` (agi needs no Node runtime) and extra last line `warn project hooks <PROJECT>/.claude/settings.json runs agi hooks but agi is not on PATH, ...` (agi's project hooks check; the sandbox has no agi on PATH); every other line equals the golden. (decision: parity: RIG-36 open point on the TS node line; user decision 2026-12-04 (RIG-37): exec-form hook entries, checked by agi doctor)

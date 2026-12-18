@@ -12,8 +12,8 @@ func TestOutputs(t *testing.T) {
 	if err := content.CheckOutputs("design", outs); err != nil {
 		t.Fatal(err)
 	}
-	if len(outs) != 4 {
-		t.Errorf("got %d outputs, want 4", len(outs))
+	if len(outs) != 5 {
+		t.Errorf("got %d outputs, want 5", len(outs))
 	}
 }
 

@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "dae67339020b993d1baf6b3e3db30b141aeb6e961f8a92ad638e4aea81f834fa",
+      "sha": "f5b32eb6e0f8e550f748fb374091a07693edd32f6ecc3e3d41d48404a41e35d6",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "2252a05e99adf77224c79de8c1d5e4d80ca6d8e3c0cc164a9b167ff39acc8b0c",
+      "sha": "012f816cd372723a924863a39daa2deb82b618fec90d4eb5f1b2b03a99bf7422",
       "version": "<VERSION>"
     },
     {
@@ -57,7 +57,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "818b4847881f65c9657fa7e98ee06a8ac02b2ced46a2368922c93ad030a8e528",
+      "sha": "5bdc462dba5f88f36d89296197fa03087049ddb7821f48437e7842ca554123f7",
       "version": "<VERSION>"
     },
     {
@@ -141,7 +141,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "c2630413a50f71e701296495f04239d439fbbfa0535f6d21a81c78a4e435efc1",
+      "sha": "2062268e962a6573989c03a08281d3835f8b0b61c5b1115d8646b8a046787145",
       "version": "<VERSION>"
     }
   ]

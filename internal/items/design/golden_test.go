@@ -123,6 +123,10 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 			// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
 			gotText = strings.ReplaceAll(gotText, content.PythonFallbackWindows, content.PythonFallback)
 		}
+		if strings.HasSuffix(rel, "/skills/"+design.DesignSkill+"/SKILL.md") {
+			// The design root section is Go-only (ACG-67); TypeScript 0.26 has no design_root.
+			gotText = strings.Replace(gotText, "\n"+design.DesignRootSection(), "", 1)
+		}
 		if wantText := translate(sw, blob); gotText != wantText {
 			t.Errorf("%s: %s differs from the golden: %s", step, rel, firstDiff(gotText, wantText))
 		}
