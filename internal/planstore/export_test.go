@@ -3,8 +3,11 @@ package planstore
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -168,5 +171,141 @@ func TestExportTempIsNotAQueryLeftover(t *testing.T) {
 		if strings.Contains(e.Name(), ".agi-export-") && filepath.Join(p.Dir, e.Name()) != planted {
 			t.Errorf("ExportPlan left %s behind", e.Name())
 		}
+	}
+}
+
+// tableRows renders every row of table with its columns sorted by name and the rows ordered by
+// the table's key, so two stores compare equal whatever their column order. A table the store does
+// not hold counts as zero rows.
+func tableRows(t *testing.T, db *sql.DB, table string) string {
+	t.Helper()
+	if n := count(t, db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = '"+table+"'"); n == 0 {
+		return ""
+	}
+	rows, err := db.Query("PRAGMA table_info(" + table + ")")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cols []string
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt any
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			t.Fatal(err)
+		}
+		cols = append(cols, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	rows.Close()
+	sort.Strings(cols)
+	order := []string{"ticket_id", "session_id"}
+	for _, k := range Kinds() {
+		if k.Table == table {
+			order = k.Key
+		}
+	}
+	return sqlRows(t, db, "SELECT "+strings.Join(cols, ", ")+" FROM "+table+" ORDER BY "+strings.Join(order, ", "))
+}
+
+// treeDiff names the keys on which two file trees differ.
+func treeDiff(got, want map[string]string) []string {
+	var out []string
+	for k, w := range want {
+		if g, ok := got[k]; !ok {
+			out = append(out, "missing "+k)
+		} else if g != w {
+			out = append(out, "differs "+k)
+		}
+	}
+	for k := range got {
+		if _, ok := want[k]; !ok {
+			out = append(out, "extra "+k)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func TestExportPlanRowForRow(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, false)
+	legacy := legacyPlan(t, info.MainCheckout, "alpha")
+
+	ldb, err := Open(legacy.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{}
+	for _, table := range KnownTables() {
+		want[table] = tableRows(t, ldb, table)
+	}
+	ldb.Close()
+	optional := map[string]bool{}
+	for _, k := range Kinds() {
+		optional[k.Table] = k.Optional
+	}
+	for _, table := range KnownTables() {
+		if !optional[table] && (want[table] == "" || want[table] == "[]") {
+			t.Errorf("legacy %s has no rows; the comparison would be vacuous", table)
+		}
+	}
+
+	if _, err := ImportPlan(ctx, info.Root, legacy); err != nil {
+		t.Fatal(err)
+	}
+	p := findPlan(t, info, "alpha")
+	if p.Format != FormatText {
+		t.Fatalf("format after import = %s", p.Format)
+	}
+	out := filepath.Join(t.TempDir(), "standalone.sqlite")
+	if _, err := ExportPlan(ctx, p, out); err != nil {
+		t.Fatal(err)
+	}
+	edb, err := Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer edb.Close()
+	for _, table := range KnownTables() {
+		if got := tableRows(t, edb, table); got != want[table] {
+			t.Errorf("%s differs\ngot:  %s\nwant: %s", table, got, want[table])
+		}
+	}
+
+	planTree := map[string]string{}
+	for rel, body := range readTree(t, p.Dir) {
+		// Progress events and the engine cache are not record files: the table comparison above
+		// covers the progress they hold.
+		if strings.HasPrefix(rel, "progress/events/") || strings.HasSuffix(rel, ".sqlite") ||
+			strings.HasSuffix(rel, ".sqlite-journal") || strings.HasSuffix(rel, ".sqlite-wal") ||
+			strings.HasSuffix(rel, ".sqlite-shm") {
+			continue
+		}
+		planTree[rel] = body
+	}
+	if len(planTree) == 0 {
+		t.Fatal("plan dir holds no record files")
+	}
+	dirA := t.TempDir()
+	if _, err := WriteRecordDir(ctx, edb, dirA); err != nil {
+		t.Fatal(err)
+	}
+	if d := treeDiff(readTree(t, dirA), planTree); len(d) > 0 {
+		t.Errorf("records written from the export differ from the plan dir: %v", d)
+	}
+	db := applied(t)
+	if _, err := LoadRecordDir(ctx, dirA, db); err != nil {
+		t.Fatal(err)
+	}
+	dirB := t.TempDir()
+	if _, err := WriteRecordDir(ctx, db, dirB); err != nil {
+		t.Fatal(err)
+	}
+	gotB := readTree(t, dirB)
+	if !reflect.DeepEqual(gotB, planTree) {
+		t.Errorf("records after reload differ from the plan dir: %v", treeDiff(gotB, planTree))
 	}
 }
