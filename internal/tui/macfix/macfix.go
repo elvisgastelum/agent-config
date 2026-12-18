@@ -1,6 +1,6 @@
 // Package tuimacfix is the Fix Claude Code flow of the full-screen app, like fixFlow in TS
 // src/tui.ts: which Mac, diagnose or fix, and for fix where the admin password comes from.
-// The password is typed into a dedicated masked reader (secret), never a string field of the
+// The password is typed into a dedicated masked reader (secretinput.Input), never a string field of the
 // model; it is handed to the fixer once, which sends it to sudo or ssh on stdin only.
 package tuimacfix
 
@@ -17,6 +17,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/macfix"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
+	"github.com/elvisgastelum/agent-config/internal/tui/secretinput"
 )
 
 // EntryID is the main menu entry the flow opens from (TS "fix-claude").
@@ -82,7 +83,7 @@ func (c *choice) value() string { return c.options[c.cursor].value }
 // doneMsg ends a run with the lines to show: never the password.
 type doneMsg struct{ lines []string }
 
-// flow is the fix flow. It has no string field for the password: only pw, a secret.
+// flow is the fix flow. It has no string field for the password: only pw, a secretinput.Input.
 type flow struct {
 	env        *tuiapp.Env
 	deps       Deps
@@ -93,7 +94,7 @@ type flow struct {
 
 	machine, mode, source choice
 	host, file            []rune
-	pw                    *secret
+	pw                    *secretinput.Input
 	invalid               string
 	lines                 []string
 	height                int
@@ -174,15 +175,15 @@ func (f *flow) key(k tea.KeyMsg) (tuiapp.Flow, tea.Cmd) {
 	case stepPassword:
 		switch k.Type {
 		case tea.KeyEnter:
-			if f.pw.empty() {
+			if f.pw.Empty() {
 				f.invalid = "The password is empty"
 				return f, nil
 			}
 			return f.run()
 		case tea.KeyBackspace:
-			f.pw.backspace()
+			f.pw.Backspace()
 		case tea.KeyRunes, tea.KeySpace:
-			f.pw.add(k.Runes)
+			f.pw.Add(k.Runes)
 		}
 		return f, nil
 	case stepHost, stepFile:
@@ -259,7 +260,7 @@ func (f *flow) chose() (tuiapp.Flow, tea.Cmd) {
 		switch f.source.value() {
 		case "type":
 			f.dropPassword()
-			f.pw = newSecret()
+			f.pw = secretinput.New()
 			f.next(stepPassword)
 		case "file":
 			f.next(stepFile)
@@ -291,7 +292,7 @@ func (f *flow) Close() { f.dropPassword() }
 
 func (f *flow) dropPassword() {
 	if f.pw != nil {
-		f.pw.wipe()
+		f.pw.Wipe()
 		f.pw = nil
 	}
 }
@@ -337,7 +338,7 @@ type runner struct {
 	deps  Deps
 	host  string
 	mode  macfix.Mode
-	typed *secret
+	typed *secretinput.Input
 	file  string
 }
 
@@ -346,7 +347,7 @@ func (r runner) cmd() tea.Msg {
 	var pw *string
 	switch {
 	case r.typed != nil:
-		p := r.typed.take()
+		p := r.typed.Take()
 		pw = &p
 	case r.file != "":
 		p, err := r.deps.PasswordFile(r.file)
@@ -459,7 +460,7 @@ func (f *flow) View() string {
 		if f.env.Accessible {
 			mask = "*"
 		}
-		return f.textView("Admin password", strings.Repeat(mask, f.pw.count()))
+		return f.textView("Admin password", f.pw.View(mask))
 	case stepRunning:
 		where := "this Mac"
 		if h := f.target(); h != "" {

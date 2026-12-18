@@ -329,7 +329,7 @@ func TestEscEndsTheScreen(t *testing.T) {
 	s.AssertUnchanged(before)
 }
 
-func TestTabKeysSwitchBetweenTwoTabs(t *testing.T) {
+func TestTabKeysSwitchBetweenTabs(t *testing.T) {
 	s := start(t, nil)
 	s.wait("[Global]", "team-with-kaneo")
 	steps := []struct {
@@ -337,10 +337,14 @@ func TestTabKeysSwitchBetweenTwoTabs(t *testing.T) {
 		want string
 	}{
 		{tea.KeyTab, "[Repository]"},
+		{tea.KeyTab, "[Kaneo]"},
 		{tea.KeyTab, "[Global]"},
+		{tea.KeyShiftTab, "[Kaneo]"},
 		{tea.KeyShiftTab, "[Repository]"},
 		{tea.KeyShiftTab, "[Global]"},
 		{tea.KeyRight, "[Repository]"},
+		{tea.KeyRight, "[Kaneo]"},
+		{tea.KeyLeft, "[Repository]"},
 		{tea.KeyLeft, "[Global]"},
 	}
 	for _, st := range steps {

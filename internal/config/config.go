@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/elvisgastelum/agent-config/internal/credentials"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -307,7 +308,8 @@ func tokenKeyErr(v value, prefix string) error {
 	return nil
 }
 
-// checkURL is the rule for every saved Kaneo URL.
+// checkURL is the rule for every saved Kaneo URL. kaneoInstances URLs additionally go
+// through credentials.CheckScheme.
 func checkURL(s, path string) error {
 	u, err := url.Parse(s)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -420,6 +422,7 @@ func parseInstances(v value) ([]KaneoInstance, error) {
 		fail(tokenKeyErr(item, path))
 		var inst KaneoInstance
 		typed := 0
+		urlOK := false
 		for _, k := range item.keys {
 			kpath := path + "." + k
 			m := item.obj[k]
@@ -444,11 +447,22 @@ func parseInstances(v value) ([]KaneoInstance, error) {
 			} else if k == "url" {
 				if err := checkURL(m.str, kpath); err != nil {
 					fail(err)
+				} else {
+					urlOK = true
 				}
 			} else if seen[m.str] {
 				fail(fmt.Errorf("%s: duplicate name %q", kpath, m.str))
 			} else {
 				seen[m.str] = true
+			}
+		}
+		if urlOK {
+			if err := credentials.CheckScheme(inst.URL); err != nil {
+				if inst.Name != "" {
+					fail(fmt.Errorf("%s.url: Kaneo instance %q: %v", path, inst.Name, err))
+				} else {
+					fail(fmt.Errorf("%s.url: %v", path, err))
+				}
 			}
 		}
 		if typed == 2 {
