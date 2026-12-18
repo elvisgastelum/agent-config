@@ -28,7 +28,9 @@ that issuer (`install.sh` and `install.ps1` pass an anchored regular expression
 that matches exactly those strings and nothing else). A main-line build accepts the `main` and `next`
 identities and rejects a `gueyp` signature; a gueyp-line build accepts only the
 `gueyp` identity. The line is stamped at build time (`version.Line`, see
-`internal/version`); an unstamped or unknown value is the main line.
+`internal/version`); an unstamped or unknown value is the main line. On the
+`gueyp` branch, `internal/version/line_gueyp.go` sets the line to `gueyp`
+whatever is stamped.
 
 Pre-releases made before the cutover (`0.30.0-alpha.N`, `0.30.0-beta.N`) were
 signed by the archived `elvisgastelum/agent-config-binary` repository's

@@ -111,7 +111,11 @@ Confirm-Equal 'select: experimental never takes a dev tag' '0.31.0' (Select-AgiR
 Confirm-Equal 'select: build metadata is on no channel' $null (Select-AgiRelease -Tags @('v0.31.0+snapshot.abc', 'v0.31.0-dev.1+abc') -Line 'main' -Channel 'development')
 Confirm-Equal 'select: leading-zero counter is on no channel' $null (Select-AgiRelease -Tags @('v0.31.0-dev.01') -Line 'main' -Channel 'development')
 Confirm-Equal 'select: skips non-v and invalid tags' '0.30.1' (Select-AgiRelease -Tags @('0.99.0', 'vfoo', 'v01.0.0', 'v0.30.1') -Line 'main' -Channel 'stable')
-Confirm-Equal 'select: another line has no tags here' $null (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'stable')
+Confirm-Equal 'select: gueyp stable picks the gueyp stable tag' '0.40.0-gueyp.1' (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'stable')
+Confirm-Equal 'select: gueyp development picks the highest gueyp dev tag' '0.40.0-gueyp.dev.2' (Select-AgiRelease -Tags ($fixture + 'v0.40.0-gueyp.dev.2') -Line 'gueyp' -Channel 'development')
+Confirm-Equal 'select: gueyp experimental picks the gueyp exp tag' '0.40.0-gueyp.exp.1' (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'experimental')
+Confirm-Equal 'select: gueyp never takes main-form tags' $null (Select-AgiRelease -Tags @('v0.31.0', 'v0.32.0-dev.2', 'v0.33.0-exp.3') -Line 'gueyp' -Channel 'development')
+Confirm-Equal 'select: an unknown line has no tags' $null (Select-AgiRelease -Tags $fixture -Line 'other' -Channel 'stable')
 Confirm-Equal 'select: empty list gives null' $null (Select-AgiRelease -Tags @() -Line 'main' -Channel 'stable')
 
 # ---- Get-AgiTagChannel
@@ -120,6 +124,29 @@ Confirm-Equal 'tag channel: dev' 'development' (Get-AgiTagChannel -Line 'main' -
 Confirm-Equal 'tag channel: exp' 'experimental' (Get-AgiTagChannel -Line 'main' -Version '0.30.0-exp.12')
 Confirm-Equal 'tag channel: gueyp is none' $null (Get-AgiTagChannel -Line 'main' -Version '0.30.0-gueyp.1')
 Confirm-Equal 'tag channel: dev without counter is none' $null (Get-AgiTagChannel -Line 'main' -Version '0.30.0-dev')
+Confirm-Equal 'tag channel: gueyp stable' 'stable' (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.1')
+Confirm-Equal 'tag channel: gueyp dev' 'development' (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.dev.3')
+Confirm-Equal 'tag channel: gueyp exp' 'experimental' (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.exp.12')
+Confirm-Equal 'tag channel: main form is none on gueyp' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0')
+Confirm-Equal 'tag channel: main dev form is none on gueyp' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-dev.1')
+Confirm-Equal 'tag channel: gueyp without counter is none' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp')
+Confirm-Equal 'tag channel: gueyp leading-zero counter is none' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.01')
+Confirm-Equal 'tag channel: gueyp build metadata is none' $null (Get-AgiTagChannel -Line 'gueyp' -Version '0.30.0-gueyp.1+abc')
+Confirm-Equal 'tag channel: unknown line is none' $null (Get-AgiTagChannel -Line 'Main' -Version '0.30.0')
+
+# ---- Get-AgiLineIdentityRegexp
+$idMain = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main'
+$idNext = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next'
+$idGueyp = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp'
+$reMain = Get-AgiLineIdentityRegexp 'main'
+$reGueyp = Get-AgiLineIdentityRegexp 'gueyp'
+Confirm-Equal 'identity: main matches main' $true ($idMain -cmatch $reMain)
+Confirm-Equal 'identity: main matches next' $true ($idNext -cmatch $reMain)
+Confirm-Equal 'identity: main rejects gueyp' $false ($idGueyp -cmatch $reMain)
+Confirm-Equal 'identity: gueyp matches gueyp' $true ($idGueyp -cmatch $reGueyp)
+Confirm-Equal 'identity: gueyp rejects main' $false ($idMain -cmatch $reGueyp)
+Confirm-Equal 'identity: gueyp rejects next' $false ($idNext -cmatch $reGueyp)
+Confirm-Equal 'identity: unknown line is null' $null (Get-AgiLineIdentityRegexp 'Main')
 
 # ---- Resolve-AgiChannel
 Confirm-Equal 'channel: none given is empty' '' (Resolve-AgiChannel -Channel '' -ChannelGiven $false -Pre $false)

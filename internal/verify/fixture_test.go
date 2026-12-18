@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/version"
 	protobundle "github.com/sigstore/protobuf-specs/gen/pb-go/bundle/v1"
 	protocommon "github.com/sigstore/protobuf-specs/gen/pb-go/common/v1"
 	protorekor "github.com/sigstore/protobuf-specs/gen/pb-go/rekor/v1"
@@ -139,6 +140,8 @@ func logEntry(t *testing.T, vs *ca.VirtualSigstore, entry *tlog.Entry) *protorek
 }
 
 func TestFixtureBundleVerifies(t *testing.T) {
+	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
+	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	checksums := []byte("0000000000000000000000000000000000000000000000000000000000000000  agent-config_1.0.0_linux_amd64.tar.gz\n")
 	b := signBundle(t, vs, IdentityStable, Issuer, checksums)

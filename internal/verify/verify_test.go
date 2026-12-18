@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/version"
 	protobundle "github.com/sigstore/protobuf-specs/gen/pb-go/bundle/v1"
 	protocommon "github.com/sigstore/protobuf-specs/gen/pb-go/common/v1"
 	protodsse "github.com/sigstore/protobuf-specs/gen/pb-go/dsse"
@@ -131,6 +132,8 @@ func TestParseChecksums(t *testing.T) {
 }
 
 func TestVerifyFile(t *testing.T) {
+	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
+	setLine(t, version.LineMain)
 	c := verified(t, goodChecksums())
 	linux := writeFile(t, linuxAsset, linuxBytes)
 	darwin := writeFile(t, darwinAsset, darwinBytes)
@@ -280,6 +283,8 @@ func tamperSignature(t *testing.T, bundleJSON []byte) []byte {
 }
 
 func TestVerifyChecksums(t *testing.T) {
+	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
+	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	checksums := goodChecksums()
 	const evil = "https://github.com/evil/agent-config/.github/workflows/release.yml@refs/heads/main"
@@ -359,6 +364,8 @@ func TestVerifyChecksums(t *testing.T) {
 }
 
 func TestVerifyChecksumsSignedButBadContent(t *testing.T) {
+	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
+	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	h := sum(linuxBytes)
 	for _, tc := range []struct {
@@ -386,6 +393,8 @@ func TestVerifyChecksumsSignedButBadContent(t *testing.T) {
 }
 
 func TestVerifyRelease(t *testing.T) {
+	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
+	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	checksums := goodChecksums()
 	b := signBundle(t, vs, IdentityStable, Issuer, checksums)

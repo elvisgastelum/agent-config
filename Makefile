@@ -25,7 +25,10 @@
 #            (bare when HEAD is the tag and the tree is clean, otherwise
 #            <tag>+<commits>.g<sha>[.dirty]). Empty keeps the dev version, so
 #            make VERSION= forces a dev build.
-#   LINE     release line that build (and install) stamp into the binary: main (default) or gueyp; cross-build does not stamp it
+#   LINE     release line that build (and install) stamp into the binary. This
+#            is the gueyp branch: gueyp (default) is the only value, and its
+#            code is the gueyp line whatever is stamped; cross-build does not
+#            stamp it
 #   CROSS_DIR  cross-build output root (default dist/cross)
 #   PURE_GO_PKGS  packages whose build graph check-pure-go inspects (default ./...)
 
@@ -39,7 +42,7 @@ VERSION ?= $(shell (git describe --tags --long --match 'v[0-9]*' --dirty=.dirty 
 CROSS_DIR ?= dist/cross
 PURE_GO_PKGS ?= ./...
 
-LINE ?= main
+LINE ?= gueyp
 
 VERSION_PKG = github.com/elvisgastelum/agent-config/internal/version
 ALIASES = agent-config model-ladder
@@ -52,10 +55,10 @@ CGO_SQLITE_MODULES = github.com/mattn/go-sqlite3 crawshaw.io/sqlite zombiezen.co
 
 build:
 	@ver='$(VERSION)'; line='$(LINE)'; flags='-s -w'; \
-	case "$$line" in ''|main|gueyp) ;; *) echo "LINE must be main or gueyp, got $$line" >&2; exit 1;; esac; \
+	case "$$line" in ''|gueyp) ;; *) echo "LINE must be gueyp on the gueyp branch, got $$line" >&2; exit 1;; esac; \
 	if [ -n "$$ver" ]; then flags="$$flags -X $(VERSION_PKG).Version=$$ver"; fi; \
 	if [ -n "$$line" ]; then flags="$$flags -X $(VERSION_PKG).Line=$$line"; fi; \
-	echo "building agi $${ver:-dev} (line $${line:-main})"; \
+	echo "building agi $${ver:-dev} (line gueyp)"; \
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$$flags" -o "$(OUT)" ./cmd/agi
 
 ifeq ($(EXE),)

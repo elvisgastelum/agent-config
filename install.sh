@@ -18,13 +18,28 @@ set -eu
 
 # Release source (docs/release.md) and signing identities (docs/verify.md).
 AGI_REPO="elvisgastelum/agent-config"
-# This script is the main line: it picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N
-# tags and trusts the main line's two signing identities (releases of the
-# main and next branches). The gueyp line adds its own tag forms and identity
-# in its own code.
+# This script selects its signing identity and its tag forms by AGI_LINE: the
+# main line picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N tags and trusts the
+# releases of the main and next branches; the gueyp line picks X.Y.Z-gueyp.N,
+# X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N tags and trusts the gueyp branch only.
 AGI_LINE="main"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
-IDENTITY_REGEX='^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$'
+
+# line_identity_regex LINE prints the anchored signing-identity regex of a
+# release line (internal/verify IdentitiesFor), or nothing and returns 1 for an
+# unknown line. The two regexes never match each other's identities.
+line_identity_regex() {
+	case "$1" in
+	main) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' ;;
+	gueyp) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' ;;
+	*) return 1 ;;
+	esac
+}
+
+IDENTITY_REGEX=$(line_identity_regex "$AGI_LINE") || {
+	printf 'install.sh: unknown release line: %s\n' "$AGI_LINE" >&2
+	exit 1
+}
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 MIN_VERSION="0.30.0-0"
@@ -369,28 +384,43 @@ list_versions() {
 		done
 }
 
-# main_kind VERSION prints the main-line channel kind of a release version
-# (stable, development or experimental), or nothing when the version is no
-# release of the main line: alpha, rc, gueyp tags, build metadata and a
-# -dev or -exp marker without a counter belong to no channel.
-main_kind() {
+# line_kind LINE VERSION prints the channel kind of a release version on a
+# release line (stable, development or experimental), or nothing when the
+# version is no release of that line or the line is unknown: alpha, rc, tags of
+# another line, build metadata and a marker without a counter belong to no
+# channel. main knows X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N; gueyp knows
+# X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N.
+line_kind() {
 	n='(0|[1-9][0-9]*)'
-	if printf '%s\n' "$1" | grep -Eq "^$n\\.$n\\.$n\$"; then
-		printf 'stable'
-	elif printf '%s\n' "$1" | grep -Eq "^$n\\.$n\\.$n-dev\\.$n\$"; then
-		printf 'development'
-	elif printf '%s\n' "$1" | grep -Eq "^$n\\.$n\\.$n-exp\\.$n\$"; then
-		printf 'experimental'
-	fi
+	case "$1" in
+	main)
+		if printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n\$"; then
+			printf 'stable'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-dev\\.$n\$"; then
+			printf 'development'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-exp\\.$n\$"; then
+			printf 'experimental'
+		fi
+		;;
+	gueyp)
+		if printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-gueyp\\.$n\$"; then
+			printf 'stable'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-gueyp\\.dev\\.$n\$"; then
+			printf 'development'
+		elif printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n-gueyp\\.exp\\.$n\$"; then
+			printf 'experimental'
+		fi
+		;;
+	esac
 }
 
 # pick_release CHANNEL prints the highest version on stdin that is at least
-# MIN_VERSION and belongs to CHANNEL of the main line: stable keeps stable
+# MIN_VERSION and belongs to CHANNEL of the AGI_LINE line: stable keeps stable
 # releases, development stable and -dev.N, experimental stable and -exp.N.
 pick_release() {
 	best=""
 	while IFS= read -r v; do
-		kind=$(main_kind "$v")
+		kind=$(line_kind "$AGI_LINE" "$v")
 		case "$kind" in
 		stable) ;;
 		"") continue ;;

@@ -134,15 +134,6 @@ func TestDefaultVersionParses(t *testing.T) {
 	}
 }
 
-func TestDefaultLineIsMain(t *testing.T) {
-	if Line != "main" {
-		t.Fatalf("Line = %q, want main", Line)
-	}
-	if got := ReleaseLine(); got != "main" {
-		t.Fatalf("ReleaseLine() = %q, want main", got)
-	}
-}
-
 func TestReleaseLine(t *testing.T) {
 	saved := Line
 	t.Cleanup(func() { Line = saved })

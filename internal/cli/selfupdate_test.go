@@ -15,6 +15,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate/selfupdatetest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // The test binary has no install receipt next to it, so self-update refuses, like 0.26
@@ -141,6 +142,11 @@ func TestHiddenInstalledWarnings(t *testing.T) {
 
 // Switching down from experimental keeps the saved items and warns about the hidden ones.
 func TestSelfUpdateChannelDownWarnsAndKeepsItems(t *testing.T) {
+	// selfupdatetest serves main-line releases: pin the main line (gueyp
+	// builds follow and trust only the gueyp line).
+	oldLine := version.Line
+	version.Line = version.LineMain
+	t.Cleanup(func() { version.Line = oldLine })
 	home := sandbox(t)
 	withExperimentalItem(t, "cli-fake-experimental")
 	cfgPath := filepath.Join(home, ".config/agent-config/config.json")
