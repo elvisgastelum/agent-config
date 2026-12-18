@@ -112,7 +112,10 @@ const AwaitingDesignReview = "awaiting design review"
 
 // CoverageView is the view whose rows are what is still missing; F3 passes when it returns
 // none (figma.ts COVERAGE_VIEW).
-const CoverageView = "figma_coverage"
+const CoverageView = "design_coverage"
+
+// LegacyCoverageView is the read-only view that keeps the old name working.
+const LegacyCoverageView = "figma_coverage"
 
 // CoverageQuery reads the coverage view (figma.ts COVERAGE_QUERY).
 const CoverageQuery = "SELECT * FROM " + CoverageView + ";"
@@ -267,34 +270,42 @@ func quoted(list []string) string {
 type RecordTable struct {
 	Name string
 	Key  []string
+	// Legacy is the table's name before ACG-28, when the tables began with figma_.
+	Legacy string
+	// Columns are every column of the table, in schema order.
+	Columns []string
 }
 
 // Tables lists the item's tables in Schema order with their key columns (plan export and import).
 func Tables() []RecordTable {
 	return []RecordTable{
-		{"figma_tracks", []string{"scope"}},
-		{"figma_designs", []string{"id"}},
-		{"figma_elements", []string{"id"}},
-		{"figma_states", []string{"screen_id", "state"}},
-		{"figma_requirements", []string{"id"}},
-		{"figma_trace", []string{"requirement_id", "element_id"}},
-		{"figma_gates", []string{"id"}},
-		{"figma_gaps", []string{"id"}},
+		{"design_tracks", []string{"scope"}, "figma_tracks", []string{"scope", "track", "reason", "decided_by"}},
+		{"design_designs", []string{"id"}, "figma_designs", []string{"id", "url", "file_key", "node_id", "scope_kind", "name", "version", "checked_at", "status", "reason"}},
+		{"design_elements", []string{"id"}, "figma_elements", []string{"id", "design_id", "node_id", "kind", "screen_id", "label", "value", "status", "reason", "deferred_to"}},
+		{"design_states", []string{"screen_id", "state"}, "figma_states", []string{"screen_id", "state", "source", "element_id", "decision_id"}},
+		{"design_requirements", []string{"id"}, "figma_requirements", []string{"id", "ticket_id", "statement", "origin", "decided_by", "decision_id"}},
+		{"design_trace", []string{"requirement_id", "element_id"}, "figma_trace", []string{"requirement_id", "element_id"}},
+		{"design_gates", []string{"id"}, "figma_gates", []string{"id", "gate", "scope", "status", "reason", "decided_by", "at"}},
+		{"design_gaps", []string{"id"}, "figma_gaps", []string{"id", "ticket_id", "epic_id", "element_id", "kind", "expected", "actual", "severity", "action", "status", "resolution"}},
 	}
 }
 
-// Schema is the tables the item adds to a plan store. Every statement is idempotent and none
-// changes an existing table, so a store without the item stays as it was and running it twice
-// is safe. figma_coverage lists what is still missing, one row per problem (figma.ts
-// FIGMA_SCHEMA).
-func Schema() string {
-	return `CREATE TABLE IF NOT EXISTS figma_tracks (
+// Schema is the tables the item adds to a plan store, then the coverage view and one read-only
+// view per legacy figma_ name (ACG-28), so older readers keep working. Every statement is
+// idempotent and none changes an existing table, so a store without the item stays as it was and
+// running it twice is safe. design_coverage lists what is still missing, one row per problem
+// (figma.ts FIGMA_SCHEMA). A store that still holds the figma_ tables needs Migrate first.
+func Schema() string { return tablesSQL() + "\n" + viewsSQL() }
+
+// tablesSQL creates the design_ tables.
+func tablesSQL() string {
+	return `CREATE TABLE IF NOT EXISTS design_tracks (
   scope TEXT PRIMARY KEY,
   track TEXT NOT NULL CHECK (track IN (` + quoted(Tracks) + `)),
   reason TEXT NOT NULL,
   decided_by TEXT NOT NULL CHECK (decided_by IN ('user', 'recommendation'))
 );
-CREATE TABLE IF NOT EXISTS figma_designs (
+CREATE TABLE IF NOT EXISTS design_designs (
   id TEXT PRIMARY KEY,
   url TEXT NOT NULL,
   file_key TEXT NOT NULL,
@@ -306,12 +317,12 @@ CREATE TABLE IF NOT EXISTS figma_designs (
   status TEXT NOT NULL DEFAULT 'in_scope' CHECK (status IN ('candidate', 'in_scope', 'out_of_scope', 'stale', 'superseded')),
   reason TEXT
 );
-CREATE TABLE IF NOT EXISTS figma_elements (
+CREATE TABLE IF NOT EXISTS design_elements (
   id TEXT PRIMARY KEY,
-  design_id TEXT NOT NULL REFERENCES figma_designs(id),
+  design_id TEXT NOT NULL REFERENCES design_designs(id),
   node_id TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('screen', 'state', 'transition', 'copy', 'field', 'action', 'validation', 'permission', 'data', 'component', 'token')),
-  screen_id TEXT REFERENCES figma_elements(id),
+  screen_id TEXT REFERENCES design_elements(id),
   label TEXT NOT NULL,
   value TEXT,
   status TEXT NOT NULL DEFAULT 'in_scope' CHECK (status IN ('in_scope', 'out_of_scope', 'deferred')),
@@ -319,15 +330,15 @@ CREATE TABLE IF NOT EXISTS figma_elements (
   deferred_to TEXT REFERENCES tickets(id) ON DELETE SET NULL,
   CHECK (status = 'in_scope' OR reason IS NOT NULL)
 );
-CREATE TABLE IF NOT EXISTS figma_states (
-  screen_id TEXT NOT NULL REFERENCES figma_elements(id),
+CREATE TABLE IF NOT EXISTS design_states (
+  screen_id TEXT NOT NULL REFERENCES design_elements(id),
   state TEXT NOT NULL CHECK (state IN ('empty', 'loading', 'error', 'success')),
   source TEXT NOT NULL CHECK (source IN ('node', 'decision', 'not_applicable')),
-  element_id TEXT REFERENCES figma_elements(id),
+  element_id TEXT REFERENCES design_elements(id),
   decision_id INTEGER REFERENCES decisions(id),
   PRIMARY KEY (screen_id, state)
 );
-CREATE TABLE IF NOT EXISTS figma_requirements (
+CREATE TABLE IF NOT EXISTS design_requirements (
   id TEXT PRIMARY KEY,
   ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
   statement TEXT NOT NULL,
@@ -336,12 +347,12 @@ CREATE TABLE IF NOT EXISTS figma_requirements (
   decision_id INTEGER REFERENCES decisions(id),
   CHECK (origin = 'figma' OR decided_by IS NOT NULL)
 );
-CREATE TABLE IF NOT EXISTS figma_trace (
-  requirement_id TEXT NOT NULL REFERENCES figma_requirements(id) ON DELETE CASCADE,
-  element_id TEXT NOT NULL REFERENCES figma_elements(id),
+CREATE TABLE IF NOT EXISTS design_trace (
+  requirement_id TEXT NOT NULL REFERENCES design_requirements(id) ON DELETE CASCADE,
+  element_id TEXT NOT NULL REFERENCES design_elements(id),
   PRIMARY KEY (requirement_id, element_id)
 );
-CREATE TABLE IF NOT EXISTS figma_gates (
+CREATE TABLE IF NOT EXISTS design_gates (
   id INTEGER PRIMARY KEY,
   gate TEXT NOT NULL CHECK (gate IN (` + quoted(GateIDs) + `)),
   scope TEXT NOT NULL,
@@ -351,11 +362,11 @@ CREATE TABLE IF NOT EXISTS figma_gates (
   at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (status <> 'waived' OR decided_by = 'user')
 );
-CREATE TABLE IF NOT EXISTS figma_gaps (
+CREATE TABLE IF NOT EXISTS design_gaps (
   id INTEGER PRIMARY KEY,
   ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
   epic_id TEXT REFERENCES epics(id) ON DELETE CASCADE,
-  element_id TEXT REFERENCES figma_elements(id),
+  element_id TEXT REFERENCES design_elements(id),
   kind TEXT NOT NULL CHECK (kind IN (` + quoted(append(slices.Clone(GapKinds), "conflict", "change")) + `)),
   expected TEXT,
   actual TEXT,
@@ -363,28 +374,38 @@ CREATE TABLE IF NOT EXISTS figma_gaps (
   action TEXT NOT NULL CHECK (action IN (` + quoted(GapActions) + `)),
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'fixed', 'accepted', 'ticketed', 'dismissed')),
   resolution TEXT
-);
-CREATE VIEW IF NOT EXISTS ` + CoverageView + ` AS
+);`
+}
+
+// viewsSQL creates the coverage view and the read-only views under the legacy names.
+func viewsSQL() string {
+	var b strings.Builder
+	b.WriteString(`CREATE VIEW IF NOT EXISTS ` + CoverageView + ` AS
 SELECT 'unconfirmed_design' AS problem, d.id AS item, d.name AS detail
-FROM figma_designs d WHERE d.status = 'candidate'
+FROM design_designs d WHERE d.status = 'candidate'
 UNION ALL
-SELECT 'stale_design', d.id, d.name FROM figma_designs d WHERE d.status = 'stale'
+SELECT 'stale_design', d.id, d.name FROM design_designs d WHERE d.status = 'stale'
 UNION ALL
-SELECT 'untraced_element', e.id, e.label FROM figma_elements e
-JOIN figma_designs d ON d.id = e.design_id AND d.status IN ('in_scope', 'stale')
+SELECT 'untraced_element', e.id, e.label FROM design_elements e
+JOIN design_designs d ON d.id = e.design_id AND d.status IN ('in_scope', 'stale')
 WHERE e.status = 'in_scope'
-  AND NOT EXISTS (SELECT 1 FROM figma_trace t WHERE t.element_id = e.id)
+  AND NOT EXISTS (SELECT 1 FROM design_trace t WHERE t.element_id = e.id)
 UNION ALL
-SELECT 'untraced_requirement', r.id, r.statement FROM figma_requirements r
+SELECT 'untraced_requirement', r.id, r.statement FROM design_requirements r
 WHERE r.origin = 'figma'
-  AND NOT EXISTS (SELECT 1 FROM figma_trace t WHERE t.requirement_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM design_trace t WHERE t.requirement_id = r.id)
 UNION ALL
 SELECT 'missing_state', s.id || ':' || st.state, s.label
-FROM figma_elements s
-JOIN figma_designs d ON d.id = s.design_id AND d.status IN ('in_scope', 'stale')
+FROM design_elements s
+JOIN design_designs d ON d.id = s.design_id AND d.status IN ('in_scope', 'stale')
 CROSS JOIN (SELECT 'empty' AS state UNION ALL SELECT 'loading' UNION ALL SELECT 'error' UNION ALL SELECT 'success') st
 WHERE s.kind = 'screen' AND s.status = 'in_scope'
-  AND NOT EXISTS (SELECT 1 FROM figma_states x WHERE x.screen_id = s.id AND x.state = st.state);`
+  AND NOT EXISTS (SELECT 1 FROM design_states x WHERE x.screen_id = s.id AND x.state = st.state);`)
+	for _, t := range Tables() {
+		b.WriteString("\nCREATE VIEW IF NOT EXISTS " + t.Legacy + " AS SELECT * FROM " + t.Name + ";")
+	}
+	b.WriteString("\nCREATE VIEW IF NOT EXISTS " + LegacyCoverageView + " AS SELECT * FROM " + CoverageView + ";")
+	return b.String()
 }
 
 // GapReport is the design gap report a design check writes, one per ticket and one for the
@@ -417,11 +438,18 @@ Design coverage: <traced>/<in scope> elements · <traced>/<from Figma> requireme
 
 - <what Figma should fix or add, with its node>`
 
+// MigrationLine is the one line /planning, /brief and /continue add about a store made before
+// the rename (ACG-28).
+const MigrationLine = "- **Store**: a store made before the rename still has `figma_*` tables (`" + MigrationCheck +
+	"` returns `table`): migrate it first with the `" + DesignSkill + "` skill's migration SQL, after `VACUUM INTO '<store>" +
+	BackupSuffix + "'`; `agi query` does both by itself."
+
 type skillData struct {
 	Skill, ModeRows, Minimum, PlanningInput, Designer, DesignerFast, DesignerDeep, UX string
 	DesignPhase, WriteTools, GateLine, F1When, F1Pass, CoverageQuery, Statuses        string
 	ConfirmScope, BackendNeeds, CoverageView, Checks, GapReport, GapKinds             string
 	AwaitingReview, StoreWritePrefix, Schema, DesignHeading, BriefDesign              string
+	MigrationSQL, MigrationCheck, BackupSuffix                                        string
 	Gates                                                                             map[string]string
 }
 
@@ -449,6 +477,7 @@ func SkillMarkdown(s Resolved) string {
 		CoverageView: CoverageView, GapReport: GapReport, GapKinds: codes(GapKinds),
 		AwaitingReview: AwaitingDesignReview, StoreWritePrefix: content.StoreWritePrefix,
 		Schema: Schema(), DesignHeading: BriefDesignHeading, BriefDesign: BriefDesignTemplate,
+		MigrationSQL: MigrationSQL(), MigrationCheck: MigrationCheck, BackupSuffix: BackupSuffix,
 		Gates: Gates,
 	}
 	if designLed {
@@ -477,6 +506,7 @@ func SkillMarkdown(s Resolved) string {
 type sectionData struct {
 	Intro, FirstNow, AskLater, PassBefore, CoverageQuery string
 	DesignHeading, With, Reviewed, RoutingRows           string
+	MigrationLine                                        string
 	Gates                                                map[string]string
 }
 
@@ -498,7 +528,7 @@ func PlanningSection(s Resolved) string {
 		}
 	}
 	d := sectionData{
-		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates,
+		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates, MigrationLine: MigrationLine,
 		FirstNow:   "For any design the request already names, run",
 		PassBefore: "F3 must pass for the designs known before step 7",
 	}
@@ -516,7 +546,7 @@ func PlanningSection(s Resolved) string {
 // (figma.ts figmaBriefSection).
 func BriefSection(s Resolved) string {
 	d := sectionData{
-		Intro: sectionIntro(s, "before step 1"), Gates: Gates, DesignHeading: BriefDesignHeading,
+		Intro: sectionIntro(s, "before step 1"), Gates: Gates, DesignHeading: BriefDesignHeading, MigrationLine: MigrationLine,
 		Reviewed: reviewedTracks(s), RoutingRows: routingRows(s),
 	}
 	if c := checkers(s); c != "" {
@@ -529,7 +559,7 @@ func BriefSection(s Resolved) string {
 // scope (figma.ts figmaContinueSection).
 func ContinueSection(s Resolved) string {
 	return content.MustRender("design/continue.md.tmpl", sectionData{
-		Intro: sectionIntro(s, "before working a ticket"), Gates: Gates, DesignHeading: BriefDesignHeading,
+		Intro: sectionIntro(s, "before working a ticket"), Gates: Gates, DesignHeading: BriefDesignHeading, MigrationLine: MigrationLine,
 		Reviewed: reviewedTracks(s),
 	})
 }

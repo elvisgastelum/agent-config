@@ -199,35 +199,91 @@ func legacyRecords(records map[string][]byte) (map[string][]byte, error) {
 // when its record rows match and it holds no progress, which would otherwise be lost: that
 // progress is not in the JSON plan yet.
 func checkKnowledge(ctx context.Context, q querier, p Plan, h cacheHashes) error {
+	_, err := checkKnowledgeLegacy(ctx, q, p, h)
+	return err
+}
+
+// checkKnowledgeLegacy is checkKnowledge that also reports whether the stored Knowledge hash was
+// made over the figma_ paths of a release before the design_ rename: the cache is valid, and the
+// caller stores the hash in the new form.
+func checkKnowledgeLegacy(ctx context.Context, q querier, p Plan, h cacheHashes) (renamed bool, err error) {
 	render, _, err := renderRecords(ctx, q)
 	if err != nil {
-		return err
+		return false, err
 	}
+	old, hasDesign := legacyNamed(render)
 	if h.Format == knowledgeFormat {
 		k, err := knowledgeHash(ctx, q, render)
 		if err != nil {
-			return err
+			return false, err
 		}
-		if k != h.Knowledge {
-			return &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheDiverged}
+		if k == h.Knowledge {
+			return false, nil
 		}
-		return nil
+		if hasDesign {
+			if k, err = knowledgeHash(ctx, q, old); err != nil {
+				return false, err
+			}
+			if k == h.Knowledge {
+				return true, nil
+			}
+		}
+		return false, &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheDiverged}
 	}
 	legacy, err := legacyRecords(render)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if hashFiles(legacy) != h.Knowledge {
-		return &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheDiverged}
+	matched := hashFiles(legacy) == h.Knowledge
+	if !matched && hasDesign {
+		oldLegacy, err := legacyRecords(old)
+		if err != nil {
+			return false, err
+		}
+		matched = hashFiles(oldLegacy) == h.Knowledge
+		renamed = matched
+	}
+	if !matched {
+		return false, &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheDiverged}
 	}
 	none, err := progressIsDefault(ctx, q)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !none {
-		return &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheLegacyProgress}
+		return false, &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheLegacyProgress}
 	}
-	return nil
+	return renamed, nil
+}
+
+// legacyNamed returns files with each design_ directory renamed to the figma_ one a release before
+// the rename wrote and hashed, and whether any file was renamed.
+func legacyNamed(files map[string][]byte) (map[string][]byte, bool) {
+	out := make(map[string][]byte, len(files))
+	renamed := false
+	for rel, data := range files {
+		for _, k := range Kinds() {
+			if k.Legacy != "" && strings.HasPrefix(rel, k.Table+"/") {
+				rel = k.Legacy + rel[len(k.Table):]
+				renamed = true
+				break
+			}
+		}
+		out[rel] = data
+	}
+	return out, renamed
+}
+
+// recordsHashMatches reports whether stored is the Records hash of files, in the current layout
+// or in the figma_ layout of a release before the design_ rename. legacy is true for the latter.
+func recordsHashMatches(files map[string][]byte, stored string) (match, legacy bool) {
+	if hashFiles(files) == stored {
+		return true, false
+	}
+	if old, renamed := legacyNamed(files); renamed && hashFiles(old) == stored {
+		return true, true
+	}
+	return false, false
 }
 
 // hashFiles is the sha256 hex of the files: the names sorted bytewise, each written as name, 0x00,

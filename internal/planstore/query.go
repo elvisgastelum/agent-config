@@ -15,6 +15,7 @@ import (
 	"modernc.org/sqlite"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 )
 
@@ -74,6 +75,10 @@ func querySQLite(ctx context.Context, p Plan, sqlText string) (Result, error) {
 		return Result{}, err
 	}
 	defer func() { _ = db.Close() }()
+	// A store made before the design_ rename moves to the new tables, after a backup.
+	if _, err := design.Migrate(ctx, db, p.DB); err != nil {
+		return Result{}, err
+	}
 	return runStatement(ctx, db, st, nil)
 }
 

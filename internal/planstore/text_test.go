@@ -165,11 +165,11 @@ func TestQueryTextSchemaStatements(t *testing.T) {
 	ctx := context.Background()
 	p := textPlan(t)
 	plan := stmtOf(t, Schema(), "CREATE TABLE IF NOT EXISTS plan ")
-	fig := stmtOf(t, design.Schema(), "CREATE TABLE IF NOT EXISTS figma_tracks ")
+	fig := stmtOf(t, design.Schema(), "CREATE TABLE IF NOT EXISTS design_tracks ")
 	for name, sql := range map[string]string{
-		"known plan table":  plan,
-		"known figma table": fig,
-		"lower case":        strings.ToLower(fig),
+		"known plan table":   plan,
+		"known design table": fig,
+		"lower case":         strings.ToLower(fig),
 	} {
 		res, err := Query(ctx, p, sql, Options{})
 		if err != nil || res.Write || len(res.Rows) != 0 {
@@ -561,18 +561,18 @@ func TestQueryTextFigmaRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := Plan{ID: "12-2026/figma", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
-	for _, table := range []string{"figma_designs", "figma_requirements", "figma_tracks", "figma_trace"} {
+	for _, table := range []string{"design_designs", "design_requirements", "design_tracks", "design_trace"} {
 		if res := mustQuery(t, p, "SELECT count(*) FROM "+table); res.Rows[0][0] != int64(1) {
 			t.Errorf("%s rows = %#v, want 1", table, res.Rows)
 		}
 	}
 	ageFiles(t, dir)
 	before := snapshot(t, dir)
-	res := mustQuery(t, p, "INSERT INTO figma_designs (id, url, file_key, node_id, scope_kind, name) VALUES ('D2', 'http://f', 'fk', '1:9', 'page', 'n2')")
+	res := mustQuery(t, p, "INSERT INTO design_designs (id, url, file_key, node_id, scope_kind, name) VALUES ('D2', 'http://f', 'fk', '1:9', 'page', 'n2')")
 	if !res.Write || res.Changes != 1 {
 		t.Fatalf("result = %+v", res)
 	}
-	if got := changedFiles(before, snapshot(t, dir)); !reflect.DeepEqual(got, []string{"figma_designs/D2.json"}) {
+	if got := changedFiles(before, snapshot(t, dir)); !reflect.DeepEqual(got, []string{"design_designs/D2.json"}) {
 		t.Errorf("changed files = %v", got)
 	}
 	hashesMatchFiles(t, p)
@@ -596,7 +596,7 @@ func TestQueryTextFaults(t *testing.T) {
 		name, sql, want string
 		inject          func()
 	}{
-		{"statement fails (CHECK)", "INSERT INTO figma_tracks (scope, track, reason, decided_by) VALUES ('plan', 'bogus', 'r', 'user')", "check", func() {}},
+		{"statement fails (CHECK)", "INSERT INTO design_tracks (scope, track, reason, decided_by) VALUES ('plan', 'bogus', 'r', 'user')", "check", func() {}},
 		{"foreign key fails", "UPDATE tickets SET epic_id = 'nope' WHERE id = 'T1'", "foreign key", func() {}},
 		{"createTemp fails on the second file", "UPDATE tickets SET title = title || 'x'", "injected fault", func() {
 			fail := nth(2)

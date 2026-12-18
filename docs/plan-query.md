@@ -31,14 +31,16 @@ randomness, so two branches that each add records never create the same record f
 short and sort in the order they were made. An id given in the statement is kept, and rows that
 already exist keep theirs (`E1`, `T1`, `56`).
 
-- `facts`, `decisions`, `findings`, `figma_gates` and `figma_gaps` (`INTEGER` ids): a positive
+- `facts`, `decisions`, `findings`, `design_gates` and `design_gaps` (`INTEGER` ids): a positive
   63-bit integer, the Unix time in milliseconds in the high 44 bits over 19 random bits, such as
   `942389067899233545`. The schema does not change.
-- `epics`, `tickets`, `figma_designs`, `figma_elements` and `figma_requirements` (`TEXT` ids): 14
+- `epics`, `tickets`, `design_designs`, `design_elements` and `design_requirements` (`TEXT` ids): 14
   lowercase base32 characters (`0-9a-z` without `i`, `l`, `o`, `u`), 9 for the time and 5 random,
   such as `1ma0kqa0cah824`.
-- `plan`, `blocks`, `ticket_sessions`, `figma_tracks`, `figma_states` and `figma_trace` keep the keys
+- `plan`, `blocks`, `ticket_sessions`, `design_tracks`, `design_states` and `design_trace` keep the keys
   the statement gives them.
+
+The old `figma_*` table names remain as read-only views over the `design_*` tables.
 
 This works for `VALUES` and `SELECT` sources, a leading `WITH`, an `INSERT` without a column list,
 `DEFAULT VALUES`, upserts and `INSERT OR ...`/`REPLACE`. `RETURNING id` prints the id the row got:
@@ -117,7 +119,7 @@ the commit), no record or event file changes and the engine stays as it was: a f
 its id; `agi plan import` renames them.
 
 Schema belongs to agi on a JSON plan. `CREATE TABLE IF NOT EXISTS` and `CREATE VIEW IF NOT EXISTS`
-equal to a table or view of the plan or figma schema are accepted and change nothing. Every other
+equal to a table or view of the plan or design schema are accepted and change nothing. Every other
 `CREATE`, `ALTER` or `DROP` is refused.
 
 `agi plan import` takes the same write lock and does its work in one transaction, so a concurrent
