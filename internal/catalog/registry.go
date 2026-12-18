@@ -13,7 +13,7 @@ import (
 
 // order is the 0.26 CATALOG order: Items lists these first, in this order, and any other
 // registered item after them in registration order.
-var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
+var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "t3-code-integration", "design-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 
 var (
 	registered []Item

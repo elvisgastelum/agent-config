@@ -17,6 +17,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/golden"
+	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
@@ -108,6 +109,8 @@ func loadScenarios(t *testing.T) []scenario {
 		if err := json.Unmarshal(raw, &s); err != nil {
 			t.Fatal(err)
 		}
+		s.Item = tsrename.Text(s.Item)
+		s.Settings = tsrename.Args(s.Settings)
 		if _, err := os.Stat(filepath.Join(filepath.Dir(p), "01-apply", "config.json")); err != nil {
 			s.Seed = []any{"refusal"}
 		}

@@ -42,12 +42,12 @@ Pi
   unchanged planning agent planner-balanced (anthropic/claude-sonnet-5-5) <PROJECT>\.pi\agents\planner-balanced.md
   unchanged planning agent planner-deep (anthropic/claude-opus-5-5) <PROJECT>\.pi\agents\planner-deep.md
 Claude Code
-  create    figma source of truth skill figma-source-of-truth <PROJECT>\.claude\skills\figma-source-of-truth\SKILL.md
+  create    design source of truth skill design-source-of-truth <PROJECT>\.claude\skills\design-source-of-truth\SKILL.md
 OpenCode
-  create    figma source of truth skill figma-source-of-truth <PROJECT>\.opencode\skills\figma-source-of-truth\SKILL.md
+  create    design source of truth skill design-source-of-truth <PROJECT>\.opencode\skills\design-source-of-truth\SKILL.md
 Codex
-  create    figma source of truth skill figma-source-of-truth <PROJECT>\.agents\skills\figma-source-of-truth\SKILL.md
+  create    design source of truth skill design-source-of-truth <PROJECT>\.agents\skills\design-source-of-truth\SKILL.md
 Pi
-  create    figma source of truth skill figma-source-of-truth <PROJECT>\.pi\skills\figma-source-of-truth\SKILL.md
+  create    design source of truth skill design-source-of-truth <PROJECT>\.pi\skills\design-source-of-truth\SKILL.md
 
 Applied 16 change(s). Restart running agent sessions to load them.

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 func seedPlan(t *testing.T, db *sql.DB) {
@@ -217,15 +217,15 @@ func TestEnsureGitignore(t *testing.T) {
 
 func seedFigma(t *testing.T, db *sql.DB) {
 	t.Helper()
-	mustExec(t, db, figma.Schema())
-	mustExec(t, db, "INSERT INTO figma_tracks (scope, track, reason, decided_by) VALUES ('plan', 'frontend', 'r', 'user')")
-	mustExec(t, db, "INSERT INTO figma_designs (id, url, file_key, node_id, scope_kind, name) VALUES ('D1', 'http://f', 'fk', '1:2', 'page', 'n')")
-	mustExec(t, db, "INSERT INTO figma_elements (id, design_id, node_id, kind, label) VALUES ('E:1', 'D1', '1:3', 'screen', 'Home')")
-	mustExec(t, db, "INSERT INTO figma_states (screen_id, state, source, decision_id) VALUES ('E:1', 'empty', 'decision', 56)")
-	mustExec(t, db, "INSERT INTO figma_requirements (id, ticket_id, statement, origin) VALUES ('R1', 'T1', 's', 'figma')")
-	mustExec(t, db, "INSERT INTO figma_trace (requirement_id, element_id) VALUES ('R1', 'E:1')")
-	mustExec(t, db, "INSERT INTO figma_gates (id, gate, scope, status) VALUES (1, 'F1', 'plan', 'passed')")
-	mustExec(t, db, "INSERT INTO figma_gaps (id, element_id, kind, severity, action) VALUES (1, 'E:1', 'missing', 'low', 'fix')")
+	mustExec(t, db, design.Schema())
+	mustExec(t, db, "INSERT INTO design_tracks (scope, track, reason, decided_by) VALUES ('plan', 'frontend', 'r', 'user')")
+	mustExec(t, db, "INSERT INTO design_designs (id, url, file_key, node_id, scope_kind, name) VALUES ('D1', 'http://f', 'fk', '1:2', 'page', 'n')")
+	mustExec(t, db, "INSERT INTO design_elements (id, design_id, node_id, kind, label) VALUES ('E:1', 'D1', '1:3', 'screen', 'Home')")
+	mustExec(t, db, "INSERT INTO design_states (screen_id, state, source, decision_id) VALUES ('E:1', 'empty', 'decision', 56)")
+	mustExec(t, db, "INSERT INTO design_requirements (id, ticket_id, statement, origin) VALUES ('R1', 'T1', 's', 'figma')")
+	mustExec(t, db, "INSERT INTO design_trace (requirement_id, element_id) VALUES ('R1', 'E:1')")
+	mustExec(t, db, "INSERT INTO design_gates (id, gate, scope, status) VALUES (1, 'F1', 'plan', 'passed')")
+	mustExec(t, db, "INSERT INTO design_gaps (id, element_id, kind, severity, action) VALUES (1, 'E:1', 'missing', 'low', 'fix')")
 }
 
 func TestFigmaRecordsRoundTrip(t *testing.T) {
@@ -239,15 +239,15 @@ func TestFigmaRecordsRoundTrip(t *testing.T) {
 	}
 	first := readTree(t, dir)
 	for _, name := range []string{
-		"figma_tracks/plan.json", "figma_designs/D1.json", "figma_elements/E%3A1.json",
-		"figma_states/E%3A1--empty.json", "figma_requirements/R1.json",
-		"figma_trace/R1--E%3A1.json", "figma_gates/1.json", "figma_gaps/1.json",
+		"design_tracks/plan.json", "design_designs/D1.json", "design_elements/E%3A1.json",
+		"design_states/E%3A1--empty.json", "design_requirements/R1.json",
+		"design_trace/R1--E%3A1.json", "design_gates/1.json", "design_gaps/1.json",
 	} {
 		if _, ok := first[name]; !ok {
 			t.Errorf("missing %s; have %v", name, reflect.ValueOf(first).MapKeys())
 		}
 	}
-	for _, tb := range figma.Tables() {
+	for _, tb := range design.Tables() {
 		found := false
 		for name := range first {
 			if strings.HasPrefix(name, tb.Name+"/") {
@@ -260,13 +260,13 @@ func TestFigmaRecordsRoundTrip(t *testing.T) {
 	}
 
 	fresh := applied(t)
-	if count(t, fresh, "SELECT count(*) FROM sqlite_master WHERE name = 'figma_elements'") != 0 {
+	if count(t, fresh, "SELECT count(*) FROM sqlite_master WHERE name = 'design_elements'") != 0 {
 		t.Fatal("fresh store already has figma tables")
 	}
 	if _, err := LoadRecordDir(ctx, dir, fresh); err != nil {
 		t.Fatal(err)
 	}
-	for _, tb := range figma.Tables() {
+	for _, tb := range design.Tables() {
 		if dumpTable(t, db, tb.Name, nil) != dumpTable(t, fresh, tb.Name, nil) {
 			t.Errorf("%s rows differ:\n%s\n%s", tb.Name, dumpTable(t, db, tb.Name, nil), dumpTable(t, fresh, tb.Name, nil))
 		}

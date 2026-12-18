@@ -1,0 +1,94 @@
+differences:
+  - path: figma-source-of-truth-*/*/**/skills/figma-source-of-truth/**
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the golden skill folder figma-source-of-truth and its files are missing, Go writes design-source-of-truth.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: figma-source-of-truth-*/*/**/skills/design-source-of-truth/**
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: figma-source-of-truth-*/*/config.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id in the catalog entry of config.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: figma-source-of-truth-*/*/manifest.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill paths in manifest.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: figma-source-of-truth-*/*/HOME/.config/agent-config/config.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id in the catalog entry of config.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: figma-source-of-truth-*/*/HOME/.local/state/agent-config/manifest.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill paths in manifest.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: figma-source-of-truth-*/0[12348]-*/stdout
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the plan, status and uninstall lines.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/skills/figma-source-of-truth/**
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the golden skill folder figma-source-of-truth and its files are missing, Go writes design-source-of-truth.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/skills/design-source-of-truth/**
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/config.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id in the catalog entry of config.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/HOME/.config/agent-config/config.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id in the catalog entry of config.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/skills/brief/SKILL.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/skills/continue/SKILL.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/skills/planning/SKILL.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/commands/brief.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/prompts/brief.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/commands/continue.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/prompts/continue.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/commands/planning.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: handoff-*-full/*/**/prompts/planning.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/*/**/skills/figma-source-of-truth/**
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the golden skill folder figma-source-of-truth and its files are missing, Go writes design-source-of-truth.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/*/**/skills/design-source-of-truth/**
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/*/config.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id in the catalog entry of config.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/*/HOME/.config/agent-config/config.json
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id in the catalog entry of config.json.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/*/**/skills/brief/SKILL.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/*/**/skills/continue/SKILL.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/*/**/skills/planning/SKILL.md
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: combo-figma-on-off/08-uninstall-figma-source-of-truth/stdout
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the uninstall line.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: bad-flags/11-install-unknown-item/stderr
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the available-items list names design-source-of-truth.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: content-empty/01-catalog/stdout
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the catalog block names design-source-of-truth with its install command and skill name.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"
+  - path: content-installed/03-catalog/stdout
+    reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the catalog block names design-source-of-truth with its install command and skill name.
+    decision: "Go-only: design-source-of-truth rename (ACG-27)"

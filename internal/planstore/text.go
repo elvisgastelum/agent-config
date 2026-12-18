@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 )
 
@@ -105,6 +105,12 @@ func queryText(ctx context.Context, p Plan, sqlText string) (Result, error) {
 		return Result{}, err
 	}
 	defer func() { _ = db.Close() }()
+	if existed {
+		// A cache made before the design_ rename moves to the new tables, after a backup.
+		if _, err := design.Migrate(ctx, db, p.DB); err != nil {
+			return Result{}, err
+		}
+	}
 	if !existed {
 		plans := filepath.Dir(filepath.Dir(filepath.Dir(p.DB)))
 		if filepath.Base(plans) == content.PlansDir {
@@ -139,7 +145,7 @@ func schemaStatement(sqlText string) (res Result, handled bool, err error) {
 	if verb != "CREATE" && verb != "ALTER" && verb != "DROP" {
 		return Result{}, false, nil
 	}
-	refused := &RefusedError{Reason: verb + " is refused on a JSON plan: its schema belongs to agi (only CREATE TABLE/VIEW IF NOT EXISTS of a known plan or figma table is accepted, and changes nothing)"}
+	refused := &RefusedError{Reason: verb + " is refused on a JSON plan: its schema belongs to agi (only CREATE TABLE/VIEW IF NOT EXISTS of a known plan or design table is accepted, and changes nothing)"}
 	if i != 0 || verb != "CREATE" {
 		return Result{}, true, refused
 	}
@@ -155,11 +161,11 @@ func schemaStatement(sqlText string) (res Result, handled bool, err error) {
 	return Result{}, true, nil
 }
 
-// knownSchema is the set of CREATE TABLE/VIEW statements of the plan and figma schemas, as
+// knownSchema is the set of CREATE TABLE/VIEW statements of the plan and design schemas, as
 // normalized token keys.
 var knownSchema = sync.OnceValue(func() map[string]bool {
 	known := map[string]bool{}
-	for _, text := range []string{Schema(), loop.StoreMigration.Sessions, figma.Schema()} {
+	for _, text := range []string{Schema(), loop.StoreMigration.Sessions, design.Schema()} {
 		for _, toks := range splitStatements(text) {
 			if len(toks) < 2 || !toks[0].word || !toks[1].word || !strings.EqualFold(toks[0].text, "CREATE") {
 				continue
@@ -234,7 +240,8 @@ func splitStatements(text string) [][]token {
 // textBackend keeps a JSON plan's cache in step with its records around one statement.
 type textBackend struct {
 	plan   Plan
-	disk   map[string][]byte // the record files as read under the lock
+	disk   map[string][]byte // the record files as read under the lock (legacy ones under their design_ path)
+	legacy map[string][]byte // the files of legacy figma_ directories, which a write removes
 	before map[string][]byte // what the cache renders to once synced, before the statement
 }
 
@@ -251,7 +258,7 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 	p := b.plan
 	// The lock is held, so no other agi is mid-write: any staged temp file is a leftover.
 	removeTempFiles(p.Dir)
-	disk, err := recordFiles(p.Dir)
+	disk, legacy, err := recordFilesLegacy(p.Dir, true)
 	if err != nil {
 		return false, err
 	}
@@ -259,7 +266,7 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	b.disk = disk
+	b.disk, b.legacy = disk, legacy
 	recordsHash := hashFiles(disk)
 	h, ok, err := readCacheHashes(ctx, tx)
 	if err != nil {
@@ -280,12 +287,18 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 		}
 		dirty = true
 	default:
-		if err := checkKnowledge(ctx, tx, p, h); err != nil {
+		renamed, err := checkKnowledgeLegacy(ctx, tx, p, h)
+		if err != nil {
 			return false, err
 		}
-		// A cache made before progress events passed the check: store the new hashes.
-		dirty = h.Format != knowledgeFormat
-		if recordsHash != h.Records {
+		// A cache made before progress events passed the check: store the new hashes. So does
+		// one whose hashes cover the figma_ paths of a release before the design_ rename.
+		dirty = h.Format != knowledgeFormat || renamed
+		match, oldHash := recordsHashMatches(disk, h.Records)
+		if oldHash {
+			dirty = true
+		}
+		if !match {
 			if err := b.rebuild(ctx, tx, events); err != nil {
 				return false, err
 			}
@@ -303,9 +316,9 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 			}
 		}
 	}
-	// The figma tables are created on demand, so CREATE ... IF NOT EXISTS of one is a no-op and
+	// The design tables are created on demand, so CREATE ... IF NOT EXISTS of one is a no-op and
 	// rows can go in. No row changes, so the hashes stay valid.
-	made, err := ensureFigma(ctx, tx)
+	made, err := ensureDesign(ctx, tx)
 	if err != nil {
 		return false, err
 	}
@@ -372,7 +385,7 @@ func (b *textBackend) rebuild(ctx context.Context, tx *sql.Tx, events map[string
 	if _, err := importRecords(ctx, tx, recs); err != nil {
 		return err
 	}
-	if _, err := ensureFigma(ctx, tx); err != nil {
+	if _, err := ensureDesign(ctx, tx); err != nil {
 		return err
 	}
 	if err := markCache(ctx, tx); err != nil {
@@ -409,17 +422,21 @@ func cacheIsEmpty(ctx context.Context, tx *sql.Tx) (bool, error) {
 	return true, nil
 }
 
-// ensureFigma creates the figma tables when the cache has none and reports whether it did.
-func ensureFigma(ctx context.Context, tx *sql.Tx) (bool, error) {
-	cols, err := tableColumns(ctx, tx, figma.Tables()[0].Name)
+// ensureDesign creates the design tables when the cache has none and reports whether it did.
+func ensureDesign(ctx context.Context, tx *sql.Tx) (bool, error) {
+	// Migrate before creating: the new tables would otherwise get rows the copy collides with.
+	if _, err := design.MigrateTx(ctx, tx); err != nil {
+		return false, fmt.Errorf("planstore: cache design tables: %w", err)
+	}
+	cols, err := tableColumns(ctx, tx, design.Tables()[0].Name)
 	if err != nil {
-		return false, fmt.Errorf("planstore: cache figma tables: %w", err)
+		return false, fmt.Errorf("planstore: cache design tables: %w", err)
 	}
 	if len(cols) > 0 {
 		return false, nil
 	}
-	if _, err := tx.ExecContext(ctx, figma.Schema()); err != nil {
-		return false, fmt.Errorf("planstore: cache figma schema: %w", err)
+	if _, err := tx.ExecContext(ctx, design.Schema()); err != nil {
+		return false, fmt.Errorf("planstore: cache design schema: %w", err)
 	}
 	return true, nil
 }
@@ -520,8 +537,66 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 		eventRels = append(eventRels, rel)
 	}
 	sort.Strings(eventRels)
-	ft := &fileTx{dir: b.plan.Dir, disk: b.disk}
+	onDisk, write, del := moveLegacy(b.plan.Dir, b.disk, b.legacy, after, files, write, del)
+	ft := &fileTx{dir: b.plan.Dir, disk: onDisk}
 	return ft.apply(files, append(write, eventRels...), del, commit)
+}
+
+// moveLegacy plans the move of the legacy figma_ records of a plan directory in a write: each is
+// written under its design_ name (when no file of that name is on disk yet) and the legacy file is
+// removed, so the plan is read back in the new layout and no record is lost. disk holds the files
+// as read (a legacy one under its design_ path), legacy the legacy files under their own path,
+// after the rendered records and files the bytes already staged for write; a design_ path that
+// only a legacy file held is added to write (and to files) when it is still rendered. It returns
+// the files the fileTx treats as on disk, and the write and delete lists, the latter sorted.
+func moveLegacy(dir string, disk, legacy, after, files map[string][]byte, write, del []string) (map[string][]byte, []string, []string) {
+	onDisk := make(map[string][]byte, len(disk)+len(legacy))
+	for rel, data := range disk {
+		onDisk[rel] = data
+	}
+	inWrite := map[string]bool{}
+	for _, rel := range write {
+		inWrite[rel] = true
+	}
+	virtual := map[string]bool{} // design_ paths read from a legacy file, with no file of their own
+	for rel, data := range legacy {
+		target := legacyTarget(rel)
+		if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(target))); errors.Is(err, fs.ErrNotExist) {
+			delete(onDisk, target)
+			virtual[target] = true
+			if !inWrite[target] {
+				if _, ok := after[target]; ok {
+					write = append(write, target)
+					inWrite[target] = true
+				}
+			}
+		}
+		onDisk[rel] = data
+		del = append(del, rel)
+	}
+	for _, rel := range write {
+		if _, ok := files[rel]; !ok {
+			files[rel] = after[rel]
+		}
+	}
+	kept := del[:0:0]
+	for _, rel := range del {
+		if !virtual[rel] {
+			kept = append(kept, rel)
+		}
+	}
+	sort.Strings(kept)
+	return onDisk, write, kept
+}
+
+// legacyTarget is the design_ path of a record file held in a legacy figma_ directory.
+func legacyTarget(rel string) string {
+	for _, k := range Kinds() {
+		if k.Legacy != "" && strings.HasPrefix(rel, k.Legacy+"/") {
+			return k.Table + rel[len(k.Legacy):]
+		}
+	}
+	return rel
 }
 
 // fileTx writes and removes files of a plan directory around a store commit: every new file is

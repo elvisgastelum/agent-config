@@ -29,13 +29,13 @@ const (
 const idColumn = "id"
 
 // newIDTables are the tables whose rows get new ids. The other tables keep their keys as they
-// are: plan (always 1), blocks, ticket_sessions, figma_tracks, figma_states and figma_trace
+// are: plan (always 1), blocks, ticket_sessions, design_tracks, design_states and design_trace
 // (keyed by the rows they join).
 var newIDTables = map[string]idShape{
 	"epics": textID, "tickets": textID,
-	"figma_designs": textID, "figma_elements": textID, "figma_requirements": textID,
+	"design_designs": textID, "design_elements": textID, "design_requirements": textID,
 	"facts": intID, "decisions": intID, "findings": intID,
-	"figma_gates": intID, "figma_gaps": intID,
+	"design_gates": intID, "design_gaps": intID,
 }
 
 // The SQL functions that make new ids; the rewritten INSERT calls them once per row.
