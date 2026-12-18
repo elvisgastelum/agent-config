@@ -1,11 +1,20 @@
 package cli
 
 import (
+	"bufio"
+	"bytes"
+	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
+	"github.com/elvisgastelum/agent-config/internal/selfupdate/selfupdatetest"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
 // The test binary has no install receipt next to it, so self-update refuses, like 0.26
@@ -101,5 +110,65 @@ func TestSelfUpdateChannelFromFlags(t *testing.T) {
 		if err != nil || got != tc.want {
 			t.Errorf("%v: got %q, %v; want %q", tc.args, got, err, tc.want)
 		}
+	}
+}
+
+func TestHiddenInstalledWarnings(t *testing.T) {
+	withExperimentalItem(t, "cli-fake-experimental")
+	cfg := config.Config{Catalog: []config.Entry{
+		{Item: "cli-fake-experimental", Runtimes: []tiers.Runtime{tiers.Claude}},
+		{Item: "cli-fake-experimental", Project: "/repo", Runtimes: []tiers.Runtime{tiers.Claude}},
+		{Item: "no-such-item"},
+	}}
+	want := []string{"warning: cli-fake-experimental is experimental and stays installed, but the stable channel hides it; switch back with: agent-config self-update --channel experimental"}
+	if got := hiddenInstalledWarnings(cfg, "stable"); !slices.Equal(got, want) {
+		t.Errorf("stable: %q", got)
+	}
+	if got := hiddenInstalledWarnings(cfg, "experimental"); len(got) != 0 {
+		t.Errorf("experimental: %q", got)
+	}
+	// No receipt (or an unknown channel) gives no channel to compare: no warning.
+	for _, ch := range []string{"", "nightly"} {
+		if got := hiddenInstalledWarnings(cfg, ch); len(got) != 0 {
+			t.Errorf("channel %q: %q", ch, got)
+		}
+	}
+	// "pre" is the legacy name of development, which also hides experimental items.
+	if got := hiddenInstalledWarnings(cfg, "pre"); len(got) != 1 {
+		t.Errorf("pre: %q", got)
+	}
+}
+
+// Switching down from experimental keeps the saved items and warns about the hidden ones.
+func TestSelfUpdateChannelDownWarnsAndKeepsItems(t *testing.T) {
+	home := sandbox(t)
+	withExperimentalItem(t, "cli-fake-experimental")
+	cfgPath := filepath.Join(home, ".config/agent-config/config.json")
+	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	saved := `{"version":1,"catalog":[{"item":"cli-fake-experimental","runtimes":["claude"]}]}` + "\n"
+	if err := os.WriteFile(cfgPath, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	in := selfupdatetest.NewInstall(t, "1.0.0", "pre")
+	url := selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, "1.0.0", "", false), "")
+	var out, errb bytes.Buffer
+	r := &runner{in: bufio.NewReader(strings.NewReader("")), out: &out, err: &errb}
+	cmd := newSelfUpdateCommand()
+	if err := cmd.Flags().Parse([]string{"--channel", "stable", "--yes"}); err != nil {
+		t.Fatal(err)
+	}
+	o := in.Options(url, "1.0.0")
+	o.Channel = "stable"
+	if err := r.selfUpdate(context.Background(), newFlagValues(cmd), o); err != nil {
+		t.Fatalf("%v\nstdout: %s\nstderr: %s", err, out.String(), errb.String())
+	}
+	want := "warning: cli-fake-experimental is experimental and stays installed, but the stable channel hides it; switch back with: agent-config self-update --channel experimental\n"
+	if !strings.Contains(errb.String(), want) {
+		t.Errorf("stderr = %q", errb.String())
+	}
+	if got := readFile(t, cfgPath); got != saved {
+		t.Errorf("config changed: %q", got)
 	}
 }

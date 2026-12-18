@@ -50,13 +50,22 @@ The rest of the project-scope tree (`PROJECT/**`) is byte-identical to Linux and
 
 ## Recording again
 
-The ci.yml `windows` job uploads a `golden-windows` artifact on every pull request. It holds
+The ci.yml `windows` job uploads a `golden-windows` artifact when ci.yml is dispatched by hand
+(`gh workflow run ci.yml --ref <branch>`; pull requests no longer run it). It holds
 what agi produced on that runner, replayed from the base goldens. To refresh these goldens:
 
-1. `gh run download <run> -n golden-windows -D <dir>`.
+1. Find the run with `gh run list --workflow ci.yml --branch <branch> --event workflow_dispatch
+   --limit 1`, then `gh run download <run-id> -n golden-windows -D <dir>`.
 2. Diff each group against this directory and review every change by hand.
 3. Copy the reviewed files here.
 4. Make `go test ./internal/golden/` pass on Linux. It names each difference that is not listed
    in a `*-windows.yaml` file, and each entry that has gone stale.
 
 Never copy a recording here without reviewing it.
+
+## Catalog maturity
+
+The `catalog --json` steps gained a `"maturity": "stable"` member after each item's
+`description` in ACG-18. It was added by hand, the same line Linux prints (every
+current item is stable), not re-recorded on Windows; the next Windows recording
+should match it unchanged.

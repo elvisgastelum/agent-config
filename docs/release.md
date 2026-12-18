@@ -34,52 +34,52 @@ after the tag build as `0.30.0-alpha.1+3.gabc1234`. A clone with no tags builds 
 [build.md](build.md#make), and the install is in [install.md](install.md).
 
 `release.yml` runs only when dispatched by hand
-([below](#the-release-workflows)). `packages.yml` and the `snapshot-macos` job of
-`install.yml` run on every pull request; `published-pre` is started by hand.
-Changes to release files are gated locally by
+([below](#the-release-workflows)). Pull requests run only the `ci.yml` job
+`test`; `install.yml`, `packages.yml`, `parity.yml` and the `ci.yml` job
+`windows` are dispatched by hand before a release (RIG-160). Changes to release files are gated locally by
 [`tools/release/config_test.go`](../tools/release/config_test.go) and the snapshot
 check below.
 
 ## The release workflows
 
-There are four release workflows: `release.yml`, `snapshot.yml`, `install.yml`
-and `packages.yml`. The repository is public, so GitHub-hosted runners
-(`ubuntu-latest`, `macos-latest`) are free, and `install.yml`, `snapshot.yml` and
-`packages.yml` jobs may use them, as do the pull request test workflows
-`parity.yml` and `handoff.yml`. `release.yml` is manual-only by design, so a
-release is always a deliberate dispatch.
+There are four release workflows: `release.yml`, `install.yml`, `packages.yml`
+and `parity.yml`, next to `ci.yml`. The repository is public, so GitHub-hosted
+runners (`ubuntu-latest`, `macos-latest`, `windows-latest`) are free, and
+`install.yml`, `packages.yml` and `parity.yml` jobs may use them. `release.yml`
+is manual-only by design, so a release is always a deliberate dispatch. Before a
+release, dispatch the others by hand on the branch to release. Pull requests and
+pushes run only `ci.yml` job `test` (RIG-160); `snapshot.yml` and `handoff.yml`
+were removed.
 
-| Workflow | Runs on pull requests | Runner |
+| Workflow | Runs | Runner |
 |---|---|---|
-| `ci.yml` | yes, and on every push to `main`, `next` and `gueyp` | homelab |
-| `snapshot.yml` | yes | homelab |
-| `install.yml`, job `snapshot-linux` | yes | homelab |
-| `install.yml`, job `snapshot-macos` | yes | GitHub-hosted (`macos-latest`) |
-| `install.yml`, job `published-pre` | no, by hand only | GitHub-hosted |
-| `release.yml` | no, by hand only | homelab release runner (`homelab-release`) |
-| `packages.yml`, job `homebrew` | yes | GitHub-hosted (`macos-latest`) |
-| `packages.yml`, job `aur` | yes | GitHub-hosted (`ubuntu-latest`) |
-| `packages.yml`, job `scoop` | yes | GitHub-hosted (`windows-latest`) |
-| `parity.yml`, job `go-test` | yes | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
-| `handoff.yml`, job `takeover` | yes | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
-| `handoff.yml`, job `takeover-windows` | yes | GitHub-hosted (`windows-latest`) |
+| `ci.yml`, job `test` | on every pull request and every push to `main`, `next` and `gueyp`, and by hand | homelab |
+| `ci.yml`, job `windows` | by hand only: `gh workflow run ci.yml --ref <branch>` | GitHub-hosted (`windows-latest`) |
+| `install.yml`, job `snapshot-linux` | by hand only: `gh workflow run install.yml --ref <branch>` | homelab |
+| `install.yml`, job `snapshot-macos` | by hand only (same command) | GitHub-hosted (`macos-latest`) |
+| `install.yml`, job `snapshot-windows` | by hand only (same command) | GitHub-hosted (`windows-latest`) |
+| `install.yml`, jobs `published-pre`, `published-stable` | by hand only: `-f source=published-pre`, or `-f source=published-stable -f version=<x.y.z>` | GitHub-hosted |
+| `release.yml` | by hand only | homelab release runner (`homelab-release`) |
+| `packages.yml`, job `homebrew` | by hand only: `gh workflow run packages.yml --ref <branch>` | GitHub-hosted (`macos-latest`) |
+| `packages.yml`, job `aur` | by hand only (same command) | GitHub-hosted (`ubuntu-latest`) |
+| `packages.yml`, job `scoop` | by hand only (same command) | GitHub-hosted (`windows-latest`) |
+| `packages.yml`, jobs `homebrew-published`, `scoop-published` | by hand only: `-f source=published -f version=<x.y.z>` | GitHub-hosted |
+| `parity.yml`, job `go-test` | by hand only: `gh workflow run parity.yml --ref <branch>` | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
 
 `release.yml` is manual-only: it has a single trigger, `workflow_dispatch`, with
-no push, pull request, schedule, tag or release triggers. `snapshot.yml`,
-`install.yml` and `packages.yml` trigger on `pull_request` and
-`workflow_dispatch` (`install.yml` also on every push to `main`, `next` and
-`gueyp`), with a 30-minute job timeout, and a new push to a pull
-request cancels the run still in progress. On a pull request, `install.yml` runs
-`snapshot-linux` on the homelab runner, which runs the `tests/install` harness
-and installs the real snapshot with `install.sh --pre --version <v>` and, from
-a stable-versioned rebuild, with `install.sh --version <v>` (no channel picks a
-snapshot version; [docs/install.md, "Tests"](install.md#tests)), and
-`snapshot-macos` on GitHub-hosted `macos-latest`, which installs the snapshot
-the same way. `published-pre`, which installs the newest published pre-release on
-`ubuntu-latest` and `macos-latest` with `--require-signature`, stays
-`workflow_dispatch` only (`gh workflow run install.yml -f source=published-pre`);
-`-f source=snapshot` by hand still runs both snapshot jobs. `packages.yml` has
-three jobs. `homebrew` runs on GitHub-hosted `macos-latest`: it builds an unsigned
+no push, pull request, schedule, tag or release triggers. `install.yml`,
+`packages.yml` and `parity.yml` trigger on `workflow_dispatch` only, with a
+30-minute job timeout. `install.yml` runs `snapshot-linux` on the homelab
+runner, which runs the `tests/install` harness and installs the real snapshot
+with `install.sh --pre --version <v>` and, from a stable-versioned rebuild, with
+`install.sh --version <v>` (no channel picks a snapshot version;
+[docs/install.md, "Tests"](install.md#tests)), and `snapshot-macos` on
+GitHub-hosted `macos-latest`, which installs the snapshot the same way.
+`published-pre`, which installs the newest published pre-release on
+`ubuntu-latest` and `macos-latest` with `--require-signature`, runs with
+`gh workflow run install.yml --ref <branch> -f source=published-pre`.
+`packages.yml` has three snapshot jobs. `homebrew` runs on GitHub-hosted
+`macos-latest`: it builds an unsigned
 snapshot, serves it from [`tools/releaseserver`](../tools/releaseserver), points
 the rendered Homebrew cask at it, installs it with `brew install --cask` from a
 throwaway local tap, then checks that `agi --version` works and that no
@@ -90,31 +90,41 @@ builds an unsigned snapshot, then runs the opt-in Arch container install test
 `archlinux:base-devel` container. `scoop` runs on GitHub-hosted `windows-latest`: it builds an unsigned snapshot,
 installs Scoop with the official installer, then runs the opt-in Scoop install
 test ([Scoop](#scoop)), which installs the rendered manifest from the local
-release server. No job needs the homelab runner or a secret.
+release server. `packages.yml` no longer runs the TypeScript hand-off (RIG-160).
+No job needs the homelab runner or a secret.
 
 [`ci.yml`](../.github/workflows/ci.yml) is Linux CI
-on the self-hosted homelab runner. It runs
-`go vet ./...` and `go test ./...` (the hook timing test in a step of its own) and a `make install` /
-`make uninstall` round trip on every pull request and every push to `main`, `next` and `gueyp`.
-[CI](ci.md) describes the runner. `golden-pin.yml` stays removed, and
+on the self-hosted homelab runner. Its job `test` runs
+`go vet ./...` and `go test ./...` (the hook timing test in a step of its own), a `make install` /
+`make uninstall` round trip, the pure-Go check and the cross-build of every
+release target on every pull request and every push to `main`, `next` and `gueyp`.
+Job `windows` runs only by hand.
+[CI](ci.md) describes the runner. `golden-pin.yml`, `handoff.yml` and
+`snapshot.yml` stay removed, and
 [`tools/release/config_test.go`](../tools/release/config_test.go) fails on any
-other workflow, on any trigger but `workflow_dispatch` in `release.yml`, on any
-trigger but `pull_request` and `workflow_dispatch` in `snapshot.yml`
-and `packages.yml`, on any trigger but `pull_request`, `push` and
-`workflow_dispatch` in `install.yml` and `parity.yml`, on a `packages.yml` `homebrew` job that does
+other workflow than `ci.yml`, `release.yml`, `install.yml`, `packages.yml` and
+`parity.yml`, on any trigger but `workflow_dispatch` in `release.yml`,
+`install.yml`, `packages.yml` and `parity.yml`, on a `ci.yml` that does not
+trigger on `pull_request`, `push` and `workflow_dispatch` with only the jobs
+`test` and `windows`, on a `ci.yml` `test` job that does not run on the homelab
+runner, on a `ci.yml` `windows` job whose `if` is not
+`github.event_name == 'workflow_dispatch'` or whose action SHAs differ from
+`parity.yml`'s, on `install.yml` snapshot jobs and `packages.yml` `homebrew`,
+`aur` and `scoop` jobs whose `if` is not `inputs.source == 'snapshot'`, on a
+`source` or `version` input missing from `install.yml` or `packages.yml`, on a
+`packages.yml` that uses `setup-node` or a hand-off step, on a `packages.yml`
+`homebrew` job that does
 not run on `macos-latest`, on a `packages.yml` `aur` job that does not run on
 `ubuntu-latest` or does not run the AUR test with `-aur-container`, on a
-`packages.yml` `scoop` job that does not run on `windows-latest`, on a
-`handoff.yml` `takeover-windows` job that does not run on `windows-latest` or
-does not run `tests/install-windows/handoff.ps1` (with the `ci.yml` `windows`
-job and the `install.yml` `snapshot-windows` job, the only `windows-latest`
-jobs), on an
-`install.yml` `snapshot-macos` job that does not run on `macos-latest` or whose `if` does not allow `pull_request`, on a
-`published-pre` job that runs on pull requests, on a `ci.yml` or `snapshot.yml`
-job or the `install.yml` `snapshot-linux` job that does not run on the homelab
-runner, on a job of `install.yml`, `snapshot.yml` or `packages.yml` that runs on
-neither the homelab runner nor the GitHub-hosted labels `ubuntu-latest` and
-`macos-latest` (a `matrix.os` made only of those counts), on a `release.yml` job
+`packages.yml` `scoop` job that does not run on `windows-latest` (with the
+`ci.yml` `windows` job and the `install.yml` `snapshot-windows` job, the only
+`windows-latest` jobs), on an
+`install.yml` `snapshot-macos` job that does not run on `macos-latest`, on a
+`published-pre` job that runs on anything but `workflow_dispatch`, on the
+`install.yml` `snapshot-linux` job that does not run on the homelab
+runner, on a job of `install.yml` or `packages.yml` that runs on
+neither the homelab runner nor the GitHub-hosted labels `ubuntu-latest`,
+`macos-latest` and `windows-latest` (a `matrix.os` made only of those counts), on a `release.yml` job
 that does not run on exactly `[homelab-release]`, on a `release.yml` job that does
 not refuse every ref but `main` and `next` before running any action or does not
 resolve its tag with `tools/release/releasetag`, on a `release.yml` concurrency
@@ -213,8 +223,9 @@ archives that match it.
 
 ## Snapshot check before merging
 
-`snapshot.yml` builds a snapshot on every PR (see below). To check a change to
-the build or release files before pushing it, run the same build locally:
+Pull requests no longer build a snapshot in CI (`snapshot.yml` was removed in
+RIG-160). To check a change to the build or release files before pushing it,
+run the build locally, or dispatch `install.yml` (below):
 
 ```sh
 goreleaser check
@@ -227,10 +238,9 @@ works in place of `goreleaser`. Every snapshot is versioned
 above `0.30.0-0`, so its records never count as TypeScript-era, and below
 every real release, so self-update always offers a release over it.
 
-[`.github/workflows/snapshot.yml`](../.github/workflows/snapshot.yml) builds the
-same snapshot and smoke-tests it through the local release server. It runs on
-every pull request on the self-hosted homelab runner, and by hand with
-`gh workflow run snapshot.yml`.
+[`.github/workflows/install.yml`](../.github/workflows/install.yml) builds the
+same snapshot and tests the installers against it through the local release
+server. It runs by hand with `gh workflow run install.yml --ref <branch>`.
 
 ## Local release server
 
@@ -278,7 +288,7 @@ go run ./tools/releaseserver/cmd/releaseserver -dir dist
 
 On start it prints `AGI_RELEASE_BASE_URL=http://127.0.0.1:<port>` on stdout,
 then serves until SIGINT or SIGTERM. For background use, pass `-url-file` and
-wait for the file, as the "Start release server" step in `snapshot.yml` does:
+wait for the file, as the "Start release server" step in `install.yml` does:
 
 ```sh
 go run ./tools/releaseserver/cmd/releaseserver -dir dist -url-file "$RUNNER_TEMP/release-url" > "$RUNNER_TEMP/releaseserver.log" 2>&1 &
@@ -289,9 +299,9 @@ done
 echo "AGI_RELEASE_BASE_URL=$(cat "$RUNNER_TEMP/release-url")"
 ```
 
-Install, package and hand-off jobs (RIG-56, the `packages.yml` job for RIG-57,
-the hand-off tests) start the server with this same step. A job that starts it
-on a pull request runs on the self-hosted homelab runner (`snapshot.yml`, the
+Install and package jobs (RIG-56, the `packages.yml` job for RIG-57) start the
+server with this same step. A job that starts it, when dispatched by hand, runs
+on the self-hosted homelab runner (the
 `install.yml` `snapshot-linux` job), on GitHub-hosted `macos-latest` (the
 `install.yml` `snapshot-macos` job and the `packages.yml` `homebrew` job) or on
 GitHub-hosted `ubuntu-latest` (the `packages.yml` `aur` job, whose test starts
@@ -617,8 +627,8 @@ The install tests of the published release are in
 `install.sh` on Linux and macOS, `install.ps1` on Windows, Homebrew, Scoop and
 the TypeScript 0.26 take-over all pass; AUR is not shipped.
 
-The `windows` job of `ci.yml` runs on pull requests only, so no run exists on
-the tag itself. It passed in run
+The `windows` job of `ci.yml` ran on pull requests then (it runs only when
+dispatched by hand since RIG-160), so no run exists on the tag itself. It passed in run
 [49385949201](https://github.com/elvisgastelum/agent-config/actions/runs/49385949201/job/151996907448)
 on the head of PR #19 (`e194327`, merged as `8e59112`), and the Go code outside
 tests is identical at `v0.30.0` and `8e59112` (`git diff 7e7ec3e 8e59112 --
@@ -648,8 +658,8 @@ brew install --cask elvisgastelum/tap/agent-config
 This matches `internal/selfupdate/channel.go`.
 
 What is tested where: the snapshot cask is checked by the `homebrew` job of `packages.yml`, which runs
-on every pull request and can be dispatched by hand
-(`gh workflow run packages.yml`). The offline Go checks run
+only when dispatched by hand
+(`gh workflow run packages.yml --ref <branch>`). The offline Go checks run
 with `go test ./tests/packages/... ./tools/release/...`. The published cask was
 install-tested on 0.30.0 under RIG-120 ([Published v0.30.0 install tests](#published-v0300-install-tests-rig-120)).
 
@@ -732,7 +742,7 @@ update command (`internal/selfupdate/channel.go`).
 What is tested where: GoReleaser renders `dist/scoop/agent-config.json` on every
 run, including `--snapshot --skip=sign`. `TestGoreleaserContract` and
 `TestGoreleaserScoop` in `tools/release/config_test.go` check the config. The
-`scoop` job of `packages.yml` runs on every pull request and by hand on
+`scoop` job of `packages.yml` runs by hand (`gh workflow run packages.yml --ref <branch>`) on
 GitHub-hosted `windows-latest`: it installs Scoop (`get.scoop.sh`, `-RunAsAdmin`)
 and runs `go test ./tests/packages/scoop/ -v -count=1 -scoop-install`, which
 serves `dist/` from the local release server, installs the rendered manifest
@@ -765,7 +775,7 @@ No token or key is stored in the repository.
 | Requirement | Why | Check (read-only) |
 | --- | --- | --- |
 | Repository is public | `release.yml` step "Require a public repository" fails otherwise | `gh api repos/elvisgastelum/agent-config --jq .visibility` |
-| Runner `gh-runner-agent-config` with label `homelab-lxc` online | `ci.yml`, `snapshot.yml` and `install.yml` job `snapshot-linux` | `gh api repos/elvisgastelum/agent-config/actions/runners` |
+| Runner `gh-runner-agent-config` with label `homelab-lxc` online | `ci.yml` and `install.yml` job `snapshot-linux` | `gh api repos/elvisgastelum/agent-config/actions/runners` |
 | Runner `gh-runner-agent-config-release` with only the label `homelab-release` online | `release.yml` | `gh api repos/elvisgastelum/agent-config/actions/runners` |
 | Secrets `HOMEBREW_TAP_TOKEN`, `AUR_KEY` and `SCOOP_BUCKET_TOKEN` set | The GoReleaser step in `release.yml`; needed for stable releases only (pre-releases skip every publisher) | `gh secret list -R elvisgastelum/agent-config` (names only) |
 | `elvisgastelum/homebrew-tap` is public | The cask is pushed there and users tap it without credentials | `gh repo view elvisgastelum/homebrew-tap` |
@@ -998,11 +1008,12 @@ below.
 The manual workflows were dispatched from branch `RIG-120/install-test-stable`
 at commit `67d4017` on 2026-12-14, against the published v0.30.0: no snapshot,
 no local release server, and no `--pre`. Each job asserts that `agi --version`
-equals `0.30.0` exactly. To run them again:
+equals `0.30.0` exactly. The TypeScript take-over rows below came from
+`handoff.yml` and the hand-off steps of `packages.yml`, both removed in RIG-160.
+To run the install and package tests again:
 
 ```sh
 gh workflow run install.yml -R elvisgastelum/agent-config -f source=published-stable -f version=0.30.0
-gh workflow run handoff.yml -R elvisgastelum/agent-config -f source=published -f version=0.30.0
 gh workflow run packages.yml -R elvisgastelum/agent-config -f source=published -f version=0.30.0
 ```
 

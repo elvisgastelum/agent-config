@@ -286,3 +286,40 @@ func TestRunExit(t *testing.T) {
 		t.Errorf("stdout = %q", buf.String())
 	}
 }
+
+// keyedFlow is a flow with its own key line.
+type keyedFlow struct{ keys string }
+
+func (keyedFlow) Init() tea.Cmd                           { return nil }
+func (f keyedFlow) Update(tea.Msg) (tuiapp.Flow, tea.Cmd) { return f, nil }
+func (keyedFlow) View() string                            { return "keyed body" }
+func (f keyedFlow) Keys() string                          { return f.keys }
+
+func TestFlowKeyLine(t *testing.T) {
+	const def = "esc: back · ?: help · ctrl+c: quit"
+	tests := []struct {
+		name       string
+		open       func(*tuiapp.Env) tuiapp.Flow
+		accessible bool
+		want, not  string
+	}{
+		{"own keys", func(*tuiapp.Env) tuiapp.Flow { return keyedFlow{keys: "↑/↓: move · x: do"} }, false, "↑/↓: move · x: do", def},
+		{"empty keys keep the default", func(*tuiapp.Env) tuiapp.Flow { return keyedFlow{} }, false, def, ""},
+		{"no KeyLiner keeps the default", func(*tuiapp.Env) tuiapp.Flow { return tuiapp.TextFlow{Title: "T", Lines: []string{"x"}} }, false, def, "x: do"},
+		{"accessible replaces symbols", func(*tuiapp.Env) tuiapp.Flow { return keyedFlow{keys: "↑/↓: move · x: do"} }, true, "up/down: move | x: do", "↑/↓"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, a := apptest.NewApp(t)
+			m := tuiapp.NewStandalone(&tuiapp.Env{App: a, Accessible: tt.accessible}, tt.open)
+			m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+			out := m.View()
+			if !strings.Contains(out, tt.want) {
+				t.Errorf("view lacks %q:\n%s", tt.want, out)
+			}
+			if tt.not != "" && strings.Contains(out, tt.not) {
+				t.Errorf("view has %q:\n%s", tt.not, out)
+			}
+		})
+	}
+}

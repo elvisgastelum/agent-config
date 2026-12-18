@@ -5,6 +5,46 @@ from the git history by GoReleaser; this file records milestones.
 
 ## Unreleased
 
+### JSON-only plans, `agi query` and the `agi plan` TUI (RIG-124)
+
+Plans are JSON. [docs/plans.md](docs/plans.md) and
+[docs/plan-query.md](docs/plan-query.md) record the layout and the query rules.
+
+- A plan is `plan.json` plus one JSON file per record, all committed.
+  `plan.sqlite` is an internal, gitignored engine (pure-Go modernc.org/sqlite),
+  built on the first query and shared by all worktrees.
+- `agi query --plan <name> "<SQL>"` runs one checked statement and writes the
+  JSON at once, with collision-free ids for new records.
+- Progress is a committed event log in `progress/events/`: each change is a
+  new file with a unique name, so merges never conflict, and the newest event
+  wins.
+- `agi plan import` brings a legacy SQLite plan into JSON in one step (records
+  and progress); `agi plan export` writes a standalone `export.sqlite`.
+- `agi plan` in a terminal opens a hub with progress bars, import and export
+  pickers and plan actions: edit, ticket status, cancel, archive, reactivate
+  and delete.
+- Release builds stay `CGO_ENABLED=0` (`make check-pure-go`,
+  `make cross-build`).
+
+### Pull-request CI trimmed to the Linux test job (RIG-160)
+
+- Pull requests, and pushes to `main`, `next` and `gueyp`, run only the
+  `ci.yml` job `test` on the homelab runner. Nothing else is a required check.
+- The `ci.yml` job `windows` and the `parity.yml`, `install.yml` and
+  `packages.yml` workflows now trigger on `workflow_dispatch` only. Run them by
+  hand before a release: `gh workflow run ci.yml --ref <branch>`,
+  `gh workflow run parity.yml --ref <branch>`,
+  `gh workflow run install.yml --ref <branch>` (snapshot by default;
+  `-f source=published-pre`, or `-f source=published-stable -f version=<x.y.z>`)
+  and `gh workflow run packages.yml --ref <branch>` (snapshot by default;
+  `-f source=published -f version=<x.y.z>`). The Windows goldens come from the
+  `golden-windows` artifact of the `ci.yml` run
+  (`gh run download <run-id> -n golden-windows -D <dir>`).
+- `handoff.yml` and `snapshot.yml` were deleted. `packages.yml` no longer runs
+  the TypeScript hand-off or installs Node. The hand-off Go tests still exist
+  and run locally.
+- `tools/release/config_test.go` pins the new setup.
+
 ### Windows (RIG-7)
 
 `agi` runs on native Windows. [docs/windows.md](docs/windows.md) records each
@@ -51,10 +91,10 @@ decision and its limits.
 
 ### Install tests of the published release (RIG-120)
 
-- Manual `published-stable` (install.yml) and `published` (handoff.yml,
-  packages.yml) sources install the published stable release through
-  install.sh, install.ps1, Homebrew and Scoop, and run the TypeScript 0.26
-  take-over. See [docs/release.md](docs/release.md#published-v0300-install-tests-rig-120).
+- Manual `published-stable` (install.yml) and `published` (packages.yml, and
+  handoff.yml until RIG-160 removed it) sources install the published stable
+  release through install.sh, install.ps1, Homebrew and Scoop, and ran the
+  TypeScript 0.26 take-over. See [docs/release.md](docs/release.md#published-v0300-install-tests-rig-120).
 
 ## v0.30.0-beta.1 (2026-12-10)
 

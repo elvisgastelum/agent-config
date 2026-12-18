@@ -1,0 +1,41 @@
+// Package plan is the agi plan TUI: the hub (every plan with its storage badge, state and
+// progress), a plan's progress page and actions, and the import and export pickers.
+package plan
+
+import (
+	"context"
+
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
+)
+
+// Deps is what the flows read and change. Default wires it to planstore; tests may swap any
+// function.
+type Deps struct {
+	Ctx  context.Context
+	Info gitroot.Info // Root: the checkout the JSON plans live in; MainCheckout: where engines live
+
+	Summaries func(ctx context.Context, info gitroot.Info) ([]planstore.Summary, error)
+	LoadView  func(ctx context.Context, info gitroot.Info, p planstore.Plan) (planstore.View, error)
+	Import    func(ctx context.Context, root string, p planstore.Plan) (planstore.ImportReport, error)
+	Export    func(ctx context.Context, p planstore.Plan, out string) (planstore.ExportReport, error)
+	EditPlan  func(ctx context.Context, p planstore.Plan, e planstore.PlanEdit) error
+	SetState  func(ctx context.Context, p planstore.Plan, state string) error
+	SetStatus func(ctx context.Context, p planstore.Plan, ticket, status string) error
+	Delete    func(ctx context.Context, root string, p planstore.Plan, typed string) (planstore.DeleteReport, error)
+}
+
+// Default returns Deps backed by planstore for the checkout info.
+func Default(ctx context.Context, info gitroot.Info) Deps {
+	return Deps{
+		Ctx: ctx, Info: info,
+		Summaries: planstore.Summaries,
+		LoadView:  planstore.LoadView,
+		Import:    planstore.ImportPlan,
+		Export:    planstore.ExportPlan,
+		EditPlan:  planstore.EditPlan,
+		SetState:  planstore.SetPlanState,
+		SetStatus: planstore.SetTicketStatus,
+		Delete:    planstore.DeletePlan,
+	}
+}

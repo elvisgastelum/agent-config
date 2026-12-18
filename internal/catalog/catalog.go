@@ -61,10 +61,37 @@ func SettingExample(s Setting) string {
 	return "a value like " + s.Placeholder
 }
 
+// Maturity is how settled an item is: stable < development < experimental. An item is
+// listed on a channel when its maturity is no less settled than the channel.
+type Maturity string
+
+// The maturities, matching the release channels.
+const (
+	MaturityStable       Maturity = "stable"
+	MaturityDevelopment  Maturity = "development"
+	MaturityExperimental Maturity = "experimental"
+)
+
+// rank orders the maturities and channels; -1 for an unknown name.
+func rank(name string) int {
+	switch name {
+	case string(MaturityStable):
+		return 0
+	case string(MaturityDevelopment):
+		return 1
+	case string(MaturityExperimental):
+		return 2
+	}
+	return -1
+}
+
 // Item is one installable catalog item.
 type Item struct {
 	ID, Title, Description string
-	Settings               []Setting
+	// Maturity is the least mature channel the item is listed on; the zero value means
+	// stable. Lookup finds an item of any maturity.
+	Maturity Maturity
+	Settings []Setting
 	// UserOnly installs into each runtime's home config only; --project is refused.
 	UserOnly bool
 	// Runtimes are the only runtimes it supports; nil means all of them.
@@ -74,6 +101,14 @@ type Item struct {
 	Discover func(p paths.Paths) map[string]string
 	// Ops plans the item's edits for one entry and runtime.
 	Ops func(ctx Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op
+}
+
+// EffectiveMaturity is the item's maturity, with the zero value read as stable.
+func (i Item) EffectiveMaturity() Maturity {
+	if i.Maturity == "" {
+		return MaturityStable
+	}
+	return i.Maturity
 }
 
 // Supports reports whether the item supports the runtime.

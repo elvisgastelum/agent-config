@@ -132,6 +132,17 @@ func parseItems(t *testing.T, s string) (jsonItems, []string) {
 	return items, ids
 }
 
+// withoutMaturity is the item without its maturity member, which the TypeScript golden lacks.
+func withoutMaturity(it map[string]any) map[string]any {
+	out := map[string]any{}
+	for k, v := range it {
+		if k != "maturity" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 func parseJSON(t *testing.T, s string) map[string]any {
 	t.Helper()
 	var v map[string]any
@@ -209,10 +220,13 @@ func TestCatalogJSONMatchesGolden(t *testing.T) {
 			t.Errorf("item %q is not in the golden", id)
 			continue
 		}
-		if !reflect.DeepEqual(got[id], w) {
+		if got[id]["maturity"] != "stable" {
+			t.Errorf("item %q maturity = %v, want stable", id, got[id]["maturity"])
+		}
+		if !reflect.DeepEqual(withoutMaturity(got[id]), w) {
 			t.Errorf("item %q differs:\n got: %v\nwant: %v", id, got[id], w)
 		}
-		if len(got[id]) != 4 {
+		if len(got[id]) != 5 {
 			t.Errorf("item %q keys = %v", id, got[id])
 		}
 		for _, k := range []string{"id", "title", "description"} {
@@ -253,7 +267,10 @@ func TestCatalogWithSavedEntry(t *testing.T) {
 	jout := runOKWithTSNotice(t, "catalog", "--json")
 	gotItems, _ := parseItems(t, jout)
 	wantItems, _ := parseItems(t, expand(readGolden(t, "content-installed/04-catalog-json/stdout"), home))
-	if !reflect.DeepEqual(gotItems["kaneo"], wantItems["kaneo"]) {
+	if gotItems["kaneo"]["maturity"] != "stable" {
+		t.Errorf("kaneo maturity = %v, want stable", gotItems["kaneo"]["maturity"])
+	}
+	if !reflect.DeepEqual(withoutMaturity(gotItems["kaneo"]), wantItems["kaneo"]) {
 		t.Errorf("kaneo item:\n got: %v\nwant: %v", gotItems["kaneo"], wantItems["kaneo"])
 	}
 }

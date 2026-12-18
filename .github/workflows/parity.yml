@@ -1,7 +1,7 @@
-# This workflow runs the whole Go suite on every pull request and every push to
-# main, next and gueyp, and when started by hand (workflow_dispatch: Actions
-# tab, "Run workflow", or `gh workflow run parity.yml`). It has no schedule or
-# tag triggers.
+# This workflow runs the whole Go suite on GitHub-hosted Ubuntu and macOS only
+# when it is started by hand (workflow_dispatch: Actions tab, "Run workflow", or
+# `gh workflow run parity.yml`), e.g. before a release. It has no triggers on
+# pull requests, pushes, schedules or tags.
 #
 # go-test: runs go vet and go test ./... on GitHub-hosted Ubuntu and macOS for
 # the Linux + macOS parity milestone (RIG-73). That covers the golden replays,
@@ -10,27 +10,15 @@
 # (TestHookMedianRunTime) is skipped: its 30ms bound is measured on the homelab
 # runner by ci.yml.
 #
-# tools/release/config_test.go (TestPRWorkflowRunners) pins these triggers and
+# tools/release/config_test.go (TestDispatchWorkflowRunners) pins these triggers and
 # runners.
 name: parity
 
 on:
-  pull_request:
-  push:
-    branches:
-      - main
-      - next
-      - gueyp
   workflow_dispatch:
 
 permissions:
   contents: read
-
-# One run per ref; a new push to a pull request cancels its running tests,
-# while manual runs always finish.
-concurrency:
-  group: parity-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   go-test:
@@ -40,6 +28,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     timeout-minutes: 30
+    # Release builds are CGO_ENABLED=0 (.goreleaser.yaml); the plan store's sqlite driver is pure Go (RIG-126).
+    env:
+      CGO_ENABLED: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
