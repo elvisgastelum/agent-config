@@ -42,4 +42,4 @@ Storage: name and URL go to `kaneoInstances` in the user configuration file (`~/
 
 Masked entry: the token field reuses the shared masked secret input (`internal/tui/secretinput`). The screen shows one mask symbol per typed character ("•", or "*" in accessible mode), never the token. The buffer is wiped after saving or cancelling, and status and error lines never include it. Leaving the token empty while adding saves the instance without a token.
 
-Removing an instance and its stored token is not part of this screen yet (RIG-172).
+Removing an instance: `d` (or `delete`) on an instance row asks for confirmation. `y` removes; `n` or esc keeps; no other key removes. Removal deletes the stored token first, then removes the entry from `kaneoInstances`. If the token cannot be deleted, the instance stays listed with the error so `d` retries, and no orphan token is left behind. If the config cannot be saved after the token is deleted, the instance stays listed without a token and `d` again finishes the removal. When another instance uses the same URL, the token is kept for it. Status and error lines never include the token.
