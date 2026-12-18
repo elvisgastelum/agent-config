@@ -1,5 +1,0 @@
-## Design root
-
-FigCraft links name a file under this machine's design root: `figcraft:<path>#<node>`, such as `figcraft:pos/x.fig#12:3`, is `<path>` relative to it. The design root is the `{{.Key}}` key of agent-config's user config, set once per machine and never written into a repository, a brief or a template. Read it with `agent-config config --json`: it is `config.{{.Key}}`, and `path` is the config file.
-
-When `{{.Key}}` is missing, do not guess a folder and do not skip the link: stop that step and tell the user to add `"{{.Key}}": "<folder that holds the .fig files>"` to the config file at the printed `path`, then run the step again.

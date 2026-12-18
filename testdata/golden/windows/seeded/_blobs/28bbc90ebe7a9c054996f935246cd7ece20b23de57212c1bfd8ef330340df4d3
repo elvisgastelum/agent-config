@@ -1,23 +1,23 @@
 ---
 name: design-source-of-truth
-description: Use in this project's /planning, /brief and /continue runs, and before any product decision or code for work that has a Figma design. Figma is the source of truth here; this skill finds and asks for the designs, runs the design questions, traces every requirement to a Figma node or marks it "not in Figma", checks that nothing is missing, keeps designs fresh and compares the result against Figma. Figma is only read, never changed.
+description: Use in this project's /planning, /brief and /continue runs, and before any product decision or code for work that has a design in Figma or FigCraft. The design is the source of truth here; this skill finds and asks for the designs, runs the design questions, traces every requirement to a design node or marks it "not in the design", checks that nothing is missing, keeps designs fresh and compares the result against the design. A design is only read, never changed.
 ---
 
-# Figma source of truth
+# Design source of truth
 
-Figma holds this project's product decisions: flows, screens, states, edge cases and copy. Read it before you decide or build, and trace every requirement to the node it comes from. Never invent a design decision Figma does not contain: ask. Never change Figma.
+The design holds this project's product decisions: flows, screens, states, edge cases and copy. Read it before you decide or build, and trace every requirement to the node it comes from. Never invent a design decision the design does not contain: ask. Never change a design. The rules below hold for every design tool; **Adapters** says how each tool (Figma, FigCraft) names, reads and protects a design.
 
 ## Modes
 
 | Track | Mode | Human design review (F6) |
 | --- | --- | --- |
-| design-led | `required` | yes |
-| frontend | `suggested` | no |
-| backend | `suggested` | no |
+| design-led | `off` | no |
+| frontend | `off` | no |
+| backend | `off` | no |
 | other | `off` | no |
 
 - **required**: every gate blocks until it passes, or until the user waives it with a reason (recorded `waived`, decided by the user).
-- **suggested**: ask once. When no design is given or Figma cannot be read, record `skipped` or `degraded` with the reason and go on; trace and check whatever designs were given.
+- **suggested**: ask once. When no design is given or the design cannot be read, record `skipped` or `degraded` with the reason and go on; trace and check whatever designs were given.
 - **off**: no gates for that track; record its track and go on.
 
 A run's argument may tighten a mode (`figma=required`); loosening one takes the user's waiver.
@@ -26,34 +26,50 @@ A run's argument may tighten a mode (`figma=required`); loosening one takes the 
 
 Every ticket has a track; the plan's track is its tickets' default.
 
-- **design-led**: the work starts in Figma; planning reads the designs first.
+- **design-led**: the work starts in the design; planning reads the designs first.
 - **frontend**: screens, components or flows a user sees.
 - **backend**: the data, contracts and rules those screens use.
 - **other**: no screen is involved (infra, refactors, jobs, hotfixes that change no UI).
 
 Record each in `design_tracks` with its reason. Putting work in `other` while any track is `required` needs the user's confirmation (decided by the user); otherwise record your reason (decided by recommendation). A ticket's mode is its track's mode.
 
-## Figma references
+## Design references
 
-- **URLs**: `figma.com/design/<fileKey>/<name>?node-id=<a>-<b>` is node `<a>:<b>` of file `<fileKey>`; a `/branch/<branchKey>/` URL uses the branch key; `/board/` is a FigJam board, `/spec/` a Figma spec document.
-- **Minimum**: a frame, section or node; a page only for the design-led inventory (F1), whose frames the user then confirms. A whole-file link is refused: ask for the page, section or frames.
-- **Design-led planning input**: FigJam boards and spec documents are read as facts (`facts.source` is the node URL); their screens become elements.
+- **Links**: a link's form picks its adapter (a `figma.com` URL is Figma, a `figcraft:` link is FigCraft); the adapter says how it names a file and a node.
+- **Minimum**: a frame, section or node. A whole-file link is refused: ask for the section or frames.
 - A design-system or library file is a source of tokens and components, not of requirements.
 - Two versions of one screen (`v2`, `final`): ask which is current and mark the other `superseded`.
 - Mobile and desktop frames of one screen are one screen with breakpoint variants.
 
-## Reading Figma
+## Reading the design
 
-- **Who reads**: `ladder-designer-balanced` reads Figma (`ladder-designer-fast` for one value or token, `ladder-designer-deep` when balanced missed values); `ladder-user-experience-balanced` analyzes flows across screens. Each handoff starts with `Phase: design` and names the file key and node IDs. Raw Figma output stays in the agent; it replies with element rows. When those agents are not installed, read Figma yourself under the same rules.
-- **Read only**: never call a Figma tool that changes a file (`use_figma`, `generate_figma_design`, `upload_assets`, `add_code_connect_map`, `send_code_connect_mappings`), and never ask an agent to change a design. What Figma should fix goes to the report's **Design follow-ups**.
-- **Cost**: `get_metadata` for structure, only on the referenced nodes and never on a whole page or file; `get_design_context` only on the nodes of the ticket being built; `get_screenshot` only for the design check and the human review; `get_variable_defs` for tokens. Elements are cached in the store, so later steps read the store instead of Figma.
-- **Availability**: before the first gate, have the designer read one referenced node. When Figma cannot be read in a required track, stop before any product decision, say what is missing (the Figma MCP server installed and authorized for this agent) and offer the waiver. In a suggested track, record `degraded`, put the warning on the brief's `Figma gate:` line and mark design checks `unverifiable`. Never guess a design from a URL or a frame name.
+- **Who reads**: `ladder-designer-balanced` reads the design (`ladder-designer-fast` for one value or token, `ladder-designer-deep` when balanced missed values); `ladder-user-experience-balanced` analyzes flows across screens. Each handoff starts with `Phase: design`, names the adapter and gives the file and node IDs. Raw tool output stays in the agent; it replies with element rows. When those agents are not installed, read the design yourself under the same rules.
+- **Read only**: never call a tool that changes a design file (each adapter lists them), and never ask an agent to change a design. What the design should fix goes to the report's **Design follow-ups**.
+- **Cost**: read structure only on the referenced nodes, never on a whole page or file; read the full design context only on the nodes of the ticket being built; take screenshots only for the design check and the human review; read tokens from the design's variables. Elements are cached in the store, so later steps read the store instead of the design.
+- **Availability**: before the first gate, have the designer read one referenced node. When the design cannot be read in a required track, stop before any product decision, say what is missing (what the adapter needs) and offer the waiver. In a suggested track, record `degraded`, put the warning on the brief's `Figma gate:` line and mark design checks `unverifiable`. Never guess a design from a link or a frame name.
+
+## Adapters
+
+### Figma
+
+- **Links**: `figma.com/design/<fileKey>/<name>?node-id=<a>-<b>` is node `<a>:<b>` of file `<fileKey>`; a `/branch/<branchKey>/` URL uses the branch key; `/board/` is a FigJam board, `/spec/` a Figma spec document.
+- **Reading**: `get_metadata` for structure, only on the referenced nodes and never on a whole page or file; `get_design_context` only on the nodes of the ticket being built; `get_screenshot` only for the design check and the human review; `get_variable_defs` for tokens.
+- **Read only**: never call `use_figma`, `generate_figma_design`, `upload_assets`, `add_code_connect_map`, `send_code_connect_mappings`.
+- **Needs**: the Figma MCP server installed and authorized for this agent.
+
+### FigCraft
+
+- **Links**: `figcraft:<path>#<node>`, such as `figcraft:pos/x.fig#12:3`, is node `<node>` of the file at `<path>`, relative to this machine's design root.
+- **Reading**: `open_file` on the linked file, then `get_node` for structure, only on the referenced nodes and never on a whole page or file (`inspect_document` only with the node as its scope); `design_context` only on the nodes of the ticket being built; `screenshot` only for the design check and the human review; `design_context` for tokens.
+- **Read only**: never call `create_node`, `set_properties`, `batch`, `run_command`, `save_file`, `type_text`, `key`, `pointer`, `undo`, `redo`, `sync_mappings`.
+- **Needs**: the FigCraft MCP server installed for this agent, allowed to read the design root, and the design root set.
+- **Design root**: the `design_root` key of agent-config's user config, set once per machine and never written into a repository, a brief or a template. Read it with `agent-config config --json`: it is `config.design_root`, and `path` is the config file. When `design_root` is missing, do not guess a folder and do not skip the link: stop that step and tell the user to add `"design_root": "<folder that holds the .fig files>"` to the config file at the printed `path`, then run the step again.
 
 ## Gates
 
 | Gate | When | Passes when | Blocks when |
 | --- | --- | --- | --- |
-| F1 Inventory | planning step 2 for design-led work; for the rest, the first of planning or brief that can get the designs | every ticket in a gated track has its designs or a recorded waiver; for design-led work the user confirmed the frame list | a required-track ticket without designs, a whole-file link, Figma unreadable |
+| F1 Inventory | the first of planning or brief that can get the designs | every ticket in a gated track has its designs or a recorded waiver | a required-track ticket without designs, a whole-file link, the design unreadable |
 | F2 Design Q&A | planning step 3, or brief step 1 when planning had no designs | every question is answered and every in-scope screen has its four states | a question open, a state undecided |
 | F3 Coverage | planning step 6, and the brief before it writes | `SELECT * FROM design_coverage;` returns no row | any row |
 | F4 Freshness | the brief, each ticket before Explore, the epic close | the re-read elements equal the stored ones | a pinned node changed or is gone |
@@ -64,20 +80,17 @@ Record every outcome in `design_gates`: the gate, its scope (`plan`, an epic ID 
 
 ### F1 Inventory
 
-1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its Figma frame or node URLs, several tickets per question.
+1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its design links (Figma frame or node URLs, or FigCraft links), several tickets per question.
 2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `design_designs` (D1, D2, …) and each element in `design_elements` (E1, E2, …), with copy word for word in `value`.
 3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as `candidate` designs and ask the user which are in scope.
-4. For design-led work, show the frame list and ask the user to confirm the scope.
 
 ### F2 Design Q&A
 
-For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what Figma has and carries a recommended answer. Record the answers in `decisions`, and each screen state in `design_states` as a `node`, a `decision` or `not_applicable`. A state Figma lacks is never invented: it is a question.
-
-**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. Figma decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions.
+For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what the design has and carries a recommended answer. Record the answers in `decisions`, and each screen state in `design_states` as a `node`, a `decision` or `not_applicable`. A state the design lacks is never invented: it is a question.
 
 ### F3 Coverage: nothing missing
 
-Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_figma'` with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `design_coverage` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
+Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_figma'` (not in the design, whatever the tool) with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `design_coverage` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
 
 ### F4 Freshness
 
@@ -85,10 +98,8 @@ The stored element rows are the pin; `design_designs.version` holds the file ver
 
 ### F5 Design check
 
-After the ticket's Review, compare the result against Figma, not only against the brief:
+After the ticket's Review, compare the result against the design, not only against the brief:
 
-- **frontend and design-led**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from `git diff --stat`). It reads those files and `get_screenshot` and `get_design_context` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.
-- **backend**: `ladder-reviewer-balanced` (`Phase: review`) gets the diff range and the ticket's UI-need elements from the store, and compares fields, types and nullability, pagination, sorting and filtering, validation rules and their errors, permission rules, empty results and async behavior. It calls no Figma tool: the stored elements are the snapshot.
 - Code with no requirement behind it is an `extra` gap.
 
 Write each gap to `design_gaps` and report:
@@ -97,7 +108,7 @@ Write each gap to `design_gaps` and report:
 Design gap report: <ticket or epic> (<track>). Pins: D3 fresh, D4 fresh
 Verdict: gaps (<n> fix, <n> ask, <n> defer) | clean
 
-| Gap | Element | Figma | Expected (Figma) | Actual (code) | Kind | Severity | Action |
+| Gap | Element | Node | Expected (design) | Actual (code) | Kind | Severity | Action |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | X1 | E14 empty state | <node URL> | "No invoices yet" and a "Create invoice" button | missing | missing | high | fix |
 
@@ -108,15 +119,15 @@ Kinds: `missing`, `differs`, `extra`, `stale`, `unverifiable`. Actions: **fix** 
 
 ### F6 Human design review
 
-At the epic close, after the closing review passes and before the epic PR or Done, show the user each screen side by side (the Figma screenshot, and the built screen when the app can run) with the epic's gap report, and ask them to approve or give feedback. Feedback becomes gap tickets that name their node, or an accepted deviation recorded in `decisions`. Until the user approves, the epic's status is `awaiting design review`.
+At the epic close, after the closing review passes and before the epic PR or Done, show the user each screen side by side (the design's screenshot, and the built screen when the app can run) with the epic's gap report, and ask them to approve or give feedback. Feedback becomes gap tickets that name their node, or an accepted deviation recorded in `decisions`. Until the user approves, the epic's status is `awaiting design review`.
 
 ## Conflicts and incomplete designs
 
-Figma wins by default. When the design and the code (or a constraint) disagree, or the design is incomplete, record a `conflict` gap, ask the user and record the answer. A deviation the user approves is marked in the brief "deviates from Figma: <reason>, approved by the user" and listed under **Design follow-ups**.
+The design wins by default. When the design and the code (or a constraint) disagree, or the design is incomplete, record a `conflict` gap, ask the user and record the answer. A deviation the user approves is marked in the brief "deviates from the design: <reason>, approved by the user" and listed under **Design follow-ups**.
 
 ## Plan store tables
 
-Create them in the plan store before its first Figma write. Every statement is safe to repeat, and no existing table changes. Start every write with `PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;`.
+Create them in the plan store before its first design write. Every statement is safe to repeat, and no existing table changes. Start every write with `PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;`.
 
 ```sql
 CREATE TABLE IF NOT EXISTS design_tracks (
@@ -359,7 +370,7 @@ CREATE VIEW IF NOT EXISTS figma_coverage AS SELECT * FROM design_coverage;
 COMMIT;
 ```
 
-A Kaneo epic without a plan store keeps its references and its trace in the brief's `## Design` section, and each of its tickets in a gated track gets a `Figma: <node URLs>` line.
+A Kaneo epic without a plan store keeps its references and its trace in the brief's `## Design` section, and each of its tickets in a gated track gets a `Figma: <node links>` line (Figma URLs or FigCraft links; the label stays `Figma:` because /continue reads it).
 
 ## The brief's Design section
 
@@ -368,22 +379,16 @@ A Kaneo epic without a plan store keeps its references and its trace in the brie
 
 Figma gate: passed | waived (<reason>) | skipped (<reason>) | degraded (<reason>)
 Pins: D1 <name> <node URL> (fresh), ...
-Design coverage: <traced>/<in scope> elements · <traced>/<from Figma> requirements · <n> stale · <n> unconfirmed neighbors
+Design coverage: <traced>/<in scope> elements · <traced>/<from the design> requirements · <n> stale · <n> unconfirmed neighbors
 
-| R# | Requirement | Ticket | Figma node | Status |
+| R# | Requirement | Ticket | Design node | Status |
 | --- | --- | --- | --- | --- |
 
-### Not in Figma
+### Not in the design
 
 - R7 <requirement>: decided by the user (<decision>)
 
 ### Design follow-ups
 
-- <what Figma should fix or add, with its node>
+- <what the design should fix or add, with its node>
 ```
-
-## Design root
-
-FigCraft links name a file under this machine's design root: `figcraft:<path>#<node>`, such as `figcraft:pos/x.fig#12:3`, is `<path>` relative to it. The design root is the `design_root` key of agent-config's user config, set once per machine and never written into a repository, a brief or a template. Read it with `agent-config config --json`: it is `config.design_root`, and `path` is the config file.
-
-When `design_root` is missing, do not guess a folder and do not skip the link: stop that step and tell the user to add `"design_root": "<folder that holds the .fig files>"` to the config file at the printed `path`, then run the step again.
