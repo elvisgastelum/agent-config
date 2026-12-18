@@ -39,6 +39,16 @@ func RegisterComposer(c Composer) {
 	composers = append(composers, c)
 }
 
+// RegisterComposerTemporary registers the composer like RegisterComposer and returns a
+// function that removes it again. It is for tests that need an extra composer without leaking
+// it into other tests.
+func RegisterComposerTemporary(c Composer) (remove func()) {
+	RegisterComposer(c)
+	return func() {
+		composers = slices.DeleteFunc(composers, func(x Composer) bool { return x.Item == c.Item })
+	}
+}
+
 // IsComposer reports whether planning or removing this item re-renders other items at its scope.
 func IsComposer(item string) bool {
 	return slices.ContainsFunc(composers, func(c Composer) bool { return c.Item == item })
