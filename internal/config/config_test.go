@@ -306,3 +306,46 @@ func TestDuplicateKaneoInstances(t *testing.T) {
 		t.Errorf("instances = %+v", cfg.KaneoInstances)
 	}
 }
+
+func TestCheckFile(t *testing.T) {
+	cases := []struct {
+		name    string
+		content *string
+		dir     bool
+		want    string // substring of the error; empty means nil
+	}{
+		{name: "missing"},
+		{name: "empty", content: ptr(""), want: "config.json is not valid JSON"},
+		{name: "open brace", content: ptr("{"), want: "config.json is not valid JSON"},
+		{name: "array", content: ptr("[]"), want: "config.json is not a JSON object"},
+		{name: "string", content: ptr(`"x"`), want: "config.json is not a JSON object"},
+		{name: "null", content: ptr("null"), want: "config.json is not a JSON object"},
+		{name: "empty object", content: ptr("{}")},
+		{name: "plans", content: ptr(`{"plans":{"tracking":"git"}}`)},
+		{name: "directory", dir: true, want: "config.json cannot be read"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			switch {
+			case c.dir:
+				if err := os.Mkdir(path, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			case c.content != nil:
+				if err := os.WriteFile(path, []byte(*c.content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := CheckFile(path)
+			switch {
+			case c.want == "" && err != nil:
+				t.Errorf("CheckFile = %v, want nil", err)
+			case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+				t.Errorf("CheckFile = %v, want an error containing %q", err, c.want)
+			}
+		})
+	}
+}
+
+func ptr(s string) *string { return &s }

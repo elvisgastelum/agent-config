@@ -71,6 +71,9 @@ type Closer interface {
 type Env struct {
 	// App is the only way flows change or read state.
 	App *app.App
+	// Project is the directory a flow reads repository settings from: the same scope --project
+	// selects. Empty in tests that do not care.
+	Project string
 	// Accessible renders plain lines with ASCII symbols and no color.
 	Accessible bool
 	// Color allows ANSI styling; it is off in accessible mode and under NO_COLOR.
