@@ -59,14 +59,14 @@
       "id": "prd",
       "title": "Write PRDs with you",
       "description": "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it; installed at the same scope as planning or design-source-of-truth, it adds its PRD input to /planning and its PRD rules to the design skill there",
-      "maturity": "stable",
+      "maturity": "experimental",
       "entries": []
     },
     {
       "id": "sprint",
       "title": "Run sprints with you",
       "description": "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, then commits and pushes the PRD frontmatter and the sprint page",
-      "maturity": "stable",
+      "maturity": "experimental",
       "entries": []
     },
     {
