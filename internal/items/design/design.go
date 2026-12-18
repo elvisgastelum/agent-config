@@ -640,7 +640,7 @@ func ops(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manif
 		Runtime:   runtime,
 		Component: "catalog",
 		Path:      filepath.Join(catalog.LayoutFor(ctx.Paths, runtime, entry.Project).Skills, DesignSkill, "SKILL.md"),
-		Content:   SkillMarkdown(Settings(entry.Settings)),
+		Content:   catalog.Compose(ctx, DesignItem, entry.Project, runtime, SkillMarkdown(Settings(entry.Settings))),
 		Label:     "design source of truth skill " + DesignSkill,
 	}}
 }
