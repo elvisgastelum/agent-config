@@ -6,7 +6,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/products"
 )
 
-const tpl = "https://docs.soay-diatonic.ts.net/yoomi/{slug}"
+const tpl = "https://docs.example.ts.net/yoomi/{slug}"
 
 func fixture(t *testing.T) (string, []products.Product, string) {
 	t.Helper()
@@ -72,7 +72,7 @@ func TestFindURLSchemeCaseInsensitive(t *testing.T) {
 
 func TestFindByURLNoFile(t *testing.T) {
 	dir, list, _ := fixture(t)
-	_, err := Find(list, "https://docs.soay-diatonic.ts.net/yoomi/prd-yoomi-099")
+	_, err := Find(list, "https://docs.example.ts.net/yoomi/prd-yoomi-099")
 	want := `no PRD file for slug "prd-yoomi-099" in ` + dir
 	if err == nil || err.Error() != want {
 		t.Errorf("got %v want %s", err, want)
