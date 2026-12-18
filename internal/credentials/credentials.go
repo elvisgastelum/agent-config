@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -127,6 +128,28 @@ func (s Store) Set(instanceURL, token string) error {
 	}
 	f.Instances[key] = entry{Token: token}
 	return s.save(f)
+}
+
+// Tokens returns every stored token, ordered by instance key, so a caller can check text for
+// any of them. Empty tokens are skipped. A store with no file or no instances returns an empty,
+// non-nil slice. Callers must never log or print the result.
+func (s Store) Tokens() ([]string, error) {
+	f, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, 0, len(f.Instances))
+	for k := range f.Instances {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	tokens := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if t := f.Instances[k].Token; t != "" {
+			tokens = append(tokens, t)
+		}
+	}
+	return tokens, nil
 }
 
 // Delete removes the token for instanceURL. Nothing is written when there is none.
