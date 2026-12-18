@@ -243,3 +243,94 @@ func TestFileShapeAndNoTempLeftovers(t *testing.T) {
 		}
 	}
 }
+
+func TestTokensEmpty(t *testing.T) {
+	s, _ := newStore(t)
+	got, err := s.Tokens()
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("no file: Tokens = %v (nil=%v), %v", got, got == nil, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.Path(), []byte(`{"instances":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Tokens()
+	if err != nil || got == nil || len(got) != 0 {
+		t.Fatalf("empty instances: Tokens = %v (nil=%v), %v", got, got == nil, err)
+	}
+}
+
+func TestTokensOne(t *testing.T) {
+	s, _ := newStore(t)
+	if err := s.Set("https://k.example.com", "fake-one"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Tokens()
+	if err != nil || len(got) != 1 || got[0] != "fake-one" {
+		t.Fatalf("Tokens = %v, %v", got, err)
+	}
+}
+
+func TestTokensSeveral(t *testing.T) {
+	s, _ := newStore(t)
+	for u, tok := range map[string]string{
+		"https://b.example.com": "fake-three",
+		"https://a.example.com": "fake-two",
+		"http://localhost:3000": "fake-one",
+	} {
+		if err := s.Set(u, tok); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"fake-one", "fake-two", "fake-three"}
+	got, err := s.Tokens()
+	if err != nil || len(got) != len(want) {
+		t.Fatalf("Tokens = %v, %v", got, err)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("Tokens[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+	if err := s.Delete("https://a.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Tokens()
+	if err != nil || len(got) != 2 || got[0] != "fake-one" || got[1] != "fake-three" {
+		t.Errorf("after Delete: Tokens = %v, %v", got, err)
+	}
+}
+
+func TestTokensInvalidFile(t *testing.T) {
+	s, _ := newStore(t)
+	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.Path(), []byte(`{"instances": fake-leak-probe`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Tokens()
+	if err == nil {
+		t.Fatalf("want error, got %d tokens", len(got))
+	}
+	if strings.Contains(err.Error(), "fake-leak-probe") {
+		t.Errorf("error leaks content: %v", err)
+	}
+}
+
+func TestTokensSkipsEmpty(t *testing.T) {
+	s, _ := newStore(t)
+	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data := `{"instances":{"https://a.example.com":{"token":""},"https://b.example.com":{"token":"fake-two"}}}`
+	if err := os.WriteFile(s.Path(), []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Tokens()
+	if err != nil || len(got) != 1 || got[0] != "fake-two" {
+		t.Fatalf("Tokens = %v, %v", got, err)
+	}
+}
