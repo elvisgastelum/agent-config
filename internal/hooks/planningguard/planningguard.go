@@ -5,8 +5,8 @@
 //
 // It holds a /planning session to planning: once the transcript shows /planning was started
 // (a /planning command or a planning Skill call, scanned from the first line, so a compact, a
-// later /continue or a resume keeps it on), tool calls run through Rules and the first rule
-// that objects denies the call:
+// later /continue or a resume keeps it on) and no /prd or /sprint came after it (their guards
+// take over then), tool calls run through Rules and the first rule that objects denies the call:
 //
 //   - FileWriteRule: file edits are denied unless they land under .plans/ at the repository root;
 //   - WriterAgentRule: sub-agents on the writer denylist, or started without subagent_type;
@@ -184,32 +184,96 @@ const PlanningCommandTag = "<command-name>/planning</command-name>"
 // unparsable one is. A /planning command or Skill call line is far shorter.
 const MaxTranscriptLine = 32 << 20
 
-func startsPlanning(entry any) bool {
+// planningEnders are the actions that end a planning session: their own guards (prd-guard,
+// sprint-guard) take over from the latest of them. Any other command, /continue included,
+// keeps planning on.
+var planningEnders = []string{"prd", "sprint"}
+
+// planningEvents returns, in transcript order, the planning starts (true) and ends (false) one
+// entry records: the slash command a user line types and the Skill calls an assistant line
+// makes. Anything else records none.
+func planningEvents(entry any) []bool {
+	var events []bool
+	note := func(name string) {
+		switch {
+		case name == PlanningSkill:
+			events = append(events, true)
+		case slices.Contains(planningEnders, name):
+			events = append(events, false)
+		}
+	}
 	content := get(get(entry, "message"), "content")
 	switch get(entry, "type") {
 	case "user":
 		s, ok := content.(string)
-		return ok && strings.Contains(s, PlanningCommandTag)
-	case "assistant":
-		items, ok := content.([]any)
 		if !ok {
-			return false
+			break
 		}
-		for _, item := range items {
-			if get(item, "type") == "tool_use" && get(item, "name") == "Skill" &&
-				get(get(item, "input"), "skill") == PlanningSkill {
-				return true
+		// A planning tag anywhere starts planning, as before. Only the command the user typed
+		// ends it: the first tag of a line that opens with the command envelope. Tags inside
+		// other text (task notifications, command output, command arguments) are text the
+		// model may control, so they can never end planning.
+		typed := strings.HasPrefix(s, "<command-message>") || strings.HasPrefix(s, "<command-name>")
+		for i, m := range commandTag.FindAllStringSubmatch(s, -1) {
+			if m[1] == PlanningSkill || (i == 0 && typed) {
+				note(m[1])
 			}
 		}
+	case "assistant":
+		items, _ := content.([]any)
+		for _, item := range items {
+			if get(item, "type") != "tool_use" || get(item, "name") != "Skill" {
+				continue
+			}
+			if skill, ok := get(get(item, "input"), "skill").(string); ok {
+				note(skill)
+			}
+		}
+	}
+	return events
+}
+
+// planningTracker follows the transcript for whether planning is on: the latest planning start
+// or end decides. A line that retells earlier turns (a compact summary or a meta line) never
+// ends planning, and starts it only while no real start or end has been seen, as when a
+// resumed transcript begins with its summary: retelling is not a new action, so it cannot bring
+// planning back after a /prd or /sprint.
+type planningTracker struct {
+	active, seen bool
+}
+
+// visit reads one transcript line; it never stops the scan.
+func (t *planningTracker) visit(line []byte) bool {
+	if !bytes.Contains(line, []byte(PlanningSkill)) && !bytes.Contains(line, []byte("prd")) &&
+		!bytes.Contains(line, []byte("sprint")) {
+		return false
+	}
+	entry, ok := parseJSON(line)
+	if !ok {
+		return false
+	}
+	retold := get(entry, "isMeta") == true || get(entry, "isCompactSummary") == true
+	for _, start := range planningEvents(entry) {
+		if retold {
+			if start && !t.seen {
+				t.active = true
+			}
+			continue
+		}
+		t.active, t.seen = start, true
 	}
 	return false
 }
 
-// PlanningActive reports whether the JSONL transcript holds a /planning command or a planning
-// Skill call. It streams the lines and stops at the first that starts planning; lines longer
-// than MaxTranscriptLine and lines that are not JSON are skipped. A read error ends the scan.
+// PlanningActive reports whether planning is on in the JSONL transcript: a /planning command or
+// a planning Skill call appears, and no /prd or /sprint command or Skill call comes after the
+// latest of them. /planning then /prd is off, /prd then /planning is on, /planning then
+// /continue is on. Lines longer than MaxTranscriptLine and lines that are not JSON are skipped.
+// A read error ends the scan.
 func PlanningActive(r io.Reader) bool {
-	return ScanTranscript(r, lineStartsPlanning)
+	t := planningTracker{}
+	ScanTranscript(r, t.visit)
+	return t.active
 }
 
 // ScanTranscript streams the JSONL transcript lines to visit, without the newline, until visit
@@ -241,18 +305,12 @@ func ScanTranscript(r io.Reader, visit func(line []byte) bool) bool {
 	}
 }
 
-func lineStartsPlanning(line []byte) bool {
-	if !bytes.Contains(line, []byte(PlanningSkill)) {
-		return false
-	}
-	entry, ok := parseJSON(line)
-	return ok && startsPlanning(entry)
-}
-
-// transcriptActive reads the transcript at path; a missing, unreadable or non-regular file
-// reads as no transcript (readTranscript returns "").
+// transcriptActive runs PlanningActive over the transcript at path; a missing, unreadable or
+// non-regular file reads as no transcript, so planning is off.
 func transcriptActive(path any) bool {
-	return ReadTranscript(path, lineStartsPlanning)
+	t := planningTracker{}
+	ReadTranscript(path, t.visit)
+	return t.active
 }
 
 // ParseLine decodes one transcript line as the guard decodes JSON; false when it is not JSON.
