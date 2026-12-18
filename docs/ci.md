@@ -37,8 +37,8 @@ only. Dispatched jobs run on the homelab runner or on the GitHub-hosted labels
 `windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows` and
 `published-stable-windows`, and `packages.yml` `scoop` and `scoop-published`; no
 other job may (`TestCIWorkflowWindowsJob`).
-`release.yml` runs only when dispatched by
-hand, and only on the dedicated release runner, `runs-on: [homelab-release]`
+`release.yml` runs when dispatched by
+hand and on every push to `gueyp`, and only on the dedicated release runner, `runs-on: [homelab-release]`
 (`TestReleaseWorkflowSelfHosted`); no job in any other workflow may name that
 label (`TestReleaseRunnerReserved`), so no pull request job can run on the
 runner that holds the release signing identity
