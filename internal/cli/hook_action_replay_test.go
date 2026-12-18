@@ -9,8 +9,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/items/planning"
 	"github.com/elvisgastelum/agent-config/internal/items/prd"
 	"github.com/elvisgastelum/agent-config/internal/items/sprint"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/products"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -103,6 +108,31 @@ func exemptionFor(action string, s actionSpan) *actionExemption {
 	return nil
 }
 
+// planningWithPRD renders the planning action's text as installed for a runtime with prd at the
+// same scope, so prd's PRD input section is composed into it (catalog.Compose).
+func planningWithPRD(t *testing.T, rt tiers.Runtime) string {
+	t.Helper()
+	home := t.TempDir()
+	cfg := config.Default()
+	cfg.Catalog = append(cfg.Catalog, config.Entry{Item: prd.PRD, Runtimes: []tiers.Runtime{rt}})
+	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
+	ctx := catalog.Context{Config: cfg, Paths: p}
+	for _, op := range planning.Item().Ops(ctx, config.Entry{Item: planning.Planning}, rt) {
+		if op.Kind != manifest.KindFile {
+			continue
+		}
+		base := filepath.Base(op.Path)
+		if base == "planning.md" || (base == "SKILL.md" && filepath.Base(filepath.Dir(op.Path)) == planning.Planning) {
+			if !strings.Contains(op.Content, "## PRD input") {
+				t.Fatalf("%s: planning text lacks the composed PRD input section", rt)
+			}
+			return op.Content
+		}
+	}
+	t.Fatalf("%s: no planning action op", rt)
+	return ""
+}
+
 // replayCommand runs one Bash command through `agi hook <guard>` and reports whether it was denied.
 func replayCommand(t *testing.T, guard, transcript, cwd, command string) bool {
 	t.Helper()
@@ -122,25 +152,27 @@ func replayCommand(t *testing.T, guard, transcript, cwd, command string) bool {
 	return strings.Contains(out, `"permissionDecision":"deny"`)
 }
 
-// TestActionTemplateCommandsPassGuards renders the real prd and sprint action texts for every
-// runtime and replays each inline git and agent-config command through the action's guard, so a
-// text that tells the agent to run a command its own guard denies fails here.
+// TestActionTemplateCommandsPassGuards renders the real prd, sprint and planning (with prd
+// composed in) action texts for every runtime and replays each inline git and agent-config
+// command through the action's guard, so a text that tells the agent to run a command its own
+// guard denies fails here.
 func TestActionTemplateCommandsPassGuards(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the guards replay POSIX paths and commands")
 	}
 	actions := []struct {
 		name, guard, slash string
-		text               func(tiers.Runtime) string
+		text               func(*testing.T, tiers.Runtime) string
 		cwd                string // sandbox folder the action pushes from
 	}{
-		{"prd", "prd-guard", "/prd", prd.PRDMarkdown, "prds"},
-		{"sprint", "sprint-guard", "/sprint", sprint.SprintMarkdown, "company"},
+		{"prd", "prd-guard", "/prd", func(_ *testing.T, rt tiers.Runtime) string { return prd.PRDMarkdown(rt) }, "prds"},
+		{"sprint", "sprint-guard", "/sprint", func(_ *testing.T, rt tiers.Runtime) string { return sprint.SprintMarkdown(rt) }, "company"},
+		{"planning", "planning-guard", "/planning", planningWithPRD, "prds"},
 	}
 	for _, a := range actions {
 		for _, rt := range tiers.Runtimes {
 			t.Run(a.name+"/"+string(rt), func(t *testing.T) {
-				text := a.text(rt)
+				text := a.text(t, rt)
 				sandbox, err := filepath.EvalSymlinks(t.TempDir())
 				if err != nil {
 					t.Fatal(err)
