@@ -354,7 +354,10 @@ cutover, pre-releases were `0.30.0-alpha.N` and `0.30.0-beta.N` (history, see
 Every build belongs to one release line, `version.Line` in
 [`internal/version`](../internal/version): `main` or `gueyp`. `.goreleaser.yaml`
 builds with `-X github.com/elvisgastelum/agent-config/internal/version.Line=main`,
-and an empty or unknown value reads as `main`. Each line has three channels,
+and an empty or unknown value reads as `main`. On the `gueyp` branch,
+`internal/version/line_gueyp.go` (a file only that branch has) sets the line to
+`gueyp` whatever is stamped, so every build of its code, `make install`
+included, trusts only the `gueyp` signer identity. Each line has three channels,
 each with its own tag form (`classifyTag` in
 [`internal/selfupdate/source_channel.go`](../internal/selfupdate/source_channel.go)):
 

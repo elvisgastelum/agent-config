@@ -27,6 +27,7 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/version"
 	"github.com/elvisgastelum/agent-config/tools/releaseserver"
 	"github.com/elvisgastelum/agent-config/tools/releaseserver/testcosign"
 )
@@ -121,6 +122,8 @@ func verifyDownloaded(t *testing.T, d dist, dir string, o Options) error {
 }
 
 func TestFakeReleaseServer(t *testing.T) {
+	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
+	setLine(t, version.LineMain)
 	t.Run("real files pass", func(t *testing.T) {
 		d, o := newDist(t)
 		dir := download(t, d)

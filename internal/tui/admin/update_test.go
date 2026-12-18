@@ -17,7 +17,18 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tui/admin"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
+
+// pinMainLine makes this build follow the main line for the test:
+// selfupdatetest serves main-line releases, and a gueyp build follows and
+// trusts only the gueyp line.
+func pinMainLine(t *testing.T) {
+	t.Helper()
+	old := version.Line
+	version.Line = version.LineMain
+	t.Cleanup(func() { version.Line = old })
+}
 
 // useOptions points the update flow at opts for the test.
 func useOptions(t *testing.T, opts selfupdate.Options) {
@@ -25,6 +36,7 @@ func useOptions(t *testing.T, opts selfupdate.Options) {
 	if runtime.GOOS == "windows" {
 		t.Skip("executes a shell-script binary")
 	}
+	pinMainLine(t)
 	old := admin.UpdateOptions
 	t.Cleanup(func() { admin.UpdateOptions = old })
 	admin.UpdateOptions = func(*tuiapp.Env) selfupdate.Options { return opts }
@@ -234,6 +246,7 @@ func TestUpdateStaleCheckIgnored(t *testing.T) {
 	}))
 	t.Cleanup(proxy.Close)
 	first := true
+	pinMainLine(t)
 	old := admin.UpdateOptions
 	t.Cleanup(func() { admin.UpdateOptions = old })
 	if runtime.GOOS == "windows" {

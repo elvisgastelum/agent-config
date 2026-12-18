@@ -25,13 +25,28 @@ $ErrorActionPreference = 'Stop'
 
 # Release sources (docs/release.md) and signing identities (docs/verify.md).
 $script:AgiRepo = 'elvisgastelum/agent-config'
-# This script is the main line; the gueyp line adds its own tag forms and
-# signing identity in its own code.
+# This script selects its signing identity and its tag forms by AgiLine: the
+# main line trusts releases of the main and next branches, the gueyp line
+# releases of the gueyp branch only (internal/verify IdentitiesFor).
 $script:AgiLine = 'main'
 $script:AgiOidcIssuer = 'https://token.actions.githubusercontent.com'
-# The main line trusts the release workflow on main and on next (internal/verify
-# IdentityStable and IdentityNext), anchored at both ends.
-$script:AgiIdentityRegexp = '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$'
+
+# Get-AgiLineIdentityRegexp returns the anchored signing-identity regexp of a
+# release line, matched case-sensitively, or $null for an unknown line. The two
+# regexps never match each other's identities.
+function Get-AgiLineIdentityRegexp {
+    param([string]$Line)
+    switch -CaseSensitive ($Line) {
+        'main' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' }
+        'gueyp' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' }
+        default { return $null }
+    }
+}
+
+$script:AgiIdentityRegexp = Get-AgiLineIdentityRegexp $script:AgiLine
+if ($null -eq $script:AgiIdentityRegexp) {
+    throw "install.ps1: unknown release line: $($script:AgiLine)"
+}
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 $script:AgiMinVersion = '0.30.0-0'
@@ -178,14 +193,24 @@ function Compare-AgiSemver {
 # Get-AgiTagChannel classifies a version (no leading v) for a release line, as
 # classifyTag in internal/selfupdate/source_channel.go: stable, development or
 # experimental, or $null when it belongs to no channel of the line. The main
-# line knows X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N only (N has no leading zero).
+# line knows X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N; the gueyp line knows
+# X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N (N has no leading zero).
 function Get-AgiTagChannel {
     param([string]$Line, [string]$Version)
-    if ($Line -cne 'main') { return $null }
     $n = '(0|[1-9][0-9]*)'
-    if ($Version -cmatch ('^' + $n + '\.' + $n + '\.' + $n + '\z')) { return 'stable' }
-    if ($Version -cmatch ('^' + $n + '\.' + $n + '\.' + $n + '-dev\.' + $n + '\z')) { return 'development' }
-    if ($Version -cmatch ('^' + $n + '\.' + $n + '\.' + $n + '-exp\.' + $n + '\z')) { return 'experimental' }
+    $core = '^' + $n + '\.' + $n + '\.' + $n
+    if ($Line -ceq 'main') {
+        if ($Version -cmatch ($core + '\z')) { return 'stable' }
+        if ($Version -cmatch ($core + '-dev\.' + $n + '\z')) { return 'development' }
+        if ($Version -cmatch ($core + '-exp\.' + $n + '\z')) { return 'experimental' }
+        return $null
+    }
+    if ($Line -ceq 'gueyp') {
+        if ($Version -cmatch ($core + '-gueyp\.' + $n + '\z')) { return 'stable' }
+        if ($Version -cmatch ($core + '-gueyp\.dev\.' + $n + '\z')) { return 'development' }
+        if ($Version -cmatch ($core + '-gueyp\.exp\.' + $n + '\z')) { return 'experimental' }
+        return $null
+    }
     return $null
 }
 

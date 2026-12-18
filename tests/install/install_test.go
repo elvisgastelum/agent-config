@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -592,6 +593,116 @@ func TestSemverCmp(t *testing.T) {
 			}
 		})
 	}
+}
+
+// installLib writes install.sh minus its last line (the main call) to a temp
+// file that a test can source to call one function.
+func installLib(t *testing.T) string {
+	t.Helper()
+	src, err := os.ReadFile(scriptPath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimRight(string(src), "\n"), "\n")
+	if last := lines[len(lines)-1]; last != `main "$@"` {
+		t.Fatalf("last line of install.sh = %q, want main \"$@\"", last)
+	}
+	lib := filepath.Join(t.TempDir(), "lib.sh")
+	writeFile(t, lib, []byte(strings.Join(lines[:len(lines)-1], "\n")+"\n"), 0o644)
+	return lib
+}
+
+func TestLineKind(t *testing.T) {
+	t.Parallel()
+	requireTools(t)
+	lib := installLib(t)
+
+	cases := []struct{ line, version, want string }{
+		{"main", "0.30.0", "stable"},
+		{"main", "0.30.0-dev.1", "development"},
+		{"main", "0.30.0-exp.12", "experimental"},
+		{"main", "0.30.0-gueyp.1", ""},
+		{"main", "0.30.0-gueyp.dev.1", ""},
+		{"main", "0.30.0-gueyp.exp.1", ""},
+		{"main", "0.30.0-dev", ""},
+		{"main", "0.30.0-dev.01", ""},
+		{"main", "0.30.0+abc", ""},
+		{"main", "0.30.0-alpha.1", ""},
+		{"gueyp", "0.30.0-gueyp.1", "stable"},
+		{"gueyp", "0.30.0-gueyp.dev.3", "development"},
+		{"gueyp", "0.30.0-gueyp.exp.12", "experimental"},
+		{"gueyp", "0.30.0", ""},
+		{"gueyp", "0.30.0-dev.1", ""},
+		{"gueyp", "0.30.0-exp.1", ""},
+		{"gueyp", "0.30.0-gueyp", ""},
+		{"gueyp", "0.30.0-gueyp.dev", ""},
+		{"gueyp", "0.30.0-gueyp.01", ""},
+		{"gueyp", "0.30.0-gueyp.dev.01", ""},
+		{"gueyp", "0.30.0-gueyp.exp.01", ""},
+		{"gueyp", "0.30.0-gueyp.1+abc", ""},
+		{"other", "0.30.0", ""},
+		{"Main", "0.30.0", ""},
+		{"", "0.30.0", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.line+" "+tc.version, func(t *testing.T) {
+			t.Parallel()
+			out, err := exec.Command("sh", "-c", `. "$1"; line_kind "$2" "$3"`, "sh", lib, tc.line, tc.version).Output()
+			if err != nil {
+				t.Fatalf("line_kind: %v", err)
+			}
+			if got := string(out); got != tc.want {
+				t.Errorf("line_kind %q %q = %q, want %q", tc.line, tc.version, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLineIdentityRegex(t *testing.T) {
+	t.Parallel()
+	requireTools(t)
+	lib := installLib(t)
+
+	const prefix = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/"
+	identities := []string{"main", "next", "gueyp"}
+	want := map[string][]string{
+		"main":  {"main", "next"},
+		"gueyp": {"gueyp"},
+	}
+	for line, matching := range want {
+		t.Run(line, func(t *testing.T) {
+			t.Parallel()
+			out, err := exec.Command("sh", "-c", `. "$1"; line_identity_regex "$2"`, "sh", lib, line).Output()
+			if err != nil {
+				t.Fatalf("line_identity_regex %s: %v", line, err)
+			}
+			re := string(out)
+			for _, id := range identities {
+				err := exec.Command("sh", "-c", `printf '%s\n' "$1" | grep -Eq "$2"`, "sh", prefix+id, re).Run()
+				if got, wantMatch := err == nil, slices.Contains(matching, id); got != wantMatch {
+					t.Errorf("regex of %s matches %s = %v, want %v", line, id, got, wantMatch)
+				}
+			}
+			for _, id := range []string{"main/x", "gueyp-x", "xmain", "maint"} {
+				if exec.Command("sh", "-c", `printf '%s\n' "$1" | grep -Eq "$2"`, "sh", prefix+id, re).Run() == nil {
+					t.Errorf("regex of %s matches %s, want anchored", line, id)
+				}
+			}
+		})
+	}
+
+	t.Run("unknown line", func(t *testing.T) {
+		t.Parallel()
+		cmd := exec.Command("sh", "-c", `. "$1"; line_identity_regex "$2"`, "sh", lib, "other")
+		out, err := cmd.Output()
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			t.Fatalf("line_identity_regex other: err = %v, want exit 1", err)
+		}
+		if len(out) != 0 {
+			t.Errorf("line_identity_regex other printed %q, want nothing", out)
+		}
+	})
 }
 
 func TestShellcheck(t *testing.T) {
