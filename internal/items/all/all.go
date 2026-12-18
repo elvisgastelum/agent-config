@@ -14,7 +14,7 @@ import (
 	_ "github.com/elvisgastelum/agent-config/internal/items/bypass"
 	_ "github.com/elvisgastelum/agent-config/internal/items/commit"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
-	_ "github.com/elvisgastelum/agent-config/internal/items/figma"
+	_ "github.com/elvisgastelum/agent-config/internal/items/design"
 	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	_ "github.com/elvisgastelum/agent-config/internal/items/macfixskill"
 	_ "github.com/elvisgastelum/agent-config/internal/items/statusline"

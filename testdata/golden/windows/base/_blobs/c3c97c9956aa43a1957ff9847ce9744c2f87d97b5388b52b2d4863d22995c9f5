@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<HOME>\\.pi\\agent\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
+      "createdDirs": [
+        "<HOME>\\.pi\\agent\\skills\\design-source-of-truth",
+        "<HOME>\\.pi\\agent\\skills",
+        "<HOME>\\.pi\\agent",
+        "<HOME>\\.pi"
+      ],
+      "sha": "92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337",
+      "version": "<VERSION>"
+    }
+  ]
+}

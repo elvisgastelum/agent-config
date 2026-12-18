@@ -7,23 +7,27 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/tools/releaseserver"
 )
 
 type receipt struct {
-	Schema    int    `json:"schema"`
-	Method    string `json:"method"`
-	Channel   string `json:"channel"`
-	Version   string `json:"version"`
-	Repo      string `json:"repo"`
-	Asset     string `json:"asset"`
-	SHA256    string `json:"sha256"`
-	Signature string `json:"signature"`
+	Schema      int    `json:"schema"`
+	Method      string `json:"method"`
+	Channel     string `json:"channel"`
+	ChannelName string `json:"channel_name"`
+	Line        string `json:"line"`
+	Version     string `json:"version"`
+	Repo        string `json:"repo"`
+	Asset       string `json:"asset"`
+	SHA256      string `json:"sha256"`
+	Signature   string `json:"signature"`
 }
 
 func (r *rig) receipt() receipt {
@@ -83,21 +87,34 @@ func TestStableHappyPath(t *testing.T) {
 
 func TestNoStableRelease(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, servePreCutover(t, buildDist(t, "0.30.0-alpha.1")))
-	r.assertFailed(r.run(), "--pre")
+	r := newRig(t, serveListing(t, "v0.30.0-dev.1"))
+	r.assertFailed(r.run(), "no stable agi release exists yet in "+repoStable+"; run with --channel development to install the newest development release")
 	r.assertNothingInstalled()
+}
+
+func TestNoReleaseForChannel(t *testing.T) {
+	t.Parallel()
+	for _, ch := range []string{"development", "experimental"} {
+		t.Run(ch, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t, serveListing(t, "v0.50.0-alpha.1", "v0.40.0-gueyp.1"))
+			r.assertFailed(r.run("--channel", ch), "no "+ch+" agi release for the main line exists yet in "+repoStable)
+			r.assertNothingInstalled()
+		})
+	}
 }
 
 func TestPreJSON(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, servePreCutover(t, buildDist(t, "0.30.0-alpha.1")))
+	d := buildDist(t, "0.30.0-dev.1")
+	r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{d, false}}}, nil))
 
 	res := r.run("--pre", "--json")
 	r.assertOK(res)
 	doc := parseJSON(t, res.stdout)
 	for k, want := range map[string]any{
-		"ok": true, "action": "install", "channel": "pre", "version": "0.30.0-alpha.1",
-		"repo": repoLegacyPre, "signature": "none",
+		"ok": true, "action": "install", "channel": "pre", "channel_name": "development", "line": "main",
+		"version": "0.30.0-dev.1", "repo": repoStable, "signature": "none",
 	} {
 		if doc[k] != want {
 			t.Errorf("%s = %v, want %v", k, doc[k], want)
@@ -106,73 +123,166 @@ func TestPreJSON(t *testing.T) {
 	if aliases, _ := doc["aliases"].([]any); len(aliases) != 2 {
 		t.Errorf("aliases = %v, want 2 paths", doc["aliases"])
 	}
-	if got := r.agiVersion(); got != "0.30.0-alpha.1" {
+	if got := r.agiVersion(); got != "0.30.0-dev.1" {
 		t.Errorf("agi --version = %q", got)
 	}
 }
 
-func TestPreNewestAcrossRepos(t *testing.T) {
+// fixtureTags is a mixed release list: TypeScript, stable, dev, exp, gueyp and
+// tags no channel accepts.
+var fixtureTags = []string{
+	"v0.29.0", "v0.30.0", "v0.31.0", "v0.31.1-dev.1", "v0.32.0-dev.2", "v0.32.0-dev.10",
+	"v0.31.5-exp.1", "v0.33.0-exp.3", "v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1",
+	"v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1", "v0.34.0-dev",
+}
+
+// TestChannelSelection picks the main-line tag of every channel from a
+// fixture listing, through --dry-run --json.
+func TestChannelSelection(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name, stable, pre, wantVersion, wantRepo string
+		name string
+		tags []string
+		args []string
+		want string // version, or "" for a failure
 	}{
-		{"stable is newer", "0.31.0", "0.31.0-beta.1", "0.31.0", repoStable},
-		{"pre-release is newer", "0.30.0", "0.31.0-alpha.2", "0.31.0-alpha.2", repoLegacyPre},
+		{"stable default", fixtureTags, nil, "0.31.0"},
+		{"stable flag", fixtureTags, []string{"--channel", "stable"}, "0.31.0"},
+		{"development", fixtureTags, []string{"--channel", "development"}, "0.32.0-dev.10"},
+		{"development equals form", fixtureTags, []string{"--channel=development"}, "0.32.0-dev.10"},
+		{"pre", fixtureTags, []string{"--pre"}, "0.32.0-dev.10"},
+		{"experimental", fixtureTags, []string{"--channel", "experimental"}, "0.33.0-exp.3"},
+		{"development takes a newer stable", []string{"v0.32.0", "v0.32.0-dev.5"}, []string{"--pre"}, "0.32.0"},
+		{"experimental takes a newer stable", []string{"v0.32.0", "v0.32.0-exp.5"}, []string{"--channel", "experimental"}, "0.32.0"},
+		{"dev and exp never mix", []string{"v0.30.0", "v0.34.0-exp.1"}, []string{"--pre"}, "0.30.0"},
+		{"gueyp-only stable", []string{"v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1", "v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}, nil, ""},
+		{"gueyp-only development", []string{"v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1", "v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}, []string{"--pre"}, ""},
+		{"gueyp-only experimental", []string{"v0.40.0-gueyp.1", "v0.40.0-gueyp.dev.1", "v0.40.0-gueyp.exp.1", "v0.50.0-alpha.1", "v0.50.0-rc.1"}, []string{"--channel", "experimental"}, ""},
+		{"snapshot versions are never picked", []string{"v0.30.0-0.snapshot+abc", "v0.30.0+snapshot.abc"}, []string{"--pre"}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			url := serveSplit(t, buildDist(t, tc.stable), buildDist(t, tc.pre), nil)
-			r := newRig(t, url)
-			r.assertOK(r.run("--pre"))
-			if got := r.agiVersion(); got != tc.wantVersion {
-				t.Errorf("agi --version = %q, want %q", got, tc.wantVersion)
+			r := newRig(t, serveListing(t, tc.tags...))
+			res := r.run(append([]string{"--dry-run", "--json"}, tc.args...)...)
+			if tc.want == "" {
+				r.assertFailed(res, "agi release")
+				return
 			}
-			rc := r.receipt()
-			if rc.Channel != "pre" || rc.Repo != tc.wantRepo || rc.Version != tc.wantVersion {
-				t.Errorf("receipt = %+v", rc)
+			r.assertOK(res)
+			doc := parseJSON(t, res.stdout)
+			if doc["version"] != tc.want || doc["repo"] != repoStable || doc["line"] != "main" {
+				t.Errorf("doc = %v, want version %s", doc, tc.want)
 			}
 		})
 	}
 }
 
-// TestPostCutoverRepos covers a pre-release landing on agent-config while the
-// archived binary repo still lists its old pre-releases.
-func TestPostCutoverRepos(t *testing.T) {
+// TestPreMatchesDevelopment installs through --pre and --channel development
+// and compares the receipts.
+func TestPreMatchesDevelopment(t *testing.T) {
 	t.Parallel()
-	pre := func(v string) []repoRelease { return []repoRelease{{buildDist(t, v), false}} }
+	d := buildDist(t, "0.30.0-dev.1")
+	url := serveRepos(t, map[string][]repoRelease{repoStable: {{d, false}}}, nil)
+	var raws []string
+	for _, args := range [][]string{{"--pre"}, {"--channel", "development"}} {
+		r := newRig(t, url)
+		r.assertOK(r.run(args...))
+		rc := r.receipt()
+		if rc.Channel != "pre" || rc.ChannelName != "development" || rc.Line != "main" {
+			t.Errorf("%v: receipt = %+v", args, rc)
+		}
+		raws = append(raws, installedAt.ReplaceAllString(r.rawReceipt(), ""))
+	}
+	if raws[0] != raws[1] {
+		t.Errorf("receipts differ:\n%s\n%s", raws[0], raws[1])
+	}
+}
+
+var installedAt = regexp.MustCompile(`"installed_at": "[^"]*"`)
+
+func (r *rig) rawReceipt() string {
+	r.t.Helper()
+	data, err := os.ReadFile(filepath.Join(r.binDir(), "agi.receipt.json"))
+	if err != nil {
+		r.t.Fatalf("read receipt: %v", err)
+	}
+	return string(data)
+}
+
+func TestChannelUsageErrors(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
-		name        string
-		args        []string
-		agi, legacy []repoRelease
-		wantVersion string
-		wantRepo    string
-		wantChannel string
+		name string
+		args []string
+		want string
 	}{
-		{"pre on agent-config is newer", []string{"--pre"}, pre("0.31.0-alpha.2"), pre("0.31.0-alpha.1"), "0.31.0-alpha.2", repoStable, "pre"},
-		{"legacy pre is newer", []string{"--pre"}, pre("0.31.0-alpha.1"), pre("0.31.0-alpha.2"), "0.31.0-alpha.2", repoLegacyPre, "pre"},
-		{"tie goes to agent-config", []string{"--pre"}, pre("0.31.0-alpha.1"), pre("0.31.0-alpha.1"), "0.31.0-alpha.1", repoStable, "pre"},
-		{"pre only on agent-config", []string{"--pre"}, pre("0.31.0-alpha.1"), nil, "0.31.0-alpha.1", repoStable, "pre"},
-		{"stable beats an older pre on agent-config", []string{"--pre"},
-			append(pre("0.30.0-alpha.1"), repoRelease{buildDist(t, "0.30.0"), true}), nil, "0.30.0", repoStable, "pre"},
-		{"stable channel ignores a newer pre", nil,
-			append(pre("0.31.0-alpha.1"), repoRelease{buildDist(t, "0.30.0"), true}), pre("0.32.0-alpha.1"), "0.30.0", repoStable, "stable"},
-		{"pinned pre only on agent-config", []string{"--version", "0.31.0-alpha.1"}, pre("0.31.0-alpha.1"), pre("0.30.0-alpha.1"), "0.31.0-alpha.1", repoStable, "pre"},
-		{"pinned pre only on legacy", []string{"--version", "0.30.0-alpha.1"}, pre("0.31.0-alpha.1"), pre("0.30.0-alpha.1"), "0.30.0-alpha.1", repoLegacyPre, "pre"},
-		{"pinned pre on both goes to agent-config", []string{"--version", "0.31.0-alpha.1"}, pre("0.31.0-alpha.1"), pre("0.31.0-alpha.1"), "0.31.0-alpha.1", repoStable, "pre"},
+		{"pre and channel", []string{"--pre", "--channel", "development"}, "give only one of --channel and --pre"},
+		{"channel and pre", []string{"--channel", "stable", "--pre"}, "give only one of --channel and --pre"},
+		{"two channels", []string{"--channel", "stable", "--channel=experimental"}, "give only one of --channel and --pre"},
+		{"two pre", []string{"--pre", "--pre"}, "give only one of --channel and --pre"},
+		{"unknown", []string{"--channel", "nightly"}, "unknown channel: nightly (want stable, development or experimental)"},
+		{"case sensitive", []string{"--channel=Stable"}, "unknown channel: Stable (want stable, development or experimental)"},
+		{"legacy name is not a channel", []string{"--channel", "pre"}, "unknown channel: pre (want stable, development or experimental)"},
+		{"missing value", []string{"--channel"}, "--channel needs a value"},
+		{"empty value", []string{"--channel="}, "--channel needs a value"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			url := serveRepos(t, map[string][]repoRelease{repoStable: tc.agi, repoLegacyPre: tc.legacy}, nil)
-			r := newRig(t, url)
+			r := newRig(t, serveListing(t, "v0.30.0"))
+			r.assertFailed(r.run(tc.args...), tc.want)
+			r.assertNothingInstalled()
+		})
+	}
+}
+
+func TestReceiptLayout(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, serve(t, buildDist(t, "0.30.0"), true).URL)
+	r.assertOK(r.run())
+	want := regexp.MustCompile(`^\{\n` +
+		`  "schema": 1,\n` +
+		`  "method": "install\.sh",\n` +
+		`  "channel": "stable",\n` +
+		`  "channel_name": "stable",\n` +
+		`  "line": "main",\n` +
+		`  "version": "0\.30\.0",\n` +
+		`  "repo": "elvisgastelum/agent-config",\n` +
+		`  "asset": "agent-config_0\.30\.0_[a-z]+_[a-z0-9]+\.tar\.gz",\n` +
+		`  "sha256": "[0-9a-f]{64}",\n` +
+		`  "signature": "none",\n` +
+		`  "installed_at": "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"\n` +
+		`\}\n$`)
+	if raw := r.rawReceipt(); !want.MatchString(raw) {
+		t.Errorf("receipt layout differs:\n%s", raw)
+	}
+}
+
+// TestReceiptParity reads the written receipt with the Go binary's reader.
+func TestReceiptParity(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, version string
+		args          []string
+		channel, line string
+	}{
+		{"stable", "0.30.0", nil, "stable", "main"},
+		{"development", "0.30.0-dev.1", []string{"--pre"}, "development", "main"},
+		{"experimental", "0.30.0-exp.1", []string{"--channel", "experimental"}, "experimental", "main"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d := buildDist(t, tc.version)
+			r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{d, tc.channel == "stable"}}}, nil))
 			r.assertOK(r.run(tc.args...))
-			if got := r.agiVersion(); got != tc.wantVersion {
-				t.Errorf("agi --version = %q, want %q", got, tc.wantVersion)
+			got, err := selfupdate.ReadReceipt(filepath.Join(r.binDir(), "agi.receipt.json"))
+			if err != nil {
+				t.Fatalf("ReadReceipt: %v", err)
 			}
-			rc := r.receipt()
-			if rc.Channel != tc.wantChannel || rc.Repo != tc.wantRepo || rc.Version != tc.wantVersion {
-				t.Errorf("receipt = %+v", rc)
+			if got.ChannelName != tc.channel || got.Line != tc.line || got.Version != tc.version || got.Repo != repoStable {
+				t.Errorf("receipt = %+v", got)
 			}
 		})
 	}
@@ -180,12 +290,11 @@ func TestPostCutoverRepos(t *testing.T) {
 
 func TestTypeScriptTagsIgnored(t *testing.T) {
 	t.Parallel()
-	d := buildDist(t, "0.30.0")
-	url := serveSplit(t, d, d, map[string]string{
+	url := serveRepos(t, map[string][]repoRelease{repoStable: nil}, map[string]string{
 		"/repos/" + repoStable + "/releases": `[{"tag_name":"v0.26.3","prerelease":false,"body":"x, \"tag_name\": \"v9.9.9\", y"}]`,
 	})
 	r := newRig(t, url)
-	r.assertFailed(r.run(), "--pre")
+	r.assertFailed(r.run(), "--channel development")
 	r.assertNothingInstalled()
 }
 
@@ -220,6 +329,9 @@ func TestChecksumFailures(t *testing.T) {
 	}
 }
 
+// identityRegex is the main line's signing identity pattern.
+const identityRegex = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$`
+
 func TestSignatures(t *testing.T) {
 	t.Parallel()
 	t.Run("cosign fails", func(t *testing.T) {
@@ -239,7 +351,7 @@ func TestSignatures(t *testing.T) {
 		}
 		log := r.cosignLog()
 		for _, want := range []string{
-			"--certificate-identity https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main",
+			"--certificate-identity-regexp " + identityRegex,
 			"--certificate-oidc-issuer https://token.actions.githubusercontent.com",
 			"--bundle",
 		} {
@@ -321,11 +433,46 @@ func TestPins(t *testing.T) {
 	t.Parallel()
 	t.Run("AGI_VERSION pre-release", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, servePreCutover(t, buildDist(t, "0.30.0-alpha.1")))
-		r.assertOK(r.runEnv([]string{"AGI_VERSION=0.30.0-alpha.1"}))
-		if rc := r.receipt(); rc.Repo != repoLegacyPre || rc.Channel != "pre" {
+		r := newRig(t, serve(t, buildDist(t, "0.30.0-dev.1"), false).URL)
+		r.assertOK(r.runEnv([]string{"AGI_VERSION=0.30.0-dev.1"}))
+		if rc := r.receipt(); rc.Repo != repoStable || rc.Channel != "pre" || rc.ChannelName != "development" {
 			t.Errorf("receipt = %+v", rc)
 		}
+	})
+	pins := []struct {
+		version, channel, name string
+		args                   []string
+	}{
+		{"0.32.0-exp.1", "pre", "experimental", nil},
+		{"0.32.0-dev.1", "pre", "development", nil},
+		{"0.32.0-alpha.1", "pre", "development", nil},
+		{"0.32.0-exp.beta", "pre", "development", nil},
+		{"0.32.0-rc.1-exp.2", "pre", "development", nil},
+		{"0.32.0", "stable", "stable", nil},
+		{"0.32.0+snapshot.abc", "stable", "stable", nil},
+		{"0.32.0-exp.1", "pre", "development", []string{"--pre"}},
+		{"0.32.0", "pre", "experimental", []string{"--channel", "experimental"}},
+	}
+	for _, p := range pins {
+		t.Run("pin "+p.version+" "+strings.Join(p.args, " "), func(t *testing.T) {
+			t.Parallel()
+			// The pin never lists releases: the server holds only the tag.
+			r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{buildDist(t, p.version), false}}}, map[string]string{
+				"/repos/" + repoStable + "/releases": "[]",
+			}))
+			r.assertOK(r.run(append([]string{"--version", p.version}, p.args...)...))
+			rc := r.receipt()
+			if rc.Version != p.version || rc.Repo != repoStable || rc.Channel != p.channel || rc.ChannelName != p.name || rc.Line != "main" {
+				t.Errorf("receipt = %+v", rc)
+			}
+		})
+	}
+	t.Run("pin whose signature fails is not installed", func(t *testing.T) {
+		t.Parallel()
+		r := newRig(t, serve(t, buildDist(t, "0.40.0-gueyp.1"), false).URL)
+		r.addCosign(1)
+		r.assertFailed(r.run("--version", "0.40.0-gueyp.1"), "signature verification")
+		r.assertNothingInstalled()
 	})
 	t.Run("--version stable", func(t *testing.T) {
 		t.Parallel()
@@ -509,7 +656,7 @@ func TestGhAttestation(t *testing.T) {
 			"attestation verify",
 			"--bundle",
 			"--repo elvisgastelum/agent-config",
-			"--cert-identity https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main",
+			"--cert-identity-regex " + identityRegex,
 			"--cert-oidc-issuer https://token.actions.githubusercontent.com",
 		} {
 			if !strings.Contains(log, want) {
@@ -822,12 +969,12 @@ func TestShellMatrix(t *testing.T) {
 			})
 			t.Run("pre json", func(t *testing.T) {
 				t.Parallel()
-				r := newRig(t, servePreCutover(t, buildDist(t, "0.30.0-alpha.1")))
+				r := newRig(t, serveRepos(t, map[string][]repoRelease{repoStable: {{buildDist(t, "0.30.0-dev.1"), false}}}, nil))
 				r.shell = argv
 				res := r.run("--pre", "--json")
 				r.assertOK(res)
 				doc := parseJSON(t, res.stdout)
-				if doc["ok"] != true || doc["version"] != "0.30.0-alpha.1" || doc["repo"] != repoLegacyPre {
+				if doc["ok"] != true || doc["version"] != "0.30.0-dev.1" || doc["repo"] != repoStable {
 					t.Errorf("doc = %v", doc)
 				}
 			})

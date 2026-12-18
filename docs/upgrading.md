@@ -41,7 +41,7 @@ Every teammate must upgrade `agi` before re-applying a shared repo. Upgrade firs
 
 ## Package channels
 
-Homebrew cask, AUR (`agent-config-bin`) and Scoop get stable releases only. To test a pre-release, opt in with `--pre` or `-Pre`:
+Homebrew cask, AUR (`agent-config-bin`) and Scoop get main-line stable releases only. Pre-releases come from `next` on two channels: `development` (`vX.Y.Z-dev.N`) and `experimental` (`vX.Y.Z-exp.N`); see [release.md](release.md#channels-and-lines). To test one, opt in with `--channel development` or `--channel experimental` (`-Channel` for `install.ps1`); `--pre` and `-Pre` mean `development`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --pre
@@ -50,6 +50,10 @@ curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/ins
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Pre
 ```
+
+A `v0.30.0` install that followed pre-releases with `--pre` cannot update itself onto `-dev` or `-exp` releases, which are signed on `next`; run the `--pre` one-liner above once to move it to `development` ([release.md](release.md#old-030x-binaries-on-the-pre-channel)).
+
+To roll back after a bad release, pin an earlier version with `--version <v>` (`-Version <v>`); see [release.md](release.md#rollback).
 
 ### Package-channel installs with a TypeScript install
 

@@ -8,11 +8,12 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // order is the 0.26 CATALOG order plus the Go-only items (GoOnly): Items lists these first, in
 // this order, and any other registered item after them in registration order.
-var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "sprint", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
+var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "sprint", "t3-code-integration", "design-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 
 // GoOnly lists the catalog items the TypeScript CLI never had, so goldens recorded from it lack
 // them: parity checks skip these ids.
@@ -32,6 +33,9 @@ func Register(item Item) {
 	if item.Ops == nil {
 		panic("catalog: item " + item.ID + " has no Ops")
 	}
+	if item.Maturity != "" && rank(string(item.Maturity)) < 0 {
+		panic("catalog: item " + item.ID + " has unknown maturity " + string(item.Maturity))
+	}
 	if _, dup := byID[item.ID]; dup {
 		panic("catalog: duplicate item " + item.ID)
 	}
@@ -39,8 +43,55 @@ func Register(item Item) {
 	byID[item.ID] = item
 }
 
-// Items returns the registered items in catalog order. The slice is a copy.
+// currentChannel is the channel of this binary; tests override it.
+var currentChannel = version.CurrentChannel
+
+// SetChannel overrides the channel Items filters by and returns a function that restores it.
+// It is a seam for tests.
+func SetChannel(channel string) (restore func()) {
+	old := currentChannel
+	currentChannel = func() string { return channel }
+	return func() { currentChannel = old }
+}
+
+// Channel is the channel Items filters by: this binary's channel, or the test override.
+func Channel() string { return currentChannel() }
+
+// Visible reports whether an item of maturity m is shown on the channel: it is when the item
+// is not more experimental than the channel.
+func Visible(m Maturity, channel string) bool {
+	return rank(string(m)) <= rank(channel)
+}
+
+// RegisterTemporary registers the item like Register and returns a function that removes it
+// again. It is for tests that need an extra item without leaking it into other tests.
+func RegisterTemporary(it Item) (remove func()) {
+	Register(it)
+	return func() {
+		delete(byID, it.ID)
+		registered = slices.DeleteFunc(registered, func(x Item) bool { return x.ID == it.ID })
+	}
+}
+
+// Items returns the registered items visible on this binary's channel, in catalog order. The
+// slice is a copy.
 func Items() []Item {
+	ch := currentChannel()
+	var out []Item
+	for _, it := range All() {
+		if Visible(it.EffectiveMaturity(), ch) {
+			out = append(out, it)
+		}
+	}
+	if out == nil {
+		out = []Item{}
+	}
+	return out
+}
+
+// All returns every registered item in catalog order, whatever its maturity. The slice is a
+// copy.
+func All() []Item {
 	out := make([]Item, 0, len(registered))
 	for _, id := range order {
 		if it, ok := byID[id]; ok {
@@ -66,7 +117,7 @@ func Lookup(id string) (Item, bool) {
 // the renames, all from the registry.
 func ConfigOptions() config.Options {
 	var items []config.Item
-	for _, it := range Items() {
+	for _, it := range All() {
 		items = append(items, config.Item{ID: it.ID, UserOnly: it.UserOnly})
 	}
 	return config.Options{Items: items, Renames: config.RenamedItems}

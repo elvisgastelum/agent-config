@@ -1,6 +1,7 @@
 package tuicatalog_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,11 +11,14 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/exp/teatest"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/golden"
+	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
 
@@ -105,6 +109,8 @@ func loadScenarios(t *testing.T) []scenario {
 		if err := json.Unmarshal(raw, &s); err != nil {
 			t.Fatal(err)
 		}
+		s.Item = tsrename.Text(s.Item)
+		s.Settings = tsrename.Args(s.Settings)
 		if _, err := os.Stat(filepath.Join(filepath.Dir(p), "01-apply", "config.json")); err != nil {
 			s.Seed = []any{"refusal"}
 		}
@@ -426,4 +432,40 @@ func openItemFromList(t testing.TB, h *apptest.Harness, id string) {
 		h.Press("down")
 	}
 	h.Press("enter")
+}
+
+// The item picker lists an experimental item only on the experimental channel. The temporary
+// item is registered last, so it is the last row of the picker.
+func TestPickerHidesItemAboveChannel(t *testing.T) {
+	const title = "Tui Fake Experimental"
+	t.Cleanup(catalog.RegisterTemporary(catalog.Item{
+		ID:       "tui-fake-experimental",
+		Title:    title,
+		Maturity: catalog.MaturityExperimental,
+		Ops:      func(catalog.Context, config.Entry, tiers.Runtime) []manifest.Op { return nil },
+	}))
+	for channel, shown := range map[string]bool{"stable": false, "experimental": true} {
+		t.Run(channel, func(t *testing.T) {
+			t.Cleanup(catalog.SetChannel(channel))
+			items := catalog.Items()
+			last := items[len(items)-1]
+			if shown != (last.ID == "tui-fake-experimental") {
+				t.Fatalf("last item = %s", last.ID)
+			}
+			h := apptest.Start(t, apptest.Options{})
+			h.Press("enter")
+			h.WaitFor("Which catalog item?")
+			h.Press("end")
+			var seen []byte
+			teatest.WaitFor(t, h.TM.Output(), func(b []byte) bool {
+				seen = append(seen, b...)
+				return bytes.Contains(seen, []byte(last.Title))
+			}, teatest.WithDuration(apptest.Timeout))
+			if got := bytes.Contains(seen, []byte(title)); got != shown {
+				t.Errorf("picker shows the item = %v, want %v", got, shown)
+			}
+			h.Press("ctrl+c")
+			h.Finish()
+		})
+	}
 }

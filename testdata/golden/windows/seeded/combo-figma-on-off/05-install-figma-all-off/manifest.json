@@ -135,13 +135,13 @@
       "kind": "file",
       "runtime": "claude",
       "component": "catalog",
-      "path": "<HOME>\\.claude\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.claude\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.claude\\skills\\figma-source-of-truth"
+        "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "8f3b8fe4337a112a7567309d92f964549db87e6fc9c3dbb1e9980dc832f6a606",
+      "sha": "28bbc90ebe7a9c054996f935246cd7ece20b23de57212c1bfd8ef330340df4d3",
       "version": "<VERSION>"
     }
   ]

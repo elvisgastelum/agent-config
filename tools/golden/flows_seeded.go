@@ -132,6 +132,7 @@ func comboFlows() []Flow {
 	out = append(out, i.build())
 
 	// j. Figma tracks on, all off, partly back on.
+	// TypeScript 0.26 id; Go renamed it design-source-of-truth (ACG-27)
 	const figma = "figma-source-of-truth"
 	const allOff = "--figma-design-led off --figma-frontend off --figma-backend off --figma-other off"
 	const frontend = "--figma-frontend required"

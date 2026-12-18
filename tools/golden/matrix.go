@@ -15,6 +15,7 @@ type Scenario struct {
 
 var allRuntimes = []string{"claude", "opencode", "codex", "pi"}
 
+// TypeScript 0.26 id; Go renamed it design-source-of-truth (ACG-27)
 var items = []string{
 	"model-ladder", "kaneo", "commit", "continue", "brief", "planning",
 	"t3-code-integration", "figma-source-of-truth", "statusline",
@@ -74,6 +75,7 @@ func Scenarios() []Scenario {
 		}
 	}
 
+	// TypeScript 0.26 id; Go renamed it design-source-of-truth (ACG-27)
 	const figma = "figma-source-of-truth"
 	for _, p := range scopes {
 		for _, r := range allRuntimes {
