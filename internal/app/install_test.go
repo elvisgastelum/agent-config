@@ -396,3 +396,22 @@ func TestPlanInstall(t *testing.T) {
 		}
 	})
 }
+
+func TestCatalogTargetRefusesItemAboveChannel(t *testing.T) {
+	e := newEnv(t)
+	want := `item "fake-experimental" is experimental, but this agent-config is on the stable channel; to install it, switch channel with: agent-config self-update --channel experimental`
+	restore := catalog.SetChannel("stable")
+	_, _, err := e.a.CatalogTarget("fake-experimental", nil, false)
+	wantUsage(t, err, want)
+	if err != nil && err.Error() != want {
+		t.Errorf("message = %q", err.Error())
+	}
+	if _, _, err := e.a.CatalogTarget("fake-experimental", nil, true); err != nil {
+		t.Errorf("uninstall refused: %v", err)
+	}
+	restore()
+	defer catalog.SetChannel("experimental")()
+	if _, _, err := e.a.CatalogTarget("fake-experimental", nil, false); err != nil {
+		t.Errorf("experimental channel refused: %v", err)
+	}
+}

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // tableValues returns, for each row of the "Stable constants" table of
@@ -63,19 +65,71 @@ func TestDocsMatchConstants(t *testing.T) {
 	if got := get("OIDC issuer"); got != Issuer {
 		t.Errorf("issuer = %q, code has %q", got, Issuer)
 	}
-	var ids []string
+	// Each identity row names its release line ("main line" or "gueyp line"),
+	// and the rows of a line are exactly IdentitiesFor(line).
+	ids := map[string][]string{}
 	for label, v := range rows {
-		if strings.HasPrefix(label, "Certificate identity") {
-			ids = append(ids, v)
+		if !strings.HasPrefix(label, "Certificate identity") {
+			continue
+		}
+		var line string
+		for _, l := range []string{version.LineMain, version.LineGueyp} {
+			if strings.Contains(label, l+" line") {
+				line = l
+			}
+		}
+		if line == "" {
+			t.Errorf("identity row %q names no release line", label)
+			continue
+		}
+		ids[line] = append(ids[line], v)
+	}
+	for _, line := range []string{version.LineMain, version.LineGueyp} {
+		got, want := slices.Clone(ids[line]), slices.Clone(IdentitiesFor(line))
+		slices.Sort(got)
+		slices.Sort(want)
+		if len(want) == 0 || !slices.Equal(got, want) {
+			t.Errorf("%s line: docs list %q, code has %q", line, got, want)
 		}
 	}
-	want := Identities()
-	if len(ids) != 2 || len(want) != 2 {
-		t.Fatalf("docs list %d identities, code %d, want 2 each", len(ids), len(want))
+	if len(ids) != 2 {
+		t.Errorf("docs list identities for %d lines, want 2", len(ids))
 	}
-	slices.Sort(ids)
-	slices.Sort(want)
-	if !slices.Equal(ids, want) {
-		t.Errorf("identities = %q, code has %q", ids, want)
+}
+
+// TestReleaseDocsSections pins the channel, old --pre and rollback sections of
+// docs/release.md and the links that the release notes template and the
+// install and upgrading docs make to them.
+func TestReleaseDocsSections(t *testing.T) {
+	read := func(path string) string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	release := read("../../docs/release.md")
+	for _, heading := range []string{
+		"\n## Channels and lines\n",
+		"\n### Old 0.30.x binaries on the pre channel\n",
+		"\n## Rollback\n",
+	} {
+		if !strings.Contains(release, heading) {
+			t.Errorf("docs/release.md has no heading %q", strings.TrimSpace(heading))
+		}
+	}
+	links := map[string][]string{
+		"../../.github/release-notes.md": {"release.md#old-030x-binaries-on-the-pre-channel", "release.md#rollback"},
+		"../../docs/install.md":          {"release.md#channels-and-lines", "release.md#old-030x-binaries-on-the-pre-channel", "release.md#rollback"},
+		"../../docs/upgrading.md":        {"release.md#channels-and-lines", "release.md#old-030x-binaries-on-the-pre-channel", "release.md#rollback"},
+	}
+	for path, want := range links {
+		text := read(path)
+		for _, link := range want {
+			if !strings.Contains(text, link) {
+				t.Errorf("%s does not link %s", strings.TrimPrefix(path, "../../"), link)
+			}
+		}
 	}
 }

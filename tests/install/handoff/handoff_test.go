@@ -192,6 +192,7 @@ func newScenario(t *testing.T, custom bool) *scenario {
 	s.mustRun(installEnv, "bash", filepath.Join(clone, "install.sh"))
 
 	ts := filepath.Join(s.bin, "agent-config")
+	// TypeScript 0.26 id; Go renamed it design-source-of-truth (ACG-27)
 	items := []string{"model-ladder", "commit", "continue", "brief", "planning", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 	for _, item := range items {
 		s.mustRun(nil, ts, "install", item, "--yes", "--runtime", "claude")
@@ -329,17 +330,18 @@ func (s *scenario) mustRun(extra []string, name string, args ...string) string {
 	return out
 }
 
-// goOneLiner runs the Go install.sh one-liner: for the snapshot (a pre-release), or for the
-// published stable version with its signature required.
+// goOneLiner runs the Go install.sh one-liner: pinned to the snapshot, or to the published
+// stable version with its signature required.
 func (s *scenario) goOneLiner() (string, int) {
 	s.t.Helper()
 	script, err := filepath.Abs(repoPath("install.sh"))
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	args := []string{"--pre"}
+	// No channel picks a snapshot version, so both runs pin it.
+	args := []string{"--version", s.version}
 	if *publishedVersion != "" {
-		args = []string{"--version", s.version, "--require-signature"}
+		args = append(args, "--require-signature")
 	}
 	return s.run(nil, "sh", append([]string{"-c", `curl -fsSL "file://` + script + `" | sh -s -- "$@"`, "sh"}, args...)...)
 }

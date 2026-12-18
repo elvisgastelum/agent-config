@@ -1,2 +1,2 @@
-error: unknown catalog item "nope"; available: model-ladder, kaneo, commit, continue, brief, planning, prd, sprint, t3-code-integration, figma-source-of-truth, statusline, bypass-permissions, fix-claude-code-permissions
+error: unknown catalog item "nope"; available: model-ladder, kaneo, commit, continue, brief, planning, prd, sprint, t3-code-integration, design-source-of-truth, statusline, bypass-permissions, fix-claude-code-permissions
 Run agent-config --help for usage.

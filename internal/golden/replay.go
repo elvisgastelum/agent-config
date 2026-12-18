@@ -82,6 +82,10 @@ type Options struct {
 	// Windows cross-check uses it to set path separators aside, so its differences list holds
 	// only what is left.
 	Canonical func(key, text string) string
+	// TranslateArgs, when non-nil, rewrites the golden cmd args before Run sees them. Replays
+	// against the real CLI set it to tsrename.Args; playback fakes keyed by the recorded args
+	// leave it nil. It never touches recorded output.
+	TranslateArgs func(args []string) []string
 }
 
 // Difference is one place where Go output deviates from the golden.
@@ -595,6 +599,12 @@ func (r *replayer) replayStep(step string) ([]Difference, error) {
 		args := strings.Fields(r.denormalise(cmd))
 		if len(args) > 0 && args[0] == "agent-config" {
 			args = args[1:]
+		}
+		// The goldens come from TypeScript 0.26, which names the item figma-source-of-truth and
+		// its flags --figma-*; the Go CLI renamed them (ACG-27). Only the command is translated:
+		// every output difference the rename causes is a recorded parity departure.
+		if r.opts.TranslateArgs != nil {
+			args = r.opts.TranslateArgs(args)
 		}
 		if res, err = r.opts.Run(r.env, args); err != nil {
 			return nil, fmt.Errorf("run %v: %w", args, err)
