@@ -67,8 +67,8 @@ func refuseProductsFlags(v flagValues) error {
 		return nil
 	}
 	switch g {
-	case "path":
-		return usageErrorf("--path only applies to company")
+	case "path", "remote":
+		return usageErrorf("--%s only applies to company", g)
 	case "url-template":
 		return usageErrorf("--url-template only applies to products and company")
 	}

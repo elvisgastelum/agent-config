@@ -21,7 +21,7 @@ Argument: `$ARGUMENTS`. It is `plan`, `status` or `close`, optionally followed b
 ## 1. Locations
 
 1. Run `agent-config products list --json` for each product's `id`, `name` and `prd_path`.
-2. Run `agent-config company show --json` for the company `path` where the sprint pages live. When the company path is not set, stop and tell the user to run `agent-config company set --path <dir>`.
+2. Run `agent-config company show --json` for the company `path` where the sprint pages live. When the company path is not set, stop and tell the user to run `agent-config company set --path <dir>`. When `company.remote` is not set, `plan` and `close` cannot push the company pages: stop them and tell the user to run `agent-config company set --remote <url>`; `status` still runs.
 
 ## 2. plan
 

@@ -43,7 +43,7 @@ var (
 	// productsFlags and companyFlags are Go-only: the products and company commands own them,
 	// every other command refuses them. --url-template is in both.
 	productsFlags = []string{"name", "prd-path", "prd-remote", "url-template", "saas-default"}
-	companyFlags  = []string{"path", "url-template"}
+	companyFlags  = []string{"path", "url-template", "remote"}
 )
 
 // useGlobalFlags registers the global flags on a command, hidden where they do not belong, so

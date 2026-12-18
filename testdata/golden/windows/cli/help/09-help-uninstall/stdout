@@ -24,7 +24,7 @@ Usage:
   agent-config products remove <id>
   agent-config company show [--json]
                                    show the company location in products.json
-  agent-config company set [--path <dir>] [--url-template <tpl>]
+  agent-config company set [--path <dir>] [--url-template <tpl>] [--remote <url>]
   agent-config prd id <product>    print the next free PRD id of a product (PRD-<PRODUCT>-NNN)
   agent-config prd find <id|url>   print the local file of a PRD, found by its id or by its public
                                    URL (never downloads)
@@ -88,6 +88,7 @@ Products and company flags (`products add|set`, `company set`; see docs/products
   --url-template <tpl>           products, company: public URL of one page, with {slug} (products: {product})
   --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
   --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap
+  --remote <url>                 company: the company repository URL /sprint may push to (set: "" removes it)
 
 Fix flags (`fix-claude-code`):
   --binary <path>                target this claude binary instead of finding it

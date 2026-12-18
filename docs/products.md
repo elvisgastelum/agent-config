@@ -186,8 +186,8 @@ The commands follow the existing CLI style: subcommands with positional argument
 
 Flags:
 
-- The new flags (`--name`, `--prd-path`, `--prd-remote`, `--url-template`, `--saas-default`, `--path`) join the one global option table in `internal/cli/parseargs.go`, so an unknown or malformed flag fails with the existing messages and exit code 2.
-- Every other command refuses them, through `refuseMisplaced` in `internal/cli/preflight.go`, before running: `--<flag> only applies to products` for `--name`, `--prd-path`, `--prd-remote` and `--saas-default`, `--path only applies to company`, `--url-template only applies to products and company`. `delegate` refuses them through `notForDelegateFlags`. So `agi install --path x` still fails, as TypeScript did, with the new message instead of `Unknown option`; the implementing change lists that in `testdata/differences/cli.yaml` if a `bad-flags` golden covers it.
+- The new flags (`--name`, `--prd-path`, `--prd-remote`, `--url-template`, `--saas-default`, `--path`, `--remote`) join the one global option table in `internal/cli/parseargs.go`, so an unknown or malformed flag fails with the existing messages and exit code 2.
+- Every other command refuses them, through `refuseMisplaced` in `internal/cli/preflight.go`, before running: `--<flag> only applies to products` for `--name`, `--prd-path`, `--prd-remote` and `--saas-default`, `--path only applies to company`, `--remote only applies to company`, `--url-template only applies to products and company`. `delegate` refuses them through `notForDelegateFlags`. So `agi install --path x` still fails, as TypeScript did, with the new message instead of `Unknown option`; the implementing change lists that in `testdata/differences/cli.yaml` if a `bad-flags` golden covers it.
 - `products` and `company` refuse every other flag, by one rule checked in this order:
   1. A flag of `delegate`, `self-update` or `fix-claude-code` keeps its existing message: `--tier only applies to delegate`, `--pre only applies to self-update`.
   2. Any other global flag (such as `--runtime`, `--yes`, `--project`) gets `--<flag> does not apply to products` (or `company`): `--runtime does not apply to company`.
@@ -200,10 +200,10 @@ agi products add <id> --prd-path <dir> [--name <name>] [--prd-remote <url>] [--u
 agi products set <id> [--name <name>] [--prd-path <dir>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
 agi products remove <id>
 agi company show [--json]
-agi company set [--path <dir>] [--url-template <tpl>]
+agi company set [--path <dir>] [--url-template <tpl>] [--remote <url>]
 ```
 
-Flag values feed the keys of the same name: `--prd-path` sets `prd_path`, `--prd-remote` sets `prd_remote`, `--url-template` sets `url_template`, `--saas-default` sets `saas_default`, `--path` sets `company.path`. A relative `--prd-path` or `--path` is resolved against the current directory and stored absolute; a leading `~/` is expanded to the home folder. In `set`, an empty value (`--url-template ""`, `--prd-remote ""`) removes an optional key; an empty value for a required key fails with `<subject> is missing`.
+Flag values feed the keys of the same name: `--prd-path` sets `prd_path`, `--prd-remote` sets `prd_remote`, `--url-template` sets `url_template`, `--saas-default` sets `saas_default`, `--path` sets `company.path`, `--remote` sets `company.remote`. A relative `--prd-path` or `--path` is resolved against the current directory and stored absolute; a leading `~/` is expanded to the home folder. In `set`, an empty value (`--url-template ""`, `--prd-remote ""`, `--remote ""`) removes an optional key; an empty value for a required key fails with `<subject> is missing`.
 
 Without a subcommand, with an unknown subcommand, or with a missing or extra positional argument, they fail with exit code 2:
 
@@ -294,7 +294,7 @@ An unset `url_template` prints `(not set)`. The `remote:` line is printed only w
 
 ### agi company set
 
-Creates or changes the `company` block. Without any flag it fails with `company set needs at least one of --path, --url-template` (exit 2). When there is no `company` block yet, `--path` is required: `--path is missing` (exit 2). On success it prints `Updated company.`
+Creates or changes the `company` block. Without any flag it fails with `company set needs at least one of --path, --url-template, --remote` (exit 2). `--remote` is validated like `company.remote` in the file, with the flag as subject: `--remote "<value>" is not a git remote URL; ...` or `--remote "<value>" must not carry credentials` (exit 2). When there is no `company` block yet, `--path` is required: `--path is missing` (exit 2). On success it prints `Updated company.`
 
 There is no `company remove` in v1.
 
