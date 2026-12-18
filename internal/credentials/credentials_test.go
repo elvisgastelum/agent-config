@@ -91,8 +91,8 @@ func TestNormalizeURL(t *testing.T) {
 		"  https://k.example.com/  ":  "https://k.example.com",
 		"HTTPS://K.Example.COM":       "https://k.example.com",
 		"https://K.Example.com:443":   "https://k.example.com",
-		"http://k.example.com:80/":    "http://k.example.com",
-		"http://k.example.com:443":    "http://k.example.com:443",
+		"http://localhost:80/":        "http://localhost",
+		"http://localhost:443":        "http://localhost:443",
 		"https://k.example.com:80":    "https://k.example.com:80",
 		"https://k.example.com:8443/": "https://k.example.com:8443",
 		"https://x.io/kaneo/":         "https://x.io/kaneo",
@@ -106,13 +106,47 @@ func TestNormalizeURL(t *testing.T) {
 		}
 	}
 	for _, in := range []string{
-		"", "   ", "ftp://k.example.com", "k.example.com", "https://", "https:///path",
+		"", "   ", "ftp://k.example.com", "http://k.example.com:80/", "http://k.example.com:443", "k.example.com", "https://", "https:///path",
 		"https://user:pw@k.example.com", "https://user@k.example.com",
 		"https://k.example.com?a=b", "https://k.example.com?", "https://k.example.com#frag", "https://k.example.com#",
 	} {
 		if got, err := credentials.NormalizeURL(in); err == nil {
 			t.Errorf("NormalizeURL(%q) = %q, want error", in, got)
 		}
+	}
+}
+
+func TestCheckScheme(t *testing.T) {
+	cases := map[string]bool{
+		"https://example.com":   true,
+		"https://localhost":     true,
+		"http://localhost:3000": true,
+		"http://127.0.0.1:3000": true,
+		"HTTP://LOCALHOST":      true,
+		"http://example.com":    false,
+		"HTTP://EXAMPLE.COM":    false,
+		"http://localhost.evil": false,
+		"http://127.0.0.2":      false,
+		"http://[::1]:3000":     false,
+		"ftp://localhost":       false,
+		"http://sub.localhost":  false,
+	}
+	for raw, ok := range cases {
+		if err := credentials.CheckScheme(raw); (err == nil) != ok {
+			t.Errorf("CheckScheme(%s) = %v, want ok=%v", raw, err, ok)
+		}
+	}
+}
+
+func TestNormalizeURLEnforcesScheme(t *testing.T) {
+	for _, in := range []string{"https://example.com", "http://localhost:3000", "http://127.0.0.1:3000"} {
+		if _, err := credentials.NormalizeURL(in); err != nil {
+			t.Errorf("NormalizeURL(%q) = %v, want ok", in, err)
+		}
+	}
+	_, err := credentials.NormalizeURL("http://example.com")
+	if err == nil || !strings.Contains(err.Error(), "must use https") || strings.Contains(err.Error(), "example.com") {
+		t.Errorf("NormalizeURL(http://example.com) = %v", err)
 	}
 }
 

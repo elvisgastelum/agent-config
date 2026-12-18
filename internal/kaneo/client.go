@@ -68,12 +68,8 @@ func NewWithStore(store credentials.Store, inst Instance, opts Options) (*Client
 	if err != nil {
 		return nil, fmt.Errorf("kaneo: instance %q: %w", inst.Name, err)
 	}
-	u, err := url.Parse(base)
-	if err != nil {
-		return nil, fmt.Errorf("kaneo: instance %q: invalid URL", inst.Name)
-	}
-	if err := checkScheme(u); err != nil {
-		return nil, err
+	if err := credentials.CheckScheme(base); err != nil {
+		return nil, fmt.Errorf("kaneo: instance %q: %w", inst.Name, err)
 	}
 	name := inst.Name
 	if name == "" {
@@ -102,17 +98,6 @@ func Open(p paths.Paths, instances []Instance, opts Options) (map[string]*Client
 		clients[c.name] = c
 	}
 	return clients, nil
-}
-
-// checkScheme allows https, and http only for localhost and 127.0.0.1.
-func checkScheme(u *url.URL) error {
-	if u.Scheme == "https" {
-		return nil
-	}
-	if u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1") {
-		return nil
-	}
-	return errors.New("kaneo: instance URL must use https (http is allowed only for localhost and 127.0.0.1)")
 }
 
 // Instance returns the instance with its normalized URL.

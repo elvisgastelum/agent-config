@@ -7,6 +7,7 @@
 // Instances are keyed by the URL NormalizeURL returns: the scheme and host are lowercased, the
 // default port (:443 for https, :80 for http) is dropped, trailing slashes are stripped, and
 // userinfo, query and fragment are rejected. Callers must key every lookup through it.
+// NormalizeURL enforces CheckScheme.
 //
 // No error from this package ever contains a token or the raw URL given by the caller.
 package credentials
@@ -44,16 +45,30 @@ func ForPaths(p paths.Paths) Store { return New(p.CredentialsPath()) }
 // Path is the credentials file location.
 func (s Store) Path() string { return s.path }
 
+// CheckScheme is the Kaneo URL rule: https always, http only for localhost and 127.0.0.1. The error never echoes raw.
+func CheckScheme(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return errors.New("invalid Kaneo URL: not a valid URL")
+	}
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	if scheme == "https" || (scheme == "http" && (host == "localhost" || host == "127.0.0.1")) {
+		return nil
+	}
+	return errors.New("invalid Kaneo URL: must use https (http is allowed only for localhost and 127.0.0.1)")
+}
+
 // NormalizeURL returns the canonical key for a Kaneo instance URL. The error never echoes raw.
 func NormalizeURL(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return "", errors.New("invalid Kaneo URL: not a valid URL")
 	}
-	scheme := strings.ToLower(u.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return "", errors.New("invalid Kaneo URL: scheme must be http or https")
+	if err := CheckScheme(raw); err != nil {
+		return "", err
 	}
+	scheme := strings.ToLower(u.Scheme)
 	if u.Hostname() == "" {
 		return "", errors.New("invalid Kaneo URL: host is required")
 	}
