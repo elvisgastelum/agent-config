@@ -192,6 +192,7 @@ func newScenario(t *testing.T, custom bool) *scenario {
 	s.mustRun(installEnv, "bash", filepath.Join(clone, "install.sh"))
 
 	ts := filepath.Join(s.bin, "agent-config")
+	// TypeScript 0.26 id; Go renamed it design-source-of-truth (ACG-27)
 	items := []string{"model-ladder", "commit", "continue", "brief", "planning", "t3-code-integration", "figma-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 	for _, item := range items {
 		s.mustRun(nil, ts, "install", item, "--yes", "--runtime", "claude")

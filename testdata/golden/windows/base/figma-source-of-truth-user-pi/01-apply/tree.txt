@@ -1,12 +1,12 @@
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	cf322cc26c379cd20e86fab0b3eda493749f7cda94181554838f0b1f3074dbd0
+HOME/.config/agent-config/config.json	0644	c00e3945a593dd47f1e2ff7425454d0624998b6814f07af063d424a3788dc133
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	ab9ffe2ff5433ee12600f9218e4010c748b7df65e84f266df2bbcf7e7b8fcbc6
+HOME/.local/state/agent-config/manifest.json	0644	c581e5b6a5f546c730d963063a3e3397c61ba7bc936f8154a12d21fb8b5fbcdc
 HOME/.pi/	dir
 HOME/.pi/agent/	dir
 HOME/.pi/agent/skills/	dir
-HOME/.pi/agent/skills/figma-source-of-truth/	dir
-HOME/.pi/agent/skills/figma-source-of-truth/SKILL.md	0644	f6f74d0da12145924004524953a8d77c6d7d7efbde5f9f80fa1c4db8f0013842
+HOME/.pi/agent/skills/design-source-of-truth/	dir
+HOME/.pi/agent/skills/design-source-of-truth/SKILL.md	0644	c2630413a50f71e701296495f04239d439fbbfa0535f6d21a81c78a4e435efc1

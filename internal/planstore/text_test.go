@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 // textPlan writes the records of a seeded store into a plan dir and returns a Plan whose cache
@@ -165,7 +165,7 @@ func TestQueryTextSchemaStatements(t *testing.T) {
 	ctx := context.Background()
 	p := textPlan(t)
 	plan := stmtOf(t, Schema(), "CREATE TABLE IF NOT EXISTS plan ")
-	fig := stmtOf(t, figma.Schema(), "CREATE TABLE IF NOT EXISTS figma_tracks ")
+	fig := stmtOf(t, design.Schema(), "CREATE TABLE IF NOT EXISTS figma_tracks ")
 	for name, sql := range map[string]string{
 		"known plan table":  plan,
 		"known figma table": fig,

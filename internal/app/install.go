@@ -12,7 +12,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -32,7 +32,7 @@ func usageErrorf(format string, args ...any) error {
 var LadderFlags = []string{"component", "model", "effort", "review", "min-lines"}
 
 // SettingFlags set an item's settings, so they only apply to install.
-func SettingFlags() []string { return append([]string{"url"}, figma.Flags()...) }
+func SettingFlags() []string { return append([]string{"url"}, design.Flags()...) }
 
 // CatalogOnlyFlags are the flags that need an item.
 func CatalogOnlyFlags() []string { return append([]string{"project"}, SettingFlags()...) }

@@ -39,7 +39,7 @@ var Items = []Item{
 	{ID: "brief"},
 	{ID: "planning"},
 	{ID: "t3-code-integration"},
-	{ID: "figma-source-of-truth"},
+	{ID: "design-source-of-truth"},
 	{ID: "statusline", UserOnly: true},
 	{ID: "bypass-permissions", UserOnly: true},
 	{ID: "fix-claude-code-permissions", UserOnly: true},
@@ -48,7 +48,7 @@ var Items = []Item{
 // RenamedItems maps catalog items saved under their old id to the new one. Only the saved
 // entry is renamed: the manifest keeps the old item's records, which a full re-apply undoes
 // as retired while it installs the new ones.
-var RenamedItems = map[string]string{"kick-off": "brief"}
+var RenamedItems = map[string]string{"kick-off": "brief", "figma-source-of-truth": "design-source-of-truth"}
 
 // Options is the catalog knowledge Parse checks saved entries against.
 type Options struct {
