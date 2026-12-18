@@ -65,11 +65,11 @@ Other flags:
   --project <dir>                catalog item: install into this repository instead of user scope
   --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
-  --figma-design-led <mode>      figma-source-of-truth: required | suggested | off per track
-  --figma-frontend <mode>        (defaults: design-led required, frontend and backend suggested,
-  --figma-backend <mode>         other off; default: saved, else these)
-  --figma-other <mode>
-  --figma-human-review <tracks>  design-led | design-led,frontend | none (default design-led)
+  --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
+  --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,
+  --design-backend <mode>        other off; default: saved, else these)
+  --design-other <mode>
+  --design-human-review <tracks> design-led | design-led,frontend | none (default design-led)
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help

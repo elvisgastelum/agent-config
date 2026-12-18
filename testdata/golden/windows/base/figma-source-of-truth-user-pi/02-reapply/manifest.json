@@ -5,16 +5,16 @@
       "kind": "file",
       "runtime": "pi",
       "component": "catalog",
-      "path": "<HOME>\\.pi\\agent\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.pi\\agent\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.pi\\agent\\skills\\figma-source-of-truth",
+        "<HOME>\\.pi\\agent\\skills\\design-source-of-truth",
         "<HOME>\\.pi\\agent\\skills",
         "<HOME>\\.pi\\agent",
         "<HOME>\\.pi"
       ],
-      "sha": "f6f74d0da12145924004524953a8d77c6d7d7efbde5f9f80fa1c4db8f0013842",
+      "sha": "c2630413a50f71e701296495f04239d439fbbfa0535f6d21a81c78a4e435efc1",
       "version": "<VERSION>"
     }
   ]

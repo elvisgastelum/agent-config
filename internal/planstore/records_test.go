@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 func seedPlan(t *testing.T, db *sql.DB) {
@@ -217,7 +217,7 @@ func TestEnsureGitignore(t *testing.T) {
 
 func seedFigma(t *testing.T, db *sql.DB) {
 	t.Helper()
-	mustExec(t, db, figma.Schema())
+	mustExec(t, db, design.Schema())
 	mustExec(t, db, "INSERT INTO figma_tracks (scope, track, reason, decided_by) VALUES ('plan', 'frontend', 'r', 'user')")
 	mustExec(t, db, "INSERT INTO figma_designs (id, url, file_key, node_id, scope_kind, name) VALUES ('D1', 'http://f', 'fk', '1:2', 'page', 'n')")
 	mustExec(t, db, "INSERT INTO figma_elements (id, design_id, node_id, kind, label) VALUES ('E:1', 'D1', '1:3', 'screen', 'Home')")
@@ -247,7 +247,7 @@ func TestFigmaRecordsRoundTrip(t *testing.T) {
 			t.Errorf("missing %s; have %v", name, reflect.ValueOf(first).MapKeys())
 		}
 	}
-	for _, tb := range figma.Tables() {
+	for _, tb := range design.Tables() {
 		found := false
 		for name := range first {
 			if strings.HasPrefix(name, tb.Name+"/") {
@@ -266,7 +266,7 @@ func TestFigmaRecordsRoundTrip(t *testing.T) {
 	if _, err := LoadRecordDir(ctx, dir, fresh); err != nil {
 		t.Fatal(err)
 	}
-	for _, tb := range figma.Tables() {
+	for _, tb := range design.Tables() {
 		if dumpTable(t, db, tb.Name, nil) != dumpTable(t, fresh, tb.Name, nil) {
 			t.Errorf("%s rows differ:\n%s\n%s", tb.Name, dumpTable(t, db, tb.Name, nil), dumpTable(t, fresh, tb.Name, nil))
 		}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<HOME>\\.codex\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
+      "createdDirs": [
+        "<HOME>\\.codex\\skills\\design-source-of-truth",
+        "<HOME>\\.codex\\skills",
+        "<HOME>\\.codex"
+      ],
+      "sha": "c2630413a50f71e701296495f04239d439fbbfa0535f6d21a81c78a4e435efc1",
+      "version": "<VERSION>"
+    }
+  ]
+}

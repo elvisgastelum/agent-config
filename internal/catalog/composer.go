@@ -21,7 +21,7 @@ type Composer struct {
 
 // composerOrder is the order sections are appended in: Figma first, then T3. Composers not
 // listed come after, in registration order.
-var composerOrder = []string{"figma-source-of-truth", "t3-code-integration"}
+var composerOrder = []string{"design-source-of-truth", "t3-code-integration"}
 
 var composers []Composer
 

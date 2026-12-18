@@ -50,13 +50,13 @@
       "entries": []
     },
     {
-      "id": "figma-source-of-truth",
+      "id": "design-source-of-truth",
       "title": "Figma source of truth",
-      "description": "makes Figma the source of truth for /planning, /brief and /continue at the same scope: a figma-source-of-truth skill and gates that ask for the designs, run the design questions, trace every requirement to a Figma node or mark it not in Figma, check nothing is missing, keep designs fresh and compare the result against Figma; required, suggested or off per track (design-led, frontend, backend, other); Figma is only read",
+      "description": "makes Figma the source of truth for /planning, /brief and /continue at the same scope: a design-source-of-truth skill and gates that ask for the designs, run the design questions, trace every requirement to a Figma node or mark it not in Figma, check nothing is missing, keep designs fresh and compare the result against Figma; required, suggested or off per track (design-led, frontend, backend, other); Figma is only read",
       "maturity": "stable",
       "entries": [
         {
-          "item": "figma-source-of-truth",
+          "item": "design-source-of-truth",
           "project": "<PROJECT>",
           "runtimes": [
             "claude"

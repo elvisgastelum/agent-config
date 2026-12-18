@@ -139,6 +139,8 @@ Full TS 0.26 installs with no uninstall, so the whole installed tree is recorded
 
 ## Replay against the real agi
 
+The TypeScript goldens keep the item id `figma-source-of-truth` and its `--figma-*` flags, because they record TypeScript 0.26 output. The replay translates each golden `cmd` argument through `internal/golden/tsrename` before running the Go CLI. Output departures from the renamed Go item are listed in `testdata/differences/design-rename.yaml`.
+
 `TestReplayRealAgi` (`internal/golden/replay_agi_test.go`) builds `./cmd/agi` once with `go build`, stamping the version as `0.30.0-replay`, which the `<VERSION>` rule normalises. It then replays every scenario of the base, seeded, cli and handoff groups against that binary. Each replay runs in a temp sandbox: a temp HOME and project, a PATH limited to the sandbox bin directory, and no network. The real per-item difference files, every `testdata/differences/*.yaml`, apply to the comparison.
 
 The test runs in `go test ./...` and as its own CI step on the self-hosted homelab runner (`runs-on: [self-hosted, Linux, X64, homelab-lxc]`, see [ci.md](ci.md)). It takes about a second.

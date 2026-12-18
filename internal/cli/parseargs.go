@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 // ownArgsCommands are the commands that parse their own arguments: no global flag table, no preflight.
@@ -36,7 +36,7 @@ func buildGlobalOptions() []globalOption {
 		{name: "project", str: true},
 		{name: "url", str: true},
 	}
-	for _, f := range figma.Flags() {
+	for _, f := range design.Flags() {
 		opts = append(opts, globalOption{name: f, str: true})
 	}
 	return append(opts,

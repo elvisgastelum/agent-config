@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 )
 
@@ -159,7 +159,7 @@ func schemaStatement(sqlText string) (res Result, handled bool, err error) {
 // normalized token keys.
 var knownSchema = sync.OnceValue(func() map[string]bool {
 	known := map[string]bool{}
-	for _, text := range []string{Schema(), loop.StoreMigration.Sessions, figma.Schema()} {
+	for _, text := range []string{Schema(), loop.StoreMigration.Sessions, design.Schema()} {
 		for _, toks := range splitStatements(text) {
 			if len(toks) < 2 || !toks[0].word || !toks[1].word || !strings.EqualFold(toks[0].text, "CREATE") {
 				continue
@@ -411,14 +411,14 @@ func cacheIsEmpty(ctx context.Context, tx *sql.Tx) (bool, error) {
 
 // ensureFigma creates the figma tables when the cache has none and reports whether it did.
 func ensureFigma(ctx context.Context, tx *sql.Tx) (bool, error) {
-	cols, err := tableColumns(ctx, tx, figma.Tables()[0].Name)
+	cols, err := tableColumns(ctx, tx, design.Tables()[0].Name)
 	if err != nil {
 		return false, fmt.Errorf("planstore: cache figma tables: %w", err)
 	}
 	if len(cols) > 0 {
 		return false, nil
 	}
-	if _, err := tx.ExecContext(ctx, figma.Schema()); err != nil {
+	if _, err := tx.ExecContext(ctx, design.Schema()); err != nil {
 		return false, fmt.Errorf("planstore: cache figma schema: %w", err)
 	}
 	return true, nil

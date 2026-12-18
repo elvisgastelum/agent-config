@@ -18,7 +18,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 // Kind is one table of the plan store as it is written to the plan directory.
@@ -45,7 +45,7 @@ func Kinds() []Kind {
 		{Table: "blocks", Key: []string{"blocker", "blocked"}},
 		{Table: "findings", Key: []string{"id"}},
 	}
-	for _, t := range figma.Tables() {
+	for _, t := range design.Tables() {
 		kinds = append(kinds, Kind{Table: t.Name, Key: t.Key, Optional: true})
 	}
 	return kinds
@@ -573,7 +573,7 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 			return res, fmt.Errorf("planstore: import %s: %w", k.Table, err)
 		}
 		if len(cols) == 0 && k.Optional && figmaHasFiles(recs, k) {
-			if _, err := tx.ExecContext(ctx, figma.Schema()); err != nil {
+			if _, err := tx.ExecContext(ctx, design.Schema()); err != nil {
 				return res, fmt.Errorf("planstore: import: figma schema: %w", err)
 			}
 			if cols, err = tableColumns(ctx, tx, k.Table); err != nil {

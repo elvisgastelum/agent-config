@@ -90,6 +90,29 @@ func TestKickOffRenamed(t *testing.T) {
 	}
 }
 
+func TestFigmaSourceOfTruthRenamed(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fixture catalog entries carry POSIX project paths like /work/app; config.go drops a project that filepath.IsAbs rejects, and on Windows /work/app has no drive, so the entry loses its project (product gap: a rooted drive-less path is dropped) (RIG-113)")
+	}
+	cfg, err := Load(filepath.Join("testdata", "figma-source-of-truth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Catalog) != 2 || cfg.Catalog[0].Item != "design-source-of-truth" {
+		t.Fatalf("catalog = %+v", cfg.Catalog)
+	}
+	e := cfg.Catalog[0]
+	if e.Project != "/work/app" || len(e.Runtimes) != 2 {
+		t.Errorf("entry = %+v", e)
+	}
+	if v, ok := e.Settings.Get("frontend"); !ok || v != "suggested" {
+		t.Errorf("setting frontend = %q, %v", v, ok)
+	}
+	if got := RenamedItems["figma-source-of-truth"]; got != "design-source-of-truth" {
+		t.Errorf("RenamedItems[figma-source-of-truth] = %q", got)
+	}
+}
+
 func TestLegacyRuntimesSaveTwice(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.json")
