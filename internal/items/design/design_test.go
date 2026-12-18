@@ -480,3 +480,18 @@ func TestStoreRefusesRecordsTheRulesForbid(t *testing.T) {
 //   T3 Code lines to order against.
 // - "the README documents the item and its flags": the Go README does not document the figma
 //   item yet.
+
+// ACG-67: the skill tells the agent where the per-machine design root is read and set.
+func TestSkillNamesTheDesignRoot(t *testing.T) {
+	text := design.SkillMarkdown(design.Settings(config.Settings{}))
+	contains(t, "skill", text, "`design_root`", "agent-config config --json",
+		`"design_root": "<folder that holds the .fig files>"`, "`figcraft:<path>#<node>`")
+	for _, abs := range []string{"/Users/", "/home/", `C:\`} {
+		if strings.Contains(text, abs) {
+			t.Errorf("skill holds the absolute path %q", abs)
+		}
+	}
+	if !strings.HasSuffix(text, "\n") || strings.HasSuffix(text, "\n\n") {
+		t.Error("skill must end with a single newline")
+	}
+}

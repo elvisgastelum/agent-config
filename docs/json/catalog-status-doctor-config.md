@@ -242,6 +242,7 @@ Prints the saved config as `{"path", "config"}`. `path` is the config file. `con
 | `config.reviewTiers` | object | Rung used by each review agent, such as `review-risk`. |
 | `config.minLines` | number | Line threshold for the read guard. |
 | `config.catalog` | array | Saved catalog entries with `item`, `runtimes` and `settings`. Empty when nothing is installed. |
+| `config.design_root` | string | Per-machine design root. Present only when set; see [Design root](#design-root). Go only: TypeScript 0.26 drops it. |
 
 Example, with nothing installed. The `tiers` object is shortened to the claude runtime:
 
@@ -287,3 +288,7 @@ Example, with nothing installed. The `tiers` object is shortened to the claude r
 ```
 
 The plain form prints the config path on one line, then the same JSON.
+
+## Design root
+
+`design_root` is a key of the user config: the folder that FigCraft links, `figcraft:<path>#<node>`, resolve against (`<path>` is relative to it). It is per machine, so it lives only in the user config and never in a repository, a brief or a template. Set it by editing the config file at the `path` that `agent-config config` prints and adding `"design_root": "<folder that holds the .fig files>"`. Read it with `agent-config config --json` as `config.design_root`. A blank or non-string value counts as unset, and saving leaves the key out when it is unset. The `design-source-of-truth` skill tells the agent to stop and ask the user to set it when it is missing.

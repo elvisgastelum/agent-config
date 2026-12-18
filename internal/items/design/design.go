@@ -471,7 +471,12 @@ func SkillMarkdown(s Resolved) string {
 	}
 	checks = append(checks, "- Code with no requirement behind it is an `extra` gap.")
 	d.Checks = strings.Join(checks, "\n")
-	return content.MustRender("design/skill.md.tmpl", d) + "\n"
+	return content.MustRender("design/skill.md.tmpl", d) + "\n\n" + DesignRootSection()
+}
+
+// DesignRootSection is the Go-only skill section on where FigCraft links resolve (ACG-67).
+func DesignRootSection() string {
+	return content.MustRender("design/design-root.md.tmpl", struct{ Key string }{config.DesignRootKey})
 }
 
 type sectionData struct {
@@ -541,6 +546,7 @@ func Outputs() []content.Output {
 		{Kind: content.KindBlock, Name: "figma-planning-section", Template: "design/planning.md.tmpl"},
 		{Kind: content.KindBlock, Name: "figma-brief-section", Template: "design/brief.md.tmpl"},
 		{Kind: content.KindBlock, Name: "figma-continue-section", Template: "design/continue.md.tmpl"},
+		{Kind: content.KindBlock, Name: "design-root-section", Template: "design/design-root.md.tmpl"},
 	}
 }
 
