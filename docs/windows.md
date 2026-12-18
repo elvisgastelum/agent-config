@@ -39,11 +39,28 @@ Env overrides keep POSIX semantics (empty means unset): `CLAUDE_CONFIG_DIR`, `XD
 | Pi | `%USERPROFILE%\.pi\agent` |
 | agi state | `%USERPROFILE%\.local\state\agent-config` |
 | agi config | `%USERPROFILE%\.config\agent-config\config.json` |
+| agi credentials | `%USERPROFILE%\.config\agent-config\credentials.json` |
 
 **Windows test (RIG-61)**
 
 - Paths table test with `USERPROFILE=C:\Users\Jane Doe` and a different `HOME`.
 - On a `windows-latest` runner with each runtime installed, compare against `opencode debug paths` and each runtime's real config write location.
+
+## Credentials file
+
+**Facts**
+
+- Kaneo tokens live in `<config root>\agent-config\credentials.json`. The default is `%USERPROFILE%\.config\agent-config\credentials.json`, and `XDG_CONFIG_HOME` overrides the root. Entries are keyed by the normalised Kaneo instance URL (package `internal/credentials`).
+- POSIX file modes do not apply on Windows. `os.Chmod` only toggles the read-only bit. https://pkg.go.dev/os#Chmod
+- `CreateFile` applies the security descriptor in `SECURITY_ATTRIBUTES` when it creates the file. https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+- The SDDL `P` flag marks a DACL protected, so it inherits no ACEs from the parent. https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptor-string-format
+
+**Decision**
+
+- POSIX: the file is 0600 and its directory 0700, tightened on every write.
+- Windows: the temp file is created with the protected owner-only DACL already attached (`CreateFile` with `SECURITY_ATTRIBUTES`, `CREATE_NEW`), so no other user can open it at any point. When agi runs elevated, Windows makes Administrators the file's owner, and an owner can always change the DACL. The SDDL is `D:P(A;;FA;;;<user SID>)`: a single ACE granting the current user (token user SID) full access. It is then renamed over `credentials.json`; a same-volume rename keeps that DACL.
+- The directory keeps its inherited ACL. A protected DACL there would also lock SYSTEM and Administrators out of `config.json`.
+- Implemented in `internal/credentials/acl_windows.go` via `golang.org/x/sys/windows`. `credentials_windows_test.go` checks the DACL is protected and has exactly that one ACE.
 
 ## Hook shell, entry form and the fixed shim
 

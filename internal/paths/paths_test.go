@@ -196,6 +196,7 @@ func TestWindowsPlatform(t *testing.T) {
 		{"StatePaths.Manifest", base, func(p Paths) string { return p.StatePaths().Manifest }, home + `\.local\state\agent-config\manifest.json`},
 		{"StatePaths.Backups", base, func(p Paths) string { return p.StatePaths().Backups }, home + `\.local\state\agent-config\backups`},
 		{"ConfigPath", base, Paths.ConfigPath, home + `\.config\agent-config\config.json`},
+		{"CredentialsPath", base, Paths.CredentialsPath, home + `\.config\agent-config\credentials.json`},
 		{"DataDir", base, Paths.DataDir, home + `\.local\share\agent-config`},
 		{"CLAUDE_CONFIG_DIR dir", with("CLAUDE_CONFIG_DIR", `D:\claude`), Paths.ClaudeDir, `D:\claude`},
 		{"CLAUDE_CONFIG_DIR json", with("CLAUDE_CONFIG_DIR", `D:\claude`), Paths.ClaudeJSONPath, `D:\claude\.claude.json`},
@@ -203,6 +204,7 @@ func TestWindowsPlatform(t *testing.T) {
 		{"PI_CODING_AGENT_DIR", with("PI_CODING_AGENT_DIR", `D:\pi`), Paths.PiDir, `D:\pi`},
 		{"XDG_STATE_HOME", with("XDG_STATE_HOME", `D:\state`), func(p Paths) string { return p.StatePaths().Manifest }, `D:\state\agent-config\manifest.json`},
 		{"XDG_CONFIG_HOME", with("XDG_CONFIG_HOME", `D:\cfg`), Paths.ConfigPath, `D:\cfg\agent-config\config.json`},
+		{"XDG_CONFIG_HOME credentials", with("XDG_CONFIG_HOME", `D:\cfg`), Paths.CredentialsPath, `D:\cfg\agent-config\credentials.json`},
 		{"XDG_CONFIG_HOME opencode", with("XDG_CONFIG_HOME", `D:\cfg`), Paths.OpencodeDir, `D:\cfg\opencode`},
 		{"XDG_DATA_HOME", with("XDG_DATA_HOME", `D:\data`), Paths.DataDir, `D:\data\agent-config`},
 		{"empty USERPROFILE falls back", with("USERPROFILE", ""), Paths.Home, `C:\Fallback`},
@@ -253,5 +255,16 @@ func TestWindowsJoin(t *testing.T) {
 		if got := windowsJoin(c.in...); got != c.want {
 			t.Errorf("windowsJoin(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+func TestCredentialsPathPosix(t *testing.T) {
+	p := New(map[string]string{"HOME": "/home/u"}, Posix(), func() string { return "/fallback" })
+	if got, want := filepath.ToSlash(p.CredentialsPath()), "/home/u/.config/agent-config/credentials.json"; got != want {
+		t.Errorf("default: got %q, want %q", got, want)
+	}
+	p = New(map[string]string{"HOME": "/home/u", "XDG_CONFIG_HOME": "/cfg"}, Posix(), func() string { return "/fallback" })
+	if got, want := filepath.ToSlash(p.CredentialsPath()), "/cfg/agent-config/credentials.json"; got != want {
+		t.Errorf("XDG_CONFIG_HOME: got %q, want %q", got, want)
 	}
 }
