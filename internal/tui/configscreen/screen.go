@@ -64,7 +64,7 @@ type screen struct {
 func Open(env *tuiapp.Env) tuiapp.Flow {
 	return &screen{
 		look: look{env: env},
-		tabs: []tab{newGlobal(env), newRepository(env)},
+		tabs: []tab{newGlobal(env), newRepository(env), newKaneo(env)},
 	}
 }
 
