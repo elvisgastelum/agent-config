@@ -33,7 +33,7 @@ after the tag build as `0.30.0-alpha.1+3.gabc1234`. A clone with no tags builds 
 `0.30.0-dev`, so run `git fetch --tags` first. The targets and variables are in
 [build.md](build.md#make), and the install is in [install.md](install.md).
 
-`release.yml` runs only when dispatched by hand
+`release.yml` runs when dispatched by hand and on every push to `gueyp`
 ([below](#the-release-workflows)). Pull requests run only the `ci.yml` job
 `test`; `install.yml`, `packages.yml`, `parity.yml` and the `ci.yml` job
 `windows` are dispatched by hand before a release (RIG-160). Changes to release files are gated locally by
@@ -126,14 +126,15 @@ runner, on a job of `install.yml` or `packages.yml` that runs on
 neither the homelab runner nor the GitHub-hosted labels `ubuntu-latest`,
 `macos-latest` and `windows-latest` (a `matrix.os` made only of those counts), on a `release.yml` job
 that does not run on exactly `[homelab-release]`, on a `release.yml` job that does
-not refuse every ref but `main` and `next` before running any action or does not
+not refuse every ref but `main`, `next` and `gueyp` before running any action or does not
 resolve its tag with `tools/release/releasetag`, on a `release.yml` concurrency
 other than one never-cancelled group per ref, on a `packages.yml` published job
 that does not skip `-dev`, `-exp` and `-gueyp` versions, and on any other
 workflow that names `homelab-release`.
 
-`release.yml` runs only from `main` or `next`. Its first step, "Require main or
-next", refuses every other ref, including `gueyp`, before any other action runs.
+`release.yml` runs only from `main`, `next` or `gueyp`. Its first step,
+"Require main, next or gueyp", refuses every other ref before any other action
+runs, and refuses a `push` event from any branch but `gueyp`.
 [`tools/release/releasetag`](../tools/release/releasetag) then decides which tags
 each branch may release:
 
@@ -157,15 +158,45 @@ each branch may release:
   with that full tag (`-f tag=v0.31.0-dev.3`) to release it, or the next
   base-form dispatch takes the following N.
 
+- `gueyp` releases only `vX.Y.Z-gueyp.exp.N` (experimental), on every push to
+  `gueyp`, which is a merged pull request. Nothing else triggers it: not the
+  epic or pull request branches, `main` or `next`. A push has no tag input;
+  `tools/release/releasetag` takes `<base>`, the highest stable `vX.Y.Z` tag on
+  the remote (numeric compare, so `v0.10.0` beats `v0.9.0`; pre-releases do not
+  count), and numbers `v<base>-gueyp.exp.N`: N is one more than the highest
+  existing `v<base>-gueyp.exp.N`, starting at 1. Today `<base>` is `v0.30.0`, so
+  the first gueyp release is `v0.30.0-gueyp.exp.1`. After `main` releases
+  `v0.31.0`, the next gueyp push publishes `v0.31.0-gueyp.exp.1` and the
+  numbering restarts. The run creates the tag on the pushed commit and pushes
+  it without force, so a duplicate N is refused. With no stable tag the run
+  fails ("gueyp releases need a stable vX.Y.Z tag to number from, found none").
+  By hand, `gh workflow run release.yml --ref gueyp -f tag=v0.30.0-gueyp.exp`
+  numbers the tag the same way, and an existing full
+  `v0.30.0-gueyp.exp.N` releases it as is (retry, or `attest_only`). GitHub
+  marks the release a pre-release (`prerelease: auto`), so Homebrew, AUR and
+  Scoop skip it (`skip_upload: auto`). As on `next`, the tag is pushed before
+  the tests and GoReleaser run: a push whose tests fail leaves its tag without
+  a release, and the next push takes the following N; dispatch the full tag
+  from `gueyp` to release it after a fix.
+
 Each branch has one release run at a time (`concurrency: release-${{ github.ref }}`,
 never cancelled). A run that waits for another one numbers its tag after the
 running one has pushed its tag. GitHub keeps only one waiting run per group, so a
-third dispatch while one waits cancels the waiting one; dispatch it again.
+third dispatch while one waits cancels the waiting one; dispatch it again. On
+`gueyp` the group is `release-refs/heads/gueyp`: a third quick push cancels the
+waiting run, but the newer push contains its commit, so the newer run releases
+it.
 
-The signing identity is `release.yml@refs/heads/main` for stable tags and
-`release.yml@refs/heads/next` for dev and exp tags. `attest_only` verifies with
-the identity of the branch it runs from, so attest a stable tag from `main` and a
-dev or exp tag from `next`.
+The signing identity is `release.yml@refs/heads/main` for stable tags,
+`release.yml@refs/heads/next` for dev and exp tags and
+`release.yml@refs/heads/gueyp` for gueyp exp tags. A gueyp run verifies its
+`checksums.txt` signature against the gueyp identity (cosign `verify-blob`,
+step "Verify the gueyp signature") before it attests. GoReleaser has already
+published the release by then, so a failed check leaves it public without an
+attestation: delete that release and its tag before anything trusts it. `attest_only` verifies
+with the identity of the branch it runs from, so attest a stable tag from
+`main`, a dev or exp tag from `next` and a gueyp exp tag from `gueyp`. The
+first real gueyp run is ACG-34.
 
 The repository must be public. agent-config-binary was made public before the first
 dispatch ([Release runs](#release-runs)), with the
@@ -181,13 +212,14 @@ attests the archives and uploads the attestation bundle with `gh`. It runs on
 the dedicated self-hosted release runner (label `homelab-release`,
 [CI](ci.md#the-runners)); cosign and the attestation sign with the job's GitHub
 OIDC token, which self-hosted runners get too, so the signing identity
-(`release.yml@refs/heads/main` for stable, `release.yml@refs/heads/next` for dev and exp) depends on the workflow file and ref, not on
+(`release.yml@refs/heads/main` for stable, `release.yml@refs/heads/next` for dev and exp, `release.yml@refs/heads/gueyp` for gueyp exp) depends on the workflow file and ref, not on
 the runner. No other workflow may name that runner's label, so no pull request
 job in the repository's workflows runs on the runner that holds the release
 signing identity. A fork's pull request could still edit `runs-on` to reach it,
 so never approve a fork run whose diff touches `.github/workflows` ([CI](ci.md#public-repository-risk)). See [verify.md](verify.md).
 
-To turn automatic releases back on, swap the `on:` block for a tag push
+Only `gueyp` releases on push; `main` and `next` stay by hand. To turn
+automatic releases on for every tag, swap the `on:` block for a tag push
 trigger (the steps are described in the comment at the top of the file):
 
 ```yaml
@@ -344,7 +376,8 @@ the `v`, and the build injects it with
 so `agi --version` prints bare semver (`0.30.0-alpha.1`, `0.30.0`). Builds use
 `CGO_ENABLED=0`, `-trimpath` and `-s -w`. Go releases start at `0.30.0`.
 From `main`, releases are stable `X.Y.Z`. From `next`, releases are
-`X.Y.Z-dev.N` and `X.Y.Z-exp.N`. `-gueyp` tags are not released yet. Before the
+`X.Y.Z-dev.N` and `X.Y.Z-exp.N`. From `gueyp`, releases are
+`X.Y.Z-gueyp.exp.N`; the other `-gueyp` forms are not released. Before the
 cutover, pre-releases were `0.30.0-alpha.N` and `0.30.0-beta.N` (history, see
 [Release runs](#release-runs)). Versions below `0.30.0-0` are the TypeScript era
 (0.26.x).
@@ -366,9 +399,9 @@ each with its own tag form (`classifyTag` in
 | `main` | `stable` | `vX.Y.Z` | `main` | `refs/heads/main` |
 | `main` | `development` | `vX.Y.Z-dev.N` | `next` | `refs/heads/next` |
 | `main` | `experimental` | `vX.Y.Z-exp.N` | `next` | `refs/heads/next` |
-| `gueyp` | `stable` | `vX.Y.Z-gueyp.N` | not released yet | `refs/heads/gueyp` |
-| `gueyp` | `development` | `vX.Y.Z-gueyp.dev.N` | not released yet | `refs/heads/gueyp` |
-| `gueyp` | `experimental` | `vX.Y.Z-gueyp.exp.N` | not released yet | `refs/heads/gueyp` |
+| `gueyp` | `stable` | `vX.Y.Z-gueyp.N` | not released | `refs/heads/gueyp` |
+| `gueyp` | `development` | `vX.Y.Z-gueyp.dev.N` | not released | `refs/heads/gueyp` |
+| `gueyp` | `experimental` | `vX.Y.Z-gueyp.exp.N` | `gueyp`, on every push | `refs/heads/gueyp` |
 
 - Each channel follows the newest tag of its own form on its own line.
   `development` and `experimental` also take a newer stable tag of the same
@@ -381,9 +414,10 @@ each with its own tag form (`classifyTag` in
   (`verify.IdentitiesFor`, [verify.md](verify.md)): a main build accepts
   `release.yml` on `main` or `next`, a gueyp build only `release.yml` on
   `gueyp`. The archived agent-config-binary identity is no longer trusted.
-- The gueyp tag forms are what the resolver assumes today. `release.yml`
-  refuses the `gueyp` branch and nothing builds a gueyp binary yet; a later
-  gueyp ticket confirms the forms.
+- Only the experimental gueyp form is released: `release.yml` publishes
+  `vX.Y.Z-gueyp.exp.N` on every push to `gueyp`. The gueyp stable and
+  development forms are not released yet; a later gueyp ticket confirms them.
+  The first real run is ACG-34.
 - A build whose version is not a release (the untagged `0.30.0-dev`, a
   GoReleaser snapshot) refuses `agi self-update` and names the install
   command instead.
@@ -797,13 +831,14 @@ download a pinned tag from the release, so deleting one breaks every pinned
 install. Roll back by publishing a higher version built from a revert:
 
 1. Revert the bad change on the branch that released it (`main` for stable,
-   `next` for `-dev` and `-exp`).
+   `next` for `-dev` and `-exp`, `gueyp` for `-gueyp.exp`).
 2. Release the next version of the same channel: the next patch version from
    `main` (for example `v0.31.1` after `v0.31.0`, tagged on the revert first,
    as every `main` release), or
    `vX.Y.Z-dev` or `vX.Y.Z-exp` from `next`, which `tools/release/releasetag`
-   numbers with the next counter. On the gueyp line it is `vX.Y.Z-gueyp.N`
-   with the next counter, once gueyp releases exist.
+   numbers with the next counter. On the gueyp line it is the next
+   `vX.Y.Z-gueyp.exp.N`: merge the revert into `gueyp`, whose push releases it.
+   The stable `vX.Y.Z-gueyp.N` and `vX.Y.Z-gueyp.dev.N` forms are not released.
 3. Every follower of the channel then updates to it: each channel follows its
    newest tag, so `agi self-update` and the install scripts move past the bad
    release.
