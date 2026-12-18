@@ -30,7 +30,7 @@ Every item has a maturity: `stable`, `development` or `experimental` (an item th
 
 ### Design source of truth rename
 
-Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its `--figma-*` flags to `--design-*` (ACG-27). Saved entries under the old id load as the new one, one-way. See [handoff.md](handoff.md#one-way-alias-and-minimum-version).
+Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its `--figma-*` flags to `--design-*` (ACG-27). The old flags (`--figma-design-led`, `--figma-frontend`, `--figma-backend`, `--figma-other`, `--figma-human-review`) still work as deprecated aliases in v0.31.0: each prints one stderr warning naming its `--design-*` replacement, and they are removed in v0.32.0 (ACG-66). Saved entries under the old id load as the new one, one-way. See [handoff.md](handoff.md#one-way-alias-and-minimum-version).
 
 ### Self-update
 

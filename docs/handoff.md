@@ -18,7 +18,7 @@ then run the Go installer (`hookcmd.InstallCommand`).
 
 ## One-way alias and minimum version
 
-The item `figma-source-of-truth` is now `design-source-of-truth` (ACG-27). Its flags are renamed too, with no `--figma-*` alias in this release (the deprecation warning is ACG-66):
+The item `figma-source-of-truth` is now `design-source-of-truth` (ACG-27). Its flags are renamed too, shipped in v0.31.0. The old `--figma-*` flags still work as deprecated aliases in v0.31.0: each prints one warning naming its replacement and is removed in v0.32.0 (ACG-66):
 
 - `--figma-design-led` becomes `--design-design-led`;
 - `--figma-frontend` becomes `--design-frontend`;
