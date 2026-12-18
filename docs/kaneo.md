@@ -30,6 +30,21 @@ A non-2xx response returns `*kaneo.Error` with the instance, method, path and st
 
 `kaneo.RedactHeader` returns a copy of a header with `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` replaced by `[REDACTED]`. When a logger is given, each request is logged at Debug level with the redacted headers.
 
+## Leak test
+
+`internal/kaneo/leak_test.go` (`TestTokenLeakTwoInstances`) and `internal/tui/configscreen/kaneo_leak_test.go` (`TestKaneoTokenLeakEndToEnd`) store a random canary token per instance, run both instances through every outcome, and look for the canaries in these sinks:
+
+1. every file under the temp HOME and repo other than `credentials.json`;
+2. Kaneo tab render output at every step (configscreen test);
+3. status and error lines of the screen (configscreen test);
+4. client errors, through `Error()` and `%v`/`%+v`/`%#v`/`%q`, for success, 401, 403, 500, non-https, no token and transport error;
+5. the client's `String()`, `GoString()` and `%v`/`%+v`/`%#v`;
+6. a Debug `slog` logger buffer;
+7. captured `os.Stdout` and `os.Stderr`;
+8. each test server, which must only receive its own instance's token.
+
+Both tests also check that `credentials.json` holds the expected tokens (not the removed ones) with mode 0600.
+
 ## Configuration screen
 
 The Configuration screen (agi TUI) has a Kaneo tab next to Global and Repository. It lists every configured instance with its name, URL and whether a token is saved ("(token saved)" or "(no token)"), plus an "Add instance" row.
