@@ -235,6 +235,32 @@ func TestKaneoTabRejectsBadInput(t *testing.T) {
 	s.Finish()
 }
 
+func TestKaneoTabAppliesTheHTTPSRule(t *testing.T) {
+	s := start(t, nil)
+	s.toKaneo()
+	s.Press("enter") // Add instance
+	s.waitMore("name")
+	s.typeText("bravo")
+	s.Press("enter")
+	s.waitMore("URL")
+	s.typeText("http://k.example.com")
+	s.Press("enter")
+	s.waitMore("must use https")
+	if got := load(t, s.App).KaneoInstances; len(got) != 0 {
+		t.Errorf("instances = %+v, want none", got)
+	}
+	for range len("http://k.example.com") {
+		s.TM.Send(tea.KeyMsg{Type: tea.KeyBackspace})
+	}
+	s.typeText("http://localhost:3000")
+	s.Press("enter")
+	s.waitMore("API token for bravo")
+	s.Press("esc")
+	s.wait("Cancelled")
+	s.Press("esc")
+	s.Finish()
+}
+
 func TestKaneoTabCapturesTabAndHelpKeys(t *testing.T) {
 	s := start(t, nil)
 	s.toKaneo()
