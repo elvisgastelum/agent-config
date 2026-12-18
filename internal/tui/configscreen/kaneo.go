@@ -20,11 +20,13 @@ const (
 	stepName
 	stepURL
 	stepToken
+	stepConfirm
 )
 
 // kaneo is the Kaneo tab: it lists the saved Kaneo instances with whether a token is stored for
-// each, adds an instance, and replaces a token. Names and URLs go to the configuration file, tokens
-// only to the credentials store, typed into a masked input that is never shown or formatted.
+// each, adds an instance, replaces a token, and removes an instance with its token. Names and
+// URLs go to the configuration file, tokens only to the credentials store, typed into a masked
+// input that is never shown or formatted.
 type kaneo struct {
 	env    *tuiapp.Env
 	cfg    config.Config
@@ -96,6 +98,10 @@ func (k *kaneo) update(msg tea.KeyMsg) tea.Cmd {
 	if k.err != nil {
 		return nil
 	}
+	if k.step == stepConfirm {
+		k.confirm(msg)
+		return nil
+	}
 	if k.step != stepList {
 		k.entry(msg)
 		return nil
@@ -106,6 +112,12 @@ func (k *kaneo) update(msg tea.KeyMsg) tea.Cmd {
 		k.cursor = (k.cursor + rows - 1) % rows
 	case "down", "j":
 		k.cursor = (k.cursor + 1) % rows
+	case "d", "delete":
+		if k.cursor < len(k.cfg.KaneoInstances) {
+			k.status, k.invalid = "", ""
+			k.target = k.cfg.KaneoInstances[k.cursor]
+			k.step = stepConfirm
+		}
 	case "enter":
 		k.status, k.invalid = "", ""
 		if k.cursor < len(k.cfg.KaneoInstances) {
@@ -234,6 +246,119 @@ func (k *kaneo) hasURL(u string) bool {
 	return false
 }
 
+// normURL is the URL as the credentials store keys it, or the raw string when it cannot normalize.
+func normURL(u string) string {
+	if n, err := credentials.NormalizeURL(u); err == nil {
+		return n
+	}
+	return u
+}
+
+// indexOf returns the position of the saved instance with the target's name and URL, comparing
+// URLs normalized (the raw string when normalization fails), or -1.
+func (k *kaneo) indexOf(target config.KaneoInstance) int {
+	want := normURL(target.URL)
+	for i, in := range k.cfg.KaneoInstances {
+		if in.Name == target.Name && normURL(in.URL) == want {
+			return i
+		}
+	}
+	return -1
+}
+
+// confirm handles a key on the removal question: only y removes, n or esc keeps, and every other
+// key (enter included) is ignored, so one stray key press never deletes.
+func (k *kaneo) confirm(msg tea.KeyMsg) {
+	switch msg.String() {
+	case "y", "Y":
+		k.remove()
+	case "n", "N", "esc":
+		k.step = stepList
+		k.status = "Kept " + k.target.Name
+	}
+}
+
+// remove deletes the token of the confirmed instance first, then its configuration entry. If the
+// token cannot be deleted the instance stays listed with the error, so removing it again retries
+// and an instance is never dropped while its token is left behind as an orphan. If the config save
+// fails after the token is gone, the instance stays listed with "(no token)" and removing it again
+// finishes the job (deleting a missing token is a no-op). No status line ever holds a token.
+func (k *kaneo) remove() {
+	target := k.target
+	k.step = stepList
+	if k.reload() != nil {
+		k.status = ""
+		return
+	}
+	idx := k.indexOf(target)
+	if idx < 0 {
+		k.status = target.Name + " was already removed"
+		k.clampCursor()
+		return
+	}
+	inst := k.cfg.KaneoInstances[idx]
+	store := credentials.ForPaths(k.env.App.Paths())
+	// Instances may share a URL under different names, and the token is stored per URL, so the
+	// token is only deleted when no other instance still uses it.
+	sharer := k.sharerOf(idx)
+	// A URL the store cannot normalize cannot hold a token (Set would have refused it), and
+	// Delete would fail on it forever, so such an instance is removed without touching the store.
+	if _, err := credentials.NormalizeURL(inst.URL); err == nil && sharer == nil {
+		if err := store.Delete(inst.URL); err != nil {
+			k.status = fmt.Sprintf("Could not remove %s; it is kept, press d to retry. Token delete failed: %v", inst.Name, err)
+			k.refreshTokens()
+			return
+		}
+	}
+	next := k.cfg
+	next.KaneoInstances = append(append([]config.KaneoInstance(nil), k.cfg.KaneoInstances[:idx]...), k.cfg.KaneoInstances[idx+1:]...)
+	if err := k.env.App.SaveConfig(next); err != nil {
+		cfgPath := k.env.App.Tildify(k.env.App.Paths().ConfigPath())
+		k.status = fmt.Sprintf("Deleted the token of %s but kept it listed; press d to retry. Saving %s failed: %v",
+			inst.Name, cfgPath, err)
+		if sharer != nil {
+			k.status = fmt.Sprintf("Could not remove %s; it is kept, press d to retry. Saving %s failed: %v",
+				inst.Name, cfgPath, err)
+		}
+		k.refreshTokens()
+		return
+	}
+	k.status = fmt.Sprintf("Removed %s and its stored token", inst.Name)
+	if sharer != nil {
+		k.status = fmt.Sprintf("Removed %s; its token is kept because %s uses the same URL", inst.Name, sharer.Name)
+	}
+	if err := k.reload(); err != nil {
+		k.cfg = next
+		k.refreshTokens()
+	}
+	k.clampCursor()
+}
+
+// sharerOf returns another saved instance with the same normalized URL as the one at idx, whose
+// token is therefore the same stored token, or nil.
+func (k *kaneo) sharerOf(idx int) *config.KaneoInstance {
+	if idx < 0 {
+		return nil
+	}
+	want := normURL(k.cfg.KaneoInstances[idx].URL)
+	for i, in := range k.cfg.KaneoInstances {
+		if i != idx && normURL(in.URL) == want {
+			return &k.cfg.KaneoInstances[i]
+		}
+	}
+	return nil
+}
+
+// clampCursor keeps the cursor on a row; the last row is Add instance.
+func (k *kaneo) clampCursor() {
+	if k.cursor > len(k.cfg.KaneoInstances) {
+		k.cursor = len(k.cfg.KaneoInstances)
+	}
+	if k.cursor < 0 {
+		k.cursor = 0
+	}
+}
+
 // finish leaves the entry with a status line.
 func (k *kaneo) finish(status string) {
 	k.wipe()
@@ -327,7 +452,11 @@ func (k *kaneo) view(l look) []string {
 	} else {
 		add = "  " + add
 	}
-	lines = append(lines, add, "")
+	lines = append(lines, add)
+	if k.cursor < len(k.cfg.KaneoInstances) {
+		lines = append(lines, l.dim("enter: replace token · d: remove instance"))
+	}
+	lines = append(lines, "")
 	if k.status != "" {
 		lines = append(lines, k.status)
 	}
@@ -342,6 +471,19 @@ func (k *kaneo) entryView(l look) []string {
 	}
 	var lines []string
 	switch k.step {
+	case stepConfirm:
+		what := "This removes the instance from the configuration and deletes its stored token from " +
+			k.env.App.Tildify(k.env.App.Paths().CredentialsPath()) + "."
+		if other := k.sharerOf(k.indexOf(k.target)); other != nil {
+			what = "This removes the instance from the configuration; its token is kept because " +
+				other.Name + " uses the same URL."
+		}
+		return []string{
+			l.bold("Remove " + k.target.Name + "?"),
+			k.target.URL,
+			l.dim(what),
+			l.dim("y: remove · n or esc: keep"),
+		}
 	case stepName:
 		lines = []string{l.bold("New Kaneo instance: name"), "> " + string(k.name)}
 	case stepURL:
