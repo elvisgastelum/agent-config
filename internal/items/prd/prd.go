@@ -34,6 +34,7 @@ const (
 	actionTemplate   = "prd/prd.md.tmpl"
 	prdTemplate      = "prd/templates/prd.md.tmpl"
 	planningTemplate = "prd/planning.md.tmpl"
+	designTemplate   = "prd/design.md.tmpl"
 )
 
 // Template returns the PRD file template, in Spanish.
@@ -74,6 +75,17 @@ func PlanningSection(runtime tiers.Runtime) string {
 
 type planningData struct{ Cmd, PRDCmd string }
 
+// DesignSection returns the lines prd adds to the design-source-of-truth skill: a ticket's PRD
+// rules join its design trace, its status is read from the PRD file at run time, and FigCraft
+// links in the PRD resolve against the design root that products list prints.
+func DesignSection(runtime tiers.Runtime) string {
+	return strings.TrimRight(content.MustRender(designTemplate, designData{
+		PRDCmd: gueypaction.ActionCommand(runtime, PRD),
+	}), "\n")
+}
+
+type designData struct{ PRDCmd string }
+
 // Outputs lists every text the prd item renders from content/prd.
 func Outputs() []content.Output {
 	const kind = content.Kind("text")
@@ -81,5 +93,6 @@ func Outputs() []content.Output {
 		{Kind: kind, Name: "prdMarkdown", Template: actionTemplate},
 		{Kind: kind, Name: "prdTemplate", Template: prdTemplate},
 		{Kind: kind, Name: "prdPlanningSection", Template: planningTemplate},
+		{Kind: kind, Name: "prdDesignSection", Template: designTemplate},
 	}
 }

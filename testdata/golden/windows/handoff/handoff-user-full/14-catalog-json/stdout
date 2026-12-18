@@ -125,7 +125,7 @@
     {
       "id": "prd",
       "title": "Write PRDs with you",
-      "description": "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it",
+      "description": "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it; installed at the same scope as planning or design-source-of-truth, it adds its PRD input to /planning and its PRD rules to the design skill there",
       "maturity": "stable",
       "entries": []
     },
