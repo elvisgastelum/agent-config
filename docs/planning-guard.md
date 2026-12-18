@@ -6,7 +6,9 @@ Claude only. Other runtimes keep the text rule in the planning skill.
 
 ## When it is active
 
-The guard reads the session transcript from its first line. It is active once a `/planning` command (`<command-name>/planning</command-name>`) or a `Skill` call of `planning` appears, and it stays active through a compact, a later `/continue` or a resume. With no planning start in the transcript, every call passes.
+The guard reads the session transcript from its first line. It is active once a `/planning` command (`<command-name>/planning</command-name>`) or a `Skill` call of `planning` appears, and it stays active through a compact, a later `/continue`, any other command or a resume. With no planning start in the transcript, every call passes.
+
+A later `/prd` or `/sprint` the user types ends it, and that command's own guard ([prd-guard](prd-guard.md), [sprint-guard](sprint-guard.md)) takes over; a later `/planning` turns it back on. A `Skill` call of `prd` or `sprint` never ends it, since the model makes that call, and neither does a `/prd` or `/sprint` tag inside other text (task notifications, command output, command arguments) or a compact summary retelling one.
 
 To do other work, start a fresh session (`/clear` or a new session) and run `/brief` or `/continue` there.
 
