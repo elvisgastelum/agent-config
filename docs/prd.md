@@ -8,6 +8,8 @@ agi prd find <id|url>
 agi prd check <file>
 ```
 
+Installed at the same scope as `planning` or `design-source-of-truth`, the prd catalog item adds a section to each: `/planning` takes a ready PRD as its input, and the design skill gets **PRD rules**, which reads the PRD's status with `agi prd find` at run time, traces its rules in the design gates, keeps the backend track at least suggested while the PRD is ready and resolves the PRD's `figcraft:` links against the `design_root` that `agi products list --json` prints. At another scope it adds nothing.
+
 `agi prd check` is the mechanical ready gate of one PRD file and needs no `products.json`; see [prd-check.md](prd-check.md).
 
 The subcommands take no flag. Any flag fails with `--<flag> does not apply to prd <sub>` (exit 2). Only `*.md` regular files directly in `prd_path` count: subfolders such as `templates/` are skipped. A file counts as a PRD when it has frontmatter (a block between a first line `---` and the next `---`) with a non-empty `id`. `id` and `find` read every `*.md` file directly in `prd_path` and refuse (exit 1), naming the file, when any of them has invalid frontmatter or a duplicate id.

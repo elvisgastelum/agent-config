@@ -237,7 +237,7 @@ yoomi  Yoomi
 
 With no products it prints `No products. Add one with: agent-config products add <id> --prd-path <dir>` and exits 0.
 
-`--json` prints two keys: `path`, the file's path, and `products`, the validated products in their written form (keys in schema order, unset optional keys left out). It never prints `company`, which `company show --json` prints. Indented by two spaces, with a trailing newline:
+`--json` prints two keys: `path`, the file's path, and `products`, the validated products in their written form (keys in schema order, unset optional keys left out). When agent-config's `config.json` sets `design_root`, a third key `design_root` follows with that per-machine folder, the one FigCraft `figcraft:<path>#<node>` links resolve against; it is left out when unset or when `config.json` cannot be read, which never fails the command. It never prints `company`, which `company show --json` prints. Indented by two spaces, with a trailing newline:
 
 ```json
 {
