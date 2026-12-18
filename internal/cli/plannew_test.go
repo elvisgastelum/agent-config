@@ -33,8 +33,9 @@ func TestPlanNewCreatesAJSONPlan(t *testing.T) {
 	if code != ExitOK || errs != "" || !strings.HasPrefix(out, "created 12-2026/demo in ") || !strings.HasSuffix(out, " (tracker store)\n") {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
-	if !strings.Contains(out, dir) {
-		t.Errorf("out %q lacks %s", out, dir)
+	// Compare the tail only: on Windows the temp dir may print as an 8.3 short path (RUNNER~1).
+	if rel := filepath.Join(".plans", "12-2026", "demo"); !strings.Contains(out, rel) {
+		t.Errorf("out %q lacks %s", out, rel)
 	}
 	for _, f := range []string{filepath.Join(dir, "plan.json"), filepath.Join(repo, ".plans", ".gitignore")} {
 		if _, err := os.Stat(f); err != nil {
