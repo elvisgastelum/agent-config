@@ -27,7 +27,7 @@ A missing file means no products and no company. Read commands treat it as empty
     {
       "id": "boxha",
       "name": "Boxha Boox",
-      "prd_path": "/Users/jesus/Development/boxha-prds",
+      "prd_path": "/Users/me/Development/boxha-prds",
       "prd_remote": "git@gitlab.com:gueyp/boxha/prds.git",
       "url_template": "https://docs.example.ts.net/boxha/{slug}",
       "saas_default": "n/a"
@@ -35,13 +35,13 @@ A missing file means no products and no company. Read commands treat it as empty
     {
       "id": "yoomi",
       "name": "Yoomi",
-      "prd_path": "/Users/jesus/Development/yoomi-prds",
+      "prd_path": "/Users/me/Development/yoomi-prds",
       "prd_remote": "https://gitlab.com/gueyp/yoomi/prds",
       "url_template": "https://docs.example.ts.net/yoomi/{slug}"
     }
   ],
   "company": {
-    "path": "/Users/jesus/Development/company",
+    "path": "/Users/me/Development/company",
     "url_template": "https://docs.example.ts.net/company/{slug}",
     "remote": "git@gitlab.com:gueyp/company.git"
   }
@@ -118,7 +118,7 @@ A value is invalid by the same rules whether it comes from the file or from a fl
 `<subject>` below stands for any of these forms. The messages below are the error text; the CLI prints them the usual way (`report` in `internal/cli/root.go`): `error: ` before the text on stderr, and for exit code 2 the line `Run agent-config --help for usage.` after it. For example, the full stderr of an exit-1 case is
 
 ```
-error: /home/jesus/.config/agent-config/products.json: unsupported version 2; this agent-config reads version 1
+error: /home/me/.config/agent-config/products.json: unsupported version 2; this agent-config reads version 1
 ```
 
 and of an exit-2 case
@@ -167,7 +167,7 @@ The version check runs right after JSON parsing and the top-level object check, 
 The file subject for a key is `<path>: products[<i>].<key>` or `<path>: company.<key>`; the flag subject is the flag name. For example, from the file:
 
 ```
-/home/jesus/.config/agent-config/products.json: products[1].saas_default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a
+/home/me/.config/agent-config/products.json: products[1].saas_default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a
 ```
 
 and from a flag:
@@ -223,13 +223,13 @@ Prints every product, sorted by `id`. Without `--json`, one block per product wi
 
 ```
 boxha  Boxha Boox
-  prd_path:      /Users/jesus/Development/boxha-prds
+  prd_path:      /Users/me/Development/boxha-prds
   prd_remote:    git@gitlab.com:gueyp/boxha/prds.git
   url_template:  https://docs.example.ts.net/boxha/{slug}
   saas_default:  n/a
 
 yoomi  Yoomi
-  prd_path:      /Users/jesus/Development/yoomi-prds
+  prd_path:      /Users/me/Development/yoomi-prds
   prd_remote:    https://gitlab.com/gueyp/yoomi/prds
   url_template:  https://docs.example.ts.net/yoomi/{slug}
   saas_default:  (not set)
@@ -241,12 +241,12 @@ With no products it prints `No products. Add one with: agent-config products add
 
 ```json
 {
-  "path": "/Users/jesus/.config/agent-config/products.json",
+  "path": "/Users/me/.config/agent-config/products.json",
   "products": [
     {
       "id": "boxha",
       "name": "Boxha Boox",
-      "prd_path": "/Users/jesus/Development/boxha-prds",
+      "prd_path": "/Users/me/Development/boxha-prds",
       "prd_remote": "git@gitlab.com:gueyp/boxha/prds.git",
       "url_template": "https://docs.example.ts.net/boxha/{slug}",
       "saas_default": "n/a"
@@ -254,7 +254,7 @@ With no products it prints `No products. Add one with: agent-config products add
     {
       "id": "yoomi",
       "name": "Yoomi",
-      "prd_path": "/Users/jesus/Development/yoomi-prds",
+      "prd_path": "/Users/me/Development/yoomi-prds",
       "prd_remote": "https://gitlab.com/gueyp/yoomi/prds",
       "url_template": "https://docs.example.ts.net/yoomi/{slug}"
     }
@@ -283,7 +283,7 @@ Removes one product from the file. It touches nothing in `prd_path`. On success 
 Without `--json`:
 
 ```
-path:          /Users/jesus/Development/company
+path:          /Users/me/Development/company
 url_template:  https://docs.example.ts.net/company/{slug}
 remote:        git@gitlab.com:gueyp/company.git
 ```
