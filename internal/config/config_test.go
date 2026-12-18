@@ -307,6 +307,32 @@ func TestDuplicateKaneoInstances(t *testing.T) {
 	}
 }
 
+func TestKaneoInstancesURLScheme(t *testing.T) {
+	for _, u := range []string{"https://k.example.com", "http://localhost:3000", "http://127.0.0.1:3000"} {
+		src := `{"kaneoInstances":[{"name":"work","url":"` + u + `"}]}`
+		cfg, err := Parse([]byte(src), DefaultOptions())
+		if err != nil || cfg.PlansErr != nil || len(cfg.KaneoInstances) != 1 {
+			t.Errorf("%s: err=%v PlansErr=%v instances=%+v", u, err, cfg.PlansErr, cfg.KaneoInstances)
+		}
+	}
+	src := `{"kaneoInstances":[{"name":"work","url":"http://k.example.com"}]}`
+	cfg, err := Parse([]byte(src), DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil {
+		t.Fatal("PlansErr = nil")
+	}
+	for _, want := range []string{"kaneoInstances[0].url", `"work"`, "must use https"} {
+		if !strings.Contains(cfg.PlansErr.Error(), want) {
+			t.Errorf("PlansErr = %v, missing %q", cfg.PlansErr, want)
+		}
+	}
+	if strings.Contains(cfg.PlansErr.Error(), "k.example.com") {
+		t.Errorf("PlansErr = %v, echoes the URL", cfg.PlansErr)
+	}
+}
+
 func TestCheckFile(t *testing.T) {
 	cases := []struct {
 		name    string

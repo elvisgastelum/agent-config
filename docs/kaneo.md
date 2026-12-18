@@ -16,7 +16,11 @@ The token is read on every request from `~/.config/agent-config/credentials.json
 
 ## HTTPS rule
 
-Instances must use https. http is allowed only for `localhost` and `127.0.0.1`. The rule lives in one unexported function, `checkScheme`; RIG-171 moves it into a shared exported function.
+Kaneo URLs must use https; http is allowed only for `localhost` and `127.0.0.1`. The rule lives in `credentials.CheckScheme`. `credentials.NormalizeURL` enforces it, so the credentials store, the client and the Configuration screen apply it, and the config loader applies it to every `kaneoInstances` URL.
+
+An already-saved `kaneoInstances` entry with a remote http URL is reported, not loaded silently: the configuration file still loads, but plan settings and the Configuration screen report the error (prefixed "the saved plans setting is not valid") and the client refuses the instance. The error names the entry and the instance, never the token or the URL, for example `kaneoInstances[0].url: Kaneo instance "work": invalid Kaneo URL: must use https (http is allowed only for localhost and 127.0.0.1)`. Fix it by changing the URL to https in config.json. A token saved under the old http key is no longer reachable and must be saved again for the https URL.
+
+Plans' `kaneo.url` setting is not covered by this rule.
 
 ## Errors
 
@@ -30,7 +34,7 @@ A non-2xx response returns `*kaneo.Error` with the instance, method, path and st
 
 The Configuration screen (agi TUI) has a Kaneo tab next to Global and Repository. It lists every configured instance with its name, URL and whether a token is saved ("(token saved)" or "(no token)"), plus an "Add instance" row.
 
-Add instance asks for a name, the instance URL, then the API token. Enter moves to the next step; esc cancels the whole entry and saves nothing. Names must be unique. URLs must be http or https, with no credentials, query or fragment, and are saved in normalized form (the same normalization as the credentials store).
+Add instance asks for a name, the instance URL, then the API token. Enter moves to the next step; esc cancels the whole entry and saves nothing. Names must be unique. URLs must follow the [HTTPS rule](#https-rule), with no credentials, query or fragment, and are saved in normalized form (the same normalization as the credentials store).
 
 Enter on an instance row replaces its token.
 
