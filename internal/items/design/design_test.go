@@ -154,7 +154,7 @@ func TestInstallWithNoSettingsTakesDefaultModes(t *testing.T) {
 		"| other | `off` | no |",
 		"Design-led planning input",
 		"4. For design-led work, show the frame list",
-		"CREATE TABLE IF NOT EXISTS figma_requirements",
+		"CREATE TABLE IF NOT EXISTS design_requirements",
 		"Design gap report:",
 	)
 }
@@ -388,10 +388,10 @@ func TestSchemaBuildsOnThePlanStoreAndRepeats(t *testing.T) {
 			t.Errorf("statement is not repeatable: %s", line)
 		}
 	}
-	for _, table := range []string{"figma_tracks", "figma_designs", "figma_elements", "figma_states", "figma_requirements", "figma_trace", "figma_gates", "figma_gaps"} {
+	for _, table := range []string{"design_tracks", "design_designs", "design_elements", "design_states", "design_requirements", "design_trace", "design_gates", "design_gaps"} {
 		tableSQL(t, table)
 	}
-	if design.CoverageQuery != "SELECT * FROM figma_coverage;" {
+	if design.CoverageQuery != "SELECT * FROM design_coverage;" {
 		t.Errorf("coverage query = %q", design.CoverageQuery)
 	}
 }
@@ -421,13 +421,13 @@ func TestCoverageViewEmptyWhenAccountedFor(t *testing.T) {
 	view := schema[strings.Index(schema, "CREATE VIEW IF NOT EXISTS "+design.CoverageView):]
 	// Traced elements, traced requirements and states drop their rows; a stale design is its own row.
 	contains(t, "coverage view", view,
-		"AND NOT EXISTS (SELECT 1 FROM figma_trace t WHERE t.element_id = e.id)",
-		"AND NOT EXISTS (SELECT 1 FROM figma_trace t WHERE t.requirement_id = r.id)",
-		"AND NOT EXISTS (SELECT 1 FROM figma_states x WHERE x.screen_id = s.id AND x.state = st.state)",
-		"SELECT 'stale_design', d.id, d.name FROM figma_designs d WHERE d.status = 'stale'")
+		"AND NOT EXISTS (SELECT 1 FROM design_trace t WHERE t.element_id = e.id)",
+		"AND NOT EXISTS (SELECT 1 FROM design_trace t WHERE t.requirement_id = r.id)",
+		"AND NOT EXISTS (SELECT 1 FROM design_states x WHERE x.screen_id = s.id AND x.state = st.state)",
+		"SELECT 'stale_design', d.id, d.name FROM design_designs d WHERE d.status = 'stale'")
 	// An out of scope design is no longer a candidate, and a design with a reason is allowed.
-	contains(t, "designs", tableSQL(t, "figma_designs"), "'candidate', 'in_scope', 'out_of_scope', 'stale', 'superseded'")
-	contains(t, "states", tableSQL(t, "figma_states"), "'node', 'decision', 'not_applicable'")
+	contains(t, "designs", tableSQL(t, "design_designs"), "'candidate', 'in_scope', 'out_of_scope', 'stale', 'superseded'")
+	contains(t, "states", tableSQL(t, "design_states"), "'node', 'decision', 'not_applicable'")
 }
 
 // TS: elements of a design no longer in scope are not counted
@@ -443,30 +443,30 @@ func TestCoverageIgnoresElementsOfDesignsOutOfScope(t *testing.T) {
 
 // TS: a planner redraft can delete its tickets and epics
 func TestRedraftCanDeleteTicketsAndEpics(t *testing.T) {
-	contains(t, "figma_requirements", tableSQL(t, "figma_requirements"), "ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE")
-	contains(t, "figma_trace", tableSQL(t, "figma_trace"), "requirement_id TEXT NOT NULL REFERENCES figma_requirements(id) ON DELETE CASCADE")
-	gaps := tableSQL(t, "figma_gaps")
-	contains(t, "figma_gaps", gaps,
+	contains(t, "design_requirements", tableSQL(t, "design_requirements"), "ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE")
+	contains(t, "design_trace", tableSQL(t, "design_trace"), "requirement_id TEXT NOT NULL REFERENCES design_requirements(id) ON DELETE CASCADE")
+	gaps := tableSQL(t, "design_gaps")
+	contains(t, "design_gaps", gaps,
 		"ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE",
 		"epic_id TEXT REFERENCES epics(id) ON DELETE CASCADE")
 	// The elements stay; a deferral to a deleted ticket is cleared.
-	elements := tableSQL(t, "figma_elements")
-	contains(t, "figma_elements", elements, "deferred_to TEXT REFERENCES tickets(id) ON DELETE SET NULL")
-	notContains(t, "figma_elements", elements, "ON DELETE CASCADE")
+	elements := tableSQL(t, "design_elements")
+	contains(t, "design_elements", elements, "deferred_to TEXT REFERENCES tickets(id) ON DELETE SET NULL")
+	notContains(t, "design_elements", elements, "ON DELETE CASCADE")
 }
 
 // TS: the store refuses records the rules forbid
 func TestStoreRefusesRecordsTheRulesForbid(t *testing.T) {
 	// A waiver is always the user's.
-	contains(t, "figma_gates", tableSQL(t, "figma_gates"),
+	contains(t, "design_gates", tableSQL(t, "design_gates"),
 		"CHECK (status <> 'waived' OR decided_by = 'user')",
 		"decided_by TEXT CHECK (decided_by IN ('user', 'recommendation', 'check'))")
 	// A requirement not in Figma names who decided it.
-	contains(t, "figma_requirements", tableSQL(t, "figma_requirements"),
+	contains(t, "design_requirements", tableSQL(t, "design_requirements"),
 		"CHECK (origin = 'figma' OR decided_by IS NOT NULL)",
 		"origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_figma'))")
 	// An element left out of scope gives its reason.
-	contains(t, "figma_elements", tableSQL(t, "figma_elements"), "CHECK (status = 'in_scope' OR reason IS NOT NULL)")
+	contains(t, "design_elements", tableSQL(t, "design_elements"), "CHECK (status = 'in_scope' OR reason IS NOT NULL)")
 }
 
 // Skipped TS cases:
@@ -480,3 +480,18 @@ func TestStoreRefusesRecordsTheRulesForbid(t *testing.T) {
 //   T3 Code lines to order against.
 // - "the README documents the item and its flags": the Go README does not document the figma
 //   item yet.
+
+// ACG-67: the skill tells the agent where the per-machine design root is read and set.
+func TestSkillNamesTheDesignRoot(t *testing.T) {
+	text := design.SkillMarkdown(design.Settings(config.Settings{}))
+	contains(t, "skill", text, "`design_root`", "agent-config config --json",
+		`"design_root": "<folder that holds the .fig files>"`, "`figcraft:<path>#<node>`")
+	for _, abs := range []string{"/Users/", "/home/", `C:\`} {
+		if strings.Contains(text, abs) {
+			t.Errorf("skill holds the absolute path %q", abs)
+		}
+	}
+	if !strings.HasSuffix(text, "\n") || strings.HasSuffix(text, "\n\n") {
+		t.Error("skill must end with a single newline")
+	}
+}

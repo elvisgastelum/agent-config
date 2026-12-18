@@ -252,3 +252,44 @@ func TestSettingsSet(t *testing.T) {
 		t.Errorf("settings = %v", s)
 	}
 }
+
+func TestDesignRootRoundTrips(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "in.json")
+	if err := os.WriteFile(src, []byte(`{"design_root": "/some/dir"}`), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DesignRoot != "/some/dir" {
+		t.Fatalf("DesignRoot = %q, want /some/dir", cfg.DesignRoot)
+	}
+	dst := filepath.Join(t.TempDir(), "config.json")
+	if err := Save(dst, cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(dst)
+	if !strings.HasSuffix(string(got), "\n  \"design_root\": \"/some/dir\"\n}\n") {
+		t.Errorf("design_root is not the last member:\n%s", got)
+	}
+	again, err := Load(dst)
+	if err != nil || again.DesignRoot != "/some/dir" {
+		t.Errorf("second Load = %q, %v; want /some/dir", again.DesignRoot, err)
+	}
+}
+
+func TestDesignRootUnsetIsNotWritten(t *testing.T) {
+	if got := Default().Marshal(); strings.Contains(string(got), DesignRootKey) {
+		t.Errorf("unset design_root was written:\n%s", got)
+	}
+}
+
+func TestDesignRootIgnoresNonStringAndBlank(t *testing.T) {
+	for _, doc := range []string{`{"design_root": 5}`, `{"design_root": "  "}`, `{"design_root": null}`} {
+		cfg, err := Parse([]byte(doc), DefaultOptions())
+		if err != nil || cfg.DesignRoot != "" {
+			t.Errorf("%s: DesignRoot = %q, %v; want empty", doc, cfg.DesignRoot, err)
+		}
+	}
+}

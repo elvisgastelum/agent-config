@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -15,6 +16,7 @@ import (
 	"modernc.org/sqlite"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 )
 
@@ -74,7 +76,37 @@ func querySQLite(ctx context.Context, p Plan, sqlText string) (Result, error) {
 		return Result{}, err
 	}
 	defer func() { _ = db.Close() }()
+	// A store made before the design_ rename moves to the new tables, after a backup. A store
+	// in a read-only place is read as it is: the migration would need to write the backup and
+	// the store.
+	if !storeWritable(p.DB) {
+		res, err := runStatement(ctx, db, st, nil)
+		if err != nil && strings.Contains(err.Error(), "no such table: design_") {
+			return Result{}, fmt.Errorf("%s still has the pre-rename figma_* tables and is in a read-only location, so it was not migrated: copy it somewhere writable or run `agi query` where it can be written, which backs it up to %s%s and migrates it; the figma_* names still work for reads: %w", p.DB, p.DB, design.BackupSuffix, err)
+		}
+		return res, err
+	}
+	if _, err := design.Migrate(ctx, db, p.DB); err != nil {
+		return Result{}, err
+	}
 	return runStatement(ctx, db, st, nil)
+}
+
+// storeWritable reports whether a migration could write the store and its backup: the file opens
+// for writing and a temp file can be made and removed beside it. It probes, because mode bits
+// miss read-only mounts and ACLs.
+func storeWritable(path string) bool {
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		return false
+	}
+	_ = f.Close()
+	probe, err := os.CreateTemp(filepath.Dir(path), ".agi-write-probe-*")
+	if err != nil {
+		return false
+	}
+	_ = probe.Close()
+	return os.Remove(probe.Name()) == nil
 }
 
 // queryDB parses and runs one statement on an open store; tests call it directly.
