@@ -34,7 +34,7 @@ func seedCatalog(mutate func(*config.Config)) func(testing.TB, *app.App) {
 }
 
 func TestMenuOrder(t *testing.T) {
-	base := []string{"Catalog", "Status", "Doctor", "Fix Claude Code Permissions (MacOS)", "Uninstall",
+	base := []string{"Catalog", "Status", "Doctor", "Configuration", "Fix Claude Code Permissions (MacOS)", "Uninstall",
 		"Update agent-config version", "Reset ladder choices", "Exit"}
 	withSaved := slices.Insert(slices.Clone(base), 1, "Re-apply installed items")
 	tests := []struct {
@@ -90,7 +90,7 @@ func TestNavigation(t *testing.T) {
 	}
 	t.Run("uninstall", func(t *testing.T) {
 		h := apptest.Start(t, apptest.Options{})
-		h.Press("down", "down", "down", "down", "enter")
+		h.Press("down", "down", "down", "down", "down", "enter")
 		h.WaitFor("Uninstall", "Not available yet")
 		h.Press("esc")
 		h.WaitFor("What do you want to do?")
@@ -194,7 +194,7 @@ func TestTooSmall(t *testing.T) {
 		h.Press("ctrl+c")
 		h.Finish()
 	}
-	h := apptest.Start(t, apptest.Options{Accessible: true, Width: 40, Height: 10})
+	h := apptest.Start(t, apptest.Options{Accessible: true, Width: 40, Height: 12})
 	h.WaitFor("Catalog")
 	if strings.Contains(h.Model.View(), "Terminal too small") {
 		t.Error("accessible mode shows the too-small notice")

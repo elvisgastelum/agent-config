@@ -42,6 +42,38 @@ Example global `config.json` excerpt:
 }
 ```
 
+## Configuration screen
+
+The TUI main menu has a "Configuration" entry, after "Doctor", that opens the Configuration screen.
+The screen has tabs. Only the Global tab exists today. A Repository tab with Team and Personal
+sections is planned (RIG-142) and covers the same scope that `--project` selects.
+
+The Global tab lists the four presets and what each one sets. A preset sets only `plans.tracking`:
+
+| Preset | Sets `plans.tracking` |
+| --- | --- |
+| `solo` | `local` |
+| `team` | `git` |
+| `solo-with-kaneo` | `kaneo` |
+| `team-with-kaneo` | `kaneo` |
+
+Pressing enter on a preset saves it to the global layer, the `plans` member of `config.json` (see
+[Files and precedence](#files-and-precedence)). Among the settings agent-config understands, only
+`plans.tracking` changes. The Kaneo instance, URL and project are left as they are. The file is
+rewritten in the normal format, so members this version does not recognize are dropped.
+
+- The current preset is recomputed from the saved tracking value, not stored.
+- `solo-with-kaneo` and `team-with-kaneo` both save `plans.tracking = kaneo`, and nothing in the
+  settings tells them apart. So when tracking is `kaneo`, the screen marks both rows as current and
+  starts the cursor on `team-with-kaneo`. This is deliberate.
+- When `config.json` is not valid JSON or not a JSON object, or when its `plans` or
+  `kaneoInstances` member does not parse, the tab shows the error and refuses to save, so a bad
+  file is never overwritten. Fix the file and open the screen again.
+
+Keys: left or right (or tab) switch tabs, up and down move the cursor, enter saves, and esc goes back.
+
+There is no storage-mode control. Plans are always JSON.
+
 ## Validation
 
 These fail with a message that names the file and the field:
