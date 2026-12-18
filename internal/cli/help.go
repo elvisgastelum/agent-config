@@ -56,6 +56,11 @@ Usage:
                                    from origin's branches and GitHub pull requests, or from the
                                    plan alone, by the plan's tracking (--project <dir>; display
                                    only, never writes the plan)
+  agent-config plan publish [--plan <name>]
+                                   check a JSON plan (schema, foreign keys, no secrets, clean
+                                   tree outside the plan) and commit and push only its directory
+                                   to the branch's upstream, or origin (--project <dir>; plain
+                                   git always works too)
   agent-config query [--plan <name>] [--json] "<SQL>"
                                    run one SQL statement on a plan: reads print a table (--json:
                                    an array of objects); INSERT, UPDATE, DELETE and REPLACE commit
