@@ -11,7 +11,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
 )
 
-const testPassword = "Pa55-w0rd!zq"
+const testPassword = "unit-test-pw"
 
 // TestFlowNeverFormatsTheTypedPassword drives the flow to the password step directly and
 // prints the whole model, and its view, with every verb while the password sits in it.

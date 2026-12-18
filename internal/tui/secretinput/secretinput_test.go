@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const testPassword = "Pa55-w0rd!zq"
+const testPassword = "unit-test-pw"
 
 func typed(s string) *Input {
 	p := New()
