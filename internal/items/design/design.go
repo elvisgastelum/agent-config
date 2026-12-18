@@ -126,6 +126,12 @@ func WriteTools() []string {
 	return []string{"use_figma", "generate_figma_design", "upload_assets", "add_code_connect_map", "send_code_connect_mappings"}
 }
 
+// FigCraftWriteTools are the FigCraft tools that change a file; the item never calls them. Go
+// only (ACG-29): TypeScript 0.26 has no FigCraft adapter.
+func FigCraftWriteTools() []string {
+	return []string{"create_node", "set_properties", "batch", "run_command", "save_file", "type_text", "key", "pointer", "undo", "redo", "sync_mappings"}
+}
+
 // BriefDesignHeading heads the section of the brief that carries the pins, the coverage and
 // the trace (figma.ts BRIEF_DESIGN_HEADING).
 const BriefDesignHeading = "## Design"
@@ -413,7 +419,7 @@ WHERE s.kind = 'screen' AND s.status = 'in_scope'
 const GapReport = `Design gap report: <ticket or epic> (<track>). Pins: D3 fresh, D4 fresh
 Verdict: gaps (<n> fix, <n> ask, <n> defer) | clean
 
-| Gap | Element | Figma | Expected (Figma) | Actual (code) | Kind | Severity | Action |
+| Gap | Element | Node | Expected (design) | Actual (code) | Kind | Severity | Action |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | X1 | E14 empty state | <node URL> | "No invoices yet" and a "Create invoice" button | missing | missing | high | fix |
 
@@ -425,18 +431,18 @@ const BriefDesignTemplate = BriefDesignHeading + `
 
 ` + GateLine + ` passed | waived (<reason>) | skipped (<reason>) | degraded (<reason>)
 Pins: D1 <name> <node URL> (fresh), ...
-Design coverage: <traced>/<in scope> elements · <traced>/<from Figma> requirements · <n> stale · <n> unconfirmed neighbors
+Design coverage: <traced>/<in scope> elements · <traced>/<from the design> requirements · <n> stale · <n> unconfirmed neighbors
 
-| R# | Requirement | Ticket | Figma node | Status |
+| R# | Requirement | Ticket | Design node | Status |
 | --- | --- | --- | --- | --- |
 
-### Not in Figma
+### Not in the design
 
 - R7 <requirement>: decided by the user (<decision>)
 
 ### Design follow-ups
 
-- <what Figma should fix or add, with its node>`
+- <what the design should fix or add, with its node>`
 
 // MigrationLine is the one line /planning, /brief and /continue add about a store made before
 // the rename (ACG-28).
@@ -450,6 +456,7 @@ type skillData struct {
 	ConfirmScope, BackendNeeds, CoverageView, Checks, GapReport, GapKinds             string
 	AwaitingReview, StoreWritePrefix, Schema, DesignHeading, BriefDesign              string
 	MigrationSQL, MigrationCheck, BackupSuffix                                        string
+	FigCraftWriteTools, DesignRootKey                                                 string
 	Gates                                                                             map[string]string
 }
 
@@ -466,7 +473,7 @@ func SkillMarkdown(s Resolved) string {
 	}
 	var backendNeeds string
 	if on(s, "backend") {
-		backendNeeds = "\n\n**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. Figma decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions."
+		backendNeeds = "\n\n**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. The design decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions."
 	}
 	designLed := on(s, "design-led")
 	d := skillData{
@@ -478,7 +485,7 @@ func SkillMarkdown(s Resolved) string {
 		AwaitingReview: AwaitingDesignReview, StoreWritePrefix: content.StoreWritePrefix,
 		Schema: Schema(), DesignHeading: BriefDesignHeading, BriefDesign: BriefDesignTemplate,
 		MigrationSQL: MigrationSQL(), MigrationCheck: MigrationCheck, BackupSuffix: BackupSuffix,
-		Gates: Gates,
+		Gates: Gates, FigCraftWriteTools: codes(FigCraftWriteTools()), DesignRootKey: config.DesignRootKey,
 	}
 	if designLed {
 		d.Minimum = "a frame, section or node; a page only for the design-led inventory (F1), whose frames the user then confirms. A whole-file link is refused: ask for the page, section or frames."
@@ -493,19 +500,14 @@ func SkillMarkdown(s Resolved) string {
 	}
 	var checks []string
 	if screens := screenTracks(s); len(screens) > 0 {
-		checks = append(checks, "- **"+strings.Join(screens, " and ")+"**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from `git diff --stat`). It reads those files and `get_screenshot` and `get_design_context` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.")
+		checks = append(checks, "- **"+strings.Join(screens, " and ")+"**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from `git diff --stat`). It reads those files and, through the adapter, the screenshot and design context of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.")
 	}
 	if on(s, "backend") {
-		checks = append(checks, "- **backend**: "+code(reviewer)+" (`"+loop.Phase("review")+"`) gets the diff range and the ticket's UI-need elements from the store, and compares fields, types and nullability, pagination, sorting and filtering, validation rules and their errors, permission rules, empty results and async behavior. It calls no Figma tool: the stored elements are the snapshot.")
+		checks = append(checks, "- **backend**: "+code(reviewer)+" (`"+loop.Phase("review")+"`) gets the diff range and the ticket's UI-need elements from the store, and compares fields, types and nullability, pagination, sorting and filtering, validation rules and their errors, permission rules, empty results and async behavior. It calls no design tool: the stored elements are the snapshot.")
 	}
 	checks = append(checks, "- Code with no requirement behind it is an `extra` gap.")
 	d.Checks = strings.Join(checks, "\n")
-	return content.MustRender("design/skill.md.tmpl", d) + "\n\n" + DesignRootSection()
-}
-
-// DesignRootSection is the Go-only skill section on where FigCraft links resolve (ACG-67).
-func DesignRootSection() string {
-	return content.MustRender("design/design-root.md.tmpl", struct{ Key string }{config.DesignRootKey})
+	return content.MustRender("design/skill.md.tmpl", d)
 }
 
 type sectionData struct {
@@ -576,7 +578,6 @@ func Outputs() []content.Output {
 		{Kind: content.KindBlock, Name: "figma-planning-section", Template: "design/planning.md.tmpl"},
 		{Kind: content.KindBlock, Name: "figma-brief-section", Template: "design/brief.md.tmpl"},
 		{Kind: content.KindBlock, Name: "figma-continue-section", Template: "design/continue.md.tmpl"},
-		{Kind: content.KindBlock, Name: "design-root-section", Template: "design/design-root.md.tmpl"},
 	}
 }
 

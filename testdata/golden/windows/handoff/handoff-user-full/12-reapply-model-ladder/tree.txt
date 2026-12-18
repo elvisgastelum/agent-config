@@ -38,7 +38,7 @@ HOME/.claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74ec2
 HOME/.claude/skills/continue/	dir
 HOME/.claude/skills/continue/SKILL.md	0644	b30ab7a2a6d6863613b72f8ea51270a703ea14017fa3cd20f3cc7b2183d73e68
 HOME/.claude/skills/design-source-of-truth/	dir
-HOME/.claude/skills/design-source-of-truth/SKILL.md	0644	39bd1cb592abf1673453e44cc05de2d2503a8b1c860b110a764546e937a710e7
+HOME/.claude/skills/design-source-of-truth/SKILL.md	0644	92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337
 HOME/.claude/skills/fix-claude-code-permissions/	dir
 HOME/.claude/skills/fix-claude-code-permissions/SKILL.md	0644	25f3b052fbc9988f06bb04b6cbbdfd17321bc060dab326e8dce49f9e28c9f73b
 HOME/.claude/skills/kaneo-work-tracking/	dir
@@ -92,7 +92,7 @@ HOME/.codex/skills/continue/SKILL.md	0644	eae38ae720bcb1b53e4df8371737c6fe1034ba
 HOME/.codex/skills/continue/agents/	dir
 HOME/.codex/skills/continue/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 HOME/.codex/skills/design-source-of-truth/	dir
-HOME/.codex/skills/design-source-of-truth/SKILL.md	0644	39bd1cb592abf1673453e44cc05de2d2503a8b1c860b110a764546e937a710e7
+HOME/.codex/skills/design-source-of-truth/SKILL.md	0644	92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337
 HOME/.codex/skills/fix-claude-code-permissions/	dir
 HOME/.codex/skills/fix-claude-code-permissions/SKILL.md	0644	25f3b052fbc9988f06bb04b6cbbdfd17321bc060dab326e8dce49f9e28c9f73b
 HOME/.codex/skills/kaneo-work-tracking/	dir
@@ -147,7 +147,7 @@ HOME/.config/opencode/skills/	dir
 HOME/.config/opencode/skills/commit/	dir
 HOME/.config/opencode/skills/commit/SKILL.md	0644	83a9032088407134185be213ab30939689c48ea5d7cc49ffe6b9671f1ccddaf4
 HOME/.config/opencode/skills/design-source-of-truth/	dir
-HOME/.config/opencode/skills/design-source-of-truth/SKILL.md	0644	39bd1cb592abf1673453e44cc05de2d2503a8b1c860b110a764546e937a710e7
+HOME/.config/opencode/skills/design-source-of-truth/SKILL.md	0644	92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337
 HOME/.config/opencode/skills/fix-claude-code-permissions/	dir
 HOME/.config/opencode/skills/fix-claude-code-permissions/SKILL.md	0644	25f3b052fbc9988f06bb04b6cbbdfd17321bc060dab326e8dce49f9e28c9f73b
 HOME/.config/opencode/skills/kaneo-work-tracking/	dir
@@ -159,7 +159,7 @@ HOME/.config/opencode/skills/t3-code/SKILL.md	0644	e795dfed3835bce566c55f9ca99b6
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	8809ae2bab4888370472ae64e0bd56de921e57497da63d33e2d606cc1384ffcc
+HOME/.local/state/agent-config/manifest.json	0644	6d3a56dfd421f8e0a58611ad1408edf3124d3c4cda343bff00e9feacc66e8694
 HOME/.pi/	dir
 HOME/.pi/agent/	dir
 HOME/.pi/agent/AGENTS.md	0644	2afb55c01ba75e2174dd74d47cea082a231a914c55ab28d0df8ce51072eab607
@@ -200,7 +200,7 @@ HOME/.pi/agent/skills/	dir
 HOME/.pi/agent/skills/commit/	dir
 HOME/.pi/agent/skills/commit/SKILL.md	0644	df3cee20a0193bc01c5434cae08415a913c3fe244977b02e7e168f869709065a
 HOME/.pi/agent/skills/design-source-of-truth/	dir
-HOME/.pi/agent/skills/design-source-of-truth/SKILL.md	0644	39bd1cb592abf1673453e44cc05de2d2503a8b1c860b110a764546e937a710e7
+HOME/.pi/agent/skills/design-source-of-truth/SKILL.md	0644	92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337
 HOME/.pi/agent/skills/fix-claude-code-permissions/	dir
 HOME/.pi/agent/skills/fix-claude-code-permissions/SKILL.md	0644	25f3b052fbc9988f06bb04b6cbbdfd17321bc060dab326e8dce49f9e28c9f73b
 HOME/.pi/agent/skills/kaneo-work-tracking/	dir

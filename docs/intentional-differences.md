@@ -154,7 +154,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `figma-source-of-truth-*/*/**/skills/figma-source-of-truth/**`
   - `handoff-*-full/*/**/skills/figma-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/figma-source-of-truth/**`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. (decision: Go-only: design-source-of-truth rename (ACG-27))
   - `figma-source-of-truth-*/*/**/skills/design-source-of-truth/**`
   - `handoff-*-full/*/**/skills/design-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/design-source-of-truth/**`

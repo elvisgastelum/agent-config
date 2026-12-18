@@ -495,3 +495,58 @@ func TestSkillNamesTheDesignRoot(t *testing.T) {
 		t.Error("skill must end with a single newline")
 	}
 }
+
+// ACG-29: the skill is tool-agnostic and names each design tool in an adapter section.
+func TestSkillAdapters(t *testing.T) {
+	variants := map[string]design.Resolved{
+		"default":    design.Settings(config.Settings{}),
+		"design-led": {Modes: design.DefaultModes, HumanReview: []string{"design-led"}},
+	}
+	for name, s := range variants {
+		t.Run(name, func(t *testing.T) {
+			text := design.SkillMarkdown(s)
+			contains(t, "skill", text, "## Adapters", "### Figma", "### FigCraft", "`figcraft:pos/x.fig#12:3`",
+				"`get_metadata`", "`get_design_context`", "`get_screenshot`", "`get_variable_defs`", "`Figma: <node links>`")
+			for _, tool := range append(design.WriteTools(), design.FigCraftWriteTools()...) {
+				contains(t, "skill", text, "`"+tool+"`")
+			}
+			figma, figcraft, gates := strings.Index(text, "### Figma"), strings.Index(text, "### FigCraft"), strings.Index(text, "## Gates")
+			if figma < 0 || figma > figcraft {
+				t.Error("### Figma must come before ### FigCraft")
+			}
+			if n := strings.Count(text, "agent-config config --json"); n != 1 {
+				t.Errorf("design root text appears %d times, want 1", n)
+			}
+			if at := strings.Index(text, "agent-config config --json"); at < figcraft || at > gates {
+				t.Error("design root text is outside the FigCraft section")
+			}
+			if strings.Contains(text, "## Design root") {
+				t.Error("skill still has a ## Design root heading")
+			}
+		})
+	}
+}
+
+// ACG-29: no template holds a machine path, and figma_ names only the pre-rename store.
+func TestTemplatesToolNeutral(t *testing.T) {
+	files, err := filepath.Glob("../../../content/design/*.tmpl")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no templates found: %v", err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, abs := range []string{"/Users/", "/home/", `C:\`, "~/"} {
+			if strings.Contains(string(b), abs) {
+				t.Errorf("%s holds %q", f, abs)
+			}
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.Contains(line, "figma_") && !strings.HasPrefix(line, "A store made before the rename") {
+				t.Errorf("%s names figma_ outside the compat note: %s", f, line)
+			}
+		}
+	}
+}

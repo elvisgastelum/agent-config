@@ -123,12 +123,14 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 			// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
 			gotText = strings.ReplaceAll(gotText, content.PythonFallbackWindows, content.PythonFallback)
 		}
-		if strings.HasSuffix(rel, "/skills/"+design.DesignSkill+"/SKILL.md") {
-			// The design root section is Go-only (ACG-67); TypeScript 0.26 has no design_root.
-			gotText = strings.Replace(gotText, "\n"+design.DesignRootSection(), "", 1)
-		}
-		if wantText := translate(sw, blob); gotText != wantText {
-			t.Errorf("%s: %s differs from the golden: %s", step, rel, firstDiff(gotText, wantText))
+		// Since ACG-29 the skill text is Go-only, tool-agnostic with Figma and FigCraft adapters; the
+		// departure is listed in testdata/differences/design-rename.yaml, so only its mode is checked here.
+		// TestWindowsGoldensJustified (internal/golden) still pins its full bytes on Linux and macOS against
+		// the Go-recorded Windows goldens.
+		if !strings.HasSuffix(rel, "/skills/"+design.DesignSkill+"/SKILL.md") {
+			if wantText := translate(sw, blob); gotText != wantText {
+				t.Errorf("%s: %s differs from the golden: %s", step, rel, firstDiff(gotText, wantText))
+			}
 		}
 		info, err := os.Stat(path)
 		if err != nil {
