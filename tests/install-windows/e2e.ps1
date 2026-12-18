@@ -19,6 +19,10 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $installer = Join-Path $repoRoot 'install.ps1'
+# The release line install.ps1 installs ($script:AgiLine), read from the script under test.
+$lineMatch = [regex]::Match([IO.File]::ReadAllText($installer), "(?m)^\`$script:AgiLine = '([a-z]+)'\r?$")
+if (-not $lineMatch.Success) { throw 'e2e: cannot read $script:AgiLine from install.ps1' }
+$agiLine = $lineMatch.Groups[1].Value
 $Dist = (Resolve-Path -LiteralPath $Dist).Path
 $StableDist = (Resolve-Path -LiteralPath $StableDist).Path
 $ReleaseServer = (Resolve-Path -LiteralPath $ReleaseServer).Path
@@ -236,7 +240,7 @@ try {
     $sha = Get-FileSha256 (Join-Path $Dist $preAsset)
     # Exact layout and key order from the spec; only installed_at is a pattern.
     $layout = '^\{\n  "schema": 1,\n  "method": "install\.ps1",\n  "channel": "pre",\n' +
-        '  "channel_name": "development",\n  "line": "main",\n' +
+        '  "channel_name": "development",\n  "line": "' + $agiLine + '",\n' +
         '  "version": "' + [regex]::Escape($WantPre) + '",\n' +
         '  "repo": "' + [regex]::Escape($agiRepo) + '",\n' +
         '  "asset": "' + [regex]::Escape($preAsset) + '",\n' +
@@ -420,7 +424,7 @@ try {
     Write-Step '5b. -Pre and -Channel find no release among snapshot tags'
     $r = Invoke-Installer @('-Pre', '-BinDir', (Join-Path $root 'bin-nochan')) $preUrl
     Confirm-That ($r.Code -ne 0) '-Pre install without a -dev.N tag succeeded'
-    Confirm-OutputText $r.Output 'no development agi release for the main line exists yet' '-Pre without a development tag'
+    Confirm-OutputText $r.Output "no development agi release for the $agiLine line exists yet" '-Pre without a development tag'
     $r = Invoke-Installer @('-Channel', 'bogus', '-BinDir', (Join-Path $root 'bin-nochan')) $preUrl
     Confirm-That ($r.Code -ne 0) '-Channel bogus install succeeded'
     Confirm-OutputText $r.Output 'unknown channel: bogus (want stable, development or experimental)' '-Channel bogus'
@@ -436,7 +440,7 @@ try {
     $stableReceipt = [IO.File]::ReadAllText((Join-Path $binStable 'agi.receipt.json')) | ConvertFrom-Json
     Confirm-That ($stableReceipt.channel -ceq 'stable') "stable receipt channel is [$($stableReceipt.channel)]"
     Confirm-That ($stableReceipt.channel_name -ceq 'stable') "stable receipt channel_name is [$($stableReceipt.channel_name)]"
-    Confirm-That ($stableReceipt.line -ceq 'main') "stable receipt line is [$($stableReceipt.line)]"
+    Confirm-That ($stableReceipt.line -ceq $agiLine) "stable receipt line is [$($stableReceipt.line)]"
     Confirm-That ($stableReceipt.repo -ceq $agiRepo) "stable receipt repo is [$($stableReceipt.repo)]"
 
     # 9. uninstall the pre install while agi.target names the stable one: launcher stays

@@ -22,7 +22,8 @@ AGI_REPO="elvisgastelum/agent-config"
 # main line picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N tags and trusts the
 # releases of the main and next branches; the gueyp line picks X.Y.Z-gueyp.N,
 # X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N tags and trusts the gueyp branch only.
-AGI_LINE="main"
+# The install.sh of the gueyp branch installs the gueyp line.
+AGI_LINE="gueyp"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
 
 # line_identity_regex LINE prints the anchored signing-identity regex of a
@@ -432,12 +433,16 @@ pick_release() {
 	printf '%s' "$best"
 }
 
-# pin_channel VERSION prints the channel a pinned version belongs to: stable
-# without a pre-release part (build metadata allowed), experimental for
-# -exp.N, development for any other pre-release.
+# pin_channel VERSION prints the channel a pinned version belongs to: the
+# channel of its tag form on the AGI_LINE line (build metadata allowed), else
+# stable without a pre-release part, experimental for -exp.N and development
+# for any other pre-release.
 pin_channel() {
 	core="${1%%+*}"
-	if printf '%s\n' "$core" | grep -Eq '^[^-]+-exp\.[0-9]+$'; then
+	kind=$(line_kind "$AGI_LINE" "$core")
+	if [ -n "$kind" ]; then
+		printf '%s' "$kind"
+	elif printf '%s\n' "$core" | grep -Eq '^[^-]+-exp\.[0-9]+$'; then
 		printf 'experimental'
 	elif is_prerelease "$core"; then
 		printf 'development'

@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -42,16 +43,104 @@ var (
 	sanitizedNoCurl = &sanitizedSet{exclude: []string{"cosign", "gh", "curl"}}
 )
 
-// TestMain removes the shared sanitized PATH directories after the run.
+// defaultLine is the release line install.sh under test ships as its default.
+var defaultLine string
+
+var lineAssignment = regexp.MustCompile(`(?m)^AGI_LINE="([a-z]+)"$`)
+
+// lineScripts holds one copy of install.sh per non-default line.
+var lineScripts struct {
+	mu    sync.Mutex
+	dir   string
+	paths map[string]string
+}
+
+// TestMain reads the default line from install.sh and removes the shared
+// sanitized PATH and line-script directories after the run.
 func TestMain(m *testing.M) {
+	src, err := os.ReadFile(repoPath("install.sh"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "read install.sh: %v\n", err)
+		os.Exit(1)
+	}
+	match := lineAssignment.FindSubmatch(src)
+	if match == nil {
+		fmt.Fprintln(os.Stderr, `install.sh has no AGI_LINE="<line>" assignment line`)
+		os.Exit(1)
+	}
+	defaultLine = string(match[1])
 	code := m.Run()
 	for _, set := range []*sanitizedSet{sanitizedAll, sanitizedNoCurl} {
 		if set.dir != "" {
 			_ = os.RemoveAll(set.dir)
 		}
 	}
+	if lineScripts.dir != "" {
+		_ = os.RemoveAll(lineScripts.dir)
+	}
 	os.Exit(code)
 }
+
+// lineScript returns the install.sh to run for line: the real script for the
+// default line, else a copy whose AGI_LINE assignment is line.
+func lineScript(t *testing.T, line string) string {
+	t.Helper()
+	if line == defaultLine {
+		return scriptPath(t)
+	}
+	lineScripts.mu.Lock()
+	defer lineScripts.mu.Unlock()
+	if p, ok := lineScripts.paths[line]; ok {
+		return p
+	}
+	src, err := os.ReadFile(scriptPath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(lineAssignment.FindAll(src, -1)); n != 1 {
+		t.Fatalf("install.sh has %d AGI_LINE assignment lines, want 1", n)
+	}
+	out := lineAssignment.ReplaceAll(src, []byte(`AGI_LINE="`+line+`"`))
+	if lineScripts.dir == "" {
+		dir, err := os.MkdirTemp("", "install-line-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		lineScripts.dir = dir
+		lineScripts.paths = map[string]string{}
+	}
+	p := filepath.Join(lineScripts.dir, line+"-install.sh")
+	writeFile(t, p, out, 0o644)
+	lineScripts.paths[line] = p
+	return p
+}
+
+var (
+	mainFormStable = regexp.MustCompile(`^(\d+\.\d+\.\d+)$`)
+	mainFormDev    = regexp.MustCompile(`^(\d+\.\d+\.\d+)-dev\.(\d+)$`)
+	mainFormExp    = regexp.MustCompile(`^(\d+\.\d+\.\d+)-exp\.(\d+)$`)
+)
+
+// lineVersion maps a main-line version form to the tag form of line: for
+// gueyp X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N become X.Y.Z-gueyp.1,
+// X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N; any other version is unchanged.
+func lineVersion(line, v string) string {
+	if line != "gueyp" {
+		return v
+	}
+	switch {
+	case mainFormStable.MatchString(v):
+		return v + "-gueyp.1"
+	case mainFormDev.MatchString(v):
+		return mainFormDev.ReplaceAllString(v, "$1-gueyp.dev.$2")
+	case mainFormExp.MatchString(v):
+		return mainFormExp.ReplaceAllString(v, "$1-gueyp.exp.$2")
+	}
+	return v
+}
+
+// tv maps a main-line version form to the default line's form.
+func tv(v string) string { return lineVersion(defaultLine, v) }
 
 func repoPath(parts ...string) string {
 	return filepath.Join(append([]string{"..", ".."}, parts...)...)
@@ -178,13 +267,44 @@ func tarGz(t *testing.T, files map[string]struct {
 // checksums.txt entries before they are written.
 func buildDist(t *testing.T, version string, mutate ...func([]sumEntry) []sumEntry) dist {
 	t.Helper()
+	return buildDistSigned(t, version, "", mutate...)
+}
+
+// buildDistSigned is buildDist with the bundles signed for the release
+// workflow of signerRef (a branch name); "" takes the signer of the version's
+// tag form.
+func buildDistSigned(t *testing.T, version, signerRef string, mutate ...func([]sumEntry) []sumEntry) dist {
+	t.Helper()
 	agi := []byte("#!/bin/sh\nif [ \"${1:-}\" = --version ]; then echo " + version + "; fi\n")
-	return buildDistAgi(t, version, agi, mutate...)
+	return buildDistWith(t, version, signerRef, agi, mutate...)
 }
 
 // buildDistAgi is buildDist with the agi file in every archive set to agi.
 func buildDistAgi(t *testing.T, version string, agi []byte, mutate ...func([]sumEntry) []sumEntry) dist {
 	t.Helper()
+	return buildDistWith(t, version, "", agi, mutate...)
+}
+
+const signerPrefix = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/"
+
+// signerRefOf is the branch whose release workflow signs a version's tag form:
+// gueyp for the gueyp forms, next for the other pre-releases, main otherwise.
+func signerRefOf(version string) string {
+	switch {
+	case strings.Contains(version, "-gueyp."):
+		return "gueyp"
+	case strings.Contains(version, "-"):
+		return "next"
+	}
+	return "main"
+}
+
+func buildDistWith(t *testing.T, version, signerRef string, agi []byte, mutate ...func([]sumEntry) []sumEntry) dist {
+	t.Helper()
+	if signerRef == "" {
+		signerRef = signerRefOf(version)
+	}
+	bundle := []byte(`{"identity":"` + signerPrefix + signerRef + `"}` + "\n")
 	d := dist{dir: t.TempDir(), version: version, sha: map[string]string{}}
 	type file = struct {
 		data []byte
@@ -214,8 +334,8 @@ func buildDistAgi(t *testing.T, version string, agi []byte, mutate ...func([]sum
 		fmt.Fprintf(&out, "%s  %s\n", s.hash, s.name)
 	}
 	writeFile(t, filepath.Join(d.dir, "checksums.txt"), []byte(out.String()), 0o644)
-	writeFile(t, filepath.Join(d.dir, "checksums.txt.sigstore.json"), []byte("{}\n"), 0o644)
-	writeFile(t, filepath.Join(d.dir, "attestation.sigstore.json"), []byte("{}\n"), 0o644)
+	writeFile(t, filepath.Join(d.dir, "checksums.txt.sigstore.json"), bundle, 0o644)
+	writeFile(t, filepath.Join(d.dir, "attestation.sigstore.json"), bundle, 0o644)
 	return d
 }
 
@@ -317,6 +437,7 @@ type rig struct {
 	tmp     string
 	fakeDir string
 	url     string
+	line    string   // release line the installer runs as
 	cosign  string   // cosign log path once addCosign ran
 	ghLog   string   // gh log path once addGh ran
 	shell   []string // shell argv prefix; default sh
@@ -332,10 +453,13 @@ type result struct {
 	code           int
 }
 
-func newRig(t *testing.T, url string) *rig {
+func newRig(t *testing.T, url string) *rig { return newRigLine(t, url, defaultLine) }
+
+// newRigLine is newRig running install.sh as release line line.
+func newRigLine(t *testing.T, url, line string) *rig {
 	t.Helper()
 	requireTools(t)
-	r := &rig{t: t, home: t.TempDir(), tmp: t.TempDir(), fakeDir: t.TempDir(), url: url}
+	r := &rig{t: t, home: t.TempDir(), tmp: t.TempDir(), fakeDir: t.TempDir(), url: url, line: line}
 	real, err := exec.LookPath("uname")
 	if err != nil {
 		t.Skip("uname not found on PATH")
@@ -361,7 +485,19 @@ func (r *rig) addCosignVersion(version string, exit int) {
 	script := "#!/bin/sh\n" +
 		"case \"${1:-}\" in\n" +
 		"version) echo 'GitVersion:    " + version + "' ;;\n" +
-		"verify-blob) shift; echo \"$*\" >> \"$FAKE_COSIGN_LOG\"; exit \"${FAKE_COSIGN_EXIT:-0}\" ;;\n" +
+		"verify-blob) shift; echo \"$*\" >> \"$FAKE_COSIGN_LOG\"\n" +
+		"if [ \"${FAKE_COSIGN_EXIT:-0}\" != 0 ]; then exit \"$FAKE_COSIGN_EXIT\"; fi\n" +
+		"b=; re=\n" +
+		"while [ $# -gt 0 ]; do\n" +
+		"case \"$1\" in\n" +
+		"--bundle) b=${2:-}; shift ;;\n" +
+		"--certificate-identity-regexp) re=${2:-}; shift ;;\n" +
+		"esac\n" +
+		"shift\n" +
+		"done\n" +
+		"id=$(sed -n 's/.*\"identity\":\"\\([^\"]*\\)\".*/\\1/p' \"$b\")\n" +
+		"if [ -n \"$id\" ] && [ -n \"$re\" ] && printf '%s\\n' \"$id\" | grep -Eq \"$re\"; then exit 0; fi\n" +
+		"echo \"fake cosign: identity '$id' does not match '$re'\" >&2; exit 1 ;;\n" +
 		"esac\n"
 	writeFile(r.t, filepath.Join(r.fakeDir, "cosign"), []byte(script), 0o755)
 	r.cosign = filepath.Join(r.t.TempDir(), "cosign.log")
@@ -384,7 +520,19 @@ func (r *rig) addGh(auth, verify int) {
 	script := "#!/bin/sh\n" +
 		"case \"${1:-}\" in\n" +
 		"auth) exit \"${FAKE_GH_AUTH:-0}\" ;;\n" +
-		"attestation) echo \"$*\" >> \"$FAKE_GH_LOG\"; exit \"${FAKE_GH_EXIT:-0}\" ;;\n" +
+		"attestation) echo \"$*\" >> \"$FAKE_GH_LOG\"\n" +
+		"if [ \"${FAKE_GH_EXIT:-0}\" != 0 ]; then exit \"$FAKE_GH_EXIT\"; fi\n" +
+		"b=; re=\n" +
+		"while [ $# -gt 0 ]; do\n" +
+		"case \"$1\" in\n" +
+		"--bundle) b=${2:-}; shift ;;\n" +
+		"--cert-identity-regex) re=${2:-}; shift ;;\n" +
+		"esac\n" +
+		"shift\n" +
+		"done\n" +
+		"id=$(sed -n 's/.*\"identity\":\"\\([^\"]*\\)\".*/\\1/p' \"$b\")\n" +
+		"if [ -n \"$id\" ] && [ -n \"$re\" ] && printf '%s\\n' \"$id\" | grep -Eq \"$re\"; then exit 0; fi\n" +
+		"echo \"fake gh: identity '$id' does not match '$re'\" >&2; exit 1 ;;\n" +
 		"esac\n"
 	writeFile(r.t, filepath.Join(r.fakeDir, "gh"), []byte(script), 0o755)
 	r.ghLog = filepath.Join(r.t.TempDir(), "gh.log")
@@ -457,7 +605,7 @@ func (r *rig) runEnv(extra []string, args ...string) result {
 	if r.noCurl {
 		base = sanitizedPathNoCurl(r.t)
 	}
-	argv := append(append([]string{}, shell[1:]...), scriptPath(r.t))
+	argv := append(append([]string{}, shell[1:]...), lineScript(r.t, r.line))
 	if r.xtrace {
 		argv = append([]string{"-x"}, argv...)
 	}
