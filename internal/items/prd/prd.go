@@ -4,6 +4,8 @@
 package prd
 
 import (
+	"strings"
+
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gueypaction"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
@@ -29,8 +31,9 @@ const claudeQuestionTool = "AskUserQuestion"
 const roundSize = 4
 
 const (
-	actionTemplate = "prd/prd.md.tmpl"
-	prdTemplate    = "prd/templates/prd.md.tmpl"
+	actionTemplate   = "prd/prd.md.tmpl"
+	prdTemplate      = "prd/templates/prd.md.tmpl"
+	planningTemplate = "prd/planning.md.tmpl"
 )
 
 // Template returns the PRD file template, in Spanish.
@@ -60,11 +63,23 @@ func PRDMarkdown(runtime tiers.Runtime) string {
 	}) + "\n"
 }
 
+// PlanningSection returns the lines prd adds to the planning action: how /planning takes a
+// ready PRD as its input.
+func PlanningSection(runtime tiers.Runtime) string {
+	return strings.TrimRight(content.MustRender(planningTemplate, planningData{
+		Cmd:    gueypaction.ActionCommand(runtime, planning.Planning),
+		PRDCmd: gueypaction.ActionCommand(runtime, PRD),
+	}), "\n")
+}
+
+type planningData struct{ Cmd, PRDCmd string }
+
 // Outputs lists every text the prd item renders from content/prd.
 func Outputs() []content.Output {
 	const kind = content.Kind("text")
 	return []content.Output{
 		{Kind: kind, Name: "prdMarkdown", Template: actionTemplate},
 		{Kind: kind, Name: "prdTemplate", Template: prdTemplate},
+		{Kind: kind, Name: "prdPlanningSection", Template: planningTemplate},
 	}
 }

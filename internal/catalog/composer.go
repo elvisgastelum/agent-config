@@ -19,9 +19,9 @@ type Composer struct {
 	Section func(ctx Context, entry config.Entry, target string, runtime tiers.Runtime) (string, bool)
 }
 
-// composerOrder is the order sections are appended in: Figma first, then T3. Composers not
-// listed come after, in registration order.
-var composerOrder = []string{"figma-source-of-truth", "t3-code-integration"}
+// composerOrder is the order sections are appended in: the PRD input first, then Figma, then
+// T3. Composers not listed come after, in registration order.
+var composerOrder = []string{"prd", "figma-source-of-truth", "t3-code-integration"}
 
 var composers []Composer
 
