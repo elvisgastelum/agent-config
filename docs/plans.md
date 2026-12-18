@@ -182,6 +182,67 @@ In a terminal with no flags it opens the export picker.
 
 Any flag, or no terminal, gives the scripted behavior. Agents never get a TUI.
 
+## `agi plan publish [--plan <name>] [--project <dir>]`
+
+Plain git always works. Plan text is JSON under `.plans/<MM-yyyy>/<slug>/`, so commit and push it
+like code: `git add .plans/<MM-yyyy>/<slug> && git commit && git push`. `*.sqlite*` and
+`settings.local.json` stay ignored.
+
+`agi plan publish` is optional. It runs the checks below, then makes one commit holding only the
+plan directory and pushes it.
+
+The checks run in order. Each refusal names the file and its kind, never prints a secret, and
+leaves HEAD, the index and the working tree as they were:
+
+1. Plan: the plan must be JSON. A SQLite-only plan needs `agi plan import`.
+2. Branch: be on a branch, not a detached HEAD, with no merge, rebase, cherry-pick or revert in
+   progress. A push target must exist.
+3. Clean tree: no changes, staged or untracked, outside the plan directory.
+4. Schema: the record and event files load into a fresh plan store, as `agi plan export` does,
+   including its foreign key check.
+5. Foreign keys: when the plan has a SQLite working copy, `PRAGMA foreign_key_check` runs on it.
+6. Files: no `*.sqlite*` or `settings.local.json` in the plan directory's committed files.
+7. Secrets: the files the commit adds or changes hold none of the tokens stored by `agi` and match
+   none of the patterns below.
+
+The secret patterns, defined once in `SecretPatterns` (`internal/planstore/publish.go`):
+
+- GitHub tokens: `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`.
+- AWS access key ids: `AKIA` or `ASIA` followed by 16 characters.
+- Slack tokens: `xoxa-`, `xoxb-`, `xoxp-`, `xoxr-`, `xoxs-`.
+- `sk-` API keys (OpenAI, Anthropic `sk-ant-`) that contain a digit.
+- PEM private key blocks (`-----BEGIN ... PRIVATE KEY-----`).
+- `Bearer` and `Authorization:` header values of 16 or more characters that contain a digit.
+
+Push target: the current branch is pushed to its upstream (`branch.<name>.remote` and
+`branch.<name>.merge`). Without an upstream, it is pushed to `origin` under the same branch name
+and set as the upstream. Without either, it refuses before committing. The upstream's remote may be
+a URL or a path instead of a remote name. Every message prints the remote with URL credentials
+redacted.
+
+The first publish in a repository usually meets an untracked `.plans/.gitignore`, which is outside
+the plan directory, so the clean tree check refuses. The refusal says `.plans/.gitignore` keeps
+`plan.sqlite` out of git and to commit it once with `git add .plans/.gitignore` and `git commit`,
+then publish again.
+
+The commit title is `plan: publish <MM-yyyy>/<slug>`. Git hooks and commit signing apply as for any
+commit. If a hook changes the files so the commit differs from what the checks scanned, publish
+undoes its commit, pushes nothing and refuses on the `hooks` check; commit the plan with plain git,
+or let the hook's changes land first and publish again.
+
+With no plan changes, it says so, commits and pushes nothing, and exits 0.
+
+If the push fails after the commit, the commit stays on the branch. It prints the retry command
+`git push <remote> HEAD:<ref>` and exits 1. When the branch had no upstream, the retry is
+`git push --set-upstream <remote> HEAD:<ref>`, since the push also sets the upstream.
+
+If the commit is made but syncing the plan directory's index entries (`git reset -q -- <plan dir>`)
+fails, publish still pushes, then exits 1 with a message that says the plan was committed as
+`<short sha>`, whether it was pushed, and to run `git reset -q -- <plan dir>` so the index matches
+the commit; otherwise the next `git commit` would undo the publish. If the push failed too, the
+message also gives the `git push <remote> HEAD:<ref>` retry, with `--set-upstream` when the branch
+had no upstream.
+
 ## Writes and `agi query`
 
 `agi query` on a JSON plan writes the record files and the progress events itself. The `/planning`,
