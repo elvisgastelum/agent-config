@@ -722,7 +722,7 @@
    "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "active by skill tool_use",
+   "name": "inactive by a model sprint skill call",
    "transcript": [
     {
      "type": "assistant",
@@ -770,8 +770,7 @@
     "file_path": "{sandbox}/other/a.md",
     "content": "x"
    },
-   "decision": "deny",
-   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "decision": "allow"
   },
   {
    "name": "allow push company scp origin",

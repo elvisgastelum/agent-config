@@ -10,9 +10,9 @@ The guard reads the session transcript and is active only while `/sprint` is the
 
 - The latest slash command the user typed decides: `/sprint` then `/prd` is inactive, `/prd` then `/sprint` is active.
 - Built-in maintenance commands do not count as an action, so `/sprint` then `/compact` stays active. They are `/add-dir`, `/agents`, `/bug`, `/clear`, `/compact`, `/config`, `/context`, `/cost`, `/doctor`, `/exit`, `/export`, `/feedback`, `/help`, `/hooks`, `/ide`, `/login`, `/logout`, `/mcp`, `/memory`, `/model`, `/output-style`, `/permissions`, `/privacy-settings`, `/release-notes`, `/resume`, `/rewind`, `/status`, `/statusline`, `/terminal-setup`, `/theme`, `/todos`, `/usage` and `/vim`. Any other slash command ends the run.
-- A `Skill` call of `sprint` by the assistant also counts as `/sprint`.
+- Only the command the user typed counts: the first command tag of a user entry that opens with the command envelope (`<command-message>` or `<command-name>`). A command tag inside other text (a task notification, command output, or another command's arguments) changes nothing, because the model can control that text.
+- A `Skill` call by the assistant never turns the guard on or off, `sprint` included: only the user starts a `/sprint` run.
 - Entries marked `isMeta` (skill expansions) or `isCompactSummary` (the summary `/compact` writes) are ignored.
-- A `Skill` call of any other skill does not change the state, so helper skills a `/sprint` run loads do not end it.
 - With no `/sprint` in the transcript, the guard lets every call through.
 
 To do other work after `/sprint`, start a fresh session (`/clear` or a new session) or run another slash command that is not a maintenance command.
