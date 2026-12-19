@@ -108,18 +108,23 @@ func norm(base, p string) string {
 	return p
 }
 
-// gitRun runs the real git with an environment that cannot redirect it and English messages.
-func gitRun(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+// gitEnv drops every GIT_* variable (any case) from environ, so no git setting (GIT_DIR,
+// GIT_WORK_TREE, GIT_CONFIG_*, GIT_CEILING_DIRECTORIES, ...) can move the root git reports.
+func gitEnv(environ []string) []string {
 	var env []string
-	for _, kv := range paths.FromOS().Environ() {
-		switch strings.ToUpper(strings.SplitN(kv, "=", 2)[0]) {
-		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE":
+	for _, kv := range environ {
+		if strings.HasPrefix(strings.ToUpper(strings.SplitN(kv, "=", 2)[0]), "GIT_") {
 			continue
 		}
 		env = append(env, kv)
 	}
-	cmd.Env = append(env, "LC_ALL=C", "LANGUAGE=")
+	return env
+}
+
+// gitRun runs the real git with an environment that cannot redirect it and English messages.
+func gitRun(dir string, args ...string) (string, error) {
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(gitEnv(paths.FromOS().Environ()), "LC_ALL=C", "LANGUAGE=")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
