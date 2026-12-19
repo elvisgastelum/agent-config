@@ -104,6 +104,8 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `planning-*-claude/*/manifest.json`
   - `planning-*-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `combo-shared-files-*/*/manifest.json`
+  - `combo-shared-files-*/*/HOME/.local/state/agent-config/manifest.json`
 - The briefs folder is written as the absolute Windows path (`<HOME>\.local\state\agent-config\briefs`) instead of `~/.local/state/agent-config/briefs`, because briefDirText abbreviates only a path under the home folder plus `/` (RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `brief-*/*/**/skills/brief/SKILL.md`
   - `brief-*/*/**/commands/brief.md`
@@ -130,8 +132,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-figma-on-off/*/HOME/.local/state/agent-config/manifest.json`
   - `combo-t3-composed-user-claude/*/manifest.json`
   - `combo-t3-composed-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-shared-files-*/*/manifest.json`
-  - `combo-shared-files-*/*/HOME/.local/state/agent-config/manifest.json`
   - `handoff-*-full/*/manifest.json`
   - `handoff-*-full/*/HOME/.local/state/agent-config/manifest.json`
 - The planning-guard and brief-guard hook matchers list PowerShell after Bash on Windows (content.WindowsShellTools, RIG-63), so the entry's matcher and its label "PreToolUse hook (<matcher>) ..." differ. (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
@@ -675,9 +675,8 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `continue-*/*-status-json/stdout`
 - The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `planning-*-claude/*-status-json/stdout`
-- The sha of the brief and continue skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `combo-shared-files-user/*-status-json/stdout`
-- The sha of the brief and continue skills is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
+- The sha of the brief and continue texts at user scope (briefs folder path, RIG-110) and of settings.json (the planning-guard and brief-guard matchers add PowerShell, RIG-63). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110); The shell splitter and PowerShell / cmd syntax)
   - `combo-t3-composed-user-claude/*-status-json/stdout`
   - `handoff-*-full/*-status-json/stdout`
 

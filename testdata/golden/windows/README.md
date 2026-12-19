@@ -39,7 +39,7 @@ those files has to be listed scenario by scenario.
 | user scope `HOME/.local/share/**`, the shim manifest record | absent | the shim is the `agi.exe` launcher from the release zip; agi does not write it (RIG-62, RIG-105) | `hooks-windows.yaml` |
 | user-scope Claude plan and status output (22 scenarios) | no hook-shim line; `Applied N change(s)` one lower; in `status --json` the hook records (and the statusLine record of `handoff-user-full`) name the `agi.exe` launcher as their `command` (16 scenarios) | same | `windows/shim-windows.yaml` |
 | user scope `HOME/.claude/settings.json` (and the `dotfiles` file behind a symlink) | the hook command is the `agi.exe` launcher path | RIG-62 | `hooks-windows.yaml`, `windows/paths-windows.yaml` |
-| brief and continue skill, command and prompt texts (both scopes) | the briefs folder is the absolute Windows path, not `~/.local/state/agent-config/briefs` | RIG-110 | `content-windows.yaml` |
+| brief and continue skill, command and prompt texts (user scope) | the briefs folder is the absolute Windows path, not `~/.local/state/agent-config/briefs` | RIG-110 | `content-windows.yaml` |
 | `status --json` of the brief and continue scenarios, and the `settings.json` sha of the planning Claude scenarios | the `sha` of those texts and of `settings.json` | RIG-110, RIG-63 | `windows/content-sha-windows.yaml` |
 | planning-guard and brief-guard matchers in `settings.json` and plan lines (both scopes) | `PowerShell` is added | RIG-63 | `content-windows.yaml` |
 | `*-doctor` and `*-doctor-json` stdout (84 scenarios each) | a `git bash` and a `sqlite` line (or JSON record) between `gentle-ai` and `managed files`; nothing else, and stderr and exit codes match | RIG-107 | `windows/doctor-windows.yaml` |
