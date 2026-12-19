@@ -51,6 +51,17 @@ Usage:
   agent-config plan export [--plan <name>] [--out <file>]
                                    write a JSON plan as a standalone SQLite file (default:
                                    export.sqlite in the plan; both take --project <dir>)
+  agent-config plan progress [--plan <name>]
+                                   show each ticket's status and owner, read once from Kaneo,
+                                   from origin's branches and GitHub pull requests, or from the
+                                   plan alone, by the plan's tracking (--project <dir>; display
+                                   only, never writes the plan)
+  agent-config plan publish [--plan <name>] [--to upstream|origin]
+                                   check a JSON plan (schema, foreign keys, no secrets, clean
+                                   tree outside the plan) and commit and push only its directory
+                                   to origin when the branch has no upstream; it asks (or takes
+                                   --to) when the upstream is elsewhere (--project <dir>; plain
+                                   git always works too)
   agent-config query [--plan <name>] [--json] "<SQL>"
                                    run one SQL statement on a plan: reads print a table (--json:
                                    an array of objects); INSERT, UPDATE, DELETE and REPLACE commit
