@@ -23,7 +23,7 @@ const KaneoPRLine = "Kaneo: [<IDENTIFIER> — <ticket title>](<ticket URL>)"
 
 // StorePRLine returns the first line of a PR body for a store ticket (loop.ts storePrLine).
 func StorePRLine() string {
-	return "Plan: <ID> — <title> (" + content.PlansDir + "/<MM-yyyy>/<slug>/" + content.PlanDB + ")"
+	return "Plan: <ID> — <title> (" + content.PlansDir + "/<MM-yyyy>/<slug>)"
 }
 
 // EpicBranchLine is the brief's `## Epic` line that names the epic branch (loop.ts
@@ -73,18 +73,18 @@ const EpicMergeRule = "The agent merges the epic PR only after the user approves
 const RoutedReview = "none and low risk: `ladder-reviewer-balanced`; medium and high: `ladder-reviewer-deep`"
 
 type prDeliveryData struct {
-	KaneoPRLine, StorePRLine, PlansDir string
+	KaneoPRLine, StorePRLine, StoreQuery string
 }
 
 // PRDelivery returns how a ticket's PR body starts, and what its owner records after opening
 // it (loop.ts prDelivery).
 func PRDelivery() string {
-	return content.MustRender("loop/pr-delivery.md.tmpl", prDeliveryData{KaneoPRLine, StorePRLine(), content.PlansDir})
+	return content.MustRender("loop/pr-delivery.md.tmpl", prDeliveryData{KaneoPRLine, StorePRLine(), StoreQuery})
 }
 
 type epicClosingData struct {
-	Reviewer, Epic, Base, ReviewPhase, MergeRule, EpicPRURLColumn string
-	EpicPRComment, EpicPRURLPlaceholder, AwaitingHumanMerge       string
+	Reviewer, Epic, Base, ReviewPhase, MergeRule, EpicPRURLColumn, StoreQuery string
+	EpicPRComment, EpicPRURLPlaceholder, AwaitingHumanMerge                   string
 }
 
 // EpicClosingStep returns what the loop does when the queue of an epic-branch brief is empty:
@@ -93,7 +93,7 @@ type epicClosingData struct {
 func EpicClosingStep(reviewer string) string {
 	return content.MustRender("loop/epic-closing-step.md.tmpl", epicClosingData{
 		Reviewer: reviewer, Epic: EpicBranchPlaceholder, Base: BasePlaceholder,
-		ReviewPhase: Phase("review"), MergeRule: EpicMergeRule, EpicPRURLColumn: EpicPRURLColumn,
+		ReviewPhase: Phase("review"), MergeRule: EpicMergeRule, EpicPRURLColumn: EpicPRURLColumn, StoreQuery: StoreQuery,
 		EpicPRComment: EpicPRComment, EpicPRURLPlaceholder: EpicPRURLPlaceholder,
 		AwaitingHumanMerge: AwaitingHumanMerge,
 	})
@@ -116,16 +116,16 @@ func TicketPhases(branch, review string) []string {
 }
 
 type modelRoutingData struct {
-	Runtime          tiers.Runtime
-	Models           content.Models
-	Review           string
-	StoreWritePrefix string
+	Runtime    tiers.Runtime
+	Models     content.Models
+	Review     string
+	StoreQuery string
 }
 
 // ModelRouting returns the table of which agent runs each phase, and how workers reach a rung
 // without an agent tool (loop.ts modelRouting).
 func ModelRouting(runtime tiers.Runtime, models content.Models, review string) string {
-	return content.MustRender("loop/model-routing.md.tmpl", modelRoutingData{runtime, models, review, content.StoreWritePrefix})
+	return content.MustRender("loop/model-routing.md.tmpl", modelRoutingData{runtime, models, review, StoreQuery})
 }
 
 // Outputs lists every text the loop renders from content/loop. Each is a function's text,

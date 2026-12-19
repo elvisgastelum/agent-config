@@ -11,6 +11,8 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
+	cont "github.com/elvisgastelum/agent-config/internal/items/continue"
+	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	pl "github.com/elvisgastelum/agent-config/internal/items/planning"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
@@ -147,5 +149,95 @@ func TestPlanningAgiCommands(t *testing.T) {
 
 	if _, err := planstore.Query(ctx, p, "INSERT INTO blocks (blocker, blocked) VALUES ('"+ticket+"', 'MISSING')", planstore.Options{}); err == nil {
 		t.Error("a block naming a missing ticket was accepted")
+	}
+}
+
+// TestLoopAgiCommands runs the plan writes the continue, brief and loop text tell an agent to make
+// through agi query: the status, session, PR and merged updates, with their trailing `;` and
+// datetime('now'), and the epic PR query that /continue runs.
+func TestLoopAgiCommands(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	ctx := context.Background()
+	dir := t.TempDir()
+	init := exec.Command("git", "-c", "init.defaultBranch=main", "init")
+	init.Dir = dir
+	if out, err := init.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	info, err := gitroot.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := planstore.NewPlan(ctx, info, planstore.NewOptions{
+		Kind: pl.PlanKinds[0].Name, Name: "loop-check", Request: "a request", Tracker: "store", Now: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := planstore.Resolve(dir, "loop-check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := func(sql string) planstore.Result {
+		t.Helper()
+		res, err := planstore.Query(ctx, p, sql, planstore.Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return res
+	}
+	returnedID := func(res planstore.Result) string {
+		t.Helper()
+		if len(res.Rows) != 1 || len(res.Rows[0]) != 1 {
+			t.Fatalf("rows = %v, want one id", res.Rows)
+		}
+		id, ok := res.Rows[0][0].(string)
+		if !ok || id == "" {
+			t.Fatalf("id = %v, want a non-empty string", res.Rows[0][0])
+		}
+		return id
+	}
+
+	epic := returnedID(query("INSERT INTO epics (title, goal, done_when, position) VALUES ('E', 'g', 'd', 1) RETURNING id"))
+	ticket := returnedID(query("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('" +
+		epic + "', 'T', 'o', 'd', 'P2', 'src') RETURNING id"))
+	const session = "session-1"
+	fill := func(s string) string {
+		s = strings.ReplaceAll(s, "<ID>", ticket)
+		s = strings.ReplaceAll(s, "<epic id>", epic)
+		return strings.ReplaceAll(s, "<session id>", session)
+	}
+	status := func() any {
+		t.Helper()
+		res := query("SELECT status FROM tickets WHERE id = '" + ticket + "'")
+		if len(res.Rows) != 1 {
+			t.Fatalf("status rows = %v", res.Rows)
+		}
+		return res.Rows[0][0]
+	}
+
+	query(fill(loop.SetStatus("in_progress")))
+	if got := status(); got != "in_progress" {
+		t.Errorf("status = %v, want in_progress", got)
+	}
+	query(fill(loop.StartSession))
+	query("UPDATE tickets SET pr_url = 'https://example.test/pr/1' WHERE id = '" + ticket + "';")
+	query(fill("UPDATE ticket_sessions SET ended_at = datetime('now') WHERE ticket_id = '<ID>' AND session_id = '<session id>';"))
+	if res := query("SELECT ended_at FROM ticket_sessions WHERE ticket_id = '" + ticket + "'"); len(res.Rows) != 1 || res.Rows[0][0] == nil {
+		t.Errorf("ticket_sessions = %v, want one ended row", res.Rows)
+	}
+	query(fill(loop.SetStatus("done")))
+	if got := status(); got != "done" {
+		t.Errorf("status = %v, want done", got)
+	}
+
+	query(fill("UPDATE epics SET pr_url = 'https://example.test/pr/2' WHERE id = '<epic id>';"))
+	if res := query(cont.EpicPRQuery()); len(res.Rows) != 1 || res.Rows[0][0] != epic {
+		t.Errorf("EpicPRQuery = %v, want epic %s", res.Rows, epic)
+	}
+	query(fill(loop.SetEpicMerged()))
+	if res := query(cont.EpicPRQuery()); len(res.Rows) != 0 {
+		t.Errorf("EpicPRQuery after merge = %v, want no row", res.Rows)
 	}
 }
