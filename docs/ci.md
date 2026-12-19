@@ -34,8 +34,8 @@ only workflow files; `tools/release/config_test.go` pins that set, and that
 `parity.yml`, `install.yml` and `packages.yml` trigger on `workflow_dispatch`
 only. Dispatched jobs run on the homelab runner or on the GitHub-hosted labels
 `ubuntu-latest`, `macos-latest` or `windows-latest`. The only jobs that run on
-`windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows` and
-`published-stable-windows`, and `packages.yml` `scoop` and `scoop-published`; no
+`windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows`,
+`published-stable-windows` and `published-gueyp-rollback-windows`, and `packages.yml` `scoop` and `scoop-published`; no
 other job may (`TestCIWorkflowWindowsJob`).
 `release.yml` runs when dispatched by
 hand and on every push to `gueyp`, and only on the dedicated release runner, `runs-on: [homelab-release]`

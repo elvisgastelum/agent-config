@@ -48,6 +48,19 @@ $script:AgiIdentityRegexp = Get-AgiLineIdentityRegexp $script:AgiLine
 if ($null -eq $script:AgiIdentityRegexp) {
     throw "install.ps1: unknown release line: $($script:AgiLine)"
 }
+
+# Get-AgiLineIdentityName returns the signer identity a release line trusts, as
+# the verification log lines name it.
+function Get-AgiLineIdentityName {
+    param([string]$Line)
+    switch -CaseSensitive ($Line) {
+        'main' { return 'release.yml@refs/heads/main or next' }
+        'gueyp' { return 'release.yml@refs/heads/gueyp' }
+        default { return $null }
+    }
+}
+
+$script:AgiIdentityName = Get-AgiLineIdentityName $script:AgiLine
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 $script:AgiMinVersion = '0.30.0-0'
@@ -845,7 +858,7 @@ function Test-AgiSignature {
         if (-not (Save-AgiDownload $url $bundle)) {
             Stop-AgiInstall 'could not download the signature bundle checksums.txt.sigstore.json'
         }
-        Write-AgiLog 'verifying the signature of checksums.txt with cosign'
+        Write-AgiLog "verifying the signature of checksums.txt with cosign (identity $($script:AgiIdentityName))"
         $r = Invoke-AgiNative 'cosign' (Get-AgiCosignArgument $bundle (Join-Path $TmpDir 'checksums.txt'))
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {
@@ -859,7 +872,7 @@ function Test-AgiSignature {
         if (-not (Save-AgiDownload $url $bundle)) {
             Stop-AgiInstall 'could not download the attestation bundle attestation.sigstore.json'
         }
-        Write-AgiLog "verifying the build attestation of $Asset with gh"
+        Write-AgiLog "verifying the build attestation of $Asset with gh (identity $($script:AgiIdentityName))"
         $r = Invoke-AgiNative 'gh' (Get-AgiGhArgument (Join-Path $TmpDir $Asset) $bundle $Repo)
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {

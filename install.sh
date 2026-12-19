@@ -41,6 +41,16 @@ IDENTITY_REGEX=$(line_identity_regex "$AGI_LINE") || {
 	printf 'install.sh: unknown release line: %s\n' "$AGI_LINE" >&2
 	exit 1
 }
+
+# line_identity_name LINE prints the signer identity a release line trusts, as
+# the verification log lines name it.
+line_identity_name() {
+	case "$1" in
+	main) printf '%s' 'release.yml@refs/heads/main or next' ;;
+	gueyp) printf '%s' 'release.yml@refs/heads/gueyp' ;;
+	esac
+}
+IDENTITY_NAME=$(line_identity_name "$AGI_LINE")
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 MIN_VERSION="0.30.0-0"
@@ -522,7 +532,7 @@ verify_signature() {
 	if cosign_usable; then
 		fetch "$WEB_BASE/$REPO/releases/download/v$VERSION/checksums.txt.sigstore.json" "$TMP_DIR/checksums.txt.sigstore.json" ||
 			die "could not download the signature bundle checksums.txt.sigstore.json"
-		log "verifying the signature of checksums.txt with cosign"
+		log "verifying the signature of checksums.txt with cosign (identity $IDENTITY_NAME)"
 		cosign verify-blob --bundle "$TMP_DIR/checksums.txt.sigstore.json" \
 			--certificate-identity-regexp "$IDENTITY_REGEX" \
 			--certificate-oidc-issuer "$OIDC_ISSUER" \
@@ -532,7 +542,7 @@ verify_signature() {
 	elif gh_usable; then
 		fetch "$WEB_BASE/$REPO/releases/download/v$VERSION/attestation.sigstore.json" "$TMP_DIR/attestation.sigstore.json" ||
 			die "could not download the attestation bundle attestation.sigstore.json"
-		log "verifying the build attestation of $ASSET with gh"
+		log "verifying the build attestation of $ASSET with gh (identity $IDENTITY_NAME)"
 		gh attestation verify "$TMP_DIR/$ASSET" \
 			--bundle "$TMP_DIR/attestation.sigstore.json" \
 			--repo "$REPO" \
