@@ -89,7 +89,7 @@ HOME/.config/opencode/skills/model-ladder/SKILL.md	0644	998a9ef7d68a4adf2256b6b6
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	7082da299829a3c15e8b08bdf452378aa06880b0247228831dce88680391c8d5
+HOME/.local/state/agent-config/manifest.json	0644	ff5887b0e705a1a391fe15927b28568a96394d055d4a47ef825bbe71e07d64ec
 HOME/.pi/	dir
 HOME/.pi/agent/	dir
 HOME/.pi/agent/AGENTS.md	0644	645c7a4c024b2b017db816728f227b0b8b136076c58352833a401bc545ddf96d
@@ -122,13 +122,13 @@ HOME/.pi/agent/skills/model-ladder/SKILL.md	0644	5e7d21347a98da54df30a75534039c4
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/brief/	dir
-PROJECT/.agents/skills/brief/SKILL.md	0644	86bb4b8aa39c2bdf177e598c2eff5e2632766500b3dd47fcdf4325faaa0ff0a5
+PROJECT/.agents/skills/brief/SKILL.md	0644	50098be3f3b1579462cbe4fd7757d8324957ff9c09441cb9aad0e2f9c436af9f
 PROJECT/.agents/skills/brief/agents/	dir
 PROJECT/.agents/skills/brief/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.agents/skills/commit/	dir
 PROJECT/.agents/skills/commit/SKILL.md	0644	4861be17e58fb8dbf41ebdd8f1a00738453f4e5589d7596f491597aeb525b4ad
 PROJECT/.agents/skills/continue/	dir
-PROJECT/.agents/skills/continue/SKILL.md	0644	ccf16863bb0ec959348c041afc34ef2a01a1fc5264deee0d1d6017a6cc9c3c1a
+PROJECT/.agents/skills/continue/SKILL.md	0644	2fc5ebae478dc02e8a58b4dfee1add6526e67667abbfa06d8c37b859e3e37f2a
 PROJECT/.agents/skills/continue/agents/	dir
 PROJECT/.agents/skills/continue/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.agents/skills/figma-source-of-truth/	dir
@@ -151,11 +151,11 @@ PROJECT/.claude/agents/planner-fast.md	0644	a55b92a65ec6812eccb8dd506b8eccbf70fb
 PROJECT/.claude/settings.json	0644	cf0b1feed53c3fa83b32169a8f19a66b5154bdd668292f1f69525dd0ab81eca8
 PROJECT/.claude/skills/	dir
 PROJECT/.claude/skills/brief/	dir
-PROJECT/.claude/skills/brief/SKILL.md	0644	523904ea2ca51843e36cc81bcf614464892b4d410c6cf196d0bc4ab3f3c7b127
+PROJECT/.claude/skills/brief/SKILL.md	0644	498267782594b3699b9de422ba96ddde0eed0e24e041a761e80db51cb006d5bd
 PROJECT/.claude/skills/commit/	dir
 PROJECT/.claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74ec280364ab10f200be234d4b59de
 PROJECT/.claude/skills/continue/	dir
-PROJECT/.claude/skills/continue/SKILL.md	0644	f5433676d93438dc3afdb49a7752a7ff790efccc142ea7a9a38425bf5a92d1d6
+PROJECT/.claude/skills/continue/SKILL.md	0644	a2aa81429c378fe81c4b5f41fed4fda3a7fb648856dece5e271cee74083fe246
 PROJECT/.claude/skills/figma-source-of-truth/	dir
 PROJECT/.claude/skills/figma-source-of-truth/SKILL.md	0644	f6f74d0da12145924004524953a8d77c6d7d7efbde5f9f80fa1c4db8f0013842
 PROJECT/.claude/skills/kaneo-work-tracking/	dir
@@ -181,8 +181,8 @@ PROJECT/.opencode/agents/planner-balanced.md	0644	221a7aa09ef29cb41cf534e38acba0
 PROJECT/.opencode/agents/planner-deep.md	0644	81685c89e9a9cd43a7b3f486f2a486eb2d5c773449ffa6da039f07eef1376b89
 PROJECT/.opencode/agents/planner-fast.md	0644	6b4f2e016371ce8aec8d9a1ccfad957ab03f139bc4ef003062d4b8e366bd705d
 PROJECT/.opencode/commands/	dir
-PROJECT/.opencode/commands/brief.md	0644	c30bd4b99b6fb28521e7e8ad07f74bc40fb087efc714975a235c3d5dd600d6bd
-PROJECT/.opencode/commands/continue.md	0644	35bbacb9fb69d79d913142dfd63ef9d8875a9c8ff7f813361d0216acf4803c57
+PROJECT/.opencode/commands/brief.md	0644	6956b38b7cc82c55228e08bd288746ed0fc1528fbb21b86734591d93db7c61ed
+PROJECT/.opencode/commands/continue.md	0644	4ee33adf9896dcb1ce8352e421b94c01b452d386badd29fd2f8ffbf6d85d2414
 PROJECT/.opencode/commands/planning.md	0644	8f301740e3d2a7d296fd299f810f70db92893e2de1a497732c36c74f92914567
 PROJECT/.opencode/skills/	dir
 PROJECT/.opencode/skills/commit/	dir
@@ -202,8 +202,8 @@ PROJECT/.pi/agents/planner-deep.md	0644	78a519179f3b0506c82959320b0348da7556f2c2
 PROJECT/.pi/agents/planner-fast.md	0644	52e747990375e7ae4c445e19b52bb45f220c85c89ab85190fee2eb20ddec3366
 PROJECT/.pi/mcp.json	0644	7c375ac8c3bab24671968ac602b8e01212d860d1f67bccb194a3896079090f0e
 PROJECT/.pi/prompts/	dir
-PROJECT/.pi/prompts/brief.md	0644	fb6a92cb1c267eb5232a18270c05c3790fced76e715ed81eb7342df5102bbaed
-PROJECT/.pi/prompts/continue.md	0644	151b4622f528b0322072a3ffdd3f4c49375966380c23d5e8333a11000013d1de
+PROJECT/.pi/prompts/brief.md	0644	d4e87e2e2c45bb00a973cf25845ec81a8abf4adf1393941936a02b51e93eee5e
+PROJECT/.pi/prompts/continue.md	0644	5cafe6d93152d9614af451ce54299fa43d8248bc8614dd9923cfad04daf42847
 PROJECT/.pi/prompts/planning.md	0644	51c2622927464008c7c8ac1beebc807efe861820a0fec731f4063643c3b092ea
 PROJECT/.pi/skills/	dir
 PROJECT/.pi/skills/commit/	dir

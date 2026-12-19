@@ -1,27 +1,24 @@
 # The Windows skill text (RIG-63) as TestWindowsGoldensJustified sees it in `status --json`: the
-# brief and continue texts end their store fallback with the Windows commands
+# brief and continue texts name the briefs folder as the absolute Windows path
 # (content-windows.yaml), so the sha agi reports for those files differs. Checked by hand: only
 # the sha lines differ. Only TestWindowsGoldensJustified reads this directory.
 goos: [windows]
 differences:
   - path: "brief-*/*-status-json/stdout"
-    reason: "The sha of the brief skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63)."
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
+    reason: "The sha of the brief skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110)."
+    decision: "docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110)"
   - path: "continue-*/*-status-json/stdout"
-    reason: "The sha of the continue skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63)."
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
+    reason: "The sha of the continue skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110)."
+    decision: "docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110)"
   - path: "planning-*-claude/*-status-json/stdout"
     reason: "The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63)."
     decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
-  - path: "combo-t3-first-project-codex/*-status-json/stdout"
-    reason: "The sha of the brief, continue and planning skills is the Windows text's (content.PythonFallbackWindows, RIG-63)."
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
   - path: "combo-shared-files-user/*-status-json/stdout"
-    reason: "The sha of the brief and continue skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63)."
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
+    reason: "The sha of the brief and continue skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110)."
+    decision: "docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110)"
   - path: "combo-t3-composed-user-claude/*-status-json/stdout"
-    reason: "The sha of the brief, continue and planning skills is the Windows text's (content.PythonFallbackWindows, RIG-63)."
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
+    reason: "The sha of the brief and continue skills is the Windows text's (the briefs folder is the absolute Windows path, RIG-110)."
+    decision: "docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110)"
   - path: "handoff-*-full/*-status-json/stdout"
-    reason: "The sha of the brief, continue and planning skills is the Windows text's (content.PythonFallbackWindows, RIG-63)."
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
+    reason: "The sha of the brief and continue skills is the Windows text's (the briefs folder is the absolute Windows path, RIG-110)."
+    decision: "docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110)"

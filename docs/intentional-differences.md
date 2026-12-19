@@ -104,7 +104,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `planning-*-claude/*/manifest.json`
   - `planning-*-claude/*/HOME/.local/state/agent-config/manifest.json`
-- The store fallback sentence ends with the Windows text (content.PythonFallbackWindows, RIG-63): Git for Windows is required, `py -3 -m sqlite3 <store>` is the third fallback and the store path takes forward slashes. (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+- The briefs folder is written as the absolute Windows path (`<HOME>\.local\state\agent-config\briefs`) instead of `~/.local/state/agent-config/briefs`, because briefDirText abbreviates only a path under the home folder plus `/` (RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `brief-*/*/**/skills/brief/SKILL.md`
   - `brief-*/*/**/commands/brief.md`
   - `brief-*/*/**/prompts/brief.md`
@@ -115,15 +115,13 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
   - `combo-t3-composed-user-claude/*/**/skills/brief/SKILL.md`
   - `combo-t3-composed-user-claude/*/**/skills/continue/SKILL.md`
-  - `combo-t3-first-project-codex/*/**/skills/brief/SKILL.md`
-  - `combo-t3-first-project-codex/*/**/skills/continue/SKILL.md`
   - `handoff-*-full/*/**/skills/brief/SKILL.md`
   - `handoff-*-full/*/**/commands/brief.md`
   - `handoff-*-full/*/**/prompts/brief.md`
   - `handoff-*-full/*/**/skills/continue/SKILL.md`
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/continue.md`
-- The file record's sha is the Windows text's (the skill text that renders the Windows store fallback, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+- The file record's sha is the Windows text's (the brief and continue texts name the briefs folder as the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `brief-*/*/manifest.json`
   - `brief-*/*/HOME/.local/state/agent-config/manifest.json`
   - `continue-*/*/manifest.json`
@@ -132,8 +130,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-figma-on-off/*/HOME/.local/state/agent-config/manifest.json`
   - `combo-t3-composed-user-claude/*/manifest.json`
   - `combo-t3-composed-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-t3-first-project-codex/*/manifest.json`
-  - `combo-t3-first-project-codex/*/HOME/.local/state/agent-config/manifest.json`
   - `combo-shared-files-*/*/manifest.json`
   - `combo-shared-files-*/*/HOME/.local/state/agent-config/manifest.json`
   - `handoff-*-full/*/manifest.json`
@@ -673,18 +669,17 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### windows/content-sha-windows.yaml
 
-- The sha of the brief skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+- The sha of the brief skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `brief-*/*-status-json/stdout`
-- The sha of the continue skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+- The sha of the continue skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `continue-*/*-status-json/stdout`
 - The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `planning-*-claude/*-status-json/stdout`
-- The sha of the brief, continue and planning skills is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `combo-t3-first-project-codex/*-status-json/stdout`
+- The sha of the brief and continue skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
+  - `combo-shared-files-user/*-status-json/stdout`
+- The sha of the brief and continue skills is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `combo-t3-composed-user-claude/*-status-json/stdout`
   - `handoff-*-full/*-status-json/stdout`
-- The sha of the brief and continue skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `combo-shared-files-user/*-status-json/stdout`
 
 ### windows/doctor-windows.yaml
 
