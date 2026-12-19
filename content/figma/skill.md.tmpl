@@ -61,7 +61,7 @@ Record every outcome in `figma_gates`: the gate, its scope (`plan`, an epic ID o
 ### F1 {{.Gates.F1}}
 
 1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its Figma frame or node URLs, several tickets per question.
-2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `figma_designs` (D1, D2, …) and each element in `figma_elements` (E1, E2, …), with copy word for word in `value`.
+2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `figma_designs` and each element in `figma_elements`, with copy word for word in `value`: leave the id out of each insert and end it with `RETURNING id` to read the id agi gave the row, then use that id in the rows that point to it.
 3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as `candidate` designs and ask the user which are in scope.{{.ConfirmScope}}
 
 ### F2 {{.Gates.F2}}
@@ -70,7 +70,7 @@ For every in-scope screen and flow, go through the flows and how the user moves 
 
 ### F3 {{.Gates.F3}}: nothing missing
 
-Every "done when" criterion of a ticket in a gated track is one row in `figma_requirements` (R1, R2, …), traced in `figma_trace` to the elements it implements, or `origin = 'not_in_figma'` with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `{{.CoverageView}}` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
+Every "done when" criterion of a ticket in a gated track is one row in `figma_requirements`, traced in `figma_trace` to the elements it implements, or `origin = 'not_in_figma'` with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `{{.CoverageView}}` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
 
 ### F4 {{.Gates.F4}}
 
@@ -100,7 +100,7 @@ Figma wins by default. When the design and the code (or a constraint) disagree, 
 
 ## Plan store tables
 
-Create them in the plan store before its first Figma write. Every statement is safe to repeat, and no existing table changes. Start every write with `{{.StoreWritePrefix}}`.
+agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `{{.StoreQuery}} "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `figma_designs`, `figma_elements`, `figma_requirements`, `figma_gates` or `figma_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `figma_tracks`, `figma_states` and `figma_trace` are keyed by the rows they join. Run `{{.CoverageQuery}}` the same way.
 
 ```sql
 {{.Schema}}

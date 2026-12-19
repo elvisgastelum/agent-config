@@ -156,7 +156,10 @@ func TestInstallWithNoSettingsTakesDefaultModes(t *testing.T) {
 		"4. For design-led work, show the frame list",
 		"CREATE TABLE IF NOT EXISTS figma_requirements",
 		"Design gap report:",
+		"agi query --project <main checkout root> --plan <plan id>",
+		"RETURNING id",
 	)
+	notContains(t, "skill", text, "PRAGMA", "sqlite3", "python3")
 }
 
 // TS: flags set each track's mode and the human design review

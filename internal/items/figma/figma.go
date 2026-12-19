@@ -421,7 +421,7 @@ type skillData struct {
 	Skill, ModeRows, Minimum, PlanningInput, Designer, DesignerFast, DesignerDeep, UX string
 	DesignPhase, WriteTools, GateLine, F1When, F1Pass, CoverageQuery, Statuses        string
 	ConfirmScope, BackendNeeds, CoverageView, Checks, GapReport, GapKinds             string
-	AwaitingReview, StoreWritePrefix, Schema, DesignHeading, BriefDesign              string
+	AwaitingReview, StoreQuery, Schema, DesignHeading, BriefDesign                    string
 	Gates                                                                             map[string]string
 }
 
@@ -447,7 +447,7 @@ func SkillMarkdown(s Resolved) string {
 		DesignPhase: loop.Phase(DesignPhase), WriteTools: codes(WriteTools()), GateLine: GateLine,
 		CoverageQuery: CoverageQuery, Statuses: codes(GateStatuses), BackendNeeds: backendNeeds,
 		CoverageView: CoverageView, GapReport: GapReport, GapKinds: codes(GapKinds),
-		AwaitingReview: AwaitingDesignReview, StoreWritePrefix: content.StoreWritePrefix,
+		AwaitingReview: AwaitingDesignReview, StoreQuery: loop.StoreQuery,
 		Schema: Schema(), DesignHeading: BriefDesignHeading, BriefDesign: BriefDesignTemplate,
 		Gates: Gates,
 	}
