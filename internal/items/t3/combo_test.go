@@ -11,6 +11,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/items/t3"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -83,26 +84,12 @@ func replayCombo(t *testing.T, name string) {
 	e := newEnv(t)
 	cfg := cfgWith()
 
-	// What Go does differently from the recorded TypeScript run, each skipped in both trees.
-	skip := map[string]bool{}
-	// The user-scope hook shim: the Go app writes it for exec-form hooks, TypeScript has none.
-	for _, k := range shimKeys(e) {
-		skip[k] = true
-	}
-	// The TypeScript guard scripts: Go runs `agi hook <name>` from settings.json instead.
-	for _, p := range []string{"HOME", "PROJECT"} {
-		for _, k := range []string{
-			"/.claude/hooks/", "/.claude/hooks/agent-config/",
-			"/.claude/hooks/agent-config/brief-guard.mjs", "/.claude/hooks/agent-config/planning-guard.mjs",
-		} {
-			skip[p+k] = true
-		}
+	listed, err := golden.LoadListed()
+	if err != nil {
+		t.Fatal(err)
 	}
 	// settings.json holds the hook in exec form in Go; only its existence is compared.
 	settings := []string{"HOME/.claude/settings.json", "PROJECT/.claude/settings.json"}
-	for _, k := range settings {
-		skip[k] = true
-	}
 
 	for _, step := range sc.Steps {
 		cmdRaw, err := os.ReadFile(filepath.Join(dir, step, "cmd"))
@@ -168,7 +155,7 @@ func replayCombo(t *testing.T, name string) {
 		}
 		want := parseTree(t, treeFile)
 		got := e.goTree(t)
-		compareTree(t, e, goldenSeeded, name, step, want, got, skip)
+		compareTree(t, e, goldenSeeded, name, step, want, got, listed)
 		for _, k := range settings {
 			_, w := want[k]
 			_, g := got[k]
