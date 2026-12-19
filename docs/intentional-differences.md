@@ -209,6 +209,13 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
   - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
   - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
+- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels are gone. (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
+  - `figma-source-of-truth-*/0[12]-*/*/**/skills/figma-source-of-truth/SKILL.md`
+  - `combo-figma-on-off/0[4-7]-*/*/**/skills/figma-source-of-truth/SKILL.md`
+- The recorded sha256 of the figma-source-of-truth skill follows its new text (agi query instead of sqlite3 and the PRAGMA prefix). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
+  - `figma-source-of-truth-*/0[12]-*/manifest.json`
+  - `figma-source-of-truth-*/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `figma-source-of-truth-*/04-status-json/stdout`
 
 ### handoff.yaml
 
@@ -219,6 +226,9 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/brief.md`
   - `handoff-*-full/*/**/prompts/continue.md`
+- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels are gone. (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
+  - `handoff-project-full/0[89]-*/*/**/skills/figma-source-of-truth/SKILL.md`
+  - `handoff-user-full/1[12]-*/*/**/skills/figma-source-of-truth/SKILL.md`
 
 ### hook-command-swap.yaml
 
