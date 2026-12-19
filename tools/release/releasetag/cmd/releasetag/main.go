@@ -7,7 +7,7 @@
 //	    [-sha commit] [-attest-only] [-tags-file path|-]
 //
 // When the tag is numbered (create=true), -sha names the commit to tag. If
-// the latest tag on its line (same channel) already contains that commit,
+// a numbered tag on its line (same channel) already contains that commit,
 // as `git merge-base --is-ancestor` says, the run prints create=false,
 // skip=true and latest=<that tag>, explains on stderr and exits 0: an older
 // commit never gets a newer tag. Read -tags-file from
@@ -103,7 +103,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, isAncestor re
 	}
 	identity := releasetag.Identity(*repo, *ref)
 	if skip {
-		fmt.Fprintf(stderr, "releasetag: %s is already in %s (%s), the latest tag on its line; skipping: nothing to publish\n", *sha, latest.Name, latest.Commit)
+		fmt.Fprintf(stderr, "releasetag: %s is already in %s (%s), a tag on its line; skipping: nothing to publish\n", *sha, latest.Name, latest.Commit)
 		fmt.Fprintf(stdout, "tag=%s\ncreate=false\nidentity=%s\nskip=true\nlatest=%s\n", res.Tag, identity, latest.Name)
 		return 0
 	}

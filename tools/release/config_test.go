@@ -1783,7 +1783,7 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 }
 
 // TestReleaseWorkflowSkipsStaleCommit pins ACG-79: a run whose commit the
-// latest tag on its line already contains (queued runs executing out of
+// tag on its line already contains (queued runs executing out of
 // commit order) publishes nothing. The resolver gets the commit, the clone
 // has the history git merge-base needs, the run explains the skip, and every
 // step after the resolver is guarded by its skip output.
@@ -1811,7 +1811,7 @@ func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
 			continue
 		}
 		cond, _ := step["if"].(string)
-		if step["name"] == "Skip a commit the latest tag already contains" {
+		if step["name"] == "Skip a commit a tag on its line already contains" {
 			notice = i
 			run, _ := step["run"].(string)
 			if cond != "steps.tag.outputs.skip == 'true'" || !strings.Contains(run, "::notice") {
@@ -1824,6 +1824,6 @@ func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
 		}
 	}
 	if resolve < 0 || notice < 0 {
-		t.Errorf("goreleaser must have step tag (%d) and a step named Skip a commit the latest tag already contains (%d)", resolve, notice)
+		t.Errorf("goreleaser must have step tag (%d) and a step named Skip a commit a tag on its line already contains (%d)", resolve, notice)
 	}
 }

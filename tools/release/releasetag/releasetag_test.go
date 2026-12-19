@@ -287,3 +287,23 @@ func TestStaleLine(t *testing.T) {
 		t.Errorf("invalid tag: want an error")
 	}
 }
+
+// TestStaleAnyTag covers a line already numbered out of order, as the remote
+// was after 2026-12-19: exp.3 holds an older commit than exp.2. A commit
+// exp.2 already contains is still stale, and the tag that contains it is
+// the one reported.
+func TestStaleAnyTag(t *testing.T) {
+	refs := []releasetag.TagRef{
+		{Name: "v0.30.0-gueyp.exp.1", Commit: "c1"},
+		{Name: "v0.30.0-gueyp.exp.2", Commit: "c3"},
+		{Name: "v0.30.0-gueyp.exp.3", Commit: "c2"},
+	}
+	latest, stale, err := releasetag.Stale("v0.30.0-gueyp.exp.4", "c3", refs, history)
+	if err != nil || !stale || latest.Name != "v0.30.0-gueyp.exp.2" {
+		t.Errorf("got %+v stale=%v err=%v, want stale in v0.30.0-gueyp.exp.2", latest, stale, err)
+	}
+	latest, stale, err = releasetag.Stale("v0.30.0-gueyp.exp.4", "c4", refs, history)
+	if err != nil || stale || latest.Name != "v0.30.0-gueyp.exp.3" {
+		t.Errorf("newer commit: got %+v stale=%v err=%v, want not stale, latest v0.30.0-gueyp.exp.3", latest, stale, err)
+	}
+}

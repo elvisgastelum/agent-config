@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -52,7 +54,7 @@ func TestRun(t *testing.T) {
 const gueypTags = "c1\trefs/tags/v0.30.0\nc1\trefs/tags/v0.30.0-gueyp.exp.1\nc3\trefs/tags/v0.30.0-gueyp.exp.2\n"
 
 // TestRunStale covers runs that execute out of commit order: a commit the
-// latest tag on its line already contains is skipped, not published.
+// tag on its line already contains is skipped, not published.
 func TestRunStale(t *testing.T) {
 	identity := "identity=https://github.com/o/r/.github/workflows/release.yml@refs/heads/gueyp\n"
 	tests := []struct {
@@ -60,10 +62,10 @@ func TestRunStale(t *testing.T) {
 	}{
 		{"older commit", "c2",
 			"tag=v0.30.0-gueyp.exp.3\ncreate=false\n" + identity + "skip=true\nlatest=v0.30.0-gueyp.exp.2\n",
-			"releasetag: c2 is already in v0.30.0-gueyp.exp.2 (c3), the latest tag on its line; skipping: nothing to publish\n"},
+			"releasetag: c2 is already in v0.30.0-gueyp.exp.2 (c3), a tag on its line; skipping: nothing to publish\n"},
 		{"same commit", "c3",
 			"tag=v0.30.0-gueyp.exp.3\ncreate=false\n" + identity + "skip=true\nlatest=v0.30.0-gueyp.exp.2\n",
-			"releasetag: c3 is already in v0.30.0-gueyp.exp.2 (c3), the latest tag on its line; skipping: nothing to publish\n"},
+			"releasetag: c3 is already in v0.30.0-gueyp.exp.2 (c3), a tag on its line; skipping: nothing to publish\n"},
 		{"newer commit", "c4",
 			"tag=v0.30.0-gueyp.exp.3\ncreate=true\n" + identity + "skip=false\n", ""},
 	}
@@ -108,5 +110,47 @@ func TestRunStaleErrors(t *testing.T) {
 	}
 	if want := "tag=v0.30.0-gueyp.exp.1\ncreate=false\nidentity=https://github.com/o/r/.github/workflows/release.yml@refs/heads/gueyp\nskip=false\n"; out.String() != want {
 		t.Errorf("existing tag: stdout = %q, want %q", out.String(), want)
+	}
+}
+
+// TestGitIsAncestor runs the real git: exit 0 is yes, 1 is no, anything else
+// (an unknown commit) is an error, never a no.
+func TestGitIsAncestor(t *testing.T) {
+	dir := t.TempDir()
+	for k, v := range map[string]string{
+		"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_SYSTEM": os.DevNull,
+		"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+		"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+	} {
+		t.Setenv(k, v)
+	}
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	git("commit", "-q", "--allow-empty", "-m", "one")
+	one := git("rev-parse", "HEAD")
+	git("commit", "-q", "--allow-empty", "-m", "two")
+	two := git("rev-parse", "HEAD")
+	t.Chdir(dir)
+
+	for _, tt := range []struct {
+		a, b string
+		want bool
+	}{{one, two, true}, {two, two, true}, {two, one, false}} {
+		got, err := gitIsAncestor(tt.a, tt.b)
+		if err != nil || got != tt.want {
+			t.Errorf("gitIsAncestor(%s, %s) = %v, %v, want %v", tt.a, tt.b, got, err, tt.want)
+		}
+	}
+	if got, err := gitIsAncestor("0123456789012345678901234567890123456789", two); err == nil || got {
+		t.Errorf("unknown commit: got %v, %v, want an error", got, err)
 	}
 }

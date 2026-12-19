@@ -121,7 +121,7 @@ jobs:
 
       # The dispatched commit, for the resolver below (and, on next, the
       # commit a numbered tag is created on), with the full history and tags
-      # so the resolver can check it against the latest tag's commit.
+      # so the resolver can check it against the commits of the line's tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -138,9 +138,9 @@ jobs:
       # vX.Y.Z-dev or vX.Y.Z-exp on next and vX.Y.Z-gueyp.exp on gueyp,
       # numbers it from the remote's tags. A push to gueyp has no inputs, so
       # TAG is empty and the resolver takes the highest stable tag's version.
-      # Queued runs can execute out of commit order (ACG-79): when the
-      # latest tag on the line already contains $GITHUB_SHA (an older or the
-      # same commit), the resolver says skip=true and every later step is
+      # Queued runs can execute out of commit order (ACG-79): when a tag on
+      # the line already contains $GITHUB_SHA (an older or the same commit),
+      # the resolver says skip=true and every later step is
       # skipped, so an older commit never gets a newer tag. The run still
       # succeeds.
       - id: tag
@@ -153,12 +153,12 @@ jobs:
           git ls-remote --tags origin 'refs/tags/v*' > "$RUNNER_TEMP/tags"
           go run ./tools/release/releasetag/cmd/releasetag -ref "$REF" -tag "$TAG" -repo "$REPO" -sha "$GITHUB_SHA" -tags-file "$RUNNER_TEMP/tags" >> "$GITHUB_OUTPUT"
 
-      - name: Skip a commit the latest tag already contains
+      - name: Skip a commit a tag on its line already contains
         if: steps.tag.outputs.skip == 'true'
         env:
           LATEST: ${{ steps.tag.outputs.latest }}
         run: |
-          echo "::notice title=Release skipped::$GITHUB_SHA is already in $LATEST, the latest tag on its line; nothing was tagged or published"
+          echo "::notice title=Release skipped::$GITHUB_SHA is already in $LATEST, a tag on its line; nothing was tagged or published"
 
       # A numbered tag goes on the dispatched commit, pushed straight to the
       # remote (no local tag is left on the runner). The push is not forced,

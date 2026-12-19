@@ -261,40 +261,47 @@ func ParseTagRefs(r io.Reader) []TagRef {
 // same commit, as `git merge-base --is-ancestor a b` does.
 type IsAncestor func(a, b string) (bool, error)
 
-// Stale finds the latest tag on tag's line (the highest version of the same
-// channel in refs) and reports whether its commit already contains sha. A
-// release run whose commit is stale must not publish: queued runs can
-// execute out of commit order, and numbering N at run time would otherwise
-// give an older commit a higher tag. With no tag on the line nothing is
-// stale.
+// Stale reports whether a numbered tag on tag's line (the same channel)
+// already contains sha, and returns that tag; checking the highest version
+// first. A release run whose commit is stale must not publish: queued runs
+// can execute out of commit order, and numbering N at run time would
+// otherwise give an older commit a higher tag. Every tag on the line is
+// checked, not only the highest, so a line already numbered out of order
+// still refuses a commit an earlier tag holds. When nothing contains sha it
+// returns the highest tag on the line, or no tag when the line is empty.
 func Stale(tag, sha string, refs []TagRef, isAncestor IsAncestor) (TagRef, bool, error) {
 	v, ok := parse(tag)
 	if !ok || v.channel == "" {
 		return TagRef{}, false, fmt.Errorf("no release line for tag: %s", tag)
 	}
-	var latest TagRef
-	var best version
-	found := false
+	type lineTag struct {
+		ref TagRef
+		v   version
+	}
+	var line []lineTag
 	for _, r := range refs {
 		e, ok := parse(r.Name)
-		if !ok || e.channel != v.channel || e.n == 0 {
-			continue
-		}
-		if !found || compare(e, best) > 0 {
-			latest, best, found = r, e, true
+		if ok && e.channel == v.channel && e.n != 0 {
+			line = append(line, lineTag{r, e})
 		}
 	}
-	if !found {
+	if len(line) == 0 {
 		return TagRef{}, false, nil
 	}
-	if latest.Commit == "" {
-		return latest, false, fmt.Errorf("tag %s has no commit", latest.Name)
+	slices.SortStableFunc(line, func(a, b lineTag) int { return compare(b.v, a.v) })
+	for _, l := range line {
+		if l.ref.Commit == "" {
+			return l.ref, false, fmt.Errorf("tag %s has no commit", l.ref.Name)
+		}
+		contained, err := isAncestor(sha, l.ref.Commit)
+		if err != nil {
+			return l.ref, false, fmt.Errorf("checking %s against %s (%s): %w", sha, l.ref.Name, l.ref.Commit, err)
+		}
+		if contained {
+			return l.ref, true, nil
+		}
 	}
-	contained, err := isAncestor(sha, latest.Commit)
-	if err != nil {
-		return latest, false, fmt.Errorf("checking %s against %s (%s): %w", sha, latest.Name, latest.Commit, err)
-	}
-	return latest, contained, nil
+	return line[0].ref, false, nil
 }
 
 // compare orders versions of one channel by core, numerically, then by N.
