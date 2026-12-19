@@ -1,8 +1,8 @@
-package planning
+package planning_test
 
 import (
-	"encoding/json"
-	"os/exec"
+	"context"
+	"database/sql"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -10,10 +10,13 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
+	"github.com/elvisgastelum/agent-config/internal/items/planning"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
-// Ported from tests/planning.test.ts (PLAN_SCHEMA and store migration). The SQL runs through the
-// sqlite3 binary, as an agent runs it; each store is a file, so state lasts between calls.
+// Ported from tests/planning.test.ts (PLAN_SCHEMA and store migration). The SQL runs through
+// planstore.Open, a fresh connection per call as an agent's call is; each store is a file, so
+// state lasts between calls.
 
 type row = map[string]any
 
@@ -22,12 +25,9 @@ type store struct {
 	path string
 }
 
-// newBareStore is an empty database file, skipping the test when sqlite3 is not installed.
+// newBareStore is an empty database file.
 func newBareStore(t *testing.T) *store {
 	t.Helper()
-	if _, err := exec.LookPath("sqlite3"); err != nil {
-		t.Skip("sqlite3 is not installed")
-	}
 	return &store{t: t, path: filepath.Join(t.TempDir(), "store.db")}
 }
 
@@ -35,29 +35,68 @@ func newBareStore(t *testing.T) *store {
 func newStore(t *testing.T) *store {
 	t.Helper()
 	s := newBareStore(t)
-	s.exec(PlanSchema())
+	s.exec(planning.PlanSchema())
 	return s
 }
 
-// run executes sql in its own sqlite3 call, so every call starts with foreign keys off.
-func (s *store) run(sql string) (string, error) {
-	out, err := exec.Command("sqlite3", "-bail", "-json", s.path, sql).CombinedOutput()
-	return string(out), err
+// run executes sql, possibly several statements, on its own connection, which starts with foreign
+// keys on and a busy timeout. A SELECT returns its rows; anything else returns none.
+func (s *store) run(q string) ([]row, error) {
+	db, err := planstore.Open(s.path)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(q)), "SELECT") {
+		_, err := db.ExecContext(ctx, q)
+		return nil, err
+	}
+	rs, err := db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rs.Close()
+	return scanRows(rs)
 }
 
-// exec runs sql with foreign keys on, as node:sqlite does by default, and fails the test on error.
+func scanRows(rs *sql.Rows) ([]row, error) {
+	cols, err := rs.Columns()
+	if err != nil {
+		return nil, err
+	}
+	var rows []row
+	for rs.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rs.Scan(ptrs...); err != nil {
+			return nil, err
+		}
+		r := row{}
+		for i, c := range cols {
+			r[c] = vals[i]
+		}
+		rows = append(rows, r)
+	}
+	return rows, rs.Err()
+}
+
+// exec runs sql with foreign keys on and fails the test on error.
 func (s *store) exec(sql string) {
 	s.t.Helper()
-	if out, err := s.run("PRAGMA foreign_keys = ON; " + sql); err != nil {
-		s.t.Fatalf("sqlite3: %v\n%s", err, out)
+	if _, err := s.run(sql); err != nil {
+		s.t.Fatalf("sql: %v\n%s", err, sql)
 	}
 }
 
-// execFails runs sql with foreign keys on and fails the test unless sqlite3 reports an error.
+// execFails runs sql with foreign keys on and fails the test unless it reports an error.
 func (s *store) execFails(sql string) {
 	s.t.Helper()
-	if out, err := s.run("PRAGMA foreign_keys = ON; " + sql); err == nil {
-		s.t.Fatalf("sqlite3 accepted %q\n%s", sql, out)
+	if _, err := s.run(sql); err == nil {
+		s.t.Fatalf("store accepted %q", sql)
 	}
 }
 
@@ -70,24 +109,16 @@ func (s *store) write(sql string) error {
 func (s *store) mustWrite(sql string) {
 	s.t.Helper()
 	if err := s.write(sql); err != nil {
-		out, _ := s.run(content.StoreWritePrefix + " " + sql)
-		s.t.Fatalf("write %q: %v\n%s", sql, err, out)
+		s.t.Fatalf("write %q: %v", sql, err)
 	}
 }
 
 // query returns the rows of a SELECT.
 func (s *store) query(sql string) []row {
 	s.t.Helper()
-	out, err := s.run(sql)
+	rows, err := s.run(sql)
 	if err != nil {
-		s.t.Fatalf("sqlite3: %v\n%s", err, out)
-	}
-	var rows []row
-	if strings.TrimSpace(out) == "" {
-		return rows
-	}
-	if err := json.Unmarshal([]byte(out), &rows); err != nil {
-		s.t.Fatalf("sqlite3 output %q: %v", out, err)
+		s.t.Fatalf("sql: %v\n%s", err, sql)
 	}
 	return rows
 }
@@ -119,7 +150,7 @@ func (s *store) waves() []wave {
 	s.t.Helper()
 	var out []wave
 	for _, r := range s.query("SELECT ticket_id, wave FROM waves ORDER BY wave, ticket_id") {
-		out = append(out, wave{r["ticket_id"].(string), int(r["wave"].(float64))})
+		out = append(out, wave{r["ticket_id"].(string), int(r["wave"].(int64))})
 	}
 	return out
 }
@@ -141,12 +172,12 @@ func (s *store) wantRows(sql string, want []row) {
 func (s *store) columnCount(table, column string) int {
 	s.t.Helper()
 	r := s.query("SELECT count(*) AS n FROM pragma_table_info('" + table + "') WHERE name = '" + column + "'")
-	return int(r[0]["n"].(float64))
+	return int(r[0]["n"].(int64))
 }
 
 func TestPlanSchemaRunsAgain(t *testing.T) {
 	s := newStore(t)
-	s.exec(PlanSchema())
+	s.exec(planning.PlanSchema())
 }
 
 func TestPlanSchemaWaves(t *testing.T) {
@@ -185,9 +216,9 @@ func TestPlanSchemaBehindCycleLeftOut(t *testing.T) {
 func TestPlanSchemaRefusesGhostBlocker(t *testing.T) {
 	s := newStore(t)
 	s.addTicket("A")
-	// A new sqlite3 call starts with the checks off, as every connection does.
-	if out, err := s.run("PRAGMA foreign_keys = OFF; INSERT INTO blocks (blocker, blocked) VALUES ('UNCHECKED', 'A');"); err != nil {
-		t.Fatalf("insert without the prefix failed: %v\n%s", err, out)
+	// The unchecked insert turns the checks off on its own connection.
+	if _, err := s.run("PRAGMA foreign_keys = OFF; INSERT INTO blocks (blocker, blocked) VALUES ('UNCHECKED', 'A');"); err != nil {
+		t.Fatalf("insert with the checks off failed: %v", err)
 	}
 	if err := s.write("INSERT INTO blocks (blocker, blocked) VALUES ('GHOST', 'A');"); err == nil {
 		t.Error("a blocker that names no ticket was accepted under the write prefix")
@@ -214,7 +245,7 @@ func newOldStore(t *testing.T) *store {
 	return s
 }
 
-// migrate runs the migration the way an agent does with sqlite3: check, then add what is missing.
+// migrate runs the migration the way an agent does: check, then add what is missing.
 func (s *store) migrate() {
 	s.t.Helper()
 	m := loop.StoreMigration
@@ -326,7 +357,7 @@ func TestMigrationOldStoreAcceptsWrite(t *testing.T) {
 	if !reflect.DeepEqual(after, before) {
 		t.Errorf("tickets after migration = %v, want %v", after, before)
 	}
-	s.wantRows("SELECT count(*) AS n FROM blocks", []row{{"n": float64(1)}})
+	s.wantRows("SELECT count(*) AS n FROM blocks", []row{{"n": int64(1)}})
 	s.mustWrite("UPDATE tickets SET pr_url = 'https://example.test/pr/1' WHERE id = 'T-1'; INSERT INTO ticket_sessions (ticket_id, session_id, started_at, last_seen_at) VALUES ('T-1', 's1', datetime('now'), datetime('now'));")
 	s.wantRows("SELECT pr_url FROM tickets WHERE id = 'T-1'", []row{{"pr_url": "https://example.test/pr/1"}})
 	s.wantRows("SELECT ticket_id, session_id, ended_at FROM ticket_sessions", []row{{"ticket_id": "T-1", "session_id": "s1", "ended_at": nil}})
@@ -372,7 +403,7 @@ func TestStoreWritePrefix(t *testing.T) {
 func TestWavesViewLayersMigratedStore(t *testing.T) {
 	s := newOldStore(t)
 	s.migrate()
-	s.exec(PlanSchema())
+	s.exec(planning.PlanSchema())
 	s.addTicket("A")
 	s.addTicket("B")
 	s.block("A", "B")

@@ -10,7 +10,7 @@
 - **Facts are yours, decisions are the user's.** Look up whatever the code, the board or the tools can answer; ask the user only what they alone can decide.
 - **Plain words.** Write every question and summary so someone new to the field can answer it: name the concept, say in one line why it matters, and give the trade-off of each option. Match the user's vocabulary when they use technical terms.
 - **Recommend.** Every question carries your recommended answer and why. When the user skips a question or says to choose, take the recommendation and record it as decided by recommendation.
-- **The store is the memory.** Record every fact, decision, finding and ticket in the plan store the moment it settles. Read it back with small queries instead of scrolling the conversation, and hand sub-agents the store path instead of the plan.
+- **The store is the memory.** Record every fact, decision, finding and ticket in the plan store the moment it settles. Read it back with small queries instead of scrolling the conversation, and hand sub-agents the plan id instead of the plan.
 
 ## Save context
 
@@ -40,14 +40,14 @@ A missing item costs nothing: say in one line what it would add, then go on.
 
 ## 2. Classify the request
 
-1. Create the plan store (see "Plan store" below) and insert the plan row with the request and a short kebab-case title.
+1. Create the plan with `agi plan new <kind> <name> "<request>"` (see "Plan store" below): a short kebab-case name, the request as given, and your best guess at the kind; step 2 settles the kind (`UPDATE plan SET kind = '<kind>'`).
 2. Hand the request to `{{.Deep}}`:
 
    ```
    {{.PhasePlan}}
    Task: classify a planning request
    Request: <the argument>
-   Store: <store path>
+   Store: <plan id>
    Scope: this repository
    Answer shape: kind ({{.KindNames}}) and why; the outcome in one sentence; a size guess; facts found (stack, existing design system, test runner, CI, code the request touches as path:line); unknowns that block planning.
    Budget: <= 400 words
@@ -80,7 +80,7 @@ The interview is done when the frontier is empty: every branch visited, nothing 
    ```
    {{.PhaseReview}}
    Task: find gaps, red flags and code smells in a plan
-   Store: <store path> (query it with sqlite3; change nothing)
+   Store: <plan id> (query it with `agi query --plan <plan id>`; change nothing)
    Lenses: <lenses>
    Scope: this repository
    Answer shape: one line per finding: kind (gap / red_flag / smell / risk), lens, what, why it matters in plain words, recommended fix. Only findings tied to the plan or to code (path:line).
@@ -95,8 +95,8 @@ The interview is done when the frontier is empty: every branch visited, nothing 
 
 The draft starts on the kind's planner: {{.Starts}}. The planners know the draft rules (stories of `{{.MaxStorySize}}` or less, checkable criteria, `{{.TouchesLine}}` areas, foundations first, waves). Each attempt is one draft and one review:
 
-1. **Draft**: hand the planner `{{.PhaseDraft}}`, the store path, the task "draft the tickets", and every finding earlier reviews of a draft raised, so it learns from them. It writes the draft into the store and replies `{{.DraftDone}}` with a summary, or `{{.DraftEscalate}}` with the reason.
-2. **Review**: after `{{.DraftDone}}`, hand `{{.Deep}}` `{{.PhaseReview}}`, the store path and the task "check the draft's quality". It replies `{{.VerdictPass}}` or `{{.VerdictRevise}}` with its findings; record them in `findings` with the lens `{{.DraftLens}}`, and mark resolved the earlier ones this draft fixed.
+1. **Draft**: hand the planner `{{.PhaseDraft}}`, the plan id, the task "draft the tickets", and every finding earlier reviews of a draft raised, so it learns from them. It writes the draft into the store and replies `{{.DraftDone}}` with a summary, or `{{.DraftEscalate}}` with the reason.
+2. **Review**: after `{{.DraftDone}}`, hand `{{.Deep}}` `{{.PhaseReview}}`, the plan id and the task "check the draft's quality". It replies `{{.VerdictPass}}` or `{{.VerdictRevise}}` with its findings; record them in `findings` with the lens `{{.DraftLens}}`, and mark resolved the earlier ones this draft fixed.
 3. **Climb**: on `{{.VerdictRevise}}` or `{{.DraftEscalate}}`, go back to 1 one rung up (fast, then balanced, then deep), one attempt per rung.
 4. When the deep planner's draft still fails its review, stop climbing: its open findings go to the user in step 6.
 
@@ -118,7 +118,7 @@ Set the plan's status to `written`.
 
 ## 8. Report
 
-In plain words: what will be built, the epics, the waves and the widest wave's size, the decisions taken on recommendation, the gap tickets, the store path, and what to run next, naming only commands whose item is installed:
+In plain words: what will be built, the epics, the waves and the widest wave's size, the decisions taken on recommendation, the gap tickets, the plan id, and what to run next, naming only commands whose item is installed:
 
 - `{{.ContParallel}}` builds the next wave of an epic in parallel;
 - `{{.Cont}} parallel <N>` works up to N tickets at once, `{{.Cont}}` one at a time;
@@ -134,15 +134,13 @@ End the report with exactly the matching stop line, in a line of its own, and wr
 
 ## Plan store
 
-Path: `{{.PlanStorePath}}` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`). Create it with `sqlite3` from this schema:
+The plan lives in `.plans/<MM-yyyy>/<name>/` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`); its id is `<MM-yyyy>/<name>`. Create it with `agi plan new <kind> <name> "<request>"`, which prints the id. agi builds and upgrades its tables from this schema, so never create, alter or drop one:
 
 ```sql
 {{.PlanSchema}}
 ```
 
-Start every write with `{{.StoreWritePrefix}}`: SQLite checks the links between tables only when a connection asks, and then refuses a ticket, epic or blocker that does not exist; `busy_timeout` makes a write wait up to 5 seconds while another session is writing the store, instead of failing at once. {{.PythonFallback}} {{.StorePathRule}} Query the store with small selects (`sqlite3 -box <path> "SELECT …"`), never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
-
-A store created before `tickets.pr_url`, `epics.pr_url`, `epics.merged_at` and `ticket_sessions` existed needs them before its first write. The three column checks are independent: when `{{.Migration.Check}}` returns no row, run `{{.Migration.AddPRURL}}`; separately, when `{{.Migration.EpicsCheck}}` returns no row, run `{{.Migration.AddEpicPRURL}}`; separately, when `{{.Migration.EpicsMergedCheck}}` returns no row, run `{{.Migration.AddEpicMergedAt}}`. Each ALTER fails when run twice, so its check always comes first; then run the `ticket_sessions` statement from the schema above, which is safe to repeat.
+Read and write it with `agi query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert and end the insert with `RETURNING id` to read the id agi gave the row. {{.StorePathRule}} Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
 
 ## Design system standard
 

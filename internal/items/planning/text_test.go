@@ -53,12 +53,12 @@ func TestPlanningMarkdownNamesPlanners(t *testing.T) {
 	for _, k := range pl.PlanKinds {
 		mustContain(t, "skill", text, fmt.Sprintf("%s %d", k.Name, k.FanOut))
 	}
-	mustContain(t, "skill", text, pl.PlanStorePath)
-	mustContain(t, "skill", text, "`"+content.StoreWritePrefix+"`")
+	mustContain(t, "skill", text, "`.plans/<MM-yyyy>/<name>/`")
+	mustContain(t, "skill", text, "`agi plan new <kind> <name> \"<request>\"`")
 }
 
 func TestStorePathRuleInSkillAndPlanners(t *testing.T) {
-	want := "Write the store path out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command."
+	want := "Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command."
 	if pl.StorePathRule != want {
 		t.Errorf("StorePathRule = %q", pl.StorePathRule)
 	}
@@ -70,12 +70,20 @@ func TestStorePathRuleInSkillAndPlanners(t *testing.T) {
 	}
 }
 
-func TestBusyTimeoutExplained(t *testing.T) {
+// TestPlanStoreUsesAgi checks the skill and the planners reach the plan only through agi: no
+// sqlite3 command and no PRAGMA, since planstore sets its own.
+func TestPlanStoreUsesAgi(t *testing.T) {
 	text := pl.PlanningMarkdown(tiers.Claude, models)
-	mustContain(t, "skill", text, "`busy_timeout` makes a write wait up to 5 seconds while another session is writing the store")
-	mustContain(t, "skill", text, loop.StoreMigration.AddPRURL)
-	mustContain(t, "skill", text, content.PythonFallback)
-	mustContain(t, "PythonFallback", content.PythonFallback, "never two statements on one line")
+	mustContain(t, "skill", text, "a write waits while another session is writing the plan")
+	mustContain(t, "skill", text, "agi query --plan <plan id>")
+	mustContain(t, "skill", text, "agi plan new")
+	mustContain(t, "skill", text, "RETURNING id")
+	mustNotContain(t, "skill", text, "sqlite3")
+	mustNotContain(t, "skill", text, "PRAGMA")
+	for _, tier := range tiers.Tiers {
+		mustNotContain(t, "planner "+string(tier), pl.PlannerBody(tier), "sqlite3")
+		mustNotContain(t, "planner "+string(tier), pl.PlannerBody(tier), "PRAGMA")
+	}
 	mustNotContain(t, "skill", text, ".timeout")
 }
 
@@ -105,10 +113,11 @@ func TestPlannerAgentsShareDraftRules(t *testing.T) {
 		body := pl.PlannerBody(tier)
 		bodies = append(bodies, body)
 		mustContain(t, "planner "+string(tier), body, content.WaveRule)
-		mustContain(t, "planner "+string(tier), body, "`"+content.StoreWritePrefix+"`")
+		mustContain(t, "planner "+string(tier), body, "`agi query --plan <plan id> \"<SQL>\"`")
+		mustContain(t, "planner "+string(tier), body, "`RETURNING id`")
 		mustContain(t, "planner "+string(tier), body, "`"+loop.PhasePrefix+" "+pl.DraftPhase+"`")
 		mustContain(t, "planner "+string(tier), body, pl.ReviewVerdictRevise)
-		mustContain(t, "planner "+string(tier), body, "first delete any earlier draft (its ticket_sessions, blocks, tickets and epics)")
+		mustContain(t, "planner "+string(tier), body, "First delete any earlier draft (its ticket_sessions, blocks, tickets and epics)")
 	}
 	mustContain(t, "planner fast", bodies[0], "reply `"+pl.DraftStatusEscalate+"` early")
 	mustContain(t, "planner deep", bodies[2], "the last rung")
