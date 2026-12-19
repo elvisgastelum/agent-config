@@ -100,7 +100,8 @@ func (s *store) execFails(sql string) {
 	}
 }
 
-// write runs sql under the write prefix, as the planning skill tells an agent to.
+// write runs sql under content.StoreWritePrefix, as the loop and brief skills still tell an agent
+// to (planstore connections already have foreign keys on).
 func (s *store) write(sql string) error {
 	_, err := s.run(content.StoreWritePrefix + " " + sql)
 	return err
