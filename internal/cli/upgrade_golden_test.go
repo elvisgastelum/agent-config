@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/golden"
 )
 
 // The TypeScript installs these tests take over are the trees the goldens recorded from the
@@ -230,32 +232,57 @@ func emptyDir(tree map[string]treeEntry, key string) bool {
 	return true
 }
 
-func diffTrees(want, got map[string]treeEntry) []string {
-	var out []string
+// treeDiff is one difference between two trees: kind is missing, differs or extra.
+type treeDiff struct {
+	kind, key, detail string
+}
+
+func (d treeDiff) String() string {
+	if d.detail == "" {
+		return d.kind + " " + d.key
+	}
+	return d.kind + " " + d.key + ": " + d.detail
+}
+
+func diffTrees(want, got map[string]treeEntry) []treeDiff {
+	var out []treeDiff
 	for k, w := range want {
 		if ownPath(k) {
 			continue
 		}
 		if g, ok := got[k]; !ok {
 			if !emptyDir(want, k) {
-				out = append(out, "missing "+k)
+				out = append(out, treeDiff{"missing", k, ""})
 			}
 		} else if g != w {
-			out = append(out, fmt.Sprintf("differs %s: want %+v, got %+v", k, w, g))
+			out = append(out, treeDiff{"differs", k, fmt.Sprintf("want %+v, got %+v", w, g)})
 		}
 	}
 	for k := range got {
 		if _, ok := want[k]; !ok {
-			out = append(out, "extra "+k)
+			out = append(out, treeDiff{"extra", k, ""})
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
+	return out
+}
+
+// unlisted drops the differences testdata/differences lists for the scenario and step.
+func unlisted(diffs []treeDiff, listed golden.Listed, scenario, step string) []string {
+	var out []string
+	for _, d := range diffs {
+		if listed.Match(scenario, step, d.key) == nil {
+			out = append(out, d.String())
+		}
+	}
 	return out
 }
 
 // goldenCase is one scenario: the TypeScript state to take over and the uninstall to compare.
 type goldenCase struct {
 	name, blobs string
+	// scenario is the scenario's own name, without its base, seeded or handoff group.
+	scenario string
 	// state is the tree of the last step before the uninstall, edits are the steps whose
 	// edits.json apply on top of it.
 	state string
@@ -292,7 +319,7 @@ func goldenCases(t *testing.T) []goldenCase {
 			if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dir, "scenario.json"))), &sc); err != nil {
 				t.Fatal(err)
 			}
-			c := goldenCase{name: group + "/" + d.Name(), blobs: filepath.Join(goldenRoot, group, "_blobs"), seed: sc.Seed}
+			c := goldenCase{name: group + "/" + d.Name(), scenario: d.Name(), blobs: filepath.Join(goldenRoot, group, "_blobs"), seed: sc.Seed}
 			if len(sc.Seed) > 0 {
 				c.seedTree = filepath.Join(dir, "00-seed", "tree.txt")
 			}
@@ -374,6 +401,10 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("take-over re-plans every entry as create on Windows because the Linux-recorded TypeScript manifests hold '/' paths that do not match native C:\\... entries; the backup layout is also <STAMP>/C/Users/... (the test's mkdir <STAMP> + C: fails) (RIG-113)")
 	}
+	listed, err := golden.LoadListed() // before the subtests change directory
+	if err != nil {
+		t.Fatal(err)
+	}
 	cases := goldenCases(t)
 	if len(cases) < 50 {
 		t.Fatalf("only %d golden cases found", len(cases))
@@ -418,7 +449,7 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 				t.Errorf("second finish-upgrade:\n%s%s", out, errs)
 			}
 			if d := diffTrees(after, h.snapshotTree(t)); len(d) > 0 {
-				t.Errorf("second finish-upgrade changed files:\n%s", strings.Join(d, "\n"))
+				t.Errorf("second finish-upgrade changed files:\n%s", strings.Join(unlisted(d, nil, "", ""), "\n"))
 			}
 
 			// The uninstalls TypeScript recorded next, each compared with its tree. While other
@@ -437,7 +468,7 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 				if partial = hasTSHookFiles(want); partial {
 					continue
 				}
-				if d := diffTrees(want, h.snapshotTree(t)); len(d) > 0 {
+				if d := unlisted(diffTrees(want, h.snapshotTree(t)), listed, c.scenario, filepath.Base(u)); len(d) > 0 {
 					t.Errorf("%s after the take-over differs from TypeScript's:\n%s", filepath.Base(u), strings.Join(d, "\n"))
 				}
 			}
@@ -445,7 +476,7 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 				return
 			}
 			runWant(t, ExitOK, "uninstall", "--yes")
-			if d := diffTrees(c.seedEntries(t), h.snapshotTree(t)); len(d) > 0 {
+			if d := unlisted(diffTrees(c.seedEntries(t), h.snapshotTree(t)), listed, c.scenario, "00-seed"); len(d) > 0 {
 				t.Errorf("full uninstall after the take-over differs from before the TypeScript install:\n%s", strings.Join(d, "\n"))
 			}
 		})

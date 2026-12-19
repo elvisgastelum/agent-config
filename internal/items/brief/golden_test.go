@@ -12,6 +12,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	goldens "github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -78,10 +79,25 @@ func eq(t *testing.T, name, got, want string) {
 	}
 }
 
-func TestGoldenConstants(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip(`hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden)`)
+// eqListed is eq for a unit-golden key: a mismatch is tolerated when testdata/differences lists key.
+func eqListed(t *testing.T, listed goldens.Listed, key, name, got, want string) {
+	t.Helper()
+	if got != want && listed.MatchKey(key) == nil {
+		t.Errorf("%s: %s (key %s)", name, firstDiff(got, want), key)
 	}
+}
+
+func loadListed(t *testing.T) goldens.Listed {
+	t.Helper()
+	listed, err := goldens.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return listed
+}
+
+func TestGoldenConstants(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	want := map[string]string{
 		"BRIEF_HINT":           Hint,
@@ -97,9 +113,9 @@ func TestGoldenConstants(t *testing.T) {
 			t.Errorf("constant %s has no Go counterpart", key)
 			continue
 		}
-		eq(t, key, got, w)
+		eqListed(t, listed, goldens.UnitScenario+"/brief/constants/"+key, key, got, w)
 	}
-	eq(t, "GuardMatcher", GuardMatcher, "^(?:Agent|Task|Bash|Write|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads)$")
+	eqListed(t, listed, goldens.UnitScenario+"/brief/constants/BRIEF_GUARD_MATCHER", "GuardMatcher", GuardMatcher, "^(?:Agent|Task|Bash|Write|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads)$")
 }
 
 func TestGoldenMarkdown(t *testing.T) {
@@ -141,9 +157,7 @@ func str(p *string) string {
 }
 
 func TestGoldenOps(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip(`hook matcher gains PowerShell and skill text gains the Git for Windows paragraph (intended Windows differences from the TypeScript golden)`)
-	}
+	listed := loadListed(t)
 	g := loadGolden(t)
 	if len(g.Ops) != 8 {
 		t.Fatalf("fixture has %d op groups, want 8", len(g.Ops))
@@ -152,6 +166,7 @@ func TestGoldenOps(t *testing.T) {
 	ctx := catalog.Context{Config: config.Default(), Paths: p}
 	for _, c := range g.Ops {
 		name := c.Scope + "/" + string(c.Runtime)
+		unit := goldens.UnitScenario + "/brief/ops/" + name + "/"
 		project, base := "", g.Home
 		if c.Scope == "project" {
 			project, base = g.Project, g.Project
@@ -159,46 +174,52 @@ func TestGoldenOps(t *testing.T) {
 		got := Ops(ctx, config.Entry{Item: content.Brief, Project: project, Runtimes: []tiers.Runtime{c.Runtime}}, c.Runtime)
 		var want []goldenOp
 		for _, w := range c.Ops {
-			// The TypeScript guard is a script; here it is `agi hook brief-guard`.
-			if strings.HasSuffix(w.Path, "hooks/agent-config/brief-guard.mjs") {
+			// A listed op is one Go does not produce (the guard script: here it is `agi hook brief-guard`).
+			if listed.MatchKey(unit+"missing/"+strings.TrimPrefix(w.Path, "/")) != nil {
 				continue
 			}
 			want = append(want, w)
 		}
 		if len(got) != len(want) {
-			t.Errorf("%s: got %d ops, want %d", name, len(got), len(want))
+			if listed.MatchKey(unit+"count") == nil {
+				t.Errorf("%s: got %d ops, want %d", name, len(got), len(want))
+			}
 			continue
 		}
 		for i, w := range want {
 			op := got[i]
 			label := fmt.Sprintf("%s op %d (%s)", name, i, w.Path)
-			eq(t, label+" path", op.Path, filepath.Join(base, w.Path))
-			eq(t, label+" kind", string(op.Kind), w.Kind)
-			eq(t, label+" label", op.Label, w.Label)
-			eq(t, label+" runtime", string(op.Runtime), string(c.Runtime))
-			eq(t, label+" component", op.Component, "catalog")
-			eq(t, label+" item", op.Item, "")
+			field := func(f, got, want string) {
+				t.Helper()
+				eqListed(t, listed, fmt.Sprintf("%s%d/%s", unit, i, f), label+" "+f, got, want)
+			}
+			field("path", op.Path, filepath.Join(base, w.Path))
+			field("kind", string(op.Kind), w.Kind)
+			field("label", op.Label, w.Label)
+			field("runtime", string(op.Runtime), string(c.Runtime))
+			field("component", op.Component, "catalog")
+			field("item", op.Item, "")
 			if w.Kind == "file" {
-				eq(t, label+" content", op.Content, str(w.Content))
+				field("content", op.Content, str(w.Content))
 				if op.Executable != w.Executable {
 					t.Errorf("%s: executable = %v, want %v", label, op.Executable, w.Executable)
 				}
 				continue
 			}
-			eq(t, label+" matcher", op.Matcher, str(w.Matcher))
-			eq(t, label+" event", op.Event, str(w.Event))
-			if op.Kind != manifest.KindJSONHook {
+			field("matcher", op.Matcher, str(w.Matcher))
+			field("event", op.Event, str(w.Event))
+			if op.Kind != manifest.KindJSONHook && listed.MatchKey(fmt.Sprintf("%s%d/kind", unit, i)) == nil {
 				t.Errorf("%s: kind = %s", label, op.Kind)
 			}
 			wantCmd := hookcmd.ShimPath(p)
 			if project != "" {
 				wantCmd = "agi"
 			}
-			eq(t, label+" command", op.Command, wantCmd)
-			if strings.Join(op.Args, " ") != "hook brief-guard" || len(op.Args) != 2 {
+			field("command", op.Command, wantCmd)
+			if (strings.Join(op.Args, " ") != "hook brief-guard" || len(op.Args) != 2) && listed.MatchKey(fmt.Sprintf("%s%d/args", unit, i)) == nil {
 				t.Errorf("%s: args = %q", label, op.Args)
 			}
-			eq(t, label+" onFailure", op.OnFailure, "block")
+			field("onFailure", op.OnFailure, "block")
 		}
 	}
 }
