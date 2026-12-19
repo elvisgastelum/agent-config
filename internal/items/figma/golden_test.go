@@ -13,6 +13,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	_ "github.com/elvisgastelum/agent-config/internal/items/brief"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
 	_ "github.com/elvisgastelum/agent-config/internal/items/figma"
@@ -79,24 +80,16 @@ func isState(rel string) bool {
 	return rel == "HOME/.config/agent-config/config.json" || rel == "HOME/.local/state/agent-config/manifest.json"
 }
 
-// isGuard says whether a tree path belongs to the brief and planning guard hooks. The
-// TypeScript CLI installs them as node scripts; the Go CLI registers `agi hook <name>` in
-// settings.json instead (testdata/differences/brief.yaml, planning.yaml), so those files
-// are not compared here.
-func isGuard(rel string) bool {
-	return strings.HasPrefix(rel, "HOME/.claude/hooks/agent-config/") || rel == "HOME/.claude/settings.json" ||
-		strings.HasPrefix(rel, "HOME/.local/share/agent-config/")
-}
-
 // checkTree compares every file under home and project with the golden tree: each tree file
-// byte for byte and by mode, and no produced file outside it.
-func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string, skipGuard bool) {
+// byte for byte and by mode, and no produced file outside it. Keys that testdata/differences
+// lists for the scenario and step are not compared.
+func checkTree(t *testing.T, listed golden.Listed, blobs, scenario, step, treeFile_ string, home, project string) {
 	t.Helper()
 	want := readTree(t, treeFile_)
 	swap := strings.NewReplacer("<HOME>", home, "<PROJECT>", project)
 	jswap := strings.NewReplacer("<HOME>", jsonPath(home), "<PROJECT>", jsonPath(project))
 	for rel, f := range want {
-		if isState(rel) || skipGuard && isGuard(rel) {
+		if isState(rel) || listed.Match(scenario, step, rel) != nil {
 			continue
 		}
 		path := filepath.Join(home, strings.TrimPrefix(rel, "HOME/"))
@@ -148,7 +141,7 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 				return err
 			}
 			rel = root.prefix + filepath.ToSlash(rel)
-			if _, ok := want[rel]; !ok && !isState(rel) && (!skipGuard || !isGuard(rel)) {
+			if _, ok := want[rel]; !ok && !isState(rel) && listed.Match(scenario, step, rel) == nil {
 				t.Errorf("%s: produced %s, which is not in the golden tree", step, rel)
 			}
 			return nil
@@ -206,6 +199,10 @@ func install(t *testing.T, a *app.App, cfg config.Config) {
 }
 
 func TestGolden(t *testing.T) {
+	listed, err := golden.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, sc := range goldenScenarios {
 		t.Run(sc.name, func(t *testing.T) {
 			dir := filepath.Join(goldenBase, sc.name)
@@ -217,7 +214,7 @@ func TestGolden(t *testing.T) {
 			cfg := parseConfig(t, filepath.Join(dir, "01-apply", "config.json"), project)
 			a := newApp(home)
 			install(t, a, cfg)
-			checkTree(t, baseBlobs, "apply", filepath.Join(dir, "01-apply", "tree.txt"), home, project, false)
+			checkTree(t, listed, baseBlobs, sc.name, "01-apply", filepath.Join(dir, "01-apply", "tree.txt"), home, project)
 
 			plan, err := a.BuildPlan(cfg, nil)
 			if err != nil {
@@ -232,7 +229,7 @@ func TestGolden(t *testing.T) {
 			if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey("figma-source-of-truth", project)}, false); err != nil {
 				t.Fatal(err)
 			}
-			checkTree(t, baseBlobs, "uninstall", filepath.Join(dir, "08-uninstall", "tree.txt"), home, project, false)
+			checkTree(t, listed, baseBlobs, sc.name, "08-uninstall", filepath.Join(dir, "08-uninstall", "tree.txt"), home, project)
 		})
 	}
 }
@@ -240,6 +237,10 @@ func TestGolden(t *testing.T) {
 const comboDir = "../../../testdata/golden/seeded/combo-figma-on-off"
 
 func TestComboFigmaOnOff(t *testing.T) {
+	listed, err := golden.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows gap: the user-scope brief and continue skill text names the briefs folder as the absolute C:\\... path, not ~/.local/state/agent-config/briefs, because briefDirText (internal/items/brief/brief.go) abbreviates only a path under home+\"/\" (RIG-110)")
 	}
@@ -268,6 +269,6 @@ func TestComboFigmaOnOff(t *testing.T) {
 		} else if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey(st.uninstall, "")}, false); err != nil {
 			t.Fatal(err)
 		}
-		checkTree(t, "../../../testdata/golden/seeded/_blobs", st.dir, filepath.Join(dir, "tree.txt"), home, "", true)
+		checkTree(t, listed, "../../../testdata/golden/seeded/_blobs", "combo-figma-on-off", st.dir, filepath.Join(dir, "tree.txt"), home, "")
 	}
 }

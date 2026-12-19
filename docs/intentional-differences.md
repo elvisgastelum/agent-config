@@ -54,6 +54,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 - Go installs no guard script; the guard is the `agi hook brief-guard` subcommand. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
   - `brief-*-claude/0[12]-*/*/.claude/hooks/agent-config/brief-guard.mjs`
+  - `unit/brief/ops/*/claude/missing/**/brief-guard.mjs`
 - The guard script's folder is not created because Go installs no guard script. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
   - `brief-*-claude/0[12]-*/*/.claude/hooks/agent-config`
   - `brief-*-claude/0[12]-*/*/.claude/hooks`
@@ -506,6 +507,19 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `model-ladder-user-claude-custom/03-status/stdout`
   - `model-ladder-user-claude-existing/03-status/stdout`
   - `seeded-user-edited/03-status/stdout`
+
+### items-windows.yaml
+
+- The hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `unit/brief/constants/BRIEF_GUARD_MATCHER`
+  - `unit/planning/constants/PLANNING_GUARD_MATCHER`
+  - `unit/brief/ops/*/claude/*/matcher`
+  - `unit/planning/ops/claude/**/matcher`
+- The skill text gains the Git for Windows paragraph (content.PythonFallbackWindows, RIG-63), an intended Windows difference from the TypeScript golden. (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+  - `unit/brief/ops/**/content`
+  - `unit/planning/ops/**/content`
+- Op paths are built with filepath.Join (backslashes) against forward-slash golden paths. (decision: docs/windows.md (RIG-60): Quoting and backslashes)
+  - `unit/planning/ops/**/path`
 
 ### ladder.yaml
 
