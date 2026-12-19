@@ -1018,7 +1018,7 @@
    "decision": "allow"
   },
   {
-   "name": "active by prd skill call",
+   "name": "inactive by a model prd skill call",
    "transcript": [
     {
      "type": "assistant",
@@ -1064,8 +1064,7 @@
     "file_path": "{sandbox}/other/a.md",
     "content": "x"
    },
-   "decision": "deny",
-   "reason": "This session is running /prd: file writes are allowed only inside a product's prd_path that has an origin remote. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "decision": "allow"
   },
   {
    "name": "write into .git hooks",
