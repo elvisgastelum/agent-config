@@ -187,6 +187,23 @@ third dispatch while one waits cancels the waiting one; dispatch it again. On
 waiting run, but the newer push contains its commit, so the newer run releases
 it.
 
+A release never publishes a commit older than the last tag on its line (the
+tags of the same channel: `-gueyp.exp`, `-dev` or `-exp`). Queued runs can
+execute out of commit order: on 2026-12-19, after the release runner came back,
+`v0.30.0-gueyp.exp.2` went on the newer commit `8a01028` and then
+`v0.30.0-gueyp.exp.3` on the older `eb7604e`, so `agi self-update` took the
+older code as newest. So when a run numbers a new tag, step "Resolve the tag"
+passes `-sha "$GITHUB_SHA"` to `tools/release/releasetag`, which finds the
+latest tag on the line (highest version, from `git ls-remote --tags`) and asks
+`git merge-base --is-ancestor` whether that tag's commit already contains the
+run's commit. If it does (an older commit, or the same one), the resolver
+prints `skip=true`, the run logs a "Release skipped" notice naming that tag,
+and every later step is skipped: nothing is tagged, built or published, and
+the run succeeds. A newer commit gets the next N as before. The first checkout
+fetches the full history (`fetch-depth: 0`) for this check; if git cannot
+answer (a commit missing from the clone), the run fails rather than publish.
+Releasing an existing full tag (a retry or `attest_only`) is not checked.
+
 The signing identity is `release.yml@refs/heads/main` for stable tags,
 `release.yml@refs/heads/next` for dev and exp tags and
 `release.yml@refs/heads/gueyp` for gueyp exp tags. A gueyp run verifies its

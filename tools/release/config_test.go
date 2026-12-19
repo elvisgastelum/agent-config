@@ -1524,8 +1524,8 @@ func TestReleaseWorkflowGueypVerify(t *testing.T) {
 		t.Errorf("Verify the gueyp signature (steps[%d]) must come after goreleaser (%d) and before attest (%d)", verifyStep, goreleaser, attest)
 	}
 	step := steps[verifyStep]
-	if step["if"] != "github.ref == 'refs/heads/gueyp'" {
-		t.Errorf("Verify the gueyp signature if must be github.ref == 'refs/heads/gueyp', got %v", step["if"])
+	if step["if"] != "github.ref == 'refs/heads/gueyp' && steps.tag.outputs.skip != 'true'" {
+		t.Errorf("Verify the gueyp signature if must be github.ref == 'refs/heads/gueyp' && steps.tag.outputs.skip != 'true', got %v", step["if"])
 	}
 	run, _ := step["run"].(string)
 	for _, want := range []string{
@@ -1559,7 +1559,7 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 		}
 		create = true
 		run, _ := step["run"].(string)
-		if step["if"] != "steps.tag.outputs.create == 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
+		if step["if"] != "steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
 			t.Errorf("Create the tag must run only when step tag says create, push $GITHUB_SHA to the tag without force, got if %v run %q", step["if"], run)
 		}
 	}
@@ -1779,5 +1779,51 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 		if !strings.Contains(string(upgrading), want) {
 			t.Errorf("docs/upgrading.md must contain %q", want)
 		}
+	}
+}
+
+// TestReleaseWorkflowSkipsStaleCommit pins ACG-79: a run whose commit the
+// latest tag on its line already contains (queued runs executing out of
+// commit order) publishes nothing. The resolver gets the commit, the clone
+// has the history git merge-base needs, the run explains the skip, and every
+// step after the resolver is guarded by its skip output.
+func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
+	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
+	const guard = "steps.tag.outputs.skip != 'true'"
+	resolve, notice := -1, -1
+	for i, step := range steps {
+		uses, _ := step["uses"].(string)
+		if resolve < 0 && strings.HasPrefix(uses, "actions/checkout@") {
+			with, _ := step["with"].(map[string]any)
+			if with["fetch-depth"] != 0 {
+				t.Errorf("the checkout before step tag must fetch the full history (fetch-depth 0) for the ancestry check, got %v", with)
+			}
+		}
+		if step["id"] == "tag" {
+			resolve = i
+			run, _ := step["run"].(string)
+			if !strings.Contains(run, `-sha "$GITHUB_SHA"`) {
+				t.Errorf("step tag must pass -sha \"$GITHUB_SHA\" to releasetag, got %q", run)
+			}
+			continue
+		}
+		if resolve < 0 {
+			continue
+		}
+		cond, _ := step["if"].(string)
+		if step["name"] == "Skip a commit the latest tag already contains" {
+			notice = i
+			run, _ := step["run"].(string)
+			if cond != "steps.tag.outputs.skip == 'true'" || !strings.Contains(run, "::notice") {
+				t.Errorf("the skip step must run only on skip and print a notice, got if %q run %q", cond, run)
+			}
+			continue
+		}
+		if !strings.Contains(cond, guard) {
+			t.Errorf("goreleaser steps[%d] (%v) after step tag must be guarded by %s, got if %q", i, step["name"], guard, cond)
+		}
+	}
+	if resolve < 0 || notice < 0 {
+		t.Errorf("goreleaser must have step tag (%d) and a step named Skip a commit the latest tag already contains (%d)", resolve, notice)
 	}
 }

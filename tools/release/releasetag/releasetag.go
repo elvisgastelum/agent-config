@@ -221,3 +221,93 @@ func isNumber(s string) bool {
 	}
 	return true
 }
+
+// TagRef is a tag and the commit it points at.
+type TagRef struct {
+	Name   string
+	Commit string
+}
+
+// ParseTagRefs reads `git ls-remote --tags` output and returns each tag with
+// its commit, in first-seen order. An annotated tag's peeled ^{} line wins
+// over the tag object's own line, so Commit is always a commit.
+func ParseTagRefs(r io.Reader) []TagRef {
+	var refs []TagRef
+	index := map[string]int{}
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		if len(fields) < 2 {
+			continue
+		}
+		name := strings.TrimPrefix(fields[len(fields)-1], "refs/tags/")
+		name, peeled := strings.CutSuffix(name, "^{}")
+		if name == "" {
+			continue
+		}
+		if i, ok := index[name]; ok {
+			if peeled {
+				refs[i].Commit = fields[0]
+			}
+			continue
+		}
+		index[name] = len(refs)
+		refs = append(refs, TagRef{Name: name, Commit: fields[0]})
+	}
+	return refs
+}
+
+// IsAncestor reports whether commit a is an ancestor of commit b or the
+// same commit, as `git merge-base --is-ancestor a b` does.
+type IsAncestor func(a, b string) (bool, error)
+
+// Stale finds the latest tag on tag's line (the highest version of the same
+// channel in refs) and reports whether its commit already contains sha. A
+// release run whose commit is stale must not publish: queued runs can
+// execute out of commit order, and numbering N at run time would otherwise
+// give an older commit a higher tag. With no tag on the line nothing is
+// stale.
+func Stale(tag, sha string, refs []TagRef, isAncestor IsAncestor) (TagRef, bool, error) {
+	v, ok := parse(tag)
+	if !ok || v.channel == "" {
+		return TagRef{}, false, fmt.Errorf("no release line for tag: %s", tag)
+	}
+	var latest TagRef
+	var best version
+	found := false
+	for _, r := range refs {
+		e, ok := parse(r.Name)
+		if !ok || e.channel != v.channel || e.n == 0 {
+			continue
+		}
+		if !found || compare(e, best) > 0 {
+			latest, best, found = r, e, true
+		}
+	}
+	if !found {
+		return TagRef{}, false, nil
+	}
+	if latest.Commit == "" {
+		return latest, false, fmt.Errorf("tag %s has no commit", latest.Name)
+	}
+	contained, err := isAncestor(sha, latest.Commit)
+	if err != nil {
+		return latest, false, fmt.Errorf("checking %s against %s (%s): %w", sha, latest.Name, latest.Commit, err)
+	}
+	return latest, contained, nil
+}
+
+// compare orders versions of one channel by core, numerically, then by N.
+func compare(a, b version) int {
+	return slices.Compare(append(coreNumbers(a.core), a.n), append(coreNumbers(b.core), b.n))
+}
+
+// coreNumbers splits a parsed X.Y.Z core into its numbers.
+func coreNumbers(core string) []int {
+	var nums []int
+	for _, p := range strings.Split(core, ".") {
+		n, _ := strconv.Atoi(p)
+		nums = append(nums, n)
+	}
+	return nums
+}
