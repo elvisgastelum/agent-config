@@ -126,6 +126,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # homelab-release is a persistent runner: its module cache survives
+          # between runs, and restoring the Actions cache over those read-only
+          # files fails (tar: File exists).
+          cache: false
 
       # Checks the tag against the branch (tools/release/releasetag) and, for
       # vX.Y.Z-dev or vX.Y.Z-exp on next and vX.Y.Z-gueyp.exp on gueyp,
@@ -170,6 +174,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # homelab-release is a persistent runner: its module cache survives
+          # between runs, and restoring the Actions cache over those read-only
+          # files fails (tar: File exists).
+          cache: false
 
       # As ci.yml runs it: the hook timing test runs alone, because beside
       # the other test packages the runner's cores are contended.
@@ -289,6 +297,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # homelab-release is a persistent runner: its module cache survives
+          # between runs, and restoring the Actions cache over those read-only
+          # files fails (tar: File exists).
+          cache: false
 
       # Checks the tag against the branch (tools/release/releasetag): main
       # attests only stable tags, next only vX.Y.Z-dev.N and vX.Y.Z-exp.N,
