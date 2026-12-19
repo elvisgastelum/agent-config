@@ -16,6 +16,12 @@ differences:
   - path: unit/planning/ops/claude/**/matcher
     reason: The hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
     decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/brief/ops/*/claude/*/label
+    reason: The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/planning/ops/claude/**/label
+    reason: The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
   - path: unit/brief/ops/**/content
     reason: The skill text gains the Git for Windows paragraph (content.PythonFallbackWindows, RIG-63), an intended Windows difference from the TypeScript golden.
     decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"

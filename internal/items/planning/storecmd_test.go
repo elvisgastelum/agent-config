@@ -1,14 +1,18 @@
 package planning_test
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	pl "github.com/elvisgastelum/agent-config/internal/items/planning"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
 // TestStoreCommands runs the store commands the skills tell an agent to use against PlanSchema()
@@ -83,5 +87,65 @@ func TestStoreCommands(t *testing.T) {
 				t.Errorf("SELECT title: got %q, want it to contain %q", out, title)
 			}
 		})
+	}
+}
+
+// TestPlanningAgiCommands runs what the planning skill tells an agent: agi plan new, then agi query
+// with INSERT ... RETURNING id, a SELECT, and a foreign key that holds without any PRAGMA.
+func TestPlanningAgiCommands(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	ctx := context.Background()
+	dir := t.TempDir()
+	init := exec.Command("git", "-c", "init.defaultBranch=main", "init")
+	init.Dir = dir
+	if out, err := init.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	info, err := gitroot.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := planstore.NewPlan(ctx, info, planstore.NewOptions{
+		Kind: pl.PlanKinds[0].Name, Name: "store-check", Request: "a request", Tracker: "store", Now: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := planstore.Resolve(dir, "store-check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := func(sql string) planstore.Result {
+		t.Helper()
+		res, err := planstore.Query(ctx, p, sql, planstore.Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+		return res
+	}
+	returnedID := func(res planstore.Result) string {
+		t.Helper()
+		if len(res.Rows) != 1 || len(res.Rows[0]) != 1 {
+			t.Fatalf("rows = %v, want one id", res.Rows)
+		}
+		id, ok := res.Rows[0][0].(string)
+		if !ok || id == "" {
+			t.Fatalf("id = %v, want a non-empty string", res.Rows[0][0])
+		}
+		return id
+	}
+
+	epic := returnedID(query("INSERT INTO epics (title, goal, done_when, position) VALUES ('E', 'g', 'd', 1) RETURNING id"))
+	ticket := returnedID(query("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('" +
+		epic + "', 'T', 'o', 'd', 'P2', 'src') RETURNING id"))
+
+	res := query("SELECT id, epic_id FROM tickets")
+	if len(res.Rows) != 1 || res.Rows[0][0] != ticket || res.Rows[0][1] != epic {
+		t.Errorf("tickets = %v, want %s in epic %s", res.Rows, ticket, epic)
+	}
+
+	if _, err := planstore.Query(ctx, p, "INSERT INTO blocks (blocker, blocked) VALUES ('"+ticket+"', 'MISSING')", planstore.Options{}); err == nil {
+		t.Error("a block naming a missing ticket was accepted")
 	}
 }

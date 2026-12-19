@@ -83,31 +83,22 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### content-windows.yaml
 
+- The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `planning-*-claude/*/manifest.json`
+  - `planning-*-claude/*/HOME/.local/state/agent-config/manifest.json`
 - The store fallback sentence ends with the Windows text (content.PythonFallbackWindows, RIG-63): Git for Windows is required, `py -3 -m sqlite3 <store>` is the third fallback and the store path takes forward slashes. (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `planning-*/*/**/skills/planning/SKILL.md`
-  - `planning-*/*/**/commands/planning.md`
-  - `planning-*/*/**/prompts/planning.md`
   - `brief-*/*/**/skills/brief/SKILL.md`
   - `brief-*/*/**/commands/brief.md`
   - `brief-*/*/**/prompts/brief.md`
   - `continue-*/*/**/skills/continue/SKILL.md`
   - `continue-*/*/**/commands/continue.md`
   - `continue-*/*/**/prompts/continue.md`
-  - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
   - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
   - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
-  - `combo-t3-composed-user-claude/*/**/skills/planning/SKILL.md`
   - `combo-t3-composed-user-claude/*/**/skills/brief/SKILL.md`
   - `combo-t3-composed-user-claude/*/**/skills/continue/SKILL.md`
-  - `combo-t3-first-project-codex/*/**/skills/planning/SKILL.md`
   - `combo-t3-first-project-codex/*/**/skills/brief/SKILL.md`
   - `combo-t3-first-project-codex/*/**/skills/continue/SKILL.md`
-  - `combo-shared-files-*/*/**/skills/planning/SKILL.md`
-  - `combo-shared-files-*/*/**/commands/planning.md`
-  - `combo-shared-files-*/*/**/prompts/planning.md`
-  - `handoff-*-full/*/**/skills/planning/SKILL.md`
-  - `handoff-*-full/*/**/commands/planning.md`
-  - `handoff-*-full/*/**/prompts/planning.md`
   - `handoff-*-full/*/**/skills/brief/SKILL.md`
   - `handoff-*-full/*/**/commands/brief.md`
   - `handoff-*-full/*/**/prompts/brief.md`
@@ -115,8 +106,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/continue.md`
 - The file record's sha is the Windows text's (the skill text that renders the Windows store fallback, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `planning-*/*/manifest.json`
-  - `planning-*/*/HOME/.local/state/agent-config/manifest.json`
   - `brief-*/*/manifest.json`
   - `brief-*/*/HOME/.local/state/agent-config/manifest.json`
   - `continue-*/*/manifest.json`
@@ -515,6 +504,9 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `unit/planning/constants/PLANNING_GUARD_MATCHER`
   - `unit/brief/ops/*/claude/*/matcher`
   - `unit/planning/ops/claude/**/matcher`
+- The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `unit/brief/ops/*/claude/*/label`
+  - `unit/planning/ops/claude/**/label`
 - The skill text gains the Git for Windows paragraph (content.PythonFallbackWindows, RIG-63), an intended Windows difference from the TypeScript golden. (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
   - `unit/brief/ops/**/content`
   - `unit/planning/ops/**/content`
@@ -548,6 +540,45 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `planning-*-claude/0[1-4]-*/stdout`
 - No "removed planning-guard hook script" line for planning-guard.mjs (Go writes no hook script); at user scope the removed hook shim is reported instead. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `planning-*-claude/08-uninstall/stdout`
+- PLAN_SCHEMA no longer starts with the `PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;` line: agi plan new and agi query open the store with those settings. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/constants/PLAN_SCHEMA`
+- The store path rule tells agents to use agi plan new and agi query --plan <plan id> instead of sqlite3. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/constants/STORE_PATH_RULE`
+- The planning skill, command and prompt (planningMarkdown) and the planner agents (plannerBody) use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/texts/**`
+- The planning skill, command and prompt now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-c*/*/**/skills/planning/SKILL.md`
+  - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
+  - `combo-t3-composed-user-claude/*/**/skills/planning/SKILL.md`
+  - `combo-t3-first-project-codex/*/**/skills/planning/SKILL.md`
+  - `combo-shared-files-*/*/**/skills/planning/SKILL.md`
+  - `handoff-*-full/*/**/skills/planning/SKILL.md`
+  - `planning-*-opencode/*/**/commands/planning.md`
+  - `combo-shared-files-project/*/**/commands/planning.md`
+  - `handoff-*-full/*/**/commands/planning.md`
+  - `planning-*-pi/*/**/prompts/planning.md`
+  - `combo-shared-files-project/*/**/prompts/planning.md`
+  - `handoff-*-full/*/**/prompts/planning.md`
+- The planner agents now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-[cop][lpi]*/*/**/planner-*.md`
+  - `combo-figma-on-off/*/**/planner-*.md`
+  - `combo-t3-composed-user-claude/*/**/planner-*.md`
+  - `combo-shared-files-*/*/**/planner-*.md`
+  - `handoff-*-full/*/**/planner-*.md`
+  - `planning-*-codex/*/**/planner-*.toml`
+  - `combo-t3-first-project-codex/*/**/planner-*.toml`
+  - `combo-shared-files-*/*/**/planner-*.toml`
+  - `handoff-*-full/*/**/planner-*.toml`
+- The file record's sha is the new text's (the planning skill and planner agents use agi plan new and agi query instead of sqlite3). (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-[cop][oip]*/*/manifest.json`
+  - `combo-t3-first-project-codex/*/manifest.json`
+  - `planning-*-[cop][oip]*/*/HOME/.local/state/agent-config/manifest.json`
+  - `combo-t3-first-project-codex/*/HOME/.local/state/agent-config/manifest.json`
+- In status --json the planning file records' sha is the new text's (the planning skill and planner agents use agi plan new and agi query instead of sqlite3). (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-[cop][oip]*/04-status-json/stdout`
+  - `combo-t3-first-project-codex/08-status-json/stdout`
+- The planning skill, command and prompt text use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/ops/*/*/*/0/content`
 
 ### statusline.yaml
 
@@ -574,13 +605,14 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `brief-*/*-status-json/stdout`
 - The sha of the continue skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
   - `continue-*/*-status-json/stdout`
-- The sha of the planning skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `planning-*/*-status-json/stdout`
-  - `combo-shared-files-user/*-status-json/stdout`
+- The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `planning-*-claude/*-status-json/stdout`
 - The sha of the brief, continue and planning skills is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
   - `combo-t3-first-project-codex/*-status-json/stdout`
   - `combo-t3-composed-user-claude/*-status-json/stdout`
   - `handoff-*-full/*-status-json/stdout`
+- The sha of the brief and continue skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+  - `combo-shared-files-user/*-status-json/stdout`
 
 ### windows/doctor-windows.yaml
 

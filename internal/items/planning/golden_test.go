@@ -288,12 +288,13 @@ func tsText(s string) string {
 }
 
 func TestGoldenTexts(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	if len(g.PlannerBody) != len(tiers.Tiers) {
 		t.Fatalf("plannerBody has %d entries in fixture, want %d", len(g.PlannerBody), len(tiers.Tiers))
 	}
 	for _, c := range g.PlannerBody {
-		eq(t, "plannerBody("+string(c.Tier)+")", tsText(PlannerBody(c.Tier)), c.Text)
+		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/plannerBody/"+string(c.Tier), "plannerBody("+string(c.Tier)+")", tsText(PlannerBody(c.Tier)), c.Text)
 	}
 	if len(g.PlanningMarkdown) != 8 {
 		t.Fatalf("planningMarkdown has %d entries in fixture, want 8", len(g.PlanningMarkdown))
@@ -302,7 +303,7 @@ func TestGoldenTexts(t *testing.T) {
 	for _, c := range g.PlanningMarkdown {
 		perRuntime[c.Runtime]++
 		ms := content.Models{Fast: c.Models.Fast, Balanced: c.Models.Balanced, Deep: c.Models.Deep}
-		eq(t, fmt.Sprintf("planningMarkdown(%s, %s)", c.Runtime, c.Models.Fast), tsText(PlanningMarkdown(c.Runtime, ms)), expandTemplate(g.Templates[c.Runtime], c.Models))
+		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/planningMarkdown/"+string(c.Runtime)+"/"+c.Models.Fast, fmt.Sprintf("planningMarkdown(%s, %s)", c.Runtime, c.Models.Fast), tsText(PlanningMarkdown(c.Runtime, ms)), expandTemplate(g.Templates[c.Runtime], c.Models))
 	}
 	for _, r := range tiers.Runtimes {
 		if perRuntime[r] != 2 {
