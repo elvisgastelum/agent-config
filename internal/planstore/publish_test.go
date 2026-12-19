@@ -568,7 +568,7 @@ func TestPublishRemoteIsAPath(t *testing.T) {
 	pgit(t, root, "config", "branch.main.remote", remote)
 	pgit(t, root, "config", "branch.main.merge", "refs/heads/main")
 	p := pubPlan(t, root)
-	rep, err := Publish(context.Background(), root, p, PublishOptions{})
+	rep, err := Publish(context.Background(), root, p, PublishOptions{Target: PushUpstream})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,7 +592,7 @@ func TestPublishRemoteURLNeverPrinted(t *testing.T) {
 		root, _ := pubRepo(t, true)
 		setRemote(t, root, url)
 		p := pubPlan(t, root)
-		rep, err := Publish(context.Background(), root, p, PublishOptions{Git: failGit{fail: map[string]bool{"push": true}}})
+		rep, err := Publish(context.Background(), root, p, PublishOptions{Target: PushUpstream, Git: failGit{fail: map[string]bool{"push": true}}})
 		var pe *PushError
 		if !errors.As(err, &pe) {
 			t.Fatalf("error = %v, want a PushError", err)
@@ -608,7 +608,7 @@ func TestPublishRemoteURLNeverPrinted(t *testing.T) {
 		root, _ := pubRepo(t, true)
 		setRemote(t, root, url)
 		p := pubPlan(t, root)
-		_, err := Publish(context.Background(), root, p, PublishOptions{Git: failGit{fail: map[string]bool{"reset": true, "push": true}}})
+		_, err := Publish(context.Background(), root, p, PublishOptions{Target: PushUpstream, Git: failGit{fail: map[string]bool{"reset": true, "push": true}}})
 		if err == nil || strings.Contains(err.Error(), leak) || !strings.Contains(err.Error(), "://[redacted]@example.invalid/x.git") {
 			t.Errorf("error = %v", err)
 		}
@@ -746,18 +746,368 @@ func TestPublishHookChangingFilesRefused(t *testing.T) {
 	}
 }
 
-func TestPublishGitignoreHint(t *testing.T) {
-	root, _ := pubRepo(t, true)
-	pgit(t, root, "rm", "-q", "--cached", ".plans/.gitignore")
-	pgit(t, root, "commit", "-q", "-m", "untrack")
+// pubFirstRun is a repository on main whose only commit holds another file, with a bare origin
+// pushed with -u. The plans directory does not exist yet, so a new plan leaves .plans/.gitignore untracked.
+func pubFirstRun(t *testing.T) (root, remote string) {
+	t.Helper()
+	pubEnv(t)
+	root = t.TempDir()
+	pgit(t, root, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pgit(t, root, "add", "-A")
+	pgit(t, root, "commit", "-q", "-m", "init")
+	remote = t.TempDir()
+	pgit(t, remote, "init", "-q", "--bare", "-b", "main")
+	pgit(t, root, "remote", "add", "origin", remote)
+	pgit(t, root, "push", "-q", "-u", "origin", "main")
+	return root, remote
+}
+
+func TestPublishFirstRunCommitsGitignore(t *testing.T) {
+	root, remote := pubFirstRun(t)
 	p := pubPlan(t, root)
+	pubWrite(t, p, "tickets/T1.json", strings.Replace(pubTicket, "TITLE", "first", 1))
+	if st := pgit(t, root, "status", "--porcelain", "--untracked-files=all"); !strings.Contains(st, ".plans/.gitignore") {
+		t.Fatalf("setup: .plans/.gitignore is not untracked:\n%s", st)
+	}
+	before := pgit(t, root, "rev-parse", "HEAD")
+	if _, err := Publish(context.Background(), root, p, PublishOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := pgit(t, root, "rev-parse", "HEAD~1"); got != before {
+		t.Errorf("HEAD~1 = %s, want the previous head %s", got, before)
+	}
+	files := strings.Fields(pgit(t, root, "show", "--name-only", "--format=", "HEAD"))
+	hasGitignore, hasPlan := false, false
+	for _, f := range files {
+		switch {
+		case f == ".plans/.gitignore":
+			hasGitignore = true
+		case strings.HasPrefix(f, ".plans/12-2026/demo/"):
+			hasPlan = true
+		default:
+			t.Errorf("commit holds %s", f)
+		}
+		if strings.Contains(f, ".sqlite") {
+			t.Errorf("commit holds %s", f)
+		}
+	}
+	if !hasGitignore || !hasPlan {
+		t.Errorf("commit files = %v, want the plan files and .plans/.gitignore", files)
+	}
+	if st := pgit(t, root, "status", "--porcelain"); st != "" {
+		t.Errorf("status after publish:\n%s", st)
+	}
+	if got, want := pgit(t, remote, "rev-parse", "refs/heads/main"), pgit(t, root, "rev-parse", "HEAD"); got != want {
+		t.Errorf("remote main = %s, want %s", got, want)
+	}
+}
+
+func pubHeadFiles(t *testing.T, root string) []string {
+	t.Helper()
+	return strings.Fields(pgit(t, root, "show", "--name-only", "--format=", "HEAD"))
+}
+
+func pubHas(list []string, want string) bool {
+	for _, f := range list {
+		if f == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestPublishTrackedGitignoreNotReadded(t *testing.T) {
+	root, _ := pubRepo(t, true)
+	p := pubPlan(t, root)
+	if _, err := Publish(context.Background(), root, p, PublishOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if files := pubHeadFiles(t, root); pubHas(files, ".plans/.gitignore") || len(files) == 0 {
+		t.Errorf("commit files = %v", files)
+	}
+}
+
+func TestPublishModifiedGitignoreIncluded(t *testing.T) {
+	root, _ := pubRepo(t, true)
+	p := pubPlan(t, root)
+	gi := filepath.Join(root, ".plans", ".gitignore")
+	f, err := os.OpenFile(gi, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("extra-entry\n"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if _, err := Publish(context.Background(), root, p, PublishOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if !pubHas(pubHeadFiles(t, root), ".plans/.gitignore") {
+		t.Errorf("commit files = %v", pubHeadFiles(t, root))
+	}
+	want, err := os.ReadFile(gi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pgit(t, root, "show", "HEAD:.plans/.gitignore"); got != strings.TrimSpace(string(want)) {
+		t.Error("the committed .plans/.gitignore differs from the working file")
+	}
+	if st := pgit(t, root, "status", "--porcelain"); st != "" {
+		t.Errorf("status after publish:\n%s", st)
+	}
+}
+
+func TestPublishSymlinkGitignoreRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on windows")
+	}
+	root, _ := pubRepo(t, true)
+	p := pubPlan(t, root)
+	gi := filepath.Join(root, ".plans", ".gitignore")
+	if err := os.Remove(gi); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "README-target"), gi); err != nil {
+		t.Skip("cannot create a symlink")
+	}
 	ref := pubRefused(t, root, p, PublishOptions{}, "clean tree")
-	if len(ref.Problems) != 1 || ref.Problems[0] != ".plans/.gitignore" {
+	if !strings.Contains(ref.Error(), "not a regular file") {
+		t.Errorf("message = %q", ref.Error())
+	}
+}
+
+func TestPublishOtherUntrackedStillRefusedWithGitignore(t *testing.T) {
+	root, _ := pubRepo(t, true)
+	p := pubPlan(t, root)
+	gi := filepath.Join(root, ".plans", ".gitignore")
+	f, err := os.OpenFile(gi, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.WriteString("extra-entry\n")
+	f.Close()
+	if err := os.WriteFile(filepath.Join(root, "scratch.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ref := pubRefused(t, root, p, PublishOptions{}, "clean tree")
+	if len(ref.Problems) != 1 || ref.Problems[0] != "scratch.txt" {
 		t.Errorf("problems = %v", ref.Problems)
 	}
-	want := ".plans/.gitignore keeps plan.sqlite out of git; commit it once with \"git add .plans/.gitignore\" and \"git commit\", then publish again"
-	if !strings.Contains(ref.Fix, want) {
-		t.Errorf("fix = %q", ref.Fix)
+}
+
+func TestPublishSecretInGitignoreRefused(t *testing.T) {
+	root, _ := pubRepo(t, true)
+	p := pubPlan(t, root)
+	secret := pubSecrets()["GitHub token"]
+	gi := filepath.Join(root, ".plans", ".gitignore")
+	f, err := os.OpenFile(gi, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.WriteString("# " + secret + "\n")
+	f.Close()
+	ref := pubRefused(t, root, p, PublishOptions{}, "secrets")
+	if !strings.Contains(ref.Error(), ".plans/.gitignore") {
+		t.Errorf("message does not name .plans/.gitignore: %q", ref.Error())
+	}
+	if strings.Contains(ref.Error(), secret) {
+		t.Error("the refusal holds the secret")
+	}
+}
+
+// pubFork is pubRepo with a second bare remote "fork" that main was pushed to and now tracks.
+func pubFork(t *testing.T) (root, origin, fork string) {
+	t.Helper()
+	root, origin = pubRepo(t, true)
+	fork = t.TempDir()
+	pgit(t, fork, "init", "-q", "--bare", "-b", "main")
+	pgit(t, root, "remote", "add", "fork", fork)
+	pgit(t, root, "push", "-q", "fork", "main")
+	pgit(t, root, "branch", "-q", "-u", "fork/main")
+	return root, origin, fork
+}
+
+func pubRev(t *testing.T, dir string) string {
+	t.Helper()
+	return pgit(t, dir, "rev-parse", "refs/heads/main")
+}
+
+func pubNoAsk(t *testing.T) func(PushQuestion) (PushTarget, error) {
+	return func(PushQuestion) (PushTarget, error) {
+		t.Fatal("Ask was called")
+		return PushCancel, nil
+	}
+}
+
+func TestPublishNoUpstreamTargetEmptyNeverAsks(t *testing.T) {
+	root, origin := pubRepo(t, true)
+	pgit(t, root, "branch", "--unset-upstream")
+	p := pubPlan(t, root)
+	rep, err := Publish(context.Background(), root, p, PublishOptions{Target: PushAsk, Ask: pubNoAsk(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.SetUpstream || rep.Asked || rep.Remote != "origin" {
+		t.Fatalf("report = %+v", rep)
+	}
+	if got := pgit(t, root, "config", "--get", "branch.main.remote"); got != "origin" {
+		t.Errorf("branch.main.remote = %q", got)
+	}
+	if got, want := pubRev(t, origin), pgit(t, root, "rev-parse", "HEAD"); got != want {
+		t.Errorf("origin main = %s, want %s", got, want)
+	}
+}
+
+func TestPublishForkUpstreamAsk(t *testing.T) {
+	ask := func(answer PushTarget, got *PushQuestion) func(PushQuestion) (PushTarget, error) {
+		return func(q PushQuestion) (PushTarget, error) {
+			*got = q
+			return answer, nil
+		}
+	}
+	check := func(t *testing.T, q PushQuestion, origin string) {
+		t.Helper()
+		if q.Upstream != "fork/main" || q.Branch != "main" || q.OriginURL != origin {
+			t.Errorf("question = %+v", q)
+		}
+	}
+	t.Run("upstream", func(t *testing.T) {
+		root, origin, fork := pubFork(t)
+		originBefore := pubRev(t, origin)
+		p := pubPlan(t, root)
+		var q PushQuestion
+		rep, err := Publish(context.Background(), root, p, PublishOptions{Ask: ask(PushUpstream, &q)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(t, q, origin)
+		if !rep.Asked || rep.Cancelled || rep.Remote != "fork" {
+			t.Errorf("report = %+v", rep)
+		}
+		if got, want := pubRev(t, fork), pgit(t, root, "rev-parse", "HEAD"); got != want {
+			t.Errorf("fork main = %s, want %s", got, want)
+		}
+		if pubRev(t, origin) != originBefore {
+			t.Error("origin main moved")
+		}
+	})
+	t.Run("origin", func(t *testing.T) {
+		root, origin, fork := pubFork(t)
+		forkBefore := pubRev(t, fork)
+		p := pubPlan(t, root)
+		var q PushQuestion
+		rep, err := Publish(context.Background(), root, p, PublishOptions{Ask: ask(PushOrigin, &q)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(t, q, origin)
+		if !rep.Asked || rep.SetUpstream || rep.Remote != "origin" {
+			t.Errorf("report = %+v", rep)
+		}
+		if got, want := pubRev(t, origin), pgit(t, root, "rev-parse", "HEAD"); got != want {
+			t.Errorf("origin main = %s, want %s", got, want)
+		}
+		if pubRev(t, fork) != forkBefore {
+			t.Error("fork main moved")
+		}
+		if got := pgit(t, root, "config", "--get", "branch.main.remote"); got != "fork" {
+			t.Errorf("branch.main.remote = %q, want fork", got)
+		}
+	})
+	t.Run("cancel", func(t *testing.T) {
+		root, origin, fork := pubFork(t)
+		originBefore, forkBefore := pubRev(t, origin), pubRev(t, fork)
+		p := pubPlan(t, root)
+		snap := pubSnap(t, root)
+		var q PushQuestion
+		rep, err := Publish(context.Background(), root, p, PublishOptions{Ask: ask(PushCancel, &q)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(t, q, origin)
+		if !rep.Asked || !rep.Cancelled || rep.Commit != "" {
+			t.Errorf("report = %+v", rep)
+		}
+		if pubSnap(t, root) != snap {
+			t.Error("a cancel changed the repository")
+		}
+		if pubRev(t, origin) != originBefore || pubRev(t, fork) != forkBefore {
+			t.Error("a remote moved")
+		}
+	})
+}
+
+func TestPublishUpstreamEqualToOriginNeverAsks(t *testing.T) {
+	root, origin := pubRepo(t, true)
+	p := pubPlan(t, root)
+	rep, err := Publish(context.Background(), root, p, PublishOptions{Ask: pubNoAsk(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Asked || rep.Remote != "origin" {
+		t.Errorf("report = %+v", rep)
+	}
+	if got, want := pubRev(t, origin), pgit(t, root, "rev-parse", "HEAD"); got != want {
+		t.Errorf("origin main = %s, want %s", got, want)
+	}
+}
+
+func TestPublishDifferingUpstreamWithoutAskRefused(t *testing.T) {
+	root, _, _ := pubFork(t)
+	p := pubPlan(t, root)
+	ref := pubRefused(t, root, p, PublishOptions{}, "push target")
+	if msg := ref.Error(); !strings.Contains(msg, "--to upstream") || !strings.Contains(msg, "--to origin") {
+		t.Errorf("message = %q", msg)
+	}
+}
+
+func TestPublishTargetSkipsTheQuestion(t *testing.T) {
+	root, origin, fork := pubFork(t)
+	forkBefore := pubRev(t, fork)
+	p := pubPlan(t, root)
+	rep, err := Publish(context.Background(), root, p, PublishOptions{Target: PushOrigin, Ask: pubNoAsk(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Asked || rep.Remote != "origin" {
+		t.Errorf("report = %+v", rep)
+	}
+	if got, want := pubRev(t, origin), pgit(t, root, "rev-parse", "HEAD"); got != want {
+		t.Errorf("origin main = %s, want %s", got, want)
+	}
+	if pubRev(t, fork) != forkBefore {
+		t.Error("fork main moved")
+	}
+}
+
+func TestPublishTargetUpstreamWithoutUpstreamRefused(t *testing.T) {
+	root, _ := pubRepo(t, true)
+	pgit(t, root, "branch", "--unset-upstream")
+	p := pubPlan(t, root)
+	pubRefused(t, root, p, PublishOptions{Target: PushUpstream}, "push target")
+}
+
+func TestPublishQuestionRedactsOriginURL(t *testing.T) {
+	root, _, _ := pubFork(t)
+	// Built at runtime so no credential-bearing URL sits in the source.
+	secret := "pw" + "-" + "fixture" + strings.Repeat("7", 6)
+	pgit(t, root, "remote", "set-url", "origin", "https://user:"+secret+"@example.invalid/x.git")
+	p := pubPlan(t, root)
+	var q PushQuestion
+	rep, err := Publish(context.Background(), root, p, PublishOptions{
+		Ask: func(got PushQuestion) (PushTarget, error) { q = got; return PushCancel, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Cancelled {
+		t.Fatalf("report = %+v", rep)
+	}
+	if !strings.Contains(q.OriginURL, "[redacted]") || strings.Contains(q.OriginURL, secret) {
+		t.Errorf("origin url redacted = %v, holds secret = %v", strings.Contains(q.OriginURL, "[redacted]"), strings.Contains(q.OriginURL, secret))
 	}
 }
 
@@ -865,4 +1215,137 @@ func TestPublishRenames(t *testing.T) {
 			t.Errorf("problems = %v", ref.Problems)
 		}
 	})
+}
+
+func TestPublishDeletedGitignoreRefused(t *testing.T) {
+	check := func(t *testing.T, root string, p Plan) {
+		t.Helper()
+		ref := pubRefused(t, root, p, PublishOptions{}, "clean tree")
+		for _, want := range []string{"is deleted", "git checkout HEAD --"} {
+			if !strings.Contains(ref.Error(), want) {
+				t.Errorf("message lacks %q: %q", want, ref.Error())
+			}
+		}
+	}
+	t.Run("unstaged", func(t *testing.T) {
+		root, _ := pubRepo(t, true)
+		p := pubPlan(t, root)
+		if err := os.Remove(filepath.Join(root, ".plans", ".gitignore")); err != nil {
+			t.Fatal(err)
+		}
+		check(t, root, p)
+	})
+	t.Run("staged", func(t *testing.T) {
+		root, _ := pubRepo(t, true)
+		p := pubPlan(t, root)
+		pgit(t, root, "rm", "-q", ".plans/.gitignore")
+		check(t, root, p)
+	})
+}
+
+func TestPublishGitignoreRenames(t *testing.T) {
+	t.Run("to a stray file", func(t *testing.T) {
+		root, _ := pubRepo(t, true)
+		p := pubPlan(t, root)
+		pgit(t, root, "mv", ".plans/.gitignore", "stray")
+		ref := pubRefused(t, root, p, PublishOptions{}, "clean tree")
+		if !pubHas(ref.Problems, "stray") {
+			t.Errorf("problems = %v, want stray", ref.Problems)
+		}
+	})
+	t.Run("into the plan directory", func(t *testing.T) {
+		root, _ := pubRepo(t, true)
+		p := pubPlan(t, root)
+		pgit(t, root, "mv", ".plans/.gitignore", ".plans/12-2026/demo/x.gitignore")
+		// The rename lists .plans/.gitignore as changed, but the file is gone from the working
+		// tree, so the "clean tree" check refuses it as deleted.
+		ref := pubRefused(t, root, p, PublishOptions{}, "clean tree")
+		if !strings.Contains(ref.Error(), "is deleted") {
+			t.Errorf("message = %q", ref.Error())
+		}
+	})
+}
+
+func TestPublishForkNothingToPublish(t *testing.T) {
+	setup := func(t *testing.T) (string, Plan) {
+		root, _, _ := pubFork(t)
+		p := pubPlan(t, root)
+		if _, err := Publish(context.Background(), root, p, PublishOptions{Target: PushUpstream}); err != nil {
+			t.Fatal(err)
+		}
+		return root, p
+	}
+	t.Run("no Ask", func(t *testing.T) {
+		root, p := setup(t)
+		rep, err := Publish(context.Background(), root, p, PublishOptions{})
+		if err != nil || !rep.NothingToPublish {
+			t.Fatalf("report = %+v, error = %v", rep, err)
+		}
+	})
+	t.Run("Ask never called", func(t *testing.T) {
+		root, p := setup(t)
+		rep, err := Publish(context.Background(), root, p, PublishOptions{Ask: pubNoAsk(t)})
+		if err != nil || !rep.NothingToPublish || rep.Asked {
+			t.Fatalf("report = %+v, error = %v", rep, err)
+		}
+	})
+}
+
+func TestPublishUpstreamWithoutOrigin(t *testing.T) {
+	t.Run("pushes to the upstream", func(t *testing.T) {
+		root, _, fork := pubFork(t)
+		pgit(t, root, "remote", "remove", "origin")
+		pgit(t, root, "branch", "-q", "-u", "fork/main")
+		p := pubPlan(t, root)
+		rep, err := Publish(context.Background(), root, p, PublishOptions{Ask: pubNoAsk(t)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Remote != "fork" || rep.Asked {
+			t.Errorf("report = %+v", rep)
+		}
+		if got, want := pubRev(t, fork), pgit(t, root, "rev-parse", "HEAD"); got != want {
+			t.Errorf("fork main = %s, want %s", got, want)
+		}
+	})
+	t.Run("origin target refused", func(t *testing.T) {
+		root, _, _ := pubFork(t)
+		pgit(t, root, "remote", "remove", "origin")
+		pgit(t, root, "branch", "-q", "-u", "fork/main")
+		p := pubPlan(t, root)
+		pubRefused(t, root, p, PublishOptions{Target: PushOrigin}, "push target")
+	})
+}
+
+func TestPublishOriginPushFailureRetryHint(t *testing.T) {
+	root, _, _ := pubFork(t)
+	pgit(t, root, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "missing.git"))
+	p := pubPlan(t, root)
+	before := pgit(t, root, "rev-parse", "HEAD")
+	_, err := Publish(context.Background(), root, p, PublishOptions{Target: PushOrigin})
+	var pe *PushError
+	if !errors.As(err, &pe) {
+		t.Fatalf("error = %v, want a PushError", err)
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "git push origin HEAD:refs/heads/main") || strings.Contains(msg, "--set-upstream") {
+		t.Errorf("message = %q", msg)
+	}
+	if got := pgit(t, root, "rev-parse", "HEAD~1"); got != before {
+		t.Errorf("HEAD~1 = %s, want the previous head %s", got, before)
+	}
+}
+
+func TestPublishIndexSyncFirstRunNamesGitignore(t *testing.T) {
+	root, _ := pubFirstRun(t)
+	p := pubPlan(t, root)
+	pubWrite(t, p, "tickets/T1.json", strings.Replace(pubTicket, "TITLE", "first", 1))
+	_, err := Publish(context.Background(), root, p, PublishOptions{Git: failGit{fail: map[string]bool{"reset": true}}})
+	var se *IndexSyncError
+	if !errors.As(err, &se) {
+		t.Fatalf("error = %v, want an IndexSyncError", err)
+	}
+	if want := "git reset -q -- .plans/12-2026/demo .plans/.gitignore"; !strings.Contains(err.Error(), want) {
+		t.Errorf("message lacks %q: %q", want, err.Error())
+	}
 }

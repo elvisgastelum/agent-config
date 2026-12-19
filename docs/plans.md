@@ -182,7 +182,7 @@ In a terminal with no flags it opens the export picker.
 
 Any flag, or no terminal, gives the scripted behavior. Agents never get a TUI.
 
-## `agi plan publish [--plan <name>] [--project <dir>]`
+## `agi plan publish [--plan <name>] [--project <dir>] [--to upstream|origin]`
 
 Plain git always works. Plan text is JSON under `.plans/<MM-yyyy>/<slug>/`, so commit and push it
 like code: `git add .plans/<MM-yyyy>/<slug> && git commit && git push`. `*.sqlite*` and
@@ -197,7 +197,10 @@ leaves HEAD, the index and the working tree as they were:
 1. Plan: the plan must be JSON. A SQLite-only plan needs `agi plan import`.
 2. Branch: be on a branch, not a detached HEAD, with no merge, rebase, cherry-pick or revert in
    progress. A push target must exist.
-3. Clean tree: no changes, staged or untracked, outside the plan directory.
+3. Clean tree: no changes, staged or untracked, outside the plan directory. The one exception is
+   `.plans/.gitignore`, untracked or modified: it is included in the same commit and still
+   secret-scanned. It must be a regular file; a symlink, another special file or a deletion
+   refuses.
 4. Schema: the record and event files load into a fresh plan store, as `agi plan export` does,
    including its foreign key check.
 5. Foreign keys: when the plan has a SQLite working copy, `PRAGMA foreign_key_check` runs on it.
@@ -214,34 +217,48 @@ The secret patterns, defined once in `SecretPatterns` (`internal/planstore/publi
 - PEM private key blocks (`-----BEGIN ... PRIVATE KEY-----`).
 - `Bearer` and `Authorization:` header values of 16 or more characters that contain a digit.
 
-Push target: the current branch is pushed to its upstream (`branch.<name>.remote` and
-`branch.<name>.merge`). Without an upstream, it is pushed to `origin` under the same branch name
-and set as the upstream. Without either, it refuses before committing. The upstream's remote may be
-a URL or a path instead of a remote name. Every message prints the remote with URL credentials
-redacted.
+Push target:
 
-The first publish in a repository usually meets an untracked `.plans/.gitignore`, which is outside
-the plan directory, so the clean tree check refuses. The refusal says `.plans/.gitignore` keeps
-`plan.sqlite` out of git and to commit it once with `git add .plans/.gitignore` and `git commit`,
-then publish again.
+- With no upstream, the branch is pushed to `origin` under the same name and set as the upstream.
+  With no `origin` remote, it refuses before committing.
+- When the upstream is `origin/<same branch>`, it pushes there without asking.
+- When the upstream is elsewhere, in a terminal `agi` asks where to push. It explains that origin is
+  the repository's default remote and that the upstream is the remote branch this branch tracks,
+  which can be on another remote, such as a fork. The options are upstream, origin and cancel;
+  cancel changes nothing. The question comes after all the checks and before the commit, so a plan
+  with nothing to publish never asks.
+- `--to upstream` or `--to origin` answers the question, also in a terminal. With no terminal and no
+  `--to`, it refuses. Like the question, that refusal comes after the checks and before the commit,
+  so a plan with nothing to publish exits 0 without asking or refusing. `--to upstream` with no
+  upstream refuses.
+- Pushing to origin does not change the branch's upstream.
+- With an upstream but no `origin` remote, it pushes to the upstream, and `--to origin` refuses.
+
+The upstream's remote may be a URL or a path instead of a remote name. Every message prints the
+remote with URL credentials redacted.
+
+The first publish in a repository usually meets an untracked `.plans/.gitignore`, which keeps
+`plan.sqlite` out of git. It is committed with the plan, in the same commit.
 
 The commit title is `plan: publish <MM-yyyy>/<slug>`. Git hooks and commit signing apply as for any
 commit. If a hook changes the files so the commit differs from what the checks scanned, publish
 undoes its commit, pushes nothing and refuses on the `hooks` check; commit the plan with plain git,
 or let the hook's changes land first and publish again.
 
-With no plan changes, it says so, commits and pushes nothing, and exits 0.
+With no plan changes, it says so, commits and pushes nothing, and exits 0. When only
+`.plans/.gitignore` changed, it is committed and pushed on its own.
 
 If the push fails after the commit, the commit stays on the branch. It prints the retry command
-`git push <remote> HEAD:<ref>` and exits 1. When the branch had no upstream, the retry is
-`git push --set-upstream <remote> HEAD:<ref>`, since the push also sets the upstream.
+`git push <remote> HEAD:<ref>`, naming the chosen remote, and exits 1. When the branch had no
+upstream, the retry is `git push --set-upstream <remote> HEAD:<ref>`, since the push also sets the
+upstream.
 
-If the commit is made but syncing the plan directory's index entries (`git reset -q -- <plan dir>`)
-fails, publish still pushes, then exits 1 with a message that says the plan was committed as
-`<short sha>`, whether it was pushed, and to run `git reset -q -- <plan dir>` so the index matches
-the commit; otherwise the next `git commit` would undo the publish. If the push failed too, the
-message also gives the `git push <remote> HEAD:<ref>` retry, with `--set-upstream` when the branch
-had no upstream.
+If the commit is made but syncing the index entries (`git reset -q -- <plan dir>`, plus
+`.plans/.gitignore` when the commit included it) fails, publish still pushes, then exits 1 with a
+message that says the plan was committed as `<short sha>`, whether it was pushed, and to run that
+`git reset` so the index matches the commit; otherwise the next `git commit` would undo the publish.
+If the push failed too, the message also gives the `git push <remote> HEAD:<ref>` retry, with
+`--set-upstream` when the branch had no upstream.
 
 ## Writes and `agi query`
 
