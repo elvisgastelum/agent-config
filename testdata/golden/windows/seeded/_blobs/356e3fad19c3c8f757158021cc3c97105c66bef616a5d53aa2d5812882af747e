@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "6eb4cd333dd6a1a25dea97265b8e04bca8516ea061e7633e16fd1f3847399711",
+      "sha": "637a96021bc6a412119f2351ef2a918cd0fcc59c3c081ed58e7bbb4bd0281451",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "e22918a5e8426c98cf017d5caf2bcd012b9a4b70506349ee427369102860e5d0",
+      "sha": "2a8b2066e95362672616cddba121f23e7a1492d6477d0bc0ae20352242d8ea31",
       "version": "<VERSION>"
     },
     {
@@ -57,7 +57,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "113aaaba8f0d8da687e754a4c0606859c8a951c4bf597af2e97941000abe77e4",
+      "sha": "75dad4f9838260ab907bf96b6c3e91ff33b64d07bab3b9c5168160770930bc14",
       "version": "<VERSION>"
     },
     {
@@ -141,7 +141,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\figma-source-of-truth"
       ],
-      "sha": "8f3b8fe4337a112a7567309d92f964549db87e6fc9c3dbb1e9980dc832f6a606",
+      "sha": "9fceed39db36693ecf587438402f27250b9b0ea485da93a7e3f0302f7709bc2a",
       "version": "<VERSION>"
     }
   ]
