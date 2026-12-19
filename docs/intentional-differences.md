@@ -504,6 +504,9 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `unit/planning/constants/PLANNING_GUARD_MATCHER`
   - `unit/brief/ops/*/claude/*/matcher`
   - `unit/planning/ops/claude/**/matcher`
+- The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `unit/brief/ops/*/claude/*/label`
+  - `unit/planning/ops/claude/**/label`
 - The skill text gains the Git for Windows paragraph (content.PythonFallbackWindows, RIG-63), an intended Windows difference from the TypeScript golden. (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
   - `unit/brief/ops/**/content`
   - `unit/planning/ops/**/content`
