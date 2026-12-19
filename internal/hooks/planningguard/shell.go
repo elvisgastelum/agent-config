@@ -20,7 +20,12 @@ import (
 // command), build tools and npm scripts (make, vp pack, npm run) and sqlite3 dot-commands such
 // as .open and .output can still write outside .plans/, as can SQL such as ATTACH and VACUUM
 // INTO on a .plans database; git aliases are not resolved. The skill text and the always-on
-// block cover them, not this guard.
+// block cover them, not this guard. `npx agi`, `go run ./cmd/agi` and other launchers are not
+// resolved; the agi check covers agi, agent-config and model-ladder by name. On non-Windows,
+// `agi.exe` (WSL interop) is not resolved. GIT_* variables cannot move where agi writes .plans:
+// internal/gitroot strips them all before locating the checkout. Other git calls of allowed
+// commands (plan progress's git ls-remote, statusline) keep them, so git -c / GIT_CONFIG_*
+// settings that run commands (core.sshCommand, ...) are not checked here, as for git itself.
 
 // maxDepth bounds nested shells, evals and substitutions; deeper denies.
 const maxDepth = 8
@@ -202,6 +207,9 @@ func init() {
 	for _, name := range []string{"sh", "bash", "zsh", "dash", "ksh"} {
 		shellWriteCommands[name] = shellWrites
 	}
+	for _, name := range []string{"agi", "agent-config", "model-ladder"} {
+		shellWriteCommands[name] = agiWrites
+	}
 }
 
 // writerFor is the writer check for a command name: a python interpreter name (python3.12)
@@ -273,6 +281,147 @@ func firstOperand(words []string, from int, valueOptions map[string]bool) int {
 		}
 	}
 	return -1
+}
+
+var (
+	// agiReadCommands are the agent-config commands that parse their own arguments and skip the
+	// startup re-apply; query writes only the .plans store.
+	agiReadCommands = set("query", "hook", "statusline")
+	// agiInfoFlags print help or the version and exit before any write.
+	agiInfoFlags = set("-h", "--help", "-v", "--version")
+	// agiValueOptions are the top-level options that take the next word as their value.
+	agiValueOptions = set("--project")
+	// agiPlanAllowed are the plan subcommands that write only the .plans store of the current
+	// checkout (export once its --out is checked; plan new and progress may also run the one-time
+	// legacy layout migration in newApp, as every agi command does); publish commits and pushes,
+	// so it and any other subcommand deny.
+	agiPlanAllowed = set("new", "import", "export", "progress")
+	// agiPlanValueOptions are the plan options that take the next word as their value.
+	agiPlanValueOptions = set("--plan", "--project", "--out", "--to")
+)
+
+// agiWrites is the check of the agent-config CLI (agi, agent-config, model-ladder): only query,
+// hook, statusline and the plan subcommands that stay inside .plans/ pass, and anything it
+// cannot read denies. Every command other than hook/statusline/plan/query runs preflight, which
+// may re-apply the saved configuration (startup.Reapply), so even status, doctor, config and
+// catalog can write.
+func agiWrites(g *Guard, args []string, cwd where, _ int) string {
+	if slices.ContainsFunc(args, func(a string) bool { return strings.Contains(a, unknownValue) }) {
+		return ShellWriteDetail
+	}
+	info := false
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "--":
+			// The CLI hoists a command after `--`.
+			return ShellWriteDetail
+		case strings.HasPrefix(arg, "--project="):
+			if g.agiProjectOutside(strings.TrimPrefix(arg, "--project="), cwd) {
+				return ShellWriteDetail
+			}
+		case arg == "--json":
+		case agiValueOptions[arg]:
+			if i+1 >= len(args) || g.agiProjectOutside(args[i+1], cwd) {
+				return ShellWriteDetail
+			}
+			i++
+		case agiInfoFlags[arg]:
+			info = true
+		case strings.HasPrefix(arg, "-"):
+			return ShellWriteDetail
+		case arg == "plan" || arg == "query":
+			// Without --project the CLI writes the .plans of whatever repo its working folder
+			// is in, so an unknown folder fails closed.
+			if !cwd.known {
+				return ShellWriteDetail
+			}
+			if arg == "plan" {
+				return g.agiPlanWrites(args[i+1:], cwd)
+			}
+			return g.agiQueryWrites(args[i+1:], cwd)
+		default:
+			return detailIf(!agiReadCommands[arg])
+		}
+	}
+	// No command: a bare agi opens the install TUI; help and version exit first.
+	return detailIf(!info)
+}
+
+// agiQueryWrites scans every word after `query`: --plan and --project take the next word as
+// their value, and each --project must stay in the current checkout.
+func (g *Guard) agiQueryWrites(words []string, cwd where) string {
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		switch {
+		case strings.HasPrefix(w, "--project="):
+			if g.agiProjectOutside(strings.TrimPrefix(w, "--project="), cwd) {
+				return ShellWriteDetail
+			}
+		case w == "--plan" || w == "--project":
+			if i+1 >= len(words) || (w == "--project" && g.agiProjectOutside(words[i+1], cwd)) {
+				return ShellWriteDetail
+			}
+			i++
+		}
+	}
+	return ""
+}
+
+// agiProjectOutside reports whether a --project value may name another checkout than the one
+// of cwd; true denies.
+func (g *Guard) agiProjectOutside(value string, cwd where) bool {
+	if strings.Contains(value, unknownValue) || strings.HasPrefix(value, "~") || !cwd.known {
+		return true
+	}
+	path, okPath := windowsPath(value)
+	dir, okDir := windowsPath(cwd.dir)
+	if !okPath || !okDir {
+		return true
+	}
+	target, okTarget := g.realOf(g.RepoRoot(g.resolve(dir, path)))
+	root, okRoot := g.realOf(g.RepoRoot(dir))
+	return !okTarget || !okRoot || target != root
+}
+
+// agiPlanWrites checks the words after `agi plan`. Before the subcommand every option must be
+// known; after it only the --out values are scanned, and each must be under .plans/.
+func (g *Guard) agiPlanWrites(words []string, cwd where) string {
+	sub := ""
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		name, value, hasValue := strings.Cut(w, "=")
+		switch {
+		case sub == "" && w == "--":
+			return ShellWriteDetail
+		case agiPlanValueOptions[w]:
+			if i+1 >= len(words) {
+				return ShellWriteDetail
+			}
+			i++
+			if w == "--out" && g.outsidePlans(words[i], cwd) {
+				return ShellWriteDetail
+			}
+			if w == "--project" && g.agiProjectOutside(words[i], cwd) {
+				return ShellWriteDetail
+			}
+		case hasValue && agiPlanValueOptions[name]:
+			if name == "--out" && g.outsidePlans(value, cwd) {
+				return ShellWriteDetail
+			}
+			if name == "--project" && g.agiProjectOutside(value, cwd) {
+				return ShellWriteDetail
+			}
+		case sub != "":
+		case w == "--json" || w == "-h" || w == "--help":
+		case strings.HasPrefix(w, "-"):
+			return ShellWriteDetail
+		default:
+			sub = w
+		}
+	}
+	// No subcommand opens the plan hub TUI.
+	return detailIf(!agiPlanAllowed[sub])
 }
 
 // wgetWrites: wget prints to stdout only with `-O -`, `-O-`, `-qO-` or `--output-document=-`.

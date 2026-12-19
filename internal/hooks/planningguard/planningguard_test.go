@@ -149,3 +149,87 @@ func checkHook(t *testing.T, h *hookfixtures.HookRun, sandbox string) {
 		t.Errorf("hook run: code %d stdout %q\nwant code %d stdout %q stderr %q", code, out.String(), h.ExitCode, want, h.Stderr)
 	}
 }
+
+// TestAgiCommands: the agent-config CLI passes for query, hook, statusline and the plan
+// subcommands that stay inside .plans/, under every spelling and wrapper; the rest denies.
+func TestAgiCommands(t *testing.T) {
+	root := gitRepo(t)
+	g := New(testHost(root, nil))
+	spellings := []string{"agi", "agent-config", "model-ladder", "/usr/local/bin/agi", "~/.local/bin/agent-config"}
+	allowedAgi := []string{
+		`query "SELECT 1"`, `plan new feat x "req"`, `plan export`,
+		`plan export --plan x --out .plans/x/e.sqlite`, `plan import`, `plan progress`,
+		`hook planning-guard`, `statusline`, `--version`, `-v`, `--help`, `-h`,
+		`--json query "select 1"`, `--project . plan progress`,
+		`plan new feat x r --project .`, `query --project . "select 1"`, `plan export --project=.`,
+	}
+	deniedAgi := []string{
+		``, `install`, `install model-ladder`, `apply`, `i`, `uninstall`, `update`, `u`,
+		`self-update`, `finish-upgrade`, `fix-claude-code`, `delegate edit x`, `status`, `doctor`,
+		`config`, `catalog`, `help`, `bogus`, `plan`, `plan publish`, `plan publish --to origin`,
+		`plan bogus`, `plan export --out /tmp/x.sqlite`, `plan export --out=/tmp/x.sqlite`,
+		`plan --out /tmp/x.sqlite export`, `--dry-run install`, `--runtime claude plan progress`,
+		`-- install`, `plan -- publish`, `plan --plan`,
+		`--project /tmp plan progress`, `plan new feat x r --project /tmp`, `plan import --project=/tmp`,
+		`query --project /tmp "UPDATE x"`, `query --project`, `--project ~ query x`,
+	}
+	type agiCase struct{ command, want string }
+	var cases []agiCase
+	for _, sp := range spellings {
+		for _, a := range allowedAgi {
+			cases = append(cases, agiCase{strings.TrimSpace(sp + " " + a), ""})
+		}
+		for _, d := range deniedAgi {
+			cases = append(cases, agiCase{strings.TrimSpace(sp + " " + d), ShellWriteDetail})
+		}
+	}
+	for _, c := range []string{
+		`agi query "x" && agi plan progress`, `agi query x; agi plan export`, `agi query x | cat`,
+		`(agi plan progress)`, `FOO=1 agi query x`, `env FOO=1 agi plan new feat x r`,
+		`sh -c 'agi query x'`, `echo $(agi query x)`, `cd .plans && agi plan progress`,
+		`GIT_PAGER=cat git log`, `agi query "select 1"`,
+		// GIT_* cannot move the CLI's repo root (internal/gitroot strips every GIT_* variable).
+		`GIT_DIR=/x agi plan new feat x r`,
+		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.worktree GIT_CONFIG_VALUE_0=/other agi query x`,
+		`export GIT_WORK_TREE=/o; agi plan progress`, `env GIT_DIR=/x agi query x`,
+		`GIT_DIR=/x sh -c 'agi query x'`,
+		`GIT_DIR+=/x agi plan new feat x r`, `read GIT_DIR <<< /x; export GIT_DIR; agi plan new feat x r`,
+		`printf -v GIT_DIR /x; export GIT_DIR; agi plan new feat x r`, `eval 'GIT''_DIR=/x agi plan new feat x r'`,
+	} {
+		cases = append(cases, agiCase{c, ""})
+	}
+	for _, c := range []string{
+		`agi query x && agi install`, `agi query x; agent-config update`,
+		`agi query x | agi plan publish`, `(agi install)`, `{ agi install; }`, `FOO=1 agi install`,
+		`sudo agi install`, `env -u X agi install`, `timeout 5 agi update`, `sh -c 'agi install'`,
+		`bash -c "agi plan publish"`, `eval agi install`, `echo $(agi install)`,
+		"echo `agi install`", `echo x | xargs agi`, `find . -exec agi install \;`, `agi $CMD`,
+		`agi plan $SUB`,
+		`cd "$X" && agi plan new feat x r`, `cd ~/x && agi query "UPDATE t SET a=1"`, `cd - && agi plan progress`,
+	} {
+		cases = append(cases, agiCase{c, ShellWriteDetail})
+	}
+	for _, c := range cases {
+		input := map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": c.command}}
+		if got := ShellWriteRule(g, input); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.command, got, c.want)
+		}
+	}
+}
+
+// TestAgiCommandsWindows: on Windows the agi names match with any directory, case and .exe.
+func TestAgiCommandsWindows(t *testing.T) {
+	setGOOS(t, "windows")
+	root := gitRepo(t)
+	g := New(testHost(root, nil))
+	for command, want := range map[string]string{
+		`agi.exe install`: ShellWriteDetail, `AGI.EXE plan publish`: ShellWriteDetail,
+		`C:\\bin\\agent-config.exe update`: ShellWriteDetail, `model-ladder.exe self-update`: ShellWriteDetail,
+		`agi.exe query x`: "", `AGI.EXE plan progress`: "", `agi --project . plan progress`: "",
+		`agi query --project /c/other x`: ShellWriteDetail,
+	} {
+		if got := ShellWriteRule(g, bashInput(root, command)); got != want {
+			t.Errorf("%q: got %q, want %q", command, got, want)
+		}
+	}
+}
