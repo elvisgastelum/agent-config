@@ -204,7 +204,7 @@ func TestScenarios(t *testing.T) {
 						tsSha := hex.EncodeToString(ts[:])
 						r.Sha = &tsSha
 					}
-					if filepath.ToSlash(r.Path) != filepath.ToSlash(w.Path) || r.Label != w.Label || r.Sha == nil || (*r.Sha != w.Sha && listed.Match(name, "01-apply", "manifest.json") == nil) {
+					if filepath.ToSlash(r.Path) != filepath.ToSlash(w.Path) || r.Label != w.Label || r.Sha == nil || (*r.Sha != w.Sha && (listed.Match(name, "01-apply", "manifest.json") == nil || !isContinueFile(r.Path))) {
 						t.Errorf("record %d: got %s %q, want %s %q (sha %s)", i, r.Path, r.Label, w.Path, w.Label, w.Sha)
 					}
 				}
@@ -227,4 +227,16 @@ func windowsToTS(t *testing.T, s string) string {
 		t.Errorf("text has the store fallback paragraph without the Windows one (content.PythonFallbackWindows)")
 	}
 	return strings.ReplaceAll(s, content.PythonFallbackWindows, content.PythonFallback)
+}
+
+// isContinueFile reports whether a record is the continue skill, command or prompt file, the only
+// records whose sha may differ on a platform whose text differs from the golden one.
+func isContinueFile(p string) bool {
+	p = filepath.ToSlash(p)
+	for _, suffix := range []string{"/skills/continue/SKILL.md", "/commands/continue.md", "/prompts/continue.md"} {
+		if strings.HasSuffix(p, suffix) {
+			return true
+		}
+	}
+	return false
 }
