@@ -141,6 +141,36 @@ func TestResolveBareLinkedWorktree(t *testing.T) {
 	}
 }
 
+func TestGitEnv(t *testing.T) {
+	in := []string{"GIT_DIR=/a", "GIT_WORK_TREE=/b", "GIT_COMMON_DIR=/c", "GIT_INDEX_FILE=/d",
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.worktree", "GIT_CONFIG_VALUE_0=/e",
+		"GIT_CONFIG_PARAMETERS='x'", "GIT_CEILING_DIRECTORIES=/f", "git_dir=/g",
+		"PATH=/bin", "HOME=/h", "MY_GIT_DIR=/i", "GITHUB_TOKEN=t"}
+	got := gitEnv(in)
+	want := []string{"PATH=/bin", "HOME=/h", "MY_GIT_DIR=/i", "GITHUB_TOKEN=t"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestResolveIgnoresGitEnv(t *testing.T) {
+	a := newRepo(t)
+	sub := filepath.Join(a, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Under the old four-name filter git stopped at the ceiling and Resolve returned ErrNotInRepo.
+	t.Setenv("GIT_CEILING_DIRECTORIES", real(t, a))
+	info, err := Resolve(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := real(t, a)
+	if info.Root != want || info.MainCheckout != want {
+		t.Fatalf("got %+v, want both %s", info, want)
+	}
+}
+
 func fake(answers map[string]string) Runner {
 	return func(dir string, args ...string) (string, error) {
 		if out, ok := answers[strings.Join(args, " ")]; ok {
