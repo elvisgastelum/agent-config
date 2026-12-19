@@ -171,7 +171,7 @@ On Kaneo, before step 1: **Close merged epics.** Run it once per run: skip it wh
 
 ### 3. Build the wave the way a brief works it
 
-When the epic has a brief, `<HOME>\.local\state\agent-config\briefs/<EPIC-ID>.md`, its integration branch, review routing and gaps apply. Without one, the integration branch is `dev` when `origin/dev` exists and the default branch otherwise, and reviews are routed by risk (none and low risk: `ladder-reviewer-balanced`; medium and high: `ladder-reviewer-deep`).
+When the epic has a brief, `${XDG_STATE_HOME:-~/.local/state}/agent-config/briefs/<EPIC-ID>.md`, its integration branch, review routing and gaps apply. Without one, the integration branch is `dev` when `origin/dev` exists and the default branch otherwise, and reviews are routed by risk (none and low risk: `ladder-reviewer-balanced`; medium and high: `ladder-reviewer-deep`).
 
 Run parallel mode steps 2 to 5 with the wave as the picked tickets, and these changes:
 
@@ -226,8 +226,21 @@ Load the `design-source-of-truth` skill before working a ticket: it holds the ga
 A brief's `## Design` section and its loop steps apply as written. Without a brief, the same gates run on every ticket from its track (`figma_tracks` in the store, otherwise classify it by the skill's rules):
 
 - **Before Explore**: a ticket in a required track with no designs and no waiver stops here: ask for its Figma frame or node URLs (F1), or for the user's waiver. Then F4 Freshness on its designs.
-- **Explore and Plan**: read its requirements and elements from the store (or its `Figma:` line); each task names the requirements it covers.
+- **Explore and Plan**: read its requirements and elements from the store (or its `Design:` line, or the older `Figma:` line); each task names the requirements it covers.
 - **After Review**: **Design check** (F5) from the skill. Fix gaps go to Fix like review findings; ask gaps go to the user and block a required-track ticket. The Final check needs no open fix or ask gap.
 - **Parallel workers**: every worker's task carries these steps, the ticket's track and the store path.
 - **Epic close**: F5 over the whole epic, F4 again, then F6 Human design review for design-led before the epic PR or Done.
 - **Read only**: Figma is never changed; every agent only reads it, and what it should fix goes to the design follow-ups.
+
+## In T3 Code
+
+Only when the `t3-code` MCP tools are available (T3 Code also sets `T3CODE_THREAD_ID`) does this apply; otherwise skip it and work exactly as the rest of these instructions say. Load the `t3-code` skill first.
+
+- **Sessions**: `INSERT INTO ticket_sessions (ticket_id, session_id, started_at, last_seen_at) VALUES ('<ID>', '<session id>', datetime('now'), datetime('now'));` and the orchestrators' session rows use `T3CODE_THREAD_ID` as the session id. Before taking over an in_progress ticket, `t3_thread_read` the thread its last session names; while that thread's run is still going, `t3_thread_wait` for it (end the turn when it returns `next`) instead of starting a second writer on the ticket.
+- **Questions**: Ask every question with the `AskUserQuestion` tool: selectable options, the recommended one first and labelled so, multi-select when the choices combine, and a short description per option. Never ask in plain text when a question tool exists.
+- **Show the plan**: the picked tickets, waves and merge order (parallel step 1.6, parallel-wave step 2.4) are shown as a diagram. When coordination has several parts (waves, dependencies, parallel tickets, merge order, a status board), show it as a diagram or table: check the page with `html_preview`, then show it with `html_render`, and keep a one-line text summary beside it.
+- **Parallel step 2**: T3 Code manages the worktrees, so skip `git worktree add`. Have the scribe move each ticket to In Progress.
+- **Parallel step 3**: launch one child per ticket with `delegate_task`, all in the same turn: `isolation:"worktree"`, `role:"implementation"`, `target.model` `claude-opus-5-5`, `title` `<IDENTIFIER> <ticket title>`. Its `task` holds the orchestrator duties listed in step 3 and says: create the branch with `git fetch origin && git checkout -b <branch> origin/<base>`, act as the ladder orchestrator (load the `model-ladder` skill and hand reads, edits and reviews to ladder agents), and report the checkout path. Keep each `taskId` and follow `next` instead of waiting inline. A child that asks a question waits for an answer: read it with `t3_pending_request` (`list`, then `read`), ask the user with the question tool, and answer it with `respond`.
+- **Merge loop**: step 2 runs in the checkout path each child reported. While a PR waits for CI, `watch_pull_request` it instead of polling.
+- **PRs**: after a PR opens, `link_pull_request` it with its full URL.
+- **Clean up**: T3 Code owns the children's checkouts, so skip `git worktree remove`. The report table adds each ticket's thread link.

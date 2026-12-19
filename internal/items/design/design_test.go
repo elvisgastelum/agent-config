@@ -464,7 +464,7 @@ func TestStoreRefusesRecordsTheRulesForbid(t *testing.T) {
 	// A requirement not in Figma names who decided it.
 	contains(t, "design_requirements", tableSQL(t, "design_requirements"),
 		"CHECK (origin = 'figma' OR decided_by IS NOT NULL)",
-		"origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_figma'))")
+		"origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_design', 'not_in_figma'))")
 	// An element left out of scope gives its reason.
 	contains(t, "design_elements", tableSQL(t, "design_elements"), "CHECK (status = 'in_scope' OR reason IS NOT NULL)")
 }
@@ -506,7 +506,7 @@ func TestSkillAdapters(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			text := design.SkillMarkdown(s)
 			contains(t, "skill", text, "## Adapters", "### Figma", "### FigCraft", "`figcraft:pos/x.fig#12:3`",
-				"`get_metadata`", "`get_design_context`", "`get_screenshot`", "`get_variable_defs`", "`Figma: <node links>`")
+				"`get_metadata`", "`get_design_context`", "`get_screenshot`", "`get_variable_defs`", "`Design: <node links>`")
 			for _, tool := range append(design.WriteTools(), design.FigCraftWriteTools()...) {
 				contains(t, "skill", text, "`"+tool+"`")
 			}

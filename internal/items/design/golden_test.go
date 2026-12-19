@@ -183,6 +183,13 @@ func normalizeDesign(rel, text string) string {
 		}
 	}
 	text = strings.ReplaceAll(text, design.MigrationLine+"\n", "")
+	// ACG-76 renamed the Figma labels; the TypeScript text keeps the old ones.
+	text = strings.NewReplacer(
+		"(or its `Design:` line, or the older `Figma:` line)", "(or its `Figma:` line)",
+		"the line `Design: record", "the line `Figma: record",
+		"or origin 'not_in_design' (a store where `"+design.OriginCheck+"` returns 0 takes 'not_in_figma') with decided_by",
+		"or origin 'not_in_figma' with decided_by",
+	).Replace(text)
 	var names []string
 	for _, t := range design.Tables() {
 		text = strings.ReplaceAll(text, "\nCREATE VIEW IF NOT EXISTS "+t.Legacy+" AS SELECT * FROM "+t.Name+";", "")

@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "5f5ab417011d679eea8ed5d208336223c28ddb678569f18cf1f45cf76099e7e6",
+      "sha": "00b302e81a75ec29629a0874d532578efcd3373b2648b55009d5ce8b7bac0f2e",
       "version": "<VERSION>"
     },
     {
@@ -141,7 +141,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "68ce3f9220c8799268479c0243d5ab2abee12c09f79bdfa2ffd83aedc37d9ffb",
+      "sha": "82aa98a8f6a4f747bbc4907158fa0141fca239e92cf951a658141468972f864f",
       "version": "<VERSION>"
     }
   ]
