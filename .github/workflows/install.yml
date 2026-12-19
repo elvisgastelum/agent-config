@@ -11,11 +11,15 @@
 # pinned installs (-Version) of the pre and stable snapshots under PowerShell 7 and
 # Windows PowerShell 5.1.
 #
-# All three jobs also stage signed main-line releases (agi rebuilt as v0.30.1,
-# v0.31.0-dev.1, v0.31.0-exp.1, v0.30.0, signed with a local test trust root) and install
-# them with --require-signature: no channel, development, --pre and experimental
-# pick the right tag form, --version pins the earlier main tag v0.30.0 while
-# v0.30.1 is newest, and a bundle signed for refs/heads/gueyp is refused.
+# All three jobs also stage signed gueyp-line releases (agi rebuilt as
+# v0.30.1-gueyp.1, v0.31.0-gueyp.dev.1, v0.31.0-gueyp.exp.1, v0.30.0-gueyp.exp.1 and
+# v0.30.0-gueyp.1, signed for refs/heads/gueyp with a local test trust root) and
+# install them with --require-signature: no channel, development, --pre and
+# experimental pick the right tag form, --version pins the earlier gueyp tag
+# v0.30.0-gueyp.1 while v0.30.1-gueyp.1 is newest, --version pins the earlier
+# experimental tag v0.30.0-gueyp.exp.1 and `agi self-update --channel experimental`
+# then finds v0.31.0-gueyp.exp.1, and a bundle signed for refs/heads/main
+# (v0.31.0-gueyp.dev.2) is refused.
 #
 # Started by hand with -f source=published-pre, the workflow instead installs
 # the newest published pre-release on GitHub-hosted Linux and macOS runners.
@@ -23,7 +27,12 @@
 # with -f source=published-stable (and -f version=<x.y.z>), it installs that
 # published stable release instead: install.sh on GitHub-hosted Linux and macOS
 # runners, install.ps1 on a GitHub-hosted Windows runner under PowerShell 7 and
-# Windows PowerShell 5.1. It is manual only too.
+# Windows PowerShell 5.1. It is manual only too. Started with
+# -f source=published-gueyp-rollback (and -f rollback-from=<x.y.z-gueyp.exp.n>), it
+# checks the rollback path of docs/release.md against the published gueyp
+# releases: install.sh (Linux, macOS) and install.ps1 (Windows) pin that earlier
+# experimental tag with --version, and `agi self-update --channel experimental`
+# then finds and installs the newest one. It is manual only too.
 #
 # tools/release/config_test.go (TestDispatchWorkflowRunners) pins these triggers and
 # runners. docs/install.md, "Tests", describes what this workflow checks.
@@ -33,17 +42,22 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "snapshot: build a local release and test install.sh against it; published-pre: install the newest published pre-release; published-stable: install the published stable release given by version"
+        description: "snapshot: build a local release and test install.sh against it; published-pre: install the newest published pre-release; published-stable: install the published stable release given by version; published-gueyp-rollback: pin the published experimental tag given by rollback-from, then self-update to the newest one"
         type: choice
         options:
           - snapshot
           - published-pre
           - published-stable
+          - published-gueyp-rollback
         default: snapshot
       version:
         description: "Stable version to install, for source=published-stable"
         type: string
         default: "0.30.0"
+      rollback-from:
+        description: "Earlier published X.Y.Z-gueyp.exp.N tag to pin, for source=published-gueyp-rollback; a newer experimental tag must be published"
+        type: string
+        default: "0.30.0-gueyp.exp.1"
 
 permissions:
   contents: read
@@ -88,15 +102,16 @@ jobs:
       - name: Test install.sh
         run: go test ./tests/install/
 
-      # Main-line tag forms with real signatures: agi is rebuilt into the host
-      # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
-      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
-      - name: Stage signed main-line releases
+      # Gueyp-line tag forms with real signatures: agi is rebuilt into the host
+      # snapshot archive and signed under the gueyp identity as v0.30.1-gueyp.1,
+      # v0.31.0-gueyp.dev.1, v0.31.0-gueyp.exp.1, v0.30.0-gueyp.exp.1 and
+      # v0.30.0-gueyp.1, and under the main identity as v0.31.0-gueyp.dev.2.
+      - name: Stage signed gueyp-line releases
         env:
           # go test runs in internal/verify, so the dist path is absolute.
           AGI_STAGE_FROM: ${{ github.workspace }}/dist
           AGI_STAGE_TO: ${{ runner.temp }}/staged
-          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+          AGI_STAGE_RELEASES: "0.30.1-gueyp.1=gueyp 0.31.0-gueyp.dev.1=gueyp 0.31.0-gueyp.exp.1=gueyp 0.30.0-gueyp.exp.1=gueyp 0.30.0-gueyp.1=gueyp 0.31.0-gueyp.dev.2=main"
         run: |
           go test -count=1 -run '^TestStageSignedReleases$' ./internal/verify/
           test -s "$RUNNER_TEMP/staged/trusted_root.json"
@@ -108,9 +123,10 @@ jobs:
           go build -o "$RUNNER_TEMP/testcosign/cosign" ./tools/releaseserver/cmd/testcosign
           go build -o "$RUNNER_TEMP/releaseserver" ./tools/releaseserver/cmd/releaseserver
 
-      # Channel picking, --version pinning of an earlier main tag, and the
-      # refusal of a gueyp-signed bundle, all with --require-signature.
-      - name: Install main-line tag forms
+      # Channel picking, --version pinning of an earlier gueyp tag, the rollback
+      # pin of an earlier experimental tag that self-update then moves past, and
+      # the refusal of a main-signed bundle, all with --require-signature.
+      - name: Install gueyp-line tag forms
         run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
 
       - name: Install from snapshot (--pre)
@@ -204,15 +220,16 @@ jobs:
       - name: Test install.sh
         run: go test ./tests/install/
 
-      # Main-line tag forms with real signatures: agi is rebuilt into the host
-      # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
-      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
-      - name: Stage signed main-line releases
+      # Gueyp-line tag forms with real signatures: agi is rebuilt into the host
+      # snapshot archive and signed under the gueyp identity as v0.30.1-gueyp.1,
+      # v0.31.0-gueyp.dev.1, v0.31.0-gueyp.exp.1, v0.30.0-gueyp.exp.1 and
+      # v0.30.0-gueyp.1, and under the main identity as v0.31.0-gueyp.dev.2.
+      - name: Stage signed gueyp-line releases
         env:
           # go test runs in internal/verify, so the dist path is absolute.
           AGI_STAGE_FROM: ${{ github.workspace }}/dist
           AGI_STAGE_TO: ${{ runner.temp }}/staged
-          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+          AGI_STAGE_RELEASES: "0.30.1-gueyp.1=gueyp 0.31.0-gueyp.dev.1=gueyp 0.31.0-gueyp.exp.1=gueyp 0.30.0-gueyp.exp.1=gueyp 0.30.0-gueyp.1=gueyp 0.31.0-gueyp.dev.2=main"
         run: |
           go test -count=1 -run '^TestStageSignedReleases$' ./internal/verify/
           test -s "$RUNNER_TEMP/staged/trusted_root.json"
@@ -224,9 +241,10 @@ jobs:
           go build -o "$RUNNER_TEMP/testcosign/cosign" ./tools/releaseserver/cmd/testcosign
           go build -o "$RUNNER_TEMP/releaseserver" ./tools/releaseserver/cmd/releaseserver
 
-      # Channel picking, --version pinning of an earlier main tag, and the
-      # refusal of a gueyp-signed bundle, all with --require-signature.
-      - name: Install main-line tag forms
+      # Channel picking, --version pinning of an earlier gueyp tag, the rollback
+      # pin of an earlier experimental tag that self-update then moves past, and
+      # the refusal of a main-signed bundle, all with --require-signature.
+      - name: Install gueyp-line tag forms
         run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
 
       - name: Install from snapshot (--pre)
@@ -327,15 +345,16 @@ jobs:
           version: v2.20.5
           args: release --snapshot --clean --skip=sign --config ${{ runner.temp }}/goreleaser-stable.yaml
 
-      # Main-line tag forms with real signatures: agi is rebuilt into the host
-      # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
-      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
-      - name: Stage signed main-line releases
+      # Gueyp-line tag forms with real signatures: agi is rebuilt into the host
+      # snapshot archive and signed under the gueyp identity as v0.30.1-gueyp.1,
+      # v0.31.0-gueyp.dev.1, v0.31.0-gueyp.exp.1, v0.30.0-gueyp.exp.1 and
+      # v0.30.0-gueyp.1, and under the main identity as v0.31.0-gueyp.dev.2.
+      - name: Stage signed gueyp-line releases
         env:
           # go test runs in internal/verify, so the dist path is absolute.
           AGI_STAGE_FROM: ${{ github.workspace }}\dist
           AGI_STAGE_TO: ${{ runner.temp }}\staged
-          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+          AGI_STAGE_RELEASES: "0.30.1-gueyp.1=gueyp 0.31.0-gueyp.dev.1=gueyp 0.31.0-gueyp.exp.1=gueyp 0.30.0-gueyp.exp.1=gueyp 0.30.0-gueyp.1=gueyp 0.31.0-gueyp.dev.2=main"
         run: |
           if (-not (Test-Path -LiteralPath dist)) {
             [Console]::Error.WriteLine("dist was not built")
@@ -394,9 +413,9 @@ jobs:
       - name: Build test cosign
         run: go build -o "$env:RUNNER_TEMP\testcosign\cosign.exe" ./tools/releaseserver/cmd/testcosign
 
-      # Main-line tag forms, gueyp refusal and pinning an earlier main tag, with
-      # --require-signature.
-      - name: Install main-line tag forms (pwsh)
+      # Gueyp-line tag forms, main refusal, pinning an earlier gueyp tag and the
+      # experimental rollback pin, with --require-signature.
+      - name: Install gueyp-line tag forms (pwsh)
         run: |
           pwsh -NoProfile -File tests/install-windows/tagforms.ps1 `
             -Staged "$env:RUNNER_TEMP\staged" `
@@ -404,7 +423,7 @@ jobs:
             -CosignDir "$env:RUNNER_TEMP\testcosign"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Install main-line tag forms (Windows PowerShell 5.1)
+      - name: Install gueyp-line tag forms (Windows PowerShell 5.1)
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/install-windows/tagforms.ps1 `
@@ -504,3 +523,95 @@ jobs:
           }
           powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Uninstall -BinDir $bin
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # The rollback path of docs/release.md against the published gueyp releases:
+  # pin the earlier experimental tag, then self-update --channel experimental must
+  # find a newer one and install it. The signed-in gh on the runner verifies the
+  # attestation at install; self-update verifies the release signature itself.
+  published-gueyp-rollback:
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published-gueyp-rollback'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PIN: ${{ inputs.rollback-from }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Pin the earlier experimental tag
+        env:
+          AGENT_CONFIG_BIN_DIR: ${{ runner.temp }}/bin
+        run: |
+          printf '%s\n' "$PIN" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+-gueyp\.exp\.[0-9]+' ||
+            { echo "rollback-from must be an X.Y.Z-gueyp.exp.N tag, got '$PIN'" >&2; exit 1; }
+          mkdir -p "$RUNNER_TEMP/home"
+          HOME="$RUNNER_TEMP/home" sh install.sh --version "$PIN" --require-signature
+          got="$("$RUNNER_TEMP/bin/agi" --version)"
+          echo "pinned: agi --version: $got"
+          test "$got" = "$PIN" || { echo "agi --version is $got, want $PIN" >&2; exit 1; }
+
+      - name: Self-update to the newest experimental tag
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          "$RUNNER_TEMP/bin/agi" self-update --channel experimental --dry-run --json > "$RUNNER_TEMP/check.json"
+          cat "$RUNNER_TEMP/check.json"
+          latest="$(jq -r '.check.latest.version // empty' "$RUNNER_TEMP/check.json")"
+          available="$(jq -r '.check.available' "$RUNNER_TEMP/check.json")"
+          case "$latest" in
+          *-gueyp.exp.*) ;;
+          *) echo "self-update found no experimental gueyp tag (latest '$latest')" >&2; exit 1 ;;
+          esac
+          test "$available" = true && test "$latest" != "$PIN" || { echo "self-update found no tag newer than $PIN" >&2; exit 1; }
+          "$RUNNER_TEMP/bin/agi" self-update --channel experimental --yes
+          got="$("$RUNNER_TEMP/bin/agi" --version)"
+          echo "updated: agi --version: $got"
+          test "$got" = "$latest" || { echo "agi --version is $got, want $latest" >&2; exit 1; }
+
+  published-gueyp-rollback-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.source == 'published-gueyp-rollback'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PIN: ${{ inputs.rollback-from }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Pin the earlier experimental tag and self-update (pwsh)
+        run: |
+          if ($env:PIN -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-gueyp\.exp\.[0-9]+$') {
+            [Console]::Error.WriteLine("rollback-from must be an X.Y.Z-gueyp.exp.N tag, got '$env:PIN'")
+            exit 1
+          }
+          $bin = "$env:RUNNER_TEMP\bin-pwsh"
+          pwsh -NoProfile -File install.ps1 -Version $env:PIN -RequireSignature -BinDir $bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $got = (& "$bin\agi.exe" --version | Out-String).Trim()
+          Write-Host "pinned: agi --version: $got"
+          if ($got -cne $env:PIN) {
+            [Console]::Error.WriteLine("agi --version is $got, want $env:PIN")
+            exit 1
+          }
+          $json = (& "$bin\agi.exe" self-update --channel experimental --dry-run --json | Out-String)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host $json
+          $check = ($json | ConvertFrom-Json).check
+          $latest = [string]$check.latest.version
+          if ($latest -cnotmatch '-gueyp\.exp\.' -or -not $check.available -or $latest -ceq $env:PIN) {
+            [Console]::Error.WriteLine("self-update found no experimental gueyp tag newer than $env:PIN (latest '$latest')")
+            exit 1
+          }
+          & "$bin\agi.exe" self-update --channel experimental --yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $got = (& "$bin\agi.exe" --version | Out-String).Trim()
+          Write-Host "updated: agi --version: $got"
+          if ($got -cne $latest) {
+            [Console]::Error.WriteLine("agi --version is $got, want $latest")
+            exit 1
+          }

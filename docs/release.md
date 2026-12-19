@@ -853,9 +853,34 @@ curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/ins
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Version <earlier version>
 ```
 
-The pinned install is still verified against the main-line identities. `agi
-self-update` on it offers the newest release of the receipt's channel again,
-the bad one included, so wait for the fixed release before running it. Package
+On the gueyp line, pin with the `gueyp` branch's installers, which trust only
+`release.yml@refs/heads/gueyp`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.sh | sh -s -- --version 0.30.0-gueyp.exp.1
+agi self-update --channel experimental   # once the fixed -gueyp.exp.N is out
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.ps1))) -Version 0.30.0-gueyp.exp.1
+```
+
+The pinned install is still verified against its line's identities (the main
+line's for the `main` installers, `refs/heads/gueyp` for the `gueyp` ones), and
+the verification line names that identity. The pin records the tag's channel
+(`experimental` for `-gueyp.exp.N`). `agi self-update` on it offers the newest
+release of the receipt's channel again, the bad one included, so wait for the
+fixed release before running it.
+
+`install.yml` tests this path. Its snapshot jobs pin a staged
+`0.30.0-gueyp.exp.1` and check that `agi self-update --channel experimental
+--dry-run` finds the staged `0.31.0-gueyp.exp.1`. Against the published
+releases, run
+`gh workflow run install.yml --ref gueyp -f source=published-gueyp-rollback -f
+rollback-from=<earlier x.y.z-gueyp.exp.n>` (default `0.30.0-gueyp.exp.1`): on
+`ubuntu-latest`, `macos-latest` and `windows-latest` it pins that tag with
+`--require-signature`, then `agi self-update --channel experimental --yes` must
+install a newer `-gueyp.exp.N` ([Install](install.md#tests)). Package
 manager users install the earlier version the way their package manager
 allows; only stable releases reach them.
 

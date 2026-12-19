@@ -570,7 +570,8 @@ development release (or a newer stable) on `ubuntu-latest` and `macos-latest` an
 signature with `--require-signature`.
 
 All three snapshot jobs also install the tag forms of the installers' line
-with real signatures. `TestStageSignedReleases` rebuilds agi into the host
+with real signatures. `install.yml` stages the releases of the branch's line:
+the gueyp list below on `gueyp`. `TestStageSignedReleases` rebuilds agi into the host
 snapshot archive as each version and signs it; a test cosign verifies them
 against a local trust root. `tests/install/tagforms.sh` (and
 `tests/install-windows/tagforms.ps1` on Windows, under PowerShell 7 and
@@ -583,10 +584,18 @@ Windows PowerShell 5.1) reads the line from the installer and runs
   installs `0.31.0-exp.1`, and `--version 0.30.0` pins an earlier main tag
   while `0.30.1` is newest. `0.31.0-dev.2`, signed for `refs/heads/gueyp`, is
   refused and leaves nothing installed.
-- Gueyp line: `0.30.1-gueyp.1`, `0.31.0-gueyp.dev.1`, `0.31.0-gueyp.exp.1` and
-  `0.30.0-gueyp.1` signed under the gueyp identity, picked the same way.
+- Gueyp line: `0.30.1-gueyp.1`, `0.31.0-gueyp.dev.1`, `0.31.0-gueyp.exp.1`,
+  `0.30.0-gueyp.exp.1` and `0.30.0-gueyp.1` signed under the gueyp identity,
+  picked the same way; `--version 0.30.0-gueyp.1` pins an earlier gueyp tag.
+  The rollback pin `--version 0.30.0-gueyp.exp.1` installs that tag, and
+  `agi self-update --channel experimental --dry-run` on it then finds
+  `0.31.0-gueyp.exp.1` ([Release](release.md#rollback)).
   `0.31.0-gueyp.dev.2`, signed for `refs/heads/main`, is refused and leaves
   nothing installed.
+
+Every verification line names the identity it checks against, for example
+`verifying the signature of checksums.txt with cosign (identity
+release.yml@refs/heads/gueyp)`; the tag-form scripts assert it.
 
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-stable -f
@@ -595,6 +604,16 @@ job runs `install.sh --version V --require-signature` on `ubuntu-latest` and
 `macos-latest`, and its `published-stable-windows` job runs
 `install.ps1 -Version V -RequireSignature` on `windows-latest` under PowerShell 7
 and Windows PowerShell 5.1. Each asserts that `agi --version` prints `V`.
+
+The `published-gueyp-rollback` source of `install.yml` runs only by hand too
+(`gh workflow run install.yml --ref gueyp -f source=published-gueyp-rollback -f
+rollback-from=<x.y.z-gueyp.exp.n>`, default `0.30.0-gueyp.exp.1`). Its
+`published-gueyp-rollback` job (`ubuntu-latest`, `macos-latest`) and
+`published-gueyp-rollback-windows` job (`windows-latest`, PowerShell 7) pin that
+published experimental tag with `--version` / `-Version` and
+`--require-signature`, then run `agi self-update --channel experimental`: it
+must find a newer `-gueyp.exp.N` tag, install it, and `agi --version` must
+print it ([Release](release.md#rollback)).
 
 The `published` source of `packages.yml` also runs only by hand
 (`gh workflow run packages.yml --ref <branch> -f source=published -f

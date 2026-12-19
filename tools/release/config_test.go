@@ -452,8 +452,9 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 // jobs run for source snapshot, the published-* jobs run only for a published
 // source, packages.yml keeps no TypeScript hand-off, and every other job runs on
 // the homelab runner or a GitHub-hosted one. windows-latest is allowed only for
-// that scoop job, the install.yml snapshot-windows job, the published-stable-windows
-// and scoop-published jobs and the ci.yml windows job (TestCIWorkflowWindowsJob).
+// that scoop job, the install.yml snapshot-windows job, the published-stable-windows,
+// published-gueyp-rollback-windows and scoop-published jobs and the ci.yml windows job
+// (TestCIWorkflowWindowsJob).
 func TestDispatchWorkflowRunners(t *testing.T) {
 	for _, file := range []string{"install.yml", "packages.yml", "parity.yml"} {
 		triggers := workflowTriggers(t, file)
@@ -649,6 +650,8 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 	hostedPair := []string{"macos-latest", "ubuntu-latest"}
 	assertPublishedJob(t, "install.yml", "published-stable", install, "published-stable", "", hostedPair)
 	assertPublishedJob(t, "install.yml", "published-stable-windows", install, "published-stable", windowsLabel, nil)
+	assertPublishedJob(t, "install.yml", "published-gueyp-rollback", install, "published-gueyp-rollback", "", hostedPair)
+	assertPublishedJob(t, "install.yml", "published-gueyp-rollback-windows", install, "published-gueyp-rollback", windowsLabel, nil)
 	assertPublishedJob(t, "packages.yml", "homebrew-published", packagesJobs, "inputs.source == 'published'", "macos-latest", nil)
 	assertPublishedJob(t, "packages.yml", "scoop-published", packagesJobs, "inputs.source == 'published'", windowsLabel, nil)
 
@@ -697,6 +700,19 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 		if def := fmt.Sprint(version["default"]); file == "install.yml" && def != "0.30.0" {
 			t.Errorf("install.yml workflow_dispatch input version default must be 0.30.0, got %q", def)
 		}
+		if file != "install.yml" {
+			continue
+		}
+		// rollback-from is the earlier experimental tag the gueyp rollback jobs pin.
+		rollback, _ := inputs["rollback-from"].(map[string]any)
+		if def := fmt.Sprint(rollback["default"]); def != "0.30.0-gueyp.exp.1" {
+			t.Errorf("install.yml workflow_dispatch input rollback-from default must be 0.30.0-gueyp.exp.1, got %q", def)
+		}
+		source, _ := inputs["source"].(map[string]any)
+		options, _ := source["options"].([]any)
+		if !slices.Contains(options, any("published-gueyp-rollback")) {
+			t.Errorf("install.yml workflow_dispatch input source options must contain published-gueyp-rollback, got %v", options)
+		}
 	}
 
 	parityJobs := workflowJobs(t, "parity.yml")
@@ -731,7 +747,7 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 				continue
 			}
 			job, _ := j.(map[string]any)
-			if file == "install.yml" && (name == "snapshot-windows" || name == "published-stable-windows") {
+			if file == "install.yml" && (name == "snapshot-windows" || name == "published-stable-windows" || name == "published-gueyp-rollback-windows") {
 				// Pinned above: windows-latest, for these jobs only.
 				continue
 			}
@@ -743,7 +759,8 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 }
 
 // windowsLabel is the GitHub-hosted Windows label. Only the ci.yml windows job,
-// install.yml jobs snapshot-windows and published-stable-windows and
+// install.yml jobs snapshot-windows, published-stable-windows and
+// published-gueyp-rollback-windows and
 // packages.yml jobs scoop and scoop-published may use it (docs/ci.md); every
 // other job stays on homelab, Ubuntu or macOS.
 const windowsLabel = "windows-latest"
@@ -817,8 +834,9 @@ func workflowUses(t *testing.T, file string) map[string]string {
 // windows-latest on a manual dispatch only, pins the same action SHAs as
 // parity.yml, and runs vet, the Windows package list, the self-update swap, the
 // store commands, the doctor Windows checks and the make install check. Only
-// install.yml jobs snapshot-windows and published-stable-windows and
-// packages.yml jobs scoop and scoop-published share that label.
+// install.yml jobs snapshot-windows, published-stable-windows and
+// published-gueyp-rollback-windows and packages.yml jobs scoop and scoop-published
+// share that label.
 func TestCIWorkflowWindowsJob(t *testing.T) {
 	jobs := workflowJobs(t, "ci.yml")
 	win, ok := jobs["windows"].(map[string]any)
@@ -891,7 +909,7 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 		}
 		for name, j := range workflowJobs(t, e.Name()) {
 			if (e.Name() == "ci.yml" && name == "windows") || (e.Name() == "install.yml" && name == "snapshot-windows") || (e.Name() == "packages.yml" && name == "scoop") ||
-				(e.Name() == "install.yml" && name == "published-stable-windows") ||
+				(e.Name() == "install.yml" && (name == "published-stable-windows" || name == "published-gueyp-rollback-windows")) ||
 				(e.Name() == "packages.yml" && name == "scoop-published") {
 				continue // the allowed jobs: this test and TestDispatchWorkflowRunners pin them
 			}
@@ -905,7 +923,7 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 				}
 			}
 			if slices.Contains(labels, windowsLabel) {
-				t.Errorf("%s job %s must not run on %s; only the ci.yml windows job, install.yml jobs snapshot-windows and published-stable-windows and packages.yml jobs scoop and scoop-published may", e.Name(), name, windowsLabel)
+				t.Errorf("%s job %s must not run on %s; only the ci.yml windows job, install.yml jobs snapshot-windows, published-stable-windows and published-gueyp-rollback-windows and packages.yml jobs scoop and scoop-published may", e.Name(), name, windowsLabel)
 			}
 		}
 	}
@@ -1039,12 +1057,14 @@ func TestInstallWorkflowBothChannels(t *testing.T) {
 	}
 }
 
-// TestInstallWorkflowMainTagForms keeps install.yml installing the main-line
+// TestInstallWorkflowGueypTagForms keeps install.yml installing the gueyp-line
 // tag forms against signed local releases: each snapshot job stages the signed
-// releases (main, next and gueyp identities) and runs the tag-form script.
-func TestInstallWorkflowMainTagForms(t *testing.T) {
+// releases (gueyp identity, plus one main-signed release the gueyp line must
+// refuse and an earlier experimental tag for the rollback pin) and runs the
+// tag-form script.
+func TestInstallWorkflowGueypTagForms(t *testing.T) {
 	jobs := workflowJobs(t, "install.yml")
-	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp"}
+	releases := []string{"0.30.1-gueyp.1=gueyp", "0.31.0-gueyp.dev.1=gueyp", "0.31.0-gueyp.exp.1=gueyp", "0.30.0-gueyp.exp.1=gueyp", "0.30.0-gueyp.1=gueyp", "0.31.0-gueyp.dev.2=main"}
 	// stagedWith returns the step that runs TestStageSignedReleases, checking its env.
 	stagedWith := func(t *testing.T, name string, steps []any) {
 		t.Helper()
@@ -1103,6 +1123,31 @@ func TestInstallWorkflowMainTagForms(t *testing.T) {
 			}
 		} else if !script {
 			t.Errorf("install.yml %s must run a step with `sh tests/install/tagforms.sh`", name)
+		}
+	}
+
+	// The published rollback jobs pin the earlier experimental tag, then
+	// self-update on the experimental channel (docs/release.md, rollback).
+	for name, pin := range map[string]string{
+		"published-gueyp-rollback":         `sh install.sh --version "$PIN" --require-signature`,
+		"published-gueyp-rollback-windows": `install.ps1 -Version $env:PIN -RequireSignature`,
+	} {
+		job, ok := jobs[name].(map[string]any)
+		if !ok {
+			t.Errorf("install.yml must have a %s job", name)
+			continue
+		}
+		var all string
+		steps, _ := job["steps"].([]any)
+		for _, s := range steps {
+			step, _ := s.(map[string]any)
+			run, _ := step["run"].(string)
+			all += run + "\n"
+		}
+		pinAt := strings.Index(all, pin)
+		updateAt := strings.Index(all, "self-update --channel experimental --yes")
+		if pinAt < 0 || updateAt < pinAt {
+			t.Errorf("install.yml %s must run %q, then self-update --channel experimental --yes", name, pin)
 		}
 	}
 }

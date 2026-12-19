@@ -6,9 +6,11 @@
 # -Staged is the TestStageSignedReleases output: trusted_root.json and one dist directory per
 # release. Main line: 0.30.1, 0.31.0-dev.1, 0.31.0-exp.1, 0.30.0 signed for the main line;
 # 0.31.0-dev.2 signed for refs/heads/gueyp. Gueyp line: 0.30.1-gueyp.1, 0.31.0-gueyp.dev.1,
-# 0.31.0-gueyp.exp.1, 0.30.0-gueyp.1 signed for refs/heads/gueyp; 0.31.0-gueyp.dev.2 signed for
-# refs/heads/main. -CosignDir holds the test cosign.exe. Each install runs with -RequireSignature
-# and its own -BinDir.
+# 0.31.0-gueyp.exp.1, 0.30.0-gueyp.exp.1, 0.30.0-gueyp.1 signed for refs/heads/gueyp;
+# 0.31.0-gueyp.dev.2 signed for refs/heads/main. -CosignDir holds the test cosign.exe. Each
+# install runs with -RequireSignature and its own -BinDir. On the gueyp line the rollback pin of
+# 0.30.0-gueyp.exp.1 is followed by `agi self-update --channel experimental --dry-run`, which
+# must find 0.31.0-gueyp.exp.1.
 param(
     [Parameter(Mandatory = $true)][string]$Staged,
     [Parameter(Mandatory = $true)][string]$ReleaseServer,
@@ -25,6 +27,7 @@ $lineMatch = [regex]::Match([IO.File]::ReadAllText($installer), "(?m)^\`$script:
 if (-not $lineMatch.Success) { throw 'tagforms: cannot read $script:AgiLine from install.ps1' }
 $agiLine = $lineMatch.Groups[1].Value
 if ($agiLine -ne 'main' -and $agiLine -ne 'gueyp') { throw "tagforms: install.ps1 has no known `$script:AgiLine (got '$agiLine')" }
+$identity = if ($agiLine -eq 'main') { 'release.yml@refs/heads/main or next' } else { 'release.yml@refs/heads/gueyp' }
 $Staged = (Resolve-Path -LiteralPath $Staged).Path
 $ReleaseServer = (Resolve-Path -LiteralPath $ReleaseServer).Path
 $CosignDir = (Resolve-Path -LiteralPath $CosignDir).Path
@@ -127,7 +130,7 @@ function Confirm-Install([string]$Label, [string]$Want, [string]$BaseUrl, [strin
     $bin = New-BinDir
     $r = Invoke-Installer $ScriptArgs $BaseUrl $bin
     Confirm-That ($r.Code -eq 0) "${Label}: install.ps1 exited $($r.Code), want 0"
-    Confirm-That ($r.Output.Contains('verifying the signature of checksums.txt with cosign')) "${Label}: output lacks the cosign verification line"
+    Confirm-That ($r.Output.Contains("verifying the signature of checksums.txt with cosign (identity $identity)")) "${Label}: output lacks the cosign verification line naming $identity"
     $receiptPath = Join-Path $bin 'agi.receipt.json'
     Confirm-That (Test-Path -LiteralPath $receiptPath) "${Label}: no receipt at $receiptPath"
     $receipt = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($receiptPath))
@@ -160,7 +163,8 @@ try {
     else {
         $mainUrl = Start-ReleaseServer @(
             (Join-Path $Staged '0.31.0-gueyp.exp.1'), (Join-Path $Staged '0.31.0-gueyp.dev.1'),
-            (Join-Path $Staged '0.30.1-gueyp.1'), (Join-Path $Staged '0.30.0-gueyp.1')) 'main'
+            (Join-Path $Staged '0.30.1-gueyp.1'), (Join-Path $Staged '0.30.0-gueyp.exp.1'),
+            (Join-Path $Staged '0.30.0-gueyp.1')) 'main'
         $otherUrl = Start-ReleaseServer @((Join-Path $Staged '0.31.0-gueyp.dev.2')) 'other'
 
         Confirm-Install 'no channel' '0.30.1-gueyp.1' $mainUrl @()
@@ -168,6 +172,20 @@ try {
         Confirm-Install '-Pre' '0.31.0-gueyp.dev.1' $mainUrl @('-Pre')
         Confirm-Install '-Channel experimental' '0.31.0-gueyp.exp.1' $mainUrl @('-Channel', 'experimental')
         Confirm-Install '-Version 0.30.0-gueyp.1 (earlier gueyp tag pinned)' '0.30.0-gueyp.1' $mainUrl @('-Version', '0.30.0-gueyp.1')
+        # Rollback (docs/release.md): pin the earlier experimental tag, then self-update on the
+        # experimental channel finds the newer one.
+        Confirm-Install '-Version 0.30.0-gueyp.exp.1 (rollback pin)' '0.30.0-gueyp.exp.1' $mainUrl @('-Version', '0.30.0-gueyp.exp.1')
+        $rollbackBin = Join-Path $script:Root "bin-$script:Count"
+        $check = Invoke-Native (Join-Path $rollbackBin 'agi.exe') @('self-update', '--channel', 'experimental', '--dry-run', '--json') @{
+            XDG_DATA_HOME        = (Join-Path $script:Root 'data')
+            GH_TOKEN             = $null
+            GITHUB_TOKEN         = $null
+            AGI_RELEASE_BASE_URL = $mainUrl
+        }
+        Confirm-That ($check.Code -eq 0) "rollback: agi.exe self-update --dry-run exited $($check.Code): $($check.Output)"
+        Confirm-That ($check.Output.Contains('"version": "0.31.0-gueyp.exp.1"')) "rollback: self-update did not find 0.31.0-gueyp.exp.1: $($check.Output)"
+        Confirm-That ($check.Output.Contains('"available": true')) "rollback: self-update reports no update available: $($check.Output)"
+        Write-Host 'ok: rollback pin 0.30.0-gueyp.exp.1 -> self-update --channel experimental finds 0.31.0-gueyp.exp.1'
         $refused = 'main-signed release'
     }
 

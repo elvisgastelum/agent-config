@@ -389,6 +389,14 @@ func identityRegexFor(line string) string {
 	return identityRegexMain
 }
 
+// identityNameFor is the signer identity a line's verification log lines name.
+func identityNameFor(line string) string {
+	if line == "gueyp" {
+		return "release.yml@refs/heads/gueyp"
+	}
+	return "release.yml@refs/heads/main or next"
+}
+
 func TestSignatures(t *testing.T) {
 	t.Parallel()
 	t.Run("cosign fails", func(t *testing.T) {
@@ -402,9 +410,13 @@ func TestSignatures(t *testing.T) {
 		t.Parallel()
 		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addCosign(0)
-		r.assertOK(r.run())
+		res := r.run()
+		r.assertOK(res)
 		if sig := r.receipt().Signature; sig != "cosign" {
 			t.Errorf("receipt signature = %q", sig)
+		}
+		if want := "verifying the signature of checksums.txt with cosign (identity " + identityNameFor(defaultLine) + ")"; !strings.Contains(res.stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, res.stderr)
 		}
 		log := r.cosignLog()
 		for _, want := range []string{
@@ -899,9 +911,13 @@ func TestGhAttestation(t *testing.T) {
 		t.Parallel()
 		r := newRig(t, serve(t, buildDist(t, tv("0.30.0")), true).URL)
 		r.addGh(0, 0)
-		r.assertOK(r.run())
+		res := r.run()
+		r.assertOK(res)
 		if sig := r.receipt().Signature; sig != "gh" {
 			t.Errorf("receipt signature = %q", sig)
+		}
+		if want := "with gh (identity " + identityNameFor(defaultLine) + ")"; !strings.Contains(res.stderr, "verifying the build attestation of ") || !strings.Contains(res.stderr, want) {
+			t.Errorf("stderr lacks the gh verification line ending %q:\n%s", want, res.stderr)
 		}
 		log := r.readLog(r.ghLog)
 		for _, want := range []string{

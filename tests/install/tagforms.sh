@@ -7,9 +7,11 @@
 # <staged-dir> comes from the TestStageSignedReleases step: trusted_root.json and one
 # dist directory per release. Main line: 0.30.1, 0.31.0-dev.1, 0.31.0-exp.1, 0.30.0 signed
 # for the main line; 0.31.0-dev.2 signed for refs/heads/gueyp. Gueyp line: 0.30.1-gueyp.1,
-# 0.31.0-gueyp.dev.1, 0.31.0-gueyp.exp.1, 0.30.0-gueyp.1 signed for refs/heads/gueyp;
-# 0.31.0-gueyp.dev.2 signed for refs/heads/main. <cosign-dir> holds the test cosign. Each
-# install runs with --require-signature, a fresh HOME and a fresh bin dir.
+# 0.31.0-gueyp.dev.1, 0.31.0-gueyp.exp.1, 0.30.0-gueyp.exp.1, 0.30.0-gueyp.1 signed for
+# refs/heads/gueyp; 0.31.0-gueyp.dev.2 signed for refs/heads/main. <cosign-dir> holds the
+# test cosign. Each install runs with --require-signature, a fresh HOME and a fresh bin
+# dir. On the gueyp line the rollback pin of 0.30.0-gueyp.exp.1 is followed by
+# `agi self-update --channel experimental --dry-run`, which must find 0.31.0-gueyp.exp.1.
 set -eu
 
 [ $# -eq 3 ] || { echo "usage: $0 <staged-dir> <releaseserver-binary> <cosign-dir>" >&2; exit 2; }
@@ -22,6 +24,11 @@ case "$line" in
 main | gueyp) ;;
 *) echo "tagforms FAIL: install.sh has no known AGI_LINE (got '$line')" >&2; exit 1 ;;
 esac
+if [ "$line" = main ]; then
+	identity="release.yml@refs/heads/main or next"
+else
+	identity="release.yml@refs/heads/gueyp"
+fi
 work=$(mktemp -d)
 pids=""
 
@@ -68,7 +75,7 @@ if [ "$line" = main ]; then
 	start_server main "$staged/0.31.0-exp.1" "$staged/0.31.0-dev.1" "$staged/0.30.1" "$staged/0.30.0"
 	other=$staged/0.31.0-dev.2
 else
-	start_server main "$staged/0.31.0-gueyp.exp.1" "$staged/0.31.0-gueyp.dev.1" "$staged/0.30.1-gueyp.1" "$staged/0.30.0-gueyp.1"
+	start_server main "$staged/0.31.0-gueyp.exp.1" "$staged/0.31.0-gueyp.dev.1" "$staged/0.30.1-gueyp.1" "$staged/0.30.0-gueyp.exp.1" "$staged/0.30.0-gueyp.1"
 	other=$staged/0.31.0-gueyp.dev.2
 fi
 main_url=$URL
@@ -100,7 +107,7 @@ check_install() {
 	[ "$CODE" -eq 0 ] || { cat "$ERR" >&2; fail "$label: install.sh exited $CODE, want 0"; }
 	grep -q '"version": "'"$want"'",' "$BIN/agi.receipt.json" || { cat "$BIN/agi.receipt.json" >&2; fail "$label: receipt version is not $want"; }
 	grep -q '"signature": "cosign"' "$BIN/agi.receipt.json" || fail "$label: receipt signature is not cosign"
-	grep -q 'verifying the signature of checksums.txt with cosign' "$ERR" || { cat "$ERR" >&2; fail "$label: stderr lacks the cosign verification line"; }
+	grep -qF "verifying the signature of checksums.txt with cosign (identity $identity)" "$ERR" || { cat "$ERR" >&2; fail "$label: stderr lacks the cosign verification line naming $identity"; }
 	"$BIN/agi" --version >/dev/null || fail "$label: agi --version failed"
 	echo "ok: $label -> $want"
 }
@@ -119,6 +126,14 @@ else
 	check_install "--pre" 0.31.0-gueyp.dev.1 "$main_url" --pre
 	check_install "--channel experimental" 0.31.0-gueyp.exp.1 "$main_url" --channel experimental
 	check_install "--version 0.30.0-gueyp.1 (earlier gueyp tag pinned)" 0.30.0-gueyp.1 "$main_url" --version 0.30.0-gueyp.1
+	# Rollback (docs/release.md): pin the earlier experimental tag, then
+	# self-update on the experimental channel finds the newer one.
+	check_install "--version 0.30.0-gueyp.exp.1 (rollback pin)" 0.30.0-gueyp.exp.1 "$main_url" --version 0.30.0-gueyp.exp.1
+	HOME="$work/home-$n" AGI_RELEASE_BASE_URL="$main_url" \
+		"$BIN/agi" self-update --channel experimental --dry-run --json >"$work/check-$n" 2>"$ERR" || { cat "$ERR" >&2; fail "rollback: agi self-update --dry-run failed"; }
+	grep -q '"version": "0.31.0-gueyp.exp.1"' "$work/check-$n" || { cat "$work/check-$n" >&2; fail "rollback: self-update did not find 0.31.0-gueyp.exp.1"; }
+	grep -q '"available": true' "$work/check-$n" || { cat "$work/check-$n" >&2; fail "rollback: self-update reports no update available"; }
+	echo "ok: rollback pin 0.30.0-gueyp.exp.1 -> self-update --channel experimental finds 0.31.0-gueyp.exp.1"
 	refused="main-signed release"
 	refused_args="--channel development"
 fi
