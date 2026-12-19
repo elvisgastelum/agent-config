@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	goldens "github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -79,6 +80,23 @@ func eq(t *testing.T, name, got, want string) {
 	}
 }
 
+// eqListed is eq for a unit-golden key: a mismatch is tolerated when testdata/differences lists key.
+func eqListed(t *testing.T, listed goldens.Listed, key, name, got, want string) {
+	t.Helper()
+	if got != want && listed.MatchKey(key) == nil {
+		t.Errorf("%s: %s (key %s)", name, firstDiff(got, want), key)
+	}
+}
+
+func loadListed(t *testing.T) goldens.Listed {
+	t.Helper()
+	listed, err := goldens.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return listed
+}
+
 func TestGoldenConstants(t *testing.T) {
 	g := loadGolden(t)
 	want := map[string]string{
@@ -124,6 +142,7 @@ func TestGoldenConstants(t *testing.T) {
 }
 
 func TestGoldenTexts(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	m := StoreMigration
 	for key, got := range map[string]string{
@@ -146,16 +165,16 @@ func TestGoldenTexts(t *testing.T) {
 	for name, w := range g.Phase {
 		eq(t, "phase "+name, Phase(name), w)
 	}
-	eq(t, "storePrLine", StorePRLine(), g.StorePRLine)
+	eqListed(t, listed, goldens.UnitScenario+"/loop/texts/storePrLine", "storePrLine", StorePRLine(), g.StorePRLine)
 	eq(t, "storeGlob", StoreGlob(), g.StoreGlob)
-	eq(t, "setStatus", SetStatus("in-progress"), g.SetStatus)
-	eq(t, "setEpicMerged", SetEpicMerged(), g.SetEpicMerged)
-	eq(t, "prDelivery", PRDelivery(), g.PRDelivery)
+	eqListed(t, listed, goldens.UnitScenario+"/loop/texts/setStatus", "setStatus", SetStatus("in-progress"), g.SetStatus)
+	eqListed(t, listed, goldens.UnitScenario+"/loop/texts/setEpicMerged", "setEpicMerged", SetEpicMerged(), g.SetEpicMerged)
+	eqListed(t, listed, goldens.UnitScenario+"/loop/texts/prDelivery", "prDelivery", PRDelivery(), g.PRDelivery)
 	if len(g.EpicClosingStep) != 2 {
 		t.Fatalf("epicClosingStep has %d entries in fixture, want 2", len(g.EpicClosingStep))
 	}
 	for _, c := range g.EpicClosingStep {
-		eq(t, "epicClosingStep "+c.Reviewer, EpicClosingStep(c.Reviewer), c.Text)
+		eqListed(t, listed, goldens.UnitScenario+"/loop/texts/epicClosingStep", "epicClosingStep "+c.Reviewer, EpicClosingStep(c.Reviewer), c.Text)
 	}
 	if len(g.TicketPhases) != 4 {
 		t.Fatalf("ticketPhases has %d entries in fixture, want 4", len(g.TicketPhases))
@@ -180,7 +199,8 @@ func TestGoldenTexts(t *testing.T) {
 		seen[c.Runtime] = true
 		perRuntime[c.Runtime]++
 		ms := content.Models{Fast: c.Models.Fast, Balanced: c.Models.Balanced, Deep: c.Models.Deep}
-		eq(t, fmt.Sprintf("modelRouting(%s, %s, %s)", c.Runtime, c.Models.Fast, c.Review),
+		eqListed(t, listed, goldens.UnitScenario+"/loop/texts/modelRouting/"+string(c.Runtime)+"/"+c.Models.Fast,
+			fmt.Sprintf("modelRouting(%s, %s, %s)", c.Runtime, c.Models.Fast, c.Review),
 			ModelRouting(c.Runtime, ms, c.Review), c.Text)
 	}
 	for _, r := range tiers.Runtimes {
@@ -203,6 +223,7 @@ func tsText(s string) string {
 }
 
 func TestGoldenStoreAccess(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	if len(g.StoreAccess) != 5 {
 		t.Fatalf("storeAccess has %d entries in fixture, want 5", len(g.StoreAccess))
@@ -210,7 +231,7 @@ func TestGoldenStoreAccess(t *testing.T) {
 	seen := map[tiers.Runtime]bool{}
 	for _, c := range g.StoreAccess {
 		name := "storeAccess(" + c.Scribe + ")"
-		eq(t, name, tsText(StoreAccess(c.Scribe)), c.Text)
+		eqListed(t, listed, goldens.UnitScenario+"/loop/texts/storeAccess", name, tsText(StoreAccess(c.Scribe)), c.Text)
 		if c.Runtime != nil {
 			seen[*c.Runtime] = true
 			eq(t, name+" scribe", c.Scribe, content.Call(*c.Runtime, content.Scribe))

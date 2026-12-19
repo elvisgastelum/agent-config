@@ -1,0 +1,8 @@
+# The figma-source-of-truth combo (RIG-155, epic RIG-149): the brief and continue skills it installs alongside use agi query.
+differences:
+  - path: "combo-figma-on-off/*/**/skills/brief/SKILL.md"
+    reason: "The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite."
+    decision: "RIG-155 (epic RIG-149): continue, brief and loop content use agi query"
+  - path: "combo-figma-on-off/*/**/skills/continue/SKILL.md"
+    reason: "The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite."
+    decision: "RIG-155 (epic RIG-149): continue, brief and loop content use agi query"

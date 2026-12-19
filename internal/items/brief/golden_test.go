@@ -119,6 +119,7 @@ func TestGoldenConstants(t *testing.T) {
 }
 
 func TestGoldenMarkdown(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	if len(g.Markdown) != 16 {
 		t.Fatalf("fixture has %d markdown entries, want 16", len(g.Markdown))
@@ -127,7 +128,7 @@ func TestGoldenMarkdown(t *testing.T) {
 	for _, c := range g.Markdown {
 		perRuntime[c.Runtime]++
 		ms := content.Models{Fast: c.Models.Fast, Balanced: c.Models.Balanced, Deep: c.Models.Deep}
-		eq(t, fmt.Sprintf("Markdown(%s, %s, %s)", c.Runtime, c.Models.Fast, c.BriefDir), tsText(t, Markdown(c.Runtime, ms, c.BriefDir)), c.Text)
+		eqListed(t, listed, goldens.UnitScenario+"/brief/texts/Markdown/"+string(c.Runtime)+"/"+c.Models.Fast, fmt.Sprintf("Markdown(%s, %s, %s)", c.Runtime, c.Models.Fast, c.BriefDir), tsText(t, Markdown(c.Runtime, ms, c.BriefDir)), c.Text)
 	}
 	for _, r := range tiers.Runtimes {
 		if perRuntime[r] != 4 {

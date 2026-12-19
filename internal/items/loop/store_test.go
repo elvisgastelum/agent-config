@@ -14,13 +14,17 @@ func TestStoreAccess(t *testing.T) {
 		contains(t, text, want)
 	}
 
-	// discovers written stores at the main checkout's absolute path
+	// discovers written plans at the main checkout's absolute root, through agi query
 	if got := StoreGlob(); got != ".plans/*/*/plan.sqlite" {
 		t.Errorf("StoreGlob = %q", got)
 	}
-	has("`" + StoreGlob() + "`")
+	if got := PlanGlob(); got != ".plans/*/*/plan.json" {
+		t.Errorf("PlanGlob = %q", got)
+	}
+	has("`" + PlanGlob() + "`")
 	has("Resolve the main checkout's root to an absolute path")
-	has("`status = 'written'`")
+	has("`" + StoreQuery + " \"SELECT status, state FROM plan\"` gives `status = 'written'` and `state = 'active'`")
+	has("run `agi plan import --project <main checkout root> --plan <plan id>` once")
 
 	// orders month folders by year then month, newest first, never as plain text
 	if MonthOrderExample != "01-2027, 10-2026, 02-2026" {
@@ -31,24 +35,14 @@ func TestStoreAccess(t *testing.T) {
 	// takes one match silently and asks among several
 	has("One match is taken silently. Several matches ask the user which plan")
 
-	// starts every write with the shared prefix and explains its echo
-	has("Start every write with `" + content.StoreWritePrefix + "`")
-	has("a leading `5000` line from a write is the busy_timeout prefix echoing, not an error")
-	if strings.Contains(text, ".timeout") {
-		t.Error("text mentions .timeout")
+	// reads and writes only through agi query, with no sqlite3, PRAGMA or migration text
+	has("Read and write a plan only with `" + StoreQuery + " \"<SQL>\"`")
+	has("so never create, alter or drop a table")
+	for _, bad := range []string{"sqlite3", "PRAGMA", content.PythonFallback, "ALTER TABLE", "Migration", ".timeout"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("text has %q", bad)
+		}
 	}
-
-	// migrates before the first write, including the update at pick
-	has("Before the first write to a store, including the status update right after reading the ticket at pick")
-	m := StoreMigration
-	for _, s := range []string{m.Check, m.AddPRURL, m.EpicsCheck, m.AddEpicPRURL, m.EpicsMergedCheck, m.AddEpicMergedAt} {
-		has(s)
-	}
-	has("CREATE TABLE IF NOT EXISTS ticket_sessions")
-
-	// falls back to python3 -m sqlite3, never two statements on one line
-	has(content.PythonFallback)
-	has("`python3 -m sqlite3 <store>` on stdin, never two statements on one line")
 
 	// falls back from Kaneo only on an explicit no-such-identifier after whoami
 	has("Kaneo answers explicitly that no such identifier exists after `whoami` succeeded")
@@ -61,6 +55,6 @@ func TestStoreAccess(t *testing.T) {
 
 	// names the session id rule and the writer that owns its session row
 	has("the runtime's session id when the runtime exposes one, otherwise a UUID generated at the start of the run and kept for the whole run")
-	has("The session or orchestrator working a ticket writes the store itself, at the absolute path it was given, and owns its `ticket_sessions` row")
+	has("The session or orchestrator working a ticket writes the plan itself with `" + StoreQuery + "`, using the root and plan id it was given, and owns its `ticket_sessions` row")
 	has("Ended sessions never count as active")
 }

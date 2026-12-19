@@ -123,7 +123,7 @@ type markdownData struct {
 	Cont, DeepRead, FastRead                          string
 	DeepReviewer, FastReviewer, BalancedReviewer      string
 	Routed, FastReviewApproval                        string
-	StoreHeading, StoreAccess, StoreWritePrefix       string
+	StoreHeading, StoreAccess, StoreQuery             string
 	KaneoSkill, CommitSkill, EpicTitlePrefix          string
 	SingleTicket, EpicBaseRule                        string
 	PhaseLine, DiagnoseLine, PlanLine, ReviewLine     string
@@ -176,7 +176,7 @@ func Markdown(runtime tiers.Runtime, models content.Models, briefDir string) str
 		FastReviewApproval:      FastReviewApproval,
 		StoreHeading:            loop.StoreHeading,
 		StoreAccess:             loop.StoreAccess(content.Call(runtime, content.Scribe)),
-		StoreWritePrefix:        content.StoreWritePrefix,
+		StoreQuery:              loop.StoreQuery,
 		KaneoSkill:              content.KaneoSkill,
 		CommitSkill:             content.CommitSkill,
 		EpicTitlePrefix:         content.EpicTitlePrefix,

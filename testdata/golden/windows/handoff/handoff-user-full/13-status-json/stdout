@@ -1796,7 +1796,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\continue"
       ],
-      "sha": "fa00651a17eb695fc08a2ff4eba897d3c893f7100eee49bd4c0d93bcedd5f365",
+      "sha": "366a8718624a6caabde7397c8dc5c071a8549539a73bb0f8792ca1d3aa63b745",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1810,7 +1810,7 @@
       "createdDirs": [
         "<HOME>\\.config\\opencode\\commands"
       ],
-      "sha": "985c70b215fd71ade32e8c9fdb4c28a492c9fb8c32c2f615f699fbd48c398e24",
+      "sha": "96cd0b682ca49e03fa03012cd00fd0111dc694a4731fa60c58180e1af7884605",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1824,7 +1824,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\continue"
       ],
-      "sha": "0b5c2b088fb2624c0c48457e8b50637062a8f549e068fdcdb9614171963eec62",
+      "sha": "291e99dd79615b58b0f56cda11d1a0b1b5d6b866fc5dce8ea5ee579996ee3892",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1852,7 +1852,7 @@
       "createdDirs": [
         "<HOME>\\.pi\\agent\\prompts"
       ],
-      "sha": "7a013e230d6fe98436584abd2da07dc200dfc990d1282ee91d7c7cccefadc822",
+      "sha": "1be6e898c9c12c2765b9c7fce932ea7f4cec8b783d61b990fc5159f3c00ff864",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1866,7 +1866,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "481d0439194c8c6bc29df4d32d3989970b83ec4f18659a504871d66ae73a9580",
+      "sha": "9fbcc38c508e6f916dde039d70a0ccd7c15171044d4a77dea82f2f12c3cfd7b0",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1897,7 +1897,7 @@
       "label": "brief action",
       "item": "brief@user",
       "createdDirs": [],
-      "sha": "d6b03093208e9be80e9d51dc6906ef9272e486303cd374b45fcab53fce4c6792",
+      "sha": "fb075bd5c134f898f84e10bb8a516603cfabcc6264b16c730c13e135cb71f8ec",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1911,7 +1911,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\brief"
       ],
-      "sha": "bc1ddb4dabaa42d90475253e535035427331ef66718f9f17e0fd44ef77d926cb",
+      "sha": "5b305b2ad521dccd5b670b1015f781e70df74188cb7ec61e768a1491374bd523",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1937,7 +1937,7 @@
       "label": "brief action",
       "item": "brief@user",
       "createdDirs": [],
-      "sha": "b4731be862305a98546ffc54cf7cdb824fbbfff61c5381251d288ad99fc195f6",
+      "sha": "74c4c95ddd6036d4294e3f7ec7b134d9a5cb8a2ad7d3f8c816bf1bdec6f3ddc6",
       "version": "<VERSION>",
       "state": "ok"
     },

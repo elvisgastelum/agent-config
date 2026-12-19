@@ -15,6 +15,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	goldens "github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -97,7 +98,9 @@ func diskFiles(t *testing.T, home, project string) map[string]string {
 	return out
 }
 
-func sameFiles(t *testing.T, stage string, got, want map[string]string) {
+// sameFiles compares the files of a step; a file whose content differs is tolerated when
+// testdata/differences lists it for the scenario and step.
+func sameFiles(t *testing.T, listed goldens.Listed, name, step string, got, want map[string]string) {
 	t.Helper()
 	var keys []string
 	for k := range want {
@@ -114,11 +117,11 @@ func sameFiles(t *testing.T, stage string, got, want map[string]string) {
 		w, wok := want[k]
 		switch {
 		case !gok:
-			t.Errorf("%s: %s is missing", stage, k)
+			t.Errorf("%s: %s is missing", step, k)
 		case !wok:
-			t.Errorf("%s: %s was written but the golden has no such file", stage, k)
-		case g != w:
-			t.Errorf("%s: %s sha256 %s, want %s", stage, k, g, w)
+			t.Errorf("%s: %s was written but the golden has no such file", step, k)
+		case g != w && listed.Match(name, step, k) == nil:
+			t.Errorf("%s: %s sha256 %s, want %s", step, k, g, w)
 		}
 	}
 }
@@ -134,6 +137,10 @@ type goldenManifest struct {
 func jsonPath(p string) string { return strings.ReplaceAll(p, `\`, `\\`) }
 
 func TestScenarios(t *testing.T) {
+	listed, err := goldens.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, scope := range []string{"user", "project"} {
 		for _, rt := range tiers.Runtimes {
 			name := "continue-" + scope + "-" + string(rt)
@@ -163,7 +170,7 @@ func TestScenarios(t *testing.T) {
 					t.Fatalf("apply errors: %v", res.Errors)
 				}
 				dir := filepath.Join(goldenRoot, name)
-				sameFiles(t, "apply", diskFiles(t, home, proj), treeFiles(t, filepath.Join(dir, "01-apply", "tree.txt")))
+				sameFiles(t, listed, name, "01-apply", diskFiles(t, home, proj), treeFiles(t, filepath.Join(dir, "01-apply", "tree.txt")))
 
 				raw, err := os.ReadFile(filepath.Join(dir, "01-apply", "manifest.json"))
 				if err != nil {
@@ -197,7 +204,7 @@ func TestScenarios(t *testing.T) {
 						tsSha := hex.EncodeToString(ts[:])
 						r.Sha = &tsSha
 					}
-					if filepath.ToSlash(r.Path) != filepath.ToSlash(w.Path) || r.Label != w.Label || r.Sha == nil || *r.Sha != w.Sha {
+					if filepath.ToSlash(r.Path) != filepath.ToSlash(w.Path) || r.Label != w.Label || r.Sha == nil || (*r.Sha != w.Sha && (listed.Match(name, "01-apply", "manifest.json") == nil || !isContinueFile(r.Path))) {
 						t.Errorf("record %d: got %s %q, want %s %q (sha %s)", i, r.Path, r.Label, w.Path, w.Label, w.Sha)
 					}
 				}
@@ -205,7 +212,7 @@ func TestScenarios(t *testing.T) {
 				if _, err := a.UninstallSelection(app.Selection{}, false); err != nil {
 					t.Fatal(err)
 				}
-				sameFiles(t, "uninstall", diskFiles(t, home, proj), treeFiles(t, filepath.Join(dir, "08-uninstall", "tree.txt")))
+				sameFiles(t, listed, name, "08-uninstall", diskFiles(t, home, proj), treeFiles(t, filepath.Join(dir, "08-uninstall", "tree.txt")))
 			})
 		}
 	}
@@ -220,4 +227,16 @@ func windowsToTS(t *testing.T, s string) string {
 		t.Errorf("text has the store fallback paragraph without the Windows one (content.PythonFallbackWindows)")
 	}
 	return strings.ReplaceAll(s, content.PythonFallbackWindows, content.PythonFallback)
+}
+
+// isContinueFile reports whether a record is the continue skill, command or prompt file, the only
+// records whose sha may differ on a platform whose text differs from the golden one.
+func isContinueFile(p string) bool {
+	p = filepath.ToSlash(p)
+	for _, suffix := range []string{"/skills/continue/SKILL.md", "/commands/continue.md", "/prompts/continue.md"} {
+		if strings.HasSuffix(p, suffix) {
+			return true
+		}
+	}
+	return false
 }
