@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	goldens "github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -78,6 +79,23 @@ func eq(t *testing.T, name, got, want string) {
 	}
 }
 
+// eqListed is eq for a unit-golden key: a mismatch is tolerated when testdata/differences lists key.
+func eqListed(t *testing.T, listed goldens.Listed, key, name, got, want string) {
+	t.Helper()
+	if got != want && listed.MatchKey(key) == nil {
+		t.Errorf("%s: %s (key %s)", name, firstDiff(got, want), key)
+	}
+}
+
+func loadListed(t *testing.T) goldens.Listed {
+	t.Helper()
+	listed, err := goldens.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return listed
+}
+
 func TestGoldenConstants(t *testing.T) {
 	g := loadGolden(t)
 	want := map[string]string{
@@ -115,6 +133,7 @@ func tsText(t *testing.T, s string) string {
 }
 
 func TestGoldenTexts(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	if len(g.ActionCommand) != 4 || len(g.ContinueCommand) != 4 {
 		t.Fatalf("command fixtures have %d and %d entries, want 4 each", len(g.ActionCommand), len(g.ContinueCommand))
@@ -143,7 +162,8 @@ func TestGoldenTexts(t *testing.T) {
 	}
 	for _, c := range g.ContinueMarkdown {
 		ms := content.Models{Fast: c.Models.Fast, Balanced: c.Models.Balanced, Deep: c.Models.Deep}
-		eq(t, fmt.Sprintf("continueMarkdown(%s, %s)", c.Runtime, c.Models.Fast),
+		eqListed(t, listed, goldens.UnitScenario+"/continue/texts/continueMarkdown/"+string(c.Runtime)+"/"+c.Models.Fast,
+			fmt.Sprintf("continueMarkdown(%s, %s)", c.Runtime, c.Models.Fast),
 			tsText(t, Markdown(c.Runtime, ms, c.BriefDir)), c.Text)
 	}
 }

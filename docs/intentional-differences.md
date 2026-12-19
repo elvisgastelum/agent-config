@@ -66,6 +66,24 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `brief-*-claude/0[12]-*/manifest.json`
 - At user scope apply, reapply, status, status --json and uninstall output list the hook shim's line or record in place of the brief-guard hook script. At project scope no shim line appears: the brief-guard hook script line or record is simply gone, and apply prints "Applied 2 change(s)" instead of 3. In status --json the hook record runs agi (project scope) or the shim (user scope) with args ["hook", "brief-guard"] instead of node on brief-guard.mjs. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
   - `brief-*-claude/0[12348]-*/stdout`
+- The brief skill, command and prompt (Markdown) read and write a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/brief/texts/Markdown/**`
+- The brief skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `brief-*-c*/0[12]-*/*/**/skills/brief/SKILL.md`
+  - `brief-*-opencode/0[12]-*/*/**/commands/brief.md`
+  - `brief-*-pi/0[12]-*/*/**/prompts/brief.md`
+- The recorded sha256 of the brief skill, command or prompt follows its new text (agi query instead of sqlite3). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `brief-*-codex/0[12]-*/manifest.json`
+  - `brief-*-codex/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-*-codex/04-status-json/stdout`
+  - `brief-*-opencode/0[12]-*/manifest.json`
+  - `brief-*-opencode/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-*-opencode/04-status-json/stdout`
+  - `brief-*-pi/0[12]-*/manifest.json`
+  - `brief-*-pi/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-*-pi/04-status-json/stdout`
+- The brief skill, command and prompt op content reads and writes a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/brief/ops/*/*/0/content`
 
 ### cli.yaml
 
@@ -134,6 +152,19 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-*-full/*/**/.claude/settings.json`
   - `handoff-*-full/*/stdout`
 
+### continue.yaml
+
+- The continue skill, command and prompt (continueMarkdown) read and write a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/continue/texts/continueMarkdown/**`
+- The continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `continue-*-c*/0[12]-*/*/**/skills/continue/SKILL.md`
+  - `continue-*-opencode/0[12]-*/*/**/commands/continue.md`
+  - `continue-*-pi/0[12]-*/*/**/prompts/continue.md`
+- The recorded sha256 of the continue skill, command or prompt follows its new text (agi query instead of sqlite3). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `continue-*/0[12]-*/manifest.json`
+  - `continue-*/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `continue-*/04-status-json/stdout`
+
 ### doctor.yaml
 
 - Missing first line `ok node <NODE_VERSION>` (agi needs no Node runtime) and extra last line `warn project hooks <PROJECT>/.claude/settings.json runs agi hooks but agi is not on PATH, ...` (agi's project hooks check; the sandbox has no agi on PATH); every other line equals the golden. (decision: parity: RIG-36 open point on the TS node line; user decision 2026-12-04 (RIG-37): exec-form hook entries, checked by agi doctor)
@@ -176,6 +207,22 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `statusline-*/06-doctor-json/stdout`
   - `bypass-permissions-*/06-doctor-json/stdout`
   - `fix-claude-code-permissions-*/06-doctor-json/stdout`
+
+### figma.yaml
+
+- The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
+  - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
+
+### handoff.yaml
+
+- The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `handoff-*-full/*/**/skills/brief/SKILL.md`
+  - `handoff-*-full/*/**/skills/continue/SKILL.md`
+  - `handoff-*-full/*/**/commands/brief.md`
+  - `handoff-*-full/*/**/commands/continue.md`
+  - `handoff-*-full/*/**/prompts/brief.md`
+  - `handoff-*-full/*/**/prompts/continue.md`
 
 ### hook-command-swap.yaml
 
@@ -534,6 +581,23 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `model-ladder-user-claude-existing/02-reapply/stdout`
   - `model-ladder-user-claude-existing/08-uninstall/stdout`
 
+### loop.yaml
+
+- StorePRLine names the plan folder (.plans/<MM-yyyy>/<slug>) instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/storePrLine`
+- SetStatus is a plain UPDATE run through agi query: no PRAGMA busy_timeout and foreign_keys write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/setStatus`
+- SetEpicMerged is a plain UPDATE run through agi query: no PRAGMA busy_timeout and foreign_keys write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/setEpicMerged`
+- PRDelivery names the plan folder in the store PR line and writes tickets.pr_url and the session end with agi query --project <main checkout root> --plan <plan id>. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/prDelivery`
+- EpicClosingStep writes epics.pr_url and epics.merged_at with agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/epicClosingStep`
+- The model routing table says store reads and writes go through agi query with the main checkout root and plan id, not the absolute store path and the PRAGMA write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/modelRouting/**`
+- StoreAccess describes plan discovery in .plans/*/*/plan.json and reads and writes through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/storeAccess`
+
 ### planning.yaml
 
 - No "planning-guard hook script" line, op or record for planning-guard.mjs in apply, reapply, status and status --json (Go writes no hook script), so project-scope apply prints "Applied 6 change(s)" instead of 7; at user scope the fixed hook shim's line or record appears instead. In status --json the hook record runs agi (project scope) or the shim (user scope) with args ["hook", "planning-guard"] instead of node on planning-guard.mjs. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
@@ -598,6 +662,14 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `statusline-user-claude/*/HOME/.local/state/agent-config/manifest.json`
 - Missing: Go writes no statusline.sh; the status line runs `agi statusline` through the fixed shim. (decision: plan decision statusline (RIG-34))
   - `handoff-user-full/1[12]-*/HOME/.claude/statusline.sh`
+
+### t3.yaml
+
+- The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `combo-t3-composed-user-claude/*/**/skills/brief/SKILL.md`
+  - `combo-t3-composed-user-claude/*/**/skills/continue/SKILL.md`
+  - `combo-t3-first-project-codex/*/**/skills/brief/SKILL.md`
+  - `combo-t3-first-project-codex/*/**/skills/continue/SKILL.md`
 
 ### windows/content-sha-windows.yaml
 
