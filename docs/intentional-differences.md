@@ -222,7 +222,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. With figma-source-of-truth installed, its Figma section also reads and writes the figma_* rows only through agi query --project <main checkout root> --plan <plan id>, no longer tells the agent to create the tables (agi adds them to every plan), and has inserts leave the id out and end with RETURNING id (RIG-176). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query; RIG-176 (epic RIG-149): the figma planning, brief and continue blocks use agi query)
   - `handoff-*-full/*/**/skills/brief/SKILL.md`
   - `handoff-*-full/*/**/skills/continue/SKILL.md`
-- The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
   - `handoff-*-full/*/**/commands/brief.md`
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/brief.md`
@@ -626,7 +625,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-shared-files-project/*/**/commands/planning.md`
   - `planning-*-pi/*/**/prompts/planning.md`
   - `combo-shared-files-project/*/**/prompts/planning.md`
-- The planning skill, command and prompt now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. With figma-source-of-truth installed, its Figma section also reads and writes the figma_* rows only through agi query --project <main checkout root> --plan <plan id>, no longer tells the agent to create the tables (agi adds them to every plan), and has inserts leave the id out and end with RETURNING id (RIG-176). (decision: RIG-154 (epic RIG-149): planning content uses agi query; RIG-176 (epic RIG-149): the figma planning, brief and continue blocks use agi query)
+- The planning skill, command and prompt now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. With figma-source-of-truth installed, its Figma section also reads and writes the figma_* rows only through agi query --plan <plan id>, no longer tells the agent to create the tables (agi adds them to every plan), and has inserts leave the id out and end with RETURNING id (RIG-176). (decision: RIG-154 (epic RIG-149): planning content uses agi query; RIG-176 (epic RIG-149): the figma planning, brief and continue blocks use agi query)
   - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
   - `handoff-*-full/*/**/skills/planning/SKILL.md`
   - `handoff-*-full/*/**/commands/planning.md`

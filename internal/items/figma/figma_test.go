@@ -175,7 +175,12 @@ func TestSectionsUseAgiQueryAndNeverCreateTables(t *testing.T) {
 		"continue": figma.ContinueSection(s),
 	}
 	for name, text := range sections {
-		contains(t, name, text, "agi query --project <main checkout root> --plan <plan id>", "RETURNING id")
+		want := "agi query --project <main checkout root> --plan <plan id>"
+		if name == "planning" {
+			want = "agi query --plan <plan id>"
+			notContains(t, name, text, "--project")
+		}
+		contains(t, name, text, want, "RETURNING id")
 		notContains(t, name, text, "PRAGMA", "sqlite3", "python3", "create the skill's tables", "creating the skill's tables")
 	}
 }

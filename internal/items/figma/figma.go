@@ -117,6 +117,9 @@ const CoverageView = "figma_coverage"
 // CoverageQuery reads the coverage view (figma.ts COVERAGE_QUERY).
 const CoverageQuery = "SELECT * FROM " + CoverageView + ";"
 
+// PlanningStoreQuery is the store command the /planning section names: the planning skill's own form (content/planning/planning.md.tmpl), which the planning guard allows from a worktree too.
+const PlanningStoreQuery = "agi query --plan <plan id>"
+
 // WriteTools are the Figma tools that change a file; the item never calls them (figma.ts
 // FIGMA_WRITE_TOOLS).
 func WriteTools() []string {
@@ -498,7 +501,7 @@ func PlanningSection(s Resolved) string {
 		}
 	}
 	d := sectionData{
-		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates, StoreQuery: loop.StoreQuery,
+		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates, StoreQuery: PlanningStoreQuery,
 		FirstNow:   "For any design the request already names, run",
 		PassBefore: "F3 must pass for the designs known before step 7",
 	}
