@@ -20,7 +20,7 @@ The design holds this project's product decisions: flows, screens, states, edge 
 - **suggested**: ask once. When no design is given or the design cannot be read, record `skipped` or `degraded` with the reason and go on; trace and check whatever designs were given.
 - **off**: no gates for that track; record its track and go on.
 
-A run's argument may tighten a mode (`figma=required`); loosening one takes the user's waiver.
+A run's argument may tighten a mode (`design=required`; the older `figma=required` means the same); loosening one takes the user's waiver.
 
 ## Tracks
 
@@ -47,7 +47,7 @@ Record each in `design_tracks` with its reason. Putting work in `other` while an
 - **Who reads**: `ladder-designer-balanced` reads the design (`ladder-designer-fast` for one value or token, `ladder-designer-deep` when balanced missed values); `ladder-user-experience-balanced` analyzes flows across screens. Each handoff starts with `Phase: design`, names the adapter and gives the file and node IDs. Raw tool output stays in the agent; it replies with element rows. When those agents are not installed, read the design yourself under the same rules.
 - **Read only**: never call a tool that changes a design file (each adapter lists them), and never ask an agent to change a design. What the design should fix goes to the report's **Design follow-ups**.
 - **Cost**: read structure only on the referenced nodes, never on a whole page or file; read the full design context only on the nodes of the ticket being built; take screenshots only for the design check and the human review; read tokens from the design's variables. Elements are cached in the store, so later steps read the store instead of the design.
-- **Availability**: before the first gate, have the designer read one referenced node. When the design cannot be read in a required track, stop before any product decision, say what is missing (what the adapter needs) and offer the waiver. In a suggested track, record `degraded`, put the warning on the brief's `Figma gate:` line and mark design checks `unverifiable`. Never guess a design from a link or a frame name.
+- **Availability**: before the first gate, have the designer read one referenced node. When the design cannot be read in a required track, stop before any product decision, say what is missing (what the adapter needs) and offer the waiver. In a suggested track, record `degraded`, put the warning on the brief's `Design gate:` line and mark design checks `unverifiable`. Never guess a design from a link or a frame name.
 
 ## Adapters
 
@@ -94,7 +94,7 @@ For every in-scope screen and flow, go through the flows and how the user moves 
 
 ### F3 Coverage: nothing missing
 
-Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_figma'` (not in the design, whatever the tool) with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `design_coverage` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
+Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_design'` (not in the design, whatever the tool) with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `design_coverage` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
 
 ### F4 Freshness
 
@@ -179,7 +179,7 @@ CREATE TABLE IF NOT EXISTS design_requirements (
   id TEXT PRIMARY KEY,
   ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
   statement TEXT NOT NULL,
-  origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_figma')),
+  origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_design', 'not_in_figma')),
   decided_by TEXT CHECK (decided_by IN ('user', 'recommendation')),
   decision_id INTEGER REFERENCES decisions(id),
   CHECK (origin = 'figma' OR decided_by IS NOT NULL)
@@ -244,7 +244,7 @@ CREATE VIEW IF NOT EXISTS figma_gaps AS SELECT * FROM design_gaps;
 CREATE VIEW IF NOT EXISTS figma_coverage AS SELECT * FROM design_coverage;
 ```
 
-A store made before the rename still holds the `figma_*` tables: `SELECT type FROM sqlite_master WHERE name = 'figma_tracks';` returns `table`. `agi query` migrates it on its first run, after a backup to `<store>.before-design`. Anywhere else, back the store up (`VACUUM INTO '<store>.before-design'`) and run this once; the old names stay as read-only views:
+A store made before the rename still holds the `figma_*` tables: `SELECT type FROM sqlite_master WHERE name = 'figma_tracks';` returns `table`. `agi query` migrates it on its first run, after a backup to `<store>.before-design`. Anywhere else, back the store up (`VACUUM INTO '<store>.before-design'`) and run this once with `sqlite3 -bail <store>`, so the first failing statement stops it and its transaction rolls back (a fallback without `-bail` must stop at the first error too); then `SELECT type FROM sqlite_master WHERE name = 'figma_tracks';` no longer returns `table`. The old names stay as read-only views:
 
 ```sql
 PRAGMA busy_timeout = 5000;
@@ -294,7 +294,7 @@ CREATE TABLE IF NOT EXISTS design_requirements (
   id TEXT PRIMARY KEY,
   ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
   statement TEXT NOT NULL,
-  origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_figma')),
+  origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_design', 'not_in_figma')),
   decided_by TEXT CHECK (decided_by IN ('user', 'recommendation')),
   decision_id INTEGER REFERENCES decisions(id),
   CHECK (origin = 'figma' OR decided_by IS NOT NULL)
@@ -376,14 +376,16 @@ CREATE VIEW IF NOT EXISTS figma_coverage AS SELECT * FROM design_coverage;
 COMMIT;
 ```
 
-A Kaneo epic without a plan store keeps its references and its trace in the brief's `## Design` section, and each of its tickets in a gated track gets a `Figma: <node links>` line (Figma URLs or FigCraft links; the label stays `Figma:` because /continue reads it).
+A Kaneo epic without a plan store keeps its references and its trace in the brief's `## Design` section, and each of its tickets in a gated track gets a `Design: <node links>` line (Figma URLs or FigCraft links).
+
+**Older names.** These labels used to name Figma, and the old names stay accepted: read `Figma gate:` as `Design gate:`, a ticket's `Figma:` line as its `Design:` line, `figma=required` as `design=required` and the origin `not_in_figma` as `not_in_design`. Write only the new names, except in a store whose `design_requirements` predates `not_in_design` (`SELECT instr(sql, 'not_in_design') FROM sqlite_master WHERE type = 'table' AND name = 'design_requirements';` returns 0): it takes only `not_in_figma` until `agi query` rebuilds the table, which it does on its first run, after the same backup.
 
 ## The brief's Design section
 
 ```markdown
 ## Design
 
-Figma gate: passed | waived (<reason>) | skipped (<reason>) | degraded (<reason>)
+Design gate: passed | waived (<reason>) | skipped (<reason>) | degraded (<reason>)
 Pins: D1 <name> <node URL> (fresh), ...
 Design coverage: <traced>/<in scope> elements · <traced>/<from the design> requirements · <n> stale · <n> unconfirmed neighbors
 
@@ -405,6 +407,6 @@ A ticket built from a PRD carries its rules as facts sourced `prd:<id>#rN`, such
 
 - **Status at run time.** Never trust a status recorded in the store, a brief or a ticket: at each run, run `agent-config prd find <PRD id>`, which prints the PRD file path, and read the file's frontmatter `status`. The PRD is ready when it is `ready` or `building`; only then do these rules apply. When it is `draft`, `shipped` or `archived`, or `agent-config prd find` fails (show its error), say so and treat the ticket as having no PRD.
 - **Read only.** Never write, move or commit the PRD file: `$prd` owns every change to it. What the PRD should fix goes to the report's follow-ups.
-- **Rules are requirements.** In F3, each live rule the ticket covers (a `prd:<id>#rN` fact not marked deprecated) is one `design_requirements` row that cites its R#, such as `(R3)`. Trace it to the elements that show it, or set `origin = 'not_in_figma'` with `decided_by` naming the rule (`prd:<id>#rN`) when no screen shows it (a calculation, a permission check). A rule the design contradicts is an `ask` gap in F5 naming the R# and the node; never pick the design's or the PRD's side yourself.
+- **Rules are requirements.** In F3, each live rule the ticket covers (a `prd:<id>#rN` fact not marked deprecated) is one `design_requirements` row that cites its R#, such as `(R3)`. Trace it to the elements that show it, or set `origin = 'not_in_design'` with `decided_by` naming the rule (`prd:<id>#rN`) when no screen shows it (a calculation, a permission check). A rule the design contradicts is an `ask` gap in F5 naming the R# and the node; never pick the design's or the PRD's side yourself.
 - **Backend track.** While a ticket's PRD is ready, its backend track is at least **suggested**, even when the backend mode above is off: the PRD's rules are what the backend's data, contracts and rules enforce. A required backend track stays required. In F2, derive for each rule the fields, contracts, validation and errors the backend needs, and check them against the data and contracts the screens use.
 - **PRD designs.** The PRD frontmatter `designs` lists its design links; each is an F1 reference of the tickets built from that PRD. Resolve a `figcraft:<path>#<node>` link against the `design_root` that `agent-config products list --json` prints at its top level, never a folder you guess. When it prints no `design_root`, stop that step and follow the FigCraft adapter's **Design root** rule.

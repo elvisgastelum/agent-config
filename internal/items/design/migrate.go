@@ -42,10 +42,65 @@ func MigrationSQL() string {
 	return "PRAGMA busy_timeout = 5000;\nBEGIN IMMEDIATE;\n" + MigrationBody() + "\nCOMMIT;"
 }
 
+// OriginRebuildBody rebuilds design_requirements and its child design_trace with the current
+// CHECK, which takes OriginNotInDesign (ACG-76); CREATE TABLE IF NOT EXISTS leaves an older
+// table's CHECK as it was. The trace is set aside and dropped first, so dropping the
+// requirements cascades into nothing; every row is copied back with explicit columns. It holds
+// statements only; the caller owns the transaction.
+func OriginRebuildBody() string {
+	req, trace := table("design_requirements"), table("design_trace")
+	reqCols, traceCols := strings.Join(req.Columns, ", "), strings.Join(trace.Columns, ", ")
+	const suffix = "_before_acg76"
+	return "PRAGMA defer_foreign_keys = ON;\n" +
+		"CREATE TABLE " + trace.Name + suffix + " AS SELECT " + traceCols + " FROM " + trace.Name + ";\n" +
+		"CREATE TABLE " + req.Name + suffix + " AS SELECT " + reqCols + " FROM " + req.Name + ";\n" +
+		"DROP TABLE " + trace.Name + ";\n" +
+		"DROP TABLE " + req.Name + ";\n" +
+		tablesSQL() + "\n" +
+		"INSERT INTO " + req.Name + " (" + reqCols + ") SELECT " + reqCols + " FROM " + req.Name + suffix + ";\n" +
+		"INSERT INTO " + trace.Name + " (" + traceCols + ") SELECT " + traceCols + " FROM " + trace.Name + suffix + ";\n" +
+		"DROP TABLE " + req.Name + suffix + ";\n" +
+		"DROP TABLE " + trace.Name + suffix + ";"
+}
+
+// table is the item table of that name; it panics on a name Tables does not list.
+func table(name string) RecordTable {
+	for _, t := range Tables() {
+		if t.Name == name {
+			return t
+		}
+	}
+	panic("design: no table " + name)
+}
+
 // Execer is what MigrateTx needs; *sql.Tx and *sql.Conn satisfy it.
 type Execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// pendingBody is the migration a store needs, or "": the figma_ move (whose new tables already
+// take both origins), else the ACG-76 rebuild of an old design_requirements.
+func pendingBody(ctx context.Context, q Execer) (string, error) {
+	need, err := needsMigration(ctx, q)
+	if err != nil {
+		return "", err
+	}
+	if need {
+		return MigrationBody(), nil
+	}
+	var n sql.NullInt64
+	err = q.QueryRowContext(ctx, OriginCheck).Scan(&n)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if n.Valid && n.Int64 == 0 {
+		return OriginRebuildBody(), nil
+	}
+	return "", nil
 }
 
 func needsMigration(ctx context.Context, q Execer) (bool, error) {
@@ -63,11 +118,11 @@ func needsMigration(ctx context.Context, q Execer) (bool, error) {
 // MigrateTx migrates inside the caller's transaction and reports whether it did. It makes no
 // backup: the caller owns that.
 func MigrateTx(ctx context.Context, q Execer) (bool, error) {
-	need, err := needsMigration(ctx, q)
-	if err != nil || !need {
+	body, err := pendingBody(ctx, q)
+	if err != nil || body == "" {
 		return false, err
 	}
-	if _, err := q.ExecContext(ctx, MigrationBody()); err != nil {
+	if _, err := q.ExecContext(ctx, body); err != nil {
 		return false, migrateError(ctx, q, err)
 	}
 	return true, nil
@@ -96,7 +151,8 @@ func migrateError(ctx context.Context, q Execer, err error) error {
 	return fmt.Errorf("design: migrate store: %w; the legacy tables break foreign keys, fix these rows first: %s", err, strings.Join(found, "; "))
 }
 
-// Migrate moves a store from the figma_ tables to the design_ tables in one transaction. It
+// Migrate moves a store from the figma_ tables to the design_ tables, or rebuilds a
+// design_requirements made before ACG-76, in one transaction. It
 // first writes a backup beside the store (storePath + BackupSuffix, then .1, .2, ...) and
 // returns its path; a store that needs nothing gets "" and no backup. The backup is taken
 // before the migration's transaction begins, so a write another process commits in between is
@@ -107,11 +163,11 @@ func Migrate(ctx context.Context, db *sql.DB, storePath string) (backup string, 
 		return "", fmt.Errorf("design: migrate store: %w", err)
 	}
 	defer conn.Close()
-	need, err := needsMigration(ctx, conn)
+	body, err := pendingBody(ctx, conn)
 	if err != nil {
 		return "", fmt.Errorf("design: migrate store: %w", err)
 	}
-	if !need {
+	if body == "" {
 		return "", nil
 	}
 	// Two processes can pick the same free name; the one whose VACUUM INTO then finds the file
@@ -126,7 +182,7 @@ func Migrate(ctx context.Context, db *sql.DB, storePath string) (backup string, 
 			break
 		}
 		// Another process may have migrated the store since the check.
-		if still, cerr := needsMigration(ctx, conn); cerr == nil && !still {
+		if still, cerr := pendingBody(ctx, conn); cerr == nil && still == "" {
 			return "", nil
 		}
 		if _, statErr := os.Lstat(backup); statErr != nil || attempt >= 4 {
@@ -136,9 +192,9 @@ func Migrate(ctx context.Context, db *sql.DB, storePath string) (backup string, 
 	if _, err := os.Stat(backup); err != nil {
 		return "", fmt.Errorf("design: back up store: %w", err)
 	}
-	if _, err := conn.ExecContext(ctx, MigrationSQL()); err != nil {
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout = 5000;\nBEGIN IMMEDIATE;\n"+body+"\nCOMMIT;"); err != nil {
 		_, _ = conn.ExecContext(ctx, "ROLLBACK")
-		if still, cerr := needsMigration(ctx, conn); cerr == nil && !still {
+		if still, cerr := pendingBody(ctx, conn); cerr == nil && still == "" {
 			// Another process migrated first and holds the real backup; drop this run's copy.
 			_ = os.Remove(backup)
 			return "", nil
