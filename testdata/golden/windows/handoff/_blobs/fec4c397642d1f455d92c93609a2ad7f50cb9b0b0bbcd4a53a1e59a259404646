@@ -1596,7 +1596,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\continue"
       ],
-      "sha": "a2aa81429c378fe81c4b5f41fed4fda3a7fb648856dece5e271cee74083fe246",
+      "sha": "a32b8a5fa2b8013284d5ba406d040830c1614c956984bd9d1716ca86c33be67c",
       "version": "<VERSION>"
     },
     {
@@ -1609,7 +1609,7 @@
       "createdDirs": [
         "<PROJECT>\\.opencode\\commands"
       ],
-      "sha": "4ee33adf9896dcb1ce8352e421b94c01b452d386badd29fd2f8ffbf6d85d2414",
+      "sha": "8fd6de58061b5dd38d24c8d5f4e91285429675b40e815ace711899885174a52f",
       "version": "<VERSION>"
     },
     {
@@ -1622,7 +1622,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\continue"
       ],
-      "sha": "2fc5ebae478dc02e8a58b4dfee1add6526e67667abbfa06d8c37b859e3e37f2a",
+      "sha": "994b74ecf90ceba9bc2219fb8db76a817dbc2d92dac9154d70013016aa2b90ca",
       "version": "<VERSION>"
     },
     {
@@ -1648,7 +1648,7 @@
       "createdDirs": [
         "<PROJECT>\\.pi\\prompts"
       ],
-      "sha": "5cafe6d93152d9614af451ce54299fa43d8248bc8614dd9923cfad04daf42847",
+      "sha": "87802a35bbc7d690880786c176852e21148889c4c5a9d15a5197a0a10358ae03",
       "version": "<VERSION>"
     },
     {
@@ -1661,7 +1661,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\brief"
       ],
-      "sha": "498267782594b3699b9de422ba96ddde0eed0e24e041a761e80db51cb006d5bd",
+      "sha": "44310a8a5de13d7b9c392c9c2b190974ecf7a856e4c90f1b8806f3f09ba0ed73",
       "version": "<VERSION>"
     },
     {
@@ -1690,7 +1690,7 @@
       "label": "brief action",
       "item": "brief@<PROJECT>",
       "createdDirs": [],
-      "sha": "6956b38b7cc82c55228e08bd288746ed0fc1528fbb21b86734591d93db7c61ed",
+      "sha": "fdb267548792db2d90d30242a94061f21a277ee6b7c319b290d49f99cf0e1285",
       "version": "<VERSION>"
     },
     {
@@ -1703,7 +1703,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\brief"
       ],
-      "sha": "50098be3f3b1579462cbe4fd7757d8324957ff9c09441cb9aad0e2f9c436af9f",
+      "sha": "0157ef6c033673d8d0ac3145963c123f0c45e774fbcbf3a7ec0346cf7e368b26",
       "version": "<VERSION>"
     },
     {
@@ -1727,7 +1727,7 @@
       "label": "brief action",
       "item": "brief@<PROJECT>",
       "createdDirs": [],
-      "sha": "d4e87e2e2c45bb00a973cf25845ec81a8abf4adf1393941936a02b51e93eee5e",
+      "sha": "8994719fe8cb340dc629830766f176ce61b5c0ab3e9095ab16cce1471a33e9bc",
       "version": "<VERSION>"
     },
     {
@@ -1740,7 +1740,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\planning"
       ],
-      "sha": "926c031296ea0367227012194242e52161e625756672838a5687ec96d0503501",
+      "sha": "aa6543c0e77889c38249d8a0e66ca363060714d604e6a6c3f4ee2cc92fe16d16",
       "version": "<VERSION>"
     },
     {
@@ -1820,7 +1820,7 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "8f301740e3d2a7d296fd299f810f70db92893e2de1a497732c36c74f92914567",
+      "sha": "155c11661a79cb8d923d8389363ac9fd216248884950602008f8c246f9b7c4d9",
       "version": "<VERSION>"
     },
     {
@@ -1884,7 +1884,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "e995e382f740e609930e0534c954289639d93cce2ea16d02ef407e67b7e33f3b",
+      "sha": "cab19d2480daafdf1ea45e0452451db2bdc98887b5b6c97e6edc15ddec6493f9",
       "version": "<VERSION>"
     },
     {
@@ -1941,7 +1941,7 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "51c2622927464008c7c8ac1beebc807efe861820a0fec731f4063643c3b092ea",
+      "sha": "bf5f303afade37a191953ea960c02dfe1df5c4b211cd6b5fd0efe48207810769",
       "version": "<VERSION>"
     },
     {

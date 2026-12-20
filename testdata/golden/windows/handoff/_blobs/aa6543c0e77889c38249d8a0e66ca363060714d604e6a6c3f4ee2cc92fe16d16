@@ -263,10 +263,19 @@ Applies to every plan with a UI and a design system; each rule becomes "done whe
 
 Load the `figma-source-of-truth` skill before step 2: it holds the gates (F1 to F6), the store tables and the rules. Modes here: design-led `required`, frontend `suggested`, backend `suggested`, other `off`; human design review (F6): design-led. Tracks whose mode is `off` skip every gate.
 
-- **Step 2**: after creating the store, create the skill's tables. Beside the kind, classify the plan's track (design-led, frontend, backend, other) and record it in `figma_tracks`. For design-led work, and for any design the request already names, run F1 Inventory now.
+- **Step 2**: beside the kind, classify the plan's track (design-led, frontend, backend, other) and record it in `figma_tracks`. For design-led work, and for any design the request already names, run F1 Inventory now.
 - **Step 3**: the design tree gets a **Figma** branch: F2 Design Q&A over every in-scope screen and flow. A design decision Figma does not contain is a question, never an assumption.
-- **Step 4**: one reviewer also takes the **figma** lens: the `unconfirmed_design`, `stale_design` and `missing_state` rows of `SELECT * FROM figma_coverage;` and the design questions still open; each one is a gap. Untraced elements and requirements wait for step 6: requirements are written in step 5.
-- **Step 5**: every draft handoff adds the line `Figma: record each story's track in figma_tracks (INSERT OR REPLACE, so a redraft can rewrite it); for each story with known designs, write one figma_requirements row per "done when" criterion, traced in figma_trace to its figma_elements, or origin 'not_in_figma' with decided_by.`
+- **Step 4**: one reviewer also takes the **figma** lens: the `unconfirmed_design`, `stale_design` and `missing_state` rows of `agi query --plan <plan id> "SELECT * FROM figma_coverage;"` and the design questions still open; each one is a gap. Untraced elements and requirements wait for step 6: requirements are written in step 5.
+- **Step 5**: every draft handoff adds the line `Figma: with agi query --plan <plan id> "<SQL>", record each story's track in figma_tracks (INSERT OR REPLACE, so a redraft can rewrite it); for each story with known designs, write one figma_requirements row per "done when" criterion, traced in figma_trace to its figma_elements, or origin 'not_in_figma' with decided_by.`
 - **Step 6**: ask for the Figma mockup URLs of every frontend and backend story that has none yet (F1); new designs go through F2 and back to step 3. When the user has none yet, record F1 as `blocked` (required) or `skipped` (suggested), and /brief asks again. For design-led work, F1 to F3 must pass before step 7; elsewhere F3 must pass for the designs known, and a suggested track's rows are shown as open findings.
 - **Step 8**: the report adds each track's Figma gates and the design follow-ups.
+- **Store**: agi adds the skill's tables to every plan, so never create one. Read and write the `figma_*` rows only with `agi query --plan <plan id> "<SQL>"`, one statement per call; an insert into a table with an id leaves the id out and ends with `RETURNING id`.
 - **Read only**: Figma is never changed; every agent only reads it, and what it should fix goes to the design follow-ups.
+
+## In T3 Code
+
+Only when the `t3-code` MCP tools are available (T3 Code also sets `T3CODE_THREAD_ID`) does this apply; otherwise skip it and work exactly as the rest of these instructions say. Load the `t3-code` skill first.
+
+- **Questions**: Ask every question with the `AskUserQuestion` tool: selectable options, the recommended one first and labelled so, multi-select when the choices combine, and a short description per option. Never ask in plain text when a question tool exists.
+- **Show the plan**: the report shows the epics, waves and dependencies as a diagram, not only as text. When coordination has several parts (waves, dependencies, parallel tickets, merge order, a status board), show it as a diagram or table: check the page with `html_preview`, then show it with `html_render`, and keep a one-line text summary beside it.
+- **Stay read-only**: planners stay native read-only agents. Never `delegate_task`, `t3_thread_launch`, `create_threads`, `t3_thread_send`, `t3_worktree_handoff` or `schedule_task` during planning; the next command is given to copy into a fresh thread.
