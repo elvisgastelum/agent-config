@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/elvisgastelum/agent-config/internal/shellsplit"
 )
@@ -35,6 +36,24 @@ const (
 	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
 	// AnsiQuoteDetail is the detail a command holding $'...' quoting is denied with.
 	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+	// SpaceDetail is the detail an unquoted whitespace character the shell does not split on is
+	// denied with.
+	SpaceDetail = "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+	// BacktickEscapeDetail is the detail a backquote substitution holding a backslash is denied
+	// with.
+	BacktickEscapeDetail = "a backslash inside a backquote substitution cannot be checked: the shell removes a level of escapes there before it reads the command. Use $(...) instead."
+	// HeredocContinuationDetail is the detail a backslash-newline in an unquoted heredoc body is
+	// denied with.
+	HeredocContinuationDetail = "a backslash-newline inside a heredoc with an unquoted delimiter cannot be checked: the shell joins the lines before it looks for the delimiter. Quote the delimiter (<<'EOF') or leave it out."
+	// NestedQuoteDetail is the detail a substitution whose quotes leave the guard unsure where
+	// the enclosing double quotes end is denied with.
+	NestedQuoteDetail = "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+	// SubstitutionHeredocDetail is the detail a heredoc inside a $(...), <(...) or >(...)
+	// substitution is denied with.
+	SubstitutionHeredocDetail = "a heredoc inside $(...), <(...) or >(...) cannot be checked: the guard cannot tell where the substitution ends. Write the heredoc outside the substitution, or use a here-string (<<<)."
+	// TestUnknownDetail is the detail a test or [ call with a variable or substituted argument is
+	// denied with.
+	TestUnknownDetail = "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
 	// SubscriptDetail is the detail a parameter with a subscript is denied with.
 	SubscriptDetail = "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
 	// CommentDetail is the detail a command holding a shell comment is denied with.
@@ -361,6 +380,11 @@ func ArithCallDetail(name string, args []string) string {
 			if arithTest[a] {
 				return TestArithDetail
 			}
+		}
+		// A variable or substitution is masked before this check, so its value could be any
+		// operator or operand: test $(echo -v) "$x" runs as test -v x[$(cmd)].
+		if anyUnknown(args) {
+			return TestUnknownDetail
 		}
 		if hasArithSink(args) {
 			return ArithSubscriptDetail
@@ -804,7 +828,19 @@ func sharedText(g *Guard, text string) string {
 	if detail := CommentPre(g, text); detail != "" {
 		return detail
 	}
-	kinds := quoteKinds(text)
+	kinds, docs := quoteKindsDocs(text)
+	if detail := splitDifference(text, kinds); detail != "" {
+		return detail
+	}
+	if heredocContinuation(text, kinds, docs) {
+		return HeredocContinuationDetail
+	}
+	if substitutionHeredoc(text, kinds) {
+		return SubstitutionHeredocDetail
+	}
+	if quotesCrossSubstitution(text, kinds) {
+		return NestedQuoteDetail
+	}
 	if arithExpansion(text, kinds) {
 		return ArithDetail
 	}
@@ -817,6 +853,119 @@ func sharedText(g *Guard, text string) string {
 		return SubscriptDetail
 	}
 	return ""
+}
+
+// splitDifference is the detail for text the command splitter reads differently from the
+// shell, or "" when there is none: outside quotes the splitter breaks words at a carriage
+// return, vertical tab, form feed and Unicode spaces, which the shell keeps inside the word, so
+// >.plans/x\r/../../f would be judged as a write to .plans/x.
+func splitDifference(text string, kinds []byte) string {
+	for i := 0; i < len(text); {
+		r, size := utf8.DecodeRuneInString(text[i:])
+		if kinds[i] == kindNone && foreignSpace(r) {
+			return SpaceDetail
+		}
+		i += size
+	}
+	return ""
+}
+
+// heredocContinuation reports whether a heredoc body with an unquoted delimiter holds a
+// backslash-newline that is not itself escaped. The shell joins those lines before it compares
+// them with the delimiter, so EO\<newline>F ends the body while the guard would read on.
+func heredocContinuation(text string, kinds []byte, docs []bool) bool {
+	for i := 0; i+1 < len(text); i++ {
+		if !docs[i] || kinds[i] != kindDouble || text[i] != '\\' {
+			continue
+		}
+		if text[i+1] == '\n' {
+			return true
+		}
+		i++
+	}
+	return false
+}
+
+// quotesCrossSubstitution reports whether the guard may misread where a substitution or the
+// quoting around it ends. quoteKinds does not nest quotes inside $(...) or backquotes, so in
+// "$(echo '"')" it takes the " for the end of the double quotes and the ' after it for the start
+// of a single quote that runs on; and closingParen does not skip quotes, so in
+// "$(echo ')' > f)" it ends the substitution at the quoted ) and reads > f as quoted text.
+func quotesCrossSubstitution(text string, kinds []byte) bool {
+	for _, sub := range substitutions(text, kinds) {
+		if end := min(sub.to, len(text)) - 1; end > sub.from && kinds[end] != kinds[sub.from] {
+			return true
+		}
+		if text[sub.from] != '`' {
+			start := sub.from + 2
+			if closingParen(text, start) != quotedClosingParen(text, start) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// substitutionHeredoc reports whether a $(...), <(...) or >(...) body holds a heredoc operator
+// (<< or <<-, not the <<< here-string). Neither closingParen nor quotedClosingParen skips heredoc
+// bodies, so a ) on a body line would end the substitution early for the guard and not for zsh.
+func substitutionHeredoc(text string, kinds []byte) bool {
+	for _, sub := range substitutions(text, kinds) {
+		if text[sub.from] == '`' {
+			continue
+		}
+		for i := range len(sub.body) {
+			if (i == 0 || sub.body[i-1] != '<') && heredocOperator(sub.body[i:]) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// quotedClosingParen is closingParen as the shell finds it: parentheses inside '...', "..." or
+// after a backslash do not count.
+func quotedClosingParen(text string, from int) int {
+	depth := 1
+	for i := from; i < len(text); i++ {
+		switch text[i] {
+		case '\\':
+			i++
+		case '\'':
+			j := strings.IndexByte(text[i+1:], '\'')
+			if j < 0 {
+				return len(text)
+			}
+			i += j + 1
+		case '"':
+			for i++; i < len(text) && text[i] != '"'; i++ {
+				if text[i] == '\\' {
+					i++
+				}
+			}
+			if i >= len(text) {
+				return len(text)
+			}
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return len(text)
+}
+
+// foreignSpace reports whether r is whitespace to the command splitter (JavaScript's \s) but
+// not to the shell, which splits words only at spaces, tabs and newlines.
+func foreignSpace(r rune) bool {
+	switch r {
+	case '\v', '\f', '\r', 0x00a0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
+		return true
+	}
+	return r >= 0x2000 && r <= 0x200a
 }
 
 // StrictPre is SharedPre plus the zsh forms the planning guard checks later, in its Raw step:
