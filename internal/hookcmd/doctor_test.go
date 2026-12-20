@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 func writeSettings(t *testing.T, dir, text string) {
@@ -47,7 +49,7 @@ func TestCheckProjectHooks(t *testing.T) {
 		if w.Settings != filepath.Join(dir, ".claude", "settings.json") {
 			t.Errorf("Settings = %q", w.Settings)
 		}
-		for _, s := range []string{w.Settings, InstallCommand, InstallURL} {
+		for _, s := range []string{w.Settings, version.InstallCommand(), InstallURL} {
 			if !strings.Contains(w.Message, s) {
 				t.Errorf("message lacks %q: %s", s, w.Message)
 			}

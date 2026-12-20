@@ -15,6 +15,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // shell returns the absolute path of sh or bash, skipping the test when it is missing.
@@ -125,7 +126,7 @@ func TestShimChannelSwitch(t *testing.T) {
 				}
 			}
 			r := run(t, "/nonexistent", "", argv...)
-			if r.code != 2 || !strings.Contains(r.stderr, InstallCommand) || !strings.Contains(r.stderr, InstallURL) || r.stdout != "" {
+			if r.code != 2 || !strings.Contains(r.stderr, version.InstallCommand()) || !strings.Contains(r.stderr, InstallURL) || r.stdout != "" {
 				t.Errorf("none: %+v", r)
 			}
 			if got, _ := os.ReadFile(shim); string(got) != script {
@@ -163,7 +164,7 @@ func TestShimSkipsItself(t *testing.T) {
 	pathEnv := shimDir
 	for name, argv := range invocations(t, shim) {
 		t.Run(name, func(t *testing.T) {
-			if r := run(t, pathEnv, "", argv...); r.code != 2 || !strings.Contains(r.stderr, InstallCommand) {
+			if r := run(t, pathEnv, "", argv...); r.code != 2 || !strings.Contains(r.stderr, version.InstallCommand()) {
 				t.Errorf("no agi: %+v", r)
 			}
 			writeExec(t, filepath.Join(bin, "agi"), fakeAgi("bin"))
@@ -208,7 +209,7 @@ func TestShimSelfSpellings(t *testing.T) {
 				if err := os.Remove(filepath.Join(bin, "agi")); err != nil && !os.IsNotExist(err) {
 					t.Fatal(err)
 				}
-				if r := run(t, pathEnv, "", argv...); r.code != 2 || !strings.Contains(r.stderr, InstallCommand) {
+				if r := run(t, pathEnv, "", argv...); r.code != 2 || !strings.Contains(r.stderr, version.InstallCommand()) {
 					t.Errorf("no agi: %+v", r)
 				}
 				writeExec(t, filepath.Join(bin, "agi"), fakeAgi("bin"))

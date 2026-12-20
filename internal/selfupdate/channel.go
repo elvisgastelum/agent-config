@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // Method is how agi was installed, which decides who may replace the binary.
@@ -33,8 +34,6 @@ const (
 	aurPackage   = "agent-config-bin"
 	scoopApp     = "agent-config"
 	modulePath   = "github.com/elvisgastelum/agent-config/cmd/agi"
-	// InstallCommand is the stable install one-liner (docs/install.md).
-	InstallCommand = "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh"
 )
 
 // Install describes the running agi: where it is and which channel installed it.
@@ -87,7 +86,7 @@ func (i Install) UpgradeCommand() string {
 	case MethodGoInstall:
 		return "go install " + modulePath + "@latest"
 	case MethodUnknown:
-		return InstallCommand
+		return version.InstallCommand()
 	}
 	return ""
 }
