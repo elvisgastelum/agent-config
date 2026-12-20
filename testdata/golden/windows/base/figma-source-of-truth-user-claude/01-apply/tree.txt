@@ -1,11 +1,11 @@
 HOME/.claude/	dir
 HOME/.claude/skills/	dir
 HOME/.claude/skills/figma-source-of-truth/	dir
-HOME/.claude/skills/figma-source-of-truth/SKILL.md	0644	643d58ed693438d9751fda33d5796d96e7e4fa6cba2547d875f143482933e98f
+HOME/.claude/skills/figma-source-of-truth/SKILL.md	0644	ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	9c64291ab1f5032dfff6b5be530f0fa438a522e99fa28d0593b4e0c0db5712a2
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	ae4799018bb1980bdc531eae495bb57ee9e4fdb58af7a5c68401299d206961ba
+HOME/.local/state/agent-config/manifest.json	0644	3d2efd594267d0c38c071b441c3fb89608f28f8423be7aff3a0df4a5793bf47c

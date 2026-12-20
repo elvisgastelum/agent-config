@@ -4,8 +4,8 @@ HOME/.config/agent-config/config.json	0644	307a87c05ce0a943be3808d4b09bb793fdc86
 HOME/.config/opencode/	dir
 HOME/.config/opencode/skills/	dir
 HOME/.config/opencode/skills/figma-source-of-truth/	dir
-HOME/.config/opencode/skills/figma-source-of-truth/SKILL.md	0644	643d58ed693438d9751fda33d5796d96e7e4fa6cba2547d875f143482933e98f
+HOME/.config/opencode/skills/figma-source-of-truth/SKILL.md	0644	ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	e9ea90813211cc09e4590291516acf0da67f9c956697b2f498d3bbaa0612ea0f
+HOME/.local/state/agent-config/manifest.json	0644	5f45630e0927d99a77fa7cdac0d2a626b149c5990f79aa1226ef12c1548799eb

@@ -12,7 +12,7 @@ Figma holds this project's product decisions: flows, screens, states, edge cases
 | Track | Mode | Human design review (F6) |
 | --- | --- | --- |
 | design-led | `off` | no |
-| frontend | `required` | no |
+| frontend | `off` | no |
 | backend | `off` | no |
 | other | `off` | no |
 
@@ -83,7 +83,6 @@ The stored element rows are the pin; `figma_designs.version` holds the file vers
 
 After the ticket's Review, compare the result against Figma, not only against the brief:
 
-- **frontend**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from `git diff --stat`). It reads those files and `get_screenshot` and `get_design_context` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.
 - Code with no requirement behind it is an `extra` gap.
 
 Write each gap to `figma_gaps` and report:
@@ -111,7 +110,7 @@ Figma wins by default. When the design and the code (or a constraint) disagree, 
 
 ## Plan store tables
 
-agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `figma_designs`, `figma_elements`, `figma_requirements`, `figma_gates` or `figma_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `figma_tracks`, `figma_states` and `figma_trace` are keyed by the rows they join. Run `SELECT * FROM figma_coverage;` the same way.
+agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. During `/planning`, run `agi query --plan <plan id> "<SQL>"` instead, from the checkout the planning runs in, as the planning action does: its guard refuses a `--project` that names another checkout. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `figma_designs`, `figma_elements`, `figma_requirements`, `figma_gates` or `figma_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `figma_tracks`, `figma_states` and `figma_trace` are keyed by the rows they join. Run `SELECT * FROM figma_coverage;` the same way.
 
 ```sql
 CREATE TABLE IF NOT EXISTS figma_tracks (

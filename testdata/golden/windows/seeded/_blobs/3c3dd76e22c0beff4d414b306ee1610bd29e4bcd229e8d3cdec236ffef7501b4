@@ -11,8 +11,8 @@ Figma holds this project's product decisions: flows, screens, states, edge cases
 
 | Track | Mode | Human design review (F6) |
 | --- | --- | --- |
-| design-led | `suggested` | yes |
-| frontend | `required` | yes |
+| design-led | `off` | no |
+| frontend | `required` | no |
 | backend | `off` | no |
 | other | `off` | no |
 
@@ -36,8 +36,7 @@ Record each in `figma_tracks` with its reason. Putting work in `other` while any
 ## Figma references
 
 - **URLs**: `figma.com/design/<fileKey>/<name>?node-id=<a>-<b>` is node `<a>:<b>` of file `<fileKey>`; a `/branch/<branchKey>/` URL uses the branch key; `/board/` is a FigJam board, `/spec/` a Figma spec document.
-- **Minimum**: a frame, section or node; a page only for the design-led inventory (F1), whose frames the user then confirms. A whole-file link is refused: ask for the page, section or frames.
-- **Design-led planning input**: FigJam boards and spec documents are read as facts (`facts.source` is the node URL); their screens become elements.
+- **Minimum**: a frame, section or node. A whole-file link is refused: ask for the section or frames.
 - A design-system or library file is a source of tokens and components, not of requirements.
 - Two versions of one screen (`v2`, `final`): ask which is current and mark the other `superseded`.
 - Mobile and desktop frames of one screen are one screen with breakpoint variants.
@@ -53,7 +52,7 @@ Record each in `figma_tracks` with its reason. Putting work in `other` while any
 
 | Gate | When | Passes when | Blocks when |
 | --- | --- | --- | --- |
-| F1 Inventory | planning step 2 for design-led work; for the rest, the first of planning or brief that can get the designs | every ticket in a gated track has its designs or a recorded waiver; for design-led work the user confirmed the frame list | a required-track ticket without designs, a whole-file link, Figma unreadable |
+| F1 Inventory | the first of planning or brief that can get the designs | every ticket in a gated track has its designs or a recorded waiver | a required-track ticket without designs, a whole-file link, Figma unreadable |
 | F2 Design Q&A | planning step 3, or brief step 1 when planning had no designs | every question is answered and every in-scope screen has its four states | a question open, a state undecided |
 | F3 Coverage | planning step 6, and the brief before it writes | `SELECT * FROM figma_coverage;` returns no row | any row |
 | F4 Freshness | the brief, each ticket before Explore, the epic close | the re-read elements equal the stored ones | a pinned node changed or is gone |
@@ -67,7 +66,6 @@ Record every outcome in `figma_gates`: the gate, its scope (`plan`, an epic ID o
 1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its Figma frame or node URLs, several tickets per question.
 2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `figma_designs` and each element in `figma_elements`, with copy word for word in `value`: leave the id out of each insert and end it with `RETURNING id` to read the id agi gave the row, then use that id in the rows that point to it.
 3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as `candidate` designs and ask the user which are in scope.
-4. For design-led work, show the frame list and ask the user to confirm the scope.
 
 ### F2 Design Q&A
 
@@ -85,7 +83,7 @@ The stored element rows are the pin; `figma_designs.version` holds the file vers
 
 After the ticket's Review, compare the result against Figma, not only against the brief:
 
-- **frontend and design-led**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from `git diff --stat`). It reads those files and `get_screenshot` and `get_design_context` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.
+- **frontend**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from `git diff --stat`). It reads those files and `get_screenshot` and `get_design_context` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.
 - Code with no requirement behind it is an `extra` gap.
 
 Write each gap to `figma_gaps` and report:
@@ -113,7 +111,7 @@ Figma wins by default. When the design and the code (or a constraint) disagree, 
 
 ## Plan store tables
 
-agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `figma_designs`, `figma_elements`, `figma_requirements`, `figma_gates` or `figma_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `figma_tracks`, `figma_states` and `figma_trace` are keyed by the rows they join. Run `SELECT * FROM figma_coverage;` the same way.
+agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. During `/planning`, run `agi query --plan <plan id> "<SQL>"` instead, from the checkout the planning runs in, as the planning action does: its guard refuses a `--project` that names another checkout. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `figma_designs`, `figma_elements`, `figma_requirements`, `figma_gates` or `figma_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `figma_tracks`, `figma_states` and `figma_trace` are keyed by the rows they join. Run `SELECT * FROM figma_coverage;` the same way.
 
 ```sql
 CREATE TABLE IF NOT EXISTS figma_tracks (

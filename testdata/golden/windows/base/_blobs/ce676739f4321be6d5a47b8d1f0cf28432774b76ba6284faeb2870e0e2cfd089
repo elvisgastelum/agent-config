@@ -11,9 +11,9 @@ Figma holds this project's product decisions: flows, screens, states, edge cases
 
 | Track | Mode | Human design review (F6) |
 | --- | --- | --- |
-| design-led | `required` | yes |
-| frontend | `suggested` | no |
-| backend | `suggested` | no |
+| design-led | `suggested` | yes |
+| frontend | `required` | yes |
+| backend | `off` | no |
 | other | `off` | no |
 
 - **required**: every gate blocks until it passes, or until the user waives it with a reason (recorded `waived`, decided by the user).
@@ -73,8 +73,6 @@ Record every outcome in `figma_gates`: the gate, its scope (`plan`, an epic ID o
 
 For every in-scope screen and flow, go through the flows and how the user moves between screens, the states (empty, loading, error, success), edge cases, validation, permissions, copy, and the data each screen needs. Read what the design already answers; ask only where it is silent, ambiguous or contradicts itself. Each question names its node, shows what Figma has and carries a recommended answer. Record the answers in `decisions`, and each screen state in `figma_states` as a `node`, a `decision` or `not_applicable`. A state Figma lacks is never invented: it is a question.
 
-**Backend**: derive what the UI needs, never visual details: fields and their types; lists (page size, sorting, filtering, pagination); actions and the contract each one calls; validation rules and their messages; error states and the errors behind them; controls that depend on permissions; empty results; async work and its progress. Figma decides what users see and can do; engineering decides how (cursor or offset paging, storage, protocols), so those are not design questions.
-
 ### F3 Coverage: nothing missing
 
 Every "done when" criterion of a ticket in a gated track is one row in `figma_requirements`, traced in `figma_trace` to the elements it implements, or `origin = 'not_in_figma'` with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `figma_coverage` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
@@ -88,7 +86,6 @@ The stored element rows are the pin; `figma_designs.version` holds the file vers
 After the ticket's Review, compare the result against Figma, not only against the brief:
 
 - **frontend and design-led**: the designer gets the ticket's elements (node IDs), its requirements and the changed files (from `git diff --stat`). It reads those files and `get_screenshot` and `get_design_context` of the nodes, and compares structure, components, states, copy (exactly), tokens, interactions and navigation, validation, permission-dependent controls and the designed breakpoints.
-- **backend**: `ladder-reviewer-balanced` (`Phase: review`) gets the diff range and the ticket's UI-need elements from the store, and compares fields, types and nullability, pagination, sorting and filtering, validation rules and their errors, permission rules, empty results and async behavior. It calls no Figma tool: the stored elements are the snapshot.
 - Code with no requirement behind it is an `extra` gap.
 
 Write each gap to `figma_gaps` and report:
@@ -116,7 +113,7 @@ Figma wins by default. When the design and the code (or a constraint) disagree, 
 
 ## Plan store tables
 
-agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `figma_designs`, `figma_elements`, `figma_requirements`, `figma_gates` or `figma_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `figma_tracks`, `figma_states` and `figma_trace` are keyed by the rows they join. Run `SELECT * FROM figma_coverage;` the same way.
+agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. During `/planning`, run `agi query --plan <plan id> "<SQL>"` instead, from the checkout the planning runs in, as the planning action does: its guard refuses a `--project` that names another checkout. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `figma_designs`, `figma_elements`, `figma_requirements`, `figma_gates` or `figma_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `figma_tracks`, `figma_states` and `figma_trace` are keyed by the rows they join. Run `SELECT * FROM figma_coverage;` the same way.
 
 ```sql
 CREATE TABLE IF NOT EXISTS figma_tracks (

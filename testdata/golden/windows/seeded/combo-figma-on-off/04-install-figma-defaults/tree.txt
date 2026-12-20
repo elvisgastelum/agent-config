@@ -11,7 +11,7 @@ HOME/.claude/skills/brief/SKILL.md	0644	847cb99916507bc8c1dd3a384f250f0cc45fcc7b
 HOME/.claude/skills/continue/	dir
 HOME/.claude/skills/continue/SKILL.md	0644	bb4066e37244477d0f4ad353bb92505ca4c4f4661de848424e9eb35ec3ba384d
 HOME/.claude/skills/figma-source-of-truth/	dir
-HOME/.claude/skills/figma-source-of-truth/SKILL.md	0644	643d58ed693438d9751fda33d5796d96e7e4fa6cba2547d875f143482933e98f
+HOME/.claude/skills/figma-source-of-truth/SKILL.md	0644	ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97
 HOME/.claude/skills/planning/	dir
 HOME/.claude/skills/planning/SKILL.md	0644	c47820547c54ebc51ea086ce8b624b476c4afb36b2c6855553eba8d52e7d8c2d
 HOME/.config/	dir
@@ -20,4 +20,4 @@ HOME/.config/agent-config/config.json	0644	793f7c6b6ae82116adcd1da5387280f83d2d8
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	cdbc8e9f4a48b9117c8d064d9b249271a8d3b8303c4c64d0f5b30c6788e406d7
+HOME/.local/state/agent-config/manifest.json	0644	b9de248fabf65e3b8823731e410cf90c2643454146a5f093acf18ca730e6bc77
