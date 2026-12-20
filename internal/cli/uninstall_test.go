@@ -152,3 +152,47 @@ func TestUninstallGoneProjectIsForgotten(t *testing.T) {
 		t.Errorf("catalog = %v", savedCatalog(t, home))
 	}
 }
+
+// `uninstall figma-source-of-truth` names the item renamed design-source-of-truth (ACG-27) and
+// removes the records the old id left, instead of failing as an unknown item.
+func TestUninstallRenamedItemByOldID(t *testing.T) {
+	home := sandbox(t)
+	runWant(t, 0, "install", "design-source-of-truth", "--runtime", "claude", "--yes")
+	skills := filepath.Join(home, ".claude/skills")
+	if err := os.Rename(filepath.Join(skills, "design-source-of-truth"), filepath.Join(skills, "figma-source-of-truth")); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(home, ".local/state/agent-config/manifest.json")
+	writeFile(t, manifest, strings.ReplaceAll(readFile(t, manifest), "design-source-of-truth", "figma-source-of-truth"))
+	out, _ := runWant(t, 0, "uninstall", "figma-source-of-truth", "--dry-run")
+	if !strings.Contains(out, filepath.FromSlash("~/.claude/skills/figma-source-of-truth/SKILL.md")) {
+		t.Errorf("dry run stdout = %s", out)
+	}
+	runWant(t, 0, "uninstall", "figma-source-of-truth", "--yes")
+	if exists(filepath.Join(skills, "figma-source-of-truth/SKILL.md")) {
+		t.Error("the old skill remains")
+	}
+	if strings.Contains(readFile(t, manifest), "source-of-truth") || len(savedCatalog(t, home)) != 0 {
+		t.Errorf("manifest = %s, catalog = %v", readFile(t, manifest), savedCatalog(t, home))
+	}
+}
+
+// An old id's records in a project directory that is gone still name the renamed item.
+func TestUninstallRenamedItemByOldIDInGoneProject(t *testing.T) {
+	home := sandbox(t)
+	proj := filepath.Join(t.TempDir(), "proj")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runWant(t, 0, "install", "design-source-of-truth", "--project", proj, "--runtime", "claude", "--yes")
+	manifest := filepath.Join(home, ".local/state/agent-config/manifest.json")
+	writeFile(t, manifest, strings.ReplaceAll(readFile(t, manifest), "design-source-of-truth@", "figma-source-of-truth@"))
+	writeFile(t, filepath.Join(home, ".config/agent-config/config.json"), "{\"version\": 1, \"catalog\": []}\n")
+	if err := os.RemoveAll(proj); err != nil {
+		t.Fatal(err)
+	}
+	runWant(t, 0, "uninstall", "figma-source-of-truth", "--project", proj, "--yes")
+	if strings.Contains(readFile(t, manifest), "source-of-truth@") {
+		t.Errorf("manifest = %s", readFile(t, manifest))
+	}
+}

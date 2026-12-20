@@ -219,6 +219,10 @@ func PositiveInt(raw string) (int, bool) {
 // user scope. Uninstall also accepts a project directory that is gone, when agent-config still
 // knows an entry or installed files for it.
 func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (catalog.Item, string, error) {
+	// An old id of a renamed item names the item under its new id.
+	if to, ok := catalog.Renamed(id); ok {
+		id = to
+	}
 	item, ok := catalog.Lookup(id)
 	if !ok {
 		var ids []string
@@ -269,7 +273,7 @@ func (a *App) knowsEntry(key string) (bool, error) {
 		return false, err
 	}
 	for _, rec := range m.Records {
-		if rec.Item != nil && *rec.Item == key {
+		if rec.Item != nil && catalog.CurrentKey(*rec.Item) == key {
 			return true, nil
 		}
 	}
