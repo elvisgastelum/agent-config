@@ -4,8 +4,8 @@ HOME/.config/agent-config/config.json	0644	0d9831219c678949c964c8a34ca5062cada0d
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	a17bbfd3ec9fa0dba5ed2ea32cff9e134f9a6a300718d43fae43c1302a498938
+HOME/.local/state/agent-config/manifest.json	0644	4ef7b1b1c742a578c02e0e2fb957c489f913015e75c1dc30e021f78cc0daf491
 PROJECT/.pi/	dir
 PROJECT/.pi/skills/	dir
 PROJECT/.pi/skills/figma-source-of-truth/	dir
-PROJECT/.pi/skills/figma-source-of-truth/SKILL.md	0644	f6f74d0da12145924004524953a8d77c6d7d7efbde5f9f80fa1c4db8f0013842
+PROJECT/.pi/skills/figma-source-of-truth/SKILL.md	0644	643d58ed693438d9751fda33d5796d96e7e4fa6cba2547d875f143482933e98f
