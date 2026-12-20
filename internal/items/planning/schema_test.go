@@ -100,8 +100,9 @@ func (s *store) execFails(sql string) {
 	}
 }
 
-// write runs sql under content.StoreWritePrefix, as the loop and brief skills still tell an agent
-// to (planstore connections already have foreign keys on).
+// write runs sql under content.StoreWritePrefix, the pragma prefix the rendered skills no longer
+// use (they write through agi, not sqlite3), so only tests and golden maps still read it
+// (planstore connections already have foreign keys on).
 func (s *store) write(sql string) error {
 	_, err := s.run(content.StoreWritePrefix + " " + sql)
 	return err
