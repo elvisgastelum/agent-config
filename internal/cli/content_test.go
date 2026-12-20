@@ -302,7 +302,7 @@ func TestStatusEmpty(t *testing.T) {
 
 func TestDoctorMatchesGoldenWithoutNodeCheck(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("doctor adds Windows-only git bash and sqlite check lines that the Linux golden does not have")
+		t.Skip("doctor adds a Windows-only git bash check line that the Linux golden does not have")
 	}
 	home := contentEnv(t)
 	out := runOK(t, "doctor")
