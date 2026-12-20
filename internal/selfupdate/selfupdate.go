@@ -223,9 +223,9 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	}
 	if !in.SelfManaged() {
 		if in.ReceiptErr != nil {
-			c.Reason = fmt.Sprintf("the install receipt cannot be used (%v); reinstall with: %s", in.ReceiptErr, InstallCommand)
+			c.Reason = fmt.Sprintf("the install receipt cannot be used (%v); reinstall with: %s", in.ReceiptErr, version.InstallCommandFor(o.releaseLine()))
 		} else if in.Method == MethodUnknown {
-			c.Reason = fmt.Sprintf("no install receipt next to %s, so agi does not know how it was installed; reinstall with: %s", in.Executable, InstallCommand)
+			c.Reason = fmt.Sprintf("no install receipt next to %s, so agi does not know how it was installed; reinstall with: %s", in.Executable, version.InstallCommandFor(o.releaseLine()))
 		} else {
 			c.Reason = "installed with " + in.Manager()
 		}
@@ -236,7 +236,7 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 		c.Channel, c.ChannelChanged = o.Channel, true
 	}
 	if !isReleaseVersion(c.Current) {
-		c.Reason = fmt.Sprintf("agi v%s is a development build with no release tag, so self-update cannot tell which release replaces it; install a release with: %s", c.Current, InstallCommand)
+		c.Reason = fmt.Sprintf("agi v%s is a development build with no release tag, so self-update cannot tell which release replaces it; install a release with: %s", c.Current, version.InstallCommandFor(o.releaseLine()))
 		return c
 	}
 	src, err := o.source()
@@ -316,7 +316,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		res.Err = err
 		res.Version, res.Channel = c.Current, in.receiptChannel()
 		if res.Inconsistent {
-			res.Message = fmt.Sprintf("Update failed: %v, and restoring the previous binary failed; reinstall with: %s", err, InstallCommand)
+			res.Message = fmt.Sprintf("Update failed: %v, and restoring the previous binary failed; reinstall with: %s", err, version.InstallCommandFor(o.releaseLine()))
 		} else {
 			res.Message = fmt.Sprintf("Update failed: %v; the previous version is still installed.", err)
 		}

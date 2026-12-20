@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -24,7 +23,7 @@ import (
 const TSInstallCommand = "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/v0.26.0/install.sh | AGENT_CONFIG_REF=v0.26.0 bash"
 
 // GoInstallCommand installs agi with the Go installer.
-const GoInstallCommand = hookcmd.InstallCommand
+const GoInstallCommand = version.MainInstallCommand
 
 // FinishCommand finishes taking over a TypeScript install.
 const FinishCommand = "agi finish-upgrade"
