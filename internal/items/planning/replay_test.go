@@ -16,7 +16,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
@@ -233,10 +232,6 @@ func (s *sandbox) compareTree(t *testing.T, base, step string, rts []tiers.Runti
 			t.Fatal(err)
 		}
 		text := s.norm.Text(string(got))
-		if runtime.GOOS == "windows" {
-			// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
-			text = strings.ReplaceAll(text, content.PythonFallbackWindows, content.PythonFallback)
-		}
 		if text != string(blob) {
 			t.Errorf("%s: %s differs from blob %s:\n%s", step, key, want.sha[:12], firstDiff(text, string(blob)))
 		}

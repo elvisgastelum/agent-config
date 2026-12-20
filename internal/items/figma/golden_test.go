@@ -12,7 +12,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/golden"
 	_ "github.com/elvisgastelum/agent-config/internal/items/brief"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
@@ -110,10 +109,6 @@ func checkTree(t *testing.T, listed golden.Listed, blobs, scenario, step, treeFi
 			sw = jswap
 		}
 		gotText := string(got)
-		if runtime.GOOS == "windows" {
-			// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
-			gotText = strings.ReplaceAll(gotText, content.PythonFallbackWindows, content.PythonFallback)
-		}
 		if gotText != sw.Replace(string(blob)) {
 			t.Errorf("%s: %s differs from the golden: %s", step, rel, firstDiff(gotText, sw.Replace(string(blob))))
 		}

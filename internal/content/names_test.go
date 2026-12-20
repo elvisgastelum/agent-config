@@ -2,7 +2,6 @@ package content
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -27,7 +26,6 @@ func TestNames(t *testing.T) {
 		{"PlansDir", PlansDir, ".plans"},
 		{"PlanDB", PlanDB, "plan.sqlite"},
 		{"StoreWritePrefix", StoreWritePrefix, "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;"},
-		{"PythonFallback", PythonFallback, "When `sqlite3` is missing, pipe the same statements to `python3 -m sqlite3 <store>` on stdin, never two statements on one line: it runs one statement at a time, so each PRAGMA of the prefix goes on a line of its own."},
 		{"T3Server", T3Server, "t3-code"},
 		{"T3Gate", T3Gate, "Only when the `t3-code` MCP tools are available (T3 Code also sets `T3CODE_THREAD_ID`) does this apply; otherwise skip it and work exactly as the rest of these instructions say."},
 		{"T3SectionHeading", T3SectionHeading, "## In T3 Code"},
@@ -71,35 +69,20 @@ func TestCall(t *testing.T) {
 	}
 }
 
-func TestPythonFallbackWindows(t *testing.T) {
-	if !strings.HasPrefix(PythonFallbackWindows, PythonFallback) {
-		t.Errorf("PythonFallbackWindows does not start with PythonFallback: %q", PythonFallbackWindows)
-	}
-	for _, want := range []string{"Git for Windows", "`py -3 -m sqlite3 <store>`", "forward slashes"} {
-		if !strings.Contains(PythonFallbackWindows, want) {
-			t.Errorf("PythonFallbackWindows lacks %q", want)
-		}
-	}
-}
-
-func TestStorePythonFallbackAndShellTools(t *testing.T) {
+func TestWindowsShellTools(t *testing.T) {
 	tests := []struct {
-		goos         string
-		wantFallback string
-		wantTools    []string
+		goos      string
+		wantTools []string
 	}{
-		{"linux", PythonFallback, nil},
-		{"darwin", PythonFallback, nil},
-		{"windows", PythonFallbackWindows, []string{"PowerShell"}},
+		{"linux", nil},
+		{"darwin", nil},
+		{"windows", []string{"PowerShell"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.goos, func(t *testing.T) {
 			old := goos
 			goos = tt.goos
 			t.Cleanup(func() { goos = old })
-			if got := StorePythonFallback(); got != tt.wantFallback {
-				t.Errorf("StorePythonFallback: got %q, want %q", got, tt.wantFallback)
-			}
 			if got := WindowsShellTools(); !reflect.DeepEqual(got, tt.wantTools) {
 				t.Errorf("WindowsShellTools: got %v, want %v", got, tt.wantTools)
 			}

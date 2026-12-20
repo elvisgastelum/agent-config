@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -126,7 +125,6 @@ func TestGoldenConstants(t *testing.T) {
 		"PLANS_DIR":                  content.PlansDir,
 		"PLAN_DB":                    content.PlanDB,
 		"STORE_WRITE_PREFIX":         content.StoreWritePrefix,
-		"PYTHON_FALLBACK":            content.PythonFallback,
 	}
 	if len(g.Constants) != len(want) {
 		t.Errorf("fixture has %d constants, test maps %d", len(g.Constants), len(want))
@@ -213,15 +211,6 @@ func TestGoldenTexts(t *testing.T) {
 	}
 }
 
-// tsText turns the Windows-only Git for Windows paragraph back into the TypeScript text, so
-// the rest of the produced text is still compared with the golden on Windows.
-func tsText(s string) string {
-	if runtime.GOOS == "windows" {
-		return strings.ReplaceAll(s, content.PythonFallbackWindows, content.PythonFallback)
-	}
-	return s
-}
-
 func TestGoldenStoreAccess(t *testing.T) {
 	listed := loadListed(t)
 	g := loadGolden(t)
@@ -231,7 +220,7 @@ func TestGoldenStoreAccess(t *testing.T) {
 	seen := map[tiers.Runtime]bool{}
 	for _, c := range g.StoreAccess {
 		name := "storeAccess(" + c.Scribe + ")"
-		eqListed(t, listed, goldens.UnitScenario+"/loop/texts/storeAccess", name, tsText(StoreAccess(c.Scribe)), c.Text)
+		eqListed(t, listed, goldens.UnitScenario+"/loop/texts/storeAccess", name, StoreAccess(c.Scribe), c.Text)
 		if c.Runtime != nil {
 			seen[*c.Runtime] = true
 			eq(t, name+" scribe", c.Scribe, content.Call(*c.Runtime, content.Scribe))

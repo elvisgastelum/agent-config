@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -196,7 +195,6 @@ func TestGoldenConstants(t *testing.T) {
 		"PLAN_DB":                     content.PlanDB,
 		"PLAN_SCHEMA":                 PlanSchema(),
 		"PLAN_STORE_PATH":             PlanStorePath,
-		"PYTHON_FALLBACK":             content.PythonFallback,
 		"READ_ONLY_SENTENCE":          ReadOnlySentence,
 		"STORE_PATH_RULE":             StorePathRule,
 		"STORE_WRITE_PREFIX":          content.StoreWritePrefix,
@@ -278,15 +276,6 @@ func TestGoldenHelpers(t *testing.T) {
 	}
 }
 
-// tsText turns the Windows-only Git for Windows paragraph back into the TypeScript text, so
-// the rest of the produced text is still compared with the golden on Windows.
-func tsText(s string) string {
-	if runtime.GOOS == "windows" {
-		return strings.ReplaceAll(s, content.PythonFallbackWindows, content.PythonFallback)
-	}
-	return s
-}
-
 func TestGoldenTexts(t *testing.T) {
 	listed := loadListed(t)
 	g := loadGolden(t)
@@ -294,7 +283,7 @@ func TestGoldenTexts(t *testing.T) {
 		t.Fatalf("plannerBody has %d entries in fixture, want %d", len(g.PlannerBody), len(tiers.Tiers))
 	}
 	for _, c := range g.PlannerBody {
-		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/plannerBody/"+string(c.Tier), "plannerBody("+string(c.Tier)+")", tsText(PlannerBody(c.Tier)), c.Text)
+		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/plannerBody/"+string(c.Tier), "plannerBody("+string(c.Tier)+")", PlannerBody(c.Tier), c.Text)
 	}
 	if len(g.PlanningMarkdown) != 8 {
 		t.Fatalf("planningMarkdown has %d entries in fixture, want 8", len(g.PlanningMarkdown))
@@ -303,7 +292,7 @@ func TestGoldenTexts(t *testing.T) {
 	for _, c := range g.PlanningMarkdown {
 		perRuntime[c.Runtime]++
 		ms := content.Models{Fast: c.Models.Fast, Balanced: c.Models.Balanced, Deep: c.Models.Deep}
-		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/planningMarkdown/"+string(c.Runtime)+"/"+c.Models.Fast, fmt.Sprintf("planningMarkdown(%s, %s)", c.Runtime, c.Models.Fast), tsText(PlanningMarkdown(c.Runtime, ms)), expandTemplate(g.Templates[c.Runtime], c.Models))
+		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/planningMarkdown/"+string(c.Runtime)+"/"+c.Models.Fast, fmt.Sprintf("planningMarkdown(%s, %s)", c.Runtime, c.Models.Fast), PlanningMarkdown(c.Runtime, ms), expandTemplate(g.Templates[c.Runtime], c.Models))
 	}
 	for _, r := range tiers.Runtimes {
 		if perRuntime[r] != 2 {

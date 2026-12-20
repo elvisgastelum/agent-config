@@ -863,9 +863,6 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 	if !hasRun("TestWindowsSwapRunningExe", "-count=20", "./internal/selfupdate/") {
 		t.Errorf("ci.yml job windows must run TestWindowsSwapRunningExe with -count=20")
 	}
-	if !hasRun("TestStoreCommands", "./internal/items/planning/") {
-		t.Errorf("ci.yml job windows must run TestStoreCommands")
-	}
 	if !hasRun("TestDoctorWindows", "./internal/app/") {
 		t.Errorf("ci.yml job windows must run the TestDoctorWindows checks")
 	}
