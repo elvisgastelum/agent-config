@@ -18,6 +18,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 func TestProjectEntriesAreOneFormOnEveryOS(t *testing.T) {
@@ -115,7 +116,7 @@ func TestNotFoundLine(t *testing.T) {
 	}
 	for _, os := range []string{"linux", "darwin"} {
 		setGoos(t, os)
-		want := "agi: not found; install it with: " + InstallCommand + " (" + InstallURL + ")"
+		want := "agi: not found; install it with: " + version.InstallCommand() + " (" + InstallURL + ")"
 		if got := NotFoundLine(); got != want {
 			t.Errorf("%s = %q", os, got)
 		}
