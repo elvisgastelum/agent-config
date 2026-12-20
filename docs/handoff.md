@@ -14,7 +14,7 @@ A saved `kick-off` catalog entry is not an older layout: config loading renames 
 
     curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/v0.26.0/install.sh | AGENT_CONFIG_REF=v0.26.0 bash
 
-then run the Go installer (`hookcmd.InstallCommand`).
+then run the Go installer (`version.MainInstallCommand`).
 
 ## One-way alias and minimum version
 

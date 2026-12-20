@@ -804,3 +804,18 @@ func TestMainLineRejectsGueypIdentity(t *testing.T) {
 		t.Fatalf("run = %+v", res)
 	}
 }
+
+// An install agi cannot place gets the install one-liner of the binary's release line.
+func TestUnknownInstallUpgradeCommandPerLine(t *testing.T) {
+	old := version.Line
+	t.Cleanup(func() { version.Line = old })
+	for line, want := range map[string]string{
+		version.LineMain:  "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh",
+		version.LineGueyp: "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.sh | sh -s -- --channel experimental",
+	} {
+		version.Line = line
+		if got := (Install{Method: MethodUnknown}).UpgradeCommand(); got != want {
+			t.Errorf("%s: UpgradeCommand() = %q, want %q", line, got, want)
+		}
+	}
+}

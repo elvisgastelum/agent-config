@@ -22,7 +22,8 @@ import (
 // TSInstallCommand updates the TypeScript install to v0.26.0, the oldest layout agi takes over.
 const TSInstallCommand = "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/v0.26.0/install.sh | AGENT_CONFIG_REF=v0.26.0 bash"
 
-// GoInstallCommand installs agi with the Go installer.
+// GoInstallCommand installs agi with the Go installer. It is the main line's one-liner on
+// every line: the handoff docs and README name it.
 const GoInstallCommand = version.MainInstallCommand
 
 // FinishCommand finishes taking over a TypeScript install.
