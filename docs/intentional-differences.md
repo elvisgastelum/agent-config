@@ -693,9 +693,9 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### windows/doctor-windows.yaml
 
-- Two Windows-only lines between `gentle-ai` and `managed files`: `git bash` (found, <GIT_BASH_PATH>, or the Git for Windows warning) and `sqlite` (`<SQLITE_RUNNER>` runs SELECT 1, or the Python/sqlite3 warning). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax; Skills calling sqlite3 or python3 (RIG-107))
+- One Windows-only line between `gentle-ai` and `managed files`: `git bash` (found, <GIT_BASH_PATH>, or the Git for Windows warning). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `*/*-doctor/stdout`
-- Two Windows-only check records between `gentle-ai` and `managed files`: `git bash` and `sqlite`, as in the text doctor. (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax; Skills calling sqlite3 or python3 (RIG-107))
+- One Windows-only check record between `gentle-ai` and `managed files`: `git bash`, as in the text doctor. (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `*/*-doctor-json/stdout`
 
 ### windows/paths-windows.yaml
