@@ -112,6 +112,26 @@ func Lookup(id string) (Item, bool) {
 	return it, ok
 }
 
+// Renamed is the id a renamed item now has, from the rename table, for an id the catalog no
+// longer has.
+func Renamed(id string) (string, bool) {
+	if _, ok := byID[id]; ok {
+		return "", false
+	}
+	to, ok := config.RenamedItems[id]
+	return to, ok
+}
+
+// CurrentKey is the entry key under the item's current id: a key of a renamed item's old id
+// becomes the new id's key at the same scope, any other key is returned as is.
+func CurrentKey(key string) string {
+	item, project := ParseEntryKey(key)
+	if to, ok := Renamed(item); ok {
+		return EntryKey(to, project)
+	}
+	return key
+}
+
 // ConfigOptions is the catalog knowledge for config.LoadWith and config.Parse, so that
 // normalisation drops unknown items and the project entries of userOnly items, and applies
 // the renames, all from the registry.
