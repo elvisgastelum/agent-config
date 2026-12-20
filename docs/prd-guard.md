@@ -11,7 +11,7 @@ The guard reads the session transcript and is active only while `/prd` is the mo
 - The latest slash command the user typed decides: `/prd` then `/brief` is inactive, `/brief` then `/prd` is active.
 - Built-in maintenance commands do not count as an action, so `/prd` then `/compact` stays active. They are `/add-dir`, `/agents`, `/bug`, `/clear`, `/compact`, `/config`, `/context`, `/cost`, `/doctor`, `/exit`, `/export`, `/feedback`, `/help`, `/hooks`, `/ide`, `/login`, `/logout`, `/mcp`, `/memory`, `/model`, `/output-style`, `/permissions`, `/privacy-settings`, `/release-notes`, `/resume`, `/rewind`, `/status`, `/statusline`, `/terminal-setup`, `/theme`, `/todos`, `/usage` and `/vim`. Any other slash command ends the run.
 - Only the command the user typed counts: the first command tag of a user entry that opens with the command envelope (`<command-message>` or `<command-name>`). A command tag inside other text (a task notification, command output, or another command's arguments) changes nothing, because the model can control that text.
-- A `Skill` call by the assistant never turns the guard on or off, `prd` included: only the user starts a `/prd` run.
+- A `Skill` call by the assistant never turns the guard on or off, `prd` included: only the user starts a `/prd` run. During a `/planning` run, a `prd` Skill call leaves this guard off and planning-guard on; a `/prd` the user types turns this guard on and ends the planning run, so planning-guard turns off.
 - Entries marked `isMeta` (skill expansions) or `isCompactSummary` (the summary `/compact` writes) are ignored.
 - With no `/prd` in the transcript, the guard lets every call through.
 
