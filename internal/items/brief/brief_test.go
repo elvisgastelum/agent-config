@@ -91,7 +91,7 @@ func TestStoreMode(t *testing.T) {
 		contains(t, p.section, "names the main checkout's absolute root and the plan id in its `## Epic` section")
 		contains(t, p.template, "(a store ticket: `<EPIC-ID> <title>` in plan `<plan id>` of `<main checkout root>`)")
 		contains(t, p.template, "from the plan named in `## Epic` with `"+loop.StoreQuery+"`,")
-		for _, bad := range []string{"sqlite3", "PRAGMA", content.PythonFallback} {
+		for _, bad := range []string{"sqlite3", "PRAGMA", "python3 -m sqlite3"} {
 			notContains(t, p.text, bad)
 		}
 		notContains(t, p.section, ".timeout")

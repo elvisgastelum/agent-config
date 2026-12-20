@@ -127,7 +127,7 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 	t.Run("reads and writes the plan only through agi query", func(t *testing.T) {
 		wantContains(t, sec, "Without `gh`, print that `agi query` command for the user to run")
 		wantNotContains(t, text, "Bring it up to date")
-		for _, bad := range []string{"sqlite3", "PRAGMA", content.PythonFallback} {
+		for _, bad := range []string{"sqlite3", "PRAGMA", "python3 -m sqlite3"} {
 			wantNotContains(t, text, bad)
 		}
 	})

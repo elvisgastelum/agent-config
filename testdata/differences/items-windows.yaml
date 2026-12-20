@@ -22,12 +22,6 @@ differences:
   - path: unit/planning/ops/claude/**/label
     reason: The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
     decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
-  - path: unit/brief/ops/**/content
-    reason: The skill text gains the Git for Windows paragraph (content.PythonFallbackWindows, RIG-63), an intended Windows difference from the TypeScript golden.
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
-  - path: unit/planning/ops/**/content
-    reason: The skill text gains the Git for Windows paragraph (content.PythonFallbackWindows, RIG-63), an intended Windows difference from the TypeScript golden.
-    decision: "docs/windows.md (RIG-60): Skills calling sqlite3 or python3"
   - path: unit/planning/ops/**/path
     reason: Op paths are built with filepath.Join (backslashes) against forward-slash golden paths.
     decision: "docs/windows.md (RIG-60): Quoting and backslashes"

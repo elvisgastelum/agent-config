@@ -3,7 +3,6 @@ package loop
 import (
 	"testing"
 
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"strings"
 )
 
@@ -38,7 +37,7 @@ func TestStoreAccess(t *testing.T) {
 	// reads and writes only through agi query, with no sqlite3, PRAGMA or migration text
 	has("Read and write a plan only with `" + StoreQuery + " \"<SQL>\"`")
 	has("so never create, alter or drop a table")
-	for _, bad := range []string{"sqlite3", "PRAGMA", content.PythonFallback, "ALTER TABLE", "Migration", ".timeout"} {
+	for _, bad := range []string{"sqlite3", "PRAGMA", "python3 -m sqlite3", "ALTER TABLE", "Migration", ".timeout"} {
 		if strings.Contains(text, bad) {
 			t.Errorf("text has %q", bad)
 		}

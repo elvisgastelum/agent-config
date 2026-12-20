@@ -293,24 +293,21 @@ On Windows, planning and brief (and any action whose guard reads shell commands)
 
 ## Skills calling sqlite3 or python3
 
-TS `src/planning.ts:122` `PYTHON_FALLBACK`: when `sqlite3` is missing, pipe the statements to `python3 -m sqlite3 <store>`.
+History. Up to RIG-154, RIG-155 and RIG-156 (epic RIG-149) the skills told agents to write the plan store with `sqlite3`, and when it was missing, to pipe the statements to `python3 -m sqlite3 <store>` (TS `src/planning.ts:122` `PYTHON_FALLBACK`). On Windows the text added a third fallback, `py -3 -m sqlite3 <store>` (RIG-63).
 
 **Facts**
 
-- Windows ships no `sqlite3` CLI. Git for Windows bundling `sqlite3` is unverified (no evidence found).
 - `python3` on Windows may be the Microsoft Store App Execution Alias stub, which returns an error when Python is not installed. The `py` launcher (`py -3`) exists for python.org installs, not the Store build. https://learn.microsoft.com/en-us/windows/python/faqs
 - The `python -m sqlite3` CLI was added in Python 3.12. https://docs.python.org/3.12/library/sqlite3.html , https://docs.python.org/3/whatsnew/3.12.html
 - Plan finding 45: TS planning-guard recognises only `sqlite3` and `python[0-9.]*` with POSIX `.plans/` paths.
 
-**Decision**
+**Now**
 
-Skills keep `sqlite3` first and `python3 -m sqlite3` second. On Windows the text adds a third fallback, `py -3 -m sqlite3 <store>`, and says to write the store path with forward slashes.
+Since those tickets every skill reads and writes the plan store through `agi query`, so Windows needs no sqlite3 CLI and no Python. RIG-177 deleted the leftover constants (`content.PythonFallback`, `PythonFallbackWindows`), which no skill rendered any more, and the `TestStoreCommands` CI step.
 
-The Windows text also renders at project scope. A project-scope skill applied on Windows therefore differs from one applied on Linux or macOS, and a repo that commits it sees the text change with the OS of whoever applied last. This is an accepted difference, listed in `testdata/differences/content-windows.yaml`.
+A project-scope difference remains: the planning-guard and brief-guard hook matchers read `Bash|PowerShell` on Windows only (`content.WindowsShellTools`), so a project-scope `.claude/settings.json` applied on Windows differs from one applied on Linux or macOS. It is listed in `testdata/differences/content-windows.yaml`.
 
-A second project-scope difference: the planning-guard and brief-guard hook matchers read `Bash|PowerShell` on Windows only (`content.WindowsShellTools`), so a project-scope `.claude/settings.json` applied on Windows differs from one applied on Linux or macOS in the same way. It is listed in the same file.
-
-planning-guard on Windows accepts `sqlite3` and `sqlite3.exe`, `python`, `python3` and `python3.x` (with `.exe`), and `py -3[.x]`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted.
+planning-guard on Windows still accepts `sqlite3` and `sqlite3.exe`, `python`, `python3` and `python3.x` (with `.exe`), and `py -3[.x]`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted. That recognition is kept so a store write outside `.plans` stays denied.
 
 Since RIG-157 `agi doctor` no longer checks for sqlite3 or Python, because the skills reach the plan store through `agi query`, so Windows needs neither.
 
@@ -318,7 +315,6 @@ Since RIG-157 `agi doctor` no longer checks for sqlite3 or Python, because the s
 
 - Each of the three commands, sent as Bash tool input, writing a store under `.plans\` is allowed. One writing outside is denied.
 - The same command as PowerShell tool input with no Git Bash is denied with the Git for Windows message.
-- Check whether Git for Windows ships `sqlite3`.
 
 ## TUI terminals
 
@@ -413,6 +409,5 @@ The Scoop stable test ran on 2026-12-14 against the published v0.30.0 (job `scoo
 | Symlink error without privilege is 1314 | RIG-61 | Assert the error code on a non-admin runner without Developer Mode |
 | Junction needs no symlink privilege | RIG-61 | Restore a dir link on that runner |
 | Quoting or forward slashes fix issue 21878 | RIG-62 | Not needed by exec form; run the path-with-space test |
-| Git for Windows ships `sqlite3` | RIG-63 | List the tools on a `windows-latest` runner |
 | Store commands as Bash tool input are allowed under `.plans\`; PowerShell tool input with no Git Bash is denied with the Git for Windows message | RIG-63 | Send the three store commands both ways in the Windows test |
 | TUI renders and navigates in Windows Terminal and conhost; mintty prints what to run instead (unverified until the first ci.yml windows job run passes) | RIG-66 | ci.yml windows job on windows-latest; manual console run |

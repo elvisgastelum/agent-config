@@ -157,6 +157,7 @@ func TestInstallWithNoSettingsTakesDefaultModes(t *testing.T) {
 		"CREATE TABLE IF NOT EXISTS figma_requirements",
 		"Design gap report:",
 		"agi query --project <main checkout root> --plan <plan id>",
+		"During `/planning`, run `"+figma.PlanningStoreQuery+" \"<SQL>\"` instead",
 		"RETURNING id",
 	)
 	notContains(t, "skill", text, "PRAGMA", "sqlite3", "python3")

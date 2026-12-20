@@ -14,7 +14,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/brief"
@@ -118,14 +117,6 @@ func blob(t *testing.T, sha string) string {
 func normalise(t *testing.T, e *env, text string) string {
 	t.Helper()
 	text = strings.ReplaceAll(strings.ReplaceAll(text, e.proj, "<PROJECT>"), e.home, "<HOME>")
-	if runtime.GOOS == "windows" {
-		// The intended Windows difference: the Git for Windows paragraph. Text that has the
-		// TypeScript paragraph must have the Windows one too, so a missing one fails.
-		if strings.Contains(text, content.PythonFallback) && !strings.Contains(text, content.PythonFallbackWindows) {
-			t.Errorf("text has the store fallback paragraph without the Windows one (content.PythonFallbackWindows)")
-		}
-		text = strings.ReplaceAll(text, content.PythonFallbackWindows, content.PythonFallback)
-	}
 	return text
 }
 

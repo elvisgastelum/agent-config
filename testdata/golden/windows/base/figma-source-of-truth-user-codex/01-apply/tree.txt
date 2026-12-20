@@ -1,11 +1,11 @@
 HOME/.codex/	dir
 HOME/.codex/skills/	dir
 HOME/.codex/skills/figma-source-of-truth/	dir
-HOME/.codex/skills/figma-source-of-truth/SKILL.md	0644	643d58ed693438d9751fda33d5796d96e7e4fa6cba2547d875f143482933e98f
+HOME/.codex/skills/figma-source-of-truth/SKILL.md	0644	ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	83a5812d88b01d26a61fe64d143003a287329c64d9111b5390bbc436f4b827bb
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	fc634634bbe3709fd4a5458e3ec69beb45202705f17242cc71c8cbc09b45aa90
+HOME/.local/state/agent-config/manifest.json	0644	02d0901bcee07ec543d547f519b3267ba963e05f81b9fd413d29bdd7b460d8b1

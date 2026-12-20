@@ -209,10 +209,10 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. With figma-source-of-truth installed, its Figma section also reads and writes the figma_* rows only through agi query --project <main checkout root> --plan <plan id>, no longer tells the agent to create the tables (agi adds them to every plan), and has inserts leave the id out and end with RETURNING id (RIG-176). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query; RIG-176 (epic RIG-149): the figma planning, brief and continue blocks use agi query)
   - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
   - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
-- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
+- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. During /planning it names agi query --plan <plan id> instead, the form the planning guard allows from a worktree (RIG-177). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query; RIG-177 (epic RIG-149): its planning-time store command matches the planning guard)
   - `figma-source-of-truth-*/0[12]-*/*/**/skills/figma-source-of-truth/SKILL.md`
   - `combo-figma-on-off/0[4-7]-*/*/**/skills/figma-source-of-truth/SKILL.md`
-- The recorded sha256 of the figma-source-of-truth skill follows its new text (agi query instead of sqlite3 and the PRAGMA prefix). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
+- The recorded sha256 of the figma-source-of-truth skill follows its new text (agi query instead of sqlite3 and the PRAGMA prefix, and agi query --plan <plan id> during /planning, RIG-177). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
   - `figma-source-of-truth-*/0[12]-*/manifest.json`
   - `figma-source-of-truth-*/0[12]-*/HOME/.local/state/agent-config/manifest.json`
   - `figma-source-of-truth-*/04-status-json/stdout`
@@ -226,7 +226,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/brief.md`
   - `handoff-*-full/*/**/prompts/continue.md`
-- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
+- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. During /planning it names agi query --plan <plan id> instead, the form the planning guard allows from a worktree (RIG-177). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query; RIG-177 (epic RIG-149): its planning-time store command matches the planning guard)
   - `handoff-project-full/0[89]-*/*/**/skills/figma-source-of-truth/SKILL.md`
   - `handoff-user-full/1[12]-*/*/**/skills/figma-source-of-truth/SKILL.md`
 
@@ -560,9 +560,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `unit/brief/ops/*/claude/*/label`
   - `unit/planning/ops/claude/**/label`
-- The skill text gains the Git for Windows paragraph (content.PythonFallbackWindows, RIG-63), an intended Windows difference from the TypeScript golden. (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `unit/brief/ops/**/content`
-  - `unit/planning/ops/**/content`
 - Op paths are built with filepath.Join (backslashes) against forward-slash golden paths. (decision: docs/windows.md (RIG-60): Quoting and backslashes)
   - `unit/planning/ops/**/path`
 

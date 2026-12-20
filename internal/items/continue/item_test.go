@@ -14,7 +14,6 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	goldens "github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -82,10 +81,6 @@ func diskFiles(t *testing.T, home, project string) map[string]string {
 			b, err := os.ReadFile(p)
 			if err != nil {
 				return err
-			}
-			if runtime.GOOS == "windows" {
-				// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
-				b = []byte(windowsToTS(t, string(b)))
 			}
 			sum := sha256.Sum256(b)
 			out[key] = hex.EncodeToString(sum[:])
@@ -191,8 +186,7 @@ func TestScenarios(t *testing.T) {
 				for i, r := range m.Records {
 					w := want.Records[i]
 					if runtime.GOOS == "windows" && r.Sha != nil {
-						// The recorded sha is of the Windows text; it must match the file, and the
-						// file with the TypeScript paragraph back must match the golden sha.
+						// The recorded sha must be the sha of the file.
 						b, err := os.ReadFile(r.Path)
 						if err != nil {
 							t.Fatal(err)
@@ -200,9 +194,6 @@ func TestScenarios(t *testing.T) {
 						if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) != *r.Sha {
 							t.Errorf("record %d: sha %s is not the sha of %s", i, *r.Sha, r.Path)
 						}
-						ts := sha256.Sum256([]byte(windowsToTS(t, string(b))))
-						tsSha := hex.EncodeToString(ts[:])
-						r.Sha = &tsSha
 					}
 					if filepath.ToSlash(r.Path) != filepath.ToSlash(w.Path) || r.Label != w.Label || r.Sha == nil || (*r.Sha != w.Sha && (listed.Match(name, "01-apply", "manifest.json") == nil || !isContinueFile(r.Path))) {
 						t.Errorf("record %d: got %s %q, want %s %q (sha %s)", i, r.Path, r.Label, w.Path, w.Label, w.Sha)
@@ -216,17 +207,6 @@ func TestScenarios(t *testing.T) {
 			})
 		}
 	}
-}
-
-// windowsToTS turns the Windows-only Git for Windows paragraph back into the TypeScript text.
-// Text that has the TypeScript paragraph must have the Windows one too, so a missing Windows
-// paragraph fails instead of passing as the TypeScript text.
-func windowsToTS(t *testing.T, s string) string {
-	t.Helper()
-	if strings.Contains(s, content.PythonFallback) && !strings.Contains(s, content.PythonFallbackWindows) {
-		t.Errorf("text has the store fallback paragraph without the Windows one (content.PythonFallbackWindows)")
-	}
-	return strings.ReplaceAll(s, content.PythonFallbackWindows, content.PythonFallback)
 }
 
 // isContinueFile reports whether a record is the continue skill, command or prompt file, the only
