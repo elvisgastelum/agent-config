@@ -1,19 +1,21 @@
 ---
 name: brief
-description: "Prepare a /continue brief for a Kaneo epic, ticket or bug, or an epic or ticket ID from a .plans store: diagnose what it is missing, ask how to run it, and copy the brief to the clipboard, so a fresh session works the whole epic. Manual action only, run with $brief."
+description: "Prepare a /continue brief for a Kaneo epic, ticket or bug, or an epic or ticket ID from a .plans store: diagnose what it is missing, ask how to run it, and copy the brief to the clipboard, so a fresh session works the whole epic. Manual action only, run with /brief."
+argument-hint: "<kaneo-epic-or-ticket-url | ticket-code | .plans store ID>"
+disable-model-invocation: true
 ---
 
 ## Arguments
 
-Argument: the user's message after `$brief`. It names one Kaneo epic or ticket: a URL (`…/task/<id>`) or an identifier such as `FEX-12`, or an ID from a plan store (see "Plan store fallback"). When it is empty, ask for it and wait.
+Argument: `$ARGUMENTS`. It names one Kaneo epic or ticket: a URL (`…/task/<id>`) or an identifier such as `FEX-12`, or an ID from a plan store (see "Plan store fallback"). When it is empty, ask for it and wait.
 
 ## Save context
 
-This session decides; everything bulky runs on an agent and comes back as a short summary. Agents run through a spawned sub-agent with `<name>` as its role.
+This session decides; everything bulky runs on an agent and comes back as a short summary. Agents run through the Agent tool with `subagent_type: "<name>"`.
 
-- **Kaneo**: every read and write goes through `kaneo-scribe` (session model, low effort). Ask for summaries, never raw Kaneo JSON.
-- **Reasoning**: the diagnosis runs on `ladder-read-deep` (session model, high effort). Every handoff starts with its phase line, `Phase: <phase>`.
-- **The brief's loop** runs the same way: explorers map, researchers look things up, edit agents write, reviewers on the rung the risk calls for check, and each parallel ticket is led by `ladder-orchestrator` (session model, high effort).
+- **Kaneo**: every read and write goes through `kaneo-scribe` (claude-haiku-5-5). Ask for summaries, never raw Kaneo JSON.
+- **Reasoning**: the diagnosis runs on `ladder-read-deep` (claude-opus-5-5). Every handoff starts with its phase line, `Phase: <phase>`. The brief guard hook denies a `diagnose`, `plan` or `risk` handoff off the deep rung, a review on fast without the user's approval, an incomplete brief, and a clipboard copy of a brief that is missing, incomplete or not in a command of its own.
+- **The brief's loop** runs the same way: explorers map, researchers look things up, edit agents write, reviewers on the rung the risk calls for check, and each parallel ticket is led by `ladder-orchestrator` (claude-opus-5-5).
 - Anything else you read follows the `model-ladder` skill.
 
 When one of these agents is not installed, do the step yourself with bounded reads.
@@ -41,7 +43,7 @@ An ID that is not a Kaneo ticket can be a ticket or epic in a plan store that th
 
 **Lookup order.**
 
-1. Kaneo first, when the `kaneo` item is installed and a spawned sub-agent with `kaneo-scribe` as its role gets an answer from the Kaneo MCP `whoami`. When the ID resolves in Kaneo, Kaneo wins, even when a store has the same ID.
+1. Kaneo first, when the `kaneo` item is installed and the Agent tool with `subagent_type: "kaneo-scribe"` gets an answer from the Kaneo MCP `whoami`. When the ID resolves in Kaneo, Kaneo wins, even when a store has the same ID.
 2. Fall back to the stores only when Kaneo is not installed, `whoami` gets no answer, or Kaneo answers explicitly that no such identifier exists after `whoami` succeeded. Any other Kaneo error (timeouts, permissions, server errors) stops the run: report it, never fall back.
 3. A store plan whose `plan.tracker` is `kaneo` already lives in Kaneo: work its tickets in Kaneo through their `tracker_id`.
 
@@ -59,10 +61,10 @@ When the argument resolves to a store, steps 1 and 2 read and write the store in
 
 ## 2. Ask how to run it
 
-Ask these four in one message with numbered options, recommending the first option of each, and wait for the answers:
+Ask these four with the AskUserQuestion tool, recommending the first option of each, and wait for the answers:
 
 1. **Missing tickets**: create them in Kaneo now / list them in the brief for the new session to create first / leave them out.
-2. **Parallelism**: parallel waves of up to N tickets (`$continue parallel N`, N = the widest wave) / one ticket at a time (`$continue`). Recommend one at a time when no wave has two tickets.
+2. **Parallelism**: parallel waves of up to N tickets (`/continue parallel N`, N = the widest wave) / one ticket at a time (`/continue`). Recommend one at a time when no wave has two tickets.
 3. **Integration branch**: the epic branch `<EPIC-ID>/<kebab-epic-title>` (recommended; the epic's title without its `Epic: ` prefix, in kebab case; a store epic with no Kaneo ID uses its store ID) / `dev` / the repository's default branch / another branch. Every ticket branch starts from it and every PR merges into it. The epic branch is not offered when the epic is one ticket in total (no parent epic, or an epic with exactly one ticket); then the options are `dev` / the repository's default branch / another branch. The epic branch's base is not asked: the brief carries its rule (`dev` when `origin/dev` exists, else the default branch) and the new session resolves it, so this step runs no git command.
 4. **Reviews**: routed by risk (none and low risk: `ladder-reviewer-balanced`; medium and high: `ladder-reviewer-deep`) / always `ladder-reviewer-deep` / fast allowed for none risk.
 
@@ -82,10 +84,10 @@ The brief's review routing, from answer 4:
 
 ## Brief template
 
-The first line is the command alone: `$continue` for one ticket at a time, `$continue parallel <N>` for waves.
+The first line is the command alone: `/continue` for one ticket at a time, `/continue parallel <N>` for waves.
 
 ````markdown
-$continue parallel <N>
+/continue parallel <N>
 
 # Brief: <EPIC-ID> <epic title>
 
@@ -113,7 +115,7 @@ Work only these tickets, in this order. Tickets in one wave do not depend on eac
 
 ## Loop per ticket
 
-Agents run through a spawned sub-agent with `<name>` as its role. Every delegated handoff starts with its phase line, such as `Phase: plan`, so the run can be checked. In parallel waves each ticket goes to one `ladder-orchestrator` worker in its own worktree, which runs steps 2 to 9 there and hands every read and write to the ladder.
+Agents run through the Agent tool with `subagent_type: "<name>"`. Every delegated handoff starts with its phase line, such as `Phase: plan`, so the run can be checked. In parallel waves each ticket goes to one `ladder-orchestrator` worker in its own worktree, which runs steps 2 to 9 there and hands every read and write to the ladder.
 
 **Epic branch.** These rules apply when the `Epic branch:` line in `## Epic` is not `none`; `<epic-branch>` is the branch it names.
 
@@ -134,7 +136,7 @@ Agents run through a spawned sub-agent with `<name>` as its role. Every delegate
 7. **Fix** (`Phase: fix`). Hand each finding to an edit agent on its rung and verify it. Go back to Risk when a fix changed what the diff touches, otherwise to Review. Repeat until the review has no findings.
 8. **Final check**. You are the top-level reviewer: run every verify command and the project's checks, compare `git diff --stat` with the ticket's criteria and allowed paths, and read the exact lines any finding or failure pointed at. The reviewer's approval informs this check; it does not replace it.
 9. **Deliver.** Run the project's checks and leave them passing. Commit with the `commit` skill (titles from `commit-writer`), push, and open the PR into `<branch>`: its body starts with the Kaneo ticket link and has no AI attribution. Have the scribe comment the PR URL on the ticket. Wait for CI; read failures through `ladder-read-fast` and fix them through Plan, Edit and Review. Merge, have the scribe move the ticket to Done, then delete the branch and its worktree.
-   A store ticket follows these PR rules instead of the Kaneo link and the scribe's comment. A store ticket stays in_progress after the merge; a later `$continue` marks it done:
+   A store ticket follows these PR rules instead of the Kaneo link and the scribe's comment. A store ticket stays in_progress after the merge; a later `/continue` marks it done:
    - For a Kaneo ticket, the PR body starts with `Kaneo: [<IDENTIFIER> — <ticket title>](<ticket URL>)`, and the scribe comments the PR URL on the ticket.
    - For a store ticket, the PR body starts with `Plan: <ID> — <title> (.plans/<MM-yyyy>/<slug>)` and has no Kaneo link line. After opening the PR, the session or orchestrator that opened it writes the PR URL to `tickets.pr_url` and sets `ended_at` on its `ticket_sessions` row with `agi query --project <main checkout root> --plan <plan id>`.
 10. **Next.** Back to Pick. After each wave, have the scribe re-read the epic: tickets added since go to the end of the queue in dependency order.
@@ -143,20 +145,20 @@ Agents run through a spawned sub-agent with `<name>` as its role. Every delegate
 
 | Phase | Agent |
 | --- | --- |
-| Kaneo reads and writes | `kaneo-scribe` (session model, low effort) |
+| Kaneo reads and writes | `kaneo-scribe` (claude-haiku-5-5) |
 | Store reads and writes | the session or orchestrator working the ticket, with `agi query --project <main checkout root> --plan <plan id>` and the root and plan id it was given |
-| parallel workers, one per ticket | `ladder-orchestrator` (session model, high effort) |
-| explore | `ladder-explorer-fast` (session model, low effort), `ladder-explorer-balanced` (session model, medium effort) across several modules |
-| research | `ladder-researcher-fast` (session model, low effort), climbing when sources disagree |
-| design rules from Figma | `ladder-designer-balanced` (session model, medium effort) |
-| user flows, edge cases and recovery | `ladder-user-experience-balanced` (session model, medium effort), `ladder-user-experience-deep` for money, data or auth |
-| plan, risk | a `ladder-orchestrator` itself, otherwise `ladder-read-deep` (session model, high effort) |
-| edit, fix | `ladder-edit-fast` (session model, low effort) for pattern work, `ladder-edit-balanced` (session model, medium effort) for new logic, `ladder-edit-deep` only after balanced failed |
+| parallel workers, one per ticket | `ladder-orchestrator` (claude-opus-5-5) |
+| explore | `ladder-explorer-fast` (claude-haiku-5-5), `ladder-explorer-balanced` (claude-sonnet-5-5) across several modules |
+| research | `ladder-researcher-fast` (claude-haiku-5-5), climbing when sources disagree |
+| design rules from Figma | `ladder-designer-balanced` (claude-sonnet-5-5) |
+| user flows, edge cases and recovery | `ladder-user-experience-balanced` (claude-sonnet-5-5), `ladder-user-experience-deep` for money, data or auth |
+| plan, risk | a `ladder-orchestrator` itself, otherwise `ladder-read-deep` (claude-opus-5-5) |
+| edit, fix | `ladder-edit-fast` (claude-haiku-5-5) for pattern work, `ladder-edit-balanced` (claude-sonnet-5-5) for new logic, `ladder-edit-deep` only after balanced failed |
 | review | <review routing> |
 | final check | the worker or session that owns the ticket |
 | commit titles | `commit-writer` |
 
-A worker that cannot start agents runs each phase on its rung from its worktree with `agent-config delegate explore|research|design|ux|read|edit|review --runtime codex --tier <rung> --cwd <worktree> "<handoff>"`; it climbs by itself on a partial reply (`--no-climb` stays on the rung).
+A worker that cannot start agents runs each phase on its rung from its worktree with `agent-config delegate explore|research|design|ux|read|edit|review --runtime claude --tier <rung> --cwd <worktree> "<handoff>"`; it climbs by itself on a partial reply (`--no-climb` stays on the rung).
 
 ## Stop and report
 
@@ -171,7 +173,7 @@ When the queue is empty and the brief has an epic branch: Merge `origin/<base>` 
 
 Load the `figma-source-of-truth` skill before step 1: it holds the gates (F1 to F6), the store tables and the rules. Modes here: design-led `required`, frontend `suggested`, backend `suggested`, other `off`; human design review (F6): design-led. Tracks whose mode is `off` skip every gate.
 
-- **Step 1**: after the diagnosis, read the epic's Figma state from the store (`figma_tracks`, `figma_designs`, `figma_gates`), creating the skill's tables when they are missing. For every ticket in a gated track without designs, ask for its Figma mockup URLs and run F1 Inventory and F2 Design Q&A for them; new decisions can add tickets to step 2's missing-tickets question. Then write the missing requirements and their trace, run F4 Freshness on every pinned design, and F3 Coverage: confirm nothing from Figma is missing.
+- **Step 1**: after the diagnosis, read the epic's Figma state from the store (`figma_tracks`, `figma_designs`, `figma_gates`). For every ticket in a gated track without designs, ask for its Figma mockup URLs and run F1 Inventory and F2 Design Q&A for them; new decisions can add tickets to step 2's missing-tickets question. Then write the missing requirements and their trace, run F4 Freshness on every pinned design, and F3 Coverage: confirm nothing from Figma is missing.
 - **Step 2**: in a required track, do not write the brief while F1, F2, F3 or F4 is blocked: ask the open questions, or ask the user for a waiver.
 - **Step 3**: the brief gets a `## Design` section after `## Gaps`, from the skill's template, and its `## Loop per ticket` adds:
   - before **Explore**: F4 Freshness on the ticket's designs;
@@ -180,12 +182,13 @@ Load the `figma-source-of-truth` skill before step 1: it holds the gates (F1 to 
   - at the epic close: F5 over the whole epic, F4 again, then F6 Human design review for design-led before the epic PR or Done.
 
   Its `## Model routing` adds `design check (frontend, design-led)` → `ladder-designer-balanced` and `design check (backend)` → `ladder-reviewer-balanced`.
+- **Store**: agi adds the skill's tables to every plan, so never create one. Read and write the `figma_*` rows only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call; an insert into a table with an id leaves the id out and ends with `RETURNING id`.
 - **Read only**: Figma is never changed; every agent only reads it, and what it should fix goes to the design follow-ups.
 
 ## In T3 Code
 
 Only when the `t3-code` MCP tools are available (T3 Code also sets `T3CODE_THREAD_ID`) does this apply; otherwise skip it and work exactly as the rest of these instructions say. Load the `t3-code` skill first.
 
-- **Questions**: Ask every question with the `request_user_input` tool: selectable options, the recommended one first and labelled so, multi-select when the choices combine, and a short description per option. Never ask in plain text when a question tool exists.
+- **Questions**: Ask every question with the `AskUserQuestion` tool: selectable options, the recommended one first and labelled so, multi-select when the choices combine, and a short description per option. Never ask in plain text when a question tool exists.
 - **Show the plan**: the epic, its waves, blockers and merge order are shown as a diagram before the brief is written. When coordination has several parts (waves, dependencies, parallel tickets, merge order, a status board), show it as a diagram or table: check the page with `html_preview`, then show it with `html_render`, and keep a one-line text summary beside it.
 - **Hand-off**: after copying the brief, also offer to start it in a new T3 Code thread as one option of the question. Only when the user picks it, `t3_thread_launch` with the brief as `message` and mention the thread by its `link`.

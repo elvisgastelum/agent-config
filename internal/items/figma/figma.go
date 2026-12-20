@@ -117,6 +117,9 @@ const CoverageView = "figma_coverage"
 // CoverageQuery reads the coverage view (figma.ts COVERAGE_QUERY).
 const CoverageQuery = "SELECT * FROM " + CoverageView + ";"
 
+// PlanningStoreQuery is the store command the /planning section names: the planning skill's own form (content/planning/planning.md.tmpl), which the planning guard allows from a worktree too.
+const PlanningStoreQuery = "agi query --plan <plan id>"
+
 // WriteTools are the Figma tools that change a file; the item never calls them (figma.ts
 // FIGMA_WRITE_TOOLS).
 func WriteTools() []string {
@@ -475,9 +478,9 @@ func SkillMarkdown(s Resolved) string {
 }
 
 type sectionData struct {
-	Intro, FirstNow, AskLater, PassBefore, CoverageQuery string
-	DesignHeading, With, Reviewed, RoutingRows           string
-	Gates                                                map[string]string
+	Intro, FirstNow, AskLater, PassBefore, CoverageQuery   string
+	DesignHeading, With, Reviewed, RoutingRows, StoreQuery string
+	Gates                                                  map[string]string
 }
 
 // sectionIntro is the first lines of every section: where the rules are and which modes
@@ -498,7 +501,7 @@ func PlanningSection(s Resolved) string {
 		}
 	}
 	d := sectionData{
-		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates,
+		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates, StoreQuery: PlanningStoreQuery,
 		FirstNow:   "For any design the request already names, run",
 		PassBefore: "F3 must pass for the designs known before step 7",
 	}
@@ -517,7 +520,7 @@ func PlanningSection(s Resolved) string {
 func BriefSection(s Resolved) string {
 	d := sectionData{
 		Intro: sectionIntro(s, "before step 1"), Gates: Gates, DesignHeading: BriefDesignHeading,
-		Reviewed: reviewedTracks(s), RoutingRows: routingRows(s),
+		Reviewed: reviewedTracks(s), RoutingRows: routingRows(s), StoreQuery: loop.StoreQuery,
 	}
 	if c := checkers(s); c != "" {
 		d.With = ", with " + c
@@ -530,7 +533,7 @@ func BriefSection(s Resolved) string {
 func ContinueSection(s Resolved) string {
 	return content.MustRender("figma/continue.md.tmpl", sectionData{
 		Intro: sectionIntro(s, "before working a ticket"), Gates: Gates, DesignHeading: BriefDesignHeading,
-		Reviewed: reviewedTracks(s),
+		Reviewed: reviewedTracks(s), StoreQuery: loop.StoreQuery,
 	})
 }
 
