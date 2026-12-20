@@ -186,8 +186,7 @@ func TestScenarios(t *testing.T) {
 				for i, r := range m.Records {
 					w := want.Records[i]
 					if runtime.GOOS == "windows" && r.Sha != nil {
-						// The recorded sha is of the Windows text; it must match the file, and the
-						// file with the TypeScript paragraph back must match the golden sha.
+						// The recorded sha must be the sha of the file.
 						b, err := os.ReadFile(r.Path)
 						if err != nil {
 							t.Fatal(err)
@@ -195,9 +194,6 @@ func TestScenarios(t *testing.T) {
 						if sum := sha256.Sum256(b); hex.EncodeToString(sum[:]) != *r.Sha {
 							t.Errorf("record %d: sha %s is not the sha of %s", i, *r.Sha, r.Path)
 						}
-						ts := sha256.Sum256(b)
-						tsSha := hex.EncodeToString(ts[:])
-						r.Sha = &tsSha
 					}
 					if filepath.ToSlash(r.Path) != filepath.ToSlash(w.Path) || r.Label != w.Label || r.Sha == nil || (*r.Sha != w.Sha && (listed.Match(name, "01-apply", "manifest.json") == nil || !isContinueFile(r.Path))) {
 						t.Errorf("record %d: got %s %q, want %s %q (sha %s)", i, r.Path, r.Label, w.Path, w.Label, w.Sha)

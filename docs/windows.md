@@ -293,7 +293,7 @@ On Windows, planning and brief (and any action whose guard reads shell commands)
 
 ## Skills calling sqlite3 or python3
 
-History. Up to RIG-177 the skills told agents to write the plan store with `sqlite3`, and when it was missing, to pipe the statements to `python3 -m sqlite3 <store>` (TS `src/planning.ts:122` `PYTHON_FALLBACK`). On Windows the text added a third fallback, `py -3 -m sqlite3 <store>` (RIG-63).
+History. Up to RIG-154, RIG-155 and RIG-156 (epic RIG-149) the skills told agents to write the plan store with `sqlite3`, and when it was missing, to pipe the statements to `python3 -m sqlite3 <store>` (TS `src/planning.ts:122` `PYTHON_FALLBACK`). On Windows the text added a third fallback, `py -3 -m sqlite3 <store>` (RIG-63).
 
 **Facts**
 
@@ -303,7 +303,7 @@ History. Up to RIG-177 the skills told agents to write the plan store with `sqli
 
 **Now**
 
-Since epic RIG-149 every skill reads and writes the plan store through `agi query`, so Windows needs no sqlite3 CLI and no Python. RIG-177 removed the fallback text (`content.PythonFallback`, `PythonFallbackWindows`) and the `TestStoreCommands` CI step.
+Since those tickets every skill reads and writes the plan store through `agi query`, so Windows needs no sqlite3 CLI and no Python. RIG-177 deleted the leftover constants (`content.PythonFallback`, `PythonFallbackWindows`), which no skill rendered any more, and the `TestStoreCommands` CI step.
 
 A project-scope difference remains: the planning-guard and brief-guard hook matchers read `Bash|PowerShell` on Windows only (`content.WindowsShellTools`), so a project-scope `.claude/settings.json` applied on Windows differs from one applied on Linux or macOS. It is listed in `testdata/differences/content-windows.yaml`.
 
