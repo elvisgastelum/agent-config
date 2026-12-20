@@ -106,3 +106,37 @@ func TestPRDGuardStillTracks(t *testing.T) {
 		}
 	}
 }
+
+// TestPRDSprintGuardsDuringPlanning pins the ACG-72 decision: during an active /planning, a prd
+// or sprint Skill call the model makes is ignored by prd-guard and sprint-guard, and
+// planning-guard stays on. Only a /prd or /sprint the user typed turns its guard on, and that
+// ends /planning, so planning-guard turns off. prd-guard and sprint-guard each ask
+// MostRecentAction about their own action alone, as the cases do here.
+func TestPRDSprintGuardsDuringPlanning(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lines    []string
+		planning bool
+		prd      bool
+		sprint   bool
+	}{
+		"prd skill during planning":         {[]string{mixedUser("planning"), mixedSkill("prd")}, true, false, false},
+		"sprint skill during planning":      {[]string{mixedUser("planning"), mixedSkill("sprint")}, true, false, false},
+		"both skills during planning":       {[]string{mixedUser("planning"), mixedSkill("prd"), mixedSkill("sprint")}, true, false, false},
+		"typed prd during planning":         {[]string{mixedUser("planning"), mixedUser("prd")}, false, true, false},
+		"typed sprint during planning":      {[]string{mixedUser("planning"), mixedUser("sprint")}, false, false, true},
+		"prd skill then typed sprint":       {[]string{mixedUser("planning"), mixedSkill("prd"), mixedUser("sprint")}, false, false, true},
+		"typed prd then sprint skill":       {[]string{mixedUser("planning"), mixedUser("prd"), mixedSkill("sprint")}, false, true, false},
+		"planning then prd tag in one line": {[]string{`{"type":"user","message":{"content":"<command-name>/planning</command-name> <command-name>/prd</command-name>"}}`}, true, false, false},
+	} {
+		text := strings.Join(tc.lines, "\n") + "\n"
+		if got := PlanningActive(strings.NewReader(text)); got != tc.planning {
+			t.Errorf("%s: PlanningActive = %v, want %v", name, got, tc.planning)
+		}
+		if got := MostRecentAction(strings.NewReader(text), "prd") == "prd"; got != tc.prd {
+			t.Errorf("%s: prd-guard active = %v, want %v", name, got, tc.prd)
+		}
+		if got := MostRecentAction(strings.NewReader(text), "sprint") == "sprint"; got != tc.sprint {
+			t.Errorf("%s: sprint-guard active = %v, want %v", name, got, tc.sprint)
+		}
+	}
+}
