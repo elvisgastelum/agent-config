@@ -68,7 +68,8 @@ func (o UninstallOutcome) Kept() []ops.UndoResult {
 // user changed them stays saved, so a later forced run can remove them.
 func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, error) {
 	results, err := a.Engine.Uninstall(func(r *manifest.Record) bool {
-		return (sel.Key == "" || (r.Item != nil && *r.Item == sel.Key)) &&
+		// The records an item left under its old id go with the renamed item's entry.
+		return (sel.Key == "" || (r.Item != nil && catalog.CurrentKey(*r.Item) == sel.Key)) &&
 			(len(sel.Runtimes) == 0 || slices.Contains(sel.Runtimes, r.Runtime))
 	}, force)
 	if err != nil {
@@ -83,7 +84,7 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 	kept := map[string]bool{}
 	for _, r := range results {
 		if r.Outcome == ops.UndoKeptModified && r.Record.Item != nil {
-			kept[*r.Record.Item] = true
+			kept[catalog.CurrentKey(*r.Record.Item)] = true
 		}
 	}
 	cfg, err := a.LoadConfig()

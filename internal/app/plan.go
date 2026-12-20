@@ -75,12 +75,13 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	ladder := catalog.LadderRuntimes(cfg)
 	// A full re-apply also undoes what an item this version does not have installed; an item a
 	// newer agent-config installed is kept; a project whose directory is gone is left alone.
+	// A renamed item is retired whatever version recorded it: no version installs the old id.
 	retired := func(key string, ver *string) bool {
 		item, project := catalog.ParseEntryKey(key)
 		if _, ok := catalog.Lookup(item); ok {
 			return false
 		}
-		if ver != nil && version.IsNewer(*ver, a.Version()) {
+		if _, renamed := catalog.Renamed(item); !renamed && ver != nil && version.IsNewer(*ver, a.Version()) {
 			return false
 		}
 		if project == "" {
@@ -100,7 +101,10 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 		if item == hookcmd.ShimItem {
 			continue
 		}
-		if (!planned[item] && (only != nil || !retired(item, r.Version))) || wanted[manifest.RecordKey(r)] {
+		// The records an item left under its old id belong to the renamed item's entry: planning
+		// that entry, an install or uninstall of it included, retires them.
+		moved := item != catalog.CurrentKey(item) && planned[catalog.CurrentKey(item)]
+		if (!planned[item] && !moved && (only != nil || !retired(item, r.Version))) || wanted[manifest.RecordKey(r)] {
 			continue
 		}
 		if item == manifest.LadderItem &&

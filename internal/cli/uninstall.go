@@ -72,7 +72,7 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 	}
 	var entries []*manifest.Record
 	for _, rec := range m.Records {
-		if (key == "" || (rec.Item != nil && *rec.Item == key)) &&
+		if (key == "" || (rec.Item != nil && catalog.CurrentKey(*rec.Item) == key)) &&
 			(len(selected) == 0 || slices.Contains(selected, rec.Runtime)) {
 			entries = append(entries, rec)
 		}
