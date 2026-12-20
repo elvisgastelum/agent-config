@@ -312,13 +312,12 @@ A second project-scope difference: the planning-guard and brief-guard hook match
 
 planning-guard on Windows accepts `sqlite3` and `sqlite3.exe`, `python`, `python3` and `python3.x` (with `.exe`), and `py -3[.x]`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted.
 
-`agi doctor` on Windows checks that one of these runs `SELECT 1`. It reports the Store stub as missing Python. The `sqlite` line tries `sqlite3`, `python3 -m sqlite3`, `python -m sqlite3` and `py -3 -m sqlite3` in that order, each with `:memory:` and `SELECT 1;`, and stops at the first that prints a `1` (RIG-107).
+Since RIG-157 `agi doctor` no longer checks for sqlite3 or Python, because the skills reach the plan store through `agi query`, so Windows needs neither.
 
 **Windows test (RIG-63)**
 
 - Each of the three commands, sent as Bash tool input, writing a store under `.plans\` is allowed. One writing outside is denied.
 - The same command as PowerShell tool input with no Git Bash is denied with the Git for Windows message.
-- Doctor output with none installed.
 - Check whether Git for Windows ships `sqlite3`.
 
 ## TUI terminals
