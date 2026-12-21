@@ -17,7 +17,7 @@ The design holds this project's product decisions: flows, screens, states, edge 
 - **suggested**: ask once. When no design is given or the design cannot be read, record `skipped` or `degraded` with the reason and go on; trace and check whatever designs were given.
 - **off**: no gates for that track; record its track and go on.
 
-A run's argument may tighten a mode (`figma=required`); loosening one takes the user's waiver.
+A run's argument may tighten a mode (`design=required`; the older `figma=required` means the same); loosening one takes the user's waiver.
 
 ## Tracks
 
@@ -87,7 +87,7 @@ For every in-scope screen and flow, go through the flows and how the user moves 
 
 ### F3 {{.Gates.F3}}: nothing missing
 
-Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_figma'` (not in the design, whatever the tool) with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `{{.CoverageView}}` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
+Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_design'` (not in the design, whatever the tool) with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `{{.CoverageView}}` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
 
 ### F4 {{.Gates.F4}}
 
@@ -123,13 +123,15 @@ Create them in the plan store before its first design write. Every statement is 
 {{.Schema}}
 ```
 
-A store made before the rename still holds the `figma_*` tables: `{{.MigrationCheck}}` returns `table`. `agi query` migrates it on its first run, after a backup to `<store>{{.BackupSuffix}}`. Anywhere else, back the store up (`VACUUM INTO '<store>{{.BackupSuffix}}'`) and run this once; the old names stay as read-only views:
+A store made before the rename still holds the `figma_*` tables: `{{.MigrationCheck}}` returns `table`. `agi query` migrates it on its first run, after a backup to `<store>{{.BackupSuffix}}`. Anywhere else, back the store up (`VACUUM INTO '<store>{{.BackupSuffix}}'`) and run this once with `sqlite3 -bail <store>`, so the first failing statement stops it and its transaction rolls back (a fallback without `-bail` must stop at the first error too); then `{{.MigrationCheck}}` no longer returns `table`. The old names stay as read-only views:
 
 ```sql
 {{.MigrationSQL}}
 ```
 
-A Kaneo epic without a plan store keeps its references and its trace in the brief's `{{.DesignHeading}}` section, and each of its tickets in a gated track gets a `Figma: <node links>` line (Figma URLs or FigCraft links; the label stays `Figma:` because /continue reads it).
+A Kaneo epic without a plan store keeps its references and its trace in the brief's `{{.DesignHeading}}` section, and each of its tickets in a gated track gets a `Design: <node links>` line (Figma URLs or FigCraft links).
+
+**Older names.** These labels used to name Figma, and the old names stay accepted: read `Figma gate:` as `Design gate:`, a ticket's `Figma:` line as its `Design:` line, `figma=required` as `design=required` and the origin `not_in_figma` as `not_in_design`. Write only the new names, except in a store whose `design_requirements` predates `not_in_design` (`{{.OriginCheck}}` returns 0): it takes only `not_in_figma` until `agi query` rebuilds the table, which it does on its first run, after the same backup.
 
 ## The brief's Design section
 

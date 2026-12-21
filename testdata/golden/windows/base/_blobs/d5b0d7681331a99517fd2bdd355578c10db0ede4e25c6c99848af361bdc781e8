@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<HOME>\\.claude\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
+      "createdDirs": [
+        "<HOME>\\.claude\\skills\\design-source-of-truth",
+        "<HOME>\\.claude\\skills",
+        "<HOME>\\.claude"
+      ],
+      "sha": "a19814de0e83aa4e6ac078e0767d25557507890da008a53940719fc733d653a4",
+      "version": "<VERSION>"
+    }
+  ]
+}

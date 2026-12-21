@@ -1,7 +1,7 @@
 ---
 name: planning
 description: "Plan a project, epic, feature, fix or ticket with you: ask only the questions that matter, each with a recommended answer, find gaps and red flags, then write ready-to-run tickets (Kaneo epics in parallel waves when installed) without changing any file outside .plans/. Manual action only, run with /planning."
-argument-hint: "[fix | ticket | feat | epic | project] <what to plan>"
+argument-hint: "[fix | ticket | feat | epic | project] <what to plan> | <PRD id|url>"
 disable-model-invocation: true
 ---
 

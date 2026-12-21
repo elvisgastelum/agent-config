@@ -1721,7 +1721,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\continue"
       ],
-      "sha": "4360e05d9aea46293ac995024604b7485d392f2a3f6af13ead90c99348fcbd76",
+      "sha": "ae86d6d06d83a373f253002007ed3e15a515da3370cb8401ab8dec6ac9695ab0",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1735,7 +1735,7 @@
       "createdDirs": [
         "<PROJECT>\\.opencode\\commands"
       ],
-      "sha": "9a082d9f5175cc30a59cd2afdcb5dcdbafe5451bfbb1b9877a73359ad24b23ce",
+      "sha": "c16bff4debb6c9c1e0b08b02d0902693ee5e87774a7cd5ddce4d904f57b5615e",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1749,7 +1749,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\continue"
       ],
-      "sha": "a2d60eddffb74d998b571595407d5a3123e43261e4a8a86f620ae10be16db169",
+      "sha": "647bd72ee17e7facd6e0458c1a3b3be44c5a2d775ee916175e514b63cc2edd95",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1777,7 +1777,7 @@
       "createdDirs": [
         "<PROJECT>\\.pi\\prompts"
       ],
-      "sha": "5a634c8c7c2c584d634e1d1e356932db979bc9b684ddf0523202f38360851be2",
+      "sha": "ecbff03d6e8ef706db415aab697a6ea4663642925368542bf094fd4b1afb15b5",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2237,7 +2237,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337",
+      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2251,7 +2251,7 @@
       "createdDirs": [
         "<PROJECT>\\.opencode\\skills\\design-source-of-truth"
       ],
-      "sha": "92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337",
+      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2265,7 +2265,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\design-source-of-truth"
       ],
-      "sha": "92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337",
+      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2279,7 +2279,7 @@
       "createdDirs": [
         "<PROJECT>\\.pi\\skills\\design-source-of-truth"
       ],
-      "sha": "92548d0be4b582607401123d8f56f2ce2d076d671562e69e0d80a3b97f4c0337",
+      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
       "version": "<VERSION>",
       "state": "ok"
     }

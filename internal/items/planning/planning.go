@@ -94,6 +94,14 @@ func kindNames() []string {
 // PlanningHint is the action's argument hint (planning.ts PLANNING_HINT).
 var PlanningHint = "[" + strings.Join(kindNames(), " | ") + "] <what to plan>"
 
+// PlanningPRDHint is the hint when the prd item is installed at the same scope: /planning then
+// also takes a PRD id or URL (content/prd/planning.md.tmpl).
+var PlanningPRDHint = PlanningHint + " | <PRD id|url>"
+
+// PRDItem is the prd catalog item's id. The prd package imports this one, so the id is
+// repeated here rather than imported.
+const PRDItem = "prd"
+
 // PlanStorePath is the plan store: one folder per month and per plan, in the repository root
 // (planning.ts PLAN_STORE_PATH).
 const PlanStorePath = content.PlansDir + "/<MM-yyyy>/<plan-title>/" + content.PlanDB
@@ -259,6 +267,11 @@ type planningData struct {
 // PlanningMarkdown returns the action's text for a runtime, naming the models of the three
 // rungs (planning.ts planningMarkdown).
 func PlanningMarkdown(runtime tiers.Runtime, models content.Models) string {
+	return planningMarkdown(runtime, models, PlanningHint)
+}
+
+// planningMarkdown is PlanningMarkdown with the given argument hint.
+func planningMarkdown(runtime tiers.Runtime, models content.Models, hint string) string {
 	cmd := actionCommand(runtime, Planning)
 	cont := actionCommand(runtime, content.Continue)
 	brief := actionCommand(runtime, content.Brief)
@@ -283,7 +296,7 @@ func PlanningMarkdown(runtime tiers.Runtime, models content.Models) string {
 		lensLines = append(lensLines, "   - **"+l[0]+"**: "+l[1]+".")
 	}
 	return content.MustRender("planning/planning.md.tmpl", planningData{
-		Frontmatter: actionFrontmatter(runtime, Planning, description, PlanningHint),
+		Frontmatter: actionFrontmatter(runtime, Planning, description, hint),
 		Args:        args, KindsCode: codes(kindNames()), ReadOnly: ReadOnlySentence,
 		CallName: content.Call(runtime, "<name>"), Planners: strings.Join(planners, ", "),
 		Deep: PlannerName(tiers.Deep), Fast: tiers.AgentName(tiers.RoleRead, tiers.Fast),

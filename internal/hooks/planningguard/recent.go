@@ -36,9 +36,10 @@ func MaintenanceCommands() []string {
 }
 
 // recentTracker follows the transcript for the latest action: the latest slash command the
-// user typed decides, maintenance commands aside. A Skill call from the assistant of one of the
-// tracked actions counts as that slash command, but a call of any other skill does not change
-// it, so helper skills a run loads do not end it.
+// user typed decides, maintenance commands aside. Only the command the user typed counts: the
+// first tag of a user line that opens with the command envelope, as planningEvents reads it.
+// Tags inside other text (task notifications, command output, command arguments) and Skill
+// calls are text or calls the model controls, so they never turn an action on or off.
 type recentTracker struct {
 	actions []string
 	last    string
@@ -46,7 +47,7 @@ type recentTracker struct {
 
 // visit reads one transcript line; it never stops the scan.
 func (t *recentTracker) visit(line []byte) bool {
-	if !strings.Contains(string(line), "command-name") && !strings.Contains(string(line), "Skill") {
+	if !strings.Contains(string(line), "command-name") {
 		return false
 	}
 	entry, ok := ParseLine(line)
@@ -57,26 +58,15 @@ func (t *recentTracker) visit(line []byte) bool {
 	if Field(entry, "isMeta") == true || Field(entry, "isCompactSummary") == true {
 		return false
 	}
-	content := Field(Field(entry, "message"), "content")
-	switch Field(entry, "type") {
-	case "user":
-		if s, ok := content.(string); ok {
-			for _, m := range commandTag.FindAllStringSubmatch(s, -1) {
-				if !maintenance[m[1]] {
-					t.last = m[1]
-				}
-			}
-		}
-	case "assistant":
-		items, _ := content.([]any)
-		for _, item := range items {
-			if Field(item, "type") != "tool_use" || Field(item, "name") != "Skill" {
-				continue
-			}
-			if skill, ok := Field(Field(item, "input"), "skill").(string); ok && slices.Contains(t.actions, skill) {
-				t.last = skill
-			}
-		}
+	if Field(entry, "type") != "user" {
+		return false
+	}
+	s, ok := Field(Field(entry, "message"), "content").(string)
+	if !ok || !(strings.HasPrefix(s, "<command-message>") || strings.HasPrefix(s, "<command-name>")) {
+		return false
+	}
+	if m := commandTag.FindStringSubmatch(s); m != nil && !maintenance[m[1]] {
+		t.last = m[1]
 	}
 	return false
 }
@@ -92,9 +82,10 @@ func (t *recentTracker) result() string {
 // MostRecentAction returns which of actions is the most recent action in the JSONL transcript,
 // or "" when none of them is: when none was invoked, or another action came after the latest
 // of them. The latest slash command the user typed decides: /prd then /brief gives "", /brief
-// then /prd gives "prd". Maintenance commands do not count: /prd then /compact gives "prd". A
-// Skill call of a tracked action counts as that action; a call of any other skill changes
-// nothing. Lines that are not JSON are skipped.
+// then /prd gives "prd". Maintenance commands do not count: /prd then /compact gives "prd".
+// Only the command the user typed counts (see recentTracker): a Skill call, or a command tag
+// in a task notification, command output or command arguments, changes nothing. Lines that
+// are not JSON are skipped.
 func MostRecentAction(r io.Reader, actions ...string) string {
 	t := recentTracker{actions: actions}
 	ScanTranscript(r, t.visit)

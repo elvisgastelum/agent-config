@@ -120,8 +120,11 @@ jobs:
           fi
 
       # The dispatched commit, for the resolver below (and, on next, the
-      # commit a numbered tag is created on).
+      # commit a numbered tag is created on), with the full history and tags
+      # so the resolver can check it against the commits of the line's tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -135,6 +138,11 @@ jobs:
       # vX.Y.Z-dev or vX.Y.Z-exp on next and vX.Y.Z-gueyp.exp on gueyp,
       # numbers it from the remote's tags. A push to gueyp has no inputs, so
       # TAG is empty and the resolver takes the highest stable tag's version.
+      # Queued runs can execute out of commit order (ACG-79): when a tag on
+      # the line already contains $GITHUB_SHA (an older or the same commit),
+      # the resolver says skip=true and every later step is
+      # skipped, so an older commit never gets a newer tag. The run still
+      # succeeds.
       - id: tag
         name: Resolve the tag
         env:
@@ -143,7 +151,14 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           git ls-remote --tags origin 'refs/tags/v*' > "$RUNNER_TEMP/tags"
-          go run ./tools/release/releasetag/cmd/releasetag -ref "$REF" -tag "$TAG" -repo "$REPO" -tags-file "$RUNNER_TEMP/tags" >> "$GITHUB_OUTPUT"
+          go run ./tools/release/releasetag/cmd/releasetag -ref "$REF" -tag "$TAG" -repo "$REPO" -sha "$GITHUB_SHA" -tags-file "$RUNNER_TEMP/tags" >> "$GITHUB_OUTPUT"
+
+      - name: Skip a commit a tag on its line already contains
+        if: steps.tag.outputs.skip == 'true'
+        env:
+          LATEST: ${{ steps.tag.outputs.latest }}
+        run: |
+          echo "::notice title=Release skipped::$GITHUB_SHA is already in $LATEST, a tag on its line; nothing was tagged or published"
 
       # A numbered tag goes on the dispatched commit, pushed straight to the
       # remote (no local tag is left on the runner). The push is not forced,
@@ -151,13 +166,14 @@ jobs:
       # fails, the tag stays without a release: dispatch again with that full
       # tag to release it.
       - name: Create the tag
-        if: steps.tag.outputs.create == 'true'
+        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           git push origin "$GITHUB_SHA:refs/tags/$TAG"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.tag.outputs.skip != 'true'
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
           fetch-depth: 0
@@ -165,6 +181,7 @@ jobs:
       # .goreleaser.yaml comes from the tag, so a tag cut before signing was
       # added would publish an unsigned release. Refuse it.
       - name: Require signing in the tagged config
+        if: steps.tag.outputs.skip != 'true'
         run: |
           if ! grep -q '^signs:' .goreleaser.yaml; then
             echo "the tagged .goreleaser.yaml has no signs: block; tag a newer commit" >&2
@@ -172,6 +189,7 @@ jobs:
           fi
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.tag.outputs.skip != 'true'
         with:
           go-version-file: go.mod
           # homelab-release is a persistent runner: its module cache survives
@@ -182,6 +200,7 @@ jobs:
       # As ci.yml runs it: the hook timing test runs alone, because beside
       # the other test packages the runner's cores are contended.
       - name: Test
+        if: steps.tag.outputs.skip != 'true'
         run: |
           go vet ./...
           go test -skip '^TestHookMedianRunTime$' ./...
@@ -191,6 +210,7 @@ jobs:
       # install a pinned release, checked against its published SHA-256, into
       # this job's temporary directory before anything is published.
       - name: Install gh
+        if: steps.tag.outputs.skip != 'true'
         env:
           GH_VERSION: 2.106.0
           GH_SHA256: a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033
@@ -202,6 +222,7 @@ jobs:
           echo "$RUNNER_TEMP/gh_${GH_VERSION}_linux_amd64/bin" >> "$GITHUB_PATH"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.tag.outputs.skip != 'true'
         with:
           cosign-release: v3.1.5
           # A fresh, verified cosign every run, not one left in $HOME on the
@@ -209,6 +230,7 @@ jobs:
           install-dir: ${{ runner.temp }}/cosign
 
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        if: steps.tag.outputs.skip != 'true'
         with:
           distribution: goreleaser
           version: v2.20.5
@@ -230,7 +252,7 @@ jobs:
       # the only one a gueyp build trusts, before it is attested. main and
       # next keep their flow unchanged.
       - name: Verify the gueyp signature
-        if: github.ref == 'refs/heads/gueyp'
+        if: github.ref == 'refs/heads/gueyp' && steps.tag.outputs.skip != 'true'
         working-directory: dist
         env:
           IDENTITY: ${{ steps.tag.outputs.identity }}
@@ -245,6 +267,7 @@ jobs:
       # One SLSA build provenance attestation whose subjects are every archive
       # listed in checksums.txt, stored in GitHub's attestation store.
       - id: attest
+        if: steps.tag.outputs.skip != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: dist/checksums.txt
@@ -252,6 +275,7 @@ jobs:
       # The same attestation bundle as a release asset, so it can be verified
       # without the attestation API (gh attestation verify --bundle attestation.sigstore.json).
       - name: Upload the attestation bundle
+        if: steps.tag.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}

@@ -30,7 +30,9 @@ Every item has a maturity: `stable`, `development` or `experimental` (an item th
 
 ### Design source of truth rename
 
-Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its `--figma-*` flags to `--design-*` (ACG-27). The old flags (`--figma-design-led`, `--figma-frontend`, `--figma-backend`, `--figma-other`, `--figma-human-review`) still work as deprecated aliases in v0.31.0: each prints one stderr warning naming its `--design-*` replacement, and they are removed in v0.32.0 (ACG-66). Saved entries under the old id load as the new one, one-way. See [handoff.md](handoff.md#one-way-alias-and-minimum-version).
+Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its `--figma-*` flags to `--design-*` (ACG-27). The old flags (`--figma-design-led`, `--figma-frontend`, `--figma-backend`, `--figma-other`, `--figma-human-review`) still work as deprecated aliases in v0.31.0: each prints one stderr warning naming its `--design-*` replacement, and they are removed in v0.32.0 (ACG-66). Saved entries under the old id load as the new one, one-way. Files the old id installed are retired as the renamed item's own (ACG-84): installing the renamed item, or a bare `install`, undoes the manifest records the old id left that the new item no longer writes, whatever version recorded them, restoring what they replaced; a file changed since install is kept, as with any removal. `uninstall figma-source-of-truth` (and `install` with the old id) names the renamed item and removes both ids' records. See [handoff.md](handoff.md#one-way-alias-and-minimum-version).
+
+The design skill's labels are tool-neutral too (ACG-76): the brief's `Design gate:` line (was `Figma gate:`), a ticket's `Design:` line (was `Figma:`), the run argument `design=required` (was `figma=required`) and the requirement origin `not_in_design` (was `not_in_figma`). Writers use the new names; the old ones stay accepted as aliases with no removal date, because /continue and existing briefs, tickets and plan stores use them. A plan store whose `design_requirements` table predates ACG-76 has a CHECK that accepts only `not_in_figma`: agi rebuilds that table and `design_trace` with the new CHECK when it opens the store or a plan's cache (after a backup to `<store>.before-design`), and the skill tells agents working on a store agi has not opened yet to write the old origin there.
 
 ### Self-update
 
@@ -162,7 +164,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `figma-source-of-truth-*/*/**/skills/figma-source-of-truth/**`
   - `handoff-*-full/*/**/skills/figma-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/figma-source-of-truth/**`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. Since ACG-76 its labels are tool-neutral (`Design gate:`, the ticket line `Design:`, `design=required`, origin `not_in_design`), the Figma names still accepted as aliases. (decision: Go-only: design-source-of-truth rename (ACG-27))
   - `figma-source-of-truth-*/*/**/skills/design-source-of-truth/**`
   - `handoff-*-full/*/**/skills/design-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/design-source-of-truth/**`

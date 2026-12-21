@@ -136,8 +136,23 @@ func FigCraftWriteTools() []string {
 // the trace (figma.ts BRIEF_DESIGN_HEADING).
 const BriefDesignHeading = "## Design"
 
-// GateLine starts the brief's line with the gate outcome (figma.ts FIGMA_GATE_LINE).
-const GateLine = "Figma gate:"
+// GateLine starts the brief's line with the gate outcome (figma.ts FIGMA_GATE_LINE). It is
+// tool-neutral since ACG-76; LegacyGateLine is the name older briefs use, read the same.
+const GateLine = "Design gate:"
+
+// LegacyGateLine is GateLine before ACG-76, still accepted as an alias.
+const LegacyGateLine = "Figma gate:"
+
+// OriginNotInDesign is the design_requirements origin of a requirement no design holds (ACG-76).
+const OriginNotInDesign = "not_in_design"
+
+// LegacyOriginNotInDesign is OriginNotInDesign before ACG-76: still accepted, and the only
+// value a store whose design_requirements predates ACG-76 takes.
+const LegacyOriginNotInDesign = "not_in_figma"
+
+// OriginCheck returns 0 exactly when the store's design_requirements predates ACG-76 and
+// accepts only LegacyOriginNotInDesign.
+const OriginCheck = `SELECT instr(sql, '` + OriginNotInDesign + `') FROM sqlite_master WHERE type = 'table' AND name = 'design_requirements';`
 
 // DesignPhase is the phase a handoff to a design agent starts with (figma.ts DESIGN_PHASE).
 const DesignPhase = "design"
@@ -348,7 +363,7 @@ CREATE TABLE IF NOT EXISTS design_requirements (
   id TEXT PRIMARY KEY,
   ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
   statement TEXT NOT NULL,
-  origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_figma')),
+  origin TEXT NOT NULL CHECK (origin IN ('figma', '` + OriginNotInDesign + `', '` + LegacyOriginNotInDesign + `')),
   decided_by TEXT CHECK (decided_by IN ('user', 'recommendation')),
   decision_id INTEGER REFERENCES decisions(id),
   CHECK (origin = 'figma' OR decided_by IS NOT NULL)
@@ -455,7 +470,7 @@ type skillData struct {
 	DesignPhase, WriteTools, GateLine, F1When, F1Pass, CoverageQuery, Statuses        string
 	ConfirmScope, BackendNeeds, CoverageView, Checks, GapReport, GapKinds             string
 	AwaitingReview, StoreWritePrefix, Schema, DesignHeading, BriefDesign              string
-	MigrationSQL, MigrationCheck, BackupSuffix                                        string
+	MigrationSQL, MigrationCheck, BackupSuffix, OriginCheck                           string
 	FigCraftWriteTools, DesignRootKey                                                 string
 	Gates                                                                             map[string]string
 }
@@ -484,7 +499,7 @@ func SkillMarkdown(s Resolved) string {
 		CoverageView: CoverageView, GapReport: GapReport, GapKinds: codes(GapKinds),
 		AwaitingReview: AwaitingDesignReview, StoreWritePrefix: content.StoreWritePrefix,
 		Schema: Schema(), DesignHeading: BriefDesignHeading, BriefDesign: BriefDesignTemplate,
-		MigrationSQL: MigrationSQL(), MigrationCheck: MigrationCheck, BackupSuffix: BackupSuffix,
+		MigrationSQL: MigrationSQL(), MigrationCheck: MigrationCheck, BackupSuffix: BackupSuffix, OriginCheck: OriginCheck,
 		Gates: Gates, FigCraftWriteTools: codes(FigCraftWriteTools()), DesignRootKey: config.DesignRootKey,
 	}
 	if designLed {
@@ -513,7 +528,7 @@ func SkillMarkdown(s Resolved) string {
 type sectionData struct {
 	Intro, FirstNow, AskLater, PassBefore, CoverageQuery string
 	DesignHeading, With, Reviewed, RoutingRows           string
-	MigrationLine                                        string
+	MigrationLine, OriginCheck                           string
 	Gates                                                map[string]string
 }
 
@@ -536,8 +551,9 @@ func PlanningSection(s Resolved) string {
 	}
 	d := sectionData{
 		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates, MigrationLine: MigrationLine,
-		FirstNow:   "For any design the request already names, run",
-		PassBefore: "F3 must pass for the designs known before step 7",
+		OriginCheck: OriginCheck,
+		FirstNow:    "For any design the request already names, run",
+		PassBefore:  "F3 must pass for the designs known before step 7",
 	}
 	if designLed {
 		d.FirstNow = "For design-led work, and for any design the request already names, run"

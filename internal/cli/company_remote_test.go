@@ -98,6 +98,7 @@ func TestCompanySetRemoteRefused(t *testing.T) {
 		{[]string{"company", "show", "--remote", "x"}, "error: --remote does not apply to company show\n" + hint},
 		{[]string{"status", "--remote", "x"}, "error: --remote only applies to company\n" + hint},
 		{[]string{"install", "--remote", "x"}, "error: --remote only applies to company\n" + hint},
+		{[]string{"fix-claude-code", "--remote", "x"}, "error: --remote only applies to company\n" + hint},
 		{[]string{"products", "list", "--remote", "x"}, "error: --remote does not apply to products\n" + hint},
 		{[]string{"delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to delegate\n" + hint},
 	}
