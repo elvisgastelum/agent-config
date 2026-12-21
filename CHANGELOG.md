@@ -5,6 +5,8 @@ from the git history by GoReleaser; this file records milestones.
 
 ## Unreleased
 
+- Legacy SQLite plans written into a linked worktree are found again, and SQLite-only plans migrate to JSON on their own when `agi plan` opens or `agi query` first uses them
+
 ## v0.31.0 (2026-12-21)
 
 ### Highlights

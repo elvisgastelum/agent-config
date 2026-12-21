@@ -591,3 +591,78 @@ func TestImportPlanLegacyEngineProgressBecomesNewestEvents(t *testing.T) {
 		})
 	}
 }
+
+// A legacy store that planning wrote into a linked worktree's own .plans (the main checkout has
+// none) is listed from that worktree, imports there, and its engine moves to the main checkout.
+func TestImportWorktreeLegacyStore(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, true)
+	legacyPlan(t, info.Root, "wt-legacy")
+	local := filepath.Join(info.Root, content.PlansDir, "12-2026", "wt-legacy", content.PlanDB)
+	engine := filepath.Join(info.MainCheckout, content.PlansDir, "12-2026", "wt-legacy", content.PlanDB)
+
+	p := findPlan(t, info, "wt-legacy")
+	if p.Format != FormatSQLite || p.DB != local || p.Dir != filepath.Dir(local) || p.Engine != engine {
+		t.Fatalf("worktree legacy plan: %+v", p)
+	}
+	sums, err := Summaries(ctx, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sums) != 1 || sums[0].Err != nil || sums[0].Import != ImportNeeded || sums[0].TicketCount == 0 {
+		t.Fatalf("summary: %+v", sums)
+	}
+
+	rep, err := ImportPlan(ctx, info.Root, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Engine != engine {
+		t.Fatalf("engine not moved: %+v", rep)
+	}
+	if _, err := os.Lstat(local); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("worktree store left behind: %v", err)
+	}
+	if cache, err := IsCache(engine); err != nil || !cache {
+		t.Fatalf("moved engine is not a marked cache: %v %v", cache, err)
+	}
+	got := findPlan(t, info, "wt-legacy")
+	if got.Format != FormatText || got.DB != engine || got.Engine != "" {
+		t.Fatalf("after import: %+v", got)
+	}
+	sums, err = Summaries(ctx, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sums) != 1 || sums[0].Err != nil || !sums[0].HasJSON || !sums[0].HasEngine || sums[0].Import != ImportInSync {
+		t.Fatalf("summary after import: %+v", sums)
+	}
+	if _, err := Query(ctx, got, "SELECT id FROM tickets", Options{}); err != nil {
+		t.Fatalf("query after import: %v", err)
+	}
+}
+
+// The main checkout's store wins over a worktree store of the same plan, and a marked cache in the
+// worktree is never listed as a plan.
+func TestListPlansWorktreeLegacyStorePrecedence(t *testing.T) {
+	info := testInfo(t, true)
+	legacyPlan(t, info.MainCheckout, "both")
+	legacyPlan(t, info.Root, "both")
+	if p := findPlan(t, info, "both"); p.DB != filepath.Join(info.MainCheckout, content.PlansDir, "12-2026", "both", content.PlanDB) || p.Engine != "" {
+		t.Fatalf("main store should win: %+v", p)
+	}
+	makeStore(t, filepath.Join(info.Root, content.PlansDir, "12-2026", "cached", content.PlanDB), true)
+	plans, err := ListPlans(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := planIDs(plans); !reflect.DeepEqual(ids, []string{"12-2026/both"}) {
+		t.Fatalf("plans: %v", ids)
+	}
+	// Without a worktree, the checkout's own store is the main one: no Engine to move to.
+	same := testInfo(t, false)
+	legacyPlan(t, same.Root, "here")
+	if p := findPlan(t, same, "here"); p.Engine != "" || p.Format != FormatSQLite {
+		t.Fatalf("main checkout plan: %+v", p)
+	}
+}
