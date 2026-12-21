@@ -141,7 +141,7 @@ func newPlanImportCommand() *cobra.Command {
 				return nil
 			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "imported %s: %d records and %d new progress events to %s (%d written, %d removed); %s is its engine\n",
-				p.ID, rep.Records, rep.Events, rep.Dir, rep.Written, rep.Removed, p.DB)
+				p.ID, rep.Records, rep.Events, rep.Dir, rep.Written, rep.Removed, rep.Engine)
 			return nil
 		},
 	}

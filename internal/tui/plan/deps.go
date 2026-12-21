@@ -23,6 +23,10 @@ type Deps struct {
 	SetState  func(ctx context.Context, p planstore.Plan, state string) error
 	SetStatus func(ctx context.Context, p planstore.Plan, ticket, status string) error
 	Delete    func(ctx context.Context, root string, p planstore.Plan, typed string) (planstore.DeleteReport, error)
+
+	// AutoImport makes the hub import every SQLite-only plan into Info.Root as a JSON plan when
+	// it loads; a plan whose import fails stays listed for the import picker.
+	AutoImport bool
 }
 
 // Default returns Deps backed by planstore for the checkout info.
@@ -37,5 +41,7 @@ func Default(ctx context.Context, info gitroot.Info) Deps {
 		SetState:  planstore.SetPlanState,
 		SetStatus: planstore.SetTicketStatus,
 		Delete:    planstore.DeletePlan,
+
+		AutoImport: true,
 	}
 }

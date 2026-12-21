@@ -139,7 +139,11 @@ func fixture(t *testing.T) (gitroot.Info, tuiplan.Deps) {
 	one("10-2026/old-thing", "An old plan", "done")
 	setState(t, toJSON(t, info, "10-2026/old-thing"), "archived")
 	one("12-2026/sqlite-only", "Stored only as SQLite", "todo")
-	return info, tuiplan.Default(context.Background(), info)
+	deps := tuiplan.Default(context.Background(), info)
+	// The fixture keeps its SQLite-only plan for the import picker tests; TestHubMigratesSQLitePlans
+	// turns the migration back on.
+	deps.AutoImport = false
+	return info, deps
 }
 
 // rig drives the app shell over one flow synchronously: every command a flow returns runs to
