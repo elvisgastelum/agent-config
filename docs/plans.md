@@ -118,8 +118,8 @@ created 12-2026/import-csv in /work/app/.plans/12-2026/import-csv (tracker kaneo
 One step from a legacy SQLite plan to a JSON plan in the current checkout: it writes the records,
 writes every progress value as events, and marks the SQLite file as the engine.
 
-Run again on a JSON plan whose engine was changed outside `agi query` (for example by an agent with
-`sqlite3`), it brings those changes into the JSON plan: record files are rewritten, and progress
+Run again on a JSON plan whose engine was changed outside `agi query` (for example by an SQLite tool),
+it brings those changes into the JSON plan: record files are rewritten, and progress
 becomes new events, newer than the existing ones.
 
 It refuses, and writes nothing, in two cases:
@@ -263,9 +263,10 @@ If the push failed too, the message also gives the `git push <remote> HEAD:<ref>
 ## Writes and `agi query`
 
 `agi query` on a JSON plan writes the record files and the progress events itself. The `/planning`,
-`/brief` and `/continue` actions and the agents may still write the engine directly. That change is
-divergence: `agi query` then stops until `agi plan import` brings it into the JSON plan, or the
-engine is deleted. After pulling someone else's records or events, `agi query` rebuilds the engine
+`/brief` and `/continue` actions and their agents read and write a plan only through `agi query` (and
+`agi plan`), never the engine (since epic RIG-149). Anything else that writes the engine directly
+(for example a person running an SQLite tool on `plan.sqlite`) is divergence: `agi query` then stops
+until `agi plan import` brings it into the JSON plan, or the engine is deleted. After pulling someone else's records or events, `agi query` rebuilds the engine
 by itself.
 
 ## Exit codes

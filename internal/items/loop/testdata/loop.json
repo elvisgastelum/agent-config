@@ -25,8 +25,7 @@
     "WRITTEN_STATUS": "written",
     "PLANS_DIR": ".plans",
     "PLAN_DB": "plan.sqlite",
-    "STORE_WRITE_PREFIX": "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;",
-    "PYTHON_FALLBACK": "When `sqlite3` is missing, pipe the same statements to `python3 -m sqlite3 <store>` on stdin, never two statements on one line: it runs one statement at a time, so each PRAGMA of the prefix goes on a line of its own."
+    "STORE_WRITE_PREFIX": "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;"
   },
   "storeMigration": {
     "check": "SELECT 1 FROM pragma_table_info('tickets') WHERE name = 'pr_url';",

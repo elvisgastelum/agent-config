@@ -7,4 +7,5 @@ A brief's `{{.DesignHeading}}` section and its loop steps apply as written. With
 - **After Review**: **{{.Gates.F5}}** (F5) from the skill. Fix gaps go to Fix like review findings; ask gaps go to the user and block a required-track ticket. The Final check needs no open fix or ask gap.
 - **Parallel workers**: every worker's task carries these steps, the ticket's track and the store path.
 - **Epic close**: F5 over the whole epic, F4 again, then F6 {{.Gates.F6}} for {{.Reviewed}} before the epic PR or Done.
+- **Store**: agi adds the skill's tables to every plan, so never create one. Read and write the `figma_*` rows only with `{{.StoreQuery}} "<SQL>"`, one statement per call; an insert into a table with an id leaves the id out and ends with `RETURNING id`.
 - **Read only**: Figma is never changed; every agent only reads it, and what it should fix goes to the design follow-ups.

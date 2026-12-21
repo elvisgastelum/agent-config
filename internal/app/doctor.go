@@ -48,8 +48,6 @@ const (
 	OrderGentleAI = 600
 	// OrderGitBash is the git bash line; Windows only (RIG-107).
 	OrderGitBash = 650
-	// OrderSQLite is the sqlite line; Windows only (RIG-107).
-	OrderSQLite = 660
 	// OrderManagedFiles is the managed files line.
 	OrderManagedFiles = 700
 	// OrderInstalledVersion is the installed version line.

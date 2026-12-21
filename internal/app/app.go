@@ -30,8 +30,6 @@ type App struct {
 	// Getenv reads an environment variable for the Windows doctor checks; nil means the
 	// captured environment of Paths, with the name matched case-insensitively as on Windows.
 	Getenv func(string) string
-	// Runner runs the doctor probes; nil means the real exec runner.
-	Runner CommandRunner
 }
 
 // New builds an App over p.

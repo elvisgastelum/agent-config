@@ -136,12 +136,7 @@ jobs:
       - name: Self-update swap
         run: go test -count=20 -v -run '^TestWindowsSwapRunningExe$' ./internal/selfupdate/
 
-      # The skills' sqlite3, python -m sqlite3 and py -3 -m sqlite3 store commands
-      # against the plan schema (RIG-63).
-      - name: Store commands
-        run: go test -count=1 -v -run '^TestStoreCommands$' ./internal/items/planning/
-
-      # git bash and sqlite runner doctor checks (RIG-107).
+      # git bash doctor check (RIG-107).
       - name: Doctor Windows checks
         run: go test -count=1 -v -run '^TestDoctorWindows' ./internal/app/
 

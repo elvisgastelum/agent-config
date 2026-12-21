@@ -39,8 +39,8 @@ When one of these agents is not installed, do the step yourself with bounded rea
 When the argument resolves to a store, steps 1 and 2 read and write the store instead of Kaneo:
 
 - **Resolve.** A store ticket's epic is the `epics` row its `epic_id` names. A ticket whose `epic_id` is NULL is its own root: the brief's `## Epic` section describes the ticket itself. Summarize the epic and its tickets for the diagnosis with small selects (`id, title, status, size, touches, done_when` and their `blocks`), never a dump.
-- **Missing tickets.** When the user chose to create them, insert them into the same store's `tickets` and `blocks`, every write starting with `{{.StoreWritePrefix}}`. IDs continue the plan's prefix (after `BCS-9` comes `BCS-10`); each has a non-empty `touches`, its outcome, `done_when` from the diagnosis findings, and a size. `SELECT * FROM waves ORDER BY wave` must then list every open ticket: one missing sits in a dependency cycle, so fix its blocks.
-- **The brief** names the absolute store path in its `## Epic` section, so the new session works the same store.
+- **Missing tickets.** When the user chose to create them, insert them into the same plan's `tickets` and `blocks` with `{{.StoreQuery}}`, one statement per call. Leave the id out of a ticket insert and end it with `RETURNING id` to read the id agi gave it, then use that id in its `blocks`; each has a non-empty `touches`, its outcome, `done_when` from the diagnosis findings, and a size. `SELECT * FROM waves ORDER BY wave` must then list every open ticket: one missing sits in a dependency cycle, so fix its blocks.
+- **The brief** names the main checkout's absolute root and the plan id in its `## Epic` section, so the new session works the same plan.
 
 ## 2. Ask how to run it
 
@@ -76,7 +76,7 @@ The first line is the command alone: `{{.Cont}}` for one ticket at a time, `{{.C
 
 ## Epic
 
-- Ticket: [<EPIC-ID> <title>](<url>) (a store ticket: `<EPIC-ID> <title>` in `<absolute store path>`)
+- Ticket: [<EPIC-ID> <title>](<url>) (a store ticket: `<EPIC-ID> <title>` in plan `<plan id>` of `<main checkout root>`)
 - Goal: <one sentence>
 - Done when: <each acceptance criterion of the epic, one per line>
 - State: <done>/<total> tickets done, <open> open, <created> created by the brief run.
@@ -110,7 +110,7 @@ Agents run through {{.CallName}}. Every delegated handoff starts with its phase 
 - A ticket is Done when its PR merged into the epic branch. The loop moves the epic to Done only after merging the epic PR the user approved in the chat (or seeing it MERGED), never before.
 
 1. **Pick.** Have `{{scribe}}` re-read the ticket and its blockers. Still blocked: skip it, say why and take the next. Otherwise move it to In Progress and branch `<ID>/<short-kebab-description>` from `origin/<branch>`.
-   A store ticket: re-read it and its blockers from the store at the absolute path in `## Epic`, then run `{{.SetInProgress}}` and `{{.StartSession}}` with this session's id.
+   A store ticket: re-read it and its blockers from the plan named in `## Epic` with `{{.StoreQuery}}`, then run `{{.SetInProgress}}` and `{{.StartSession}}` with this session's id.
 {{.Phases}}
 {{.Deliver}}. **Deliver.** Run the project's checks and leave them passing. Commit with the `{{.CommitSkill}}` skill (titles from `{{commitWriter}}`), push, and open the PR into `<branch>`: its body starts with the Kaneo ticket link and has no AI attribution. Have the scribe comment the PR URL on the ticket. Wait for CI; read failures through `{{.FastRead}}` and fix them through Plan, Edit and Review. Merge, have the scribe move the ticket to Done, then delete the branch and its worktree.
    A store ticket follows these PR rules instead of the Kaneo link and the scribe's comment. A store ticket stays in_progress after the merge; a later `{{.Cont}}` marks it done:

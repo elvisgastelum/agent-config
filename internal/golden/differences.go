@@ -60,7 +60,51 @@ func WindowsDifferences(dir string) ([]Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(first, entries...), nil
+	// Unit keys explain item unit-golden tests, never a scenario replay, so the cross-check
+	// would only ever see them as stale.
+	return slices.DeleteFunc(append(first, entries...), func(e Entry) bool { return e.unit() }), nil
+}
+
+// UnitScenario is the first key segment of the differences item unit-golden tests check
+// (constants and ops compared with a TypeScript fixture rather than a replayed scenario):
+// "unit/<item>/<check>/...". No scenario has this name, so a replay never takes such an
+// entry into scope, and WindowsDifferences leaves them out.
+const UnitScenario = "unit"
+
+func (e Entry) unit() bool {
+	first, _, _ := strings.Cut(e.Path, "/")
+	return first == UnitScenario
+}
+
+// Listed is the differences list a golden test outside a scenario replay (an item's tree or
+// unit-golden test) checks its keys against: a key it finds in no entry is a failure.
+type Listed []Entry
+
+// LoadListed loads testdata/differences of the repository holding the working directory, as
+// LoadDifferences does for the running OS.
+func LoadListed() (Listed, error) {
+	repo, err := RepoRoot()
+	if err != nil {
+		return nil, err
+	}
+	entries, err := LoadDifferences(filepath.Join(repo, "testdata", "differences"))
+	return Listed(entries), err
+}
+
+// Match returns the first entry whose path matches "<scenario>/<step>/<key>", or nil. A
+// trailing "/" on key (a directory in tree form) is dropped first.
+func (l Listed) Match(scenario, step, key string) *Entry {
+	return l.MatchKey(scenario + "/" + step + "/" + strings.TrimSuffix(key, "/"))
+}
+
+// MatchKey returns the first entry whose path matches the whole key, or nil.
+func (l Listed) MatchKey(key string) *Entry {
+	for i := range l {
+		if MatchPath(l[i].Path, key) {
+			return &l[i]
+		}
+	}
+	return nil
 }
 
 // loadDifferences validates every *.yaml file in dir and returns the entries of the files whose

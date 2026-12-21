@@ -14,7 +14,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/brief"
@@ -118,14 +117,6 @@ func blob(t *testing.T, sha string) string {
 func normalise(t *testing.T, e *env, text string) string {
 	t.Helper()
 	text = strings.ReplaceAll(strings.ReplaceAll(text, e.proj, "<PROJECT>"), e.home, "<HOME>")
-	if runtime.GOOS == "windows" {
-		// The intended Windows difference: the Git for Windows paragraph. Text that has the
-		// TypeScript paragraph must have the Windows one too, so a missing one fails.
-		if strings.Contains(text, content.PythonFallback) && !strings.Contains(text, content.PythonFallbackWindows) {
-			t.Errorf("text has the store fallback paragraph without the Windows one (content.PythonFallbackWindows)")
-		}
-		text = strings.ReplaceAll(text, content.PythonFallbackWindows, content.PythonFallback)
-	}
 	return text
 }
 
@@ -180,11 +171,11 @@ func guardKeys(prefix string) []string {
 // compareTree reports every difference between the Go tree and the recorded one as an error
 // keyed <scenario>/<step>/<tree key>. The known deviations are taken out of both trees, to be
 // asserted by the caller.
-func compareTree(t *testing.T, e *env, name, step string, want, got tree, skip map[string]bool) {
+func compareTree(t *testing.T, e *env, name, step string, want, got tree, listed golden.Listed) {
 	t.Helper()
 	label := func(k string) string { return name + "/" + step + "/" + k }
 	for _, k := range want.keys() {
-		if ignored(k) || skip[k] {
+		if ignored(k) || listed.Match(name, step, k) != nil {
 			continue
 		}
 		w := want[k]
@@ -219,7 +210,7 @@ func compareTree(t *testing.T, e *env, name, step string, want, got tree, skip m
 		}
 	}
 	for _, k := range got.keys() {
-		if _, ok := want[k]; !ok && !ignored(k) && !skip[k] {
+		if _, ok := want[k]; !ok && !ignored(k) && listed.Match(name, step, k) == nil {
 			t.Errorf("extra: %s", label(k))
 		}
 	}
@@ -293,6 +284,10 @@ func TestGoldenBase(t *testing.T) {
 }
 
 func checkScenario(t *testing.T, name string) {
+	listed, err := golden.LoadListed() // before newEnv changes the working directory
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := loadScenario(t, name)
 	e := newEnv(t)
 	entry := entryOf(t, s, e.proj)
@@ -303,25 +298,14 @@ func checkScenario(t *testing.T, name string) {
 	if !user {
 		prefix = "PROJECT"
 	}
-	// What Go does differently from the recorded TypeScript run.
-	skip := map[string]bool{}
 	var shim []string
-	if claude {
-		for _, k := range guardKeys(prefix) {
-			skip[k] = true
-		}
-		skip[prefix+"/.claude/settings.json"] = true
-	}
 	if claude && user {
 		shim = shimKeys(e)
-		for _, k := range shim {
-			skip[k] = true
-		}
 	}
 
 	check := func(step string, got tree) {
 		want := parseTree(t, filepath.Join(goldenBase, name, step, "tree.txt"))
-		compareTree(t, e, name, step, want, got, skip)
+		compareTree(t, e, name, step, want, got, listed)
 		if !claude {
 			return
 		}

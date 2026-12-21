@@ -1,0 +1,14 @@
+# The t3-code-integration combos (RIG-155, epic RIG-149): the brief and continue skills they re-render use agi query.
+differences:
+  - path: "combo-t3-composed-user-claude/*/**/skills/brief/SKILL.md"
+    reason: "The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite."
+    decision: "RIG-155 (epic RIG-149): continue, brief and loop content use agi query"
+  - path: "combo-t3-composed-user-claude/*/**/skills/continue/SKILL.md"
+    reason: "The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite."
+    decision: "RIG-155 (epic RIG-149): continue, brief and loop content use agi query"
+  - path: "combo-t3-first-project-codex/*/**/skills/brief/SKILL.md"
+    reason: "The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite."
+    decision: "RIG-155 (epic RIG-149): continue, brief and loop content use agi query"
+  - path: "combo-t3-first-project-codex/*/**/skills/continue/SKILL.md"
+    reason: "The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite."
+    decision: "RIG-155 (epic RIG-149): continue, brief and loop content use agi query"
