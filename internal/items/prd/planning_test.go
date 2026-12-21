@@ -87,6 +87,33 @@ func TestPlanningGoldenPRD(t *testing.T) {
 	}
 }
 
+// With prd installed, the hint of the runtimes that show one names the optional PRD argument.
+func TestPlanningHintPRD(t *testing.T) {
+	for _, rt := range []tiers.Runtime{tiers.Claude, tiers.Pi} {
+		cfg := config.Default()
+		cfg.Catalog = append(cfg.Catalog, config.Entry{Item: PRD, Runtimes: []tiers.Runtime{rt}})
+		got := planningText(t, cfg, rt)
+		want := "argument-hint: \"[fix | ticket | feat | epic | project] <what to plan> | <PRD id|url>\"\n"
+		if !strings.Contains(got, want) {
+			t.Errorf("%s: planning with prd lacks the hint %q", rt, want)
+		}
+	}
+}
+
+// Without prd installed, the hint stays as before.
+func TestPlanningHintWithoutPRD(t *testing.T) {
+	for _, rt := range []tiers.Runtime{tiers.Claude, tiers.Pi} {
+		got := planningText(t, config.Default(), rt)
+		want := "argument-hint: \"[fix | ticket | feat | epic | project] <what to plan>\"\n"
+		if !strings.Contains(got, want) {
+			t.Errorf("%s: planning without prd lacks the hint %q", rt, want)
+		}
+		if strings.Contains(got, "PRD id|url") {
+			t.Errorf("%s: planning without prd names the PRD argument", rt)
+		}
+	}
+}
+
 // Without prd installed at the scope, planning carries no PRD input section.
 func TestPlanningWithoutPRD(t *testing.T) {
 	for rt := range planningGoldenFiles {
@@ -105,8 +132,12 @@ func TestPlanningWithoutPRD(t *testing.T) {
 func TestPlanningPRDOtherScope(t *testing.T) {
 	cfg := config.Default()
 	cfg.Catalog = append(cfg.Catalog, config.Entry{Item: PRD, Project: "/tmp/other", Runtimes: []tiers.Runtime{tiers.Claude}})
-	if strings.Contains(planningText(t, cfg, tiers.Claude), "## PRD input") {
+	got := planningText(t, cfg, tiers.Claude)
+	if strings.Contains(got, "## PRD input") {
 		t.Error("a project-scope prd entry added its section to user-scope planning")
+	}
+	if strings.Contains(got, "PRD id|url") {
+		t.Error("a project-scope prd entry changed the user-scope planning hint")
 	}
 }
 
