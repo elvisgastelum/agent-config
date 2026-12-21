@@ -8,10 +8,11 @@ These commands are Go-only. TypeScript agent-config 0.26 has no counterpart, so 
 
 ## Sprint pages
 
-The sprint pages live in `company.path` of `products.json` (see [products.md](products.md)), directly in that folder, one file per sprint:
+The sprint pages and the roadmap live in `company.path` of `products.json` (see [products.md](products.md)), directly in that folder: one file per sprint, and one `roadmap.md`. The layout is flat: there are no year folders and no config keys that move the pages or the roadmap elsewhere.
 
 ```
 <company.path>/sprint-YYYY-NN.md
+<company.path>/roadmap.md
 ```
 
 `YYYY` is the four-digit year and `NN` the two-digit number of the sprint in that year, from `01` to `99`. Numbering restarts at `01` every year.
@@ -37,6 +38,10 @@ velocity_in_progress: 5
 ```
 
 A page *has velocity* when `velocity_done` is present. Other frontmatter keys are ignored. A page without frontmatter, or whose first `---` is never closed, has no velocity; a leading UTF-8 byte order mark is ignored. A `velocity_done` or `velocity_in_progress` that is not a whole number ≥ 0 is an error (see [sprint next](#sprint-next)).
+
+## Without company.remote
+
+This rule belongs to the `/sprint` action, not to these commands. Its step 1.2 runs `agent-config company show --json`. When `company.remote` is not set, `plan` and `close` cannot push the company pages, so the action stops them and tells the user to run `agent-config company set --remote <url>`; `status` still runs, since it writes nothing. On Claude the sprint guard denies the push too: see [Push rule](sprint-guard.md#push-rule).
 
 ## sprint next
 
