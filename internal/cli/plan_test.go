@@ -84,6 +84,7 @@ func TestPlanBareWithoutTerminalIsAUsageError(t *testing.T) {
 }
 
 func TestPlanImportMakesAJSONPlanInOneStep(t *testing.T) {
+	noAutoImport(t)
 	repo := queryRepo(t)
 	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
 	dbPath := filepath.Join(planDir, "plan.sqlite")

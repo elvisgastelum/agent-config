@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
@@ -32,13 +33,12 @@ func newQueryCommand() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			_, p, err := resolvePlan(project, plan)
+			info, p, err := resolvePlan(project, plan)
 			if err != nil {
 				return err
 			}
 			if p.Format == planstore.FormatSQLite {
-				// A SQLite-only plan keeps working; it is never converted on its own.
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "hint: plan %s is stored only as SQLite; run \"agi plan import --plan %s\" to make it a JSON plan\n", p.ID, p.ID)
+				p = migrateForQuery(cmd, info, p)
 			}
 			res, err := planstore.Query(cmd.Context(), p, args[0], planstore.Options{})
 			if err != nil {
@@ -233,4 +233,35 @@ func renderJSON(w io.Writer, res planstore.Result) error {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	return enc.Encode(out)
+}
+
+// autoImport turns on the migration of a SQLite-only plan on its first agi query. Tests that
+// exercise the SQLite backend itself turn it off.
+var autoImport = true
+
+// migrateForQuery imports the SQLite-only plan p into the checkout as a JSON plan before agi query
+// runs on it, and returns the plan to query: the JSON plan, or p when the import is off or fails.
+// A failed import changes nothing (ImportPlan writes all or nothing), so the query still runs on
+// the SQLite store, with a hint saying why it was not migrated.
+func migrateForQuery(cmd *cobra.Command, info gitroot.Info, p planstore.Plan) planstore.Plan {
+	errw := cmd.ErrOrStderr()
+	hint := fmt.Sprintf("run \"agi plan import --plan %s\" to make it a JSON plan", p.ID)
+	if !autoImport {
+		_, _ = fmt.Fprintf(errw, "hint: plan %s is stored only as SQLite; %s\n", p.ID, hint)
+		return p
+	}
+	rep, err := planstore.ImportPlan(cmd.Context(), info.Root, p)
+	if err == nil {
+		var next planstore.Plan
+		if next, err = planstore.Resolve(info.Root, p.ID); err == nil && next.Format == planstore.FormatText {
+			_, _ = fmt.Fprintf(errw, "note: migrated plan %s from SQLite to a JSON plan in %s (%d records); %s is its engine\n",
+				p.ID, rep.Dir, rep.Records, rep.Engine)
+			return next
+		}
+		if err == nil {
+			err = fmt.Errorf("it still resolves as %s", next.Format)
+		}
+	}
+	_, _ = fmt.Fprintf(errw, "hint: plan %s is stored only as SQLite and could not be migrated (%v); %s\n", p.ID, err, hint)
+	return p
 }

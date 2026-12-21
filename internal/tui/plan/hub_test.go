@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -215,5 +217,18 @@ func TestHubOnTheHarness(t *testing.T) {
 	h.Press("esc") // standalone: the hub's esc quits
 	if m := h.Finish(); m.ExitCode() != 0 {
 		t.Errorf("exit code %d, want 0", m.ExitCode())
+	}
+}
+
+// Opening the hub migrates every SQLite-only plan to JSON and says so; nothing is left to import.
+func TestHubMigratesSQLitePlans(t *testing.T) {
+	info, deps := fixture(t)
+	deps.AutoImport = true
+	h := start(t, deps, false)
+	waitFor(t, h, "Migrated from SQLite to JSON: 12-2026/sqlite-only", "Import plans  (nothing to import)")
+	h.Press("ctrl+c")
+	h.Finish()
+	if _, err := os.Stat(filepath.Join(info.Root, ".plans", "12-2026", "sqlite-only", planstore.PlanJSON)); err != nil {
+		t.Fatalf("no plan.json after the hub opened: %v", err)
 	}
 }

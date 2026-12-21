@@ -149,6 +149,14 @@ imported <plan>: <n> records and <n> new progress events to <dir> (<n> written, 
 imported <plan>: nothing to import, the JSON plan in <dir> is in sync
 ```
 
+A legacy store found in a linked worktree's own `.plans` (older planning runs wrote it there instead
+of the main checkout) is imported into that worktree, and the SQLite file then moves to the main
+checkout, where it is the engine every worktree shares. It stays in place if the main checkout
+already has a `plan.sqlite` for the plan or the move fails.
+
+`agi plan` (the hub) and the first `agi query` of a SQLite-only plan run this import on their own;
+a plan whose import is refused stays SQLite-only and keeps working.
+
 In a terminal with no flags it opens the import picker. A plan's status there is `not imported`,
 `imported · in sync`, `imported · SQLite has newer changes` or `imported · JSON and SQLite both
 changed`.
