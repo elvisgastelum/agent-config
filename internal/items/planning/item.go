@@ -2,6 +2,7 @@ package planning
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
@@ -130,6 +131,14 @@ func planningGuardOps(p paths.Paths, project string) []manifest.Op {
 	return []manifest.Op{op}
 }
 
+// prdInstalled reports whether the prd item is saved at this project scope for the runtime: the
+// same-scope rule catalog.Compose applies before prd adds its PRD input section.
+func prdInstalled(cfg config.Config, project string, runtime tiers.Runtime) bool {
+	return slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool {
+		return e.Item == PRDItem && e.Project == project && slices.Contains(e.Runtimes, runtime)
+	})
+}
+
 // planningOps plans the item's edits for one entry and runtime (catalog.ts planningOps).
 func planningOps(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {
 	project := entry.Project
@@ -139,7 +148,11 @@ func planningOps(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime)
 		Balanced: catalog.ModelName(runtime, tm, tm[tiers.Balanced].Effort, tiers.Balanced),
 		Deep:     catalog.ModelName(runtime, tm, tm[tiers.Deep].Effort, tiers.Deep),
 	}
-	text := catalog.Compose(ctx, Planning, project, runtime, PlanningMarkdown(runtime, models))
+	hint := PlanningHint
+	if prdInstalled(ctx.Config, project, runtime) {
+		hint = PlanningPRDHint
+	}
+	text := catalog.Compose(ctx, Planning, project, runtime, planningMarkdown(runtime, models, hint))
 	ops := actionOps(ctx.Paths, runtime, project, Planning, text, Planning)
 	layout := catalog.LayoutFor(ctx.Paths, runtime, project)
 	for _, tier := range tiers.Tiers {
