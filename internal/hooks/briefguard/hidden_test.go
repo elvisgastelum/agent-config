@@ -44,6 +44,17 @@ func TestHiddenCopyDenied(t *testing.T) {
 		{"quoted $' before ansi-spelled names", "echo '$'; $'\\x70bcopy' < $'\\x7e/.local/state/agent\\x2dconfig/briefs/X.md'", planningguard.AnsiQuoteDetail},
 		{"clip.exe", "ls #'\nclip.exe < x\nls #'", planningguard.CommentDetail},
 		{"Set-Clipboard", "ls #'\nSet-Clipboard < x\nls #'", planningguard.CommentDetail},
+		// An expansion can build the tool or the brief name, so no text check can rule a copy
+		// out: a hidden form beside any expansion is denied.
+		{"empty expansion splits the names", "ls #'\npb${e}copy < ~/.local/state/agent-config/brief${e}s/X.md\nls #'", planningguard.CommentDetail},
+		{"variable builds the tool", "ls #'\np=pb\n${p}copy < x\nls #'", planningguard.CommentDetail},
+		{"bare variable builds the tool", "ls #'\np=pb\n$p\"copy\" < x\nls #'", planningguard.CommentDetail},
+		{"substitution builds the tool", "ls #'\n$(printf pb)copy < x\nls #'", planningguard.CommentDetail},
+		{"backticks build the tool", "ls #'\n`printf pb`copy < x\nls #'", planningguard.CommentDetail},
+		{"locale quotes split the names", "ls #'\npb$\"\"copy < ~/.local/state/agent-config/brief$\"\"s/X.md\nls #'", planningguard.CommentDetail},
+		// Fail closed: a comment beside any expansion is denied, even a harmless one.
+		{"comment beside a variable", "echo $HOME # home", planningguard.CommentDetail},
+		{"ansi quote beside a variable", "echo $'\\'' ; ${p}copy < x ; echo $'\\''", planningguard.AnsiQuoteDetail},
 	}
 	for _, c := range denied {
 		r, ok := decide(c.command)
@@ -61,6 +72,10 @@ func TestHiddenCopyDenied(t *testing.T) {
 		"echo hi # see eclipse",
 		"git log --oneline # Clippy",
 		"grep -r xselect . # find",
+		"echo $ # a lone dollar",
+		"echo cost: 5$ # price",
+		"echo $HOME",
+		"printf '%s' \"$x\"",
 	}
 	for _, command := range passed {
 		if r, ok := decide(command); ok {

@@ -489,7 +489,8 @@ func resolveBriefPath(text string, cwd any, env Env) (string, bool) {
 // form, so a quote inside a comment (ls #'...) or an escaped quote in $'...' would hide the copy
 // that follows from copyCheck. The checks are planning-guard's (planningguard.HasAnsiQuote and
 // CommentPre, on the command as written and with line continuations joined); brief-guard runs
-// on every Bash call, so they deny only a command that could copy a brief.
+// on every Bash call, so they deny only a command that could copy a brief: one that names a
+// clipboard tool or a brief, or holds an expansion, which can build either name.
 func hiddenCheck(command string) (string, bool) {
 	detail := ""
 	if planningguard.HasAnsiQuote(command) {
@@ -501,10 +502,32 @@ func hiddenCheck(command string) (string, bool) {
 			}
 		}
 	}
-	if detail == "" || !mentionsCopy(command) {
+	if detail == "" || !mentionsCopy(command) && !hasExpansion(command) {
 		return "", false
 	}
 	return Name + ": " + detail, true
+}
+
+// hasExpansion reports whether command holds a backtick or a $ the shell can expand: ${, $(, or
+// $ before a name, a digit or a special parameter, or $"...", which drops its $. A $' is ANSI-C
+// quoting, already caught by HasAnsiQuote, and a lone
+// $ is a literal. Quotes and continuations are not read: a misread quote must not hide one.
+func hasExpansion(command string) bool {
+	joined := joinContinuations(command)
+	if strings.ContainsRune(joined, '`') {
+		return true
+	}
+	for i := 0; i+1 < len(joined); i++ {
+		if joined[i] != '$' {
+			continue
+		}
+		c := joined[i+1]
+		if c == '{' || c == '(' || c == '"' || c == '_' || c == '@' || c == '*' || c == '#' || c == '?' || c == '!' || c == '-' ||
+			c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
+			return true
+		}
+	}
+	return false
 }
 
 // mentionsCopy reports whether command could name a clipboard tool or a brief. It reads the
