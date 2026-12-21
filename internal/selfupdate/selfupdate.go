@@ -2,7 +2,7 @@
 //
 // Check detects how agi was installed and which release its channel follows.
 // Only an install whose receipt says install.sh or install.ps1 wrote it is
-// replaced by Run; Homebrew, AUR, Scoop and go install installs get their
+// replaced by Run; Homebrew, Scoop and go install installs get their
 // package manager's upgrade command instead, and an unknown install gets the
 // install one-liner.
 //

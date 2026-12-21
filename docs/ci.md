@@ -94,14 +94,6 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   cask at it, runs `brew install --cask` from a throwaway tap, then checks that
   `agi --version` works and that no `com.apple.quarantine` attribute is left on
   the installed `agi` binary.
-- `packages.yml`, job `aur`, on `ubuntu-latest` (x86_64, Docker preinstalled), the
-  AUR install test. It builds an unsigned snapshot, then runs
-  `go test ./tests/packages/aur/ -v -count=1 -aur-container`, which serves the
-  snapshot from the local release server, builds the rendered PKGBUILD with
-  `makepkg` as a non-root user in an `archlinux:base-devel` container, installs it
-  with `pacman -U`, and checks that `agi --version` prints the snapshot version
-  and that `agent-config --version`, `model-ladder --version` and
-  `pacman -Qi agent-config-bin` work. A plain `go test ./...` skips this test.
 - `packages.yml`, job `scoop`, on `windows-latest`, the Scoop install test. It
   builds an unsigned snapshot, installs Scoop with the official installer
   (`get.scoop.sh`, `-RunAsAdmin`), then runs `go test ./tests/packages/scoop/ -v
@@ -135,7 +127,7 @@ every OS can install from a git clone with `make install`, which needs Go and gi
 
 | | PR runner | Release runner |
 | --- | --- | --- |
-| Runs | `ci.yml` job `test` on every pull request and push, and the dispatched `install.yml` job `snapshot-linux` (the macOS jobs run on GitHub-hosted `macos-latest`, the `packages.yml` `aur` job on `ubuntu-latest`, and every Windows job (`ci.yml` `windows`, `install.yml` `snapshot-windows`, `packages.yml` `scoop`, and the published Windows jobs) on `windows-latest`, not here) | `release.yml` only |
+| Runs | `ci.yml` job `test` on every pull request and push, and the dispatched `install.yml` job `snapshot-linux` (the macOS jobs run on GitHub-hosted `macos-latest`, and every Windows job (`ci.yml` `windows`, `install.yml` `snapshot-windows`, `packages.yml` `scoop`, and the published Windows jobs) on `windows-latest`, not here) | `release.yml` only |
 | Runner name | `gh-runner-agent-config` | `gh-runner-agent-config-release` |
 | Labels | `self-hosted`, `Linux`, `X64`, `homelab-lxc` | `homelab-release` only (registered with `--no-default-labels`) |
 | Host | Unprivileged LXC container `101` on the Proxmox node `pve-3` | Unprivileged LXC container `116` on the Proxmox node `pve-3` (`192.168.1.53`) |

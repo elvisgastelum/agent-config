@@ -25,7 +25,7 @@ Breaking change: every machine runs the upgrade once; the TypeScript manifest an
 
 ## Channels
 
-- Stable releases: Homebrew cask, AUR (`agent-config-bin`) and Scoop.
+- Stable releases: Homebrew cask and Scoop (`install.sh` and `install.ps1` manage themselves).
 - Pre-releases: only with `install.sh --pre` or `install.ps1 -Pre`.
 
 ## Known limits
