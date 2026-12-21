@@ -98,9 +98,9 @@ var PlanningHint = "[" + strings.Join(kindNames(), " | ") + "] <what to plan>"
 // also takes a PRD id or URL (content/prd/planning.md.tmpl).
 var PlanningPRDHint = PlanningHint + " | <PRD id|url>"
 
-// prdItem is the prd catalog item's id. The prd package imports this one, so the id is
+// PRDItem is the prd catalog item's id. The prd package imports this one, so the id is
 // repeated here rather than imported.
-const prdItem = "prd"
+const PRDItem = "prd"
 
 // PlanStorePath is the plan store: one folder per month and per plan, in the repository root
 // (planning.ts PLAN_STORE_PATH).

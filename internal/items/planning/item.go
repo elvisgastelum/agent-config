@@ -135,7 +135,7 @@ func planningGuardOps(p paths.Paths, project string) []manifest.Op {
 // same-scope rule catalog.Compose applies before prd adds its PRD input section.
 func prdInstalled(cfg config.Config, project string, runtime tiers.Runtime) bool {
 	return slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool {
-		return e.Item == prdItem && e.Project == project && slices.Contains(e.Runtimes, runtime)
+		return e.Item == PRDItem && e.Project == project && slices.Contains(e.Runtimes, runtime)
 	})
 }
 

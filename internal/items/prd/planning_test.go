@@ -87,6 +87,13 @@ func TestPlanningGoldenPRD(t *testing.T) {
 	}
 }
 
+// planning repeats the prd id to pick its hint, since it cannot import this package.
+func TestPlanningPRDItemID(t *testing.T) {
+	if planning.PRDItem != PRD {
+		t.Errorf("planning.PRDItem is %q, the prd item is %q", planning.PRDItem, PRD)
+	}
+}
+
 // With prd installed, the hint of the runtimes that show one names the optional PRD argument.
 func TestPlanningHintPRD(t *testing.T) {
 	for _, rt := range []tiers.Runtime{tiers.Claude, tiers.Pi} {
