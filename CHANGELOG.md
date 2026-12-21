@@ -5,6 +5,63 @@ from the git history by GoReleaser; this file records milestones.
 
 ## Unreleased
 
+## v0.31.0 (2026-12-21)
+
+### Highlights
+
+Plans and progress
+
+- JSON-only plans, `agi query` and the `agi plan` TUI ([#59](https://github.com/elvisgastelum/agent-config/pull/59))
+- One JSON file per plan record ([#84](https://github.com/elvisgastelum/agent-config/pull/84))
+- `agi plan new` creates a JSON plan ([#82](https://github.com/elvisgastelum/agent-config/pull/82))
+- Standalone plan export proven row for row ([#83](https://github.com/elvisgastelum/agent-config/pull/83))
+- team-sync plan committed as JSON ([#74](https://github.com/elvisgastelum/agent-config/pull/74))
+- Layered plan settings: global, repo, personal ([#76](https://github.com/elvisgastelum/agent-config/pull/76), [#88](https://github.com/elvisgastelum/agent-config/pull/88))
+- Solo, team and kaneo tracking presets ([#85](https://github.com/elvisgastelum/agent-config/pull/85))
+- Team and personal settings writers, with `.plans/.gitignore` ([#86](https://github.com/elvisgastelum/agent-config/pull/86))
+- Ticket progress from Kaneo, git branches and PRs, or local ([#117](https://github.com/elvisgastelum/agent-config/pull/117), [#126](https://github.com/elvisgastelum/agent-config/pull/126))
+- Ticket owner in progress ([#120](https://github.com/elvisgastelum/agent-config/pull/120))
+- `agi plan progress` shows ticket status and owner ([#121](https://github.com/elvisgastelum/agent-config/pull/121))
+- `agi plan publish` checks, commits and pushes a plan ([#125](https://github.com/elvisgastelum/agent-config/pull/125))
+- Publish publishes `.plans/.gitignore` and asks on a non-origin upstream ([#128](https://github.com/elvisgastelum/agent-config/pull/128))
+
+Kaneo
+
+- Kaneo client and credentials for several instances ([#111](https://github.com/elvisgastelum/agent-config/pull/111))
+- Credentials file per Kaneo instance ([#105](https://github.com/elvisgastelum/agent-config/pull/105))
+- Kaneo API client ([#106](https://github.com/elvisgastelum/agent-config/pull/106))
+- Kaneo instances and masked token entry in the TUI ([#107](https://github.com/elvisgastelum/agent-config/pull/107))
+- One https-only URL rule for client, credentials and config ([#108](https://github.com/elvisgastelum/agent-config/pull/108))
+- Stored token deleted when an instance is removed ([#109](https://github.com/elvisgastelum/agent-config/pull/109))
+- End-to-end token leak test ([#110](https://github.com/elvisgastelum/agent-config/pull/110))
+- List every stored credential ([#113](https://github.com/elvisgastelum/agent-config/pull/113))
+- List a project's Kaneo tasks with identifiers and normalized status ([#114](https://github.com/elvisgastelum/agent-config/pull/114))
+
+TUI
+
+- Configuration screen with Global and Repository tabs ([#100](https://github.com/elvisgastelum/agent-config/pull/100), [#93](https://github.com/elvisgastelum/agent-config/pull/93), [#99](https://github.com/elvisgastelum/agent-config/pull/99))
+- TUI opens on `--project` and passes its directory to the env ([#91](https://github.com/elvisgastelum/agent-config/pull/91))
+- Masked secret input exported as `secretinput` ([#104](https://github.com/elvisgastelum/agent-config/pull/104))
+
+Skills and hooks use `agi query`
+
+- Planning guard allows `agi query` and the plan store commands, denies other `agi` writers ([#133](https://github.com/elvisgastelum/agent-config/pull/133), [#148](https://github.com/elvisgastelum/agent-config/pull/148), [#149](https://github.com/elvisgastelum/agent-config/pull/149))
+- Planning skill and planner write the plan store through `agi query` ([#134](https://github.com/elvisgastelum/agent-config/pull/134))
+- Continue, brief and loop read and write plans through `agi query` ([#139](https://github.com/elvisgastelum/agent-config/pull/139))
+- Figma skill and blocks use `agi query` ([#140](https://github.com/elvisgastelum/agent-config/pull/140), [#145](https://github.com/elvisgastelum/agent-config/pull/145))
+- Windows `sqlite3` doctor check dropped ([#146](https://github.com/elvisgastelum/agent-config/pull/146))
+- `sqlite3` store fallback and its docs removed ([#147](https://github.com/elvisgastelum/agent-config/pull/147))
+- Golden tests skip only listed differences ([#132](https://github.com/elvisgastelum/agent-config/pull/132))
+
+CI and release
+
+- Pull requests run only the Linux test job ([#54](https://github.com/elvisgastelum/agent-config/pull/54))
+- CI, parity and install run on push to `main`, `next` and `gueyp` ([#25](https://github.com/elvisgastelum/agent-config/pull/25))
+- Attest an existing release with `attest_only` ([#17](https://github.com/elvisgastelum/agent-config/pull/17))
+- Cutover rehearsal removed, AUR test repo pin fixed ([#18](https://github.com/elvisgastelum/agent-config/pull/18))
+- Install tests cover the published stable release through every channel ([#19](https://github.com/elvisgastelum/agent-config/pull/19))
+- v0.30.0 release run and evidence recorded ([#20](https://github.com/elvisgastelum/agent-config/pull/20))
+
 ### JSON-only plans, `agi query` and the `agi plan` TUI (RIG-124)
 
 Plans are JSON. [docs/plans.md](docs/plans.md) and
