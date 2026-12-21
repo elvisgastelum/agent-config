@@ -162,6 +162,31 @@ never cancelled). A run that waits for another one numbers its tag after the
 running one has pushed its tag. GitHub keeps only one waiting run per group, so a
 third dispatch while one waits cancels the waiting one; dispatch it again.
 
+A `next` release never publishes a commit a tag on its line already holds (the
+line is the numbered tags of the same channel, `-dev` or `-exp`, across
+versions). Runs can execute out of commit order, for example a dispatch from a
+branch that `next` has since moved past, or a queued run that starts after a
+newer one; numbering N at run time would then give an older commit a higher
+tag, and `agi self-update` would take the older code as newest. So when a run
+numbers a new tag, step "Resolve the tag" passes `-sha "$GITHUB_SHA"` to
+`tools/release/releasetag`, which reads the line's tags and their commits from
+`git ls-remote --tags` and asks `git merge-base --is-ancestor` whether any of
+them, highest version first, already contains the run's commit. Every tag is
+checked, not only the highest, so a line already numbered out of order still
+refuses a commit an earlier tag holds. If one does (an older commit, or the
+same one), the resolver prints `skip=true` and `latest=<that tag>`, the run
+logs a "Release skipped" notice naming the tag, and every later step is
+skipped: nothing is tagged, built or published, and the run succeeds. A newer
+commit gets the next N as before. The line spans versions, so a `v0.32.0-dev`
+dispatch on the commit that already holds `v0.31.0-dev.N` is skipped too: tag
+a newer commit for the new version. Dev and exp are separate lines, so the
+commit of a dev tag can still get its first exp tag. The first checkout
+fetches the full history (`fetch-depth: 0`) for this check; if git cannot
+answer (a commit missing from the clone), the run fails rather than publish.
+Releasing an existing tag is not checked: `main` (which only releases an
+existing stable tag), a full `vX.Y.Z-dev.N` or `vX.Y.Z-exp.N` (a retry), and
+`attest_only` behave as before.
+
 The signing identity is `release.yml@refs/heads/main` for stable tags and
 `release.yml@refs/heads/next` for dev and exp tags. `attest_only` verifies with
 the identity of the branch it runs from, so attest a stable tag from `main` and a

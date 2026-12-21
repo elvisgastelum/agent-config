@@ -1459,7 +1459,7 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 		}
 		create = true
 		run, _ := step["run"].(string)
-		if step["if"] != "steps.tag.outputs.create == 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
+		if step["if"] != "steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
 			t.Errorf("Create the tag must run only when step tag says create, push $GITHUB_SHA to the tag without force, got if %v run %q", step["if"], run)
 		}
 	}
@@ -1678,6 +1678,62 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 	for _, want := range []string{finishUpgradeLine, "/usr/bin/agi finish-upgrade", "bin/agi finish-upgrade", "agi.exe finish-upgrade"} {
 		if !strings.Contains(string(upgrading), want) {
 			t.Errorf("docs/upgrading.md must contain %q", want)
+		}
+	}
+}
+
+// TestReleaseWorkflowSkipsStaleCommit pins ACG-79 on next: a dispatch whose
+// commit a numbered tag of the same channel already contains publishes
+// nothing. The resolver gets the commit, the clone has the history git
+// merge-base needs, the run explains the skip, and every goreleaser step
+// after the resolver is guarded by its skip output. attest-existing releases
+// an existing tag and is left as it was: no -sha and no skip guard.
+func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
+	jobs := workflowJobs(t, "release.yml")
+	steps := releaseJobSteps(t, jobs, "goreleaser")
+	const guard = "steps.tag.outputs.skip != 'true'"
+	resolve, notice := -1, -1
+	for i, step := range steps {
+		uses, _ := step["uses"].(string)
+		if resolve < 0 && strings.HasPrefix(uses, "actions/checkout@") {
+			with, _ := step["with"].(map[string]any)
+			if with["fetch-depth"] != 0 {
+				t.Errorf("the checkout before step tag must fetch the full history (fetch-depth 0) for the ancestry check, got %v", with)
+			}
+		}
+		if step["id"] == "tag" {
+			resolve = i
+			run, _ := step["run"].(string)
+			if !strings.Contains(run, `-sha "$GITHUB_SHA"`) {
+				t.Errorf("step tag must pass -sha \"$GITHUB_SHA\" to releasetag, got %q", run)
+			}
+			continue
+		}
+		if resolve < 0 {
+			continue
+		}
+		cond, _ := step["if"].(string)
+		if step["name"] == "Skip a commit a tag on its line already contains" {
+			notice = i
+			run, _ := step["run"].(string)
+			if cond != "steps.tag.outputs.skip == 'true'" || !strings.Contains(run, "::notice title=Release skipped::") {
+				t.Errorf("the skip step must run only on skip and print a Release skipped notice, got if %q run %q", cond, run)
+			}
+			continue
+		}
+		if !strings.Contains(cond, guard) {
+			t.Errorf("goreleaser steps[%d] (%v) after step tag must be guarded by %s, got if %q", i, step["name"], guard, cond)
+		}
+	}
+	if resolve < 0 || notice < 0 || notice != resolve+1 {
+		t.Errorf("goreleaser must have step tag (%d) followed by a step named Skip a commit a tag on its line already contains (%d)", resolve, notice)
+	}
+
+	for i, step := range releaseJobSteps(t, jobs, "attest-existing") {
+		run, _ := step["run"].(string)
+		cond, _ := step["if"].(string)
+		if strings.Contains(run, "-sha") || strings.Contains(cond, "skip") {
+			t.Errorf("attest-existing steps[%d] (%v) must stay unchanged: no -sha and no skip guard, got if %q run %q", i, step["name"], cond, run)
 		}
 	}
 }
