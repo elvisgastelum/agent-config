@@ -6,11 +6,11 @@ support Windows; on Windows use `install.ps1` (see
 [Windows (install.ps1)](#windows-installps1)), install with Scoop, or build from a clone (see the matrix and
 [windows.md](windows.md)).
 
-| Platform | `git clone` + `make install` | Homebrew cask | AUR | Scoop | `install.sh` / `install.ps1` |
-| --- | --- | --- | --- | --- | --- |
-| Linux | yes | no | not in 0.30.0 (the AUR package is not published yet) | no | yes |
-| macOS | yes | yes | no | no | yes |
-| Windows | yes, from Git Bash: `agi.exe` plus hard-linked `.exe` aliases, no hook launcher and no `PATH` change (RIG-62) | no | no | yes | yes, `install.ps1` (RIG-67) |
+| Platform | `git clone` + `make install` | Homebrew cask | Scoop | `install.sh` / `install.ps1` |
+| --- | --- | --- | --- | --- |
+| Linux | yes | no | no | yes |
+| macOS | yes | yes | no | yes |
+| Windows | yes, from Git Bash: `agi.exe` plus hard-linked `.exe` aliases, no hook launcher and no `PATH` change (RIG-62) | no | yes | yes, `install.ps1` (RIG-67) |
 
 Building from source needs Go (1.27+, from `go.mod`), `git` and `make`.
 
@@ -500,8 +500,7 @@ version=<x.y.z>`). Its `homebrew-published` job runs
 `scoop-published` job runs `scoop bucket add elvisgastelum
 https://github.com/elvisgastelum/scoop-bucket` and then
 `scoop install elvisgastelum/agent-config` on `windows-latest`, then checks
-`agi --version`. AUR is not part of 0.30.0, so no AUR job
-publishes a package.
+`agi --version`.
 
 The `snapshot-windows` job tests `install.ps1` on GitHub-hosted `windows-latest`,
 when `install.yml` is dispatched with the default `source=snapshot`. It builds the snapshot and the stable rebuild the

@@ -15,7 +15,7 @@
 #   refuse an older layout.
 # - `self-update` (RIG-51) replaces a verified release binary instead of pulling a git checkout:
 #   the summary lines, --dry-run, --yes, the no-TTY refusal (exit 2) and --json's check/updated
-#   keys follow 0.26, but the check fields differ (no commits). A Homebrew, AUR, Scoop or go
+#   keys follow 0.26, but the check fields differ (no commits). A Homebrew, Scoop or go
 #   install prints its upgrade command and exits 0. --pre and --stable are Go-only flags;
 #   every other command refuses them ("--pre only applies to self-update") where 0.26 said
 #   "Unknown option".

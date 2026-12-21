@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -21,7 +20,6 @@ const (
 	MethodInstallSh  Method = "install.sh"
 	MethodInstallPs1 Method = "install.ps1"
 	MethodHomebrew   Method = "homebrew"
-	MethodAUR        Method = "aur"
 	MethodScoop      Method = "scoop"
 	MethodGoInstall  Method = "go-install"
 	MethodUnknown    Method = "unknown"
@@ -30,7 +28,6 @@ const (
 // Package names on the package-manager channels (docs/release.md, "Package managers").
 const (
 	homebrewCask = "elvisgastelum/tap/agent-config"
-	aurPackage   = "agent-config-bin"
 	scoopApp     = "agent-config"
 	modulePath   = "github.com/elvisgastelum/agent-config/cmd/agi"
 	// InstallCommand is the stable install one-liner (docs/install.md).
@@ -64,8 +61,6 @@ func (i Install) Manager() string {
 	switch i.Method {
 	case MethodHomebrew:
 		return "Homebrew"
-	case MethodAUR:
-		return "the AUR"
 	case MethodScoop:
 		return "Scoop"
 	case MethodGoInstall:
@@ -80,8 +75,6 @@ func (i Install) UpgradeCommand() string {
 	switch i.Method {
 	case MethodHomebrew:
 		return "brew upgrade --cask " + homebrewCask
-	case MethodAUR:
-		return "yay -Syu " + aurPackage + " (or your AUR helper's upgrade command)"
 	case MethodScoop:
 		return "scoop update " + scoopApp
 	case MethodGoInstall:
@@ -94,7 +87,7 @@ func (i Install) UpgradeCommand() string {
 
 // Detect finds the install channel of the binary at exe: a valid receipt next
 // to it first (written by install.sh or install.ps1), then path heuristics for
-// Homebrew, the AUR, Scoop and go install. An empty exe means os.Executable;
+// Homebrew, Scoop and go install. An empty exe means os.Executable;
 // env supplies GOBIN, GOPATH and HOME for the go install check.
 func Detect(exe string, env paths.Paths) Install {
 	if exe == "" {
@@ -135,8 +128,6 @@ func methodFromPath(exe string, getenv func(string) string) Method {
 		return MethodHomebrew
 	case strings.Contains(lower, "/scoop/apps/") || strings.Contains(lower, "/scoop/shims/"):
 		return MethodScoop
-	case runtime.GOOS == "linux" && slash == "/usr/bin/agi" && pacmanOwns(aurPackage):
-		return MethodAUR
 	}
 	for _, dir := range goBinDirs(getenv) {
 		if dir != "" && filepath.Clean(filepath.Dir(exe)) == filepath.Clean(dir) {
@@ -144,19 +135,6 @@ func methodFromPath(exe string, getenv func(string) string) Method {
 		}
 	}
 	return MethodUnknown
-}
-
-// pacmanOwns reports whether pacman's local database lists pkg as installed.
-func pacmanOwns(pkg string) bool {
-	matches, _ := filepath.Glob("/var/lib/pacman/local/" + pkg + "-*")
-	for _, m := range matches {
-		// The directory is <pkg>-<pkgver>-<pkgrel>; reject longer package names.
-		rest := strings.TrimPrefix(filepath.Base(m), pkg+"-")
-		if strings.Count(rest, "-") == 1 {
-			return true
-		}
-	}
-	return false
 }
 
 // goBinDirs are the directories go install writes to: $GOBIN, each

@@ -22,7 +22,7 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 ### Install channels
 
-`install.sh`, `install.ps1`, Homebrew, AUR and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
+`install.sh`, `install.ps1`, Homebrew and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
 
 ### Self-update
 

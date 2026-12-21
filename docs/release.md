@@ -14,8 +14,8 @@ CI runs on the self-hosted homelab runner, and `release.yml` runs on its own
 dedicated release runner. Pre-releases are published on
 agent-config-binary (the first, `v0.30.0-alpha.1`, is under
 [Release runs](#release-runs)). The stable `v0.30.0` is published on
-agent-config with a Homebrew cask and a Scoop manifest (no AUR package for
-0.30.0, see [Package managers](#package-managers)). To build from source
+agent-config with a Homebrew cask and a Scoop manifest (see
+[Package managers](#package-managers)). To build from source
 instead, install a clone of a tag with `make`:
 
 ```sh
@@ -59,7 +59,6 @@ were removed.
 | `install.yml`, jobs `published-pre`, `published-stable` | by hand only: `-f source=published-pre`, or `-f source=published-stable -f version=<x.y.z>` | GitHub-hosted |
 | `release.yml` | by hand only | homelab release runner (`homelab-release`) |
 | `packages.yml`, job `homebrew` | by hand only: `gh workflow run packages.yml --ref <branch>` | GitHub-hosted (`macos-latest`) |
-| `packages.yml`, job `aur` | by hand only (same command) | GitHub-hosted (`ubuntu-latest`) |
 | `packages.yml`, job `scoop` | by hand only (same command) | GitHub-hosted (`windows-latest`) |
 | `packages.yml`, jobs `homebrew-published`, `scoop-published` | by hand only: `-f source=published -f version=<x.y.z>` | GitHub-hosted |
 | `parity.yml`, job `go-test` | by hand only: `gh workflow run parity.yml --ref <branch>` | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
@@ -75,16 +74,12 @@ on GitHub-hosted `macos-latest`, which installs the snapshot through both
 channels the same way. `published-pre`, which installs the newest published
 pre-release on `ubuntu-latest` and `macos-latest` with `--require-signature`,
 runs with `gh workflow run install.yml --ref <branch> -f source=published-pre`.
-`packages.yml` has three snapshot jobs. `homebrew` runs on GitHub-hosted
+`packages.yml` has two snapshot jobs. `homebrew` runs on GitHub-hosted
 `macos-latest`: it builds an unsigned
 snapshot, serves it from [`tools/releaseserver`](../tools/releaseserver), points
 the rendered Homebrew cask at it, installs it with `brew install --cask` from a
 throwaway local tap, then checks that `agi --version` works and that no
-`com.apple.quarantine` attribute is left on the installed `agi` binary. `aur`
-runs on GitHub-hosted `ubuntu-latest` (x86_64, with Docker preinstalled): it
-builds an unsigned snapshot, then runs the opt-in Arch container install test
-([AUR](#aur)), which builds and installs the rendered package in an
-`archlinux:base-devel` container. `scoop` runs on GitHub-hosted `windows-latest`: it builds an unsigned snapshot,
+`com.apple.quarantine` attribute is left on the installed `agi` binary. `scoop` runs on GitHub-hosted `windows-latest`: it builds an unsigned snapshot,
 installs Scoop with the official installer, then runs the opt-in Scoop install
 test ([Scoop](#scoop)), which installs the rendered manifest from the local
 release server. `packages.yml` no longer runs the TypeScript hand-off (RIG-160).
@@ -106,13 +101,12 @@ trigger on `pull_request`, `push` and `workflow_dispatch` with only the jobs
 `test` and `windows`, on a `ci.yml` `test` job that does not run on the homelab
 runner, on a `ci.yml` `windows` job whose `if` is not
 `github.event_name == 'workflow_dispatch'` or whose action SHAs differ from
-`parity.yml`'s, on `install.yml` snapshot jobs and `packages.yml` `homebrew`,
-`aur` and `scoop` jobs whose `if` is not `inputs.source == 'snapshot'`, on a
+`parity.yml`'s, on `install.yml` snapshot jobs and `packages.yml` `homebrew`
+and `scoop` jobs whose `if` is not `inputs.source == 'snapshot'`, on a
 `source` or `version` input missing from `install.yml` or `packages.yml`, on a
 `packages.yml` that uses `setup-node` or a hand-off step, on a `packages.yml`
 `homebrew` job that does
-not run on `macos-latest`, on a `packages.yml` `aur` job that does not run on
-`ubuntu-latest` or does not run the AUR test with `-aur-container`, on a
+not run on `macos-latest`, on a
 `packages.yml` `scoop` job that does not run on `windows-latest` (with the
 `ci.yml` `windows` job and the `install.yml` `snapshot-windows` job, the only
 `windows-latest` jobs), on an
@@ -262,10 +256,8 @@ echo "AGI_RELEASE_BASE_URL=$(cat "$RUNNER_TEMP/release-url")"
 Install and package jobs (RIG-56, the `packages.yml` job for RIG-57) start the
 server with this same step. A job that starts it, when dispatched by hand, runs
 on the self-hosted homelab runner (the
-`install.yml` `snapshot-linux` job), on GitHub-hosted `macos-latest` (the
-`install.yml` `snapshot-macos` job and the `packages.yml` `homebrew` job) or on
-GitHub-hosted `ubuntu-latest` (the `packages.yml` `aur` job, whose test starts
-the server itself).
+`install.yml` `snapshot-linux` job), or on GitHub-hosted `macos-latest` (the
+`install.yml` `snapshot-macos` job and the `packages.yml` `homebrew` job).
 
 ### Go API
 
@@ -420,7 +412,7 @@ deleted) for as long as such installs exist.
 | `v0.30.0-alpha.1` | 2026-12-09 | `b032a32` (main after RIG-100) | [48390276328](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48390276328) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-alpha.1) |
 | `v0.30.0-beta.1` | 2026-12-10 | `ac279ab` (main after RIG-73) | [48656502417](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48656502417) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.1) |
 | `v0.30.0-beta.2` | 2026-12-11 | `8ec6d6c` (main after RIG-115 and RIG-114) | [48857092799](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48857092799) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.2) |
-| `v0.30.0` | 2026-12-11 | `7e7ec3e` (the merge of agent-config-binary main `9b67059` into agent-config main, RIG-76) | [48895935281](https://github.com/elvisgastelum/agent-config/actions/runs/48895935281) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.30.0) (run failed at the AUR step after publishing; attested by run 49368084941) |
+| `v0.30.0` | 2026-12-11 | `7e7ec3e` (the merge of agent-config-binary main `9b67059` into agent-config main, RIG-76) | [48895935281](https://github.com/elvisgastelum/agent-config/actions/runs/48895935281) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.30.0) (run failed at the AUR step (since dropped) after publishing; attested by run 49368084941) |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
@@ -428,7 +420,7 @@ the release runner (`homelab-release`) and published the six archives
 (linux, darwin and windows on amd64 and arm64), `checksums.txt`,
 `checksums.txt.sigstore.json` and `attestation.sigstore.json` as a GitHub
 pre-release. GoReleaser skipped the Homebrew cask (`prerelease detected with
-'auto' upload`); AUR has no publisher, and agent-config got no tag or
+'auto' upload`); agent-config got no tag or
 release. It was verified with:
 
 ```sh
@@ -472,10 +464,8 @@ on the merge commit `7e7ec3e` on agent-config main and dispatched with `gh
 workflow run release.yml -f tag=v0.30.0` from main (run 48895935281, release
 runner `homelab-release`). The run published the six archives, `checksums.txt`
 and `checksums.txt.sigstore.json` (eight assets at that point; `attestation.sigstore.json` was added later) and the GitHub release,
-then failed in the GoReleaser step at the AUR publisher (the `AUR_KEY` was not
-on the AUR account); the attest step after it was skipped. AUR is not shipped
-in 0.30.0 (owner decision 2026-12-14); the `aurs:` config stays for a later
-release.
+then failed in the GoReleaser step at the AUR publisher (since dropped);
+the attest step after it was skipped.
 
 The attestation was added afterwards by an attest-only run of the same workflow
 on 2026-12-14, run
@@ -511,7 +501,7 @@ The tag list on agent-config is `v0.26.0` and `v0.30.0` only: the TypeScript
 The install tests of the published release are in
 [Published v0.30.0 install tests](#published-v0300-install-tests-rig-120):
 `install.sh` on Linux and macOS, `install.ps1` on Windows, Homebrew, Scoop and
-the TypeScript 0.26 take-over all pass; AUR is not shipped.
+the TypeScript 0.26 take-over all pass.
 
 The `windows` job of `ci.yml` ran on pull requests then (it runs only when
 dispatched by hand since RIG-160), so no run exists on the tag itself. It passed in run
@@ -546,54 +536,6 @@ only when dispatched by hand
 (`gh workflow run packages.yml --ref <branch>`). The offline Go checks run
 with `go test ./tests/packages/... ./tools/release/...`. The published cask was
 install-tested on 0.30.0 under RIG-120 ([Published v0.30.0 install tests](#published-v0300-install-tests-rig-120)).
-
-### AUR
-
-The AUR package is `agent-config-bin`, configured under `aurs:` in
-[`.goreleaser.yaml`](../.goreleaser.yaml) with `skip_upload: auto` and pushed to
-`ssh://aur@aur.archlinux.org/agent-config-bin.git`. Only stable tags publish
-it; for a pre-release (any semver prerelease, such as `v0.30.0-alpha.N`) the
-PKGBUILD is rendered but nothing is pushed. It is a `-bin` package: the PKGBUILD
-downloads the release archives from the GitHub release (`x86_64` is
-`linux_amd64`, `aarch64` is `linux_arm64`) with their sha256 sums. `package()`
-installs `agi` to `/usr/bin/agi`, symlinks `/usr/bin/agent-config` and
-`/usr/bin/model-ladder` to it, and installs the `LICENSE` under
-`/usr/share/licenses/agent-config-bin/`. The package provides and conflicts with
-`agent-config`. The package is not published for 0.30.0 (owner decision,
-2026-12-14); once it is, users run:
-
-```sh
-yay -S agent-config-bin
-```
-
-`agi` selfupdate detects this package by `/usr/bin/agi` being owned by
-`agent-config-bin`.
-
-What is tested where: GoReleaser renders `dist/aur/agent-config-bin.pkgbuild`
-and `.srcinfo` on every run, including `--snapshot --skip=sign`. The snapshot
-`pkgver` is the snapshot version with `-` as `_`, for example
-`0.30.0_0.snapshot+3d10be8`. `TestRenderedPKGBUILD` in
-`tests/packages/aur/aur_test.go` checks the rendered files whenever `dist/aur`
-exists. `TestArchContainerInstallsSnapshotPackage` is opt-in
-(`-aur-container`): it serves the snapshot from the local release server
-(`tools/releaseserver`), points a copy of the rendered PKGBUILD at it, runs
-`makepkg` as a non-root user in an `archlinux:base-devel` container (override
-with `-aur-image`; docker or podman, with `--platform linux/amd64 --network
-host`), installs the package with `pacman -U`, and checks `agi --version`,
-`agent-config --version`, `model-ladder --version` and `pacman -Qi`. Run it
-locally with:
-
-```sh
-goreleaser release --snapshot --clean --skip=sign
-go test ./tests/packages/aur/ -v -count=1 -aur-container
-```
-
-The `aur` job of `packages.yml` runs exactly these two commands on every pull
-request, and by hand (`gh workflow run packages.yml`), on GitHub-hosted
-`ubuntu-latest`, which is x86_64 with Docker preinstalled. A plain
-`go test ./...` skips the container test, because it needs `-aur-container`. An
-install test of the published package from the stable channel waits for the
-retire gate.
 
 ### Scoop
 
@@ -651,7 +593,6 @@ No token or key is stored in the repository.
 | `GITHUB_TOKEN` | GitHub, automatically per run | Creating the release and uploading assets on the workflow's own repository (the workflow grants `contents: write`), and `gh release upload` of the attestation bundle. |
 | `GitHub OIDC token` | GitHub, per run (`id-token: write`) | Keyless cosign signing and the attestation; nothing stored. |
 | `HOMEBREW_TAP_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the cask to `elvisgastelum/homebrew-tap`. A fine-grained token with Contents read/write on `elvisgastelum/homebrew-tap` only; used only by stable releases. |
-| `AUR_KEY` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it. The owner registers the matching public key on the AUR account; an agent never creates or reads it | Goreleaser step in `release.yml` pushing `agent-config-bin` to the AUR over SSH. The SSH private key; read only when GoReleaser pushes a stable release. |
 | `SCOOP_BUCKET_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the manifest to `elvisgastelum/scoop-bucket`. A fine-grained token with Contents read/write on `elvisgastelum/scoop-bucket` only; read only when a stable release publishes. |
 
 ### Stable release prerequisites on agent-config
@@ -661,7 +602,7 @@ No token or key is stored in the repository.
 | Repository is public | `release.yml` step "Require a public repository" fails otherwise | `gh api repos/elvisgastelum/agent-config --jq .visibility` |
 | Runner `gh-runner-agent-config` with label `homelab-lxc` online | `ci.yml` and `install.yml` job `snapshot-linux` | `gh api repos/elvisgastelum/agent-config/actions/runners` |
 | Runner `gh-runner-agent-config-release` with only the label `homelab-release` online | `release.yml` | `gh api repos/elvisgastelum/agent-config/actions/runners` |
-| Secrets `HOMEBREW_TAP_TOKEN`, `AUR_KEY` and `SCOOP_BUCKET_TOKEN` set | The GoReleaser step in `release.yml`; needed for stable releases only (pre-releases skip every publisher) | `gh secret list -R elvisgastelum/agent-config` (names only) |
+| Secrets `HOMEBREW_TAP_TOKEN` and `SCOOP_BUCKET_TOKEN` set | The GoReleaser step in `release.yml`; needed for stable releases only (pre-releases skip every publisher) | `gh secret list -R elvisgastelum/agent-config` (names only) |
 | `elvisgastelum/homebrew-tap` is public | The cask is pushed there and users tap it without credentials | `gh repo view elvisgastelum/homebrew-tap` |
 | `elvisgastelum/scoop-bucket` is public with a default branch | The manifest is pushed there and `scoop bucket add` clones it without credentials | `gh repo view elvisgastelum/scoop-bucket` |
 | Fork PR approval set to "Require approval for all external contributors" | A fork's pull request must not run on the self-hosted runners unreviewed ([CI](ci.md#public-repository-risk)) | Settings > Actions > General |
@@ -816,11 +757,9 @@ printf '\n## Known limits\n\n- Windows: taking over a TypeScript install and rol
 gh release edit v0.30.0 -R "$AC" --notes-file notes.md
 ```
 
-If the attest step did not run (for v0.30.0 the AUR step failed first), run the
+If the attest step did not run (for v0.30.0 the AUR step, since dropped, failed first), run the
 attest-only dispatch in [Attesting a published release](#attesting-a-published-release).
-Never re-dispatch the full release for a published tag. AUR was not published
-for 0.30.0 (owner decision, 2026-12-14); the `aurs:` config stays for a later
-release.
+Never re-dispatch the full release for a published tag.
 
 ### 8. Post-release checks (RIG-120)
 
@@ -846,8 +785,7 @@ git ls-remote --tags "https://github.com/$AC.git"
 
 `agi --version` prints `0.30.0`, and the tags are `v0.26.x` and `v0.30.0`
 only. Then check that the Homebrew cask and the Scoop manifest
-([Package managers](#package-managers)) show 0.30.0 (the AUR package is not
-expected for 0.30.0, see step 7), record the run
+([Package managers](#package-managers)) show 0.30.0, record the run
 in [Release runs](#release-runs), and archive (never delete)
 agent-config-binary. The install tests of the published release are recorded
 below.
@@ -876,7 +814,6 @@ gh workflow run packages.yml -R elvisgastelum/agent-config -f source=published -
 | Scoop `elvisgastelum/agent-config` from the bucket `elvisgastelum/scoop-bucket` | `windows-latest` | pass (install + `agi --version` + TypeScript 0.26 take-over) | same run |
 | TypeScript 0.26 take-over by `install.sh` stable | `ubuntu-latest`, `macos-latest` | pass | [49383193464](https://github.com/elvisgastelum/agent-config/actions/runs/49383193464) |
 | TypeScript 0.26 take-over by `install.ps1` stable | `windows-latest` (pwsh 7 and PowerShell 5.1) | pass | same run |
-| AUR `agent-config-bin` | n/a | not shipped in 0.30.0 (owner decision 2026-12-14), no test | n/a |
 
 The macOS Homebrew check was merged under RIG-72 without ever running on a
 runner. It now runs against the stable release (the Homebrew row above). The

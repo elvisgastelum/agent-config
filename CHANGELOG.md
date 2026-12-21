@@ -5,6 +5,8 @@ from the git history by GoReleaser; this file records milestones.
 
 ## Unreleased
 
+- Drop the AUR package: the supported channels are the Homebrew cask, Scoop and the self-managing install.sh and install.ps1
+
 ## v0.31.0 (2026-12-21)
 
 ### Highlights

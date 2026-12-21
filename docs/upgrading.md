@@ -41,7 +41,7 @@ Every teammate must upgrade `agi` before re-applying a shared repo. Upgrade firs
 
 ## Package channels
 
-Homebrew cask, AUR (`agent-config-bin`) and Scoop get stable releases only. To test a pre-release, opt in with `--pre` or `-Pre`:
+Homebrew cask and Scoop get stable releases only. To test a pre-release, opt in with `--pre` or `-Pre`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --pre
@@ -65,7 +65,6 @@ It names the absolute path because TypeScript wrappers earlier on `PATH` can sha
 | Channel | Command in the message |
 | --- | --- |
 | Homebrew cask | `$(brew --prefix)/bin/agi finish-upgrade` (the caveats print it expanded: `/opt/homebrew/bin/agi` on Apple silicon, `/usr/local/bin/agi` on Intel) |
-| AUR | `/usr/bin/agi finish-upgrade` |
 | Scoop | `<scoop dir>\apps\agent-config\current\agi.exe finish-upgrade` (printed with the real path) |
 
 Or run the `install.sh` one-liner above (`install.ps1` on Windows), which runs `finish-upgrade` itself. Until it is done, `agi doctor` prints `warn typescript install` and exits 1, and the start-up notice points at `agi finish-upgrade`.

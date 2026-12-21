@@ -436,8 +436,7 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 // packages.yml and parity.yml: each runs only from workflow_dispatch (no pull
 // request, no push; ci.yml's push.branches are pinned here too). The Linux
 // snapshot runs on the homelab runner, the macOS snapshot and the Homebrew job
-// run on macos-latest, the AUR job runs the container test on ubuntu-latest over
-// a snapshot build, the published pre-release check runs over ubuntu-latest and
+// run on macos-latest, there is no AUR job, the published pre-release check runs over ubuntu-latest and
 // macos-latest, the parity go-test job runs go test ./... on both hosted labels,
 // the packages.yml scoop job runs the ./tests/packages/scoop/ test with
 // -scoop-install over a snapshot build on exactly windows-latest, the snapshot
@@ -489,35 +488,9 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 		t.Errorf("packages.yml job homebrew runs-on must be exactly macos-latest, got %v", homebrew["runs-on"])
 	}
 
-	aur, ok := packagesJobs["aur"].(map[string]any)
-	if !ok {
-		t.Errorf("packages.yml must have an aur job")
-	} else {
-		if !onLabel(aur, "ubuntu-latest") {
-			t.Errorf("packages.yml job aur runs-on must be exactly ubuntu-latest, got %v", aur["runs-on"])
-		}
-		var test, snapshot bool
-		steps, _ := aur["steps"].([]any)
-		for _, s := range steps {
-			step, _ := s.(map[string]any)
-			run, _ := step["run"].(string)
-			uses, _ := step["uses"].(string)
-			if strings.Contains(run, "./tests/packages/aur/") && strings.Contains(run, "-aur-container") {
-				test = true
-			}
-			if strings.HasPrefix(uses, "goreleaser/goreleaser-action@") {
-				with, _ := step["with"].(map[string]any)
-				if args, _ := with["args"].(string); strings.Contains(args, "--snapshot") {
-					snapshot = true
-				}
-			}
-		}
-		if !test {
-			t.Errorf("packages.yml job aur must run ./tests/packages/aur/ with -aur-container")
-		}
-		if !snapshot {
-			t.Errorf("packages.yml job aur must build with a goreleaser-action step whose args contain --snapshot")
-		}
+	// The AUR is not a supported package manager: no job builds or tests it.
+	if _, ok := packagesJobs["aur"]; ok {
+		t.Errorf("packages.yml must not have an aur job: the AUR is not supported")
 	}
 
 	scoop, ok := packagesJobs["scoop"].(map[string]any)
@@ -645,7 +618,7 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 	assertPublishedJob(t, "packages.yml", "scoop-published", packagesJobs, "inputs.source == 'published'", windowsLabel, nil)
 
 	// The packages.yml snapshot jobs run only for source snapshot.
-	for _, name := range []string{"homebrew", "aur", "scoop"} {
+	for _, name := range []string{"homebrew", "scoop"} {
 		job, _ := packagesJobs[name].(map[string]any)
 		if cond, _ := job["if"].(string); strings.TrimSpace(cond) != snapshotIf {
 			t.Errorf("packages.yml job %s if must be exactly %q, got %q", name, snapshotIf, cond)
@@ -1146,55 +1119,26 @@ func TestGoreleaserHomebrewCask(t *testing.T) {
 	}
 }
 
-func TestGoreleaserAUR(t *testing.T) {
+// TestGoreleaserPublishers pins the supported package managers: the Homebrew cask and the Scoop
+// manifest (with install.sh and install.ps1, which need no publisher). Every other GoReleaser
+// publisher, the AUR among them, is refused, and the cask packages the one release archive.
+func TestGoreleaserPublishers(t *testing.T) {
 	doc := loadYAML(t, repoPath(".goreleaser.yaml"))
 
-	aur := onlyEntry(t, doc, "aurs")
-	if aur["name"] != "agent-config-bin" {
-		t.Errorf("aurs name must be agent-config-bin, got %v", aur["name"])
-	}
-	if aur["skip_upload"] != "auto" {
-		t.Errorf("aurs skip_upload must be auto so pre-releases never reach the AUR, got %v", aur["skip_upload"])
+	for _, key := range []string{"brews", "aurs", "aur_sources", "nix", "winget", "krews", "chocolateys", "snapcrafts", "nfpms", "dockers", "kos"} {
+		if _, ok := doc[key]; ok {
+			t.Errorf(".goreleaser.yaml must not configure %s: only the Homebrew cask and Scoop are supported package managers", key)
+		}
 	}
 
-	// The package must be built from the archive the archives entry produces,
-	// the same one the Homebrew cask packages.
 	archive := onlyEntry(t, doc, "archives")
 	archiveID, _ := archive["id"].(string)
-	sameSet(t, aur["ids"], "aurs ids", archiveID)
 	cask := onlyEntry(t, doc, "homebrew_casks")
 	if cask["skip_upload"] != "auto" {
 		t.Errorf("homebrew_casks skip_upload must stay auto, got %v", cask["skip_upload"])
 	}
 	sameSet(t, cask["ids"], "homebrew_casks ids", archiveID)
-
-	sameSet(t, aur["provides"], "aurs provides", "agent-config")
-	sameSet(t, aur["conflicts"], "aurs conflicts", "agent-config")
-
-	// The key is read from the environment at release time, never written into the file.
-	key, _ := aur["private_key"].(string)
-	if key != "{{ .Env.AUR_KEY }}" {
-		t.Errorf("aurs private_key must be exactly {{ .Env.AUR_KEY }}, got %v", aur["private_key"])
-	}
-	if strings.Contains(key, "PRIVATE KEY") || strings.Contains(key, "OPENSSH") {
-		t.Errorf("aurs private_key must not hold literal key material")
-	}
-	if aur["git_url"] != "ssh://aur@aur.archlinux.org/agent-config-bin.git" {
-		t.Errorf("aurs git_url must be ssh://aur@aur.archlinux.org/agent-config-bin.git, got %v", aur["git_url"])
-	}
-
-	script, _ := aur["package"].(string)
-	if !strings.Contains(script, "usr/bin/agi") {
-		t.Errorf("aurs package must install usr/bin/agi, got %q", script)
-	}
-	for _, link := range []string{"agent-config", "model-ladder"} {
-		if !strings.Contains(script, "ln -s agi \"${pkgdir}/usr/bin/"+link+"\"") {
-			t.Errorf("aurs package must symlink %s to agi with ln -s agi, got %q", link, script)
-		}
-	}
-	if !strings.Contains(script, "LICENSE") {
-		t.Errorf("aurs package must install a LICENSE, got %q", script)
-	}
+	onlyEntry(t, doc, "scoops")
 }
 
 func TestGoreleaserScoop(t *testing.T) {
@@ -1293,10 +1237,13 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 				env := asMap(t, step["env"], "goreleaser env")
 				// Every publisher credential is a secrets reference, never a literal, and
 				// is passed to the step: GoReleaser fails a stable release on a missing one.
-				for _, name := range []string{"HOMEBREW_TAP_TOKEN", "AUR_KEY", "SCOOP_BUCKET_TOKEN"} {
+				for _, name := range []string{"HOMEBREW_TAP_TOKEN", "SCOOP_BUCKET_TOKEN"} {
 					if want := "${{ secrets." + name + " }}"; env[name] != want {
 						t.Errorf("goreleaser env %s must be %s, got %v", name, want, env[name])
 					}
+				}
+				if _, ok := env["AUR_KEY"]; ok {
+					t.Errorf("goreleaser env must not pass AUR_KEY: the AUR is not supported")
 				}
 			}
 			if strings.HasPrefix(uses, "actions/attest@") {
@@ -1480,20 +1427,6 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 		t.Errorf("homebrew_casks caveats must have an absolute #{HOMEBREW_PREFIX}/bin/agi finish-upgrade line, got %q", caveats)
 	}
 
-	aur := onlyEntry(t, doc, "aurs")
-	if aur["install"] != "./packaging/aur/agent-config.install" {
-		t.Errorf("aurs install must be ./packaging/aur/agent-config.install, got %v", aur["install"])
-	}
-	install, err := os.ReadFile(repoPath("packaging", "aur", "agent-config.install"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"post_install()", finishUpgradeLine, "/usr/bin/agi finish-upgrade"} {
-		if !strings.Contains(string(install), want) {
-			t.Errorf("packaging/aur/agent-config.install must contain %q", want)
-		}
-	}
-
 	scoop := onlyEntry(t, doc, "scoops")
 	var scoopFirst, scoopCmd bool
 	for _, line := range strList(t, scoop["post_install"], "scoops post_install") {
@@ -1515,7 +1448,7 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{finishUpgradeLine, "/usr/bin/agi finish-upgrade", "bin/agi finish-upgrade", "agi.exe finish-upgrade"} {
+	for _, want := range []string{finishUpgradeLine, "bin/agi finish-upgrade", "agi.exe finish-upgrade"} {
 		if !strings.Contains(string(upgrading), want) {
 			t.Errorf("docs/upgrading.md must contain %q", want)
 		}

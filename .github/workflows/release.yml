@@ -148,9 +148,6 @@ jobs:
           GORELEASER_CURRENT_TAG: ${{ inputs.tag }}
           # Used only by the Homebrew cask, which skips pre-releases (skip_upload: auto).
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          # The AUR SSH private key, read only when GoReleaser pushes agent-config-bin
-          # for a stable release (skip_upload: auto skips it for pre-releases).
-          AUR_KEY: ${{ secrets.AUR_KEY }}
           # Contents read/write on elvisgastelum/scoop-bucket, read only when GoReleaser
           # pushes agent-config.json for a stable release (skip_upload: auto skips it
           # for pre-releases).

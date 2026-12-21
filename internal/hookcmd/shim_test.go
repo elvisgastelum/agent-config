@@ -93,9 +93,9 @@ func invocations(t *testing.T, shim string) map[string][]string {
 
 func TestShimChannelSwitch(t *testing.T) {
 	root := t.TempDir()
-	brew, aur, local := filepath.Join(root, "brew", "bin"), filepath.Join(root, "aur", "bin"), filepath.Join(root, "local", "bin")
+	brew, sys, local := filepath.Join(root, "brew", "bin"), filepath.Join(root, "sys", "bin"), filepath.Join(root, "local", "bin")
 	shim := filepath.Join(root, "data", "bin", "agi")
-	script := ShimScript(shim, []string{brew, aur, local})
+	script := ShimScript(shim, []string{brew, sys, local})
 	writeExec(t, shim, script)
 	for name, argv := range invocations(t, shim) {
 		t.Run(name, func(t *testing.T) {
@@ -117,9 +117,9 @@ func TestShimChannelSwitch(t *testing.T) {
 			}
 			writeExec(t, filepath.Join(local, "agi"), fakeAgi("local"))
 			check("local")
-			writeExec(t, filepath.Join(aur, "agi"), fakeAgi("aur"))
-			check("aur") // binDirs order: aur before local
-			for _, d := range []string{aur, local} {
+			writeExec(t, filepath.Join(sys, "agi"), fakeAgi("sys"))
+			check("sys") // binDirs order: sys before local
+			for _, d := range []string{sys, local} {
 				if err := os.Remove(filepath.Join(d, "agi")); err != nil && !os.IsNotExist(err) {
 					t.Fatal(err)
 				}
