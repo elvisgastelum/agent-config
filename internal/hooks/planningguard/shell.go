@@ -624,7 +624,14 @@ func afterHeredocs(command string, from int, delimiters []string) int {
 // kindEscape for a backslash-escaped one, kindNone outside quotes. Heredoc bodies count as
 // single-quoted when the delimiter is quoted (nothing expands) and as double-quoted otherwise.
 func quoteKinds(command string) []byte {
+	kinds, _ := quoteKindsDocs(command)
+	return kinds
+}
+
+// quoteKindsDocs is quoteKinds plus, for each byte, whether it sits in a heredoc body.
+func quoteKindsDocs(command string) ([]byte, []bool) {
 	kinds := make([]byte, len(command))
+	docs := make([]bool, len(command))
 	type pendingDoc struct {
 		delimiter string
 		quoted    bool
@@ -668,6 +675,7 @@ func quoteKinds(command string) []byte {
 				}
 				for j := at; j < end; j++ {
 					kinds[j] = fill
+					docs[j] = true
 				}
 				at = end
 			}
@@ -675,7 +683,7 @@ func quoteKinds(command string) []byte {
 			i = at - 1
 		}
 	}
-	return kinds
+	return kinds, docs
 }
 
 // substitution is one `$( )`, backtick, `<( )` or `>( )` substitution: its span and body.
@@ -782,6 +790,51 @@ func maskUnknowns(command string, kinds []byte, found []substitution) string {
 	return b.String()
 }
 
+// shellText is command with the backslashes the command splitter reads differently from the
+// shell rewritten, so its words are the shell's: a backslash-newline outside single quotes and
+// heredoc bodies is removed (the shell joins the lines, the splitter would keep the newline in
+// the word, and ".plans/x/\<newline>../../f" would be judged as a path under .plans/), and inside
+// double quotes a backslash before anything but $, `, ", \ or a newline is doubled (the shell
+// keeps it, the splitter would drop it, and "\.plans" would be judged as .plans).
+func shellText(command string) string {
+	if !strings.Contains(command, "\\") {
+		return command
+	}
+	kinds, docs := quoteKindsDocs(command)
+	// Substitution bodies are left as written: the shell reads them in their own quoting, and
+	// commandWrites rewrites each body on its own.
+	spans := map[int]int{}
+	for _, sub := range substitutions(command, kinds) {
+		if _, dup := spans[sub.from]; !dup {
+			spans[sub.from] = min(sub.to, len(command))
+		}
+	}
+	var b strings.Builder
+	for i := 0; i < len(command); i++ {
+		if to, ok := spans[i]; ok {
+			b.WriteString(command[i:to])
+			i = to - 1
+			continue
+		}
+		c := command[i]
+		if c != '\\' || i+1 >= len(command) || kinds[i] == kindSingle || kinds[i] == kindEscape || docs[i] {
+			b.WriteByte(c)
+			continue
+		}
+		switch next := command[i+1]; {
+		case next == '\n':
+		case kinds[i] == kindDouble && strings.IndexByte("$`\"\\", next) < 0:
+			b.WriteString(`\\`)
+			continue
+		default:
+			b.WriteByte(c)
+			b.WriteByte(next)
+		}
+		i++
+	}
+	return b.String()
+}
+
 // leadingWord is the first word that is not an assignment or control-flow word (`case` and
 // `esac` count).
 func leadingWord(words []string) string {
@@ -867,9 +920,15 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	if depth > maxDepth {
 		return ShellWriteDetail
 	}
+	command = shellText(command)
 	kinds := quoteKinds(command)
 	found := substitutions(command, kinds)
 	for _, sub := range found {
+		// The shell removes a level of backslash escapes from a backquote body before reading
+		// it, which the guard does not.
+		if command[sub.from] == '`' && strings.Contains(sub.body, "\\") {
+			return BacktickEscapeDetail
+		}
 		// A substitution body gets its own quoting, so the policy's raw pre-checks (a # comment
 		// inside "$( ... )" or "` ... `") run on it too.
 		if g.policy.Pre != nil {

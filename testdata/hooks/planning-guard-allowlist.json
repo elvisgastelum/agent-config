@@ -2167,13 +2167,13 @@
    "name": "store printf double-quoted octal",
    "command": "printf \"\\056shell echo x\\n\" | sqlite3 .plans/x/plan.sqlite",
    "decision": "deny",
-   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "store printf double-quoted hex",
    "command": "printf \"\\x2eshell echo x\\n\" | sqlite3 .plans/x/plan.sqlite",
    "decision": "deny",
-   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
   },
   {
    "name": "store echo double-quoted hex",
@@ -2469,6 +2469,249 @@
    "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \\\\\n$HO\\\nME[y]; done",
    "decision": "deny",
    "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "double-quoted backslash names a folder outside .plans",
+   "command": "mkdir -p \"\\.plans/y\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "double-quoted backslash redirect outside .plans",
+   "command": "echo a > \"\\.plans/x/a\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "double-quoted backslash kept in a name under .plans",
+   "command": "touch \".plans/x/\\a\"",
+   "decision": "allow"
+  },
+  {
+   "name": "double-quoted line continuation joins a path outside .plans",
+   "command": "echo a > \".plans/x/\\\n../../../src/b\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "line continuation joins a path outside .plans",
+   "command": "mkdir -p .plans/x/\\\n../../../y",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "line continuation before a redirect under .plans",
+   "command": "echo a \\\n> .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "escaped dot in a substitution inside double quotes",
+   "command": "echo \"$(echo a > .plans/x/\\../../src/b)\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "backslash in a backquote substitution inside double quotes",
+   "command": "echo \"`echo a > .plans/x/\\../../src/b`\"",
+   "decision": "deny",
+   "detail": "a backslash inside a backquote substitution cannot be checked: the shell removes a level of escapes there before it reads the command. Use $(...) instead."
+  },
+  {
+   "name": "escaped backslash in a backquote substitution",
+   "command": "echo `echo a > .plans/x/\\\\../../src/d`",
+   "decision": "deny",
+   "detail": "a backslash inside a backquote substitution cannot be checked: the shell removes a level of escapes there before it reads the command. Use $(...) instead."
+  },
+  {
+   "name": "backquote substitution without backslashes",
+   "command": "echo `ls .plans/x`",
+   "decision": "allow"
+  },
+  {
+   "name": "line continuation splits an unquoted heredoc delimiter",
+   "command": "cat <<EOF\nEO\\\nF\necho a > src/h\nEOF",
+   "decision": "deny",
+   "detail": "a backslash-newline inside a heredoc with an unquoted delimiter cannot be checked: the shell joins the lines before it looks for the delimiter. Quote the delimiter (<<'EOF') or leave it out."
+  },
+  {
+   "name": "backslash-newline in a quoted heredoc body",
+   "command": "cat <<'EOF'\nEO\\\nF\nEOF",
+   "decision": "allow"
+  },
+  {
+   "name": "escaped backslash before a newline in an unquoted heredoc body",
+   "command": "cat <<EOF\na\\\\\nEOF",
+   "decision": "allow"
+  },
+  {
+   "name": "single-quoted double quote in a substitution hides a continuation",
+   "command": "echo \"$(echo '\"')\" > .plans/x/\\\n../../src/b",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "single-quoted double quote in a substitution hides a double-quoted backslash",
+   "command": "echo \"$(echo '\"')\"; mkdir -p \"\\.plans/q\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "single-quoted double quote in a backquote substitution",
+   "command": "echo \"`echo '\"'`\"; mkdir -p \"\\.plans/q\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "double-quoted words in a substitution within double quotes",
+   "command": "echo \"$(echo \"a\")\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "single-quoted words in a substitution within double quotes",
+   "command": "echo \"$(echo 'a')\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted parenthesis ends a substitution early",
+   "command": "echo \"$(echo ')' > src/b)\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "quoted parenthesis hides an escaped dot",
+   "command": "echo \"$(echo ')' > .plans/x/\\../../src/c)\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "unquoted substitution with a quoted parenthesis",
+   "command": "echo $(echo a; echo ')' > src/b)",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "nested substitution in double quotes inside a substitution",
+   "command": "echo \"$(echo \"$(ls .plans/x)\")\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted heredoc line closes a substitution early",
+   "command": "echo \"$(cat <<'EOF'\n)\nEOF\necho a > src/b\n)\"",
+   "decision": "deny",
+   "detail": "a heredoc inside $(...), <(...) or >(...) cannot be checked: the guard cannot tell where the substitution ends. Write the heredoc outside the substitution, or use a here-string (<<<)."
+  },
+  {
+   "name": "unquoted heredoc line closes a substitution early",
+   "command": "echo \"$(cat <<EOF\n)\nEOF\necho a > src/u\n)\"",
+   "decision": "deny",
+   "detail": "a heredoc inside $(...), <(...) or >(...) cannot be checked: the guard cannot tell where the substitution ends. Write the heredoc outside the substitution, or use a here-string (<<<)."
+  },
+  {
+   "name": "here-string inside a substitution",
+   "command": "echo \"$(cat <<<x)\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "carriage return splits a redirect target",
+   "command": "echo a >.plans/x/plan.md\r/../../../src/b",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "carriage return line ending",
+   "command": "ls\r\npwd",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "vertical tab word break",
+   "command": "mkdir .plans/x/d\u000b",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "form feed word break",
+   "command": "ls\fpwd",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "no-break space splits a redirect target",
+   "command": "echo a >.plans/x/plan.md /../../../src/b",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "ideographic space word break",
+   "command": "ls　.plans",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "double-quoted escapes the shell removes",
+   "command": "echo \"a\\\"b\\\\c\\$d\\`e\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted carriage return",
+   "command": "mkdir \".plans/x/d\r\"",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted no-break space",
+   "command": "echo 'a b' > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "backslash in a quoted heredoc body",
+   "command": "sqlite3 .plans/x/plan.sqlite <<'SQL'\nselect '\\d';\nSQL",
+   "decision": "allow"
+  },
+  {
+   "name": "backslash in an unquoted heredoc body",
+   "command": "cat <<EOF\n\\d \\. \\x\nEOF",
+   "decision": "allow"
+  },
+  {
+   "name": "test with substituted operator and operand",
+   "command": "test $(echo -v) $(cat .plans/x/plan.md)",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "[ with substituted operator",
+   "command": "[ \"$(echo -eq)\" 1 2 ]",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test with backquoted operator",
+   "command": "test `echo -v` x",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test operator glued to a variable",
+   "command": "test a -eq${x} b",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test with a variable operand",
+   "command": "for f in a; do test -f \"$f\"; done",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test with ansi-c operator and operand",
+   "command": "test $'-v' $'name\\x5b\\x24(touch {outside}/x)]'",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "test with literal operands",
+   "command": "test -f .plans/x/plan.md && [ a = a ]",
+   "decision": "allow"
   }
  ]
 }
