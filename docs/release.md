@@ -413,6 +413,7 @@ deleted) for as long as such installs exist.
 | `v0.30.0-beta.1` | 2026-12-10 | `ac279ab` (main after RIG-73) | [48656502417](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48656502417) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.1) |
 | `v0.30.0-beta.2` | 2026-12-11 | `8ec6d6c` (main after RIG-115 and RIG-114) | [48857092799](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48857092799) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.2) |
 | `v0.30.0` | 2026-12-11 | `7e7ec3e` (the merge of agent-config-binary main `9b67059` into agent-config main, RIG-76) | [48895935281](https://github.com/elvisgastelum/agent-config/actions/runs/48895935281) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.30.0) (run failed at the AUR step (since dropped) after publishing; attested by run 49368084941) |
+| `v0.32.0` | pending | pending | pending | pending |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
