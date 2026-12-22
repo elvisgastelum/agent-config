@@ -4,8 +4,11 @@
 package app
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -77,14 +80,95 @@ func (a *App) getenv(k string) string {
 	return ""
 }
 
-// LoadConfig reads the saved configuration with the registered catalog items.
+// claude56Key is the migrations marker for the move from the 5.5 to the 5.6 Claude defaults.
+const claude56Key = "claude56Defaults"
+
+// LoadConfig reads the saved configuration with the registered catalog items. Until a save
+// records the 5.6 marker, saved 5.5 Claude models are moved to 5.6 in memory only; this
+// never writes.
 func (a *App) LoadConfig() (config.Config, error) {
-	return config.LoadWith(a.Paths().ConfigPath(), catalog.ConfigOptions())
+	cfg, err := config.LoadWith(a.Paths().ConfigPath(), catalog.ConfigOptions())
+	if err != nil {
+		return cfg, err
+	}
+	if !a.claude56Recorded() {
+		config.MigrateClaude56Defaults(&cfg)
+	}
+	return cfg, nil
 }
 
-// SaveConfig writes the configuration.
+// SaveConfig writes the configuration, then records that the 5.6 migration is settled.
 func (a *App) SaveConfig(cfg config.Config) error {
-	return config.Save(a.Paths().ConfigPath(), cfg)
+	if err := config.Save(a.Paths().ConfigPath(), cfg); err != nil {
+		return err
+	}
+	if err := a.recordClaude56(); err != nil {
+		return fmt.Errorf("saved %s but could not record the 5-6 model move in %s (a 5-5 sonnet or opus model may be moved to 5-6 again on the next run): %w", a.Paths().ConfigPath(), a.Paths().MigrationsPath(), err)
+	}
+	return nil
+}
+
+// readMigrations returns the migrations file as a JSON object, or nil when it is missing,
+// unreadable or not an object.
+func (a *App) readMigrations() map[string]any {
+	data, err := os.ReadFile(a.Paths().MigrationsPath())
+	if err != nil {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(data, &m) != nil {
+		return nil
+	}
+	return m
+}
+
+func (a *App) claude56Recorded() bool {
+	v, _ := a.readMigrations()[claude56Key].(bool)
+	return v
+}
+
+func (a *App) recordClaude56() error {
+	if a.claude56Recorded() {
+		return nil
+	}
+	m := a.readMigrations()
+	if m == nil {
+		m = map[string]any{}
+	}
+	m[claude56Key] = true
+	data, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	path := a.Paths().MigrationsPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
+		return err
+	}
+	// Write to a temp file in the same directory, then rename over the target, so a crash
+	// never leaves a half-written migrations file behind.
+	tmp, err := os.CreateTemp(filepath.Dir(path), "migrations-*.json.tmp")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		os.Remove(name)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(name)
+		return err
+	}
+	if err := os.Chmod(name, 0o644); err != nil {
+		os.Remove(name)
+		return err
+	}
+	if err := os.Rename(name, path); err != nil {
+		os.Remove(name)
+		return err
+	}
+	return nil
 }
 
 // Context is what items render from for cfg.

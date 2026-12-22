@@ -136,7 +136,7 @@ func checkTree(t *testing.T, listed golden.Listed, blobs, scenario, step, treeFi
 				return err
 			}
 			rel = root.prefix + filepath.ToSlash(rel)
-			if _, ok := want[rel]; !ok && !isState(rel) && listed.Match(scenario, step, rel) == nil {
+			if _, ok := want[rel]; !ok && !isState(rel) && !golden.GoOnlyFile(rel) && listed.Match(scenario, step, rel) == nil {
 				t.Errorf("%s: produced %s, which is not in the golden tree", step, rel)
 			}
 			return nil

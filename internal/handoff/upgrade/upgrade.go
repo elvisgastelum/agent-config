@@ -665,10 +665,10 @@ func stampTakenOver(a *app.App) error {
 }
 
 // snapshotTargets records every path the take-over may write: the manifest, the
-// configuration, every recorded path and every path the re-apply plans.
+// configuration, the migrations marker, every recorded path and every path the re-apply plans.
 func snapshotTargets(a *app.App, snap *snapshot) error {
 	p := a.Paths()
-	targets := []string{p.StatePaths().Manifest, p.ConfigPath()}
+	targets := []string{p.StatePaths().Manifest, p.ConfigPath(), p.MigrationsPath()}
 	m, err := manifest.Load(p.StatePaths().Manifest)
 	if err != nil {
 		return err

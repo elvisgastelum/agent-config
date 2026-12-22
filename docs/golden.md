@@ -60,6 +60,8 @@ The working directory is `<sandbox>/project`, stdin is closed, and each command 
 
 Each step with a command has `cmd`, `stdout`, `stderr` and `exit_code` (the number plus a newline). `config.json` and `manifest.json` are the sandbox `.config/agent-config/config.json` and `.local/state/agent-config/manifest.json`, written when they exist.
 
+`migrations.json` beside `config.json` is a Go-only file (the one-time 5-6 model move marker, RIG-182) that TypeScript never writes, so replay hides exactly that path from tree comparison on every OS.
+
 `tree.txt` has one sorted line per entry under the sandbox home and project, with paths starting `HOME/` or `PROJECT/`:
 
 - directory: `<path>/<TAB>dir`
