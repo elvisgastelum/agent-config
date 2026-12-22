@@ -433,7 +433,7 @@ deleted) for as long as such installs exist.
 | `v0.30.0` | 2026-12-11 | `7e7ec3e` (the merge of agent-config-binary main `9b67059` into agent-config main, RIG-76) | [48895935281](https://github.com/elvisgastelum/agent-config/actions/runs/48895935281) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.30.0) (run failed at the AUR step (since dropped) after publishing; attested by run 49368084941) |
 | `v0.31.0` | 2026-12-21 | `7f94e25` (main after #150, the v0.31.0 release notes) | [50735826345](https://github.com/elvisgastelum/agent-config/actions/runs/50735826345) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.31.0) (the first run, 50729092528, failed in the setup-go cache restore before publishing; run 50735826345, dispatched from main `7aa35c9` after #151 turned that cache off, failed at the AUR step after publishing; attested by run 50737675175) |
 | `v0.31.1` | 2026-12-21 | `7841444` (main after #154, the v0.31.1 release) | [50785484108](https://github.com/elvisgastelum/agent-config/actions/runs/50785484108) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.31.1) |
-| `v0.32.0` | pending | pending | pending | pending |
+| `v0.32.0` | 2026-12-22 | `e94259e` (main after #170, the v0.32.0 epic) | [51184667472](https://github.com/elvisgastelum/agent-config/actions/runs/51184667472) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.32.0) |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
