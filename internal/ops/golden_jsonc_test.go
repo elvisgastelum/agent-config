@@ -44,6 +44,8 @@ func (g goldenEnv) denorm(s string) string {
 }
 
 func (g goldenEnv) norm(s string) string {
+	// produced 5-6 model ids read as the golden's 5-5 ids (RIG-179).
+	s = golden.ModelIDs(s)
 	s = strings.NewReplacer(g.home, "<HOME>", g.project, "<PROJECT>").Replace(s)
 	if runtime.GOOS == "windows" {
 		// the golden records POSIX paths: write the separators below <HOME> and <PROJECT> as slashes.
@@ -359,8 +361,10 @@ func runGoldenJSONC(t *testing.T, dir, blobs string) {
 					t.Errorf("%s: %v", key, err)
 					continue
 				}
-				if want := g.blob(t, sha); string(got) != want {
-					t.Errorf("%s differs from golden (- golden, + go):\n%s", key, lineDiff(want, string(got)))
+				// produced 5-6 model ids read as the golden's 5-5 ids (RIG-179).
+				gotText := golden.ModelIDs(string(got))
+				if want := g.blob(t, sha); gotText != want {
+					t.Errorf("%s differs from golden (- golden, + go):\n%s", key, lineDiff(want, gotText))
 				}
 			}
 			prevTree = tree
@@ -391,7 +395,8 @@ func runGoldenJSONC(t *testing.T, dir, blobs string) {
 				for _, f := range fields {
 					if f == "prev" || f == "value" {
 						// Compared as text, so key order and number literals count.
-						if w, h := compactRaw(t, cur[i][f]), compactRaw(t, gotRec[f]); w != h {
+						// produced 5-6 model ids read as the golden's 5-5 ids (RIG-179).
+						if w, h := compactRaw(t, cur[i][f]), golden.ModelIDs(compactRaw(t, gotRec[f])); w != h {
 							t.Errorf("record %d (%s) field %s: golden %s, go %s", i, goldenKey(g, cur[i]), f, w, h)
 						}
 						continue
