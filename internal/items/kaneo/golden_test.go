@@ -13,6 +13,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
@@ -114,7 +115,7 @@ func checkTree(t *testing.T, step, treeFile_ string, home, project string) {
 				return err
 			}
 			rel = root.prefix + filepath.ToSlash(rel)
-			if _, ok := want[rel]; !ok && !isState(rel) {
+			if _, ok := want[rel]; !ok && !isState(rel) && !golden.GoOnlyFile(rel) {
 				t.Errorf("%s: produced %s, which is not in the golden tree", step, rel)
 			}
 			return nil

@@ -781,3 +781,133 @@ func TestStatus(t *testing.T) {
 		t.Errorf("after delete: %s", got)
 	}
 }
+
+const old55Config = `{
+  "version": 1,
+  "components": ["agents", "skill", "read-guard"],
+  "tiers": {
+    "claude": {
+      "fast": {"model": "claude-haiku-5-5", "effort": "low"},
+      "balanced": {"model": "claude-sonnet-5-5", "effort": "medium"},
+      "deep": {"model": "claude-opus-5-5", "effort": "high"}
+    },
+    "opencode": {
+      "fast": {"model": "anthropic/claude-haiku-5-5", "effort": "low"},
+      "balanced": {"model": "anthropic/claude-sonnet-5-5", "effort": "medium"},
+      "deep": {"model": "anthropic/claude-opus-5-5", "effort": "high"}
+    }
+  },
+  "catalog": []
+}
+`
+
+func TestSaveConfigWritesMarker(t *testing.T) {
+	e := newEnv(t)
+	if err := e.a.SaveConfig(config.Default()); err != nil {
+		t.Fatal(err)
+	}
+	cfgText := read(t, e.a.Paths().ConfigPath())
+	if !strings.Contains(cfgText, "claude-sonnet-5-6") {
+		t.Errorf("config lacks 5-6: %s", cfgText)
+	}
+	if strings.Contains(cfgText, "migrations") || strings.Contains(cfgText, "claude56Defaults") {
+		t.Errorf("config leaks the marker: %s", cfgText)
+	}
+	if m := read(t, e.a.Paths().MigrationsPath()); !strings.Contains(m, `"claude56Defaults": true`) {
+		t.Errorf("marker = %s", m)
+	}
+}
+
+func TestLoadConfigMigratesInMemoryOnly(t *testing.T) {
+	e := newEnv(t)
+	put(t, e.a.Paths().ConfigPath(), old55Config)
+	cfg, err := e.a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Tiers[tiers.Claude][tiers.Balanced].Model; got != "claude-sonnet-5-6" {
+		t.Errorf("claude balanced = %q", got)
+	}
+	if got := cfg.Tiers[tiers.Claude][tiers.Deep].Model; got != "claude-opus-5-6" {
+		t.Errorf("claude deep = %q", got)
+	}
+	if got := cfg.Tiers[tiers.OpenCode][tiers.Deep].Model; got != "anthropic/claude-opus-5-6" {
+		t.Errorf("opencode deep = %q", got)
+	}
+	if read(t, e.a.Paths().ConfigPath()) != old55Config {
+		t.Error("LoadConfig rewrote config.json")
+	}
+	if exists(e.a.Paths().MigrationsPath()) {
+		t.Error("LoadConfig wrote the marker")
+	}
+}
+
+func TestSaveConfigKeepsExplicit55(t *testing.T) {
+	e := newEnv(t)
+	put(t, e.a.Paths().ConfigPath(), old55Config)
+	cfg, err := e.a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Tiers[tiers.Claude][tiers.Balanced] = tiers.TierModel{Model: "claude-sonnet-5-5", Effort: tiers.EffortMedium}
+	if err := e.a.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(t, e.a.Paths().ConfigPath()), "claude-sonnet-5-5") {
+		t.Error("explicit 5-5 not saved")
+	}
+	if !exists(e.a.Paths().MigrationsPath()) {
+		t.Error("marker missing after save")
+	}
+	again, err := e.a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := again.Tiers[tiers.Claude][tiers.Balanced].Model; got != "claude-sonnet-5-5" {
+		t.Errorf("reload = %q", got)
+	}
+}
+
+func TestLoadConfigMarkerPresentKeeps55(t *testing.T) {
+	e := newEnv(t)
+	put(t, e.a.Paths().ConfigPath(), old55Config)
+	put(t, e.a.Paths().MigrationsPath(), `{"claude56Defaults": true}`)
+	cfg, err := e.a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Tiers[tiers.Claude][tiers.Balanced].Model; got != "claude-sonnet-5-5" {
+		t.Errorf("claude balanced = %q", got)
+	}
+}
+
+func TestMarkerKeepsOtherKeysAndIgnoresMalformed(t *testing.T) {
+	e := newEnv(t)
+	put(t, e.a.Paths().MigrationsPath(), `{"other": 1}`)
+	if err := e.a.SaveConfig(config.Default()); err != nil {
+		t.Fatal(err)
+	}
+	m := read(t, e.a.Paths().MigrationsPath())
+	if !strings.Contains(m, `"other": 1`) || !strings.Contains(m, `"claude56Defaults": true`) {
+		t.Errorf("marker = %s", m)
+	}
+
+	for _, bad := range []string{`not json`, `{"claude56Defaults": "true"}`, `[true]`} {
+		e := newEnv(t)
+		put(t, e.a.Paths().ConfigPath(), old55Config)
+		put(t, e.a.Paths().MigrationsPath(), bad)
+		cfg, err := e.a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Tiers[tiers.Claude][tiers.Balanced].Model; got != "claude-sonnet-5-6" {
+			t.Errorf("marker %q treated as present: %q", bad, got)
+		}
+		if err := e.a.SaveConfig(cfg); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(read(t, e.a.Paths().MigrationsPath()), `"claude56Defaults": true`) {
+			t.Errorf("marker %q not repaired", bad)
+		}
+	}
+}

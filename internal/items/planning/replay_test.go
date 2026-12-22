@@ -162,6 +162,9 @@ func (s *sandbox) producedTree(t *testing.T) (files map[string]fs.FileMode, dirs
 				return err
 			}
 			key := token + "/" + filepath.ToSlash(rel)
+			if token == "HOME" && golden.GoOnlyFile(key) {
+				return nil
+			}
 			if d.IsDir() {
 				dirs[key] = true
 				return nil
