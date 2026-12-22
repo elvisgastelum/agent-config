@@ -5,6 +5,18 @@ from the git history by GoReleaser; this file records milestones.
 
 ## Unreleased
 
+## v0.32.0
+
+### Changes
+
+- Default models: the sonnet tier (balanced) defaults to `claude-sonnet-5-6` and the opus tier (deep) to `claude-opus-5-6`; OpenCode and Pi get them `anthropic/` prefixed (`anthropic/claude-sonnet-5-6`, `anthropic/claude-opus-5-6`). The haiku tier (fast) stays `claude-haiku-5-5`.
+- One-time move: a sonnet or opus tier still set to the exact old default (`claude-sonnet-5-5`, `claude-opus-5-5`, or their `anthropic/` forms) moves to the 5-6 default once. A 5-5 model you choose after that move stays as you set it.
+
+### Upgrade notes
+
+- After upgrading, run `agent-config install` (the same as `agi install`) to rewrite the installed agent files with the new models.
+- The 5.6 models need Claude Code v2.1.354 or later. agent-config does not check this version (the hook minimum stays v2.1.295), so update Claude Code yourself before using them.
+
 ## v0.31.1 (2026-12-21)
 
 ### Fixes
