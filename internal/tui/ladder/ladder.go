@@ -379,7 +379,7 @@ func (f *Flow) modelsPrompt() *prompt {
 	}
 	return newSelect("Models for each rung", []option{
 		{value: "keep", label: "Keep current", hint: strings.Join(sums, " | ")},
-		{value: "recommended", label: "Recommended ladder", hint: "Haiku 5.5 → Sonnet 5.5 → Opus 5.5 (Codex: effort low → high)"},
+		{value: "recommended", label: "Recommended ladder", hint: "Haiku 5.5 → Sonnet 5.6 → Opus 5.6 (Codex: effort low → high)"},
 		{value: "custom", label: "Customize per runtime"},
 	}, "keep")
 }

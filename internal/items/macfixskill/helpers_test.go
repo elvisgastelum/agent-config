@@ -11,6 +11,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -155,7 +156,7 @@ func homeFiles(t *testing.T, home string, skip ...string) map[string]fs.FileMode
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if cliOwned[rel] {
+		if cliOwned[rel] || golden.GoOnlyFile(rel) {
 			return nil
 		}
 		for _, s := range skip {

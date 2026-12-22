@@ -108,7 +108,7 @@ func TestInstallAliasIsInstall(t *testing.T) {
 
 func TestInstallUninstallRoundTripJSON(t *testing.T) {
 	home := sandbox(t)
-	out, _ := runWant(t, 0, "install", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-5", "--yes", "--json")
+	out, _ := runWant(t, 0, "install", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-6", "--yes", "--json")
 	d := parsePlan(t, out)
 	if !d.Applied || len(d.Plan) == 0 || d.Notes == nil || d.Errors == nil {
 		t.Errorf("applied doc = %+v", d)
@@ -116,7 +116,7 @@ func TestInstallUninstallRoundTripJSON(t *testing.T) {
 	if !strings.Contains(out, "\n  \"plan\": [\n    {\n      \"runtime\": \"claude\",\n      \"component\": ") {
 		t.Errorf("unexpected JSON layout:\n%s", out[:200])
 	}
-	if !strings.Contains(readFile(t, filepath.Join(home, ".claude/agents/ladder-read-deep.md")), "model: claude-opus-5-5") {
+	if !strings.Contains(readFile(t, filepath.Join(home, ".claude/agents/ladder-read-deep.md")), "model: claude-opus-5-6") {
 		t.Error("model flag not applied")
 	}
 	cat := savedCatalog(t, home)
@@ -263,7 +263,7 @@ func TestInstallKaneoNeedsURLAndWarnsOnHTTP(t *testing.T) {
 func TestInstallModelLadderOnlyKeepsKaneo(t *testing.T) {
 	home := sandbox(t)
 	runWant(t, 0, "install", "kaneo", "--runtime", "claude", "--url", "https://k.example.com", "--yes")
-	out, _ := runWant(t, 0, "install", "model-ladder", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-5", "--yes", "--json")
+	out, _ := runWant(t, 0, "install", "model-ladder", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-6", "--yes", "--json")
 	for _, p := range parsePlan(t, out).Plan {
 		if p.Item != "model-ladder@user" && !strings.Contains(p.Label, "hook shim") {
 			t.Errorf("plan has %s", p.Item)
@@ -471,5 +471,72 @@ func TestBooleanFlagRefusesValue(t *testing.T) {
 		if errs != "error: "+want+"\n"+parseArgsHint+"\nRun agent-config --help for usage.\n" {
 			t.Errorf("%s: stderr = %q", args, errs)
 		}
+	}
+}
+
+// oldSavedLadder installs the ladder on Claude, OpenCode and Pi with the 5.5 sonnet and opus
+// models and then removes the migrations marker, leaving what a pre-0.32 install saved.
+func oldSavedLadder(t *testing.T, home string) string {
+	t.Helper()
+	runWant(t, 0, "install", "model-ladder", "--runtime", "claude", "--runtime", "opencode", "--runtime", "pi",
+		"--model", "claude:balanced=claude-sonnet-5-5", "--model", "claude:deep=claude-opus-5-5",
+		"--model", "opencode:balanced=anthropic/claude-sonnet-5-5", "--model", "opencode:deep=anthropic/claude-opus-5-5",
+		"--model", "pi:balanced=anthropic/claude-sonnet-5-5", "--model", "pi:deep=anthropic/claude-opus-5-5", "--yes")
+	marker := filepath.Join(home, ".config/agent-config/migrations.json")
+	if err := os.Remove(marker); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(home, ".config/agent-config/config.json")
+	if !strings.Contains(readFile(t, cfg), "claude-sonnet-5-5") {
+		t.Fatal("seed config has no 5.5 model")
+	}
+	return marker
+}
+
+func TestInstallMovesSaved55Defaults(t *testing.T) {
+	home := sandbox(t)
+	marker := oldSavedLadder(t, home)
+	runWant(t, 0, "install", "--yes")
+	agent := func(dir, rung string) string {
+		return readFile(t, filepath.Join(home, dir, "ladder-read-"+rung+".md"))
+	}
+	for _, c := range []struct{ dir, prefix string }{
+		{".claude/agents", ""}, {".config/opencode/agents", "anthropic/"}, {".pi/agent/agents", "anthropic/"},
+	} {
+		if got := agent(c.dir, "balanced"); !strings.Contains(got, "model: "+c.prefix+"claude-sonnet-5-6") {
+			t.Errorf("%s balanced lacks sonnet 5-6:\n%s", c.dir, got)
+		}
+		if got := agent(c.dir, "deep"); !strings.Contains(got, "model: "+c.prefix+"claude-opus-5-6") {
+			t.Errorf("%s deep lacks opus 5-6:\n%s", c.dir, got)
+		}
+		if got := agent(c.dir, "fast"); !strings.Contains(got, "model: "+c.prefix+"claude-haiku-5-5") {
+			t.Errorf("%s fast lost haiku 5-5:\n%s", c.dir, got)
+		}
+	}
+	cfg := readFile(t, filepath.Join(home, ".config/agent-config/config.json"))
+	if strings.Contains(cfg, "sonnet-5-5") || strings.Contains(cfg, "opus-5-5") || !strings.Contains(cfg, "claude-sonnet-5-6") {
+		t.Errorf("config not moved:\n%s", cfg)
+	}
+	if !exists(marker) {
+		t.Error("migrations.json was not written")
+	}
+}
+
+func TestInstallExplicit55ModelSurvivesMove(t *testing.T) {
+	home := sandbox(t)
+	marker := oldSavedLadder(t, home)
+	runWant(t, 0, "install", "--model", "claude:balanced=claude-sonnet-5-5", "--yes")
+	if got := readFile(t, filepath.Join(home, ".claude/agents/ladder-read-balanced.md")); !strings.Contains(got, "model: claude-sonnet-5-5") {
+		t.Errorf("balanced agent lost the explicit 5-5:\n%s", got)
+	}
+	if got := readFile(t, filepath.Join(home, ".claude/agents/ladder-read-deep.md")); !strings.Contains(got, "model: claude-opus-5-6") {
+		t.Errorf("deep agent not moved:\n%s", got)
+	}
+	cfg := readFile(t, filepath.Join(home, ".config/agent-config/config.json"))
+	if !strings.Contains(cfg, `"claude-sonnet-5-5"`) {
+		t.Errorf("config lost the explicit 5-5:\n%s", cfg)
+	}
+	if !exists(marker) {
+		t.Error("migrations.json was not written")
 	}
 }

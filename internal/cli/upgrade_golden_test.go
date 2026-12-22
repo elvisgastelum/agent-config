@@ -200,7 +200,7 @@ func (h tsHome) snapshotTree(t *testing.T) map[string]treeEntry {
 				if err != nil {
 					return err
 				}
-				sum := sha256.Sum256([]byte(h.normalise(string(data))))
+				sum := sha256.Sum256([]byte(golden.ModelIDs(h.normalise(string(data)))))
 				out[key] = treeEntry{kind: "file", mode: fmt.Sprintf("%04o", info.Mode().Perm()), sha: hex.EncodeToString(sum[:])}
 			}
 			return nil

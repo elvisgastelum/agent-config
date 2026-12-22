@@ -1,9 +1,22 @@
 # Changelog
 
-Notable changes to the Go `agi` CLI. Release notes for each tag are generated
-from the git history by GoReleaser; this file records milestones.
+Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
+release notes for a tag are that tag's section below, passed to GoReleaser by
+the release workflow.
 
 ## Unreleased
+
+## v0.32.0
+
+### Changes
+
+- Default models: the sonnet tier (balanced) defaults to `claude-sonnet-5-6` and the opus tier (deep) to `claude-opus-5-6`; OpenCode and Pi get them `anthropic/` prefixed (`anthropic/claude-sonnet-5-6`, `anthropic/claude-opus-5-6`). The haiku tier (fast) stays `claude-haiku-5-5`.
+- One-time move: any Claude, OpenCode or Pi tier still set to exactly `claude-sonnet-5-5` or `claude-opus-5-5` (`anthropic/` prefixed for OpenCode and Pi), the old sonnet and opus defaults, moves to the matching 5-6 model once. A 5-5 model you choose after that move stays as you set it.
+
+### Upgrade notes
+
+- After upgrading, run `agent-config install` (the same as `agi install`) to rewrite the installed agent files with the new models.
+- The 5.6 models need Claude Code v2.1.354 or later. agent-config does not check this version (the hook minimum stays v2.1.295), so update Claude Code yourself before using them.
 
 ## v0.31.1 (2026-12-21)
 
