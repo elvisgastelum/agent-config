@@ -12,6 +12,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	goldens "github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -70,6 +71,7 @@ func firstDiff(got, want string) string {
 
 func eq(t *testing.T, name, got, want string) {
 	t.Helper()
+	got = goldens.ModelIDs(got)
 	if got != want {
 		t.Errorf("%s: %s", name, firstDiff(got, want))
 	}
@@ -158,7 +160,7 @@ func TestGoldenSections(t *testing.T) {
 	cfg := config.Default()
 	for _, c := range g.PerRuntime {
 		tm := cfg.Tiers[c.Runtime]
-		if got := c.WithModels[1].Models; got.Fast != tm[tiers.Fast].Model || got.Deep != tm[tiers.Deep].Model {
+		if got := c.WithModels[1].Models; got.Fast != goldens.ModelIDs(tm[tiers.Fast].Model) || got.Deep != goldens.ModelIDs(tm[tiers.Deep].Model) {
 			t.Errorf("%s: fixture default models %v differ from the Go defaults", c.Runtime, got)
 		}
 	}

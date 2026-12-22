@@ -11,7 +11,7 @@
         "effort": "low"
       },
       "balanced": {
-        "model": "claude-sonnet-5-5",
+        "model": "claude-sonnet-5-6",
         "effort": "medium"
       },
       "deep": {
@@ -25,11 +25,11 @@
         "effort": "low"
       },
       "balanced": {
-        "model": "anthropic/claude-sonnet-5-5",
+        "model": "anthropic/claude-sonnet-5-6",
         "effort": "medium"
       },
       "deep": {
-        "model": "anthropic/claude-opus-5-5",
+        "model": "anthropic/claude-opus-5-6",
         "effort": "high"
       }
     },
@@ -53,11 +53,11 @@
         "effort": "low"
       },
       "balanced": {
-        "model": "anthropic/claude-sonnet-5-5",
+        "model": "anthropic/claude-sonnet-5-6",
         "effort": "medium"
       },
       "deep": {
-        "model": "anthropic/claude-opus-5-5",
+        "model": "anthropic/claude-opus-5-6",
         "effort": "high"
       }
     }

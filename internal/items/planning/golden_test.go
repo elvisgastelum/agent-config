@@ -366,7 +366,7 @@ func TestGoldenOps(t *testing.T) {
 			at := fmt.Sprintf("%s[%d] %s", name, i, w.Label)
 			field := func(f, got, want string) {
 				t.Helper()
-				eqListed(t, listed, fmt.Sprintf("%s%d/%s", unit, i, f), at+" "+f, got, want)
+				eqListed(t, listed, fmt.Sprintf("%s%d/%s", unit, i, f), at+" "+f, goldens.ModelIDs(got), want)
 			}
 			if (op.Kind != w.Kind || op.Runtime != k.runtime || op.Component != "catalog") && listed.MatchKey(fmt.Sprintf("%s%d/kind", unit, i)) == nil {
 				t.Errorf("%s: kind/runtime/component = %s/%s/%s, want %s/%s/catalog", at, op.Kind, op.Runtime, op.Component, w.Kind, k.runtime)

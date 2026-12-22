@@ -195,7 +195,7 @@ func blob(t testing.TB, root, sha string) string {
 
 func normalise(e *env, text string) string {
 	text = strings.ReplaceAll(strings.ReplaceAll(text, e.proj, "<PROJECT>"), e.home, "<HOME>")
-	return text
+	return golden.ModelIDs(text)
 }
 
 // ignored is state the app may or may not write; no scenario compares it.
