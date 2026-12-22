@@ -33,6 +33,7 @@ func Rules() []Rule {
 		{"<VERSION>", "TypeScript package version in version fields and 'at <version>' text"},
 		{"<NODE_VERSION>", "node --version string"},
 		{"<GIT_BASH_PATH>", "the Git Bash path the Windows doctor check found (RIG-107)"},
+		{"claude-{sonnet,opus}-5-5", "claude-sonnet-5-6 and claude-opus-5-6, bare or anthropic/-prefixed, written as their 5-5 ids so the 5-5 goldens stay valid (RIG-179)"},
 		{"<sha256>", "raw file digests replaced by digests of normalised content"},
 	}
 }
@@ -43,6 +44,9 @@ var (
 	// The Windows doctor check (RIG-107) prints the machine's Git Bash path:
 	// "found, C:\Program Files\Git\usr\bin\bash.exe".
 	gitBashPathRe = regexp.MustCompile(`found, (?:[A-Za-z]:|/)[^\n"]*`)
+	// RIG-179: the default sonnet and opus models moved to 5-6, while the frozen TypeScript goldens
+	// and the Go-recorded Windows goldens hold 5-5.
+	modelIDRe = regexp.MustCompile(`\bclaude-(sonnet|opus)-5-6\b`)
 )
 
 // Normalizer rewrites recorded text into environment-independent form.
@@ -150,7 +154,13 @@ func NewNormalizer(root, tsDir, nodeBin, tsVersion, nodeVersion string) *Normali
 	return norm
 }
 
-// base applies rules 1-4.
+// ModelIDs maps claude-sonnet-5-6 and claude-opus-5-6, bare or anthropic/-prefixed, to their 5-5
+// ids and leaves every other id alone (RIG-179).
+func ModelIDs(s string) string {
+	return modelIDRe.ReplaceAllString(s, "claude-$1-5-5")
+}
+
+// base applies rules 1-4 and the model-id rule.
 func (n *Normalizer) base(s string) string {
 	s = n.paths.Replace(s)
 	s = stampRe.ReplaceAllStringFunc(s, n.stampToken)
@@ -163,7 +173,7 @@ func (n *Normalizer) base(s string) string {
 	if n.nodeVersion != "" {
 		s = strings.ReplaceAll(s, n.nodeVersion, "<NODE_VERSION>")
 	}
-	return s
+	return ModelIDs(s)
 }
 
 // nextStampToken returns <STAMP> for the first group of stamps and <STAMP-N> after it.
