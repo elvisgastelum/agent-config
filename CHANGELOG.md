@@ -11,7 +11,7 @@ the release workflow.
 ### Changes
 
 - Default models: the sonnet tier (balanced) defaults to `claude-sonnet-5-6` and the opus tier (deep) to `claude-opus-5-6`; OpenCode and Pi get them `anthropic/` prefixed (`anthropic/claude-sonnet-5-6`, `anthropic/claude-opus-5-6`). The haiku tier (fast) stays `claude-haiku-5-5`.
-- One-time move: a sonnet or opus tier still set to the exact old default (`claude-sonnet-5-5`, `claude-opus-5-5`, or their `anthropic/` forms) moves to the 5-6 default once. A 5-5 model you choose after that move stays as you set it.
+- One-time move: any Claude, OpenCode or Pi tier still set to exactly `claude-sonnet-5-5` or `claude-opus-5-5` (`anthropic/` prefixed for OpenCode and Pi), the old sonnet and opus defaults, moves to the matching 5-6 model once. A 5-5 model you choose after that move stays as you set it.
 
 ### Upgrade notes
 

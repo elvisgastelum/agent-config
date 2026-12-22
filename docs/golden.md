@@ -175,7 +175,7 @@ All text is rewritten into environment-independent form with these tokens:
 | `<VERSION>` | TypeScript package version in version fields and `at <version>` text |
 | `<NODE_VERSION>` | `node --version` string |
 | `<GIT_BASH_PATH>` | the Git Bash path the Windows doctor check found, in `found, <path>` (RIG-107) |
-| `claude-{sonnet,opus}-5-5` | `claude-sonnet-5-6` and `claude-opus-5-6`, bare or `anthropic/`-prefixed (RIG-179); every other id, such as `claude-haiku-5-5` or `claude-sonnet-5-60`, is left alone |
+| `claude-{sonnet,opus}-5-5` | `claude-sonnet-5-6` and `claude-opus-5-6`, bare or `anthropic/`-prefixed (RIG-179); an id with a further `-` suffix is mapped too; others, such as `claude-haiku-5-5` or `claude-sonnet-5-60`, are left alone |
 | `<sha256>` | raw file digests replaced by digests of normalised content |
 
 Path needles are tried longest first. Each path is matched in its given form and its symlink-resolved form (on macOS this covers the `/private` prefix of temp directories), and also without the leading slash, the form backups use when mirroring an absolute path. A backup path therefore reads `backups/<STAMP><HOME>/...`: the HOME needle that keeps its leading slash matches first, and the slashless form only applies where no slash precedes it, such as tree directory names.
