@@ -119,8 +119,8 @@ var TierLabels = map[Tier]string{
 
 var claudeIDs = map[Tier]string{
 	Fast:     "claude-haiku-5-5",
-	Balanced: "claude-sonnet-5-5",
-	Deep:     "claude-opus-5-5",
+	Balanced: "claude-sonnet-5-6",
+	Deep:     "claude-opus-5-6",
 }
 
 var defaultEfforts = map[Tier]Effort{

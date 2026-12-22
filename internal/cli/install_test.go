@@ -108,7 +108,7 @@ func TestInstallAliasIsInstall(t *testing.T) {
 
 func TestInstallUninstallRoundTripJSON(t *testing.T) {
 	home := sandbox(t)
-	out, _ := runWant(t, 0, "install", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-5", "--yes", "--json")
+	out, _ := runWant(t, 0, "install", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-6", "--yes", "--json")
 	d := parsePlan(t, out)
 	if !d.Applied || len(d.Plan) == 0 || d.Notes == nil || d.Errors == nil {
 		t.Errorf("applied doc = %+v", d)
@@ -116,7 +116,7 @@ func TestInstallUninstallRoundTripJSON(t *testing.T) {
 	if !strings.Contains(out, "\n  \"plan\": [\n    {\n      \"runtime\": \"claude\",\n      \"component\": ") {
 		t.Errorf("unexpected JSON layout:\n%s", out[:200])
 	}
-	if !strings.Contains(readFile(t, filepath.Join(home, ".claude/agents/ladder-read-deep.md")), "model: claude-opus-5-5") {
+	if !strings.Contains(readFile(t, filepath.Join(home, ".claude/agents/ladder-read-deep.md")), "model: claude-opus-5-6") {
 		t.Error("model flag not applied")
 	}
 	cat := savedCatalog(t, home)
@@ -263,7 +263,7 @@ func TestInstallKaneoNeedsURLAndWarnsOnHTTP(t *testing.T) {
 func TestInstallModelLadderOnlyKeepsKaneo(t *testing.T) {
 	home := sandbox(t)
 	runWant(t, 0, "install", "kaneo", "--runtime", "claude", "--url", "https://k.example.com", "--yes")
-	out, _ := runWant(t, 0, "install", "model-ladder", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-5", "--yes", "--json")
+	out, _ := runWant(t, 0, "install", "model-ladder", "--runtime", "claude", "--model", "claude:deep=claude-opus-5-6", "--yes", "--json")
 	for _, p := range parsePlan(t, out).Plan {
 		if p.Item != "model-ladder@user" && !strings.Contains(p.Label, "hook shim") {
 			t.Errorf("plan has %s", p.Item)

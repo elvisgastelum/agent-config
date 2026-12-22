@@ -120,7 +120,7 @@ func TestModelName(t *testing.T) {
 	if got := ModelName(tiers.Claude, cl, "", ""); got != "claude-haiku-5-5" {
 		t.Error(got)
 	}
-	if got := ModelName(tiers.Claude, cl, "", tiers.Deep); got != "claude-opus-5-5" {
+	if got := ModelName(tiers.Claude, cl, "", tiers.Deep); got != "claude-opus-5-6" {
 		t.Error(got)
 	}
 	cx := tiers.DefaultTierMap(tiers.Codex)
@@ -252,10 +252,10 @@ func TestRenderAgentTierAndEffort(t *testing.T) {
 		path    string
 		want    string
 	}{
-		{tiers.Claude, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: claude-opus-5-5\ntools: Read\n---\n\n" + body},
-		{tiers.OpenCode, "/a/x.md", "---\ndescription: \"d\"\nmode: subagent\nmodel: anthropic/claude-opus-5-5\npermission:\n  edit: deny\n---\n\n" + body},
+		{tiers.Claude, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: claude-opus-5-6\ntools: Read\n---\n\n" + body},
+		{tiers.OpenCode, "/a/x.md", "---\ndescription: \"d\"\nmode: subagent\nmodel: anthropic/claude-opus-5-6\npermission:\n  edit: deny\n---\n\n" + body},
 		{tiers.Codex, "/a/x.toml", "name = \"x\"\ndescription = \"d\"\nmodel_reasoning_effort = \"medium\"\nsandbox_mode = \"workspace-write\"\ndeveloper_instructions = " + tomlMultiline(body) + "\n"},
-		{tiers.Pi, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: anthropic/claude-opus-5-5\nthinking: medium\ntools:\n  - read\n---\n\n" + body},
+		{tiers.Pi, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: anthropic/claude-opus-5-6\nthinking: medium\ntools:\n  - read\n---\n\n" + body},
 	}
 	for _, c := range cases {
 		t.Run(string(c.runtime), func(t *testing.T) {

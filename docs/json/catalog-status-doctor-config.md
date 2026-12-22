@@ -262,11 +262,11 @@ Example, with nothing installed. The `tiers` object is shortened to the claude r
           "effort": "low"
         },
         "balanced": {
-          "model": "claude-sonnet-5-5",
+          "model": "claude-sonnet-5-6",
           "effort": "medium"
         },
         "deep": {
-          "model": "claude-opus-5-5",
+          "model": "claude-opus-5-6",
           "effort": "high"
         }
       }
