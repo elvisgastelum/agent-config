@@ -102,6 +102,9 @@ snapshot:
   # (after "+"), which stays valid semver even when it is all digits.
   version_template: "0.30.0-0.snapshot+{{ .ShortCommit }}"
 
+# release.yml passes the tag's CHANGELOG.md section with --release-notes,
+# which skips this git-log changelog; it applies only to runs without that
+# flag, such as snapshots (docs/release.md#release-notes).
 changelog:
   sort: asc
   use: git

@@ -1,7 +1,8 @@
 # Changelog
 
-Notable changes to the Go `agi` CLI. Release notes for each tag are generated
-from the git history by GoReleaser; this file records milestones.
+Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
+release notes for a tag are that tag's section below, passed to GoReleaser by
+the release workflow.
 
 ## Unreleased
 

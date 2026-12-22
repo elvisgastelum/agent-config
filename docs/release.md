@@ -134,9 +134,12 @@ private ones on GitHub Enterprise Cloud), so the "Require a public repository"
 gate stays and the workflow refuses to start on a private repository rather
 than publish a release it cannot attest. Only tags whose `.goreleaser.yaml` has the `signs:` block (tags
 cut after RIG-55 merged) are releasable; the workflow refuses older ones. It
-checks that the input is `v<semver>`, checks out that tag, runs `go vet ./...` and
-`go test ./...` (the hook timing test on its own, as `ci.yml` does), then
-`goreleaser release --clean`, which signs `checksums.txt` with cosign. It then
+checks that the input is `v<semver>`, checks out that tag, takes the release
+notes from the tag's own `## <tag>` section of the tagged `CHANGELOG.md`
+([Release notes](#release-notes)), runs `go vet ./...` and `go test ./...` (the
+hook timing test on its own, as `ci.yml` does), then
+`goreleaser release --clean --release-notes <file>`, which signs `checksums.txt`
+with cosign. It then
 attests the archives and uploads the attestation bundle with `gh`. It runs on
 the dedicated self-hosted release runner (label `homelab-release`,
 [CI](ci.md#the-runners)); cosign and the attestation sign with the job's GitHub
@@ -156,6 +159,21 @@ on:
     tags:
       - "v*"
 ```
+
+### Release notes
+
+The GitHub release body is the tag's `CHANGELOG.md` section: the lines under
+`## v0.32.0` or `## v0.31.1 (2026-12-21)` up to the next `## ` heading, with
+blank edges trimmed. It replaces GoReleaser's git-log changelog (`changelog:` in
+`.goreleaser.yaml` is then skipped).
+
+The heading must match the tag exactly, so `v0.3` never takes `## v0.32.0`, and
+a pre-release tag such as `v0.30.0-beta.1` needs its own section. The workflow
+fails before building or publishing anything when the tag has no section, more
+than one, or an empty one, so write the section (with its upgrade notes) and
+commit it before tagging. The attest-only path builds nothing and does not read
+`CHANGELOG.md`. `TestReleaseNotesFromChangelog` in `tools/release/notes_test.go`
+runs the step against the real `CHANGELOG.md`.
 
 ### Attesting a published release
 
