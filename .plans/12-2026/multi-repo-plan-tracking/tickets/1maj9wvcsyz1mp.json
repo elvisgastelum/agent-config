@@ -1,11 +1,11 @@
 {
-  "done_when": "- a binary below the minimum refuses to read and write and names the channel to switch to; - sprint length defaults to 14 days and event retention to 30 days; - .plans/settings.json accepts the plan repo and product keys",
+  "done_when": "- a binary below the minimum refuses to read and write and names the channel to switch to; - sprint length defaults to 14 days and event retention to 30 days; - .plans/settings.json accepts the plan repo and product keys; - the release notes say that older binaries fail with unknown field on the new keys",
   "epic_id": "1maj9prae2j4yr",
   "id": "1maj9wvcsyz1mp",
   "kind": "story",
-  "outcome": "The plan repo root holds format, minimum agi version, products, host to provider map, sprint length and event retention, and each code repo names the plan repo and product.\nCarries: D942699239901754319 D942699239902136110 D942699239902156390 D942699544627875273 D942700220165642525 F942699203507168648 F942699214401421421 D942700954954734600",
+  "outcome": "The plan repo root holds format, minimum agi version, products, host to provider map, sprint length and event retention, and each code repo names the plan repo and product.\nCarries: D942699239901754319 D942699239902136110 D942699239902156390 D942699544627875273 D942700220165642525 F942699203507168648 F942699214401421421 D942700954954734600\nScope update 2026-12-23: internal/config parses .plans/settings.json (config.go:283) and rejects unknown keys (393-396).",
   "size": "P3",
   "title": "Part 5: Add the plan repo settings file and code repo pointer",
-  "touches": "internal/planrepo/settings.go,internal/plansettings",
+  "touches": "internal/planrepo/settings.go,internal/plansettings, internal/config",
   "tracker_id": "IPT-48"
 }

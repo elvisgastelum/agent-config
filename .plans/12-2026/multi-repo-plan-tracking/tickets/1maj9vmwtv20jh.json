@@ -3,9 +3,9 @@
   "epic_id": "1maj9prae2j4yr",
   "id": "1maj9vmwtv20jh",
   "kind": "story",
-  "outcome": "A signer table holds main and gueyp and verification takes the target line as an argument.\nCarries: D942699229080921880 D942700208571836194 F942699203525581621 F942699214401421420 F942699214401421422",
+  "outcome": "A signer table holds main and gueyp and verification takes the target line as an argument.\nCarries: D942699229080921880 D942700208571836194 F942699203525581621 F942699214401421420 F942699214401421422\nScope update 2026-12-23: internal/verify/docs_test.go:14 pins docs/verify.md.",
   "size": "P3",
   "title": "Part 3: Verify downloads against the signer of an explicit target line",
-  "touches": "internal/verify,internal/version",
+  "touches": "internal/verify,internal/version, docs/verify.md",
   "tracker_id": "IPT-23"
 }

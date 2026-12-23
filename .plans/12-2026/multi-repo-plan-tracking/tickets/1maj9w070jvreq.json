@@ -3,9 +3,9 @@
   "epic_id": "1maj9prae2j4yr",
   "id": "1maj9w070jvreq",
   "kind": "story",
-  "outcome": "plan and query run only as agi run plan and agi run query. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901538456 D942699239901601535 D942700208571925516 F942699159272692254 F942699221182043029",
+  "outcome": "plan and query run only as agi run plan and agi run query. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901538456 D942699239901601535 D942700208571925516 F942699159272692254 F942699221182043029\nScope update 2026-12-23: Its own differences file and page change too.",
   "size": "P3",
   "title": "Part 4: Move plan and query under agi run",
-  "touches": "internal/cli/plan.go, internal/cli/plannew.go, internal/cli/planprogress.go, internal/cli/planpublish.go, internal/cli/query.go, internal/planstore, internal/tui/plan",
+  "touches": "internal/cli/plan.go, internal/cli/plannew.go, internal/cli/planprogress.go, internal/cli/planpublish.go, internal/cli/query.go, internal/planstore, internal/tui/plan, testdata/differences, docs/differences",
   "tracker_id": "IPT-40"
 }

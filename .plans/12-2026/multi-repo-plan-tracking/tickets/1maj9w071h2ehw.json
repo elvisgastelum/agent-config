@@ -3,7 +3,7 @@
   "epic_id": "1maj9prae2j4yr",
   "id": "1maj9w071h2ehw",
   "kind": "story",
-  "outcome": "A test checks each agi run string in the texts of an item against the commands that item provides or shares, and the planning, brief, continue, loop and design texts use only the new names. Items not updated yet sit in a pending list that the next text story empties. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601535 D942699239901601539 N942699703887618047 F942699221182043022 F942699221182043029 N942700441611770995",
+  "outcome": "A test checks each agi run string in the texts of an item against the commands that item provides or shares, and the planning, brief, continue, loop and design texts use only the new names. Items not updated yet sit in a pending list that the next text story empties. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601535 D942699239901601539 N942699703887618047 F942699221182043022 F942699221182043029 N942700441611770995\nScope update 2026-12-23: Blocked by IPT-42: planning step 1 runs catalog --json (content/planning/planning.md.tmpl:28), which the planning guard denies until IPT-42 (internal/hooks/planningguard/shell.go:343-344).",
   "size": "P5",
   "title": "Part 4: Test that agi run strings resolve and update the planning and loop texts",
   "touches": "internal/content, content/planning, content/brief, content/continue, content/loop, content/design, internal/items/planning, internal/items/brief, internal/items/continue, internal/items/loop, internal/items/design, testdata/differences, docs/differences",
