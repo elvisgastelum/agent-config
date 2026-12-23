@@ -152,3 +152,41 @@ func TestUninstallGoneProjectIsForgotten(t *testing.T) {
 		t.Errorf("catalog = %v", savedCatalog(t, home))
 	}
 }
+
+func TestUninstallItemUnknownToThisVersion(t *testing.T) {
+	home := sandbox(t)
+	runWant(t, 0, "install", "kaneo", "--runtime", "claude", "--url", "https://k.example.com", "--yes")
+	runWant(t, 0, "install", "brief", "--runtime", "claude", "--yes")
+	// Rename kaneo, as if a later version had installed an item this one does not have.
+	manifestFile := filepath.Join(home, ".local/state/agent-config/manifest.json")
+	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"kaneo@user"`, `"fake-gone@user"`))
+	configFile := filepath.Join(home, ".config/agent-config/config.json")
+	writeFile(t, configFile, strings.Replace(readFile(t, configFile), `"kaneo"`, `"fake-gone"`, 1))
+	skill := filepath.Join(home, ".claude/skills/kaneo-work-tracking/SKILL.md")
+	other := filepath.Join(home, ".claude/skills/brief/SKILL.md")
+
+	before := readFile(t, manifestFile) + readFile(t, configFile)
+	out, _ := runWant(t, 0, "uninstall", "fake-gone", "--dry-run")
+	if !strings.Contains(out, "remove  kaneo skill kaneo-work-tracking  "+filepath.FromSlash("~/.claude/skills/")) {
+		t.Errorf("stdout = %s", out)
+	}
+	if !exists(skill) || readFile(t, manifestFile)+readFile(t, configFile) != before {
+		t.Error("dry run changed state")
+	}
+
+	runWant(t, 0, "uninstall", "fake-gone", "--yes")
+	if exists(skill) || !exists(other) {
+		t.Errorf("skill = %v, other = %v", exists(skill), exists(other))
+	}
+	if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "brief" {
+		t.Errorf("catalog = %v", cat)
+	}
+	if strings.Contains(readFile(t, manifestFile), "fake-gone@") {
+		t.Error("records remain")
+	}
+
+	_, errs := runWant(t, 2, "uninstall", "never-installed", "--yes")
+	if !strings.HasPrefix(errs, "error: unknown catalog item \"never-installed\"; available: ") {
+		t.Errorf("stderr = %q", errs)
+	}
+}

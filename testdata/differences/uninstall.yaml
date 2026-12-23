@@ -1,0 +1,5 @@
+# IPT-4. TypeScript 0.26 refused to uninstall an id that is not in its catalog with "unknown
+# catalog item". Go removes such an item from the saved records and entry, and names the scopes it
+# is installed at when the given one has none. No recorded golden shows it, so there are no path
+# entries.
+differences: []

@@ -434,10 +434,14 @@ func TestRetiredItems(t *testing.T) {
 }
 
 // saveUnknown installs fake-skill at project scope (user when empty), then renames it in the
-// records and the saved entry to an item this version does not have. It returns the file.
-func saveUnknown(t *testing.T, e *env, project string) string {
+// records and the saved entry to an item this version does not have. It returns the file of the
+// first runtime (Claude when none is given).
+func saveUnknown(t *testing.T, e *env, project string, runtimes ...tiers.Runtime) string {
 	t.Helper()
-	cfg := cfgWith(entry("fake-skill", project, tiers.Claude))
+	if len(runtimes) == 0 {
+		runtimes = []tiers.Runtime{tiers.Claude}
+	}
+	cfg := cfgWith(entry("fake-skill", project, runtimes...))
 	install(t, e, cfg, nil)
 	if err := e.a.SaveConfig(cfg); err != nil {
 		t.Fatal(err)
@@ -445,7 +449,7 @@ func saveUnknown(t *testing.T, e *env, project string) string {
 	retire(t, e, "fake-skill", "fake-gone", "")
 	file := e.a.Paths().ConfigPath()
 	put(t, file, strings.Replace(read(t, file), `"fake-skill"`, `"fake-gone"`, 1))
-	return skillPath(e, tiers.Claude, project)
+	return skillPath(e, runtimes[0], project)
 }
 
 func TestUnknownItems(t *testing.T) {
@@ -500,6 +504,84 @@ func TestUnknownItems(t *testing.T) {
 			t.Errorf("left: file=%v unknown=%+v", exists(skill), cfg.Unknown)
 		}
 	})
+	t.Run("uninstall of one runtime keeps the other", func(t *testing.T) {
+		e := newEnv(t)
+		skill := saveUnknown(t, e, "", tiers.Claude, tiers.Codex)
+		other := skillPath(e, tiers.Codex, "")
+		sel := app.Selection{Key: "fake-gone@user", Runtimes: []tiers.Runtime{tiers.Claude}}
+		if _, err := e.a.UninstallSelection(sel, false); err != nil {
+			t.Fatal(err)
+		}
+		if exists(skill) || !exists(other) {
+			t.Errorf("skill = %v, other = %v", exists(skill), exists(other))
+		}
+		var kept []tiers.Runtime
+		for _, r := range records(t, e) {
+			if r.Item != nil && *r.Item == sel.Key {
+				kept = append(kept, r.Runtime)
+			}
+		}
+		if len(kept) == 0 || slices.Contains(kept, tiers.Claude) {
+			t.Errorf("record runtimes = %v", kept)
+		}
+		cfg, err := e.a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cfg.Unknown) != 1 || !slices.Equal(cfg.Unknown[0].Runtimes, []tiers.Runtime{tiers.Codex}) {
+			t.Errorf("unknown = %+v", cfg.Unknown)
+		}
+	})
+	for _, edited := range []bool{false, true} {
+		name := "uninstall by key"
+		if edited {
+			name += " keeps an edited file until forced"
+		}
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			skill := saveUnknown(t, e, "")
+			cfg, err := e.a.LoadConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.Catalog = []config.Entry{entry("fake-skill", e.proj, tiers.Claude)}
+			install(t, e, cfg, nil)
+			if err := e.a.SaveConfig(cfg); err != nil {
+				t.Fatal(err)
+			}
+			other := skillPath(e, tiers.Claude, e.proj)
+			sel := app.Selection{Key: "fake-gone@user"}
+			check := func(kept int) {
+				t.Helper()
+				out, err := e.a.UninstallSelection(sel, edited && kept == 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				after, err := e.a.LoadConfig()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var recorded int
+				for _, r := range records(t, e) {
+					if r.Item != nil && *r.Item == sel.Key {
+						recorded++
+					}
+				}
+				if len(out.Kept()) != kept || exists(skill) != (kept > 0) || len(after.Unknown) != kept || recorded != kept {
+					t.Errorf("kept = %d, file = %v, unknown = %d, records = %d, want %d",
+						len(out.Kept()), exists(skill), len(after.Unknown), recorded, kept)
+				}
+				if !exists(other) || !slices.Contains(loadedKeys(t, e), catalog.EntryKey("fake-skill", e.proj)) {
+					t.Error("the other item is gone")
+				}
+			}
+			if edited {
+				put(t, skill, "edited\n")
+				check(1)
+			}
+			check(0)
+		})
+	}
 }
 
 func TestReinstallKeepsUnknownSettings(t *testing.T) {
