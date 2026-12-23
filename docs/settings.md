@@ -59,7 +59,8 @@ The Global tab lists the four presets and what each one sets. A preset sets only
 Pressing enter on a preset saves it to the global layer, the `plans` member of `config.json` (see
 [Files and precedence](#files-and-precedence)). Among the settings agent-config understands, only
 `plans.tracking` changes. The Kaneo instance, URL and project are left as they are. The file is
-rewritten in the normal format, so members this version does not recognize are dropped.
+rewritten in the normal format; members this version does not recognize are kept, after the ones
+it knows.
 
 - The current preset is recomputed from the saved tracking value, not stored.
 - `solo-with-kaneo` and `team-with-kaneo` both save `plans.tracking = kaneo`, and nothing in the
@@ -114,6 +115,21 @@ Any field whose name contains `token` is rejected. Kaneo tokens never go in thes
 
 An invalid `plans` or `kaneoInstances` in `config.json` does not stop the config from loading for
 everything else. The error appears when plan settings are resolved. Saving the config keeps the
-recognized values and drops unknown and token fields, values of the wrong type (for example a number
-for `tracking`), and `kaneoInstances` entries missing a string `name` or `url`. A `config.json` with
-no plan settings and no Kaneo instances saves exactly as before.
+recognized values and unknown fields, and drops token fields, values of the wrong type (for example
+a number for `tracking`), and `kaneoInstances` entries missing a string `name` or `url`. An unknown
+field in `plans` or `kaneoInstances` is still reported as an error until it is removed. A
+`config.json` with no plan settings and no Kaneo instances saves exactly as before.
+
+## Unknown items and keys in config.json
+
+A different agent-config version may have saved catalog items or keys in `config.json` that this
+version does not have. Loading and saving keeps them unchanged, so switching versions loses nothing.
+Kept items are written after the known ones.
+
+An unknown item is not installed or updated. `agi install` and the re-apply after an upgrade leave
+its files and records alone. A full `agi uninstall` removes its files and its saved entry. Files
+installed by an item this version does not have, and that no saved entry names, are still removed
+by a full install, unless a newer version installed them.
+
+The committed `.plans/settings.json` and the personal `.plans/settings.local.json` are different:
+they still reject unknown fields.

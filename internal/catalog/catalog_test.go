@@ -530,6 +530,36 @@ func TestUpsertEntry(t *testing.T) {
 	}
 }
 
+func TestUpsertAndForgetUnknown(t *testing.T) {
+	withRegistry(t)
+	Register(Item{ID: "kaneo", Settings: []Setting{{Key: "url"}}, Ops: noOps})
+	const in = `{"catalog":[{"item":"kaneo","runtimes":["claude"],"note":"keep","settings":{"n":1,"later":"kept","url":"https://old.test"}},` +
+		`{"item":"later-item","runtimes":["claude"],"settings":{}}]}`
+	cfg, err := config.Parse([]byte(in), config.DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The spare capacity would let an append without a clone write into the caller's array.
+	settings := make(config.Settings, 0, 4)
+	UpsertEntry(&cfg, config.Entry{Item: "kaneo", Runtimes: []tiers.Runtime{tiers.Pi}, Settings: settings})
+	if spare := settings[:1][0]; spare.Key != "" {
+		t.Errorf("caller's settings written: %+v", spare)
+	}
+	saved := string(cfg.Marshal())
+	if strings.Contains(saved, "https://old.test") {
+		t.Errorf("omitted declared setting came back:\n%s", saved)
+	}
+	for _, want := range []string{`"note": "keep"`, `"n": 1`, `"later": "kept"`, `"later-item"`} {
+		if !strings.Contains(saved, want) {
+			t.Errorf("saved lacks %s:\n%s", want, saved)
+		}
+	}
+	ForgetCatalog(&cfg, func(e config.Entry) bool { return e.Item == "later-item" }, nil)
+	if len(cfg.Unknown) != 0 || len(cfg.Catalog) != 1 {
+		t.Errorf("unknown = %+v, catalog = %+v", cfg.Unknown, cfg.Catalog)
+	}
+}
+
 func TestJSONGolden(t *testing.T) {
 	for _, scenario := range []string{"kaneo-user-claude", "brief-project-claude"} {
 		t.Run(scenario, func(t *testing.T) {

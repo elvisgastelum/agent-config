@@ -433,6 +433,98 @@ func TestRetiredItems(t *testing.T) {
 	})
 }
 
+// saveUnknown installs fake-skill at project scope (user when empty), then renames it in the
+// records and the saved entry to an item this version does not have. It returns the file.
+func saveUnknown(t *testing.T, e *env, project string) string {
+	t.Helper()
+	cfg := cfgWith(entry("fake-skill", project, tiers.Claude))
+	install(t, e, cfg, nil)
+	if err := e.a.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	retire(t, e, "fake-skill", "fake-gone", "")
+	file := e.a.Paths().ConfigPath()
+	put(t, file, strings.Replace(read(t, file), `"fake-skill"`, `"fake-gone"`, 1))
+	return skillPath(e, tiers.Claude, project)
+}
+
+func TestUnknownItems(t *testing.T) {
+	for _, scope := range []string{"user", "project"} {
+		t.Run("a saved entry keeps its files at "+scope+" scope", func(t *testing.T) {
+			e := newEnv(t)
+			project := ""
+			if scope == "project" {
+				project = e.proj
+			}
+			skill := saveUnknown(t, e, project)
+			cfg, err := e.a.LoadConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := len(records(t, e))
+			install(t, e, cfg, nil)
+			if err := e.a.SaveConfig(cfg); err != nil {
+				t.Fatal(err)
+			}
+			if !exists(skill) || before == 0 || len(records(t, e)) != before {
+				t.Errorf("file or records lost: %d -> %d", before, len(records(t, e)))
+			}
+			after, err := e.a.LoadConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(after.Unknown) != 1 || after.Unknown[0].Item != "fake-gone" || after.Unknown[0].Project != project {
+				t.Errorf("unknown = %+v", after.Unknown)
+			}
+		})
+	}
+	t.Run("without a saved entry it is removed", func(t *testing.T) {
+		e := newEnv(t)
+		skill := saveUnknown(t, e, "")
+		install(t, e, cfgWith(), nil)
+		if exists(skill) {
+			t.Error("file remains")
+		}
+	})
+	t.Run("a bare uninstall removes files and entry", func(t *testing.T) {
+		e := newEnv(t)
+		skill := saveUnknown(t, e, "")
+		if _, err := e.a.UninstallSelection(app.Selection{}, false); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := e.a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if exists(skill) || len(cfg.Unknown) != 0 {
+			t.Errorf("left: file=%v unknown=%+v", exists(skill), cfg.Unknown)
+		}
+	})
+}
+
+func TestReinstallKeepsUnknownSettings(t *testing.T) {
+	e := newEnv(t)
+	file := e.a.Paths().ConfigPath()
+	put(t, file, `{"catalog":[{"item":"fake-skill","runtimes":["claude"],"note":"keep","settings":{"later":"kept"}}]}`)
+	cfg, err := e.a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := e.a.PlanInstall(&cfg, "fake-skill", app.InstallOptions{Runtimes: []string{"claude"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.a.Apply(cfg, plan); err != nil {
+		t.Fatal(err)
+	}
+	saved := read(t, file)
+	for _, want := range []string{`"note": "keep"`, `"later": "kept"`} {
+		if !strings.Contains(saved, want) {
+			t.Errorf("saved lacks %s:\n%s", want, saved)
+		}
+	}
+}
+
 func TestUninstallWholeEntry(t *testing.T) {
 	e := newEnv(t)
 	install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude)), nil)

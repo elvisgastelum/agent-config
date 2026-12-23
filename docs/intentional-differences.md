@@ -40,6 +40,12 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 `agi --project <dir>` with no command opens the TUI on that directory. TypeScript refused `--project` without an install or uninstall item. Go still refuses it on every other command, and a value that is not a directory is a usage error.
 
+### Unknown config entries
+
+Go keeps catalog items and keys it does not know when it loads and saves `config.json`, and a full
+install keeps the files of such an item. TypeScript dropped them on the next save. See
+[settings.md](settings.md#unknown-items-and-keys-in-configjson).
+
 ## Listed differences
 
 Below is every entry of `testdata/differences/*.yaml` and `testdata/differences/windows/*.yaml`. A test keeps it in sync with those files. Regenerate it with:

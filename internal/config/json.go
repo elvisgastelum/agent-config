@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,8 @@ const (
 	kindString
 	kindArray
 	kindObject
+	// kindRaw is an out node holding JSON text to write as it is.
+	kindRaw
 )
 
 // value is a decoded JSON value that keeps object key order, which encoding/json maps lose.
@@ -30,6 +33,8 @@ type value struct {
 	arr  []value
 	keys []string
 	obj  map[string]value
+	// raw is the exact source text of the value.
+	raw string
 }
 
 // get returns the member of an object value; it reports false for any other kind.
@@ -45,9 +50,10 @@ func (v value) isString() bool { return v.kind == kindString }
 
 // decodeDocument decodes exactly one JSON value, rejecting trailing data like JSON.parse.
 func decodeDocument(data []byte) (value, error) {
-	dec := json.NewDecoder(strings.NewReader(string(data)))
+	src := string(data)
+	dec := json.NewDecoder(strings.NewReader(src))
 	dec.UseNumber()
-	v, err := decodeValue(dec)
+	v, err := decodeValue(dec, src)
 	if err != nil {
 		return value{}, err
 	}
@@ -57,7 +63,19 @@ func decodeDocument(data []byte) (value, error) {
 	return v, nil
 }
 
-func decodeValue(dec *json.Decoder) (value, error) {
+// decodeValue decodes the next value of dec, which reads src.
+func decodeValue(dec *json.Decoder, src string) (value, error) {
+	start := dec.InputOffset()
+	v, err := decodeToken(dec, src)
+	if err != nil {
+		return value{}, err
+	}
+	// The text since the previous token may start with the separator before the value.
+	v.raw = strings.TrimLeft(src[start:dec.InputOffset()], " \t\r\n:,")
+	return v, nil
+}
+
+func decodeToken(dec *json.Decoder, src string) (value, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return value{}, err
@@ -77,17 +95,17 @@ func decodeValue(dec *json.Decoder) (value, error) {
 		return value{kind: kindNumber, num: f}, nil
 	case json.Delim:
 		if t == '[' {
-			return decodeArray(dec)
+			return decodeArray(dec, src)
 		}
-		return decodeObject(dec)
+		return decodeObject(dec, src)
 	}
 	return value{}, fmt.Errorf("config: unexpected JSON token %v", tok)
 }
 
-func decodeArray(dec *json.Decoder) (value, error) {
+func decodeArray(dec *json.Decoder, src string) (value, error) {
 	v := value{kind: kindArray, arr: []value{}}
 	for dec.More() {
-		item, err := decodeValue(dec)
+		item, err := decodeValue(dec, src)
 		if err != nil {
 			return value{}, err
 		}
@@ -100,7 +118,7 @@ func decodeArray(dec *json.Decoder) (value, error) {
 }
 
 // decodeObject follows JS duplicate-key rules: the first key's position, the last value.
-func decodeObject(dec *json.Decoder) (value, error) {
+func decodeObject(dec *json.Decoder, src string) (value, error) {
 	v := value{kind: kindObject, obj: map[string]value{}}
 	for dec.More() {
 		keyTok, err := dec.Token()
@@ -111,7 +129,7 @@ func decodeObject(dec *json.Decoder) (value, error) {
 		if !ok {
 			return value{}, errors.New("config: object key is not a string")
 		}
-		member, err := decodeValue(dec)
+		member, err := decodeValue(dec, src)
 		if err != nil {
 			return value{}, err
 		}
@@ -155,6 +173,7 @@ func outString(s string) out   { return out{kind: kindString, str: s} }
 func outInt(n int) out         { return out{kind: kindNumber, num: n} }
 func outArray(items []out) out { return out{kind: kindArray, items: items} }
 func outObject(m []member) out { return out{kind: kindObject, members: m} }
+func outRaw(raw string) out    { return out{kind: kindRaw, str: raw} }
 
 func (o out) render(b *strings.Builder, depth int) {
 	switch o.kind {
@@ -162,6 +181,14 @@ func (o out) render(b *strings.Builder, depth int) {
 		writeString(b, o.str)
 	case kindNumber:
 		b.WriteString(strconv.Itoa(o.num))
+	case kindRaw:
+		// Indent only moves whitespace, so literals and escapes stay as saved.
+		var buf bytes.Buffer
+		if err := json.Indent(&buf, []byte(o.str), strings.Repeat("  ", depth), "  "); err != nil {
+			b.WriteString(o.str)
+			return
+		}
+		b.Write(buf.Bytes())
 	case kindArray:
 		if len(o.items) == 0 {
 			b.WriteString("[]")
