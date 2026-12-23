@@ -1,0 +1,11 @@
+{
+  "detail": "ops.Engine.Uninstall (internal/ops/ops.go) returns without saving the manifest when undoing a record fails partway with an I/O error, after earlier files were already undone. Found in the IPT-4 review; the unsupported record kind case is fixed there.",
+  "id": 942705709195780910,
+  "kind": "risk",
+  "lens": "resilience",
+  "recommendation": "Save the remaining records before returning the error, in a ticket of its own.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "Records of files that are already gone stay in the manifest until a rerun reports them as already gone."
+}
