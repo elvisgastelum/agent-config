@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test loads a config with an unknown item and unknown keys, saves it, and finds them unchanged; - known items behave as before; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9txvgt5t1d",
+  "kind": "story",
+  "outcome": "Loading and saving the config keeps catalog items and keys the running binary does not know, so an older or different binary never drops them.\nCarries: D942700208571696138 F942699203507168648 F942699214401421421 N942699693368288621",
+  "size": "P3",
+  "title": "Part 1: Keep unknown items and settings when config is loaded and saved",
+  "touches": "internal/config",
+  "tracker_id": "IPT-3"
+}

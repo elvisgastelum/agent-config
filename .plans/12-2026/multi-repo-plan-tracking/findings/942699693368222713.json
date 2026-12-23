@@ -1,0 +1,11 @@
+{
+  "detail": "Two rival claims are separate event files, so both rebase and push cleanly and the later id wins (internal/planstore/events.go:402). Ids follow local wall clocks (internal/planstore/ids.go:113).",
+  "id": 942699693368222713,
+  "kind": "red_flag",
+  "lens": "design",
+  "recommendation": "After each fetch re-fold the claims: the first claim in the pushed history wins and the loser is released. Never use the wall-clock id to order claims.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Two people build one ticket, and a machine with a fast clock beats newer edits."
+}

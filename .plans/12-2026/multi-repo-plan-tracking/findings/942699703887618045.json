@@ -1,0 +1,11 @@
+{
+  "detail": "Pull request CI is Linux only (ci.yml:42,97), while locks, hooks and binary swaps differ by operating system.",
+  "id": 942699703887618045,
+  "kind": "risk",
+  "lens": "delivery",
+  "recommendation": "A checkpoint story at the end of each part dispatches the macOS and Windows runs before its release.",
+  "resolution": "User changed the fix on 2026-12-23: Linux and macOS must be ready for each part, and macOS is tested over ssh on the Mac named personal on the tailnet. Windows runs are not a gate in this epic.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A part can pass review and still break on macOS or Windows."
+}

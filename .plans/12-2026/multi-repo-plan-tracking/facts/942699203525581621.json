@@ -1,0 +1,6 @@
+{
+  "fact": "CI runs Linux only on pull requests (self-hosted). macOS and Windows runs are manual dispatch, and Windows goldens come from the ci.yml windows artifact. Releases are a manual release.yml run with GoReleaser and cosign, and the signer identity is tied to the branch.",
+  "id": 942699203525581621,
+  "source": "planner-deep classification 2026-12-23; docs/ci.md; docs/release.md",
+  "topic": "repo"
+}

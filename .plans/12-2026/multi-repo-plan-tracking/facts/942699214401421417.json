@@ -1,0 +1,6 @@
+{
+  "fact": "gueyp is 176 commits ahead of the merge base 2b3407b and main is 121 ahead. A trial merge conflicts in 176 files, about 20 outside test fixtures, including internal/config/config.go, .goreleaser.yaml, README.md and four docs.",
+  "id": 942699214401421417,
+  "source": "git merge-tree --write-tree origin/main origin/gueyp, 2026-12-23",
+  "topic": "convergence"
+}

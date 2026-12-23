@@ -1,0 +1,8 @@
+{
+  "answer": "agi itself, with a mechanical fetch, rebase and push loop. A ticket claim counts only once its push lands.",
+  "decided_by": "recommendation",
+  "id": 942699239901754320,
+  "question": "Who syncs the plan repo?",
+  "topic": "tracking",
+  "why": "It removes the pull and push friction, and a push is an atomic compare-and-swap, so two agents cannot take one ticket without a server."
+}

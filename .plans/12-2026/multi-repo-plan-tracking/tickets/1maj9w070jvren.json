@@ -1,0 +1,11 @@
+{
+  "done_when": "- agi run lists only commands of installed items; - running an uninstalled command names the item to install; - each moved command registers from its own cli file and the help text is built from what is registered, so later moves share no file",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w070jvren",
+  "kind": "story",
+  "outcome": "Each catalog item declares its commands, and agi run lists and runs only those of installed items. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901538456 D942699239901601535 D942699239901601536 D942699239901601538 N942699703887618040 F942699221182017134",
+  "size": "P5",
+  "title": "Part 4: Let items declare commands and add agi run",
+  "touches": "internal/catalog, internal/items, internal/cli/run.go, internal/cli/root.go, internal/cli/help.go, testdata/differences/cli.yaml, docs/differences/cli.md",
+  "tracker_id": "IPT-36"
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Keeping edited files leaves an item saved, except model-ladder which is forgotten (internal/app/uninstall.go:93-98), and the Catalog then offers only install. Release notes and the message printed for an old command name are undecided.",
+  "id": 942699703887618046,
+  "kind": "smell",
+  "lens": "experience",
+  "recommendation": "Offer Remove kept files from the saved records. An old command name prints the new command and the item to install, and each part has a release notes story.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Leftover files cannot be removed from the screen, and a removed command gives no hint of its new name."
+}

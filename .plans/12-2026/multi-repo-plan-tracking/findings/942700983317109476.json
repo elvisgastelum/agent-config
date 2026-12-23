@@ -1,0 +1,11 @@
+{
+  "detail": "CLAUDE.md and AGENTS.md say every branch starts from origin/main and merges into main, which the part 2 stories and the gueyp build story do not.",
+  "id": 942700983317109476,
+  "kind": "gap",
+  "lens": "final",
+  "recommendation": "Story 1 names the two exceptions in both files.",
+  "resolution": "Added to the done-when of 1maj9txvg1zswc.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Workers may follow the repo rule and target main."
+}

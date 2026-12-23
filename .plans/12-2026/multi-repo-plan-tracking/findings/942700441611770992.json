@@ -1,0 +1,11 @@
+{
+  "detail": "CLAUDE.md:6-8 and AGENTS.md:6-8 require project RIG and RIG-<n> branches.",
+  "id": 942700441611770992,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Story 1 touches both files and its done-when says both name IPT for this epic.",
+  "resolution": "1maj9txvg1zswc touches CLAUDE.md and AGENTS.md and checks that both name IPT.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Loop agents get rules that contradict the IPT tickets."
+}

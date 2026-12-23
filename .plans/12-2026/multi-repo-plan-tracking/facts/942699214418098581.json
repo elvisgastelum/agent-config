@@ -1,0 +1,6 @@
+{
+  "fact": "The gueyp install doc says development and experimental builds outrank a stable build of the same X.Y.Z, while the code ranks stable higher.",
+  "id": 942699214418098581,
+  "source": "gueyp docs/install.md:209-211 against gueyp internal/selfupdate/source_channel.go:104-128",
+  "topic": "channels"
+}

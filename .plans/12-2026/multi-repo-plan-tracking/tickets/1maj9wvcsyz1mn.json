@@ -1,0 +1,11 @@
+{
+  "done_when": "- a body round-trips through import and export; - a same-line conflict is reported for a person and nothing is overwritten",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mn",
+  "kind": "story",
+  "outcome": "The plan, each epic and each ticket have a Markdown body file that git merges line by line.\nCarries: D942699239901754321 D942699544627875276 D942699973240521741 N942699703887704006",
+  "size": "P3",
+  "title": "Part 5: Store descriptions as Markdown files beside records",
+  "touches": "internal/planstore",
+  "tracker_id": "IPT-57"
+}

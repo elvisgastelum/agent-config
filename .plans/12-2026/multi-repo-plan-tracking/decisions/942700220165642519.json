@@ -1,0 +1,8 @@
+{
+  "answer": "agi refuses the duplicate at sync and in prd check, and the later one takes the next number.",
+  "decided_by": "user",
+  "id": 942700220165642519,
+  "question": "What happens to two PRDs with one id?",
+  "topic": "tracking",
+  "why": "Sequential ids and slug file names let two people create one id without a git conflict. User accepted on 2026-12-23."
+}

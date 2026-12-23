@@ -1,0 +1,8 @@
+{
+  "answer": "Superseded on 2026-12-23: prd and sprint are ordinary catalog items visible and installable on the stable channel of main.",
+  "decided_by": "recommendation",
+  "id": 942699229080921877,
+  "question": "How do prd and sprint arrive on main?",
+  "topic": "convergence",
+  "why": "The earlier recommendation was to ship them as experimental items hidden on stable. The user chose to make them visible on main."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "A gueyp release carries the channel switch, so they move with an explicit cross-line switch and can move back.",
+  "decided_by": "recommendation",
+  "id": 942699229080921884,
+  "question": "How do existing gueyp installs reach main?",
+  "topic": "channels",
+  "why": "A gueyp binary trusts only the gueyp signer and cannot update onto main today."
+}

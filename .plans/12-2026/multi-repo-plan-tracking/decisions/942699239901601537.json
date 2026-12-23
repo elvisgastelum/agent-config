@@ -1,0 +1,8 @@
+{
+  "answer": "The planning, prd and sprint guards read the same command table and its read-only marks, replacing the three hand-written allow-lists.",
+  "decided_by": "recommendation",
+  "id": 942699239901601537,
+  "question": "How do guards know which commands are allowed?",
+  "topic": "agi-run",
+  "why": "One table cannot drift from the commands, and three lists already disagree in places."
+}

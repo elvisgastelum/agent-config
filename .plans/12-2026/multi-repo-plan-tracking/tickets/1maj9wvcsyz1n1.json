@@ -1,0 +1,11 @@
+{
+  "done_when": "- an MCP test lists and calls the read tools; - install registers the server for claude, opencode, codex and pi; - no network listener is opened; - with one ready ticket in each of two repos, next in the first repo returns only its own",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n1",
+  "kind": "story",
+  "outcome": "A new catalog item registers a stdio MCP server run by agi run with typed read tools such as inbox and next, for every runtime. next offers only the tickets of the repo the session is in.\nCarries: D942699239902270438 N942700441611771000 D942699239901754323 D942699239901754324 D942700220165642520 D942700220165642521 F942699203525478516 F942699203525478519 N942699703887618044",
+  "size": "P5",
+  "title": "Part 5: Add the stdio MCP server with read tools",
+  "touches": "internal/mcpserver,internal/items/mcp,internal/items/all,internal/cli/mcp.go,go.mod,go.sum",
+  "tracker_id": "IPT-69"
+}

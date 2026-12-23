@@ -1,0 +1,11 @@
+{
+  "done_when": "- agi catalog on the stable channel lists prd and sprint; - each installs and uninstalls cleanly at user and project scope in a test, leaving agi status as before; - their tests pass",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fzkyyd",
+  "kind": "story",
+  "outcome": "prd, sprint and their commands, hooks, settings and skills arrive on main as ordinary catalog items that can be installed and uninstalled on the stable channel. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611771003 N942700441611538001 D942700954954428054 D942699229080921877 F942699214401421419 F942699214417806135 F942699214417806136 F942699214418098574 F942699214418098576 N942700983316788187",
+  "size": "P3",
+  "title": "Part 2: Ship prd and sprint as catalog items visible on stable",
+  "touches": "internal/items/prd,internal/items/sprint,internal/items/all,internal/catalog,internal/prd,internal/sprint,internal/products,content/prd,content/sprint",
+  "tracker_id": "IPT-18"
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "No trust rules exist for fetched file names, symlinks or committed URLs in the plan repo.",
+  "id": 942699693368288622,
+  "kind": "gap",
+  "lens": "risk",
+  "recommendation": "Allow only https and ssh remotes, disable repo hooks in the managed clone, validate every path, refuse symlinks, and confirm a new remote once per machine.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A hostile or broken repo could write outside the clone or redirect agents."
+}

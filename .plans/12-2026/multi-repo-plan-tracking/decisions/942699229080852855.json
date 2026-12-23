@@ -1,0 +1,8 @@
+{
+  "answer": "As one epic in Kaneo project IPT that holds every story, worked as a single loop. The five parts are ordered through blocker relations, not through separate epics.",
+  "decided_by": "user",
+  "id": 942699229080852855,
+  "question": "How is this work tracked?",
+  "topic": "epic",
+  "why": "The user wants one loop that can hold as many stories as needed. The classification called it a project of five outcomes, the cost being one long-open epic with no per-part close."
+}

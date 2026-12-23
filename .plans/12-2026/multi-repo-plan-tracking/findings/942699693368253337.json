@@ -1,0 +1,11 @@
+{
+  "detail": "Re-apply skips any target that is not newer (internal/startup/reapply.go:173,259). Older binaries reject new plan settings (internal/config/config.go:395), receipt channels (internal/selfupdate/receipt.go:63) and event keys (internal/planstore/events.go:132). Nothing decides how a restore point is restored.",
+  "id": 942699693368253337,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": "An explicit switch forces a re-apply by the new binary. The tab refuses targets older than the first release that tolerates unknown keys. Add a restore command and TUI entry, keep the restore files owner-only, and test new-to-old.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Switching to an older or lower channel leaves mismatched content or a broken install with no way back."
+}

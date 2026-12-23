@@ -1,0 +1,11 @@
+{
+  "detail": "Nothing in code can protect someone who jumps from 0.32 straight to the part 4 release: their guarded tool calls block until they run agi install.",
+  "id": 942700983317109479,
+  "kind": "risk",
+  "lens": "final",
+  "recommendation": "Release notes and the message printed for an old name say what to run.",
+  "resolution": "Accepted with the no-alias decision. Covered by the part 4 release notes and the old-name message (1maj9w071h2ehv, 1maj9w071r7dnr).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The rename has no alias by decision, so this risk stays."
+}

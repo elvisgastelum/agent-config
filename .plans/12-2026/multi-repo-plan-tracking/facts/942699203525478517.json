@@ -1,0 +1,6 @@
+{
+  "fact": "agi plan progress matches tickets to pull requests with gh pr list and git ls-remote --heads origin. It is the only provider-specific code in plan tracking on either branch.",
+  "id": 942699203525478517,
+  "source": "docs/progress.md:28",
+  "topic": "providers"
+}

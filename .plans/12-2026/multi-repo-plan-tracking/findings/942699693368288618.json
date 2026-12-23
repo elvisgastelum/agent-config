@@ -1,0 +1,11 @@
+{
+  "detail": "gueyp rewrote the planning guard policy and it denies query, plan and hook (gueyp internal/hooks/planningguard/policy.go:502-541), while main allows them (internal/hooks/planningguard/shell.go:286-298).",
+  "id": 942699693368288618,
+  "kind": "red_flag",
+  "lens": "delivery",
+  "recommendation": "The merge keeps main allow-list for query and plan with its tests, ported into the gueyp policy.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Taking the gueyp rewrite as is breaks /planning on main before part 4 even starts."
+}

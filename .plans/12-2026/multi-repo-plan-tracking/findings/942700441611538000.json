@@ -1,0 +1,11 @@
+{
+  "detail": "Tickets 1maj9w070jvres and 1maj9vmwtv20jj: the old binary performs the swap and only leaves a marker (internal/selfupdate/selfupdate.go:466), and hook commands skip the preflight that reads it.",
+  "id": 942700441611538000,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "New part 3 story: run the new binary re-apply in every self-update, P3, touching internal/selfupdate, internal/startup and internal/cli/selfupdate.go, blocked by the explicit switch story and blocking the restore story. Release notes say to update through the part 3 release first.",
+  "resolution": "New story 1maja9017nk3x6 runs the new binary re-apply in every self-update; checkpoints 1maj9vmwtv20jq and 1maj9w071r7dnr require updating through the part 3 release.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A rewrite of hook entries that first ships in part 4 cannot protect the update to part 4, so guarded tool calls block."
+}

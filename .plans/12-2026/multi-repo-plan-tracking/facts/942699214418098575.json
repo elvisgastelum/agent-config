@@ -1,0 +1,6 @@
+{
+  "fact": "PRD ids are sequential per product and PRD files are named by slug, so two people who take the same number create two files with one id and git reports no conflict. This is inferred from the layout, not tested.",
+  "id": 942699214418098575,
+  "source": "gueyp docs/prd.md:30-33; gueyp content/prd/prd.md.tmpl:23",
+  "topic": "prd-sprint"
+}

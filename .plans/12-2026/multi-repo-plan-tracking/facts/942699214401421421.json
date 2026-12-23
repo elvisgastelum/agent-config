@@ -1,0 +1,6 @@
+{
+  "fact": "gueyp config is a per-machine products.json beside config.json (company.path, company.remote, products[].prd_path, prd_remote, url_template). It is versioned and unknown keys are errors.",
+  "id": 942699214401421421,
+  "source": "gueyp docs/products.md:11-15,65-80,145",
+  "topic": "convergence"
+}

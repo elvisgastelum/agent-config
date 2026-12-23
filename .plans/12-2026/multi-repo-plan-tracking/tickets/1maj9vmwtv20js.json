@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test switches a gueyp build to main and verifies it against the main signer; - the moved install still lists prd and sprint and can install them; - a test switches back to gueyp and verifies it against the gueyp signer; - restore brings the previous binary and records back; - each checklist line is ticked; - origin/gueyp still exists and the signer table still holds main and gueyp",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20js",
+  "kind": "story",
+  "outcome": "A real gueyp install moves to main and back, every checklist line passes, and gueyp stays as its own line and channel. Nothing is retired: the gueyp signer entry, its release workflow and its branch all stay, and no branch is deleted. Removing the gueyp line later is a decision for a person and is not part of this epic.\nCarries: D942700954954734596 D942700954954428054 D942699229080921876 D942699229080921884 D942700208571696136 D942700208571836192 D942700208571836194 F942699214401421421 N942699693368222715 N942700983317098174",
+  "size": "P3",
+  "title": "Part 3: Test the gueyp to main switch both ways and keep gueyp as its own line",
+  "touches": "docs/convergence-checklist.md,docs/release.md",
+  "tracker_id": "IPT-31"
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Moving plans into the plan repo is decided, but moving the existing gueyp PRDs, sprint pages and products.json is not.",
+  "id": 942699703887618041,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "The move command also covers PRDs, sprint pages and products.json, with a dry run, sources left intact and safe reruns.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "gueyp users lose the path to their data when the per-product and company repos go away."
+}

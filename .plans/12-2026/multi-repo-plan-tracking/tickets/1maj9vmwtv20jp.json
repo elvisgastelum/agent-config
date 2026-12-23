@@ -1,0 +1,11 @@
+{
+  "done_when": "- docs/install.md matches the ranking test in the code",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20jp",
+  "kind": "story",
+  "outcome": "The install doc says a stable build outranks development and experimental builds of the same version.\nCarries: D942700208571836194 F942699214418098581",
+  "size": "P1",
+  "title": "Part 3: Correct the build ranking in the install doc",
+  "touches": "docs/install.md",
+  "tracker_id": "IPT-21"
+}

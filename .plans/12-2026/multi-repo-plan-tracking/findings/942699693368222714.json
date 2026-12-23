@@ -1,0 +1,11 @@
+{
+  "detail": "Hooks will inject teammate-written text into every agent context, and the MCP server adds write tools.",
+  "id": 942699693368222714,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": "Inject typed fields and ids by default. Free text is quoted, length-capped and labelled as data, with its author. Separate read tools from write tools, never pre-approve writes, and deny them during planning.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "One hostile or careless record can steer every agent of the team."
+}

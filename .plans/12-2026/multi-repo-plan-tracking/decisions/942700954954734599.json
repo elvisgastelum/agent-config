@@ -1,0 +1,8 @@
+{
+  "answer": "Each part checkpoint publishes the next minor version as a stable release, starting at 0.33.0, with its own CHANGELOG section that the release notes come from. The part 4 notes open with the breaking rename and the rule to update through the part 3 release first.",
+  "decided_by": "recommendation",
+  "id": 942700954954734599,
+  "question": "Which version does each part release?",
+  "topic": "delivery",
+  "why": "The loop needs a rule and none was asked. Releases are a manual run of release.yml on an existing tag."
+}

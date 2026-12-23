@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test per mode shows when text is injected; - a failing or offline sync never blocks a prompt; - the entries use agi run hook; - a config test saves and reloads each mode, refuses an unknown one and defaults to deltas",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n0",
+  "kind": "story",
+  "outcome": "Claude hooks inject inbox results in the chosen mode: off, session start, deltas per prompt (default) or checkpoints only. The mode is a key of the global config, which the Track progress story later shows in the Configuration screen.\nCarries: N942700441611771003 D942699239901754322 D942700220165642520 D942700220165642521 D942700220165642525 F942699203525458627 F942699221182043024",
+  "size": "P5",
+  "title": "Part 5: Add the Claude hooks and their injection modes",
+  "touches": "internal/hooks/inboxhook, internal/hookrun, internal/hookcmd, internal/config",
+  "tracker_id": "IPT-68"
+}

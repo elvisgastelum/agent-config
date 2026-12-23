@@ -1,0 +1,11 @@
+{
+  "detail": "Part 2 stories 1maj9va8f7th9s to 1maj9va8fzkyyh do not name the merge branch as their base.",
+  "id": 942700441611538001,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "The first names and pushes the merge branch, the next ones branch from it and open their pull request into it, and the checkpoint merges it with a merge commit, not a squash.",
+  "resolution": "1maj9va8f7th9s names and pushes the merge branch, the other part 2 stories target it, and 1maj9va8fzkyyh merges it with a merge commit.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "/continue cuts from and merges to the default branch, so half-merged work would land on main."
+}

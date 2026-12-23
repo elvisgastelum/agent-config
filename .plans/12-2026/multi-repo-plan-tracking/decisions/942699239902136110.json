@@ -1,0 +1,8 @@
+{
+  "answer": "A settings file at the plan repo root holds a format number and a minimum agi version. A binary below it refuses to read or write and names the channel to switch to.",
+  "decided_by": "user",
+  "id": 942699239902136110,
+  "question": "How are older binaries kept out of a newer plan repo?",
+  "topic": "tracking",
+  "why": "User comment on 2026-12-23: the plan repo has a minimum supported version, set in a file like the settings file."
+}

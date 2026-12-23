@@ -1,0 +1,11 @@
+{
+  "done_when": "- agi status and the Catalog show an unknown saved item as not in this version with uninstall available; - after keeping edited files the Catalog offers Remove kept files and it deletes them; - model-ladder kept files follow the same path",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9txvhz774m",
+  "kind": "story",
+  "outcome": "Status and the Catalog list saved items the binary does not know as not in this version, and an item whose edited files were kept offers Remove kept files.\nCarries: D942699229080921875 D942700208571696138 F942699214401421416 N942699693368288621 N942699703887618046",
+  "size": "P3",
+  "title": "Part 1: List unknown items and offer Remove kept files",
+  "touches": "internal/app/status.go,internal/app/uninstall.go,internal/cli/status.go,internal/cli/catalog.go,internal/tui/catalog,testdata/differences/unknown-items.yaml, docs/intentional-differences.md",
+  "tracker_id": "IPT-7"
+}

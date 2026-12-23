@@ -1,0 +1,11 @@
+{
+  "detail": "No part has done-when criteria, there is no list of the wanted gueyp features, and the trial merge conflicts in 176 files.",
+  "id": 942699703887571568,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Write two to four checks per part in the epic, add a story that lists every gueyp feature as a checklist, and split the merge by area on one merge branch with goldens regenerated separately.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Nobody can tell when a part is finished, when gueyp may be retired, or review the merge."
+}

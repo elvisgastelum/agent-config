@@ -1,0 +1,6 @@
+{
+  "fact": "Only on main: plansettings presets, progress sources, plan publish, the Kaneo API client and instances, the Configuration screen, and the 5-6 model defaults migration.",
+  "id": 942699214401421418,
+  "source": "git log origin/gueyp..origin/main",
+  "topic": "convergence"
+}

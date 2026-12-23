@@ -1,0 +1,8 @@
+{
+  "answer": "Every automatic commit is scanned before it is made and blocked on a match, only known paths are staged, and the docs say how to remove and rotate a leaked secret.",
+  "decided_by": "user",
+  "id": 942700220165642524,
+  "question": "How are secrets kept out of automatic pushes?",
+  "topic": "security",
+  "why": "The scan knows only listed token shapes and a pushed secret stays in history. User accepted on 2026-12-23."
+}

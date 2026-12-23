@@ -1,0 +1,11 @@
+{
+  "done_when": "- schema, import and export tests cover the new fields; - a ticket in one repo blocks one in another; - editing a decision is refused in favor of superseding; - a query returns the open unblocked tickets of one repo, and a ticket without a repo is returned for every repo",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsrv18b",
+  "kind": "story",
+  "outcome": "Tickets have repo, assignee, points, due date and sprint, decisions have a scope and a supersedes link and are never edited, and blocks works across repos inside one plan. A ticket names its repo by host and path, and a query can list a wave for one repo.\nCarries: N942700441611771000 D942699239901754321 D942699239902270438 D942699239902270439 F942699203507168647 F942699203507168650",
+  "size": "P3",
+  "title": "Part 5: Add ticket fields and decision scope and supersedes",
+  "touches": "internal/planstore,content/planning/plan-schema.md.tmpl",
+  "tracker_id": "IPT-56"
+}

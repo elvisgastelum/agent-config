@@ -1,0 +1,11 @@
+{
+  "detail": "Story 1maj9w070jvres combines the command move, the settings rewrite and the repo minimum version.",
+  "id": 942700441611770996,
+  "kind": "smell",
+  "lens": "draft",
+  "recommendation": "Move the minimum version into its own P2 story touching internal/plansettings and the doctor.",
+  "resolution": "New story 1maja9044t3nzf holds the repo minimum version; 1maj9w070jvres keeps only the command move and the settings rewrite.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Three risks in one change."
+}

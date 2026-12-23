@@ -1,0 +1,11 @@
+{
+  "detail": "prd and sprint were to be hidden on stable, and no story published a development or experimental build of main, so people moving from gueyp to main would lose them.",
+  "id": 942700983316788187,
+  "kind": "gap",
+  "lens": "final",
+  "recommendation": "Publish an experimental build of main, or make the items visible on stable.",
+  "resolution": "User decided on 2026-12-23 to make prd and sprint visible on stable (ticket 1maj9va8fzkyyd), so no extra build is needed.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "gueyp users who move could not install prd or sprint."
+}

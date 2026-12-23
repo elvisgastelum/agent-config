@@ -1,0 +1,11 @@
+{
+  "done_when": "- write tools are absent from any pre-approval list; - the planning guard denies them; - each write records the actor",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n2",
+  "kind": "story",
+  "outcome": "claim, progress, decide and block are separate write tools that are never pre-approved and are denied during planning.\nCarries: D942699239901754323 D942700220165382665 D942700220165642521 D942700220165642523 N942699693368222714",
+  "size": "P3",
+  "title": "Part 5: Add the MCP write tools",
+  "touches": "internal/mcpserver,internal/hooks/planningguard",
+  "tracker_id": "IPT-72"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "30 days by default, set in the plan repo settings.",
+  "decided_by": "user",
+  "id": 942700954954734600,
+  "question": "How long are folded event files kept after compaction?",
+  "topic": "tracking",
+  "why": "User answer on 2026-12-23. Git history keeps everything in any case."
+}

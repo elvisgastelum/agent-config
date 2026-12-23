@@ -1,0 +1,8 @@
+{
+  "answer": "In the committed settings file of the plan repo (product ids, names, url templates). Each code repo names the plan repo and its product in .plans/settings.json. The per-machine products.json of gueyp is replaced, and agi manages the clone path itself.",
+  "decided_by": "recommendation",
+  "id": 942699544627875273,
+  "question": "Where do the products settings live once everything is in one repo?",
+  "topic": "tracking",
+  "why": "Shared identities belong in a committed file and paths belong to the machine. It follows from one repo for everything."
+}

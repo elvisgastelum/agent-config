@@ -1,0 +1,11 @@
+{
+  "done_when": "- install.sh and install.ps1 install the main line by default; - no workflow releases on push; - installer tests pass",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fzkyye",
+  "kind": "story",
+  "outcome": "Release tooling and installers of main carry the wanted gueyp changes, default to the main line and publish nothing on push. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611538001 D942699229080921878 F942699203525581621 F942699203525581622 F942699214401421420",
+  "size": "P3",
+  "title": "Part 2: Merge release tooling and installers without the gueyp default",
+  "touches": ".goreleaser.yaml,.github/workflows,install.sh,install.ps1,tools,tests,Makefile",
+  "tracker_id": "IPT-11"
+}

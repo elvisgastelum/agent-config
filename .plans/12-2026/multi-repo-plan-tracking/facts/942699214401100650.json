@@ -1,0 +1,6 @@
+{
+  "fact": "agi uninstall <item> [--project dir] works on the command line. Dry runs on this machine listed the right files for statusline, planning, model-ladder, t3-code-integration and the project copy of kaneo.",
+  "id": 942699214401100650,
+  "source": "internal/cli/uninstall.go:51-143; dry runs 2026-12-23",
+  "topic": "uninstall"
+}

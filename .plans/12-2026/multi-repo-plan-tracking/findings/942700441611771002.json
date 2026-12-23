@@ -1,0 +1,11 @@
+{
+  "detail": "243 of the merge conflicts are Windows goldens, which the Linux make test does not verify (1maj9va8fzkyyg).",
+  "id": 942700441611771002,
+  "kind": "risk",
+  "lens": "draft",
+  "recommendation": "Refresh them from the ci.yml windows artifact or list them as stale.",
+  "resolution": "1maj9va8fzkyyg refreshes the Windows goldens from the ci.yml windows artifact or lists the stale ones.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Stale Windows files would pass unnoticed."
+}

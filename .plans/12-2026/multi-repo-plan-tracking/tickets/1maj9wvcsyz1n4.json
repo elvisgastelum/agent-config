@@ -1,0 +1,11 @@
+{
+  "done_when": "- a migrated kaneo install keeps its MCP registration and instructions; - the kaneo item is no longer listed; - no mirror from the plan repo to Kaneo exists",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n4",
+  "kind": "story",
+  "outcome": "Choosing Kaneo installs what the kaneo item installed, and installed kaneo copies move to Track progress.\nCarries: D942699544627875275 D942699544627875280 D942699973240521740 F942699203525478519 N942699703887618042 F942699221182043030",
+  "size": "P5",
+  "title": "Part 5: Offer Kaneo mode and retire the kaneo item with migration",
+  "touches": "internal/items/track,internal/items/kaneo,internal/items/all,content/kaneo,content/track,internal/migrate, testdata/differences, docs/differences",
+  "tracker_id": "IPT-74"
+}

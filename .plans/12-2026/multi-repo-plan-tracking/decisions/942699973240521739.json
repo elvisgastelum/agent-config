@@ -1,0 +1,8 @@
+{
+  "answer": "No, they move under agi run like everything else and the team updates together. A repo states the minimum agi version it needs, and old branches and stale worktrees are blocked until they are rebased.",
+  "decided_by": "user",
+  "id": 942699973240521739,
+  "question": "Do hook and statusline stay at top level now that committed project hooks are known to break teammates on another version?",
+  "topic": "agi-run",
+  "why": "User answer on 2026-12-23, asked a second time with the fact about committed project hooks."
+}

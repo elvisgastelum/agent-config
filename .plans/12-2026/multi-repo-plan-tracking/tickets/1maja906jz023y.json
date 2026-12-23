@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test with a bare remote creates a plan repo, connects two code repos and reads a plan written from one in the other; - creating in a remote that already has a plan repo changes nothing and says so, and a remote with other content is refused; - connecting twice changes nothing; - a new remote asks for confirmation once per machine; - a plan-repo command in an unconnected repo names the connect command",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maja906jz023y",
+  "kind": "story",
+  "outcome": "One command turns an empty git remote into a plan repo with its settings file, and another connects a code repo by writing the plan repo and product into its committed .plans/settings.json and preparing the managed clone. Both use plain git and the trust rules of the clone, and the first commit goes through the sync.\nCarries: D942699239901754319 D942699239902156390 D942699544627875273 D942700220165642522 F942699203507168648 N942700441611770993",
+  "size": "P3",
+  "title": "Part 5: Create a plan repo and connect a code repo to it",
+  "touches": "internal/planrepo/connect.go, internal/cli/planrepo.go",
+  "tracker_id": "IPT-62"
+}

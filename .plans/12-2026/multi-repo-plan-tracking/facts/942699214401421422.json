@@ -1,0 +1,6 @@
+{
+  "fact": "gueyp tickets use the Kaneo key ACG and main uses RIG. This epic is tracked in project IPT. A branch origin/next also exists, and main trusts release.yml on main or next.",
+  "id": 942699214401421422,
+  "source": "git log; git branch -a; gueyp internal/verify/verify.go:55-86",
+  "topic": "convergence"
+}

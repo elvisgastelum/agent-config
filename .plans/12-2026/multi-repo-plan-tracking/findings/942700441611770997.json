@@ -1,0 +1,11 @@
+{
+  "detail": "The sync story 1maj9wvcsyz1mv touches only sync.go but must run after any agi command, and it omits Markdown bodies, which stop on same-line conflicts.",
+  "id": 942700441611770997,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Add internal/cli/root.go and internal/cli/preflight.go to its touches, and the body case with a test.",
+  "resolution": "1maj9wvcsyz1mv is called from the root command and preflight and covers the Markdown body case with a test.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Sync would exist with no caller and would contradict the body decision."
+}

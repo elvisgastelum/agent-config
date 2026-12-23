@@ -1,0 +1,8 @@
+{
+  "answer": "Sprints are computed from the plan records. Tickets gain assignee, points, due date and sprint, sprint tally and status become deterministic, and the sprint page stays human Markdown.",
+  "decided_by": "recommendation",
+  "id": 942699239902270439,
+  "question": "How are sprints tracked?",
+  "topic": "tracking",
+  "why": "Today sprint tally depends on a tracker export typed in by an agent."
+}

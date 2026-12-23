@@ -1,0 +1,11 @@
+{
+  "detail": "The last gueyp release needs the channel switch, which is part 3, while retirement was placed in part 2.",
+  "id": 942699693368222715,
+  "kind": "red_flag",
+  "lens": "delivery",
+  "recommendation": "Merge in part 2. The bridge release and the retirement come after part 3 and a tested gueyp-to-main switch.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "gueyp users could be stranded on a line that no longer updates."
+}

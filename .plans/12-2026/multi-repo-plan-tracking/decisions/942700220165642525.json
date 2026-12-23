@@ -1,0 +1,8 @@
+{
+  "answer": "The default injection mode is deltas per prompt. A sprint is 14 days by default, set in the plan repo settings, and its end is the checkpoint. Offline, agi commits in the local clone and pushes at the next sync, and a claim is pending until pushed. The tracking setting names the new mode plan-repo, because hub already names the agi plan screen.",
+  "decided_by": "recommendation",
+  "id": 942700220165642525,
+  "question": "What are the defaults nobody was asked about?",
+  "topic": "tracking",
+  "why": "The user said checkpoints come every two weeks. The rest are recommendations."
+}

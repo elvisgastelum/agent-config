@@ -1,0 +1,11 @@
+{
+  "detail": "No story settled what agi run products and agi run company do once the PRD and company repos go away.",
+  "id": 942700983317109478,
+  "kind": "gap",
+  "lens": "final",
+  "recommendation": "products reads the plan repo settings and company is removed or prints its replacement.",
+  "resolution": "Added to 1maj9wvcsyz1n9 with its touches.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The commands would keep writing a file that was replaced."
+}

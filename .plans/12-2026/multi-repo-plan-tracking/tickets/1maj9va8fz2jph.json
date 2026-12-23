@@ -1,0 +1,11 @@
+{
+  "done_when": "- TUI tests from both branches pass; - the Configuration screen opens; - the part 1 uninstall flows still pass",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fz2jph",
+  "kind": "story",
+  "outcome": "The Configuration screen and plan hub of main and the gueyp menu changes work together. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611538001 D942699229080921873 D942700208571836192 F942699214401421418 F942699214401421419",
+  "size": "P3",
+  "title": "Part 2: Merge the terminal screens",
+  "touches": "internal/tui",
+  "tracker_id": "IPT-17"
+}

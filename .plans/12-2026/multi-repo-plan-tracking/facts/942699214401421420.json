@@ -1,0 +1,6 @@
+{
+  "fact": "gueyp forces its own line in internal/version/line_gueyp.go, defaults its installers to the gueyp line and publishes a -gueyp.exp.N release on every push. A gueyp build trusts only the gueyp signer.",
+  "id": 942699214401421420,
+  "source": "gueyp internal/version/line_gueyp.go:8-9; gueyp docs/release.md:419-442; gueyp internal/verify/verify.go:55-86",
+  "topic": "convergence"
+}

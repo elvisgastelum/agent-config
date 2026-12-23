@@ -1,0 +1,6 @@
+{
+  "fact": "gueyp compares remotes by host and path without credentials (RemoteKey, SameRemote) and builds page links from a url_template setting.",
+  "id": 942699203525478518,
+  "source": "gueyp internal/products/remote.go:20,79; gueyp docs/products.md:67",
+  "topic": "providers"
+}
