@@ -1,0 +1,8 @@
+{
+  "answer": "No. It may fetch and commit locally; the push waits for the next command after the run.",
+  "decided_by": "recommendation",
+  "id": 942703761214693604,
+  "question": "May sync push during a planning run?",
+  "topic": "tracking",
+  "why": "Decided in the /brief run on 2026-12-23."
+}

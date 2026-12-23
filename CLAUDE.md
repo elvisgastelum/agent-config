@@ -3,9 +3,10 @@
 Go rewrite of agent-config (`agi`) with strict parity to the TypeScript 0.26.x CLI. Developed in the temporary repo elvisgastelum/agent-config-binary and merged into elvisgastelum/agent-config at the cutover; that repo is archived.
 
 - Go module path: `github.com/elvisgastelum/agent-config` (set from day one so the rename needs no import rewrite).
-- Work is tracked in Kaneo project RIG. The plan lives as text under `.plans`; SQLite files (`.plans/**/*.sqlite*`) are never committed.
+- Work is tracked in Kaneo: project IPT for the epic IPT-1 (team progress tracking, `agi run` and channels; plan `.plans/12-2026/multi-repo-plan-tracking`), project RIG for everything else. The plan lives as text under `.plans`; SQLite files (`.plans/**/*.sqlite*`) are never committed.
 - The TypeScript CLI is the reference for every port; goldens recorded from it are the parity test.
-- Every ticket branch is `RIG-<n>/<short-kebab-description>` from `origin/main`, merged by PR into `main`.
+- Every ticket branch is `<ID>/<short-kebab-description>` from `origin/main`, merged by PR into `main`: `IPT-<n>/...` for a story of the epic IPT-1, `RIG-<n>/...` for any other ticket.
+- Two exceptions in the epic IPT-1: the part 2 stories IPT-11 to IPT-19 branch from the merge branch `IPT-10/merge-gueyp` and merge into it, and the gueyp build story IPT-30 branches from `origin/gueyp` and merges into `gueyp`. Neither `gueyp` nor the merge branch is ever deleted by an agent.
 - Commits are one title line with no body or trailers.
 
 <!-- BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten -->

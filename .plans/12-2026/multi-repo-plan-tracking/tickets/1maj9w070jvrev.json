@@ -3,7 +3,7 @@
   "epic_id": "1maj9prae2j4yr",
   "id": "1maj9w070jvrev",
   "kind": "story",
-  "outcome": "The planning, prd and sprint guards decide from the command table, and agi catalog --json is a read that skips re-apply and is allowed. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601537 D942700208571925515 N942699693368288618 N942699703887618047 F942699221182043023 F942699221182043027",
+  "outcome": "The planning, prd and sprint guards decide from the command table, and agi catalog --json is a read that skips re-apply and is allowed. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601537 D942700208571925515 N942699693368288618 N942699703887618047 F942699221182043023 F942699221182043027\nScope update 2026-12-23: This story blocks IPT-44, whose planning step 1 needs the allowed catalog --json.",
   "size": "P3",
   "title": "Part 4: Make the guards read the command table and allow catalog --json",
   "touches": "internal/hooks,internal/cli/catalog.go,internal/cli/preflight.go",
