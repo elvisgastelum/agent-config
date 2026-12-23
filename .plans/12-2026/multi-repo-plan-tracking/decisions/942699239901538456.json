@@ -1,0 +1,8 @@
+{
+  "answer": "Go code compiled into the binary. Each catalog item declares its commands, each marked read-only or not, and agi run lists and runs only those of installed items.",
+  "decided_by": "user",
+  "id": 942699239901538456,
+  "question": "What is an item command?",
+  "topic": "agi-run",
+  "why": "User answer on 2026-12-23. One signed binary, works on Windows, and guards can know which commands are read-only."
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Plans resolve only from the current checkout (internal/planstore/resolve.go:187), the guard denies other checkouts (internal/hooks/planningguard/shell.go:373) and the write lock is per plan database (internal/planstore/cache.go:41).",
+  "id": 942699693368288620,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": "One resolver returns the records root, the engine and the lock, and the guards use the same resolver. The lock covers the whole clone, and pages are committed by agi before any sync.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Agents cannot reach a shared clone outside the repo, and a rebase of the whole clone can collide with a page edit."
+}

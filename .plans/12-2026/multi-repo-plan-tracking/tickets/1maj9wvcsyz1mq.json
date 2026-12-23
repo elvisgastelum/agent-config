@@ -1,0 +1,11 @@
+{
+  "done_when": "- a sample test pushes from one clone and reads it from the other; - tests never touch a real .plans folder or network",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mq",
+  "kind": "story",
+  "outcome": "Tests can make two clones of one bare plan repo and drive them in any order.\nCarries: D942699239901754320 F942699203507168650 F942699203525478520",
+  "size": "P2",
+  "title": "Part 5: Build a test harness with two clones and a bare remote",
+  "touches": "internal/planrepotest",
+  "tracker_id": "IPT-49"
+}

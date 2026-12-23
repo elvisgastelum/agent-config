@@ -1,0 +1,11 @@
+{
+  "detail": "Two compactions rewrite one snapshot file, and an offline clone may still hold events that were folded and deleted. The compaction decision settles the merge rule but not its git mechanics or when folded events are deleted.",
+  "id": 942699703887529253,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": "Snapshots are immutable files that agi merges by field, taking the highest event id. Folded events are kept for a retention period before deletion, and random interleavings are property-tested.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Git conflicts on the snapshot, and changes can be lost or replayed."
+}

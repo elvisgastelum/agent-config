@@ -1,0 +1,11 @@
+{
+  "done_when": "- an update test from a part 3 build finds user, project and shim entries with the new names when self-update returns; - a guarded tool call after that update runs its guard and is not blocked by a usage error; - agi install on a config with old entries rewrites them, for Homebrew and Scoop; - the frozen hook fixtures replay through agi run hook; - the hook median time test still passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w070jvres",
+  "kind": "story",
+  "outcome": "hook and statusline run only under agi run, and the re-apply that every update runs since part 3 rewrites the user, project and shim entries to the new names before the update command returns. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699544627875271 D942699973240521739 F942699221181594742 N942699693368222712 F942699221182043024 F942699221182043025 F942699221182043026 N942700441611538000",
+  "size": "P5",
+  "title": "Part 4: Move hook and statusline under agi run and rewrite their settings entries",
+  "touches": "internal/hookcmd, internal/hookrun, internal/cli/hook.go, internal/cli/statusline.go, internal/startup, internal/items, internal/golden/replay_hooks_test.go, testdata/differences/run-hook.yaml, docs/differences/run-hook.md",
+  "tracker_id": "IPT-39"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- the same state gives the same output; - a blocker from another repo and new decisions appear once; - free text is labelled as data and capped; - an author mismatch is flagged",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mz",
+  "kind": "story",
+  "outcome": "A session gets blockers and in-scope decisions since its cursor, chosen by fixed rules in a fixed order and budget, with teammate text quoted, capped and labelled with its author.\nCarries: D942699239901754322 D942700220165642521 D942700220165642523 F942699203525458627 N942699693368222714",
+  "size": "P5",
+  "title": "Part 5: Select inbox updates with a per-session cursor",
+  "touches": "internal/inbox,internal/cli/inbox.go",
+  "tracker_id": "IPT-67"
+}

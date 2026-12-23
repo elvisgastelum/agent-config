@@ -1,0 +1,8 @@
+{
+  "answer": "No. A homelab server over Tailscale is a later optimization.",
+  "decided_by": "recommendation",
+  "id": 942699239901754324,
+  "question": "Is a shared server part of this epic?",
+  "topic": "tracking",
+  "why": "Polling every 30 to 60 seconds is enough for two-week sprints, and a server adds a single point of failure."
+}

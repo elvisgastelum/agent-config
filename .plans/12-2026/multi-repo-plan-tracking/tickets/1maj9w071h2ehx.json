@@ -1,0 +1,11 @@
+{
+  "done_when": "- make test passes; - frozen hook fixtures are mapped to the new names without a recorder; - no difference entry is stale and each names its reason; - a search over internal, content, docs and README.md finds an old command name only in the old-names code and its docs table; - stale Windows goldens are listed or refreshed from the ci.yml windows artifact; - goldens are in their own commits",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w071h2ehx",
+  "kind": "story",
+  "outcome": "The hook fixtures, the listed differences and the whole tree agree on the new names. Earlier stories already changed their own goldens; this one only closes what is left. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 F942699203525478520 F942699203525581622 F942699221182043022 F942699221182043026",
+  "size": "P3",
+  "title": "Part 4: Sweep hook fixtures, the differences list and leftover old names",
+  "touches": "testdata, internal/golden, internal/hookfixtures, docs/intentional-differences.md, docs/differences",
+  "tracker_id": "IPT-46"
+}

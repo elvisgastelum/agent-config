@@ -1,0 +1,8 @@
+{
+  "answer": "The loop starts each part release and merges the gueyp merge branch into main by itself once the Linux and macOS checks pass. Removing the gueyp line or deleting any branch is left to a person and is not part of this epic.",
+  "decided_by": "user",
+  "id": 942700954954734598,
+  "question": "Who starts the releases and the merge into main?",
+  "topic": "delivery",
+  "why": "User answer on 2026-12-23: loop releases, person retires."
+}

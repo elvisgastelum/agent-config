@@ -1,0 +1,8 @@
+{
+  "answer": "In a Markdown file beside the record, such as epics/<id>.md next to epics/<id>.json, for the plan, each epic and each ticket. Git merges edits line by line, and when two people change the same lines the sync stops for a person, as for PRD pages.",
+  "decided_by": "user",
+  "id": 942699973240521741,
+  "question": "Where is the Markdown description stored and how do edits merge?",
+  "topic": "tracking",
+  "why": "User answer on 2026-12-23. It reads well on any git provider website."
+}

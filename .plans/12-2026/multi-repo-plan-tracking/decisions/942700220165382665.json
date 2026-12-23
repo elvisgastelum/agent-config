@@ -1,0 +1,8 @@
+{
+  "answer": "The first claim in the pushed history wins. After each fetch agi re-folds the claims and releases the loser. A claim whose session has not been seen for a set time is shown as stale and is taken over only by an explicit command. Wall-clock ids never order claims.",
+  "decided_by": "user",
+  "id": 942700220165382665,
+  "question": "Who owns a ticket when two people claim it?",
+  "topic": "tracking",
+  "why": "Two claims are separate files that both push cleanly. User accepted on 2026-12-23."
+}

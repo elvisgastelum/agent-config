@@ -1,0 +1,8 @@
+{
+  "answer": "Only https and ssh remotes. Repo hooks are disabled in the clone, every path is validated, symlinks are refused, and a new remote is confirmed once per machine.",
+  "decided_by": "user",
+  "id": 942700220165642522,
+  "question": "What does the managed clone trust?",
+  "topic": "security",
+  "why": "Fetched file names, symlinks and committed URLs are untrusted. User accepted on 2026-12-23."
+}

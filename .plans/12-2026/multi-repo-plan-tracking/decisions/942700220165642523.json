@@ -1,0 +1,8 @@
+{
+  "answer": "Every event and decision records the actor as a handle, not an email, and agi compares it with the commit author and flags a mismatch. Push access equals trust in version one, and the plan branch must refuse force pushes.",
+  "decided_by": "user",
+  "id": 942700220165642523,
+  "question": "Who is recorded as the author of a change?",
+  "topic": "security",
+  "why": "Events have no actor today and emails would persist in history. User accepted on 2026-12-23."
+}

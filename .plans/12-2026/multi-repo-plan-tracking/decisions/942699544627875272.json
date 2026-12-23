@@ -1,0 +1,8 @@
+{
+  "answer": "One plan repo holds everything: plan records, progress events, sprint pages, the roadmap, and the PRDs in one folder per product. The per-product PRD repos and the separate company repo of gueyp go away.",
+  "decided_by": "user",
+  "id": 942699544627875272,
+  "question": "Which repo holds plans, sprint pages and PRDs?",
+  "topic": "tracking",
+  "why": "User answer on 2026-12-23: one repo for everything. One clone per team."
+}

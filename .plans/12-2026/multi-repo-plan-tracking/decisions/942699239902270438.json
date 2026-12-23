@@ -1,0 +1,8 @@
+{
+  "answer": "Tickets gain a repo field. A slice is one epic whose tickets sit in different repos, and blocks keeps working unchanged inside the plan.",
+  "decided_by": "recommendation",
+  "id": 942699239902270438,
+  "question": "How is a vertical slice across repos modelled?",
+  "topic": "tracking",
+  "why": "Cross-repo blockers need nothing new once a plan is not tied to one repo."
+}

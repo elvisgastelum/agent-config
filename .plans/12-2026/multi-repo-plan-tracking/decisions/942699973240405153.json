@@ -1,0 +1,8 @@
+{
+  "answer": "Stories branch from main and merge back into main, with two exceptions: part 2 stories use the merge branch once it exists, and the gueyp build story of part 3 branches from gueyp and merges into gueyp. After the last story of each part a checkpoint story runs the Linux and macOS checks and a release goes out. /brief is answered with the default branch, not an epic branch.",
+  "decided_by": "user",
+  "id": 942699973240405153,
+  "question": "Where does each story pull request merge?",
+  "topic": "epic",
+  "why": "User answer on 2026-12-23. The epic needs releases on the way, and main may hold a half-finished part between releases."
+}

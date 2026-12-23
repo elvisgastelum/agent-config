@@ -1,0 +1,11 @@
+{
+  "detail": "The Markdown body block the user asked for is mutable prose, which the conflict-free event model does not cover.",
+  "id": 942699703887704006,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": "Decide whether the body is a field in the JSON record or a Markdown file beside it, and which merge rule it follows.",
+  "resolution": "User decided on 2026-12-23: a Markdown file beside the record for the plan, each epic and each ticket, merged by git, stopping for a person on a same-line conflict.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Two people editing one description either conflict in git or silently overwrite each other."
+}

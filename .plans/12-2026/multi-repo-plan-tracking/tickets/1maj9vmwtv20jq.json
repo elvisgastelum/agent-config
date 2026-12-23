@@ -1,0 +1,11 @@
+{
+  "done_when": "- docs and CHANGELOG describe channels, restore and branch builds; - docs/upgrading.md and the release notes state the update path through this release before part 4; - Linux CI is green and go vet and go test pass on the Mac named personal over ssh; - the release run succeeds",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20jq",
+  "kind": "story",
+  "outcome": "The channel switch is documented, passes on Linux and macOS and is released from main. The release notes say that everyone must update through this release before the part 4 release, because only from this release on does an update run the re-apply of the new binary. The loop starts the release itself once the Linux and macOS checks pass, as the next minor version with its own CHANGELOG section. To pass through this release from an older version, run install.sh --version <this release>, then agi install, then agi self-update.\nCarries: D942699973240405153 D942700208571696135 D942700208571696137 F942699203525581621 N942699703887618045 N942699703887618046 N942700441611538000 D942700954954734598 D942700954954734599 N942700983317098172 N942700983317109475",
+  "size": "P3",
+  "title": "Part 3: Checkpoint with docs, Linux and macOS runs and release",
+  "touches": "docs,CHANGELOG.md",
+  "tracker_id": "IPT-29"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- commands and guards get the same root from a test; - a worktree sees the same plan as the main checkout; - concurrent writers serialize on one lock; - per-repo .plans tests still pass",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1ms",
+  "kind": "story",
+  "outcome": "One resolver returns records root, engine and lock for a managed clone, one lock covers the whole clone, and solo mode works as before.\nCarries: D942699239901754319 D942699544627671416 D942699544627875273 D942700220165642516 F942699159272692254 F942699159272692255 N942699693368288620 F942699221182043028",
+  "size": "P5",
+  "title": "Part 5: Resolve the plan repo through one resolver used by commands and guards",
+  "touches": "internal/planrepo/resolve.go,internal/planstore/resolve.go,internal/planstore/cache.go,internal/hooks/planningguard",
+  "tracker_id": "IPT-58"
+}

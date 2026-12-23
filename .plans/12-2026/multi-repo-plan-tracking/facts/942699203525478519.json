@@ -1,0 +1,6 @@
+{
+  "fact": "Runtimes are claude, opencode, codex and pi. The kaneo item registers its MCP server for each (Claude .mcp.json or ~/.claude.json, OpenCode mcp, Codex config.toml, Pi mcp.json). Guards are Claude only.",
+  "id": 942699203525478519,
+  "source": "internal/tiers/tiers.go:11-18; internal/items/kaneo/kaneo.go:402-449",
+  "topic": "runtimes"
+}

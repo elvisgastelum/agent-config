@@ -1,0 +1,11 @@
+{
+  "done_when": "- tests with a fake tea cover open, merged and missing; - a missing tool falls back to plain git",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n8",
+  "kind": "story",
+  "outcome": "Pull request state works for Gitea through its command line tool.\nCarries: D942699239902156390 D942699544627875277",
+  "size": "P2",
+  "title": "Part 5: Add Gitea to the pull request facade",
+  "touches": "internal/provider/gitea.go,internal/provider/gitea_test.go",
+  "tracker_id": "IPT-55"
+}

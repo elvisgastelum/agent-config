@@ -1,0 +1,8 @@
+{
+  "answer": "The plan folder is committed and merged to main before the first story. Every ticket branch starts from origin/main, each ticket pull request carries its plan changes, and a new decision or finding made mid-loop is also commented on the Kaneo epic so parallel sessions see it before the merge.",
+  "decided_by": "user",
+  "id": 942699544627671416,
+  "question": "How does every worktree reach this plan during the loop?",
+  "topic": "epic",
+  "why": "A worktree only sees a plan whose files are on its branch, and the planning run cannot commit. User answer on 2026-12-23."
+}

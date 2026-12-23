@@ -1,0 +1,11 @@
+{
+  "done_when": "- events round-trip the new keys and old events still read; - no email is stored as actor",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcskj6yx",
+  "kind": "story",
+  "outcome": "Each event and decision carries the actor handle, repo and session.\nCarries: D942699239901754321 D942699239902136110 D942700220165642523 F942699203507155063 N942699693368288623",
+  "size": "P3",
+  "title": "Part 5: Record actor, repo and session on events",
+  "touches": "internal/planstore",
+  "tracker_id": "IPT-53"
+}

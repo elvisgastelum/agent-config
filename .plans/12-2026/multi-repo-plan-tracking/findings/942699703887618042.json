@@ -1,0 +1,11 @@
+{
+  "detail": "The Track progress item, the tracking setting of the Configuration tab (internal/config/config.go:351) and the Kaneo is the work tracker text of the kaneo item (content/kaneo/block.md.tmpl:3) can disagree, and solo is not offered by the item.",
+  "id": 942699703887618042,
+  "kind": "smell",
+  "lens": "experience",
+  "recommendation": "One saved setting is the only truth: the item writes it and renders one instructions block, and every mode is listed including solo.",
+  "resolution": "User decided on 2026-12-23: Track progress is the only tracking item with one setting, and the kaneo item is retired into it.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Agents follow the wrong tracker when two screens disagree."
+}

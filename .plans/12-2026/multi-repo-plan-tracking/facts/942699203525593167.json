@@ -1,0 +1,6 @@
+{
+  "fact": "Target Kaneo project: Improve Progress Tracking, slug IPT, project id lgjbw89v7d28xm2df4ob1b85, workspace id hvGC20t2pPWwL3iamuq86zXJgvHchGXh, base URL https://kaneo.elvisgastelum.com. Columns: to-do, in-progress, in-review, done. It had no tasks on 2026-12-23.",
+  "id": 942699203525593167,
+  "source": "kaneo get_project and list_project_columns 2026-12-23",
+  "topic": "kaneo"
+}

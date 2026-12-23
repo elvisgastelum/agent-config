@@ -1,0 +1,11 @@
+{
+  "detail": "Part 4 regenerates goldens only in 1maj9w071h2ehx, after earlier stories have merged to main.",
+  "id": 942700441611770994,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "Each part 4 story keeps make test passing with its golden changes in their own commit. The last story covers only hook fixtures, the differences list and a final sweep.",
+  "resolution": "Each part 4 story keeps make test passing with its own golden commit; new story 1maja902n01g4d splits the generated list so they do not collide; 1maj9w071h2ehx is only the final sweep.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Pull request CI runs go test, so every story that changes golden output fails."
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- the item writes one setting and one instructions block; - plan-repo mode installs hooks and the MCP server; - the Configuration screen shows the same value and never calls it hub; - the Configuration screen also shows and saves the injection mode; - plan-repo mode in an unconnected repo offers create or connect",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n3",
+  "kind": "story",
+  "outcome": "Track progress is the tracking item, offers solo, shared in this repo, plan repo and Kaneo, saves one setting and installs what the mode needs. Choosing plan-repo in a repo with no plan repo leads to the create or connect command.\nCarries: D942699239901754322 N942700441611770993 D942699239901754319 D942699544627875275 D942699973240521740 D942700220165642525 F942699203507168648 F942699203507168649 N942699703887618042",
+  "size": "P5",
+  "title": "Part 5: Add the Track progress item with one setting",
+  "touches": "internal/items/track,internal/items/all,internal/config,internal/tui/configscreen,content/track",
+  "tracker_id": "IPT-73"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- make test passes on Linux; - the Windows goldens are refreshed from the golden-windows artifact of a dispatched ci.yml run on the merge branch, or each stale one is listed in docs/convergence-checklist.md; - goldens are in their own commits; - docs/intentional-differences.md lists each new difference",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fzkyyg",
+  "kind": "story",
+  "outcome": "Goldens match the merged binary in commits kept separate from code changes, and every change from the TypeScript CLI is listed. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611771002 N942700441611538001 D942700208571836192 F942699203507168648 F942699203525478520 F942699203525581622 N942699703887571568",
+  "size": "P5",
+  "title": "Part 2: Regenerate goldens and intentional differences for the merge",
+  "touches": "testdata, internal/golden, docs/intentional-differences.md, docs/convergence-checklist.md",
+  "tracker_id": "IPT-19"
+}

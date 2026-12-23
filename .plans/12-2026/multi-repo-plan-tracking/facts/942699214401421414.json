@@ -1,0 +1,6 @@
+{
+  "fact": "The Uninstall menu entry asks only which agents and then removes every item for them, because Selection.Key stays empty.",
+  "id": 942699214401421414,
+  "source": "internal/tui/admin/uninstall.go:44-67,91-99",
+  "topic": "uninstall"
+}

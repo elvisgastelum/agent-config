@@ -1,0 +1,11 @@
+{
+  "detail": "Smaller gaps: no test of the exact agi --help list (1maj9w071h2ehv), the injection mode setting has no home in touches (1maj9wvcsyz1n0), a missing block from the channels merge to the experimental items story (1maj9va8fzkyyd), and a done-when that names no check (1maj9va8fzkyyc).",
+  "id": 942700441611771003,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Add the help test, internal/config to the hooks story, the block, and the test named on each checklist line.",
+  "resolution": "1maj9w071h2ehv tests the exact help list, 1maj9wvcsyz1n0 puts the mode in internal/config, 1maj9va8fz2jpg blocks 1maj9va8fzkyyd, and 1maj9va8fzkyyc names its tests.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "An epic criterion goes unproven and an order holds only by luck."
+}

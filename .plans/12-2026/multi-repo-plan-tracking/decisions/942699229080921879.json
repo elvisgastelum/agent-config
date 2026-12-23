@@ -1,0 +1,8 @@
+{
+  "answer": "stable, development, experimental, a named release line, or a build from a branch.",
+  "decided_by": "user",
+  "id": 942699229080921879,
+  "question": "Which channels can be chosen?",
+  "topic": "channels",
+  "why": "The user listed them: branch release, stable, development, epic branch compiled from the branch."
+}

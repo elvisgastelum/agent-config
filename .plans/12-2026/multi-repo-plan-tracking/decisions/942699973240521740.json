@@ -1,0 +1,8 @@
+{
+  "answer": "Track progress is the only tracking item and it owns one setting. Its modes are solo in this repo, shared in this repo, the plan repo, and Kaneo. Choosing Kaneo installs what the kaneo item installs today. The separate kaneo item is retired and installed copies migrate.",
+  "decided_by": "user",
+  "id": 942699973240521740,
+  "question": "How does Track progress relate to the kaneo item and the tracking setting?",
+  "topic": "track-progress",
+  "why": "User answer on 2026-12-23. One setting cannot disagree with itself."
+}

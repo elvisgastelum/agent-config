@@ -1,0 +1,6 @@
+{
+  "fact": "The earlier plan 12-2026/team-sync (project, written, 27 tickets) put plans in git as JSON with layered settings. Its decision 43 chose no live polling and no background process, its decision 33 put cross-repo work and a shared database server out of scope, and its decision 55 made agi plan progress display-only.",
+  "id": 942699203507168651,
+  "source": "agi query --plan 12-2026/team-sync, decisions 33, 43, 55",
+  "topic": "plan-store"
+}

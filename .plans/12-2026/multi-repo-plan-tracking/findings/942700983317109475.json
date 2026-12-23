@@ -1,0 +1,11 @@
+{
+  "detail": "The five checkpoints publish releases and none said who starts them.",
+  "id": 942700983317109475,
+  "kind": "gap",
+  "lens": "final",
+  "recommendation": "State who starts each release.",
+  "resolution": "User decided on 2026-12-23 that the loop starts releases and the merge into main once the Linux and macOS checks pass. Written into the five checkpoints.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "An unattended loop would publish without anyone having decided that it may."
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "Tickets have no repo, assignee, priority, due date, sprint or label field. blocks links two tickets of the same plan only. There is no cross-repo or cross-plan reference.",
+  "id": 942699203507168647,
+  "source": "content/planning/plan-schema.md.tmpl:35-54",
+  "topic": "plan-store"
+}

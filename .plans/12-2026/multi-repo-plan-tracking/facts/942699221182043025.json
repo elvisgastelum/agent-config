@@ -1,0 +1,6 @@
+{
+  "fact": "A usage error such as an unknown command exits 2 (ExitUsage). Claude Code treats exit 2 from a PreToolUse hook as a blocking error, so an old agi hook entry run by a binary that only knows agi run hook would block every matched tool call until re-apply. The Claude Code half is from its hook contract and is not tested here.",
+  "id": 942699221182043025,
+  "source": "internal/cli/exitcodes.go:18; Claude Code hook contract",
+  "topic": "agi-run"
+}

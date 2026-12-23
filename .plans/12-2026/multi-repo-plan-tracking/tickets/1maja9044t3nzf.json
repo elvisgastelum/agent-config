@@ -1,0 +1,11 @@
+{
+  "done_when": "- a settings test accepts a valid version and refuses a malformed one with the file name; - doctor tests cover met, unmet and unset; - the unmet message names both versions and the update command; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maja9044t3nzf",
+  "kind": "story",
+  "outcome": "The committed .plans/settings.json accepts a minimum agi version and doctor reports a repo whose minimum the running binary does not meet, with the command that updates it. A branch or worktree below it is brought up to date by a rebase, not by an alias. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699973240521739 F942699203507168648 N942699693368222712 N942700441611770996",
+  "size": "P2",
+  "title": "Part 4: Let a repo state the minimum agi version it needs",
+  "touches": "internal/plansettings, internal/app/doctor.go, internal/app/doctor_test.go",
+  "tracker_id": "IPT-34"
+}

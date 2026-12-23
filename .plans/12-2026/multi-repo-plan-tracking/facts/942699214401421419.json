@@ -1,0 +1,6 @@
+{
+  "fact": "Only on gueyp: the prd and sprint items, products.json, the products and company commands, prd-guard and sprint-guard, the planning-guard policy rewrite, release lines and channels, and item maturity. gueyp renamed the figma item to design while main kept editing figma.",
+  "id": 942699214401421419,
+  "source": "git diff --stat origin/main...origin/gueyp; planner-deep classification",
+  "topic": "convergence"
+}

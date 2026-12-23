@@ -1,0 +1,11 @@
+{
+  "done_when": "- tests show each exempt command still skips preflight under agi run; - a usage error still exits 2",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w070jvrep",
+  "kind": "story",
+  "outcome": "Preflight exemptions and argument parsing follow the full agi run path instead of the top-level name. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601535 N942699703887618040 F942699221182043027 F942699221182043025",
+  "size": "P3",
+  "title": "Part 4: Make preflight and argument parsing work for nested commands",
+  "touches": "internal/cli/preflight.go,internal/cli/parseargs.go,internal/cli/root.go",
+  "tracker_id": "IPT-37"
+}

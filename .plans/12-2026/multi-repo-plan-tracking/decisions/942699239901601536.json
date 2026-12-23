@@ -1,0 +1,8 @@
+{
+  "answer": "At user scope, in the current project, or in the main checkout of the current worktree. A project that carries the item files from a teammate commit counts too.",
+  "decided_by": "recommendation",
+  "id": 942699239901601536,
+  "question": "When does an item count as installed for agi run?",
+  "topic": "agi-run",
+  "why": "Project installs can be committed, so the machine config alone would refuse commands a cloned repo needs."
+}

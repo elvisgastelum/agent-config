@@ -1,0 +1,11 @@
+{
+  "detail": "Story 1maj9w071h2ehw is larger than P5: all content, items, docs and a new test.",
+  "id": 942700441611770995,
+  "kind": "smell",
+  "lens": "draft",
+  "recommendation": "Split into the consistency test with the planning, loop, continue, brief and design texts (P5), and the remaining items, README and docs (P3), both blocking the final sweep.",
+  "resolution": "Split into 1maj9w071h2ehw (test plus planning and loop texts) and new story 1maja905b8r6e7 (remaining texts, README and docs), both before 1maj9w071h2ehx.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Too large to review."
+}

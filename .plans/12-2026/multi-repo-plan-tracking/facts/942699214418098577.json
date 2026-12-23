@@ -1,0 +1,6 @@
+{
+  "fact": "Self-update refuses a downgrade without --force, non-release and dev builds, and package-manager or unknown installs. It takes the line from the binary, so it never crosses lines. Only install.sh and install.ps1 installs are swapped.",
+  "id": 942699214418098577,
+  "source": "gueyp internal/selfupdate/selfupdate.go:201-259; gueyp internal/version/channel.go:18-58",
+  "topic": "channels"
+}

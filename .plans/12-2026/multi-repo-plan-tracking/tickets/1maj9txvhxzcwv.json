@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test installs records for an unknown item and agi uninstall <item> removes its files and its saved entry; - an id with no records and no catalog entry still fails with a clear message; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9txvhxzcwv",
+  "kind": "story",
+  "outcome": "agi uninstall <item> removes an item the binary has no catalog entry for, using only the saved records.\nCarries: D942699229080921875 D942700208571696138 F942699214401100650 F942699214401421415 F942699214401421416",
+  "size": "P3",
+  "title": "Part 1: Uninstall an unknown item by name from its saved records",
+  "touches": "internal/app/install.go,internal/app/uninstall.go,internal/cli/uninstall.go,testdata/differences/uninstall.yaml, docs/intentional-differences.md",
+  "tracker_id": "IPT-4"
+}

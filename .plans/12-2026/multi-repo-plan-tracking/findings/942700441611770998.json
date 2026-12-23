@@ -1,0 +1,11 @@
+{
+  "detail": "Nothing triggers compaction in 1maj9wvcsyz1my and deletion after retention is untested.",
+  "id": 942700441611770998,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Name the trigger, a command declared with the tracking commands, and add the check that events past retention are deleted with the state unchanged.",
+  "resolution": "1maj9wvcsyz1my has the plan compact command, declared in 1maj9wvcsyz1mr, and a check of deletion past retention.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Compaction would never run."
+}

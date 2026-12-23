@@ -1,0 +1,11 @@
+{
+  "detail": "The gueyp build story had a criterion that could never pass and hid that merging into gueyp publishes a release.",
+  "id": 942700983317098173,
+  "kind": "red_flag",
+  "lens": "final",
+  "recommendation": "Check that main has no line_gueyp.go and no push trigger, and say that the merge publishes.",
+  "resolution": "Fixed in 1maj9vmwtv20jr.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The story could not be closed, and a release would go out unnoticed."
+}

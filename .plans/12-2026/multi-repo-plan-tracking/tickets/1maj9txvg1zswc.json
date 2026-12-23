@@ -1,0 +1,11 @@
+{
+  "done_when": "- a fresh worktree of origin/main answers agi query --plan 12-2026/multi-repo-plan-tracking 'SELECT count(*) FROM tickets'; - no sqlite file is committed; - CLAUDE.md and AGENTS.md name Kaneo project IPT and IPT-<n>/<short-kebab-description> branches for this epic, and no line outside the managed block tells its stories to use RIG; - both files name the exceptions: part 2 stories use the merge branch, and the gueyp build story uses gueyp",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9txvg1zswc",
+  "kind": "story",
+  "outcome": "Every worktree of the loop reads the same plan from main and gets the right tracker rules. Run it from the worktree that already holds the plan folder (the planning thread worktree, branch t3/3b99aa2a), on a branch cut from origin/main there. Planning has already set the plan status and created the IPT tickets.\nCarries: D942699229080852855 D942699229080875004 D942699229080919463 D942699544627671416 D942699973240405153 F942699159272692255 F942699203507155061 F942699203525593167 N942699693368222711 N942700441611770991 N942700441611770992 N942700983317109476",
+  "size": "P1",
+  "title": "Part 1: Publish the plan folder to main and name IPT in CLAUDE.md and AGENTS.md",
+  "touches": ".plans/12-2026/multi-repo-plan-tracking, CLAUDE.md, AGENTS.md",
+  "tracker_id": "IPT-2"
+}

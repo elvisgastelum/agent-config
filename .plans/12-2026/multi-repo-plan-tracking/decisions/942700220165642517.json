@@ -1,0 +1,8 @@
+{
+  "answer": "Snapshots are files that never change once written and agi merges them by field, taking the highest event id. Folded events are kept for a retention period before deletion, and random orderings are property-tested.",
+  "decided_by": "user",
+  "id": 942700220165642517,
+  "question": "How does compaction work in git?",
+  "topic": "tracking",
+  "why": "Two compactions rewriting one file would conflict. User accepted on 2026-12-23."
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- no conflict marker remains in README.md or docs; - the gueyp docs for prd, sprint, products and guards are present",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fzkyyf",
+  "kind": "story",
+  "outcome": "README and docs describe the merged product, and the install doc no longer defaults to gueyp. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611538001 D942699229080921878 D942700208571836192 F942699214401421417 N942699703887571568",
+  "size": "P2",
+  "title": "Part 2: Resolve the docs conflicts",
+  "touches": "README.md,docs,AGENTS.md,CLAUDE.md,CHANGELOG.md",
+  "tracker_id": "IPT-16"
+}

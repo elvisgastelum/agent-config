@@ -1,0 +1,6 @@
+{
+  "fact": "Top-level commands on main: install, catalog, status, doctor, config, uninstall, finish-upgrade, self-update, fix-claude-code, delegate, hook, statusline, plan, query. gueyp adds products, company, prd and sprint.",
+  "id": 942699221181594742,
+  "source": "internal/cli/root.go:80-93; gueyp internal/cli/root.go:80-97",
+  "topic": "agi-run"
+}

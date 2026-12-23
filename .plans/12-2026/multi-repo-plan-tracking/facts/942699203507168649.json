@@ -1,0 +1,6 @@
+{
+  "fact": "The agi plan terminal screen is already called the hub in the docs, so hub cannot name the new tracking mode without a collision.",
+  "id": 942699203507168649,
+  "source": "docs/plans.md:13,82",
+  "topic": "plan-store"
+}

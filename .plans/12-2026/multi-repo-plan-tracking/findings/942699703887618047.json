@@ -1,0 +1,11 @@
+{
+  "detail": "The planning skill step 1 tells the agent to run agent-config catalog --json, which the planning guard denies (internal/hooks/planningguard/shell.go:303-345).",
+  "id": 942699703887618047,
+  "kind": "smell",
+  "lens": "delivery",
+  "recommendation": "Make catalog --json a read that skips the startup re-apply and allow it in the guard, in the same story that moves the guards to the command table.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Every planning run starts with a denied command and has to guess what is installed."
+}

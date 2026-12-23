@@ -1,0 +1,11 @@
+{
+  "done_when": "- tally needs no tracker JSON and is deterministic; - the sprint length comes from the plan repo settings; - a sprint page push rejected by an unrelated change is rebased and retried by agi, and only a change to the same page on both sides stops",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1na",
+  "kind": "story",
+  "outcome": "Sprint tally and status come from ticket records, and the sprint page and roadmap stay human Markdown in the plan repo.\nCarries: D942699239902156391 D942699239902270439 D942699544627875272 D942700220165642525 F942699214417806136 F942699214418098574 D942699544627875274 N942700441611770999",
+  "size": "P3",
+  "title": "Part 5: Compute sprints from plan records",
+  "touches": "internal/sprint,internal/hooks/sprintguard,internal/items/sprint,internal/cli/sprint.go",
+  "tracker_id": "IPT-70"
+}

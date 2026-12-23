@@ -1,0 +1,11 @@
+{
+  "done_when": "- on gueyp, line_gueyp.go and the release workflow exist and a build reports the gueyp line; - the gueyp release run succeeds; - that build lists main as a target and verifies it against the main signer; - its switch tests pass on Linux and on the Mac named personal; - origin/main has no line_gueyp.go and its release.yml has no push trigger",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20jr",
+  "kind": "story",
+  "outcome": "A gueyp release has the explicit cross-line switch, the signer table, the re-apply on update and restore, so existing gueyp installs can move to main. The story branch is cut from origin/gueyp, merges main into it and opens its pull request into gueyp, merged with a merge commit. main already contains gueyp by now, so a plain merge would fast-forward and drop the gueyp files: merge with --no-ff and restore internal/version/line_gueyp.go, its test and the gueyp release workflow from gueyp in the same commit. Nothing of this returns to main. gueyp stays as its own line. Merging this pull request publishes a gueyp release, because gueyp releases on every push. The loop merges this pull request itself once the Linux and macOS checks pass.\nCarries: D942699229080921880 D942699229080921884 D942700208571696136 F942699214401421420 N942699693368222715 N942699693368253337 N942700441611771001 D942700954954734596 D942700954954734598 F942699203525581621 N942700983317098173",
+  "size": "P5",
+  "title": "Part 3: Release a gueyp build carrying the switch",
+  "touches": "internal/selfupdate,internal/verify,internal/version,internal/startup,internal/tui,internal/config,.github/workflows",
+  "tracker_id": "IPT-30"
+}

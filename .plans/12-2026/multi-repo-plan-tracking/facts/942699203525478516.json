@@ -1,0 +1,6 @@
+{
+  "fact": "The binary has no server, daemon, MCP server, file watcher or service installer, and go.mod has no MCP or HTTP server library.",
+  "id": 942699203525478516,
+  "source": "go.mod; grep of internal and cmd",
+  "topic": "server"
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Story 1maj9vmwtv20jr does not say how the switch reaches gueyp after main dropped the gueyp line and its release workflow.",
+  "id": 942700441611771001,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Merge main into gueyp keeping line_gueyp.go and its release workflow, with gueyp as the pull request base.",
+  "resolution": "1maj9vmwtv20jr merges main into gueyp, keeps line_gueyp.go and the release workflow, and uses gueyp as the pull request base.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The bridge release cannot be built as written."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "No. The update rewrites the settings entries in the same step as the binary swap. Homebrew and Scoop users must run agi install after updating, and until then their guarded tool calls are blocked.",
+  "decided_by": "user",
+  "id": 942699544627875271,
+  "question": "Do hook and statusline get an exception to the no-alias rule?",
+  "topic": "agi-run",
+  "why": "User answer on 2026-12-23, knowing that an old agi hook entry exits 2 and Claude Code blocks the tool call."
+}

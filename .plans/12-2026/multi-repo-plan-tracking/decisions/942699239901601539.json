@@ -1,0 +1,8 @@
+{
+  "answer": "A test checks that every agi run string in the texts of an item resolves to a command that item provides or shares.",
+  "decided_by": "recommendation",
+  "id": 942699239901601539,
+  "question": "How is the rename kept consistent?",
+  "topic": "agi-run",
+  "why": "About 1,237 golden files and every skill name these commands."
+}
