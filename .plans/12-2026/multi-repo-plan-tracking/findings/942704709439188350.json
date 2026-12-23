@@ -1,0 +1,11 @@
+{
+  "detail": "IPT-3 keeps unknown catalog items and unknown keys, but unknown names inside a known item's runtimes list and inside components are still dropped on load (runtimesOf and Parse in internal/config/config.go), and BuildPlan (internal/app/plan.go) plans the removal of a known item's files recorded for a runtime this binary does not have. An unknown key under plans or kaneoInstances in config.json is kept on save but still makes plan settings fail with unknown field.",
+  "id": 942704709439188350,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": "Decide before the channel switch ships: also keep unknown runtime and component names and their records, and choose whether unknown plan keys in config.json should be ignored instead of an error.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "If one build adds a runtime, a component or a plan setting that the other does not have, switching channels loses that choice, removes that runtime's files on a full install, or stops commands that read plan settings."
+}
