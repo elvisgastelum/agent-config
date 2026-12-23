@@ -58,8 +58,8 @@ func Lookup(id string) (Item, bool) {
 }
 
 // ConfigOptions is the catalog knowledge for config.LoadWith and config.Parse, so that
-// normalisation drops unknown items and the project entries of userOnly items, and applies
-// the renames, all from the registry.
+// normalisation sets unknown items apart in Config.Unknown, drops the project entries of
+// userOnly items, and applies the renames, all from the registry.
 func ConfigOptions() config.Options {
 	var items []config.Item
 	for _, it := range Items() {
@@ -209,20 +209,41 @@ func DefaultsFor(item Item, project string, ctx Context, detected func() []tiers
 	return EntryDefaults{Saved: saved, Runtimes: runtimes, Settings: settings}
 }
 
-// UpsertEntry adds the entry, replacing any with the same item and scope.
+// UpsertEntry adds the entry, replacing any with the same item and scope. The replaced
+// entry's unknown keys and the settings its item does not declare carry over.
 func UpsertEntry(cfg *config.Config, e config.Entry) {
 	key := EntryKey(e.Item, e.Project)
 	out := make([]config.Entry, 0, len(cfg.Catalog)+1)
 	for _, x := range cfg.Catalog {
 		if EntryKey(x.Item, x.Project) != key {
 			out = append(out, x)
+		} else {
+			e = keepUndeclaredSettings(e.KeepUnknownKeys(x), x)
 		}
 	}
 	cfg.Catalog = append(out, e)
 }
 
+// keepUndeclaredSettings returns e with old's settings that e's item does not declare.
+func keepUndeclaredSettings(e, old config.Entry) config.Entry {
+	item, ok := Lookup(e.Item)
+	if !ok {
+		return e
+	}
+	// Cloned so appending does not write into the caller's slice.
+	e.Settings = slices.Clone(e.Settings)
+	for _, s := range old.Settings {
+		declared := slices.ContainsFunc(item.Settings, func(d Setting) bool { return d.Key == s.Key })
+		if _, set := e.Settings.Get(s.Key); !declared && !set {
+			e.Settings = append(e.Settings, s)
+		}
+	}
+	return e
+}
+
 // ForgetCatalog drops uninstalled runtimes from the entries match selects, and drops entries
-// left with none. An empty runtimes drops every matching entry.
+// left with none. An empty runtimes drops every matching entry. Entries of unknown items are
+// forgotten the same way.
 func ForgetCatalog(cfg *config.Config, match func(config.Entry) bool, runtimes []tiers.Runtime) {
 	out := make([]config.Entry, 0, len(cfg.Catalog))
 	for _, e := range cfg.Catalog {
@@ -244,4 +265,5 @@ func ForgetCatalog(cfg *config.Config, match func(config.Entry) bool, runtimes [
 		}
 	}
 	cfg.Catalog = out
+	cfg.ForgetUnknown(match, runtimes)
 }

@@ -288,7 +288,7 @@ func TestInvalidPlansLoadLeniently(t *testing.T) {
 	}
 	saved, _ := os.ReadFile(path)
 	s := string(saved)
-	if !strings.Contains(s, `"tracking": "svn"`) || strings.Contains(s, "foo") || strings.Contains(strings.ToLower(s), "token") {
+	if !strings.Contains(s, `"tracking": "svn"`) || !strings.Contains(s, `"foo": 1`) || strings.Contains(strings.ToLower(s), "token") {
 		t.Errorf("saved:\n%s", s)
 	}
 }

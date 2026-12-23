@@ -780,9 +780,11 @@ func withoutProjects(cfg config.Config, projects []string) config.Config {
 		return cfg
 	}
 	out := cfg
-	out.Catalog = slices.DeleteFunc(slices.Clone(cfg.Catalog), func(e config.Entry) bool {
+	gone := func(e config.Entry) bool {
 		return e.Project != "" && slices.Contains(projects, e.Project)
-	})
+	}
+	out.Catalog = slices.DeleteFunc(slices.Clone(cfg.Catalog), gone)
+	out.ForgetUnknown(gone, nil)
 	return out
 }
 

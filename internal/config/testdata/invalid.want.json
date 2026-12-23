@@ -17,6 +17,9 @@
       "deep": {
         "model": "m",
         "effort": "low"
+      },
+      "warp": {
+        "model": "x"
       }
     },
     "opencode": {
@@ -60,6 +63,12 @@
         "model": "anthropic/claude-opus-5-6",
         "effort": "high"
       }
+    },
+    "martian": {
+      "fast": {
+        "model": "x",
+        "effort": "low"
+      }
     }
   },
   "reviewTiers": {
@@ -67,7 +76,8 @@
     "review-resilience": "balanced",
     "review-readability": "fast",
     "review-reliability": "balanced",
-    "review-refuter": "deep"
+    "review-refuter": "deep",
+    "review-unknown": "fast"
   },
   "minLines": 350,
   "catalog": [
@@ -75,7 +85,8 @@
       "item": "commit",
       "runtimes": [],
       "settings": {
-        "k": "v"
+        "k": "v",
+        "x": null
       }
     },
     {
@@ -84,6 +95,14 @@
         "claude"
       ],
       "settings": {}
+    },
+    {
+      "item": "nope",
+      "runtimes": [
+        "claude"
+      ],
+      "settings": {}
     }
-  ]
+  ],
+  "extra": true
 }
