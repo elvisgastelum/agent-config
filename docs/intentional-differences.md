@@ -681,6 +681,10 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-t3-first-project-codex/*/**/skills/brief/SKILL.md`
   - `combo-t3-first-project-codex/*/**/skills/continue/SKILL.md`
 
+### uninstall.yaml
+
+No listed entries.
+
 ### windows/content-sha-windows.yaml
 
 - The sha of the brief skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))

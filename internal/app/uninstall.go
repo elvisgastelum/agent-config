@@ -39,7 +39,8 @@ func (a *App) RestoreShared(cfg config.Config, removed []string) ([]ops.OpError,
 
 // Selection limits an uninstall to one catalog entry and/or some runtimes.
 type Selection struct {
-	// Key is the entry key such as "kaneo@user"; "" means every entry.
+	// Key is the entry key such as "kaneo@user", catalog.EntryKey(item, project); "" means every
+	// entry. It may name an item this version does not have (config.Unknown).
 	Key string
 	// Runtimes limits the uninstall to these runtimes; empty means all.
 	Runtimes []tiers.Runtime
@@ -66,6 +67,11 @@ func (o UninstallOutcome) Kept() []ops.UndoResult {
 // UninstallSelection undoes what agent-config installed, limited to sel, then updates the saved
 // configuration so install does not bring it back. An entry whose files were kept because the
 // user changed them stays saved, so a later forced run can remove them.
+//
+// This is the one uninstall call for the CLI and the TUI. Files kept because the user edited them
+// are in UninstallOutcome.Kept; the same call with force removes them. For an unknown item
+// limited to some runtimes, a file its other runtimes share cannot be put back, because only the
+// catalog can render it.
 func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, error) {
 	results, err := a.Engine.Uninstall(func(r *manifest.Record) bool {
 		return (sel.Key == "" || (r.Item != nil && *r.Item == sel.Key)) &&

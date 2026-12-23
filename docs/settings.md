@@ -131,5 +131,9 @@ its files and records alone. A full `agi uninstall` removes its files and its sa
 installed by an item this version does not have, and that no saved entry names, are still removed
 by a full install, unless a newer version installed them.
 
+To remove one unknown item, run `agi uninstall <item> [--project <dir>] [--runtime <runtime>]`. It
+works from the saved records. With `--runtime`, a file the item's other runtimes share (such as a
+project's `AGENTS.md` block) cannot be put back, so reinstall the item with a version that has it.
+
 The committed `.plans/settings.json` and the personal `.plans/settings.local.json` are different:
 they still reject unknown fields.

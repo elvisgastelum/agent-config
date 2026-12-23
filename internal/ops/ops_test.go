@@ -465,6 +465,35 @@ func TestUninstallRestoresRemovesAndKeepsModified(t *testing.T) {
 	}
 }
 
+func TestUninstallUnsupportedKindChangesNothing(t *testing.T) {
+	e, home := newEngine(t)
+	future := filepath.Join(home, ".c", "future.md")
+	file := filepath.Join(home, ".c", "file.md")
+	apply(t, e, fileOp(future, "ours\n"), fileOp(file, "ours\n"))
+	state := e.Paths.StatePaths().Manifest
+	m, err := manifest.Load(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The newest record is undone first, so the unsupported one is the older.
+	m.Records[0].Kind = "future-kind"
+	if err := manifest.Save(state, m); err != nil {
+		t.Fatal(err)
+	}
+	before := read(t, state)
+
+	want := "cannot uninstall skill (" + future + `): this version does not support its kind "future-kind"; update agent-config and try again`
+	for _, force := range []bool{false, true} {
+		res, err := e.Uninstall(func(*manifest.Record) bool { return true }, force)
+		if err == nil || err.Error() != want || len(res) != 0 {
+			t.Errorf("force %v: res = %+v err = %v", force, res, err)
+		}
+		if read(t, file) != "ours\n" || read(t, state) != before {
+			t.Errorf("force %v: state changed", force)
+		}
+	}
+}
+
 func TestBlockCreatedFileRemovedOnUninstall(t *testing.T) {
 	e, home := newEngine(t)
 	path := filepath.Join(home, "new", "AGENTS.md")

@@ -609,11 +609,24 @@ func restoreLinks(records, remaining []*manifest.Record) *linkFailures {
 
 // Uninstall undoes, in reverse order of application, every record the filter accepts, and
 // saves the manifest with the records that remain (the filtered-out ones and those kept
-// because they were modified).
+// because they were modified). A selected record of a kind this version does not support fails
+// the whole call before anything is changed.
 func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]UndoResult, error) {
 	m, err := manifest.Load(e.Paths.StatePaths().Manifest)
 	if err != nil {
 		return nil, err
+	}
+	for _, r := range m.Records {
+		if !filter(r) {
+			continue
+		}
+		if _, ok := readText(r.Path); !ok {
+			continue
+		}
+		if _, err := handlerFor(r.Kind); err != nil {
+			return nil, fmt.Errorf("cannot uninstall %s (%s): this version does not support its kind %q; update agent-config and try again",
+				r.Label, r.Path, string(r.Kind))
+		}
 	}
 	var results []UndoResult
 	var keepRev []*manifest.Record
