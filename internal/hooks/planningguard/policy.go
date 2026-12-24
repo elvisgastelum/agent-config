@@ -1294,10 +1294,11 @@ func emptyWord(text string, kinds []byte) bool {
 }
 
 // plainRedirect is a redirect the splitter and the shell read alike, at the start of a word.
-var plainRedirect = regexp.MustCompile(`^[0-9]?(?:>&[0-9](?:[\s;&|)]|$)|(?:>>?|<<-?|<)[ \t]*[^\s<>&|;()!])`)
+var plainRedirect = regexp.MustCompile(`^(?:[0-9]?>&[0-9](?:[\s;&|)]|$)|(?:[0-9]?(?:>>?|<)|<<-?)[ \t]*[^\s<>&|;()!])`)
 
 // oddRedirect reports whether text holds an unquoted redirect other than plainRedirect. The
 // splitter drops a quoted number glued to one ("2">f), which the shell passes as an argument,
+// keeps the 2 of 2<<EOF, which the shell does not pass,
 // and keeps the {v} of {v}>f and the tail of >&2x, which the shell does not pass.
 func oddRedirect(text string, kinds []byte) bool {
 	for i := 0; i < len(text); i++ {
@@ -1334,7 +1335,7 @@ func planningRaw(g *Guard, command string) string {
 	}
 	kinds := quoteKinds(command)
 	text, textKinds := topLevel(command, kinds)
-	if g.cdSeen && cdChained(text, textKinds) {
+	if g.cdSeen && (cdChained(text, textKinds) || bodyCdChained(command, kinds)) {
 		return CdChainDetail
 	}
 	if !g.storeSeen {
@@ -1613,6 +1614,18 @@ func topLevel(command string, kinds []byte) (string, []byte) {
 		}
 	}
 	return string(text), kept
+}
+
+// bodyCdChained is cdChained for the substitution bodies of command, nested ones included. Double
+// quotes and heredoc bodies hide their text from cdChained, and the shell still runs it.
+func bodyCdChained(command string, kinds []byte) bool {
+	for _, sub := range substitutions(command, kinds) {
+		bodyKinds := quoteKinds(sub.body)
+		if cdChained(topLevel(sub.body, bodyKinds)) || bodyCdChained(sub.body, bodyKinds) {
+			return true
+		}
+	}
+	return false
 }
 
 // cdChained reports whether the top-level text joins commands in a way that lets one run after

@@ -238,6 +238,7 @@ func TestAgiCommands(t *testing.T) {
 	for want, list := range map[string][]string{
 		"": {
 			`agi query "x" && agi plan progress`, `agi query x; agi plan export`, `agi query x | cat`,
+			`echo "$(cd .plans && agi plan progress)"`, "cat <<'EOF'\n$(cd x; ls)\nEOF\nagi plan progress",
 			`agi query "UPDATE t SET a = '' WHERE b = 'x'"`, `agi query 'SELECT "a$"'`, `agi query "SELECT 1" 2>&1 | head -5`,
 			`agi query "SELECT 1" > .plans/x/out.txt 2>/dev/null`, `agi plan progress >>.plans/x/log`,
 			"cat > .plans/x/a.md <<'EOF'\nit''s \"\" {a,b}\nEOF\nagi query \"SELECT 1\"",
@@ -256,6 +257,9 @@ func TestAgiCommands(t *testing.T) {
 			`agi plan export --plan $@ --out /tmp/x`, `agi plan export --plan $* --out /tmp/x`,
 		},
 		CLIWordsDetail: {
+			"agi plan export --plan 2<<'EOF' --plan --out /tmp/x --plan x\nEOF",
+			"agi query --plan 2<<'EOF' --plan --project /other --plan x \"UPDATE plan SET request = 1\"\nEOF",
+			"agi plan --plan 2<<'E' --plan publish --plan 2<<'E' export --plan x\nE\nE", "agi plan export --plan 2<<-E --plan --out /tmp/x --plan x\nE",
 			`agi plan export --plan '' --out /tmp/x`, `agi plan export --plan "" --out /tmp/x`, `agi plan export --plan ''"" --out /tmp/x`,
 			`agi query --plan '' --project /other "UPDATE plan SET request = 1"`,
 			`cd .plans && agi plan --plan '' publish --to '' --project new`,
@@ -267,6 +271,11 @@ func TestAgiCommands(t *testing.T) {
 		LocaleQuoteDetail: {
 			`agi plan export $"--out=/tmp/x"`, `agi query $"--project=/tmp" "SELECT 1"`, `find . $"-delete"`,
 			`git log $"--output=/tmp/x"`, `echo "$(find . $"-delete")"`,
+		},
+		CdChainDetail: {
+			`echo "$(cd .plans/nope; agi plan export --plan x --out e.sqlite)"`, `echo "$(cd .plans/nope || agi plan export --plan x --out e.sqlite)"`,
+			`echo $(cd .plans/nope; agi plan export --plan x --out e.sqlite)`, "echo \"`cd .plans/nope; agi plan export --plan x --out e.sqlite`\"",
+			"cat <<EOF\n$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\nEOF", `echo "$(echo "$(cd .plans/nope; touch zz)")"`,
 		},
 		HeredocEndDetail: {
 			"cat <<E\"O\"F\nx\nEOF\nagi plan export --plan '' --out /tmp/c", "cat <<E\\OF\nx\nEOF\ntouch /tmp/f",

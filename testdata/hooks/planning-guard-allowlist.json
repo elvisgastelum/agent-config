@@ -2821,6 +2821,18 @@
    "command": "cat <<<x\ntouch {outside}/f",
    "decision": "deny",
    "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "agi number before a heredoc",
+   "command": "agi plan export --plan 2<<'EOF' --plan --out {outside}/x --plan x\nEOF",
+   "decision": "deny",
+   "detail": "agent-config and agi may not take an empty quoted word, and a redirect beside them must be a word of its own, one of N> file, N>> file, N< file, N>&M or a heredoc: otherwise the guard and the shell read the arguments differently."
+  },
+  {
+   "name": "cd chained in a quoted substitution",
+   "command": "echo \"$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\"",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
   }
  ]
 }
