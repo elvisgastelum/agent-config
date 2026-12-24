@@ -3610,7 +3610,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "cd {sandbox}/other && echo \"$(printf x > a.md)\""
+    "command": "cd {sandbox}/other && echo \"$(printf x > sprint-1.md)\""
    },
    "decision": "deny",
    "reason": "This session is running /sprint: shell commands may write only the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
@@ -3652,7 +3652,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "echo \"$(cd {sandbox}/other && echo $(printf x > a.md))\""
+    "command": "echo \"$(cd {sandbox}/other && echo $(printf x > sprint-1.md))\""
    },
    "decision": "deny",
    "reason": "This session is running /sprint: shell commands may write only the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
