@@ -3,7 +3,6 @@ package selfupdate
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -93,8 +92,8 @@ func (p Point) belongsTo(in Install) error {
 // used only when the current ones are missing or cannot be read.
 //
 // A failure before the binary and the files are in place leaves everything as it was. When agi is
-// stopped half way, during the re-apply too, the start-up marker makes the next start re-apply what is
-// configured, and another Restore finishes the work.
+// stopped half way, during the re-apply too, the start-up marker makes the next start re-apply what
+// is configured, and another Restore finishes the work.
 func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 	res := Result{Version: c.Current, Channel: c.Install.receiptChannel()}
 	if !c.Restorable {
@@ -157,9 +156,9 @@ func (o Options) hasItems() bool {
 	return err == nil && len(cfg.Catalog)+len(cfg.Unknown) > 0
 }
 
-// editedConfig is a config.json found by the Restore that finishes an interrupted one, when it is
-// neither the one to restore nor the replaced one. It is kept beside the replaced state, and one from
-// yet another try gets the next number.
+// A Restore that finishes an interrupted one may find a config.json with other bytes than the one to
+// restore and the replaced one: an edit, or agi's own layout after a re-apply. It keeps it under the
+// first free editedConfig name, beside the replaced state. editedConfigs matches every such copy.
 const (
 	editedConfig  = "config.edited-%d.json"
 	editedConfigs = "config.edited-*.json"
@@ -290,8 +289,8 @@ func undoFiles(cause error, names []string, undo func(name string) error) error 
 	return cause
 }
 
-// leftBy reports whether the binary and receipt of in are those of the replaced state p or of the one
-// to restore, as an interrupted Restore leaves them. Anything else was installed since.
+// leftBy reports whether the binary and receipt of in are those of the replaced state p or of the
+// one to restore, as an interrupted Restore leaves them. Anything else was installed since.
 func (p Point) leftBy(in Install, live, replaced, state map[string]*fileState, savedSum string) bool {
 	r := live[savedReceipt]
 	if !r.equal(replaced[savedReceipt]) && !r.equal(state[savedReceipt]) {
@@ -303,34 +302,16 @@ func (p Point) leftBy(in Install, live, replaced, state map[string]*fileState, s
 	}))
 }
 
-// sameConfig reports whether two configurations say the same. agi writes them in its own layout when it
-// re-applies, so other bytes are not yet an edit.
-func sameConfig(a, b *fileState) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	if bytes.Equal(a.data, b.data) {
-		return true
-	}
-	// Parse reads what is not JSON as the defaults.
-	if !json.Valid(a.data) || !json.Valid(b.data) {
-		return false
-	}
-	x, errX := config.Parse(a.data, catalog.ConfigOptions())
-	y, errY := config.Parse(b.data, catalog.ConfigOptions())
-	return errX == nil && errY == nil && bytes.Equal(x.Marshal(), y.Marshal())
-}
-
 // saveNext saves the installed version and live as next. When an interrupted Restore had started to
-// change things, its next is kept and resumed is true: what is installed may be a mix by now. savedSum
-// is the checksum of the binary to restore.
+// change things, its next is kept and resumed is true: what is installed may be a mix by now.
+// savedSum is the checksum of the binary to restore.
 func (o Options) saveNext(ctx context.Context, dir string, in Install, live, state map[string]*fileState, savedSum string) (resumed bool, err error) {
 	next := filepath.Join(dir, pointNext)
 	started := filepath.Join(next, pointStarted)
 	if exists(osFS{}, started) {
 		if p, replaced, err := loadPoint(next); err == nil && p.leftBy(in, live, replaced, state, savedSum) {
 			cfg := live[savedConfig]
-			if cfg == nil || sameConfig(cfg, state[savedConfig]) || sameConfig(cfg, replaced[savedConfig]) {
+			if cfg == nil || state[savedConfig].sameData(cfg) || replaced[savedConfig].sameData(cfg) {
 				return true, nil
 			}
 			for i := 1; ; i++ {

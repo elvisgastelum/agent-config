@@ -12,8 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elvisgastelum/agent-config/internal/catalog"
-	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/startup"
@@ -425,7 +423,7 @@ func TestRestoreAfterACrash(t *testing.T) {
 	}
 }
 
-// Every retry keeps the config that it finds changed, and agi's own layout of a config is no change.
+// Every retry keeps the config that it finds changed, without replacing an earlier copy.
 func TestInterruptedRestoreKeepsEveryEdit(t *testing.T) {
 	w := switched(t, "")
 	in := CheckRestore(w.after).Install
@@ -443,11 +441,7 @@ func TestInterruptedRestoreKeepsEveryEdit(t *testing.T) {
 		}
 	}
 	original := string(live[savedConfig].data)
-	own, err := config.Parse([]byte(original), catalog.ConfigOptions())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, cfg := range []string{original, string(own.Marshal()), `{"edit":1}`, string(own.Marshal()), "{ cut short"} {
+	for _, cfg := range []string{original, `{"edit":1}`, original, "{ cut short"} {
 		try(cfg)
 	}
 	got, err := filepath.Glob(filepath.Join(next, editedConfigs))

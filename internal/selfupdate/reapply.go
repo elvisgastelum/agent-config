@@ -25,11 +25,11 @@ const (
 var errNothingToReapply = errors.New("nothing to re-apply")
 
 // reapplyWith has exe, the binary that res installed over version from, re-apply the saved items and
-// waits for it, whether it is newer or older than the running one. The binary
-// stays when that fails: res.Warning then names the command to run, and the
-// start-up marker makes the next start of the new binary retry. With nothing to
-// re-apply it warns about nothing and returns false, unless force is set. The run cannot start another one: install
-// never updates agi, and only Run and Restore call this.
+// waits for it, whether it is newer or older than the running one. The binary stays when that fails:
+// res.Warning then names the command to run, and the start-up marker makes the next start of the new
+// binary retry. With nothing to re-apply it warns about nothing and returns false, unless force is
+// set. The run cannot start another one: install never updates agi, and only Run and Restore call
+// this.
 func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string, force bool) (needed bool) {
 	const retry = "run `agent-config install` to re-apply them"
 	env := o.env()

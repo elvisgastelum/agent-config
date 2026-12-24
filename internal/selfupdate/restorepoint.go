@@ -106,6 +106,9 @@ func (f *fileState) equal(g *fileState) bool {
 	return f.mode == g.mode && bytes.Equal(f.data, g.data)
 }
 
+// sameData reports whether f exists with the content of g.
+func (f *fileState) sameData(g *fileState) bool { return f != nil && bytes.Equal(f.data, g.data) }
+
 // statePath is where the file saved as name lives.
 func statePath(env paths.Paths, in Install, name string) string {
 	switch name {
