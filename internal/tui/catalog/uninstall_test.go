@@ -417,7 +417,7 @@ func TestUninstallComposerNamesBackup(t *testing.T) {
 	openUninstall(t, h, "t3-code-integration")
 	armed(h, "change(s)?")
 	h.Press("y")
-	h.WaitFor("was edited since install")
+	h.WaitFor("Undid ") // A long path wraps the note itself on screen, but not after quit.
 	if out := leave(h); !strings.Contains(out, p+" was edited since install; your copy was saved to ") {
 		t.Errorf("after quit:\n%s", out)
 	}
