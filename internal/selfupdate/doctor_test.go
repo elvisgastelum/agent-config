@@ -25,7 +25,7 @@ func TestCheckChannel(t *testing.T) {
 			"the saved channel is development on the main line, but the installed one is stable on the main line",
 			"to follow the saved channel, run `agent-config self-update --channel development`", keepStable}},
 		{"other line", `{"channel":{"name":"experimental","line":"gueyp"}}`, `"channel":"stable"`, []string{
-			"reinstall with `curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.sh | sh -s -- --channel experimental --bin-dir '", keepStable}},
+			"no release of the gueyp line keeps the settings it does not know yet, so this version does not switch to it", keepStable}},
 		{"other line, same channel", `{"channel":{"name":"stable","line":"main"}}`, `"channel":"stable","line":"gueyp"`, []string{
 			"to follow the saved channel, run `agent-config self-update --channel stable --line main`", keepStable}},
 		{"branch", `{"channel":{"name":"branch","branch":"feat/x"}}`, `"channel":"stable"`, []string{

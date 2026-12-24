@@ -210,6 +210,8 @@ func TestSwitchRefusesTargetsBelowTheMinimum(t *testing.T) {
 		{"pre-release of the minimum", version.LineMain, "0.34.0", "0.33.0-dev.9", Options{Channel: ChannelDevelopment, Force: true}, "v0.33.0-dev.9 is older than v0.33.0"},
 		{"line without a minimum", version.LineMain, "0.34.0", "0.99.0-gueyp.exp.1", Options{Line: version.LineGueyp, Channel: ChannelExperimental},
 			"no release of the gueyp line keeps the settings it does not know yet"},
+		{"line without a minimum or a release of the channel", version.LineMain, "0.34.0", "0.99.0-gueyp.exp.1", Options{Line: version.LineGueyp},
+			"no release of the gueyp line keeps the settings it does not know yet"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := newInstall(t, tc.current, ChannelStable)
@@ -226,6 +228,7 @@ func TestSwitchRefusesTargetsBelowTheMinimum(t *testing.T) {
 			}
 			// Run refuses a hand-built check too.
 			c.Updatable, c.Available = true, true
+			c.Latest, c.Repo, c.Asset = tc.target, Repo, assetName(tc.target, o.goos(), o.goarch())
 			if res := Run(context.Background(), c, o); res.Err == nil || !strings.Contains(res.Message, tc.want) {
 				t.Errorf("run = %+v", res)
 			}
@@ -268,17 +271,25 @@ func TestLineFlagOfTheRunningLine(t *testing.T) {
 }
 
 func TestSwitchOnAPackageManagerInstall(t *testing.T) {
-	root := t.TempDir()
+	// Detect resolves symlinks, and the temp dir is behind one on macOS.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	env := paths.New(map[string]string{"HOME": root}, paths.Posix(), nil)
 	brew := filepath.Join(root, "Cellar", "agent-config", "1", "bin", "agi")
 	goBin := filepath.Join(root, "go", "bin", "agi")
-	for _, exe := range []string{brew, goBin} {
+	odd := filepath.Join(root, "odd", "Cellar", "agi") // beside a receipt that cannot be read
+	for _, exe := range []string{brew, goBin, odd} {
 		if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(exe, []byte(oldBinary), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(odd), ReceiptName), []byte("not json"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	const raw = "https://raw.githubusercontent.com/elvisgastelum/agent-config/"
 	for _, tc := range []struct {
@@ -288,7 +299,9 @@ func TestSwitchOnAPackageManagerInstall(t *testing.T) {
 		{brew, "linux", ChannelStable, version.LineMain, nil},
 		{brew, "linux", "", "", nil},
 		{brew, "linux", ChannelDevelopment, "", []string{"Homebrew", "`brew uninstall --cask elvisgastelum/tap/agent-config`", "curl -fsSL " + raw + "main/install.sh | sh -s -- --channel development"}},
-		{brew, "linux", "", version.LineGueyp, []string{"curl -fsSL " + raw + "gueyp/install.sh | sh -s -- --channel experimental"}},
+		{brew, "linux", "", version.LineGueyp, []string{"no release of the gueyp line keeps the settings it does not know yet"}},
+		{odd, "linux", ChannelStable, "", nil},
+		{odd, "linux", ChannelDevelopment, "", []string{"the install receipt cannot be used", "main/install.sh | sh -s -- --channel development"}},
 		{goBin, "windows", ChannelExperimental, "", []string{"go install", "irm " + raw + "main/install.ps1))) -Channel experimental"}},
 	} {
 		c := CheckForUpdate(context.Background(), Options{Executable: tc.exe, Current: "0.34.0", Channel: tc.channel, Line: tc.line,

@@ -63,10 +63,12 @@ func checkChannel(cfg config.Config, in Install, release bool) []app.Check {
 	switch {
 	case want.Name == config.ChannelBranch:
 		follow = "this version cannot build from a branch"
-	case !sameLine && release && version.MinSwitchVersion(line) != "":
+	case !sameLine && version.MinSwitchVersion(line) == "":
+		follow = fmt.Sprintf("no release of the %s line keeps the settings it does not know yet, so this version does not switch to it", line)
+	case !sameLine && release:
 		follow = fmt.Sprintf("to follow the saved channel, run `%s --line %s`", switchCommand(want.Name), line)
-	case !sameLine || !release:
-		// self-update refuses a source build, and a line with no release safe to switch to.
+	case !release:
+		// self-update refuses a source build.
 		follow = fmt.Sprintf("to follow the saved channel, reinstall with `%s`", reinstallCommand(in, line, want.Name))
 	default:
 		follow = fmt.Sprintf("to follow the saved channel, run `%s`", switchCommand(want.Name))

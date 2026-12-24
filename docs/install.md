@@ -485,7 +485,7 @@ another one.
   next start tries again.
 - A Homebrew, Scoop or `go install` copy has only stable main-line releases.
   Asked for anything else, it exits 1 and names the commands that remove it and
-  install the wanted one.
+  install the wanted one. A line that is refused as above is refused here too.
 
 A run with a channel or line flag saves the choice in the global `config.json`
 ([settings.md](settings.md#release-channel)). Other updates leave `config.json`

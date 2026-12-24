@@ -247,12 +247,17 @@ func (o Options) refuseTarget(current, latest string) error {
 	}
 	oldest := version.MinSwitchVersion(line)
 	if oldest == "" {
-		return fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so switching to v%s could lose saved settings; stay on v%s", line, latest, current)
+		return noSwitchTarget(line, current)
 	}
 	if compareRelease(latest, oldest) < 0 {
 		return fmt.Errorf("v%s is older than v%s, the first release of the %s line that keeps the settings it does not know, so switching to it could lose saved settings; stay on v%s", latest, oldest, line, current)
 	}
 	return nil
+}
+
+// noSwitchTarget refuses line because version.MinSwitchVersion has none for it.
+func noSwitchTarget(line, current string) error {
+	return fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so switching to it could lose saved settings; stay on v%s", line, current)
 }
 
 // installCommand is the one-liner that installs what o asks for over nothing:
@@ -289,13 +294,21 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	}
 	c.Line = o.targetLine()
 	c.LineChanged = c.Line != o.releaseLine()
+	if c.LineChanged && version.MinSwitchVersion(c.Line) == "" {
+		// Whatever installed agi and whatever the line has released: no command would help.
+		c.ChannelChanged = true
+		c.Reason = noSwitchTarget(c.Line, c.Current).Error()
+		return c
+	}
+	// Package managers carry only the main line's stable releases.
+	beyondManager := c.LineChanged || (o.Channel != "" && o.Channel != ChannelStable)
 	if !in.SelfManaged() {
 		if in.ReceiptErr != nil {
+			c.ChannelChanged = beyondManager
 			c.Reason = fmt.Sprintf("the install receipt cannot be used (%v); reinstall with: %s", in.ReceiptErr, o.installCommand())
 		} else if in.Method == MethodUnknown {
 			c.Reason = fmt.Sprintf("no install receipt next to %s, so agi does not know how it was installed; reinstall with: %s", in.Executable, o.installCommand())
-		} else if c.LineChanged || (o.Channel != "" && o.Channel != ChannelStable) {
-			// Package managers carry only the main line's stable releases.
+		} else if beyondManager {
 			c.Channel, c.ChannelChanged = o.Channel, true
 			c.Reason = fmt.Sprintf("agi was installed with %s, which has only stable releases of the main line; to switch, remove it with `%s`, then install with: %s",
 				in.Manager(), in.removeCommand(), o.installCommand())
