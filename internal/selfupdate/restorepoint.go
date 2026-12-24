@@ -463,7 +463,7 @@ type saved struct {
 }
 
 // saveRestorePoint saves the install as it is now as the restore point, in place of the earlier one.
-// The caller ends it with keep or drop, and changes nothing when it fails.
+// The caller ends it with keep or drop, then release, and changes nothing when it fails.
 func (o Options) saveRestorePoint(ctx context.Context, in Install) (*saved, error) {
 	fail := func(err error) (*saved, error) {
 		return nil, fmt.Errorf("could not save a restore point, so nothing was changed: %w", err)
@@ -508,13 +508,12 @@ func (o Options) saveRestorePoint(ctx context.Context, in Install) (*saved, erro
 // binary is the saved copy of the previous agi.
 func (s *saved) binary() string { return filepath.Join(s.dir, pointCurrent, savedBinary) }
 
-// keep ends the update: the restore point stays and the one before it goes.
+// keep is for an update that worked: the restore point stays and the one before it goes.
 func (s *saved) keep() {
 	// What an interrupted Restore left is older than the new restore point. It goes first, while
 	// previous still tells settlePoints that the update was done.
 	_ = os.RemoveAll(filepath.Join(s.dir, pointHeld))
 	_ = os.RemoveAll(filepath.Join(s.dir, pointPrevious))
-	s.release()
 }
 
 // unhold puts back what an interrupted Restore left. Without a current restore point it waits for
@@ -528,10 +527,9 @@ func (s *saved) unhold() {
 	}
 }
 
-// drop ends an update that changed nothing: the earlier restore point comes back. It renames before it
+// drop is for an update that changed nothing: the earlier restore point comes back. It renames before it
 // deletes, so that a crash never leaves half of a restore point as the current one.
 func (s *saved) drop() {
-	defer s.release()
 	current, gone := filepath.Join(s.dir, pointCurrent), filepath.Join(s.dir, pointNew)
 	if (osFS{}).Rename(current, gone) != nil {
 		return

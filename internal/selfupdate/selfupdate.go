@@ -411,6 +411,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		if err != nil {
 			return fail(err)
 		}
+		defer point.release()
 		if err := writeReceipt(in.ReceiptPath, r); err != nil {
 			point.drop()
 			return fail(err)
@@ -433,7 +434,6 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		}
 		return res
 	}
-	o.reapplyWith(ctx, &res, in.Executable, c.Current, false)
 	return res
 }
 
@@ -450,7 +450,7 @@ func (o Options) progress(step Step, detail string) {
 	}
 }
 
-// install downloads, verifies, smoke-tests and swaps in c.Latest.
+// install downloads, verifies, smoke-tests and swaps in c.Latest, and has it re-apply the items.
 func install(ctx context.Context, c Check, o Options) (Result, error) {
 	in := c.Install
 	exe := in.Executable
@@ -543,6 +543,8 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	// Held until the end: no restore may bring the previous version back during the re-apply.
+	defer point.release()
 	res, err := o.replace(ctx, exe, newBin, tmp, c.Latest, func() error {
 		o.progress(StepReceipt, "updating "+in.ReceiptPath)
 		if err := os.Rename(staged, in.ReceiptPath); err != nil {
@@ -561,10 +563,13 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 		return res, err
 	}
 	point.keep()
-	return Result{
+	_ = os.RemoveAll(tmp)
+	res = Result{
 		Updated: true, Version: c.Latest, Channel: c.Channel, Backup: point.binary(),
 		Message: fmt.Sprintf("Updated to v%s (%s)", c.Latest, c.Channel),
-	}, nil
+	}
+	o.reapplyWith(ctx, &res, exe, c.Current, false)
+	return res, nil
 }
 
 // replace swaps newBin in for exe, checks that it runs as version want and calls commit, which must

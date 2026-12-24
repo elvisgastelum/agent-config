@@ -159,17 +159,23 @@ type restored struct {
 // something the restored configuration lists. The re-apply of the restored version leaves an item or
 // a runtime alone that only the replaced version knows, and does not run when the configuration
 // lists nothing. This comes after it, because it hands what it knows of a replaced hook entry on to
-// the new one. What it wrote itself always stays. It returns notes about files that stayed edited.
+// the new one. What it wrote itself stays when its version is another one than the running one, whose
+// catalog may not know it. It returns notes about files that stayed edited.
 func (o Options) removeLeftovers(known map[string]bool, restored string, reapplied bool) []string {
 	if known == nil {
 		return nil
 	}
 	engine := app.New(o.env()).Engine
-	cfg, err := config.LoadWith(o.env().ConfigPath(), catalog.ConfigOptions())
+	// A file that is not valid JSON would load as one that lists nothing.
+	err := config.CheckFile(o.env().ConfigPath())
+	var cfg config.Config
+	if err == nil {
+		cfg, err = config.LoadWith(o.env().ConfigPath(), catalog.ConfigOptions())
+	}
 	var results []ops.UndoResult
 	if err == nil {
 		results, err = engine.Uninstall(func(r *manifest.Record) bool {
-			written := reapplied && r.Version != nil && *r.Version == restored
+			written := reapplied && restored != o.current() && r.Version != nil && *r.Version == restored
 			return !written && !known[manifest.RecordKey(r)] && !listed(cfg, r)
 		}, false)
 	}

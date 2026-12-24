@@ -3,6 +3,7 @@ package selfupdate
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"maps"
 	"os"
@@ -485,11 +486,13 @@ func TestInterruptedRestoreThenAnotherRun(t *testing.T) {
 			t.Error("a new restore point is there beside next")
 		}
 		s.drop()
+		s.release()
 		sameSnapshot(t, before, snapshot(t, next))
 		if s, err = w.after.saveRestorePoint(context.Background(), CheckRestore(w.after).Install); err != nil {
 			t.Fatal(err)
 		}
 		s.keep()
+		s.release()
 		entries, err := os.ReadDir(RestoreDir(w.env))
 		if err != nil || len(entries) != 2 {
 			t.Errorf("left %v, %v", entries, err)
@@ -525,6 +528,7 @@ func TestInterruptedRestoreThenAnotherRun(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.drop()
+		s.release()
 		if err := os.Rename(aside, filepath.Join(dir, pointPrevious)); err != nil {
 			t.Fatal(err)
 		}
@@ -727,18 +731,7 @@ func TestRestoreRecords(t *testing.T) {
 		seedInstalled(t, w.env, "0.34.0")
 		update(t, o)
 		// Another file of an item the saved configuration lists: only a re-apply may replace it.
-		item, ver, sum, listed := "some-item@user", "0.35.0", sha256Hex([]byte("content")), filepath.Join(w.env.Home(), "listed")
-		if err := os.WriteFile(listed, []byte("content"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		m, err := manifest.Load(w.env.StatePaths().Manifest)
-		if err != nil {
-			t.Fatal(err)
-		}
-		m.Records = append(m.Records, &manifest.Record{Kind: manifest.KindFile, Item: &item, Runtime: "claude", Path: listed, Label: "listed", Sha: &sum, Version: &ver})
-		if err := manifest.Save(w.env.StatePaths().Manifest, m); err != nil {
-			t.Fatal(err)
-		}
+		listed := record(t, w.env, "some-item@user", "listed", "0.35.0")
 		o.Current = "0.35.0"
 		res := w.restore(t, o)
 		if res.Err != nil || res.Reapplied || !strings.Contains(res.Warning, "run `agent-config install` to re-apply them") {
@@ -751,6 +744,88 @@ func TestRestoreRecords(t *testing.T) {
 			t.Error("a file of a listed item is gone before the re-apply worked")
 		}
 	})
+}
+
+// record adds a record of ver for a file of item and returns the path of the file.
+func record(t *testing.T, env paths.Paths, item, name, ver string) string {
+	t.Helper()
+	p, sum := filepath.Join(env.Home(), name), sha256Hex([]byte("content"))
+	if err := os.WriteFile(p, []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := manifest.Load(env.StatePaths().Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Records = append(m.Records, &manifest.Record{Kind: manifest.KindFile, Item: &item, Runtime: "claude", Path: p, Label: name, Sha: &sum, Version: &ver})
+	if err := manifest.Save(env.StatePaths().Manifest, m); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// A restore of the same version finds what was installed since by the configuration alone.
+func TestRestoreTheSameVersion(t *testing.T) {
+	skipWindows(t)
+	in := newInstall(t, "0.34.0", ChannelPre)
+	if err := os.WriteFile(in.exe, []byte(reapplyScript("0.34.0", 0)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	o := in.options(newWorld(t, &relSpec{version: "0.34.0"}, nil))
+	o.Channel, o.Current = ChannelStable, "0.34.0"
+	seedInstalled(t, *o.Env, "0.34.0")
+	if res := Run(context.Background(), CheckForUpdate(context.Background(), o), o); res.Err != nil {
+		t.Fatalf("run = %+v", res)
+	}
+	since := record(t, *o.Env, "kaneo@user", "since", "0.34.0")
+	listed := record(t, *o.Env, "some-item@user", "listed", "0.34.0")
+	if res := (restoreWorld{in: in, env: *o.Env}).restore(t, o); res.Err != nil || !res.Reapplied || len(res.Notes) != 0 {
+		t.Fatalf("restore = %+v", res)
+	}
+	if exists(osFS{}, since) || !exists(osFS{}, listed) {
+		t.Error("the item installed since stayed or the listed one is gone")
+	}
+}
+
+// A saved configuration that cannot be read says nothing about what is listed, so nothing is removed.
+func TestRestoreAnUnreadableConfig(t *testing.T) {
+	w := switched(t, "")
+	if err := os.WriteFile(w.env.ConfigPath(), []byte("{ cut short"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o := w.after
+	if res := w.restore(t, o); res.Err != nil {
+		t.Fatalf("restore = %+v", res)
+	}
+	// The broken configuration is in the restore point now.
+	file := record(t, w.env, "kaneo@user", "wanted", "0.35.0-dev.3")
+	res := w.restore(t, w.before)
+	if res.Err != nil || !strings.Contains(strings.Join(res.Notes, "\n"), "config.json is not valid JSON") {
+		t.Fatalf("restore = %+v", res)
+	}
+	if !exists(osFS{}, file) {
+		t.Error("a file is gone although nothing says what is listed")
+	}
+}
+
+// No restore can run while an update has the new binary re-apply the items.
+func TestNoRestoreDuringTheReapply(t *testing.T) {
+	w := switched(t, "")
+	o := w.after
+	o.BaseURL = newWorld(t, &relSpec{version: "0.36.0", script: reapplyScript("0.36.0", 0)}, nil)
+	o = WithChecksumVerifier(o, fakeVerify)
+	ran := false
+	o.reapply = func(ctx context.Context, _ string) ([]string, error) {
+		ran = true
+		if res := Restore(ctx, CheckRestore(w.after), w.after); !errors.Is(res.Err, errUpdateRunning) {
+			t.Errorf("restore = %+v", res)
+		}
+		return nil, nil
+	}
+	if res := Run(context.Background(), CheckForUpdate(context.Background(), o), o); res.Err != nil || !res.Reapplied || !ran {
+		t.Fatalf("run = %+v", res)
+	}
+	w.restore(t, o)
 }
 
 // Only what the restored configuration does not list may count as installed since.
