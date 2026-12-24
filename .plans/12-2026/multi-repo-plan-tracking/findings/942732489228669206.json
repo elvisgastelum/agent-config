@@ -1,0 +1,11 @@
+{
+  "detail": "On the gueyp line install.sh (pick_release) and install.ps1 (Select-AgiRelease) compare plain semver, so --channel development or experimental picks X.Y.Z-gueyp.dev.N or X.Y.Z-gueyp.exp.N over X.Y.Z-gueyp.M of the same X.Y.Z, while self-update (compareRelease) ranks the stable build higher. TestChannelSelection in tests/install/install_test.go asserts the script behavior. The main line is not affected. Found in IPT-21.",
+  "id": 942732489228669206,
+  "kind": "gap",
+  "lens": "consistency",
+  "recommendation": "Rank stable above dev and exp of the same X.Y.Z in both scripts and update the two gueyp cases of TestChannelSelection, in a ticket of its own that also reaches the gueyp branch. docs/install.md states the difference until then.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "A gueyp install by script can land on an older build than the one agi self-update then offers, against decision 942700208571836194."
+}
