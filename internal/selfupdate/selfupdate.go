@@ -547,7 +547,15 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("cannot write to %s: %w", dir, err)
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
+	defer func() {
+		// A compiler of a cancelled build can still write for a moment.
+		for range 10 {
+			if os.RemoveAll(tmp) == nil {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}()
 
 	receipt := *in.Receipt
 	get := o.downloadRelease

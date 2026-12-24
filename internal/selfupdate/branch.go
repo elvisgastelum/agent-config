@@ -375,7 +375,9 @@ func (o Options) buildBranch(ctx context.Context, c Check, tmp string, r *Receip
 		bin: goBin, dir: tmp, timeout: buildTimeout,
 		env: append(o.toolEnv(),
 			"CGO_ENABLED=0", "GOOS="+o.goos(), "GOARCH="+o.goarch(),
-			"GO111MODULE=on", "GOWORK=off", "GOFLAGS=-mod=readonly"),
+			"GO111MODULE=on", "GOWORK=off", "GOFLAGS=-mod=readonly",
+			// A cancelled go leaves its work folder behind; here it goes away with tmp.
+			"GOTMPDIR="+tmp),
 	}
 	if _, err := build.run(ctx, "build", "-C", src, "-trimpath", "-buildvcs=false",
 		"-ldflags=-s -w -X "+pkg+"Version="+c.Latest+" -X "+pkg+"Line="+c.Line, "-o", newBin, "./cmd/agi"); err != nil {

@@ -3,10 +3,14 @@ package selfupdate
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/selfupdate/sourcetest"
 )
 
 func TestRunCancelled(t *testing.T) {
@@ -58,6 +62,48 @@ func TestRunCancelled(t *testing.T) {
 	}
 }
 
+// cancelOnceExists cancels ctx when the file at path appears.
+func cancelOnceExists(ctx context.Context, cancel func(), path string) {
+	for ctx.Err() == nil {
+		if _, err := os.Stat(path); err == nil {
+			cancel()
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A cancelled build leaves nothing behind, also not the work folder go had made.
+func TestRunCancelledInBuild(t *testing.T) {
+	skipWindows(t)
+	repo := sourcetest.New(t)
+	in, o := branchInstall(t)
+	realGo, building := sourcetest.GoBinary(t), filepath.Join(t.TempDir(), "building")
+	goBin := filepath.Join(t.TempDir(), "go")
+	script := "#!/bin/sh\nif [ \"$1\" = env ]; then exec '" + realGo + "' \"$@\"; fi\n" +
+		"mkdir \"$GOTMPDIR/go-build1\" || exit 1\n: > '" + building + "'\nexec sleep 60\n"
+	if err := os.WriteFile(goBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	o.lookPath = func(name string) (string, error) {
+		if name == "go" {
+			return goBin, nil
+		}
+		return exec.LookPath(name)
+	}
+	o.Branch, o.Checkout = sourcetest.Branch, repo.Dir
+	before := installSnapshot(t, in)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go cancelOnceExists(ctx, cancel, building)
+	if res := Run(ctx, CheckForUpdate(ctx, o), o); !errors.Is(res.Err, context.Canceled) || res.Updated {
+		t.Errorf("run = %+v", res)
+	}
+	if after := installSnapshot(t, in); !maps.Equal(after, before) {
+		t.Errorf("files = %v, want %v", after, before)
+	}
+	assertNoTempDir(t, in.dir)
+}
+
 // A download that hangs when it is run is stopped, and the error still says that it was cancelled.
 func TestRunCancelledInSmokeTest(t *testing.T) {
 	skipWindows(t)
@@ -68,14 +114,7 @@ func TestRunCancelledInSmokeTest(t *testing.T) {
 	o := in.options(newWorld(t, s, nil))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() {
-		for ctx.Err() == nil {
-			if _, err := os.Stat(ran); err == nil {
-				cancel()
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
-	}()
+	go cancelOnceExists(ctx, cancel, ran)
 	if res := Run(ctx, CheckForUpdate(ctx, o), o); !errors.Is(res.Err, context.Canceled) || res.Updated {
 		t.Errorf("run = %+v", res)
 	}
