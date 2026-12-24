@@ -48,7 +48,6 @@ func Item() catalog.Item {
 		ID:          PRD,
 		Title:       "Write PRDs with you",
 		Description: "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it; installed at the same scope as planning or design-source-of-truth, it adds its PRD input to /planning and its PRD rules to the design skill there",
-		Maturity:    catalog.MaturityExperimental,
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         prdOps,
 	}

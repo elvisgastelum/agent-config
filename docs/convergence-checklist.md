@@ -122,11 +122,11 @@ After the merge it may print only these, each with its reason on this page:
   - Story: IPT-18
 - [ ] **PRD-3** A stable build lists prd and sprint. This replaces the `gueyp` test `TestPRDAndSprintAreExperimental` (`internal/items/all`), which asserts that stable hides them: on `main` both items set no maturity, so they are stable.
   - Evidence: epic decision D942700954954428054
-  - Proof (**to add**): `go test ./internal/items/all -run '^TestPRDAndSprintAreStable$'`
+  - Proof: `go test ./internal/items/all -run '^TestPRDAndSprintAreStable$'`
   - Story: IPT-18
 - [ ] **PRD-4** prd and sprint install and uninstall at user and project scope and leave `agi status` as it was.
   - Evidence: done-when of IPT-18
-  - Proof (**to add**): `go test ./internal/items/all -run '^TestPRDAndSprintUninstallCleanly$'`
+  - Proof: `go test ./internal/items/all -run '^TestPRDAndSprintUninstallCleanly$'`
   - Story: IPT-18
 - [ ] **PRD-5** `agi prd id <product>` prints the next free PRD id.
   - Evidence: `docs/prd.md`, agi prd id
