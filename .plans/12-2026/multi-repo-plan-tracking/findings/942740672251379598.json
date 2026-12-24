@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "security",
   "recommendation": "Do not patch them one by one: in a new ticket, let the planning guard allow only a small set of simple command forms and refuse the rest (user decision, topic guards).",
-  "resolution": null,
-  "status": "open",
-  "ticket_id": null,
+  "resolution": "IPT-83: the planning, prd and sprint guards read one small grammar of simple command forms and refuse everything else. Braces, zsh short if, cd +0, groups and numeric globs do not parse. TestKnownHoles denies each form of this finding.",
+  "status": "resolved",
+  "ticket_id": "1mamzvj187ht34",
   "why": "A planning session can write outside .plans/ with them, and the prd and sprint guards share most of the checks."
 }

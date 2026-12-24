@@ -1,0 +1,11 @@
+{
+  "detail": "The planning guard allowed three spellings of a sqlite3 dot-command that runs a program, found and repeated with sqlite3 in IPT-83: a blank after the dot (. shell x), a quoted name that sqlite3 decodes (.\"\\163hell\" x), and one that a printf format builds (printf '%s.shell x' | sqlite3 STORE). The IPT-83 review found five more that are older than the grammar: git global options that take a value and hide the subcommand (git --attr-source status push --force other main), paths through /proc/self/cwd, edit/**/( in SQL, tee - and a cd to another checkout before a write to its .plans/.",
+  "id": 942747581827774861,
+  "kind": "gap",
+  "lens": "security",
+  "recommendation": "Read a dot-command as sqlite3 does: skip blanks after the dot, refuse a quoted name, and refuse a % in a printf format that feeds the store.",
+  "resolution": "IPT-83: storeText, storeInput, GitCall, processPath, operands and planningAllowed in internal/hooks/planningguard refuse them, and TestKnownHoles covers them.",
+  "status": "resolved",
+  "ticket_id": "1mamzvj187ht34",
+  "why": "A planning session could run any program through the store with them."
+}
