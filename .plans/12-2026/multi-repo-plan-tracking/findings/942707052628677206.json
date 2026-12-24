@@ -1,0 +1,11 @@
+{
+  "detail": "App.UninstallSelection (internal/app/uninstall.go) returns an empty outcome when ops.Engine.Uninstall fails, dropping the results of the files already undone. Found in the IPT-6 review.",
+  "id": 942707052628677206,
+  "kind": "gap",
+  "lens": "resilience",
+  "recommendation": "Return UninstallOutcome{Results: results} with that error, together with the fix of finding 942705709195780910; the Catalog screen already shows the results it gets.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "The Catalog screen can only say that some files may already be gone, not which ones, and a kept file removed by a forced run that then failed is not named."
+}
