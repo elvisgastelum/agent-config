@@ -101,6 +101,9 @@ type UninstallOutcome struct {
 	Results []ops.UndoResult
 	// RestoreErrors are shared files the remaining runtimes need that could not be put back.
 	RestoreErrors []ops.OpError
+	// Notes is what else the user should know: where the copy of an edited file went that writing
+	// the items of a removed composer again replaced.
+	Notes []string
 }
 
 // Kept is the results whose files were kept because the user changed them.
@@ -123,6 +126,36 @@ func removedPaths(results []ops.UndoResult) []string {
 		}
 	}
 	return out
+}
+
+// keepEdits leaves out of plan what would only replace a user's edit. A file is written again just
+// when the item's own content changed; the engine then saves a copy and says where. A single value
+// the user changed has no copy, so it always stays.
+func (a *App) keepEdits(plan []ops.Planned) ([]ops.Planned, error) {
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		return nil, err
+	}
+	recorded := map[string]*manifest.Record{}
+	for _, r := range m.Records {
+		recorded[manifest.RecordKey(r)] = r
+	}
+	var out []ops.Planned
+	for _, p := range plan {
+		r := recorded[manifest.OpKey(p.Op)]
+		if r != nil && (p.Action == ops.ActionUpdate || p.Action == ops.ActionCreate) {
+			state, err := a.Engine.RecordState(r)
+			if err != nil {
+				return nil, err
+			}
+			same := r.Kind != manifest.KindFile || (r.Sha != nil && *r.Sha == ops.Sha256(p.Op.Content))
+			if state == ops.StateDrifted && same {
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return out, nil
 }
 
 // stoppedPartway is the outcome of an uninstall that failed with err after results. The records
@@ -206,11 +239,16 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 				if err != nil {
 					return out, err
 				}
-				res, err := a.Engine.ApplyPlan(plan.Ops)
+				todo, err := a.keepEdits(plan.Ops)
 				if err != nil {
 					return out, err
 				}
+				res, err := a.Engine.ApplyPlan(todo)
+				out.Notes = append(out.Notes, res.Notes...)
 				out.RestoreErrors = append(out.RestoreErrors, res.Errors...)
+				if err != nil {
+					return out, err
+				}
 			}
 		}
 	}

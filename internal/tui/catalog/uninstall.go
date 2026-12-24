@@ -207,8 +207,8 @@ func (s *session) undone(out app.UninstallOutcome) []string {
 	return append(lines, s.notes(out)...)
 }
 
-// notes is what else a run has to tell: how files that did not stay went, and the shared files
-// it could not put back.
+// notes is what else a run has to tell: how files that did not stay went, where copies of edited
+// files are, and the shared files it could not put back.
 func (s *session) notes(out app.UninstallOutcome) []string {
 	var lines []string
 	for _, r := range out.Results {
@@ -216,6 +216,7 @@ func (s *session) notes(out app.UninstallOutcome) []string {
 			lines = append(lines, fmt.Sprintf("%s: %s", s.env.App.Tildify(r.Record.Path), r.Note))
 		}
 	}
+	lines = append(lines, out.Notes...)
 	for _, e := range out.RestoreErrors {
 		lines = append(lines, fmt.Sprintf("Could not restore %s (%s): %s", e.Op.Label, s.env.App.Tildify(e.Op.Path), e.Err))
 	}

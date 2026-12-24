@@ -129,7 +129,14 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 		results[i] = jsonc.NewObject(ms...)
 		lines[i] = fmt.Sprintf("%-13s %s  %s%s", string(res.Outcome), res.Record.Label, r.app.Tildify(res.Record.Path), note)
 	}
-	r.output(asJSON, jsonc.NewObject(member("results", jsonc.NewArray(results...))), strings.Join(lines, "\n"))
+	doc := []jsonc.Member{member("results", jsonc.NewArray(results...))}
+	if len(out.Notes) > 0 {
+		doc = append(doc, member("notes", jsonStrings(out.Notes)))
+	}
+	for _, n := range out.Notes {
+		lines = append(lines, r.yellow("note")+" "+n)
+	}
+	r.output(asJSON, jsonc.NewObject(doc...), strings.Join(lines, "\n"))
 	for _, e := range out.RestoreErrors {
 		r.errorf("error: could not restore %s (%s): %s\n", e.Op.Label, e.Op.Path, e.Err)
 	}

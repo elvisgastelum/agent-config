@@ -252,6 +252,22 @@ func SetJSON(text string, path []any, value *Value) (string, error) {
 	return ApplyEdits(text, edits)
 }
 
+// DropsComment reports whether after, an edit of before, lost a comment. Removing a member can take
+// one beside it along, and an empty container may still hold one: the parsed values do not show it.
+func DropsComment(before, after string) bool {
+	count := func(text string) int {
+		_, errs := ParseTree(text, &ParseOptions{DisallowComments: true})
+		n := 0
+		for _, e := range errs {
+			if e.Error == InvalidCommentToken {
+				n++
+			}
+		}
+		return n
+	}
+	return count(after) < count(before)
+}
+
 // PruneParents removes the now-empty parent objects created for a key.
 func PruneParents(text string, pointer []string, keepDepth int) (string, error) {
 	out := text

@@ -450,7 +450,15 @@ func (s *screen) gone(key string, files map[string]string) {
 // untouched fails unless the entry's files, records and saved entry are as before.
 func (s *screen) untouched(key string, files map[string]string, records []manifest.Record) {
 	s.t.Helper()
-	if !maps.Equal(files, s.files(key)) || !reflect.DeepEqual(records, s.records(key)) || !slices.Contains(s.saved(), key) {
+	// Removing another item may hand over what it created to these records.
+	plain := func(records []manifest.Record) []manifest.Record {
+		out := slices.Clone(records)
+		for i := range out {
+			out[i].CreatedDirs, out[i].CreatedFile, out[i].HookCreated = nil, nil, nil
+		}
+		return out
+	}
+	if !maps.Equal(files, s.files(key)) || !reflect.DeepEqual(plain(records), plain(s.records(key))) || !slices.Contains(s.saved(), key) {
 		s.t.Errorf("%s changed: saved %v", key, s.saved())
 	}
 }
@@ -801,40 +809,67 @@ func TestUninstallComposerAndComposed(t *testing.T) {
 			s := newScreen(t)
 			install(t, s.app, "brief", "", "claude", "codex")
 			install(t, s.app, "t3-code-integration", "", "claude", "codex")
-			brief := s.files(briefKey)
-			// An edit to each: removing the composer rewrites the composed item's files, so only the
-			// composer's own edited file is kept.
-			var kept string
+			// An edit to each. The composer's own edited file is kept, so it stays installed and the
+			// composed item's file does not change: that edit is kept too.
+			kept := map[string]string{}
 			for _, key := range []string{briefKey, t3Key} {
-				for p := range s.files(key) {
-					kept = p
-					if err := os.WriteFile(p, []byte("edited\n"), 0o644); err != nil {
-						t.Fatal(err)
-					}
-					break
+				p := slices.Sorted(maps.Keys(s.files(key)))[0]
+				kept[key] = p
+				if err := os.WriteFile(p, []byte("edited\n"), 0o644); err != nil {
+					t.Fatal(err)
 				}
 			}
 			s.open(false, 200, 60).press("enter", "a", "enter", "y")
 			s.has("Remove the files you changed too?")
 			s.press(answer)
-			s.gone(briefKey, brief)
-			b, err := os.ReadFile(kept)
-			if answer == "y" {
-				if err == nil {
-					t.Errorf("%s remains after force", kept)
+			for key, p := range kept {
+				b, err := os.ReadFile(p)
+				if answer == "y" {
+					if err == nil {
+						t.Errorf("%s remains after force", p)
+					}
+					s.gone(key, nil)
+					continue
 				}
-				s.gone(t3Key, nil)
-				return
-			}
-			if err != nil || string(b) != "edited\n" || len(s.records(t3Key)) != 1 || !slices.Contains(s.saved(), t3Key) {
-				t.Errorf("the edited file was not kept: %q, %v, saved %v", b, err, s.saved())
+				if err != nil || string(b) != "edited\n" || len(s.records(key)) != 1 || !slices.Contains(s.saved(), key) {
+					t.Errorf("the edited file was not kept: %q, %v, saved %v", b, err, s.saved())
+				}
 			}
 		})
 	}
 }
 
-// Only the item that created a shared file deletes it, so the order decides whether an empty one
-// is left behind.
+// Removing a composer names the copy of an edited file it writes again.
+func TestUninstallComposerNamesBackup(t *testing.T) {
+	for _, name := range []string{"items", "forced"} {
+		t.Run(name, func(t *testing.T) {
+			s := newScreen(t)
+			install(t, s.app, "brief", "", "claude")
+			install(t, s.app, "t3-code-integration", "", "claude")
+			skill := filepath.Join(s.env.Home, ".claude", "skills", "brief", "SKILL.md")
+			if err := os.WriteFile(skill, []byte("edited\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if name == "forced" {
+				// Its own file is edited too, so only the second, forced run removes it.
+				own := slices.Sorted(maps.Keys(s.files("t3-code-integration@user")))[0]
+				if err := os.WriteFile(own, []byte("edited\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s.open(false, 400, 60).press("enter")
+			s.check("T3 Code")
+			s.press("enter", "y")
+			if name == "forced" {
+				s.has("Remove the files you changed too?")
+				s.press("y")
+			}
+			s.has(skill + " was edited since install; your copy was saved to ")
+		})
+	}
+}
+
+// Whatever the order, no empty shared file is left behind.
 func TestUninstallLeavesNoEmptySharedFiles(t *testing.T) {
 	for name, keys := range map[string][]string{
 		"items":                       {"enter", "a", "enter", "y"},

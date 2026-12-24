@@ -1,9 +1,9 @@
 package ops
 
 import (
+	"encoding/json"
 	"errors"
-	"io/fs"
-	"os"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -23,17 +23,17 @@ func isEmptyContainer(v *jsonc.Value) bool {
 	return v != nil && ((v.Kind == jsonc.Object && len(v.Members) == 0) || (v.Kind == jsonc.Array && len(v.Items) == 0))
 }
 
-// writeOrDropJSON deletes a JSON file agent-config created once nothing but `{}` is left in it.
-func writeOrDropJSON(e *Engine, r *manifest.Record, text string) error {
-	root, err := jsonc.ParseJSON(r.Path, text)
-	if err != nil {
+// writeOrDropJSON writes text, what is left of current without the record's change, or deletes the
+// file when agent-config created it and left nothing but `{}`. Other whitespace, and a comment
+// anywhere in current (removing a member can drop one beside it), are the user's: the file stays.
+func writeOrDropJSON(e *Engine, r *manifest.Record, current, text string) error {
+	if _, err := jsonc.ParseJSON(r.Path, text); err != nil {
 		return err
 	}
-	if r.CreatedFile != nil && *r.CreatedFile && isEmptyContainer(root) {
-		if err := os.Remove(r.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+	if isTrue(r.CreatedFile) && json.Valid([]byte(current)) {
+		if rest := strings.TrimSuffix(text, "\n"); rest == "{}" || rest == "{\n}" {
+			return e.dropCreated(r.Path, text)
 		}
-		return nil
 	}
 	return e.writeAtomic(r.Path, text, false)
 }
@@ -288,40 +288,39 @@ func removeHook(text, event, command string, args []string, created manifest.Hoo
 	if gi < 0 {
 		return text, nil
 	}
-	var out string
+	out := jsonc.RemoveFromArray(text, []any{"hooks", event, gi, "hooks"}, hi)
 	if created != manifest.HookCreatedEntry && len(hooks) == 1 {
-		out = jsonc.RemoveFromArray(text, []any{"hooks", event}, gi)
-	} else {
-		out = jsonc.RemoveFromArray(text, []any{"hooks", event, gi, "hooks"}, hi)
+		// A comment in the group is the user's, and so is the group then.
+		if whole := jsonc.RemoveFromArray(text, []any{"hooks", event}, gi); !jsonc.DropsComment(out, whole) {
+			out = whole
+		}
 	}
-	isEmpty := func(pointer []string) (bool, error) {
+	// prune removes the container at pointer once it is empty, unless that drops a comment.
+	prune := func(pointer []string) error {
 		r, err := jsonc.ParseJSON("settings", out)
 		if err != nil {
-			return false, err
+			return err
 		}
-		got, ok := jsonc.GetAt(r, pointer)
-		return ok && isEmptyContainer(got), nil
+		if got, ok := jsonc.GetAt(r, pointer); !ok || !isEmptyContainer(got) {
+			return nil
+		}
+		next, err := jsonc.SetJSON(out, pathAny(pointer), nil)
+		if err != nil {
+			return err
+		}
+		if !jsonc.DropsComment(out, next) {
+			out = next
+		}
+		return nil
 	}
 	if created == manifest.HookCreatedEvent || created == manifest.HookCreatedHooks {
-		empty, err := isEmpty([]string{"hooks", event})
-		if err != nil {
+		if err := prune([]string{"hooks", event}); err != nil {
 			return "", err
-		}
-		if empty {
-			if out, err = jsonc.SetJSON(out, []any{"hooks", event}, nil); err != nil {
-				return "", err
-			}
 		}
 	}
 	if created == manifest.HookCreatedHooks {
-		empty, err := isEmpty([]string{"hooks"})
-		if err != nil {
+		if err := prune([]string{"hooks"}); err != nil {
 			return "", err
-		}
-		if empty {
-			if out, err = jsonc.SetJSON(out, []any{"hooks"}, nil); err != nil {
-				return "", err
-			}
 		}
 	}
 	return out, nil

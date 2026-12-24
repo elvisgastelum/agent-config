@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"syscall"
 	"time"
@@ -357,6 +358,7 @@ func (e *Engine) ApplyPlan(plan []Planned) (ApplyResult, error) {
 	}
 	set := newRecordSet(m.Records)
 	result := ApplyResult{}
+	proof := readProofs(m.Records)
 	swaps := hookSwaps(plan, set)
 	deferred := map[int]bool{}
 	for _, r := range swaps {
@@ -367,11 +369,11 @@ func (e *Engine) ApplyPlan(plan []Planned) (ApplyResult, error) {
 		case deferred[i]:
 			continue // Applied together with the op that replaces it.
 		case swap:
-			e.applyHookSwap(plan[r], planned, set, &result)
+			e.applyHookSwap(plan[r], planned, set, proof, &result)
 		case planned.Action == ActionRemove && planned.Record != nil:
-			e.applyRemoval(planned, set, &result)
+			e.applyRemoval(planned, set, proof, &result)
 		default:
-			e.applyPlanned(planned, set, &result)
+			e.applyPlanned(planned, set, proof, &result)
 		}
 		if err := e.save(set.values()); err != nil {
 			return result, err
@@ -380,9 +382,16 @@ func (e *Engine) ApplyPlan(plan []Planned) (ApplyResult, error) {
 	return result, nil
 }
 
-func (e *Engine) applyPlanned(planned Planned, set *recordSet, result *ApplyResult) {
+func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, result *ApplyResult) {
 	key := manifest.OpKey(planned.Op)
-	record, err := e.ApplyOp(planned, set.get(key), &result.Notes)
+	old := set.get(key)
+	existing := old
+	if old != nil && proof.gone[old] && planned.Action != ActionSkip {
+		existing = proof.settle(old)
+		existing.ExistingDepth = nil // found out again when writing
+		addMissingDirs(existing)
+	}
+	record, err := e.ApplyOp(planned, existing, &result.Notes)
 	if err != nil {
 		result.Errors = append(result.Errors, OpError{Op: planned.Op, Err: err.Error()})
 		return
@@ -439,13 +448,18 @@ func hookSwaps(plan []Planned, set *recordSet) map[int]int {
 // createdFile, createdDirs, replacedLinks, prev). On failure nothing was written and the old
 // record stays, so the hook is never lost. A file that is gone has nothing to keep, so the
 // pair is then applied as TypeScript does: the removal, then the op.
-func (e *Engine) applyHookSwap(removal, planned Planned, set *recordSet, result *ApplyResult) {
+func (e *Engine) applyHookSwap(removal, planned Planned, set *recordSet, proof *proofs, result *ApplyResult) {
 	old := removal.Record
+	if own := set.get(manifest.RecordKey(old)); own != nil {
+		old = own
+	}
 	if !exists(planned.Op.Path) {
-		e.applyRemoval(removal, set, result)
-		e.applyPlanned(planned, set, result)
+		e.applyRemoval(removal, set, proof, result)
+		e.applyPlanned(planned, set, proof, result)
 		return
 	}
+	old = proof.settle(old)
+	before, _ := readText(old.Path)
 	record, err := e.ApplyOp(planned, old, &result.Notes)
 	if err != nil {
 		result.Errors = append(result.Errors, OpError{Op: planned.Op, Err: err.Error()})
@@ -453,13 +467,22 @@ func (e *Engine) applyHookSwap(removal, planned Planned, set *recordSet, result 
 	}
 	record.Version = strPtr(e.version())
 	set.delete(manifest.RecordKey(old))
+	// The new hook inherits what the old one created, but may be in another group.
+	if after, ok := readText(old.Path); ok && !sameHookGroup(before, old, after, record) {
+		handOver(old, before, after, set.values())
+	}
 	set.set(manifest.OpKey(planned.Op), record)
 	result.Applied = append(result.Applied, removal, planned)
 }
 
-func (e *Engine) applyRemoval(planned Planned, set *recordSet, result *ApplyResult) {
+func (e *Engine) applyRemoval(planned Planned, set *recordSet, proof *proofs, result *ApplyResult) {
 	record := planned.Record
-	res, err := e.UndoRecord(record, false)
+	// The set's copy also has what records undone earlier in this plan handed over to it.
+	if own := set.get(manifest.RecordKey(record)); own != nil {
+		record = own
+	}
+	record = proof.settle(record)
+	res, err := e.undoAmong(record, set.values(), false)
 	if err != nil {
 		result.Errors = append(result.Errors, OpError{Op: planned.Op, Err: err.Error()})
 		return
@@ -478,6 +501,7 @@ func (e *Engine) applyRemoval(planned Planned, set *recordSet, result *ApplyResu
 		result.Notes = append(result.Notes, note)
 	} else {
 		pruneCreatedDirs([]*manifest.Record{record})
+		handOverDirs([]*manifest.Record{record}, set.values())
 		failed := restoreLinks([]*manifest.Record{record}, set.values())
 		for _, r := range failed.order {
 			result.Notes = append(result.Notes, failed.notes[r])
@@ -517,6 +541,26 @@ func (e *Engine) UndoRecord(r *manifest.Record, force bool) (UndoResult, error) 
 	return h.undo(e, r, current, force)
 }
 
+// undoAmong is UndoRecord for a record that shares its file with others, those not undone yet: when
+// the file stays, they take over what the record proves agent-config created in it.
+func (e *Engine) undoAmong(r *manifest.Record, others []*manifest.Record, force bool) (UndoResult, error) {
+	before, _ := readText(r.Path)
+	own := r.CreatedFile
+	if r.Kind == manifest.KindBlock && slices.ContainsFunc(others, func(o *manifest.Record) bool { return e.provesFile(o, r.Path) }) {
+		// Only for this undo, to keep the user's blank lines: the record that proves it stays.
+		r.CreatedFile = boolPtr(true)
+	}
+	res, err := e.UndoRecord(r, force)
+	r.CreatedFile = own
+	// Without agent-config's own change in it, the file may be another one than it created.
+	if err == nil && (res.Outcome == UndoRemoved || res.Outcome == UndoRestored) {
+		if after, ok := readText(r.Path); ok {
+			handOver(r, before, after, others)
+		}
+	}
+	return res, err
+}
+
 // pruneCreatedDirs removes directories agent-config created for these records, deepest first,
 // once empty.
 func pruneCreatedDirs(records []*manifest.Record) {
@@ -532,7 +576,10 @@ func pruneCreatedDirs(records []*manifest.Record) {
 	}
 	sort.SliceStable(dirs, func(i, j int) bool { return jsLen(dirs[i]) > jsLen(dirs[j]) })
 	for _, dir := range dirs {
-		// Already gone or not removable: leave it.
+		// Already gone, not removable or now the user's link: leave it.
+		if !isRealDir(dir) {
+			continue
+		}
 		if entries, err := os.ReadDir(dir); err == nil && len(entries) == 0 {
 			_ = syscall.Rmdir(dir)
 		}
@@ -637,6 +684,14 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 				r.Label, r.Path, string(r.Kind))
 		}
 	}
+	proof := readProofs(m.Records)
+	// The records to undo, with the proof that still holds. One that is kept is saved as it was.
+	undo := slices.Clone(m.Records)
+	for i, r := range undo {
+		if filter(r) {
+			undo[i] = proof.settle(r)
+		}
+	}
 	var results []UndoResult
 	var keepRev []*manifest.Record
 	var undoErr error
@@ -646,7 +701,13 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 			keepRev = append(keepRev, r)
 			continue
 		}
-		res, err := e.UndoRecord(r, force)
+		others := slices.Clone(keepRev)
+		for j, o := range undo[:i] {
+			if !proof.gone[m.Records[j]] {
+				others = append(others, o)
+			}
+		}
+		res, err := e.undoAmong(undo[i], others, force)
 		if err != nil {
 			undoErr = err
 			keepRev = append(keepRev, r)
@@ -668,6 +729,7 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 		}
 	}
 	pruneCreatedDirs(undone)
+	handOverDirs(undone, keep)
 	failed := restoreLinks(undone, keep)
 	if retryFailedLinks && len(failed.retry) > 0 {
 		// Windows: a record whose link could not be made stays, in manifest order, so
@@ -677,10 +739,10 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 			kept[r] = true
 		}
 		keep = keep[:0:0]
-		for _, r := range m.Records {
+		for i, r := range m.Records {
 			if kept[r] {
 				keep = append(keep, r)
-			} else if links, ok := failed.retry[r]; ok {
+			} else if links, ok := failed.retry[undo[i]]; ok {
 				// Only the links still missing come back on the retry.
 				r.ReplacedLinks = links
 				keep = append(keep, r)

@@ -45,9 +45,31 @@ recorded. Fix the error and run the same uninstall again. If the item is no long
 uninstalled, but files other items share may be out of date: run `agi install`, or choose Re-apply
 installed items.
 
+## Shared files and folders
+
+Items share files such as `CLAUDE.md`, `AGENTS.md` and `settings.json`, and folders such as `skills`.
+Items can be uninstalled in any order. agi removes a shared file or folder with the last item that
+uses it, and only when its records say agi created it and nothing else is in it. A file or folder you
+made stays, even an empty one. So does one agi created that holds anything of yours, blank lines and
+comments included.
+
+## Removing T3 or Design
+
+Removing T3 or Design writes the items they include again, without their lines. If you edited one of
+those files:
+
+- when the file does not change without T3 or Design, your edit stays;
+- when it does, agi saves a copy of your file first and names it, in the command's output (`notes` with
+  `--json`) and on both screens.
+
+A setting you changed stays as you set it. Edits inside a managed block of a shared file are
+overwritten, as the block's first line says.
+
 ## Known limits
 
-- Removing the item that created a shared file (such as `CLAUDE.md` or `AGENTS.md`) before the others
-  that use it can leave an empty file or folder behind.
-- Removing T3 or Design re-applies the items they include, which replaces files of those items you
-  edited. A backup is saved, but it is not named in the output.
+- Version 0.34.0 and older forgot who created a shared file or folder when the item that created it was
+  uninstalled first. agi does not guess: what such an uninstall left behind, and what only its
+  record could prove, stays. Delete it by hand if it is empty.
+- If you delete every file an item has in a folder, or its part of a shared file, by hand, agi cannot
+  tell that the folder or the shared file is still the one it created, even after a re-apply. An empty
+  one may stay then, and so may a folder in the place of a broken link that agi replaced.

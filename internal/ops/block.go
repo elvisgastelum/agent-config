@@ -1,9 +1,6 @@
 package ops
 
 import (
-	"errors"
-	"io/fs"
-	"os"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -59,15 +56,21 @@ func (blockHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 }
 
 func (blockHandler) undo(e *Engine, r *manifest.Record, current string, _ bool) (UndoResult, error) {
-	next := textedit.StripBlock(current, textedit.Markers(r.Markers))
-	if next == current {
+	markers := textedit.Markers(r.Markers)
+	if !textedit.HasBlock(current, markers) {
 		return UndoResult{Record: r, Outcome: UndoAlreadyGone}, nil
 	}
-	if r.TrailingNewline != nil && !*r.TrailingNewline {
+	next := textedit.StripBlock(current, markers)
+	if isTrue(r.CreatedFile) {
+		// Blank lines the user added must survive: they keep the file from being deleted.
+		next = textedit.CutBlock(current, markers)
+	}
+	// While another block ends the file, that one's record takes the missing newline over.
+	if r.TrailingNewline != nil && !*r.TrailingNewline && !endsInBlock(next) {
 		next = strings.TrimSuffix(next, "\n")
 	}
-	if r.CreatedFile != nil && *r.CreatedFile && jsTrim(next) == "" {
-		if err := os.Remove(r.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if isTrue(r.CreatedFile) && next == "" {
+		if err := e.dropCreated(r.Path, next); err != nil {
 			return UndoResult{}, err
 		}
 		return UndoResult{Record: r, Outcome: UndoRemoved}, nil

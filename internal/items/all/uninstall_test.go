@@ -8,7 +8,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +15,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/cli"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
-	"github.com/elvisgastelum/agent-config/internal/items/planning"
 	"github.com/elvisgastelum/agent-config/internal/items/prd"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -291,65 +289,6 @@ func (e *cliEnv) planningActions(t *testing.T) map[tiers.Runtime]string {
 	return files
 }
 
-// removeIPT78Residue checks and deletes exactly what prd-first leaves behind: only the record that
-// created a shared file or folder deletes it (IPT-78). Delete this helper when IPT-78 is fixed.
-func (e *cliEnv) removeIPT78Residue(t *testing.T, before state, first, second []string) {
-	t.Helper()
-	const fixed = "IPT-78 looks fixed, delete removeIPT78Residue"
-	if got := e.run(t, cli.ExitOK, "status"); got != before.status {
-		t.Errorf("status changed:\nbefore:\n%s\nafter:\n%s", before.status, got)
-	}
-	for _, item := range guarded {
-		if e.hasGuard(t, item) {
-			t.Errorf("%s guard hook remains", item)
-		}
-	}
-
-	var got any
-	if err := json.Unmarshal([]byte(readText(t, e.claudeSettings())), &got); err != nil {
-		t.Fatalf("%s: settings.json: %v", fixed, err)
-	}
-	group := map[string]any{"matcher": planning.PlanningGuardMatcher, "hooks": []any{}}
-	want := map[string]any{"hooks": map[string]any{"PreToolUse": []any{group}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("%s: settings.json = %v", fixed, got)
-	}
-	if err := os.Remove(e.claudeSettings()); err != nil {
-		t.Fatal(err)
-	}
-
-	// The shared folder is the closest one that holds both items' action files of a runtime.
-	var shared []string
-	for _, a := range first {
-		for _, b := range second {
-			dir := filepath.Dir(a)
-			for !strings.HasPrefix(b, dir+string(os.PathSeparator)) {
-				dir = filepath.Dir(dir)
-			}
-			// Files of different runtimes only meet at the home or project folder.
-			if dir != e.home && dir != e.project && !slices.Contains(shared, dir) {
-				shared = append(shared, dir)
-			}
-		}
-	}
-	if len(shared) != len(e.runtimes) {
-		t.Fatalf("shared folders = %v, want one for each runtime", shared)
-	}
-	for _, dir := range shared {
-		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
-			t.Fatalf("%s: %s is not an empty folder (%v)", fixed, dir, err)
-		}
-	}
-	for _, dir := range shared {
-		for ; dir != e.home && dir != e.project; dir = filepath.Dir(dir) {
-			// A parent that still has content, or is already gone, ends the walk.
-			if os.Remove(dir) != nil {
-				break
-			}
-		}
-	}
-}
-
 func TestPRDAndSprintUninstallCleanly(t *testing.T) {
 	// internal/paths maps Windows to other variables, and the item tests use posix paths.
 	if os.PathSeparator != '/' {
@@ -405,17 +344,12 @@ func TestPRDAndSprintUninstallCleanly(t *testing.T) {
 				for _, item := range guarded {
 					e.install(t, item)
 				}
-				actions := map[string][]string{}
 				for _, item := range guarded {
-					actions[item] = e.assertInstalled(t, item)
+					e.assertInstalled(t, item)
 				}
 				e.uninstall(t, cli.ExitOK, order[0])
 				e.assertInstalled(t, order[1])
 				e.uninstall(t, cli.ExitOK, order[1])
-				// prd was installed first, so its records created the shared file and folders.
-				if order[0] == "prd" {
-					e.removeIPT78Residue(t, before, actions[order[0]], actions[order[1]])
-				}
 				e.assertSame(t, before, true)
 			})
 		}

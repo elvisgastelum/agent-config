@@ -102,6 +102,27 @@ func StripBlock(text string, m Markers) string {
 	return before + "\n"
 }
 
+// CutBlock removes the managed block and only the newlines WithBlock added for it: the block's own
+// and one before it, or one after it when the block starts the text. Blank lines someone else added
+// stay, so text that held only blocks ends up empty. Text without a block is returned unchanged.
+func CutBlock(text string, m Markers) string {
+	b, e, ok := findBlock(text, m)
+	if !ok {
+		return text
+	}
+	before, after := text[:b], strings.TrimPrefix(text[e:], "\n")
+	if before == "" {
+		if strings.Trim(after, "\n") == "" {
+			return after
+		}
+		return strings.TrimPrefix(after, "\n")
+	}
+	if strings.HasSuffix(before, "\n\n") {
+		before = before[:len(before)-1]
+	}
+	return before + after
+}
+
 // WithBlock writes content as the managed block, in place when text already
 // holds one under m and appended after a blank line otherwise. The block is
 // always written with the first pair of m (the current markers when m is empty),
