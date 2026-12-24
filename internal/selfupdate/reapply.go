@@ -24,38 +24,39 @@ const (
 // errNothingToReapply is a new binary that knows none of the saved items.
 var errNothingToReapply = errors.New("nothing to re-apply")
 
-// reapplyWith has the binary that res installed re-apply the saved items and
-// waits for it, whether it is newer or older than the running one. The binary
-// stays when that fails: res.Warning then names the command to run, and the
-// start-up marker makes the next start of the new binary retry. With nothing to
-// re-apply it warns about nothing. The run cannot start another one: install
-// never updates agi, and only Run calls this.
-func (o Options) reapplyWith(ctx context.Context, res *Result, c Check) {
+// reapplyWith has exe, the binary that res installed over version from, re-apply the saved items and
+// waits for it, whether it is newer or older than the running one. The binary stays when that fails:
+// res.Warning then names the command to run, and the start-up marker makes the next start of the new
+// binary retry. With nothing to re-apply it warns about nothing and returns false, unless force is
+// set. The run cannot start another one: install never updates agi, and only Run and Restore call
+// this.
+func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string, force bool) (needed bool) {
 	const retry = "run `agent-config install` to re-apply them"
 	env := o.env()
 	needed, err := startup.ForceReapply(env)
 	if err != nil {
 		res.Warning = fmt.Sprintf("could not record the re-apply of the installed items: %v; %s", err, retry)
-		return
+		return true
 	}
-	if !needed {
-		return
+	if !needed && !force {
+		return false
 	}
 	o.progress(StepReapply, "re-applying the installed items with v"+res.Version)
 	run := o.reapply
 	if run == nil {
 		run = o.runReapply
 	}
-	res.Notes, err = run(ctx, c.Install.Executable)
+	res.Notes, err = run(ctx, exe)
 	if err != nil && !errors.Is(err, errNothingToReapply) {
 		res.Warning = fmt.Sprintf("v%s is installed, but it could not re-apply the installed items, which may still match v%s: %v; %s",
-			res.Version, c.Current, err, retry)
-		return
+			res.Version, from, err, retry)
+		return true
 	}
 	res.Reapplied = err == nil
 	if err := startup.FinishReapply(env, res.Version); err != nil {
 		res.Warning = fmt.Sprintf("could not record the finished re-apply: %v; the next start repeats it", err)
 	}
+	return true
 }
 
 // runReapply runs exe install --yes, with no terminal and in o's environment. It returns the notes

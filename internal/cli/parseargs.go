@@ -120,6 +120,7 @@ func buildGlobalOptions() []globalOption {
 		globalOption{name: "line", str: true},
 		globalOption{name: "pre"},
 		globalOption{name: "stable"},
+		globalOption{name: "restore"},
 		globalOption{name: "yes", short: "y"},
 		globalOption{name: "dry-run"},
 		globalOption{name: "force"},

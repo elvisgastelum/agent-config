@@ -25,6 +25,12 @@ func newSelfUpdateCommand() *cobra.Command {
 		Args:    cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
+			if v.flag("restore") {
+				if g, ok := v.firstGiven("channel", "line", "pre", "stable", "force"); ok {
+					return usageErrorf("--restore and --%s cannot be used together", g)
+				}
+				return newRunner(cmd).restore(cmd.Context(), v, selfupdate.Options{})
+			}
 			channel, err := selfUpdateChannel(v)
 			if err != nil {
 				return err
@@ -159,6 +165,90 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		return exitPrinted(ExitFailure)
 	}
 	return nil
+}
+
+// restore brings back the restore point of the last update or switch: it checks it, prints the
+// summary, asks unless --yes, then restores. --dry-run only checks. It downloads nothing.
+func (r *runner) restore(ctx context.Context, v flagValues, o selfupdate.Options) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	asJSON := v.flag("json")
+	check := selfupdate.CheckRestore(o)
+	summary := check.Summary()
+	if !check.Restorable || v.flag("dry-run") {
+		r.output(asJSON, jsonc.NewObject(member("restore", restoreJSON(check)), member("restored", jsonc.NewBool(false))), summary)
+		if !check.Restorable && !check.PackageManaged() {
+			return exitPrinted(ExitFailure)
+		}
+		return nil
+	}
+	if !v.flag("yes") {
+		if !r.stdinTTY {
+			r.errorf("%s\nerror: refusing to restore without --yes outside a terminal.\n", summary)
+			return exitPrinted(ExitUsage)
+		}
+		if !r.confirm(summary + ". Restore now?") {
+			return exitPrinted(ExitCancelled)
+		}
+	}
+	if !asJSON {
+		o.Progress = func(p selfupdate.Progress) { r.errorf("%s\n", p.Detail) }
+	}
+	res := selfupdate.Restore(ctx, check, o)
+	for _, n := range res.Notes {
+		r.errorf("agent-config: %s\n", n)
+	}
+	if res.Warning != "" {
+		r.errorf("warning: %s\n", res.Warning)
+	}
+	text := res.Message
+	switch {
+	case res.Reapplied:
+		text += ", and re-applied the installed items with it. Restart running agent sessions to load them."
+	case res.Err == nil:
+		text += "."
+	}
+	members := []jsonc.Member{
+		member("restore", restoreJSON(check)),
+		member("restored", jsonc.NewBool(res.Updated)),
+		member("version", jsonc.NewString(res.Version)),
+		member("channel", jsonc.NewString(res.Channel)),
+		member("message", jsonc.NewString(res.Message)),
+	}
+	if res.Reapplied {
+		members = append(members, member("reapplied", jsonc.NewBool(true)))
+	}
+	r.output(asJSON, jsonc.NewObject(members...), text)
+	if res.Err != nil {
+		return exitPrinted(ExitFailure)
+	}
+	return nil
+}
+
+// restoreJSON is the restore object of the --json output. It names no saved file's content.
+func restoreJSON(c selfupdate.RestoreCheck) *jsonc.Value {
+	ms := []jsonc.Member{
+		member("restorable", jsonc.NewBool(c.Restorable)),
+		member("method", jsonc.NewString(string(c.Install.Method))),
+		member("executable", jsonc.NewString(c.Install.Executable)),
+	}
+	if c.Reason != "" {
+		ms = append(ms, member("reason", jsonc.NewString(c.Reason)))
+	}
+	if cmd := c.Install.UpgradeCommand(); c.PackageManaged() && cmd != "" {
+		ms = append(ms, member("upgrade_command", jsonc.NewString(cmd)))
+	}
+	ms = append(ms, member("current", jsonc.NewObject(member("version", jsonc.NewString(c.Current)))))
+	if c.Restorable {
+		ms = append(ms, member("saved", jsonc.NewObject(
+			member("version", jsonc.NewString(c.Point.Version)),
+			member("channel", jsonc.NewString(c.Point.Channel)),
+			member("line", jsonc.NewString(c.Point.Line)),
+			member("saved_at", jsonc.NewString(c.Point.SavedAt)),
+		)))
+	}
+	return jsonc.NewObject(ms...)
 }
 
 // saveWantedChannel records a channel or line picked by flag in the global config, once the receipt
