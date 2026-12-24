@@ -2,6 +2,8 @@ package tuiapp_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
@@ -152,7 +154,7 @@ func TestLongStatusScrolls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cli := app.StatusText(entries, h.App.Tildify)
+	cli := app.StatusText(entries, nil, h.App.Tildify)
 	lines := strings.Split(cli, "\n")
 	if len(lines) < 90 {
 		t.Fatalf("status has %d lines, want a long one", len(lines))
@@ -191,6 +193,30 @@ func TestLongStatusScrolls(t *testing.T) {
 	h.Press("esc", "end", "enter")
 	if got := afterQuitText(t, h); got != cli+"\n" {
 		t.Errorf("after quit differs from the CLI text:\n%s", diff(cli+"\n", got))
+	}
+}
+
+// An installed item this version does not have is listed even when nothing else is installed.
+func TestStatusListsUnknownItem(t *testing.T) {
+	h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+		p := a.Paths().ConfigPath()
+		err := os.MkdirAll(filepath.Dir(p), 0o755)
+		if err == nil {
+			err = os.WriteFile(p, []byte(`{"catalog":[{"item":"fake-gone","runtimes":["claude"]}]}`), 0o644)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}})
+	// Nothing known is saved, so there is no Re-apply entry above Status.
+	h.Press("down", "enter")
+	h.WaitFor("Installed by agent-config", "not in this version")
+	h.Press("esc", "end", "enter")
+	out := afterQuitText(t, h)
+	for _, want := range []string{"fake-gone (user, not in this version): 0 file(s)", "uninstall: agi uninstall fake-gone"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("after quit lacks %q:\n%s", want, out)
+		}
 	}
 }
 

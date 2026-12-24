@@ -619,3 +619,20 @@ func TestJSONGolden(t *testing.T) {
 		})
 	}
 }
+
+func TestCurrentKey(t *testing.T) {
+	withRegistry(t)
+	Register(Item{ID: "brief", Ops: noOps})
+	for key, want := range map[string]string{
+		"kick-off@user":   "brief@user",
+		"kick-off@/a/b@c": "brief@/a/b@c",
+		"brief@user":      "brief@user",
+		"nope@user":       "nope@user",
+		"kick-off":        "kick-off",
+		"":                "",
+	} {
+		if got := CurrentKey(key); got != want {
+			t.Errorf("CurrentKey(%q) = %q, want %q", key, got, want)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package tuicatalog_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -324,13 +325,10 @@ func readOnly(t testing.TB, dir string) {
 }
 
 // A forced run that stops partway does not leave the earlier "Kept" lines as the last word, and
-// names a way to finish that exists: the model ladder is no longer in the saved config.
+// says to uninstall again, also for the model ladder, which is no longer in the saved config.
 func TestUninstallForcedStoppedPartway(t *testing.T) {
 	needsReadOnly(t)
-	for item, next := range map[string]string{
-		"continue":        "uninstall it again",
-		config.LadderItem: "`agi uninstall model-ladder --force`",
-	} {
+	for _, item := range []string{"continue", config.LadderItem} {
 		t.Run(item, func(t *testing.T) {
 			e := entry(item, "")
 			e.Runtimes = []tiers.Runtime{"claude", "codex"}
@@ -358,7 +356,7 @@ func TestUninstallForcedStoppedPartway(t *testing.T) {
 			h.Press("y")
 			h.WaitFor("esc: ")
 			out := leave(h)
-			for _, want := range []string{"error: ", "some files may already be gone", next} {
+			for _, want := range []string{"error: ", "some files may already be gone", "uninstall it again"} {
 				if !strings.Contains(out, want) {
 					t.Errorf("after quit lacks %q:\n%s", want, out)
 				}
@@ -368,6 +366,11 @@ func TestUninstallForcedStoppedPartway(t *testing.T) {
 			}
 			if read(t, first) != "edited\n" {
 				t.Errorf("%s changed", first)
+			}
+			for _, r := range records(t, h.App, item+"@user") {
+				if _, err := os.Stat(r.Record.Path); err != nil {
+					t.Errorf("a removed file is still recorded: %v", err)
+				}
 			}
 		})
 	}
@@ -580,4 +583,257 @@ func TestUninstallOfferStaysVisible(t *testing.T) {
 	}
 	h.Press("ctrl+c")
 	h.Finish()
+}
+
+// rewrite replaces old with new in a state or config file.
+func rewrite(t testing.TB, path, old, new string) {
+	t.Helper()
+	got := strings.ReplaceAll(read(t, path), old, new)
+	if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// back goes from a result view to the menu.
+func back(h *apptest.Harness) {
+	h.T.Helper()
+	h.Press("esc")
+	h.WaitFor(menu)
+}
+
+// openKept picks Remove kept files, the last action of the open action menu.
+func openKept(h *apptest.Harness, title string) {
+	h.T.Helper()
+	h.Press("end", "enter")
+	armed(h, "Remove kept files of "+title, "Scope: user", "kept change(s), your edits included?")
+}
+
+// keepEdited uninstalls through the open action menu's confirm and keeps the edited file.
+func keepEdited(h *apptest.Harness) {
+	h.T.Helper()
+	armed(h, "change(s)?")
+	h.Press("y")
+	armed(h, offer)
+	h.Press("n")
+	back(h)
+}
+
+func TestUninstallKeptFilesOfferedLater(t *testing.T) {
+	for _, id := range []string{"continue", config.LadderItem} {
+		t.Run(id, func(t *testing.T) {
+			key := id + "@user"
+			var p string
+			h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+				install(t, a, entry(id, ""))
+				p = edit(t, a, key)
+			}})
+			it, _ := catalog.Lookup(id)
+			files := records(t, h.App, key)
+			openUninstall(t, h, id)
+			keepEdited(h)
+			ladder := id == config.LadderItem
+			if saved(t, h.App, key) == ladder {
+				t.Fatalf("saved %v", !ladder)
+			}
+			if ladder {
+				// Forgotten, but still listed for its kept file.
+				h.Press("enter")
+				h.WaitFor("Which catalog item?", "files kept: user")
+				h.Press("esc")
+				h.WaitFor(menu)
+			}
+			openItem(t, h, id)
+			h.WaitFor("Remove kept files")
+			openKept(h, it.Title)
+			// The one edited file, by its label: the screen cuts long paths.
+			i := slices.IndexFunc(files, func(e app.StatusEntry) bool { return e.Record.Path == p })
+			if view := h.Model.View(); strings.Count(view, "  remove  ") != 1 || !strings.Contains(view, "  remove  "+files[i].Record.Label) {
+				t.Errorf("the view does not list the file:\n%s", view)
+			}
+			h.Press("n")
+			h.WaitFor("Nothing changed.")
+			back(h)
+			if read(t, p) != "edited\n" {
+				t.Fatalf("%s changed", p)
+			}
+			openItem(t, h, id)
+			h.WaitFor("Remove kept files")
+			openKept(h, it.Title)
+			h.Press("y")
+			h.WaitFor("Removed 1 kept change(s).")
+			leave(h)
+			assertGone(t, h.App, key, files)
+		})
+	}
+}
+
+func TestUninstallNoKeptFilesWhileInstalled(t *testing.T) {
+	for _, edited := range []bool{false, true} {
+		t.Run(fmt.Sprintf("edited %v", edited), func(t *testing.T) {
+			key := config.LadderItem + "@user"
+			h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+				install(t, a, entry(config.LadderItem, ""))
+				if n := len(records(t, a, key)); n < 2 {
+					t.Fatalf("only %d records", n)
+				}
+				if edited {
+					edit(t, a, key)
+				}
+			}})
+			openItem(t, h, config.LadderItem)
+			h.WaitFor("remove and restore")
+			if view := h.Model.View(); strings.Contains(view, "Remove kept files") {
+				t.Errorf("offered:\n%s", view)
+			}
+			h.Press("ctrl+c")
+			h.Finish()
+		})
+	}
+}
+
+func TestUninstallKeptFilesOfOneRuntime(t *testing.T) {
+	key := config.LadderItem + "@user"
+	var p string
+	var claude int
+	of := func(t testing.TB, a *app.App, rt tiers.Runtime) []app.StatusEntry {
+		return slices.DeleteFunc(records(t, a, key), func(e app.StatusEntry) bool { return e.Record.Runtime != rt })
+	}
+	h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+		e := entry(config.LadderItem, "")
+		e.Runtimes = []tiers.Runtime{"claude", "codex"}
+		install(t, a, e)
+		claude = len(of(t, a, "claude"))
+		for _, r := range of(t, a, "codex") {
+			if r.Record.Kind == manifest.KindFile {
+				p = r.Record.Path
+				break
+			}
+		}
+		if err := os.WriteFile(p, []byte("edited\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.UninstallSelection(app.Selection{Key: key, Runtimes: []tiers.Runtime{"codex"}}, false); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	it, _ := catalog.Lookup(config.LadderItem)
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
+		// A failure must not send the user to Uninstall, which would remove claude's files too.
+		readOnly(t, filepath.Dir(p))
+		openItem(t, h, config.LadderItem)
+		h.WaitFor("Remove kept files")
+		openKept(h, it.Title)
+		h.Press("y")
+		h.WaitFor("error: ", "Some kept files may already be gone.")
+		h.Press("esc")
+		h.WaitFor(menu)
+		if err := os.Chmod(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	openItem(t, h, config.LadderItem)
+	h.WaitFor("Remove kept files")
+	openKept(h, it.Title)
+	// The config is saved, then the last step fails: nothing is left to remove.
+	blockMigrations(t, h.App)
+	h.Press("y")
+	h.WaitFor("error: ", "Removed 1 kept change(s).", "The kept files are gone")
+	leave(h)
+	if _, err := os.Stat(p); err == nil {
+		t.Errorf("%s is still on disk", p)
+	}
+	if n := len(of(t, h.App, "claude")); n != claude || n == 0 || len(of(t, h.App, "codex")) != 0 || !saved(t, h.App, key) {
+		t.Errorf("claude %d of %d, codex %d, saved %v", n, claude, len(of(t, h.App, "codex")), saved(t, h.App, key))
+	}
+}
+
+func TestUninstallUnknownItemFromCatalog(t *testing.T) {
+	const key, label = "fake-gone@user", "fake-gone (user, not in this version)"
+	for name, c := range map[string]struct{ edited, manifestOnly bool }{
+		"saved": {}, "edited": {edited: true}, "manifest only": {manifestOnly: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var p string
+			h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+				install(t, a, entry("continue", ""))
+				if c.edited {
+					p = edit(t, a, "continue@user")
+				}
+				if c.manifestOnly {
+					if err := a.SaveConfig(config.Default()); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					rewrite(t, a.Paths().ConfigPath(), `"continue"`, `"fake-gone"`)
+				}
+				rewrite(t, a.Paths().StatePaths().Manifest, `"continue@user"`, `"`+key+`"`)
+			}})
+			files := records(t, h.App, key)
+			openLast := func(action string) {
+				h.Press("enter")
+				h.WaitFor("Which catalog item?")
+				h.Press("end")
+				h.WaitFor(label)
+				h.Press("enter")
+				h.WaitFor(action)
+			}
+			openLast("remove and restore")
+			if view := h.Model.View(); strings.Contains(view, "Install or update") {
+				t.Errorf("an unknown item can be installed:\n%s", view)
+			}
+			h.Press("enter")
+			if c.edited {
+				keepEdited(h)
+				if read(t, p) != "edited\n" {
+					t.Fatalf("%s changed", p)
+				}
+				openLast("Remove kept files")
+				openKept(h, "fake-gone")
+				h.Press("y")
+				h.WaitFor("Removed 1 kept change(s).")
+			} else {
+				armed(h, "change(s)?")
+				h.Press("y")
+				h.WaitFor("Undid ")
+			}
+			leave(h)
+			assertGone(t, h.App, key, files)
+			cfg, err := h.App.LoadConfig()
+			if err != nil || len(cfg.Unknown) != 0 {
+				t.Errorf("unknown entries left: %v, %v", cfg.Unknown, err)
+			}
+		})
+	}
+}
+
+// Records keep the name an item was installed under: a renamed one is still that item.
+func TestUninstallRecordsUnderAnOldName(t *testing.T) {
+	var files []app.StatusEntry
+	h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+		install(t, a, entry("brief", ""))
+		files = records(t, a, "brief@user")
+		rewrite(t, a.Paths().StatePaths().Manifest, `"brief@user"`, `"kick-off@user"`)
+	}})
+	h.Press("enter")
+	h.WaitFor("Which catalog item?")
+	h.Press("end")
+	items := catalog.Items()
+	h.WaitFor("› " + items[len(items)-1].Title)
+	if view := h.Model.View(); strings.Contains(view, "not in this version") {
+		t.Errorf("listed as unknown:\n%s", view)
+	}
+	h.Press("esc")
+	h.WaitFor(menu)
+	openUninstall(t, h, "brief")
+	armed(h, "change(s)?")
+	h.Press("y")
+	h.WaitFor("Undid ")
+	leave(h)
+	if len(files) == 0 {
+		t.Fatal("brief wrote nothing")
+	}
+	assertGone(t, h.App, "brief@user", files)
+	if left := records(t, h.App, "kick-off@user"); len(left) != 0 {
+		t.Errorf("%d record(s) left under the old name", len(left))
+	}
 }

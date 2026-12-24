@@ -131,6 +131,10 @@ its files and records alone. A full `agi uninstall` removes its files and its sa
 installed by an item this version does not have, and that no saved entry names, are still removed
 by a full install, unless a newer version installed them.
 
+`agi status`, `agi catalog` and the Catalog and Uninstall screens list such an item as "not in this
+version" and offer to uninstall it. `agi status` shows a file of a kind only a newer version supports
+as `unknown`.
+
 To remove one unknown item, run `agi uninstall <item> [--project <dir>] [--runtime <runtime>]`. It
 works from the saved records. With `--runtime`, a file the item's other runtimes share (such as a
 project's `AGENTS.md` block) cannot be put back, so reinstall the item with a version that has it.

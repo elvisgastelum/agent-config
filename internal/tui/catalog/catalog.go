@@ -7,11 +7,13 @@ package tuicatalog
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 )
@@ -51,65 +53,141 @@ func CatalogFlow(env *tuiapp.Env) tuiapp.Flow {
 	if err != nil {
 		return s.w.start(s.fail(err))
 	}
-	return s.w.start(s.pickItem(cfg))
+	m, err := manifest.Load(env.App.Paths().StatePaths().Manifest)
+	if err != nil {
+		return s.w.start(s.fail(err))
+	}
+	return s.w.start(s.pickItem(cfg, m.Records))
 }
 
-func (s *session) pickItem(cfg config.Config) outcome {
+// pickItem lists the catalog items, then the installed ones this version does not have.
+func (s *session) pickItem(cfg config.Config, records []*manifest.Record) outcome {
 	items := catalog.Items()
 	opts := make([]option, len(items))
+	scopes := make([][]scope, len(items))
 	for i, it := range items {
+		scopes[i] = s.scopesOf(cfg, records, it)
 		hint := it.Description
-		var scopes []string
-		for _, e := range cfg.Catalog {
-			if e.Item == it.ID {
-				scopes = append(scopes, catalog.ScopeLabel(e.Project))
-			}
-		}
-		if len(scopes) > 0 {
-			hint = "installed: " + strings.Join(scopes, ", ")
+		if len(scopes[i]) > 0 {
+			hint = scopesHint(scopes[i])
 		}
 		opts[i] = option{value: it.ID, label: it.Title, hint: hint}
 	}
+	unknown := app.UnknownItemsIn(cfg, records)
+	for _, u := range unknown {
+		opts = append(opts, option{value: u.Key, label: app.EntryLabel(u.Key, s.env.App.Tildify)})
+	}
 	p := newSelect(s.look, "Which catalog item?", opts, "")
 	return push(p, func() outcome {
+		if i := p.index() - len(items); i >= 0 {
+			u := unknown[i]
+			s.title = u.Item
+			sc := s.newScope(cfg, records, config.Entry{Item: u.Item, Project: u.Project, Runtimes: u.Runtimes})
+			return s.pickAction(app.EntryLabel(u.Key, s.env.App.Tildify), nil, []scope{sc})
+		}
 		it := items[p.index()]
 		s.title = it.Title
-		entries := scopesOf(cfg, it)
-		if len(entries) == 0 {
+		if len(scopes[p.index()]) == 0 {
 			return s.itemSteps(it)
 		}
-		return s.pickAction(it, entries)
+		return s.pickAction(it.Title, &it, scopes[p.index()])
 	})
 }
 
-func scopesOf(cfg config.Config, it catalog.Item) []config.Entry {
-	var out []config.Entry
+// scope is one place an item is installed at.
+type scope struct {
+	entry config.Entry
+	// saved is whether the saved configuration names it; otherwise only records do.
+	saved bool
+	// kept, when set, removes the changed files an uninstall kept.
+	kept *app.Selection
+}
+
+func (s *session) newScope(cfg config.Config, records []*manifest.Record, e config.Entry) scope {
+	sc := scope{entry: e}
+	if sel, ok := s.env.App.KeptFiles(cfg, records, catalog.EntryKey(e.Item, e.Project)); ok {
+		sc.kept = &sel
+	}
+	return sc
+}
+
+// scopesOf is where the item is installed: its saved entries, then the scopes only records
+// name, as the model ladder's do once it is uninstalled and its changed files are kept.
+func (s *session) scopesOf(cfg config.Config, records []*manifest.Record, it catalog.Item) []scope {
+	var out []scope
+	seen := map[string]bool{}
 	for _, e := range cfg.Catalog {
 		if e.Item == it.ID {
-			out = append(out, e)
+			seen[catalog.EntryKey(e.Item, e.Project)] = true
+			sc := s.newScope(cfg, records, e)
+			sc.saved = true
+			out = append(out, sc)
+		}
+	}
+	for _, r := range records {
+		key, ok := app.RecordKey(r)
+		if !ok || seen[key] {
+			continue
+		}
+		if item, project := catalog.ParseEntryKey(key); item == it.ID {
+			seen[key] = true
+			out = append(out, s.newScope(cfg, records, config.Entry{Item: item, Project: project}))
 		}
 	}
 	return out
 }
 
-// pickAction asks install or uninstall for an item that is already installed.
-func (s *session) pickAction(it catalog.Item, entries []config.Entry) outcome {
-	scope := "user or project scope"
-	switch {
-	case it.ID == config.LadderItem:
-		scope = "agents, parts, models"
-	case it.UserOnly:
-		scope = "user scope"
-	}
-	p := newSelect(s.look, it.Title, []option{
-		{value: "install", label: "Install or update", hint: scope},
-		{value: "uninstall", label: "Uninstall", hint: "remove and restore"},
-	}, "install")
-	return push(p, func() outcome {
-		if p.value() == "uninstall" {
-			return s.pickScope(entries)
+// scopesHint says where an item is installed and where only its changed files are left.
+func scopesHint(scopes []scope) string {
+	var installed, kept, parts []string
+	for _, sc := range scopes {
+		if label := catalog.ScopeLabel(sc.entry.Project); !sc.saved && sc.kept != nil {
+			kept = append(kept, label)
+		} else {
+			installed = append(installed, label)
 		}
-		return s.itemSteps(it)
+	}
+	if len(installed) > 0 {
+		parts = append(parts, "installed: "+strings.Join(installed, ", "))
+	}
+	if len(kept) > 0 {
+		parts = append(parts, "files kept: "+strings.Join(kept, ", "))
+	}
+	return strings.Join(parts, "; ")
+}
+
+// pickAction asks what to do with an item that is already installed. it is nil for one this
+// version does not have, which can only be removed.
+func (s *session) pickAction(message string, it *catalog.Item, scopes []scope) outcome {
+	var opts []option
+	if it != nil {
+		hint := "user or project scope"
+		switch {
+		case it.ID == config.LadderItem:
+			hint = "agents, parts, models"
+		case it.UserOnly:
+			hint = "user scope"
+		}
+		opts = append(opts, option{value: "install", label: "Install or update", hint: hint})
+	}
+	opts = append(opts, option{value: "uninstall", label: "Uninstall", hint: "remove and restore"})
+	kept := slices.DeleteFunc(slices.Clone(scopes), func(sc scope) bool { return sc.kept == nil })
+	if len(kept) > 0 {
+		opts = append(opts, option{value: "kept", label: "Remove kept files", hint: "files you changed"})
+	}
+	p := newSelect(s.look, message, opts, "")
+	return push(p, func() outcome {
+		switch p.value() {
+		case "uninstall":
+			return s.pickScope("Uninstall from where?", scopes, func(sc scope) outcome {
+				return s.confirmUninstall(catalog.EntryKey(sc.entry.Item, sc.entry.Project))
+			})
+		case "kept":
+			return s.pickScope("Remove kept files from where?", kept, func(sc scope) outcome {
+				return s.confirmKept(*sc.kept)
+			})
+		}
+		return s.itemSteps(*it)
 	})
 }
 

@@ -86,8 +86,7 @@ func UninstallFlow(env *tuiapp.Env) tuiapp.Flow {
 	if err != nil {
 		return uninstallError(err)
 	}
-	// Not App.Status: it fails on a record of a kind only a newer version supports, which would
-	// hide every other item.
+	// Not App.Status: it fails on a file it cannot parse, which would hide every other item.
 	m, err := manifest.Load(env.App.Paths().StatePaths().Manifest)
 	if err != nil {
 		return uninstallError(err)
@@ -140,11 +139,10 @@ func installedItems(a *app.App, cfg config.Config, records []*manifest.Record) [
 		add(catalog.EntryKey(u.Item, u.Project), u.Runtimes...)
 	}
 	for i, r := range records {
-		// The hook shim's records name no scope: it is not an item.
-		if r.Item != nil && strings.Contains(*r.Item, "@") {
-			add(*r.Item, r.Runtime)
-			if _, ok := first[*r.Item]; !ok {
-				first[*r.Item] = i
+		if key, ok := app.RecordKey(r); ok {
+			add(key, r.Runtime)
+			if _, ok := first[key]; !ok {
+				first[key] = i
 			}
 		}
 	}
@@ -172,16 +170,9 @@ func installedItems(a *app.App, cfg config.Config, records []*manifest.Record) [
 
 func newInstalledItem(a *app.App, key string, runtimes []tiers.Runtime) installedItem {
 	item, project := catalog.ParseEntryKey(key)
-	known, ok := catalog.Lookup(item)
-	title, scope := known.Title, "user"
-	if project != "" {
-		scope = "project " + a.Tildify(project)
-	}
-	if !ok {
-		title, scope = item, scope+", not in this version"
-	}
+	_, ok := catalog.Lookup(item)
 	return installedItem{key: key, item: item, project: project, unknown: !ok, runtimes: runtimes,
-		label: fmt.Sprintf("%s (%s)", title, scope)}
+		label: app.EntryLabel(key, a.Tildify)}
 }
 
 // removalOrder is the order to remove items in. Composers go first: removing one re-applies the
@@ -427,7 +418,8 @@ func (f *uninstall) run(jobs []job, force bool) (keptIn []job) {
 		n := len(out.Results) - kept(out)
 		undone += n
 		found += len(out.Results)
-		if kept(out) > 0 {
+		// After an error, forcing would also remove edited files the run never reached or named.
+		if err == nil && kept(out) > 0 {
 			keptIn = append(keptIn, j)
 		}
 		if !perItem {

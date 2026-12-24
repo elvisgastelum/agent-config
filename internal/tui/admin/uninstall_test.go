@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -681,6 +683,57 @@ func TestUninstallOneFailureKeepsGoing(t *testing.T) {
 	s.open(false, 300, 60).press("enter", "a", "enter", "y")
 	s.has("error: Model ladder", "later-kind", briefLabel, ": undid ")
 	s.gone(briefKey, brief)
+}
+
+// Records keep the name an item was installed under: a renamed one is listed once, as itself.
+func TestUninstallRecordsUnderAnOldName(t *testing.T) {
+	s := ladderAndBrief(t)
+	files := s.files(briefKey)
+	s.rewrite(s.manifestPath(), `"brief@user"`, `"kick-off@user"`)
+	s.open(false, 200, 60).press("enter")
+	view := s.flow.View()
+	if strings.Count(view, briefLabel) != 1 || strings.Contains(view, "kick-off") || strings.Contains(view, "not in this version") {
+		t.Errorf("listed wrongly:\n%s", view)
+	}
+	s.check(briefLabel)
+	s.press("enter", "y")
+	s.gone(briefKey, files)
+	if left := s.records("kick-off@user"); len(files) == 0 || len(left) != 0 {
+		t.Errorf("%d files, %d record(s) under the old name", len(files), len(left))
+	}
+}
+
+func TestUninstallErrorPartwayShowsUndone(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	s := newScreen(t)
+	install(t, s.app, "brief", "", "claude", "codex")
+	// records are undone last to first, so the first one fails after the others went
+	records := s.records(briefKey)
+	dir := filepath.Dir(records[0].Path)
+	if len(records) < 2 || filepath.Dir(records[len(records)-1].Path) == dir {
+		t.Fatalf("need records in two folders: %v", records)
+	}
+	// an edited file kept before the error does not offer to force the whole item
+	edited := records[len(records)-1].Path
+	if err := os.WriteFile(edited, []byte("edited\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.open(false, 300, 60).press("enter")
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	s.press(" ", "enter", "y")
+	s.has("error: "+briefLabel, ": undid ")
+	if !regexp.MustCompile(`: undid [1-9]\d* change\(s\)`).MatchString(s.flow.View()) {
+		t.Errorf("nothing reported as undone:\n%s", s.flow.View())
+	}
+	s.has("Kept ")
+	if strings.Contains(s.flow.View(), "Remove the files you changed too?") {
+		t.Errorf("offers to force after an error:\n%s", s.flow.View())
+	}
 }
 
 func TestUninstallItemsForce(t *testing.T) {

@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -188,5 +192,127 @@ func TestUninstallItemUnknownToThisVersion(t *testing.T) {
 	_, errs := runWant(t, 2, "uninstall", "never-installed", "--yes")
 	if !strings.HasPrefix(errs, "error: unknown catalog item \"never-installed\"; available: ") {
 		t.Errorf("stderr = %q", errs)
+	}
+}
+
+func TestUninstallStoppedPartwayShowsWhatWasUndone(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	for _, asJSON := range []bool{false, true} {
+		t.Run(fmt.Sprintf("json=%v", asJSON), func(t *testing.T) {
+			home := sandbox(t)
+			runWant(t, 0, "install", "brief", "--runtime", "claude", "--runtime", "codex", "--yes")
+			var m struct {
+				Records []struct{ Path, Label string }
+			}
+			if err := json.Unmarshal([]byte(readFile(t, filepath.Join(home, ".local/state/agent-config/manifest.json"))), &m); err != nil {
+				t.Fatal(err)
+			}
+			if len(m.Records) < 2 {
+				t.Fatalf("records = %+v", m.Records)
+			}
+			// Records are undone newest first, so the oldest is the one not reached.
+			dir := filepath.Dir(m.Records[0].Path)
+			if err := os.Chmod(dir, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+			args := []string{"uninstall", "brief", "--yes"}
+			if asJSON {
+				args = append(args, "--json")
+			}
+			out, errs := runWant(t, 1, args...)
+			newest := m.Records[len(m.Records)-1]
+			want := []string{"removed", newest.Label}
+			if asJSON {
+				want = []string{`"results": [`, `"outcome": "removed"`}
+			}
+			for _, w := range want {
+				if !strings.Contains(out, w) {
+					t.Errorf("stdout lacks %q:\n%s", w, out)
+				}
+			}
+			if !strings.HasPrefix(errs, "error: ") || !exists(m.Records[0].Path) || exists(newest.Path) {
+				t.Errorf("stderr = %q", errs)
+			}
+		})
+	}
+}
+
+func TestUnknownItemsInStatusAndCatalog(t *testing.T) {
+	home := sandbox(t)
+	runWant(t, 0, "install", "kaneo", "--runtime", "claude", "--url", "https://k.example.com", "--yes")
+	manifestFile := filepath.Join(home, ".local/state/agent-config/manifest.json")
+	configFile := filepath.Join(home, ".config/agent-config/config.json")
+	for _, cmd := range []string{"status", "catalog"} {
+		if out, _ := runWant(t, 0, cmd, "--json"); strings.Contains(out, "unknownItems") {
+			t.Errorf("%s --json = %s", cmd, out)
+		}
+	}
+	files := strings.Count(readFile(t, manifestFile), `"kaneo@user"`)
+	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"kaneo@user"`, `"fake-gone@user"`))
+	writeFile(t, configFile, strings.Replace(readFile(t, configFile), `"kaneo"`, `"fake-gone"`, 1))
+
+	for cmd, want := range map[string]string{
+		"status":  fmt.Sprintf("fake-gone (user, not in this version): %d file(s)\n  uninstall: agi uninstall fake-gone\n", files),
+		"catalog": "fake-gone (user, not in this version)\n",
+	} {
+		out, _ := runWant(t, 0, cmd)
+		if !strings.Contains(out, want) || !strings.Contains(out, "uninstall: agi uninstall fake-gone\n") {
+			t.Errorf("%s = %s", cmd, out)
+		}
+		out, _ = runWant(t, 0, cmd, "--json")
+		var doc struct {
+			UnknownItems []struct {
+				Item, Scope string
+				Runtimes    []string
+				Files       int
+			} `json:"unknownItems"`
+		}
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatal(err)
+		}
+		u := doc.UnknownItems
+		if len(u) != 1 || u[0].Item != "fake-gone" || u[0].Scope != "user" || u[0].Files != files || !slices.Equal(u[0].Runtimes, []string{"claude"}) {
+			t.Errorf("%s --json unknownItems = %+v", cmd, u)
+		}
+	}
+}
+
+func TestRenamedRecordIsNotUnknown(t *testing.T) {
+	home := sandbox(t)
+	runWant(t, 0, "install", "brief", "--runtime", "claude", "--yes")
+	manifestFile := filepath.Join(home, ".local/state/agent-config/manifest.json")
+	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"brief@user"`, `"kick-off@user"`))
+	skill := filepath.Join(home, ".claude/skills/brief/SKILL.md")
+
+	for _, cmd := range []string{"status", "catalog"} {
+		if out, _ := runWant(t, 0, cmd); strings.Contains(out, "not in this version") {
+			t.Errorf("%s = %s", cmd, out)
+		}
+	}
+	runWant(t, 0, "uninstall", "brief", "--yes")
+	if exists(skill) || strings.Contains(readFile(t, manifestFile), "kick-off@") {
+		t.Error("files or records remain")
+	}
+}
+
+func TestUninstallRenamedRecordOfGoneProject(t *testing.T) {
+	home := sandbox(t)
+	repo := filepath.Join(t.TempDir(), "repo")
+	writeFile(t, filepath.Join(repo, "README.md"), "x\n")
+	runWant(t, 0, "install", "brief", "--project", repo, "--runtime", "claude", "--yes")
+	manifestFile := filepath.Join(home, ".local/state/agent-config/manifest.json")
+	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"brief@`, `"kick-off@`))
+	if err := os.Remove(filepath.Join(home, ".config/agent-config/config.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeAll(repo); err != nil {
+		t.Fatal(err)
+	}
+	runWant(t, 0, "uninstall", "brief", "--project", repo, "--yes")
+	if strings.Contains(readFile(t, manifestFile), "kick-off@") {
+		t.Error("records remain")
 	}
 }

@@ -70,16 +70,16 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 	if err != nil {
 		return err
 	}
+	sel := app.Selection{Key: key, Runtimes: selected}
 	var entries []*manifest.Record
 	for _, rec := range m.Records {
-		if (key == "" || (rec.Item != nil && *rec.Item == key)) &&
-			(len(selected) == 0 || slices.Contains(selected, rec.Runtime)) {
+		if sel.Matches(rec) {
 			entries = append(entries, rec)
 		}
 	}
 	// Nothing on disk: still forget a saved entry so `install` does not bring it back.
 	if len(entries) == 0 && key != "" && !dry {
-		if _, err := r.app.UninstallSelection(app.Selection{Key: key, Runtimes: selected}, false); err != nil {
+		if _, err := r.app.UninstallSelection(sel, false); err != nil {
 			return err
 		}
 	}
@@ -108,8 +108,9 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 			return exitPrinted(ExitCancelled)
 		}
 	}
-	out, err := r.app.UninstallSelection(app.Selection{Key: key, Runtimes: selected}, v.flag("force"))
-	if err != nil {
+	out, err := r.app.UninstallSelection(sel, v.flag("force"))
+	// An error partway still shows what was already undone.
+	if err != nil && len(out.Results) == 0 {
 		return err
 	}
 	results := make([]*jsonc.Value, len(out.Results))
@@ -131,6 +132,9 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 	r.output(asJSON, jsonc.NewObject(member("results", jsonc.NewArray(results...))), strings.Join(lines, "\n"))
 	for _, e := range out.RestoreErrors {
 		r.errorf("error: could not restore %s (%s): %s\n", e.Op.Label, e.Op.Path, e.Err)
+	}
+	if err != nil {
+		return err
 	}
 	if len(out.RestoreErrors) > 0 {
 		return exitPrinted(ExitFailure)
