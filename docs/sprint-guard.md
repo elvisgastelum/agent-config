@@ -91,7 +91,7 @@ Unexpected hook input, or an error outside a rule, lets the call through: the gu
 
 ## Disable it
 
-Uninstall the `sprint` item (`agent-config uninstall`, or remove it with `agent-config install` choices); the hook entry in Claude's `settings.json` goes with it. The `/sprint` action itself keeps its text rule.
+Uninstall the `sprint` item (`agent-config uninstall`, or remove it with `agent-config install` choices); the hook entry in Claude's `settings.json` and the `/sprint` action go with it.
 
 ## Tests
 

@@ -87,7 +87,7 @@ Unexpected hook input, or an error outside a rule, lets the call through: the gu
 
 ## Disable it
 
-Uninstall the `prd` item (`agent-config uninstall`, or remove it with `agent-config install` choices); the hook entry in Claude's `settings.json` goes with it. The `/prd` action itself keeps its text rule.
+Uninstall the `prd` item (`agent-config uninstall`, or remove it with `agent-config install` choices); the hook entry in Claude's `settings.json` and the `/prd` action go with it.
 
 `cp` and `mv` may not use `-t` or `--target-directory` (in any abbreviation or glued form): name the destination as the last operand. For `cp`, `mv`, `rm`, `touch` and `mkdir`, every word after a `--` is a write target and is path-checked against the PRD folders.
 
