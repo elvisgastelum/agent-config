@@ -499,10 +499,8 @@ func pushAllowed(rest []string) bool {
 
 // agentConfig checks an agent-config call: only the read-only forms pass.
 func agentConfig(args []string) string {
-	for _, a := range args {
-		if a == "--help" || a == "-h" {
-			return ""
-		}
+	if planningguard.AsksCLIHelp(args) {
+		return ""
 	}
 	jsonOnly := func(rest []string) bool { return len(rest) == 0 || (len(rest) == 1 && rest[0] == "--json") }
 	switch {

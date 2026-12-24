@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,10 +71,10 @@ type actionSpan struct {
 	line string // the line it sits on
 }
 
-// commandSpans returns every inline backtick span that starts with `git ` or `agent-config `,
-// outside fenced code blocks. Fenced blocks hold the PRD, sprint page and roadmap templates, not
+// commandSpans returns every inline backtick span that starts with `git `, `agent-config ` or
+// `agi `, outside fenced code blocks. Fenced blocks hold the PRD, sprint page and roadmap templates, not
 // commands the agent runs. Slash commands ({{.Cmd}} renders to /prd, /sprint) never start with
-// either word, so the prefix filter skips them.
+// any of these words, so the prefix filter skips them.
 func commandSpans(text string) []actionSpan {
 	var spans []actionSpan
 	fenced := false
@@ -86,7 +87,7 @@ func commandSpans(text string) []actionSpan {
 			continue
 		}
 		for _, m := range inlineSpan.FindAllStringSubmatch(line, -1) {
-			if strings.HasPrefix(m[1], "git ") || strings.HasPrefix(m[1], "agent-config ") {
+			if strings.HasPrefix(m[1], "git ") || strings.HasPrefix(m[1], "agent-config ") || strings.HasPrefix(m[1], "agi ") {
 				spans = append(spans, actionSpan{raw: m[1], line: line})
 			}
 		}
@@ -108,7 +109,8 @@ func exemptionFor(action string, s actionSpan) *actionExemption {
 	return nil
 }
 
-// planningWithPRD renders the planning action's text as installed for a runtime with prd at the
+// planningWithPRD renders the planning action's text, followed by its planner agents' texts (the
+// same guard holds them), as installed for a runtime with prd at the
 // same scope, so prd's PRD input section is composed into it (catalog.Compose).
 func planningWithPRD(t *testing.T, rt tiers.Runtime) string {
 	t.Helper()
@@ -117,6 +119,7 @@ func planningWithPRD(t *testing.T, rt tiers.Runtime) string {
 	cfg.Catalog = append(cfg.Catalog, config.Entry{Item: prd.PRD, Runtimes: []tiers.Runtime{rt}})
 	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
 	ctx := catalog.Context{Config: cfg, Paths: p}
+	action, agents := "", ""
 	for _, op := range planning.Item().Ops(ctx, config.Entry{Item: planning.Planning}, rt) {
 		if op.Kind != manifest.KindFile {
 			continue
@@ -126,11 +129,15 @@ func planningWithPRD(t *testing.T, rt tiers.Runtime) string {
 			if !strings.Contains(op.Content, "## PRD input") {
 				t.Fatalf("%s: planning text lacks the composed PRD input section", rt)
 			}
-			return op.Content
+			action = op.Content
+		} else if strings.Contains(op.Path, "planner-") {
+			agents += "\n" + op.Content
 		}
 	}
-	t.Fatalf("%s: no planning action op", rt)
-	return ""
+	if action == "" || agents == "" {
+		t.Fatalf("%s: planning action op %t, planner agent ops %t", rt, action != "", agents != "")
+	}
+	return action + agents
 }
 
 // replayCommand runs one Bash command through `agi hook <guard>` and reports whether it was denied.
@@ -153,8 +160,8 @@ func replayCommand(t *testing.T, guard, transcript, cwd, command string) bool {
 }
 
 // TestActionTemplateCommandsPassGuards renders the real prd, sprint and planning (with prd
-// composed in) action texts for every runtime and replays each inline git and agent-config
-// command through the action's guard, so a text that tells the agent to run a command its own
+// composed in) action texts for every runtime and replays each inline git, agent-config
+// and agi command through the action's guard, so a text that tells the agent to run a command its own
 // guard denies fails here.
 func TestActionTemplateCommandsPassGuards(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -219,6 +226,13 @@ func TestActionTemplateCommandsPassGuards(t *testing.T) {
 				spans := commandSpans(text)
 				if len(spans) == 0 {
 					t.Fatalf("%s %s: no command spans found", a.name, rt)
+				}
+				if a.name == "planning" {
+					for _, want := range []string{"agi query ", "agi plan new "} {
+						if !slices.ContainsFunc(spans, func(s actionSpan) bool { return strings.HasPrefix(s.raw, want) }) {
+							t.Errorf("planning %s: no %q span found", rt, want)
+						}
+					}
 				}
 				used := map[int]bool{}
 				for _, s := range spans {

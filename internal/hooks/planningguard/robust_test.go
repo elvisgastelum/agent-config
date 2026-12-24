@@ -304,8 +304,12 @@ func TestInheritedEnvNames(t *testing.T) {
 	root := gitRepo(t)
 	input := map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{
 		"command": "cat <<\\E\\F\nEF\nrm q/.${toString}./.plans/y\nE\\F"}}
-	if got := ShellWriteRule(New(testHost(root, nil)), input); got != ShellWriteDetail {
+	if got := ShellWriteRule(bareGuard(testHost(root, nil)), input); got != ShellWriteDetail {
 		t.Errorf("got %q", got)
+	}
+	// The policy refuses the delimiter itself.
+	if got := ShellWriteRule(New(testHost(root, nil)), input); got != HeredocEndDetail {
+		t.Errorf("policy: got %q", got)
 	}
 }
 
