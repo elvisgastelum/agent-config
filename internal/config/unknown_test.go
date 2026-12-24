@@ -200,3 +200,26 @@ func TestParsePlanSettingsRejectsUnknownKey(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// design_root is a known key: it is written once, before the keys that are not, and an unset one
+// does not come back from them.
+func TestDesignRootAmongPlansAndUnknownKeys(t *testing.T) {
+	src := `{"laterKey": 1, "design_root": "/designs", "plans": {"tracking": "git"}, "kaneoInstances": [{"name": "w", "url": "https://k.io"}]}`
+	cfg, err := Parse([]byte(src), DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := string(cfg.Marshal())
+	at := -1
+	for _, key := range []string{`"catalog"`, `"plans"`, `"kaneoInstances"`, `"design_root"`, `"laterKey"`} {
+		i := strings.Index(saved, key)
+		if i <= at || strings.Count(saved, key) != 1 {
+			t.Fatalf("%s is out of order or repeated:\n%s", key, saved)
+		}
+		at = i
+	}
+	cfg.DesignRoot = ""
+	if saved := string(cfg.Marshal()); strings.Contains(saved, DesignRootKey) || !strings.Contains(saved, `"laterKey"`) {
+		t.Errorf("after unsetting design_root:\n%s", saved)
+	}
+}
