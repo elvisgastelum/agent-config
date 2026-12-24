@@ -1,0 +1,8 @@
+{
+  "answer": "Opening the tab checks every release channel of every line against the published releases; the branch row checks only the install, git and Go. Picking a row opens the update flow of the app, which checks again, asks, and saves the choice after the switch succeeded. A branch build starts on No and shows its commit. Esc and Ctrl+C cancel a check, a download or a build; from the restore point on the switch runs to its end. Every refusal reason of self-update names a next command.",
+  "decided_by": "recommendation",
+  "id": 942750682947947569,
+  "question": "How does the Channel tab check, switch and cancel?",
+  "topic": "channels",
+  "why": "One flow for updates and switches, no half-done swap, and no download before the user picked a branch."
+}
