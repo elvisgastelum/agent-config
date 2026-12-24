@@ -86,7 +86,7 @@ func installDesign(t *testing.T, flag ...string) (home, out, errs string) {
 }
 
 func TestDeprecatedFigmaFlagWarnsAndApplies(t *testing.T) {
-	const warn = "warning: --figma-other is deprecated and will be removed in v0.32.0; use --design-other\n"
+	const warn = "warning: --figma-other is deprecated and will be removed in v0.36.0; use --design-other\n"
 	dHome, dOut, dErrs := installDesign(t, "--design-other", "suggested")
 	norm := func(s, home string) string { return strings.ReplaceAll(s, home, "<HOME>") }
 	wantCatalog, _ := json.Marshal(savedCatalog(t, dHome))
@@ -142,7 +142,7 @@ func TestMapDeprecatedFlagsCoversEveryDesignFlag(t *testing.T) {
 			if got[0] != strings.Replace(in[0], old, f, 1) {
 				t.Errorf("%v mapped to %v", in, got)
 			}
-			want := "warning: --" + old + " is deprecated and will be removed in v0.32.0; use --" + f + "\n"
+			want := "warning: --" + old + " is deprecated and will be removed in v0.36.0; use --" + f + "\n"
 			if errs.String() != want {
 				t.Errorf("%v: stderr %q, want %q", in, errs.String(), want)
 			}
