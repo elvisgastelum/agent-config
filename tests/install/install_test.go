@@ -374,27 +374,36 @@ func TestChecksumFailures(t *testing.T) {
 	}
 }
 
-// The signing identity patterns of the two lines, as install.sh's
-// line_identity_regex prints them.
+// The signing identity patterns install.sh's line_identity_regex prints.
 const (
-	identityRegexMain  = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$`
+	identityRegexMain  = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/main$`
+	identityRegexNext  = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$`
 	identityRegexGueyp = `^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$`
 )
 
-// identityRegexFor is the signing identity pattern of a release line.
-func identityRegexFor(line string) string {
-	if line == "gueyp" {
+// numberedPre is a release the next branch signs: -dev.N or -exp.N.
+var numberedPre = regexp.MustCompile(`^\d+\.\d+\.\d+-(dev|exp)\.\d+$`)
+
+// identityRegexFor is the signing identity pattern of a version on a line.
+func identityRegexFor(line, version string) string {
+	switch {
+	case line == "gueyp":
 		return identityRegexGueyp
+	case numberedPre.MatchString(version):
+		return identityRegexNext
 	}
 	return identityRegexMain
 }
 
-// identityNameFor is the signer identity a line's verification log lines name.
-func identityNameFor(line string) string {
-	if line == "gueyp" {
+// identityNameFor is the signer the verification log lines name.
+func identityNameFor(line, version string) string {
+	switch {
+	case line == "gueyp":
 		return "release.yml@refs/heads/gueyp"
+	case numberedPre.MatchString(version):
+		return "release.yml@refs/heads/main or next"
 	}
-	return "release.yml@refs/heads/main or next"
+	return "release.yml@refs/heads/main"
 }
 
 func TestSignatures(t *testing.T) {
@@ -415,12 +424,12 @@ func TestSignatures(t *testing.T) {
 		if sig := r.receipt().Signature; sig != "cosign" {
 			t.Errorf("receipt signature = %q", sig)
 		}
-		if want := "verifying the signature of checksums.txt with cosign (identity " + identityNameFor(defaultLine) + ")"; !strings.Contains(res.stderr, want) {
+		if want := "verifying the signature of checksums.txt with cosign (identity " + identityNameFor(defaultLine, tv("0.30.0")) + ")"; !strings.Contains(res.stderr, want) {
 			t.Errorf("stderr lacks %q:\n%s", want, res.stderr)
 		}
 		log := r.cosignLog()
 		for _, want := range []string{
-			"--certificate-identity-regexp " + identityRegexFor(defaultLine),
+			"--certificate-identity-regexp " + identityRegexFor(defaultLine, tv("0.30.0")),
 			"--certificate-oidc-issuer https://token.actions.githubusercontent.com",
 			"--bundle",
 		} {
@@ -582,8 +591,8 @@ func TestPins(t *testing.T) {
 }
 
 // TestSignerIdentityByLine pins the security property of a release line: it
-// accepts only the signing identities of its own branches, through cosign and
-// through gh.
+// accepts only the signing identities of its own branches, and next only for
+// -dev.N and -exp.N, through cosign and through gh.
 func TestSignerIdentityByLine(t *testing.T) {
 	t.Parallel()
 	type tc struct {
@@ -593,7 +602,13 @@ func TestSignerIdentityByLine(t *testing.T) {
 	tables := map[string][]tc{
 		"main": {
 			{"main-signed", "0.30.0", "main", true},
-			{"next-signed", "0.30.0-dev.1", "next", true},
+			{"next-signed dev", "0.30.0-dev.1", "next", true},
+			{"next-signed exp", "0.30.0-exp.1", "next", true},
+			{"main-signed dev", "0.30.0-dev.1", "main", true},
+			// next never signs a stable release, nor any form but -dev.N and -exp.N.
+			{"next-signed stable", "0.30.0", "next", false},
+			{"next-signed rc", "0.30.0-rc.1", "next", false},
+			{"next-signed stable with build metadata", "0.30.0+dev.1", "next", false},
 			{"gueyp-signed", "0.30.0", "gueyp", false},
 			{"gueyp-signed pre-release", "0.30.0-dev.1", "gueyp", false},
 		},
@@ -627,7 +642,7 @@ func TestSignerIdentityByLine(t *testing.T) {
 					if tool == "gh" {
 						log = r.readLog(r.ghLog)
 					}
-					if want := wantFlag + identityRegexFor(line); !strings.Contains(log, want) {
+					if want := wantFlag + identityRegexFor(line, c.version); !strings.Contains(log, want) {
 						t.Errorf("%s log lacks %q:\n%s", tool, want, log)
 					}
 					if c.ok {
@@ -818,14 +833,26 @@ func TestLineIdentityRegex(t *testing.T) {
 
 	const prefix = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/"
 	identities := []string{"main", "next", "gueyp"}
-	want := map[string][]string{
-		"main":  {"main", "next"},
-		"gueyp": {"gueyp"},
-	}
-	for line, matching := range want {
-		t.Run(line, func(t *testing.T) {
+	for _, tc := range []struct {
+		line, version string
+		matching      []string
+	}{
+		{"main", "0.31.0", []string{"main"}},
+		{"main", "0.31.0-dev.1", []string{"main", "next"}},
+		{"main", "0.31.0-exp.12", []string{"main", "next"}},
+		{"main", "0.31.0-rc.1", []string{"main"}},
+		{"main", "0.31.0-dev", []string{"main"}},
+		{"main", "0.31.0-dev.01", []string{"main"}},
+		{"main", "0.31.0+dev.1", []string{"main"}},
+		{"main", "0.31.0-gueyp.dev.1", []string{"main"}},
+		{"main", "", []string{"main"}},
+		{"gueyp", "0.31.0-gueyp.1", []string{"gueyp"}},
+		{"gueyp", "0.31.0-dev.1", []string{"gueyp"}},
+	} {
+		line, matching := tc.line, tc.matching
+		t.Run(line+" "+tc.version, func(t *testing.T) {
 			t.Parallel()
-			out, err := exec.Command("sh", "-c", `. "$1"; line_identity_regex "$2"`, "sh", lib, line).Output()
+			out, err := exec.Command("sh", "-c", `. "$1"; line_identity_regex "$2" "$3"`, "sh", lib, line, tc.version).Output()
 			if err != nil {
 				t.Fatalf("line_identity_regex %s: %v", line, err)
 			}
@@ -846,7 +873,7 @@ func TestLineIdentityRegex(t *testing.T) {
 
 	t.Run("unknown line", func(t *testing.T) {
 		t.Parallel()
-		cmd := exec.Command("sh", "-c", `. "$1"; line_identity_regex "$2"`, "sh", lib, "other")
+		cmd := exec.Command("sh", "-c", `. "$1"; line_identity_regex "$2" "$3"`, "sh", lib, "other", "0.31.0")
 		out, err := cmd.Output()
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
@@ -916,7 +943,7 @@ func TestGhAttestation(t *testing.T) {
 		if sig := r.receipt().Signature; sig != "gh" {
 			t.Errorf("receipt signature = %q", sig)
 		}
-		if want := "with gh (identity " + identityNameFor(defaultLine) + ")"; !strings.Contains(res.stderr, "verifying the build attestation of ") || !strings.Contains(res.stderr, want) {
+		if want := "with gh (identity " + identityNameFor(defaultLine, tv("0.30.0")) + ")"; !strings.Contains(res.stderr, "verifying the build attestation of ") || !strings.Contains(res.stderr, want) {
 			t.Errorf("stderr lacks the gh verification line ending %q:\n%s", want, res.stderr)
 		}
 		log := r.readLog(r.ghLog)
@@ -924,7 +951,7 @@ func TestGhAttestation(t *testing.T) {
 			"attestation verify",
 			"--bundle",
 			"--repo elvisgastelum/agent-config",
-			"--cert-identity-regex " + identityRegexFor(defaultLine),
+			"--cert-identity-regex " + identityRegexFor(defaultLine, tv("0.30.0")),
 			"--cert-oidc-issuer https://token.actions.githubusercontent.com",
 		} {
 			if !strings.Contains(log, want) {
@@ -1280,5 +1307,29 @@ func TestShellMatrix(t *testing.T) {
 				r.assertNothingInstalled()
 			})
 		})
+	}
+}
+
+// TestDefaultLineIsMain pins the release line both installers ship: main. The
+// gueyp line is installed by the installers of the gueyp branch, or by a copy
+// whose line assignment was changed on purpose (lineScript). install.ps1 is
+// checked as text, because unit.ps1 needs PowerShell.
+func TestDefaultLineIsMain(t *testing.T) {
+	for file, assignment := range map[string]string{
+		"install.sh":  `(?m)^\s*AGI_LINE=(.*?)\r?$`,
+		"install.ps1": `(?m)^\s*\$script:AgiLine\s*=\s*(.*?)\r?$`,
+	} {
+		src, err := os.ReadFile(repoPath(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := regexp.MustCompile(assignment).FindAllSubmatch(src, -1)
+		if len(found) != 1 {
+			t.Errorf("%s assigns its release line %d times, want once", file, len(found))
+			continue
+		}
+		if got := strings.Trim(string(found[0][1]), `"'`); got != "main" {
+			t.Errorf("%s installs the %q line by default, want main", file, got)
+		}
 	}
 }
