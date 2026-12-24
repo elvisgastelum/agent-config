@@ -1,6 +1,7 @@
 // Package tuicatalog is the Catalog and Re-apply flows of the agi app: pick a catalog item,
-// answer where, for which agents and its settings, then confirm and apply the plan. Every
-// answer goes through internal/app, so the refusals read like the CLI's.
+// answer where, for which agents and its settings, then confirm and apply the plan, or
+// uninstall an installed item. Every answer goes through internal/app, so the refusals read
+// like the CLI's.
 package tuicatalog
 
 import (
@@ -43,7 +44,7 @@ func ReapplyFlow(env *tuiapp.Env) tuiapp.Flow {
 	return s.w.start(s.confirmApply(plan, cfg, plan.Warnings))
 }
 
-// CatalogFlow installs or updates one catalog item.
+// CatalogFlow installs, updates or uninstalls one catalog item.
 func CatalogFlow(env *tuiapp.Env) tuiapp.Flow {
 	s := newSession(env, "Catalog")
 	cfg, err := env.App.LoadConfig()
@@ -73,10 +74,11 @@ func (s *session) pickItem(cfg config.Config) outcome {
 	return push(p, func() outcome {
 		it := items[p.index()]
 		s.title = it.Title
-		if len(scopesOf(cfg, it)) == 0 {
+		entries := scopesOf(cfg, it)
+		if len(entries) == 0 {
 			return s.itemSteps(it)
 		}
-		return s.pickAction(it)
+		return s.pickAction(it, entries)
 	})
 }
 
@@ -91,7 +93,7 @@ func scopesOf(cfg config.Config, it catalog.Item) []config.Entry {
 }
 
 // pickAction asks install or uninstall for an item that is already installed.
-func (s *session) pickAction(it catalog.Item) outcome {
+func (s *session) pickAction(it catalog.Item, entries []config.Entry) outcome {
 	scope := "user or project scope"
 	switch {
 	case it.ID == config.LadderItem:
@@ -105,7 +107,7 @@ func (s *session) pickAction(it catalog.Item) outcome {
 	}, "install")
 	return push(p, func() outcome {
 		if p.value() == "uninstall" {
-			return done(tuiapp.NotAvailable("Uninstall"))
+			return s.pickScope(entries)
 		}
 		return s.itemSteps(it)
 	})
