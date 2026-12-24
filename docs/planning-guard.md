@@ -44,7 +44,7 @@ Limits of the listed commands:
 | --- | --- |
 | `cp`, `mv` | no `-t` or `--target-directory`, in any abbreviation or glued form (`-t/tmp`, `-t$OUT`, `--target-directory=dir`): name the destination as the last operand. |
 | `cp` | no `-s`, `-l`, `--symbolic-link` or `--link`, in a short-option cluster (`-Rs`) or any abbreviation (`--sy`, `--l`): a link could send a later write outside `.plans/`. |
-| `cp`, `mv`, `rm`, `touch`, `tee`, `mkdir`, `find`, `agent-config`, `agi` | no unquoted `*`, `?` or `[` among the arguments before a `--` (for `agent-config` and `agi` anywhere, since a `--` can be the value of `--plan`): a file name the glob expands into could be an option such as `--target-directory` or `--out=/x`. Quote the pattern (`find . -name '*.go'`). |
+| `cp`, `mv`, `rm`, `touch`, `tee`, `mkdir`, `find` | no unquoted `*`, `?` or `[` among the arguments before a `--`: a file name the glob expands into could be an option such as `--target-directory`. Quote the pattern (`find . -name '*.go'`). |
 | `find` | no `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`. |
 | `printf` | no `-v` (it sets a variable), and the format must be written out (no substitution or `${...}`) and use only `%s`, `%b`, `%c`, `%q` and `%%`, with flags, digit widths, precisions and `n$` positions but no `*` and no octal, hex or unicode escape (`$'\045d'` reaches printf as `%d`): zsh evaluates the argument of `%d`, `%f`, `%x` and the like, and of a `*` width, as arithmetic, recursively through variable names, so `printf '%d' 'HOME[$(touch F)]'` and `printf '%d' x` with `x` holding that text run code. |
 | `test`, `[` | no `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge`, `-t` or `-v`, no variable or substitution in any argument (its value could be one of those operators, as in `test $(echo -v) x`, or an operand such as `x[$(touch F)]`), and no `$(`, backquote or `[` in any argument: the shell evaluates their operands as arithmetic, so `[ 1 -eq 'x[$(touch F)]' ]` runs code. `[[` is not on the list for the same reason. |
@@ -97,10 +97,21 @@ The planning skill creates its plan with `agi plan new` and reads and writes it 
 
 - `plan` runs only `new`, `import`, `export` and `progress`. `plan publish` commits and pushes, so it is denied, as are a bare `plan` and any other subcommand.
 - `--out` must name a file under `.plans/`, outside any `.git` folder.
-- `--project` must name the checkout of the folder the command runs in, and that folder must be known: `agi query --project /other ...` and `cd "$X" && agi plan new ...` are denied.
+- `--project` must name the checkout of the folder the command runs in, and that folder must be known: `agi query --project /other ...` is denied.
 - Before the command only `--json`, `--project <dir>`, `--version`, `-v`, `--help` and `-h` may stand, and no `--`. The limits hold after them too: `agi --version plan publish` is denied.
-- A run with an `agent-config` or `agi` call may hold no empty quoted word (`--plan ''`), and its redirects must stand as words of their own, in one of the forms `N> file`, `N>> file`, `N< file`, `N>&M` or a heredoc (`agi query "..." > .plans/x/out.txt 2>&1` passes; `"2">f`, `2<<EOF`, `{v}>f`, `>&2x`, `&>f` and `<<<` do not). The guard would split those words differently from the shell and check the wrong ones. `''` inside the quoted SQL passes.
-- No argument may hold a variable or substitution (`agi query "$SQL"`). Write the SQL out; single quotes keep a literal `$`.
+- The whole Bash command must have the plain form below.
+
+### The plain form
+
+A Bash command that names `agi` or `agent-config` with the word `query` or `plan` after it must parse, as raw text, as this grammar. Anything else is denied, so the words the guard judges are the words the shell runs.
+
+- One or more simple commands joined by `&&` or a single `|`.
+- Each command is a word followed by words and redirects, separated by spaces or tabs.
+- A word is plain (letters, digits and `_ . / : , @ % + - =`, not starting with `=`), or wholly inside one pair of single or double quotes and not empty. `--plan="x"` and `"a"b` are not words: write `--plan x`.
+- Quoted words may hold newlines. Double quotes may not hold a backquote or a `$`, except a `$` right before a dot (`'$.a'` in SQL) or after a backslash; and no backslash right before a newline.
+- A simple redirect is `> file`, `>> file`, `1> file`, `1>> file`, `2> file`, `2>> file` or `2>&1`, after a space or tab. The space before the file is optional and the file is one word. Input redirects, `&>`, `>&2` and `>|` are not simple. The file must still be under `.plans/` or `/dev/null`.
+
+So these are denied beside `agi query` or `agi plan`: `;`, `||`, `&`, a newline between commands, subshells, loops, substitutions, variables, heredocs, line continuations, globs, braces, `~`, comments, empty words and backslashes outside double quotes. `cd` is denied too, before or after the call: run `agi` from the checkout. The rule reads text, so a command that only mentions such a call is held to it as well, such as a heredoc that writes "run agi plan new" to a file: use the `Write` tool for that. The denial starts with `a command that names agi query or agi plan may hold only plain words`.
 
 `agi query` itself refuses SQL that leaves the plan, such as `ATTACH` and `VACUUM INTO`, so the guard does not read the SQL. A refused call gets `shell commands may write only under .plans/ at the repository root`. The rules of the whole allow-list still apply: `FOO=1 agi query ...`, `/usr/bin/agi query ...`, `env agi ...` and the old name `model-ladder` are denied.
 
@@ -134,6 +145,7 @@ The guard is a text check of the command, not a sandbox. It narrows what a plann
 ## Tests
 
 - `testdata/hooks/planning-guard.json` is the frozen parity suite recorded from the TypeScript guard. `testdata/hooks/planning-guard-overrides.json` lists the recorded cases whose result changed with the allow-list, each with the new detail and the reason; the tests expect the override and fail if a case does not exist or its recorded result already was that.
+- `TestStoreGrammarMatchesShell` runs 4000 random commands of [the plain form](#the-plain-form) in bash, and in zsh when it is installed, and compares the arguments they pass with the ones the guard judges.
 - `testdata/hooks/planning-guard-allowlist.json` is a Go-only probe suite (one case per probe above, allowed and denied), replayed by `TestAllowListProbes` in `internal/hooks/planningguard`.
 
 ## Disable it

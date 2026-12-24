@@ -343,9 +343,9 @@ While `/planning` runs, Bash is held to an allow-list instead of a block-list. D
   - Evidence: `docs/planning-guard.md`, Bash allow-list
   - Proof: `go test ./internal/hooks/planningguard -run '^TestAllowListProbes$'`
   - Story: IPT-13
-- [ ] **GP-2** **Kept from `main`:** `/planning` can still run `agi query`, `agi plan new`, `plan import`, `plan export` and `plan progress`. `plan publish`, an `--out` outside `.plans/` and a `--project` of another checkout stay denied, also after `--version`.
+- [ ] **GP-2** **Kept from `main`:** `/planning` can still run `agi query`, `agi plan new`, `plan import`, `plan export` and `plan progress`, in the plain form of `docs/planning-guard.md`. `plan publish`, an `--out` outside `.plans/` and a `--project` of another checkout stay denied, also after `--version`.
   - Evidence: `internal/hooks/planningguard` on `main`; `TestAgiWriteLayer` keeps the full table of `main` for the write check alone
-  - Proof: `go test ./internal/hooks/planningguard -run '^(TestAgiCommands|TestAgiWriteLayer)$'`
+  - Proof: `go test ./internal/hooks/planningguard -run '^(TestAgiCommands|TestAgiWriteLayer|TestStoreGrammarMatchesShell)$'`
   - Story: IPT-13
 - [ ] **GP-3** **Kept from `main`:** `agi query`, `plan new`, `plan export` and `plan progress` pass through `agi hook planning-guard`; GP-2 alone covers `plan import`.
   - Evidence: `internal/cli/hook_planningguard_test.go` on `main`

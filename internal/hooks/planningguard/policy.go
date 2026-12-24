@@ -38,9 +38,9 @@ const (
 	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
 	// LocaleQuoteDetail is the detail a command holding $"..." quoting is denied with.
 	LocaleQuoteDetail = "$\"...\" quoting cannot be checked: the guard keeps the $ and the shell drops it. Use \"...\"."
-	// CLIWordsDetail is the detail a run with an agent-config call is denied with when the
-	// guard may split its words differently from the shell.
-	CLIWordsDetail = "agent-config and agi may not take an empty quoted word, and a redirect beside them must be a word of its own, one of N> file, N>> file, N< file, N>&M or a heredoc: otherwise the guard and the shell read the arguments differently."
+	// StoreGrammarDetail is the detail a command that names agi query or agi plan is denied with
+	// when it does not parse as storeGrammar.
+	StoreGrammarDetail = "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
 	// SpaceDetail is the detail an unquoted whitespace character the shell does not split on is
 	// denied with.
 	SpaceDetail = "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
@@ -112,7 +112,7 @@ const (
 	CdChainDetail = "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
 	// GlobArgsDetail is the detail a call of one of globCommands with an unquoted glob is
 	// denied with.
-	GlobArgsDetail = "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory."
+	GlobArgsDetail = "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
 	// BraceDetail is the detail an unquoted brace expansion is denied with.
 	BraceDetail = "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
 	// CdArgsDetail is the detail a cd with more than one operand is denied with.
@@ -338,6 +338,9 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 	switch {
 	case name == "cd":
 		g.cdSeen = true
+		if g.storePlain {
+			return StoreGrammarDetail, true
+		}
 		if len(operands(args)) > 1 {
 			return CdArgsDetail, true
 		}
@@ -359,7 +362,6 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 			return d, true
 		}
 	case name == "agent-config" || name == "agi":
-		g.cliSeen = true
 		return planningAgentConfig(g, args, whereOf(dir)), true
 	case name == "git":
 		return g.planningGit(args, dir), true
@@ -551,6 +553,10 @@ func storeCall(args []string) bool {
 // forms pass. `delegate` is not one of them: it starts a headless agent this guard does not see.
 func planningAgentConfig(g *Guard, args []string, cwd where) string {
 	if storeCall(args) {
+		// A call planningPre did not hold to storeGrammar cannot be judged.
+		if !g.storePlain {
+			return StoreGrammarDetail
+		}
 		return agiWrites(g, args, cwd, 0)
 	}
 	if anyUnknown(args) {
@@ -843,9 +849,46 @@ func planningStage(g *Guard, pipeline []shellsplit.Command, i int, _ string) str
 
 // ---------------------------------------------------------------- raw text
 
+// quoting drops what the shell removes inside a word, so that a"g"i and ag\<newline>i read agi.
+var quoting = strings.NewReplacer("\\\n", "", `\`, "", "'", "", `"`, "")
+
+// storeMention finds the agent-config CLI name with the word query or plan after it, wherever it
+// stands: no parsing, so nothing can hide a call from it. Text that only mentions one counts too.
+var storeMention = regexp.MustCompile(`(?is)(?:^|[^\w.-])(?:agi|agent-config)(?:\.exe)?(?:[^\w./-].*)?[^\w./-](?:query|plan)(?:$|[^\w./-])`)
+
+// storeGrammar is the only form a command that names agi query or agi plan may have: simple
+// commands joined by && or |, each a word and then blank-separated words and redirects. A word is
+// plain, or wholly quoted and not empty. Every shell and the splitter read this form alike;
+// TestStoreGrammarMatchesShell compares them.
+var storeGrammar = func() *regexp.Regexp {
+	const (
+		blank = `[ \t]+`
+		plain = `[\w./:,@%+-][\w./:,@%+=-]*`
+		// Nothing expands in single quotes. In double quotes only a $ before a dot, as in the
+		// JSON path '$.a', stands for itself.
+		single   = `'[^'\x00]+'`
+		double   = `"(?:[^"\\$\x60\x00]|\\[^\n\x00]|\$\.)+"`
+		word     = `(?:` + plain + `|` + single + `|` + double + `)`
+		redirect = `(?:2>&1|[12]?>>?[ \t]*` + word + `)`
+		command  = word + `(?:` + blank + `(?:` + redirect + `|` + word + `))*`
+	)
+	return regexp.MustCompile(`^[ \t\n]*` + command + `(?:[ \t]*(?:&&|\|)[ \t]*` + command + `)*[ \t\n]*$`)
+}()
+
 // planningPre is Policy.Pre: bash arithmetic is denied before the shell check reads the
 // command, which would take $((x)) for a substitution of a command named x.
+//
+// A command that names agi query or agi plan must parse as storeGrammar before anything else
+// reads it, so the words judged are the words the shell runs.
 func planningPre(g *Guard, command string) string {
+	if storeMention.MatchString(quoting.Replace(command)) {
+		if !storeGrammar.MatchString(command) {
+			return StoreGrammarDetail
+		}
+		// The grammar holds no expansion, comment or heredoc for SharedPre to find.
+		g.storePlain = true
+		return ""
+	}
 	return SharedPre(g, command)
 }
 
@@ -1258,74 +1301,13 @@ func rawWords(g *Guard, command string) string {
 			return GlobArgsDetail
 		}
 	}
-	if g.cliSeen {
-		joined := texts[len(texts)-1]
-		if joinedKinds := quoteKinds(joined); emptyWord(joined, joinedKinds) || oddRedirect(joined, joinedKinds) {
-			return CLIWordsDetail
-		}
-	}
 	return ""
-}
-
-// wordEnd reports whether the byte at i ends a word: unquoted whitespace or an operator.
-func wordEnd(text string, kinds []byte, i int) bool {
-	return kinds[i] == kindNone && (isJSSpace(rune(text[i])) || strings.IndexByte(";&|()<>", text[i]) >= 0)
-}
-
-// emptyWord reports whether text holds a word made only of quotes (”, ""). The shell passes it
-// as an empty argument and the splitter drops it, so `--plan ” --out /x` would be judged as a
-// plan named --out.
-func emptyWord(text string, kinds []byte) bool {
-	size, content := 0, false
-	for i := 0; i <= len(text); i++ {
-		if i == len(text) || wordEnd(text, kinds, i) {
-			if size > 0 && !content {
-				return true
-			}
-			size, content = 0, false
-			continue
-		}
-		size++
-		quoting := text[i] == '\'' && (kinds[i] == kindNone || kinds[i] == kindSingle) ||
-			text[i] == '"' && (kinds[i] == kindNone || kinds[i] == kindDouble)
-		content = content || !quoting
-	}
-	return false
-}
-
-// plainRedirect is a redirect the splitter and the shell read alike, at the start of a word.
-var plainRedirect = regexp.MustCompile(`^(?:[0-9]?>&[0-9](?:[\s;&|)]|$)|(?:[0-9]?(?:>>?|<)|<<-?)[ \t]*[^\s<>&|;()!])`)
-
-// oddRedirect reports whether text holds an unquoted redirect other than plainRedirect. The
-// splitter drops a quoted number glued to one ("2">f), which the shell passes as an argument,
-// keeps the 2 of 2<<EOF, which the shell does not pass,
-// and keeps the {v} of {v}>f and the tail of >&2x, which the shell does not pass.
-func oddRedirect(text string, kinds []byte) bool {
-	for i := 0; i < len(text); i++ {
-		if kinds[i] != kindNone || text[i] != '<' && text[i] != '>' {
-			continue
-		}
-		from := i
-		if i > 0 && kinds[i-1] == kindNone && text[i-1] >= '0' && text[i-1] <= '9' {
-			from--
-		}
-		if from > 0 && (!wordEnd(text, kinds, from-1) || strings.IndexByte("<>&", text[from-1]) >= 0) {
-			return true
-		}
-		if !plainRedirect.MatchString(text[from:]) {
-			return true
-		}
-		// Step over the rest of a two-character operator: >>, <<, >&.
-		if i+1 < len(text) && strings.IndexByte("<>&", text[i+1]) >= 0 {
-			i++
-		}
-	}
-	return false
 }
 
 // planningRaw is Policy.Raw: checks on the command text the splitter cannot make.
 func planningRaw(g *Guard, command string) string {
-	for i := 0; i+1 < len(command); i++ {
+	// storeGrammar leaves a ${ only where it is quoted text.
+	for i := 0; i+1 < len(command) && !g.storePlain; i++ {
 		if command[i] == '$' && command[i+1] == '{' && !plainBrace.MatchString(command[i:]) {
 			return ExpansionDetail
 		}
@@ -1665,14 +1647,13 @@ func cdChained(text string, kinds []byte) bool {
 }
 
 // globCommands are the commands whose arguments may not hold an unquoted glob: a file name that
-// the glob expands into could be an option such as --target-directory
-// or the --out=/x of agi plan export.
-var globCommands = set("cp", "mv", "rm", "touch", "tee", "mkdir", "find", "agent-config", "agi")
+// the glob expands into could be an option such as --target-directory.
+var globCommands = set("cp", "mv", "rm", "touch", "tee", "mkdir", "find")
 
 var redirectWord = regexp.MustCompile(`^\d*[<>]`)
 
 // globArgs reports whether one of globCommands in the top-level text takes an unquoted *, ? or
-// [ among the words before a -- end-of-options marker, or anywhere for agent-config and agi.
+// [ among the words before a -- end-of-options marker.
 func globArgs(text string, kinds []byte) bool {
 	start := 0
 	for i := 0; i <= len(text); i++ {
@@ -1689,7 +1670,7 @@ func globArgs(text string, kinds []byte) bool {
 
 // segmentGlobs is globArgs for one simple command's text.
 func segmentGlobs(seg string, kinds []byte) bool {
-	named, cli, skipNext := false, false, false
+	named, skipNext := false, false
 	for i := 0; i < len(seg); {
 		if kinds[i] == kindNone && isJSSpace(rune(seg[i])) {
 			i++
@@ -1714,16 +1695,13 @@ func segmentGlobs(seg string, kinds []byte) bool {
 			if assignment.MatchString(plain) || reservedWords[plain] {
 				continue
 			}
-			name := strings.TrimSuffix(plain, ".exe")
-			if !globCommands[name] {
+			if !globCommands[strings.TrimSuffix(plain, ".exe")] {
 				return false
 			}
-			cli = name == "agent-config" || name == "agi"
 			named = true
 			continue
 		}
-		// For agent-config a -- can be the value of an option: --plan -- --ou?=x.
-		if plain == "--" && !cli {
+		if plain == "--" {
 			return false
 		}
 		for k := 0; k < len(word); k++ {

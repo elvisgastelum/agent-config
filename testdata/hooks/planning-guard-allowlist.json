@@ -1664,47 +1664,47 @@
    "name": "glob cp",
    "command": "cd .plans && cp * x",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
    "not_on": "windows"
   },
   {
    "name": "glob mv",
    "command": "cd .plans && mv * x",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
    "not_on": "windows"
   },
   {
    "name": "glob rm",
    "command": "rm .plans/*",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
    "not_on": "windows"
   },
   {
    "name": "glob find",
    "command": "find * -name x",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory."
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
   },
   {
    "name": "glob find name",
    "command": "find . -name *.go",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory."
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
   },
   {
    "name": "glob touch question",
    "command": "touch .plans/x/a?",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
    "not_on": "windows"
   },
   {
    "name": "glob mkdir bracket",
    "command": "mkdir .plans/x/[ab]",
    "decision": "deny",
-   "detail": "cp, mv, rm, touch, tee, mkdir, find, agent-config and agi may not take unquoted globs: a file name could expand into an option such as --target-directory."
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
   },
   {
    "name": "glob quoted find",
@@ -2784,13 +2784,13 @@
    "name": "agi empty plan name",
    "command": "agi plan export --plan '' --out {outside}/x",
    "decision": "deny",
-   "detail": "agent-config and agi may not take an empty quoted word, and a redirect beside them must be a word of its own, one of N> file, N>> file, N< file, N>&M or a heredoc: otherwise the guard and the shell read the arguments differently."
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
   },
   {
    "name": "agi quoted number before a redirect",
    "command": "agi plan export --plan \"2\">.plans/f --out {outside}/x",
    "decision": "deny",
-   "detail": "agent-config and agi may not take an empty quoted word, and a redirect beside them must be a word of its own, one of N> file, N>> file, N< file, N>&M or a heredoc: otherwise the guard and the shell read the arguments differently."
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
   },
   {
    "name": "brace in a quoted substitution",
@@ -2826,13 +2826,13 @@
    "name": "agi number before a heredoc",
    "command": "agi plan export --plan 2<<'EOF' --plan --out {outside}/x --plan x\nEOF",
    "decision": "deny",
-   "detail": "agent-config and agi may not take an empty quoted word, and a redirect beside them must be a word of its own, one of N> file, N>> file, N< file, N>&M or a heredoc: otherwise the guard and the shell read the arguments differently."
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
   },
   {
-   "name": "cd chained in a quoted substitution",
+   "name": "agi in a quoted substitution",
    "command": "echo \"$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\"",
    "decision": "deny",
-   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
   }
  ]
 }

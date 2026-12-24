@@ -202,7 +202,7 @@ func TestAgiCommands(t *testing.T) {
 				`--json query "select 1"`, `--project . plan progress`, `query --json "SELECT 1"`,
 				`plan new feat x r --project .`, `query --project . "select 1"`, `plan export --project=.`,
 				`query --plan 12-2026/x "SELECT * FROM tickets WHERE a > 1 -- #1"`,
-				`query --plan x 'UPDATE t SET a = 1; -- $x'`, `plan new --help`,
+				`query --plan x 'UPDATE t SET a = 1; -- $x'`, `plan new --help`, "query \"SELECT 1,\n  2\"", "query 'SELECT 1;\nSELECT 2'\n",
 				`--version`, `--version --json`, `--help`, `-h`, `help`, `catalog --json`,
 			},
 			// query and plan keep the write check's own detail.
@@ -210,13 +210,12 @@ func TestAgiCommands(t *testing.T) {
 				`plan`, `plan --help`, `plan publish`, `plan publish --to origin`, `plan publish --help`,
 				`plan bogus`, `plan delete x`, `plan export --out /tmp/x.sqlite`, `plan export --out=/tmp/x.sqlite`,
 				`plan export --out src/x.sqlite`, `plan export --out .plans/../x.sqlite`,
-				`plan export --out .plans/x/.git/config`, `plan export --out ~/x.sqlite`,
-				`plan export --out "$OUT"`, `plan --out /tmp/x.sqlite export`, `plan -- publish`, `plan --plan`,
+				`plan export --out .plans/x/.git/config`, `plan export --out "~/x.sqlite"`, `--project "~" query x`,
+				`plan --out /tmp/x.sqlite export`, `plan -- publish`, `plan --plan`,
 				`--project /tmp plan progress`, `plan new feat x r --project /tmp`, `plan import --project=/tmp`,
-				`query --project /tmp "UPDATE x"`, `query --project`, `--project ~ query x`,
-				`query "$SQL"`, `query "$(cat x)"`, `plan $SUB`,
+				`query --project /tmp "UPDATE x"`, `query --project`,
 				`--version plan publish`, `--help plan publish`, `--version query --project /tmp x`,
-				`--dry-run plan progress`, `-- plan publish`, `--version -- plan publish`, `plan pub*`,
+				`--dry-run plan progress`, `-- plan publish`, `--version -- plan publish`,
 			},
 			CLIDetail: {
 				``, `install`, `install model-ladder`, `apply`, `i`, `uninstall`, `update`, `u`,
@@ -226,8 +225,10 @@ func TestAgiCommands(t *testing.T) {
 				// The write layer lets these pass; the allow-list does not.
 				`hook planning-guard`, `statusline`, `-v`,
 			},
-			GlobArgsDetail: {
-				`plan export --*/x`, `plan import *`, `query --project=? x`,
+			StoreGrammarDetail: {
+				`plan export --*/x`, `plan import *`, `query --project=? x`, `plan pub*`, `plan export --out ~/x.sqlite`,
+				`plan export --out "$OUT"`, `--project ~ query x`, `query "$SQL"`, `query "$(cat x)"`, `plan $SUB`,
+				`query "a"b`, `query --plan="x" y`, `query \"x`, `query ''`, `query "x" #c`, `query "x">.plans/f`, `query x &`,
 			},
 		} {
 			for _, a := range list {
@@ -237,66 +238,63 @@ func TestAgiCommands(t *testing.T) {
 	}
 	for want, list := range map[string][]string{
 		"": {
-			`agi query "x" && agi plan progress`, `agi query x; agi plan export`, `agi query x | cat`,
-			`echo "$(cd .plans && agi plan progress)"`, "cat <<'EOF'\n$(cd x; ls)\nEOF\nagi plan progress",
+			`agi query "x" && agi plan progress`, `agi query x | cat`, `agi query x|cat&&agi plan progress`, `AGI query x`,
 			`agi query "UPDATE t SET a = '' WHERE b = 'x'"`, `agi query 'SELECT "a$"'`, `agi query "SELECT 1" 2>&1 | head -5`,
-			`agi query "SELECT 1" > .plans/x/out.txt 2>/dev/null`, `agi plan progress >>.plans/x/log`,
-			"cat > .plans/x/a.md <<'EOF'\nit''s \"\" {a,b}\nEOF\nagi query \"SELECT 1\"",
-			"cat > .plans/x/a.md <<-EOF\n\tx\n\tEOF\nagi plan progress", "agi query \\\n  --plan x \\\n  \"SELECT 1\"",
-			`(agi plan progress)`, `echo $(agi query x)`, `cd .plans && agi plan progress`,
-			`for x in a b; do agi query "SELECT 1"; done`, `AGI query x`,
+			`agi query "SELECT \"a\", '$.b' FROM t WHERE c != 1"`, `agi query 'SELECT 1 -- ^a$'`, `agi query 'UPDATE t SET a = "${x:-y} $(z) {a,b}"'`,
+			`agi query "SELECT 1" > .plans/x/out.txt 2>/dev/null`,
+			`agi plan progress >>.plans/x/log`, `grep -n "agi plan" src/a | head -5`,
+			// No agi query or plan: the rule does not apply.
+			`agi catalog --json; ls`, "cat > .plans/x/a.md <<'EOF'\nthe plan\nEOF\nagi catalog",
 		},
 		CLIDetail: {
-			`agi query x && agi install`, `agi query x; agent-config update`, `(agi install)`,
+			`agi query x && agi install`, `agi install; ls`, `(agi install)`,
 			`{ agi install; }`, `echo $(agi install)`, "echo `agi install`",
 		},
-		ShellWriteDetail: {
-			`agi query x | agi plan publish`, `echo $(agi plan publish)`, `if true; then agi plan publish; fi`,
-			`agi query x > /tmp/out`, `agi plan pub\` + "\n" + `lish`,
-			`cd "$X" && agi plan new feat x r`, `cd ~/x && agi query "UPDATE t SET a=1"`, `cd - && agi plan progress`,
+		ShellWriteDetail: {`agi query x | agi plan publish`, `agi query x > /tmp/out`, `"agi" "plan" 'publish'`},
+		StoreGrammarDetail: {
+			// Forms of main that only a call of its own replaces.
+			`agi query x; agi plan export`, `(agi plan progress)`, `echo $(agi query x)`, `for x in a b; do agi query "SELECT 1"; done`,
+			`cd .plans && agi plan progress`, `cd "$X" && agi plan new feat x r`, `cd ~/x && agi query "UPDATE t SET a=1"`, `cd - && agi plan progress`, `agi query x && cd src`,
+			"agi query \\\n  --plan x", "cat <<'EOF'\nx\nEOF\nagi plan progress", "agi query x\nagi plan progress",
+			"echo <<'EOF'\nrun agi plan new\nEOF",
+			`agi query x || agi plan progress`, `agi query x & agi plan progress`, `agi query x |& cat`, `agi query < x`,
+			`if true; then agi plan publish; fi`, `echo $(agi plan publish)`, `a"g"i pl\an publish;`, "ag\\\ni plan publish",
+			// Commands reviews found the splitter and the shell reading differently.
 			`agi plan export --plan $@ --out /tmp/x`, `agi plan export --plan $* --out /tmp/x`,
-		},
-		CLIWordsDetail: {
 			"agi plan export --plan 2<<'EOF' --plan --out /tmp/x --plan x\nEOF",
 			"agi query --plan 2<<'EOF' --plan --project /other --plan x \"UPDATE plan SET request = 1\"\nEOF",
-			"agi plan --plan 2<<'E' --plan publish --plan 2<<'E' export --plan x\nE\nE", "agi plan export --plan 2<<-E --plan --out /tmp/x --plan x\nE",
+			"agi plan --plan 2<<'E' --plan publish --plan 2<<'E' export --plan x\nE\nE",
 			`agi plan export --plan '' --out /tmp/x`, `agi plan export --plan "" --out /tmp/x`, `agi plan export --plan ''"" --out /tmp/x`,
-			`agi query --plan '' --project /other "UPDATE plan SET request = 1"`,
 			`cd .plans && agi plan --plan '' publish --to '' --project new`,
 			`agi plan export --plan "2">.plans/f --out /tmp/x`, `agi plan export --plan \2>.plans/f --out /tmp/x`,
 			`agi query --project {v}>.plans/f /tmp "UPDATE x"`, `agi query --project >&2x /tmp "UPDATE x"`,
 			`echo "$(agi plan export --plan '' --out /tmp/x)"`, "agi plan export --plan \"\\\n\" --out /tmp/x",
-			`agi query "SELECT 1" <<<x`, `agi query "SELECT 1" &>.plans/f`, `cd .plans && agi query --project >! . /tmp x`,
+			`agi query "SELECT 1" <<<x`, `agi query "SELECT 1" &>.plans/f`, `agi query --project >! . /tmp x`,
+			`agi plan export $"--out=/tmp/x"`, `agi query $"--project=/tmp" "SELECT 1"`,
+			`agi plan export --plan {a}b,--plan=x,--out} /tmp/b`, "agi plan export --ou{t.\\\n.t} /tmp/a", `echo "$(agi plan export {--json,--out=/tmp/x})"`,
+			"cat <<E\"O\"F\nx\nEOF\nagi plan export --plan '' --out /tmp/c", "cat <<''\nx\n\nagi plan publish", "cat <<< x\nagi plan publish",
+			"cd .plans && \\\nagi plan export --plan x --ou?=/tmp/d", `cd .plans && agi plan export --plan -- --plan=x --ou?=/tmp/d`,
+			`echo "$(agi plan export --*/x)"`, `echo "$(cd .plans/nope; agi plan export --plan x --out e.sqlite)"`,
+			"cat <<EOF\n$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\nEOF",
+			"cd .plans/nope |\\\n| agi plan export --plan x --out e.sqlite", "!\\\n cd .plans/nope && agi plan export --plan x --out e.sqlite",
+			`cd .plans/a/b\|& agi plan export --plan x --out ../../e.sqlite`, `cd .plans/nope 2>.plans/\>& agi plan export --plan x --out e.sqlite`,
+			`cd .plans && agi plan export --plan x 2>&1 --ou?=/abs/d`, `2>&1 agi plan export --plan x --ou?=/abs/d`,
+			`cd src && echo "$(agi plan export --plan x --out .plans/e)"`, `cd .. && echo "$(agi query --plan o --project other "SELECT 1")"`,
+			`sh -c 'agi query x';`, `find . -exec agi query x \;`,
 		},
-		LocaleQuoteDetail: {
-			`agi plan export $"--out=/tmp/x"`, `agi query $"--project=/tmp" "SELECT 1"`, `find . $"-delete"`,
-			`git log $"--output=/tmp/x"`, `echo "$(find . $"-delete")"`,
-		},
-		CdChainDetail: {
-			`echo "$(cd .plans/nope; agi plan export --plan x --out e.sqlite)"`, `echo "$(cd .plans/nope || agi plan export --plan x --out e.sqlite)"`,
-			`echo $(cd .plans/nope; agi plan export --plan x --out e.sqlite)`, "echo \"`cd .plans/nope; agi plan export --plan x --out e.sqlite`\"",
-			"cat <<EOF\n$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\nEOF", `echo "$(echo "$(cd .plans/nope; touch zz)")"`,
-		},
+		LocaleQuoteDetail: {`find . $"-delete"`, `git log $"--output=/tmp/x"`, `echo "$(find . $"-delete")"`},
+		CdChainDetail:     {`echo "$(echo "$(cd .plans/nope; touch zz)")"`, "cat <<EOF\n$(cd .plans/nope; touch zz)\nEOF"},
 		HeredocEndDetail: {
-			"cat <<E\"O\"F\nx\nEOF\nagi plan export --plan '' --out /tmp/c", "cat <<E\\OF\nx\nEOF\ntouch /tmp/f",
-			"cat <<'E'OF\nx\nEOF\ntouch /tmp/f", "cat <<''\nx\n\nagi plan publish", "cat <<''\nx\n\ntouch /tmp/f",
-			"cat <<<x\ntouch /tmp/f", "cat <<< x\nagi plan publish", "cat <<EOF\n\tEOF\necho '\nEOF\ntouch /tmp/f\necho ' '",
+			"cat <<E\\OF\nx\nEOF\ntouch /tmp/f", "cat <<'E'OF\nx\nEOF\ntouch /tmp/f", "cat <<''\nx\n\ntouch /tmp/f",
+			"cat <<<x\ntouch /tmp/f", "cat <<EOF\n\tEOF\necho '\nEOF\ntouch /tmp/f\necho ' '",
 		},
-		BraceDetail: {`agi plan export --plan {a}b,--plan=x,--out} /tmp/b`, "agi plan export --ou{t.\\\n.t} /tmp/a",
-			"agi query --projec{t.\\\n.t} /other x", `echo "$(agi plan export {--json,--out=/tmp/x})"`, `echo "$(find . {-delete,-ls})"`},
-		EnvAssignDetail: {
-			`FOO=1 agi query x`, `GIT_DIR=/x agi plan new feat x r`, `PATH=.plans agi query x`,
-		},
-		PathCommandDetail: {
-			`/usr/local/bin/agi query x`, `~/.local/bin/agent-config plan progress`, `.plans/agi query x`,
-		},
+		BraceDetail:                      {`echo "$(find . {-delete,-ls})"`},
+		EnvAssignDetail:                  {`FOO=1 agi query x`, `GIT_DIR=/x agi plan new feat x r`, `PATH=.plans agi query x`},
+		PathCommandDetail:                {`/usr/local/bin/agi query x`, `.plans/agi query x`},
 		NotAllowedDetail("model-ladder"): {`model-ladder query x`},
 		NotAllowedDetail("env"):          {`env FOO=1 agi plan new feat x r`},
 		NotAllowedDetail("sh"):           {`sh -c 'agi query x'`},
 		NotAllowedDetail("xargs"):        {`echo x | xargs agi query`},
-		GlobArgsDetail: {"cd .plans && \\\nagi plan export --plan x --ou?=/tmp/d", `cd .plans && agi plan export --plan -- --plan=x --ou?=/tmp/d`,
-			`echo $(agi plan export --*/x)`, `echo "$(agi plan export --*/x)"`, `cd .plans && agi plan export --*/x`},
-		FindDetail: {`find . -exec agi query x \;`},
 	} {
 		for _, c := range list {
 			cases[c] = want

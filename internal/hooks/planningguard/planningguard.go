@@ -72,9 +72,8 @@ type Guard struct {
 	// cdSeen is set once the shell check sees a cd command: the planning policy then limits
 	// how the run joins its commands.
 	cdSeen bool
-	// cliSeen is set once the shell check sees an agent-config call: its words must then split
-	// for the guard as they do for the shell.
-	cliSeen bool
+	// storePlain is set once a command that names agi query or agi plan parsed as storeGrammar.
+	storePlain bool
 	// escapeSeen is set once a command other than a store command has an argument holding a
 	// character escape (\x, \u, \0-\7): echo and printf %b turn those into text such as
 	// .shell. Store commands never decode escapes, so their own arguments, a Windows path
