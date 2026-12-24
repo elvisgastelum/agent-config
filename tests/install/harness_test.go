@@ -355,7 +355,7 @@ type repoRelease struct {
 // serveRepos serves several releases per repo behind one URL. A repo listing is
 // the concatenation of the JSON arrays of its releases (an empty repo lists
 // none); every other path goes to the release server holding the tag in it.
-// overrides maps an exact path to a JSON body.
+// overrides maps an exact path to a JSON body. Listings are paged as on GitHub.
 func serveRepos(t *testing.T, repos map[string][]repoRelease, overrides map[string]string) string {
 	t.Helper()
 	type held struct {
@@ -373,6 +373,11 @@ func serveRepos(t *testing.T, repos map[string][]repoRelease, overrides map[stri
 		p := r.URL.Path
 		if body, ok := overrides[p]; ok {
 			w.Header().Set("Content-Type", "application/json")
+			var list []json.RawMessage
+			if isListing(p) && json.Unmarshal([]byte(body), &list) == nil {
+				_ = json.NewEncoder(w).Encode(releaseserver.Page(r.URL.Query(), list))
+				return
+			}
 			_, _ = io.WriteString(w, body)
 			return
 		}
@@ -386,7 +391,7 @@ func serveRepos(t *testing.T, repos map[string][]repoRelease, overrides map[stri
 					continue
 				}
 				rec := httptest.NewRecorder()
-				h.h.ServeHTTP(rec, r)
+				h.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
 				var one []json.RawMessage
 				if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -395,7 +400,7 @@ func serveRepos(t *testing.T, repos map[string][]repoRelease, overrides map[stri
 				list = append(list, one...)
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(list)
+			_ = json.NewEncoder(w).Encode(releaseserver.Page(r.URL.Query(), list))
 			return
 		}
 		for _, h := range all {

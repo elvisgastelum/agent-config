@@ -75,6 +75,10 @@ function Get-AgiLineIdentityName {
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 $script:AgiMinVersion = '0.30.0-0'
+# The release listing is read in pages of AgiListingPageSize, at most
+# AgiListingMaxPages of them, as in internal/selfupdate/source.go.
+$script:AgiListingPageSize = 100
+$script:AgiListingMaxPages = 10
 $script:AgiReceiptName = 'agi.receipt.json'
 $script:AgiAllowHttp = $false
 # Set by the hand-off: it ran, and it left part of the TypeScript install.
@@ -263,6 +267,17 @@ function Compare-AgiRelease {
     return (Compare-AgiSemver $a $b)
 }
 
+# Test-AgiReleaseTag is true for the tag of a release of exactly this line and
+# channel that is at least the minimum.
+function Test-AgiReleaseTag {
+    param([string]$Tag, [string]$Line, [string]$Channel)
+    if (-not $Tag.StartsWith('v', [StringComparison]::Ordinal)) { return $false }
+    $v = $Tag.Substring(1)
+    if (-not (Test-AgiSemver $v)) { return $false }
+    if ((Get-AgiTagChannel $Line $v) -cne $Channel) { return $false }
+    return ((Compare-AgiSemver $v $script:AgiMinVersion) -ge 0)
+}
+
 # Select-AgiRelease returns the highest version (without the leading v, by
 # Compare-AgiRelease) among the tags of a line and channel that is at least the
 # minimum, or $null when none qualifies (Go pick). stable keeps stable tags;
@@ -271,14 +286,8 @@ function Select-AgiRelease {
     param([string[]]$Tags, [string]$Line, [string]$Channel)
     $best = $null
     foreach ($tag in @($Tags)) {
-        if ([string]::IsNullOrEmpty($tag)) { continue }
-        if (-not $tag.StartsWith('v', [StringComparison]::Ordinal)) { continue }
+        if (-not ((Test-AgiReleaseTag $tag $Line 'stable') -or (Test-AgiReleaseTag $tag $Line $Channel))) { continue }
         $v = $tag.Substring(1)
-        if (-not (Test-AgiSemver $v)) { continue }
-        $class = Get-AgiTagChannel $Line $v
-        if ($null -eq $class) { continue }
-        if (($class -cne 'stable') -and ($class -cne $Channel)) { continue }
-        if ((Compare-AgiSemver $v $script:AgiMinVersion) -lt 0) { continue }
         if (($null -eq $best) -or ((Compare-AgiRelease $Line $v $best) -gt 0)) { $best = $v }
     }
     return $best
@@ -710,50 +719,82 @@ function Save-AgiDownload {
     return $false
 }
 
-# Read-AgiReleaseTag returns the non-draft tag names of a release listing;
-# it throws on JSON it cannot parse.
-function Read-AgiReleaseTag {
+# Read-AgiReleasePage reads one page of a release listing: Tags are the tag
+# names of its releases without the drafts, Count is the number of all its
+# releases. It throws on JSON it cannot parse and on JSON that is not an array.
+function Read-AgiReleasePage {
     param([string]$Json)
+    if (-not $Json.TrimStart().StartsWith('[', [StringComparison]::Ordinal)) { throw 'the release listing is not a list' }
     $parsed = @(ConvertFrom-Json -InputObject $Json)
     $tags = @()
+    $count = 0
     foreach ($top in $parsed) {
         # Windows PowerShell 5.1 hands a JSON array over as one object.
         foreach ($item in @($top)) {
             if ($null -eq $item) { continue }
+            $count++
             $props = $item.PSObject.Properties
             if ($null -eq $props['tag_name']) { continue }
             if (($null -ne $props['draft']) -and ($props['draft'].Value -eq $true)) { continue }
             $tags += [string]$props['tag_name'].Value
         }
     }
-    return $tags
+    return [pscustomobject]@{ Tags = $tags; Count = $count; TokenRejected = $false }
 }
 
-# Get-AgiReleaseTag lists the releases of $Repo (install.sh fetch_releases).
-# With a token it tries an authenticated request first, following no redirect
-# so the header stays on that host, and falls back to an anonymous one.
-function Get-AgiReleaseTag {
-    param([string]$ApiBase, [string]$Repo, [string]$Token)
-    $url = "$ApiBase/repos/$Repo/releases?per_page=100"
+# Get-AgiReleasePage gets one page of the releases of $Repo (install.sh
+# fetch_releases). With a token it tries an authenticated request first,
+# following no redirect so the header stays on that host, and falls back to an
+# anonymous one; TokenRejected says that GitHub refused the token.
+function Get-AgiReleasePage {
+    param([string]$ApiBase, [string]$Repo, [string]$Token, [int]$Page)
+    $url = "$ApiBase/repos/$Repo/releases?per_page=$($script:AgiListingPageSize)&page=$Page"
+    $rejected = $false
     $headers = @{ 'User-Agent' = 'agi-install.ps1'; 'Accept' = 'application/vnd.github+json' }
     if (-not [string]::IsNullOrEmpty($Token)) {
         $authed = @{ 'User-Agent' = 'agi-install.ps1'; 'Accept' = 'application/vnd.github+json'; 'Authorization' = "Bearer $Token" }
         $r = Invoke-AgiHttp -Url $url -Headers $authed -Follow $false
         if ($r.Status -eq 200) {
-            try { return (, @(Read-AgiReleaseTag $r.Body)) } catch { Write-Verbose 'unparsable authenticated listing' }
+            try { return (Read-AgiReleasePage $r.Body) } catch { Write-Verbose 'unparsable authenticated listing' }
         }
         if ($r.Status -eq 401) {
+            $rejected = $true
             Write-AgiWarning "GitHub rejected GH_TOKEN/GITHUB_TOKEN; listing the releases of $Repo without it"
         }
     }
     for ($attempt = 0; $attempt -lt 3; $attempt++) {
         $r = Invoke-AgiHttp -Url $url -Headers $headers -Follow $true
         if ($r.Status -eq 200) {
-            try { return (, @(Read-AgiReleaseTag $r.Body)) } catch { break }
+            try { $result = Read-AgiReleasePage $r.Body } catch { break }
+            $result.TokenRejected = $rejected
+            return $result
         }
         if (($r.Status -ne 0) -and ($r.Status -lt 500)) { break }
     }
     Stop-AgiInstall "could not list the releases of $Repo"
+}
+
+# Get-AgiReleaseTag lists the releases of $Repo (install.sh read_releases). As
+# versions and resolve in internal/selfupdate, it reads the listing newest first,
+# page by page, until a page holds a release of exactly $Line and $Channel, the
+# listing ends, or AgiListingMaxPages were read: both release lines publish in
+# the same listing. A page that cannot be read is an error, and a rejected token
+# is not sent again.
+function Get-AgiReleaseTag {
+    param([string]$ApiBase, [string]$Repo, [string]$Token, [string]$Line, [string]$Channel)
+    $tags = @()
+    for ($page = 1; $page -le $script:AgiListingMaxPages; $page++) {
+        $listing = Get-AgiReleasePage -ApiBase $ApiBase -Repo $Repo -Token $Token -Page $page
+        if ($listing.TokenRejected) { $Token = '' }
+        $tags += @($listing.Tags)
+        if ($listing.Count -lt $script:AgiListingPageSize) { break }
+        $held = $false
+        foreach ($tag in @($listing.Tags)) {
+            if (Test-AgiReleaseTag $tag $Line $Channel) { $held = $true; break }
+        }
+        if ($held) { break }
+    }
+    return (, $tags)
 }
 
 # Resolve-AgiVersion picks the version, repo, channel (stable or pre, as the
@@ -793,7 +834,7 @@ function Resolve-AgiVersion {
     if ([string]::IsNullOrEmpty($name)) { $name = 'stable' }
     # Get-AgiReleaseTag returns its array wrapped (, @(...)): assign the
     # result, never wrap it in @() again.
-    $tags = Get-AgiReleaseTag $ApiBase $repo $Token
+    $tags = Get-AgiReleaseTag -ApiBase $ApiBase -Repo $repo -Token $Token -Line $line -Channel $name
     $best = Select-AgiRelease $tags $line $name
     if ($null -eq $best) {
         if ($name -ceq 'stable') {
