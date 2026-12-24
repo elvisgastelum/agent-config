@@ -1,0 +1,11 @@
+{
+  "detail": "App.UninstallSelection (internal/app/uninstall.go) re-applies the items a composer composes when T3 or Figma is removed, and that overwrites files of those items the user edited. The engine saves a backup, but the notes naming it (ApplyResult.Notes) are dropped, so neither the CLI nor the TUI says so. Found in IPT-5.",
+  "id": 942707000337953507,
+  "kind": "risk",
+  "lens": "resilience",
+  "recommendation": "Skip files edited since install in that re-apply, or return its notes in UninstallOutcome and show them, in a ticket of its own.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "An edit is replaced without a word, and a composed item picked together with its composer is removed without the offer to keep its edited files."
+}
