@@ -6,6 +6,8 @@ the release workflow.
 
 ## Unreleased
 
+- On the gueyp line, `install.sh` and `install.ps1` now rank a stable build above the development and experimental builds of the same version, as `agi self-update` does. With `--channel development` or `experimental` they used to install the older pre-release build.
+
 ## v0.34.0
 
 This release merges the `gueyp` branch into `main` ([#181](https://github.com/elvisgastelum/agent-config/pull/181)). The gueyp release line keeps its own branch and releases.

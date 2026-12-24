@@ -188,9 +188,13 @@ func TestChannelSelection(t *testing.T) {
 			{"development equals form", gueypFixtureTags, []string{"--channel=development"}, "0.32.0-gueyp.dev.10"},
 			{"pre", gueypFixtureTags, []string{"--pre"}, "0.32.0-gueyp.dev.10"},
 			{"experimental", gueypFixtureTags, []string{"--channel", "experimental"}, "0.33.0-gueyp.exp.3"},
-			// -gueyp.dev.N outranks -gueyp.M of the same version: a number sorts below a word.
-			{"development takes the dev of the same version", []string{"v0.32.0-gueyp.1", "v0.32.0-gueyp.dev.5"}, []string{"--pre"}, "0.32.0-gueyp.dev.5"},
-			{"experimental takes the exp of the same version", []string{"v0.32.0-gueyp.1", "v0.32.0-gueyp.exp.5"}, []string{"--channel", "experimental"}, "0.32.0-gueyp.exp.5"},
+			// -gueyp.M outranks -gueyp.dev.N and -gueyp.exp.N of the same version, unlike plain semver, in any listing order.
+			{"development takes the stable of the same version", []string{"v0.32.0-gueyp.1", "v0.32.0-gueyp.dev.5"}, []string{"--pre"}, "0.32.0-gueyp.1"},
+			{"development takes the stable of the same version listed last", []string{"v0.32.0-gueyp.dev.5", "v0.32.0-gueyp.1"}, []string{"--pre"}, "0.32.0-gueyp.1"},
+			{"experimental takes the stable of the same version", []string{"v0.32.0-gueyp.1", "v0.32.0-gueyp.exp.5"}, []string{"--channel", "experimental"}, "0.32.0-gueyp.1"},
+			{"experimental takes the stable of the same version listed last", []string{"v0.32.0-gueyp.exp.5", "v0.32.0-gueyp.1"}, []string{"--channel", "experimental"}, "0.32.0-gueyp.1"},
+			{"development takes a newer dev", []string{"v0.32.0-gueyp.2", "v0.32.1-gueyp.dev.1"}, []string{"--pre"}, "0.32.1-gueyp.dev.1"},
+			{"development takes the highest stable of the same version", []string{"v0.32.0-gueyp.2", "v0.32.0-gueyp.dev.5", "v0.32.0-gueyp.10"}, []string{"--pre"}, "0.32.0-gueyp.10"},
 			{"development takes a newer stable", []string{"v0.33.0-gueyp.1", "v0.32.0-gueyp.dev.5"}, []string{"--pre"}, "0.33.0-gueyp.1"},
 			{"experimental takes a newer stable", []string{"v0.33.0-gueyp.1", "v0.32.0-gueyp.exp.5"}, []string{"--channel", "experimental"}, "0.33.0-gueyp.1"},
 			{"stable ignores a newer dev", []string{"v0.30.0-gueyp.1", "v0.34.0-gueyp.dev.1"}, nil, "0.30.0-gueyp.1"},
