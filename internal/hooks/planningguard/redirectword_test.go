@@ -22,7 +22,7 @@ func TestSharedPreForms(t *testing.T) {
 	g := bareGuard(testHost(t.TempDir(), nil))
 	for detail, commands := range map[string][]string{
 		"": {
-			"ls 2>f", "ls 2>>f", "ls 0<f", "ls a \\\n2>f", "ls \\\n\\\n2>&1 | cat", "ls 2 <<E\nE", "ls 2<<<a", "ls ${x}\\\n", "ls a${x}\\\nb", "{ ls; }\\\n", "ls ..} \\\n", `ls ..\}` + "\\\n", "ls '..}'\\\n", "ls \"..}\\\n\"", "ls;2>f ls", "(ls)2>f", "ls $(echo a)2>f", "ls a2>f", "ls $x>f", "ls 12 >f",
+			"ls 2>f", "ls 2>>f", "ls 0<f", "ls a \\\n2>f", "ls \\\n\\\n2>&1 | cat", "ls 2 <<E\nE", "ls 2<<<a", "ls ${x}\\\n", "ls a${x}\\\nb", "{ ls; }\\\n", "{ ls; \\\n}\\\n | cat", "{ (ls)}\\\n", "ls {}\\\n", "ls HEAD@{1}\\\n a", "ls {a{b}}\\\n", `ls "$"{x}` + "\\\n", "ls ..} \\\n", `ls ..\}` + "\\\n", "ls '..}'\\\n", "ls \"..}\\\n\"", "ls;2>f ls", "(ls)2>f", "ls $(echo a)2>f", "ls a2>f", "ls $x>f", "ls 12 >f",
 			`ls "2" >f`, "ls 2 &>f", "ls 12&>f", `ls "2"&>f`, "ls 2& ls", "ls {d} f", "ls {d} 2>f", "ls {}>f", "ls a{d}>f",
 			`ls "{d}">f`, "ls ${d}>f", "{ ls; }>f", "{ ls; } >f", "ls > !f", `ls >"!f"`, `ls >\!f`, "ls >f!", "ls >f|cat",
 			"ls || ls", "! ls", `ls a\\`, `ls 'a\'`, "ls a\\\n", "ls $()", `ls "()"`, `ls \(\)`, "(ls)", "grep function f",
@@ -42,7 +42,7 @@ func TestSharedPreForms(t *testing.T) {
 			"ls {d[1]}>f", "ls {d[$(ls)]}>f", "{d}>f ls", "ls {d}<<'EOF'\nEOF",
 		},
 		BraceContinuationDetail: {
-			"ls ..}\\\n", "ls ..}\\\n -l", "ls {}\\\n", "ls $x}\\\n", "ls ${x}}\\\n", `ls "$"{x}` + "\\\n", "ls ..}\\\n>f",
+			"ls ..}\\\n", "ls ..}\\\n -l", "ls a{b}}\\\n", `ls a\{b}` + "\\\n", `ls a"{"b}` + "\\\n", "ls a\\\n}\\\n", "ls $(a)}\\\n", "ls {a;b}\\\n", "ls $x}\\\n", "ls ${x}}\\\n", "ls ..}\\\n>f",
 		},
 		GlobDetail: {
 			"time function f { ls; }",

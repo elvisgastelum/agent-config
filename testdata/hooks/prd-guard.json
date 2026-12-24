@@ -6929,7 +6929,7 @@
     "command": "cp a.md ..}\\\n"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: a } right before a backslash-newline cannot be checked: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   }
  ]
 }

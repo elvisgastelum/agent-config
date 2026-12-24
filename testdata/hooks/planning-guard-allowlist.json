@@ -3308,13 +3308,13 @@
    "name": "brace before a continuation at the end",
    "command": "cp .plans/x/plan.md .plans/..}\\\n",
    "decision": "deny",
-   "detail": "a } right before a backslash-newline cannot be checked: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+   "detail": "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
   },
   {
    "name": "brace before a continuation",
    "command": "cp .plans/x/plan.md .plans/..}\\\n && ls",
    "decision": "deny",
-   "detail": "a } right before a backslash-newline cannot be checked: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+   "detail": "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
   },
   {
    "name": "allowed digit before a spaced heredoc and a group before a continuation",
@@ -3331,6 +3331,17 @@
    "command": "touch .plans/x/a 2\\\n>/dev/null",
    "decision": "deny",
    "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "allowed matched braces and group ends before a continuation",
+   "command": "git show HEAD@{1}\\\n --stat && { (ls)}\\\n | head && { ls; \\\n}\\\n | head",
+   "decision": "allow"
+  },
+  {
+   "name": "second brace before a continuation",
+   "command": "cp .plans/x/plan.md .plans/x/{a}/../../..}\\\n",
+   "decision": "deny",
+   "detail": "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
   }
  ]
 }

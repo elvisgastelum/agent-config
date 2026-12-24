@@ -63,8 +63,8 @@ const (
 	RedirectWordDetail = "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
 	// TrailingBackslashDetail is a command that ends in a backslash.
 	TrailingBackslashDetail = "a backslash at the very end of a command cannot be checked: bash keeps it in the last word and zsh drops it. Leave it out, or quote it."
-	// BraceContinuationDetail is a word that ends in an unquoted } right before a line continuation.
-	BraceContinuationDetail = "a } right before a backslash-newline cannot be checked: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+	// BraceContinuationDetail is a word that ends in an unmatched } right before a line continuation.
+	BraceContinuationDetail = "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
 	// NestedQuoteDetail is the detail a substitution whose quotes leave the guard unsure where
 	// the enclosing double quotes end is denied with.
 	NestedQuoteDetail = "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
@@ -1071,23 +1071,52 @@ func clobberRedirect(text string, kinds []byte) bool {
 	return false
 }
 
-// braceContinuation reports whether an unquoted } that ends more than the word } stands right before
-// a backslash-newline. zsh drops that } when the word ends there, so .plans/..}\<newline> is
-// .plans/.. to it. The } of ${NAME} stays, and so does one that closes a group.
+// braceContinuation reports whether an unquoted } right before a backslash-newline is one that zsh
+// drops from the end of its word, so .plans/..}\<newline> is .plans/.. to it. zsh keeps a } that
+// an unquoted { opens in the same word (${NAME}, HEAD@{1}), and one that stands alone closes a group.
 func braceContinuation(text string, kinds []byte) bool {
+	var ends map[int]bool
 	for i := 1; i+2 < len(text); i++ {
 		if text[i] != '}' || kinds[i] != kindNone || text[i+1] != '\\' || text[i+2] != '\n' {
 			continue
 		}
-		if kinds[i-1] == kindNone && strings.IndexByte(" \t\n;&", text[i-1]) >= 0 {
-			continue
+		if ends == nil {
+			ends = map[int]bool{}
+			for _, sub := range substitutions(text, kinds) {
+				ends[sub.to-1] = true
+			}
 		}
-		if open := strings.LastIndexByte(text[:i], '$'); open >= 0 && kinds[open] == kindNone && plainBrace.FindString(text[open:]) == text[open:i+1] {
-			continue
+		if !braceStays(text, kinds, i, ends) {
+			return true
 		}
-		return true
 	}
 	return false
+}
+
+// braceStays reports whether the } at i is matched by a { of its word or is a word of its own. ends
+// holds the last byte of each substitution: a ) there is part of the word, not the end of a subshell.
+func braceStays(text string, kinds []byte, i int, ends map[int]bool) bool {
+	alone, open := true, 0
+	for j := i - 1; j >= 0; j-- {
+		switch {
+		case kinds[j] == kindEscape && text[j] == '\n':
+			j-- // a line continuation
+		case kinds[j] != kindNone:
+			alone = false
+		case strings.IndexByte(" \t\n;&|()<>", text[j]) >= 0:
+			return alone && strings.IndexByte("|(<>", text[j]) < 0 && !ends[j]
+		case text[j] == '{' && open == 0:
+			return true
+		case text[j] == '{':
+			open--
+		case text[j] == '}':
+			open++
+			alone = false
+		default:
+			alone = false
+		}
+	}
+	return alone
 }
 
 // token is a span of a command's text: one unquoted operator byte (op is that byte), or a word
