@@ -529,7 +529,7 @@ Some tests here assert the gueyp default on `gueyp`, so IPT-11 changes them with
   - Evidence: `install.sh`
   - Proof: `go test ./tests/install -run '^TestNoReleaseForChannel$'`
   - Story: IPT-11
-- [ ] **RI-5** `install.sh` accepts only the signers of its line.
+- [ ] **RI-5** `install.sh` accepts only the signers of its line, and on the main line `next` only for `-dev.N` and `-exp.N`.
   - Evidence: `install.sh`
   - Proof: `go test ./tests/install -run '^TestSignerIdentityByLine$'`
   - Story: IPT-11

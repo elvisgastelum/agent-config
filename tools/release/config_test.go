@@ -1020,7 +1020,7 @@ func TestInstallWorkflowBothChannels(t *testing.T) {
 // releases (main, next and gueyp identities) and runs the tag-form script.
 func TestInstallWorkflowMainTagForms(t *testing.T) {
 	jobs := workflowJobs(t, "install.yml")
-	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp"}
+	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp", "0.30.2=next"}
 	// stagedWith returns the step that runs TestStageSignedReleases, checking its env.
 	stagedWith := func(t *testing.T, name string, steps []any) {
 		t.Helper()

@@ -15,7 +15,8 @@
 # v0.31.0-dev.1, v0.31.0-exp.1, v0.30.0, signed with a local test trust root) and install
 # them with --require-signature: no channel, development, --pre and experimental
 # pick the right tag form, --version pins the earlier main tag v0.30.0 while
-# v0.30.1 is newest, and a bundle signed for refs/heads/gueyp is refused.
+# v0.30.1 is newest, and a bundle signed for refs/heads/gueyp and a stable
+# release signed for refs/heads/next are refused.
 #
 # Started by hand with -f source=published-pre, the workflow instead installs
 # the newest published pre-release on GitHub-hosted Linux and macOS runners.
@@ -90,13 +91,14 @@ jobs:
 
       # Main-line tag forms with real signatures: agi is rebuilt into the host
       # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
-      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
+      # v0.31.0-exp.1 and v0.30.0, under the gueyp identity as v0.31.0-dev.2,
+      # and under the next identity as v0.30.2.
       - name: Stage signed main-line releases
         env:
           # go test runs in internal/verify, so the dist path is absolute.
           AGI_STAGE_FROM: ${{ github.workspace }}/dist
           AGI_STAGE_TO: ${{ runner.temp }}/staged
-          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp 0.30.2=next"
         run: |
           go test -count=1 -run '^TestStageSignedReleases$' ./internal/verify/
           test -s "$RUNNER_TEMP/staged/trusted_root.json"
@@ -109,7 +111,7 @@ jobs:
           go build -o "$RUNNER_TEMP/releaseserver" ./tools/releaseserver/cmd/releaseserver
 
       # Channel picking, --version pinning of an earlier main tag, and the
-      # refusal of a gueyp-signed bundle, all with --require-signature.
+      # refusal of a gueyp-signed bundle and a next-signed stable one, all with --require-signature.
       - name: Install main-line tag forms
         run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
 
@@ -206,13 +208,14 @@ jobs:
 
       # Main-line tag forms with real signatures: agi is rebuilt into the host
       # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
-      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
+      # v0.31.0-exp.1 and v0.30.0, under the gueyp identity as v0.31.0-dev.2,
+      # and under the next identity as v0.30.2.
       - name: Stage signed main-line releases
         env:
           # go test runs in internal/verify, so the dist path is absolute.
           AGI_STAGE_FROM: ${{ github.workspace }}/dist
           AGI_STAGE_TO: ${{ runner.temp }}/staged
-          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp 0.30.2=next"
         run: |
           go test -count=1 -run '^TestStageSignedReleases$' ./internal/verify/
           test -s "$RUNNER_TEMP/staged/trusted_root.json"
@@ -225,7 +228,7 @@ jobs:
           go build -o "$RUNNER_TEMP/releaseserver" ./tools/releaseserver/cmd/releaseserver
 
       # Channel picking, --version pinning of an earlier main tag, and the
-      # refusal of a gueyp-signed bundle, all with --require-signature.
+      # refusal of a gueyp-signed bundle and a next-signed stable one, all with --require-signature.
       - name: Install main-line tag forms
         run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
 
@@ -329,13 +332,14 @@ jobs:
 
       # Main-line tag forms with real signatures: agi is rebuilt into the host
       # snapshot archive and signed under the main identity as v0.30.1, v0.31.0-dev.1,
-      # v0.31.0-exp.1 and v0.30.0, and under the gueyp identity as v0.31.0-dev.2.
+      # v0.31.0-exp.1 and v0.30.0, under the gueyp identity as v0.31.0-dev.2,
+      # and under the next identity as v0.30.2.
       - name: Stage signed main-line releases
         env:
           # go test runs in internal/verify, so the dist path is absolute.
           AGI_STAGE_FROM: ${{ github.workspace }}\dist
           AGI_STAGE_TO: ${{ runner.temp }}\staged
-          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp"
+          AGI_STAGE_RELEASES: "0.30.1=main 0.31.0-dev.1=next 0.31.0-exp.1=next 0.30.0=main 0.31.0-dev.2=gueyp 0.30.2=next"
         run: |
           if (-not (Test-Path -LiteralPath dist)) {
             [Console]::Error.WriteLine("dist was not built")

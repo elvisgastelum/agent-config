@@ -138,15 +138,26 @@ Confirm-Equal 'tag channel: unknown line is none' $null (Get-AgiTagChannel -Line
 $idMain = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main'
 $idNext = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next'
 $idGueyp = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp'
-$reMain = Get-AgiLineIdentityRegexp 'main'
-$reGueyp = Get-AgiLineIdentityRegexp 'gueyp'
-Confirm-Equal 'identity: main matches main' $true ($idMain -cmatch $reMain)
-Confirm-Equal 'identity: main matches next' $true ($idNext -cmatch $reMain)
-Confirm-Equal 'identity: main rejects gueyp' $false ($idGueyp -cmatch $reMain)
+$reMain = Get-AgiLineIdentityRegexp 'main' '0.31.0'
+$reDev = Get-AgiLineIdentityRegexp 'main' '0.31.0-dev.1'
+$reGueyp = Get-AgiLineIdentityRegexp 'gueyp' '0.31.0-gueyp.1'
+Confirm-Equal 'identity: a stable main release accepts main' $true ($idMain -cmatch $reMain)
+Confirm-Equal 'identity: a stable main release rejects next' $false ($idNext -cmatch $reMain)
+Confirm-Equal 'identity: a stable main release rejects gueyp' $false ($idGueyp -cmatch $reMain)
+Confirm-Equal 'identity: a dev release accepts main' $true ($idMain -cmatch $reDev)
+Confirm-Equal 'identity: a dev release accepts next' $true ($idNext -cmatch $reDev)
+Confirm-Equal 'identity: a dev release rejects gueyp' $false ($idGueyp -cmatch $reDev)
+Confirm-Equal 'identity: an exp release accepts the dev signers' $reDev (Get-AgiLineIdentityRegexp 'main' '0.31.0-exp.2')
+foreach ($v in @('0.31.0-rc.1', '0.31.0-dev', '0.31.0-dev.01', '0.31.0+dev.1', '0.31.0-gueyp.dev.1', '')) {
+    Confirm-Equal "identity: main version '$v' accepts main only" $reMain (Get-AgiLineIdentityRegexp 'main' $v)
+}
+Confirm-Equal 'identity name: stable main' 'release.yml@refs/heads/main' (Get-AgiLineIdentityName 'main' '0.31.0')
+Confirm-Equal 'identity name: dev main' 'release.yml@refs/heads/main or next' (Get-AgiLineIdentityName 'main' '0.31.0-dev.1')
+Confirm-Equal 'identity name: gueyp' 'release.yml@refs/heads/gueyp' (Get-AgiLineIdentityName 'gueyp' '0.31.0-gueyp.1')
 Confirm-Equal 'identity: gueyp matches gueyp' $true ($idGueyp -cmatch $reGueyp)
 Confirm-Equal 'identity: gueyp rejects main' $false ($idMain -cmatch $reGueyp)
 Confirm-Equal 'identity: gueyp rejects next' $false ($idNext -cmatch $reGueyp)
-Confirm-Equal 'identity: unknown line is null' $null (Get-AgiLineIdentityRegexp 'Main')
+Confirm-Equal 'identity: unknown line is null' $null (Get-AgiLineIdentityRegexp 'Main' '0.31.0')
 
 # ---- Resolve-AgiChannel
 Confirm-Equal 'channel: none given is empty' '' (Resolve-AgiChannel -Channel '' -ChannelGiven $false -Pre $false)
@@ -510,8 +521,8 @@ $createCalls = @($ast.FindAll({
         }, $true))
 Confirm-Equal 'install.ps1: no [scriptblock]::Create' 0 $createCalls.Count
 
-# ---- signing identity (the main line trusts the release workflow on main and next)
-$identityRe = $script:AgiIdentityRegexp
+# ---- signing identity (a -dev.N release of the main line may come from main or next)
+$identityRe = Get-AgiLineIdentityRegexp $script:AgiLine '0.31.0-dev.1'
 Confirm-Equal 'identity: regexp constant' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' $identityRe
 $idBase = 'https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/'
 Confirm-Equal 'identity: main matches' $true ($idBase + 'main' -cmatch $identityRe)
@@ -520,12 +531,12 @@ Confirm-Equal 'identity: gueyp does not match' $false ($idBase + 'gueyp' -cmatch
 Confirm-Equal 'identity: suffix after main does not match' $false ($idBase + 'main-x' -cmatch $identityRe)
 Confirm-Equal 'identity: another repo does not match' $false (($idBase + 'main').Replace('agent-config/', 'agent-config-binary/') -cmatch $identityRe)
 Confirm-Equal 'identity: a prefix does not match' $false ('x' + $idBase + 'main' -cmatch $identityRe)
-$cosignArgs = @(Get-AgiCosignArgument -Bundle 'b.json' -Checksums 'sums.txt')
+$cosignArgs = @(Get-AgiCosignArgument -Bundle 'b.json' -Checksums 'sums.txt' -IdentityRegexp $identityRe)
 Confirm-Equal 'cosign args: regexp flag and value' $identityRe $cosignArgs[$cosignArgs.IndexOf('--certificate-identity-regexp') + 1]
 Confirm-Equal 'cosign args: no exact identity flag' $false ($cosignArgs -contains '--certificate-identity')
 Confirm-Equal 'cosign args: issuer' $script:AgiOidcIssuer $cosignArgs[$cosignArgs.IndexOf('--certificate-oidc-issuer') + 1]
 Confirm-Equal 'cosign args: checksums last' 'sums.txt' $cosignArgs[$cosignArgs.Count - 1]
-$ghArgs = @(Get-AgiGhArgument -Archive 'a.zip' -Bundle 'b.json' -Repo 'elvisgastelum/agent-config')
+$ghArgs = @(Get-AgiGhArgument -Archive 'a.zip' -Bundle 'b.json' -Repo 'elvisgastelum/agent-config' -IdentityRegexp $identityRe)
 Confirm-Equal 'gh args: regex flag and value' $identityRe $ghArgs[$ghArgs.IndexOf('--cert-identity-regex') + 1]
 Confirm-Equal 'gh args: no exact identity flag' $false ($ghArgs -contains '--cert-identity')
 Confirm-Equal 'gh args: repo' 'elvisgastelum/agent-config' $ghArgs[$ghArgs.IndexOf('--repo') + 1]

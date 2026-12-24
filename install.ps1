@@ -26,41 +26,52 @@ $ErrorActionPreference = 'Stop'
 # Release sources (docs/release.md) and signing identities (docs/verify.md).
 $script:AgiRepo = 'elvisgastelum/agent-config'
 # This script selects its signing identity and its tag forms by AgiLine: the
-# main line trusts releases of the main and next branches, the gueyp line
-# releases of the gueyp branch only (internal/verify IdentitiesFor). The
-# install.ps1 of the gueyp branch installs the gueyp line.
+# main line trusts the main branch, and the next branch for -dev.N and -exp.N
+# releases; the gueyp line trusts the gueyp branch only. The install.ps1 of the
+# gueyp branch installs the gueyp line.
 $script:AgiLine = 'main'
 $script:AgiOidcIssuer = 'https://token.actions.githubusercontent.com'
 
-# Get-AgiLineIdentityRegexp returns the anchored signing-identity regexp of a
-# release line, matched case-sensitively, or $null for an unknown line. The two
-# regexps never match each other's identities.
-function Get-AgiLineIdentityRegexp {
-    param([string]$Line)
-    switch -CaseSensitive ($Line) {
-        'main' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' }
-        'gueyp' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' }
-        default { return $null }
-    }
-}
-
-$script:AgiIdentityRegexp = Get-AgiLineIdentityRegexp $script:AgiLine
-if ($null -eq $script:AgiIdentityRegexp) {
+if ($script:AgiLine -cne 'main' -and $script:AgiLine -cne 'gueyp') {
     throw "install.ps1: unknown release line: $($script:AgiLine)"
 }
 
-# Get-AgiLineIdentityName returns the signer identity a release line trusts, as
-# the verification log lines name it.
-function Get-AgiLineIdentityName {
-    param([string]$Line)
-    switch -CaseSensitive ($Line) {
-        'main' { return 'release.yml@refs/heads/main or next' }
-        'gueyp' { return 'release.yml@refs/heads/gueyp' }
-        default { return $null }
+# Get-AgiLineIdentityRegexp returns the anchored regexp of the signing
+# identities a release may have, matched case-sensitively, or $null for an
+# unknown line. On the main line the next branch signs only -dev.N and -exp.N
+# releases, so every other version, stable ones first, needs the main branch's
+# signature (internal/selfupdate identitiesFor). The regexps of the two lines
+# never match each other's identities.
+function Get-AgiLineIdentityRegexp {
+    param([string]$Line, [string]$Version)
+    if ($Line -ceq 'main') {
+        $kind = Get-AgiTagChannel -Line $Line -Version $Version
+        if ($kind -ceq 'development' -or $kind -ceq 'experimental') {
+            return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$'
+        }
+        return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/main$'
     }
+    if ($Line -ceq 'gueyp') {
+        return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$'
+    }
+    return $null
 }
 
-$script:AgiIdentityName = Get-AgiLineIdentityName $script:AgiLine
+# Get-AgiLineIdentityName returns the signers Get-AgiLineIdentityRegexp accepts,
+# as the verification log lines name them.
+function Get-AgiLineIdentityName {
+    param([string]$Line, [string]$Version)
+    if ($Line -ceq 'main') {
+        $kind = Get-AgiTagChannel -Line $Line -Version $Version
+        if ($kind -ceq 'development' -or $kind -ceq 'experimental') {
+            return 'release.yml@refs/heads/main or next'
+        }
+        return 'release.yml@refs/heads/main'
+    }
+    if ($Line -ceq 'gueyp') { return 'release.yml@refs/heads/gueyp' }
+    return $null
+}
+
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 $script:AgiMinVersion = '0.30.0-0'
@@ -830,18 +841,18 @@ function Test-AgiGhUsable {
 # Get-AgiCosignArgument and Get-AgiGhArgument are the verification arguments; both
 # match the signing identity against the line's regexp, never a single name.
 function Get-AgiCosignArgument {
-    param([string]$Bundle, [string]$Checksums)
+    param([string]$Bundle, [string]$Checksums, [string]$IdentityRegexp)
     return @('verify-blob', '--bundle', $Bundle,
-        '--certificate-identity-regexp', $script:AgiIdentityRegexp,
+        '--certificate-identity-regexp', $IdentityRegexp,
         '--certificate-oidc-issuer', $script:AgiOidcIssuer,
         $Checksums)
 }
 
 function Get-AgiGhArgument {
-    param([string]$Archive, [string]$Bundle, [string]$Repo)
+    param([string]$Archive, [string]$Bundle, [string]$Repo, [string]$IdentityRegexp)
     return @('attestation', 'verify', $Archive,
         '--bundle', $Bundle, '--repo', $Repo,
-        '--cert-identity-regex', $script:AgiIdentityRegexp,
+        '--cert-identity-regex', $IdentityRegexp,
         '--cert-oidc-issuer', $script:AgiOidcIssuer)
 }
 
@@ -852,14 +863,19 @@ function Test-AgiSignature {
         [string]$WebBase, [string]$Repo, [string]$Version, [string]$TmpDir,
         [string]$Asset, [bool]$RequireSignature
     )
+    $identityRegexp = Get-AgiLineIdentityRegexp -Line $script:AgiLine -Version $Version
+    if ([string]::IsNullOrEmpty($identityRegexp)) {
+        Stop-AgiInstall "no trusted signing identity for release line $($script:AgiLine)"
+    }
+    $identityName = Get-AgiLineIdentityName -Line $script:AgiLine -Version $Version
     if (Test-AgiCosignUsable) {
         $bundle = Join-Path $TmpDir 'checksums.txt.sigstore.json'
         $url = Get-AgiDownloadUrl $WebBase $Repo $Version 'checksums.txt.sigstore.json'
         if (-not (Save-AgiDownload $url $bundle)) {
             Stop-AgiInstall 'could not download the signature bundle checksums.txt.sigstore.json'
         }
-        Write-AgiLog "verifying the signature of checksums.txt with cosign (identity $($script:AgiIdentityName))"
-        $r = Invoke-AgiNative 'cosign' (Get-AgiCosignArgument $bundle (Join-Path $TmpDir 'checksums.txt'))
+        Write-AgiLog "verifying the signature of checksums.txt with cosign (identity $identityName)"
+        $r = Invoke-AgiNative 'cosign' (Get-AgiCosignArgument $bundle (Join-Path $TmpDir 'checksums.txt') $identityRegexp)
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {
             Stop-AgiInstall 'signature verification of checksums.txt failed; nothing was installed'
@@ -872,8 +888,8 @@ function Test-AgiSignature {
         if (-not (Save-AgiDownload $url $bundle)) {
             Stop-AgiInstall 'could not download the attestation bundle attestation.sigstore.json'
         }
-        Write-AgiLog "verifying the build attestation of $Asset with gh (identity $($script:AgiIdentityName))"
-        $r = Invoke-AgiNative 'gh' (Get-AgiGhArgument (Join-Path $TmpDir $Asset) $bundle $Repo)
+        Write-AgiLog "verifying the build attestation of $Asset with gh (identity $identityName)"
+        $r = Invoke-AgiNative 'gh' (Get-AgiGhArgument (Join-Path $TmpDir $Asset) $bundle $Repo $identityRegexp)
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {
             Stop-AgiInstall "attestation verification of $Asset failed; nothing was installed"
