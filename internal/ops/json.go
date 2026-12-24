@@ -1,7 +1,6 @@
 package ops
 
 import (
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -24,18 +23,38 @@ func isEmptyContainer(v *jsonc.Value) bool {
 }
 
 // writeOrDropJSON writes text, what is left of current without the record's change, or deletes the
-// file when agent-config created it and left nothing but `{}`. Other whitespace, and a comment
-// anywhere in current (removing a member can drop one beside it), are the user's: the file stays.
+// file when agent-config created it, nobody but agent-config formatted it and nothing but `{}` is left.
 func writeOrDropJSON(e *Engine, r *manifest.Record, current, text string) error {
 	if _, err := jsonc.ParseJSON(r.Path, text); err != nil {
 		return err
 	}
-	if isTrue(r.CreatedFile) && json.Valid([]byte(current)) {
+	if isTrue(r.CreatedFile) && ownFormat(current) {
 		if rest := strings.TrimSuffix(text, "\n"); rest == "{}" || rest == "{\n}" {
 			return e.dropCreated(r.Path, text)
 		}
 	}
 	return e.writeAtomic(r.Path, text, false)
+}
+
+// ownFormat reports whether text is laid out as agent-config writes JSON, the last newline aside.
+// Anything else in it, such as a comment, a blank line or another indent, is the user's.
+func ownFormat(text string) bool {
+	_, err := jsonc.ParseJSON("json", text)
+	return err == nil && jsonc.OwnLayout(text)
+}
+
+// dropErasedProof takes the proof that agent-config created the file at path from records when the
+// edit from before to after removed the last sign of the user in its layout: editing a member also
+// takes the whitespace and comments beside it, and the file no longer shows it held them.
+func dropErasedProof(path, before, after string, records []*manifest.Record) {
+	if before == after || ownFormat(before) || !ownFormat(after) {
+		return
+	}
+	for _, r := range records {
+		if r.Path == path && (r.Kind == manifest.KindJSONSet || r.Kind == manifest.KindJSONHook) && isTrue(r.CreatedFile) {
+			r.CreatedFile = boolPtr(false)
+		}
+	}
 }
 
 // ---------------------------------------------------------------- hooks helpers

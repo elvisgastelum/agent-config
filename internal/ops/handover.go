@@ -1,7 +1,6 @@
 package ops
 
 import (
-	"encoding/json"
 	"os"
 	"slices"
 	"sort"
@@ -18,8 +17,8 @@ import (
 // This is an intentional difference from TypeScript, which drops the proof with the record.
 
 // handOver passes what the undone record r proves about its file to others, the records not undone
-// yet. before is the file's text when r's change was still in it, after the text without it. Two records may hold the same
-// proof: whatever they created is removed only once it is empty.
+// yet. before is the file's text when r's change was still in it, after the text without it. Two
+// records may hold the same proof: whatever they created is removed only once it is empty.
 func handOver(r *manifest.Record, before, after string, others []*manifest.Record) {
 	var same []*manifest.Record
 	for _, o := range others {
@@ -50,10 +49,6 @@ func handOver(r *manifest.Record, before, after string, others []*manifest.Recor
 			handOverHook(r, root, same)
 		} else {
 			handOverParents(r, root, same)
-		}
-		// Undoing r may drop a comment beside it, so the file no longer shows it held one.
-		if !json.Valid([]byte(before)) {
-			return
 		}
 	}
 	if isTrue(r.CreatedFile) {

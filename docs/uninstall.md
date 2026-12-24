@@ -51,7 +51,7 @@ Items share files such as `CLAUDE.md`, `AGENTS.md` and `settings.json`, and fold
 Items can be uninstalled in any order. agi removes a shared file or folder with the last item that
 uses it, and only when its records say agi created it and nothing else is in it. A file or folder you
 made stays, even an empty one. So does one agi created that holds anything of yours, blank lines and
-comments included.
+comments included. A JSON file whose layout you changed, for example its indent, counts as yours too.
 
 ## Removing T3 or Design
 
@@ -71,5 +71,6 @@ overwritten, as the block's first line says.
   uninstalled first. agi does not guess: what such an uninstall left behind, and what only its
   record could prove, stays. Delete it by hand if it is empty.
 - If you delete or edit by hand every file an item has in a folder, or every part it has in a shared
-  file, and at least one of them was deleted, agi cannot tell that the folder or the shared file is still the one it created, even after a re-apply. An empty
-  one may stay then, and so may a folder in the place of a broken link that agi replaced.
+  file, and at least one of them was deleted, agi cannot tell that the folder or the shared file is
+  still the one it created, even after a re-apply. An empty one may stay then, and so may a folder in
+  the place of a broken link that agi replaced.

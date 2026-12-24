@@ -392,6 +392,7 @@ func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, re
 		existing.ExistingDepth = nil // found out again when writing
 		addMissingDirs(existing)
 	}
+	before, had := readText(planned.Op.Path)
 	record, err := e.ApplyOp(planned, existing, &result.Notes)
 	if err != nil {
 		result.Errors = append(result.Errors, OpError{Op: planned.Op, Err: err.Error()})
@@ -403,6 +404,9 @@ func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, re
 			record.Version = strPtr(e.version())
 		}
 		set.set(key, record)
+	}
+	if after, ok := readText(planned.Op.Path); ok && had {
+		dropErasedProof(planned.Op.Path, before, after, set.values())
 	}
 	result.Applied = append(result.Applied, planned)
 }
@@ -468,10 +472,14 @@ func (e *Engine) applyHookSwap(removal, planned Planned, set *recordSet, proof *
 	record.Version = strPtr(e.version())
 	set.delete(manifest.RecordKey(old))
 	// The new hook inherits what the old one created, but may be in another group.
-	if after, ok := readText(old.Path); ok && !sameHookGroup(before, old, after, record) {
+	after, ok := readText(old.Path)
+	if ok && !sameHookGroup(before, old, after, record) {
 		handOver(old, before, after, set.values())
 	}
 	set.set(manifest.OpKey(planned.Op), record)
+	if ok {
+		dropErasedProof(old.Path, before, after, set.values())
+	}
 	result.Applied = append(result.Applied, removal, planned)
 }
 
@@ -555,6 +563,7 @@ func (e *Engine) undoAmong(r *manifest.Record, others []*manifest.Record, force 
 	if err == nil && (res.Outcome == UndoRemoved || res.Outcome == UndoRestored) {
 		if after, ok := readText(r.Path); ok {
 			handOver(r, before, after, others)
+			dropErasedProof(r.Path, before, after, others)
 		}
 	}
 	return res, err
@@ -700,8 +709,8 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 			keepRev = append(keepRev, r)
 			continue
 		}
-		others := slices.Clone(keepRev)
-		res, err := e.undoAmong(undo[i], append(others, undo[:i]...), force)
+		// The records as saved come too: one that is kept must not bring back a proof this undo ends.
+		res, err := e.undoAmong(undo[i], slices.Concat(keepRev, undo[:i], m.Records[:i]), force)
 		if err != nil {
 			undoErr = err
 			keepRev = append(keepRev, r)

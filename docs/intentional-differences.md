@@ -18,7 +18,7 @@ User-scope hooks call a fixed shim under `<data dir>/bin`. On Linux and macOS it
 
 ### Uninstall in any order
 
-TypeScript removes a shared file or folder only with the item that created it, so uninstalling that item first leaves an empty file or folder. Go passes what an undone record proves to the records that stay, and the last one removes it (IPT-78). A shared file agi created stays when it holds the user's blank lines or a comment, where TypeScript deletes it. Removing T3 or Design keeps edits to composed files it does not change and names the copy of the ones it does. See [uninstall.md](uninstall.md#shared-files-and-folders).
+TypeScript removes a shared file or folder only with the item that created it, so uninstalling that item first leaves an empty file or folder. Go passes what an undone record proves to the records that stay, and the last one removes it (IPT-78). A shared file agi created stays when it holds the user's blank lines, a comment or another JSON layout, where TypeScript deletes it. Removing T3 or Design keeps edits to composed files it does not change and names the copy of the ones it does. See [uninstall.md](uninstall.md#shared-files-and-folders).
 
 ### Fail-closed project hooks
 

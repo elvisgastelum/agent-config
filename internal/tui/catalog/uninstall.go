@@ -159,7 +159,7 @@ func (s *session) uninstall(key string) outcome {
 	out, err := s.env.App.UninstallSelection(app.Selection{Key: key}, false)
 	if err != nil {
 		lines := s.say(nil, "error: "+err.Error())
-		if len(out.Results) > 0 {
+		if len(out.Results) > 0 || len(out.Notes) > 0 {
 			lines = s.say(lines, s.undone(out)...)
 		}
 		return s.ended(s.say(lines, s.unfinished(app.Selection{Key: key})))
@@ -251,7 +251,7 @@ func (s *session) removeKept(sel app.Selection, lines []string) outcome {
 	if err != nil {
 		lines = s.say(lines, "error: "+err.Error())
 	}
-	if err == nil || len(out.Results) > 0 {
+	if err == nil || len(out.Results) > 0 || len(out.Notes) > 0 {
 		lines = s.say(lines, fmt.Sprintf(total, len(out.Results)-len(out.Kept())))
 		lines = s.say(lines, s.notes(out)...)
 	}
