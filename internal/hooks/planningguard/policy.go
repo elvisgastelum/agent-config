@@ -53,6 +53,9 @@ const (
 	// HeredocEndDetail is the detail a heredoc or here-string is denied with when the guard and
 	// the shell may end it at different places.
 	HeredocEndDetail = "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+	// DescriptorDetail is the detail a >& or <& redirect is denied with when its target is not one
+	// of the forms the guard and the shell read alike.
+	DescriptorDetail = "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
 	// NestedQuoteDetail is the detail a substitution whose quotes leave the guard unsure where
 	// the enclosing double quotes end is denied with.
 	NestedQuoteDetail = "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
@@ -944,6 +947,9 @@ func sharedText(g *Guard, text string) string {
 	if detail := splitDifference(text, kinds); detail != "" {
 		return detail
 	}
+	if descriptorMisread(text, kinds) {
+		return DescriptorDetail
+	}
 	if heredocMisread(text, kinds) {
 		return HeredocEndDetail
 	}
@@ -983,6 +989,47 @@ func splitDifference(text string, kinds []byte) string {
 		i += size
 	}
 	return ""
+}
+
+// plainDescriptor is a descriptor after >& or <& that is a whole word: anything glued to it makes
+// the word a file name to the shell. A < or > after it counts as glued, because <(cmd) and >(cmd)
+// go on with the word.
+var plainDescriptor = regexp.MustCompile("^(?:[0-9]{1,2}|-)(?:[ \t\n;&|)`]|$)")
+
+// plainDupFile is the start of a file name after >&, which the splitter reads as the shell does:
+// after a space or a tab, or starting with a character that is no descriptor or operator.
+var plainDupFile = regexp.MustCompile(`^[ \t\w./"'$]`)
+
+// descriptorMisread reports whether an unquoted >& or <& has a target the splitter and the shell
+// may read differently. The splitter takes the digits and dashes after >& for a descriptor and
+// starts a new word after them, so in >&2/../f it sees a copy of descriptor 2 where the shell
+// writes a file. Only a whole descriptor passes, or, after >&, the start of a file name, which is
+// checked as a path. zsh's >>& takes no descriptor (>>&2 writes a file named 2), and its >&| and
+// >&! are operators.
+func descriptorMisread(text string, kinds []byte) bool {
+	// A backquote ends a descriptor only when it closes a substitution around it.
+	closing := map[int]bool{}
+	for _, sub := range substitutions(text, kinds) {
+		closing[sub.to-1] = true
+	}
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] != '>' && text[i] != '<' || text[i+1] != '&' || kinds[i] != kindNone || kinds[i+1] != kindNone {
+			continue
+		}
+		target := text[i+2:]
+		appends := i > 0 && text[i-1] == '>' && kinds[i-1] == kindNone
+		if m := plainDescriptor.FindString(target); m != "" && !appends {
+			if strings.HasSuffix(m, "`") && !closing[i+1+len(m)] {
+				return true
+			}
+			continue
+		}
+		digit := target != "" && target[0] >= '0' && target[0] <= '9'
+		if text[i] == '<' || digit || !plainDupFile.MatchString(target) {
+			return true
+		}
+	}
+	return false
 }
 
 // plainDelimiter is a heredoc delimiter the splitter, quoteKinds and the shell read alike: one

@@ -1067,6 +1067,21 @@ func (g *Guard) commandWrites(command string, cwd where, depth int) string {
 	return verdict
 }
 
+// beforeFirstCd reports whether the byte at from is among the words of a cd that starts the
+// command, as in cd "$(git rev-parse --show-toplevel)": the shell runs a substitution there before
+// any cd. A command that starts with cd holds no loop around it.
+func beforeFirstCd(command string, kinds []byte, from int) bool {
+	if !strings.HasPrefix(command, "cd ") {
+		return false
+	}
+	for i := range from {
+		if kinds[i] == kindNone && strings.IndexByte(";&|()\n`", command[i]) >= 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	if depth > maxDepth {
 		return ShellWriteDetail
@@ -1092,7 +1107,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 		}
 	}
 	subshell := hasSubshell(command, kinds)
-	inCase := false
+	inCase, moved := false, false
 	here := cwd
 	masked := maskUnknowns(command, kinds, found)
 	for _, pipeline := range shellsplit.Parse(masked, g.splitEnv(masked)) {
@@ -1146,6 +1161,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 			}
 			// A cd inside a subshell would not last, so with any subshell the folder is unknown:
 			// `(cd .plans && rm x)` is denied on purpose.
+			moved = moved || cdCommands[name] || name == "popd"
 			if (cdCommands[name] || name == "popd") && foldedName(texts, args, name) {
 				// Bash builtins are case-sensitive: CD or cd.exe does not move the shell, so
 				// the guard cannot tell the folder.
@@ -1164,6 +1180,20 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 					return verdict
 				}
 			}
+		}
+	}
+	if !moved || !cwd.known {
+		return ""
+	}
+	// The substitutions were judged in cwd, but one after a cd runs in the folder the cd moves to.
+	// The guard does not track which cd comes before which, so each must also pass in an unknown
+	// folder, where nothing that depends on the folder does.
+	for _, sub := range found {
+		if beforeFirstCd(command, kinds, sub.from) {
+			continue
+		}
+		if inner := g.commandWrites(sub.body, where{}, depth+1); inner != "" {
+			return inner
 		}
 	}
 	return ""

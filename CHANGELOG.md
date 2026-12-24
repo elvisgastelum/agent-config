@@ -6,6 +6,8 @@ the release workflow.
 
 ## Unreleased
 
+- In Claude Code, the planning, prd and sprint guards refuse two forms that could get past them: a redirect glued to a file descriptor (`>&2/path`), which the shell writes as a file, and a substitution beside a `cd` that depends on the folder it runs in, such as `cd dir && echo "$(git status)"` while planning. `2>&1`, `>&2` and `>&-` still pass.
+
 ## v0.34.0
 
 This release merges the `gueyp` branch into `main` ([#181](https://github.com/elvisgastelum/agent-config/pull/181)). The gueyp release line keeps its own branch and releases.
