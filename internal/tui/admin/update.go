@@ -15,7 +15,10 @@ import (
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 )
 
-const updateTitle = "Update agent-config version"
+const (
+	updateTitle  = "Update agent-config version"
+	restoreTitle = "Restore the previous version"
+)
 
 // UpdateOptions are the selfupdate options of the flow; tests point them at a local release.
 var UpdateOptions = func(env *tuiapp.Env) selfupdate.Options { return selfupdate.Options{} }
@@ -38,6 +41,8 @@ const (
 type checkMsg struct {
 	id    uint64
 	check selfupdate.Check
+	// restore is set instead of check in a restore flow.
+	restore *selfupdate.RestoreCheck
 }
 
 // runMsg is one message of a running update: a progress line, or the final result.
@@ -47,7 +52,8 @@ type runMsg struct {
 	res    *selfupdate.Result
 }
 
-// update is the Update agent-config version entry (selfUpdateFlow in TS src/tui.ts).
+// update is the Update agent-config version entry (selfUpdateFlow in TS src/tui.ts), and the
+// Restore the previous version entry.
 type update struct {
 	look
 	env  *tuiapp.Env
@@ -59,6 +65,9 @@ type update struct {
 	height int
 	stage  updateStage
 	check  selfupdate.Check
+	// restoring is true in a restore flow, where restore is the check result.
+	restoring bool
+	restore   selfupdate.RestoreCheck
 	// lines are shown; reported ones are also printed after quit.
 	lines   []string
 	confirm *confirmPrompt
@@ -77,9 +86,38 @@ func UpdateFlow(env *tuiapp.Env) tuiapp.Flow {
 	return &update{look: look{env: env}, env: env, opts: UpdateOptions(env), id: updateIDs.Add(1)}
 }
 
+// RestoreFlow opens the restore flow: check the restore point, ask, and bring it back in this
+// process, as `agent-config self-update --restore` does.
+func RestoreFlow(env *tuiapp.Env) tuiapp.Flow {
+	f := UpdateFlow(env).(*update)
+	f.restoring = true
+	return f
+}
+
+func (f *update) title() string {
+	if f.restoring {
+		return restoreTitle
+	}
+	return updateTitle
+}
+
+// executable is the agi that the flow replaces.
+func (f *update) executable() string {
+	if f.restoring {
+		return f.restore.Install.Executable
+	}
+	return f.check.Install.Executable
+}
+
 // Init implements tuiapp.Flow.
 func (f *update) Init() tea.Cmd {
 	opts, id := f.opts, f.id
+	if f.restoring {
+		return tea.Batch(tea.WindowSize(), func() tea.Msg {
+			c := selfupdate.CheckRestore(opts)
+			return checkMsg{id: id, restore: &c}
+		})
+	}
 	return tea.Batch(tea.WindowSize(), func() tea.Msg {
 		return checkMsg{id: id, check: selfupdate.CheckForUpdate(context.Background(), opts)}
 	})
@@ -114,6 +152,9 @@ func (f *update) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 	case checkMsg:
 		if msg.id != f.id {
 			return f, nil
+		}
+		if msg.restore != nil {
+			return f, f.restoreChecked(*msg.restore)
 		}
 		return f, f.checked(msg.check)
 	case runMsg:
@@ -170,7 +211,7 @@ func (f *update) key(k tea.KeyMsg) (tuiapp.Flow, tea.Cmd) {
 				return f, f.quit()
 			}
 			f.stage = updReapplying
-			return f, tuiapp.RunChild("reapply", ReapplyCommand(f.check.Install.Executable))
+			return f, tuiapp.RunChild("reapply", ReapplyCommand(f.executable()))
 		}
 	case updDone:
 		switch k.String() {
@@ -208,10 +249,28 @@ func (f *update) checked(c selfupdate.Check) tea.Cmd {
 	return nil
 }
 
-// start runs the update in a goroutine; its progress and result come back as runMsg.
+// restoreChecked asks before it brings back what the check found.
+func (f *update) restoreChecked(c selfupdate.RestoreCheck) tea.Cmd {
+	f.restore = c
+	if !c.Restorable {
+		f.say(c.Summary())
+		f.stage = updDone
+		return nil
+	}
+	f.show(c.Summary(), "The installed version and its configuration are kept, so a second restore brings them back.")
+	f.confirm = newConfirm(f.look, "Restore the previous version now?")
+	f.stage = updAsk
+	return f.guard.disarm()
+}
+
+// start runs the update or the restore in a goroutine; its progress and result come back as runMsg.
 func (f *update) start() tea.Cmd {
 	f.stage = updRunning
-	f.show("", "Updating…")
+	if f.restoring {
+		f.show("", "Restoring…")
+	} else {
+		f.show("", "Updating…")
+	}
 	events := make(chan runMsg, 64)
 	done := make(chan struct{})
 	f.events = events
@@ -219,6 +278,7 @@ func (f *update) start() tea.Cmd {
 	f.finished = done
 	f.mu.Unlock()
 	opts, check, id := f.opts, f.check, f.id
+	restoring, restore := f.restoring, f.restore
 	opts.Progress = func(p selfupdate.Progress) {
 		if p.Detail != "" {
 			events <- runMsg{id: id, detail: p.Detail}
@@ -226,7 +286,12 @@ func (f *update) start() tea.Cmd {
 	}
 	go func() {
 		defer close(done)
-		res := selfupdate.Run(context.Background(), check, opts)
+		var res selfupdate.Result
+		if restoring {
+			res = selfupdate.Restore(context.Background(), restore, opts)
+		} else {
+			res = selfupdate.Run(context.Background(), check, opts)
+		}
 		events <- runMsg{id: id, res: &res}
 	}()
 	return f.next()
@@ -255,29 +320,40 @@ func (f *update) ran(res selfupdate.Result) tea.Cmd {
 	}
 	// A warning without a re-apply means it failed; no warning means there was nothing to re-apply.
 	if res.Warning != "" {
-		f.confirm = newConfirm(f.look, "Try to re-apply your saved configuration with the new version again?")
+		f.confirm = newConfirm(f.look, "Try to re-apply your saved configuration with "+f.newVersion()+" again?")
 		f.stage = updReapply
 		return f.guard.disarm()
 	}
 	return f.quit()
 }
 
+func (f *update) newVersion() string {
+	if f.restoring {
+		return "the restored version"
+	}
+	return "the new version"
+}
+
 // quit ends the app after an update: the new version starts on the next run.
 func (f *update) quit() tea.Cmd {
 	f.stage = updDone
-	f.say("Start agent-config again to use the new version.")
+	f.say("Start agent-config again to use " + f.newVersion() + ".")
 	return tuiapp.Quit(tuiapp.ExitOK)
 }
 
 // View implements tuiapp.Flow.
 func (f *update) View() string {
 	if f.stage == updAsk || f.stage == updReapply {
-		return questionView(f.env, f.width, f.height, updateTitle, f.lines, f.confirm.view())
+		return questionView(f.env, f.width, f.height, f.title(), f.lines, f.confirm.view())
 	}
 	var b strings.Builder
-	b.WriteString(updateTitle + "\n\n")
+	b.WriteString(f.title() + "\n\n")
 	if f.stage == updChecking {
-		b.WriteString("Checking for a new version…")
+		if f.restoring {
+			b.WriteString("Checking the restore point…")
+		} else {
+			b.WriteString("Checking for a new version…")
+		}
 		return wrapTo(f.env, f.width, b.String())
 	}
 	if len(f.lines) > 0 {
