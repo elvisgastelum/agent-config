@@ -33,12 +33,18 @@ func TestRestoreFolderIsPrivateOnWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// SDDL shortens a well-known account to an alias, such as LA for the administrator.
+	own, err := windows.SecurityDescriptorFromString("D:(A;;FA;;;" + user.User.Sid.String() + ")")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trustee := own.String()[strings.LastIndexByte(own.String(), ';'):]
 	for _, p := range []string{dir, file} {
 		sd, err := windows.GetNamedSecurityInfo(p, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s := sd.String(); strings.Count(s, "(A;") != 1 || !strings.Contains(s, user.User.Sid.String()) {
+		if s := sd.String(); strings.Count(s, "(A;") != 1 || !strings.HasSuffix(s, trustee) {
 			t.Errorf("%s: %s", p, s)
 		}
 	}

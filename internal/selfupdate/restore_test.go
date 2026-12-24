@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -830,9 +831,10 @@ func TestNoRestoreDuringTheReapply(t *testing.T) {
 
 // Only what the restored configuration does not list may count as installed since.
 func TestListed(t *testing.T) {
+	repo := filepath.ToSlash(t.TempDir())
 	cfg, err := config.Parse([]byte(`{"components":["skill"],"catalog":[
 		{"item":"continue","runtimes":["claude"]},{"item":"model-ladder","runtimes":["claude"]},
-		{"item":"continue","project":"/repo","runtimes":["pi"]},{"item":"not-known","runtimes":["claude"]}]}`), catalog.ConfigOptions())
+		{"item":"continue","project":"`+repo+`","runtimes":["pi"]},{"item":"not-known","runtimes":["claude"]}]}`), catalog.ConfigOptions())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -845,8 +847,8 @@ func TestListed(t *testing.T) {
 		{"continue@user", "claude", "", true},
 		{"continue@user", "pi", "", false},
 		{"continue@user", "", "", true},
-		{"continue@/repo", "pi", "", true},
-		{"continue@/other", "pi", "", false},
+		{catalog.EntryKey("continue", repo), "pi", "", true},
+		{catalog.EntryKey("continue", repo+"-other"), "pi", "", false},
 		{"not-known@user", "pi", "", true},
 		{"kaneo@user", "claude", "", false},
 		{"model-ladder@user", "claude", "skill", true},
@@ -881,9 +883,13 @@ func TestRestoreWritesThroughASymlink(t *testing.T) {
 // A package manager's copy gets the answer that an update gets, and an unknown one a reason.
 func TestRestoreOnAForeignInstall(t *testing.T) {
 	env := paths.New(map[string]string{"HOME": t.TempDir(), "GOBIN": "/go/bin"}, paths.Posix(), nil)
+	managed, manager := "/opt/homebrew/bin/agi", "Homebrew"
+	if runtime.GOOS == "windows" {
+		managed, manager = `C:\Users\u\scoop\apps\agent-config\current\agi.exe`, "Scoop"
+	}
 	for exe, want := range map[string]string{
-		"/opt/homebrew/bin/agi": "agi was installed with Homebrew; update it with: ",
-		"/somewhere/agi":        "cannot restore: no install receipt next to ",
+		managed:          "agi was installed with " + manager + "; update it with: ",
+		"/somewhere/agi": "cannot restore: no install receipt next to ",
 	} {
 		c := CheckRestore(Options{Executable: exe, Env: &env, Current: "0.34.0"})
 		if c.Restorable || !strings.HasPrefix(c.Summary(), want) {
