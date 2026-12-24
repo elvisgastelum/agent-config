@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate/selfupdatetest"
@@ -174,7 +175,85 @@ func TestSelfUpdateChannelDownWarnsAndKeepsItems(t *testing.T) {
 	if !strings.Contains(errb.String(), want) {
 		t.Errorf("stderr = %q", errb.String())
 	}
-	if got := readFile(t, cfgPath); got != saved {
-		t.Errorf("config changed: %q", got)
+	cfg, err := config.LoadWith(cfgPath, catalog.ConfigOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Catalog) != 1 || cfg.Catalog[0].Item != "cli-fake-experimental" {
+		t.Errorf("items changed: %s", readFile(t, cfgPath))
+	}
+	if want := (config.Channel{Name: "stable", Line: "main"}); cfg.Channel != want {
+		t.Errorf("channel = %+v, want %+v", cfg.Channel, want)
+	}
+}
+
+// A channel picked by flag is saved in the config once the receipt follows it, and only then.
+func TestSelfUpdateSavesTheWantedChannel(t *testing.T) {
+	oldLine := version.Line
+	version.Line = version.LineMain
+	t.Cleanup(func() { version.Line = oldLine })
+	const other = `{"channel":{"name":"experimental","line":"main"},"minLines":-1}`
+	for _, tc := range []struct {
+		name, current, channel, saved string
+		args                          []string
+		wantErr                       bool
+		want                          string // the saved channel name; "" means the file is unchanged
+		warning                       string
+	}{
+		{name: "switch only", current: "1.0.0", channel: "development", args: []string{"--yes"}, want: "development"},
+		{name: "already followed", current: "1.0.0", channel: "stable", saved: other, want: "stable"},
+		{name: "with an update", current: "0.9.0", channel: "development", saved: other, args: []string{"--yes"}, want: "development"},
+		{name: "no flag", current: "1.0.0", saved: other},
+		{name: "no flag with an update", current: "0.9.0", saved: other, args: []string{"--yes"}},
+		{name: "dry run", current: "1.0.0", channel: "development", args: []string{"--dry-run"}},
+		{name: "not confirmed", current: "0.9.0", channel: "development", saved: other, wantErr: true},
+		{name: "broken config", current: "1.0.0", channel: "development", saved: "not json", args: []string{"--yes"},
+			warning: "warning: could not save the chosen channel in the configuration: config.json is not valid JSON"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := sandbox(t)
+			cfgPath := filepath.Join(home, ".config/agent-config/config.json")
+			if tc.saved != "" {
+				if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(cfgPath, []byte(tc.saved), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			in := selfupdatetest.NewInstall(t, tc.current, "stable")
+			url := selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, "1.0.0", "", false), "")
+			var out, errb bytes.Buffer
+			r := &runner{in: bufio.NewReader(strings.NewReader("")), out: &out, err: &errb}
+			cmd := newSelfUpdateCommand()
+			if err := cmd.Flags().Parse(tc.args); err != nil {
+				t.Fatal(err)
+			}
+			o := in.Options(url, tc.current)
+			o.Channel = tc.channel
+			if err := r.selfUpdate(context.Background(), newFlagValues(cmd), o); (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v\nstdout: %s\nstderr: %s", err, out.String(), errb.String())
+			}
+			if !strings.Contains(errb.String(), tc.warning) || (tc.warning == "" && strings.Contains(errb.String(), "could not save")) {
+				t.Errorf("stderr = %q, want %q", errb.String(), tc.warning)
+			}
+			if tc.want == "" {
+				if data, _ := os.ReadFile(cfgPath); string(data) != tc.saved {
+					t.Errorf("config = %q, want %q", data, tc.saved)
+				}
+				return
+			}
+			cfg, err := config.Load(cfgPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := (config.Channel{Name: tc.want, Line: "main"}); cfg.Channel != want {
+				t.Errorf("channel = %+v, want %+v", cfg.Channel, want)
+			}
+			rec, err := selfupdate.ReadReceipt(in.Receipt)
+			if err != nil || rec.ChannelName != tc.want || rec.Line != "main" {
+				t.Errorf("receipt = %+v, %v", rec, err)
+			}
+		})
 	}
 }

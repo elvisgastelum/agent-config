@@ -70,6 +70,9 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if r.app == nil {
+		r.app = app.New(paths.FromOS())
+	}
 	asJSON := v.flag("json")
 	check := selfupdate.CheckForUpdate(ctx, o)
 	summary := check.Summary()
@@ -89,7 +92,11 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 	if !check.Updatable {
 		return done(false, ExitFailure)
 	}
-	if !check.NeedsRun() || v.flag("dry-run") {
+	if v.flag("dry-run") {
+		return done(false, ExitOK)
+	}
+	if !check.NeedsRun() {
+		r.saveWantedChannel(check.Install, o)
 		return done(false, ExitOK)
 	}
 	// A channel switch alone only rewrites the receipt: no download, nothing to confirm.
@@ -110,9 +117,7 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		r.errorf("warning: %s\n", res.Warning)
 	}
 	if res.Err == nil {
-		if r.app == nil {
-			r.app = app.New(paths.FromOS())
-		}
+		r.saveWantedChannel(check.Install, o)
 		if cfg, err := r.app.LoadConfig(); err == nil {
 			for _, w := range hiddenInstalledWarnings(cfg, res.Channel) {
 				r.errorf("%s\n", w)
@@ -138,6 +143,22 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		return exitPrinted(ExitFailure)
 	}
 	return nil
+}
+
+// saveWantedChannel records a channel picked by flag in the global config, once the receipt
+// follows it, so the two agree. It saves the receipt's line with it. Without a flag it saves
+// nothing. A failure is a warning: the update itself is done, and doctor reports the mismatch.
+func (r *runner) saveWantedChannel(in selfupdate.Install, o selfupdate.Options) {
+	if o.Channel == "" {
+		return
+	}
+	rec, err := selfupdate.ReadReceipt(in.ReceiptPath)
+	if err == nil {
+		err = config.SaveChannel(r.app.Paths().ConfigPath(), config.Channel{Name: rec.ChannelName, Line: rec.Line})
+	}
+	if err != nil {
+		r.errorf("warning: could not save the chosen channel in the configuration: %v\n", err)
+	}
 }
 
 // hiddenInstalledWarnings is one warning line per installed catalog item that the channel

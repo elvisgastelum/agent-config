@@ -92,7 +92,7 @@ func documentExtras(root value) map[string]extras {
 	keep("", root, func(k string) bool {
 		switch k {
 		// The legacy runtimes list is read into the catalog and not written back.
-		case "version", "components", "tiers", "reviewTiers", "minLines", "catalog", "plans", "kaneoInstances", DesignRootKey, "runtimes":
+		case "version", "components", "tiers", "reviewTiers", "minLines", "catalog", "plans", "kaneoInstances", DesignRootKey, ChannelKey, "runtimes":
 			return true
 		}
 		return false
@@ -202,13 +202,16 @@ func (u UnknownEntry) without(runtimes []tiers.Runtime) (UnknownEntry, bool) {
 	return u, true
 }
 
-// KeepUnknownKeys returns e with old's unknown keys where e has none of its own.
+// KeepUnknownKeys returns e with old's unknown keys and runtime names where e has none of its own.
 func (e Entry) KeepUnknownKeys(old Entry) Entry {
 	if e.extra == "" {
 		e.extra = old.extra
 	}
 	if e.settingsExtra == "" {
 		e.settingsExtra = old.settingsExtra
+	}
+	if e.unknownRuntimes == nil {
+		e.unknownRuntimes = old.unknownRuntimes
 	}
 	return e
 }
