@@ -50,6 +50,8 @@ func changeGone(r *manifest.Record, current *string) bool {
 	switch r.Kind {
 	case manifest.KindBlock:
 		return !textedit.HasBlock(*current, textedit.Markers(r.Markers))
+	case manifest.KindFrontmatter:
+		return r.Key != nil && !textedit.GetFrontmatter(*current, *r.Key).Present
 	case manifest.KindJSONHook, manifest.KindJSONSet:
 		root, err := jsonc.ParseJSON(r.Path, *current)
 		if err != nil {

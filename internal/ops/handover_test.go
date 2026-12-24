@@ -624,3 +624,57 @@ func TestHookSwapHandsOverItsGroup(t *testing.T) {
 		t.Errorf("settings remain: %s", read(t, settings))
 	}
 }
+
+// A frontmatter record holds a folder only while its key is in the file: without it, the user made
+// the file, and maybe the folder, again.
+func TestFrontmatterThatIsGoneProvesNoFolder(t *testing.T) {
+	e, home := newEngine(t)
+	dir := filepath.Join(home, "ag")
+	mine := filepath.Join(dir, "u.md")
+	const text = "---\nname: u\n---\nmine\n"
+	item := func(op manifest.Op, name string) manifest.Op {
+		op.Item = name
+		return op
+	}
+	apply(t, e, item(fileOp(filepath.Join(dir, "a.md"), "a\n"), "a"))
+	put(t, mine, text)
+	apply(t, e, item(fmOp(mine, "model", "x"), "f"))
+	uninstallItem(t, e, "a")
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	put(t, mine, text)
+	apply(t, e, item(fmOp(mine, "model", "x"), "f"))
+	apply(t, e, item(fileOp(filepath.Join(dir, "c.md"), "c\n"), "c"))
+	uninstallItem(t, e, "f")
+	if err := os.Remove(mine); err != nil {
+		t.Fatal(err)
+	}
+	uninstallItem(t, e, "c")
+	if !exists(dir) {
+		t.Error("the user's folder was removed")
+	}
+}
+
+// A replaced link moves to a record that stays, but not with a folder that is gone already.
+func TestReplacedLinkHandsOverNoRemovedFolder(t *testing.T) {
+	e, home := newEngine(t)
+	link := filepath.Join(home, "sk")
+	if err := os.Symlink(filepath.Join(home, "nowhere"), link); err != nil {
+		t.Skip(err)
+	}
+	for _, name := range []string{"a", "c"} {
+		op := fileOp(filepath.Join(link, name, "S.md"), name+"\n")
+		op.Item = name
+		apply(t, e, op)
+	}
+	uninstallItem(t, e, "a")
+	mine := filepath.Join(link, "a")
+	if err := os.Mkdir(mine, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	uninstallItem(t, e, "c")
+	if !exists(mine) {
+		t.Error("the user's folder was removed")
+	}
+}

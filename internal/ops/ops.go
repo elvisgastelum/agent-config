@@ -640,12 +640,13 @@ func restoreLinks(records, remaining []*manifest.Record) *linkFailures {
 					}
 				}
 				heir.ReplacedLinks = append(links, link)
-				// The folders created in the link's place go along, so the heir prunes them first.
+				// The folders created in the link's place that are still there go along, so the heir
+				// prunes them first.
 				dirs := []string{}
 				seen := map[string]bool{}
 				inside := []string{}
 				for _, d := range r.CreatedDirs {
-					if underLink(d, link.Path) {
+					if underLink(d, link.Path) && isRealDir(d) {
 						inside = append(inside, d)
 					}
 				}
