@@ -1,6 +1,8 @@
 package planningguard
 
 import (
+	"errors"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -68,6 +70,11 @@ func (g *Guard) checkCommand(command, dir string) string {
 			if onWindows() && opaqueWindows(c.words) {
 				return OpaqueShellDetail
 			}
+			name := foldedName(c.words[0])
+			moves := name == "mv"
+			if g.moved && (len(c.outputs) > 0 || !readers[name]) || moves && len(pipeline) > 1 {
+				return MovedDetail
+			}
 			for _, file := range c.outputs {
 				if !nonFileTargets[file] && g.outsidePlans(file, dir) {
 					return ShellWriteDetail
@@ -76,7 +83,7 @@ func (g *Guard) checkCommand(command, dir string) string {
 			if detail := g.policy.Command(g, Call{Word: c.words[0], Args: c.words[1:], Dir: dir, Feeder: feeder}); detail != "" {
 				return detail
 			}
-			if foldedName(c.words[0]) == "cd" {
+			if name == "cd" {
 				// CD and cd.exe are programs that move nothing. zsh reads +N and -N as entries of
 				// its directory stack and cd OLD NEW as a rewrite of the current path, and - is
 				// the folder before. In a pipeline only zsh keeps the cd of the last command.
@@ -85,6 +92,7 @@ func (g *Guard) checkCommand(command, dir string) string {
 				}
 				dir = g.changeDir(c.words[1], dir)
 			}
+			g.moved = g.moved || moves
 			feeder = c.words
 		}
 	}
@@ -97,21 +105,75 @@ func (g *Guard) changeDir(to, dir string) string {
 	if !ok || dir == "" && !filepath.IsAbs(placed) {
 		return ""
 	}
-	if to = g.resolve(dir, placed); processPath(to) {
+	if _, ok := g.target(dir, placed); !ok {
 		return ""
 	}
-	return to
+	return g.resolve(dir, placed)
+}
+
+// writeOptions are the options the commands that write files may take. Others name a destination
+// (-t, --parents), take the next word as their value (-S) or make links (-s, -l).
+var writeOptions = map[string]*regexp.Regexp{
+	"cp":    regexp.MustCompile(`^-[aRrfnpv]+$`),
+	"mv":    regexp.MustCompile(`^-[fnv]+$`),
+	"rm":    regexp.MustCompile(`^-[Rrdfv]+$`),
+	"mkdir": regexp.MustCompile(`^-[pv]+$`),
+	"touch": regexp.MustCompile(`^-[acm]+$`),
+	"tee":   regexp.MustCompile(`^-[ai]+$`),
+}
+
+// WriteOptionDetail is the detail a command that writes files is denied with for an option that is
+// not in writeOptions.
+func WriteOptionDetail(name string) string {
+	letters := writeOptions[name].String()
+	return name + " takes only the short options " + letters[3:len(letters)-3] + ", before the file names: put -- before a name that starts with -, and name the destination as the last word."
 }
 
 // WriteDetail is the write check of a command by its folded name, for the commands that write the
 // files their operands name; "" passes, as every other command does.
 func (g *Guard) WriteDetail(name string, args []string, dir string) string {
-	switch name {
-	case "tee", "cp", "mv", "rm", "mkdir", "touch":
-		return detailIf(slices.ContainsFunc(operands(args), func(p string) bool { return g.outsidePlans(p, dir) }))
+	if writeOptions[name] == nil {
+		return ""
 	}
-	return ""
+	files, ok := operands(name, args)
+	if !ok {
+		return WriteOptionDetail(name)
+	}
+	recursive := func(a string) bool { return strings.HasPrefix(a, "-") && strings.ContainsAny(a, "aRr") }
+	if name == "cp" && slices.ContainsFunc(args, recursive) &&
+		slices.ContainsFunc(files, func(p string) bool { return !g.outsidePlans(p, dir) && g.holdsLink(p, dir) }) {
+		return CopyLinkDetail
+	}
+	if (name == "cp" || name == "mv") && len(files) > 1 {
+		// Into an existing folder, the file written is the one of the same name there, maybe a link.
+		to := files[len(files)-1]
+		for _, from := range files[:len(files)-1] {
+			files = append(files, to+"/"+baseOf(filepath.Clean(from)))
+		}
+	}
+	return detailIf(slices.ContainsFunc(files, func(p string) bool { return g.outsidePlans(p, dir) }))
 }
+
+// holdsLink reports whether the tree at path, as named from dir, is or holds a symlink, or cannot be
+// read; a path that does not exist holds none.
+func (g *Guard) holdsLink(path, dir string) bool {
+	placed, ok := windowsPath(path)
+	if !ok || dir == "" && !filepath.IsAbs(placed) {
+		return true
+	}
+	err := filepath.WalkDir(g.resolve(dir, placed), func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+			return fs.ErrInvalid
+		}
+		return err
+	})
+	return err != nil && !errors.Is(err, fs.ErrNotExist)
+}
+
+// readers are the commands that write nothing by themselves, for the commands after a mv. git is not one: it
+// runs what the config of the folder it stands in names, and the mv may have moved that folder.
+var readers = set("cd", "pwd", "ls", "cat", "head", "tail", "wc", "grep", "find", "echo", "printf",
+	"test", "true", "false", "which", "type", "command")
 
 // detailIf is ShellWriteDetail for a write outside .plans/.
 func detailIf(writes bool) string {
@@ -121,24 +183,20 @@ func detailIf(writes bool) string {
 	return ""
 }
 
-// operands are the non-option words of a command; a lone - is one, since tee and cp write a file
-// of that name.
-//
-// Words after the first -- are operands even when they start with a dash.
-func operands(args []string) []string {
-	var out []string
-	dashes := false
-	for _, a := range args {
-		switch {
-		case dashes:
-			out = append(out, a)
-		case a == "--":
-			dashes = true
-		case !strings.HasPrefix(a, "-"), a == "-":
-			out = append(out, a)
+// operands are the files a command that writes names, and false when it has an option that is not in
+// writeOptions or one after a file, which GNU reads as an option and macOS as a file.
+func operands(name string, args []string) ([]string, bool) {
+	option := func(a string) bool { return strings.HasPrefix(a, "-") && a != "-" }
+	i := 0
+	for ; i < len(args) && option(args[i]); i++ {
+		if args[i] == "--" {
+			return slices.Clone(args[i+1:]), true
+		}
+		if !writeOptions[name].MatchString(args[i]) {
+			return nil, false
 		}
 	}
-	return out
+	return slices.Clone(args[i:]), !slices.ContainsFunc(args[i:], option)
 }
 
 // outsidePlans reports whether path is not under .plans/; a relative path is outside once the

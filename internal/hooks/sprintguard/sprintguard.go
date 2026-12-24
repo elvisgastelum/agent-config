@@ -51,8 +51,6 @@ const (
 	// GitAloneDetail is the detail a git add, commit or push that shares its command with
 	// anything but cd and git is denied with.
 	GitAloneDetail = "git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call."
-	// command (git grep -O or --open-files-in-pager) is denied with.
-	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
 )
 
 // allowedNames are the only commands a /sprint Bash call may run. Unlike /prd there is no

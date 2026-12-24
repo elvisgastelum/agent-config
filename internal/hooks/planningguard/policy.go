@@ -28,14 +28,14 @@ const (
 	// GitOutputDetail is the detail a git read form that writes a file (--output) or runs a
 	// command (git grep -O or --open-files-in-pager) is denied with.
 	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
-	// TargetDirDetail is the detail a cp or mv with a target-directory option is denied with.
-	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+	// MovedDetail is the detail a write or a git call after a mv in the same call is denied with.
+	MovedDetail = "mv may not be part of a pipe, and only commands that read may follow it, git not among them: put the next command in a Bash call of its own."
+	// CopyLinkDetail is the detail a cp -r from or to a folder that holds a symlink is denied with.
+	CopyLinkDetail = "cp -r may not read or write a folder that holds a symlink: a copy could land where the link leads. Copy the files by name."
 	// AgiCdDetail is the detail an agi query or agi plan beside a cd is denied with.
 	AgiCdDetail = "agi query and agi plan may not run beside a cd: run agi from the checkout, in a Bash call of its own."
 	// CdDetail is the detail a cd whose folder the guard cannot follow is denied with.
 	CdDetail = "cd takes one folder, may not be part of a pipe, and is spelled cd: name the folder (cd .plans/x && ls), not -, ~, +1 or -1. Write ./+x for a name that starts with one of them."
-	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
-	CpLinkDetail = "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
 	// ArithSubscriptDetail is the detail a test argument holding a substitution or a
 	// subscript is denied with.
 	ArithSubscriptDetail = "test may not take $(, a backquote or [ in an argument: zsh evaluates numeric operands as arithmetic, which can run commands."
@@ -127,7 +127,7 @@ func planningAllowed(g *Guard, path, cwd string) bool {
 	}
 	placed, _ := windowsPath(path)
 	here, _ := windowsPath(cwd)
-	target, okTarget := g.realOf(g.resolve(here, placed))
+	target, okTarget := g.target(here, placed)
 	root, okRoot := g.realOf(g.RepoRoot(here))
 	if !okTarget || !okRoot {
 		return false
@@ -196,13 +196,6 @@ func planningCommand(g *Guard, c Call) string {
 		g.cdSeen = true
 		if g.agiSeen {
 			return AgiCdDetail
-		}
-	case name == "cp" || name == "mv":
-		if HasTargetDir(args) {
-			return TargetDirDetail
-		}
-		if name == "cp" && HasLinkFlag(args) {
-			return CpLinkDetail
 		}
 	case name == "find":
 		if FindRuns(args) {
@@ -304,42 +297,6 @@ func safePrintfFormat(f string) bool {
 func hasArithSink(args []string) bool {
 	for _, a := range args {
 		if strings.Contains(a, "$(") || strings.ContainsAny(a, "`[") {
-			return true
-		}
-	}
-	return false
-}
-
-// HasLinkFlag reports whether cp args ask for links instead of copies: a short-option cluster
-// containing s or l, or a long option that is a prefix of --symbolic-link (--sy and longer) or
-// of --link (--l and longer). Words after a -- end-of-options marker are operands.
-func HasLinkFlag(args []string) bool {
-	for _, a := range args {
-		if a == "--" {
-			return false
-		}
-		if strings.HasPrefix(a, "--") {
-			if len(a) > 3 && strings.HasPrefix("--symbolic-link", a) || len(a) > 2 && strings.HasPrefix("--link", a) {
-				return true
-			}
-			continue
-		}
-		if strings.HasPrefix(a, "-") && strings.ContainsAny(a[1:], "sl") {
-			return true
-		}
-	}
-	return false
-}
-
-// HasTargetDir reports whether args carry a target-directory option: a word starting with --t
-// (any prefix of --target-directory) or a short-option cluster containing t. Words after a --
-// end-of-options marker are operands.
-func HasTargetDir(args []string) bool {
-	for _, a := range args {
-		if a == "--" {
-			return false
-		}
-		if strings.HasPrefix(a, "--t") || (strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "t")) {
 			return true
 		}
 	}

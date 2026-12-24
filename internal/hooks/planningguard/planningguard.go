@@ -62,6 +62,9 @@ type Guard struct {
 	// start is the folder a Bash call starts in: its repository's .plans/ is the one that may be
 	// written, wherever a cd goes.
 	start string
+	// moved is set once a Bash call ran a mv: links and folders may then stand where the guard saw
+	// none, so only reads may follow.
+	moved bool
 }
 
 // Policy is what a guard lets a session do: planning, /prd and /sprint each have one, over the
@@ -446,6 +449,29 @@ func (g *Guard) resolve(cwd, path string) string {
 	return p
 }
 
+// target is the real location of path as named from cwd. The guard and a shell's cd drop a .. as
+// text, the kernel after it followed the links before it: where the two differ, false.
+func (g *Guard) target(cwd, path string) (string, bool) {
+	text, ok := g.realOf(g.resolve(cwd, path))
+	if !ok || windowsFS {
+		return text, ok
+	}
+	real := "/"
+	if !filepath.IsAbs(path) {
+		if real, ok = g.realOf(g.resolve(cwd, "")); !ok {
+			return "", false
+		}
+	}
+	for _, part := range strings.Split(path, "/") {
+		if part == ".." {
+			real = dirOf(real)
+		} else if real, ok = g.realOf(filepath.Join(real, part)); !ok {
+			return "", false
+		}
+	}
+	return text, real == text
+}
+
 // UnderPlans reports whether path really lands strictly inside .plans/ at the repository root
 // of cwd.
 func (g *Guard) UnderPlans(path, cwd string) bool {
@@ -458,7 +484,7 @@ func (g *Guard) UnderPlans(path, cwd string) bool {
 	if !okPath || !okCwd {
 		return false
 	}
-	target, okTarget := g.realOf(g.resolve(cwd, path))
+	target, okTarget := g.target(cwd, path)
 	root, okRoot := g.realOf(g.RepoRoot(cwd))
 	if !okTarget || !okRoot {
 		return false
@@ -495,7 +521,7 @@ func (g *Guard) Rel(dir, path, cwd string) (rel string, ok bool) {
 	if !okPath || !okCwd || !okDir || !filepath.IsAbs(dir) {
 		return "", false
 	}
-	target, okTarget := g.realOf(g.resolve(cwd, path))
+	target, okTarget := g.target(cwd, path)
 	base, okBase := g.realOf(filepath.Clean(dir))
 	if !okTarget || !okBase {
 		return "", false

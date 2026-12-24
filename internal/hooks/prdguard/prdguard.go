@@ -47,12 +47,6 @@ const (
 	// GitAloneDetail is the detail a git add, commit or push that shares its command with
 	// anything but cd and git is denied with.
 	GitAloneDetail = "git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call."
-	// command (git grep -O or --open-files-in-pager) is denied with.
-	GitOutputDetail = "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
-	// TargetDirDetail is the detail a cp or mv with a target-directory option is denied with.
-	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
-	// CpLinkDetail is the detail a cp that makes links instead of copies is denied with.
-	CpLinkDetail = "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside the PRD folder."
 )
 
 // allowedNames are the only commands a /prd Bash call may run.
@@ -181,15 +175,7 @@ func (d *dirs) command(g *planningguard.Guard, c planningguard.Call) string {
 		d.others = true
 	}
 	switch name {
-	case "cp", "mv":
-		if planningguard.HasTargetDir(args) {
-			return TargetDirDetail
-		}
-		if name == "cp" && planningguard.HasLinkFlag(args) {
-			return CpLinkDetail
-		}
-		return g.WriteDetail(name, args, c.Dir)
-	case "rm", "touch", "mkdir":
+	case "cp", "mv", "rm", "touch", "mkdir":
 		return g.WriteDetail(name, args, c.Dir)
 	case "git":
 		return d.git(g, args, c.Dir)

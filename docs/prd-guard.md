@@ -64,7 +64,7 @@ Everything else is denied with `the command <name> is not on the /prd allow-list
 - `find` with `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`; `printf -v` (it sets a variable);
 - git read forms that write files or run commands: any `--output` option (git log, diff and show write the file it names; abbreviations such as `--outp` count), and for `git grep` `-O` (also inside a cluster such as `-nOless`) and `--open-files-in-pager`.
 
-`cp` and `mv` may not use `-t` or `--target-directory` (in any abbreviation or glued form): name the destination as the last operand. `cp` may not use `-s`, `-l`, `--symbolic-link` or `--link`: a link could send a later write outside the PRD folder. For `cp`, `mv`, `rm`, `touch` and `mkdir`, every word after a `--` is a write target and is path-checked against the PRD folders. `printf` and `test` follow the [limits of the planning guard](planning-guard.md#bash-allow-list), since zsh evaluates some of their operands as arithmetic, which can run commands.
+`cp`, `mv`, `rm`, `touch` and `mkdir` take only the options the [planning guard](planning-guard.md#bash-allow-list) lists, before the file names, after a `mv` only commands that read (not `git`) may follow in the same call, and `cp -r` refuses a folder that holds a symlink. `printf` and `test` follow the [limits of the planning guard](planning-guard.md#bash-allow-list), since zsh evaluates some of their operands as arithmetic, which can run commands.
 
 ## What it denies
 

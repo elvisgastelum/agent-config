@@ -165,14 +165,15 @@ func gitWritesOrRuns(sub string, rest []string) bool {
 }
 
 // configReads reports whether the words after `git config` only read: every option is a read
-// option and one of them queries.
+// option and one of them queries. git takes a word after the first operand as a value, not an option.
 func configReads(rest []string) bool {
-	query := false
+	query, operand := false, false
 	for _, a := range rest {
 		if !strings.HasPrefix(a, "-") {
+			operand = true
 			continue
 		}
-		if !configReadOptions[a] {
+		if operand || !configReadOptions[a] {
 			return false
 		}
 		query = query || configQueryOptions[a]
