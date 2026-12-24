@@ -12,7 +12,7 @@ the release workflow.
 - `agi self-update --line main|gueyp` switches the release line, and only that flag does. The download must be signed by the target line's own release workflow. A switch to another line, or a downgrade, refuses a release from before v0.33.0, which could drop saved items and settings, and refuses the gueyp line until one of its releases keeps them. See [Receipt](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#receipt).
 - Every `agi self-update` that replaces the binary now has the new binary re-apply the installed items, in the user settings and in every saved project, before it returns, so there is no need to run `agent-config install` afterwards. The app does the same and only asks when the re-apply failed. A failure keeps the new binary, warns with the command to run, and is tried again on the next start.
 - `agi self-update --channel` or `--line` on a Homebrew, Scoop or `go install` copy, which carries only stable main-line releases, now exits 1 and names the commands that switch.
-- `agi self-update` finds the newest release of its line also behind more than 100 newer releases of the other line.
+- `agi self-update` finds the newest release of its line also behind more than 100 newer releases of the other line, and so do `install.sh` and `install.ps1`.
 - An install no longer removes the files of a runtime that only another version knows, and an uninstall limited to some runtimes keeps the item saved for such a runtime.
 - Component and runtime names that only another version knows are kept in `config.json` when it is saved.
 

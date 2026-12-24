@@ -300,7 +300,7 @@ base URL stands in for both `https://github.com` and `https://api.github.com`:
 | --- | --- |
 | `GET /<owner>/<repo>/releases/download/<tag>/<asset>` | Asset bytes |
 | `GET /<owner>/<repo>/releases/latest/download/<asset>` | Asset bytes of the latest release (the first that is not a pre-release) |
-| `GET /repos/<owner>/<repo>/releases` | JSON list of every release, in `-dir` order |
+| `GET /repos/<owner>/<repo>/releases` | JSON list of the releases in `-dir` order, paged by `per_page` (30 by default, at most 100) and `page` as on GitHub |
 | `GET /repos/<owner>/<repo>/releases/latest` | JSON of the first release that is not a pre-release; 404 when there is none |
 | `GET /repos/<owner>/<repo>/releases/tags/<tag>` | JSON release with that tag |
 
