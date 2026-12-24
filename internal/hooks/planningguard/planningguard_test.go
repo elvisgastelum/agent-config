@@ -188,11 +188,117 @@ func checkHook(t *testing.T, h *hookfixtures.HookRun, sandbox, override string) 
 	}
 }
 
-// TestAgiCommands: the agent-config CLI passes for query, hook, statusline and the plan
-// subcommands that stay inside .plans/, under every spelling and wrapper; the rest denies.
+// TestAgiCommands: while /planning runs, agi and agent-config pass for query, plan new, import,
+// export and progress inside the current checkout, and for the read-only forms of the
+// allow-list; the rest denies, as do wrappers, assignments and commands run by path.
 func TestAgiCommands(t *testing.T) {
 	root := gitRepo(t)
-	g := New(testHost(root, nil))
+	cases := map[string]string{}
+	for _, name := range []string{"agi", "agent-config"} {
+		for want, list := range map[string][]string{
+			"": {
+				`query "SELECT 1"`, `plan new feat x "req"`, `plan export`,
+				`plan export --plan x --out .plans/x/e.sqlite`, `plan import`, `plan progress`,
+				`--json query "select 1"`, `--project . plan progress`, `query --json "SELECT 1"`,
+				`plan new feat x r --project .`, `query --project . "select 1"`, `plan export --project=.`,
+				`query --plan 12-2026/x "SELECT * FROM tickets WHERE a > 1 -- #1"`,
+				`query --plan x 'UPDATE t SET a = 1; -- $x'`, `plan new --help`,
+				`--version`, `--version --json`, `--help`, `-h`, `help`, `catalog --json`,
+			},
+			// query and plan keep the write check's own detail.
+			ShellWriteDetail: {
+				`plan`, `plan --help`, `plan publish`, `plan publish --to origin`, `plan publish --help`,
+				`plan bogus`, `plan delete x`, `plan export --out /tmp/x.sqlite`, `plan export --out=/tmp/x.sqlite`,
+				`plan export --out src/x.sqlite`, `plan export --out .plans/../x.sqlite`,
+				`plan export --out .plans/x/.git/config`, `plan export --out ~/x.sqlite`,
+				`plan export --out "$OUT"`, `plan --out /tmp/x.sqlite export`, `plan -- publish`, `plan --plan`,
+				`--project /tmp plan progress`, `plan new feat x r --project /tmp`, `plan import --project=/tmp`,
+				`query --project /tmp "UPDATE x"`, `query --project`, `--project ~ query x`,
+				`query "$SQL"`, `query "$(cat x)"`, `plan $SUB`,
+				`--version plan publish`, `--help plan publish`, `--version query --project /tmp x`,
+				`--dry-run plan progress`, `-- plan publish`, `--version -- plan publish`, `plan pub*`,
+			},
+			CLIDetail: {
+				``, `install`, `install model-ladder`, `apply`, `i`, `uninstall`, `update`, `u`,
+				`self-update`, `finish-upgrade`, `fix-claude-code`, `delegate edit x`, `status`, `doctor`,
+				`config`, `bogus`, `--dry-run install`, `--runtime claude plan progress`, `-- install`,
+				`--version install`, `--version hook x`, `hook x --help`, `$CMD`,
+				// The write layer lets these pass; the allow-list does not.
+				`hook planning-guard`, `statusline`, `-v`,
+			},
+			GlobArgsDetail: {
+				`plan export --*/x`, `plan import *`, `query --project=? x`,
+			},
+		} {
+			for _, a := range list {
+				cases[strings.TrimSpace(name+" "+a)] = want
+			}
+		}
+	}
+	for want, list := range map[string][]string{
+		"": {
+			`agi query "x" && agi plan progress`, `agi query x; agi plan export`, `agi query x | cat`,
+			`agi query "UPDATE t SET a = '' WHERE b = 'x'"`, `agi query 'SELECT "a$"'`, `agi query "SELECT 1" 2>&1 | head -5`,
+			`agi query "SELECT 1" > .plans/x/out.txt 2>/dev/null`, `agi plan progress >>.plans/x/log`,
+			"cat > .plans/x/a.md <<'EOF'\nit''s \"\" {a,b}\nEOF\nagi query \"SELECT 1\"",
+			`(agi plan progress)`, `echo $(agi query x)`, `cd .plans && agi plan progress`,
+			`for x in a b; do agi query "SELECT 1"; done`, `AGI query x`,
+		},
+		CLIDetail: {
+			`agi query x && agi install`, `agi query x; agent-config update`, `(agi install)`,
+			`{ agi install; }`, `echo $(agi install)`, "echo `agi install`",
+		},
+		ShellWriteDetail: {
+			`agi query x | agi plan publish`, `echo $(agi plan publish)`, `if true; then agi plan publish; fi`,
+			`agi query x > /tmp/out`, `agi plan pub\` + "\n" + `lish`,
+			`cd "$X" && agi plan new feat x r`, `cd ~/x && agi query "UPDATE t SET a=1"`, `cd - && agi plan progress`,
+			`agi plan export --plan $@ --out /tmp/x`, `agi plan export --plan $* --out /tmp/x`,
+		},
+		CLIWordsDetail: {
+			`agi plan export --plan '' --out /tmp/x`, `agi plan export --plan "" --out /tmp/x`, `agi plan export --plan ''"" --out /tmp/x`,
+			`agi query --plan '' --project /other "UPDATE plan SET request = 1"`,
+			`cd .plans && agi plan --plan '' publish --to '' --project new`,
+			`agi plan export --plan "2">.plans/f --out /tmp/x`, `agi plan export --plan \2>.plans/f --out /tmp/x`,
+			`agi query --project {v}>.plans/f /tmp "UPDATE x"`, `agi query --project >&2x /tmp "UPDATE x"`,
+			`echo "$(agi plan export --plan '' --out /tmp/x)"`, "agi plan export --plan \"\\\n\" --out /tmp/x",
+			`agi query "SELECT 1" <<<x`, `agi query "SELECT 1" &>.plans/f`,
+		},
+		LocaleQuoteDetail: {
+			`agi plan export $"--out=/tmp/x"`, `agi query $"--project=/tmp" "SELECT 1"`, `find . $"-delete"`,
+			`git log $"--output=/tmp/x"`, `echo "$(find . $"-delete")"`,
+		},
+		BraceDetail: {`echo "$(agi plan export {--json,--out=/tmp/x})"`, `echo "$(find . {-delete,-ls})"`},
+		EnvAssignDetail: {
+			`FOO=1 agi query x`, `GIT_DIR=/x agi plan new feat x r`, `PATH=.plans agi query x`,
+		},
+		PathCommandDetail: {
+			`/usr/local/bin/agi query x`, `~/.local/bin/agent-config plan progress`, `.plans/agi query x`,
+		},
+		NotAllowedDetail("model-ladder"): {`model-ladder query x`},
+		NotAllowedDetail("env"):          {`env FOO=1 agi plan new feat x r`},
+		NotAllowedDetail("sh"):           {`sh -c 'agi query x'`},
+		NotAllowedDetail("xargs"):        {`echo x | xargs agi query`},
+		GlobArgsDetail:                   {`echo $(agi plan export --*/x)`, `echo "$(agi plan export --*/x)"`, `cd .plans && agi plan export --*/x`},
+		FindDetail:                       {`find . -exec agi query x \;`},
+	} {
+		for _, c := range list {
+			cases[c] = want
+		}
+	}
+	for command, want := range cases {
+		// A guard remembers a cd or a store command for its one call, so each case gets its own.
+		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, command)); got != want {
+			t.Errorf("%q: got %q, want %q", command, got, want)
+		}
+	}
+}
+
+// TestAgiWriteLayer pins the write check of the agent-config CLI without the allow-list: it
+// passes for query, hook, statusline and the plan subcommands that stay inside .plans/, under
+// every spelling and wrapper; the rest denies. TestAgiCommands is what /planning allows.
+func TestAgiWriteLayer(t *testing.T) {
+	root := gitRepo(t)
+	g := bareGuard(testHost(root, nil))
 	spellings := []string{"agi", "agent-config", "model-ladder", "/usr/local/bin/agi", "~/.local/bin/agent-config"}
 	allowedAgi := []string{
 		`query "SELECT 1"`, `plan new feat x "req"`, `plan export`,
@@ -255,15 +361,16 @@ func TestAgiCommands(t *testing.T) {
 	}
 }
 
-// TestAgiCommandsWindows: on Windows the agi names match with any directory, case and .exe.
+// TestAgiCommandsWindows: on Windows the agi names match in any case and with .exe.
 func TestAgiCommandsWindows(t *testing.T) {
 	setGOOS(t, "windows")
 	root := gitRepo(t)
 	g := New(testHost(root, nil))
 	for command, want := range map[string]string{
-		`agi.exe install`: ShellWriteDetail, `AGI.EXE plan publish`: ShellWriteDetail,
-		`C:\\bin\\agent-config.exe update`: ShellWriteDetail, `model-ladder.exe self-update`: ShellWriteDetail,
-		`agi.exe query x`: "", `AGI.EXE plan progress`: "", `agi --project . plan progress`: "",
+		`agi.exe install`: CLIDetail, `AGI.EXE plan publish`: ShellWriteDetail,
+		`C:\\bin\\agent-config.exe update`: PathCommandDetail, `model-ladder.exe self-update`: NotAllowedDetail("model-ladder"),
+		`agi.exe plan export --out C:/x.sqlite`: ShellWriteDetail,
+		`agi.exe query x`:                       "", `AGI.EXE plan progress`: "", `agi --project . plan progress`: "",
 		`agi query --project /c/other x`: ShellWriteDetail,
 	} {
 		if got := ShellWriteRule(g, bashInput(root, command)); got != want {

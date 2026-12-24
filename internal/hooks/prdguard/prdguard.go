@@ -485,10 +485,8 @@ func pushAllowed(rest []string) bool {
 
 // agentConfig checks an agent-config call: only the read-only forms pass.
 func agentConfig(args []string) string {
-	for _, a := range args {
-		if a == "--help" || a == "-h" {
-			return ""
-		}
+	if planningguard.AsksCLIHelp(args) {
+		return ""
 	}
 	switch {
 	case len(args) >= 2 && args[0] == "products" && args[1] == "list":
