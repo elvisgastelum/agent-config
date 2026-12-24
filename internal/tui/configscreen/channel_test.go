@@ -38,6 +38,17 @@ func useUpdate(t *testing.T, opts selfupdate.Options) {
 	old := admin.UpdateOptions
 	t.Cleanup(func() { admin.UpdateOptions = old })
 	admin.UpdateOptions = func(*tuiapp.Env) selfupdate.Options { return opts }
+	// The tab looks at the Go version in the background, and go counts its runs in the home folder,
+	// also while the test deletes it.
+	for _, dir := range []string{".config", filepath.Join("Library", "Application Support")} {
+		dir = filepath.Join(opts.Env.Home(), dir, "go", "telemetry")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "mode"), []byte("off"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // noReleases serves an empty release listing.
