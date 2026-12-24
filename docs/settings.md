@@ -120,10 +120,38 @@ a number for `tracking`), and `kaneoInstances` entries missing a string `name` o
 field in `plans` or `kaneoInstances` is still reported as an error until it is removed. A
 `config.json` with no plan settings and no Kaneo instances saves exactly as before.
 
+## Release channel
+
+`channel` in the global `config.json` is the channel you want. The install receipt beside the binary
+keeps recording what is installed. Without `channel`, nothing is compared.
+
+| Choice | Saved as |
+| --- | --- |
+| A release channel | `{"name": "stable"}`, `"development"` or `"experimental"`, on the installed line |
+| A release channel of a named line | `{"name": "experimental", "line": "gueyp"}` (`main` or `gueyp`) |
+| A build from a branch | `{"name": "branch", "branch": "feat/x", "checkout": "/path/to/clone"}`; without `checkout`, a clone agent-config manages |
+
+- `agi self-update --channel <name>` (or `--pre`, `--stable`) saves the channel, with the line in the
+  receipt, once the receipt follows it. A dry run, a declined or failed update, and a run without one
+  of those flags save nothing. The rest of `config.json` is left as it is.
+- `agi doctor` prints a `channel` warning when the saved channel and the receipt differ, with the
+  command that follows the saved one and the command that keeps the installed one. It prints nothing
+  when they match or when there is no receipt, as with Homebrew, Scoop or a source build. When a
+  source build replaced an installed binary and its receipt is still there, `agi self-update` refuses
+  to run, so doctor says to reinstall a release or to remove `channel` instead.
+- `install.sh` and `install.ps1` write only the receipt. After reinstalling with another channel, run
+  the command `agi doctor` shows.
+- Saving the channel does not change what a plain `agi self-update` installs: that follows the
+  receipt. This version cannot build from a branch; it only keeps and reports the choice.
+- A `channel` this version cannot read is always reported by `agi doctor`, also without a receipt,
+  and kept as it is.
+- Only this file can choose a channel. In `.plans/settings.json` or `.plans/settings.local.json`,
+  `channel` is an unknown field and an error.
+
 ## Unknown items and keys in config.json
 
 A different agent-config version may have saved catalog items or keys in `config.json` that this
-version does not have. Loading and saving keeps them unchanged, so switching versions loses nothing.
+version does not have, or names of components and runtimes. Loading and saving keeps them unchanged, so switching versions loses nothing.
 Kept items are written after the known ones.
 
 An unknown item is not installed or updated. `agi install` and the re-apply after an upgrade leave

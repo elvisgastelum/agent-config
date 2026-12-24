@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "design",
   "recommendation": "Decide before the channel switch ships: also keep unknown runtime and component names and their records, and choose whether unknown plan keys in config.json should be ignored instead of an error.",
-  "resolution": null,
-  "status": "open",
-  "ticket_id": null,
+  "resolution": "IPT-22: main, v0.33.0, v0.34.0 and gueyp have the same runtimes and components, and gueyp has no plan keys, so no switch loses anything today. Fixed in internal/config: unknown component names and unknown runtime names of a known item are kept on save. Unknown plan keys stay an error on purpose. Left for IPT-24, outside internal/config: BuildPlan (internal/app/plan.go) still plans the removal of a known item's records whose runtime this binary does not have, so skip records with a runtime tiers.IsRuntime rejects; and ForgetCatalog (internal/catalog/registry.go) drops an entry whose only runtimes left are unknown ones when an uninstall is limited to runtimes.",
+  "status": "ticketed",
+  "ticket_id": "1maj9vmwtv20jj",
   "why": "If one build adds a runtime, a component or a plan setting that the other does not have, switching channels loses that choice, removes that runtime's files on a full install, or stops commands that read plan settings."
 }

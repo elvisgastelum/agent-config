@@ -7,6 +7,8 @@ the release workflow.
 ## Unreleased
 
 - In Claude Code, the planning, prd and sprint guards refuse two forms that could get past them: a redirect glued to a file descriptor (`>&2/path`), which the shell writes as a file, and a substitution beside a `cd` that depends on the folder it runs in, such as `cd dir && echo "$(git status)"` while planning. `2>&1`, `>&2` and `>&-` still pass.
+- `agi self-update --channel <name>` also saves the channel in the global `config.json`, and `agi doctor` warns when the saved channel and the install receipt differ. An install without a saved channel sees no change. See [Release channel](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#release-channel).
+- Component and runtime names that only another version knows are kept in `config.json` when it is saved.
 
 ## v0.34.0
 

@@ -24,6 +24,8 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 `install.sh`, `install.ps1`, Homebrew and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
 
+The channel the user picked is saved as `channel` in the global `config.json`, and `agi doctor` adds a `channel` line only when it differs from the install receipt. See [settings.md](settings.md#release-channel).
+
 ### Item maturity
 
 Every item has a maturity: `stable`, `development` or `experimental`. An item that sets none is `stable`, and every current item is, `prd` and `sprint` included. The binary's channel comes from its version: `X.Y.Z` is stable, `X.Y.Z-dev.N` development and `X.Y.Z-exp.N` experimental; a build whose version is not a release (a plain `make install` between tags, a snapshot) counts as experimental. A channel shows the items at its maturity or below, in the order stable < development < experimental, in `agi catalog`, the TUI and the install error's list of items. `agi catalog --json` adds `"maturity"` to every item (`testdata/differences/maturity.yaml`).
@@ -72,7 +74,7 @@ While `/planning` runs, the guard lets Bash run only a fixed list of commands (A
 
 ### Unknown config entries
 
-Go keeps catalog items and keys it does not know when it loads and saves `config.json`, and a full
+Go keeps catalog items, keys, component names and runtime names it does not know when it loads and saves `config.json`, and a full
 install keeps the files of such an item. TypeScript dropped them on the next save. `agi status` and
 `agi catalog` list these items as "not in this version", in `--json` as `unknownItems`. See
 [settings.md](settings.md#unknown-items-and-keys-in-configjson).
@@ -121,6 +123,10 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `brief-*-pi/04-status-json/stdout`
 - The brief skill, command and prompt op content reads and writes a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
   - `unit/brief/ops/*/*/0/content`
+
+### channel-doctor.yaml
+
+No listed entries.
 
 ### cli.yaml
 
