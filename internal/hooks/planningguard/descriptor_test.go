@@ -33,7 +33,20 @@ func TestDescriptorMisread(t *testing.T) {
 		"echo x >& 2/f":             false,
 		"echo x >&f":                false,
 		"echo x >&./2/f":            false,
-		`echo x >&"2/f"`:            false,
+		"echo x >&f; ls":            false,
+		"echo `ls x >&f`":           false,
+		`echo x >&"2/f"`:            true,
+		`echo x >&'$(ls)'`:          true,
+		`echo x >&"\$(ls)"`:         true,
+		`echo x >&\$\(ls\)`:         true,
+		"echo x >& '`ls`'":          true,
+		`echo x >&f'$(ls)'`:         true,
+		`echo x >& f\\g`:            true,
+		"echo x >&$f":               true,
+		"echo x >&$(echo f)":        true,
+		"echo x >&f<(ls)":           true,
+		"echo x >&f*":               true,
+		"echo x >>&$f":              true,
 		"echo x &>f":                false,
 		"echo '>&2/f'":              false,
 		`echo ">&2/f"`:              false,
@@ -82,7 +95,7 @@ func TestDescriptorMisread(t *testing.T) {
 
 // descriptorPieces build the random redirects of TestDescriptorTargetsMatchShell. The shell
 // really runs them, so none can leave the working folder.
-var descriptorPieces = []string{"2", "1", "-", "/f", "f", ".", " ", "\t", "&", "|", "!", ">", "<", ">&", "<&", ">>&", "&>", "'2'", `"2"`, `""`, `\`, "\\\n", "=", ":", ",", "@", "%", "+", "_", "<(:)", ">(:)"}
+var descriptorPieces = []string{"2", "1", "-", "/f", "f", ".", " ", "\t", "&", "|", "!", ">", "<", ">&", "<&", ">>&", "&>", "'2'", `"2"`, `""`, `\`, "\\\n", "=", ":", ",", "@", "%", "+", "_", "<(:)", ">(:)", "'$(:>z)'"}
 
 // TestDescriptorTargetsMatchShell: a random >& redirect that passes the raw checks writes no file
 // in the shells on this machine other than those the guard judges as output targets.
@@ -126,7 +139,7 @@ func TestDescriptorTargetsMatchShell(t *testing.T) {
 		if err := os.WriteFile(list, []byte(strings.Join(commands, "\x00")+"\x00"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		script := `n=0; while IFS= read -r -d '' c; do for d in 1 2 -; do mkdir -p "w/$n/$d/dev/fd" "w/$n/$d/proc/self/fd"; done; ( cd "w/$n" && { eval "$c"; wait; } ) </dev/null >/dev/null 2>&1; n=$((n+1)); done <list`
+		script := `n=0; while IFS= read -r -d '' c; do mkdir -p w/"$n"/{1,2,-}/{dev/fd,proc/self/fd}; ( cd "w/$n" && { eval "$c"; wait; } ) </dev/null >/dev/null 2>&1; n=$((n+1)); done <list`
 		cmd := exec.Command(path, append(slices.Clone(args[1:]), "-c", script)...)
 		cmd.Dir = root
 		if out, err := cmd.CombinedOutput(); err != nil {
