@@ -195,7 +195,8 @@ Each script installs one release line, set by the `AGI_LINE` assignment in
 command-line flag changes it. The scripts on `main` and `next` install
 the main line; the `gueyp` branch has its own copies for the gueyp line. They list
 the releases of `elvisgastelum/agent-config` once and pick by the tag forms of
-their line, the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
+their line, the same rule as `agi self-update` (`internal/selfupdate`) except for
+one gueyp-line ranking described below the table. A tag counts only
 when it is `v` plus well-formed semver at or above 0.30.0; older tags are the
 TypeScript CLI and are never installed.
 
@@ -205,12 +206,19 @@ TypeScript CLI and are never installed.
 | `development` (`--pre`) | `vX.Y.Z-dev.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.dev.N`, or a newer `vX.Y.Z-gueyp.N` |
 | `experimental` | `vX.Y.Z-exp.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.exp.N`, or a newer `vX.Y.Z-gueyp.N` |
 
-The newest qualifying tag wins. On the main line `X.Y.Z` outranks every `X.Y.Z-dev.N` and
-`X.Y.Z-exp.N`, so a follower of a pre-release channel is not left behind once
-the stable ships. On the gueyp line `X.Y.Z-gueyp.dev.N` and
-`X.Y.Z-gueyp.exp.N` outrank `X.Y.Z-gueyp.M` of the same `X.Y.Z` (semver ranks
-a numeric identifier below a word), so there a newer stable needs a higher
-`X.Y.Z`. Development never takes an `-exp` tag and experimental never
+The newest qualifying tag wins, and a stable build outranks every development
+and experimental build of the same `X.Y.Z`: on the main line `X.Y.Z` outranks
+`X.Y.Z-dev.N` and `X.Y.Z-exp.N`, and on the gueyp line `X.Y.Z-gueyp.M`
+outranks `X.Y.Z-gueyp.dev.N` and `X.Y.Z-gueyp.exp.N`. A follower of a
+pre-release channel is therefore not left behind once the stable ships.
+
+The exception is an install script on the gueyp line: it compares plain semver,
+which ranks a number below a word, so with `--channel development` or
+`--channel experimental` it picks `X.Y.Z-gueyp.dev.N` or `X.Y.Z-gueyp.exp.N`
+over `X.Y.Z-gueyp.M` of the same `X.Y.Z`. `agi self-update` then offers the
+stable build. The main line has no such difference.
+
+Development never takes an `-exp` tag and experimental never
 takes a `-dev` tag. Every other form is picked by no channel: the other
 line's tags, `-alpha`, `-rc`, a marker without a counter, and build metadata.
 
@@ -565,7 +573,9 @@ them: `install.sh --pre --version <v>` installs the GoReleaser snapshot
 `install.sh --version <v>` installs a rebuild of the same commit versioned
 `0.30.0+snapshot.<commit>`, served by a second release server started with
 `-stable`. Channel picking itself is covered by the harness's fixture release
-lists. The default `source=snapshot` runs all three
+lists (`TestChannelSelection`). The ranking of `agi self-update` is covered by
+`TestCompareRelease` and `TestResolveByLineAndChannel` in
+`internal/selfupdate/source_channel_test.go`. The default `source=snapshot` runs all three
 snapshot jobs. The `published-pre` source runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-pre`): it installs the newest
 development release (or a newer stable) on `ubuntu-latest` and `macos-latest` and checks the
