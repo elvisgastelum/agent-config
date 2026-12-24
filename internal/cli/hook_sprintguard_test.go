@@ -67,7 +67,7 @@ func loadSprintGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	if suite.Name != "sprint-guard" {
 		t.Fatalf("suite name %q", suite.Name)
 	}
-	const want = 80
+	const want = 81
 	if len(suite.Cases) != want {
 		t.Fatalf("%d sprint-guard cases, want %d", len(suite.Cases), want)
 	}

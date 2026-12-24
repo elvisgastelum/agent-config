@@ -36,6 +36,11 @@ const (
 	TargetDirDetail = "cp and mv may not use -t or --target-directory: name the destination as the last operand."
 	// AnsiQuoteDetail is the detail a command holding $'...' quoting is denied with.
 	AnsiQuoteDetail = "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+	// LocaleQuoteDetail is the detail a command holding $"..." quoting is denied with.
+	LocaleQuoteDetail = "$\"...\" quoting cannot be checked: the guard keeps the $ and the shell drops it. Use \"...\"."
+	// StoreGrammarDetail is the detail a command that names agi query or agi plan is denied with
+	// when it does not parse as storeGrammar.
+	StoreGrammarDetail = "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
 	// SpaceDetail is the detail an unquoted whitespace character the shell does not split on is
 	// denied with.
 	SpaceDetail = "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
@@ -45,6 +50,9 @@ const (
 	// HeredocContinuationDetail is the detail a backslash-newline in an unquoted heredoc body is
 	// denied with.
 	HeredocContinuationDetail = "a backslash-newline inside a heredoc with an unquoted delimiter cannot be checked: the shell joins the lines before it looks for the delimiter. Quote the delimiter (<<'EOF') or leave it out."
+	// HeredocEndDetail is the detail a heredoc or here-string is denied with when the guard and
+	// the shell may end it at different places.
+	HeredocEndDetail = "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
 	// NestedQuoteDetail is the detail a substitution whose quotes leave the guard unsure where
 	// the enclosing double quotes end is denied with.
 	NestedQuoteDetail = "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
@@ -71,8 +79,8 @@ const (
 	// LoopVarDetail is the detail a for or select loop with a variable that could change which
 	// program runs is denied with.
 	LoopVarDetail = "loop variables must be lower-case names that do not end in path: a loop may not set PATH or other variables that change which program runs."
-	// CLIDetail is the detail an agent-config call outside its read-only forms is denied with.
-	CLIDetail = "agent-config runs only its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+	// CLIDetail is the detail an agent-config call outside its allowed forms is denied with.
+	CLIDetail = "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
 	// GitConfigDetail is the detail a git call with a global option that points it at other
 	// state is denied with.
 	GitConfigDetail = "git may not take -c, --git-dir, --work-tree, --namespace, --config-env, --exec-path, --super-prefix or --bare: they point git at other state or run commands."
@@ -102,8 +110,8 @@ const (
 	// CdChainDetail is the detail a run with a cd that is joined to other commands in a way
 	// that lets them run after a failed cd is denied with.
 	CdChainDetail = "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
-	// GlobArgsDetail is the detail a cp, mv, rm, touch, tee, mkdir or find with an unquoted
-	// glob is denied with.
+	// GlobArgsDetail is the detail a call of one of globCommands with an unquoted glob is
+	// denied with.
 	GlobArgsDetail = "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
 	// BraceDetail is the detail an unquoted brace expansion is denied with.
 	BraceDetail = "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
@@ -330,6 +338,9 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 	switch {
 	case name == "cd":
 		g.cdSeen = true
+		if g.storePlain {
+			return StoreGrammarDetail, true
+		}
 		if len(operands(args)) > 1 {
 			return CdArgsDetail, true
 		}
@@ -351,7 +362,7 @@ func planningCommand(g *Guard, name string, args []string, dir string) (string, 
 			return d, true
 		}
 	case name == "agent-config" || name == "agi":
-		return planningAgentConfig(args), true
+		return planningAgentConfig(g, args, whereOf(dir)), true
 	case name == "git":
 		return g.planningGit(args, dir), true
 	case name == "sqlite3":
@@ -495,13 +506,60 @@ func anyUnknown(words []string) bool {
 	return false
 }
 
-// planningAgentConfig checks an agent-config call: only the read-only forms pass. `delegate`
-// is not one of them: it starts a headless agent this guard does not see.
-func planningAgentConfig(args []string) string {
-	if anyUnknown(args) {
-		return CLIDetail
+// ownArgsCommands are the agent-config commands that parse their own arguments and run no
+// preflight (cli.ownArgsCommands): a --help after a value option such as --out is that option's
+// value, and the command runs.
+var ownArgsCommands = set("hook", "statusline", "plan", "query")
+
+// plainWord is an argument the shell passes on as written: no variable, substitution or glob.
+var plainWord = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// AsksCLIHelp reports whether agent-config args only print help: --help or -h stands before a --
+// end-of-options marker, every word is plain, and none names a command that could run in spite
+// of it. delegate starts a headless agent these guards do not see, so it never counts as a help
+// call.
+func AsksCLIHelp(args []string) bool {
+	help, ended := false, false
+	for _, a := range args {
+		switch {
+		case !plainWord.MatchString(a) || a == "delegate" || ownArgsCommands[a]:
+			return false
+		case a == "--":
+			ended = true
+		case !ended && (a == "--help" || a == "-h"):
+			help = true
+		}
 	}
-	if len(args) > 0 && args[0] == "delegate" {
+	return help
+}
+
+// storeCall reports whether agent-config args run query or plan: the first word that is neither
+// an option nor the value of a top-level --project.
+func storeCall(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case agiValueOptions[a]:
+			i++
+		case !strings.HasPrefix(a, "-"):
+			return a == "query" || a == "plan"
+		}
+	}
+	return false
+}
+
+// planningAgentConfig checks an agent-config call. query and plan, which write only the .plans
+// store, keep the rules of agiWrites: plan runs only new, import, export and progress, --out
+// stays under .plans/ and --project in the current checkout. Of the rest only the read-only
+// forms pass. `delegate` is not one of them: it starts a headless agent this guard does not see.
+func planningAgentConfig(g *Guard, args []string, cwd where) string {
+	if storeCall(args) {
+		// A call planningPre did not hold to storeGrammar cannot be judged.
+		if !g.storePlain {
+			return StoreGrammarDetail
+		}
+		return agiWrites(g, args, cwd, 0)
+	}
+	if anyUnknown(args) {
 		return CLIDetail
 	}
 	// Any option other than --json, --help and -h (and --version first) may change what the
@@ -514,18 +572,17 @@ func planningAgentConfig(args []string) string {
 			return CLIDetail
 		}
 	}
-	// --help counts only before a -- end-of-options marker.
-	for _, a := range args {
-		if a == "--" {
-			break
-		}
-		if a == "--help" || a == "-h" {
-			return ""
-		}
+	if AsksCLIHelp(args) {
+		return ""
 	}
 	switch {
 	case len(args) == 0:
-	case args[0] == "catalog", args[0] == "version", args[0] == "--version", args[0] == "help":
+	case args[0] == "--version":
+		// A command after --version is not a version call, so only --json may follow.
+		if rest := args[1:]; len(rest) == 0 || (len(rest) == 1 && rest[0] == "--json") {
+			return ""
+		}
+	case args[0] == "catalog", args[0] == "version", args[0] == "help":
 		return ""
 	case len(args) >= 2 && args[0] == "products" && args[1] == "list":
 		if rest := args[2:]; len(rest) == 0 || (len(rest) == 1 && rest[0] == "--json") {
@@ -792,9 +849,46 @@ func planningStage(g *Guard, pipeline []shellsplit.Command, i int, _ string) str
 
 // ---------------------------------------------------------------- raw text
 
+// quoting drops what the shell removes inside a word, so that a"g"i and ag\<newline>i read agi.
+var quoting = strings.NewReplacer("\\\n", "", `\`, "", "'", "", `"`, "")
+
+// storeMention finds the agent-config CLI name with the word query or plan after it, wherever it
+// stands: no parsing, so nothing can hide a call from it. Text that only mentions one counts too.
+var storeMention = regexp.MustCompile(`(?is)(?:^|[^\w.-])(?:agi|agent-config)(?:\.exe)?(?:[^\w./-].*)?[^\w./-](?:query|plan)(?:$|[^\w./-])`)
+
+// storeGrammar is the only form a command that names agi query or agi plan may have: simple
+// commands joined by && or |, each a word and then blank-separated words and redirects. A word is
+// plain, or wholly quoted and not empty. Every shell and the splitter read this form alike;
+// TestStoreGrammarMatchesShell compares them.
+var storeGrammar = func() *regexp.Regexp {
+	const (
+		blank = `[ \t]+`
+		plain = `[\w./:,@%+-][\w./:,@%+=-]*`
+		// Nothing expands in single quotes. In double quotes only a $ before a dot, as in the
+		// JSON path '$.a', stands for itself.
+		single   = `'[^'\x00]+'`
+		double   = `"(?:[^"\\$\x60\x00]|\\[^\n\x00]|\$\.)+"`
+		word     = `(?:` + plain + `|` + single + `|` + double + `)`
+		redirect = `(?:2>&1|[12]?>>?[ \t]*` + word + `)`
+		command  = word + `(?:` + blank + `(?:` + redirect + `|` + word + `))*`
+	)
+	return regexp.MustCompile(`^[ \t\n]*` + command + `(?:[ \t]*(?:&&|\|)[ \t]*` + command + `)*[ \t\n]*$`)
+}()
+
 // planningPre is Policy.Pre: bash arithmetic is denied before the shell check reads the
 // command, which would take $((x)) for a substitution of a command named x.
+//
+// A command that names agi query or agi plan must parse as storeGrammar before anything else
+// reads it, so the words judged are the words the shell runs.
 func planningPre(g *Guard, command string) string {
+	if storeMention.MatchString(quoting.Replace(command)) {
+		if !storeGrammar.MatchString(command) {
+			return StoreGrammarDetail
+		}
+		// The grammar holds no expansion, comment or heredoc for SharedPre to find.
+		g.storePlain = true
+		return ""
+	}
 	return SharedPre(g, command)
 }
 
@@ -806,7 +900,7 @@ func HasAnsiQuote(command string) bool {
 
 // SharedPre is the Policy.Pre both the planning and prd guards run, on the command with its
 // line continuations joined (the shell joins them before reading anything): $'...' quoting,
-// shell comments, $[...] and $((...)) arithmetic, ${...} other than ${NAME}, and zsh parameter
+// $"..." quoting, shell comments, $[...] and $((...)) arithmetic, ${...} other than ${NAME}, and zsh parameter
 // flags and subscripts. The splitter cannot see any of them. It also runs on every
 // substitution body.
 func SharedPre(g *Guard, command string) string {
@@ -829,8 +923,16 @@ func sharedText(g *Guard, text string) string {
 		return detail
 	}
 	kinds, docs := quoteKindsDocs(text)
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] == '$' && text[i+1] == '"' && kinds[i] == kindNone {
+			return LocaleQuoteDetail
+		}
+	}
 	if detail := splitDifference(text, kinds); detail != "" {
 		return detail
+	}
+	if heredocMisread(text, kinds) {
+		return HeredocEndDetail
 	}
 	if heredocContinuation(text, kinds, docs) {
 		return HeredocContinuationDetail
@@ -868,6 +970,50 @@ func splitDifference(text string, kinds []byte) string {
 		i += size
 	}
 	return ""
+}
+
+// plainDelimiter is a heredoc delimiter the splitter, quoteKinds and the shell read alike: one
+// plain word, wholly quoted, after one backslash, or bare.
+var plainDelimiter = regexp.MustCompile(`^[ \t]*(?:'([\w.-]+)'|"([\w.-]+)"|\\?([\w.-]+))(?:[\s;&|<>()]|$)`)
+
+// heredocMisread reports whether the guard and the shell may end a heredoc at different lines,
+// which would hide the commands after it: a delimiter that is not plain (<<”, <<E"O"F), a line
+// that is the delimiter only once its tabs are removed (the guard always removes them, << does
+// not), quotes that run over the end of the operator's line, or a here-string with lines after
+// it (the splitter reads the last two of <<< as a heredoc operator).
+func heredocMisread(text string, kinds []byte) bool {
+	for i := 0; i < len(text); i++ {
+		if text[i] != '<' || kinds[i] != kindNone {
+			continue
+		}
+		if strings.HasPrefix(text[i:], "<<<") {
+			if strings.Contains(text[i:], "\n") {
+				return true
+			}
+			i += 2
+			continue
+		}
+		op := heredocOperator(text[i:])
+		if op == 0 {
+			continue
+		}
+		m := plainDelimiter.FindStringSubmatch(text[i+op:])
+		if m == nil {
+			return true
+		}
+		if end := strings.IndexByte(text[i:], '\n'); end >= 0 {
+			if kinds[i+end] != kindNone {
+				return true
+			}
+			for _, line := range strings.Split(text[i+end+1:], "\n") {
+				if op == 2 && strings.HasPrefix(line, "\t") && strings.TrimLeft(line, "\t") == m[1]+m[2]+m[3] {
+					return true
+				}
+			}
+		}
+		i += op - 1
+	}
+	return false
 }
 
 // heredocContinuation reports whether a heredoc body with an unquoted delimiter holds a
@@ -1123,40 +1269,55 @@ func inWordBeforeHash(c byte) bool {
 		strings.IndexByte("._-/:=+,@%", c) >= 0
 }
 
+// rawWords are the checks of planningRaw on the words of one text. Double quotes around a
+// substitution hide its words, so every substitution body is checked in its own quoting too.
+func rawWords(g *Guard, command string) string {
+	kinds := quoteKinds(command)
+	for _, sub := range substitutions(command, kinds) {
+		if detail := rawWords(g, sub.body); detail != "" {
+			return detail
+		}
+	}
+	// The words are read as written and with line continuations joined, as the shell joins them.
+	texts := []string{command}
+	if joined := joinContinuations(command); joined != command {
+		texts = append(texts, joined)
+	}
+	for _, text := range texts {
+		kinds := quoteKinds(text)
+		if braceExpansion(text, kinds) {
+			return BraceDetail
+		}
+		if equalsWord(text, kinds) {
+			return EqualsDetail
+		}
+		if gluedParen(text, kinds) {
+			return GlobDetail
+		}
+		if forParen(text, kinds) {
+			return ShortFormDetail
+		}
+		if globArgs(topLevel(text, kinds)) {
+			return GlobArgsDetail
+		}
+	}
+	return ""
+}
+
 // planningRaw is Policy.Raw: checks on the command text the splitter cannot make.
 func planningRaw(g *Guard, command string) string {
-	for i := 0; i+1 < len(command); i++ {
+	// storeGrammar leaves a ${ only where it is quoted text.
+	for i := 0; i+1 < len(command) && !g.storePlain; i++ {
 		if command[i] == '$' && command[i+1] == '{' && !plainBrace.MatchString(command[i:]) {
 			return ExpansionDetail
 		}
 	}
+	if detail := rawWords(g, command); detail != "" {
+		return detail
+	}
 	kinds := quoteKinds(command)
-	if braceExpansion(command, kinds) {
-		return BraceDetail
-	}
-	if equalsWord(command, kinds) {
-		return EqualsDetail
-	}
-	if gluedParen(command, kinds) {
-		return GlobDetail
-	}
-	if joined := joinContinuations(command); joined != command {
-		joinedKinds := quoteKinds(joined)
-		if equalsWord(joined, joinedKinds) {
-			return EqualsDetail
-		}
-		if gluedParen(joined, joinedKinds) {
-			return GlobDetail
-		}
-	}
-	if forParen(command, kinds) {
-		return ShortFormDetail
-	}
 	text, textKinds := topLevel(command, kinds)
-	if globArgs(text, textKinds) {
-		return GlobArgsDetail
-	}
-	if g.cdSeen && cdChained(text, textKinds) {
+	if g.cdSeen && (cdChained(text, textKinds) || bodyCdChained(command, kinds)) {
 		return CdChainDetail
 	}
 	if !g.storeSeen {
@@ -1193,10 +1354,11 @@ func braceExpansion(command string, kinds []byte) bool {
 				continue
 			}
 			if command[j] == '}' {
+				// A } before any , or .. does not end the expansion: {a}b,c} is a}b and c.
 				if list {
 					return true
 				}
-				break
+				continue
 			}
 			if isJSSpace(rune(command[j])) {
 				break
@@ -1436,6 +1598,18 @@ func topLevel(command string, kinds []byte) (string, []byte) {
 	return string(text), kept
 }
 
+// bodyCdChained is cdChained for the substitution bodies of command, nested ones included. Double
+// quotes and heredoc bodies hide their text from cdChained, and the shell still runs it.
+func bodyCdChained(command string, kinds []byte) bool {
+	for _, sub := range substitutions(command, kinds) {
+		bodyKinds := quoteKinds(sub.body)
+		if cdChained(topLevel(sub.body, bodyKinds)) || bodyCdChained(sub.body, bodyKinds) {
+			return true
+		}
+	}
+	return false
+}
+
 // cdChained reports whether the top-level text joins commands in a way that lets one run after
 // a failed cd: ;, ||, a single &, a ! word, or a newline with more text after it. Only && is
 // left. Pipelines are checked by planningStage.
@@ -1478,8 +1652,8 @@ var globCommands = set("cp", "mv", "rm", "touch", "tee", "mkdir", "find")
 
 var redirectWord = regexp.MustCompile(`^\d*[<>]`)
 
-// globArgs reports whether a cp, mv, rm, touch, tee, mkdir or find in the top-level text takes
-// an unquoted *, ? or [ among the words before a -- end-of-options marker.
+// globArgs reports whether one of globCommands in the top-level text takes an unquoted *, ? or
+// [ among the words before a -- end-of-options marker.
 func globArgs(text string, kinds []byte) bool {
 	start := 0
 	for i := 0; i <= len(text); i++ {

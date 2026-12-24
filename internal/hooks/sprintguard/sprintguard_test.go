@@ -143,3 +143,28 @@ func TestPushAllowed(t *testing.T) {
 		})
 	}
 }
+
+// TestAgentConfigForms: only the read-only forms and plain help calls pass. query, plan, hook,
+// statusline and delegate do not, also with a --help the command would read as a value or operand.
+func TestAgentConfigForms(t *testing.T) {
+	for _, args := range [][]string{
+		{"products", "list", "--json"}, {"prd", "check", "a.md"}, {"prd", "find", "PRD-1"},
+		{"company", "show", "--json"}, {"sprint", "next"}, {"sprint", "tally", "--json"},
+		{"--help"}, {"-h"}, {"install", "--help"},
+	} {
+		if got := agentConfig(args); got != "" {
+			t.Errorf("%q: denied: %s", args, got)
+		}
+	}
+	for _, args := range [][]string{
+		nil, {"install"}, {"query", "SELECT 1"}, {"plan", "new", "feat", "x", "r"}, {"plan", "publish"},
+		{"plan", "new", "feat", "x", "--", "--help"}, {"plan", "export", "--out", "--help"},
+		{"query", "SELECT 1", "--project", "--help"}, {"--help", "plan", "publish"}, {"--version", "plan", "publish"},
+		{"hook", "x", "--help"}, {"delegate", "edit", "x", "--", "--help"}, {"delegate", "--help"},
+		{"install", "--", "--help"}, {"\x00var", "export", "--out", "--help"}, {"pla?", "export", "--out", "--help"},
+	} {
+		if got := agentConfig(args); got != CLIDetail {
+			t.Errorf("%q: got %q, want CLIDetail", args, got)
+		}
+	}
+}

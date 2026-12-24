@@ -343,11 +343,11 @@ While `/planning` runs, Bash is held to an allow-list instead of a block-list. D
   - Evidence: `docs/planning-guard.md`, Bash allow-list
   - Proof: `go test ./internal/hooks/planningguard -run '^TestAllowListProbes$'`
   - Story: IPT-13
-- [ ] **GP-2** **Kept from `main`:** `/planning` can still run `agi query`, `agi plan new`, `plan import`, `plan export` and `plan progress`. The `gueyp` allow-list has no entry for them, so this test decides the merge.
-  - Evidence: `internal/hooks/planningguard` on `main`
-  - Proof: `go test ./internal/hooks/planningguard -run '^TestAgiCommands$'`
+- [ ] **GP-2** **Kept from `main`:** `/planning` can still run `agi query`, `agi plan new`, `plan import`, `plan export` and `plan progress`, in the plain form of `docs/planning-guard.md`. `plan publish`, an `--out` outside `.plans/` and a `--project` of another checkout stay denied, also after `--version`.
+  - Evidence: `internal/hooks/planningguard` on `main`; `TestAgiWriteLayer` keeps the full table of `main` for the write check alone
+  - Proof: `go test ./internal/hooks/planningguard -run '^(TestAgiCommands|TestAgiWriteLayer|TestStoreGrammarMatchesShell)$'`
   - Story: IPT-13
-- [ ] **GP-3** **Kept from `main`:** `agi query`, `plan export` and `plan progress` pass through `agi hook planning-guard`; GP-2 alone covers `plan new` and `plan import`.
+- [ ] **GP-3** **Kept from `main`:** `agi query`, `plan new`, `plan export` and `plan progress` pass through `agi hook planning-guard`; GP-2 alone covers `plan import`.
   - Evidence: `internal/cli/hook_planningguard_test.go` on `main`
   - Proof: `go test ./internal/cli -run '^TestHookPlanningGuardAgiCommands$'`
   - Story: IPT-13
@@ -407,7 +407,7 @@ While `/planning` runs, Bash is held to an allow-list instead of a block-list. D
   - Evidence: `docs/planning-guard.md`, When it is active
   - Proof: `go test ./internal/hooks/planningguard -run '^TestPRDSprintGuardsDuringPlanning$'`
   - Story: IPT-13
-- [ ] **GP-18** Every inline `git …` and `agent-config …` command in the `/prd`, `/sprint` and `/planning` texts passes its own guard, except the exemptions the test lists. It does not replay `agi …` commands; GP-2 covers those.
+- [ ] **GP-18** Every inline `git …`, `agent-config …` and `agi …` command in the `/prd`, `/sprint`, `/planning` and planner agent texts passes its own guard, except the exemptions the test lists.
   - Evidence: `internal/cli/hook_action_replay_test.go`
   - Proof: `go test ./internal/cli -run '^TestActionTemplateCommandsPassGuards$'`
   - Story: IPT-13

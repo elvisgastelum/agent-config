@@ -104,7 +104,7 @@ func TestHookBinaryReplaysPlanningGuard(t *testing.T) {
 }
 
 // agiGuardCases are Bash commands run through `agi hook planning-guard` in a planning session:
-// the agent-config CLI passes for query and plan export inside .plans/, and denies the rest,
+// the agent-config CLI passes for query and the plan commands inside .plans/, and denies the rest,
 // whichever spelling and however chained. The rules themselves are planningguard.TestAgiCommands.
 var agiGuardCases = []struct {
 	command string
@@ -112,9 +112,12 @@ var agiGuardCases = []struct {
 }{
 	{`agi query "SELECT 1"`, false},
 	{`agent-config query "SELECT 1"`, false},
+	{`agi plan new feat x "req"`, false},
+	{`agent-config plan new feat x "req"`, false},
 	{`agi plan export --out .plans/x/e.sqlite`, false},
 	{`agent-config plan export --out .plans/x/e.sqlite`, false},
 	{`agi plan publish`, true},
+	{`agi --version plan publish`, true},
 	{`agent-config plan publish`, true},
 	{`agi plan export --out /tmp/x.sqlite`, true},
 	{`ls && agi plan publish`, true},
