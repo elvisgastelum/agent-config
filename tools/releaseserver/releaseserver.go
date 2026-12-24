@@ -13,7 +13,7 @@
 //
 //	GET /<owner>/<repo>/releases/download/<tag>/<asset>   asset bytes
 //	GET /<owner>/<repo>/releases/latest/download/<asset>  asset bytes, if the release is not a pre-release
-//	GET /repos/<owner>/<repo>/releases                    JSON list of every release, in the order given
+//	GET /repos/<owner>/<repo>/releases                    JSON list of the releases in the order given, one Page of it
 //	GET /repos/<owner>/<repo>/releases/latest             JSON release; the first non-pre-release, 404 when none
 //	GET /repos/<owner>/<repo>/releases/tags/<tag>         JSON release
 //
@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -368,7 +369,7 @@ func (s *Server) routes() *http.ServeMux {
 			for _, rel := range s.Releases {
 				list = append(list, s.releaseJSON(repo, rel))
 			}
-			writeJSON(w, list)
+			writeJSON(w, Page(r.URL.Query(), list))
 		})
 		mux.HandleFunc("GET /repos/"+repo+"/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 			rel, ok := s.latest()
@@ -388,6 +389,26 @@ func (s *Server) routes() *http.ServeMux {
 		})
 	}
 	return mux
+}
+
+// Page returns the page of list that the per_page and page parameters of a
+// listing request ask for, as GitHub does: 30 releases by default and at most
+// 100, from page 1, and an empty page after the last one.
+func Page[T any](query url.Values, list []T) []T {
+	param := func(name string, fallback int) int {
+		n, err := strconv.Atoi(query.Get(name))
+		if err != nil || n < 1 {
+			return fallback
+		}
+		return n
+	}
+	size := min(param("per_page", 30), 100)
+	page := param("page", 1)
+	if page-1 > len(list)/size {
+		return []T{}
+	}
+	start := min((page-1)*size, len(list))
+	return append([]T{}, list[start:min(start+size, len(list))]...)
 }
 
 // serveAsset serves only names from the release's loaded asset list, so a request can
