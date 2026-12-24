@@ -520,13 +520,13 @@
    "name": "function definition",
    "command": "f() { ls; }",
    "decision": "deny",
-   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
   },
   {
    "name": "function keyword",
    "command": "function f { ls; }",
    "decision": "deny",
-   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
   },
   {
    "name": "git -c",
@@ -2971,6 +2971,366 @@
    "command": "cd .plans/x && cd \"$(git rev-parse --show-toplevel)\" && ls",
    "decision": "deny",
    "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "function body with a space hides its cd",
+   "command": "ls () ( cd .plans/x && git status ) && ls",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function definition with spaced parentheses",
+   "command": "ls ( ) { cd .plans/x; } && ls && git status",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "anonymous function",
+   "command": "() { cd .plans/x; } && git status",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword hides its cd",
+   "command": "function ls { cd .plans/x; } && ls && git status",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword with a subshell body",
+   "command": "function ls ( cd .plans/x && git status ) && ls",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword after a control word",
+   "command": "if true; then function ls { cd .plans/x; }; fi",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword after a subshell condition",
+   "command": "if (true) function ls { cd .plans/x; }",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword after a redirect",
+   "command": "2>/dev/null >.plans/x/f function ls { cd .plans/x; }",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword after a heredoc body",
+   "command": "cat <<'EOF'\nx\nEOF\nfunction ls { cd .plans/x; }",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function in a substitution",
+   "command": "echo \"$(ls () ( cd .plans/x && git status ) && ls)\"",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "zsh overwrite redirect",
+   "command": "cd .plans && echo x >!../../f",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "zsh overwrite redirect with a space",
+   "command": "cd .plans && echo x >! ../../f",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "zsh append overwrite redirect",
+   "command": "cd .plans && echo x >>!../../f",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "zsh overwrite redirect of both outputs",
+   "command": "cd .plans && echo x &>!../../f",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "zsh overwrite redirect with a descriptor",
+   "command": "cd .plans && echo x 2>!../../f",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "zsh overwrite redirect across a continuation",
+   "command": "cd .plans && echo x >\\\n!../../f",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "zsh overwrite redirect in a substitution",
+   "command": "echo \"$(echo x >!src/a)\"",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "overwrite redirect to a command name",
+   "command": "echo x >|ls",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "append overwrite redirect to a command name",
+   "command": "echo x >>|ls",
+   "decision": "deny",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+  },
+  {
+   "name": "trailing backslash",
+   "command": "cp .plans/x/plan.md .plans/..\\",
+   "decision": "deny",
+   "detail": "a backslash at the very end of a command cannot be checked: bash keeps it in the last word and zsh drops it. Leave it out, or quote it."
+  },
+  {
+   "name": "trailing backslash after an escaped one",
+   "command": "touch .plans/x/a\\\\\\",
+   "decision": "deny",
+   "detail": "a backslash at the very end of a command cannot be checked: bash keeps it in the last word and zsh drops it. Leave it out, or quote it."
+  },
+  {
+   "name": "trailing backslash on a redirect",
+   "command": "echo x > .plans/..\\",
+   "decision": "deny",
+   "detail": "a backslash at the very end of a command cannot be checked: bash keeps it in the last word and zsh drops it. Leave it out, or quote it."
+  },
+  {
+   "name": "quoted digit before a redirect",
+   "command": "touch \"2\">&2",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "single-quoted digit before a redirect",
+   "command": "touch '2'>/dev/null",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "escaped digit before a redirect",
+   "command": "touch \\2>/dev/null",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "digit with empty quotes before a redirect",
+   "command": "touch 2\"\">/dev/null",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "digits too large for a descriptor",
+   "command": "touch 99999999999999999999>&2",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "two digits before a redirect",
+   "command": "touch 12>&2",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "digits split by a continuation",
+   "command": "touch 1\\\n2>&2",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "quoted digit before an input redirect",
+   "command": "mkdir \"3\"<&0",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "two digits before a heredoc",
+   "command": "touch 12<<'EOF'\nx\nEOF",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "two digits before a redirect after a heredoc body",
+   "command": "cat <<'EOF'\nx\nEOF\ntouch 12>&2",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "digit before &>",
+   "command": "cd 2&>/dev/null && touch f",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "quoted digit before a redirect in a substitution",
+   "command": "echo \"$(touch \"2\">&2)\"",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "descriptor variable",
+   "command": "cd {d}>&2 && touch f",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "descriptor variable before a spaced redirect",
+   "command": "cd {d} >/dev/null && touch f",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "descriptor variable before an input redirect",
+   "command": "cd {d}</dev/null && touch f",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "descriptor variable before &>",
+   "command": "cd {d} &>/dev/null && touch f",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "descriptor array element",
+   "command": "cd {d[1]}>/dev/null && touch f",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "allowed one-digit descriptors",
+   "command": "ls 2>/dev/null && ls 2>>.plans/x/err 1>.plans/x/out && cat 0<.plans/x/plan.md && (ls) 2>/dev/null",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed words that end in digits before a redirect",
+   "command": "echo a12>.plans/x/f && echo 12 >.plans/x/f && echo \"2\" >.plans/x/f",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed quoted braces before a redirect",
+   "command": "echo '{d}' >.plans/x/f && echo a{d}>.plans/x/f",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed group before a redirect",
+   "command": "{ ls; } >.plans/x/f",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed function as an argument",
+   "command": "grep function src/a >.plans/x/f && for x in function; do echo $x; done && grep -n x function",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed file name that starts with !",
+   "command": "echo x >'.plans/x/!f' && echo x >.plans/x/!f",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed quoted text of the denied forms",
+   "command": "echo '>!f >|f () function f 12>f {d}>f' \">!f () 12>f\"",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed text of the denied forms in a heredoc",
+   "command": "cat >.plans/x/f <<'EOF'\nfunction f () { x >!y; } 12>f {d}>f\nEOF",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed escaped backslash at the end",
+   "command": "echo a\\\\",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed escaped parentheses",
+   "command": "echo \\(\\) \"()\"",
+   "decision": "allow"
+  },
+  {
+   "name": "function named after an escaped dollar",
+   "command": "ls \\$() ( cd .plans/x && git status ) && ls",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function named after an escaped >",
+   "command": "ls \\>() ( cd .plans/x && git status ) && ls",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function named after an escaped <",
+   "command": "ls \\<() ( cd .plans/x && git status ) && ls",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "glob qualifier after an escaped dollar",
+   "command": "ls \\$(e:'git push':)",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword after a spaced heredoc delimiter",
+   "command": "cat <<- E && function ls { cd .plans/x; }\nx\nE",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function keyword on a heredoc with a spaced delimiter",
+   "command": "<<- E function ls { cd .plans/x; }\nx\nE",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "digit before a heredoc",
+   "command": "cd 2<<E && touch ../.plans/x/f\nE",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "digit before a heredoc that strips tabs",
+   "command": "cd 2<<-'E' && touch f\nE",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+  },
+  {
+   "name": "brace before a continuation at the end",
+   "command": "cp .plans/x/plan.md .plans/..}\\\n",
+   "decision": "deny",
+   "detail": "a } right before a backslash-newline cannot be checked: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+  },
+  {
+   "name": "brace before a continuation",
+   "command": "cp .plans/x/plan.md .plans/..}\\\n && ls",
+   "decision": "deny",
+   "detail": "a } right before a backslash-newline cannot be checked: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+  },
+  {
+   "name": "allowed digit before a spaced heredoc and a group before a continuation",
+   "command": "{ ls; }\\\n && echo 2 <<'E' && ls\nx\nE",
+   "decision": "allow"
+  },
+  {
+   "name": "allowed descriptor at the start of a continued line",
+   "command": "ls src \\\n2>/dev/null && git log --oneline \\\n2>&1 | head -5",
+   "decision": "allow"
+  },
+  {
+   "name": "digit before a continuation and a redirect",
+   "command": "touch .plans/x/a 2\\\n>/dev/null",
+   "decision": "deny",
+   "detail": "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
   }
  ]
 }
