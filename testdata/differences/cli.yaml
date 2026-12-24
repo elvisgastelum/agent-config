@@ -17,7 +17,8 @@
 #   the summary lines, --dry-run, --yes, the no-TTY refusal (exit 2) and --json's check/updated
 #   keys follow 0.26, but the check fields differ (no commits). A Homebrew, Scoop or go
 #   install prints its upgrade command and exits 0, or 1 when asked for a channel or line it
-#   does not carry. --channel, --line, --pre, --stable and --restore are Go-only flags;
+#   does not carry. --channel, --line, --branch, --checkout, --pre, --stable and
+#   --restore are Go-only flags;
 #   every other command refuses them ("--pre only applies to self-update") where 0.26 said
 #   "Unknown option".
 # - `fix-claude-code` diagnose, fix and remote <host> run like 0.26 (RIG-50, docs/fix-claude-code.md)

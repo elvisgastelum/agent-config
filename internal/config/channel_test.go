@@ -61,15 +61,22 @@ func TestNoChannelIsNotSaved(t *testing.T) {
 // A choice this version cannot read is reported and written back as it was.
 func TestUnreadableChannelIsKept(t *testing.T) {
 	for raw, want := range map[string]string{
-		`"stable"`:                        "channel: must be an object",
-		`null`:                            "channel: must be an object",
-		`{}`:                              "channel.name: must name a channel",
-		`{"line":"gueyp"}`:                "channel.name: must name a channel",
-		`{"name":3}`:                      "channel.name: must be a string",
-		`{"name":"nightly","big":1.50}`:   `channel.name: unknown channel "nightly"`,
-		`{"name":"stable","line":"acme"}`: `channel.line: unknown release line "acme"`,
-		`{"name":"branch"}`:               "channel.branch: must name the branch to build",
-		`{"name":"branch","branch":true}`: "channel.branch: must be a string",
+		`"stable"`:                                        "channel: must be an object",
+		`null`:                                            "channel: must be an object",
+		`{}`:                                              "channel.name: must name a channel",
+		`{"line":"gueyp"}`:                                "channel.name: must name a channel",
+		`{"name":3}`:                                      "channel.name: must be a string",
+		`{"name":"nightly","big":1.50}`:                   `channel.name: unknown channel "nightly"`,
+		`{"name":"stable","line":"acme"}`:                 `channel.line: unknown release line "acme"`,
+		`{"name":"branch"}`:                               "channel.branch: must name the branch to build",
+		`{"name":"branch","branch":true}`:                 "channel.branch: must be a string",
+		`{"name":"branch","branch":"-x"}`:                 "it starts with -",
+		`{"name":"branch","branch":"a b"}`:                "' ' is not allowed",
+		`{"name":"branch","branch":"a;b"}`:                "';' is not allowed",
+		`{"name":"branch","branch":"a\u001bb"}`:           "is not allowed",
+		`{"name":"branch","branch":"a/../b"}`:             "git does not accept it",
+		`{"name":"branch","branch":"a//b"}`:               "git does not accept it",
+		`{"name":"branch","branch":"a.lock"}`:             "git does not accept it",
 		`{"name":"branch","branch":"x","checkout":"rel"}`: "channel.checkout: must be an absolute path",
 	} {
 		t.Run(raw, func(t *testing.T) {

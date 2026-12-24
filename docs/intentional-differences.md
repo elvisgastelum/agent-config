@@ -24,7 +24,7 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 `install.sh`, `install.ps1`, Homebrew and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
 
-The channel the user picked is saved as `channel` in the global `config.json`, and `agi doctor` adds a `channel` line only when it differs from the install receipt. See [settings.md](settings.md#release-channel).
+The channel the user picked is saved as `channel` in the global `config.json`, and `agi doctor` adds a `channel` line only when it differs from the install receipt. It adds an `unsigned build` line while `agi` is built from a branch. See [settings.md](settings.md#release-channel).
 
 ### Item maturity
 
@@ -58,7 +58,7 @@ While `/planning` runs, the guard lets Bash run only a fixed list of commands (A
 
 ### Self-update
 
-`agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. `--channel`, `--line`, `--pre` and `--stable` are Go-only flags. After every update, the new binary re-applies the installed items before the command returns. `--restore`, also Go-only, brings back the version, configuration and items from before the last update. See [install.md](install.md#receipt).
+`agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. `--channel`, `--line`, `--branch`, `--checkout`, `--pre` and `--stable` are Go-only flags. `--branch` builds an unsigned `agi` from a git branch. After every update, the new binary re-applies the installed items before the command returns. `--restore`, also Go-only, brings back the version, configuration and items from before the last update. See [install.md](install.md#receipt).
 
 ### JSON shapes
 

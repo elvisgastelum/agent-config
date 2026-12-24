@@ -14,6 +14,10 @@
 // binary (on Windows through a staged <agi>.new and the launcher target file),
 // smoke-tests it again and rolls back on any failure, then rewrites the
 // receipt. Restore brings the restore point back, without a download.
+//
+// A branch build (Options.Branch) is the one exception to the signature: it is
+// compiled here from a git checkout or clone instead of downloaded, and
+// recorded as unsigned. From the smoke test on it takes the same steps.
 package selfupdate
 
 import (
@@ -34,6 +38,7 @@ import (
 
 	"github.com/sigstore/sigstore-go/pkg/root"
 
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/verify"
 	"github.com/elvisgastelum/agent-config/internal/version"
@@ -54,6 +59,12 @@ type Options struct {
 	// receipt; empty keeps the line of the running build. Only an explicit
 	// request may set it: every other update stays in its line.
 	Line string
+	// Branch follows builds of this git branch instead of releases, compiled on
+	// this machine from Checkout, the absolute path of a local checkout, or from
+	// a clone agi manages when that is empty. Such a build is unsigned, so only
+	// an explicit choice of the user on this machine may set it, never a file of
+	// a repository. Channel and Line must be empty then.
+	Branch, Checkout string
 	// line is the release line of Executable; empty means version.ReleaseLine()
 	// (tests set it).
 	line string
@@ -81,6 +92,10 @@ type Options struct {
 
 	// reapply replaces the re-apply run of the new binary in tests.
 	reapply func(ctx context.Context, exe string) (notes []string, err error)
+
+	// lookPath replaces exec.LookPath, and sourceURL the official repository, in tests.
+	lookPath  func(string) (string, error)
+	sourceURL string
 
 	// now replaces time.Now in tests.
 	now func() time.Time
@@ -120,19 +135,23 @@ type Check struct {
 	// Reason says why the binary cannot be updated here when Updatable is
 	// false; for a package-manager install it names the command to run.
 	Reason string
-	// Channel is the channel followed: ChannelStable, ChannelDevelopment or
-	// ChannelExperimental.
+	// Channel is the channel followed: ChannelStable, ChannelDevelopment,
+	// ChannelExperimental, or config.ChannelBranch for a branch build.
 	Channel string
-	// ChannelChanged is true when Options.Channel, or a given Options.Line,
-	// differs from the receipt.
+	// ChannelChanged is true when Options.Channel, or a given Options.Line or
+	// Options.Branch, differs from the receipt.
 	ChannelChanged bool
 	// Line is the release line Latest belongs to.
 	Line string
 	// LineChanged is true when Line is not the line of the running build. Its
 	// newest release is then installed even when its version is lower.
 	LineChanged bool
+	// Build is set when Run compiles a branch instead of installing a release.
+	// It is unsigned: ask the user first, and show Build.Commit.
+	Build *BranchBuild
 	// Current is the running version; Latest the newest release the channel
-	// follows, from Repo, as the archive Asset.
+	// follows, from Repo, as the archive Asset. For a branch build Latest is the
+	// version it gets, Repo its BranchBuild.Source, and Asset is empty.
 	Current, Latest, Repo, Asset string
 	// Available is true when Run would install Latest: it is newer than
 	// Current, on another line, or Force allows the reinstall or downgrade.
@@ -164,6 +183,12 @@ func (c Check) Summary() string {
 		return fmt.Sprintf("agi was installed with %s; update it with: %s", c.Install.Manager(), c.Install.UpgradeCommand())
 	case !c.Updatable:
 		return "cannot update: " + c.Reason
+	case c.Build != nil && c.Available:
+		return fmt.Sprintf("build %s, which is unsigned: v%s -> v%s", c.Build, c.Current, c.Latest)
+	case c.Build != nil:
+		return fmt.Sprintf("up to date: v%s is the unsigned build of %s", c.Current, c.Build)
+	case c.Available && c.Install.leavesBranch():
+		return fmt.Sprintf("switch from the build of branch %s to a release: v%s -> v%s (%s, %s)", c.Install.Receipt.Branch, c.Current, c.Latest, c.Channel, c.Repo)
 	case c.Available && c.LineChanged:
 		return fmt.Sprintf("switch to the %s line: v%s -> v%s (%s, %s)", c.Line, c.Current, c.Latest, c.Channel, c.Repo)
 	case c.Available && c.Downgrade:
@@ -241,10 +266,11 @@ func (o Options) targetLine() string {
 // refuseTarget is the reason why latest may not replace current, or nil. A
 // release of another line, or an older one, must be recent enough to keep the
 // items and settings it does not know: an earlier one would drop them from
-// config.json when it saves it.
-func (o Options) refuseTarget(current, latest string) error {
+// config.json when it saves it. A branch build may know more than any release of
+// its version, so whatever replaces it counts as older.
+func (o Options) refuseTarget(in Install, current, latest string) error {
 	line := o.targetLine()
-	if line == o.releaseLine() && compareRelease(current, latest) <= 0 {
+	if !in.leavesBranch() && line == o.releaseLine() && compareRelease(current, latest) <= 0 {
 		return nil
 	}
 	oldest := version.MinSwitchVersion(line)
@@ -276,7 +302,8 @@ func (o Options) installCommand() string {
 }
 
 // CheckForUpdate detects the install and, for a receipt install, resolves the
-// release its channel follows. It changes nothing. Failures (no network, no
+// release or the branch head its channel follows. It changes nothing, but for a
+// branch without a checkout it refreshes the managed clone. Failures (no network, no
 // release, a bad receipt) come back as a Check with Updatable false and a
 // Reason.
 func CheckForUpdate(ctx context.Context, o Options) Check {
@@ -294,6 +321,16 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 		c.Reason = unknownLine(o.Line).Error()
 		return c
 	}
+	if o.Branch != "" || o.Checkout != "" {
+		err := config.Channel{Name: config.ChannelBranch, Branch: o.Branch, Checkout: o.Checkout}.Check()
+		if err == nil && (o.Channel != "" || o.Line != "") {
+			err = errors.New("a branch cannot be combined with a release channel or line")
+		}
+		if err != nil {
+			c.Reason = err.Error()
+			return c
+		}
+	}
 	c.Line = o.targetLine()
 	c.LineChanged = c.Line != o.releaseLine()
 	if c.LineChanged && version.MinSwitchVersion(c.Line) == "" {
@@ -303,7 +340,7 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 		return c
 	}
 	// Package managers carry only the main line's stable releases.
-	beyondManager := c.LineChanged || (o.Channel != "" && o.Channel != ChannelStable)
+	beyondManager := c.LineChanged || o.Branch != "" || (o.Channel != "" && o.Channel != ChannelStable)
 	if !in.SelfManaged() {
 		if in.ReceiptErr != nil {
 			c.ChannelChanged = beyondManager
@@ -314,19 +351,30 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 			c.Channel, c.ChannelChanged = o.Channel, true
 			c.Reason = fmt.Sprintf("agi was installed with %s, which has only stable releases of the main line; to switch, remove it with `%s`, then install with: %s",
 				in.Manager(), in.removeCommand(), o.installCommand())
+			if o.Branch != "" {
+				c.Channel = config.ChannelBranch
+				method := MethodInstallSh
+				if o.goos() == "windows" {
+					method = MethodInstallPs1
+				}
+				c.Reason += fmt.Sprintf(", and run `%s`", followCommand(config.Channel{Name: config.ChannelBranch, Branch: o.Branch, Checkout: o.Checkout}, method))
+			}
 		} else {
 			c.Reason = "installed with " + in.Manager()
 		}
 		return c
 	}
+	if b, ok := o.wantedBranch(in); ok {
+		return o.checkBranch(ctx, c, b)
+	}
 	c.Channel = in.Receipt.ChannelName
 	if o.Channel != "" && o.Channel != c.Channel {
 		c.Channel, c.ChannelChanged = o.Channel, true
 	}
-	if o.Line != "" && o.Line != in.Receipt.Line {
+	if in.leavesBranch() || (o.Line != "" && o.Line != in.Receipt.Line) {
 		c.ChannelChanged = true
 	}
-	if !isReleaseVersion(c.Current) {
+	if !isReleaseVersion(c.Current) && !in.leavesBranch() {
 		c.Reason = fmt.Sprintf("agi v%s is a development build with no release tag, so self-update cannot tell which release replaces it; install a release with: %s", c.Current, o.installCommand())
 		return c
 	}
@@ -346,9 +394,9 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	c.Latest, c.Repo = latest, repo
 	c.Asset = assetName(latest, o.goos(), o.goarch())
 	c.Downgrade = compareRelease(c.Current, latest) > 0
-	c.Available = c.LineChanged || compareRelease(latest, c.Current) > 0 || (o.Force && (c.Downgrade || latest == c.Current))
+	c.Available = c.LineChanged || in.leavesBranch() || compareRelease(latest, c.Current) > 0 || (o.Force && (c.Downgrade || latest == c.Current))
 	if c.Available {
-		if err := o.refuseTarget(c.Current, latest); err != nil {
+		if err := o.refuseTarget(in, c.Current, latest); err != nil {
 			c.Available, c.Reason = false, err.Error()
 			return c
 		}
@@ -401,7 +449,8 @@ func Run(ctx context.Context, c Check, o Options) Result {
 	}
 	in := c.Install
 	if !c.Available {
-		if !c.ChannelChanged {
+		if !c.ChannelChanged || c.Build != nil || in.leavesBranch() {
+			// The receipt of a branch build changes only together with the binary.
 			return Result{Version: c.Current, Channel: c.Channel, Message: c.Summary()}
 		}
 		r := *in.Receipt
@@ -441,7 +490,13 @@ func (i Install) receiptChannel() string {
 	if i.Receipt == nil {
 		return ""
 	}
-	return i.Receipt.ChannelName
+	return i.Receipt.Follows().Name
+}
+
+// leavesBranch reports whether the installed agi is a branch build, which a release then replaces.
+func (i Install) leavesBranch() bool {
+	_, ok := i.Receipt.branchBuild()
+	return ok
 }
 
 func (o Options) progress(step Step, detail string) {
@@ -450,28 +505,14 @@ func (o Options) progress(step Step, detail string) {
 	}
 }
 
-// install downloads, verifies, smoke-tests and swaps in c.Latest, and has it re-apply the items.
+// install gets c.Latest, as a verified download or a branch build, smoke-tests it, swaps it in, and has
+// it re-apply the items.
 func install(ctx context.Context, c Check, o Options) (Result, error) {
 	in := c.Install
 	exe := in.Executable
 	dir := filepath.Dir(exe)
-	// Run is exported, so the Check may be hand-built: only a release version
-	// and its own asset name may reach a path or URL.
-	if sv, err := version.Parse(c.Latest); err != nil || sv.String() != c.Latest {
-		return Result{}, fmt.Errorf("invalid release version %q", c.Latest)
-	}
-	if c.Asset != assetName(c.Latest, o.goos(), o.goarch()) {
-		return Result{}, fmt.Errorf("unexpected release asset %q", c.Asset)
-	}
 	if in.Receipt == nil || in.ReceiptPath == "" {
 		return Result{}, errors.New("no install receipt")
-	}
-	if err := o.refuseTarget(c.Current, c.Latest); err != nil {
-		return Result{}, err
-	}
-	src, err := o.source()
-	if err != nil {
-		return Result{}, err
 	}
 	// The temporary directory sits next to the binary so the final rename
 	// stays on one filesystem, and only this user can write to it.
@@ -481,44 +522,13 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 
-	o.progress(StepDownload, fmt.Sprintf("downloading %s from %s", c.Asset, c.Repo))
-	checksums, err := src.getBytes(ctx, src.downloadURL(c.Repo, c.Latest, verify.ChecksumsAsset), maxSmallAsset)
+	receipt := *in.Receipt
+	get := o.downloadRelease
+	if c.Build != nil {
+		get = o.buildBranch
+	}
+	newBin, err := get(ctx, c, tmp, &receipt)
 	if err != nil {
-		return Result{}, fmt.Errorf("could not download %s: %w", verify.ChecksumsAsset, err)
-	}
-	bundle, err := src.getBytes(ctx, src.downloadURL(c.Repo, c.Latest, verify.BundleAsset), maxSmallAsset)
-	if err != nil {
-		return Result{}, fmt.Errorf("could not download %s: %w", verify.BundleAsset, err)
-	}
-	archive := filepath.Join(tmp, c.Asset)
-	if err := src.getFile(ctx, src.downloadURL(c.Repo, c.Latest, c.Asset), archive, maxArchiveSize); err != nil {
-		return Result{}, fmt.Errorf("could not download %s: %w", c.Asset, err)
-	}
-
-	o.progress(StepVerify, "verifying the signature and checksum of "+c.Asset)
-	identities, err := identitiesFor(c.Repo, o.targetLine(), c.Latest)
-	if err != nil {
-		return Result{}, err
-	}
-	verifier := o.verifyChecksums
-	if verifier == nil {
-		verifier = o.sigstoreVerifier
-	}
-	vc, err := verifier(checksums, bundle, identities)
-	if err != nil {
-		return Result{}, fmt.Errorf("verification failed: %w", err)
-	}
-	if err := vc.VerifyFile(c.Asset, archive); err != nil {
-		return Result{}, fmt.Errorf("verification failed: %w", err)
-	}
-	sum, err := fileSHA256(archive)
-	if err != nil {
-		return Result{}, err
-	}
-
-	o.progress(StepExtract, "extracting agi")
-	newBin := filepath.Join(tmp, binaryName(o.goos()))
-	if err := extractBinary(archive, binaryName(o.goos()), newBin); err != nil {
 		return Result{}, err
 	}
 
@@ -527,11 +537,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 		return Result{}, err
 	}
 
-	receipt := *in.Receipt
-	receipt.follow(o.targetLine(), c.Channel)
-	receipt.Version, receipt.Repo, receipt.Asset = c.Latest, c.Repo, c.Asset
-	receipt.SHA256, receipt.Signature = sum, SignatureSigstore
-	receipt.InstalledAt = receiptTime(o.timeNow())
+	receipt.Version, receipt.InstalledAt = c.Latest, receiptTime(o.timeNow())
 	staged, err := stageReceipt(in.ReceiptPath, receipt)
 	if err != nil {
 		return Result{}, err
@@ -568,8 +574,74 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 		Updated: true, Version: c.Latest, Channel: c.Channel, Backup: point.binary(),
 		Message: fmt.Sprintf("Updated to v%s (%s)", c.Latest, c.Channel),
 	}
+	if c.Build != nil {
+		res.Message = fmt.Sprintf("Installed v%s, an unsigned build of %s", c.Latest, c.Build)
+	}
 	o.reapplyWith(ctx, &res, exe, c.Current, false)
 	return res, nil
+}
+
+// downloadRelease downloads c.Latest to tmp, verifies and extracts it, and records it in r.
+func (o Options) downloadRelease(ctx context.Context, c Check, tmp string, r *Receipt) (string, error) {
+	// Run is exported, so the Check may be hand-built: only a release version
+	// and its own asset name may reach a path or URL.
+	if sv, err := version.Parse(c.Latest); err != nil || sv.String() != c.Latest {
+		return "", fmt.Errorf("invalid release version %q", c.Latest)
+	}
+	if c.Asset != assetName(c.Latest, o.goos(), o.goarch()) {
+		return "", fmt.Errorf("unexpected release asset %q", c.Asset)
+	}
+	if err := o.refuseTarget(c.Install, c.Current, c.Latest); err != nil {
+		return "", err
+	}
+	src, err := o.source()
+	if err != nil {
+		return "", err
+	}
+	o.progress(StepDownload, fmt.Sprintf("downloading %s from %s", c.Asset, c.Repo))
+	checksums, err := src.getBytes(ctx, src.downloadURL(c.Repo, c.Latest, verify.ChecksumsAsset), maxSmallAsset)
+	if err != nil {
+		return "", fmt.Errorf("could not download %s: %w", verify.ChecksumsAsset, err)
+	}
+	bundle, err := src.getBytes(ctx, src.downloadURL(c.Repo, c.Latest, verify.BundleAsset), maxSmallAsset)
+	if err != nil {
+		return "", fmt.Errorf("could not download %s: %w", verify.BundleAsset, err)
+	}
+	archive := filepath.Join(tmp, c.Asset)
+	if err := src.getFile(ctx, src.downloadURL(c.Repo, c.Latest, c.Asset), archive, maxArchiveSize); err != nil {
+		return "", fmt.Errorf("could not download %s: %w", c.Asset, err)
+	}
+
+	o.progress(StepVerify, "verifying the signature and checksum of "+c.Asset)
+	identities, err := identitiesFor(c.Repo, o.targetLine(), c.Latest)
+	if err != nil {
+		return "", err
+	}
+	verifier := o.verifyChecksums
+	if verifier == nil {
+		verifier = o.sigstoreVerifier
+	}
+	vc, err := verifier(checksums, bundle, identities)
+	if err != nil {
+		return "", fmt.Errorf("verification failed: %w", err)
+	}
+	if err := vc.VerifyFile(c.Asset, archive); err != nil {
+		return "", fmt.Errorf("verification failed: %w", err)
+	}
+	sum, err := fileSHA256(archive)
+	if err != nil {
+		return "", err
+	}
+
+	o.progress(StepExtract, "extracting agi")
+	newBin := filepath.Join(tmp, binaryName(o.goos()))
+	if err := extractBinary(archive, binaryName(o.goos()), newBin); err != nil {
+		return "", err
+	}
+
+	r.follow(o.targetLine(), c.Channel)
+	r.Repo, r.Asset, r.SHA256, r.Signature = c.Repo, c.Asset, sum, SignatureSigstore
+	return newBin, nil
 }
 
 // replace swaps newBin in for exe, checks that it runs as version want and calls commit, which must

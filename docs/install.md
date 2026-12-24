@@ -430,10 +430,11 @@ the aliases. The file looks like this:
 | `channel_name` | `stable`, `development` or `experimental`: the channel `agi self-update` follows. Absent in receipts written by older scripts and binaries. |
 | `line` | `main` or `gueyp`: the release line of the installed binary; the install scripts write `main`. Absent in older receipts. |
 | `version` | The installed version, without a leading `v`. |
-| `repo` | The release repository the archive came from. |
-| `asset` | The archive name. |
-| `sha256` | The SHA-256 of the downloaded archive. |
-| `signature` | `cosign`, `gh` or `none`, for the check that ran; `sigstore` after `agi self-update`, which verifies the bundle natively (internal/verify). |
+| `branch`, `checkout`, `commit` | Only for a [branch build](#branch-builds): the branch, the local checkout it came from (absent for the managed clone), and the full hash of the commit. `channel`, `channel_name` and `line` then keep the release channel to go back to. |
+| `repo` | The release repository the archive came from. Empty for a build from a local checkout. |
+| `asset` | The archive name. Empty for a branch build. |
+| `sha256` | The SHA-256 of the downloaded archive, or of the binary of a branch build. |
+| `signature` | `cosign`, `gh` or `none`, for the check that ran; `sigstore` after `agi self-update`, which verifies the bundle natively (internal/verify); `unsigned` for a branch build. |
 | `installed_at` | The install time in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. |
 
 The install scripts and `agi self-update` write `channel_name` and `line`
@@ -483,7 +484,7 @@ another one.
   Asked for anything else, it exits 1 and names the commands that remove it and
   install the wanted one. A line that is refused as above is refused here too.
 
-A run with a channel or line flag saves the choice in the global `config.json`
+A run with a channel, line or branch flag saves the choice in the global `config.json`
 ([settings.md](settings.md#release-channel)). Other updates leave the saved
 channel as it is.
 
@@ -507,6 +508,46 @@ returns.
 
 `agi self-update` reads the release list as the install scripts do
 ([release listing](#release-listing)).
+
+### Branch builds
+
+`agi self-update --branch <name>` builds `agi` from the head of a git branch on
+this machine and installs it over a copy that `install.sh` or `install.ps1` installed.
+Nobody signed such a build, and it runs with your rights in every hook, so use a
+branch you trust.
+
+```sh
+agi self-update --branch feat/x                          # from the official repository
+agi self-update --branch feat/x --checkout ~/src/agent-config   # from your own checkout
+```
+
+- **Needs** git and Go 1.21 or newer. When one is missing or Go is too old, the run stops and
+  says how to install it. Go may download modules and the Go version the branch asks for.
+- **Asks first:** the question shows the commit and says that the build is
+  unsigned. Outside a terminal it needs `--yes`. `--dry-run` only checks.
+- **What is built:** exactly the commit that was shown, never uncommitted files.
+  With `--checkout` it is the local branch of that name; the checkout is not
+  changed. Without it, `agi` keeps a clone of the official repository in
+  `source.git` in its data folder (`~/.local/share/agent-config/source.git`), which every check
+  refreshes. You may delete it.
+- **Updating:** while a branch build is installed, a plain `agi self-update`
+  builds the new head of the same branch, or says that it is up to date.
+- **The version** is the newest release in the history of the branch with the commit,
+  such as `0.34.0+branch.g0123456789ab`. The items shown are those of the experimental channel.
+- **Going back:** `agi self-update --channel stable` (or another channel) installs the newest release of that
+  channel, verified as always, also when its version is lower. `--restore` brings
+  back what was there before the build.
+- **The same as for every update:** a restore point comes first, a build that
+  fails or does not run changes nothing, and the new binary re-applies the
+  installed items.
+- **Refused:** a branch without a release of the installed line in its history that keeps
+  saved settings (v0.33.0 or newer on the main line; the gueyp line has none yet); a repository that is not agent-config; and `--branch`
+  together with `--channel`, `--line`, `--pre`, `--stable` or `--restore`.
+- **Only this command starts one.** No file of a repository can, and neither can the saved
+  `channel` alone. `agi doctor` warns as long as a branch build is installed.
+
+With `--json`, `check` has `branch` with `name`, `checkout` when there is one,
+`commit` and `"signed": false`, and `channel` is `branch`.
 
 ### Restore point
 
@@ -556,8 +597,8 @@ is something to restore.
   changed in between is kept as `config.edited-1.json` in the restore point
   until the next update or restore. When only the re-apply fails, the
   restored version stays and the warning names the command to run.
-- `--restore` cannot be combined with `--channel`, `--line`, `--pre`, `--stable`
-  or `--force`. `--dry-run` only checks the restore point. Outside a terminal it
+- `--restore` cannot be combined with `--channel`, `--line`, `--branch`, `--pre`,
+  `--stable` or `--force`. `--dry-run` only checks the restore point. Outside a terminal it
   needs `--yes`. A Homebrew, Scoop or `go install` copy has no restore point and
   gets its package manager's command, as for an update.
 - A version from before this command (v0.34.0 and older) saves no restore point
