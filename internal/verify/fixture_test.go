@@ -140,12 +140,10 @@ func logEntry(t *testing.T, vs *ca.VirtualSigstore, entry *tlog.Entry) *protorek
 }
 
 func TestFixtureBundleVerifies(t *testing.T) {
-	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
-	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	checksums := []byte("0000000000000000000000000000000000000000000000000000000000000000  agent-config_1.0.0_linux_amd64.tar.gz\n")
 	b := signBundle(t, vs, IdentityStable, Issuer, checksums)
-	c, err := VerifyChecksums(checksums, b, Options{TrustedMaterial: vs, skipSCT: true})
+	c, err := VerifyChecksums(version.LineMain, checksums, b, Options{TrustedMaterial: vs, skipSCT: true})
 	if err != nil {
 		t.Fatalf("VerifyChecksums: %v", err)
 	}
@@ -180,8 +178,7 @@ func signedRelease(t *testing.T, identity string) lineRelease {
 }
 
 // gueypSignedRelease is a synthetic gueyp-line release, signed by
-// IdentityGueyp: a main-line build must reject it, a gueyp-line build accept
-// it.
+// IdentityGueyp: it verifies as a gueyp-line release and as no other.
 func gueypSignedRelease(t *testing.T) lineRelease {
 	t.Helper()
 	return signedRelease(t, IdentityGueyp)

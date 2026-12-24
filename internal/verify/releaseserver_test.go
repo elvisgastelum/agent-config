@@ -109,7 +109,7 @@ func verifyDownloaded(t *testing.T, d dist, dir string, o Options) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := VerifyChecksums(checksums, bundleJSON, o)
+	c, err := VerifyChecksums(version.LineMain, checksums, bundleJSON, o)
 	if err != nil {
 		return err
 	}
@@ -122,8 +122,6 @@ func verifyDownloaded(t *testing.T, d dist, dir string, o Options) error {
 }
 
 func TestFakeReleaseServer(t *testing.T) {
-	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
-	setLine(t, version.LineMain)
 	t.Run("real files pass", func(t *testing.T) {
 		d, o := newDist(t)
 		dir := download(t, d)
@@ -131,7 +129,7 @@ func TestFakeReleaseServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, name := range d.assets {
-			if err := VerifyRelease(filepath.Join(dir, name), name, d.checksums, d.bundle, o); err != nil {
+			if err := VerifyRelease(version.LineMain, filepath.Join(dir, name), name, d.checksums, d.bundle, o); err != nil {
 				t.Fatalf("VerifyRelease %s: %v", name, err)
 			}
 		}
