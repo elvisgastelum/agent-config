@@ -642,9 +642,9 @@ Each item is stable, development or experimental, and a build shows the items at
   - Evidence: `internal/cli/selfupdate.go`
   - Proof: `go test ./internal/cli -run '^TestSelfUpdateChannelDownWarnsAndKeepsItems$'`
   - Story: IPT-12
-- [ ] **MA-8** The terminal picker hides an item above the channel.
+- [ ] **MA-8** The terminal picker hides an item above the channel, unless it is installed: then it can only be uninstalled.
   - Evidence: `internal/tui/catalog/catalog_test.go`
-  - Proof: `go test ./internal/tui/catalog -run '^TestPickerHidesItemAboveChannel$'`
+  - Proof: `go test ./internal/tui/catalog -run '^(TestPickerHidesItemAboveChannel|TestUninstallHiddenItemFromCatalog)$'`
   - Story: IPT-17
 - [ ] **MA-9** `agi catalog --json` gives each item its `maturity`.
   - Evidence: `docs/json/catalog-status-doctor-config.md`

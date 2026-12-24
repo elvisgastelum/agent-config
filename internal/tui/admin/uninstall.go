@@ -155,7 +155,7 @@ func installedItems(a *app.App, cfg config.Config, records []*manifest.Record) [
 		}
 		out = append(out, it)
 	}
-	known := catalog.Items()
+	known := catalog.All()
 	rank := func(i installedItem) int {
 		if n := slices.IndexFunc(known, func(k catalog.Item) bool { return k.ID == i.item }); n >= 0 {
 			return n
