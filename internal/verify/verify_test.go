@@ -64,7 +64,7 @@ func opts(vs *ca.VirtualSigstore) Options {
 func verified(t *testing.T, data []byte) VerifiedChecksums {
 	t.Helper()
 	vs := newSigstore(t)
-	c, err := VerifyChecksums(data, signBundle(t, vs, IdentityStable, Issuer, data), opts(vs))
+	c, err := VerifyChecksums(version.LineMain, data, signBundle(t, vs, IdentityStable, Issuer, data), opts(vs))
 	if err != nil {
 		t.Fatalf("VerifyChecksums: %v", err)
 	}
@@ -132,8 +132,6 @@ func TestParseChecksums(t *testing.T) {
 }
 
 func TestVerifyFile(t *testing.T) {
-	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
-	setLine(t, version.LineMain)
 	c := verified(t, goodChecksums())
 	linux := writeFile(t, linuxAsset, linuxBytes)
 	darwin := writeFile(t, darwinAsset, darwinBytes)
@@ -283,15 +281,13 @@ func tamperSignature(t *testing.T, bundleJSON []byte) []byte {
 }
 
 func TestVerifyChecksums(t *testing.T) {
-	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
-	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	checksums := goodChecksums()
 	const evil = "https://github.com/evil/agent-config/.github/workflows/release.yml@refs/heads/main"
 
 	t.Run("accepted identities", func(t *testing.T) {
-		for _, id := range Identities() {
-			c, err := VerifyChecksums(checksums, signBundle(t, vs, id, Issuer, checksums), opts(vs))
+		for _, id := range IdentitiesFor(version.LineMain) {
+			c, err := VerifyChecksums(version.LineMain, checksums, signBundle(t, vs, id, Issuer, checksums), opts(vs))
 			if err != nil {
 				t.Fatalf("%s: %v", id, err)
 			}
@@ -334,7 +330,7 @@ func TestVerifyChecksums(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, err := VerifyChecksums(tc.checksums, tc.bundle, tc.opts)
+			c, err := VerifyChecksums(version.LineMain, tc.checksums, tc.bundle, tc.opts)
 			if err == nil {
 				t.Fatal("want an error")
 			}
@@ -351,21 +347,19 @@ func TestVerifyChecksums(t *testing.T) {
 	}
 
 	t.Run("stable only passes", func(t *testing.T) {
-		c, err := VerifyChecksums(checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityStable}, skipSCT: true})
+		c, err := VerifyChecksums(version.LineMain, checksums, good, Options{TrustedMaterial: vs, Identities: []string{IdentityStable}, skipSCT: true})
 		if err != nil || c.Identity() != IdentityStable {
 			t.Fatalf("got %q, %v", c.Identity(), err)
 		}
 	})
 	t.Run("all listed passes", func(t *testing.T) {
-		if _, err := VerifyChecksums(checksums, good, Options{TrustedMaterial: vs, Identities: Identities(), skipSCT: true}); err != nil {
+		if _, err := VerifyChecksums(version.LineMain, checksums, good, Options{TrustedMaterial: vs, Identities: IdentitiesFor(version.LineMain), skipSCT: true}); err != nil {
 			t.Fatal(err)
 		}
 	})
 }
 
 func TestVerifyChecksumsSignedButBadContent(t *testing.T) {
-	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
-	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	h := sum(linuxBytes)
 	for _, tc := range []struct {
@@ -381,7 +375,7 @@ func TestVerifyChecksumsSignedButBadContent(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data := []byte(tc.data)
-			c, err := VerifyChecksums(data, signBundle(t, vs, IdentityStable, Issuer, data), opts(vs))
+			c, err := VerifyChecksums(version.LineMain, data, signBundle(t, vs, IdentityStable, Issuer, data), opts(vs))
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
@@ -393,27 +387,25 @@ func TestVerifyChecksumsSignedButBadContent(t *testing.T) {
 }
 
 func TestVerifyRelease(t *testing.T) {
-	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
-	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	checksums := goodChecksums()
 	b := signBundle(t, vs, IdentityStable, Issuer, checksums)
 	linux := writeFile(t, linuxAsset, linuxBytes)
 
-	if err := VerifyRelease(linux, linuxAsset, checksums, b, opts(vs)); err != nil {
+	if err := VerifyRelease(version.LineMain, linux, linuxAsset, checksums, b, opts(vs)); err != nil {
 		t.Fatalf("VerifyRelease: %v", err)
 	}
 	bad := writeFile(t, linuxAsset, flipByte(linuxBytes))
-	if err := VerifyRelease(bad, linuxAsset, checksums, b, opts(vs)); !errors.Is(err, ErrChecksumMismatch) {
+	if err := VerifyRelease(version.LineMain, bad, linuxAsset, checksums, b, opts(vs)); !errors.Is(err, ErrChecksumMismatch) {
 		t.Fatalf("archive mismatch: %v", err)
 	}
-	if err := VerifyRelease(linux, linuxAsset, flipByte(checksums), b, opts(vs)); !errors.Is(err, ErrSignature) {
+	if err := VerifyRelease(version.LineMain, linux, linuxAsset, flipByte(checksums), b, opts(vs)); !errors.Is(err, ErrSignature) {
 		t.Fatalf("tampered checksums: %v", err)
 	}
-	if err := VerifyRelease(linux, "other.tar.gz", checksums, b, opts(vs)); !errors.Is(err, ErrMissingEntry) {
+	if err := VerifyRelease(version.LineMain, linux, "other.tar.gz", checksums, b, opts(vs)); !errors.Is(err, ErrMissingEntry) {
 		t.Fatalf("unlisted asset: %v", err)
 	}
-	if err := VerifyRelease(filepath.Join(t.TempDir(), "nope"), linuxAsset, checksums, b, opts(vs)); !errors.Is(err, ErrRead) {
+	if err := VerifyRelease(version.LineMain, filepath.Join(t.TempDir(), "nope"), linuxAsset, checksums, b, opts(vs)); !errors.Is(err, ErrRead) {
 		t.Fatalf("missing archive: %v", err)
 	}
 }
@@ -457,7 +449,7 @@ func TestVerifyChecksumsRefusesUnsupportedBundleShapes(t *testing.T) {
 			if err := b.UnmarshalJSON(raw); err != nil {
 				t.Fatalf("crafted bundle must still parse: %v", err)
 			}
-			c, err := VerifyChecksums(checksums, raw, opts(vs))
+			c, err := VerifyChecksums(version.LineMain, checksums, raw, opts(vs))
 			if !errors.Is(err, ErrInvalidBundle) {
 				t.Fatalf("err = %v, want ErrInvalidBundle", err)
 			}

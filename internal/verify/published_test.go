@@ -36,7 +36,7 @@ func TestPublishedRelease(t *testing.T) {
 	}
 	o := Options{TrustedMaterial: tr}
 
-	c, err := VerifyChecksums(checksums, bundleJSON, o)
+	c, err := VerifyChecksums(version.LineMain, checksums, bundleJSON, o)
 	if err != nil {
 		t.Fatalf("VerifyChecksums: %v", err)
 	}
@@ -44,15 +44,13 @@ func TestPublishedRelease(t *testing.T) {
 		t.Errorf("identity = %q, want %q", c.Identity(), IdentityStable)
 	}
 
-	if _, err := VerifyChecksums(checksums, bundleJSON, Options{TrustedMaterial: tr, Identities: []string{IdentityNext}}); !errors.Is(err, ErrSignature) {
+	if _, err := VerifyChecksums(version.LineMain, checksums, bundleJSON, Options{TrustedMaterial: tr, Identities: []string{IdentityNext}}); !errors.Is(err, ErrSignature) {
 		t.Errorf("next-only: err = %v, want ErrSignature", err)
 	}
-	setLine(t, version.LineGueyp)
-	if _, err := VerifyChecksums(checksums, bundleJSON, o); !errors.Is(err, ErrSignature) {
-		t.Errorf("gueyp build: err = %v, want ErrSignature", err)
+	if _, err := VerifyChecksums(version.LineGueyp, checksums, bundleJSON, o); !errors.Is(err, ErrSignature) {
+		t.Errorf("gueyp target: err = %v, want ErrSignature", err)
 	}
-	setLine(t, version.LineMain)
-	if _, err := VerifyChecksums(flipByte(checksums), bundleJSON, o); !errors.Is(err, ErrSignature) {
+	if _, err := VerifyChecksums(version.LineMain, flipByte(checksums), bundleJSON, o); !errors.Is(err, ErrSignature) {
 		t.Errorf("tampered checksums: err = %v, want ErrSignature", err)
 	}
 

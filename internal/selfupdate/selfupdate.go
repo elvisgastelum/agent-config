@@ -551,7 +551,7 @@ func (o Options) sigstoreVerifier(checksums, bundle []byte, identities []string)
 		}
 		tm = tr
 	}
-	vc, err := verify.VerifyChecksums(checksums, bundle, verify.Options{
+	vc, err := verify.VerifyChecksums(o.releaseLine(), checksums, bundle, verify.Options{
 		TrustedMaterial: tm,
 		Identities:      identities,
 	})

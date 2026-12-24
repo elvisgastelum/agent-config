@@ -18,9 +18,13 @@
 // matches one of the Err* sentinels with errors.Is; callers must treat any
 // error as "unverified" and never run or install the archive. The constants
 // below are the contract documented in docs/verify.md, and a test keeps the
-// two in sync. A build trusts only the identities of its own release line
-// (version.ReleaseLine), so a main-line build rejects a gueyp-line release
-// and the reverse.
+// two in sync.
+//
+// The caller names the target release line, and only that line's identities
+// are trusted: a gueyp-line release never verifies as a main-line one, nor the
+// reverse, whatever line the running build is of. An update that stays in its
+// line passes version.ReleaseLine(); only an explicit switch passes another
+// line. An unknown line is ErrUnknownLine, never the main line.
 package verify
 
 import (
@@ -53,35 +57,45 @@ const (
 	BundleAsset = "checksums.txt.sigstore.json"
 	// Issuer is the OIDC issuer of the signing certificate: GitHub Actions.
 	Issuer = "https://token.actions.githubusercontent.com"
+	// identityBase is the certificate identity of agent-config's release
+	// workflow up to the name of the branch it ran on.
+	identityBase = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/"
 	// IdentityStable is the certificate identity of the main line's stable
-	// releases, signed by agent-config's release workflow on branch main.
-	IdentityStable = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main"
+	// releases, signed by the release workflow on branch main.
+	IdentityStable = identityBase + version.BranchMain
 	// IdentityNext is the certificate identity of the main line's
-	// development and experimental releases, signed by agent-config's release
-	// workflow on branch next.
-	IdentityNext = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next"
+	// development and experimental releases, signed by the release workflow
+	// on branch next.
+	IdentityNext = identityBase + version.BranchNext
 	// IdentityGueyp is the certificate identity of the gueyp line's releases,
-	// signed by agent-config's release workflow on branch gueyp.
-	IdentityGueyp = "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp"
+	// signed by the release workflow on branch gueyp.
+	IdentityGueyp = identityBase + version.BranchGueyp
 )
 
 // IdentitiesFor returns the certificate identities a release of line may be
-// signed with: IdentityStable and IdentityNext for version.LineMain,
-// IdentityGueyp for version.LineGueyp, and none for any other value. Each is
-// matched exactly, never as a pattern.
+// signed with on any channel, from the lines table of internal/version, and
+// none for an unknown line. Each is matched exactly, never as a pattern.
 func IdentitiesFor(line string) []string {
-	switch line {
-	case version.LineMain:
-		return []string{IdentityStable, IdentityNext}
-	case version.LineGueyp:
-		return []string{IdentityGueyp}
-	}
-	return nil
+	return branchIdentities(version.SignerBranches(line))
 }
 
-// Identities returns the certificate identities this build trusts: those of
-// its own release line, IdentitiesFor(version.ReleaseLine()). A build never
-// accepts a release signed for another line.
+// ChannelIdentities narrows IdentitiesFor(line) to the identities that may sign
+// a release of channel: a stable release of the main line only IdentityStable.
+// It returns none when the line or the channel is unknown.
+func ChannelIdentities(line, channel string) []string {
+	return branchIdentities(version.ChannelSignerBranches(line, channel))
+}
+
+func branchIdentities(branches []string) []string {
+	var ids []string
+	for _, b := range branches {
+		ids = append(ids, identityBase+b)
+	}
+	return ids
+}
+
+// Identities returns the identities of this build's own release line,
+// IdentitiesFor(version.ReleaseLine()).
 func Identities() []string {
 	return IdentitiesFor(version.ReleaseLine())
 }
@@ -91,8 +105,10 @@ func Identities() []string {
 var (
 	// ErrNoTrustedRoot: Options.TrustedMaterial is nil.
 	ErrNoTrustedRoot = errors.New("verify: no trusted root")
+	// ErrUnknownLine: the target line is not a known release line.
+	ErrUnknownLine = errors.New("verify: unknown release line")
 	// ErrIdentityNotAllowed: Options.Identities names an identity outside
-	// Identities(), or is a non-nil empty list.
+	// the target line's IdentitiesFor, or is a non-nil empty list.
 	ErrIdentityNotAllowed = errors.New("verify: identity not allowed")
 	// ErrMissingBundle: the Sigstore bundle is empty.
 	ErrMissingBundle = errors.New("verify: missing signature bundle")
@@ -123,8 +139,8 @@ type Options struct {
 	// for releases signed by the Sigstore public-good instance.
 	TrustedMaterial root.TrustedMaterial
 	// Identities restricts the accepted certificate identities to a subset of
-	// Identities(). Nil accepts all of them. Any other value is
-	// ErrIdentityNotAllowed.
+	// the target line's IdentitiesFor, such as ChannelIdentities. Nil accepts
+	// all of them. Any other value is ErrIdentityNotAllowed.
 	Identities []string
 
 	// skipSCT drops the signed certificate timestamp requirement. Tests only:
@@ -159,15 +175,16 @@ type VerifiedChecksums struct {
 func (c VerifiedChecksums) Identity() string { return c.identity }
 
 // VerifyChecksums verifies bundleJSON (the checksums.txt.sigstore.json asset)
-// as a signature over checksums (the checksums.txt asset), then parses the
-// checksums. It returns an error unless the bundle verifies against
-// opts.TrustedMaterial with Issuer and one of the accepted identities, and the
-// checksums file is well-formed with no duplicate names.
-func VerifyChecksums(checksums, bundleJSON []byte, opts Options) (VerifiedChecksums, error) {
+// as a signature over checksums (the checksums.txt asset) of a release of
+// line, then parses the checksums. It returns an error unless the bundle
+// verifies against opts.TrustedMaterial with Issuer and one of the accepted
+// identities of line, and the checksums file is well-formed with no duplicate
+// names.
+func VerifyChecksums(line string, checksums, bundleJSON []byte, opts Options) (VerifiedChecksums, error) {
 	if opts.TrustedMaterial == nil {
 		return VerifiedChecksums{}, ErrNoTrustedRoot
 	}
-	identities, err := acceptedIdentities(opts.Identities)
+	identities, err := acceptedIdentities(line, opts.Identities)
 	if err != nil {
 		return VerifiedChecksums{}, err
 	}
@@ -232,10 +249,12 @@ func VerifyChecksums(checksums, bundleJSON []byte, opts Options) (VerifiedChecks
 	return VerifiedChecksums{identity: signer, entries: entries}, nil
 }
 
-func acceptedIdentities(requested []string) ([]string, error) {
-	all := Identities()
+// acceptedIdentities is the set of identities of line to accept: requested when
+// it is a subset of them, all of them when requested is nil.
+func acceptedIdentities(line string, requested []string) ([]string, error) {
+	all := IdentitiesFor(line)
 	if len(all) == 0 {
-		return nil, fmt.Errorf("%w: no identity for release line %q", ErrIdentityNotAllowed, version.ReleaseLine())
+		return nil, fmt.Errorf("%w: %q", ErrUnknownLine, line)
 	}
 	if requested == nil {
 		return all, nil
@@ -323,10 +342,10 @@ func (c VerifiedChecksums) VerifyFile(assetName, path string) error {
 	return c.Verify(assetName, f)
 }
 
-// VerifyRelease runs both steps: it verifies checksums against bundleJSON,
-// then the archive at archivePath against the entry for assetName.
-func VerifyRelease(archivePath, assetName string, checksums, bundleJSON []byte, opts Options) error {
-	c, err := VerifyChecksums(checksums, bundleJSON, opts)
+// VerifyRelease runs both steps: it verifies checksums against bundleJSON as
+// a release of line, then the archive at archivePath against the entry for assetName.
+func VerifyRelease(line, archivePath, assetName string, checksums, bundleJSON []byte, opts Options) error {
+	c, err := VerifyChecksums(line, checksums, bundleJSON, opts)
 	if err != nil {
 		return err
 	}
