@@ -108,10 +108,15 @@ func StatusFlow(env *Env) Flow {
 	if err != nil {
 		return errorFlow(title, err)
 	}
-	if len(entries) == 0 {
-		return reportedText(env, "Status", app.StatusText(nil, env.App.Tildify))
+	unknown, err := env.App.UnknownItems()
+	if err != nil {
+		return errorFlow(title, err)
 	}
-	return reportedText(env, title, app.StatusText(entries, env.App.Tildify))
+	text := app.StatusText(entries, unknown, env.App.Tildify)
+	if len(entries) == 0 && len(unknown) == 0 {
+		return reportedText(env, "Status", text)
+	}
+	return reportedText(env, title, text)
 }
 
 // DoctorFlow lists the doctor checks (doctorFlow in TS src/tui.ts) with the same text as

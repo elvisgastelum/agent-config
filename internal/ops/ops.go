@@ -106,6 +106,9 @@ const (
 	StateOK      RecordState = "ok"
 	StateDrifted RecordState = "drifted"
 	StateMissing RecordState = "missing"
+	// StateUnknown is a record of a kind this version does not support, so it cannot be compared.
+	// RecordState never returns it: it fails with ErrUnsupportedKind.
+	StateUnknown RecordState = "unknown"
 )
 
 // writeCtx carries what a kind handler needs to write one op.
@@ -138,10 +141,14 @@ type kindHandler interface {
 // handlers maps each op kind to its handler; each kind's file registers itself.
 var handlers = map[manifest.Kind]kindHandler{}
 
+// ErrUnsupportedKind is wrapped by the error for a record or op of a kind this version does not
+// have, such as one a newer version wrote.
+var ErrUnsupportedKind = errors.New("unsupported op kind")
+
 func handlerFor(kind manifest.Kind) (kindHandler, error) {
 	h, ok := handlers[kind]
 	if !ok {
-		return nil, fmt.Errorf("unsupported op kind %q", string(kind))
+		return nil, fmt.Errorf("%w %q", ErrUnsupportedKind, string(kind))
 	}
 	return h, nil
 }
@@ -610,7 +617,9 @@ func restoreLinks(records, remaining []*manifest.Record) *linkFailures {
 // Uninstall undoes, in reverse order of application, every record the filter accepts, and
 // saves the manifest with the records that remain (the filtered-out ones and those kept
 // because they were modified). A selected record of a kind this version does not support fails
-// the whole call before anything is changed.
+// the whole call before anything is changed. When undoing a record fails, it stops there: that
+// record and the ones not reached stay in the manifest, and the results of those already undone
+// come back with the error.
 func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]UndoResult, error) {
 	m, err := manifest.Load(e.Paths.StatePaths().Manifest)
 	if err != nil {
@@ -630,15 +639,18 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 	}
 	var results []UndoResult
 	var keepRev []*manifest.Record
+	var undoErr error
 	for i := len(m.Records) - 1; i >= 0; i-- {
 		r := m.Records[i]
-		if !filter(r) {
+		if undoErr != nil || !filter(r) {
 			keepRev = append(keepRev, r)
 			continue
 		}
 		res, err := e.UndoRecord(r, force)
 		if err != nil {
-			return results, err
+			undoErr = err
+			keepRev = append(keepRev, r)
+			continue
 		}
 		results = append(results, res)
 		if res.Outcome == UndoKeptModified {
@@ -684,5 +696,5 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 			}
 		}
 	}
-	return results, e.save(keep)
+	return results, errors.Join(undoErr, e.save(keep))
 }

@@ -326,6 +326,9 @@ func (a *App) knownKeys() ([]string, error) {
 		// The hook shim's records name no scope: it is not an item.
 		if rec.Item != nil && strings.Contains(*rec.Item, "@") {
 			keys = append(keys, *rec.Item)
+			if key := catalog.CurrentKey(*rec.Item); key != *rec.Item {
+				keys = append(keys, key)
+			}
 		}
 	}
 	return keys, nil

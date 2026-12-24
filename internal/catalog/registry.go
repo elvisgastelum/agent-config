@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -55,6 +56,24 @@ func Items() []Item {
 func Lookup(id string) (Item, bool) {
 	it, ok := byID[id]
 	return it, ok
+}
+
+// CurrentKey is the entry key with an old, renamed item name replaced by the name it has now, as
+// loading the configuration does: records keep the name they were installed under. Any other key
+// comes back unchanged.
+func CurrentKey(key string) string {
+	item, scope, ok := strings.Cut(key, "@")
+	renamed, old := config.RenamedItems[item]
+	if !ok || !old {
+		return key
+	}
+	if _, known := Lookup(item); known {
+		return key
+	}
+	if _, known := Lookup(renamed); !known {
+		return key
+	}
+	return renamed + "@" + scope
 }
 
 // ConfigOptions is the catalog knowledge for config.LoadWith and config.Parse, so that

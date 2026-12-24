@@ -43,7 +43,8 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 ### Unknown config entries
 
 Go keeps catalog items and keys it does not know when it loads and saves `config.json`, and a full
-install keeps the files of such an item. TypeScript dropped them on the next save. See
+install keeps the files of such an item. TypeScript dropped them on the next save. `agi status` and
+`agi catalog` list these items as "not in this version", in `--json` as `unknownItems`. See
 [settings.md](settings.md#unknown-items-and-keys-in-configjson).
 
 ## Listed differences
@@ -682,6 +683,10 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-t3-first-project-codex/*/**/skills/continue/SKILL.md`
 
 ### uninstall.yaml
+
+No listed entries.
+
+### unknown-items.yaml
 
 No listed entries.
 

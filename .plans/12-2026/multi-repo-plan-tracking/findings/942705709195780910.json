@@ -4,8 +4,8 @@
   "kind": "risk",
   "lens": "resilience",
   "recommendation": "Save the remaining records before returning the error, in a ticket of its own.",
-  "resolution": null,
-  "status": "open",
+  "resolution": "Fixed in IPT-7: when undoing a record fails, Engine.Uninstall saves the manifest with that record and the ones not reached, and returns the results of those already undone with the error.",
+  "status": "resolved",
   "ticket_id": null,
   "why": "Records of files that are already gone stay in the manifest until a rerun reports them as already gone."
 }

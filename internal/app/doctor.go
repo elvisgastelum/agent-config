@@ -179,15 +179,22 @@ func init() {
 		return []Check{{Name: "gentle-ai", OK: true, Detail: detail}}, nil
 	})
 	RegisterCheck("managed files", OrderManagedFiles, func(env DoctorEnv) ([]Check, error) {
-		drifted := 0
+		drifted, unknown := 0, 0
 		for _, s := range env.Status {
-			if s.State != ops.StateOK {
+			switch s.State {
+			case ops.StateOK:
+			case ops.StateUnknown:
+				unknown++
+			default:
 				drifted++
 			}
 		}
 		detail := "all as installed"
 		if drifted > 0 {
 			detail = fmt.Sprintf("%d changed or missing (often `gentle-ai sync` resetting review models); run `agent-config install` to reapply", drifted)
+		}
+		if unknown > 0 {
+			detail += fmt.Sprintf("; %d not checked, installed by a newer version", unknown)
 		}
 		return []Check{{Name: "managed files", OK: drifted == 0, Detail: detail}}, nil
 	})

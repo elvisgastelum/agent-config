@@ -19,20 +19,21 @@ import (
 // The uninstall steps need only s.title and entry keys, so they also work for an item this
 // version does not have.
 
-// pickScope asks which of the saved entries to uninstall; a single one skips the question.
-func (s *session) pickScope(entries []config.Entry) outcome {
-	if len(entries) == 1 {
-		return s.confirmUninstall(catalog.EntryKey(entries[0].Item, entries[0].Project))
+// pickScope asks which of the scopes next is for; a single one skips the question.
+func (s *session) pickScope(message string, scopes []scope, next func(scope) outcome) outcome {
+	if len(scopes) == 1 {
+		return next(scopes[0])
 	}
-	opts := make([]option, len(entries))
-	for i, e := range entries {
-		opts[i] = option{value: catalog.EntryKey(e.Item, e.Project), label: s.scopeLabel(e.Project)}
-		if folderGone(e.Project) {
+	opts := make([]option, len(scopes))
+	for i, sc := range scopes {
+		project := sc.entry.Project
+		opts[i] = option{value: catalog.EntryKey(sc.entry.Item, project), label: s.scopeLabel(project)}
+		if folderGone(project) {
 			opts[i].hint = "folder is gone"
 		}
 	}
-	p := newSelect(s.look, "Uninstall from where?", opts, "")
-	return push(p, func() outcome { return s.confirmUninstall(p.value()) })
+	p := newSelect(s.look, message, opts, "")
+	return push(p, func() outcome { return next(scopes[p.index()]) })
 }
 
 // scopeLabel is catalog.ScopeLabel with the project path shortened.
@@ -85,12 +86,7 @@ func (s *session) confirmUninstall(key string) outcome {
 			head = append(head, "Also updates: "+strings.Join(titles, ", "))
 		}
 	}
-	var records []string
-	for _, r := range m.Records {
-		if r.Item != nil && *r.Item == key {
-			records = append(records, fmt.Sprintf("  remove  %s  %s", r.Label, s.env.App.Tildify(r.Path)))
-		}
-	}
+	records := s.removals(m.Records, app.Selection{Key: key})
 	question := fmt.Sprintf("Undo %d change(s)?", len(records))
 	if len(records) == 0 {
 		head = append(head, "None of its files are recorded as installed.")
@@ -103,6 +99,36 @@ func (s *session) confirmUninstall(key string) outcome {
 			return s.result(nil, "Nothing changed.")
 		}
 		return s.uninstall(key)
+	}, nil)
+}
+
+// removals is a line for each record the selection covers.
+func (s *session) removals(records []*manifest.Record, sel app.Selection) []string {
+	var lines []string
+	for _, r := range records {
+		if sel.Matches(r) {
+			lines = append(lines, fmt.Sprintf("  remove  %s  %s", r.Label, s.env.App.Tildify(r.Path)))
+		}
+	}
+	return lines
+}
+
+// confirmKept shows the changed files an earlier uninstall kept, and asks to remove them.
+func (s *session) confirmKept(sel app.Selection) outcome {
+	m, err := manifest.Load(s.env.App.Paths().StatePaths().Manifest)
+	if err != nil {
+		return s.fail(err)
+	}
+	_, project := catalog.ParseEntryKey(sel.Key)
+	head := []string{"Remove kept files of " + s.title, "Scope: " + s.scopeLabel(project)}
+	files := s.removals(m.Records, sel)
+	body := func(room int) []string { return fit(s.wrap(head), files, room) }
+	c := newConfirm(s.look, fmt.Sprintf("Remove %d kept change(s), your edits included?", len(files)), body, s.room)
+	return ask(c, func() outcome {
+		if !c.yes {
+			return s.result(nil, "Nothing changed.")
+		}
+		return s.removeKept(sel, nil)
 	}, nil)
 }
 
@@ -136,7 +162,7 @@ func (s *session) uninstall(key string) outcome {
 		if len(out.Results) > 0 {
 			lines = s.say(lines, s.undone(out)...)
 		}
-		return s.ended(s.say(lines, s.unfinished(key)))
+		return s.ended(s.say(lines, s.unfinished(app.Selection{Key: key})))
 	}
 	lines := s.say(nil, s.undone(out)...)
 	if len(out.Kept()) > 0 {
@@ -145,32 +171,31 @@ func (s *session) uninstall(key string) outcome {
 	return s.ended(lines)
 }
 
-// unfinished says how to go on after an error. An entry already forgotten has no Uninstall here:
-// the model ladder is forgotten even with files kept, which the command line can still remove;
-// with no files left, only the items that carry its lines may be out of date.
-func (s *session) unfinished(key string) string {
+// unfinished says how to go on after an error. While the entry is saved or has records, it can be
+// uninstalled again from here; with nothing left, only the items that carry its lines may be out
+// of date.
+func (s *session) unfinished(sel app.Selection) string {
+	key := sel.Key
 	cfg, err := s.env.App.LoadConfig()
-	saved := err != nil // unknown: ask to uninstall again
+	left := err != nil // unknown: ask to uninstall again
 	for _, e := range cfg.Catalog {
-		saved = saved || catalog.EntryKey(e.Item, e.Project) == key
+		left = left || catalog.EntryKey(e.Item, e.Project) == key
 	}
 	for _, e := range cfg.Unknown {
-		saved = saved || catalog.EntryKey(e.Item, e.Project) == key
+		left = left || catalog.EntryKey(e.Item, e.Project) == key
 	}
 	m, err := manifest.Load(s.env.App.Paths().StatePaths().Manifest)
-	left := err != nil || slices.ContainsFunc(m.Records, func(r *manifest.Record) bool { return r.Item != nil && *r.Item == key })
-	switch {
-	case !saved && left:
-		item, project := catalog.ParseEntryKey(key)
-		cmd := "agi uninstall " + item
-		if project != "" {
-			cmd += fmt.Sprintf(" --project %q", project)
+	if left || err != nil || slices.ContainsFunc(m.Records, app.Selection{Key: key}.Matches) {
+		if len(sel.Runtimes) > 0 {
+			// Uninstalling would remove it from the agents it is still installed for too.
+			if err == nil && !slices.ContainsFunc(m.Records, sel.Matches) {
+				return "The kept files are gone, but files other agents share may be out of date. Fix the error and choose Re-apply installed items."
+			}
+			return "Some kept files may already be gone. Fix the error and choose Remove kept files again."
 		}
-		return "The uninstall did not finish; some files may already be gone. Fix the error and run `" + cmd + " --force` to remove the rest."
-	case !saved:
-		return "It is uninstalled, but the items that use it may be out of date. Fix the error and choose Re-apply installed items."
+		return "The uninstall did not finish; some files may already be gone. Fix the error and uninstall it again."
 	}
-	return "The uninstall did not finish; some files may already be gone. Fix the error and uninstall it again."
+	return "It is uninstalled, but the items that use it may be out of date. Fix the error and choose Re-apply installed items."
 }
 
 // undone is what the first run did: the count, the kept files, then the notes.
@@ -207,25 +232,30 @@ func (s *session) offerKept(key string, lines []string) outcome {
 		if !c.yes {
 			return keep()
 		}
-		return s.removeKept(key, lines)
+		return s.removeKept(app.Selection{Key: key}, lines)
 	}, keep)
 }
 
-// removeKept reruns the uninstall with force. lines are what the run before it reported.
-func (s *session) removeKept(key string, lines []string) outcome {
+// removeKept uninstalls the selection with force. lines are what the run before it reported,
+// none when it was an earlier one.
+func (s *session) removeKept(sel app.Selection, lines []string) outcome {
 	if err := config.CheckFile(s.env.App.Paths().ConfigPath()); err != nil {
 		return s.ended(s.say(lines, "error: "+err.Error()))
 	}
-	out, err := s.env.App.UninstallSelection(app.Selection{Key: key}, true)
+	out, err := s.env.App.UninstallSelection(sel, true)
+	total := "Removed %d more."
+	if len(lines) == 0 {
+		total = "Removed %d kept change(s)."
+	}
 	if err != nil {
 		lines = s.say(lines, "error: "+err.Error())
 	}
 	if err == nil || len(out.Results) > 0 {
-		lines = s.say(lines, fmt.Sprintf("Removed %d more.", len(out.Results)-len(out.Kept())))
+		lines = s.say(lines, fmt.Sprintf(total, len(out.Results)-len(out.Kept())))
 		lines = s.say(lines, s.notes(out)...)
 	}
 	if err != nil {
-		lines = s.say(lines, s.unfinished(key))
+		lines = s.say(lines, s.unfinished(sel))
 	}
 	return s.ended(lines)
 }

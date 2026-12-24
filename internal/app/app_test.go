@@ -3,6 +3,7 @@ package app_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -1082,6 +1083,287 @@ func TestMarkerKeepsOtherKeysAndIgnoresMalformed(t *testing.T) {
 		}
 		if !strings.Contains(read(t, e.a.Paths().MigrationsPath()), `"claude56Defaults": true`) {
 			t.Errorf("marker %q not repaired", bad)
+		}
+	}
+}
+
+func setKind(t *testing.T, e *env, path string, kind manifest.Kind) {
+	t.Helper()
+	file := e.a.Paths().StatePaths().Manifest
+	m, err := manifest.Load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range m.Records {
+		if r.Path == path {
+			r.Kind = kind
+		}
+	}
+	if err := manifest.Save(file, m); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStatusUnsupportedKind(t *testing.T) {
+	e := newEnv(t)
+	install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude, tiers.Codex)), nil)
+	future := skillPath(e, tiers.Claude, "")
+	setKind(t, e, future, "future-kind")
+	st, err := e.a.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st) != 2 {
+		t.Fatalf("status = %+v", st)
+	}
+	for _, s := range st {
+		want := ops.StateOK
+		if s.Record.Path == future {
+			want = ops.StateUnknown
+		}
+		if s.State != want {
+			t.Errorf("%s: state = %s, want %s", s.Record.Path, s.State, want)
+		}
+	}
+	checks, err := e.a.Doctor()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(checks, func(c app.Check) bool { return c.Name == "managed files" })
+	if i < 0 || !checks[i].OK || !strings.HasSuffix(checks[i].Detail, "; 1 not checked, installed by a newer version") {
+		t.Errorf("checks = %+v", checks)
+	}
+}
+
+func TestListUnknownItems(t *testing.T) {
+	rec := func(item string, rt tiers.Runtime) *manifest.Record {
+		return &manifest.Record{Item: str(item), Runtime: rt}
+	}
+	saved := func(item, project string, rts ...tiers.Runtime) config.Config {
+		return config.Config{Unknown: []config.UnknownEntry{{Entry: entry(item, project, rts...)}}}
+	}
+	one := func(files int) []app.UnknownItem {
+		return []app.UnknownItem{{Key: "fake-gone@user", Item: "fake-gone", Runtimes: []tiers.Runtime{tiers.Claude}, Files: files}}
+	}
+	for _, c := range []struct {
+		name    string
+		cfg     config.Config
+		records []*manifest.Record
+		want    []app.UnknownItem
+	}{
+		{name: "none"},
+		{name: "known and itemless records", records: []*manifest.Record{rec("fake-skill@user", tiers.Claude), rec("fake-hook-shim", tiers.Claude), {}}},
+		{name: "saved and recorded", cfg: saved("fake-gone", "", tiers.Claude), records: []*manifest.Record{rec("fake-gone@user", tiers.Claude)}, want: one(1)},
+		{name: "saved only", cfg: saved("fake-gone", "", tiers.Claude), want: one(0)},
+		{name: "recorded only", records: []*manifest.Record{rec("fake-gone@user", tiers.Claude), rec("fake-gone@user", tiers.Claude)}, want: one(2)},
+		{
+			name:    "by item then project",
+			records: []*manifest.Record{rec("fake-z@user", tiers.Codex), rec("fake-gone@/p", tiers.Claude), rec("fake-gone@user", tiers.Claude)},
+			want: append(one(1),
+				app.UnknownItem{Key: "fake-gone@/p", Item: "fake-gone", Project: "/p", Runtimes: []tiers.Runtime{tiers.Claude}, Files: 1},
+				app.UnknownItem{Key: "fake-z@user", Item: "fake-z", Runtimes: []tiers.Runtime{tiers.Codex}, Files: 1}),
+		},
+	} {
+		if got := app.UnknownItemsIn(c.cfg, c.records); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+
+	e := newEnv(t)
+	saveUnknown(t, e, "")
+	got, err := e.a.UnknownItems()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, one(1)) {
+		t.Errorf("loaded: %+v", got)
+	}
+}
+
+func TestKeptFiles(t *testing.T) {
+	kept := func(t *testing.T, e *env, key string) (app.Selection, bool) {
+		t.Helper()
+		cfg, err := e.a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.a.KeptFiles(cfg, records(t, e), key)
+	}
+	uninstall := func(t *testing.T, e *env, key string) {
+		t.Helper()
+		if _, err := e.a.UninstallSelection(app.Selection{Key: key}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remove := func(t *testing.T, path string) {
+		t.Helper()
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, key := range []string{"fake-skill@user", "fake-gone@user"} {
+		t.Run(key, func(t *testing.T) {
+			e := newEnv(t)
+			if key == "fake-gone@user" {
+				saveUnknown(t, e, "", tiers.Claude, tiers.Codex)
+			} else {
+				install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude, tiers.Codex)), nil)
+			}
+			claude, codex := skillPath(e, tiers.Claude, ""), skillPath(e, tiers.Codex, "")
+			check := func(stage string, want bool) {
+				t.Helper()
+				sel, ok := kept(t, e, key)
+				wantSel := app.Selection{}
+				if want {
+					wantSel.Key = key
+				}
+				if ok != want || !reflect.DeepEqual(sel, wantSel) {
+					t.Errorf("%s: %+v, %v; want %v", stage, sel, ok, want)
+				}
+			}
+			check("installed", false)
+			put(t, claude, "edited\n")
+			check("one still unchanged", false)
+			put(t, codex, "edited\n")
+			uninstall(t, e, key)
+			check("uninstalled", true)
+			remove(t, claude)
+			check("one deleted", true)
+			remove(t, codex)
+			check("all deleted", false)
+		})
+	}
+	t.Run("leftover of a runtime no longer saved", func(t *testing.T) {
+		e := newEnv(t)
+		install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude, tiers.Codex)), nil)
+		put(t, skillPath(e, tiers.Codex, ""), "edited\n")
+		if err := e.a.SaveConfig(cfgWith(entry("fake-skill", "", tiers.Claude))); err != nil {
+			t.Fatal(err)
+		}
+		sel, ok := kept(t, e, "fake-skill@user")
+		want := app.Selection{Key: "fake-skill@user", Runtimes: []tiers.Runtime{tiers.Codex}}
+		if !ok || !reflect.DeepEqual(sel, want) {
+			t.Errorf("sel = %+v, %v", sel, ok)
+		}
+	})
+}
+
+func TestUninstallSelectionStopsAtAnIOError(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	e := newEnv(t)
+	install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude, tiers.Codex)), nil)
+	first := records(t, e)[0].Path
+	dir := filepath.Dir(first)
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	out, err := e.a.UninstallSelection(app.Selection{Key: "fake-skill@user"}, false)
+	if err == nil || len(out.Results) != 1 || out.Results[0].Record.Path == first {
+		t.Fatalf("results = %+v, err = %v", out.Results, err)
+	}
+	if !slices.Contains(loadedKeys(t, e), "fake-skill@user") {
+		t.Error("entry forgotten")
+	}
+}
+
+// The runtimes that stay get their shared block back even when the uninstall fails after
+// removing it: the rerun no longer has its record.
+func TestUninstallStoppedPartwayRestoresShared(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	e := newEnv(t)
+	cfg := cfgWith(entry("fake-skill", "", tiers.OpenCode), entry("fake-shared", e.proj, tiers.OpenCode, tiers.Codex))
+	install(t, e, cfg, nil)
+	if err := e.a.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	agents := filepath.Join(e.proj, "AGENTS.md")
+	block := read(t, agents)
+	dir := filepath.Dir(records(t, e)[0].Path)
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	sel := app.Selection{Runtimes: []tiers.Runtime{tiers.OpenCode}}
+	check := func(wantErr bool) {
+		t.Helper()
+		out, err := e.a.UninstallSelection(sel, false)
+		if (err != nil) != wantErr || len(out.Results) == 0 {
+			t.Fatalf("results = %+v, err = %v", out.Results, err)
+		}
+		if !exists(agents) || read(t, agents) != block {
+			t.Error("the shared block was not put back")
+		}
+	}
+	check(true)
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	for _, r := range records(t, e) {
+		if r.Runtime != tiers.Codex {
+			t.Errorf("%s record left: %s", r.Runtime, r.Path)
+		}
+	}
+}
+
+// The same when only saving the configuration fails.
+func TestUninstallConfigNotSavedRestoresShared(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	e := newEnv(t)
+	cfg := cfgWith(entry("fake-shared", e.proj, tiers.OpenCode, tiers.Codex))
+	install(t, e, cfg, nil)
+	if err := e.a.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	agents := filepath.Join(e.proj, "AGENTS.md")
+	block := read(t, agents)
+	file := e.a.Paths().ConfigPath()
+	for p, mode := range map[string]os.FileMode{file: 0o444, filepath.Dir(file): 0o555} {
+		if err := os.Chmod(p, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(file), 0o755) })
+	out, err := e.a.UninstallSelection(app.Selection{Runtimes: []tiers.Runtime{tiers.OpenCode}}, false)
+	if err == nil || len(out.Results) == 0 {
+		t.Fatalf("results = %+v, err = %v", out.Results, err)
+	}
+	if !exists(agents) || read(t, agents) != block {
+		t.Error("the shared block was not put back")
+	}
+}
+
+func TestStatusTextUnknownItems(t *testing.T) {
+	tildify := func(p string) string { return strings.Replace(p, "/h", "~", 1) }
+	entries := []app.StatusEntry{{Record: &manifest.Record{Runtime: tiers.Claude, Label: "skill", Path: "/h/f"}, State: ops.StateUnknown}}
+	unknown := []app.UnknownItem{
+		{Key: "fake-gone@user", Item: "fake-gone", Files: 2},
+		{Key: "fake-gone@/h/p", Item: "fake-gone", Project: "/h/p"},
+	}
+	items := "fake-gone (user, not in this version): 2 file(s)\n" +
+		"  uninstall: agi uninstall fake-gone\n" +
+		"fake-gone (project ~/p, not in this version): 0 file(s)\n" +
+		"  uninstall: agi uninstall fake-gone --project \"/h/p\""
+	line := "unknown  claude    skill  ~/f"
+	for _, c := range []struct {
+		entries []app.StatusEntry
+		unknown []app.UnknownItem
+		want    string
+	}{
+		{nil, unknown, items},
+		{entries, unknown, line + "\n\n" + items},
+		{entries, nil, line},
+		{nil, nil, "Nothing installed."},
+	} {
+		if got := app.StatusText(c.entries, c.unknown, tildify); got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
 		}
 	}
 }

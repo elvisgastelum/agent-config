@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -704,5 +705,51 @@ func TestFailedWriteClearsFoldersBelowLink(t *testing.T) {
 func TestSha256(t *testing.T) {
 	if got := Sha256("abc"); got != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" {
 		t.Errorf("sha = %s", got)
+	}
+}
+
+func TestUninstallStopsAtAnIOError(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	e, home := newEngine(t)
+	var paths []string
+	var ops []manifest.Op
+	for _, name := range []string{"a", "b", "c", "d", "e", "f"} {
+		path := filepath.Join(home, name, "f.md")
+		paths = append(paths, path)
+		ops = append(ops, fileOp(path, "ours\n"))
+	}
+	apply(t, e, ops...)
+	dir := filepath.Dir(paths[2])
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	filter := func(r *manifest.Record) bool { return r.Path != paths[0] && r.Path != paths[3] }
+
+	res, err := e.Uninstall(filter, false)
+	if err == nil {
+		t.Fatal("no error")
+	}
+	if len(res) != 2 || res[0].Record.Path != paths[5] || res[1].Record.Path != paths[4] {
+		t.Errorf("results = %+v", res)
+	}
+	var left []string
+	for _, r := range records(t, e) {
+		left = append(left, r.Path)
+	}
+	if !slices.Equal(left, paths[:4]) {
+		t.Errorf("manifest = %v, want %v", left, paths[:4])
+	}
+
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Uninstall(func(*manifest.Record) bool { return true }, false); err != nil {
+		t.Fatal(err)
+	}
+	if left := records(t, e); len(left) != 0 {
+		t.Errorf("manifest = %+v", left)
 	}
 }

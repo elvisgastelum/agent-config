@@ -5,7 +5,7 @@
   "lens": "resilience",
   "recommendation": "Skip files edited since install in that re-apply, or return its notes in UninstallOutcome and show them, in a ticket of its own.",
   "resolution": null,
-  "status": "open",
-  "ticket_id": null,
+  "status": "ticketed",
+  "ticket_id": "1majb7ipt78gap",
   "why": "An edit is replaced without a word, and a composed item picked together with its composer is removed without the offer to keep its edited files."
 }
