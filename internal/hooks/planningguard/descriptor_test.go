@@ -114,7 +114,8 @@ func TestDescriptorTargetsMatchShell(t *testing.T) {
 		t.Fatalf("only %d commands pass, want %d", len(commands), want)
 	}
 	ran := false
-	for _, shell := range []string{"bash", "zsh"} {
+	for _, args := range [][]string{{"bash", "--norc", "--noprofile"}, {"zsh", "-f"}} {
+		shell := args[0]
 		path, err := exec.LookPath(shell)
 		if err != nil {
 			continue
@@ -126,9 +127,8 @@ func TestDescriptorTargetsMatchShell(t *testing.T) {
 			t.Fatal(err)
 		}
 		script := `n=0; while IFS= read -r -d '' c; do for d in 1 2 -; do mkdir -p "w/$n/$d/dev/fd" "w/$n/$d/proc/self/fd"; done; ( cd "w/$n" && { eval "$c"; wait; } ) </dev/null >/dev/null 2>&1; n=$((n+1)); done <list`
-		cmd := exec.Command(path, "-c", script)
+		cmd := exec.Command(path, append(slices.Clone(args[1:]), "-c", script)...)
 		cmd.Dir = root
-		cmd.Env = append(os.Environ(), "ZDOTDIR="+root, "HOME="+root)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v\n%s", shell, err, out)
 		}
