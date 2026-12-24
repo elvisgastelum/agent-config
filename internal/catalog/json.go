@@ -49,6 +49,7 @@ func jsonFor(items []Item, cfg config.Config, files func(string) int) *jsonc.Val
 			jsonc.Member{Key: "id", Value: jsonc.NewString(it.ID)},
 			jsonc.Member{Key: "title", Value: jsonc.NewString(it.Title)},
 			jsonc.Member{Key: "description", Value: jsonc.NewString(it.Description)},
+			jsonc.Member{Key: "maturity", Value: jsonc.NewString(string(it.EffectiveMaturity()))},
 			jsonc.Member{Key: "entries", Value: jsonc.NewArray(entries...)},
 		))
 	}

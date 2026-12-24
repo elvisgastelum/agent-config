@@ -1,0 +1,89 @@
+package all_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
+	_ "github.com/elvisgastelum/agent-config/internal/items/all"
+	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
+)
+
+// composeInstall plans and applies keys the way the CLI install does: with the composed items added.
+func composeInstall(t *testing.T, a *app.App, cfg config.Config, keys ...string) {
+	t.Helper()
+	plan, err := a.BuildPlan(cfg, catalog.WithComposed(cfg, keys))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := a.Apply(cfg, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Errors) != 0 {
+		t.Fatalf("apply errors: %v", res.Errors)
+	}
+}
+
+func readSprint(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func kaneoEntry(project string) config.Entry {
+	e := config.Entry{Item: "kaneo", Project: project, Runtimes: []tiers.Runtime{tiers.Claude}}
+	e.Settings.Set("url", "https://kaneo.example.com")
+	return e
+}
+
+func TestSprintComposesKaneoThroughApp(t *testing.T) {
+	home := t.TempDir()
+	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
+	a := app.New(p)
+	file := filepath.Join(home, ".claude", "skills", "sprint", "SKILL.md")
+	cfg := config.Default()
+
+	cfg.Catalog = append(cfg.Catalog, config.Entry{Item: "sprint", Runtimes: []tiers.Runtime{tiers.Claude}})
+	composeInstall(t, a, cfg, catalog.EntryKey("sprint", ""))
+	if got := readSprint(t, file); strings.Contains(got, "## Kaneo") {
+		t.Error("sprint alone has a ## Kaneo section")
+	}
+
+	cfg.Catalog = append(cfg.Catalog, kaneoEntry(""))
+	composeInstall(t, a, cfg, catalog.EntryKey("kaneo", ""))
+	got := readSprint(t, file)
+	if !strings.Contains(got, "## Kaneo") || !strings.Contains(got, "list_task_activity") {
+		t.Error("sprint after installing kaneo lacks the ## Kaneo section or list_task_activity")
+	}
+
+	if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey("kaneo", "")}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := readSprint(t, file); strings.Contains(got, "## Kaneo") {
+		t.Error("sprint after uninstalling kaneo still has the ## Kaneo section")
+	}
+}
+
+func TestSprintIgnoresKaneoAtOtherScope(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
+	a := app.New(p)
+	cfg := config.Default()
+	cfg.Catalog = append(cfg.Catalog,
+		config.Entry{Item: "sprint", Project: project, Runtimes: []tiers.Runtime{tiers.Claude}},
+		kaneoEntry(""))
+	composeInstall(t, a, cfg, catalog.EntryKey("sprint", project), catalog.EntryKey("kaneo", ""))
+	got := readSprint(t, filepath.Join(project, ".claude", "skills", "sprint", "SKILL.md"))
+	if strings.Contains(got, "## Kaneo") {
+		t.Error("project sprint composed a user-scope kaneo")
+	}
+}

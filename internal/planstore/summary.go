@@ -333,7 +333,7 @@ func importState(ctx context.Context, p Plan, hasEngine bool, files map[string][
 		return ImportInSync, nil
 	case !errors.As(kerr, &state):
 		return ImportInSync, kerr
-	case hashFiles(files) != h.Records && state.Reason != CacheLegacyProgress:
+	case !recordsSame(files, h.Records) && state.Reason != CacheLegacyProgress:
 		return ImportConflict, nil
 	}
 	return ImportNewer, nil
@@ -505,4 +505,10 @@ func (v *View) layWaves() {
 		sort.Strings(w)
 	}
 	sort.Strings(v.Cycle)
+}
+
+// recordsSame reports whether stored is the Records hash of files in either layout.
+func recordsSame(files map[string][]byte, stored string) bool {
+	same, _ := recordsHashMatches(files, stored)
+	return same
 }

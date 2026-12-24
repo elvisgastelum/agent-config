@@ -2,17 +2,77 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 // ownArgsCommands are the commands that parse their own arguments: no global flag table, no preflight.
 var ownArgsCommands = []string{"hook", "statusline", "plan", "query"}
+
+// figmaFlagsRemovedIn is the release that drops the --figma-<x> aliases: they first reach main
+// users in v0.34.0, and v0.35.0 still takes them.
+const figmaFlagsRemovedIn = "v0.36.0"
+
+// deprecatedFigmaFlagPrefix is the old prefix of the design flags, before the ACG-27 rename.
+const deprecatedFigmaFlagPrefix = "figma-"
+
+// deprecatedFlagAliases maps each old --figma-<x> flag name to its --design-<x> replacement.
+var deprecatedFlagAliases = buildDeprecatedFlagAliases()
+
+func buildDeprecatedFlagAliases() map[string]string {
+	m := map[string]string{}
+	for _, f := range design.Flags() {
+		m[deprecatedFigmaFlagPrefix+strings.TrimPrefix(f, design.FlagPrefix)] = f
+	}
+	return m
+}
+
+// mapDeprecatedFlags rewrites the deprecated --figma-<x> aliases from the ACG-27 rename to
+// --design-<x>, removed in figmaFlagsRemovedIn. It warns once per distinct old flag, in order of first
+// appearance, leaves arguments after "--" and unknown flags alone, and returns a copy.
+func mapDeprecatedFlags(args []string, stderr io.Writer) []string {
+	out := slices.Clone(args)
+	warned := map[string]bool{}
+	skip := false
+	for i, arg := range out {
+		if arg == "--" {
+			break
+		}
+		if skip {
+			skip = false // the value of a preceding string option given without "="
+			continue
+		}
+		if !strings.HasPrefix(arg, "--") {
+			continue
+		}
+		name, rest := arg[2:], ""
+		if idx := strings.Index(name, "="); idx >= 0 {
+			name, rest = name[:idx], name[idx:]
+		}
+		repl, ok := deprecatedFlagAliases[name]
+		if !ok {
+			if o := findLong(name); o != nil && o.str && rest == "" {
+				skip = true
+			}
+			continue
+		}
+		if o := findLong(repl); o != nil && o.str && rest == "" {
+			skip = true
+		}
+		if !warned[name] {
+			warned[name] = true
+			_, _ = fmt.Fprintf(stderr, "warning: --%s is deprecated and will be removed in %s; use --%s\n", name, figmaFlagsRemovedIn, repl)
+		}
+		out[i] = "--" + repl + rest
+	}
+	return out
+}
 
 // globalOption is one entry of the options table the TS CLI hands to util.parseArgs.
 type globalOption struct {
@@ -35,8 +95,15 @@ func buildGlobalOptions() []globalOption {
 		{name: "min-lines", str: true},
 		{name: "project", str: true},
 		{name: "url", str: true},
+		{name: "name", str: true},
+		{name: "prd-path", str: true},
+		{name: "prd-remote", str: true},
+		{name: "url-template", str: true},
+		{name: "saas-default", str: true},
+		{name: "path", str: true},
+		{name: "remote", str: true},
 	}
-	for _, f := range figma.Flags() {
+	for _, f := range design.Flags() {
 		opts = append(opts, globalOption{name: f, str: true})
 	}
 	return append(opts,
@@ -49,6 +116,7 @@ func buildGlobalOptions() []globalOption {
 		globalOption{name: "binary", str: true},
 		globalOption{name: "password-stdin"},
 		globalOption{name: "password-file", str: true},
+		globalOption{name: "channel", str: true},
 		globalOption{name: "pre"},
 		globalOption{name: "stable"},
 		globalOption{name: "yes", short: "y"},

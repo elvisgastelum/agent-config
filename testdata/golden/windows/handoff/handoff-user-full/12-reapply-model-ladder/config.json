@@ -137,7 +137,7 @@
       "settings": {}
     },
     {
-      "item": "figma-source-of-truth",
+      "item": "design-source-of-truth",
       "runtimes": [
         "claude",
         "opencode",

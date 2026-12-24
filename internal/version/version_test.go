@@ -1,6 +1,12 @@
 package version
 
-import "testing"
+import (
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
 
 func mustParse(t *testing.T, s string) Semver {
 	t.Helper()
@@ -131,5 +137,83 @@ func TestDefaultVersionParses(t *testing.T) {
 	}
 	if String() != Version {
 		t.Errorf("String() = %q, want %q", String(), Version)
+	}
+}
+
+func TestDefaultLineIsMain(t *testing.T) {
+	if Line != LineMain {
+		t.Fatalf("Line = %q, want %q", Line, LineMain)
+	}
+	if got := ReleaseLine(); got != LineMain {
+		t.Fatalf("ReleaseLine() = %q, want %q", got, LineMain)
+	}
+}
+
+// TestBuildReportsStampedLine builds a program as go build, make and
+// goreleaser do and checks the release line it reports: main unless the build
+// stamps gueyp, so no code of the main branch forces another line.
+func TestBuildReportsStampedLine(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a binary")
+	}
+	bin := filepath.Join(t.TempDir(), "printline")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	for _, tc := range []struct{ stamp, want string }{
+		{"", LineMain},
+		{LineMain, LineMain},
+		{"next", LineMain},
+		{LineGueyp, LineGueyp},
+	} {
+		args := []string{"build", "-o", bin}
+		if tc.stamp != "" {
+			args = append(args, "-ldflags", "-X github.com/elvisgastelum/agent-config/internal/version.Line="+tc.stamp)
+		}
+		args = append(args, "./testdata/printline")
+		if out, err := exec.Command("go", args...).CombinedOutput(); err != nil {
+			t.Fatalf("go build (Line=%q): %v\n%s", tc.stamp, err, out)
+		}
+		out, err := exec.Command(bin).Output()
+		if err != nil {
+			t.Fatalf("printline (Line=%q): %v", tc.stamp, err)
+		}
+		if got := strings.TrimSpace(string(out)); got != tc.want {
+			t.Errorf("stamped Line=%q: release line = %q, want %q", tc.stamp, got, tc.want)
+		}
+	}
+}
+
+func TestReleaseLine(t *testing.T) {
+	saved := Line
+	t.Cleanup(func() { Line = saved })
+	for _, tc := range []struct{ in, want string }{
+		{"main", "main"},
+		{"gueyp", "gueyp"},
+		{"", "main"},
+		{"next", "main"},
+		{"Main", "main"},
+	} {
+		Line = tc.in
+		if got := ReleaseLine(); got != tc.want {
+			t.Errorf("ReleaseLine() with Line=%q = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestIsLine(t *testing.T) {
+	for s, want := range map[string]bool{"main": true, "gueyp": true, "": false, "next": false, "GUEYP": false} {
+		if got := IsLine(s); got != want {
+			t.Errorf("IsLine(%q) = %v, want %v", s, got, want)
+		}
+	}
+}
+
+func TestStringUnaffectedByLine(t *testing.T) {
+	saved := Line
+	t.Cleanup(func() { Line = saved })
+	Line = LineGueyp
+	if got := String(); got != Version {
+		t.Fatalf("String() = %q, want %q: the line must not change the version text", got, Version)
 	}
 }

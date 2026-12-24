@@ -1,0 +1,2 @@
+error: products list takes no argument, got "extra"
+Run agent-config --help for usage.

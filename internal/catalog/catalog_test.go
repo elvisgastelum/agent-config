@@ -4,17 +4,21 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
+
+var maturityLine = regexp.MustCompile(`(?m)^ *"maturity": "stable",\n`)
 
 const goldenBase = "../../testdata/golden/base"
 
@@ -282,7 +286,7 @@ func TestComposeOrdering(t *testing.T) {
 	// Registered T3 first: Figma must still come first.
 	RegisterComposer(Composer{Item: "t3-code-integration", Targets: []string{"continue"},
 		Section: func(Context, config.Entry, string, tiers.Runtime) (string, bool) { return "T3", true }})
-	RegisterComposer(Composer{Item: "figma-source-of-truth", Targets: []string{"continue"},
+	RegisterComposer(Composer{Item: "design-source-of-truth", Targets: []string{"continue"},
 		Section: func(_ Context, e config.Entry, _ string, _ tiers.Runtime) (string, bool) {
 			v, _ := e.Settings.Get("on")
 			return "FIG", v == "yes"
@@ -292,7 +296,7 @@ func TestComposeOrdering(t *testing.T) {
 	}
 	ctx := Context{Config: config.Config{Catalog: []config.Entry{
 		user("t3-code-integration", nil),
-		user("figma-source-of-truth", config.Settings{{Key: "on", Value: "yes"}}),
+		user("design-source-of-truth", config.Settings{{Key: "on", Value: "yes"}}),
 	}}}
 	if got := Compose(ctx, "continue", "", tiers.Claude, "body\n"); got != "body\n\nFIG\n\nT3\n" {
 		t.Errorf("%q", got)
@@ -383,6 +387,9 @@ func TestRegistry(t *testing.T) {
 	}
 	if opts.Renames["kick-off"] != "brief" {
 		t.Error("renames")
+	}
+	if opts.Renames["figma-source-of-truth"] != "design-source-of-truth" {
+		t.Error("figma rename")
 	}
 	for name, it := range map[string]Item{"empty": {Ops: noOps}, "nil ops": {ID: "q"}, "dup": {ID: "kaneo", Ops: noOps}} {
 		func() {
@@ -567,7 +574,7 @@ func TestJSONGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			root, errs := jsonc.Parse(string(raw), nil)
+			root, errs := jsonc.Parse(tsrename.Text(string(raw)), nil)
 			if len(errs) > 0 {
 				t.Fatal(errs)
 			}
@@ -606,14 +613,21 @@ func TestJSONGolden(t *testing.T) {
 					cfg.Catalog = append(cfg.Catalog, entry)
 				}
 			}
-			if !slices.Equal(ids, order) {
+			tsOrder := slices.DeleteFunc(slices.Clone(order), func(id string) bool { return slices.Contains(GoOnly, id) })
+			if !slices.Equal(ids, tsOrder) {
 				t.Errorf("golden ids %v != order", ids)
 			}
 			if len(cfg.Catalog) == 0 {
 				t.Fatal("golden has no entries")
 			}
 			v := jsonFor(items, cfg, func(k string) int { return counts[k] })
-			if got := jsonc.MarshalIndent(v, "  ") + "\n"; got != string(raw) {
+			got := jsonc.MarshalIndent(v, "  ") + "\n"
+			// The TypeScript golden predates the maturity member: every real item is stable.
+			if n := strings.Count(got, "\"maturity\": \"stable\","); n != len(items) {
+				t.Errorf("maturity members = %d, want %d", n, len(items))
+			}
+			got = maturityLine.ReplaceAllString(got, "")
+			if got != tsrename.Text(string(raw)) {
 				t.Errorf("catalog json differs:\n%s", got)
 			}
 		})

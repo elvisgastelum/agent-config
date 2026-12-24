@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: company.url_template "ftp://x/{slug}" must start with https:// or http://

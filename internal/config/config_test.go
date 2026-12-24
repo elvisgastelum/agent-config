@@ -1,12 +1,16 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
 func roundTrip(t *testing.T, src string, opts Options) []byte {
@@ -87,6 +91,108 @@ func TestKickOffRenamed(t *testing.T) {
 	}
 	if got := RenamedItems["kick-off"]; got != "brief" {
 		t.Errorf("RenamedItems[kick-off] = %q", got)
+	}
+}
+
+func TestFigmaSourceOfTruthRenamed(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fixture catalog entries carry POSIX project paths like /work/app; config.go drops a project that filepath.IsAbs rejects, and on Windows /work/app has no drive, so the entry loses its project (product gap: a rooted drive-less path is dropped) (RIG-113)")
+	}
+	cfg, err := Load(filepath.Join("testdata", "figma-source-of-truth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Catalog) != 2 || cfg.Catalog[0].Item != "design-source-of-truth" {
+		t.Fatalf("catalog = %+v", cfg.Catalog)
+	}
+	e := cfg.Catalog[0]
+	if e.Project != "/work/app" || len(e.Runtimes) != 2 {
+		t.Errorf("entry = %+v", e)
+	}
+	if v, ok := e.Settings.Get("frontend"); !ok || v != "suggested" {
+		t.Errorf("setting frontend = %q, %v", v, ok)
+	}
+	if got := RenamedItems["figma-source-of-truth"]; got != "design-source-of-truth" {
+		t.Errorf("RenamedItems[figma-source-of-truth] = %q", got)
+	}
+}
+
+func TestRenamedEntryMergesWithCurrent(t *testing.T) {
+	proj := filepath.Join(t.TempDir(), "app")
+	quoted, err := json.Marshal(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		old = `{"item":"figma-source-of-truth","runtimes":["codex","claude"],"settings":{"frontend":"off","backend":"required"}}`
+		cur = `{"item":"design-source-of-truth","runtimes":["claude"],"settings":{"frontend":"required"}}`
+	)
+	merged := Entry{
+		Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"claude", "codex"},
+		Settings: Settings{{"frontend", "required"}, {"backend", "required"}},
+	}
+	plainOld := Entry{
+		Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"codex", "claude"},
+		Settings: Settings{{"frontend", "off"}, {"backend", "required"}},
+	}
+	plainCur := Entry{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"claude"}, Settings: Settings{{"frontend", "required"}}}
+	inProject := func(s string) string { return `{"project":` + string(quoted) + `,` + s[1:] }
+	at := func(e Entry) Entry { e.Project = proj; return e }
+
+	tests := []struct {
+		name    string
+		entries []string
+		want    []Entry
+		keys    []string
+	}{
+		{"old first", []string{old, cur}, []Entry{merged}, nil},
+		{"new first, new settings win", []string{cur, old}, []Entry{merged}, nil},
+		{"same project", []string{inProject(old), inProject(cur)}, []Entry{at(merged)}, nil},
+		{"different project", []string{inProject(old), cur}, []Entry{at(plainOld), plainCur}, nil},
+		{"user and project scope", []string{old, inProject(cur)}, []Entry{plainOld, at(plainCur)}, nil},
+		{"two current duplicates", []string{cur, cur}, []Entry{plainCur, plainCur}, nil},
+		{"two old duplicates", []string{old, old}, []Entry{plainOld, plainOld}, nil},
+		{"unknown keys", []string{
+			`{"item":"figma-source-of-truth","later":1,"settings":{"deep":{"a":1}}}`,
+			`{"item":"design-source-of-truth"}`,
+		}, []Entry{{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{}, Settings: Settings{}}}, []string{`"later": 1`, `"deep": {`}},
+		{"unknown keys in both", []string{
+			`{"item":"figma-source-of-truth","later":1,"both":"old","settings":{"x":{"a":1}}}`,
+			`{"item":"design-source-of-truth","other":2,"both":"new","settings":{"y":{"b":1}}}`,
+		}, []Entry{{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{}, Settings: Settings{}}},
+			[]string{`"later": 1`, `"other": 2`, `"both": "new"`, `"x": {`, `"y": {`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			check := func(data []byte) Config {
+				t.Helper()
+				cfg, err := Parse(data, DefaultOptions())
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := slices.Clone(cfg.Catalog)
+				for i := range got {
+					got[i].extra, got[i].settingsExtra = "", ""
+					if len(got[i].Settings) == 0 {
+						got[i].Settings = Settings{}
+					}
+				}
+				if !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("catalog = %+v, want %+v", got, tt.want)
+				}
+				return cfg
+			}
+			saved := check([]byte(`{"catalog":[` + strings.Join(tt.entries, ",") + `]}`)).Marshal()
+			check(saved)
+			if strings.Contains(string(saved), "figma-source-of-truth") {
+				t.Errorf("old name saved:\n%s", saved)
+			}
+			for _, k := range tt.keys {
+				if !strings.Contains(string(saved), k) {
+					t.Errorf("saved lacks %s:\n%s", k, saved)
+				}
+			}
+		})
 	}
 }
 
@@ -375,3 +481,44 @@ func TestCheckFile(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestDesignRootRoundTrips(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "in.json")
+	if err := os.WriteFile(src, []byte(`{"design_root": "/some/dir"}`), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DesignRoot != "/some/dir" {
+		t.Fatalf("DesignRoot = %q, want /some/dir", cfg.DesignRoot)
+	}
+	dst := filepath.Join(t.TempDir(), "config.json")
+	if err := Save(dst, cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(dst)
+	if !strings.HasSuffix(string(got), "\n  \"design_root\": \"/some/dir\"\n}\n") {
+		t.Errorf("design_root is not the last member:\n%s", got)
+	}
+	again, err := Load(dst)
+	if err != nil || again.DesignRoot != "/some/dir" {
+		t.Errorf("second Load = %q, %v; want /some/dir", again.DesignRoot, err)
+	}
+}
+
+func TestDesignRootUnsetIsNotWritten(t *testing.T) {
+	if got := Default().Marshal(); strings.Contains(string(got), DesignRootKey) {
+		t.Errorf("unset design_root was written:\n%s", got)
+	}
+}
+
+func TestDesignRootIgnoresNonStringAndBlank(t *testing.T) {
+	for _, doc := range []string{`{"design_root": 5}`, `{"design_root": "  "}`, `{"design_root": null}`} {
+		cfg, err := Parse([]byte(doc), DefaultOptions())
+		if err != nil || cfg.DesignRoot != "" {
+			t.Errorf("%s: DesignRoot = %q, %v; want empty", doc, cfg.DesignRoot, err)
+		}
+	}
+}

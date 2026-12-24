@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/sigstore/sigstore-go/pkg/root"
+
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 const publishedDir = "../../testdata/verify/published"
@@ -38,13 +40,18 @@ func TestPublishedRelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyChecksums: %v", err)
 	}
-	if c.Identity() != IdentityBinary {
-		t.Errorf("identity = %q, want %q", c.Identity(), IdentityBinary)
+	if c.Identity() != IdentityStable {
+		t.Errorf("identity = %q, want %q", c.Identity(), IdentityStable)
 	}
 
-	if _, err := VerifyChecksums(checksums, bundleJSON, Options{TrustedMaterial: tr, Identities: []string{IdentityStable}}); !errors.Is(err, ErrSignature) {
-		t.Errorf("stable-only: err = %v, want ErrSignature", err)
+	if _, err := VerifyChecksums(checksums, bundleJSON, Options{TrustedMaterial: tr, Identities: []string{IdentityNext}}); !errors.Is(err, ErrSignature) {
+		t.Errorf("next-only: err = %v, want ErrSignature", err)
 	}
+	setLine(t, version.LineGueyp)
+	if _, err := VerifyChecksums(checksums, bundleJSON, o); !errors.Is(err, ErrSignature) {
+		t.Errorf("gueyp build: err = %v, want ErrSignature", err)
+	}
+	setLine(t, version.LineMain)
 	if _, err := VerifyChecksums(flipByte(checksums), bundleJSON, o); !errors.Is(err, ErrSignature) {
 		t.Errorf("tampered checksums: err = %v, want ErrSignature", err)
 	}

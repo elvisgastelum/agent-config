@@ -17,6 +17,11 @@ func setGOOS(t *testing.T, name string) {
 	t.Cleanup(func() { goos = old })
 }
 
+// bareGuard is a guard with the bare write checks and no allow-list: the tests that use it pin
+// the write layer (opaque shells, folded builtins, nested and wrapped commands), which the
+// allow-list would deny by name before it ran.
+func bareGuard(h Host) *Guard { return NewWithPolicy(h, Policy{}) }
+
 func bashInput(cwd, command string) map[string]any {
 	return map[string]any{"tool_name": "Bash", "cwd": cwd, "tool_input": map[string]any{"command": command}}
 }
@@ -37,7 +42,7 @@ func TestPowerShellToolDenied(t *testing.T) {
 
 func TestOpaqueShellsDenied(t *testing.T) {
 	root := gitRepo(t)
-	g := New(testHost(root, nil))
+	g := bareGuard(testHost(root, nil))
 	commands := []string{
 		`pwsh -Command "Get-Date"`, `powershell.exe -NoProfile -Command x`, `cmd /c dir`, `CMD.EXE /C echo`,
 		`wsl ls`, `bash -c 'cmd /c dir'`, `echo x | xargs pwsh`,
@@ -49,7 +54,7 @@ func TestOpaqueShellsDenied(t *testing.T) {
 		}
 	}
 	setGOOS(t, "linux")
-	g = New(testHost(root, nil)) // a Guard caches verdicts, so a new one reads the new OS
+	g = bareGuard(testHost(root, nil)) // a Guard caches verdicts, so a new one reads the new OS
 	if got := ShellWriteRule(g, bashInput(root, `pwsh -Command "Get-Date"`)); got == OpaqueShellDetail {
 		t.Errorf("linux: denied as opaque")
 	}
@@ -122,7 +127,7 @@ func TestWindowsFoldedCd(t *testing.T) {
 		t.Fatal(err)
 	}
 	setGOOS(t, "windows")
-	g := New(testHost(root, nil))
+	g := bareGuard(testHost(root, nil))
 	for _, c := range []string{`CD .plans; rm x`, `cd.exe .plans; rm x`, `/usr/bin/cd .plans; rm x`} {
 		if got := ShellWriteRule(g, bashInput(root, c)); got != ShellWriteDetail {
 			t.Errorf("%q: got %q", c, got)
@@ -136,7 +141,7 @@ func TestWindowsFoldedCd(t *testing.T) {
 func TestWindowsOpaqueLaunchers(t *testing.T) {
 	root := gitRepo(t)
 	setGOOS(t, "windows")
-	g := New(testHost(root, nil))
+	g := bareGuard(testHost(root, nil))
 	commands := []string{
 		`winpty powershell -c "Remove-Item src -r"`, `start pwsh -c x`,
 		`/c/Windows/System32/WindowsPowerShell/v1.0/POWERS~1.EXE "Remove-Item x"`,
@@ -149,7 +154,7 @@ func TestWindowsOpaqueLaunchers(t *testing.T) {
 		}
 	}
 	setGOOS(t, "linux")
-	g = New(testHost(root, nil)) // a Guard caches verdicts, so a new one reads the new OS
+	g = bareGuard(testHost(root, nil)) // a Guard caches verdicts, so a new one reads the new OS
 	if got := ShellWriteRule(g, bashInput(root, `winpty ls`)); got == OpaqueShellDetail {
 		t.Errorf("linux: winpty ls denied as opaque")
 	}

@@ -1,0 +1,1 @@
+agent-config products add yoomi --prd-path ~/yoomi-prds --prd-remote https://gitlab.com/gueyp/yoomi/prds

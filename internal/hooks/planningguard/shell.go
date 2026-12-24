@@ -212,23 +212,56 @@ func init() {
 	}
 }
 
+// writer is the check of the command name under the guard's policy: Policy.Command first, then
+// the planning checks; nil when nothing checks it.
+func (g *Guard) writer(name string) writer {
+	if g.policy.Command == nil {
+		return writerFor(name)
+	}
+	return func(g *Guard, args []string, cwd where, depth int) string {
+		dir := ""
+		if cwd.known {
+			dir = cwd.dir
+		}
+		if detail, handled := g.policy.Command(g, name, args, dir); handled {
+			return detail
+		}
+		if w := writerFor(name); w != nil {
+			return w(g, args, cwd, depth)
+		}
+		return ""
+	}
+}
+
+// Unknown reports whether a command word holds a value the guard cannot know (a variable, a
+// substitution, or the operands xargs appends).
+func Unknown(word string) bool { return strings.Contains(word, unknownValue) }
+
 // writerFor is the writer check for a command name: a python interpreter name (python3.12)
 // resolves to the python check.
 func writerFor(name string) writer {
 	if w := windowsWriter(name); w != nil {
 		return w
 	}
-	if pythonName.MatchString(name) {
+	if pythonLike(name) {
 		return shellWriteCommands["python"]
 	}
 	return shellWriteCommands[name]
 }
 
 // operands are the non-option words of a command.
+//
+// Words after the first -- are operands even when they start with a dash.
 func operands(args []string) []string {
 	var out []string
+	dashes := false
 	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
+		switch {
+		case dashes:
+			out = append(out, a)
+		case a == "--":
+			dashes = true
+		case !strings.HasPrefix(a, "-"):
 			out = append(out, a)
 		}
 	}
@@ -244,11 +277,11 @@ func (g *Guard) outsidePlans(path string, cwd where) bool {
 	if !cwd.known {
 		if windowsFS {
 			placed, ok := windowsPath(path)
-			return !ok || !filepath.IsAbs(placed) || !g.UnderPlans(placed, g.processCwd())
+			return !ok || !filepath.IsAbs(placed) || !g.allowed(placed, g.processCwd())
 		}
-		return !strings.HasPrefix(path, "/") || !g.UnderPlans(path, g.processCwd())
+		return !strings.HasPrefix(path, "/") || !g.allowed(path, g.processCwd())
 	}
-	return !g.UnderPlans(path, cwd.dir)
+	return !g.allowed(path, cwd.dir)
 }
 
 func writesPaths(g *Guard, args []string, cwd where, _ int) string {
@@ -580,7 +613,7 @@ func (g *Guard) runsWriter(words []string, cwd where, depth int, extra ...string
 	if !ok {
 		return ""
 	}
-	w := writerFor(name)
+	w := g.writer(name)
 	if w == nil {
 		return ""
 	}
@@ -740,7 +773,14 @@ func afterHeredocs(command string, from int, delimiters []string) int {
 // kindEscape for a backslash-escaped one, kindNone outside quotes. Heredoc bodies count as
 // single-quoted when the delimiter is quoted (nothing expands) and as double-quoted otherwise.
 func quoteKinds(command string) []byte {
+	kinds, _ := quoteKindsDocs(command)
+	return kinds
+}
+
+// quoteKindsDocs is quoteKinds plus, for each byte, whether it sits in a heredoc body.
+func quoteKindsDocs(command string) ([]byte, []bool) {
 	kinds := make([]byte, len(command))
+	docs := make([]bool, len(command))
 	type pendingDoc struct {
 		delimiter string
 		quoted    bool
@@ -784,6 +824,7 @@ func quoteKinds(command string) []byte {
 				}
 				for j := at; j < end; j++ {
 					kinds[j] = fill
+					docs[j] = true
 				}
 				at = end
 			}
@@ -791,7 +832,7 @@ func quoteKinds(command string) []byte {
 			i = at - 1
 		}
 	}
-	return kinds
+	return kinds, docs
 }
 
 // substitution is one `$( )`, backtick, `<( )` or `>( )` substitution: its span and body.
@@ -800,8 +841,9 @@ type substitution struct {
 	body     string
 }
 
-// substitutions are the substitutions outside single quotes (double quotes still run them),
-// nested ones included.
+// substitutions are the substitutions outside single quotes (double quotes still run $( ) and
+// backquotes, not <( ) and >( )). One nested inside a quoted body shows up when that body is read
+// in its own quoting.
 func substitutions(command string, kinds []byte) []substitution {
 	var found []substitution
 	for i := 0; i < len(command); i++ {
@@ -823,7 +865,8 @@ func substitutions(command string, kinds []byte) []substitution {
 		}
 		opener := ""
 		for _, open := range substitutionOpeners {
-			if strings.HasPrefix(command[i:], open) {
+			// Double quotes make <( and >( plain text; $( still runs in them.
+			if strings.HasPrefix(command[i:], open) && (open[0] == '$' || kinds[i] == kindNone) {
 				opener = open
 				break
 			}
@@ -894,6 +937,51 @@ func maskUnknowns(command string, kinds []byte, found []substitution) string {
 			}
 		}
 		b.WriteByte(command[i])
+	}
+	return b.String()
+}
+
+// shellText is command with the backslashes the command splitter reads differently from the
+// shell rewritten, so its words are the shell's: a backslash-newline outside single quotes and
+// heredoc bodies is removed (the shell joins the lines, the splitter would keep the newline in
+// the word, and ".plans/x/\<newline>../../f" would be judged as a path under .plans/), and inside
+// double quotes a backslash before anything but $, `, ", \ or a newline is doubled (the shell
+// keeps it, the splitter would drop it, and "\.plans" would be judged as .plans).
+func shellText(command string) string {
+	if !strings.Contains(command, "\\") {
+		return command
+	}
+	kinds, docs := quoteKindsDocs(command)
+	// Substitution bodies are left as written: the shell reads them in their own quoting, and
+	// commandWrites rewrites each body on its own.
+	spans := map[int]int{}
+	for _, sub := range substitutions(command, kinds) {
+		if _, dup := spans[sub.from]; !dup {
+			spans[sub.from] = min(sub.to, len(command))
+		}
+	}
+	var b strings.Builder
+	for i := 0; i < len(command); i++ {
+		if to, ok := spans[i]; ok {
+			b.WriteString(command[i:to])
+			i = to - 1
+			continue
+		}
+		c := command[i]
+		if c != '\\' || i+1 >= len(command) || kinds[i] == kindSingle || kinds[i] == kindEscape || docs[i] {
+			b.WriteByte(c)
+			continue
+		}
+		switch next := command[i+1]; {
+		case next == '\n':
+		case kinds[i] == kindDouble && strings.IndexByte("$`\"\\", next) < 0:
+			b.WriteString(`\\`)
+			continue
+		default:
+			b.WriteByte(c)
+			b.WriteByte(next)
+		}
+		i++
 	}
 	return b.String()
 }
@@ -983,9 +1071,22 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	if depth > maxDepth {
 		return ShellWriteDetail
 	}
+	command = shellText(command)
 	kinds := quoteKinds(command)
 	found := substitutions(command, kinds)
 	for _, sub := range found {
+		// The shell removes a level of backslash escapes from a backquote body before reading
+		// it, which the guard does not.
+		if command[sub.from] == '`' && strings.Contains(sub.body, "\\") {
+			return BacktickEscapeDetail
+		}
+		// A substitution body gets its own quoting, so the policy's raw pre-checks (a # comment
+		// inside "$( ... )" or "` ... `") run on it too.
+		if g.policy.Pre != nil {
+			if detail := g.policy.Pre(g, sub.body); detail != "" {
+				return detail
+			}
+		}
 		if inner := g.commandWrites(sub.body, cwd, depth+1); inner != "" {
 			return inner
 		}
@@ -995,7 +1096,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 	here := cwd
 	masked := maskUnknowns(command, kinds, found)
 	for _, pipeline := range shellsplit.Parse(masked, g.splitEnv(masked)) {
-		for _, words := range pipeline {
+		for stage, words := range pipeline {
 			if onWindows() && opaqueWindows(words) {
 				return OpaqueShellDetail
 			}
@@ -1015,6 +1116,20 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 				inCase = true
 			case "esac":
 				inCase = false
+			}
+			dir := ""
+			if here.known {
+				dir = here.dir
+			}
+			if g.policy.Stage != nil {
+				if detail := g.policy.Stage(g, pipeline, stage, dir); detail != "" {
+					return detail
+				}
+			}
+			if g.policy.Words != nil {
+				if detail := g.policy.Words(g, texts, dir); detail != "" {
+					return detail
+				}
 			}
 			// Inside a case, or after a `{` that opens a function body, any word may start a
 			// command.
@@ -1044,7 +1159,7 @@ func (g *Guard) checkCommand(command string, cwd where, depth int) string {
 			} else if name == "popd" {
 				here = where{}
 			}
-			if w := writerFor(name); w != nil {
+			if w := g.writer(name); w != nil {
 				if verdict := w(g, args, here, depth); verdict != "" {
 					return verdict
 				}

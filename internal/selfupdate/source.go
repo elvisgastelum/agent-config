@@ -23,20 +23,9 @@ const (
 	Repo = "elvisgastelum/agent-config"
 	// StableRepo hosts the stable Go releases.
 	StableRepo = Repo
-	// PreRepo hosts the Go pre-releases: GitHub pre-releases on Repo.
+	// PreRepo hosts the development and experimental Go pre-releases: GitHub
+	// pre-releases on Repo.
 	PreRepo = Repo
-	// LegacyPreRepo hosted the Go pre-releases before the cutover. It is
-	// archived but stays readable, so the pre channel still lists it: an
-	// install made from it keeps updating, and until the first pre-release
-	// lands on Repo its pre-releases are still the newest. Its tags and
-	// releases are never moved.
-	LegacyPreRepo = "elvisgastelum/agent-config-binary"
-)
-
-// Channels a receipt install follows.
-const (
-	ChannelStable = "stable"
-	ChannelPre    = "pre"
 )
 
 // EnvBaseURL replaces both https://github.com and https://api.github.com, for
@@ -205,45 +194,5 @@ func (s *source) versions(ctx context.Context, repo string, withPre bool) ([]str
 	return out, nil
 }
 
-// newest returns the highest semver in vs, or "".
-func newest(vs []string) string {
-	best := ""
-	for _, v := range vs {
-		if best == "" || version.IsNewer(v, best) {
-			best = v
-		}
-	}
-	return best
-}
-
 // errNoStable is the stable channel with no Go stable release yet.
 var errNoStable = errors.New("no stable agi release exists yet in " + StableRepo + "; run agi self-update --pre to follow the newest pre-release")
-
-// resolve picks the release a channel follows, as install.sh does: stable is
-// the newest stable release on Repo; pre is the newest release on Repo,
-// pre-releases included, or the newest LegacyPreRepo release when that one
-// is newer (a tie stays on Repo).
-func (s *source) resolve(ctx context.Context, channel string) (ver, repo string, err error) {
-	vs, err := s.versions(ctx, Repo, channel == ChannelPre)
-	if err != nil {
-		return "", "", err
-	}
-	best := newest(vs)
-	if channel == ChannelStable {
-		if best == "" {
-			return "", "", errNoStable
-		}
-		return best, Repo, nil
-	}
-	legacy, err := s.versions(ctx, LegacyPreRepo, true)
-	if err != nil {
-		return "", "", err
-	}
-	if l := newest(legacy); l != "" && (best == "" || version.IsNewer(l, best)) {
-		return l, LegacyPreRepo, nil
-	}
-	if best == "" {
-		return "", "", fmt.Errorf("no agi release found in %s or %s", Repo, LegacyPreRepo)
-	}
-	return best, Repo, nil
-}

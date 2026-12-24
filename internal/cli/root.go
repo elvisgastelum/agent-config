@@ -82,6 +82,10 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newStatusCommand())
 	root.AddCommand(newDoctorCommand())
 	root.AddCommand(newConfigCommand())
+	root.AddCommand(newProductsCommand())
+	root.AddCommand(newCompanyCommand())
+	root.AddCommand(newPrdCommand())
+	root.AddCommand(newSprintCommand())
 	root.AddCommand(newUninstallCommand())
 	root.AddCommand(newFinishUpgradeCommand())
 	root.AddCommand(newSelfUpdateCommand())
@@ -134,6 +138,9 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 // executeWith is Execute reading stdin from stdin, or os.Stdin when it is nil.
 func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	root := NewRootCommand()
+	if c, _, ferr := root.Find(args); ferr != nil || !slices.Contains(ownArgsCommands, topCommand(root, c).Name()) {
+		args = mapDeprecatedFlags(args, stderr)
+	}
 	// One parseArgs call covers every command in TS; hook and statusline parse their own.
 	positionals, err := checkParseArgs(args)
 	if err != nil {

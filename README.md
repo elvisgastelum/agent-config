@@ -24,11 +24,15 @@ Agent Config keeps that setup in one place:
 | `brief` | `/brief` checks what an epic or ticket is missing and writes a brief a fresh session can run. |
 | `continue` | `/continue` works the next ticket (or several in parallel worktrees) end to end, handing reads, edits and commit titles to cheap agents. |
 | `t3-code-integration` | Routes agents, background work, worktrees and questions through the T3 Code MCP tools when a session runs inside T3 Code. Does nothing outside it. |
-| `figma-source-of-truth` | Makes Figma the source of truth for planning, briefs and continues: every requirement traces to a design node. Read-only on Figma. |
+| `design-source-of-truth` | Makes your designs (Figma or FigCraft) the source of truth for planning, briefs and continues: every requirement traces to a design node. Designs are only read. |
+| `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the product's repository, with a guard that limits its writes and pushes. Ready PRDs feed `/planning`. |
+| `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, with a guard that limits its writes and pushes. |
 
 `agi catalog` lists them and where each one is installed. Items install for your user, or into one repository with `--project <dir>` so a team shares them.
 
 Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that are committed with the code, queried with `agi query`, tracked in a TUI with `agi plan`, and linked to Kaneo, git or local progress. See [Plans](docs/plans.md).
+
+For `/prd` and `/sprint`, `agi products` and `agi company` record where each product keeps its PRDs and where the company keeps its sprint pages. See [Products and company](docs/products.md).
 
 ## Quick start
 
@@ -49,7 +53,7 @@ On Windows, use `install.ps1` (below). Every command is listed in `agi --help`.
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
 ```
 
-`agi doctor` prints this line and the link below. `install.sh --pre` installs the newest pre-release instead of the stable one.
+`agi doctor` prints this line and the link below. The script installs the newest stable release. `--channel development` (or `--pre`) follows the development releases and `--channel experimental` the experimental ones.
 
 https://github.com/elvisgastelum/agent-config#install
 
@@ -59,7 +63,7 @@ https://github.com/elvisgastelum/agent-config#install
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1)))
 ```
 
-Pass `-Pre` for the newest pre-release.
+Pass `-Channel development` (or `-Pre`) or `-Channel experimental` to follow pre-releases.
 
 ### Homebrew, Scoop and source
 
@@ -92,6 +96,8 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 - [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
 - [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Plan settings](docs/settings.md), [Plan progress](docs/progress.md)
 - [Kaneo](docs/kaneo.md)
+- [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)
+- Guards: [planning](docs/planning-guard.md), [prd](docs/prd-guard.md), [sprint](docs/sprint-guard.md)
 - [Build](docs/build.md), [CI](docs/ci.md), [Release](docs/release.md), [Verifying a release](docs/verify.md)
 - [Golden recorder](docs/golden.md), [Intentional differences](docs/intentional-differences.md)
 - [Changelog](CHANGELOG.md)

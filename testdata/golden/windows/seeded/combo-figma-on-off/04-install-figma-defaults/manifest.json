@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "bb4066e37244477d0f4ad353bb92505ca4c4f4661de848424e9eb35ec3ba384d",
+      "sha": "87120991436a154c4073447ac153e7cae80e7a5d7fa5d9d87f7c5a858368eaf4",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "847cb99916507bc8c1dd3a384f250f0cc45fcc7b617466d7325931d188425c2a",
+      "sha": "b7c1e9103983b9e065a901b878f1f8317b57a6717035eba70b1841afb97d7948",
       "version": "<VERSION>"
     },
     {
@@ -57,7 +57,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "c47820547c54ebc51ea086ce8b624b476c4afb36b2c6855553eba8d52e7d8c2d",
+      "sha": "dc18948faf65589be3610f1396000841a90498c5e41dc5a6bbfee9e950b5df98",
       "version": "<VERSION>"
     },
     {
@@ -135,13 +135,13 @@
       "kind": "file",
       "runtime": "claude",
       "component": "catalog",
-      "path": "<HOME>\\.claude\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.claude\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.claude\\skills\\figma-source-of-truth"
+        "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>"
     }
   ]

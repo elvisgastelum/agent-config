@@ -46,9 +46,13 @@ type Options struct {
 	Executable string
 	// Current is the version of Executable; empty means version.Version.
 	Current string
-	// Channel switches the followed channel (ChannelStable or ChannelPre) and
-	// is saved in the receipt; empty keeps the receipt's channel.
+	// Channel switches the followed channel (stable, development or
+	// experimental; pre means development) and is saved in the receipt; empty
+	// keeps the receipt's channel.
 	Channel string
+	// line is the release line to follow; empty means version.ReleaseLine()
+	// (tests set it).
+	line string
 	// Force allows reinstalling the same version and installing an older one.
 	Force bool
 	// BaseURL replaces https://github.com and https://api.github.com; empty
@@ -105,7 +109,8 @@ type Check struct {
 	// Reason says why the binary cannot be updated here when Updatable is
 	// false; for a package-manager install it names the command to run.
 	Reason string
-	// Channel is the channel followed: ChannelStable or ChannelPre.
+	// Channel is the channel followed: ChannelStable, ChannelDevelopment or
+	// ChannelExperimental.
 	Channel string
 	// ChannelChanged is true when Options.Channel differs from the receipt.
 	ChannelChanged bool
@@ -193,6 +198,14 @@ func (o Options) timeNow() time.Time {
 	return time.Now()
 }
 
+// releaseLine is the release line to follow.
+func (o Options) releaseLine() string {
+	if o.line != "" {
+		return o.line
+	}
+	return version.ReleaseLine()
+}
+
 // CheckForUpdate detects the install and, for a receipt install, resolves the
 // release its channel follows. It changes nothing. Failures (no network, no
 // release, a bad receipt) come back as a Check with Updatable false and a
@@ -200,26 +213,30 @@ func (o Options) timeNow() time.Time {
 func CheckForUpdate(ctx context.Context, o Options) Check {
 	in := Detect(o.Executable, o.env())
 	c := Check{Install: in, Current: o.current(), Force: o.Force}
-	if o.Channel != "" && o.Channel != ChannelStable && o.Channel != ChannelPre {
-		c.Reason = fmt.Sprintf("unknown channel %q", o.Channel)
-		return c
+	if o.Channel != "" {
+		ch, err := ParseChannel(o.Channel)
+		if err != nil {
+			c.Reason = err.Error()
+			return c
+		}
+		o.Channel = ch
 	}
 	if !in.SelfManaged() {
 		if in.ReceiptErr != nil {
-			c.Reason = fmt.Sprintf("the install receipt cannot be used (%v); reinstall with: %s", in.ReceiptErr, InstallCommand)
+			c.Reason = fmt.Sprintf("the install receipt cannot be used (%v); reinstall with: %s", in.ReceiptErr, version.InstallCommandFor(o.releaseLine()))
 		} else if in.Method == MethodUnknown {
-			c.Reason = fmt.Sprintf("no install receipt next to %s, so agi does not know how it was installed; reinstall with: %s", in.Executable, InstallCommand)
+			c.Reason = fmt.Sprintf("no install receipt next to %s, so agi does not know how it was installed; reinstall with: %s", in.Executable, version.InstallCommandFor(o.releaseLine()))
 		} else {
 			c.Reason = "installed with " + in.Manager()
 		}
 		return c
 	}
-	c.Channel = in.Receipt.Channel
+	c.Channel = in.Receipt.ChannelName
 	if o.Channel != "" && o.Channel != c.Channel {
 		c.Channel, c.ChannelChanged = o.Channel, true
 	}
-	if _, err := version.Parse(c.Current); err != nil {
-		c.Reason = fmt.Sprintf("the running version %q is not a release version", c.Current)
+	if !isReleaseVersion(c.Current) {
+		c.Reason = fmt.Sprintf("agi v%s is a development build with no release tag, so self-update cannot tell which release replaces it; install a release with: %s", c.Current, version.InstallCommandFor(o.releaseLine()))
 		return c
 	}
 	src, err := o.source()
@@ -230,7 +247,7 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	if src.web != githubWeb {
 		c.Warning = fmt.Sprintf("%s is set; downloading from %s (test only)", EnvBaseURL, src.web)
 	}
-	latest, repo, err := src.resolve(ctx, c.Channel)
+	latest, repo, err := src.resolve(ctx, o.releaseLine(), c.Channel)
 	if err != nil {
 		c.Reason = err.Error()
 		return c
@@ -238,8 +255,8 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	c.Updatable = true
 	c.Latest, c.Repo = latest, repo
 	c.Asset = assetName(latest, o.goos(), o.goarch())
-	c.Downgrade = version.IsNewer(c.Current, latest)
-	c.Available = version.IsNewer(latest, c.Current) || (o.Force && (c.Downgrade || latest == c.Current))
+	c.Downgrade = compareRelease(c.Current, latest) > 0
+	c.Available = compareRelease(latest, c.Current) > 0 || (o.Force && (c.Downgrade || latest == c.Current))
 	return c
 }
 
@@ -284,7 +301,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 			return Result{Version: c.Current, Channel: c.Channel, Message: c.Summary()}
 		}
 		r := *in.Receipt
-		r.Channel = c.Channel
+		r.follow(o.releaseLine(), c.Channel)
 		if err := writeReceipt(in.ReceiptPath, r); err != nil {
 			return fail(err)
 		}
@@ -299,7 +316,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		res.Err = err
 		res.Version, res.Channel = c.Current, in.receiptChannel()
 		if res.Inconsistent {
-			res.Message = fmt.Sprintf("Update failed: %v, and restoring the previous binary failed; reinstall with: %s", err, InstallCommand)
+			res.Message = fmt.Sprintf("Update failed: %v, and restoring the previous binary failed; reinstall with: %s", err, version.InstallCommandFor(o.releaseLine()))
 		} else {
 			res.Message = fmt.Sprintf("Update failed: %v; the previous version is still installed.", err)
 		}
@@ -312,7 +329,7 @@ func (i Install) receiptChannel() string {
 	if i.Receipt == nil {
 		return ""
 	}
-	return i.Receipt.Channel
+	return i.Receipt.ChannelName
 }
 
 func (o Options) progress(step Step, detail string) {
@@ -364,7 +381,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 
 	o.progress(StepVerify, "verifying the signature and checksum of "+c.Asset)
-	identity, err := identityFor(c.Repo)
+	identities, err := identitiesFor(c.Repo, o.releaseLine(), c.Latest)
 	if err != nil {
 		return Result{}, err
 	}
@@ -372,7 +389,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	if verifier == nil {
 		verifier = o.sigstoreVerifier
 	}
-	vc, err := verifier(checksums, bundle, identity)
+	vc, err := verifier(checksums, bundle, identities)
 	if err != nil {
 		return Result{}, fmt.Errorf("verification failed: %w", err)
 	}
@@ -396,7 +413,8 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 
 	receipt := *in.Receipt
-	receipt.Channel, receipt.Version, receipt.Repo, receipt.Asset = c.Channel, c.Latest, c.Repo, c.Asset
+	receipt.follow(o.releaseLine(), c.Channel)
+	receipt.Version, receipt.Repo, receipt.Asset = c.Latest, c.Repo, c.Asset
 	receipt.SHA256, receipt.Signature = sum, SignatureSigstore
 	receipt.InstalledAt = receiptTime(o.timeNow())
 	staged, err := stageReceipt(in.ReceiptPath, receipt)
@@ -471,15 +489,29 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	return res, nil
 }
 
-// identityFor is the only certificate identity accepted for repo's releases.
-func identityFor(repo string) (string, error) {
-	switch repo {
-	case Repo:
-		return verify.IdentityStable, nil
-	case LegacyPreRepo:
-		return verify.IdentityBinary, nil
+// identitiesFor is the set of certificate identities accepted for release ver
+// (no leading "v") of repo: the ones the verifier trusts for line
+// (verify.IdentitiesFor), and for a stable release of the main line only
+// verify.IdentityStable, because the next branch signs development and
+// experimental releases only. Releases of any other repository, the archived
+// pre-cutover one included, and versions that are not a release of line are
+// refused.
+func identitiesFor(repo, line, ver string) ([]string, error) {
+	if repo != Repo {
+		return nil, fmt.Errorf("unknown release repository %s", repo)
 	}
-	return "", fmt.Errorf("unknown release repository %s", repo)
+	ids := verify.IdentitiesFor(line)
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("no trusted release identity for release line %q", line)
+	}
+	l, channel, ok := classifyTag(ver)
+	if !ok || l != line {
+		return nil, fmt.Errorf("v%s is not a release of the %s line", ver, line)
+	}
+	if line == version.LineMain && channel == ChannelStable {
+		return []string{verify.IdentityStable}, nil
+	}
+	return ids, nil
 }
 
 // FileVerifier checks an archive against verified checksums.
@@ -487,9 +519,9 @@ type FileVerifier interface {
 	VerifyFile(assetName, path string) error
 }
 
-// ChecksumVerifier verifies the checksums file against its bundle for one
-// identity; only the result may check archives.
-type ChecksumVerifier func(checksums, bundle []byte, identity string) (FileVerifier, error)
+// ChecksumVerifier verifies the checksums file against its bundle for any one
+// of identities; only the result may check archives.
+type ChecksumVerifier func(checksums, bundle []byte, identities []string) (FileVerifier, error)
 
 // WithChecksumVerifier returns o with v replacing the Sigstore check of the
 // checksums file, for tests (see selfupdatetest.WithTestVerifier). Outside a
@@ -509,8 +541,8 @@ func withChecksumVerifier(o Options, v ChecksumVerifier, underTest bool) Options
 }
 
 // sigstoreVerifier is the production verifier: internal/verify against the
-// configured or public-good trust root, narrowed to one identity.
-func (o Options) sigstoreVerifier(checksums, bundle []byte, identity string) (FileVerifier, error) {
+// configured or public-good trust root, narrowed to identities.
+func (o Options) sigstoreVerifier(checksums, bundle []byte, identities []string) (FileVerifier, error) {
 	tm := o.TrustedMaterial
 	if tm == nil {
 		tr, err := verify.PublicGoodTrustedRoot("")
@@ -521,7 +553,7 @@ func (o Options) sigstoreVerifier(checksums, bundle []byte, identity string) (Fi
 	}
 	vc, err := verify.VerifyChecksums(checksums, bundle, verify.Options{
 		TrustedMaterial: tm,
-		Identities:      []string{identity},
+		Identities:      identities,
 	})
 	if err != nil {
 		return nil, err

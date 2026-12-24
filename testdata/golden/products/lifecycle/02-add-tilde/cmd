@@ -1,0 +1,1 @@
+agent-config products add boxha --prd-path ~/boxha-prds --name "Boxha Boox" --saas-default n/a

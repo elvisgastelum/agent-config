@@ -90,7 +90,7 @@ func pointManifestAtServer(manifest []byte, base, tag string) ([]byte, error) {
 		if url == "" {
 			return nil, fmt.Errorf("architecture.%s has no url", name)
 		}
-		entry["url"] = strings.TrimRight(base, "/") + "/elvisgastelum/agent-config-binary/releases/download/" + tag + "/" + path.Base(url)
+		entry["url"] = strings.TrimRight(base, "/") + "/elvisgastelum/agent-config/releases/download/" + tag + "/" + path.Base(url)
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -132,8 +132,8 @@ func TestPointManifestAtServer(t *testing.T) {
 			t.Fatalf("output is not JSON: %v\n%s", err, out)
 		}
 		want := map[string]struct{ url, hash string }{
-			"64bit": {base + "/elvisgastelum/agent-config-binary/releases/download/v1.2.3-0.snapshot+abc/agent-config_1.2.3_windows_amd64.zip", "aa"},
-			"arm64": {base + "/elvisgastelum/agent-config-binary/releases/download/v1.2.3-0.snapshot+abc/agent-config_1.2.3_windows_arm64.zip", "bb"},
+			"64bit": {base + "/elvisgastelum/agent-config/releases/download/v1.2.3-0.snapshot+abc/agent-config_1.2.3_windows_amd64.zip", "aa"},
+			"arm64": {base + "/elvisgastelum/agent-config/releases/download/v1.2.3-0.snapshot+abc/agent-config_1.2.3_windows_arm64.zip", "bb"},
 		}
 		if len(got.Architecture) != len(want) {
 			t.Errorf("architecture = %v, want keys 64bit and arm64", got.Architecture)

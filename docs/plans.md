@@ -25,10 +25,17 @@ plan is hidden from the hub and the pickers.
 .plans/<MM-yyyy>/<slug>/progress/events/<id>.json
 ```
 
-The figma source-of-truth tables follow the same pattern, one directory per table, one file per
-record: `figma_tracks/<scope>`, `figma_designs/<id>`, `figma_elements/<id>`,
-`figma_states/<screen_id>--<state>`, `figma_requirements/<id>`,
-`figma_trace/<requirement_id>--<element_id>`, `figma_gates/<id>` and `figma_gaps/<id>`.
+The design source-of-truth tables follow the same pattern, one directory per table, one file per
+record: `design_tracks/<scope>`, `design_designs/<id>`, `design_elements/<id>`,
+`design_states/<screen_id>--<state>`, `design_requirements/<id>`,
+`design_trace/<requirement_id>--<element_id>`, `design_gates/<id>` and `design_gaps/<id>`.
+
+A plan written before the rename holds the same records in `figma_*` directories. It is read as
+is, and the next export or write rewrites it as `design_*` directories and removes the `figma_*`
+JSON files. A record held under both names must have identical contents, or the import fails and
+names both files. `agi query` also migrates an existing `plan.sqlite` that still has `figma_*`
+tables: it first copies the store to `plan.sqlite.before-design` (ignored by git through
+`*.sqlite*`), then moves the rows to the `design_*` tables.
 
 Characters outside `A-Z a-z 0-9 . _ -` in an id are written as `%XX` in the file name. Empty ids,
 `.` and `..` are refused.
@@ -87,8 +94,9 @@ In a terminal, `agi plan` opens the hub: the checkout's plans, each with a `[JSO
 - `enter` opens the plan page: overall progress, the epics, the waves worked out from the
   dependencies, and the to-do list.
 - `a` opens the actions: edit the plan, set a ticket's status, export, cancel, archive or
-  reactivate, and delete. Delete asks you to type the slug; committed files come back from git. On
-  a `[SQLite]` plan, "Import as JSON" comes first.
+  reactivate, and delete. Delete asks you to type the slug; committed files come back from git. The
+  engine and its `plan.sqlite.before-design` backups go too and do not come back. On a `[SQLite]`
+  plan, "Import as JSON" comes first.
 
 Without a terminal, bare `agi plan` is a usage error (exit 2).
 
@@ -151,8 +159,9 @@ imported <plan>: nothing to import, the JSON plan in <dir> is in sync
 
 A legacy store found in a linked worktree's own `.plans` (older planning runs wrote it there instead
 of the main checkout) is imported into that worktree, and the SQLite file then moves to the main
-checkout, where it is the engine every worktree shares. It stays in place if the main checkout
-already has a `plan.sqlite` for the plan or the move fails.
+checkout, where it is the engine every worktree shares, with its `plan.sqlite.before-design`
+backups. It stays in place if the main checkout already has a `plan.sqlite` for the plan or the move
+fails.
 
 `agi plan` (the hub) and the first `agi query` of a SQLite-only plan run this import on their own;
 a plan whose import is refused stays SQLite-only and keeps working.

@@ -10,6 +10,8 @@ catalog items. To remove the `agi` program itself, run `agi uninstall` first and
   removes the item at user scope.
 - **Catalog screen**: open `agi`, choose an installed item, then Uninstall. It asks which scope when
   the item is installed at more than one, asks for confirmation, and removes only that item there.
+  An installed item that your channel does not list still shows there, marked with its maturity, and
+  can only be uninstalled.
 - **Uninstall screen**: choose Items and check the ones to remove. The same item at user scope and in
   a project is listed twice. Unchecked items stay installed. Choose Agents to remove everything from
   the agents you pick instead.
@@ -47,5 +49,5 @@ installed items.
 
 - Removing the item that created a shared file (such as `CLAUDE.md` or `AGENTS.md`) before the others
   that use it can leave an empty file or folder behind.
-- Removing T3 or Figma re-applies the items they include, which replaces files of those items you
+- Removing T3 or Design re-applies the items they include, which replaces files of those items you
   edited. A backup is saved, but it is not named in the output.

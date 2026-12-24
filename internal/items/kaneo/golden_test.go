@@ -2,6 +2,7 @@ package kaneo_test
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -19,6 +20,8 @@ import (
 )
 
 const goldenBase = "../../../testdata/golden/base"
+
+var update = flag.Bool("update", false, "rewrite testdata")
 
 var goldenScenarios = []struct {
 	name    string
@@ -62,7 +65,12 @@ func isState(rel string) bool {
 
 // checkTree compares every file under home and project with the golden tree: each tree file
 // byte for byte and by mode, and no produced file outside it.
-func checkTree(t *testing.T, step, treeFile_ string, home, project string) {
+//
+// The kaneo-scribe files are the exception: the Go scribe gains list_task_activity and an
+// activity-request rule (ACG-8, docs/intentional-differences.md), so they compare to the
+// Go-owned goldens under testdata/scribe/<scenario>/ (rewritten with -update). Every other file
+// still compares to the TypeScript goldens.
+func checkTree(t *testing.T, scenario, step, treeFile_ string, home, project string) {
 	t.Helper()
 	want := readTree(t, treeFile_)
 	swap := strings.NewReplacer("<HOME>", home, "<PROJECT>", project)
@@ -75,10 +83,6 @@ func checkTree(t *testing.T, step, treeFile_ string, home, project string) {
 		if strings.HasPrefix(rel, "PROJECT/") {
 			path = filepath.Join(project, strings.TrimPrefix(rel, "PROJECT/"))
 		}
-		blob, err := os.ReadFile(filepath.Join(goldenBase, "_blobs", f.sha))
-		if err != nil {
-			t.Fatal(err)
-		}
 		got, err := os.ReadFile(path)
 		if err != nil {
 			t.Errorf("%s: %s: %v", step, rel, err)
@@ -88,8 +92,36 @@ func checkTree(t *testing.T, step, treeFile_ string, home, project string) {
 		if strings.HasSuffix(rel, ".json") {
 			sw = jswap
 		}
-		if string(got) != sw.Replace(string(blob)) {
-			t.Errorf("%s: %s differs from the golden: %s", step, rel, firstDiff(string(got), sw.Replace(string(blob))))
+		var wantText string
+		if strings.HasPrefix(filepath.Base(rel), "kaneo-scribe.") {
+			golden := filepath.Join("testdata", "scribe", scenario, strings.ReplaceAll(rel, "/", "__"))
+			if *update {
+				back := []string{home, "<HOME>"}
+				if project != "" {
+					back = append(back, project, "<PROJECT>")
+				}
+				if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(golden, []byte(strings.NewReplacer(back...).Replace(string(got))), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			raw, err := os.ReadFile(golden)
+			if err != nil {
+				t.Errorf("%s: %s: %v; run go test -update", step, rel, err)
+				continue
+			}
+			wantText = sw.Replace(string(raw))
+		} else {
+			blob, err := os.ReadFile(filepath.Join(goldenBase, "_blobs", f.sha))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantText = sw.Replace(string(blob))
+		}
+		if string(got) != wantText {
+			t.Errorf("%s: %s differs from the golden: %s", step, rel, firstDiff(string(got), wantText))
 		}
 		info, err := os.Stat(path)
 		if err != nil {
@@ -180,12 +212,12 @@ func TestGolden(t *testing.T) {
 			if len(res.Errors) != 0 {
 				t.Fatalf("apply errors: %v", res.Errors)
 			}
-			checkTree(t, "apply", filepath.Join(dir, "01-apply", "tree.txt"), home, project)
+			checkTree(t, sc.name, "apply", filepath.Join(dir, "01-apply", "tree.txt"), home, project)
 
 			if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey("kaneo", project)}, false); err != nil {
 				t.Fatal(err)
 			}
-			checkTree(t, "uninstall", filepath.Join(dir, "08-uninstall", "tree.txt"), home, project)
+			checkTree(t, sc.name, "uninstall", filepath.Join(dir, "08-uninstall", "tree.txt"), home, project)
 		})
 	}
 }
@@ -195,5 +227,52 @@ func TestPlainHTTPURLWarning(t *testing.T) {
 	const want = "http://k.example.com is not https: Kaneo MCP traffic, including any credentials, is sent unencrypted"
 	if got := setting.Warning("http://k.example.com"); got != want {
 		t.Errorf("warning = %q, want %q", got, want)
+	}
+}
+
+// TestScribeGoldensListActivity pins the Go-owned scribe goldens to the TypeScript ones: each
+// carries list_task_activity, and removing the activity-request rule line and the
+// list_task_activity tool entry (only the Claude tools line lists tools by name; the other
+// formats carry just the rule) gives back exactly the TypeScript blob.
+func TestScribeGoldensListActivity(t *testing.T) {
+	const tool = ", mcp__kaneo__list_task_activity"
+	n := 0
+	err := filepath.WalkDir(filepath.Join("testdata", "scribe"), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		n++
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		got := string(raw)
+		if !strings.Contains(got, "list_task_activity") {
+			t.Errorf("%s lacks list_task_activity", p)
+		}
+		scenario := filepath.Base(filepath.Dir(p))
+		rel := strings.ReplaceAll(filepath.Base(p), "__", "/")
+		sha := readTree(t, filepath.Join(goldenBase, scenario, "01-apply", "tree.txt"))[rel].sha
+		blob, err := os.ReadFile(filepath.Join(goldenBase, "_blobs", sha))
+		if err != nil {
+			t.Errorf("%s: no TypeScript blob: %v", p, err)
+			return nil
+		}
+		var kept []string
+		for _, line := range strings.Split(strings.ReplaceAll(got, tool, ""), "\n") {
+			if !strings.HasPrefix(line, "- For an activity request") {
+				kept = append(kept, line)
+			}
+		}
+		if strip := strings.Join(kept, "\n"); strip != string(blob) {
+			t.Errorf("%s differs from the TypeScript golden beyond list_task_activity: %s", p, firstDiff(strip, string(blob)))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n < 8 {
+		t.Errorf("found %d scribe goldens, want at least 8", n)
 	}
 }

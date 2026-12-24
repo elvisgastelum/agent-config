@@ -1,0 +1,8 @@
+{
+  "answer": "By an allow-list grammar on the raw text. While planning, a Bash command that names agi query or agi plan may hold only plain or wholly quoted words, joined by && or a single pipe, with simple redirects (> file, >> file, 2> file, 2>&1). Substitution, line continuation, heredoc, glob, brace, escape outside quotes, semicolon, || and & are denied, and so is cd beside the call. Newlines inside a quoted SQL argument stay allowed.",
+  "decided_by": "user",
+  "id": 942726353074025444,
+  "question": "How does the merged planning guard judge agi query and agi plan?",
+  "topic": "guards",
+  "why": "Four review rounds of IPT-13 each found new ways to make the splitter and the shell read a command differently. Answered by the user on 2026-12-24. IPT-13 repeats Review and Fix until there are no findings. The git status and >&2/path cases without an agi call go to IPT-79."
+}

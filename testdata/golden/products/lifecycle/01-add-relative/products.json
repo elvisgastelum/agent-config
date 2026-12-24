@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "yoomi",
+      "name": "Yoomi",
+      "prd_path": "<CWD>/prds/yoomi",
+      "url_template": "https://docs.example.ts.net/yoomi/{slug}"
+    }
+  ]
+}

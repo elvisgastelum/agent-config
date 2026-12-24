@@ -17,8 +17,31 @@ Usage:
   agent-config uninstall <item>    remove only that catalog item (--project <dir> for its project copy)
   agent-config doctor              check runtimes and prerequisites
   agent-config config              print the saved configuration and its path
+  agent-config products list [--json]
+                                   list the products in products.json (PRD folder, PRD remote, URL template)
+  agent-config products add <id> --prd-path <dir> [--name <name>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
+  agent-config products set <id> [--name <name>] [--prd-path <dir>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
+  agent-config products remove <id>
+  agent-config company show [--json]
+                                   show the company location in products.json
+  agent-config company set [--path <dir>] [--url-template <tpl>] [--remote <url>]
+  agent-config prd id <product>    print the next free PRD id of a product (PRD-<PRODUCT>-NNN)
+  agent-config prd find <id|url>   print the local file of a PRD, found by its id or by its public
+                                   URL (never downloads)
+  agent-config prd check <file>    check a PRD against the ready gate: every live R# has an
+                                   Ejemplo line, saas_scope is set, out of scope is not empty and
+                                   no open question blocks a live R# (exit 0 ready, 1 not)
+  agent-config prd scan <path>...   block on secrets (private keys, AWS/GitHub/Slack tokens, .env
+                                   secrets) in PRD files
+  agent-config sprint next [--json]
+                                   print the next sprint page label (sprint-YYYY-NN) and where its
+                                   capacity comes from
+  agent-config sprint tally [--json]
+                                   read the tasks JSON on stdin and print the sprint points done
+                                   and in progress
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    `agent-config update` and `agi u` are the same command
+                                   --channel stable|development|experimental switches the channel
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
                                    diagnose or fix, with the admin password typed hidden
   agent-config fix-claude-code diagnose|fix
@@ -80,14 +103,23 @@ Other flags:
   --project <dir>                catalog item: install into this repository instead of user scope
   --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
-  --figma-design-led <mode>      figma-source-of-truth: required | suggested | off per track
-  --figma-frontend <mode>        (defaults: design-led required, frontend and backend suggested,
-  --figma-backend <mode>         other off; default: saved, else these)
-  --figma-other <mode>
-  --figma-human-review <tracks>  design-led | design-led,frontend | none (default design-led)
+  --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
+  --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,
+  --design-backend <mode>        other off; default: saved, else these)
+  --design-other <mode>
+  --design-human-review <tracks> design-led | design-led,frontend | none (default design-led)
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help
+
+Products and company flags (`products add|set`, `company set`; see docs/products.md):
+  --name <name>                  products: display name (set: "" removes it)
+  --prd-path <dir>               products: folder where /prd keeps the PRDs (relative: resolved here; ~/ ok)
+  --prd-remote <url>             products: the PRD repository URL /prd may push to (set: "" removes it)
+  --url-template <tpl>           products, company: public URL of one page, with {slug} (products: {product})
+  --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
+  --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap
+  --remote <url>                 company: the company repository URL /sprint may push to (set: "" removes it)
 
 Fix flags (`fix-claude-code`):
   --binary <path>                target this claude binary instead of finding it

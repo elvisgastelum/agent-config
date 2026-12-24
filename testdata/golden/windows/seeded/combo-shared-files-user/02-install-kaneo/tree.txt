@@ -2,7 +2,7 @@ HOME/.claude.json	0644	682ad139198ae362bad046e8865591768aed0e6a9ec7722639886d19c
 HOME/.claude/	dir
 HOME/.claude/CLAUDE.md	0644	5883c1353b22ace1f01d8d9b3fe0225110593cdd5ebe5954a9f79040dce21c96
 HOME/.claude/agents/	dir
-HOME/.claude/agents/kaneo-scribe.md	0644	31a0900c71a1003f34cf14ff5bf90a8d6d8a407815410a58f6de1aba44def33f
+HOME/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038
 HOME/.claude/agents/ladder-designer-balanced.md	0644	114be48a93e85b91aacaa8ab9523ff048a71694684803c315bb208b536ac3a67
 HOME/.claude/agents/ladder-designer-deep.md	0644	67d25bd7fe4cfc505160105f41d859885a41e73a801dbe11676922c1f5cd9d64
 HOME/.claude/agents/ladder-designer-fast.md	0644	3db395c5a542cc13429ee91699fdb69d84f52fa2536ee79a186c258d1ff25425
@@ -34,7 +34,7 @@ HOME/.claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51
 HOME/.codex/	dir
 HOME/.codex/AGENTS.md	0644	aea7225697e853f50f475f496795f5448df14a298ee1be321d0c3959c7e76e7a
 HOME/.codex/agents/	dir
-HOME/.codex/agents/kaneo-scribe.toml	0644	b332d70b8f99ea25489520f938bff6e901222e7677d5e4e607131731a3b24cd3
+HOME/.codex/agents/kaneo-scribe.toml	0644	872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932
 HOME/.codex/agents/ladder-designer-balanced.toml	0644	d6ad8253533b510d7efdc332286db63ab980bb689a59fd459deb4ca9612ea39f
 HOME/.codex/agents/ladder-designer-deep.toml	0644	92062ac4d4aa2e80b9b06c790a488d475c9f554f06283ddb1b10e6876edecea3
 HOME/.codex/agents/ladder-designer-fast.toml	0644	897faafa0604e9674eb2f5e1c32969af829c76552daad579e0f8055c59590613
@@ -69,4 +69,4 @@ HOME/.config/agent-config/config.json	0644	f3c9105492f037ac3a039617b9a1530adc2eb
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	19a340557d38034c60854f2eb0aa24a94f2bc1e29c785c522f0e1941ee71247f
+HOME/.local/state/agent-config/manifest.json	0644	106bffe08d5602f9b7bcacc4d0ecff36a69041d9ff9862bcae6de9dd445182ad

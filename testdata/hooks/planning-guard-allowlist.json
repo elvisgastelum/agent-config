@@ -1,0 +1,2838 @@
+{
+ "name": "planning-guard-allowlist",
+ "note": "Go-only probe suite for the planning guard allow-list (ACG-51), replayed by TestAllowListProbes in internal/hooks/planningguard. Each case builds a sandbox under t.TempDir(): a git repository ({repo}) holding .plans/x/plan.sqlite, .plans/x/plan.md and src/a, an unrelated folder ({outside}) and a transcript whose user message is the /planning command. It runs Decide(input, Rules) with tool_name 'tool' (default Bash; 'command' is tool_input.command, 'path' is tool_input.file_path), cwd 'cwd' (default {repo}) and, when 'goos' is set, the rules for that OS. 'decision' is allow (no deny) or deny, and a deny must carry BlockMessage('detail') exactly. {repo} and {outside} are replaced in command, path, cwd and detail; in command they have forward slashes on Windows too, since Git Bash drops an unquoted backslash. 'not_on' names a GOOS on which the case is skipped and 'only_on' the only GOOS it runs on: on Windows an unquoted glob or brace word is first refused as a write path, so those cases carry their own Windows detail.",
+ "cases": [
+  {
+   "name": "python3 -c",
+   "command": "python3 -c 'import os; os.system(\"touch /tmp/x\")'",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "python -c",
+   "command": "python -c 'print(1)'",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "python3.12 -c",
+   "command": "python3.12 -c 'print(1)'",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "python3 script",
+   "command": "python3 x.py",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "python3 -m other",
+   "command": "python3 -m json.tool",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "python3 -m sqlite3 extra operand",
+   "command": "python3 -m sqlite3 .plans/x/plan.sqlite extra",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "python3 -m sqlite3 -c",
+   "command": "python3 -m sqlite3 -c 1 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "py -c",
+   "command": "py -c 'print(1)'",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "node -e",
+   "command": "node -e 'require(\"fs\").writeFileSync(\"/tmp/x\",\"y\")'",
+   "decision": "deny",
+   "detail": "the command node is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "perl -e",
+   "command": "perl -e 'system(\"touch /tmp/x\")'",
+   "decision": "deny",
+   "detail": "the command perl is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "awk system",
+   "command": "awk 'BEGIN{system(\"touch /tmp/x\")}'",
+   "decision": "deny",
+   "detail": "the command awk is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "ruby -e",
+   "command": "ruby -e 'system(\"touch /tmp/x\")'",
+   "decision": "deny",
+   "detail": "the command ruby is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "bash x.sh",
+   "command": "bash x.sh",
+   "decision": "deny",
+   "detail": "the command bash is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "sh -c",
+   "command": "sh -c 'touch /tmp/x'",
+   "decision": "deny",
+   "detail": "the command sh is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "zsh -c",
+   "command": "zsh -c 'touch /tmp/x'",
+   "decision": "deny",
+   "detail": "the command zsh is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "./x.sh",
+   "command": "./x.sh",
+   "decision": "deny",
+   "detail": "commands run by path (./x, /usr/bin/x, dir/x) cannot be checked: name an allow-listed command instead."
+  },
+  {
+   "name": "/usr/bin/touch",
+   "command": "/usr/bin/touch /tmp/x",
+   "decision": "deny",
+   "detail": "commands run by path (./x, /usr/bin/x, dir/x) cannot be checked: name an allow-listed command instead."
+  },
+  {
+   "name": ".plans/x.sh",
+   "command": ".plans/x.sh",
+   "decision": "deny",
+   "detail": "commands run by path (./x, /usr/bin/x, dir/x) cannot be checked: name an allow-listed command instead."
+  },
+  {
+   "name": "dir/x",
+   "command": "src/x",
+   "decision": "deny",
+   "detail": "commands run by path (./x, /usr/bin/x, dir/x) cannot be checked: name an allow-listed command instead."
+  },
+  {
+   "name": "tar -C",
+   "command": "tar -C /tmp -xf .plans/a.tar",
+   "decision": "deny",
+   "detail": "the command tar is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "PATH= prefix",
+   "command": "PATH=.plans:$PATH ls",
+   "decision": "deny",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments."
+  },
+  {
+   "name": "FOO=1 ls",
+   "command": "FOO=1 ls",
+   "decision": "deny",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments."
+  },
+  {
+   "name": "standalone assignment",
+   "command": "FOO=1",
+   "decision": "deny",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments."
+  },
+  {
+   "name": "source not listed",
+   "command": "source x",
+   "decision": "deny",
+   "detail": "the command source is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": ". not listed",
+   "command": ". x",
+   "decision": "deny",
+   "detail": "the command . is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "env not listed",
+   "command": "env",
+   "decision": "deny",
+   "detail": "the command env is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "exec not listed",
+   "command": "exec ls",
+   "decision": "deny",
+   "detail": "the command exec is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "nohup not listed",
+   "command": "nohup ls",
+   "decision": "deny",
+   "detail": "the command nohup is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "sudo not listed",
+   "command": "sudo ls",
+   "decision": "deny",
+   "detail": "the command sudo is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "time not listed",
+   "command": "time ls",
+   "decision": "deny",
+   "detail": "the command time is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "timeout not listed",
+   "command": "timeout 1 touch /tmp/x",
+   "decision": "deny",
+   "detail": "the command timeout is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "command not listed",
+   "command": "command touch x",
+   "decision": "deny",
+   "detail": "the command command is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "builtin not listed",
+   "command": "builtin cd",
+   "decision": "deny",
+   "detail": "the command builtin is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "eval not listed",
+   "command": "eval 'touch /tmp/x'",
+   "decision": "deny",
+   "detail": "the command eval is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "xargs not listed",
+   "command": "echo x | xargs ls",
+   "decision": "deny",
+   "detail": "the command xargs is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "chmod not listed",
+   "command": "chmod +x .plans/x",
+   "decision": "deny",
+   "detail": "the command chmod is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "set not listed",
+   "command": "set -a",
+   "decision": "deny",
+   "detail": "the command set is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "export not listed",
+   "command": "export PATH=x",
+   "decision": "deny",
+   "detail": "the command export is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "read not listed",
+   "command": "read x",
+   "decision": "deny",
+   "detail": "the command read is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "npx not listed",
+   "command": "npx x",
+   "decision": "deny",
+   "detail": "the command npx is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "pnpm not listed",
+   "command": "pnpm dlx x",
+   "decision": "deny",
+   "detail": "the command pnpm is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "ln not listed",
+   "command": "ln -s x .plans/y",
+   "decision": "deny",
+   "detail": "the command ln is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "nice not listed",
+   "command": "nice ls",
+   "decision": "deny",
+   "detail": "the command nice is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "curl not listed",
+   "command": "curl -o .plans/x http://x",
+   "decision": "deny",
+   "detail": "the command curl is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "make not listed",
+   "command": "make",
+   "decision": "deny",
+   "detail": "the command make is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "sed -n",
+   "command": "sed -n 1p x",
+   "decision": "deny",
+   "detail": "the command sed is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "sed -i",
+   "command": "sed -i s/a/b/ .plans/x/plan.md",
+   "decision": "deny",
+   "detail": "the command sed is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "env wrapper with command",
+   "command": "env python3 -c x",
+   "decision": "deny",
+   "detail": "the command env is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "command -v",
+   "command": "command -v sqlite3",
+   "decision": "allow"
+  },
+  {
+   "name": "command -V",
+   "command": "command -V git",
+   "decision": "allow"
+  },
+  {
+   "name": "command -v extra",
+   "command": "command -v sqlite3 x",
+   "decision": "deny",
+   "detail": "the command command is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "command -p",
+   "command": "command -p ls",
+   "decision": "deny",
+   "detail": "the command command is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "cp attached -t",
+   "command": "cp a -t/tmp",
+   "decision": "deny",
+   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+  },
+  {
+   "name": "cp -t attached first",
+   "command": "cp -t/tmp a",
+   "decision": "deny",
+   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+  },
+  {
+   "name": "cp --target-directory=",
+   "command": "cp a --target-directory=/tmp",
+   "decision": "deny",
+   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+  },
+  {
+   "name": "cp --target-directory=outside",
+   "command": "cp a --target-directory={outside}",
+   "decision": "deny",
+   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+  },
+  {
+   "name": "mv -t",
+   "command": "mv -t /tmp a",
+   "decision": "deny",
+   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+  },
+  {
+   "name": "mv -t attached var",
+   "command": "mv a -t$O",
+   "decision": "deny",
+   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+  },
+  {
+   "name": "cp inside",
+   "command": "cp .plans/x/plan.md .plans/x/b.md",
+   "decision": "allow"
+  },
+  {
+   "name": "mv inside",
+   "command": "mv .plans/x/plan.md .plans/x/b.md",
+   "decision": "allow"
+  },
+  {
+   "name": "cp outside",
+   "command": "cp .plans/x/plan.md /tmp/y",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "cd outside && touch --",
+   "command": "cd {outside} && touch -- -x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "rm -- -x",
+   "command": "rm -- -x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "tee -- -x",
+   "command": "echo a | tee -- -x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "cp -- -x",
+   "command": "cp .plans/x/plan.md -- -x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "touch -- inside",
+   "command": "touch -- .plans/x/-y",
+   "decision": "allow"
+  },
+  {
+   "name": "find -exec",
+   "command": "find . -exec ls {} \\;",
+   "decision": "deny",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls."
+  },
+  {
+   "name": "find -ok",
+   "command": "find . -ok ls {} \\;",
+   "decision": "deny",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls."
+  },
+  {
+   "name": "find -execdir",
+   "command": "find . -execdir ls {} \\;",
+   "decision": "deny",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls."
+  },
+  {
+   "name": "find -delete",
+   "command": "find . -delete",
+   "decision": "deny",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls."
+  },
+  {
+   "name": "find -fprint",
+   "command": "find . -fprint /tmp/x",
+   "decision": "deny",
+   "detail": "find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls."
+  },
+  {
+   "name": "find -name",
+   "command": "find . -name '*.md'",
+   "decision": "allow"
+  },
+  {
+   "name": "printf -v",
+   "command": "printf -v PATH x",
+   "decision": "deny",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments."
+  },
+  {
+   "name": "printf -vPATH",
+   "command": "printf -vPATH x",
+   "decision": "deny",
+   "detail": "commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments."
+  },
+  {
+   "name": "case",
+   "command": "case x in a) ls;; esac",
+   "decision": "deny",
+   "detail": "case statements cannot be checked: run each command on its own."
+  },
+  {
+   "name": "case multiline",
+   "command": "case $x in\n a) touch /tmp/x ;;\nesac",
+   "decision": "deny",
+   "detail": "case statements cannot be checked: run each command on its own."
+  },
+  {
+   "name": "for PATH",
+   "command": "for PATH in a b; do ls; done",
+   "decision": "deny",
+   "detail": "loop variables must be lower-case names that do not end in path: a loop may not set PATH or other variables that change which program runs."
+  },
+  {
+   "name": "for path",
+   "command": "for path in a b; do ls; done",
+   "decision": "deny",
+   "detail": "loop variables must be lower-case names that do not end in path: a loop may not set PATH or other variables that change which program runs."
+  },
+  {
+   "name": "for cdpath",
+   "command": "for cdpath in a; do ls; done",
+   "decision": "deny",
+   "detail": "loop variables must be lower-case names that do not end in path: a loop may not set PATH or other variables that change which program runs."
+  },
+  {
+   "name": "for Upper",
+   "command": "for F in a; do ls; done",
+   "decision": "deny",
+   "detail": "loop variables must be lower-case names that do not end in path: a loop may not set PATH or other variables that change which program runs."
+  },
+  {
+   "name": "select PATH",
+   "command": "select PATH in a; do ls; done",
+   "decision": "deny",
+   "detail": "loop variables must be lower-case names that do not end in path: a loop may not set PATH or other variables that change which program runs."
+  },
+  {
+   "name": "for f in",
+   "command": "for f in a b; do ls; done",
+   "decision": "allow"
+  },
+  {
+   "name": "${CDPATH:=/}",
+   "command": "echo ${CDPATH:=/}",
+   "decision": "deny",
+   "detail": "parameter expansions other than ${NAME} (${x:=y}, ${(e)x}, ...) cannot be checked: they assign variables or run code."
+  },
+  {
+   "name": "${(e)x}",
+   "command": "echo ${(e)x}",
+   "decision": "deny",
+   "detail": "parameter expansions other than ${NAME} (${x:=y}, ${(e)x}, ...) cannot be checked: they assign variables or run code."
+  },
+  {
+   "name": "${NAME}",
+   "command": "echo ${HOME}",
+   "decision": "allow"
+  },
+  {
+   "name": "glob qualifier",
+   "command": "ls *(e:'touch /tmp/x':)",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "=(cmd)",
+   "command": "cat =(touch /tmp/x)",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "function definition",
+   "command": "f() { ls; }",
+   "decision": "deny",
+   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "function keyword",
+   "command": "function f { ls; }",
+   "decision": "deny",
+   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "git -c",
+   "command": "git -c core.pager=x log",
+   "decision": "deny",
+   "detail": "git may not take -c, --git-dir, --work-tree, --namespace, --config-env, --exec-path, --super-prefix or --bare: they point git at other state or run commands."
+  },
+  {
+   "name": "git --git-dir=",
+   "command": "git --git-dir=x status",
+   "decision": "deny",
+   "detail": "git may not take -c, --git-dir, --work-tree, --namespace, --config-env, --exec-path, --super-prefix or --bare: they point git at other state or run commands."
+  },
+  {
+   "name": "git --git-dir sep",
+   "command": "git --git-dir x status",
+   "decision": "deny",
+   "detail": "git may not take -c, --git-dir, --work-tree, --namespace, --config-env, --exec-path, --super-prefix or --bare: they point git at other state or run commands."
+  },
+  {
+   "name": "git --work-tree",
+   "command": "git --work-tree=x status",
+   "decision": "deny",
+   "detail": "git may not take -c, --git-dir, --work-tree, --namespace, --config-env, --exec-path, --super-prefix or --bare: they point git at other state or run commands."
+  },
+  {
+   "name": "git attached -c",
+   "command": "git -ccore.pager=x log",
+   "decision": "deny",
+   "detail": "git may not take -c, --git-dir, --work-tree, --namespace, --config-env, --exec-path, --super-prefix or --bare: they point git at other state or run commands."
+  },
+  {
+   "name": "git log --output",
+   "command": "git log --output=/tmp/x",
+   "decision": "deny",
+   "detail": "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
+  },
+  {
+   "name": "git grep -O",
+   "command": "git grep -O x",
+   "decision": "deny",
+   "detail": "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
+  },
+  {
+   "name": "git grep --open-files-in-pager",
+   "command": "git grep --open-files-in-pager=x y",
+   "decision": "deny",
+   "detail": "git may not write files or run commands through --output, git grep -O or --open-files-in-pager."
+  },
+  {
+   "name": "git config write",
+   "command": "git config core.pager x",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git config --get",
+   "command": "git config --get user.name",
+   "decision": "allow"
+  },
+  {
+   "name": "git remote add",
+   "command": "git remote add x y",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git remote -v",
+   "command": "git remote -v",
+   "decision": "allow"
+  },
+  {
+   "name": "git init",
+   "command": "git init /tmp/x",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git clone",
+   "command": "git clone x /tmp/y",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git archive",
+   "command": "git archive -o /tmp/x HEAD",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git fetch",
+   "command": "git fetch",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git commit",
+   "command": "git commit -m x",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git push",
+   "command": "git push",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git add",
+   "command": "git add .",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git branch -D",
+   "command": "git branch -D x",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git -C .plans/x",
+   "command": "git -C .plans/x log",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "git -C unknown",
+   "command": "git -C $D log",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "cd .plans && git",
+   "command": "cd .plans && git log",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "git unknown subcommand",
+   "command": "git $S log",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git status",
+   "command": "git status",
+   "decision": "allow"
+  },
+  {
+   "name": "git log --oneline",
+   "command": "git log --oneline",
+   "decision": "allow"
+  },
+  {
+   "name": "git -C repo",
+   "command": "git -C . status",
+   "decision": "allow"
+  },
+  {
+   "name": "git branch --list",
+   "command": "git branch --list",
+   "decision": "allow"
+  },
+  {
+   "name": "agent-config catalog",
+   "command": "agent-config catalog --json",
+   "decision": "allow"
+  },
+  {
+   "name": "agent-config install",
+   "command": "agent-config install",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "agent-config delegate",
+   "command": "agent-config delegate edit x",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "agi prd check",
+   "command": "agi prd check",
+   "decision": "allow"
+  },
+  {
+   "name": "agent-config products list",
+   "command": "agent-config products list --json",
+   "decision": "allow"
+  },
+  {
+   "name": "agent-config --version",
+   "command": "agent-config --version",
+   "decision": "allow"
+  },
+  {
+   "name": "agent-config delegate --help",
+   "command": "agent-config delegate --help",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "agent-config prd unknown arg",
+   "command": "agent-config prd check $X",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "sqlite3 select",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 .shell",
+   "command": "sqlite3 .plans/x/plan.sqlite \".shell touch /tmp/x\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 .sh",
+   "command": "sqlite3 .plans/x/plan.sqlite \".sh touch /tmp/x\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 .system",
+   "command": "sqlite3 .plans/x/plan.sqlite \".system touch /tmp/x\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 .output",
+   "command": "sqlite3 .plans/x/plan.sqlite \".output /tmp/x\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -cmd .once",
+   "command": "sqlite3 -cmd '.once /tmp/x' .plans/x/plan.sqlite \"SELECT 1;\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -init",
+   "command": "sqlite3 -init x .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 --init",
+   "command": "sqlite3 --init x .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -A",
+   "command": "sqlite3 -A .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -archive",
+   "command": "sqlite3 -archive .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 ATTACH",
+   "command": "sqlite3 .plans/x/plan.sqlite \"ATTACH '/tmp/x' AS y;\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 VACUUM INTO",
+   "command": "sqlite3 .plans/x/plan.sqlite \"VACUUM INTO '/tmp/x';\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 writefile",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT writefile('/tmp/x','y');\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 load_extension",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT load_extension('x');\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 edit()",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT edit('x','vi');\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 quoted dot",
+   "command": "sqlite3 .plans/x/plan.sqlite '.sh'",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 heredoc .shell",
+   "command": "sqlite3 .plans/x/plan.sqlite <<'SQL'\nSELECT 1;\n.shell touch /tmp/x\nSQL",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 stripped dot",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT 1;\n.sh\\ell touch /tmp/x\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 < file",
+   "command": "sqlite3 .plans/x/plan.sqlite < .plans/x.sql",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "cat | sqlite3",
+   "command": "cat .plans/x.sql | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "printf pieces | sqlite3",
+   "command": "printf '%s%s' .sh ell | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "echo -e | sqlite3",
+   "command": "echo -e 'SELECT 1;' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "printf \\x escape",
+   "command": "printf '\\x2eshell id' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf | sqlite3",
+   "command": "printf 'SELECT 1;\\n' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "echo | sqlite3",
+   "command": "echo 'SELECT 1;' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "echo -n | sqlite3",
+   "command": "echo -n 'SELECT 1;' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 in for loop",
+   "command": "for x in a; do sqlite3 .plans/x/plan.sqlite \"$x\"; done",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 in while loop",
+   "command": "while true; do sqlite3 .plans/x/plan.sqlite \"SELECT 1;\"; done",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 $(cat)",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$(cat .plans/q)\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 backtick",
+   "command": "sqlite3 .plans/x/plan.sqlite \"`cat .plans/q`\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 $'",
+   "command": "sqlite3 .plans/x/plan.sqlite $'SELECT 1;'",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "sqlite3 heredoc INSERT",
+   "command": "sqlite3 .plans/x/plan.sqlite <<'SQL'\nINSERT INTO t VALUES ('a. b');\nSQL",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 here-string",
+   "command": "sqlite3 .plans/x/plan.sqlite <<< 'SELECT 1;'",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 outside db",
+   "command": "sqlite3 /tmp/x.db 'SELECT 1;'",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "sqlite3 file: uri",
+   "command": "sqlite3 'file:/tmp/x.db' 'SELECT 1;'",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "python3 -m sqlite3",
+   "command": "python3 -m sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "python3 -msqlite3",
+   "command": "python3 -msqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "python3.12 -m sqlite3",
+   "command": "python3.12 -m sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "python3 -I -m sqlite3",
+   "command": "python3 -I -m sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "py -3 -m sqlite3",
+   "command": "py -3 -m sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "py -3.12 -m sqlite3",
+   "command": "py -3.12 -m sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "printf | python3 -m sqlite3",
+   "command": "printf 'PRAGMA busy_timeout = 5000;\\nSELECT 1;\\n' | python3 -m sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "python3 -m sqlite3 heredoc",
+   "command": "python3 -m sqlite3 .plans/x/plan.sqlite <<'SQL'\nSELECT 1;\nSQL",
+   "decision": "allow"
+  },
+  {
+   "name": "cd .plans && python3 -m sqlite3",
+   "command": "cd .plans && python3 -m sqlite3 x/plan.sqlite",
+   "decision": "deny",
+   "detail": "python3 -m sqlite3 may not run inside .plans/ or in a folder the guard cannot tell: Python loads modules from the current folder, so a sqlite3.py written there would run."
+  },
+  {
+   "name": "python3 -m sqlite3 outside",
+   "command": "python3 -m sqlite3 /tmp/x.db",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "python3 -m sqlite3 file:",
+   "command": "python3 -m sqlite3 file:/tmp/x.db",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "python3 -m sqlite3 heredoc .shell",
+   "command": "python3 -m sqlite3 .plans/x/plan.sqlite <<'SQL'\n.shell touch /tmp/x\nSQL",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "python3 -m sqlite3 < file",
+   "command": "python3 -m sqlite3 .plans/x/plan.sqlite < .plans/x.sql",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "unquoted heredoc substitution",
+   "command": "cat <<EOF\n$(python3 -c 1)\nEOF",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "subshell python3",
+   "command": "(python3 -c x)",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "subshell not listed",
+   "command": "(node -e x)",
+   "decision": "deny",
+   "detail": "the command node is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "mkdir -p .plans",
+   "command": "mkdir -p .plans/a",
+   "decision": "allow"
+  },
+  {
+   "name": "echo > .plans",
+   "command": "echo x > .plans/a.md",
+   "decision": "allow"
+  },
+  {
+   "name": "cat | grep",
+   "command": "cat src/a | grep x",
+   "decision": "allow"
+  },
+  {
+   "name": "ls",
+   "command": "ls -la",
+   "decision": "allow"
+  },
+  {
+   "name": "cd .plans/x && ls",
+   "command": "cd .plans/x && ls",
+   "decision": "allow"
+  },
+  {
+   "name": "rm inside",
+   "command": "rm -rf .plans/a",
+   "decision": "allow"
+  },
+  {
+   "name": "touch inside",
+   "command": "touch .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "tee inside",
+   "command": "echo a | tee .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "test",
+   "command": "test -f src/a && echo yes",
+   "decision": "allow"
+  },
+  {
+   "name": "[",
+   "command": "[ -f src/a ]",
+   "decision": "allow"
+  },
+  {
+   "name": "[[",
+   "command": "[[ -f src/a ]]",
+   "decision": "deny",
+   "detail": "the command [[ is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "which",
+   "command": "which git",
+   "decision": "allow"
+  },
+  {
+   "name": "type",
+   "command": "type git",
+   "decision": "allow"
+  },
+  {
+   "name": "true",
+   "command": "true",
+   "decision": "allow"
+  },
+  {
+   "name": "pwd",
+   "command": "pwd",
+   "decision": "allow"
+  },
+  {
+   "name": "echo > outside",
+   "command": "echo x > /tmp/x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "touch .git under .plans",
+   "command": "touch .plans/x/.git/config",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "touch .GIT under .plans",
+   "command": "touch .plans/x/.GIT",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "touch outside",
+   "command": "touch /tmp/x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "Write .git/config",
+   "tool": "Write",
+   "path": "{repo}/.plans/x/.git/config",
+   "decision": "deny",
+   "detail": "file writes are allowed only under .plans/ at the repository root."
+  },
+  {
+   "name": "Write .GIT",
+   "tool": "Write",
+   "path": "{repo}/.plans/x/.GIT/config",
+   "decision": "deny",
+   "detail": "file writes are allowed only under .plans/ at the repository root."
+  },
+  {
+   "name": "Write outside",
+   "tool": "Write",
+   "path": "{outside}/a.md",
+   "decision": "deny",
+   "detail": "file writes are allowed only under .plans/ at the repository root."
+  },
+  {
+   "name": "Write plan.md",
+   "tool": "Write",
+   "path": "{repo}/.plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "Edit plan.md",
+   "tool": "Edit",
+   "path": "{repo}/.plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "PowerShell on Windows",
+   "tool": "PowerShell",
+   "goos": "windows",
+   "command": "Get-Date",
+   "decision": "deny",
+   "detail": "PowerShell tool commands cannot be checked. On Windows, install Git for Windows so commands run in Git Bash through the Bash tool."
+  },
+  {
+   "name": "windows sqlite3.exe",
+   "goos": "windows",
+   "command": "sqlite3.exe '{repo}/.plans/x/plan.sqlite' \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "windows SQLITE3",
+   "goos": "windows",
+   "command": "SQLITE3 '{repo}/.plans/x/plan.sqlite' \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "windows PYTHON3.EXE",
+   "goos": "windows",
+   "command": "PYTHON3.EXE -m sqlite3 '{repo}/.plans/x/plan.sqlite'",
+   "decision": "allow"
+  },
+  {
+   "name": "windows py -3",
+   "goos": "windows",
+   "command": "py -3 -m sqlite3 '{repo}/.plans/x/plan.sqlite'",
+   "decision": "allow"
+  },
+  {
+   "name": "windows python3.exe -c",
+   "goos": "windows",
+   "command": "python3.exe -c x",
+   "decision": "deny",
+   "detail": "python runs only as the store fallback, python3 -m sqlite3 <store under .plans/>: other interpreter forms cannot be checked."
+  },
+  {
+   "name": "windows node.exe",
+   "goos": "windows",
+   "command": "node.exe -e x",
+   "decision": "deny",
+   "detail": "the command node is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "zsh for paren touch",
+   "command": "for x (a) touch /tmp/x",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "zsh for paren python",
+   "command": "for x (a b) python3 -c 1",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "zsh select paren",
+   "command": "select x (a) python3 -c 1",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "for in still passes",
+   "command": "for x in a b; do echo $x; done",
+   "decision": "allow"
+  },
+  {
+   "name": "zsh if [[ short",
+   "command": "if [[ 1 ]] python3 -c 1",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "zsh while [[ short",
+   "command": "while [[ ! -e x ]] touch /tmp/x",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "zsh until [[ short",
+   "command": "until [[ -e x ]] touch /tmp/x",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "zsh [ short",
+   "command": "[ -d x ] touch /tmp/y",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "zsh brace short",
+   "command": "{ true; } touch /tmp/z",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "test form passes",
+   "command": "[ -d src ] && echo yes",
+   "decision": "allow"
+  },
+  {
+   "name": "[[ not allowed",
+   "command": "[[ 1 -eq 'x[$(touch F)]' ]]",
+   "decision": "deny",
+   "detail": "the command [[ is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee."
+  },
+  {
+   "name": "test -eq",
+   "command": "test 1 -eq 1",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "[ -eq",
+   "command": "[ 1 -eq 1 ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "[ -ne",
+   "command": "[ 1 -ne 1 ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "[ -lt",
+   "command": "[ 1 -lt 1 ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "[ -le",
+   "command": "[ 1 -le 1 ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "[ -gt",
+   "command": "[ 1 -gt 1 ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "[ -ge",
+   "command": "[ 1 -ge 1 ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "test -v",
+   "command": "test -v 'x[$(touch F)]'",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "test -e passes",
+   "command": "test -e src/a",
+   "decision": "allow"
+  },
+  {
+   "name": "test string eq passes",
+   "command": "[ a = a ]",
+   "decision": "allow"
+  },
+  {
+   "name": "store brace input redirect",
+   "command": "{ sqlite3 .plans/x/plan.sqlite; } < .plans/q",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store if input redirect",
+   "command": "if true; then sqlite3 .plans/x/plan.sqlite; fi < .plans/q",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store if pipe input",
+   "command": "cat .plans/q | if true; then sqlite3 .plans/x/plan.sqlite; fi",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store brace pipe input",
+   "command": "cat .plans/q | { sqlite3 .plans/x/plan.sqlite; }",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store subshell pipe input",
+   "command": "cat .plans/q | (sqlite3 .plans/x/plan.sqlite)",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store subshell input redirect",
+   "command": "(sqlite3 .plans/x/plan.sqlite) < .plans/q",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store redirect before store",
+   "command": "cat < .plans/q; sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store read-write redirect",
+   "command": "{ sqlite3 .plans/x/plan.sqlite; } <> .plans/q",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store $_",
+   "command": "true; sqlite3 .plans/x/plan.sqlite \"$_\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store ${_}",
+   "command": "true; sqlite3 .plans/x/plan.sqlite \"${_}\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store $1",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$1\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store $@",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$@\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store $x",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$x\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store $PWD",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$PWD\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store $OLDPWD",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$OLDPWD\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store $=x",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$=x\"",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "store brace expansion",
+   "command": "true .{,'shell touch F'}; sqlite3 .plans/x/plan.sqlite \"$_\"",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "store brace range",
+   "command": "echo {1..3}; sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "store glob ?",
+   "command": "sqlite3 .plans/x/plan.sqlite .plans/a?.shell*",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store glob cd",
+   "command": "cd .plans/a?.shell* && sqlite3 ../x/plan.sqlite \"$PWD\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes.",
+   "not_on": "windows"
+  },
+  {
+   "name": "store glob [",
+   "command": "ls .plans/[a]; sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store $SID denied",
+   "command": "sqlite3 .plans/x/plan.sqlite \"UPDATE t SET a = '$SID'\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store ${SID} denied",
+   "command": "sqlite3 .plans/x/plan.sqlite \"UPDATE t SET a = '${SID}'\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store quoted glob passes",
+   "command": "sqlite3 .plans/x/plan.sqlite 'select * from t where a like \"x?\"'",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 --Ax",
+   "command": "sqlite3 .plans/x/plan.sqlite --Ax",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 --A",
+   "command": "sqlite3 .plans/x/plan.sqlite --A",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 --init x",
+   "command": "sqlite3 .plans/x/plan.sqlite --init x",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 --archive",
+   "command": "sqlite3 .plans/x/plan.sqlite --archive",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "agi delegate --help",
+   "command": "agi delegate edit --help",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "agi delegate -- --help",
+   "command": "agi delegate edit -- --help",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "agi --help",
+   "command": "agi --help",
+   "decision": "allow"
+  },
+  {
+   "name": "agi catalog --help",
+   "command": "agi catalog --help",
+   "decision": "allow"
+  },
+  {
+   "name": "git help -w",
+   "command": "git help -w log",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git help log",
+   "command": "git help log",
+   "decision": "deny",
+   "detail": "git may not change history, branches or the checked-out tree; read forms such as git status, git diff, git log and git branch --list pass."
+  },
+  {
+   "name": "git log --help",
+   "command": "git log --help",
+   "decision": "allow"
+  },
+  {
+   "name": "zsh for paren in",
+   "command": "for x (in) touch /tmp/x",
+   "decision": "deny",
+   "detail": "zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms."
+  },
+  {
+   "name": "store $NOPE in double quotes",
+   "command": "sqlite3 .plans/x/plan.sqlite \"$NOPE.shell touch z\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store ${NOPE} in double quotes",
+   "command": "sqlite3 .plans/x/plan.sqlite \"${NOPE}.shell touch z\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store printf ${NOPE} piped",
+   "command": "printf \"${NOPE}.shell touch z\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "store single-quoted dollar",
+   "command": "sqlite3 .plans/x/plan.sqlite 'select \"$X\"'",
+   "decision": "allow"
+  },
+  {
+   "name": "arith $[] in for",
+   "command": "for x in 'a[$(touch zz)]'; do echo $[x]; done",
+   "decision": "deny",
+   "detail": "$[...] and $((...)) arithmetic cannot be checked: it can run commands through array subscripts."
+  },
+  {
+   "name": "arith $[] in double quotes",
+   "command": "echo \"$[x]\"",
+   "decision": "deny",
+   "detail": "$[...] and $((...)) arithmetic cannot be checked: it can run commands through array subscripts."
+  },
+  {
+   "name": "arith $(( ))",
+   "command": "echo $((x))",
+   "decision": "deny",
+   "detail": "$[...] and $((...)) arithmetic cannot be checked: it can run commands through array subscripts."
+  },
+  {
+   "name": "arith $(( )) in double quotes",
+   "command": "echo \"$((x+1))\"",
+   "decision": "deny",
+   "detail": "$[...] and $((...)) arithmetic cannot be checked: it can run commands through array subscripts."
+  },
+  {
+   "name": "arith text in single quotes",
+   "command": "echo '$[x] $((x))'",
+   "decision": "allow"
+  },
+  {
+   "name": "cd and sqlite3 with &&",
+   "command": "cd .plans/x && sqlite3 plan.sqlite \"select 1\"",
+   "decision": "allow"
+  },
+  {
+   "name": "cd and heredoc store",
+   "command": "cd .plans/x && sqlite3 plan.sqlite <<'SQL'\nINSERT INTO t VALUES (1);\nSQL",
+   "decision": "allow"
+  },
+  {
+   "name": "cd and stderr redirects",
+   "command": "cd .plans/x && ls > out.txt 2>&1",
+   "decision": "allow"
+  },
+  {
+   "name": "cd and quoted semicolon",
+   "command": "cd .plans/x && echo \"a;b\" > n.txt",
+   "decision": "allow"
+  },
+  {
+   "name": "cd semicolon",
+   "command": "cd .plans/nope; echo hi > sqlite3.py",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "cd or",
+   "command": "cd .plans/x/plan.sqlite || echo hi > b.txt",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "or then cd and",
+   "command": "true || cd .plans && echo hi > b.txt",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "bang cd",
+   "command": "! cd .plans/nope && echo hi > b.txt",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "cd background",
+   "command": "cd .plans & echo hi > b",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "cd pipe",
+   "command": "cd .plans | true && echo hi > b",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "cd newline",
+   "command": "cd .plans\necho hi > b",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "cd heredoc then newline command",
+   "command": "cd .plans/x && sqlite3 plan.sqlite <<'SQL'\nselect 1;\nSQL\necho hi > b.txt",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "glob cp",
+   "command": "cd .plans && cp * x",
+   "decision": "deny",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
+  },
+  {
+   "name": "glob mv",
+   "command": "cd .plans && mv * x",
+   "decision": "deny",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
+  },
+  {
+   "name": "glob rm",
+   "command": "rm .plans/*",
+   "decision": "deny",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
+  },
+  {
+   "name": "glob find",
+   "command": "find * -name x",
+   "decision": "deny",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+  },
+  {
+   "name": "glob find name",
+   "command": "find . -name *.go",
+   "decision": "deny",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+  },
+  {
+   "name": "glob touch question",
+   "command": "touch .plans/x/a?",
+   "decision": "deny",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory.",
+   "not_on": "windows"
+  },
+  {
+   "name": "glob mkdir bracket",
+   "command": "mkdir .plans/x/[ab]",
+   "decision": "deny",
+   "detail": "cp, mv, rm, touch, tee, mkdir and find may not take unquoted globs: a file name could expand into an option such as --target-directory."
+  },
+  {
+   "name": "glob quoted find",
+   "command": "find . -name '*.go'",
+   "decision": "allow"
+  },
+  {
+   "name": "glob after double dash",
+   "command": "cd .plans/x && rm -- *",
+   "decision": "allow",
+   "not_on": "windows"
+  },
+  {
+   "name": "glob in ls",
+   "command": "ls .plans/x/*",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite dot www",
+   "command": "sqlite3 .plans/x/plan.sqlite \".www\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite dot session",
+   "command": "sqlite3 .plans/x/plan.sqlite \".session\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite dot selftest",
+   "command": "sqlite3 .plans/x/plan.sqlite \".selftest\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "cli unknown flag after json",
+   "command": "agi catalog --json --yes",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "cli prd scan dry-run",
+   "command": "agi prd scan --dry-run",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "cli catalog project",
+   "command": "agi catalog --project /tmp",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "cli catalog json",
+   "command": "agi catalog --json",
+   "decision": "allow"
+  },
+  {
+   "name": "cli products list json",
+   "command": "agi products list --json",
+   "decision": "allow"
+  },
+  {
+   "name": "cli prd check",
+   "command": "agi prd check x",
+   "decision": "allow"
+  },
+  {
+   "name": "cd pipe stderr",
+   "command": "cd .plans |& true && echo hi > b",
+   "decision": "deny",
+   "detail": "after cd, join commands with && only (no ;, ||, &, !, newlines or pipes), so a failed cd stops the command."
+  },
+  {
+   "name": "brace touch",
+   "command": "touch .plans/{a,../../out/m1}",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
+  },
+  {
+   "name": "brace mkdir",
+   "command": "mkdir .plans/{a,../../out/m5}",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
+  },
+  {
+   "name": "brace tee",
+   "command": "echo hi | tee .plans/{a,../../out/m6}",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
+  },
+  {
+   "name": "brace redirect",
+   "command": "echo x > .plans/{a,../../out/mR}",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/.",
+   "not_on": "windows"
+  },
+  {
+   "name": "brace find exec",
+   "command": "find . -maxdepth 0 {-exec,touch} /tmp/m3 ';'",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "brace git diff",
+   "command": "git diff {--output=/tmp/m4,--stat}",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "brace git grep",
+   "command": "git grep {-O,-n} touch HEAD",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "brace range ls",
+   "command": "ls {a..c}",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "brace quoted echo",
+   "command": "echo '{a,b}'",
+   "decision": "allow"
+  },
+  {
+   "name": "brace quoted printf",
+   "command": "printf '{\"a\":1}'",
+   "decision": "allow"
+  },
+  {
+   "name": "cd two operands",
+   "command": "cd .plans && cd repo/.plans out && touch m10",
+   "decision": "deny",
+   "detail": "cd takes one folder: zsh's cd OLD NEW rewrites the current path."
+  },
+  {
+   "name": "sqlite3 -nonce opt",
+   "command": "sqlite3 -nonce .plans/x/plan.sqlite /tmp/e2.db 'CREATE TABLE t(a);'",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -lookaside opt",
+   "command": "sqlite3 -lookaside 1 .plans/x/plan.sqlite /tmp/e1.db 'x'",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -escape opt",
+   "command": "sqlite3 -escape x .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -vfs opt",
+   "command": "sqlite3 -vfs x .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -deserialize opt",
+   "command": "sqlite3 -deserialize .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 -box",
+   "command": "sqlite3 -box .plans/x/plan.sqlite \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 -line",
+   "command": "sqlite3 -line .plans/x/plan.sqlite \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 -cmd timeout",
+   "command": "sqlite3 -cmd \".timeout 5000\" .plans/x/plan.sqlite \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 -json -header",
+   "command": "sqlite3 -json -header .plans/x/plan.sqlite \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 --box",
+   "command": "sqlite3 --box .plans/x/plan.sqlite \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "equals cp",
+   "command": "cd .plans && cp x/plan.sqlite =mymark",
+   "decision": "deny",
+   "detail": "zsh expands a word starting with = to a command's path, so =name cannot be checked."
+  },
+  {
+   "name": "equals echo",
+   "command": "echo =ls",
+   "decision": "deny",
+   "detail": "zsh expands a word starting with = to a command's path, so =name cannot be checked."
+  },
+  {
+   "name": "equals option value",
+   "command": "echo --opt=v",
+   "decision": "allow"
+  },
+  {
+   "name": "sqlite3 .testcase",
+   "command": "sqlite3 .plans/x/plan.sqlite '.testcase a' 'SELECT 1;'",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "sqlite3 .check",
+   "command": "sqlite3 .plans/x/plan.sqlite '.check a' 'SELECT 1;'",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "printf arithmetic subscript",
+   "command": "printf '%d\\n' 'HOME[$(touch {outside}/x)]'",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf backquote subscript",
+   "command": "printf '%d' 'HOME[`touch {outside}/x`]'",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "test -n arithmetic subscript",
+   "command": "[ -n 'HOME[$(touch {outside}/x)]' ]",
+   "decision": "deny",
+   "detail": "test and [ may not take $(, a backquote or [ in an argument: zsh evaluates numeric operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "test -t",
+   "command": "test -t 1",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf plain",
+   "command": "printf '%s\\n' done",
+   "decision": "allow"
+  },
+  {
+   "name": "test -f plain",
+   "command": "test -f .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "cp -s",
+   "command": "cp -s {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp -l",
+   "command": "cp -l {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp cluster -Rs",
+   "command": "cp -Rs {outside} .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp --symbolic-link",
+   "command": "cp --symbolic-link {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp --sym prefix",
+   "command": "cp --sym {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp --link",
+   "command": "cp --link {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "cp -R plain",
+   "command": "cp -R .plans/x .plans/y",
+   "decision": "allow"
+  },
+  {
+   "name": "cp --l prefix",
+   "command": "cp --l {outside}/x .plans/x/link",
+   "decision": "deny",
+   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+  },
+  {
+   "name": "test -t arithmetic subscript",
+   "command": "[ -t 'HOME[$(touch {outside}/x)]' ]",
+   "decision": "deny",
+   "detail": "test and [ may not use -eq, -ne, -lt, -le, -gt, -ge, -t or -v: the shell evaluates their operands as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf %d from substitution",
+   "command": "echo 'HOME[$(touch {outside}/x)]' > .plans/x/p && printf '%d' \"$(cat .plans/x/p)\"",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf %d loop variable",
+   "command": "for x in 'HOME[$(touch {outside}/x)]'; do printf '%d' x; done",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf %f",
+   "command": "printf '%f' x",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf %x",
+   "command": "printf '%x' x",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf star width",
+   "command": "printf '%*s' x y",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf star precision",
+   "command": "printf '%.*s' x y",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf trailing percent",
+   "command": "printf 'a%'",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf -- %d",
+   "command": "printf -- '%d' x",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf %5s",
+   "command": "printf '%5s\\n' x",
+   "decision": "allow"
+  },
+  {
+   "name": "printf %.3s",
+   "command": "printf '%.3s' abcdef",
+   "decision": "allow"
+  },
+  {
+   "name": "printf %1$s",
+   "command": "printf '%1$s\\n' x",
+   "decision": "allow"
+  },
+  {
+   "name": "printf %% %b %c %q",
+   "command": "printf '100%% %b %c %q\\n' a b c",
+   "decision": "allow"
+  },
+  {
+   "name": "printf no format args",
+   "command": "printf 'done\\n'",
+   "decision": "allow"
+  },
+  {
+   "name": "printf json brackets",
+   "command": "printf '%s' '[\"a\"]'",
+   "decision": "allow"
+  },
+  {
+   "name": "printf ANSI-C quoted %d",
+   "command": "printf $'\\045d' x",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "printf ANSI-C quoted hex %d",
+   "command": "printf $'\\x25d' x",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "printf octal escape",
+   "command": "printf '\\045d\\n'",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "printf newline escape",
+   "command": "printf 'a\\tb\\n'",
+   "decision": "allow"
+  },
+  {
+   "name": "windows host glob cp",
+   "command": "cd .plans && cp * x",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root.",
+   "only_on": "windows"
+  },
+  {
+   "name": "store file with escape-like name",
+   "command": "sqlite3 '.plans/x/a\\x41.sqlite' \"SELECT 1;\"",
+   "decision": "allow"
+  },
+  {
+   "name": "store echo escape",
+   "command": "echo '\\0056shell id' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store printf %b escape arg",
+   "command": "printf '%b' '\\0056shell id' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands read SQL only from their arguments, a heredoc, or a single echo or printf: a file or another command could feed them dot-commands that run programs."
+  },
+  {
+   "name": "store escape arg with store file spelled apart",
+   "command": "echo '\\0056shell id' | sqlite3 '.plans/x/\\0056s'\"hell id\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo escape after store",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT 1;\" && echo '\\x2e'",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store escape arg matching a store file spelled apart",
+   "cwd": "{repo}/.plans/x",
+   "command": "echo '\\0056shell id' | sqlite3 '\\0056s'\"hell id\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes.",
+   "not_on": "windows"
+  },
+  {
+   "name": "store printf double-quoted octal",
+   "command": "printf \"\\056shell echo x\\n\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "store printf double-quoted hex",
+   "command": "printf \"\\x2eshell echo x\\n\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
+  },
+  {
+   "name": "store echo double-quoted hex",
+   "command": "echo \"\\x2eshell echo x\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo double-quoted escape after store",
+   "command": "sqlite3 .plans/x/plan.sqlite \"SELECT 1;\" && echo \"\\0056\"",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo newline across quotes",
+   "command": "echo 'SELECT 1;\\'n.shell\\ echo\\ x | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store echo escaped backslash newline",
+   "command": "echo \"SELECT 1;\\\\\"n.shell echo x | sqlite3 .plans/x/plan.sqlite",
+   "decision": "deny",
+   "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes."
+  },
+  {
+   "name": "store printf quoted newline",
+   "command": "printf 'SELECT 1;\\n' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "store echo plain",
+   "command": "echo 'SELECT 1;' | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "comment quote hides store producer",
+   "command": "ls #'\necho '\\0056shell id' | sqlite3 .plans/x/plan.sqlite #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment double quote hides write",
+   "command": "ls #\"\ntouch {outside}/x #\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment after semicolon",
+   "command": "ls;#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment at start",
+   "command": "# note\nls",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "hash inside word",
+   "command": "ls .plans/x#1",
+   "decision": "allow"
+  },
+  {
+   "name": "hash in quotes",
+   "command": "grep '#' .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "dollar hash",
+   "command": "echo $#",
+   "decision": "allow"
+  },
+  {
+   "name": "store printf double-quoted newline",
+   "command": "printf \"SELECT 1;\\n\" | sqlite3 .plans/x/plan.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "comment after backslash-newline",
+   "command": "ls \\\n#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment after escaped space",
+   "command": "ls \\ #'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment after brace",
+   "command": "{ ls; }#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment in double-quoted substitution",
+   "command": "echo \"$(true #'\ntouch {outside}/x #'\n)\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment in double-quoted backquotes",
+   "command": "echo \"`true #'\ntouch {outside}/x #'\n`\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "comment in substitution hiding store",
+   "command": "ls \"$(ls #'\necho '\\0056shell id' | sqlite3 .plans/x/plan.sqlite >&2 #'\n)\"",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "hash in double-quoted substitution word",
+   "command": "echo \"$(echo notes#1)\"",
+   "decision": "allow"
+  },
+  {
+   "name": "ansi quote hides a comment",
+   "command": "echo $'\\'' #\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "ansi quote hides commands",
+   "command": "echo $'\\'' ; touch {outside}/x ; echo $'\\''",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "ansi quote in substitution",
+   "command": "echo \"$(echo $'\\'' ; touch {outside}/x ; echo $'\\'')\"",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "ansi quote split by line continuation",
+   "command": "echo $\\\n'\\'' ; touch {outside}/x ; echo $\\\n'\\''",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "subscript via loop variable",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript in double quotes",
+   "command": "for y in a; do echo \"$HOME[y]\"; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript length form",
+   "command": "echo $#HOME[1]",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript positional",
+   "command": "echo $1[1]",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript single-quoted text",
+   "command": "grep '$HOME[1]' .plans/x/plan.md",
+   "decision": "allow"
+  },
+  {
+   "name": "plain parameter then bracket text",
+   "command": "echo \"$HOME\" '[x]'",
+   "decision": "allow"
+  },
+  {
+   "name": "subscript flag ~ subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $~HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript flag ^ subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $^HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript flag + subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $+path[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript flag ~ quoted subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \"$~HOME[y]\"; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript double flag",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $~~HOME; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript special ? subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $?[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript length special subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $#[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript length ? subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $#?[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript continuation before subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $HOME\\\n[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "subscript continuation after dollar",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $\\\nHOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "length form passes",
+   "command": "echo $#HOME",
+   "decision": "allow"
+  },
+  {
+   "name": "modifier F arithmetic",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo $HOME:F:y:h; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "modifier F quoted",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \"$HOME:F:y:h\"; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "glob qualifier split by continuation",
+   "command": "ls -d /*\\\n(e:'touch {outside}/x':)",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "glob subscript split by continuation",
+   "command": "ls -d /*\\\n([1,y])",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "equals substitution split by continuation",
+   "command": "ls =\\\n(touch {outside}/x)",
+   "decision": "deny",
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked."
+  },
+  {
+   "name": "escaped backslash before newline then comment",
+   "command": "echo \\\\\\\n#'\ntouch {outside}/x #'",
+   "decision": "deny",
+   "detail": "shell comments (#) cannot be checked: a quote inside one would hide the commands after it. Leave comments out."
+  },
+  {
+   "name": "escaped backslash before newline then subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \\\\\\\n$HOME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "colon after parameter in a path",
+   "command": "echo \"$HOME:/x\"",
+   "decision": "allow"
+  },
+  {
+   "name": "escaped backslash before newline then split subscript",
+   "command": "for y in 'HOME[$(touch {outside}/x)]'; do echo \\\\\n$HO\\\nME[y]; done",
+   "decision": "deny",
+   "detail": "parameter flags, subscripts and modifiers ($~NAME, $NAME[...], $?[...], $NAME:h) cannot be checked: zsh evaluates subscripts and :F as arithmetic, which can run commands."
+  },
+  {
+   "name": "double-quoted backslash names a folder outside .plans",
+   "command": "mkdir -p \"\\.plans/y\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "double-quoted backslash redirect outside .plans",
+   "command": "echo a > \"\\.plans/x/a\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "double-quoted backslash kept in a name under .plans",
+   "command": "touch \".plans/x/\\a\"",
+   "decision": "allow"
+  },
+  {
+   "name": "double-quoted line continuation joins a path outside .plans",
+   "command": "echo a > \".plans/x/\\\n../../../src/b\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "line continuation joins a path outside .plans",
+   "command": "mkdir -p .plans/x/\\\n../../../y",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "line continuation before a redirect under .plans",
+   "command": "echo a \\\n> .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "escaped dot in a substitution inside double quotes",
+   "command": "echo \"$(echo a > .plans/x/\\../../src/b)\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "backslash in a backquote substitution inside double quotes",
+   "command": "echo \"`echo a > .plans/x/\\../../src/b`\"",
+   "decision": "deny",
+   "detail": "a backslash inside a backquote substitution cannot be checked: the shell removes a level of escapes there before it reads the command. Use $(...) instead."
+  },
+  {
+   "name": "escaped backslash in a backquote substitution",
+   "command": "echo `echo a > .plans/x/\\\\../../src/d`",
+   "decision": "deny",
+   "detail": "a backslash inside a backquote substitution cannot be checked: the shell removes a level of escapes there before it reads the command. Use $(...) instead."
+  },
+  {
+   "name": "backquote substitution without backslashes",
+   "command": "echo `ls .plans/x`",
+   "decision": "allow"
+  },
+  {
+   "name": "line continuation splits an unquoted heredoc delimiter",
+   "command": "cat <<EOF\nEO\\\nF\necho a > src/h\nEOF",
+   "decision": "deny",
+   "detail": "a backslash-newline inside a heredoc with an unquoted delimiter cannot be checked: the shell joins the lines before it looks for the delimiter. Quote the delimiter (<<'EOF') or leave it out."
+  },
+  {
+   "name": "backslash-newline in a quoted heredoc body",
+   "command": "cat <<'EOF'\nEO\\\nF\nEOF",
+   "decision": "allow"
+  },
+  {
+   "name": "escaped backslash before a newline in an unquoted heredoc body",
+   "command": "cat <<EOF\na\\\\\nEOF",
+   "decision": "allow"
+  },
+  {
+   "name": "single-quoted double quote in a substitution hides a continuation",
+   "command": "echo \"$(echo '\"')\" > .plans/x/\\\n../../src/b",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "single-quoted double quote in a substitution hides a double-quoted backslash",
+   "command": "echo \"$(echo '\"')\"; mkdir -p \"\\.plans/q\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "single-quoted double quote in a backquote substitution",
+   "command": "echo \"`echo '\"'`\"; mkdir -p \"\\.plans/q\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "double-quoted words in a substitution within double quotes",
+   "command": "echo \"$(echo \"a\")\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "single-quoted words in a substitution within double quotes",
+   "command": "echo \"$(echo 'a')\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted parenthesis ends a substitution early",
+   "command": "echo \"$(echo ')' > src/b)\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "quoted parenthesis hides an escaped dot",
+   "command": "echo \"$(echo ')' > .plans/x/\\../../src/c)\"",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "unquoted substitution with a quoted parenthesis",
+   "command": "echo $(echo a; echo ')' > src/b)",
+   "decision": "deny",
+   "detail": "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
+  },
+  {
+   "name": "nested substitution in double quotes inside a substitution",
+   "command": "echo \"$(echo \"$(ls .plans/x)\")\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted heredoc line closes a substitution early",
+   "command": "echo \"$(cat <<'EOF'\n)\nEOF\necho a > src/b\n)\"",
+   "decision": "deny",
+   "detail": "a heredoc inside $(...), <(...) or >(...) cannot be checked: the guard cannot tell where the substitution ends. Write the heredoc outside the substitution, or use a here-string (<<<)."
+  },
+  {
+   "name": "unquoted heredoc line closes a substitution early",
+   "command": "echo \"$(cat <<EOF\n)\nEOF\necho a > src/u\n)\"",
+   "decision": "deny",
+   "detail": "a heredoc inside $(...), <(...) or >(...) cannot be checked: the guard cannot tell where the substitution ends. Write the heredoc outside the substitution, or use a here-string (<<<)."
+  },
+  {
+   "name": "here-string inside a substitution",
+   "command": "echo \"$(cat <<<x)\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "carriage return splits a redirect target",
+   "command": "echo a >.plans/x/plan.md\r/../../../src/b",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "carriage return line ending",
+   "command": "ls\r\npwd",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "vertical tab word break",
+   "command": "mkdir .plans/x/d\u000b",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "form feed word break",
+   "command": "ls\fpwd",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "no-break space splits a redirect target",
+   "command": "echo a >.plans/x/plan.md /../../../src/b",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "ideographic space word break",
+   "command": "ls　.plans",
+   "decision": "deny",
+   "detail": "unquoted carriage returns, vertical tabs, form feeds and Unicode spaces cannot be checked: the guard would split words there and the shell does not. Use plain spaces, or quote them."
+  },
+  {
+   "name": "double-quoted escapes the shell removes",
+   "command": "echo \"a\\\"b\\\\c\\$d\\`e\" > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted carriage return",
+   "command": "mkdir \".plans/x/d\r\"",
+   "decision": "allow"
+  },
+  {
+   "name": "quoted no-break space",
+   "command": "echo 'a b' > .plans/x/n.md",
+   "decision": "allow"
+  },
+  {
+   "name": "backslash in a quoted heredoc body",
+   "command": "sqlite3 .plans/x/plan.sqlite <<'SQL'\nselect '\\d';\nSQL",
+   "decision": "allow"
+  },
+  {
+   "name": "backslash in an unquoted heredoc body",
+   "command": "cat <<EOF\n\\d \\. \\x\nEOF",
+   "decision": "allow"
+  },
+  {
+   "name": "test with substituted operator and operand",
+   "command": "test $(echo -v) $(cat .plans/x/plan.md)",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "[ with substituted operator",
+   "command": "[ \"$(echo -eq)\" 1 2 ]",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test with backquoted operator",
+   "command": "test `echo -v` x",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test operator glued to a variable",
+   "command": "test a -eq${x} b",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test with a variable operand",
+   "command": "for f in a; do test -f \"$f\"; done",
+   "decision": "deny",
+   "detail": "test and [ may not take a variable or substitution as an argument: the guard cannot tell whether its value is an arithmetic operator such as -v or an operand such as x[$(cmd)]."
+  },
+  {
+   "name": "test with ansi-c operator and operand",
+   "command": "test $'-v' $'name\\x5b\\x24(touch {outside}/x)]'",
+   "decision": "deny",
+   "detail": "$'...' quoting cannot be checked: its escapes and quotes read differently to the guard and the shell. Use '...' or \"...\"."
+  },
+  {
+   "name": "test with literal operands",
+   "command": "test -f .plans/x/plan.md && [ a = a ]",
+   "decision": "allow"
+  },
+  {
+   "name": "agi query",
+   "command": "agi query --plan 12-2026/x \"SELECT 1\"",
+   "decision": "allow"
+  },
+  {
+   "name": "agi plan new",
+   "command": "agi plan new feat x \"request\"",
+   "decision": "allow"
+  },
+  {
+   "name": "agi plan import",
+   "command": "agi plan import",
+   "decision": "allow"
+  },
+  {
+   "name": "agi plan export",
+   "command": "agi plan export --out .plans/x/e.sqlite",
+   "decision": "allow"
+  },
+  {
+   "name": "agi plan progress",
+   "command": "agi plan progress",
+   "decision": "allow"
+  },
+  {
+   "name": "agi plan publish",
+   "command": "agi plan publish",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "agi plan export outside",
+   "command": "agi plan export --out {outside}/e.sqlite",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "agi query other project",
+   "command": "agi query --project {outside} \"UPDATE plan SET kind = 1\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "agi version then plan publish",
+   "command": "agi --version plan publish",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "agi hook",
+   "command": "agi hook planning-guard",
+   "decision": "deny",
+   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+  },
+  {
+   "name": "locale quoted find delete",
+   "command": "find . $\"-delete\"",
+   "decision": "deny",
+   "detail": "$\"...\" quoting cannot be checked: the guard keeps the $ and the shell drops it. Use \"...\"."
+  },
+  {
+   "name": "locale quoted git output",
+   "command": "git log $\"--output={outside}/x\"",
+   "decision": "deny",
+   "detail": "$\"...\" quoting cannot be checked: the guard keeps the $ and the shell drops it. Use \"...\"."
+  },
+  {
+   "name": "agi empty plan name",
+   "command": "agi plan export --plan '' --out {outside}/x",
+   "decision": "deny",
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
+  },
+  {
+   "name": "agi quoted number before a redirect",
+   "command": "agi plan export --plan \"2\">.plans/f --out {outside}/x",
+   "decision": "deny",
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
+  },
+  {
+   "name": "brace in a quoted substitution",
+   "command": "echo \"$(find . {-delete,-ls})\"",
+   "decision": "deny",
+   "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "heredoc empty delimiter",
+   "command": "cat <<''\nx\n\ntouch {outside}/f",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "heredoc partly quoted delimiter",
+   "command": "cat <<E\"O\"F\nx\nEOF\ntouch {outside}/f",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "heredoc tabbed delimiter line",
+   "command": "cat <<EOF\n\tEOF\necho '\nEOF\ntouch {outside}/f\necho ' '",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "here-string before a line",
+   "command": "cat <<<x\ntouch {outside}/f",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "agi number before a heredoc",
+   "command": "agi plan export --plan 2<<'EOF' --plan --out {outside}/x --plan x\nEOF",
+   "decision": "deny",
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
+  },
+  {
+   "name": "agi in a quoted substitution",
+   "command": "echo \"$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\"",
+   "decision": "deny",
+   "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
+  }
+ ]
+}

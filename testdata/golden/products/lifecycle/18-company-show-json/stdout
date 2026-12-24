@@ -1,0 +1,6 @@
+{
+  "path": "<HOME>/.config/agent-config/products.json",
+  "company": {
+    "path": "<CWD>/rel/company"
+  }
+}

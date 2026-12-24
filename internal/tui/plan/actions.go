@@ -464,7 +464,7 @@ func (d *deleteScreen) View() string {
 		l.bold("Delete " + p.sum.ID + "?"),
 		l.cut("Removes .plans/"+p.sum.ID+"/", width),
 		fmt.Sprintf(" plan.json, %d records, progress/", p.view.Records),
-		" and its engine.",
+		" its engine and backups.",
 		"Committed files can come back from git; uncommitted ones cannot.",
 		"Type the slug to confirm:",
 		d.field.render(l, width, true),

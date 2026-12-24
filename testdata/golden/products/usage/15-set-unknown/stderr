@@ -1,0 +1,2 @@
+error: product "nope" not found; see agent-config products list
+Run agent-config --help for usage.

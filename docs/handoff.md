@@ -14,7 +14,21 @@ A saved `kick-off` catalog entry is not an older layout: config loading renames 
 
     curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/v0.26.0/install.sh | AGENT_CONFIG_REF=v0.26.0 bash
 
-then run the Go installer (`hookcmd.InstallCommand`).
+then run the Go installer (`version.MainInstallCommand`).
+
+## One-way alias and minimum version
+
+The item `figma-source-of-truth` is `design-source-of-truth` from v0.34.0 on. Its flags are renamed too. The old `--figma-*` flags still work as deprecated aliases: each prints one warning naming its replacement. `main` ships the rename and the aliases in v0.34.0 and removes the aliases in v0.36.0:
+
+- `--figma-design-led` becomes `--design-design-led`;
+- `--figma-frontend` becomes `--design-frontend`;
+- `--figma-backend` becomes `--design-backend`;
+- `--figma-other` becomes `--design-other`;
+- `--figma-human-review` becomes `--design-human-review`.
+
+A saved config entry naming `figma-source-of-truth` loads as `design-source-of-truth` (`config.RenamedItems`). The alias is one-way: the new id is never written back as the old one. An older binary does not know `design-source-of-truth`, so downgrading below the minimum version leaves an entry it cannot read.
+
+On `main` the minimum version is v0.34.0: earlier stable releases, v0.31.0 to v0.33.0 included, do not know the new id. Every published gueyp build knows it. Do not downgrade a machine that holds this entry to a `main` release below v0.34.0.
 
 ## TypeScript install not taken over
 

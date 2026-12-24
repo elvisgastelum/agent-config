@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,6 +11,13 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
+
+// planningGuardDeny is what the planning guard prints to deny with detail.
+func planningGuardDeny(detail string) string {
+	var out bytes.Buffer
+	planningguard.WriteDeny(&out, planningguard.BlockMessage(detail))
+	return out.String()
+}
 
 func planningGuardFixtures(t testing.TB) (string, []hookfixtures.Case) {
 	t.Helper()
@@ -21,9 +29,19 @@ func planningGuardFixtures(t testing.TB) (string, []hookfixtures.Case) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	over, err := hookfixtures.LoadOverrides(dir, planningguard.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var cases []hookfixtures.Case
 	for _, c := range suite.Cases {
 		if c.Hook != nil {
+			if o, ok := over[c.Name]; ok {
+				// The recorded result changed on purpose (planning-guard-overrides.json).
+				hook := *c.Hook
+				hook.Stdout = planningGuardDeny(o.Detail)
+				c.Hook = &hook
+			}
 			cases = append(cases, c)
 		}
 	}
@@ -86,7 +104,7 @@ func TestHookBinaryReplaysPlanningGuard(t *testing.T) {
 }
 
 // agiGuardCases are Bash commands run through `agi hook planning-guard` in a planning session:
-// the agent-config CLI passes for query and plan export inside .plans/, and denies the rest,
+// the agent-config CLI passes for query and the plan commands inside .plans/, and denies the rest,
 // whichever spelling and however chained. The rules themselves are planningguard.TestAgiCommands.
 var agiGuardCases = []struct {
 	command string
@@ -94,9 +112,12 @@ var agiGuardCases = []struct {
 }{
 	{`agi query "SELECT 1"`, false},
 	{`agent-config query "SELECT 1"`, false},
+	{`agi plan new feat x "req"`, false},
+	{`agent-config plan new feat x "req"`, false},
 	{`agi plan export --out .plans/x/e.sqlite`, false},
 	{`agent-config plan export --out .plans/x/e.sqlite`, false},
 	{`agi plan publish`, true},
+	{`agi --version plan publish`, true},
 	{`agent-config plan publish`, true},
 	{`agi plan export --out /tmp/x.sqlite`, true},
 	{`ls && agi plan publish`, true},

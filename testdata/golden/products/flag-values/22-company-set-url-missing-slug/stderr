@@ -1,0 +1,2 @@
+error: --url-template "https://x/roadmap" must contain {slug}
+Run agent-config --help for usage.

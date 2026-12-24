@@ -9,9 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 // ImportReport says what ImportPlan did.
@@ -96,9 +98,46 @@ func moveEngine(from, to string) (bool, error) {
 		}
 		moved = append(moved, suffix)
 	}
+	moveBackups(from, to)
 	// The engine moved; a .gitignore that cannot be written is not worth failing the import for.
 	_, _ = EnsureGitignore(filepath.Dir(filepath.Dir(filepath.Dir(to))))
 	return true, nil
+}
+
+// moveBackups moves the copies design.Migrate made beside the engine from to beside to, each to a
+// free name. One that cannot move stays where it is.
+func moveBackups(from, to string) {
+	for _, b := range engineBackups(from) {
+		base := to + design.BackupSuffix
+		// Link fails on a name that is taken, where Rename would replace the file.
+		err := os.Link(b, base)
+		for i := 1; errors.Is(err, fs.ErrExist); i++ {
+			err = os.Link(b, fmt.Sprintf("%s.%d", base, i))
+		}
+		if err == nil {
+			_ = os.Remove(b)
+		}
+	}
+}
+
+// engineBackups is the copies design.Migrate made beside the engine at path: path plus
+// design.BackupSuffix, then .1, .2, ...
+func engineBackups(path string) []string {
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	var out []string
+	for _, e := range entries {
+		rest, ok := strings.CutPrefix(e.Name(), filepath.Base(path)+design.BackupSuffix)
+		if !ok || !e.Type().IsRegular() {
+			continue
+		}
+		if n, numbered := strings.CutPrefix(rest, "."); rest != "" {
+			if i, err := strconv.Atoi(n); !numbered || err != nil || i < 1 || strconv.Itoa(i) != n {
+				continue
+			}
+		}
+		out = append(out, filepath.Join(filepath.Dir(path), e.Name()))
+	}
+	return out
 }
 
 func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
@@ -126,6 +165,11 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		return rep, err
 	}
 	defer func() { _ = db.Close() }()
+	// A store made before the design_ rename moves to the new tables, after a backup, before
+	// anything reads it.
+	if _, err := design.Migrate(ctx, db, p.DB); err != nil {
+		return rep, err
+	}
 	if err := Apply(ctx, db); err != nil {
 		return rep, err
 	}
@@ -142,7 +186,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 
 	// The lock is held, so no other agi is mid-write: any staged temp file is a leftover.
 	removeTempFiles(dir)
-	disk, err := recordFilesIn(dir, false)
+	disk, legacyFiles, err := recordFilesLegacy(dir, false)
 	if err != nil {
 		return rep, err
 	}
@@ -192,7 +236,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 			if kerr != nil && !errors.As(kerr, &state) {
 				return rep, kerr
 			}
-			if hashFiles(disk) != h.Records {
+			if same, _ := recordsHashMatches(disk, h.Records); !same {
 				switch {
 				case kerr == nil:
 					// The records changed and the engine did not: the engine is only behind, and
@@ -252,7 +296,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		if _, err := importRecords(ctx, tx, recs); err != nil {
 			return rep, err
 		}
-		if _, err := ensureFigma(ctx, tx); err != nil {
+		if _, err := ensureDesign(ctx, tx); err != nil {
 			return rep, err
 		}
 		if err := refold(ctx, tx); err != nil {
@@ -309,6 +353,10 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		eventRels = append(eventRels, rel)
 	}
 	sort.Strings(eventRels)
+	// Legacy figma_ files move to their design_ names: they are not "existing" files under the
+	// design_ path, and a successful import removes them.
+	onDisk, write, del := moveLegacy(dir, disk, legacyFiles, render, files, write, del)
+	rep.Written, rep.Removed = len(write), len(del)
 	commit := func() error {
 		cerr := tx.Commit()
 		committed = true // a failed commit ends the transaction too
@@ -317,11 +365,11 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		}
 		return nil
 	}
-	ft := &fileTx{dir: dir, disk: disk}
+	ft := &fileTx{dir: dir, disk: onDisk}
 	if err := ft.apply(files, append(write, eventRels...), del, commit); err != nil {
 		return rep, err
 	}
-	rep.Written, rep.Removed, rep.Events = len(write), len(del), len(newEvents)
+	rep.Events = len(newEvents)
 	rep.InSync = len(write) == 0 && len(del) == 0 && len(newEvents) == 0
 	if _, err := EnsureGitignore(filepath.Join(root, content.PlansDir)); err != nil {
 		return rep, err
