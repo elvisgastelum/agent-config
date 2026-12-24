@@ -346,7 +346,7 @@ const killedHome = "AGI_TEST_KILLED_RESTORE"
 
 // TestKilledRestoreChild is the process that TestRestoreAfterACrash kills.
 func TestKilledRestoreChild(t *testing.T) {
-	exe := os.Getenv(killedHome)
+	exe := paths.FromOS().Var(killedHome)
 	if exe == "" {
 		t.Skip("run by TestRestoreAfterACrash")
 	}
@@ -356,41 +356,208 @@ func TestKilledRestoreChild(t *testing.T) {
 	t.Fatalf("not killed: %+v", res)
 }
 
-// A restore killed after it swapped the binary and before it wrote the files is finished by the next
-// one, and the state from before both is the restore point.
+// A restore killed after it swapped the binary, or while the restored binary re-applies, is finished
+// by the next one, and the state from before both is the restore point.
 func TestRestoreAfterACrash(t *testing.T) {
-	skipWindows(t)
-	flag := filepath.Join(t.TempDir(), "kill")
-	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then\n" +
-		"case \"$0\" in *.agi-update-*) ;; *) if [ -e '" + flag + "' ]; then rm '" + flag + "'; kill -9 $PPID; fi;; esac\n" +
-		"echo 0.35.0-dev.3; exit 0; fi\nexit 0\n"
-	w := switched(t, script)
-	if err := os.WriteFile(flag, nil, 0o600); err != nil {
+	for _, tc := range []struct{ name, when string }{
+		{"after the swap", "[ \"$1\" = --version ]"},
+		{"in the re-apply", "[ \"$1\" = install ]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			skipWindows(t)
+			flag := filepath.Join(t.TempDir(), "kill")
+			script := "#!/bin/sh\ncase \"$0\" in *.agi-update-*) ;; *) if " + tc.when + " && [ -e '" + flag + "' ]; then rm '" + flag + "'; kill -9 $PPID; fi;; esac\n" +
+				"[ \"$1\" = --version ] && echo 0.35.0-dev.3\nexit 0\n"
+			w := switched(t, script)
+			if err := os.WriteFile(flag, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(killedHome, w.in.exe)
+			cmd := exec.Command(os.Args[0], "-test.run=^TestKilledRestoreChild$")
+			if out, err := cmd.CombinedOutput(); err == nil || strings.Contains(string(out), "not killed") {
+				t.Fatalf("the child ended by itself: %v\n%s", err, out)
+			}
+			if got := readFile(t, w.in.exe); got != script {
+				t.Fatalf("the binary was not swapped: %q", got)
+			}
+			if got := strings.Contains(readFile(t, w.env.ConfigPath()), secret); got != (tc.name == "in the re-apply") {
+				t.Fatalf("config restored before the kill = %v", got)
+			}
+			// Until then any start of agi re-applies.
+			if got := marker(t, w.env); got != version.FirstGoVersion {
+				t.Errorf("marker = %q", got)
+			}
+			// One that fails keeps what the killed one saved.
+			if os.Geteuid() != 0 {
+				if err := os.Chmod(w.in.dir, 0o555); err != nil {
+					t.Fatal(err)
+				}
+				res := Restore(context.Background(), CheckRestore(w.before), w.before)
+				if err := os.Chmod(w.in.dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if res.Err == nil {
+					t.Fatalf("restore = %+v", res)
+				}
+			}
+			// The user edits the config before the next try: that is kept aside.
+			const edited = `{"private":"` + secret + `","edited":true}`
+			if err := os.WriteFile(w.env.ConfigPath(), []byte(edited), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			res := w.restore(t, w.before)
+			copied := filepath.Join(RestoreDir(w.env), pointCurrent, editedConfig)
+			if res.Err != nil || res.Warning != "" || !strings.Contains(strings.Join(res.Notes, "\n"), copied) {
+				t.Fatalf("restore = %+v", res)
+			}
+			if got := readFile(t, copied); got != edited {
+				t.Errorf("copy = %q", got)
+			}
+			sameState(t, stateFiles(t, w.in, w.env), w.saved)
+			if res := w.restore(t, w.before); res.Err != nil {
+				t.Fatalf("second restore = %+v", res)
+			}
+			sameState(t, stateFiles(t, w.in, w.env), w.switched)
+		})
+	}
+}
+
+// What an interrupted restore left outlives an update that fails, and is not used once another version
+// was installed.
+func TestInterruptedRestoreThenAnotherRun(t *testing.T) {
+	interrupted := func(t *testing.T) (restoreWorld, string) {
+		t.Helper()
+		w := switched(t, "")
+		in := CheckRestore(w.after).Install
+		live, err := readState(w.env, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.after.saveNext(context.Background(), RestoreDir(w.env), in, live, live, ""); err != nil {
+			t.Fatal(err)
+		}
+		return w, filepath.Join(RestoreDir(w.env), pointNext)
+	}
+	t.Run("failed update", func(t *testing.T) {
+		w, next := interrupted(t)
+		before := snapshot(t, next)
+		s, err := w.after.saveRestorePoint(context.Background(), CheckRestore(w.after).Install)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if exists(osFS{}, next) {
+			t.Error("a new restore point is there beside next")
+		}
+		s.drop()
+		sameSnapshot(t, before, snapshot(t, next))
+		if s, err = w.after.saveRestorePoint(context.Background(), CheckRestore(w.after).Install); err != nil {
+			t.Fatal(err)
+		}
+		s.keep()
+		entries, err := os.ReadDir(RestoreDir(w.env))
+		if err != nil || len(entries) != 2 {
+			t.Errorf("left %v, %v", entries, err)
+		}
+	})
+	t.Run("crash in the promotion", func(t *testing.T) {
+		w, next := interrupted(t)
+		dir := RestoreDir(w.env)
+		before := snapshot(t, next)
+		for from, to := range map[string]string{pointNext: pointHeld, pointCurrent: pointPrevious} {
+			if err := os.Rename(filepath.Join(dir, from), filepath.Join(dir, to)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := settlePoints(dir); err != nil {
+			t.Fatal(err)
+		}
+		sameSnapshot(t, before, snapshot(t, next))
+		if p, ok := SavedPoint(w.env); !ok || p.Version != "0.35.0-dev.3" {
+			t.Errorf("current = v%s", p.Version)
+		}
+	})
+	t.Run("reinstalled", func(t *testing.T) {
+		w, _ := interrupted(t)
+		if err := os.WriteFile(w.in.exe, []byte(reapplyScript("0.36.0", 0)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		r, err := ReadReceipt(w.in.receipt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Version = "0.36.0"
+		if err := writeReceipt(w.in.receipt, r); err != nil {
+			t.Fatal(err)
+		}
+		installed := stateFiles(t, w.in, w.env)
+		for i := range 2 {
+			if res := w.restore(t, w.after); res.Err != nil {
+				t.Fatalf("restore %d = %+v", i+1, res)
+			}
+		}
+		sameState(t, stateFiles(t, w.in, w.env), installed)
+	})
+}
+
+// A second try that fails while it writes the files keeps the state that the killed one saved.
+func TestFailedSecondTryKeepsTheReplacedState(t *testing.T) {
+	w := switched(t, "")
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to read-only folders")
+	}
+	dir := RestoreDir(w.env)
+	live, err := readState(w.env, CheckRestore(w.after).Install)
+	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestKilledRestoreChild$")
-	cmd.Env = append(os.Environ(), killedHome+"="+w.in.exe)
-	if out, err := cmd.CombinedOutput(); err == nil || strings.Contains(string(out), "not killed") {
-		t.Fatalf("the child ended by itself: %v\n%s", err, out)
+	if _, err := w.after.saveNext(context.Background(), dir, CheckRestore(w.after).Install, live, live, ""); err != nil {
+		t.Fatal(err)
 	}
-	if got := readFile(t, w.in.exe); got != script {
-		t.Fatalf("the binary was not swapped: %q", got)
+	cfgDir := filepath.Dir(w.env.ConfigPath())
+	if err := os.Chmod(cfgDir, 0o555); err != nil {
+		t.Fatal(err)
 	}
-	if got := readFile(t, w.env.ConfigPath()); strings.Contains(got, secret) {
-		t.Fatal("the config was restored before the kill")
+	res := Restore(context.Background(), CheckRestore(w.after), w.after)
+	if err := os.Chmod(cfgDir, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	// Until then any start of agi re-applies.
-	if got := marker(t, w.env); got != version.FirstGoVersion {
-		t.Errorf("marker = %q", got)
-	}
-	if res := w.restore(t, w.before); res.Err != nil || res.Warning != "" {
+	if res.Err == nil || res.Inconsistent {
 		t.Fatalf("restore = %+v", res)
 	}
-	sameState(t, stateFiles(t, w.in, w.env), w.saved)
-	if res := w.restore(t, w.before); res.Err != nil {
-		t.Fatalf("second restore = %+v", res)
+	if p, _, err := loadPoint(filepath.Join(dir, pointNext)); err != nil || p.Version != "0.34.0" {
+		t.Errorf("next = %+v, %v", p, err)
 	}
-	sameState(t, stateFiles(t, w.in, w.env), w.switched)
+}
+
+// Another run between the check and the update or restore stops it.
+func TestInstallChangedSinceTheCheck(t *testing.T) {
+	w := switched(t, "")
+	o := WithChecksumVerifier(w.after, fakeVerify)
+	o.BaseURL = newWorld(t, &relSpec{version: "0.36.0"}, nil)
+	update, restore := CheckForUpdate(context.Background(), o), CheckRestore(o)
+	r, err := ReadReceipt(w.in.receipt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Version = "0.34.1"
+	if err := writeReceipt(w.in.receipt, r); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, w.in.dir)
+	for _, res := range []Result{Run(context.Background(), update, o), Restore(context.Background(), restore, o)} {
+		if res.Err == nil || !strings.Contains(res.Message, "changed since it was checked") {
+			t.Errorf("result = %+v", res)
+		}
+	}
+	sameSnapshot(t, before, snapshot(t, w.in.dir))
+	// An app that was left open saves the version of the binary, not its own.
+	o.Current = "0.33.0"
+	if res := Run(context.Background(), CheckForUpdate(context.Background(), o), o); res.Err != nil {
+		t.Fatalf("run = %+v", res)
+	}
+	if p, ok := SavedPoint(w.env); !ok || p.Version != "0.34.0" {
+		t.Errorf("saved v%s", p.Version)
+	}
 }
 
 // A crash between the two renames that replace the restore point loses neither.
@@ -403,6 +570,7 @@ func TestCurrentPointAfterACrash(t *testing.T) {
 		{[]string{pointPrevious, pointNext}, pointNext},
 		{[]string{pointCurrent, pointPrevious, pointSaving}, pointCurrent},
 		{[]string{pointSaving}, ""},
+		{[]string{pointCurrent, pointPrevious, pointHeld}, pointCurrent},
 	} {
 		dir := t.TempDir()
 		for _, name := range tc.left {

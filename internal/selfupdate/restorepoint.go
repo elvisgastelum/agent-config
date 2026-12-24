@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/startup"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // A restore point is a folder with a copy of the binary and of the files that describe the install,
@@ -26,6 +29,7 @@ import (
 //   - previous: the one it replaced, kept until that update succeeds;
 //   - next: the state from before a running Restore, which becomes current when it is done. One that
 //     is still there was left by an interrupted Restore, and the next Restore carries on from it;
+//   - held: a next set aside by a running update, which removes it or, when it fails, puts it back;
 //   - new and .saving: a restore point being written, removed by settlePoints.
 //
 // Every one is complete before it gets its name, and a missing current is found again by currentPoint.
@@ -33,8 +37,12 @@ const (
 	pointCurrent  = "current"
 	pointPrevious = "previous"
 	pointNext     = "next"
+	pointHeld     = "held"
 	pointNew      = "new"
 	pointSaving   = ".saving"
+
+	// pointStarted is an empty file in next, written right before Restore changes anything.
+	pointStarted = "started"
 
 	pointFile   = "point.json"
 	pointFormat = 1
@@ -223,14 +231,21 @@ func currentPoint(dir string) string {
 
 // settlePoints finishes a replacement that a crash interrupted. The caller holds the lock.
 func settlePoints(dir string) error {
-	current := filepath.Join(dir, pointCurrent)
-	if p := currentPoint(dir); p != "" && p != current {
-		if err := (osFS{}).Rename(p, current); err != nil {
+	at := func(name string) string { return filepath.Join(dir, name) }
+	// With both there, the update that set held aside had put its restore point in place.
+	promoted := exists(osFS{}, at(pointCurrent)) && exists(osFS{}, at(pointPrevious))
+	if p := currentPoint(dir); p != "" && p != at(pointCurrent) {
+		if err := (osFS{}).Rename(p, at(pointCurrent)); err != nil {
 			return err
 		}
 	}
-	for _, name := range []string{pointPrevious, pointNew, pointSaving} {
-		if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+	if !promoted && exists(osFS{}, at(pointHeld)) && !exists(osFS{}, at(pointNext)) {
+		if err := (osFS{}).Rename(at(pointHeld), at(pointNext)); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{pointHeld, pointPrevious, pointNew, pointSaving} {
+		if err := os.RemoveAll(at(name)); err != nil {
 			return err
 		}
 	}
@@ -255,8 +270,39 @@ func promotePoint(dir, name string) error {
 	return nil
 }
 
+// installedVersion is the version of the binary of in. The running agi may be another one: an app left
+// open keeps running its own version while the binary is replaced.
+func (o Options) installedVersion(ctx context.Context, in Install) string {
+	ctx, cancel := context.WithTimeout(ctx, smokeTimeout)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, in.Executable, "--version").Output(); err == nil {
+		if v := strings.TrimSpace(string(out)); isVersion(v) {
+			return v
+		}
+	}
+	return o.current()
+}
+
+func isVersion(v string) bool {
+	_, err := version.Parse(v)
+	return err == nil
+}
+
+// checkUnchanged refuses an install that another run changed since it was detected. The caller
+// holds the lock.
+func (i Install) checkUnchanged() error {
+	r, err := ReadReceipt(i.ReceiptPath)
+	if err != nil {
+		return err
+	}
+	if r != *i.Receipt {
+		return errors.New("the installed version changed since it was checked; run the command again")
+	}
+	return nil
+}
+
 // writePoint saves the binary of in and state as the restore point name in dir.
-func (o Options) writePoint(dir, name string, in Install, state map[string]*fileState) (err error) {
+func (o Options) writePoint(ctx context.Context, dir, name string, in Install, state map[string]*fileState) (err error) {
 	tmp := filepath.Join(dir, pointSaving)
 	if err := os.RemoveAll(tmp); err != nil {
 		return err
@@ -283,7 +329,7 @@ func (o Options) writePoint(dir, name string, in Install, state map[string]*file
 		return err
 	}
 	p := Point{
-		Format: pointFormat, Version: o.current(), Line: in.Receipt.Line, Channel: in.Receipt.ChannelName,
+		Format: pointFormat, Version: o.installedVersion(ctx, in), Line: in.Receipt.Line, Channel: in.Receipt.ChannelName,
 		Executable: in.Executable, SavedAt: receiptTime(o.timeNow()),
 		Files: []PointFile{{Name: savedBinary, Mode: uint32(st.Mode().Perm()), SHA256: sum}},
 	}
@@ -415,30 +461,37 @@ type saved struct {
 
 // saveRestorePoint saves the install as it is now as the restore point, in place of the earlier one.
 // The caller ends it with keep or drop, and changes nothing when it fails.
-func (o Options) saveRestorePoint(in Install) (*saved, error) {
+func (o Options) saveRestorePoint(ctx context.Context, in Install) (*saved, error) {
 	fail := func(err error) (*saved, error) {
 		return nil, fmt.Errorf("could not save a restore point, so nothing was changed: %w", err)
 	}
 	env := o.env()
-	state, err := readState(env, in)
-	if err != nil {
-		return fail(err)
-	}
 	dir, release, err := openPoints(env)
 	if err != nil {
 		return fail(err)
 	}
 	s := &saved{dir: dir, release: release}
-	if err = settlePoints(dir); err == nil {
+	var state map[string]*fileState
+	if err = in.checkUnchanged(); err == nil {
+		state, err = readState(env, in)
+	}
+	if err == nil {
+		err = settlePoints(dir)
+	}
+	if err == nil {
 		s.had = exists(osFS{}, filepath.Join(dir, pointCurrent))
 		// Saved under another name first: a failure leaves the earlier restore point alone.
-		if err = o.writePoint(dir, pointNew, in, state); err == nil {
-			// What an interrupted Restore left is older than the state just saved.
-			if err = os.RemoveAll(filepath.Join(dir, pointNext)); err == nil {
+		if err = o.writePoint(ctx, dir, pointNew, in, state); err == nil {
+			next, held := filepath.Join(dir, pointNext), filepath.Join(dir, pointHeld)
+			if exists(osFS{}, next) {
+				err = osFS{}.Rename(next, held)
+			}
+			if err == nil {
 				err = promotePoint(dir, pointNew)
 			}
 			if err != nil {
 				_ = os.RemoveAll(filepath.Join(dir, pointNew))
+				s.unhold()
 			}
 		}
 	}
@@ -454,17 +507,33 @@ func (s *saved) binary() string { return filepath.Join(s.dir, pointCurrent, save
 
 // keep ends the update: the restore point stays and the one before it goes.
 func (s *saved) keep() {
-	// What stays behind is removed by the next settlePoints.
+	// What an interrupted Restore left is older than the new restore point. It goes first, while
+	// previous still tells settlePoints that the update was done.
+	_ = os.RemoveAll(filepath.Join(s.dir, pointHeld))
 	_ = os.RemoveAll(filepath.Join(s.dir, pointPrevious))
 	s.release()
 }
 
-// drop ends an update that changed nothing: the earlier restore point comes back.
+// unhold puts back what an interrupted Restore left.
+func (s *saved) unhold() {
+	if held := filepath.Join(s.dir, pointHeld); exists(osFS{}, held) {
+		_ = osFS{}.Rename(held, filepath.Join(s.dir, pointNext))
+	}
+}
+
+// drop ends an update that changed nothing: the earlier restore point comes back. It renames before it
+// deletes, so that a crash never leaves half of a restore point as the current one.
 func (s *saved) drop() {
 	defer s.release()
-	if os.RemoveAll(filepath.Join(s.dir, pointCurrent)) == nil && s.had {
-		_ = osFS{}.Rename(filepath.Join(s.dir, pointPrevious), filepath.Join(s.dir, pointCurrent))
+	current, gone := filepath.Join(s.dir, pointCurrent), filepath.Join(s.dir, pointNew)
+	if (osFS{}).Rename(current, gone) != nil {
+		return
 	}
+	if s.had {
+		_ = osFS{}.Rename(filepath.Join(s.dir, pointPrevious), current)
+	}
+	s.unhold()
+	_ = os.RemoveAll(gone)
 }
 
 // SavedPoint is the restore point, for a menu: it does not check its files.

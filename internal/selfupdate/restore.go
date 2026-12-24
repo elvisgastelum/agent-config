@@ -1,6 +1,7 @@
 package selfupdate
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -90,8 +91,8 @@ func (p Point) belongsTo(in Install) error {
 // used only when the current ones are missing or cannot be read.
 //
 // A failure before the binary and the files are in place leaves everything as it was. When agi is
-// stopped half way, the start-up marker makes the next start re-apply what is configured, and
-// another Restore finishes the work.
+// stopped half way, during the re-apply too, the start-up marker makes the next start re-apply what is
+// configured, and another Restore finishes the work.
 func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 	res := Result{Version: c.Current, Channel: c.Install.receiptChannel()}
 	if !c.Restorable {
@@ -99,7 +100,14 @@ func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 		res.Message = "Restore failed: " + c.Reason + "; nothing was changed."
 		return res
 	}
-	done, inconsistent, err := o.restoreFiles(ctx, c)
+	dir, release, err := openPoints(o.env())
+	var done restored
+	inconsistent := false
+	if err == nil {
+		// Held until the end: no update may take the restore point's place during the re-apply.
+		defer release()
+		done, inconsistent, err = o.restoreFiles(ctx, c, dir)
+	}
 	if err != nil {
 		res.Err, res.Inconsistent = err, inconsistent
 		if inconsistent {
@@ -114,14 +122,20 @@ func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 		Updated: true, Version: p.Version, Channel: p.Channel,
 		Message: fmt.Sprintf("Restored v%s (%s) and its configuration", p.Version, p.Channel),
 	}
-	if done.leftover != nil {
-		res.Notes = append(res.Notes, fmt.Sprintf("the replaced version could not be kept as the new restore point: %v", done.leftover))
-	}
-	notes := res.Notes
 	if !o.reapplyWith(ctx, &res, c.Install.Executable, c.Current) {
 		o.finishWithoutItems(ctx, &res, c.Install, done)
 	}
-	res.Notes = append(notes, res.Notes...)
+	// Only now does the replaced state become the restore point: until here another Restore must
+	// carry on with this one instead of undoing it.
+	current := filepath.Join(dir, pointCurrent)
+	if err := promotePoint(dir, pointNext); err != nil {
+		res.Notes = append(res.Notes, fmt.Sprintf("the replaced version could not be made the new restore point: %v", err))
+		return res
+	}
+	_ = os.RemoveAll(filepath.Join(dir, pointPrevious))
+	if exists(osFS{}, filepath.Join(current, editedConfig)) {
+		res.Notes = append(res.Notes, "config.json was edited after an interrupted restore; your copy is "+filepath.Join(current, editedConfig)+" until the next update or restore")
+	}
 	return res
 }
 
@@ -130,19 +144,19 @@ type restored struct {
 	state map[string]*fileState
 	// installedSince is true when the records have an entry that the saved ones lack.
 	installedSince bool
-	// leftover is why the replaced state is not the restore point.
-	leftover error
 }
 
+// editedConfig is a config.json found by the Restore that finishes an interrupted one, when it is
+// neither the one to restore nor the replaced one. It is kept beside the replaced state.
+const editedConfig = "config.edited.json"
+
 // restoreFiles does the part of Restore that is undone when it fails.
-func (o Options) restoreFiles(ctx context.Context, c RestoreCheck) (out restored, inconsistent bool, err error) {
+func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (out restored, inconsistent bool, err error) {
 	env, in := o.env(), c.Install
 	exe := in.Executable
-	dir, release, err := openPoints(env)
-	if err != nil {
+	if err := in.checkUnchanged(); err != nil {
 		return out, false, err
 	}
-	defer release()
 	if err := settlePoints(dir); err != nil {
 		return out, false, err
 	}
@@ -185,12 +199,20 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck) (out restored
 	}
 
 	o.progress(StepRestorePoint, "saving the installed version as the new restore point")
-	if err := o.saveNext(dir, in, live, saved.SHA256); err != nil {
+	resumed, err := o.saveNext(ctx, dir, in, live, state, saved.SHA256)
+	if err != nil {
 		return out, false, fmt.Errorf("could not save a restore point: %w", err)
+	}
+	// What an interrupted Restore saved is still needed when this one fails.
+	forget := func() error {
+		if resumed {
+			return nil
+		}
+		return os.RemoveAll(next)
 	}
 	// From here a stopped restore is repaired by the next start of either version.
 	if err := startup.WriteMarker(env, version.FirstGoVersion); err != nil {
-		return out, false, errors.Join(err, os.RemoveAll(next))
+		return out, false, errors.Join(err, forget())
 	}
 	want := map[string]*fileState{}
 	for _, name := range []string{savedReceipt, savedConfig, savedMigrations} {
@@ -231,14 +253,9 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck) (out restored
 			// next still holds the installed version and its files.
 			return out, true, fmt.Errorf("%w; a copy of what was installed is in %s", err, next)
 		}
-		return out, false, errors.Join(err, writeFileState(startup.MarkerPath(env), live[savedMarker]), os.RemoveAll(next))
+		return out, false, errors.Join(err, writeFileState(startup.MarkerPath(env), live[savedMarker]), forget())
 	}
 	out.state = state
-	if err := promotePoint(dir, pointNext); err != nil {
-		out.leftover = err
-	} else {
-		_ = os.RemoveAll(filepath.Join(dir, pointPrevious))
-	}
 	return out, false, nil
 }
 
@@ -257,26 +274,49 @@ func undoFiles(cause error, names []string, undo func(name string) error) error 
 	return cause
 }
 
-// saveNext saves the installed version and live as next. The one that an interrupted Restore left is
-// kept when that Restore had already put the saved binary, whose checksum is savedSum, in place: the
-// files may be a mix of both states by now.
-func (o Options) saveNext(dir string, in Install, live map[string]*fileState, savedSum string) error {
+// leftBy reports whether the binary and receipt of in are those of the replaced state p or of the one
+// to restore, as an interrupted Restore leaves them. Anything else was installed since.
+func (p Point) leftBy(in Install, live, replaced, state map[string]*fileState, savedSum string) bool {
+	r := live[savedReceipt]
+	if !r.equal(replaced[savedReceipt]) && !r.equal(state[savedReceipt]) {
+		return false
+	}
+	sum, err := fileSHA256(in.Executable)
+	return err == nil && (sum == savedSum || slices.ContainsFunc(p.Files, func(f PointFile) bool {
+		return f.Name == savedBinary && f.SHA256 == sum
+	}))
+}
+
+// saveNext saves the installed version and live as next. When an interrupted Restore had started to
+// change things, its next is kept and resumed is true: what is installed may be a mix by now. savedSum
+// is the checksum of the binary to restore.
+func (o Options) saveNext(ctx context.Context, dir string, in Install, live, state map[string]*fileState, savedSum string) (resumed bool, err error) {
 	next := filepath.Join(dir, pointNext)
-	if exists(osFS{}, next) {
-		sum, err := fileSHA256(in.Executable)
-		if err != nil {
-			return err
-		}
-		if sum == savedSum {
-			if _, _, err := loadPoint(next); err == nil {
-				return nil
+	started := filepath.Join(next, pointStarted)
+	if exists(osFS{}, started) {
+		if p, replaced, err := loadPoint(next); err == nil && p.leftBy(in, live, replaced, state, savedSum) {
+			cfg := live[savedConfig]
+			if cfg == nil || cfg.equal(state[savedConfig]) || cfg.equal(replaced[savedConfig]) {
+				return true, nil
 			}
-		}
-		if err := os.RemoveAll(next); err != nil {
-			return err
+			edited := filepath.Join(next, editedConfig)
+			if err := os.RemoveAll(edited); err != nil {
+				return true, err
+			}
+			_, err := writePrivate(edited, bytes.NewReader(cfg.data))
+			return true, err
 		}
 	}
-	return o.writePoint(dir, pointNext, in, live)
+	if err := os.RemoveAll(next); err != nil {
+		return false, err
+	}
+	if err := o.writePoint(ctx, dir, pointNext, in, live); err != nil {
+		return false, err
+	}
+	if _, err := writePrivate(started, bytes.NewReader(nil)); err != nil {
+		return false, errors.Join(err, os.RemoveAll(next))
+	}
+	return false, nil
 }
 
 // finishWithoutItems ends a Restore whose configuration has nothing to re-apply. Items installed

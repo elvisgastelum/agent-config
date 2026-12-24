@@ -407,7 +407,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		r := *in.Receipt
 		r.follow(o.targetLine(), c.Channel)
 		o.progress(StepRestorePoint, "saving a restore point")
-		point, err := o.saveRestorePoint(in)
+		point, err := o.saveRestorePoint(ctx, in)
 		if err != nil {
 			return fail(err)
 		}
@@ -539,7 +539,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	defer func() { _ = os.Remove(staged) }()
 
 	o.progress(StepRestorePoint, "saving a restore point")
-	point, err := o.saveRestorePoint(in)
+	point, err := o.saveRestorePoint(ctx, in)
 	if err != nil {
 		return Result{}, err
 	}
@@ -554,6 +554,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 		if res.Inconsistent {
 			// The restore point still holds what the rollback could not bring back.
 			point.keep()
+			err = fmt.Errorf("%w; a copy of the previous binary is at %s", err, point.binary())
 		} else {
 			point.drop()
 		}
@@ -586,9 +587,25 @@ func (o Options) replace(ctx context.Context, exe, newBin, tmp, want string, com
 	}
 	// A backup that an earlier version left moves into tmp (removed with it on
 	// success) and comes back if this fails.
+	before, err := fileSHA256(exe)
+	if err != nil {
+		return Result{}, err
+	}
 	prev, err := stashBackup(backup, tmp)
 	if err != nil {
 		return Result{}, err
+	}
+	// keepEarlier moves the earlier backup out of tmp, whose removal would delete it, while backup
+	// still holds the previous binary.
+	keepEarlier := func(cause error) error {
+		if prev == "" {
+			return cause
+		}
+		kept := backup + ".earlier"
+		if err := os.Rename(prev, kept); err != nil {
+			return cause
+		}
+		return fmt.Errorf("%w; the earlier backup is at %s", cause, kept)
 	}
 	unstash := func(cause error) error {
 		if prev == "" {
@@ -604,19 +621,15 @@ func (o Options) replace(ctx context.Context, exe, newBin, tmp, want string, com
 		target = resolveTarget(osFS{}, LauncherTargetPath(o.env()), exe, exe+".new", backup)
 	}
 	if err := swap(exe, newBin, backup, target); err != nil {
+		// On Windows the undo of a failed swap can fail too.
+		if sum, serr := fileSHA256(exe); serr != nil || sum != before {
+			return Result{Inconsistent: true}, keepEarlier(err)
+		}
 		return Result{}, unstash(err)
 	}
 	rollback := func(cause error) (Result, error) {
 		if rerr := restore(exe, backup, target); rerr != nil {
-			// backup still holds the previous binary; keep the earlier backup
-			// out of tmp so its removal does not delete it.
-			if prev != "" {
-				kept := backup + ".earlier"
-				if err := os.Rename(prev, kept); err == nil {
-					rerr = fmt.Errorf("%v; the earlier backup is at %s", rerr, kept)
-				}
-			}
-			return Result{Inconsistent: true}, fmt.Errorf("%w (rollback: %v; the previous binary is at %s)", cause, rerr, backup)
+			return Result{Inconsistent: true}, keepEarlier(fmt.Errorf("%w (rollback: %v; the previous binary is at %s)", cause, rerr, backup))
 		}
 		return Result{}, unstash(cause)
 	}
