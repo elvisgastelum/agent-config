@@ -44,6 +44,8 @@ const (
 	OrderPiSubagents = 400
 	// OrderInstallLocation is reserved for self-update's install location line.
 	OrderInstallLocation = 500
+	// OrderChannel is the channel line, registered by internal/selfupdate, which reads the receipt.
+	OrderChannel = 550
 	// OrderGentleAI is the gentle-ai line.
 	OrderGentleAI = 600
 	// OrderGitBash is the git bash line; Windows only (RIG-107).

@@ -2,7 +2,8 @@
   "version": 1,
   "components": [
     "agents",
-    "skill"
+    "skill",
+    "nope"
   ],
   "tiers": {
     "claude": {
@@ -92,7 +93,8 @@
     {
       "item": "planning",
       "runtimes": [
-        "claude"
+        "claude",
+        "mars"
       ],
       "settings": {}
     },

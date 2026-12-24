@@ -1,0 +1,8 @@
+{
+  "answer": "config.json holds \"channel\": {\"name\": stable|development|experimental, \"line\": main|gueyp} or {\"name\": \"branch\", \"branch\": ..., \"checkout\": absolute path}. A missing line means the installed line and a missing checkout means a managed clone. A choice this binary cannot read is kept as saved and reported by doctor. config.SaveChannel changes only that member. agi self-update with --channel, --pre or --stable saves the channel and the receipt line once the receipt follows it; every other run, and install.sh or install.ps1, saves nothing. No receipt means nothing to compare.",
+  "decided_by": "recommendation",
+  "id": 942732629015822012,
+  "question": "What is the saved form of the wanted channel, and when do existing commands write it?",
+  "topic": "channels",
+  "why": "A switch by flag must not leave config and receipt in disagreement, and an install that never picked a channel must behave as before. Shaped in IPT-22 so IPT-24, IPT-27 and IPT-28 need no format change."
+}

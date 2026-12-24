@@ -3447,6 +3447,340 @@
    },
    "decision": "deny",
    "reason": "This session is running /sprint: agent-config runs only its read-only forms: products list --json, company show --json, sprint next, sprint tally --json and prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny redirect glued to a descriptor",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >&2/../../other/f"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny redirect glued to a descriptor in a substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo \"$(echo x >&2/a)\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow descriptor copies",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ls 2>&1 | cat && echo x >&2"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny substitution write after cd outside",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/other && echo \"$(printf x > sprint-1.md)\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: shell commands may write only the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny substitution redirect write after cd in a nested substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo \"$(cd {sandbox}/other && echo $(printf x > sprint-1.md))\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: shell commands may write only the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow git read substitution after cd",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/other && echo \"$(git status)\""
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny redirect glued to a descriptor and an input substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >&2<(ls)/../../other/f"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny redirect glued to a descriptor and an output substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >&2>(cat)/../../other/f"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   }
  ]
 }

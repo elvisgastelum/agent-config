@@ -1,0 +1,8 @@
+{
+  "answer": "It stays an error that names the key, and stays saved.",
+  "decided_by": "recommendation",
+  "id": 942732629039919647,
+  "question": "Is an unknown key under plans or kaneoInstances in config.json ignored or an error?",
+  "topic": "channels",
+  "why": "main and gueyp share no differing plan key: published gueyp has no plan settings, and IPT-30 merges main into it. A plan setting decides where tracking is written, so an older binary that ignored a new one could write to the wrong place. A story that adds a plan key must say what older binaries do. Decided in IPT-22."
+}

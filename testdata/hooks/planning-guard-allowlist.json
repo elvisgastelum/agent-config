@@ -2833,6 +2833,138 @@
    "command": "echo \"$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\"",
    "decision": "deny",
    "detail": "a command that names agi query or agi plan may hold only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file, 2>> file or 2>&1 after them: no cd, ;, ||, &, variable, substitution, heredoc, line continuation, glob, brace, empty word, or backslash outside double quotes. Run agi on its own."
+  },
+  {
+   "name": "redirect glued to a descriptor after cd",
+   "command": "cd .plans && mkdir 2 && echo x >&2/../../zz9",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "redirect glued to a descriptor",
+   "command": "echo x 1>&2/a",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "redirect glued to a closed descriptor",
+   "command": "echo x >&-/a",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "redirect glued to a descriptor in a substitution",
+   "command": "echo \"$(echo x >&2/a)\"",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "redirect glued to a descriptor by a continuation",
+   "command": "echo x >\\\n&2/a",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "append to a descriptor",
+   "command": "echo x >>&2",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "descriptor copies",
+   "command": "ls 2>&1 | cat && echo x >&2 && echo \"$(ls 2>&1)\" && echo `ls 2>&1`",
+   "decision": "allow"
+  },
+  {
+   "name": "both outputs into .plans",
+   "command": "ls >& .plans/x/out && ls >&.plans/x/out && ls &>.plans/x/out && ls >.plans/x/out 2>&1",
+   "decision": "allow"
+  },
+  {
+   "name": "both outputs outside .plans",
+   "command": "ls >&src/out",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "git substitution after cd into .plans",
+   "command": "cd .plans/x && echo \"$(git status)\"",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "git backquote after cd into .plans",
+   "command": "cd .plans/x && echo `git status`",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "git process substitution after cd into .plans",
+   "command": "cd .plans/x && cat <(git status)",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "git in a nested substitution after cd",
+   "command": "cd .plans/x && echo \"$(echo \"$(git status)\")\"",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "git in a heredoc after cd",
+   "command": "cat <<EOF && cd .plans/x && cat <<EOF2\nEOF\n$(git status)\nEOF2",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "git substitution after an inner cd",
+   "command": "echo \"$(cd .plans/x && echo $(git status))\"",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
+  },
+  {
+   "name": "relative write in a substitution after cd",
+   "command": "cd src && echo \"$(touch .plans/a)\"",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "absolute git -C in a substitution after cd",
+   "command": "cd .plans/x && echo \"$(git -C {repo} status)\"",
+   "decision": "allow"
+  },
+  {
+   "name": "folder-free substitution after cd",
+   "command": "cd .plans/x && echo \"$(cat plan.md)\" \"$(ls 2>&1)\"",
+   "decision": "allow"
+  },
+  {
+   "name": "git substitution without cd",
+   "command": "echo \"$(git status)\"",
+   "decision": "allow"
+  },
+  {
+   "name": "redirect glued to a descriptor and an input substitution",
+   "command": "cd .plans && mkdir -p 2/dev/fd/63 && echo x >&2<(ls)/../../../../../zz9",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "redirect glued to a descriptor and an output substitution",
+   "command": "echo x >&2>(cat)/a",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
+   "name": "substitution in the first cd",
+   "command": "cd \"$(git rev-parse --show-toplevel)\" && ls",
+   "decision": "allow"
+  },
+  {
+   "name": "substitution in a second cd",
+   "command": "cd .plans/x && cd \"$(git rev-parse --show-toplevel)\" && ls",
+   "decision": "deny",
+   "detail": "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
   }
  ]
 }
