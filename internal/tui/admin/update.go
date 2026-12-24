@@ -71,7 +71,8 @@ type update struct {
 // updateIDs numbers the update flows.
 var updateIDs atomic.Uint64
 
-// UpdateFlow opens the update flow: check, ask, update in this process, offer a re-apply.
+// UpdateFlow opens the update flow: check, ask, update in this process (which re-applies
+// the installed items), and offer to retry a re-apply that failed.
 func UpdateFlow(env *tuiapp.Env) tuiapp.Flow {
 	return &update{look: look{env: env}, env: env, opts: UpdateOptions(env), id: updateIDs.Add(1)}
 }
@@ -240,6 +241,7 @@ func (f *update) next() tea.Cmd {
 // ran handles the result of the update.
 func (f *update) ran(res selfupdate.Result) tea.Cmd {
 	f.say(res.Message)
+	f.say(res.Notes...)
 	if res.Warning != "" {
 		f.say("warning: " + res.Warning)
 	}
@@ -247,8 +249,13 @@ func (f *update) ran(res selfupdate.Result) tea.Cmd {
 		f.stage = updDone
 		return nil
 	}
-	if entries, err := f.env.App.Status(); err == nil && len(entries) > 0 {
-		f.confirm = newConfirm(f.look, "Re-apply your saved configuration with the new version (agents, skill, instructions)?")
+	if res.Reapplied {
+		f.say("Re-applied the installed items with it. Restart running agent sessions to load them.")
+		return f.quit()
+	}
+	// A warning without a re-apply means it failed; no warning means there was nothing to re-apply.
+	if res.Warning != "" {
+		f.confirm = newConfirm(f.look, "Try to re-apply your saved configuration with the new version again?")
 		f.stage = updReapply
 		return f.guard.disarm()
 	}

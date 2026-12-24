@@ -34,7 +34,6 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
-	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/elvisgastelum/agent-config/internal/verify"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -80,7 +79,7 @@ type Options struct {
 	verifyChecksums ChecksumVerifier
 
 	// reapply replaces the re-apply run of the new binary in tests.
-	reapply func(ctx context.Context, exe string) error
+	reapply func(ctx context.Context, exe string) (notes []string, err error)
 
 	// now replaces time.Now in tests.
 	now func() time.Time
@@ -97,7 +96,7 @@ const (
 	StepSmokeTest Step = "smoke-test"
 	StepSwap      Step = "swap"
 	StepReceipt   Step = "receipt"
-	// StepReapply only follows a switch of channel or line, or a downgrade.
+	// StepReapply follows every replaced binary that has installed items to re-apply.
 	StepReapply Step = "re-apply"
 )
 
@@ -375,6 +374,9 @@ type Result struct {
 	Inconsistent bool
 	// Reapplied is true when the new binary re-applied the installed items.
 	Reapplied bool
+	// Notes are what the new binary told while it re-applied, such as where it saved a file the
+	// user had edited.
+	Notes []string
 	// Warning is a problem after a successful update that the user should know about; empty
 	// when none.
 	Warning string
@@ -382,8 +384,8 @@ type Result struct {
 
 // Run carries out c, the result of CheckForUpdate with the same Options:
 // it installs c.Latest after verifying it, or only saves a channel switch.
-// After a switch of channel or line, or a downgrade, it also has the new
-// binary re-apply the installed items.
+// After every replaced binary, whether it is newer, older or the same version
+// again, it also has the new binary re-apply the installed items.
 func Run(ctx context.Context, c Check, o Options) Result {
 	fail := func(err error) Result {
 		return Result{
@@ -421,9 +423,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		}
 		return res
 	}
-	if o.targetLine() != o.releaseLine() || c.ChannelChanged || c.Downgrade {
-		o.reapplyWith(ctx, &res, c)
-	}
+	o.reapplyWith(ctx, &res, c)
 	return res
 }
 
@@ -582,16 +582,10 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	if err := os.Rename(staged, in.ReceiptPath); err != nil {
 		return rollback(fmt.Errorf("could not write the install receipt %s: %w", in.ReceiptPath, err))
 	}
-	res := Result{
+	return Result{
 		Updated: true, Version: c.Latest, Channel: c.Channel, Backup: backup,
 		Message: fmt.Sprintf("Updated to v%s (%s)", c.Latest, c.Channel),
-	}
-	// The new binary's content cannot be applied by this one: leave a marker so its first
-	// start re-applies the configuration. A failure here never undoes the update.
-	if _, err := startup.RequestReapply(o.env(), c.Current, c.Latest); err != nil {
-		res.Warning = fmt.Sprintf("could not record the start-up re-apply: %v; run `agent-config install` to re-apply your configuration", err)
-	}
-	return res, nil
+	}, nil
 }
 
 // identitiesFor is the set of certificate identities accepted for release ver

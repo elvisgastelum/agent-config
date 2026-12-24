@@ -119,6 +119,9 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		o.Progress = func(p selfupdate.Progress) { r.errorf("%s\n", p.Detail) }
 	}
 	res := selfupdate.Run(ctx, check, o)
+	for _, n := range res.Notes {
+		r.errorf("agent-config: %s\n", n)
+	}
 	if res.Warning != "" {
 		r.errorf("warning: %s\n", res.Warning)
 	}
@@ -135,7 +138,8 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 	case res.Reapplied:
 		text += " and re-applied the installed items with it. Restart running agent sessions to load them."
 	case res.Updated:
-		text += ". Run `agent-config install` to re-apply your configuration with it."
+		// Nothing was there to re-apply, or the warning above names the command to run.
+		text += "."
 	}
 	members := []jsonc.Member{
 		member("check", checkJSON(check)),
