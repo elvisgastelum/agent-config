@@ -357,7 +357,7 @@ func (o Options) buildBranch(ctx context.Context, c Check, tmp string, r *Receip
 		return "", errors.New(o.missingTool("Go", err).String())
 	}
 	o.progress(StepBuild, "building "+b.String())
-	repo, err := o.openRepo(ctx, b)
+	repo, err := o.openRepo(ctx, b, c.Install.Method)
 	if err != nil {
 		return "", err
 	}
@@ -479,8 +479,21 @@ func (g gitRepo) git(ctx context.Context, args ...string) (string, error) {
 	return g.run(ctx, append(slices.Clone(gitFlags), args...)...)
 }
 
+// locked reports whether git failed on a lock file. The path in its message can be cut off, so the
+// start of the message counts too.
+func locked(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "cannot lock ref") || strings.Contains(msg, "could not lock config file") || strings.Contains(msg, ".lock'")
+}
+
+// unlock says what to do about a lock in the managed clone at dir. Another agi may be using the
+// clone, so agi does not remove the lock itself.
+func unlock(dir string, b BranchBuild, method Method) string {
+	return fmt.Sprintf("another git uses the clone in %s, or one was cut off: when none is running, delete that folder, then run `%s`", dir, followCommand(b.channel(), method))
+}
+
 // openRepo opens the repository b comes from: its checkout, or the managed clone, which it creates.
-func (o Options) openRepo(ctx context.Context, b BranchBuild) (gitRepo, error) {
+func (o Options) openRepo(ctx context.Context, b BranchBuild, method Method) (gitRepo, error) {
 	git, err := o.findGit()
 	if err != nil {
 		return gitRepo{}, errors.New(o.missingTool("git", err).String())
@@ -494,7 +507,11 @@ func (o Options) openRepo(ctx context.Context, b BranchBuild) (gitRepo, error) {
 		g.env = append(g.env, "GIT_DIR="+g.dir)
 		// This does nothing to a clone that is there, and completes one that was interrupted.
 		if _, err := g.git(ctx, "init", "--quiet", "--bare"); err != nil {
-			return gitRepo{}, fmt.Errorf("could not prepare the clone in %s: %w", g.dir, err)
+			err = fmt.Errorf("could not prepare the clone in %s: %w", g.dir, err)
+			if locked(err) {
+				err = fmt.Errorf("%w; %s", err, unlock(g.dir, b, method))
+			}
+			return gitRepo{}, err
 		}
 		return g, nil
 	}
@@ -517,7 +534,7 @@ func (o Options) openRepo(ctx context.Context, b BranchBuild) (gitRepo, error) {
 // branchHead opens the repository of b and returns the commit its branch is at. In the managed clone
 // it first fetches the branch and the release tags.
 func (o Options) branchHead(ctx context.Context, b BranchBuild, method Method) (gitRepo, string, error) {
-	g, err := o.openRepo(ctx, b)
+	g, err := o.openRepo(ctx, b, method)
 	if err != nil {
 		return g, "", err
 	}
@@ -537,11 +554,8 @@ func (o Options) branchHead(ctx context.Context, b BranchBuild, method Method) (
 			if strings.Contains(err.Error(), "couldn't find remote ref") {
 				return g, "", fmt.Errorf("%s has no branch %s; list its branches with `git ls-remote --heads %s`", Repo, b.Branch, url)
 			}
-			// The path in git's message can be cut off, so its start counts too.
-			if msg := err.Error(); strings.Contains(msg, "cannot lock ref") || strings.Contains(msg, ".lock'") {
-				// Another agi may be using the clone, so agi does not remove the lock itself.
-				return g, "", fmt.Errorf("could not download branch %s of %s: %w; another git uses the clone in %s, or one was cut off: when none is running, delete that folder, then run `%s`",
-					b.Branch, Repo, err, g.dir, followCommand(b.channel(), method))
+			if locked(err) {
+				return g, "", fmt.Errorf("could not download branch %s of %s: %w; %s", b.Branch, Repo, err, unlock(g.dir, b, method))
 			}
 			return g, "", fmt.Errorf("could not download branch %s of %s: %w; check the connection, then run `%s`",
 				b.Branch, Repo, err, followCommand(b.channel(), method))
