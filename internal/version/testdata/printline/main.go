@@ -1,6 +1,6 @@
-// Command printline prints the release line of its build. The gueyp line test
-// builds it with -ldflags stamping Line=main to show that the gueyp branch's
-// code stays on the gueyp line.
+// Command printline prints the release line of its build.
+// TestBuildReportsStampedLine builds it with and without -ldflags stamping
+// Line.
 package main
 
 import (

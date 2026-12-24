@@ -1,0 +1,8 @@
+{
+  "answer": "Only release.yml on main. The next signer is accepted for -dev.N and -exp.N releases only, and a version that is not a release of the build line is refused before its signature is checked.",
+  "decided_by": "recommendation",
+  "id": 942724941950649067,
+  "question": "Which signer may a stable release of the main line have in self-update?",
+  "topic": "channels",
+  "why": "Main accepted only its own signer for a stable release; the gueyp code accepted main or next for every main-line release, which would have weakened the check. Decided in IPT-12."
+}

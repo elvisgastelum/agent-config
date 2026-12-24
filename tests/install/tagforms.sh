@@ -6,7 +6,8 @@
 #
 # <staged-dir> comes from the TestStageSignedReleases step: trusted_root.json and one
 # dist directory per release. Main line: 0.30.1, 0.31.0-dev.1, 0.31.0-exp.1, 0.30.0 signed
-# for the main line; 0.31.0-dev.2 signed for refs/heads/gueyp. Gueyp line: 0.30.1-gueyp.1,
+# for the main line; 0.31.0-dev.2 signed for refs/heads/gueyp and stable 0.30.2
+# signed for refs/heads/next. Gueyp line: 0.30.1-gueyp.1,
 # 0.31.0-gueyp.dev.1, 0.31.0-gueyp.exp.1, 0.30.0-gueyp.exp.1, 0.30.0-gueyp.1 signed for
 # refs/heads/gueyp; 0.31.0-gueyp.dev.2 signed for refs/heads/main. <cosign-dir> holds the
 # test cosign. Each install runs with --require-signature, a fresh HOME and a fresh bin
@@ -24,11 +25,14 @@ case "$line" in
 main | gueyp) ;;
 *) echo "tagforms FAIL: install.sh has no known AGI_LINE (got '$line')" >&2; exit 1 ;;
 esac
-if [ "$line" = main ]; then
-	identity="release.yml@refs/heads/main or next"
-else
-	identity="release.yml@refs/heads/gueyp"
-fi
+# identity_of VERSION prints the signers install.sh names for a version.
+identity_of() {
+	case "$line:$1" in
+	gueyp:*) echo "release.yml@refs/heads/gueyp" ;;
+	main:*-dev.* | main:*-exp.*) echo "release.yml@refs/heads/main or next" ;;
+	*) echo "release.yml@refs/heads/main" ;;
+	esac
+}
 work=$(mktemp -d)
 pids=""
 
@@ -103,6 +107,7 @@ check_install() {
 	label=$1
 	want=$2
 	shift 2
+	identity=$(identity_of "$want")
 	run_install "$@"
 	[ "$CODE" -eq 0 ] || { cat "$ERR" >&2; fail "$label: install.sh exited $CODE, want 0"; }
 	grep -q '"version": "'"$want"'",' "$BIN/agi.receipt.json" || { cat "$BIN/agi.receipt.json" >&2; fail "$label: receipt version is not $want"; }
@@ -119,7 +124,6 @@ if [ "$line" = main ]; then
 	check_install "--channel experimental" 0.31.0-exp.1 "$main_url" --channel experimental
 	check_install "--version 0.30.0 (earlier main tag pinned)" 0.30.0 "$main_url" --version 0.30.0
 	refused="gueyp-signed release"
-	refused_args="--channel development"
 else
 	check_install "no channel" 0.30.1-gueyp.1 "$main_url"
 	check_install "--channel development" 0.31.0-gueyp.dev.1 "$main_url" --channel development
@@ -135,14 +139,24 @@ else
 	grep -q '"available": true' "$work/check-$n" || { cat "$work/check-$n" >&2; fail "rollback: self-update reports no update available"; }
 	echo "ok: rollback pin 0.30.0-gueyp.exp.1 -> self-update --channel experimental finds 0.31.0-gueyp.exp.1"
 	refused="main-signed release"
-	refused_args="--channel development"
 fi
 
+# check_refused LABEL URL ARGS... expects a signature refusal that leaves nothing installed.
+check_refused() {
+	label=$1
+	shift
+	run_install "$@"
+	[ "$CODE" -ne 0 ] || fail "$label: install.sh succeeded, want a refusal"
+	grep -q 'signature verification of checksums.txt failed' "$ERR" || { cat "$ERR" >&2; fail "$label: stderr lacks the verification failure"; }
+	[ ! -e "$BIN/agi" ] || fail "$label: agi was installed"
+	[ ! -e "$BIN/agi.receipt.json" ] || fail "$label: a receipt was written"
+	echo "ok: $label refused"
+}
+
 # A bundle signed for the other line's branch is not an identity of this line.
-# shellcheck disable=SC2086 # refused_args is a fixed flag list
-run_install "$other_url" $refused_args
-[ "$CODE" -ne 0 ] || fail "$refused: install.sh succeeded, want a refusal"
-grep -q 'signature verification of checksums.txt failed' "$ERR" || { cat "$ERR" >&2; fail "$refused: stderr lacks the verification failure"; }
-[ ! -e "$BIN/agi" ] || fail "$refused: agi was installed"
-[ ! -e "$BIN/agi.receipt.json" ] || fail "$refused: a receipt was written"
-echo "ok: $refused refused"
+check_refused "$refused" "$other_url" --channel development
+if [ "$line" = main ]; then
+	# next signs only -dev.N and -exp.N, never a stable release.
+	start_server next-stable "$staged/0.30.2"
+	check_refused "next-signed stable release" "$URL"
+fi

@@ -381,7 +381,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 
 	o.progress(StepVerify, "verifying the signature and checksum of "+c.Asset)
-	identities, err := identitiesFor(c.Repo, o.releaseLine())
+	identities, err := identitiesFor(c.Repo, o.releaseLine(), c.Latest)
 	if err != nil {
 		return Result{}, err
 	}
@@ -489,17 +489,27 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	return res, nil
 }
 
-// identitiesFor is the set of certificate identities accepted for repo's
-// releases: the ones the verifier trusts for line (verify.IdentitiesFor).
-// Releases of any other repository, the archived pre-cutover one included,
-// are refused.
-func identitiesFor(repo, line string) ([]string, error) {
+// identitiesFor is the set of certificate identities accepted for release ver
+// (no leading "v") of repo: the ones the verifier trusts for line
+// (verify.IdentitiesFor), and for a stable release of the main line only
+// verify.IdentityStable, because the next branch signs development and
+// experimental releases only. Releases of any other repository, the archived
+// pre-cutover one included, and versions that are not a release of line are
+// refused.
+func identitiesFor(repo, line, ver string) ([]string, error) {
 	if repo != Repo {
 		return nil, fmt.Errorf("unknown release repository %s", repo)
 	}
 	ids := verify.IdentitiesFor(line)
 	if len(ids) == 0 {
 		return nil, fmt.Errorf("no trusted release identity for release line %q", line)
+	}
+	l, channel, ok := classifyTag(ver)
+	if !ok || l != line {
+		return nil, fmt.Errorf("v%s is not a release of the %s line", ver, line)
+	}
+	if line == version.LineMain && channel == ChannelStable {
+		return []string{verify.IdentityStable}, nil
 	}
 	return ids, nil
 }
