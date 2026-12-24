@@ -141,6 +141,14 @@ func TestInstallPs1LinesMatchTable(t *testing.T) {
 	kinds := ps1LineBlocks(t, src, "Get-AgiTagChannel")
 	signers := ps1LineBlocks(t, src, "Get-AgiLineIdentityRegexp")
 	const number = `(0|[1-9][0-9]*)`
+	for _, def := range []string{
+		"\n    $n = '" + number + "'\n",
+		"\n    $core = '^' + $n + '\\.' + $n + '\\.' + $n\n",
+	} {
+		if !strings.Contains(src, def) {
+			t.Fatalf("install.ps1 does not define %q, which this test builds the version forms from", strings.TrimSpace(def))
+		}
+	}
 	form := regexp.MustCompile(`if \(\$Version -cmatch \(\$core(?: \+ '([^']*)' \+ \$n)? \+ '\\z'\)\) \{ return '(\w+)' \}`)
 	literal := regexp.MustCompile(`return '(\^[^']*\$)'`)
 	kindTest := regexp.MustCompile(`\$kind -ceq '(\w+)'`)

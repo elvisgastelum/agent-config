@@ -81,13 +81,14 @@ func IdentitiesFor(line string) []string {
 
 // ChannelIdentities narrows IdentitiesFor(line) to the identities that may sign
 // a release of channel: a stable release of the main line only IdentityStable.
-// It returns none when the line or the channel is unknown.
+// When the line or the channel is unknown it returns an empty, never nil, list:
+// Options.Identities refuses an empty list but reads nil as every identity.
 func ChannelIdentities(line, channel string) []string {
 	return branchIdentities(version.ChannelSignerBranches(line, channel))
 }
 
 func branchIdentities(branches []string) []string {
-	var ids []string
+	ids := make([]string, 0, len(branches))
 	for _, b := range branches {
 		ids = append(ids, identityBase+b)
 	}

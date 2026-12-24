@@ -167,6 +167,18 @@ func TestStableRefusesNextSigner(t *testing.T) {
 	}
 }
 
+// TestUnknownChannelTrustsNobody: the identities of an unknown channel, such as
+// the empty one of an unclassified version, refuse instead of accepting all.
+func TestUnknownChannelTrustsNobody(t *testing.T) {
+	r := signedRelease(t, IdentityNext)
+	for _, channel := range []string{"", "pre", "beta"} {
+		r.opts.Identities = ChannelIdentities(version.LineMain, channel)
+		if _, err := VerifyChecksums(version.LineMain, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrIdentityNotAllowed) {
+			t.Errorf("channel %q: err = %v, want ErrIdentityNotAllowed", channel, err)
+		}
+	}
+}
+
 func TestUnknownTargetLine(t *testing.T) {
 	r := signedRelease(t, IdentityStable)
 	for _, line := range []string{"", "next", "Main", "main ", "unknown"} {
