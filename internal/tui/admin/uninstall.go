@@ -41,6 +41,8 @@ type installedItem struct {
 	// unknown is an item this version does not have.
 	unknown  bool
 	runtimes []tiers.Runtime
+	// first is the place of its first manifest record, -1 with none.
+	first int
 }
 
 // job is one uninstall to run; label is empty for the single selection covering whole agents.
@@ -121,7 +123,7 @@ func installedAgents(records []*manifest.Record) []tiers.Runtime {
 // installedItems is every entry the saved configuration or the records name, in catalog order
 // with unknown items last, and user scope before projects.
 func installedItems(a *app.App, cfg config.Config, records []*manifest.Record) []installedItem {
-	runtimes := map[string][]tiers.Runtime{}
+	runtimes, first := map[string][]tiers.Runtime{}, map[string]int{}
 	add := func(key string, more ...tiers.Runtime) {
 		have := runtimes[key]
 		for _, r := range more {
@@ -137,15 +139,23 @@ func installedItems(a *app.App, cfg config.Config, records []*manifest.Record) [
 	for _, u := range cfg.Unknown {
 		add(catalog.EntryKey(u.Item, u.Project), u.Runtimes...)
 	}
-	for _, r := range records {
+	for i, r := range records {
 		// The hook shim's records name no scope: it is not an item.
 		if r.Item != nil && strings.Contains(*r.Item, "@") {
 			add(*r.Item, r.Runtime)
+			if _, ok := first[*r.Item]; !ok {
+				first[*r.Item] = i
+			}
 		}
 	}
 	out := make([]installedItem, 0, len(runtimes))
 	for key, rs := range runtimes {
-		out = append(out, newInstalledItem(a, key, rs))
+		it := newInstalledItem(a, key, rs)
+		it.first = -1
+		if i, ok := first[key]; ok {
+			it.first = i
+		}
+		out = append(out, it)
 	}
 	known := catalog.Items()
 	rank := func(i installedItem) int {
@@ -174,9 +184,11 @@ func newInstalledItem(a *app.App, key string, runtimes []tiers.Runtime) installe
 		label: fmt.Sprintf("%s (%s)", title, scope)}
 }
 
-// composersFirst orders items for removal: removing a composer re-applies the items it
-// composes, which would put back an item removed just before it whose edited files were kept.
-func composersFirst(items []installedItem) []installedItem {
+// removalOrder is the order to remove items in. Composers go first: removing one re-applies the
+// items it composes, which would put back an item removed just before it whose edited files were
+// kept. The rest go newest first, because only the item that created a shared file deletes it,
+// and only once nothing else is left in it.
+func removalOrder(items []installedItem) []installedItem {
 	out := slices.Clone(items)
 	rank := func(i installedItem) int {
 		if catalog.IsComposer(i.item) {
@@ -184,7 +196,9 @@ func composersFirst(items []installedItem) []installedItem {
 		}
 		return 1
 	}
-	slices.SortStableFunc(out, func(x, y installedItem) int { return cmp.Compare(rank(x), rank(y)) })
+	slices.SortStableFunc(out, func(x, y installedItem) int {
+		return cmp.Or(cmp.Compare(rank(x), rank(y)), cmp.Compare(y.first, x.first))
+	})
 	return out
 }
 
@@ -210,7 +224,7 @@ func (f *uninstall) pick(byItem bool) {
 func (f *uninstall) picked() string {
 	values := f.multi.values()
 	if f.byItem {
-		for _, it := range composersFirst(f.items) {
+		for _, it := range removalOrder(f.items) {
 			if slices.Contains(values, it.key) {
 				f.jobs = append(f.jobs, job{sel: app.Selection{Key: it.key}, label: it.label})
 			}
@@ -241,7 +255,7 @@ func (f *uninstall) agentJobs(picked []tiers.Runtime) (jobs []job, notes []strin
 	if !slices.ContainsFunc(f.items, func(it installedItem) bool { return it.unknown && affected(it) }) {
 		return []job{{sel: app.Selection{Runtimes: picked}}}, nil
 	}
-	for _, it := range composersFirst(f.items) {
+	for _, it := range removalOrder(f.items) {
 		if !affected(it) {
 			continue
 		}

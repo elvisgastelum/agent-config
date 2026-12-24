@@ -709,8 +709,10 @@ func TestUninstallComposerAndComposed(t *testing.T) {
 			brief := s.files(briefKey)
 			// An edit to each: removing the composer rewrites the composed item's files, so only the
 			// composer's own edited file is kept.
+			var kept string
 			for _, key := range []string{briefKey, t3Key} {
 				for p := range s.files(key) {
+					kept = p
 					if err := os.WriteFile(p, []byte("edited\n"), 0o644); err != nil {
 						t.Fatal(err)
 					}
@@ -721,8 +723,71 @@ func TestUninstallComposerAndComposed(t *testing.T) {
 			s.has("Remove the files you changed too?")
 			s.press(answer)
 			s.gone(briefKey, brief)
+			b, err := os.ReadFile(kept)
+			if answer == "y" {
+				if err == nil {
+					t.Errorf("%s remains after force", kept)
+				}
+				s.gone(t3Key, nil)
+				return
+			}
+			if err != nil || string(b) != "edited\n" || len(s.records(t3Key)) != 1 || !slices.Contains(s.saved(), t3Key) {
+				t.Errorf("the edited file was not kept: %q, %v, saved %v", b, err, s.saved())
+			}
 		})
 	}
+}
+
+// Only the item that created a shared file deletes it, so the order decides whether an empty one
+// is left behind.
+func TestUninstallLeavesNoEmptySharedFiles(t *testing.T) {
+	for name, keys := range map[string][]string{
+		"items":                       {"enter", "a", "enter", "y"},
+		"agents with an unknown item": {"down", "enter", "enter", "y"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := ladderAndBrief(t)
+			install(t, s.app, "commit", "", "claude", "codex")
+			s.renameBrief(true)
+			shared := []string{".claude/CLAUDE.md", ".claude/settings.json", ".codex/AGENTS.md"}
+			for _, p := range shared {
+				if _, err := os.Stat(filepath.Join(s.env.Home, p)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s.open(false, 200, 60).press(keys...)
+			for _, p := range shared {
+				if b, err := os.ReadFile(filepath.Join(s.env.Home, p)); err == nil {
+					t.Errorf("%s remains: %q", p, b)
+				}
+			}
+		})
+	}
+}
+
+func TestUninstallShowsRestoreErrors(t *testing.T) {
+	s := newScreen(t)
+	install(t, s.app, "commit", s.env.Project, "codex", "opencode")
+	// the agents share the project's AGENTS.md, recorded under one of them
+	shared := filepath.Join(s.env.Project, "AGENTS.md")
+	owner := ""
+	for _, r := range s.records(catalog.EntryKey("commit", s.env.Project)) {
+		if r.Path == shared {
+			owner = string(r.Runtime)
+		}
+	}
+	other := map[string]string{"codex": "OpenCode", "opencode": "Codex"}[owner]
+	if other == "" {
+		t.Fatalf("AGENTS.md is recorded under %q", owner)
+	}
+	// a folder where the restore writes its temporary file makes only the restore fail
+	if err := os.MkdirAll(filepath.Join(shared+".agent-config-tmp", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s.open(false, 300, 60).press("down", "enter")
+	s.check(other)
+	s.press("enter", "y")
+	s.has("Undid ", "Could not restore ", shared)
 }
 
 func TestUninstallLongListScrolls(t *testing.T) {
