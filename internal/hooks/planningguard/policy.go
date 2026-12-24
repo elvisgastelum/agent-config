@@ -50,6 +50,9 @@ const (
 	// HeredocContinuationDetail is the detail a backslash-newline in an unquoted heredoc body is
 	// denied with.
 	HeredocContinuationDetail = "a backslash-newline inside a heredoc with an unquoted delimiter cannot be checked: the shell joins the lines before it looks for the delimiter. Quote the delimiter (<<'EOF') or leave it out."
+	// HeredocEndDetail is the detail a heredoc or here-string is denied with when the guard and
+	// the shell may end it at different places.
+	HeredocEndDetail = "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
 	// NestedQuoteDetail is the detail a substitution whose quotes leave the guard unsure where
 	// the enclosing double quotes end is denied with.
 	NestedQuoteDetail = "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
@@ -885,6 +888,9 @@ func sharedText(g *Guard, text string) string {
 	if detail := splitDifference(text, kinds); detail != "" {
 		return detail
 	}
+	if heredocMisread(text, kinds) {
+		return HeredocEndDetail
+	}
 	if heredocContinuation(text, kinds, docs) {
 		return HeredocContinuationDetail
 	}
@@ -921,6 +927,50 @@ func splitDifference(text string, kinds []byte) string {
 		i += size
 	}
 	return ""
+}
+
+// plainDelimiter is a heredoc delimiter the splitter, quoteKinds and the shell read alike: one
+// plain word, wholly quoted, after one backslash, or bare.
+var plainDelimiter = regexp.MustCompile(`^[ \t]*(?:'([\w.-]+)'|"([\w.-]+)"|\\?([\w.-]+))(?:[\s;&|<>()]|$)`)
+
+// heredocMisread reports whether the guard and the shell may end a heredoc at different lines,
+// which would hide the commands after it: a delimiter that is not plain (<<”, <<E"O"F), a line
+// that is the delimiter only once its tabs are removed (the guard always removes them, << does
+// not), quotes that run over the end of the operator's line, or a here-string with lines after
+// it (the splitter reads the last two of <<< as a heredoc operator).
+func heredocMisread(text string, kinds []byte) bool {
+	for i := 0; i < len(text); i++ {
+		if text[i] != '<' || kinds[i] != kindNone {
+			continue
+		}
+		if strings.HasPrefix(text[i:], "<<<") {
+			if strings.Contains(text[i:], "\n") {
+				return true
+			}
+			i += 2
+			continue
+		}
+		op := heredocOperator(text[i:])
+		if op == 0 {
+			continue
+		}
+		m := plainDelimiter.FindStringSubmatch(text[i+op:])
+		if m == nil {
+			return true
+		}
+		if end := strings.IndexByte(text[i:], '\n'); end >= 0 {
+			if kinds[i+end] != kindNone {
+				return true
+			}
+			for _, line := range strings.Split(text[i+end+1:], "\n") {
+				if op == 2 && strings.HasPrefix(line, "\t") && strings.TrimLeft(line, "\t") == m[1]+m[2]+m[3] {
+					return true
+				}
+			}
+		}
+		i += op - 1
+	}
+	return false
 }
 
 // heredocContinuation reports whether a heredoc body with an unquoted delimiter holds a
@@ -1185,33 +1235,31 @@ func rawWords(g *Guard, command string) string {
 			return detail
 		}
 	}
-	if braceExpansion(command, kinds) {
-		return BraceDetail
-	}
-	if equalsWord(command, kinds) {
-		return EqualsDetail
-	}
-	if gluedParen(command, kinds) {
-		return GlobDetail
-	}
+	// The words are read as written and with line continuations joined, as the shell joins them.
+	texts := []string{command}
 	if joined := joinContinuations(command); joined != command {
-		joinedKinds := quoteKinds(joined)
-		if equalsWord(joined, joinedKinds) {
+		texts = append(texts, joined)
+	}
+	for _, text := range texts {
+		kinds := quoteKinds(text)
+		if braceExpansion(text, kinds) {
+			return BraceDetail
+		}
+		if equalsWord(text, kinds) {
 			return EqualsDetail
 		}
-		if gluedParen(joined, joinedKinds) {
+		if gluedParen(text, kinds) {
 			return GlobDetail
 		}
-	}
-	if forParen(command, kinds) {
-		return ShortFormDetail
-	}
-	text, textKinds := topLevel(command, kinds)
-	if globArgs(text, textKinds) {
-		return GlobArgsDetail
+		if forParen(text, kinds) {
+			return ShortFormDetail
+		}
+		if globArgs(topLevel(text, kinds)) {
+			return GlobArgsDetail
+		}
 	}
 	if g.cliSeen {
-		joined := joinContinuations(command)
+		joined := texts[len(texts)-1]
 		if joinedKinds := quoteKinds(joined); emptyWord(joined, joinedKinds) || oddRedirect(joined, joinedKinds) {
 			return CLIWordsDetail
 		}
@@ -1246,7 +1294,7 @@ func emptyWord(text string, kinds []byte) bool {
 }
 
 // plainRedirect is a redirect the splitter and the shell read alike, at the start of a word.
-var plainRedirect = regexp.MustCompile(`^[0-9]?(?:>&[0-9](?:[\s;&|)]|$)|(?:>>?|<<-?|<)[ \t]*[^\s<>&|;()])`)
+var plainRedirect = regexp.MustCompile(`^[0-9]?(?:>&[0-9](?:[\s;&|)]|$)|(?:>>?|<<-?|<)[ \t]*[^\s<>&|;()!])`)
 
 // oddRedirect reports whether text holds an unquoted redirect other than plainRedirect. The
 // splitter drops a quoted number glued to one ("2">f), which the shell passes as an argument,
@@ -1323,10 +1371,11 @@ func braceExpansion(command string, kinds []byte) bool {
 				continue
 			}
 			if command[j] == '}' {
+				// A } before any , or .. does not end the expansion: {a}b,c} is a}b and c.
 				if list {
 					return true
 				}
-				break
+				continue
 			}
 			if isJSSpace(rune(command[j])) {
 				break
@@ -1610,7 +1659,7 @@ var globCommands = set("cp", "mv", "rm", "touch", "tee", "mkdir", "find", "agent
 var redirectWord = regexp.MustCompile(`^\d*[<>]`)
 
 // globArgs reports whether one of globCommands in the top-level text takes an unquoted *, ? or
-// [ among the words before a -- end-of-options marker.
+// [ among the words before a -- end-of-options marker, or anywhere for agent-config and agi.
 func globArgs(text string, kinds []byte) bool {
 	start := 0
 	for i := 0; i <= len(text); i++ {
@@ -1627,7 +1676,7 @@ func globArgs(text string, kinds []byte) bool {
 
 // segmentGlobs is globArgs for one simple command's text.
 func segmentGlobs(seg string, kinds []byte) bool {
-	named, skipNext := false, false
+	named, cli, skipNext := false, false, false
 	for i := 0; i < len(seg); {
 		if kinds[i] == kindNone && isJSSpace(rune(seg[i])) {
 			i++
@@ -1652,13 +1701,16 @@ func segmentGlobs(seg string, kinds []byte) bool {
 			if assignment.MatchString(plain) || reservedWords[plain] {
 				continue
 			}
-			if !globCommands[strings.TrimSuffix(plain, ".exe")] {
+			name := strings.TrimSuffix(plain, ".exe")
+			if !globCommands[name] {
 				return false
 			}
+			cli = name == "agent-config" || name == "agi"
 			named = true
 			continue
 		}
-		if plain == "--" {
+		// For agent-config a -- can be the value of an option: --plan -- --ou?=x.
+		if plain == "--" && !cli {
 			return false
 		}
 		for k := 0; k < len(word); k++ {

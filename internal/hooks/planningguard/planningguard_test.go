@@ -241,6 +241,7 @@ func TestAgiCommands(t *testing.T) {
 			`agi query "UPDATE t SET a = '' WHERE b = 'x'"`, `agi query 'SELECT "a$"'`, `agi query "SELECT 1" 2>&1 | head -5`,
 			`agi query "SELECT 1" > .plans/x/out.txt 2>/dev/null`, `agi plan progress >>.plans/x/log`,
 			"cat > .plans/x/a.md <<'EOF'\nit''s \"\" {a,b}\nEOF\nagi query \"SELECT 1\"",
+			"cat > .plans/x/a.md <<-EOF\n\tx\n\tEOF\nagi plan progress", "agi query \\\n  --plan x \\\n  \"SELECT 1\"",
 			`(agi plan progress)`, `echo $(agi query x)`, `cd .plans && agi plan progress`,
 			`for x in a b; do agi query "SELECT 1"; done`, `AGI query x`,
 		},
@@ -261,13 +262,19 @@ func TestAgiCommands(t *testing.T) {
 			`agi plan export --plan "2">.plans/f --out /tmp/x`, `agi plan export --plan \2>.plans/f --out /tmp/x`,
 			`agi query --project {v}>.plans/f /tmp "UPDATE x"`, `agi query --project >&2x /tmp "UPDATE x"`,
 			`echo "$(agi plan export --plan '' --out /tmp/x)"`, "agi plan export --plan \"\\\n\" --out /tmp/x",
-			`agi query "SELECT 1" <<<x`, `agi query "SELECT 1" &>.plans/f`,
+			`agi query "SELECT 1" <<<x`, `agi query "SELECT 1" &>.plans/f`, `cd .plans && agi query --project >! . /tmp x`,
 		},
 		LocaleQuoteDetail: {
 			`agi plan export $"--out=/tmp/x"`, `agi query $"--project=/tmp" "SELECT 1"`, `find . $"-delete"`,
 			`git log $"--output=/tmp/x"`, `echo "$(find . $"-delete")"`,
 		},
-		BraceDetail: {`echo "$(agi plan export {--json,--out=/tmp/x})"`, `echo "$(find . {-delete,-ls})"`},
+		HeredocEndDetail: {
+			"cat <<E\"O\"F\nx\nEOF\nagi plan export --plan '' --out /tmp/c", "cat <<E\\OF\nx\nEOF\ntouch /tmp/f",
+			"cat <<'E'OF\nx\nEOF\ntouch /tmp/f", "cat <<''\nx\n\nagi plan publish", "cat <<''\nx\n\ntouch /tmp/f",
+			"cat <<<x\ntouch /tmp/f", "cat <<< x\nagi plan publish", "cat <<EOF\n\tEOF\necho '\nEOF\ntouch /tmp/f\necho ' '",
+		},
+		BraceDetail: {`agi plan export --plan {a}b,--plan=x,--out} /tmp/b`, "agi plan export --ou{t.\\\n.t} /tmp/a",
+			"agi query --projec{t.\\\n.t} /other x", `echo "$(agi plan export {--json,--out=/tmp/x})"`, `echo "$(find . {-delete,-ls})"`},
 		EnvAssignDetail: {
 			`FOO=1 agi query x`, `GIT_DIR=/x agi plan new feat x r`, `PATH=.plans agi query x`,
 		},
@@ -278,8 +285,9 @@ func TestAgiCommands(t *testing.T) {
 		NotAllowedDetail("env"):          {`env FOO=1 agi plan new feat x r`},
 		NotAllowedDetail("sh"):           {`sh -c 'agi query x'`},
 		NotAllowedDetail("xargs"):        {`echo x | xargs agi query`},
-		GlobArgsDetail:                   {`echo $(agi plan export --*/x)`, `echo "$(agi plan export --*/x)"`, `cd .plans && agi plan export --*/x`},
-		FindDetail:                       {`find . -exec agi query x \;`},
+		GlobArgsDetail: {"cd .plans && \\\nagi plan export --plan x --ou?=/tmp/d", `cd .plans && agi plan export --plan -- --plan=x --ou?=/tmp/d`,
+			`echo $(agi plan export --*/x)`, `echo "$(agi plan export --*/x)"`, `cd .plans && agi plan export --*/x`},
+		FindDetail: {`find . -exec agi query x \;`},
 	} {
 		for _, c := range list {
 			cases[c] = want

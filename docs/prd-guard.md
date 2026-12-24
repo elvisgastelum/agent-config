@@ -74,6 +74,7 @@ Everything else the planning guard refuses, with a reason that names what was re
 - every git subcommand not listed above (an allowlist): `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `notes`, `gc`, `remote add` or `set-url`, `config` writes such as `core.hooksPath`, and so on; read subcommands with `-c`, `--git-dir` or the like are denied too;
 - a git command with a variable or substitution among its words, such as `echo ... | xargs git -C`;
 - any `agent-config` command outside the read-only forms above (launchers such as `npx` and `pnpm`, and wrappers such as `env` and `xargs`, are not on the Bash allow-list);
+- `$"..."` quoting, and a heredoc or here-string whose end the guard and the shell could read differently (see [planning-guard.md](planning-guard.md#bash-allow-list));
 - a command whose name comes from a variable or substitution (`a=agi; $a products add x`), which cannot be checked;
 - command names are matched in lower case without `.exe`, so `Git`, `GIT` and `AGI` are checked like `git` and `agi`;
 - any Bash command that uses `$'...'` quoting (it can spell any name by code), mentions `HOME=` or `XDG_`, or has a word with a `$` before its first `=` (a variable-built assignment name such as `${G}T_DIR=x`);

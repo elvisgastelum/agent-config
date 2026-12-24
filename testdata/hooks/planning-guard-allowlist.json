@@ -2797,6 +2797,30 @@
    "command": "echo \"$(find . {-delete,-ls})\"",
    "decision": "deny",
    "detail": "unquoted brace expansion ({a,b}, {1..3}) cannot be checked: it can turn one word into an option or a path outside .plans/."
+  },
+  {
+   "name": "heredoc empty delimiter",
+   "command": "cat <<''\nx\n\ntouch {outside}/f",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "heredoc partly quoted delimiter",
+   "command": "cat <<E\"O\"F\nx\nEOF\ntouch {outside}/f",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "heredoc tabbed delimiter line",
+   "command": "cat <<EOF\n\tEOF\necho '\nEOF\ntouch {outside}/f\necho ' '",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
+  },
+  {
+   "name": "here-string before a line",
+   "command": "cat <<<x\ntouch {outside}/f",
+   "decision": "deny",
+   "detail": "the guard cannot tell where this heredoc or here-string ends. Use one plain word as the delimiter (<<'EOF'), end the body with that word alone at the start of its line, and put no line after a here-string (<<<)."
   }
  ]
 }
