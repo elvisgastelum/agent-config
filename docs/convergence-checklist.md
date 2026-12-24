@@ -919,4 +919,4 @@ A later merge of `main` into `gueyp` would delete these parts from `gueyp`, beca
 
 Windows goldens that do not match the merged binary yet. IPT-19 refreshes them or lists each one here, and IPT-20 reads the list.
 
-None.
+None. IPT-19 refreshed them all: the `golden-windows` artifact of the ci.yml run [51578632244](https://github.com/elvisgastelum/agent-config/actions/runs/51578632244) is byte for byte what `testdata/golden/windows` holds.

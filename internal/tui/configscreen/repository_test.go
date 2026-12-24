@@ -104,13 +104,15 @@ func reopenIn(t *testing.T, s *session, dir string) *session {
 }
 
 // openRepository switches to the Repository tab and waits for it and the texts to be on screen;
-// it returns what the screen printed meanwhile.
+// it returns what the screen printed from that tab on: the end of the Global tab's frame may
+// still come after its first line was seen.
 func (s *session) openRepository(texts ...string) string {
 	s.T.Helper()
 	s.wait("[Global]")
 	s.key(tea.KeyTab)
 	s.wait(append([]string{"[Repository]"}, texts...)...)
-	return s.seen.String()
+	out := s.seen.String()
+	return out[strings.Index(out, "[Repository]"):]
 }
 
 // down presses the down key n times.

@@ -7,17 +7,17 @@ HOME/.claude/agents/planner-fast.md	0644	a55b92a65ec6812eccb8dd506b8eccbf70fb338
 HOME/.claude/settings.json	0644	a6f3e33a33703c191453be05a52ae113c1e9192c4b771417f60348e6b0ca2367
 HOME/.claude/skills/	dir
 HOME/.claude/skills/brief/	dir
-HOME/.claude/skills/brief/SKILL.md	0644	847cb99916507bc8c1dd3a384f250f0cc45fcc7b617466d7325931d188425c2a
+HOME/.claude/skills/brief/SKILL.md	0644	b7c1e9103983b9e065a901b878f1f8317b57a6717035eba70b1841afb97d7948
 HOME/.claude/skills/continue/	dir
-HOME/.claude/skills/continue/SKILL.md	0644	bb4066e37244477d0f4ad353bb92505ca4c4f4661de848424e9eb35ec3ba384d
-HOME/.claude/skills/figma-source-of-truth/	dir
-HOME/.claude/skills/figma-source-of-truth/SKILL.md	0644	ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97
+HOME/.claude/skills/continue/SKILL.md	0644	87120991436a154c4073447ac153e7cae80e7a5d7fa5d9d87f7c5a858368eaf4
+HOME/.claude/skills/design-source-of-truth/	dir
+HOME/.claude/skills/design-source-of-truth/SKILL.md	0644	77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	c47820547c54ebc51ea086ce8b624b476c4afb36b2c6855553eba8d52e7d8c2d
+HOME/.claude/skills/planning/SKILL.md	0644	dc18948faf65589be3610f1396000841a90498c5e41dc5a6bbfee9e950b5df98
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	793f7c6b6ae82116adcd1da5387280f83d2d85249fd558022a6129d069243a95
+HOME/.config/agent-config/config.json	0644	7c7df4334287741510f8b38bb11fd3d93156a1146908502ad0cf6a52af86efcf
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	b9de248fabf65e3b8823731e410cf90c2643454146a5f093acf18ca730e6bc77
+HOME/.local/state/agent-config/manifest.json	0644	c6d7cf15ef0ccb42d87f96d5067330f9f588f76bd471394ad81b34d934904dc6

@@ -75,7 +75,7 @@
   "minLines": 350,
   "catalog": [
     {
-      "item": "figma-source-of-truth",
+      "item": "design-source-of-truth",
       "runtimes": [
         "codex"
       ],

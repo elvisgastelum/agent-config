@@ -860,20 +860,29 @@ var storeMention = regexp.MustCompile(`(?is)(?:^|[^\w.-])(?:agi|agent-config)(?:
 // commands joined by && or |, each a word and then blank-separated words and redirects. A word is
 // plain, or wholly quoted and not empty. Every shell and the splitter read this form alike;
 // TestStoreGrammarMatchesShell compares them.
-var storeGrammar = func() *regexp.Regexp {
+var storeGrammar = newStoreGrammar(`[\w./:,@%+-]`, `[\w./:,@%+=-]`)
+
+// storeGrammarWindows is storeGrammar for Windows, where a plain word may also hold an 8.3 short
+// name, as in C:/Users/RUNNER~1/repo. Git Bash expands a ~ only at the start of a word or after
+// a = or a :, so a ~ between a name character and a digit stands for itself. Other systems have
+// no such names, and there zsh with extended_glob reads the ~ as a pattern.
+var storeGrammarWindows = newStoreGrammar(`(?:[\w./:,@%+-]|[\w-]~[0-9])`, `(?:[\w./:,@%+=-]|[\w-]~[0-9])`)
+
+// newStoreGrammar builds storeGrammar from what a plain word starts with and goes on with.
+func newStoreGrammar(first, next string) *regexp.Regexp {
+	plain := first + next + `*`
 	const (
 		blank = `[ \t]+`
-		plain = `[\w./:,@%+-][\w./:,@%+=-]*`
 		// Nothing expands in single quotes. In double quotes only a $ before a dot, as in the
 		// JSON path '$.a', stands for itself.
-		single   = `'[^'\x00]+'`
-		double   = `"(?:[^"\\$\x60\x00]|\\[^\n\x00]|\$\.)+"`
-		word     = `(?:` + plain + `|` + single + `|` + double + `)`
-		redirect = `(?:2>&1|[12]?>>?[ \t]*` + word + `)`
-		command  = word + `(?:` + blank + `(?:` + redirect + `|` + word + `))*`
+		single = `'[^'\x00]+'`
+		double = `"(?:[^"\\$\x60\x00]|\\[^\n\x00]|\$\.)+"`
 	)
+	word := `(?:` + plain + `|` + single + `|` + double + `)`
+	redirect := `(?:2>&1|[12]?>>?[ \t]*` + word + `)`
+	command := word + `(?:` + blank + `(?:` + redirect + `|` + word + `))*`
 	return regexp.MustCompile(`^[ \t\n]*` + command + `(?:[ \t]*(?:&&|\|)[ \t]*` + command + `)*[ \t\n]*$`)
-}()
+}
 
 // planningPre is Policy.Pre: bash arithmetic is denied before the shell check reads the
 // command, which would take $((x)) for a substitution of a command named x.
@@ -882,7 +891,11 @@ var storeGrammar = func() *regexp.Regexp {
 // reads it, so the words judged are the words the shell runs.
 func planningPre(g *Guard, command string) string {
 	if storeMention.MatchString(quoting.Replace(command)) {
-		if !storeGrammar.MatchString(command) {
+		grammar := storeGrammar
+		if onWindows() {
+			grammar = storeGrammarWindows
+		}
+		if !grammar.MatchString(command) {
 			return StoreGrammarDetail
 		}
 		// The grammar holds no expansion, comment or heredoc for SharedPre to find.

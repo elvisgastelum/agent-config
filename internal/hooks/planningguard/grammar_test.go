@@ -21,18 +21,20 @@ var grammarPieces = []string{
 	" ", " ", " ", "\t", "\n", "'", "'", `"`, `"`, `\`, "$", "$.", "`", "a", "2", "1", "-", "--", "=", "--out=", ">", ">>", "2>", "2>&1",
 	"&1", "<", "<<", "&&agi ", " && agi ", "|agi ", " | agi ", ";", "{", "}", ",", "a..b", "*", "?", "[", "]", "!", "~", "#", "(", ")", "\r", "é", "\u00a0",
 	"'a b'", `"a b"`, `"it's"`, `'"'`, `"\""`, `"\\"`, `"\$a"`, `"\n"`, `"'$.a'"`, `""`, "''", "'a\nb'", "\"a\nb\"", "f", "a.b",
-	`"<(a "`, `">(a "`, `"$.("`, `"\\$(a "`, `")"`, `")"`, "' $(a '", "'${a'", "%", "+", "@", ":",
+	`"<(a "`, `">(a "`, `"$.("`, `"\\$(a "`, `")"`, `")"`, "' $(a '", "'${a'", "%", "+", "@", ":", "a~1", "=~1", ":~1",
 }
 
 // grammarStub reads NUL-ended commands from $1 and runs each with an agi that appends its
 // arguments to $2: \x1d starts a command, \x1e ends a call and \x1f an argument. A newline is
-// logged as \x1c: bash writes at every newline, and the calls of a pipeline share the log.
-const grammarStub = `agi() { s=; for a in "$@"; do s="$s$a"$'\x1f'; done; printf '%s\x1e' "${s//$'\n'/$'\x1c'}" >>"$LOG"; }
-LOG=$2
+// logged as \x1c: bash writes at every newline, and the calls of a pipeline share the log. zsh
+// keeps $'\x1c' literal inside the replacement, so both characters come from variables.
+const grammarStub = `agi() { s=; for a in "$@"; do s="$s$a"$'\x1f'; done; printf '%s\x1e' "${s//$nl/$fs}" >>"$LOG"; }
+LOG=$2; nl=$'\n'; fs=$'\x1c'
 while IFS= read -r -d '' c; do printf '\x1d' >>"$LOG"; ( eval "$c" ) </dev/null >/dev/null 2>&1; done <"$1"`
 
-// TestStoreGrammarMatchesShell: for random commands that parse as storeGrammar, the arguments the
+// TestStoreGrammarMatchesShell: for random commands that parse as the grammar, the arguments the
 // guard judges are the ones the shells on this machine pass, and the guard masks none of the text.
+// It draws from storeGrammarWindows, which allows everything storeGrammar does.
 func TestStoreGrammarMatchesShell(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the redirect targets are not Windows file names, and bash may be the WSL launcher")
@@ -50,7 +52,7 @@ func TestStoreGrammarMatchesShell(t *testing.T) {
 				b.WriteByte(' ')
 			}
 		}
-		if c := b.String(); !seen[c] && storeGrammar.MatchString(c) {
+		if c := b.String(); !seen[c] && storeGrammarWindows.MatchString(c) {
 			seen[c] = true
 			commands = append(commands, c)
 		}

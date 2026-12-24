@@ -24,6 +24,36 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 `install.sh`, `install.ps1`, Homebrew and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
 
+### Item maturity
+
+Every item has a maturity: `stable`, `development` or `experimental`. An item that sets none is `stable`, and every current item is, `prd` and `sprint` included. The binary's channel comes from its version: `X.Y.Z` is stable, `X.Y.Z-dev.N` development and `X.Y.Z-exp.N` experimental; a build whose version is not a release (a plain `make install` between tags, a snapshot) counts as experimental. A channel shows the items at its maturity or below, in the order stable < development < experimental, in `agi catalog`, the TUI and the install error's list of items. `agi catalog --json` adds `"maturity"` to every item (`testdata/differences/maturity.yaml`).
+
+Installing an item above the channel exits 2 and names the command that switches channel (`agi self-update --channel <maturity>`); uninstalling it stays allowed. Installed items the channel hides stay installed, and a self-update that ends on such a channel warns about each one. TypeScript 0.26 has no maturity. See [release.md](release.md#item-maturity).
+
+### prd and sprint are Go-only
+
+The catalog has two more items, `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. The commands behind them are `agi prd` and `agi sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+
+### products and company are Go-only
+
+`agi products` and `agi company` manage `products.json`, the PRD and sprint locations that the `/prd`, `/sprint` and `/planning` actions read. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
+
+### Design source of truth rename
+
+Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its `--figma-*` flags to `--design-*` (ACG-27). The old flags (`--figma-design-led`, `--figma-frontend`, `--figma-backend`, `--figma-other`, `--figma-human-review`) still work as deprecated aliases: each prints one stderr warning naming its `--design-*` replacement, and v0.36.0 removes them. Saved entries under the old id load as the new one, one-way. Files the old id installed are retired as the renamed item's own (ACG-84): installing the renamed item, or a bare `install`, undoes the manifest records the old id left that the new item no longer writes, whatever version recorded them, restoring what they replaced; a file changed since install is kept, as with any removal. Both `install` and `uninstall` accept the old id as the renamed item, and `uninstall` removes both ids' records. See [handoff.md](handoff.md#one-way-alias-and-minimum-version).
+
+The design skill's labels are tool-neutral too (ACG-76): the brief's `Design gate:` line (was `Figma gate:`), a ticket's `Design:` line (was `Figma:`), the run argument `design=required` (was `figma=required`) and the requirement origin `not_in_design` (was `not_in_figma`). Writers use the new names; the old ones stay accepted as aliases with no removal date, because `/continue` and existing briefs, tickets and plan stores use them.
+
+The plan store's `figma_*` tables are now `design_*`; read-only views keep the old names. agi moves them when it opens a store or a plan's cache, after a backup to `<store>.before-design`, and rebuilds a `design_requirements` table whose CHECK accepts only `not_in_figma`. The design texts read and write these tables only through `agi query`, where TypeScript's ran `sqlite3`.
+
+### kaneo-scribe reads task activity
+
+The Go `kaneo-scribe` agent may also call `list_task_activity`, so `/sprint` can read `status_changed` events. TypeScript `KANEO_TOOLS` has 24 tools, Go 25, and the agent body gains an activity request rule (`testdata/differences/kaneo.yaml`).
+
+### The planning guard is an allow-list
+
+While `/planning` runs, the guard lets Bash run only a fixed list of commands (ACG-51); TypeScript's denied the writes it knew. `agi query` and `agi plan` are on the list, and a command that names one must have a plain form that the guard and the shell read alike. `testdata/hooks/planning-guard-overrides.json` lists each recorded TypeScript case whose result changed: 11 were allowed and are now denied (`sed -n`, `chmod` and `ln` under `.plans/`, `env`, `xargs`...), and 46 were denied already and now carry another detail. See [planning-guard.md](planning-guard.md).
+
 ### Self-update
 
 `agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. See [install.md](install.md#receipt).
@@ -174,7 +204,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `figma-source-of-truth-*/*/**/skills/figma-source-of-truth/**`
   - `handoff-*-full/*/**/skills/figma-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/figma-source-of-truth/**`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. Since ACG-76 its labels are tool-neutral (`Design gate:`, the ticket line `Design:`, `design=required`, origin `not_in_design`), the Figma names still accepted as aliases. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. Since ACG-76 its labels are tool-neutral (`Design gate:`, the ticket line `Design:`, `design=required`, origin `not_in_design`), the Figma names still accepted as aliases. Its SKILL.md reads and writes the design_* tables only through agi query --project <main checkout root> --plan <plan id> (agi query --plan <plan id> during /planning, the form the planning guard allows), where TypeScript's figma skill runs sqlite3 with a PRAGMA prefix: agi creates the tables, and inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-156 (epic RIG-149): the skill uses agi query; RIG-177 (epic RIG-149): its planning-time store command matches the planning guard)
   - `figma-source-of-truth-*/*/**/skills/design-source-of-truth/**`
   - `handoff-*-full/*/**/skills/design-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/design-source-of-truth/**`
@@ -185,23 +215,24 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-*-full/*/HOME/.config/agent-config/config.json`
   - `combo-figma-on-off/*/config.json`
   - `combo-figma-on-off/*/HOME/.config/agent-config/config.json`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill paths in manifest.json. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill paths in manifest.json. The recorded sha256 of the skill is the new text's, which uses agi query instead of sqlite3. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-156 (epic RIG-149): the skill uses agi query)
   - `figma-source-of-truth-*/*/manifest.json`
   - `figma-source-of-truth-*/*/HOME/.local/state/agent-config/manifest.json`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the plan, status and uninstall lines. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the plan, status and uninstall lines. The recorded sha256 of the skill is the new text's, which uses agi query instead of sqlite3. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-156 (epic RIG-149): the skill uses agi query)
   - `figma-source-of-truth-*/0[12348]-*/stdout`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*. The text also reads and writes the plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA prefix, no python3 fallback and no migration paragraph; plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. Its design section reads and writes the design_* rows only through the same call, where TypeScript's uses sqlite3 and has the agent create figma_* tables; inserts leave the id out and end with RETURNING id. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-155 (epic RIG-149): continue, brief and loop content use agi query; RIG-176 (epic RIG-149): the design planning, brief and continue blocks use agi query)
   - `handoff-*-full/*/**/skills/brief/SKILL.md`
   - `handoff-*-full/*/**/skills/continue/SKILL.md`
-  - `handoff-*-full/*/**/skills/planning/SKILL.md`
   - `handoff-*-full/*/**/commands/brief.md`
   - `handoff-*-full/*/**/prompts/brief.md`
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/continue.md`
-  - `handoff-*-full/*/**/commands/planning.md`
-  - `handoff-*-full/*/**/prompts/planning.md`
   - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
   - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*. The text also uses agi plan new and agi query instead of sqlite3 and the PRAGMA prefix. Its design section reads and writes the design_* rows only through agi query --plan <plan id>, where TypeScript's uses sqlite3 and has the agent create figma_* tables; inserts leave the id out and end with RETURNING id. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-154 (epic RIG-149): planning content uses agi query; RIG-176 (epic RIG-149): the design planning, brief and continue blocks use agi query)
+  - `handoff-*-full/*/**/skills/planning/SKILL.md`
+  - `handoff-*-full/*/**/commands/planning.md`
+  - `handoff-*-full/*/**/prompts/planning.md`
   - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
 - Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the uninstall line. (decision: Go-only: design-source-of-truth rename (ACG-27))
   - `combo-figma-on-off/08-uninstall-figma-source-of-truth/stdout`
@@ -253,32 +284,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `statusline-*/06-doctor-json/stdout`
   - `bypass-permissions-*/06-doctor-json/stdout`
   - `fix-claude-code-permissions-*/06-doctor-json/stdout`
-
-### figma.yaml
-
-- The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. With figma-source-of-truth installed, its Figma section also reads and writes the figma_* rows only through agi query --project <main checkout root> --plan <plan id>, no longer tells the agent to create the tables (agi adds them to every plan), and has inserts leave the id out and end with RETURNING id (RIG-176). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query; RIG-176 (epic RIG-149): the figma planning, brief and continue blocks use agi query)
-  - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
-  - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
-- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. During /planning it names agi query --plan <plan id> instead, the form the planning guard allows from a worktree (RIG-177). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query; RIG-177 (epic RIG-149): its planning-time store command matches the planning guard)
-  - `figma-source-of-truth-*/0[12]-*/*/**/skills/figma-source-of-truth/SKILL.md`
-  - `combo-figma-on-off/0[4-7]-*/*/**/skills/figma-source-of-truth/SKILL.md`
-- The recorded sha256 of the figma-source-of-truth skill follows its new text (agi query instead of sqlite3 and the PRAGMA prefix, and agi query --plan <plan id> during /planning, RIG-177). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query)
-  - `figma-source-of-truth-*/0[12]-*/manifest.json`
-  - `figma-source-of-truth-*/0[12]-*/HOME/.local/state/agent-config/manifest.json`
-  - `figma-source-of-truth-*/04-status-json/stdout`
-
-### handoff.yaml
-
-- The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. With figma-source-of-truth installed, its Figma section also reads and writes the figma_* rows only through agi query --project <main checkout root> --plan <plan id>, no longer tells the agent to create the tables (agi adds them to every plan), and has inserts leave the id out and end with RETURNING id (RIG-176). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query; RIG-176 (epic RIG-149): the figma planning, brief and continue blocks use agi query)
-  - `handoff-*-full/*/**/skills/brief/SKILL.md`
-  - `handoff-*-full/*/**/skills/continue/SKILL.md`
-  - `handoff-*-full/*/**/commands/brief.md`
-  - `handoff-*-full/*/**/commands/continue.md`
-  - `handoff-*-full/*/**/prompts/brief.md`
-  - `handoff-*-full/*/**/prompts/continue.md`
-- The figma-source-of-truth skill now reads and writes the figma tables only through agi query --project <main checkout root> --plan <plan id>: no PRAGMA write prefix, agi creates the tables, inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. During /planning it names agi query --plan <plan id> instead, the form the planning guard allows from a worktree (RIG-177). (decision: RIG-156 (epic RIG-149): the figma skill uses agi query; RIG-177 (epic RIG-149): its planning-time store command matches the planning guard)
-  - `handoff-project-full/0[89]-*/*/**/skills/figma-source-of-truth/SKILL.md`
-  - `handoff-user-full/1[12]-*/*/**/skills/figma-source-of-truth/SKILL.md`
 
 ### hook-command-swap.yaml
 
@@ -697,12 +702,14 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `kaneo-*-opencode/0[12]-*/**/manifest.json`
   - `kaneo-*-pi/0[12]-*/**/manifest.json`
   - `seeded-jsonc-opencode/0[23]-*/**/manifest.json`
-  - `combo-t3-first-project-codex/0[5-7]-*/**/manifest.json`
 - The sha of the kaneo-scribe agent file in status --json is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
   - `kaneo-*-claude/04-status-json/stdout`
   - `kaneo-*-codex/04-status-json/stdout`
   - `kaneo-*-opencode/04-status-json/stdout`
   - `kaneo-*-pi/04-status-json/stdout`
+- The sha of the kaneo-scribe agent file in the manifest is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. The planning skill and planner agents have new shas too: they use agi plan new and agi query instead of sqlite3. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity; RIG-154 (epic RIG-149): planning content uses agi query)
+  - `combo-t3-first-project-codex/0[5-7]-*/**/manifest.json`
+- The sha of the kaneo-scribe agent file in status --json is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. The planning skill and planner agents have new shas too: they use agi plan new and agi query instead of sqlite3. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity; RIG-154 (epic RIG-149): planning content uses agi query)
   - `combo-t3-first-project-codex/08-status-json/stdout`
 
 ### ladder.yaml
@@ -840,11 +847,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-shared-files-project/*/**/commands/planning.md`
   - `planning-*-pi/*/**/prompts/planning.md`
   - `combo-shared-files-project/*/**/prompts/planning.md`
-- The planning skill, command and prompt now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. With figma-source-of-truth installed, its Figma section also reads and writes the figma_* rows only through agi query --plan <plan id>, no longer tells the agent to create the tables (agi adds them to every plan), and has inserts leave the id out and end with RETURNING id (RIG-176). (decision: RIG-154 (epic RIG-149): planning content uses agi query; RIG-176 (epic RIG-149): the figma planning, brief and continue blocks use agi query)
-  - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
-  - `handoff-*-full/*/**/skills/planning/SKILL.md`
-  - `handoff-*-full/*/**/commands/planning.md`
-  - `handoff-*-full/*/**/prompts/planning.md`
 - The planner agents now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
   - `planning-*-[cop][lpi]*/*/**/planner-*.md`
   - `combo-figma-on-off/*/**/planner-*.md`
@@ -862,7 +864,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-t3-first-project-codex/*/HOME/.local/state/agent-config/manifest.json`
 - In status --json the planning file records' sha is the new text's (the planning skill and planner agents use agi plan new and agi query instead of sqlite3). (decision: RIG-154 (epic RIG-149): planning content uses agi query)
   - `planning-*-[cop][oip]*/04-status-json/stdout`
-  - `combo-t3-first-project-codex/08-status-json/stdout`
 - The planning skill, command and prompt text use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
   - `unit/planning/ops/*/*/*/0/content`
 
