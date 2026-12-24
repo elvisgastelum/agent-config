@@ -50,8 +50,12 @@ func TestStableHappyPath(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(out)) != "0.31.0" {
 		t.Fatalf("new agi prints %q, %v", out, err)
 	}
-	if got := readFile(t, in.exe+".old"); got != oldBinary {
-		t.Fatalf("agi.old = %q", got)
+	if got := readFile(t, res.Backup); got != oldBinary || !strings.HasPrefix(res.Backup, RestoreDir(*o.Env)) {
+		t.Fatalf("backup %s = %q", res.Backup, got)
+	}
+	// The restore point is the only copy that stays.
+	if _, err := os.Lstat(in.exe + ".old"); !os.IsNotExist(err) {
+		t.Fatalf("agi.old exists: %v", err)
 	}
 	r, err := ReadReceipt(in.receipt)
 	if err != nil {
@@ -63,7 +67,7 @@ func TestStableHappyPath(t *testing.T) {
 		t.Fatalf("receipt = %+v", r)
 	}
 	assertNoTempDir(t, in.dir)
-	wantSteps := []Step{StepDownload, StepVerify, StepExtract, StepSmokeTest, StepSwap, StepReceipt}
+	wantSteps := []Step{StepDownload, StepVerify, StepExtract, StepSmokeTest, StepRestorePoint, StepSwap, StepReceipt}
 	if !reflect.DeepEqual(steps, wantSteps) {
 		t.Fatalf("steps = %v", steps)
 	}
