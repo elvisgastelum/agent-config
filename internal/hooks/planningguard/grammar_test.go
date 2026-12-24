@@ -180,6 +180,8 @@ func TestKnownHoles(t *testing.T) {
 		`echo x | tee -`:                                                                              ShellWriteDetail,
 		`cp .plans/a -`:                                                                               ShellWriteDetail,
 		`cd .. && echo x > /proc/self/cwd/f`:                                                          ShellWriteDetail,
+		`git -C .plans/x status`:                                                                      GitPlansDetail,
+		`cd .plans/x && git status`:                                                                   GitPlansDetail,
 		`cd .plans && git -C /proc/self/cwd status`:                                                   GitPlansDetail,
 		`cd .plans && cd /proc/self/cwd && python3 -m sqlite3 ` + root + `/` + store:                  StoreDirDetail,
 		`cd ` + other + ` && echo x > .plans/f`:                                                       ShellWriteDetail,

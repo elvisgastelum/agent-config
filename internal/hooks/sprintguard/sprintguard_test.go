@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
 // TestMaintenanceDocumented keeps the list in docs/sprint-guard.md equal to the code's.
@@ -119,6 +120,24 @@ func TestAgentConfigForms(t *testing.T) {
 	} {
 		if planningguard.CLIReads(args, planningguard.SprintReads) {
 			t.Errorf("%q: allowed", args)
+		}
+	}
+}
+
+// TestNoBareRepository: no path a /sprint run may write is a file of a bare repository, whose
+// config git would run programs from.
+func TestNoBareRepository(t *testing.T) {
+	dir := t.TempDir()
+	g := planningguard.New(Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return dir, nil }})
+	for _, company := range []bool{true, false} {
+		d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "a", Dir: dir, Company: company}}}
+		for _, name := range []string{"HEAD", "config", "x/HEAD", "x/head", "x/config", "x/objects/info/alternates", "x/refs/heads/main"} {
+			if d.allowed(g, name, dir) {
+				t.Errorf("company %v: %s: allowed", company, name)
+			}
+		}
+		if !d.allowed(g, "sprint-1.md", dir) {
+			t.Errorf("company %v: sprint-1.md: denied", company)
 		}
 	}
 }

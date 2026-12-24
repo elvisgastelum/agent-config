@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
 // TestMaintenanceDocumented keeps the list in docs/prd-guard.md equal to the code's.
@@ -98,6 +99,84 @@ func TestAgentConfigForms(t *testing.T) {
 	} {
 		if planningguard.CLIReads(args, planningguard.PRDReads) {
 			t.Errorf("%q: allowed", args)
+		}
+	}
+}
+
+// guardIn is a guard of a /prd run whose only PRD folder is prds, run from it.
+func guardIn(prds string) *planningguard.Guard {
+	d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "alpha", Dir: prds}}}
+	host := Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return prds, nil }}
+	return planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+}
+
+// denied runs Rules over one tool call made in dir.
+func denied(dir, tool string, toolInput map[string]any) bool {
+	input := map[string]any{"cwd": dir, "tool_name": tool, "tool_input": toolInput}
+	g := guardIn(dir)
+	return slices.ContainsFunc(Rules, func(r planningguard.Rule) bool { return r(g, input) != "" })
+}
+
+// TestNoBareRepository: no tool can write a file of a bare repository, whose config git would
+// run programs from; the .md files next to it still pass.
+func TestNoBareRepository(t *testing.T) {
+	prds := t.TempDir()
+	if err := os.WriteFile(filepath.Join(prds, "a.md"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(prds, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fileCall := func(tool, name string) map[string]any {
+		field := "file_path"
+		if tool == "NotebookEdit" {
+			field = "notebook_path"
+		}
+		return map[string]any{field: filepath.Join(prds, name)}
+	}
+	for _, name := range []string{"HEAD", "x/HEAD", "x/head", "x/config", "x/CONFIG", "x/objects", "x/refs",
+		"x/objects/info/alternates", "x/refs/heads/main", "x/commondir", "x/config.md/HEAD", "x/.md/config", "x/HEAD.md."} {
+		for _, tool := range planningguard.FileWriteTools {
+			if !denied(prds, tool, fileCall(tool, name)) {
+				t.Errorf("%s %s: allowed", tool, name)
+			}
+		}
+		for _, command := range []string{"echo x > ", "echo x >> ", "cp a.md ", "cp -r a.md ", "mv a.md ", "touch ", "mkdir ", "mkdir -p ", "echo x | tee "} {
+			if !denied(prds, "Bash", map[string]any{"command": command + name}) {
+				t.Errorf("%s%s: allowed", command, name)
+			}
+		}
+	}
+	for _, name := range []string{"a.md", "x/b.md", "new/b.md", "README.MD"} {
+		for _, tool := range planningguard.FileWriteTools {
+			if denied(prds, tool, fileCall(tool, name)) {
+				t.Errorf("%s %s: denied", tool, name)
+			}
+		}
+		for _, command := range []string{"echo x > ", "cp a.md ", "mv a.md ", "touch ", "rm "} {
+			if denied(prds, "Bash", map[string]any{"command": command + name}) {
+				t.Errorf("%s%s: denied", command, name)
+			}
+		}
+	}
+}
+
+// TestMarkdownLinks: both the name of a symlink and the file it leads to must be .md files.
+func TestMarkdownLinks(t *testing.T) {
+	prds := t.TempDir()
+	for _, name := range []string{"a.md", "config"} {
+		if err := os.WriteFile(filepath.Join(prds, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, to := range map[string]string{"HEAD": "a.md", "b.md": "config"} {
+		if err := os.Symlink(to, filepath.Join(prds, link)); err != nil {
+			t.Skipf("no symlinks here: %v", err)
+		}
+	}
+	for _, command := range []string{"mv a.md HEAD", "echo x > HEAD", "echo x > b.md"} {
+		if !denied(prds, "Bash", map[string]any{"command": command}) {
+			t.Errorf("%s: allowed", command)
 		}
 	}
 }

@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test shows that a /prd session cannot write the files of a bare repository through Write, Edit, MultiEdit, NotebookEdit or Bash; - the commands and writes the prd skill asks for still pass; - tests show that the sprint and planning guards do not have the same hole; - docs/prd-guard.md describes the rule; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1man7a5s3gnvzy",
+  "kind": "gap",
+  "outcome": "A /prd session cannot make git run a program through files it wrote: the prd guard lets it write only .md files inside a prd_path, so it cannot build a bare repository there.",
+  "size": "P2",
+  "title": "Part 2: Stop /prd from making a folder that git runs programs from",
+  "touches": "internal/hooks/prdguard, internal/hooks/planningguard, internal/hooks/sprintguard, testdata/hooks, docs/prd-guard.md, CHANGELOG.md",
+  "tracker_id": "IPT-84"
+}
