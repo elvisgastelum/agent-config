@@ -233,6 +233,30 @@ func TestBranchBuildFromTheManagedClone(t *testing.T) {
 }
 
 // Going back to a release is verified like any update, whatever version the branch build has.
+// A git that was cut off can leave a lock in the managed clone; the reason names the folder.
+func TestBranchCheckMeetsALock(t *testing.T) {
+	repo := sourcetest.New(t)
+	_, o := branchInstall(t)
+	o = WithSourceRepository(o, repo.Dir)
+	o.Branch = sourcetest.Branch
+	if c := CheckForUpdate(context.Background(), o); !c.Updatable {
+		t.Fatalf("check = %+v", c)
+	}
+	clone := filepath.Join(o.Env.DataDir(), managedClone)
+	refs, err := filepath.Glob(filepath.Join(clone, "refs", "agi", "*"))
+	if err != nil || len(refs) != 1 {
+		t.Fatalf("refs = %q, %v", refs, err)
+	}
+	if err := os.WriteFile(refs[0]+".lock", nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	repo.Save(t)
+	c := CheckForUpdate(context.Background(), o)
+	if c.Updatable || !strings.Contains(c.Reason, "delete that folder") || !strings.Contains(c.Reason, clone) {
+		t.Errorf("reason = %q", c.Reason)
+	}
+}
+
 func TestLeaveABranchBuild(t *testing.T) {
 	skipWindows(t)
 	repo := sourcetest.New(t)

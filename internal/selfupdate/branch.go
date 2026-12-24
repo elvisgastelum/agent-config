@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 	"unicode"
@@ -410,10 +409,7 @@ func (c command) run(ctx context.Context, args ...string) (string, error) {
 	cmd.Dir, cmd.Env = c.dir, c.env
 	// A grandchild that keeps the output open does not hold up the end.
 	cmd.WaitDelay = 5 * time.Second
-	if runtime.GOOS != "windows" {
-		// git then removes its lock files, which would stop the next command in the same repository.
-		cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
-	}
+	cmd.Cancel = func() error { return stop(cmd) }
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
@@ -540,6 +536,12 @@ func (o Options) branchHead(ctx context.Context, b BranchBuild, method Method) (
 			"+"+ref+":"+kept, "+refs/tags/v*:refs/tags/v*"); err != nil {
 			if strings.Contains(err.Error(), "couldn't find remote ref") {
 				return g, "", fmt.Errorf("%s has no branch %s; list its branches with `git ls-remote --heads %s`", Repo, b.Branch, url)
+			}
+			// The path in git's message can be cut off, so its start counts too.
+			if msg := err.Error(); strings.Contains(msg, "cannot lock ref") || strings.Contains(msg, ".lock'") {
+				// Another agi may be using the clone, so agi does not remove the lock itself.
+				return g, "", fmt.Errorf("could not download branch %s of %s: %w; another git uses the clone in %s, or one was cut off: when none is running, delete that folder, then run `%s`",
+					b.Branch, Repo, err, g.dir, followCommand(b.channel(), method))
 			}
 			return g, "", fmt.Errorf("could not download branch %s of %s: %w; check the connection, then run `%s`",
 				b.Branch, Repo, err, followCommand(b.channel(), method))
