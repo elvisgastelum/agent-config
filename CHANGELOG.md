@@ -6,6 +6,10 @@ the release workflow.
 
 ## Unreleased
 
+## v0.34.0
+
+This release merges the `gueyp` branch into `main` ([#181](https://github.com/elvisgastelum/agent-config/pull/181)). The gueyp release line keeps its own branch and releases.
+
 ### Highlights
 
 - PRDs and sprints. Two new catalog items, installable on the stable channel: `prd` adds `/prd`, which interviews you and writes a PRD into the product's repository, and `sprint` adds `/sprint`, which plans, reports and closes a sprint. Each has a guard that limits what its action may write and push. See [prd](https://github.com/elvisgastelum/agent-config/blob/main/docs/prd.md) and [sprint](https://github.com/elvisgastelum/agent-config/blob/main/docs/sprint.md).
@@ -16,14 +20,21 @@ the release workflow.
 
 - `design-source-of-truth` replaces `figma-source-of-truth` and also reads FigCraft designs. A saved Figma item becomes the design item, its flags are now `--design-*`, and the `--figma-*` flags still work with a warning until v0.36.0 removes them.
 - Plan stores move from the `figma_*` tables to `design_*` on first use. `agi query` backs up an existing `plan.sqlite` first.
-- While `/planning` runs, the planning guard lets Bash run only a fixed list of commands. `agi query` and `agi plan` are on it. See [planning-guard](https://github.com/elvisgastelum/agent-config/blob/main/docs/planning-guard.md).
+- While `/planning` runs, the planning guard lets Bash run only a fixed list of commands. Commands such as `sed -n` and `xargs`, which v0.33.0 allowed, are refused. `agi query` and `agi plan new`, `import`, `export` and `progress` are on the list, in a plain form: quoted or plain words joined by `&&` or `|`, with no `cd`, `;`, variable or heredoc beside them ([#187](https://github.com/elvisgastelum/agent-config/pull/187)). See [planning-guard](https://github.com/elvisgastelum/agent-config/blob/main/docs/planning-guard.md).
 - `--pre` now means the development channel, and a build trusts only the release signers of its own line, `main` or `gueyp`. A main-line stable release is accepted only when it was signed on `main`. The archived agent-config-binary releases no longer install.
 - `agi catalog --json` adds `maturity` to every item.
+- The Catalog and Uninstall screens list an installed item that the current channel hides, so it can be removed ([#189](https://github.com/elvisgastelum/agent-config/pull/189)).
 
 ### Upgrade notes
 
 - An install from v0.30.0 to v0.33.0 that follows pre-releases (`--pre`) cannot update itself onto the new `-dev` and `-exp` releases. Reinstall once with `install.sh --pre` or `install.ps1 -Pre`.
 - After the update a saved Figma item is stored as `design-source-of-truth`, which older versions do not know. Do not downgrade such a machine below this version.
+
+### Known issues
+
+- While `/planning` runs, a redirect to a path glued to a descriptor (`>&2/path`) can write outside `.plans/`, and `git` inside `$(...)` after a `cd` is judged in the wrong folder.
+- Removing the item that created a shared file before the others that use it can leave an empty file or folder behind.
+- Removing T3 or the design item replaces files you edited in the items they include. A backup is saved, but the output does not name it.
 
 ## v0.33.0
 
