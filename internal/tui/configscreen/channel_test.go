@@ -412,6 +412,10 @@ func TestChannelUnavailable(t *testing.T) {
 	brew := func(t *testing.T) selfupdatetest.Install { return managedExe(t, "Caskroom", "agi") }
 	scoop := func(t *testing.T) selfupdatetest.Install { return managedExe(t, "scoop", "apps", "agent-config") }
 	const branchCommand = "`agent-config self-update --branch BRANCH`"
+	reinstall := "--channel development"
+	if runtime.GOOS == "windows" {
+		reinstall = "-Channel development"
+	}
 	for _, tc := range []struct {
 		name    string
 		install func(*testing.T) selfupdatetest.Install
@@ -421,11 +425,11 @@ func TestChannelUnavailable(t *testing.T) {
 		want    []string
 	}{
 		{name: "homebrew development", install: brew, moves: []string{"down"},
-			want: []string{"Homebrew, which has only stable releases", "brew uninstall --cask", "--channel development"}},
+			want: []string{"Homebrew, which has only stable releases", "brew uninstall --cask", reinstall}},
 		{name: "homebrew branch", install: brew, moves: []string{"up"},
 			want: []string{"Homebrew, which has only stable releases", branchCommand}},
 		{name: "scoop development", install: scoop, moves: []string{"down"},
-			want: []string{"Scoop, which has only stable releases", "scoop uninstall agent-config", "--channel development"}},
+			want: []string{"Scoop, which has only stable releases", "scoop uninstall agent-config", reinstall}},
 		{name: "scoop branch", install: scoop, moves: []string{"up"},
 			want: []string{"Scoop, which has only stable releases", branchCommand}},
 		{name: "no git and go", install: receipted, moves: []string{"up"}, noTools: true, want: []string{branchCommand}},
