@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 	"unicode"
@@ -268,6 +269,42 @@ func (o Options) wantedBranch(in Install) (BranchBuild, bool) {
 	return in.Receipt.branchBuild()
 }
 
+// missingTools is the reason why this machine cannot build b, with the commands that fix it, or nil.
+func (o Options) missingTools(b BranchBuild, method Method) error {
+	missing := MissingBuildTools(o)
+	if len(missing) == 0 {
+		return nil
+	}
+	var why []string
+	for _, m := range missing {
+		why = append(why, m.String())
+	}
+	return fmt.Errorf("%s; then run `%s`", strings.Join(why, "; "), followCommand(b.channel(), method))
+}
+
+// noBranchBase refuses a build on line because version.MinSwitchVersion has none for it.
+func noBranchBase(line string) error {
+	return fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so a build from a branch could lose saved settings; stay on the releases, which `%s` keeps up to date", line, updateCommand)
+}
+
+// CannotBuild is the reason, with the next command, why no branch can be built and installed here
+// whatever its name is, or "". o.Branch only stands in the commands. It uses no network, so
+// CheckForUpdate can still refuse the branch.
+func CannotBuild(ctx context.Context, o Options) string {
+	in := o.Installed()
+	if !in.SelfManaged() {
+		// The install alone refuses it, before anything is downloaded.
+		return CheckForUpdate(ctx, o).Reason
+	}
+	if line := o.releaseLine(); version.MinSwitchVersion(line) == "" {
+		return noBranchBase(line).Error()
+	}
+	if err := o.missingTools(BranchBuild{Branch: o.Branch, Checkout: o.Checkout}, in.Method); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
 // checkBranch fills in c for the head of the branch of b. It refreshes the managed clone, and
 // changes nothing else.
 func (o Options) checkBranch(ctx context.Context, c Check, b BranchBuild) Check {
@@ -279,12 +316,8 @@ func (o Options) checkBranch(ctx context.Context, c Check, b BranchBuild) Check 
 	installed, _ := c.Install.Receipt.branchBuild()
 	c.Channel = config.ChannelBranch
 	c.ChannelChanged = installed.channel() != b.channel()
-	if missing := MissingBuildTools(o); len(missing) > 0 {
-		var why []string
-		for _, m := range missing {
-			why = append(why, m.String())
-		}
-		return fail(fmt.Errorf("%s; then run `%s`", strings.Join(why, "; "), followCommand(b.channel(), method)))
+	if err := o.missingTools(b, method); err != nil {
+		return fail(err)
 	}
 	repo, head, err := o.branchHead(ctx, b, method)
 	if err != nil {
@@ -375,6 +408,10 @@ func (c command) run(ctx context.Context, args ...string) (string, error) {
 	cmd.Dir, cmd.Env = c.dir, c.env
 	// A grandchild that keeps the output open does not hold up the end.
 	cmd.WaitDelay = 5 * time.Second
+	if runtime.GOOS != "windows" {
+		// git then removes its lock files, which would stop the next command in the same repository.
+		cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	}
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
@@ -540,7 +577,7 @@ func (g gitRepo) checkModule(ctx context.Context, b BranchBuild) error {
 func (g gitRepo) base(ctx context.Context, b BranchBuild, line string, method Method) (string, error) {
 	oldest := version.MinSwitchVersion(line)
 	if oldest == "" {
-		return "", fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so a build from a branch could lose saved settings", line)
+		return "", noBranchBase(line)
 	}
 	out, err := g.git(ctx, "for-each-ref", "--merged="+b.Commit, "--format=%(refname:strip=2)", "refs/tags")
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/selfupdate/selfupdatetest"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
 	"github.com/elvisgastelum/agent-config/internal/tui/configscreen"
@@ -330,6 +331,9 @@ func TestEscEndsTheScreen(t *testing.T) {
 }
 
 func TestTabKeysSwitchBetweenTabs(t *testing.T) {
+	// The Channel tab looks for releases: keep it off the network.
+	in := selfupdatetest.NewInstall(t, "0.34.0", "stable")
+	useUpdate(t, in.Options(noReleases(t), "0.34.0"))
 	s := start(t, nil)
 	s.wait("[Global]", "team-with-kaneo")
 	steps := []struct {
@@ -338,12 +342,16 @@ func TestTabKeysSwitchBetweenTabs(t *testing.T) {
 	}{
 		{tea.KeyTab, "[Repository]"},
 		{tea.KeyTab, "[Kaneo]"},
+		{tea.KeyTab, "[Channel]"},
 		{tea.KeyTab, "[Global]"},
+		{tea.KeyShiftTab, "[Channel]"},
 		{tea.KeyShiftTab, "[Kaneo]"},
 		{tea.KeyShiftTab, "[Repository]"},
 		{tea.KeyShiftTab, "[Global]"},
 		{tea.KeyRight, "[Repository]"},
 		{tea.KeyRight, "[Kaneo]"},
+		{tea.KeyRight, "[Channel]"},
+		{tea.KeyLeft, "[Kaneo]"},
 		{tea.KeyLeft, "[Repository]"},
 		{tea.KeyLeft, "[Global]"},
 	}
