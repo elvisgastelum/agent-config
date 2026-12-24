@@ -6,6 +6,30 @@ the release workflow.
 
 ## Unreleased
 
+## v0.33.0
+
+### Highlights
+
+- Uninstall single items. The Catalog screen removes one installed item at the scope you choose, and the Uninstall screen lets you check the items to remove and leaves the others installed ([#176](https://github.com/elvisgastelum/agent-config/pull/176), [#177](https://github.com/elvisgastelum/agent-config/pull/177)). See [Uninstalling items](https://github.com/elvisgastelum/agent-config/blob/main/docs/uninstall.md).
+- Items and settings from another agent-config version are kept. Loading and saving `config.json` no longer drops catalog items or keys this version does not know, and a re-apply leaves their files alone ([#174](https://github.com/elvisgastelum/agent-config/pull/174)).
+- `agi status`, `agi catalog` and the Catalog list such an item as "not in this version", and `agi uninstall <item>` and both screens can remove it from its saved records ([#175](https://github.com/elvisgastelum/agent-config/pull/175), [#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+
+### Changes
+
+- The Catalog offers Remove kept files for an item whose edited files an uninstall kept, the model ladder included ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+- `agi status` lists a file of a kind only a newer version supports as `unknown` instead of failing ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+- `agi status --json` and `agi catalog --json` add `unknownItems` when there are any ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+
+### Fixes
+
+- An uninstall that an error stops partway saves and reports what it already undid ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+- An uninstall refuses a file kind this version does not support before it removes anything ([#175](https://github.com/elvisgastelum/agent-config/pull/175)).
+
+### Known issues
+
+- Removing the item that created a shared file such as `CLAUDE.md` before the others that use it can leave an empty file or folder behind.
+- Removing T3 or Figma replaces files you edited in the items they include. A backup is saved, but the output does not name it.
+
 ## v0.32.0
 
 ### Changes

@@ -89,7 +89,7 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 
 ## Docs
 
-- [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Windows](docs/windows.md)
+- [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
 - [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Plan settings](docs/settings.md), [Plan progress](docs/progress.md)
 - [Kaneo](docs/kaneo.md)
 - [Build](docs/build.md), [CI](docs/ci.md), [Release](docs/release.md), [Verifying a release](docs/verify.md)
