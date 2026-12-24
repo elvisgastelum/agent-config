@@ -6,7 +6,7 @@ The examples come from the recorded goldens under `testdata/golden/cli`. Long ar
 
 ## agi catalog --json
 
-Prints every registered item the binary's channel shows (see [Item maturity](../intentional-differences.md#item-maturity)), and for each item the catalog entries that are saved for it.
+Prints every registered item the binary's channel shows (see [Item maturity](../release.md#item-maturity)), and for each item the catalog entries that are saved for it.
 
 | key | type | meaning |
 | --- | --- | --- |

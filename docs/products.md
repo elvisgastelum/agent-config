@@ -2,7 +2,7 @@
 
 `products.json` tells agent-config where each product keeps its PRDs and where the company keeps its sprint pages and roadmap. The `/prd`, `/sprint` and `/planning` actions read it; `agi products` and `agi company` write it. This page is the v1 contract: the file format, its validation rules with their exact error text, the commands, their output and exit codes.
 
-These commands are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded from it covers them; see [Goldens](#goldens) and [intentional-differences.md](intentional-differences.md#products-and-company-are-go-only).
+These commands are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded from it covers them; see [Goldens](#goldens) and [intentional-differences.md](intentional-differences.md).
 
 agent-config knows only paths and URL templates. It knows nothing about the publisher that serves the pages or about the tracker.
 

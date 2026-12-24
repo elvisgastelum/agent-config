@@ -34,11 +34,11 @@ only workflow files; `tools/release/config_test.go` pins that set, and that
 `parity.yml`, `install.yml` and `packages.yml` trigger on `workflow_dispatch`
 only. Dispatched jobs run on the homelab runner or on the GitHub-hosted labels
 `ubuntu-latest`, `macos-latest` or `windows-latest`. The only jobs that run on
-`windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows`,
-`published-stable-windows` and `published-gueyp-rollback-windows`, and `packages.yml` `scoop` and `scoop-published`; no
+`windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows` and
+`published-stable-windows`, and `packages.yml` `scoop` and `scoop-published`; no
 other job may (`TestCIWorkflowWindowsJob`).
-`release.yml` runs when dispatched by
-hand and on every push to `gueyp`, and only on the dedicated release runner, `runs-on: [homelab-release]`
+`release.yml` runs only when dispatched by
+hand, and only on the dedicated release runner, `runs-on: [homelab-release]`
 (`TestReleaseWorkflowSelfHosted`); no job in any other workflow may name that
 label (`TestReleaseRunnerReserved`), so no pull request job can run on the
 runner that holds the release signing identity
@@ -120,7 +120,7 @@ The TypeScript hand-off steps of `packages.yml`, the `TS_REF` install in CI and
 still exist and can be run locally. No `packages.yml` job needs the homelab
 runner or a secret.
 
-The `published-pre` job of `install.yml` (the newest published pre-release, on
+The `published-pre` job of `install.yml` (the newest published development release or a newer stable, on
 `ubuntu-latest` and `macos-latest`) runs by hand:
 `gh workflow run install.yml --ref <branch> -f source=published-pre`. The
 `published-stable` jobs of `install.yml` (`-f source=published-stable -f

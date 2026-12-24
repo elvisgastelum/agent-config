@@ -6,6 +6,25 @@ the release workflow.
 
 ## Unreleased
 
+### Highlights
+
+- PRDs and sprints. Two new catalog items, installable on the stable channel: `prd` adds `/prd`, which interviews you and writes a PRD into the product's repository, and `sprint` adds `/sprint`, which plans, reports and closes a sprint. Each has a guard that limits what its action may write and push. See [prd](https://github.com/elvisgastelum/agent-config/blob/main/docs/prd.md) and [sprint](https://github.com/elvisgastelum/agent-config/blob/main/docs/sprint.md).
+- `agi products` and `agi company` manage `products.json`, which says where each product keeps its PRDs and where the company keeps its sprint pages. `agi prd` and `agi sprint` are the commands behind the two actions. See [Products and company](https://github.com/elvisgastelum/agent-config/blob/main/docs/products.md).
+- Release channels: `agi self-update --channel stable|development|experimental`, `install.sh --channel` and `install.ps1 -Channel`. Stable stays the default. See [Channels and lines](https://github.com/elvisgastelum/agent-config/blob/main/docs/release.md#channels-and-lines).
+
+### Changes
+
+- `design-source-of-truth` replaces `figma-source-of-truth` and also reads FigCraft designs. A saved Figma item becomes the design item, its flags are now `--design-*`, and the `--figma-*` flags still work with a warning until v0.36.0 removes them.
+- Plan stores move from the `figma_*` tables to `design_*` on first use. `agi query` backs up an existing `plan.sqlite` first.
+- While `/planning` runs, the planning guard lets Bash run only a fixed list of commands. `agi query` and `agi plan` are on it. See [planning-guard](https://github.com/elvisgastelum/agent-config/blob/main/docs/planning-guard.md).
+- `--pre` now means the development channel, and a build trusts only the release signers of its own line, `main` or `gueyp`. A main-line stable release is accepted only when it was signed on `main`. The archived agent-config-binary releases no longer install.
+- `agi catalog --json` adds `maturity` to every item.
+
+### Upgrade notes
+
+- An install from v0.30.0 to v0.33.0 that follows pre-releases (`--pre`) cannot update itself onto the new `-dev` and `-exp` releases. Reinstall once with `install.sh --pre` or `install.ps1 -Pre`.
+- After the update a saved Figma item is stored as `design-source-of-truth`, which older versions do not know. Do not downgrade such a machine below this version.
+
 ## v0.33.0
 
 ### Highlights

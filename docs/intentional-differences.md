@@ -103,7 +103,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### commit.yaml
 
-- Go writes no commit-guard.mjs, so the "commit-guard hook script" line, op or record is gone from apply, reapply, status, status --json and uninstall output, and project-scope apply prints "Applied 7 change(s)" instead of 8; at user scope the fixed hook shim's line or record takes its place. In status --json the hook record runs agi (project scope) or the shim (user scope) with args ["hook", "commit-guard"] instead of node on commit-guard.mjs, and catalog --json counts "files": 7 instead of 8 for the commit entry. Doctor prints no hook script line; its node and project hooks lines are listed in doctor.yaml. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- Go writes no commit-guard.mjs, so the "commit-guard hook script" line, op or record is gone from apply, reapply, status, status --json and uninstall output, and project-scope apply prints "Applied 7 change(s)" instead of 8; at user scope the fixed hook shim's line or record takes its place. In status --json the hook record runs agi (project scope) or the shim (user scope) with args ["hook", "commit-guard"] instead of node on commit-guard.mjs, and catalog --json counts "files": 7 instead of 8 for the commit entry. catalog --json also adds a "maturity" member to every item (ACG-18, see maturity.yaml). Doctor prints no hook script line; its node and project hooks lines are listed in doctor.yaml; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `commit-*-claude/0[^56]-*/stdout`
 
 ### content-windows.yaml
@@ -167,6 +167,49 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `continue-*/0[12]-*/manifest.json`
   - `continue-*/0[12]-*/HOME/.local/state/agent-config/manifest.json`
   - `continue-*/04-status-json/stdout`
+
+### design-rename.yaml
+
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the golden skill folder figma-source-of-truth and its files are missing, Go writes design-source-of-truth. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `figma-source-of-truth-*/*/**/skills/figma-source-of-truth/**`
+  - `handoff-*-full/*/**/skills/figma-source-of-truth/**`
+  - `combo-figma-on-off/*/**/skills/figma-source-of-truth/**`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. Since ACG-76 its labels are tool-neutral (`Design gate:`, the ticket line `Design:`, `design=required`, origin `not_in_design`), the Figma names still accepted as aliases. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `figma-source-of-truth-*/*/**/skills/design-source-of-truth/**`
+  - `handoff-*-full/*/**/skills/design-source-of-truth/**`
+  - `combo-figma-on-off/*/**/skills/design-source-of-truth/**`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id in the catalog entry of config.json. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `figma-source-of-truth-*/*/config.json`
+  - `figma-source-of-truth-*/*/HOME/.config/agent-config/config.json`
+  - `handoff-*-full/*/config.json`
+  - `handoff-*-full/*/HOME/.config/agent-config/config.json`
+  - `combo-figma-on-off/*/config.json`
+  - `combo-figma-on-off/*/HOME/.config/agent-config/config.json`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill paths in manifest.json. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `figma-source-of-truth-*/*/manifest.json`
+  - `figma-source-of-truth-*/*/HOME/.local/state/agent-config/manifest.json`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the plan, status and uninstall lines. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `figma-source-of-truth-*/0[12348]-*/stdout`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `handoff-*-full/*/**/skills/brief/SKILL.md`
+  - `handoff-*-full/*/**/skills/continue/SKILL.md`
+  - `handoff-*-full/*/**/skills/planning/SKILL.md`
+  - `handoff-*-full/*/**/commands/brief.md`
+  - `handoff-*-full/*/**/prompts/brief.md`
+  - `handoff-*-full/*/**/commands/continue.md`
+  - `handoff-*-full/*/**/prompts/continue.md`
+  - `handoff-*-full/*/**/commands/planning.md`
+  - `handoff-*-full/*/**/prompts/planning.md`
+  - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
+  - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
+  - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the uninstall line. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `combo-figma-on-off/08-uninstall-figma-source-of-truth/stdout`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the available-items list names design-source-of-truth. Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `bad-flags/11-install-unknown-item/stderr`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the catalog block names design-source-of-truth with its install command and skill name. Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: design-source-of-truth rename (ACG-27))
+  - `content-empty/01-catalog/stdout`
+  - `content-installed/03-catalog/stdout`
 
 ### doctor.yaml
 
@@ -415,51 +458,17 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `seeded-user-edited/*/HOME/.claude/settings.json`
   - `uninstall-edited-exit-3/*/HOME/.claude/settings.json`
   - `uninstall-runtime-exit-3/*/HOME/.claude/settings.json`
-- The manifest file differs as listed for manifest.json (shim record and exec-form json-hook records); this is its tree entry. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The manifest file differs as listed for manifest.json (shim record and exec-form json-hook records); this is its tree entry; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `combo-figma-on-off/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-shared-files-project/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-shared-files-user/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-t3-composed-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `content-installed/*/HOME/.local/state/agent-config/manifest.json`
   - `handoff-project-full/*/HOME/.local/state/agent-config/manifest.json`
   - `handoff-user-full/*/HOME/.local/state/agent-config/manifest.json`
-  - `seeded-broken-links/*/HOME/.local/state/agent-config/manifest.json`
-  - `seeded-existing-backups/*/HOME/.local/state/agent-config/manifest.json`
-  - `seeded-jsonc-claude-settings/*/HOME/.local/state/agent-config/manifest.json`
-  - `seeded-jsonc-project-claude-settings/*/HOME/.local/state/agent-config/manifest.json`
-  - `seeded-symlinked-dotfiles/*/HOME/.local/state/agent-config/manifest.json`
-  - `seeded-user-edited/*/HOME/.local/state/agent-config/manifest.json`
-  - `uninstall-edited-exit-3/*/HOME/.local/state/agent-config/manifest.json`
-  - `uninstall-runtime-exit-3/*/HOME/.local/state/agent-config/manifest.json`
-  - `brief-project-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `brief-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `commit-project-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `commit-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `planning-project-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `planning-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-- The json-hook records carry the shim path or agi as command and args ["hook", <name>] instead of the node command, and the manifest lists the shim file record. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The json-hook records carry the shim path or agi as command and args ["hook", <name>] instead of the node command, and the manifest lists the shim file record; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `combo-figma-on-off/*/manifest.json`
-  - `combo-shared-files-project/*/manifest.json`
-  - `combo-shared-files-user/*/manifest.json`
-  - `combo-t3-composed-user-claude/*/manifest.json`
-  - `content-installed/*/manifest.json`
   - `handoff-project-full/*/manifest.json`
   - `handoff-user-full/*/manifest.json`
-  - `seeded-broken-links/*/manifest.json`
-  - `seeded-existing-backups/*/manifest.json`
-  - `seeded-jsonc-claude-settings/*/manifest.json`
-  - `seeded-jsonc-project-claude-settings/*/manifest.json`
-  - `seeded-symlinked-dotfiles/*/manifest.json`
-  - `seeded-user-edited/*/manifest.json`
-  - `uninstall-edited-exit-3/*/manifest.json`
-  - `uninstall-runtime-exit-3/*/manifest.json`
 - Install and uninstall print no "<name>-guard hook script" / "status line script" lines (Go writes no .mjs or statusline.sh), print the hook shim line in their place at user scope, and their change counts drop accordingly. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `combo-figma-on-off/02-install-brief/stdout`
   - `combo-figma-on-off/03-install-planning/stdout`
-  - `combo-figma-on-off/04-install-figma-defaults/stdout`
-  - `combo-figma-on-off/05-install-figma-all-off/stdout`
-  - `combo-figma-on-off/06-install-figma-frontend-required/stdout`
-  - `combo-figma-on-off/07-reapply-figma-frontend-required/stdout`
   - `combo-figma-on-off/10-uninstall-brief/stdout`
   - `combo-figma-on-off/11-uninstall-planning/stdout`
   - `combo-shared-files-project/02-install-commit/stdout`
@@ -487,14 +496,12 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-project-full/05-install-brief/stdout`
   - `handoff-project-full/06-install-planning/stdout`
   - `handoff-project-full/07-install-t3-code-integration/stdout`
-  - `handoff-project-full/08-install-figma-source-of-truth/stdout`
   - `handoff-project-full/09-reapply-commit/stdout`
   - `handoff-user-full/01-install-model-ladder/stdout`
   - `handoff-user-full/03-install-commit/stdout`
   - `handoff-user-full/05-install-brief/stdout`
   - `handoff-user-full/06-install-planning/stdout`
   - `handoff-user-full/07-install-t3-code-integration/stdout`
-  - `handoff-user-full/08-install-figma-source-of-truth/stdout`
   - `handoff-user-full/09-install-statusline/stdout`
   - `handoff-user-full/12-reapply-model-ladder/stdout`
   - `seeded-broken-links/01-install-commit/stdout`
@@ -523,7 +530,46 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `uninstall-edited-exit-3/01-install/stdout`
   - `uninstall-edited-exit-3/03-uninstall/stdout`
   - `uninstall-runtime-exit-3/01-install/stdout`
-- "files" counts one file less: Go writes no <name>-guard hook script (or statusline.sh) for this entry; the hook shim record belongs to no catalog entry. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- Install and uninstall print no "<name>-guard hook script" / "status line script" lines (Go writes no .mjs or statusline.sh), print the hook shim line in their place at user scope, and their change counts drop accordingly; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+  - `combo-figma-on-off/04-install-figma-defaults/stdout`
+  - `combo-figma-on-off/05-install-figma-all-off/stdout`
+  - `combo-figma-on-off/06-install-figma-frontend-required/stdout`
+  - `combo-figma-on-off/07-reapply-figma-frontend-required/stdout`
+  - `handoff-project-full/08-install-figma-source-of-truth/stdout`
+  - `handoff-user-full/08-install-figma-source-of-truth/stdout`
+- The manifest file differs as listed for manifest.json (shim record and exec-form json-hook records); this is its tree entry. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+  - `combo-shared-files-project/*/HOME/.local/state/agent-config/manifest.json`
+  - `combo-shared-files-user/*/HOME/.local/state/agent-config/manifest.json`
+  - `combo-t3-composed-user-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `content-installed/*/HOME/.local/state/agent-config/manifest.json`
+  - `seeded-broken-links/*/HOME/.local/state/agent-config/manifest.json`
+  - `seeded-existing-backups/*/HOME/.local/state/agent-config/manifest.json`
+  - `seeded-jsonc-claude-settings/*/HOME/.local/state/agent-config/manifest.json`
+  - `seeded-jsonc-project-claude-settings/*/HOME/.local/state/agent-config/manifest.json`
+  - `seeded-symlinked-dotfiles/*/HOME/.local/state/agent-config/manifest.json`
+  - `seeded-user-edited/*/HOME/.local/state/agent-config/manifest.json`
+  - `uninstall-edited-exit-3/*/HOME/.local/state/agent-config/manifest.json`
+  - `uninstall-runtime-exit-3/*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-project-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-user-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `commit-project-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `commit-user-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `planning-project-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `planning-user-claude/*/HOME/.local/state/agent-config/manifest.json`
+- The json-hook records carry the shim path or agi as command and args ["hook", <name>] instead of the node command, and the manifest lists the shim file record. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+  - `combo-shared-files-project/*/manifest.json`
+  - `combo-shared-files-user/*/manifest.json`
+  - `combo-t3-composed-user-claude/*/manifest.json`
+  - `content-installed/*/manifest.json`
+  - `seeded-broken-links/*/manifest.json`
+  - `seeded-existing-backups/*/manifest.json`
+  - `seeded-jsonc-claude-settings/*/manifest.json`
+  - `seeded-jsonc-project-claude-settings/*/manifest.json`
+  - `seeded-symlinked-dotfiles/*/manifest.json`
+  - `seeded-user-edited/*/manifest.json`
+  - `uninstall-edited-exit-3/*/manifest.json`
+  - `uninstall-runtime-exit-3/*/manifest.json`
+- "files" counts one file less: Go writes no <name>-guard hook script (or statusline.sh) for this entry; the hook shim record belongs to no catalog entry. Every item also carries a "maturity" member (ACG-18, see maturity.yaml); the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `brief-project-claude/07-catalog-json/stdout`
   - `brief-user-claude/07-catalog-json/stdout`
   - `content-installed/04-catalog-json/stdout`
@@ -540,8 +586,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-shared-files-user/09-status-json/stdout`
   - `combo-t3-composed-user-claude/07-status-json/stdout`
   - `content-installed/06-status-json/stdout`
-  - `handoff-project-full/10-status-json/stdout`
-  - `handoff-user-full/13-status-json/stdout`
   - `model-ladder-user-all/04-status-json/stdout`
   - `model-ladder-user-claude/04-status-json/stdout`
   - `model-ladder-user-claude-custom/04-status-json/stdout`
@@ -556,6 +600,67 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `model-ladder-user-claude-custom/03-status/stdout`
   - `model-ladder-user-claude-existing/03-status/stdout`
   - `seeded-user-edited/03-status/stdout`
+- The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+  - `handoff-project-full/10-status-json/stdout`
+  - `handoff-user-full/13-status-json/stdout`
+- The planning allow-list (ACG-51) denies this recorded case, or denies it with a new detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-16 (ACG-51): planning-guard uses an allow-list like prd-guard)
+  - `hooks-e2e/planning-guard/145-decide/*/stdout`
+  - `hooks-e2e/planning-guard/146-decide/*/stdout`
+  - `hooks-e2e/planning-guard/147-decide/*/stdout`
+  - `hooks-e2e/planning-guard/148-decide/*/stdout`
+  - `hooks-e2e/planning-guard/149-decide/*/stdout`
+  - `hooks-e2e/planning-guard/156-decide/*/stdout`
+  - `hooks-e2e/planning-guard/157-decide/*/stdout`
+  - `hooks-e2e/planning-guard/158-decide/*/stdout`
+  - `hooks-e2e/planning-guard/159-decide/*/stdout`
+  - `hooks-e2e/planning-guard/160-decide/*/stdout`
+  - `hooks-e2e/planning-guard/161-decide/*/stdout`
+  - `hooks-e2e/planning-guard/162-decide/*/stdout`
+  - `hooks-e2e/planning-guard/163-decide/*/stdout`
+  - `hooks-e2e/planning-guard/166-decide/*/stdout`
+  - `hooks-e2e/planning-guard/167-decide/*/stdout`
+  - `hooks-e2e/planning-guard/168-decide/*/stdout`
+  - `hooks-e2e/planning-guard/172-decide/*/stdout`
+  - `hooks-e2e/planning-guard/175-decide/*/stdout`
+  - `hooks-e2e/planning-guard/176-decide/*/stdout`
+  - `hooks-e2e/planning-guard/213-decide/*/stdout`
+  - `hooks-e2e/planning-guard/214-decide/*/stdout`
+  - `hooks-e2e/planning-guard/217-decide/*/stdout`
+  - `hooks-e2e/planning-guard/225-decide/*/stdout`
+  - `hooks-e2e/planning-guard/239-decide/*/stdout`
+  - `hooks-e2e/planning-guard/241-decide/*/stdout`
+  - `hooks-e2e/planning-guard/253-decide/*/stdout`
+  - `hooks-e2e/planning-guard/256-decide/*/stdout`
+  - `hooks-e2e/planning-guard/257-decide/*/stdout`
+  - `hooks-e2e/planning-guard/258-decide/*/stdout`
+  - `hooks-e2e/planning-guard/260-decide/*/stdout`
+  - `hooks-e2e/planning-guard/261-decide/*/stdout`
+  - `hooks-e2e/planning-guard/264-decide/*/stdout`
+  - `hooks-e2e/planning-guard/265-decide/*/stdout`
+  - `hooks-e2e/planning-guard/279-decide/*/stdout`
+  - `hooks-e2e/planning-guard/282-decide/*/stdout`
+  - `hooks-e2e/planning-guard/283-decide/*/stdout`
+  - `hooks-e2e/planning-guard/293-decide/*/stdout`
+  - `hooks-e2e/planning-guard/294-decide/*/stdout`
+  - `hooks-e2e/planning-guard/295-decide/*/stdout`
+  - `hooks-e2e/planning-guard/296-decide/*/stdout`
+  - `hooks-e2e/planning-guard/297-decide/*/stdout`
+  - `hooks-e2e/planning-guard/298-decide/*/stdout`
+  - `hooks-e2e/planning-guard/299-decide/*/stdout`
+  - `hooks-e2e/planning-guard/300-decide/*/stdout`
+  - `hooks-e2e/planning-guard/301-decide/*/stdout`
+  - `hooks-e2e/planning-guard/302-decide/*/stdout`
+  - `hooks-e2e/planning-guard/303-decide/*/stdout`
+  - `hooks-e2e/planning-guard/304-decide/*/stdout`
+  - `hooks-e2e/planning-guard/305-decide/*/stdout`
+  - `hooks-e2e/planning-guard/306-decide/*/stdout`
+  - `hooks-e2e/planning-guard/307-decide/*/stdout`
+  - `hooks-e2e/planning-guard/308-decide/*/stdout`
+  - `hooks-e2e/planning-guard/309-decide/*/stdout`
+  - `hooks-e2e/planning-guard/312-decide/*/stdout`
+  - `hooks-e2e/planning-guard/313-decide/*/stdout`
+  - `hooks-e2e/planning-guard/314-decide/*/stdout`
+  - `hooks-e2e/planning-guard/285-decide/*/stdout`
 
 ### items-windows.yaml
 
@@ -569,6 +674,36 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `unit/planning/ops/claude/**/label`
 - Op paths are built with filepath.Join (backslashes) against forward-slash golden paths. (decision: docs/windows.md (RIG-60): Quoting and backslashes)
   - `unit/planning/ops/**/path`
+
+### kaneo.yaml
+
+- Go's kaneo-scribe agent may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/0[12]-*/**/kaneo-scribe.md`
+  - `kaneo-*-codex/0[12]-*/**/kaneo-scribe.toml`
+  - `kaneo-*-opencode/0[12]-*/**/kaneo-scribe.md`
+  - `kaneo-*-pi/0[12]-*/**/kaneo-scribe.md`
+  - `seeded-jsonc-opencode/0[23]-*/**/kaneo-scribe.md`
+  - `content-installed/02-install-kaneo/HOME/.claude/agents/kaneo-scribe.md`
+  - `handoff-project-full/0[89]-*/**/kaneo-scribe.*`
+  - `handoff-user-full/1[12]-*/**/kaneo-scribe.*`
+  - `combo-shared-files-project/0[1-7]-*/**/kaneo-scribe.*`
+  - `combo-shared-files-user/0[2-6]-*/**/kaneo-scribe.*`
+  - `combo-t3-composed-user-claude/0[4-689]-*/**/kaneo-scribe.md`
+  - `combo-t3-composed-user-claude/1[0-2]-*/**/kaneo-scribe.md`
+  - `combo-t3-first-project-codex/0[5-7]-*/**/kaneo-scribe.toml`
+- The sha of the kaneo-scribe agent file in the manifest is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/0[12]-*/**/manifest.json`
+  - `kaneo-*-codex/0[12]-*/**/manifest.json`
+  - `kaneo-*-opencode/0[12]-*/**/manifest.json`
+  - `kaneo-*-pi/0[12]-*/**/manifest.json`
+  - `seeded-jsonc-opencode/0[23]-*/**/manifest.json`
+  - `combo-t3-first-project-codex/0[5-7]-*/**/manifest.json`
+- The sha of the kaneo-scribe agent file in status --json is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
+  - `kaneo-*-claude/04-status-json/stdout`
+  - `kaneo-*-codex/04-status-json/stdout`
+  - `kaneo-*-opencode/04-status-json/stdout`
+  - `kaneo-*-pi/04-status-json/stdout`
+  - `combo-t3-first-project-codex/08-status-json/stdout`
 
 ### ladder.yaml
 
@@ -607,6 +742,82 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `unit/loop/texts/modelRouting/**`
 - StoreAccess describes plan discovery in .plans/*/*/plan.json and reads and writes through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
   - `unit/loop/texts/storeAccess`
+
+### maturity.yaml
+
+- Every item carries a "maturity" member (stable, development or experimental; every current item is stable except prd and sprint, which are experimental since ACG-35), and the list holds only the items the binary's channel shows (ACG-18). TypeScript 0.26 has no maturity; the item is also renamed design-source-of-truth (ACG-27). Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: item maturity filtered by the binary channel (ACG-43, ACG-18))
+  - `brief-project-codex/07-catalog-json/stdout`
+  - `brief-project-opencode/07-catalog-json/stdout`
+  - `brief-project-pi/07-catalog-json/stdout`
+  - `brief-user-codex/07-catalog-json/stdout`
+  - `brief-user-opencode/07-catalog-json/stdout`
+  - `brief-user-pi/07-catalog-json/stdout`
+  - `bypass-permissions-user-claude/07-catalog-json/stdout`
+  - `bypass-permissions-user-codex/07-catalog-json/stdout`
+  - `commit-project-codex/07-catalog-json/stdout`
+  - `commit-project-opencode/07-catalog-json/stdout`
+  - `commit-project-pi/07-catalog-json/stdout`
+  - `commit-user-codex/07-catalog-json/stdout`
+  - `commit-user-opencode/07-catalog-json/stdout`
+  - `commit-user-pi/07-catalog-json/stdout`
+  - `content-empty/02-catalog-json/stdout`
+  - `continue-project-claude/07-catalog-json/stdout`
+  - `continue-project-codex/07-catalog-json/stdout`
+  - `continue-project-opencode/07-catalog-json/stdout`
+  - `continue-project-pi/07-catalog-json/stdout`
+  - `continue-user-claude/07-catalog-json/stdout`
+  - `continue-user-codex/07-catalog-json/stdout`
+  - `continue-user-opencode/07-catalog-json/stdout`
+  - `continue-user-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-pi/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-claude/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-codex/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-opencode/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-pi/07-catalog-json/stdout`
+  - `kaneo-project-claude/07-catalog-json/stdout`
+  - `kaneo-project-codex/07-catalog-json/stdout`
+  - `kaneo-project-opencode/07-catalog-json/stdout`
+  - `kaneo-project-pi/07-catalog-json/stdout`
+  - `kaneo-user-claude-no-url/07-catalog-json/stdout`
+  - `kaneo-user-claude/07-catalog-json/stdout`
+  - `kaneo-user-codex/07-catalog-json/stdout`
+  - `kaneo-user-opencode/07-catalog-json/stdout`
+  - `kaneo-user-pi/07-catalog-json/stdout`
+  - `model-ladder-project-claude/07-catalog-json/stdout`
+  - `model-ladder-user-claude-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-custom/07-catalog-json/stdout`
+  - `model-ladder-user-codex/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-components/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-custom/07-catalog-json/stdout`
+  - `model-ladder-user-opencode/07-catalog-json/stdout`
+  - `model-ladder-user-pi-components/07-catalog-json/stdout`
+  - `model-ladder-user-pi-custom/07-catalog-json/stdout`
+  - `model-ladder-user-pi/07-catalog-json/stdout`
+  - `planning-project-codex/07-catalog-json/stdout`
+  - `planning-project-opencode/07-catalog-json/stdout`
+  - `planning-project-pi/07-catalog-json/stdout`
+  - `planning-user-codex/07-catalog-json/stdout`
+  - `planning-user-opencode/07-catalog-json/stdout`
+  - `planning-user-pi/07-catalog-json/stdout`
+  - `statusline-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-claude/07-catalog-json/stdout`
+  - `t3-code-integration-project-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-project-pi/07-catalog-json/stdout`
+  - `t3-code-integration-user-claude/07-catalog-json/stdout`
+  - `t3-code-integration-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-user-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-user-pi/07-catalog-json/stdout`
 
 ### planning.yaml
 
