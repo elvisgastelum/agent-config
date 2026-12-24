@@ -31,6 +31,10 @@ func (a *App) RestoreShared(cfg config.Config, removed []string) ([]ops.OpError,
 			back = append(back, p)
 		}
 	}
+	// Another item's value in such a file may be one the user changed.
+	if back, err = a.keepEdits(back); err != nil {
+		return nil, err
+	}
 	res, err := a.Engine.ApplyPlan(back)
 	if err != nil {
 		return nil, err

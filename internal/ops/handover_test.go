@@ -403,6 +403,131 @@ func TestUninstallAfterDeletingOneChange(t *testing.T) {
 	}
 }
 
+// Proof is settled for the whole item before a plan writes anything.
+func TestPartialPlanSettlesTheItem(t *testing.T) {
+	t.Run("the user's file, part of the item written", func(t *testing.T) {
+		e, home := newEngine(t)
+		conf := filepath.Join(home, "conf.json")
+		set, hook := setOp(t, conf, []string{"k"}, `1`), hookOp(conf, "Bash", "h")
+		apply(t, e, set, hook)
+		put(t, conf, "{\n}\n")
+		apply(t, e, hook)
+		uninstallAll(t, e, true)
+		if !exists(conf) {
+			t.Error("the user's file was removed")
+		}
+	})
+	t.Run("the user's folder, part of the item failing", func(t *testing.T) {
+		e, home := newEngine(t)
+		tool := filepath.Join(home, ".tool")
+		skill, conf := fileOp(filepath.Join(tool, "skills", "a.md"), "a\n"), setOp(t, filepath.Join(tool, "conf.json"), []string{"k"}, `1`)
+		apply(t, e, skill, conf)
+		if err := os.RemoveAll(tool); err != nil {
+			t.Fatal(err)
+		}
+		put(t, filepath.Join(tool, "skills"), "in the way\n")
+		var plan []Planned
+		for _, op := range []manifest.Op{skill, conf} {
+			plan = append(plan, Planned{Op: op, Action: ActionCreate})
+		}
+		if res, err := e.ApplyPlan(plan); err != nil || len(res.Errors) != 1 {
+			t.Fatal(res.Errors, err)
+		}
+		if err := os.Remove(filepath.Join(tool, "skills")); err != nil {
+			t.Fatal(err)
+		}
+		uninstallAll(t, e, true)
+		if !exists(tool) {
+			t.Error("the user's folder was removed")
+		}
+	})
+	t.Run("changes deleted in turn", func(t *testing.T) {
+		e, home := newEngine(t)
+		settings, conf := filepath.Join(home, "settings.json"), filepath.Join(home, "conf.json")
+		ops := []manifest.Op{
+			setOp(t, conf, []string{"x", "one"}, `1`), setOp(t, conf, []string{"x", "two"}, `2`),
+			hookOp(settings, "Bash", "one"), hookOp(settings, "Bash", "two"),
+		}
+		apply(t, e, ops...)
+		for i := range 4 {
+			text, err := removeHook(read(t, settings), "PreToolUse", ops[2+i%2].Command, nil, manifest.HookCreatedEntry)
+			if err != nil {
+				t.Fatal(err)
+			}
+			put(t, settings, text)
+			if text, err = jsonc.SetJSON(read(t, conf), pathAny(ops[i%2].Pointer), nil); err != nil {
+				t.Fatal(err)
+			}
+			put(t, conf, text)
+			apply(t, e, ops...)
+		}
+		uninstallAll(t, e, false)
+		if got := snapshot(t, home); len(got) != 1 {
+			t.Errorf("left: %q", got)
+		}
+	})
+}
+
+// A folder's proof goes to a record that is really in it.
+func TestUninstallHandsFoldersToWhatIsThere(t *testing.T) {
+	for _, order := range orders(3) {
+		e, home := newEngine(t)
+		names := []string{"a", "b", "c"}
+		for _, item := range names {
+			op := fileOp(filepath.Join(home, "skills", item, "SKILL.md"), item)
+			op.Item = item
+			apply(t, e, op)
+		}
+		if err := os.RemoveAll(filepath.Join(home, "skills", "b")); err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range order {
+			uninstallItem(t, e, names[i])
+		}
+		if exists(filepath.Join(home, "skills")) {
+			t.Errorf("%v: an empty folder stays", order)
+		}
+	}
+}
+
+// A kept record that is gone from its file does not take its folder's proof with it.
+func TestKeptGoneRecordPassesItsFolderOn(t *testing.T) {
+	for _, planned := range []bool{false, true} {
+		e, home := newEngine(t)
+		settings := filepath.Join(home, ".tool", "settings.json")
+		set, skill, other := setOp(t, settings, []string{"k"}, `1`), fileOp(filepath.Join(home, ".tool", "a.md"), "a\n"), fileOp(filepath.Join(home, ".tool", "b.md"), "b\n")
+		set.Item, skill.Item, other.Item = "a", "a", "b"
+		apply(t, e, set, skill, other)
+		put(t, settings, "{\n}\n")
+		if planned {
+			if _, err := e.ApplyPlan([]Planned{PlanRemoval(records(t, e)[0]), PlanRemoval(records(t, e)[1])}); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			uninstallItem(t, e, "a")
+		}
+		if err := os.Remove(settings); err != nil {
+			t.Fatal(err)
+		}
+		uninstallItem(t, e, "b")
+		uninstallItem(t, e, "a")
+		if got := snapshot(t, home); len(got) != 1 {
+			t.Errorf("planned %v, left: %q", planned, got)
+		}
+	}
+}
+
+// A failed write leaves the saved folders alone.
+func TestFailedWriteKeepsFolderProof(t *testing.T) {
+	r := &manifest.Record{Path: filepath.Join(t.TempDir(), "missing", "f"), CreatedDirs: make([]string, 2, 8)}
+	r.CreatedDirs[0], r.CreatedDirs[1] = "/a/b", "/a"
+	again := *r
+	addMissingDirs(&again)
+	if !slices.Equal(r.CreatedDirs, []string{"/a/b", "/a"}) || !slices.Equal(r.CreatedDirs[:3], []string{"/a/b", "/a", ""}) || len(again.CreatedDirs) != 3 {
+		t.Errorf("dirs = %q, again %q", r.CreatedDirs, again.CreatedDirs)
+	}
+}
+
 func TestUninstallTrimsTheEndOnceInThree(t *testing.T) {
 	e, home := newEngine(t)
 	rules := filepath.Join(home, "RULES.md")

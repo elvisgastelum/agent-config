@@ -359,6 +359,7 @@ func (e *Engine) ApplyPlan(plan []Planned) (ApplyResult, error) {
 	set := newRecordSet(m.Records)
 	result := ApplyResult{}
 	proof := readProofs(m.Records)
+	proof.settlePlan(plan, set)
 	swaps := hookSwaps(plan, set)
 	deferred := map[int]bool{}
 	for _, r := range swaps {
@@ -384,10 +385,10 @@ func (e *Engine) ApplyPlan(plan []Planned) (ApplyResult, error) {
 
 func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, result *ApplyResult) {
 	key := manifest.OpKey(planned.Op)
-	old := set.get(key)
-	existing := old
-	if old != nil && proof.gone[old] && planned.Action != ActionSkip {
-		existing = proof.settle(old)
+	existing := set.get(key)
+	if existing != nil && proof.gone[existing] && planned.Action != ActionSkip {
+		again := *existing
+		existing = &again
 		existing.ExistingDepth = nil // found out again when writing
 		addMissingDirs(existing)
 	}
@@ -458,7 +459,6 @@ func (e *Engine) applyHookSwap(removal, planned Planned, set *recordSet, proof *
 		e.applyPlanned(planned, set, proof, result)
 		return
 	}
-	old = proof.settle(old)
 	before, _ := readText(old.Path)
 	record, err := e.ApplyOp(planned, old, &result.Notes)
 	if err != nil {
@@ -481,7 +481,6 @@ func (e *Engine) applyRemoval(planned Planned, set *recordSet, proof *proofs, re
 	if own := set.get(manifest.RecordKey(record)); own != nil {
 		record = own
 	}
-	record = proof.settle(record)
 	res, err := e.undoAmong(record, set.values(), false)
 	if err != nil {
 		result.Errors = append(result.Errors, OpError{Op: planned.Op, Err: err.Error()})
@@ -702,12 +701,7 @@ func (e *Engine) Uninstall(filter func(*manifest.Record) bool, force bool) ([]Un
 			continue
 		}
 		others := slices.Clone(keepRev)
-		for j, o := range undo[:i] {
-			if !proof.gone[m.Records[j]] {
-				others = append(others, o)
-			}
-		}
-		res, err := e.undoAmong(undo[i], others, force)
+		res, err := e.undoAmong(undo[i], append(others, undo[:i]...), force)
 		if err != nil {
 			undoErr = err
 			keepRev = append(keepRev, r)

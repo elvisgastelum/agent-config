@@ -12,17 +12,19 @@ import (
 
 // proofs says which records still prove what they created. Once a record's change is gone, the user
 // may have made its file and folders again, so the record alone proves nothing. Another change of
-// the same item that is still in the file or folder does: an item is always written as a whole, so
+// the same item that is still in the file or folder, as it was written, does: an item is always written as a whole, so
 // had the user made them again, both would have been recorded afresh. Another item's change does
 // not: it may have come later.
 type proofs struct {
 	records []*manifest.Record
 	gone    map[*manifest.Record]bool
+	// intact has the records whose change is exactly as agent-config wrote it.
+	intact map[*manifest.Record]bool
 }
 
 // readProofs looks at the records before a plan or an uninstall changes any file.
 func readProofs(records []*manifest.Record) *proofs {
-	p := &proofs{records: slices.Clone(records), gone: map[*manifest.Record]bool{}}
+	p := &proofs{records: slices.Clone(records), gone: map[*manifest.Record]bool{}, intact: map[*manifest.Record]bool{}}
 	texts := map[string]*string{}
 	for _, r := range records {
 		text, ok := texts[r.Path]
@@ -31,6 +33,10 @@ func readProofs(records []*manifest.Record) *proofs {
 			texts[r.Path] = text
 		}
 		p.gone[r] = changeGone(r, text)
+		if h, err := handlerFor(r.Kind); err == nil && !p.gone[r] {
+			state, err := h.state(nil, r, *text)
+			p.intact[r] = err == nil && state == StateOK
+		}
 	}
 	return p
 }
@@ -58,25 +64,50 @@ func changeGone(r *manifest.Record, current *string) bool {
 	return false
 }
 
-// siblings are the records of r's item whose change is still in place, those that in accepts.
+// siblings are the records of r's item whose change is intact, those that in accepts.
 func (p *proofs) siblings(r *manifest.Record, in func(*manifest.Record) bool) []*manifest.Record {
-	item := func(r *manifest.Record) string {
-		if r.Item == nil {
-			return ""
-		}
-		return *r.Item
-	}
 	var out []*manifest.Record
 	for _, o := range p.records {
-		if o != r && !p.gone[o] && item(o) == item(r) && in(o) {
+		if o != r && p.intact[o] && itemOf(o) == itemOf(r) && in(o) {
 			out = append(out, o)
 		}
 	}
 	return out
 }
 
+// settlePlan settles every record of the items in plan, in set. It runs before the first write: what
+// the plan writes proves nothing about what was there before, and a plan can leave some of an item
+// out or fail on it.
+func (p *proofs) settlePlan(plan []Planned, set *recordSet) {
+	items := map[string]bool{}
+	for _, planned := range plan {
+		items[planned.Op.Item] = true
+		if planned.Record != nil {
+			items[itemOf(planned.Record)] = true
+		}
+		if r := set.get(manifest.OpKey(planned.Op)); r != nil && planned.Record == nil {
+			items[itemOf(r)] = true
+		}
+	}
+	for _, r := range p.records {
+		if key := manifest.RecordKey(r); p.gone[r] && items[itemOf(r)] && set.get(key) == r {
+			settled := p.settle(r)
+			p.gone[settled] = true
+			set.set(key, settled)
+		}
+	}
+}
+
+// itemOf is the record's item, "" when it has none.
+func itemOf(r *manifest.Record) string {
+	if r.Item == nil {
+		return ""
+	}
+	return *r.Item
+}
+
 // settle returns r with only the proof that still holds: r itself while its change is in place.
-// What the rest of its item in the same file still proves goes to those records.
+// What the rest of its item in the same file and folders still proves goes to those records.
 func (p *proofs) settle(r *manifest.Record) *manifest.Record {
 	if !p.gone[r] {
 		return r
@@ -84,11 +115,6 @@ func (p *proofs) settle(r *manifest.Record) *manifest.Record {
 	p.passOn(r)
 	out := *r
 	out.CreatedDirs = []string{}
-	for _, dir := range r.CreatedDirs {
-		if len(p.siblings(r, func(o *manifest.Record) bool { return o.Path != dir && underLink(o.Path, dir) })) > 0 {
-			out.CreatedDirs = append(out.CreatedDirs, dir)
-		}
-	}
 	out.CreatedFile, out.TrailingNewline = nil, nil
 	out.HookCreated, out.ExistingDepth = nil, nil
 	if r.Kind == manifest.KindJSONSet {
@@ -99,8 +125,9 @@ func (p *proofs) settle(r *manifest.Record) *manifest.Record {
 	return &out
 }
 
-// passOn gives what the gone r created in its file to the records of its item still in it.
+// passOn gives what the gone r created to the records of its item that are still in it.
 func (p *proofs) passOn(r *manifest.Record) {
+	handOverDirs([]*manifest.Record{r}, p.siblings(r, func(*manifest.Record) bool { return true }))
 	same := p.siblings(r, func(o *manifest.Record) bool { return o.Path == r.Path && sharesFile(o.Kind) })
 	if len(same) == 0 {
 		return
@@ -140,6 +167,7 @@ func (p *proofs) passOn(r *manifest.Record) {
 
 // addMissingDirs adds the folders that writing the record's file is about to create.
 func addMissingDirs(r *manifest.Record) {
+	r.CreatedDirs = slices.Clone(r.CreatedDirs)
 	for _, dir := range missingDirs(filepath.Dir(r.Path)) {
 		if !slices.Contains(r.CreatedDirs, dir) {
 			r.CreatedDirs = append(r.CreatedDirs, dir)

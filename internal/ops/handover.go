@@ -23,7 +23,7 @@ import (
 func handOver(r *manifest.Record, before, after string, others []*manifest.Record) {
 	var same []*manifest.Record
 	for _, o := range others {
-		if o != r && o.Path == r.Path && sharesFile(o.Kind) {
+		if o != r && o.Path == r.Path && sharesFile(o.Kind) && !changeGone(o, &before) {
 			same = append(same, o)
 		}
 	}
@@ -175,8 +175,11 @@ func hookGroupOf(root *jsonc.Value, r *manifest.Record) int {
 			continue
 		}
 		hooks, _ := groupHooks(g)
-		if j, err := hookIndexStrict(hooks, *r.Command, r.Args); err == nil && j >= 0 {
-			return i
+		for _, h := range hooks {
+			// One at a time: a null entry before the hook is an error there, but does not hide it here.
+			if j, err := hookIndexStrict([]*jsonc.Value{h}, *r.Command, r.Args); err == nil && j == 0 {
+				return i
+			}
 		}
 	}
 	return -1
@@ -202,7 +205,7 @@ func sameHookGroup(before string, a *manifest.Record, after string, b *manifest.
 }
 
 // handOverDirs passes on the folders the undone records created that are still there and hold the
-// target of a record that stays.
+// target of a record that stays and whose change is still in place.
 func handOverDirs(undone, remaining []*manifest.Record) {
 	for _, r := range undone {
 		for _, dir := range r.CreatedDirs {
@@ -211,7 +214,7 @@ func handOverDirs(undone, remaining []*manifest.Record) {
 			}
 			var heir *manifest.Record
 			for _, o := range remaining {
-				if o == r || !underLink(o.Path, dir) || o.Path == dir {
+				if o == r || !underLink(o.Path, dir) || o.Path == dir || changeGone(o, readPtr(o.Path)) {
 					continue
 				}
 				if slices.Contains(o.CreatedDirs, dir) {

@@ -135,3 +135,24 @@ func TestUninstallComposerAfterEdits(t *testing.T) {
 		}
 	}
 }
+
+// Taking an item off one agent puts shared files back, but not over a setting the user changed.
+func TestPartialUninstallKeepsChangedSettings(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("posix paths")
+	}
+	t.Cleanup(catalog.SetChannel("stable"))
+	e := newCLIEnv(t, "user", tiers.Runtimes)
+	e.install(t, "commit")
+	e.install(t, "prd")
+	text := readText(t, e.claudeSettings())
+	mine := strings.Replace(text, `"includeCoAuthoredBy": false`, `"includeCoAuthoredBy": true`, 1)
+	if mine == text {
+		t.Fatalf("settings = %s", text)
+	}
+	writeText(t, e.claudeSettings(), mine)
+	e.uninstall(t, cli.ExitOK, "prd", "--runtime", "claude")
+	if got := readText(t, e.claudeSettings()); !strings.Contains(got, `"includeCoAuthoredBy": true`) {
+		t.Errorf("the user's setting was replaced: %s", got)
+	}
+}

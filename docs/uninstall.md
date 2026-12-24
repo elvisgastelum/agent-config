@@ -70,6 +70,6 @@ overwritten, as the block's first line says.
 - Version 0.34.0 and older forgot who created a shared file or folder when the item that created it was
   uninstalled first. agi does not guess: what such an uninstall left behind, and what only its
   record could prove, stays. Delete it by hand if it is empty.
-- If you delete every file an item has in a folder, or its part of a shared file, by hand, agi cannot
-  tell that the folder or the shared file is still the one it created, even after a re-apply. An empty
+- If you delete or edit by hand every file an item has in a folder, or every part it has in a shared
+  file, and at least one of them was deleted, agi cannot tell that the folder or the shared file is still the one it created, even after a re-apply. An empty
   one may stay then, and so may a folder in the place of a broken link that agi replaced.
