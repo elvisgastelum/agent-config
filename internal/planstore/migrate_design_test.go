@@ -549,34 +549,48 @@ func TestWorktreeLegacyStoreBackupFollowsTheEngine(t *testing.T) {
 	}
 	backup.Close()
 
-	// Only the backups' own names go with the plan.
+	// Only the names Migrate gives go with the plan.
 	p = findPlan(t, info, "wt-figma")
-	mine := p.DB + design.BackupSuffix + "-mine"
-	writeFile(t, mine, "kept by the user")
+	var mine []string
+	for _, end := range []string{"-mine", ".0", ".01", ".+1", "."} {
+		mine = append(mine, p.DB+design.BackupSuffix+end)
+		writeFile(t, mine[len(mine)-1], "kept by the user")
+	}
 	if _, err := DeletePlan(ctx, info.Root, p, "wt-figma"); err != nil {
 		t.Fatal(err)
 	}
 	if left := engineBackups(p.DB); len(left) != 0 {
 		t.Errorf("left after delete: %v", left)
 	}
-	if err := os.Remove(mine); err != nil {
-		t.Fatalf("the user's file is gone: %v", err)
+	for _, path := range mine {
+		if err := os.Remove(path); err != nil {
+			t.Errorf("the user's file is gone: %v", err)
+		}
 	}
-	if err := os.Remove(filepath.Dir(mine)); err != nil {
+	if err := os.Remove(filepath.Dir(p.DB)); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestDeletedMigratedPlanFreesItsName(t *testing.T) {
 	ctx := context.Background()
-	info := testInfo(t, true)
-	p := importedPlan(t, info, "again")
-	writeFile(t, p.DB+design.BackupSuffix, "backup")
-	if _, err := DeletePlan(ctx, info.Root, p, "again"); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	if _, err := NewPlan(ctx, info, NewOptions{Kind: "feat", Name: "again", Request: "r", Tracker: "store", Now: now}); err != nil {
-		t.Errorf("new plan after delete: %v", err)
+	for name, engine := range map[string]bool{"with an engine": true, "engine deleted before": false} {
+		t.Run(name, func(t *testing.T) {
+			info := testInfo(t, true)
+			p := importedPlan(t, info, "again")
+			writeFile(t, p.DB+design.BackupSuffix, "backup")
+			if !engine {
+				if err := os.Remove(p.DB); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := DeletePlan(ctx, info.Root, p, "again"); err != nil {
+				t.Fatal(err)
+			}
+			now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+			if _, err := NewPlan(ctx, info, NewOptions{Kind: "feat", Name: "again", Request: "r", Tracker: "store", Now: now}); err != nil {
+				t.Errorf("new plan after delete: %v", err)
+			}
+		})
 	}
 }

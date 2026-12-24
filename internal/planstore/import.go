@@ -109,14 +109,13 @@ func moveEngine(from, to string) (bool, error) {
 func moveBackups(from, to string) {
 	for _, b := range engineBackups(from) {
 		base := to + design.BackupSuffix
-		for i, name := 1, base; ; i++ {
-			if _, err := os.Lstat(name); errors.Is(err, fs.ErrNotExist) {
-				_ = os.Rename(b, name)
-				break
-			} else if err != nil {
-				break
-			}
-			name = fmt.Sprintf("%s.%d", base, i)
+		// Link fails on a name that is taken, where Rename would replace the file.
+		err := os.Link(b, base)
+		for i := 1; errors.Is(err, fs.ErrExist); i++ {
+			err = os.Link(b, fmt.Sprintf("%s.%d", base, i))
+		}
+		if err == nil {
+			_ = os.Remove(b)
 		}
 	}
 }
@@ -132,7 +131,7 @@ func engineBackups(path string) []string {
 			continue
 		}
 		if n, numbered := strings.CutPrefix(rest, "."); rest != "" {
-			if _, err := strconv.ParseUint(n, 10, 32); !numbered || err != nil {
+			if i, err := strconv.Atoi(n); !numbered || err != nil || i < 1 || strconv.Itoa(i) != n {
 				continue
 			}
 		}

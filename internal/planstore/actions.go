@@ -189,21 +189,19 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 				return rep, fmt.Errorf("planstore: delete %s: %w", p.DB+suffix, err)
 			}
 		}
-		// A backup left behind would keep the engine's folder, and NewPlan refuses its name.
-		for _, b := range engineBackups(p.DB) {
-			if err := removeEngineFile(b); err != nil {
-				return rep, fmt.Errorf("planstore: delete %s: %w", b, err)
-			}
+	}
+	// A backup left behind would keep the engine's folder, and NewPlan refuses its name.
+	for _, b := range engineBackups(p.DB) {
+		if err := removeEngineFile(b); err != nil {
+			return rep, fmt.Errorf("planstore: delete %s: %w", b, err)
 		}
 	}
 	if err := os.RemoveAll(dir); err != nil {
 		return rep, fmt.Errorf("planstore: delete %s: %w", dir, err)
 	}
 	_ = os.Remove(filepath.Dir(dir)) // the month folder, when empty
-	if engine {
-		_ = os.Remove(filepath.Dir(p.DB))
-		_ = os.Remove(filepath.Dir(filepath.Dir(p.DB)))
-	}
+	_ = os.Remove(filepath.Dir(p.DB))
+	_ = os.Remove(filepath.Dir(filepath.Dir(p.DB)))
 	return rep, nil
 }
 

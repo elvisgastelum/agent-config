@@ -295,7 +295,7 @@ func TestActionsDelete(t *testing.T) {
 	h := openPage(t, deps, false, "figma")
 	h.Press("a")
 	choose(t, h, "Delete plan")
-	s := waitFor(t, h, "Delete "+id+"?", "Removes .plans/"+id+"/", " plan.json, ", " records, progress/", " and its engine.",
+	s := waitFor(t, h, "Delete "+id+"?", "Removes .plans/"+id+"/", " plan.json, ", " records, progress/", " its engine and backups.",
 		"Committed files can come back from git; uncommitted ones cannot.", "Type the slug to confirm:", "█", "enter: delete · esc: cancel")
 	fits(t, s)
 	h.Press("f", "i", "g", "m", "a", "?", "enter")

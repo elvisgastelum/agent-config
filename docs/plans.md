@@ -94,8 +94,9 @@ In a terminal, `agi plan` opens the hub: the checkout's plans, each with a `[JSO
 - `enter` opens the plan page: overall progress, the epics, the waves worked out from the
   dependencies, and the to-do list.
 - `a` opens the actions: edit the plan, set a ticket's status, export, cancel, archive or
-  reactivate, and delete. Delete asks you to type the slug; committed files come back from git. On
-  a `[SQLite]` plan, "Import as JSON" comes first.
+  reactivate, and delete. Delete asks you to type the slug; committed files come back from git. The
+  engine and its `plan.sqlite.before-design` backups go too and do not come back. On a `[SQLite]`
+  plan, "Import as JSON" comes first.
 
 Without a terminal, bare `agi plan` is a usage error (exit 2).
 
@@ -158,8 +159,9 @@ imported <plan>: nothing to import, the JSON plan in <dir> is in sync
 
 A legacy store found in a linked worktree's own `.plans` (older planning runs wrote it there instead
 of the main checkout) is imported into that worktree, and the SQLite file then moves to the main
-checkout, where it is the engine every worktree shares. It stays in place if the main checkout
-already has a `plan.sqlite` for the plan or the move fails.
+checkout, where it is the engine every worktree shares, with its `plan.sqlite.before-design`
+backups. It stays in place if the main checkout already has a `plan.sqlite` for the plan or the move
+fails.
 
 `agi plan` (the hub) and the first `agi query` of a SQLite-only plan run this import on their own;
 a plan whose import is refused stays SQLite-only and keeps working.
