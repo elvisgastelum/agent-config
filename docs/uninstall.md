@@ -55,15 +55,16 @@ comments included. A JSON file whose layout you changed, for example its indent,
 
 ## Removing T3 or Design
 
-Removing T3 or Design writes the items they include again, without their lines. If you edited one of
-those files:
+Removing T3 or Design writes the items they include again, without their lines. What you changed there:
 
-- when the file does not change without T3 or Design, your edit stays;
-- when it does, agi saves a copy of your file first and names it, in the command's output (`notes` with
-  `--json`) and on both screens.
+- A file you edited stays when it is the same with and without T3 or Design. When it is not, agi saves a
+  copy of your file first and names it, in the command's output (`notes` with `--json`) and on both
+  screens.
+- A setting or a hook you changed stays as you set it.
+- A file, block, setting or hook you deleted stays deleted.
+- Edits inside a managed block of a shared file are overwritten, as the block's first line says.
 
-A setting you changed stays as you set it. Edits inside a managed block of a shared file are
-overwritten, as the block's first line says.
+The next `agi install` or Re-apply writes the items as agi has them again.
 
 ## Known limits
 

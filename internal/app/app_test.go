@@ -765,7 +765,7 @@ func TestRestoreSharedDirectoryTarget(t *testing.T) {
 	if err := os.Mkdir(agents, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	errs, err := e.a.RestoreShared(cfgWith(entry("fake-shared", e.proj, tiers.Codex)), []string{agents})
+	errs, err := e.a.RestoreShared(cfgWith(entry("fake-shared", e.proj, tiers.Codex)), []ops.UndoResult{{Record: &manifest.Record{Path: agents}}})
 	if err != nil {
 		t.Fatal(err)
 	}

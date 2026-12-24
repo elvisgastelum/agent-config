@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
@@ -14,8 +15,12 @@ import (
 
 // RestoreShared puts back catalog files the remaining runtimes still use after some runtimes
 // were uninstalled: a project's AGENTS.md block is shared by OpenCode, Codex and Pi but
-// recorded under one of them. removed is the paths the uninstall removed.
-func (a *App) RestoreShared(cfg config.Config, removed []string) ([]ops.OpError, error) {
+// recorded under one of them. results is what the uninstall did.
+func (a *App) RestoreShared(cfg config.Config, results []ops.UndoResult) ([]ops.OpError, error) {
+	var removed []string
+	for _, r := range undone(results) {
+		removed = append(removed, r.Path)
+	}
 	keys := make([]string, 0, len(cfg.Catalog))
 	for _, e := range cfg.Catalog {
 		keys = append(keys, catalog.EntryKey(e.Item, e.Project))
@@ -32,7 +37,7 @@ func (a *App) RestoreShared(cfg config.Config, removed []string) ([]ops.OpError,
 		}
 	}
 	// Another item's value in such a file may be one the user changed.
-	if back, err = a.keepEdits(back); err != nil {
+	if back, err = a.keepEdits(back, results, func(manifest.Op) bool { return false }); err != nil {
 		return nil, err
 	}
 	res, err := a.Engine.ApplyPlan(back)
@@ -121,21 +126,22 @@ func (o UninstallOutcome) Kept() []ops.UndoResult {
 	return out
 }
 
-// removedPaths is the paths of the results that did not keep their file.
-func removedPaths(results []ops.UndoResult) []string {
-	var out []string
+// undone is the records of the results that did not keep their change.
+func undone(results []ops.UndoResult) []*manifest.Record {
+	var out []*manifest.Record
 	for _, r := range results {
 		if r.Outcome != ops.UndoKeptModified {
-			out = append(out, r.Record.Path)
+			out = append(out, r.Record)
 		}
 	}
 	return out
 }
 
-// keepEdits leaves out of plan what would only replace a user's edit. A file is written again just
-// when the item's own content changed; the engine then saves a copy and says where. A single value
-// the user changed has no copy, so it always stays.
-func (a *App) keepEdits(plan []ops.Planned) ([]ops.Planned, error) {
+// keepEdits leaves out of plan, made after an uninstall with results, what would only undo a change
+// of the user: a file, value or hook they edited or deleted. An edited file, or a hook, is written
+// again just when changed says the uninstall changes what the item writes there; the engine then
+// saves a copy of the file and says where. A single value has no copy, so theirs always stays.
+func (a *App) keepEdits(plan []ops.Planned, results []ops.UndoResult, changed func(manifest.Op) bool) ([]ops.Planned, error) {
 	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
 	if err != nil {
 		return nil, err
@@ -144,16 +150,29 @@ func (a *App) keepEdits(plan []ops.Planned) ([]ops.Planned, error) {
 	for _, r := range m.Records {
 		recorded[manifest.RecordKey(r)] = r
 	}
+	// What this uninstall undid is not gone by the user's hand, even when its record stays.
+	for _, r := range undone(results) {
+		delete(recorded, manifest.RecordKey(r))
+	}
 	var out []ops.Planned
 	for _, p := range plan {
 		r := recorded[manifest.OpKey(p.Op)]
-		if r != nil && (p.Action == ops.ActionUpdate || p.Action == ops.ActionCreate) {
+		// The hook shim is agent-config's own: the hooks that stay need it.
+		if r != nil && p.Op.Item != hookcmd.ShimItem && (p.Action == ops.ActionUpdate || p.Action == ops.ActionCreate) {
 			state, err := a.Engine.RecordState(r)
 			if err != nil {
 				return nil, err
 			}
-			same := r.Kind != manifest.KindFile || (r.Sha != nil && *r.Sha == ops.Sha256(p.Op.Content))
-			if state == ops.StateDrifted && same {
+			var theirs bool
+			switch {
+			case r.Kind == manifest.KindJSONHook: // Its state does not show an edit, but the plan does.
+				theirs = !changed(p.Op)
+			case r.Kind == manifest.KindFile && state == ops.StateDrifted:
+				theirs = !changed(p.Op)
+			default:
+				theirs = state != ops.StateOK
+			}
+			if theirs {
 				continue
 			}
 		}
@@ -173,7 +192,7 @@ func (a *App) stoppedPartway(cfg config.Config, sel Selection, results []ops.Und
 	catalog.ForgetCatalog(&cfg, func(e config.Entry) bool {
 		return sel.Key == "" || catalog.EntryKey(e.Item, e.Project) == sel.Key
 	}, sel.Runtimes)
-	errs, restoreErr := a.RestoreShared(cfg, removedPaths(results))
+	errs, restoreErr := a.RestoreShared(cfg, results)
 	out.RestoreErrors = errs
 	return out, errors.Join(err, restoreErr)
 }
@@ -193,6 +212,13 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 	cfg, err := a.LoadConfig()
 	if err != nil {
 		return UninstallOutcome{}, err
+	}
+	// What the items a composer adds its lines to write with it still there.
+	with := map[string]manifest.Op{}
+	if item, _ := catalog.ParseEntryKey(sel.Key); catalog.IsComposer(item) {
+		for _, op := range catalog.Ops(a.Context(cfg), catalog.WithComposed(cfg, []string{sel.Key})) {
+			with[manifest.OpKey(op)] = op
+		}
 	}
 	results, err := a.Engine.Uninstall(sel.Matches, force)
 	if err != nil {
@@ -222,7 +248,7 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 	out := UninstallOutcome{Results: results}
 	// Only a partial uninstall can leave other runtimes needing a file it removed.
 	if len(sel.Runtimes) > 0 {
-		errs, err := a.RestoreShared(cfg, removedPaths(results))
+		errs, err := a.RestoreShared(cfg, results)
 		if err != nil {
 			return out, err
 		}
@@ -243,7 +269,9 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 				if err != nil {
 					return out, err
 				}
-				todo, err := a.keepEdits(plan.Ops)
+				todo, err := a.keepEdits(plan.Ops, results, func(op manifest.Op) bool {
+					return !reflect.DeepEqual(with[manifest.OpKey(op)], op)
+				})
 				if err != nil {
 					return out, err
 				}

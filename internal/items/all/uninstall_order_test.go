@@ -136,6 +136,71 @@ func TestUninstallComposerAfterEdits(t *testing.T) {
 	}
 }
 
+// Removing T3 leaves alone what the user changed or deleted of the items it composes with, when T3
+// changes nothing there. Their own uninstall then leaves nothing of agent-config behind.
+func TestUninstallComposerKeepsEditedHooks(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("posix paths")
+	}
+	t.Cleanup(catalog.SetChannel("stable"))
+	for _, scope := range []string{"user", "project"} {
+		for name, edit := range map[string]func(string) string{
+			"onFailure": func(s string) string {
+				return strings.Replace(s, `"onFailure":"block"`, `"onFailure":"continue"`, 1)
+			},
+			"matcher": func(s string) string { return strings.Replace(s, `"matcher": "`, `"matcher": "Mine|`, 1) },
+			"deleted": func(string) string { return "{}\n" },
+		} {
+			t.Run(scope+"/"+name, func(t *testing.T) {
+				e := newCLIEnv(t, scope, []tiers.Runtime{tiers.Claude})
+				e.install(t, "planning")
+				e.install(t, "brief")
+				e.install(t, "t3-code-integration")
+				text := readText(t, e.claudeSettings())
+				mine := edit(text)
+				if mine == text {
+					mine = edit(strings.ReplaceAll(text, `"onFailure": "block"`, `"onFailure":"block"`))
+				}
+				if mine == text || !strings.Contains(text, "hooks") {
+					t.Fatalf("settings = %s", text)
+				}
+				writeText(t, e.claudeSettings(), mine)
+				e.uninstall(t, cli.ExitOK, "t3-code-integration")
+				if got := readText(t, e.claudeSettings()); got != mine {
+					t.Errorf("the user's hooks were replaced:\n%s\nwant\n%s", got, mine)
+				}
+				e.uninstall(t, cli.ExitOK, "planning")
+				e.uninstall(t, cli.ExitOK, "brief")
+				if got, err := os.ReadFile(e.claudeSettings()); err == nil && strings.Contains(string(got), "agi") {
+					t.Errorf("a hook of agent-config stays: %s", got)
+				}
+			})
+		}
+	}
+}
+
+// A file of a composed item that the user deleted stays deleted when T3 goes.
+func TestUninstallComposerKeepsDeletedFiles(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("posix paths")
+	}
+	t.Cleanup(catalog.SetChannel("stable"))
+	e := newCLIEnv(t, "user", []tiers.Runtime{tiers.Claude})
+	e.install(t, "planning")
+	e.install(t, "t3-code-integration")
+	for _, rel := range []string{"skills/planning/SKILL.md", "agents/planner-fast.md"} {
+		if err := os.Remove(filepath.Join(e.home, ".claude", rel)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.uninstall(t, cli.ExitOK, "t3-code-integration")
+	for _, rel := range []string{"skills/planning/SKILL.md", "agents/planner-fast.md"} {
+		if _, err := os.Stat(filepath.Join(e.home, ".claude", rel)); err == nil {
+			t.Errorf("%s came back", rel)
+		}
+	}
+}
+
 // Taking an item off one agent puts shared files back, but not over a setting the user changed.
 func TestPartialUninstallKeepsChangedSettings(t *testing.T) {
 	if os.PathSeparator != '/' {

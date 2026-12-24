@@ -17,7 +17,7 @@ the release workflow.
 - An install no longer removes the files of a runtime that only another version knows, and an uninstall limited to some runtimes keeps the item saved for such a runtime.
 - Component and runtime names that only another version knows are kept in `config.json` when it is saved.
 - Uninstalling items in any order no longer leaves empty shared files and folders that agi created, such as `CLAUDE.md`, `AGENTS.md`, `settings.json` or `skills`. A shared file with anything of yours in it, blank lines and comments included, stays. See [Shared files and folders](https://github.com/elvisgastelum/agent-config/blob/main/docs/uninstall.md#shared-files-and-folders).
-- Removing T3 or Design keeps your edits to files of the items they include when those files do not change, and otherwise names the saved copy of your file, in the command and on both screens. `agi uninstall --json` lists it under `notes`.
+- Removing T3 or Design no longer undoes what you changed in the items they include. Settings and hooks you changed, and anything you deleted, stay that way. So does an edited file that is the same with and without T3 or Design. For any other edited file, the command and both screens name the saved copy, and `agi uninstall --json` lists it under `notes`.
 
 ## v0.34.0
 
