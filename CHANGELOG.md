@@ -6,6 +6,9 @@ the release workflow.
 
 ## Unreleased
 
+- `agi self-update --channel <name>` also saves the channel in the global `config.json`, and `agi doctor` warns when the saved channel and the install receipt differ. An install without a saved channel sees no change. See [Release channel](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#release-channel).
+- Component and runtime names that only another version knows are kept in `config.json` when it is saved.
+
 ## v0.34.0
 
 This release merges the `gueyp` branch into `main` ([#181](https://github.com/elvisgastelum/agent-config/pull/181)). The gueyp release line keeps its own branch and releases.
