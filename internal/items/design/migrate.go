@@ -37,11 +37,6 @@ func MigrationBody() string {
 	return b.String()
 }
 
-// MigrationSQL is MigrationBody in one transaction, as an agent runs it by hand.
-func MigrationSQL() string {
-	return "PRAGMA busy_timeout = 5000;\nBEGIN IMMEDIATE;\n" + MigrationBody() + "\nCOMMIT;"
-}
-
 // OriginRebuildBody rebuilds design_requirements and its child design_trace with the current
 // CHECK, which takes OriginNotInDesign (ACG-76); CREATE TABLE IF NOT EXISTS leaves an older
 // table's CHECK as it was. The trace is set aside and dropped first, so dropping the

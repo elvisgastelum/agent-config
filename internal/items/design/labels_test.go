@@ -27,9 +27,8 @@ func TestNeutralLabels(t *testing.T) {
 		"`design=required`", "`figma=required`",
 		"`origin = 'not_in_design'`", "`not_in_figma`",
 		"`Design: <node links>`", "`Figma:`",
-		"\nDesign gate: passed", "`Figma gate:`",
-		design.OriginCheck)
-	notContains(t, "skill", skill, "\nFigma gate: passed", "the label stays `Figma:`", "`origin = 'not_in_figma'`")
+		"\nDesign gate: passed", "`Figma gate:`")
+	notContains(t, "skill", skill, design.OriginCheck, "\nFigma gate: passed", "the label stays `Figma:`", "`origin = 'not_in_figma'`")
 	if !strings.Contains(design.BriefDesignTemplate, "\nDesign gate: passed") {
 		t.Error("brief template does not write Design gate:")
 	}
@@ -38,18 +37,22 @@ func TestNeutralLabels(t *testing.T) {
 	contains(t, "continue section", cont, "`Design:`", "`Figma:`")
 
 	plan := design.PlanningSection(s)
-	contains(t, "planning section", plan, "the line `Design: record each story's track", "origin 'not_in_design'")
-	notContains(t, "planning section", plan, "`Figma: record", "or origin 'not_in_figma'")
+	contains(t, "planning section", plan, "the line `Design: with "+design.PlanningStoreQuery+" \"<SQL>\", record each story's track", "origin 'not_in_design'")
+	notContains(t, "planning section", plan, "`Figma: record", "`Figma: with", "or origin 'not_in_figma'")
 }
 
-// ACG-74: the hand-run migration runs under sqlite3 -bail so a failing statement stops it.
-func TestManualMigrationBails(t *testing.T) {
-	skill := design.SkillMarkdown(design.Settings(config.Settings{}))
-	contains(t, "skill", skill, "`sqlite3 -bail <store>`")
-	at := strings.Index(skill, "`sqlite3 -bail <store>`")
-	sqlAt := strings.Index(skill, "```sql\n"+design.MigrationSQL())
-	if at < 0 || sqlAt < 0 || at > sqlAt {
-		t.Error("the -bail instruction must come before the migration SQL")
+// agi migrates a store by itself, so no text tells an agent to do it by hand.
+func TestNoManualMigration(t *testing.T) {
+	s := design.Settings(config.Settings{})
+	skill := design.SkillMarkdown(s)
+	contains(t, "skill", skill, "never migrate a store by hand")
+	for name, text := range map[string]string{
+		"skill":    skill,
+		"planning": design.PlanningSection(s),
+		"brief":    design.BriefSection(s),
+		"continue": design.ContinueSection(s),
+	} {
+		notContains(t, name, text, "sqlite3", "VACUUM", "BEGIN IMMEDIATE", "DROP TABLE")
 	}
 }
 
@@ -81,7 +84,7 @@ func TestStoreAcceptsBothOrigins(t *testing.T) {
 }
 
 // ACG-76: a store made before the rename keeps working: it holds not_in_figma, OriginCheck
-// tells the agent so, and the figma_ migration moves it to a schema that takes both.
+// detects it, and the figma_ migration moves it to a schema that takes both.
 func TestOldStoreOrigins(t *testing.T) {
 	db := openDB(t, filepath.Join(t.TempDir(), "plan.sqlite"))
 	mustExec(t, db, planTables)
@@ -99,7 +102,7 @@ func TestOldStoreOrigins(t *testing.T) {
 	mustExec(t, legacy, planTables)
 	mustExec(t, legacy, readFixture(t))
 	mustExec(t, legacy, legacyRows)
-	mustExec(t, legacy, design.MigrationSQL())
+	mustExec(t, legacy, "BEGIN IMMEDIATE;\n"+design.MigrationBody()+"\nCOMMIT;")
 	if n := originCheck(t, legacy); n == 0 {
 		t.Error("OriginCheck returns 0 after the figma_ migration")
 	}

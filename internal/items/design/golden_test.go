@@ -110,7 +110,7 @@ func checkTree(t *testing.T, listed golden.Listed, blobs, scenario, step, treeFi
 		if strings.HasSuffix(rel, ".json") {
 			sw = jswap
 		}
-		gotText := normalizeDesign(rel, string(got))
+		gotText := string(got)
 		// Since ACG-29 the skill text is Go-only, tool-agnostic with Figma and FigCraft adapters; the
 		// departure is listed in testdata/differences/design-rename.yaml, so only its mode is checked here.
 		// TestWindowsGoldensJustified (internal/golden) still pins its full bytes on Linux and macOS against
@@ -153,39 +153,6 @@ func checkTree(t *testing.T, listed golden.Listed, blobs, scenario, step, treeFi
 			t.Fatal(err)
 		}
 	}
-}
-
-// normalizeDesign turns the Go text of the design item (its skill and the sections the actions
-// render) back into the text the TypeScript goldens hold: it strips what ACG-28 added (the
-// migration paragraph and block, MigrationLine, the compat views of Schema) and maps the design_
-// table names to their figma_ names. Every other file is returned as it is.
-func normalizeDesign(rel, text string) string {
-	if !strings.Contains(rel, "/skills/"+design.DesignSkill+"/") && !strings.Contains(text, design.SectionHeading) {
-		return text
-	}
-	const lead = "A store made before the rename"
-	if i := strings.Index(text, lead); i >= 0 {
-		block := design.MigrationSQL() + "\n```\n\n"
-		if j := strings.Index(text[i:], block); j >= 0 {
-			text = text[:i] + text[i+j+len(block):]
-		}
-	}
-	text = strings.ReplaceAll(text, design.MigrationLine+"\n", "")
-	// ACG-76 renamed the Figma labels; the TypeScript text keeps the old ones.
-	text = strings.NewReplacer(
-		"(or its `Design:` line, or the older `Figma:` line)", "(or its `Figma:` line)",
-		"the line `Design: record", "the line `Figma: record",
-		"or origin 'not_in_design' (a store where `"+design.OriginCheck+"` returns 0 takes 'not_in_figma') with decided_by",
-		"or origin 'not_in_figma' with decided_by",
-	).Replace(text)
-	var names []string
-	for _, t := range design.Tables() {
-		text = strings.ReplaceAll(text, "\nCREATE VIEW IF NOT EXISTS "+t.Legacy+" AS SELECT * FROM "+t.Name+";", "")
-		names = append(names, t.Name, t.Legacy)
-	}
-	text = strings.ReplaceAll(text, "\nCREATE VIEW IF NOT EXISTS "+design.LegacyCoverageView+" AS SELECT * FROM "+design.CoverageView+";", "")
-	names = append(names, design.CoverageView, design.LegacyCoverageView)
-	return strings.NewReplacer(names...).Replace(text)
 }
 
 // jsonPath escapes the backslashes of a Windows path for a JSON string; it is the identity for

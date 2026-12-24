@@ -120,6 +120,9 @@ const LegacyCoverageView = "figma_coverage"
 // CoverageQuery reads the coverage view (figma.ts COVERAGE_QUERY).
 const CoverageQuery = "SELECT * FROM " + CoverageView + ";"
 
+// PlanningStoreQuery is the store command the /planning section names: the planning skill's own form (content/planning/planning.md.tmpl), which the planning guard allows from a worktree too.
+const PlanningStoreQuery = "agi query --plan <plan id>"
+
 // WriteTools are the Figma tools that change a file; the item never calls them (figma.ts
 // FIGMA_WRITE_TOOLS).
 func WriteTools() []string {
@@ -459,19 +462,12 @@ Design coverage: <traced>/<in scope> elements · <traced>/<from the design> requ
 
 - <what the design should fix or add, with its node>`
 
-// MigrationLine is the one line /planning, /brief and /continue add about a store made before
-// the rename (ACG-28).
-const MigrationLine = "- **Store**: a store made before the rename still has `figma_*` tables (`" + MigrationCheck +
-	"` returns `table`): migrate it first with the `" + DesignSkill + "` skill's migration SQL, after `VACUUM INTO '<store>" +
-	BackupSuffix + "'`; `agi query` does both by itself."
-
 type skillData struct {
 	Skill, ModeRows, Minimum, PlanningInput, Designer, DesignerFast, DesignerDeep, UX string
 	DesignPhase, WriteTools, GateLine, F1When, F1Pass, CoverageQuery, Statuses        string
 	ConfirmScope, BackendNeeds, CoverageView, Checks, GapReport, GapKinds             string
-	AwaitingReview, StoreWritePrefix, Schema, DesignHeading, BriefDesign              string
-	MigrationSQL, MigrationCheck, BackupSuffix, OriginCheck                           string
-	FigCraftWriteTools, DesignRootKey                                                 string
+	AwaitingReview, StoreQuery, PlanningStoreQuery, Schema, DesignHeading             string
+	BriefDesign, BackupSuffix, FigCraftWriteTools, DesignRootKey                      string
 	Gates                                                                             map[string]string
 }
 
@@ -497,10 +493,10 @@ func SkillMarkdown(s Resolved) string {
 		DesignPhase: loop.Phase(DesignPhase), WriteTools: codes(WriteTools()), GateLine: GateLine,
 		CoverageQuery: CoverageQuery, Statuses: codes(GateStatuses), BackendNeeds: backendNeeds,
 		CoverageView: CoverageView, GapReport: GapReport, GapKinds: codes(GapKinds),
-		AwaitingReview: AwaitingDesignReview, StoreWritePrefix: content.StoreWritePrefix,
+		AwaitingReview: AwaitingDesignReview, StoreQuery: loop.StoreQuery, PlanningStoreQuery: PlanningStoreQuery,
 		Schema: Schema(), DesignHeading: BriefDesignHeading, BriefDesign: BriefDesignTemplate,
-		MigrationSQL: MigrationSQL(), MigrationCheck: MigrationCheck, BackupSuffix: BackupSuffix, OriginCheck: OriginCheck,
-		Gates: Gates, FigCraftWriteTools: codes(FigCraftWriteTools()), DesignRootKey: config.DesignRootKey,
+		BackupSuffix: BackupSuffix,
+		Gates:        Gates, FigCraftWriteTools: codes(FigCraftWriteTools()), DesignRootKey: config.DesignRootKey,
 	}
 	if designLed {
 		d.Minimum = "a frame, section or node; a page only for the design-led inventory (F1), whose frames the user then confirms. A whole-file link is refused: ask for the page, section or frames."
@@ -526,10 +522,9 @@ func SkillMarkdown(s Resolved) string {
 }
 
 type sectionData struct {
-	Intro, FirstNow, AskLater, PassBefore, CoverageQuery string
-	DesignHeading, With, Reviewed, RoutingRows           string
-	MigrationLine, OriginCheck                           string
-	Gates                                                map[string]string
+	Intro, FirstNow, AskLater, PassBefore, CoverageQuery   string
+	DesignHeading, With, Reviewed, RoutingRows, StoreQuery string
+	Gates                                                  map[string]string
 }
 
 // sectionIntro is the first lines of every section: where the rules are and which modes
@@ -550,10 +545,9 @@ func PlanningSection(s Resolved) string {
 		}
 	}
 	d := sectionData{
-		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates, MigrationLine: MigrationLine,
-		OriginCheck: OriginCheck,
-		FirstNow:    "For any design the request already names, run",
-		PassBefore:  "F3 must pass for the designs known before step 7",
+		Intro: sectionIntro(s, "before step 2"), CoverageQuery: CoverageQuery, Gates: Gates, StoreQuery: PlanningStoreQuery,
+		FirstNow:   "For any design the request already names, run",
+		PassBefore: "F3 must pass for the designs known before step 7",
 	}
 	if designLed {
 		d.FirstNow = "For design-led work, and for any design the request already names, run"
@@ -569,8 +563,8 @@ func PlanningSection(s Resolved) string {
 // (figma.ts figmaBriefSection).
 func BriefSection(s Resolved) string {
 	d := sectionData{
-		Intro: sectionIntro(s, "before step 1"), Gates: Gates, DesignHeading: BriefDesignHeading, MigrationLine: MigrationLine,
-		Reviewed: reviewedTracks(s), RoutingRows: routingRows(s),
+		Intro: sectionIntro(s, "before step 1"), Gates: Gates, DesignHeading: BriefDesignHeading,
+		Reviewed: reviewedTracks(s), RoutingRows: routingRows(s), StoreQuery: loop.StoreQuery,
 	}
 	if c := checkers(s); c != "" {
 		d.With = ", with " + c
@@ -582,8 +576,8 @@ func BriefSection(s Resolved) string {
 // scope (figma.ts figmaContinueSection).
 func ContinueSection(s Resolved) string {
 	return content.MustRender("design/continue.md.tmpl", sectionData{
-		Intro: sectionIntro(s, "before working a ticket"), Gates: Gates, DesignHeading: BriefDesignHeading, MigrationLine: MigrationLine,
-		Reviewed: reviewedTracks(s),
+		Intro: sectionIntro(s, "before working a ticket"), Gates: Gates, DesignHeading: BriefDesignHeading,
+		Reviewed: reviewedTracks(s), StoreQuery: loop.StoreQuery,
 	})
 }
 
