@@ -24,7 +24,7 @@ After the merge it may print only these, each with its reason on this page:
 - `TestInstallKeepsGueypLine`, `TestBuildRefusesMainLine` (NM-2, NM-3)
 - `TestReleaseWorkflowGueypVerify` (NM-7) and `TestInstallWorkflowGueypTagForms` (RI-8)
 - `TestPRDAndSprintAreExperimental` (PRD-3, NM-9)
-- `TestManualMigrationBails` and `TestMigrationTexts`, if IPT-15 replaces them instead of changing them (ST-26)
+- `TestManualMigrationBails`, replaced by `TestNoManualMigration` (ST-26)
 
 ## Features
 
@@ -667,7 +667,7 @@ Each item is stable, development or experimental, and a build shows the items at
   - Evidence: `internal/items/all`
   - Proof: `go test ./internal/items/all -run '^TestCatalogOrder$'`
   - Story: IPT-15
-- [ ] **DE-6** The old `--figma-other` flag works as `--design-other` and prints one warning. The warning says they go away in v0.32.0, which `main` has already passed; IPT-15 sets a new version in the code and the test.
+- [ ] **DE-6** The old `--figma-other` flag works as `--design-other` and prints one warning. The warning says they go away in v0.36.0.
   - Evidence: `internal/cli/parseargs.go`
   - Proof: `go test ./internal/cli -run '^TestDeprecatedFigmaFlagWarnsAndApplies$'`
   - Story: IPT-15
@@ -685,7 +685,7 @@ Each item is stable, development or experimental, and a build shows the items at
   - Story: IPT-10
 - [ ] **DE-10** `agi config --json` prints the `design_root` the design skill reads.
   - Evidence: `docs/json/catalog-status-doctor-config.md`
-  - Proof (**to add**): `go test ./internal/cli -run '^TestConfigJSONPrintsDesignRoot$'`
+  - Proof: `go test ./internal/cli -run '^TestConfigJSONPrintsDesignRoot$'`
   - Story: IPT-10
 - [ ] **DE-11** Opening a plan store moves every `figma_*` row to the `design_*` tables.
   - Evidence: `internal/items/design/migrate.go`
@@ -828,9 +828,9 @@ What the agents read. Texts that `gueyp` did not change (brief, continue, loop, 
   - Evidence: `internal/catalog/composer.go`
   - Proof: `go test ./internal/items/design -run '^TestComposerAddsToSkillOnlyAtSameScope$'`
   - Story: IPT-15
-- [ ] **ST-26** **Kept from `main`:** design texts use `agi query` and never create tables. On `main` this test is in `internal/items/figma`; move it. `TestManualMigrationBails` and `TestMigrationTexts` of `gueyp` ask for a manual `sqlite3` migration in the same texts, so change them with it.
-  - Evidence: `content/figma` on `main`
-  - Proof (**to add**): `go test ./internal/items/design -run '^TestSectionsUseAgiQueryAndNeverCreateTables$'`
+- [ ] **ST-26** **Kept from `main`:** design texts use `agi query` and never create tables. No text asks for a manual `sqlite3` migration any more: `TestNoManualMigration` and `TestMigrationTexts` check that.
+  - Evidence: `content/design`
+  - Proof: `go test ./internal/items/design -run '^TestSectionsUseAgiQueryAndNeverCreateTables$'`
   - Story: IPT-15
 - [ ] **ST-27** The shared action header has the command name, and an argument hint on Claude but not on Codex.
   - Evidence: `internal/gueypaction`
