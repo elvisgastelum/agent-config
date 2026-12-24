@@ -1,0 +1,11 @@
+{
+  "done_when": "- both scripts rank a stable build above every development and experimental build of the same X.Y.Z on the gueyp line, as self-update does; - the gueyp cases of TestChannelSelection assert the new ranking, and the main line cases stay as they are; - docs/install.md no longer lists the exception; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1mam5sc0fewn6s",
+  "kind": "gap",
+  "outcome": "On the gueyp line install.sh and install.ps1 rank a stable build above every development and experimental build of the same X.Y.Z, as agi self-update does, so a script install never lands on an older build than the one self-update then offers.\nCarries: N942732489228669206 D942700208571836194",
+  "size": "P2",
+  "title": "Part 3: Rank stable above dev and exp builds in the gueyp install scripts",
+  "touches": "install.sh, install.ps1, tests/install, docs/install.md",
+  "tracker_id": "IPT-80"
+}

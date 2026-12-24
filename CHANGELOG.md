@@ -6,6 +6,7 @@ the release workflow.
 
 ## Unreleased
 
+- On the gueyp line, `install.sh` and `install.ps1` now rank a stable build above the development and experimental builds of the same version, as `agi self-update` does. With `--channel development` or `experimental` they used to install the older pre-release build.
 - In Claude Code, the planning, prd and sprint guards refuse three forms that could get past them: a redirect glued to a file descriptor (`>&2/path`), which the shell writes as a file; a quoted or built file name after `>&` (`>&'$(cmd)'`), which bash before 5.3 reads twice and so runs `cmd`; and a substitution beside a `cd` that depends on the folder it runs in, such as `cd dir && echo "$(git status)"` while planning. `2>&1`, `>&2` and `>&-` still pass.
 - `agi self-update --channel <name>` also saves the channel in the global `config.json`, and `agi doctor` warns when the saved channel and the install receipt differ. An install without a saved channel sees no change. See [Release channel](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#release-channel).
 - Component and runtime names that only another version knows are kept in `config.json` when it is saved.
