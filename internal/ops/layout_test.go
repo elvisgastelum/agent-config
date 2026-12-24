@@ -88,3 +88,26 @@ func TestKeptGoneRecordDoesNotReviveAProof(t *testing.T) {
 		t.Error("the user's file was removed")
 	}
 }
+
+// Adding a block replaces the blank lines at the end of the file. They were the user's, so the file is.
+func TestInstallAfterBlankLinesKeepsTheFile(t *testing.T) {
+	for _, blank := range []string{"\n", "\n\n\n"} {
+		for _, order := range [][]string{{"a", "b"}, {"b", "a"}} {
+			e, home := newEngine(t)
+			doc := filepath.Join(home, "R.md")
+			block := func(item string) manifest.Op {
+				return manifest.Op{Kind: manifest.KindBlock, Path: doc, Label: item, Item: item, Component: item, Runtime: "claude",
+					Content: item, Markers: [][2]string{{"<!-- BEGIN agent-config:" + item + " -->", "<!-- END agent-config:" + item + " -->"}}}
+			}
+			apply(t, e, block("a"))
+			put(t, doc, read(t, doc)+blank)
+			apply(t, e, block("b"))
+			for _, item := range order {
+				uninstallItem(t, e, item)
+			}
+			if !exists(doc) {
+				t.Errorf("blank lines %q, uninstalled %v: the user's file was removed", blank, order)
+			}
+		}
+	}
+}

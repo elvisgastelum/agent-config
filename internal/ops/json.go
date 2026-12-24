@@ -44,14 +44,17 @@ func ownFormat(text string) bool {
 }
 
 // dropErasedProof takes the proof that agent-config created the file at path from records when the
-// edit from before to after removed the last sign of the user in its layout: editing a member also
-// takes the whitespace and comments beside it, and the file no longer shows it held them.
+// edit from before to after removed the last sign of the user in its layout: editing a JSON member
+// also takes the whitespace and comments beside it, and adding a block takes the blank lines at the
+// end, which agent-config never leaves there. The file no longer shows it held them.
 func dropErasedProof(path, before, after string, records []*manifest.Record) {
-	if before == after || ownFormat(before) || !ownFormat(after) {
+	inJSON := !ownFormat(before) && ownFormat(after)
+	atEnd := strings.HasSuffix(before, "\n\n") && !strings.HasSuffix(after, "\n\n")
+	if !inJSON && !atEnd {
 		return
 	}
 	for _, r := range records {
-		if r.Path == path && (r.Kind == manifest.KindJSONSet || r.Kind == manifest.KindJSONHook) && isTrue(r.CreatedFile) {
+		if r.Path == path && sharesFile(r.Kind) && isTrue(r.CreatedFile) {
 			r.CreatedFile = boolPtr(false)
 		}
 	}
