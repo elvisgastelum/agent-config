@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "resilience",
   "recommendation": "Return UninstallOutcome{Results: results} with that error, together with the fix of finding 942705709195780910; the Catalog screen already shows the results it gets.",
-  "resolution": null,
-  "status": "open",
+  "resolution": "Fixed in IPT-7: UninstallSelection returns the partial results with the error, and the CLI, the Catalog and the Uninstall screen show them.",
+  "status": "resolved",
   "ticket_id": null,
   "why": "The Catalog screen can only say that some files may already be gone, not which ones, and a kept file removed by a forced run that then failed is not named."
 }

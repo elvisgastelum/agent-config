@@ -5,7 +5,7 @@
   "lens": "resilience",
   "recommendation": "When undoing a record with createdFile or createdDirs whose file stays, hand that ownership to a remaining record of the same path, in a ticket of its own, and check the parity goldens.",
   "resolution": null,
-  "status": "open",
-  "ticket_id": null,
+  "status": "ticketed",
+  "ticket_id": "1majb7ipt78gap",
   "why": "Empty files and folders agent-config created stay behind after everything is uninstalled."
 }
