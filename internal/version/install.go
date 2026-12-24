@@ -7,17 +7,19 @@ const installBase = "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/
 // MainInstallCommand installs the main line's stable release (docs/install.md).
 const MainInstallCommand = installBase + LineMain + "/install.sh | sh"
 
-// gueypInstallCommand installs the gueyp line's experimental release with the gueyp
-// branch's copy of install.sh, which trusts the gueyp signing identity (docs/release.md).
-const gueypInstallCommand = installBase + LineGueyp + "/install.sh | sh -s -- --channel " + ChannelExperimental
-
 // InstallCommandFor is the install one-liner of line: the install.sh of that line's
-// branch, with the channel the line releases on. An unknown line gets the main line's.
+// branch, which trusts that line's signers (docs/release.md), with the channel the line
+// releases on. An unknown line gets the main line's.
 func InstallCommandFor(line string) string {
-	if line == LineGueyp {
-		return gueypInstallCommand
+	l, ok := lineByName(line)
+	if !ok {
+		return MainInstallCommand
 	}
-	return MainInstallCommand
+	cmd := installBase + l.name + "/install.sh | sh"
+	if l.installChannel != ChannelStable {
+		cmd += " -s -- --channel " + l.installChannel
+	}
+	return cmd
 }
 
 // InstallCommand is the install one-liner of this build's release line.

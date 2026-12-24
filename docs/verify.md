@@ -31,13 +31,18 @@ expression that matches nothing else):
   `refs/heads/main`.
 - The `refs/heads/next` identity is valid only for `-dev.N` and `-exp.N`
   pre-releases of the main line. A stable release signed on `next` is refused.
-- A gueyp-line release is accepted only from `refs/heads/gueyp`, and only by a
-  gueyp-line build or the installers of the `gueyp` branch. A main-line build
-  refuses it.
+- A gueyp-line release is accepted only from `refs/heads/gueyp`, and only when
+  the caller asks for the gueyp line: a gueyp-line build updating itself, or the
+  installers of the `gueyp` branch.
+
+In Go the caller names the target line, and the download is checked against
+that line's identities whatever line the running build is of. No line accepts
+another line's identity, and an unknown line is an error, never the main line.
 
 A build reports the main line unless it is stamped `gueyp` (`version.Line`, see
 `internal/version`), so every build of `main` and `next` is a main-line build.
-Automatic updates stay in the build's line on every channel.
+`agi self-update` passes the build's own line, so updates stay in it on every
+channel.
 
 Pre-releases made before the cutover (`0.30.0-alpha.N`, `0.30.0-beta.N`) were
 signed by the archived `elvisgastelum/agent-config-binary` repository's
@@ -116,16 +121,22 @@ checksums.txt` in place of `sha256sum`.
 [sigstore-go](https://github.com/sigstore/sigstore-go) (pinned in `go.mod`),
 with no `cosign` or `gh` binary. The constants in the table above are Go
 constants in `internal/verify/verify.go` (`BundleAsset`, `Issuer`,
-`IdentityStable`, `IdentityNext`, `IdentityGueyp`), `verify.IdentitiesFor(line)`
-maps a release line to its identities, and `verify.Identities()` is the set of
-this build's own line. `internal/verify/docs_test.go` fails if this table and
-the code disagree.
+`IdentityStable`, `IdentityNext`, `IdentityGueyp`). `verify.IdentitiesFor(line)`
+maps a release line to its identities, and `verify.ChannelIdentities(line,
+channel)` narrows them to the ones that sign a channel.
+`internal/verify/docs_test.go` fails if this table and the code disagree.
+
+The lines table in `internal/version/lines.go` is the source of each line's
+version forms, channels and signing branches. In Go, a new line is one entry
+there plus its release workflow. `install.sh` and `install.ps1` keep their own
+copy, and the table above lists the identities: tests fail until both match the
+Go table.
 
 ```go
 tr, err := verify.PublicGoodTrustedRoot("")         // TUF-updated Sigstore public-good root
-sums, err := verify.VerifyChecksums(checksumsTxt, bundleJSON, verify.Options{TrustedMaterial: tr})
+sums, err := verify.VerifyChecksums(version.LineMain, checksumsTxt, bundleJSON, verify.Options{TrustedMaterial: tr})
 err = sums.VerifyFile("agent-config_0.30.0_linux_amd64.tar.gz", downloadedPath)
-// or both steps at once: verify.VerifyRelease(path, assetName, checksumsTxt, bundleJSON, opts)
+// or both steps at once: verify.VerifyRelease(line, path, assetName, checksumsTxt, bundleJSON, opts)
 ```
 
 The policy, all of it required:
@@ -135,10 +146,11 @@ The policy, all of it required:
   refused.
 - The certificate chains to a Fulcio CA in the trusted root, carries a signed
   certificate timestamp from a trusted CT log, and its issuer and identity
-  match `Issuer` and one of the build line's identities exactly. For a stable
+  match `Issuer` and one of the target line's identities exactly. For a stable
   main-line release, `agi self-update` accepts only `IdentityStable`.
   `Options.Identities` can narrow them, never widen them: naming another
-  line's identity is `ErrIdentityNotAllowed`.
+  line's identity is `ErrIdentityNotAllowed`. A target line outside the table
+  is `ErrUnknownLine`.
 - The signature is in a trusted transparency log, and a log or timestamp
   authority time falls inside the certificate's validity.
 - `checksums.txt` is strict sha256sum output: lowercase hex, two spaces (or
