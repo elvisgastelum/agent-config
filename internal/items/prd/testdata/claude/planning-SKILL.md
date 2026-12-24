@@ -15,13 +15,13 @@ Argument: `$ARGUMENTS`. Its first word may name the kind of plan: `fix`, `ticket
 - **Facts are yours, decisions are the user's.** Look up whatever the code, the board or the tools can answer; ask the user only what they alone can decide.
 - **Plain words.** Write every question and summary so someone new to the field can answer it: name the concept, say in one line why it matters, and give the trade-off of each option. Match the user's vocabulary when they use technical terms.
 - **Recommend.** Every question carries your recommended answer and why. When the user skips a question or says to choose, take the recommendation and record it as decided by recommendation.
-- **The store is the memory.** Record every fact, decision, finding and ticket in the plan store the moment it settles. Read it back with small queries instead of scrolling the conversation, and hand sub-agents the store path instead of the plan.
+- **The store is the memory.** Record every fact, decision, finding and ticket in the plan store the moment it settles. Read it back with small queries instead of scrolling the conversation, and hand sub-agents the plan id instead of the plan.
 
 ## Save context
 
 This session runs the interview and keeps the decisions. Reasoning over the whole plan and bulky reads run on agents through the Agent tool with `subagent_type: "<name>"` and come back as short answers.
 
-- **Planners**: this action installs one planning specialist per rung: `planner-fast` (claude-haiku-5-5), `planner-balanced` (claude-sonnet-5-5), `planner-deep` (claude-opus-5-5). Classification, gap reviews and every review run on `planner-deep`; drafting climbs the planner ladder (step 5). Each handoff starts with its phase line: `Phase: plan` to classify, `Phase: draft` to draft, `Phase: review` to review.
+- **Planners**: this action installs one planning specialist per rung: `planner-fast` (claude-haiku-5-5), `planner-balanced` (claude-sonnet-5-6), `planner-deep` (claude-opus-5-6). Classification, gap reviews and every review run on `planner-deep`; drafting climbs the planner ladder (step 5). Each handoff starts with its phase line: `Phase: plan` to classify, `Phase: draft` to draft, `Phase: review` to review.
 - **Code facts**: `ladder-read-fast` (claude-haiku-5-5) answers with `path:line` bullets.
 - **Kaneo**: every read and write goes through `kaneo-scribe` (claude-haiku-5-5).
 - **Fan-out**: at most this many sub-agents run at once, by kind: fix 1, ticket 1, feat 2, epic 3, project 5.
@@ -45,14 +45,14 @@ A missing item costs nothing: say in one line what it would add, then go on.
 
 ## 2. Classify the request
 
-1. Create the plan store (see "Plan store" below) and insert the plan row with the request and a short kebab-case title.
+1. Create the plan with `agi plan new <kind> <name> "<request>"` (see "Plan store" below): a short kebab-case name, the request as given, and your best guess at the kind; step 2 settles the kind (`UPDATE plan SET kind = '<kind>'`).
 2. Hand the request to `planner-deep`:
 
    ```
    Phase: plan
    Task: classify a planning request
    Request: <the argument>
-   Store: <store path>
+   Store: <plan id>
    Scope: this repository
    Answer shape: kind (fix / ticket / feat / epic / project) and why; the outcome in one sentence; a size guess; facts found (stack, existing design system, test runner, CI, code the request touches as path:line); unknowns that block planning.
    Budget: <= 400 words
@@ -89,7 +89,7 @@ The interview is done when the frontier is empty: every branch visited, nothing 
    ```
    Phase: review
    Task: find gaps, red flags and code smells in a plan
-   Store: <store path> (query it with sqlite3; change nothing)
+   Store: <plan id> (query it with `agi query --plan <plan id>`; change nothing)
    Lenses: <lenses>
    Scope: this repository
    Answer shape: one line per finding: kind (gap / red_flag / smell / risk), lens, what, why it matters in plain words, recommended fix. Only findings tied to the plan or to code (path:line).
@@ -104,8 +104,8 @@ The interview is done when the frontier is empty: every branch visited, nothing 
 
 The draft starts on the kind's planner: fix `planner-fast`, ticket `planner-fast`, feat `planner-balanced`, epic `planner-balanced`, project `planner-deep`. The planners know the draft rules (stories of `P5` or less, checkable criteria, `Touches:` areas, foundations first, waves). Each attempt is one draft and one review:
 
-1. **Draft**: hand the planner `Phase: draft`, the store path, the task "draft the tickets", and every finding earlier reviews of a draft raised, so it learns from them. It writes the draft into the store and replies `STATUS: done` with a summary, or `STATUS: escalate` with the reason.
-2. **Review**: after `STATUS: done`, hand `planner-deep` `Phase: review`, the store path and the task "check the draft's quality". It replies `Verdict: pass` or `Verdict: revise` with its findings; record them in `findings` with the lens `draft`, and mark resolved the earlier ones this draft fixed.
+1. **Draft**: hand the planner `Phase: draft`, the plan id, the task "draft the tickets", and every finding earlier reviews of a draft raised, so it learns from them. It writes the draft into the store and replies `STATUS: done` with a summary, or `STATUS: escalate` with the reason.
+2. **Review**: after `STATUS: done`, hand `planner-deep` `Phase: review`, the plan id and the task "check the draft's quality". It replies `Verdict: pass` or `Verdict: revise` with its findings; record them in `findings` with the lens `draft`, and mark resolved the earlier ones this draft fixed.
 3. **Climb**: on `Verdict: revise` or `STATUS: escalate`, go back to 1 one rung up (fast, then balanced, then deep), one attempt per rung.
 4. When the deep planner's draft still fails its review, stop climbing: its open findings go to the user in step 6.
 
@@ -127,7 +127,7 @@ Set the plan's status to `written`.
 
 ## 8. Report
 
-In plain words: what will be built, the epics, the waves and the widest wave's size, the decisions taken on recommendation, the gap tickets, the store path, and what to run next, naming only commands whose item is installed:
+In plain words: what will be built, the epics, the waves and the widest wave's size, the decisions taken on recommendation, the gap tickets, the plan id, and what to run next, naming only commands whose item is installed:
 
 - `/continue parallel-wave` builds the next wave of an epic in parallel;
 - `/continue parallel <N>` works up to N tickets at once, `/continue` one at a time;
@@ -143,10 +143,9 @@ End the report with exactly the matching stop line, in a line of its own, and wr
 
 ## Plan store
 
-Path: `.plans/<MM-yyyy>/<plan-title>/plan.sqlite` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`). Create it with `sqlite3` from this schema:
+The plan lives in `.plans/<MM-yyyy>/<name>/` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`); its id is `<MM-yyyy>/<name>`. Create it with `agi plan new <kind> <name> "<request>"`, which prints the id. agi builds and upgrades its tables from this schema, so never create, alter or drop one:
 
 ```sql
-PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS plan (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   title TEXT NOT NULL,
@@ -249,9 +248,7 @@ FROM layer JOIN tickets t ON t.id = layer.ticket_id
 GROUP BY layer.ticket_id;
 ```
 
-Start every write with `PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;`: SQLite checks the links between tables only when a connection asks, and then refuses a ticket, epic or blocker that does not exist; `busy_timeout` makes a write wait up to 5 seconds while another session is writing the store, instead of failing at once. When `sqlite3` is missing, pipe the same statements to `python3 -m sqlite3 <store>` on stdin, never two statements on one line: it runs one statement at a time, so each PRAGMA of the prefix goes on a line of its own. Write the store path out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the store with small selects (`sqlite3 -box <path> "SELECT …"`), never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
-
-A store created before `tickets.pr_url`, `epics.pr_url`, `epics.merged_at` and `ticket_sessions` existed needs them before its first write. The three column checks are independent: when `SELECT 1 FROM pragma_table_info('tickets') WHERE name = 'pr_url';` returns no row, run `ALTER TABLE tickets ADD COLUMN pr_url TEXT;`; separately, when `SELECT 1 FROM pragma_table_info('epics') WHERE name = 'pr_url';` returns no row, run `ALTER TABLE epics ADD COLUMN pr_url TEXT;`; separately, when `SELECT 1 FROM pragma_table_info('epics') WHERE name = 'merged_at';` returns no row, run `ALTER TABLE epics ADD COLUMN merged_at TEXT;`. Each ALTER fails when run twice, so its check always comes first; then run the `ticket_sessions` statement from the schema above, which is safe to repeat.
+Read and write it with `agi query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert and end the insert with `RETURNING id` to read the id agi gave the row. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
 
 ## Design system standard
 

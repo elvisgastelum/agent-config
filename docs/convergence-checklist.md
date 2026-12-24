@@ -508,6 +508,14 @@ A line is `main` or `gueyp`; a channel is stable, development or experimental. D
   - Evidence: `internal/selfupdate/selfupdate.go`
   - Proof: `go test ./internal/selfupdate -run '^TestRepoReleaseSignedByNextIdentityVerifies$'`
   - Story: IPT-12
+- [ ] **LC-23** Kept from `main`: a stable release of the main line is installed only when `main` signed it; `next` signs `-dev.N` and `-exp.N` releases only. The code of `gueyp` accepted both signers for every main-line release.
+  - Evidence: `internal/selfupdate/selfupdate.go`
+  - Proof (**to add**): `go test ./internal/selfupdate -run '^(TestIdentitiesFor|TestStableReleaseSignedByNextIdentityIsRejected)$'`
+  - Story: IPT-12
+- [ ] **LC-24** An update stays on the line of the running build on every channel, even when the receipt names the other line.
+  - Evidence: `internal/selfupdate/selfupdate.go`
+  - Proof (**to add**): `go test ./internal/selfupdate -run '^TestUpdateStaysInsideTheBuildLine$'`
+  - Story: IPT-12
 
 ### Release tooling and installers
 
@@ -529,7 +537,7 @@ Some tests here assert the gueyp default on `gueyp`, so IPT-11 changes them with
   - Evidence: `install.sh`
   - Proof: `go test ./tests/install -run '^TestNoReleaseForChannel$'`
   - Story: IPT-11
-- [ ] **RI-5** `install.sh` accepts only the signers of its line.
+- [ ] **RI-5** `install.sh` accepts only the signers of its line, and on the main line `next` only for `-dev.N` and `-exp.N`.
   - Evidence: `install.sh`
   - Proof: `go test ./tests/install -run '^TestSignerIdentityByLine$'`
   - Story: IPT-11
@@ -873,7 +881,7 @@ These parts serve only the gueyp line, or would turn `main` into it (decision D9
   - Story: IPT-12
 - [ ] **NM-2** The tests that exist only beside it: `line_gueyp_test.go` in `internal/version`, `internal/selfupdate`, `internal/selfupdate/selfupdatetest` and `tests/make`, and `internal/verify/identity_gueyp_test.go`.
   - Proof of absence: `test -z "$(git ls-files '*line_gueyp*' '*identity_gueyp*')"`
-  - Story: IPT-12
+  - Story: IPT-12, and IPT-11 for the file in `tests/make`
 - [ ] **NM-3** `make` accepting only the gueyp line (`LINE ?= gueyp`).
   - Proof of absence: `! grep -n '^LINE ?= gueyp' Makefile`
   - Story: IPT-11

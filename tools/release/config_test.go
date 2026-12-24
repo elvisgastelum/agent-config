@@ -451,9 +451,8 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 // jobs run for source snapshot, the published-* jobs run only for a published
 // source, packages.yml keeps no TypeScript hand-off, and every other job runs on
 // the homelab runner or a GitHub-hosted one. windows-latest is allowed only for
-// that scoop job, the install.yml snapshot-windows job, the published-stable-windows,
-// published-gueyp-rollback-windows and scoop-published jobs and the ci.yml windows job
-// (TestCIWorkflowWindowsJob).
+// that scoop job, the install.yml snapshot-windows job, the published-stable-windows
+// and scoop-published jobs and the ci.yml windows job (TestCIWorkflowWindowsJob).
 func TestDispatchWorkflowRunners(t *testing.T) {
 	for _, file := range []string{"install.yml", "packages.yml", "parity.yml"} {
 		triggers := workflowTriggers(t, file)
@@ -623,8 +622,12 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 	hostedPair := []string{"macos-latest", "ubuntu-latest"}
 	assertPublishedJob(t, "install.yml", "published-stable", install, "published-stable", "", hostedPair)
 	assertPublishedJob(t, "install.yml", "published-stable-windows", install, "published-stable", windowsLabel, nil)
-	assertPublishedJob(t, "install.yml", "published-gueyp-rollback", install, "published-gueyp-rollback", "", hostedPair)
-	assertPublishedJob(t, "install.yml", "published-gueyp-rollback-windows", install, "published-gueyp-rollback", windowsLabel, nil)
+	// The gueyp branch tests its own published releases with its own installers.
+	for name := range install {
+		if strings.Contains(name, "gueyp") {
+			t.Errorf("install.yml must not have the job %s: gueyp releases are tested on the gueyp branch", name)
+		}
+	}
 	assertPublishedJob(t, "packages.yml", "homebrew-published", packagesJobs, "inputs.source == 'published'", "macos-latest", nil)
 	assertPublishedJob(t, "packages.yml", "scoop-published", packagesJobs, "inputs.source == 'published'", windowsLabel, nil)
 
@@ -673,19 +676,6 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 		if def := fmt.Sprint(version["default"]); file == "install.yml" && def != "0.30.0" {
 			t.Errorf("install.yml workflow_dispatch input version default must be 0.30.0, got %q", def)
 		}
-		if file != "install.yml" {
-			continue
-		}
-		// rollback-from is the earlier experimental tag the gueyp rollback jobs pin.
-		rollback, _ := inputs["rollback-from"].(map[string]any)
-		if def := fmt.Sprint(rollback["default"]); def != "0.30.0-gueyp.exp.1" {
-			t.Errorf("install.yml workflow_dispatch input rollback-from default must be 0.30.0-gueyp.exp.1, got %q", def)
-		}
-		source, _ := inputs["source"].(map[string]any)
-		options, _ := source["options"].([]any)
-		if !slices.Contains(options, any("published-gueyp-rollback")) {
-			t.Errorf("install.yml workflow_dispatch input source options must contain published-gueyp-rollback, got %v", options)
-		}
 	}
 
 	parityJobs := workflowJobs(t, "parity.yml")
@@ -720,7 +710,7 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 				continue
 			}
 			job, _ := j.(map[string]any)
-			if file == "install.yml" && (name == "snapshot-windows" || name == "published-stable-windows" || name == "published-gueyp-rollback-windows") {
+			if file == "install.yml" && (name == "snapshot-windows" || name == "published-stable-windows") {
 				// Pinned above: windows-latest, for these jobs only.
 				continue
 			}
@@ -732,8 +722,7 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 }
 
 // windowsLabel is the GitHub-hosted Windows label. Only the ci.yml windows job,
-// install.yml jobs snapshot-windows, published-stable-windows and
-// published-gueyp-rollback-windows and
+// install.yml jobs snapshot-windows and published-stable-windows and
 // packages.yml jobs scoop and scoop-published may use it (docs/ci.md); every
 // other job stays on homelab, Ubuntu or macOS.
 const windowsLabel = "windows-latest"
@@ -807,9 +796,8 @@ func workflowUses(t *testing.T, file string) map[string]string {
 // windows-latest on a manual dispatch only, pins the same action SHAs as
 // parity.yml, and runs vet, the Windows package list, the self-update swap, the
 // store commands, the doctor Windows checks and the make install check. Only
-// install.yml jobs snapshot-windows, published-stable-windows and
-// published-gueyp-rollback-windows and packages.yml jobs scoop and scoop-published
-// share that label.
+// install.yml jobs snapshot-windows and published-stable-windows and
+// packages.yml jobs scoop and scoop-published share that label.
 func TestCIWorkflowWindowsJob(t *testing.T) {
 	jobs := workflowJobs(t, "ci.yml")
 	win, ok := jobs["windows"].(map[string]any)
@@ -879,7 +867,7 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 		}
 		for name, j := range workflowJobs(t, e.Name()) {
 			if (e.Name() == "ci.yml" && name == "windows") || (e.Name() == "install.yml" && name == "snapshot-windows") || (e.Name() == "packages.yml" && name == "scoop") ||
-				(e.Name() == "install.yml" && (name == "published-stable-windows" || name == "published-gueyp-rollback-windows")) ||
+				(e.Name() == "install.yml" && name == "published-stable-windows") ||
 				(e.Name() == "packages.yml" && name == "scoop-published") {
 				continue // the allowed jobs: this test and TestDispatchWorkflowRunners pin them
 			}
@@ -893,7 +881,7 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 				}
 			}
 			if slices.Contains(labels, windowsLabel) {
-				t.Errorf("%s job %s must not run on %s; only the ci.yml windows job, install.yml jobs snapshot-windows, published-stable-windows and published-gueyp-rollback-windows and packages.yml jobs scoop and scoop-published may", e.Name(), name, windowsLabel)
+				t.Errorf("%s job %s must not run on %s; only the ci.yml windows job, install.yml jobs snapshot-windows and published-stable-windows and packages.yml jobs scoop and scoop-published may", e.Name(), name, windowsLabel)
 			}
 		}
 	}
@@ -1027,14 +1015,12 @@ func TestInstallWorkflowBothChannels(t *testing.T) {
 	}
 }
 
-// TestInstallWorkflowGueypTagForms keeps install.yml installing the gueyp-line
+// TestInstallWorkflowMainTagForms keeps install.yml installing the main-line
 // tag forms against signed local releases: each snapshot job stages the signed
-// releases (gueyp identity, plus one main-signed release the gueyp line must
-// refuse and an earlier experimental tag for the rollback pin) and runs the
-// tag-form script.
-func TestInstallWorkflowGueypTagForms(t *testing.T) {
+// releases (main, next and gueyp identities) and runs the tag-form script.
+func TestInstallWorkflowMainTagForms(t *testing.T) {
 	jobs := workflowJobs(t, "install.yml")
-	releases := []string{"0.30.1-gueyp.1=gueyp", "0.31.0-gueyp.dev.1=gueyp", "0.31.0-gueyp.exp.1=gueyp", "0.30.0-gueyp.exp.1=gueyp", "0.30.0-gueyp.1=gueyp", "0.31.0-gueyp.dev.2=main"}
+	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp", "0.30.2=next"}
 	// stagedWith returns the step that runs TestStageSignedReleases, checking its env.
 	stagedWith := func(t *testing.T, name string, steps []any) {
 		t.Helper()
@@ -1095,55 +1081,32 @@ func TestInstallWorkflowGueypTagForms(t *testing.T) {
 			t.Errorf("install.yml %s must run a step with `sh tests/install/tagforms.sh`", name)
 		}
 	}
-
-	// The published rollback jobs pin the earlier experimental tag, then
-	// self-update on the experimental channel (docs/release.md, rollback).
-	for name, pin := range map[string]string{
-		"published-gueyp-rollback":         `sh install.sh --version "$PIN" --require-signature`,
-		"published-gueyp-rollback-windows": `install.ps1 -Version $env:PIN -RequireSignature`,
-	} {
-		job, ok := jobs[name].(map[string]any)
-		if !ok {
-			t.Errorf("install.yml must have a %s job", name)
-			continue
-		}
-		var all string
-		steps, _ := job["steps"].([]any)
-		for _, s := range steps {
-			step, _ := s.(map[string]any)
-			run, _ := step["run"].(string)
-			all += run + "\n"
-		}
-		pinAt := strings.Index(all, pin)
-		updateAt := strings.Index(all, "self-update --channel experimental --yes")
-		if pinAt < 0 || updateAt < pinAt {
-			t.Errorf("install.yml %s must run %q, then self-update --channel experimental --yes", name, pin)
-		}
-	}
 }
 
 // TestReleaseWorkflowSelfHosted pins release.yml to the dedicated release
-// runner, which holds nothing shared with pull request jobs, and keeps its
-// triggers to a manual dispatch and a push to gueyp only.
+// runner, which holds nothing shared with pull request jobs, and keeps it
+// manual only.
 func TestReleaseWorkflowSelfHosted(t *testing.T) {
 	triggers := workflowTriggers(t, "release.yml")
-	_, dispatch := triggers["workflow_dispatch"]
-	push, hasPush := triggers["push"]
-	if len(triggers) != 2 || !dispatch || !hasPush {
-		t.Errorf("release.yml triggers must be exactly workflow_dispatch and push, got triggers %v", triggers)
-	}
-	if hasPush {
-		pm := asMap(t, push, "push trigger")
-		branches, _ := pm["branches"].([]any)
-		if len(pm) != 1 || len(branches) != 1 || fmt.Sprint(branches[0]) != "gueyp" {
-			t.Errorf("release.yml push must hold only branches: [gueyp] (no tags, paths or branches-ignore), got %v", push)
-		}
+	if _, ok := triggers["workflow_dispatch"]; len(triggers) != 1 || !ok {
+		t.Errorf("release.yml must be manual only (exactly workflow_dispatch), got triggers %v", triggers)
 	}
 	for name, j := range workflowJobs(t, "release.yml") {
 		job, _ := j.(map[string]any)
 		labels, isList := job["runs-on"].([]any)
 		if !isList || len(labels) != 1 || fmt.Sprint(labels[0]) != releaseLabel {
 			t.Errorf("release.yml job %s runs-on must be exactly [%s], got %v", name, releaseLabel, job["runs-on"])
+		}
+		// The runner is persistent: restoring the Actions cache over its
+		// read-only module cache fails.
+		steps, _ := job["steps"].([]any)
+		for i, s := range steps {
+			step, _ := s.(map[string]any)
+			uses, _ := step["uses"].(string)
+			with, _ := step["with"].(map[string]any)
+			if strings.HasPrefix(uses, "actions/setup-go@") && with["cache"] != false {
+				t.Errorf("release.yml job %s steps[%d] setup-go must set cache: false, got %v", name, i, with["cache"])
+			}
 		}
 	}
 }
@@ -1393,12 +1356,15 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 		t.Errorf("release.yml must attest with actions/attest")
 	}
 	if !requireMain {
-		t.Errorf("release.yml must have a step that refuses to run from any ref but refs/heads/main, refs/heads/next and refs/heads/gueyp")
+		t.Errorf("release.yml must have a step that refuses to run from any ref but refs/heads/main and refs/heads/next")
 	}
 }
 
+// releaseRefs is the whole case line that lets a ref through the release guard.
+var releaseRefs = regexp.MustCompile(`(?m)^\s*refs/heads/main \| refs/heads/next\) ;;$`)
+
 // assertReleaseGuard checks that a release.yml job refuses every ref but main
-// next and gueyp before checkout, then resolves its tag with tools/release/releasetag
+// and next before checkout, then resolves its tag with tools/release/releasetag
 // and uses only the resolved tag afterwards. It reports whether the guard
 // step was found.
 func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attestOnly bool) bool {
@@ -1407,11 +1373,12 @@ func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attest
 	for i, step := range steps {
 		run, _ := step["run"].(string)
 		name, _ := step["name"].(string)
-		if name == "Require main, next or gueyp" && strings.Contains(run, "refs/heads/main | refs/heads/next | refs/heads/gueyp) ;;") && strings.Contains(run, "exit 1") {
+		if name == "Require main or next" && releaseRefs.MatchString(run) && strings.Contains(run, "exit 1") {
 			guard = i
-			// Only the goreleaser job runs on a push, and only for gueyp.
-			if !attestOnly && !strings.Contains(run, "push:refs/heads/gueyp) ;;") {
-				t.Errorf("%s guard must refuse every push event but push:refs/heads/gueyp, got %q", job, run)
+			// gueyp releases with its own copy of the workflow. The resolver
+			// still knows that branch, so this step is what keeps it out.
+			if strings.Contains(run, "refs/heads/gueyp") {
+				t.Errorf("%s guard must refuse refs/heads/gueyp, got %q", job, run)
 			}
 		}
 		if step["id"] == "tag" {
@@ -1445,48 +1412,6 @@ func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attest
 	return guard >= 0
 }
 
-// TestReleaseWorkflowGueypVerify pins the gueyp-only signature check between
-// the goreleaser step and the attestation.
-func TestReleaseWorkflowGueypVerify(t *testing.T) {
-	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
-	goreleaser, verifyStep, attest := -1, -1, -1
-	for i, step := range steps {
-		uses, _ := step["uses"].(string)
-		switch {
-		case strings.HasPrefix(uses, "goreleaser/goreleaser-action@"):
-			goreleaser = i
-		case strings.HasPrefix(uses, "actions/attest@"):
-			attest = i
-		case step["name"] == "Verify the gueyp signature":
-			verifyStep = i
-		}
-	}
-	if verifyStep < 0 {
-		t.Fatalf("goreleaser job must have a step named Verify the gueyp signature")
-	}
-	if !(goreleaser >= 0 && goreleaser < verifyStep && verifyStep < attest) {
-		t.Errorf("Verify the gueyp signature (steps[%d]) must come after goreleaser (%d) and before attest (%d)", verifyStep, goreleaser, attest)
-	}
-	step := steps[verifyStep]
-	if step["if"] != "github.ref == 'refs/heads/gueyp' && steps.tag.outputs.skip != 'true'" {
-		t.Errorf("Verify the gueyp signature if must be github.ref == 'refs/heads/gueyp' && steps.tag.outputs.skip != 'true', got %v", step["if"])
-	}
-	run, _ := step["run"].(string)
-	for _, want := range []string{
-		"cosign verify-blob",
-		`--certificate-identity "$IDENTITY"`,
-		"https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp",
-	} {
-		if !strings.Contains(run, want) {
-			t.Errorf("Verify the gueyp signature run must contain %q, got %q", want, run)
-		}
-	}
-	env, _ := step["env"].(map[string]any)
-	if env["IDENTITY"] != "${{ steps.tag.outputs.identity }}" {
-		t.Errorf("Verify the gueyp signature env IDENTITY must be ${{ steps.tag.outputs.identity }}, got %v", env["IDENTITY"])
-	}
-}
-
 // TestReleaseWorkflowConcurrency pins one release run per branch, never
 // cancelled, and the numbered tag created on the dispatched commit.
 func TestReleaseWorkflowConcurrency(t *testing.T) {
@@ -1497,11 +1422,24 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 	}
 	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
 	var create bool
+	seen := map[string]bool{}
+	var checkouts []string
 	for _, step := range steps {
-		if step["name"] != "Create the tag" {
+		name, _ := step["name"].(string)
+		seen[name] = true
+		if with, _ := step["with"].(map[string]any); with["ref"] == "refs/tags/${{ steps.tag.outputs.tag }}" {
+			checkouts = append(checkouts, fmt.Sprintf("%v after create %v", step["if"], create))
+		}
+		if name != "Create the tag" {
 			continue
 		}
 		create = true
+		// A commit the checks refuse must not be left with a tag.
+		for _, check := range []string{"Require signing in the tagged config", notesStepName} {
+			if !seen[check] {
+				t.Errorf("Create the tag must come after the step %q", check)
+			}
+		}
 		run, _ := step["run"].(string)
 		if step["if"] != "steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
 			t.Errorf("Create the tag must run only when step tag says create, push $GITHUB_SHA to the tag without force, got if %v run %q", step["if"], run)
@@ -1509,6 +1447,14 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 	}
 	if !create {
 		t.Errorf("jobs.goreleaser must have a Create the tag step")
+	}
+	// An existing tag is checked out before the checks, a new one once it exists.
+	want := []string{
+		"steps.tag.outputs.create != 'true' && steps.tag.outputs.skip != 'true' after create false",
+		"steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true' after create true",
+	}
+	if !slices.Equal(checkouts, want) {
+		t.Errorf("jobs.goreleaser must check out the tag as %q, got %q", want, checkouts)
 	}
 }
 
@@ -1627,7 +1573,7 @@ func TestReleaseWorkflowAttestOnly(t *testing.T) {
 		}
 	}
 	if !requireMain {
-		t.Errorf("attest-existing must have a step that refuses to run from any ref but refs/heads/main, refs/heads/next and refs/heads/gueyp")
+		t.Errorf("attest-existing must have a step that refuses to run from any ref but refs/heads/main and refs/heads/next")
 	}
 	if !verifyBlob {
 		t.Errorf("attest-existing must verify checksums.txt with cosign verify-blob")
@@ -1712,13 +1658,15 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 	}
 }
 
-// TestReleaseWorkflowSkipsStaleCommit pins ACG-79: a run whose commit the
-// tag on its line already contains (queued runs executing out of
-// commit order) publishes nothing. The resolver gets the commit, the clone
-// has the history git merge-base needs, the run explains the skip, and every
-// step after the resolver is guarded by its skip output.
+// TestReleaseWorkflowSkipsStaleCommit pins ACG-79 on next: a dispatch whose
+// commit a numbered tag of the same channel already contains publishes
+// nothing. The resolver gets the commit, the clone has the history git
+// merge-base needs, the run explains the skip, and every goreleaser step
+// after the resolver is guarded by its skip output. attest-existing releases
+// an existing tag and is left as it was: no -sha and no skip guard.
 func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
-	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
+	jobs := workflowJobs(t, "release.yml")
+	steps := releaseJobSteps(t, jobs, "goreleaser")
 	const guard = "steps.tag.outputs.skip != 'true'"
 	resolve, notice := -1, -1
 	for i, step := range steps {
@@ -1744,8 +1692,8 @@ func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
 		if step["name"] == "Skip a commit a tag on its line already contains" {
 			notice = i
 			run, _ := step["run"].(string)
-			if cond != "steps.tag.outputs.skip == 'true'" || !strings.Contains(run, "::notice") {
-				t.Errorf("the skip step must run only on skip and print a notice, got if %q run %q", cond, run)
+			if cond != "steps.tag.outputs.skip == 'true'" || !strings.Contains(run, "::notice title=Release skipped::") {
+				t.Errorf("the skip step must run only on skip and print a Release skipped notice, got if %q run %q", cond, run)
 			}
 			continue
 		}
@@ -1753,7 +1701,15 @@ func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
 			t.Errorf("goreleaser steps[%d] (%v) after step tag must be guarded by %s, got if %q", i, step["name"], guard, cond)
 		}
 	}
-	if resolve < 0 || notice < 0 {
-		t.Errorf("goreleaser must have step tag (%d) and a step named Skip a commit a tag on its line already contains (%d)", resolve, notice)
+	if resolve < 0 || notice < 0 || notice != resolve+1 {
+		t.Errorf("goreleaser must have step tag (%d) followed by a step named Skip a commit a tag on its line already contains (%d)", resolve, notice)
+	}
+
+	for i, step := range releaseJobSteps(t, jobs, "attest-existing") {
+		run, _ := step["run"].(string)
+		cond, _ := step["if"].(string)
+		if strings.Contains(run, "-sha") || strings.Contains(cond, "skip") {
+			t.Errorf("attest-existing steps[%d] (%v) must stay unchanged: no -sha and no skip guard, got if %q run %q", i, step["name"], cond, run)
+		}
 	}
 }
