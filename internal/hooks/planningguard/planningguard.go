@@ -12,8 +12,8 @@
 //   - WriterAgentRule: sub-agents on the writer denylist, or started without subagent_type;
 //   - T3LaunchRule: T3 Code tools that start a child agent, a thread, a worktree or a scheduled run;
 //   - ShellWriteRule: Bash commands that are not on the planning allow-list (policy.go), that
-//     write outside .plans/ (redirects, known writing commands, wrapped, nested and
-//     substituted commands) or that change git history, branches or the checked-out tree.
+//     are not in one of its forms (grammar.go), that write outside .plans/ (redirects, known
+//     writing commands) or that change git history, branches or the checked-out tree.
 //
 // Unexpected hook input or an error outside a rule lets the call through: the guard never
 // breaks a session, so it always exits 0. Inside a rule, a malformed call it guards (no file
@@ -36,8 +36,6 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-
-	"github.com/elvisgastelum/agent-config/internal/shellsplit"
 )
 
 // Name is the hook name: `agi hook planning-guard`.
@@ -45,9 +43,6 @@ const Name = "planning-guard"
 
 // Host is what a run reads from its process.
 type Host struct {
-	// Env looks up an environment variable; "" means unset. Shell variables the command
-	// splitter expands are read through it.
-	Env func(name string) string
 	// Environ returns the whole environment as KEY=value pairs; git runs with it, GIT_* removed.
 	Environ func() []string
 	// Getwd returns the process working directory (process.cwd()).
@@ -59,56 +54,26 @@ type Guard struct {
 	host Host
 	// roots caches repoRoot by folder: one git run per folder per hook run.
 	roots map[string]string
-	// memo caches commandWrites, so nested substitutions are checked once per depth.
-	memo map[memoKey]string
 	// policy is the boundary the write checks apply; New gives planning's allow-list policy.
 	policy Policy
-	// storeSeen is set once the shell check sees a store command (sqlite3, or python as the
-	// store fallback); loopSeen once it sees a for, select, while or until; inputSeen once any
-	// command has an input redirect; passthrough while the command being checked is
-	// `command -v NAME`, which only prints. The planning policy reads them across the commands
-	// of one run.
-	storeSeen, loopSeen, passthrough, inputSeen bool
-	// cdSeen is set once the shell check sees a cd command: the planning policy then limits
-	// how the run joins its commands.
-	cdSeen bool
-	// storePlain is set once a command that names agi query or agi plan parsed as storeGrammar.
-	storePlain bool
-	// escapeSeen is set once a command other than a store command has an argument holding a
-	// character escape (\x, \u, \0-\7): echo and printf %b turn those into text such as
-	// .shell. Store commands never decode escapes, so their own arguments, a Windows path
-	// such as C:\Users\x among them, are not looked at.
-	escapeSeen bool
+	// cdSeen and agiSeen are set once the planning policy sees a cd, and an agi query or agi plan:
+	// the two may not share a command.
+	cdSeen, agiSeen bool
+	// start is the folder a Bash call starts in: its repository's .plans/ is the one that may be
+	// written, wherever a cd goes.
+	start string
 }
 
-// Policy lets another guard reuse the file and shell write checks with its own boundary. The
-// zero Policy is the bare write check: writes only under .plans/, commands per the writer
-// checks and no allow-list. Planning itself runs with planningPolicy, which New installs.
+// Policy is what a guard lets a session do: planning, /prd and /sprint each have one, over the
+// same command grammar and write checks.
 type Policy struct {
 	// Allowed reports whether a write to path, resolved from cwd, may pass. Nil means
 	// UnderPlans.
 	Allowed func(g *Guard, path, cwd string) bool
-	// Command, when set, sees every command the shell check finds before the planning checks
-	// do: name is the command's matched name, args the words after it (Unknown tells which
-	// hold a value the guard cannot know) and dir the folder it runs in, "" when it cannot be
-	// known. handled false falls back to the planning checks; otherwise detail is the verdict,
-	// "" to pass.
-	Command func(g *Guard, name string, args []string, dir string) (detail string, handled bool)
-	// Words, when set, sees the raw words of every simple command the shell check finds
-	// (assignment-only ones too) right before wrappers and assignments are skipped: a non-empty
-	// detail denies. dir is the folder it runs in, "" when it cannot be known. Nil changes
-	// nothing; it is not called for the commands a writer such as xargs or find runs.
-	Words func(g *Guard, words []string, dir string) (detail string)
-	// Stage, when set, sees every simple command the shell check finds as stage i of its
-	// pipeline (redirect words included), before Words: a non-empty detail denies. dir is the
-	// folder it runs in, "" when it cannot be known. Nil changes nothing.
-	Stage func(g *Guard, pipeline []shellsplit.Command, i int, dir string) (detail string)
-	// Pre, when set, sees the raw Bash command before the shell check does: a non-empty detail
-	// denies. Nil changes nothing.
-	Pre func(g *Guard, command string) (detail string)
-	// Raw, when set, sees the raw Bash command once the shell check passed it: a non-empty
-	// detail denies. Nil changes nothing.
-	Raw func(g *Guard, command string) (detail string)
+	// Command judges every simple command of a Bash call, in order: "" passes, anything else is
+	// the detail it is denied with. It must refuse the commands it does not know. Redirects and
+	// the form of a cd are judged by the guard.
+	Command func(g *Guard, c Call) (detail string)
 }
 
 // New returns a guard for one hook run with planning's policy: Bash runs only the commands on
@@ -119,7 +84,7 @@ func New(h Host) *Guard {
 
 // NewWithPolicy returns a guard for one hook run that checks writes against p.
 func NewWithPolicy(h Host, p Policy) *Guard {
-	return &Guard{host: h, roots: map[string]string{}, memo: map[memoKey]string{}, policy: p}
+	return &Guard{host: h, roots: map[string]string{}, policy: p}
 }
 
 // allowed reports whether a write to path, resolved from cwd, passes the guard's policy.
@@ -409,6 +374,9 @@ func (g *Guard) RepoRoot(cwd string) string {
 		return root
 	}
 	root := cwd
+	if processPath(cwd) {
+		return root
+	}
 	// The one process the guard starts: git, with stdin and stderr closed, as the TS guard runs it.
 	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
 	cmd.Dir = existingDir(cwd)
@@ -434,10 +402,20 @@ func (g *Guard) realpath(path string) (string, error) {
 	return filepath.EvalSymlinks(filepath.Clean(path))
 }
 
+// processPath reports whether path leads through the process that opens it, as /proc/self/cwd and
+// /dev/fd/3 do: the shell would reach another file than the guard.
+func processPath(path string) bool {
+	path = filepath.ToSlash(filepath.Clean(path)) + "/"
+	return hasFoldedPrefix(path, "/proc/") || hasFoldedPrefix(path, "/dev/fd/")
+}
+
 // realOf is the real location of path: the deepest existing ancestor is resolved through
 // symlinks and the missing tail is re-joined onto it. It is false when an entry exists but
-// cannot be resolved.
+// cannot be resolved, and for a path that means another file to each process.
 func (g *Guard) realOf(path string) (string, bool) {
+	if processPath(path) {
+		return "", false
+	}
 	candidate := path
 	var tail []string
 	for {
@@ -678,18 +656,8 @@ func ShellWriteRule(g *Guard, input any) string {
 		if !ok || command == "" {
 			return ShellWriteDetail
 		}
-		if g.policy.Pre != nil {
-			if detail := g.policy.Pre(g, command); detail != "" {
-				return detail
-			}
-		}
-		if detail := g.commandWrites(command, known(cwd), 0); detail != "" {
-			return detail
-		}
-		if g.policy.Raw != nil {
-			return g.policy.Raw(g, command)
-		}
-		return ""
+		g.start = cwd
+		return g.checkCommand(command, cwd)
 	})
 }
 

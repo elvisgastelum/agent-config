@@ -98,52 +98,6 @@ func TestCompanyFile(t *testing.T) {
 	}
 }
 
-func TestGitWritesOrRuns(t *testing.T) {
-	for name, tc := range map[string]struct {
-		sub  string
-		rest []string
-		want bool
-	}{
-		"output":             {"log", []string{"--output=x"}, true},
-		"output separate":    {"diff", []string{"--output", "x"}, true},
-		"output abbrev":      {"show", []string{"--outp=x"}, true},
-		"grep -O":            {"grep", []string{"-Oless", "x"}, true},
-		"grep cluster":       {"grep", []string{"-nOless", "x"}, true},
-		"grep open files":    {"grep", []string{"--open-files-in-pager=less", "x"}, true},
-		"grep plain":         {"grep", []string{"-n", "--only-matching", "x"}, false},
-		"log oneline":        {"log", []string{"--oneline"}, false},
-		"non grep uppercase": {"log", []string{"-O"}, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := gitWritesOrRuns(tc.sub, tc.rest); got != tc.want {
-				t.Errorf("gitWritesOrRuns = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestPushAllowed(t *testing.T) {
-	for name, tc := range map[string]struct {
-		rest []string
-		want bool
-	}{
-		"no operand":     {nil, false},
-		"only option":    {[]string{"-u"}, false},
-		"origin":         {[]string{"origin"}, true},
-		"origin branch":  {[]string{"-u", "origin", "main"}, true},
-		"other remote":   {[]string{"upstream"}, false},
-		"force refspec":  {[]string{"origin", "+main"}, false},
-		"delete refspec": {[]string{"origin", ":main"}, false},
-		"force option":   {[]string{"--force", "origin"}, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := pushAllowed(tc.rest); got != tc.want {
-				t.Errorf("pushAllowed = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
 // TestAgentConfigForms: only the read-only forms and plain help calls pass. query, plan, hook,
 // statusline and delegate do not, also with a --help the command would read as a value or operand.
 func TestAgentConfigForms(t *testing.T) {
@@ -152,8 +106,8 @@ func TestAgentConfigForms(t *testing.T) {
 		{"company", "show", "--json"}, {"sprint", "next"}, {"sprint", "tally", "--json"},
 		{"--help"}, {"-h"}, {"install", "--help"},
 	} {
-		if got := agentConfig(args); got != "" {
-			t.Errorf("%q: denied: %s", args, got)
+		if !planningguard.CLIReads(args, planningguard.SprintReads) {
+			t.Errorf("%q: denied", args)
 		}
 	}
 	for _, args := range [][]string{
@@ -161,10 +115,10 @@ func TestAgentConfigForms(t *testing.T) {
 		{"plan", "new", "feat", "x", "--", "--help"}, {"plan", "export", "--out", "--help"},
 		{"query", "SELECT 1", "--project", "--help"}, {"--help", "plan", "publish"}, {"--version", "plan", "publish"},
 		{"hook", "x", "--help"}, {"delegate", "edit", "x", "--", "--help"}, {"delegate", "--help"},
-		{"install", "--", "--help"}, {"\x00var", "export", "--out", "--help"}, {"pla?", "export", "--out", "--help"},
+		{"install", "--", "--help"}, {"pla?", "export", "--out", "--help"},
 	} {
-		if got := agentConfig(args); got != CLIDetail {
-			t.Errorf("%q: got %q, want CLIDetail", args, got)
+		if planningguard.CLIReads(args, planningguard.SprintReads) {
+			t.Errorf("%q: allowed", args)
 		}
 	}
 }

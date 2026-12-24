@@ -67,9 +67,11 @@ git push goes only to the prd_remote of product <id> (<prd_remote>), and origin 
 
 ### Bash allow-list
 
-Bash is an allow-list: a simple command may be named only `cd`, `git`, `agent-config`, `agi`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `echo`, `printf`, `test` or `[` (lower case, `.exe` trimmed). Unlike `/prd` there is no `mkdir`, `mv`, `cp`, `rm` or `touch`: a `/sprint` run writes its files with the Write and Edit tools.
+A Bash command must have one of the [allowed command forms](planning-guard.md#allowed-command-forms), the same as while planning: plain or wholly quoted words, joined by `&&` or `|`, with `>` and `>>` redirects. Everything else is refused with the plain way to write it: `;`, `||`, variables, substitutions, heredocs, globs, loops, comments, assignments.
 
-Everything else is denied with `the command <name> is not on the /sprint allow-list: ...`, and the same classes of command as in prd-guard are denied: interpreters, shells and wrappers, commands run by path, assignments in command position (`PATH=` anywhere), `find` with `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, `printf -v`, and git read forms that write files or run commands (`--output`, `git grep -O`, `--open-files-in-pager`).
+In those forms, a simple command may be named only `cd`, `git`, `agent-config`, `agi`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `echo`, `printf` or `test` (lower case, `.exe` trimmed). Unlike `/prd` there is no `mkdir`, `mv`, `cp`, `rm` or `touch`: a `/sprint` run writes its files with the Write and Edit tools.
+
+Everything else is denied with `the command <name> is not on the /sprint allow-list: ...`, and the same classes of command as in prd-guard are denied: interpreters, shells and wrappers, commands run by path, `find` with `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, `printf -v`, and git read forms that write files or run commands (`--output`, `git grep -O`, `--open-files-in-pager`).
 
 ## What it denies
 
@@ -77,14 +79,10 @@ Everything else the planning guard refuses, with a reason that names what was re
 
 - file and shell writes outside the files above, or inside a folder without an origin remote;
 - `git add`, `git commit` or `git push` in a Bash command that runs anything besides `cd` and `git`: the git write runs in a call of its own;
-- `git add`, `git commit` or `git push` anywhere else, with `-c`, `--git-dir`, `--work-tree`, `--namespace`, `--config-env` or `--exec-path`, with a non-literal folder or argument, or any push other than the form above;
+- `git add`, `git commit` or `git push` anywhere else, with a global option other than the [plain ones](planning-guard.md#git), or any push other than the form above;
 - every git subcommand not on the read list: `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `remote add` or `set-url`, `config` writes, and so on;
 - any `agent-config` command outside the read-only forms above;
-- `$"..."` quoting, and a heredoc or here-string whose end the guard and the shell could read differently (see [planning-guard.md](planning-guard.md#bash-allow-list));
-- a `>&` or `<&` redirect with anything glued to the descriptor (`>&2/path`, which the shell reads as a file), a `>&` whose file name is not one plain unquoted word (`>&'$(cmd)'` runs `cmd` in older bash), and, in a command that also holds a `cd`, a substitution that would write to a relative path (see [planning-guard.md](planning-guard.md#bash-allow-list));
-- the redirect, end-of-command and function forms the shells read differently from the guard: `>|` and `>!`, a word such as `12`, `"2"` or `{name}` touching a redirect, a backslash at the end of the command, and function definitions (`ls () (...)`, `function ls {...}`) (see [planning-guard.md](planning-guard.md#bash-allow-list));
-- a command whose name comes from a variable or substitution;
-- any Bash command that uses `$'...'` quoting, mentions `HOME=`, `XDG_` or `GIT_*` (after quotes and backslashes are removed), or has a word with a `$` before its first `=`;
+- a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
 
 A denied call returns a PreToolUse deny decision whose reason starts with `This session is running /sprint:` and ends with how to leave the run.
