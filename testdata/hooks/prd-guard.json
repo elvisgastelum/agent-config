@@ -4072,7 +4072,7 @@
     "command": "cp --target-directory={sandbox}/other a.md"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: cp and mv may not use -t or --target-directory: name the destination as the last operand. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny cp -t glued outside",
@@ -4114,7 +4114,7 @@
     "command": "cp -t{sandbox}/other a.md"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: cp and mv may not use -t or --target-directory: name the destination as the last operand. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny mv -rt glued outside",
@@ -4156,7 +4156,7 @@
     "command": "mv -rt{sandbox}/other a.md"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: cp and mv may not use -t or --target-directory: name the destination as the last operand. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: mv takes only the short options fnv, before the file names: put -- before a name that starts with -, and name the destination as the last word. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny touch -- operand outside",
@@ -4962,7 +4962,7 @@
     "command": "cp -s {sandbox}/other/x link.md"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside the PRD folder. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word. /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "allow printf %s",

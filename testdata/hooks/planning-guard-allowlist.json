@@ -316,31 +316,31 @@
    "name": "cp attached -t",
    "command": "cp a -t/tmp",
    "decision": "deny",
-   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp -t attached first",
    "command": "cp -t/tmp a",
    "decision": "deny",
-   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp --target-directory=",
    "command": "cp a --target-directory=/tmp",
    "decision": "deny",
-   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp --target-directory=outside",
    "command": "cp a --target-directory={outside}",
    "decision": "deny",
-   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "mv -t",
    "command": "mv -t /tmp a",
    "decision": "deny",
-   "detail": "cp and mv may not use -t or --target-directory: name the destination as the last operand."
+   "detail": "mv takes only the short options fnv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "mv -t attached var",
@@ -386,7 +386,7 @@
    "name": "cp -- -x",
    "command": "cp .plans/x/plan.md -- -x",
    "decision": "deny",
-   "detail": "shell commands may write only under .plans/ at the repository root."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "touch -- inside",
@@ -1981,37 +1981,37 @@
    "name": "cp -s",
    "command": "cp -s {outside}/x .plans/x/link",
    "decision": "deny",
-   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp -l",
    "command": "cp -l {outside}/x .plans/x/link",
    "decision": "deny",
-   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp cluster -Rs",
    "command": "cp -Rs {outside} .plans/x/link",
    "decision": "deny",
-   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp --symbolic-link",
    "command": "cp --symbolic-link {outside}/x .plans/x/link",
    "decision": "deny",
-   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp --sym prefix",
    "command": "cp --sym {outside}/x .plans/x/link",
    "decision": "deny",
-   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp --link",
    "command": "cp --link {outside}/x .plans/x/link",
    "decision": "deny",
-   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "cp -R plain",
@@ -2022,7 +2022,7 @@
    "name": "cp --l prefix",
    "command": "cp --l {outside}/x .plans/x/link",
    "decision": "deny",
-   "detail": "cp may not use -s, -l, --symbolic-link or --link: a link could send a later write outside .plans/."
+   "detail": "cp takes only the short options aRrfnpv, before the file names: put -- before a name that starts with -, and name the destination as the last word."
   },
   {
    "name": "test -t arithmetic subscript",
