@@ -197,4 +197,19 @@ func TestSwitchThenRestore(t *testing.T) {
 	if text, _ := exec.Command(in.Exe, "doctor").CombinedOutput(); strings.Contains(string(text), "saved channel") {
 		t.Errorf("doctor reports a channel mismatch:\n%s", text)
 	}
+
+	// The items come and go with the state, also when everything was uninstalled in between.
+	agi("uninstall", "--yes")
+	for i, want := range []string{"renamed hook commit-guard", "", "renamed hook commit-guard"} {
+		agi("self-update", "--restore", "--yes")
+		for _, s := range settings {
+			got := ""
+			if exists(s) {
+				got = hookArgs(t, s)
+			}
+			if got != want {
+				t.Errorf("%s after restore %d: %q, want %q", s, i+2, got, want)
+			}
+		}
+	}
 }

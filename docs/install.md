@@ -540,7 +540,7 @@ is something to restore.
 - **When it fails**, the installed version and files come back. When it is stopped
   half way, run it again to finish it; until then the next `agi` command
   re-applies the items that are configured. A `config.json` you edited in between
-  is kept as `config.edited.json` in the restore point until the next update or restore. When only the re-apply fails, the
+  is kept as `config.edited-1.json` in the restore point until the next update or restore. When only the re-apply fails, the
   restored version stays and the warning names the command to run.
 - `--restore` cannot be combined with `--channel`, `--line`, `--pre`, `--stable`
   or `--force`. `--dry-run` only checks the restore point. Outside a terminal it

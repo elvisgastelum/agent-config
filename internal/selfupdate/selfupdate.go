@@ -433,7 +433,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		}
 		return res
 	}
-	o.reapplyWith(ctx, &res, in.Executable, c.Current)
+	o.reapplyWith(ctx, &res, in.Executable, c.Current, false)
 	return res
 }
 

@@ -3,12 +3,14 @@ package selfupdate
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
@@ -122,7 +124,7 @@ func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 		Updated: true, Version: p.Version, Channel: p.Channel,
 		Message: fmt.Sprintf("Restored v%s (%s) and its configuration", p.Version, p.Channel),
 	}
-	if !o.reapplyWith(ctx, &res, c.Install.Executable, c.Current) {
+	if !o.reapplyWith(ctx, &res, c.Install.Executable, c.Current, done.uninstalledSince && o.hasItems()) {
 		o.finishWithoutItems(ctx, &res, c.Install, done)
 	}
 	// Only now does the replaced state become the restore point: until here another Restore must
@@ -133,8 +135,8 @@ func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 		return res
 	}
 	_ = os.RemoveAll(filepath.Join(dir, pointPrevious))
-	if exists(osFS{}, filepath.Join(current, editedConfig)) {
-		res.Notes = append(res.Notes, "config.json was edited after an interrupted restore; your copy is "+filepath.Join(current, editedConfig)+" until the next update or restore")
+	if edited, err := filepath.Glob(filepath.Join(current, editedConfigs)); err == nil && len(edited) > 0 {
+		res.Notes = append(res.Notes, "config.json was changed after an interrupted restore; copies are kept until the next update or restore: "+strings.Join(edited, ", "))
 	}
 	return res
 }
@@ -144,11 +146,24 @@ type restored struct {
 	state map[string]*fileState
 	// installedSince is true when the records have an entry that the saved ones lack.
 	installedSince bool
+	// uninstalledSince is true when the records are empty and the saved ones are not. The marker
+	// contract sees nothing to re-apply then, so Restore asks for it.
+	uninstalledSince bool
+}
+
+// hasItems reports whether the global configuration can be read and lists items.
+func (o Options) hasItems() bool {
+	cfg, err := config.LoadWith(o.env().ConfigPath(), catalog.ConfigOptions())
+	return err == nil && len(cfg.Catalog)+len(cfg.Unknown) > 0
 }
 
 // editedConfig is a config.json found by the Restore that finishes an interrupted one, when it is
-// neither the one to restore nor the replaced one. It is kept beside the replaced state.
-const editedConfig = "config.edited.json"
+// neither the one to restore nor the replaced one. It is kept beside the replaced state, and one from
+// yet another try gets the next number.
+const (
+	editedConfig  = "config.edited-%d.json"
+	editedConfigs = "config.edited-*.json"
+)
 
 // restoreFiles does the part of Restore that is undone when it fails.
 func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (out restored, inconsistent bool, err error) {
@@ -226,6 +241,7 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (
 		for _, r := range old.Records {
 			known[manifest.RecordKey(r)] = true
 		}
+		out.uninstalledSince = len(liveRecords.Records) == 0 && len(old.Records) > 0
 		out.installedSince = slices.ContainsFunc(liveRecords.Records, func(r *manifest.Record) bool { return !known[manifest.RecordKey(r)] })
 	}
 	put := func() error {
@@ -287,6 +303,24 @@ func (p Point) leftBy(in Install, live, replaced, state map[string]*fileState, s
 	}))
 }
 
+// sameConfig reports whether two configurations say the same. agi writes them in its own layout when it
+// re-applies, so other bytes are not yet an edit.
+func sameConfig(a, b *fileState) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if bytes.Equal(a.data, b.data) {
+		return true
+	}
+	// Parse reads what is not JSON as the defaults.
+	if !json.Valid(a.data) || !json.Valid(b.data) {
+		return false
+	}
+	x, errX := config.Parse(a.data, catalog.ConfigOptions())
+	y, errY := config.Parse(b.data, catalog.ConfigOptions())
+	return errX == nil && errY == nil && bytes.Equal(x.Marshal(), y.Marshal())
+}
+
 // saveNext saves the installed version and live as next. When an interrupted Restore had started to
 // change things, its next is kept and resumed is true: what is installed may be a mix by now. savedSum
 // is the checksum of the binary to restore.
@@ -296,15 +330,15 @@ func (o Options) saveNext(ctx context.Context, dir string, in Install, live, sta
 	if exists(osFS{}, started) {
 		if p, replaced, err := loadPoint(next); err == nil && p.leftBy(in, live, replaced, state, savedSum) {
 			cfg := live[savedConfig]
-			if cfg == nil || cfg.equal(state[savedConfig]) || cfg.equal(replaced[savedConfig]) {
+			if cfg == nil || sameConfig(cfg, state[savedConfig]) || sameConfig(cfg, replaced[savedConfig]) {
 				return true, nil
 			}
-			edited := filepath.Join(next, editedConfig)
-			if err := os.RemoveAll(edited); err != nil {
-				return true, err
+			for i := 1; ; i++ {
+				_, err := writePrivate(filepath.Join(next, fmt.Sprintf(editedConfig, i)), bytes.NewReader(cfg.data))
+				if !errors.Is(err, fs.ErrExist) {
+					return true, err
+				}
 			}
-			_, err := writePrivate(edited, bytes.NewReader(cfg.data))
-			return true, err
 		}
 	}
 	if err := os.RemoveAll(next); err != nil {

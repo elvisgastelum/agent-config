@@ -28,9 +28,9 @@ var errNothingToReapply = errors.New("nothing to re-apply")
 // waits for it, whether it is newer or older than the running one. The binary
 // stays when that fails: res.Warning then names the command to run, and the
 // start-up marker makes the next start of the new binary retry. With nothing to
-// re-apply it warns about nothing and returns false. The run cannot start another one: install
+// re-apply it warns about nothing and returns false, unless force is set. The run cannot start another one: install
 // never updates agi, and only Run and Restore call this.
-func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string) (needed bool) {
+func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string, force bool) (needed bool) {
 	const retry = "run `agent-config install` to re-apply them"
 	env := o.env()
 	needed, err := startup.ForceReapply(env)
@@ -38,7 +38,7 @@ func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string)
 		res.Warning = fmt.Sprintf("could not record the re-apply of the installed items: %v; %s", err, retry)
 		return true
 	}
-	if !needed {
+	if !needed && !force {
 		return false
 	}
 	o.progress(StepReapply, "re-applying the installed items with v"+res.Version)
