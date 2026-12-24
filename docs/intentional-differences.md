@@ -54,7 +54,7 @@ The Go `kaneo-scribe` agent may also call `list_task_activity`, so `/sprint` can
 
 ### The planning guard is an allow-list
 
-While `/planning` runs, the guard lets Bash run only a fixed list of commands (ACG-51); TypeScript's denied the writes it knew. `agi query` and `agi plan` are on the list, and a command that names one must have a plain form that the guard and the shell read alike. `testdata/hooks/planning-guard-overrides.json` lists each recorded TypeScript case whose result changed: 11 were allowed and are now denied (`sed -n`, `chmod` and `ln` under `.plans/`, `env`, `xargs`...), and 46 were denied already and now carry another detail. See [planning-guard.md](planning-guard.md).
+While `/planning` runs, the guard lets Bash run only a fixed list of commands (ACG-51); TypeScript's denied the writes it knew. `agi query` and `agi plan` are on the list, and a command that names one may hold no `cd`. The guard reads only a few [simple command forms](planning-guard.md#allowed-command-forms) that every shell reads alike and refuses the rest, with the plain way to write the command (IPT-83). `testdata/hooks/planning-guard-overrides.json` lists each recorded TypeScript case whose result changed: 17 were allowed and are now denied (`sed -n`, `chmod` and `ln` under `.plans/`, `env`, `xargs`, variables, heredocs...), and 67 were denied already and now carry another detail. See [planning-guard.md](planning-guard.md).
 
 ### Self-update
 
@@ -614,8 +614,34 @@ No listed entries.
 - The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `handoff-project-full/10-status-json/stdout`
   - `handoff-user-full/13-status-json/stdout`
-- The planning guard still denies this recorded >| command, but as a redirect form the shells and the guard read differently, before the write check; testdata/hooks/planning-guard-overrides.json gives the detail. (decision: IPT-81 (epic IPT-1): the guards refuse >| and >!)
+- The planning guard reads only the forms of its grammar (docs/planning-guard.md) and refuses this recorded command, which TypeScript allowed or denied with another detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-24 (IPT-83, epic IPT-1): the guards allow a small set of simple command forms and refuse the rest)
+  - `hooks-e2e/planning-guard/141-decide/*/stdout`
   - `hooks-e2e/planning-guard/144-decide/*/stdout`
+  - `hooks-e2e/planning-guard/207-decide/*/stdout`
+  - `hooks-e2e/planning-guard/215-decide/*/stdout`
+  - `hooks-e2e/planning-guard/216-decide/*/stdout`
+  - `hooks-e2e/planning-guard/218-decide/*/stdout`
+  - `hooks-e2e/planning-guard/251-decide/*/stdout`
+  - `hooks-e2e/planning-guard/259-decide/*/stdout`
+  - `hooks-e2e/planning-guard/262-decide/*/stdout`
+  - `hooks-e2e/planning-guard/263-decide/*/stdout`
+  - `hooks-e2e/planning-guard/267-decide/*/stdout`
+  - `hooks-e2e/planning-guard/275-decide/*/stdout`
+  - `hooks-e2e/planning-guard/276-decide/*/stdout`
+  - `hooks-e2e/planning-guard/277-decide/*/stdout`
+  - `hooks-e2e/planning-guard/278-decide/*/stdout`
+  - `hooks-e2e/planning-guard/280-decide/*/stdout`
+  - `hooks-e2e/planning-guard/281-decide/*/stdout`
+  - `hooks-e2e/planning-guard/284-decide/*/stdout`
+  - `hooks-e2e/planning-guard/286-decide/*/stdout`
+  - `hooks-e2e/planning-guard/287-decide/*/stdout`
+  - `hooks-e2e/planning-guard/288-decide/*/stdout`
+  - `hooks-e2e/planning-guard/289-decide/*/stdout`
+  - `hooks-e2e/planning-guard/290-decide/*/stdout`
+  - `hooks-e2e/planning-guard/291-decide/*/stdout`
+  - `hooks-e2e/planning-guard/292-decide/*/stdout`
+  - `hooks-e2e/planning-guard/310-decide/*/stdout`
+  - `hooks-e2e/planning-guard/311-decide/*/stdout`
 - The planning allow-list (ACG-51) denies this recorded case, or denies it with a new detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-16 (ACG-51): planning-guard uses an allow-list like prd-guard)
   - `hooks-e2e/planning-guard/145-decide/*/stdout`
   - `hooks-e2e/planning-guard/146-decide/*/stdout`
