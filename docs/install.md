@@ -508,6 +508,69 @@ returns.
 `agi self-update` reads the release list as the install scripts do
 ([release listing](#release-listing)).
 
+### Restore point
+
+Before it changes anything, `agi self-update` saves a restore point. It does so
+for every run that replaces the binary (a plain update, a switch, a downgrade or
+a reinstall) and for a channel switch that only rewrites the receipt. When the
+restore point cannot be saved, the run stops with nothing changed.
+
+`agi self-update --restore` brings that state back, without a download. In the
+app it is the entry "Restore the previous version", which shows only when there
+is something to restore.
+
+- **What is saved:** the binary, the receipt, the global `config.json` and the
+  `migrations.json` beside it, the install records (`manifest.json`) and the
+  start-up marker, with a SHA-256 checksum of each in `point.json`. A file that did
+  not exist is saved as absent. `products.json` and `credentials.json` are not
+  saved or changed.
+- **Where:** `restore/current` in the state folder
+  (`~/.local/state/agent-config/restore/current`). `config.json` may hold private
+  values, so only you can read the folder: on Linux and macOS folders are `0700` and files
+  `0600`; on Windows the folder has an access list with your user alone, which
+  its files inherit. `agi` never prints the saved contents.
+- **How many:** one, the state before the last run. It takes the size of the
+  binary, about 26 MB, and twice that while a run replaces it. A run that fails keeps the
+  earlier one. It replaces the `agi.old` copy that earlier versions left beside
+  the binary, and the next update removes that copy. `backup` in the `--json` output of
+  an update is the binary in the restore point.
+- **What a restore does:** it checks every file against its checksum, runs the saved
+  binary once with `--version`, swaps it in, and writes the receipt and the
+  configuration back as they were. Changes made to `config.json` since then are undone
+  too. Then the restored binary re-applies its items, as after an update, and
+  what is left of the replaced version is removed. So hook entries and files that
+  only that version wrote are gone. The records are the ones the re-apply writes;
+  the saved records are used only when the current ones are missing or cannot be
+  read.
+- **Items installed since** the restore point was saved are removed, also ones
+  that only the replaced version knows, and items uninstalled since come back. A
+  file you edited stays, with a note.
+- **A second restore** undoes the first: the state a restore replaces becomes the
+  new restore point.
+- **Refused, with nothing changed:** a restore point that is missing, damaged, saved
+  by a newer format or taken from an `agi` in another folder. The minimum
+  version of a switch does not apply.
+- **When it fails**, the installed version and files come back. When it is stopped
+  half way, run it again to finish it; until then the next `agi` command
+  re-applies the items that are configured. A `config.json` that
+  changed in between is kept as `config.edited-1.json` in the restore point
+  until the next update or restore. When only the re-apply fails, the
+  restored version stays and the warning names the command to run.
+- `--restore` cannot be combined with `--channel`, `--line`, `--pre`, `--stable`
+  or `--force`. `--dry-run` only checks the restore point. Outside a terminal it
+  needs `--yes`. A Homebrew, Scoop or `go install` copy has no restore point and
+  gets its package manager's command, as for an update.
+- A version from before this command (v0.34.0 and older) saves no restore point
+  and has no `--restore`. After a downgrade to one, run `agi self-update` to go forward again.
+- The uninstall scripts leave the folder. Delete `restore` in the state folder to
+  remove the copy of your configuration.
+
+With `--json`, `--restore` prints `restore` (`restorable`, `method`,
+`executable`, `reason` or `upgrade_command` when there is one, `current`, and
+`saved` with `version`, `channel`, `line` and `saved_at`) and `restored`. After a
+restore it adds `version`, `channel`, `message` and, when items were re-applied,
+`reapplied`.
+
 ## JSON output
 
 With `--json`, stdout carries only the JSON document. Each document is printed

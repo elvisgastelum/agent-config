@@ -59,6 +59,8 @@ curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/ins
 
 A `v0.30.0` to `v0.33.0` install that followed pre-releases with `--pre` cannot update itself onto `-dev` or `-exp` releases, which are signed on `next`; run the `--pre` one-liner above once to move it to `development` ([release.md](release.md#old-030x-binaries-on-the-pre-channel)).
 
+To undo the last update or switch, run `agi self-update --restore`: it brings back the previous version with its configuration and items, without a download ([install.md](install.md#restore-point)).
+
 To roll back after a bad release, pin an earlier version with `--version <v>` (`-Version <v>`); see [release.md](release.md#rollback).
 
 ### Package-channel installs with a TypeScript install

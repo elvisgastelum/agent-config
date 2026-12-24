@@ -10,9 +10,10 @@
 // verified: it downloads the archive, checksums.txt and its Sigstore bundle
 // into a temporary directory next to the binary, verifies the bundle and the
 // archive checksum (failing closed on any error), extracts agi, smoke-tests it
-// with --version, keeps the current binary as <agi>.old, renames the new one
-// over it (on Windows through a staged <agi>.new and the launcher target file), smoke-tests it again and rolls back on any failure, then rewrites
-// the receipt.
+// with --version, saves a restore point, renames the new one over the current
+// binary (on Windows through a staged <agi>.new and the launcher target file),
+// smoke-tests it again and rolls back on any failure, then rewrites the
+// receipt. Restore brings the restore point back, without a download.
 package selfupdate
 
 import (
@@ -94,8 +95,10 @@ const (
 	StepVerify    Step = "verify"
 	StepExtract   Step = "extract"
 	StepSmokeTest Step = "smoke-test"
-	StepSwap      Step = "swap"
-	StepReceipt   Step = "receipt"
+	// StepRestorePoint comes before anything changes.
+	StepRestorePoint Step = "restore-point"
+	StepSwap         Step = "swap"
+	StepReceipt      Step = "receipt"
 	// StepReapply follows every replaced binary that has installed items to re-apply.
 	StepReapply Step = "re-apply"
 )
@@ -362,8 +365,8 @@ type Result struct {
 	Version string
 	// Channel is the channel saved in the receipt.
 	Channel string
-	// Backup is the previous binary, kept for a manual rollback; empty when
-	// nothing was replaced.
+	// Backup is the previous binary in the restore point (see Restore); empty
+	// when nothing was replaced.
 	Backup string
 	// Message is one sentence for the user.
 	Message string
@@ -403,9 +406,17 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		}
 		r := *in.Receipt
 		r.follow(o.targetLine(), c.Channel)
-		if err := writeReceipt(in.ReceiptPath, r); err != nil {
+		o.progress(StepRestorePoint, "saving a restore point")
+		point, err := o.saveRestorePoint(ctx, in)
+		if err != nil {
 			return fail(err)
 		}
+		defer point.release()
+		if err := writeReceipt(in.ReceiptPath, r); err != nil {
+			point.drop()
+			return fail(err)
+		}
+		point.keep()
 		msg := fmt.Sprintf("Now following the %s channel; v%s is up to date.", c.Channel, c.Current)
 		if c.Downgrade {
 			msg = fmt.Sprintf("Now following the %s channel; v%s is newer than its newest release v%s, pass --force to install that.", c.Channel, c.Current, c.Latest)
@@ -423,7 +434,6 @@ func Run(ctx context.Context, c Check, o Options) Result {
 		}
 		return res
 	}
-	o.reapplyWith(ctx, &res, c)
 	return res
 }
 
@@ -440,7 +450,7 @@ func (o Options) progress(step Step, detail string) {
 	}
 }
 
-// install downloads, verifies, smoke-tests and swaps in c.Latest.
+// install downloads, verifies, smoke-tests and swaps in c.Latest, and has it re-apply the items.
 func install(ctx context.Context, c Check, o Options) (Result, error) {
 	in := c.Install
 	exe := in.Executable
@@ -528,6 +538,48 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 	defer func() { _ = os.Remove(staged) }()
 
+	o.progress(StepRestorePoint, "saving a restore point")
+	point, err := o.saveRestorePoint(ctx, in)
+	if err != nil {
+		return Result{}, err
+	}
+	// Held until the end: no restore may bring the previous version back during the re-apply.
+	defer point.release()
+	res, err := o.replace(ctx, exe, newBin, tmp, c.Latest, func() error {
+		o.progress(StepReceipt, "updating "+in.ReceiptPath)
+		if err := os.Rename(staged, in.ReceiptPath); err != nil {
+			return fmt.Errorf("could not write the install receipt %s: %w", in.ReceiptPath, err)
+		}
+		return nil
+	})
+	if err != nil {
+		if res.Inconsistent {
+			// The restore point still holds what the rollback could not bring back.
+			point.keep()
+			err = fmt.Errorf("%w; a copy of the previous binary is at %s", err, point.binary())
+		} else {
+			point.drop()
+		}
+		return res, err
+	}
+	point.keep()
+	_ = os.RemoveAll(tmp)
+	res = Result{
+		Updated: true, Version: c.Latest, Channel: c.Channel, Backup: point.binary(),
+		Message: fmt.Sprintf("Updated to v%s (%s)", c.Latest, c.Channel),
+	}
+	o.reapplyWith(ctx, &res, exe, c.Current, false)
+	return res, nil
+}
+
+// replace swaps newBin in for exe, checks that it runs as version want and calls commit, which must
+// leave nothing changed when it fails. On any failure the previous binary comes back; Inconsistent
+// is set in the result when that failed too. tmp is a temporary folder beside exe that the caller
+// removes.
+//
+// The previous binary waits as <agi>.old only while this runs: the copy that lasts is in the restore
+// point. On Windows a running one cannot be removed, and the next start does it.
+func (o Options) replace(ctx context.Context, exe, newBin, tmp, want string, commit func() error) (Result, error) {
 	o.progress(StepSwap, "replacing "+exe)
 	backup := exe + ".old"
 	if runtime.GOOS == "windows" {
@@ -538,11 +590,27 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 		}
 		defer release()
 	}
-	// A backup from an earlier update moves into tmp (removed with it on
-	// success) and comes back if this update fails.
+	// A backup that an earlier version left moves into tmp (removed with it on
+	// success) and comes back if this fails.
+	before, err := fileSHA256(exe)
+	if err != nil {
+		return Result{}, err
+	}
 	prev, err := stashBackup(backup, tmp)
 	if err != nil {
 		return Result{}, err
+	}
+	// keepEarlier moves the earlier backup out of tmp, whose removal would delete it, while backup
+	// still holds the previous binary.
+	keepEarlier := func(cause error) error {
+		if prev == "" {
+			return cause
+		}
+		kept := backup + ".earlier"
+		if err := os.Rename(prev, kept); err != nil {
+			return cause
+		}
+		return fmt.Errorf("%w; the earlier backup is at %s", cause, kept)
 	}
 	unstash := func(cause error) error {
 		if prev == "" {
@@ -558,34 +626,26 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 		target = resolveTarget(osFS{}, LauncherTargetPath(o.env()), exe, exe+".new", backup)
 	}
 	if err := swap(exe, newBin, backup, target); err != nil {
+		// On Windows the undo of a failed swap can fail too.
+		if sum, serr := fileSHA256(exe); serr != nil || sum != before {
+			return Result{Inconsistent: true}, keepEarlier(err)
+		}
 		return Result{}, unstash(err)
 	}
 	rollback := func(cause error) (Result, error) {
 		if rerr := restore(exe, backup, target); rerr != nil {
-			// backup still holds the previous binary; keep the earlier backup
-			// out of tmp so its removal does not delete it.
-			if prev != "" {
-				kept := backup + ".earlier"
-				if err := os.Rename(prev, kept); err == nil {
-					rerr = fmt.Errorf("%v; the earlier backup is at %s", rerr, kept)
-				}
-			}
-			return Result{Inconsistent: true}, fmt.Errorf("%w (rollback: %v; the previous binary is at %s)", cause, rerr, backup)
+			return Result{Inconsistent: true}, keepEarlier(fmt.Errorf("%w (rollback: %v; the previous binary is at %s)", cause, rerr, backup))
 		}
 		return Result{}, unstash(cause)
 	}
-	if err := smokeTest(ctx, exe, c.Latest); err != nil {
+	if err := smokeTest(ctx, exe, want); err != nil {
 		return rollback(fmt.Errorf("the installed agi failed its check: %w", err))
 	}
-
-	o.progress(StepReceipt, "updating "+in.ReceiptPath)
-	if err := os.Rename(staged, in.ReceiptPath); err != nil {
-		return rollback(fmt.Errorf("could not write the install receipt %s: %w", in.ReceiptPath, err))
+	if err := commit(); err != nil {
+		return rollback(err)
 	}
-	return Result{
-		Updated: true, Version: c.Latest, Channel: c.Channel, Backup: backup,
-		Message: fmt.Sprintf("Updated to v%s (%s)", c.Latest, c.Channel),
-	}, nil
+	_ = os.Remove(backup)
+	return Result{}, nil
 }
 
 // identitiesFor is the set of certificate identities accepted for release ver
@@ -679,10 +739,10 @@ func smokeTest(ctx context.Context, bin, want string) error {
 	cmd.Stdin = nil
 	out, err := cmd.Output()
 	if err != nil {
-		return fmt.Errorf("the downloaded agi does not run on this system: %w", err)
+		return fmt.Errorf("agi v%s does not run on this system: %w", want, err)
 	}
 	if got := strings.TrimSpace(string(out)); got != want {
-		return fmt.Errorf("the downloaded agi reports version %q, expected %s", got, want)
+		return fmt.Errorf("agi reports version %q, expected %s", got, want)
 	}
 	return nil
 }

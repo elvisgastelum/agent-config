@@ -1,0 +1,8 @@
+{
+  "answer": "Every self-update that replaces the binary (plain update, switch, downgrade, reinstall) and every channel switch that only rewrites the receipt first saves one: the binary, receipt, config.json, migrations.json, manifest and start-up marker, with SHA-256 checksums, in <state>/restore/current (0700 folder, 0600 files; on Windows a protected access list for the user alone). When it cannot be saved the run stops with nothing changed. One is kept, about the size of the binary; a failed run puts the earlier one back. It replaces the agi.old copy, which now exists only during the swap.",
+  "decided_by": "recommendation",
+  "id": 942739928043776599,
+  "question": "What is a restore point, and when is one saved?",
+  "topic": "channels",
+  "why": "One rule for every run makes --restore mean undo the last self-update. Two copies of the old binary could disagree. migrations.json says which config migrations were applied, so it must match config.json."
+}

@@ -305,15 +305,20 @@ func readFile(t *testing.T, path string) string {
 	return string(b)
 }
 
-// snapshot maps every file under dir to its mode and content.
+// snapshot maps every file under dir to its mode and content. It leaves out the folders of the home
+// in dir and the lock of the restore point, which stay after an update that changed nothing.
 func snapshot(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
+	lock := filepath.Join("home", ".local", "state", "agent-config", "restore", "lock")
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		rel, _ := filepath.Rel(dir, p)
+		if first, _, _ := strings.Cut(filepath.ToSlash(rel), "/"); first == "home" && (d.IsDir() || rel == lock) {
+			return nil
+		}
 		if d.IsDir() {
 			out[rel+"/"] = ""
 			return nil
