@@ -37,7 +37,7 @@ func (a *App) RestoreShared(cfg config.Config, results []ops.UndoResult) ([]ops.
 		}
 	}
 	// Another item's value in such a file may be one the user changed.
-	if back, err = a.keepEdits(back, results, func(manifest.Op) bool { return false }); err != nil {
+	if back, err = a.keepEdits(back, results, func(*manifest.Record, manifest.Op) bool { return false }); err != nil {
 		return nil, err
 	}
 	res, err := a.Engine.ApplyPlan(back)
@@ -141,7 +141,7 @@ func undone(results []ops.UndoResult) []*manifest.Record {
 // of the user: a file, value or hook they edited or deleted. An edited file, or a hook, is written
 // again just when changed says the uninstall changes what the item writes there; the engine then
 // saves a copy of the file and says where. A single value has no copy, so theirs always stays.
-func (a *App) keepEdits(plan []ops.Planned, results []ops.UndoResult, changed func(manifest.Op) bool) ([]ops.Planned, error) {
+func (a *App) keepEdits(plan []ops.Planned, results []ops.UndoResult, changed func(*manifest.Record, manifest.Op) bool) ([]ops.Planned, error) {
 	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
 	if err != nil {
 		return nil, err
@@ -166,9 +166,9 @@ func (a *App) keepEdits(plan []ops.Planned, results []ops.UndoResult, changed fu
 			var theirs bool
 			switch {
 			case r.Kind == manifest.KindJSONHook: // Its state does not show an edit, but the plan does.
-				theirs = !changed(p.Op)
+				theirs = !changed(r, p.Op)
 			case r.Kind == manifest.KindFile && state == ops.StateDrifted:
-				theirs = !changed(p.Op)
+				theirs = !changed(r, p.Op)
 			default:
 				theirs = state != ops.StateOK
 			}
@@ -179,6 +179,30 @@ func (a *App) keepEdits(plan []ops.Planned, results []ops.UndoResult, changed fu
 		out = append(out, p)
 	}
 	return out, nil
+}
+
+// changedWithout tells, once the composer that sel names is gone, whether an op is another one than
+// with it. cfg is the configuration before the uninstall.
+func (a *App) changedWithout(cfg config.Config, sel Selection) func(*manifest.Record, manifest.Op) bool {
+	item, _ := catalog.ParseEntryKey(sel.Key)
+	if !catalog.IsComposer(item) {
+		return func(*manifest.Record, manifest.Op) bool { return false }
+	}
+	with := map[string]manifest.Op{}
+	for _, op := range catalog.Ops(a.Context(cfg), nil) {
+		with[manifest.OpKey(op)] = op
+	}
+	saved := slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool {
+		return catalog.EntryKey(e.Item, e.Project) == sel.Key &&
+			!slices.ContainsFunc(sel.Runtimes, func(r tiers.Runtime) bool { return !slices.Contains(e.Runtimes, r) })
+	})
+	return func(r *manifest.Record, op manifest.Op) bool {
+		if !reflect.DeepEqual(with[manifest.OpKey(op)], op) {
+			return true
+		}
+		// An earlier run forgot the composer and then stopped: only the record still shows its lines.
+		return !saved && r.Kind == manifest.KindFile && (r.Sha == nil || *r.Sha != ops.Sha256(op.Content))
+	}
 }
 
 // stoppedPartway is the outcome of an uninstall that failed with err after results. The records
@@ -213,13 +237,7 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 	if err != nil {
 		return UninstallOutcome{}, err
 	}
-	// What the items a composer adds its lines to write with it still there.
-	with := map[string]manifest.Op{}
-	if item, _ := catalog.ParseEntryKey(sel.Key); catalog.IsComposer(item) {
-		for _, op := range catalog.Ops(a.Context(cfg), catalog.WithComposed(cfg, []string{sel.Key})) {
-			with[manifest.OpKey(op)] = op
-		}
-	}
+	changed := a.changedWithout(cfg, sel)
 	results, err := a.Engine.Uninstall(sel.Matches, force)
 	if err != nil {
 		return a.stoppedPartway(cfg, sel, results, err)
@@ -269,9 +287,7 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 				if err != nil {
 					return out, err
 				}
-				todo, err := a.keepEdits(plan.Ops, results, func(op manifest.Op) bool {
-					return !reflect.DeepEqual(with[manifest.OpKey(op)], op)
-				})
+				todo, err := a.keepEdits(plan.Ops, results, changed)
 				if err != nil {
 					return out, err
 				}

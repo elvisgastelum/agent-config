@@ -179,6 +179,61 @@ func TestUninstallComposerKeepsEditedHooks(t *testing.T) {
 	}
 }
 
+// T3 adds lines to kaneo, and kaneo to sprint: what T3 does not change in sprint stays as edited too.
+func TestUninstallComposerKeepsEditsTwoLevelsDown(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("posix paths")
+	}
+	t.Cleanup(catalog.SetChannel("stable"))
+	e := newCLIEnv(t, "user", []tiers.Runtime{tiers.Claude})
+	e.install(t, "sprint")
+	e.install(t, "kaneo", "--url", "https://kaneo.example.com")
+	e.install(t, "t3-code-integration")
+	skill := filepath.Join(e.home, ".claude", "skills", "sprint", "SKILL.md")
+	mine, text := readText(t, skill)+"mine\n", readText(t, e.claudeSettings())
+	hooks := strings.Replace(text, `"matcher": "`, `"matcher": "Mine|`, 1)
+	if hooks == text {
+		t.Fatalf("settings = %s", text)
+	}
+	writeText(t, skill, mine)
+	writeText(t, e.claudeSettings(), hooks)
+	e.uninstall(t, cli.ExitOK, "t3-code-integration")
+	if readText(t, skill) != mine {
+		t.Error("the edited skill was replaced")
+	}
+	if got := readText(t, e.claudeSettings()); got != hooks {
+		t.Errorf("the edited hook was replaced: %s", got)
+	}
+}
+
+// T3 is forgotten before the items it composes with are written. When that stops, the next run still
+// takes its lines out of an edited file, and names the copy.
+func TestUninstallComposerRerunTakesItsLinesOut(t *testing.T) {
+	if os.PathSeparator != '/' {
+		t.Skip("posix paths")
+	}
+	for _, runtimes := range [][]string{nil, {"--runtime", "claude"}} {
+		e := newCLIEnv(t, "user", []tiers.Runtime{tiers.Claude, tiers.Codex})
+		e.install(t, "planning")
+		want := readText(t, filepath.Join(e.home, ".claude", "skills", "planning", "SKILL.md"))
+		e.install(t, "t3-code-integration")
+		skill := filepath.Join(e.home, ".claude", "skills", "planning", "SKILL.md")
+		writeText(t, skill, readText(t, skill)+"mine\n")
+		settings := readText(t, e.claudeSettings())
+		writeText(t, e.claudeSettings(), "{ broken")
+		args := append([]string{"uninstall", "t3-code-integration", "--yes"}, runtimes...)
+		e.run(t, cli.ExitFailure, args...)
+		writeText(t, e.claudeSettings(), settings)
+		out := e.run(t, cli.ExitOK, args...)
+		if got := readText(t, skill); got != want {
+			t.Errorf("%v: T3's lines are still there: %s", runtimes, got)
+		}
+		if !strings.Contains(out, "your copy was saved to ") {
+			t.Errorf("%v: the copy is not named: %s", runtimes, out)
+		}
+	}
+}
+
 // A file of a composed item that the user deleted stays deleted when T3 goes.
 func TestUninstallComposerKeepsDeletedFiles(t *testing.T) {
 	if os.PathSeparator != '/' {
