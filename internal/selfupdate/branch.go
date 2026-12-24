@@ -176,6 +176,10 @@ func (o Options) unusableGo(goBin string) string {
 	if err != nil {
 		return fmt.Sprintf("and %s does not run: %v", goBin, err)
 	}
+	if strings.TrimSpace(out) == "" {
+		// Go 1.16 was the first to know GOVERSION.
+		return fmt.Sprintf("and %s is older than Go 1.16", goBin)
+	}
 	if m := goVersionRE.FindStringSubmatch(out); m != nil {
 		if minor, err := strconv.Atoi(m[1]); err == nil && minor < minGoMinor {
 			return fmt.Sprintf("and %s is Go 1.%d", goBin, minor)

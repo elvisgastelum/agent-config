@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -53,6 +54,9 @@ func TestSelfUpdateBranchFlags(t *testing.T) {
 
 // --branch asks before it builds and shows the commit; the choice is saved once it is installed.
 func TestSelfUpdateToABranch(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fixture install has no .exe name")
+	}
 	repo := sourcetest.New(t)
 	head := repo.Head(t)
 	// sandbox hides git and go, which this needs.

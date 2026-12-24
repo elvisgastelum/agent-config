@@ -341,6 +341,7 @@ func TestBranchBuildNeedsANewEnoughGo(t *testing.T) {
 	for body, want := range map[string]string{
 		"echo go1.19.8":                     " is Go 1.19; install it from https://go.dev/dl/",
 		"echo broken >&2; exit 3":           " does not run: exit status 3: broken; install it from https://go.dev/dl/",
+		"echo":                              " is older than Go 1.16; install it from https://go.dev/dl/",
 		"echo go1.21.0":                     "",
 		"echo devel go1.28-abcdef":          "",
 		"echo go1.27.5; sleep 30 & echo; :": "",
