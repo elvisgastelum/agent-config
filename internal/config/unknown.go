@@ -62,6 +62,19 @@ func (e extras) appendTo(m []member) []member {
 	return m
 }
 
+// with is e's members and then those of other whose key e does not have.
+func (e extras) with(other extras) extras {
+	var b strings.Builder
+	for _, m := range other.appendTo(e.appendTo(nil)) {
+		writeMember(&b, m.key, m.val.str)
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	b.WriteByte('}')
+	return extras(b.String())
+}
+
 // isTokenKey reports whether key looks like a token; such keys are never kept in plan settings.
 func isTokenKey(key string) bool { return strings.Contains(strings.ToLower(key), "token") }
 

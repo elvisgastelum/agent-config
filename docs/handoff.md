@@ -18,7 +18,7 @@ then run the Go installer (`version.MainInstallCommand`).
 
 ## One-way alias and minimum version
 
-The item `figma-source-of-truth` is now `design-source-of-truth` (ACG-27). Its flags are renamed too, shipped in v0.31.0. The old `--figma-*` flags still work as deprecated aliases in v0.31.0: each prints one warning naming its replacement and is removed in v0.32.0 (ACG-66):
+The item `figma-source-of-truth` is now `design-source-of-truth` (ACG-27). Its flags are renamed too. The old `--figma-*` flags still work as deprecated aliases: each prints one warning naming its replacement. `main` ships the rename and the aliases in v0.34.0 and removes the aliases in v0.36.0 (ACG-66):
 
 - `--figma-design-led` becomes `--design-design-led`;
 - `--figma-frontend` becomes `--design-frontend`;
@@ -28,7 +28,7 @@ The item `figma-source-of-truth` is now `design-source-of-truth` (ACG-27). Its f
 
 A saved config entry naming `figma-source-of-truth` loads as `design-source-of-truth` (`config.RenamedItems`). The alias is one-way: the new id is never written back as the old one. An older binary does not know `design-source-of-truth`, so downgrading below the minimum version leaves an entry it cannot read.
 
-The minimum version is v0.31.0, the first v0.31.0-dev build on `next`. Stable v0.31.0 has it too. Do not downgrade a machine that holds this entry below v0.31.0.
+On `main` the minimum version is v0.34.0: earlier stable releases, v0.31.0 to v0.33.0 included, do not know the new id. Every published gueyp build knows it. Do not downgrade a machine that holds this entry to a `main` release below v0.34.0.
 
 ## TypeScript install not taken over
 

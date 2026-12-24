@@ -360,3 +360,84 @@ func TestUninstallRenamedItemByOldIDInGoneProject(t *testing.T) {
 		t.Errorf("manifest = %s", readFile(t, manifest))
 	}
 }
+
+// oldFigmaInstall installs the design item and then makes the config, the manifest and the skill
+// folder look like an install made under its old id. It returns the skills folder and manifest.
+func oldFigmaInstall(t *testing.T, home string) (string, string) {
+	t.Helper()
+	runWant(t, 0, "install", "design-source-of-truth", "--runtime", "claude", "--yes")
+	skills := filepath.Join(home, ".claude/skills")
+	if err := os.Rename(filepath.Join(skills, "design-source-of-truth"), filepath.Join(skills, "figma-source-of-truth")); err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(home, ".local/state/agent-config/manifest.json")
+	for _, file := range []string{manifest, filepath.Join(home, ".config/agent-config/config.json")} {
+		writeFile(t, file, strings.ReplaceAll(readFile(t, file), "design-source-of-truth", "figma-source-of-truth"))
+	}
+	return skills, manifest
+}
+
+func TestInstallMigratesFigmaEntry(t *testing.T) {
+	t.Run("install", func(t *testing.T) {
+		home := sandbox(t)
+		skills, manifest := oldFigmaInstall(t, home)
+		for _, cmd := range []string{"status", "catalog"} {
+			if out, _ := runWant(t, 0, cmd); strings.Contains(out, "not in this version") {
+				t.Errorf("%s = %s", cmd, out)
+			}
+		}
+		runWant(t, 0, "install", "--yes")
+		if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "design-source-of-truth" {
+			t.Errorf("catalog = %v", cat)
+		}
+		if config := readFile(t, filepath.Join(home, ".config/agent-config/config.json")); strings.Contains(config, "figma-source-of-truth") {
+			t.Errorf("config = %s", config)
+		}
+		if exists(filepath.Join(skills, "figma-source-of-truth/SKILL.md")) || !exists(filepath.Join(skills, "design-source-of-truth/SKILL.md")) {
+			t.Error("the skill did not move")
+		}
+		if strings.Contains(readFile(t, manifest), "figma-source-of-truth") {
+			t.Errorf("manifest = %s", readFile(t, manifest))
+		}
+		out, _ := runWant(t, 0, "catalog", "--json")
+		var doc any
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		var walk func(any)
+		walk = func(v any) {
+			switch v := v.(type) {
+			case map[string]any:
+				for k, m := range v {
+					if s, ok := m.(string); ok && (k == "id" || k == "item") {
+						ids = append(ids, s)
+					}
+					walk(m)
+				}
+			case []any:
+				for _, m := range v {
+					walk(m)
+				}
+			}
+		}
+		walk(doc)
+		if !slices.Contains(ids, "design-source-of-truth") {
+			t.Errorf("catalog ids = %v", ids)
+		}
+		if slices.ContainsFunc(ids, func(id string) bool { return strings.Contains(id, "figma") }) {
+			t.Errorf("catalog ids = %v", ids)
+		}
+	})
+	t.Run("uninstall from the old state", func(t *testing.T) {
+		home := sandbox(t)
+		skills, manifest := oldFigmaInstall(t, home)
+		runWant(t, 0, "uninstall", "design-source-of-truth", "--yes")
+		if exists(filepath.Join(skills, "figma-source-of-truth/SKILL.md")) {
+			t.Error("the old skill remains")
+		}
+		if strings.Contains(readFile(t, manifest), "source-of-truth") || len(savedCatalog(t, home)) != 0 {
+			t.Errorf("manifest = %s, catalog = %v", readFile(t, manifest), savedCatalog(t, home))
+		}
+	})
+}

@@ -156,7 +156,34 @@ func TestInstallWithNoSettingsTakesDefaultModes(t *testing.T) {
 		"4. For design-led work, show the frame list",
 		"CREATE TABLE IF NOT EXISTS design_requirements",
 		"Design gap report:",
+		"agi query --project <main checkout root> --plan <plan id>",
+		"During `/planning`, run `"+design.PlanningStoreQuery+" \"<SQL>\"` instead",
+		"RETURNING id",
 	)
+	notContains(t, "skill", text, "PRAGMA", "sqlite3", "python3")
+}
+
+// The action sections name agi query for every store access and never create tables.
+func TestSectionsUseAgiQueryAndNeverCreateTables(t *testing.T) {
+	modes := map[string]string{}
+	for _, track := range design.Tracks {
+		modes[track] = "required"
+	}
+	s := design.Resolved{Modes: modes}
+	sections := map[string]string{
+		"planning": design.PlanningSection(s),
+		"brief":    design.BriefSection(s),
+		"continue": design.ContinueSection(s),
+	}
+	for name, text := range sections {
+		want := "agi query --project <main checkout root> --plan <plan id>"
+		if name == "planning" {
+			want = "agi query --plan <plan id>"
+			notContains(t, name, text, "--project")
+		}
+		contains(t, name, text, want, "RETURNING id")
+		notContains(t, name, text, "PRAGMA", "sqlite3", "python3", "create the skill's tables", "creating the skill's tables", "the store path", "figma_")
+	}
 }
 
 // TS: flags set each track's mode and the human design review

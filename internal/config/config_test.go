@@ -1,12 +1,16 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
 func roundTrip(t *testing.T, src string, opts Options) []byte {
@@ -110,6 +114,85 @@ func TestFigmaSourceOfTruthRenamed(t *testing.T) {
 	}
 	if got := RenamedItems["figma-source-of-truth"]; got != "design-source-of-truth" {
 		t.Errorf("RenamedItems[figma-source-of-truth] = %q", got)
+	}
+}
+
+func TestRenamedEntryMergesWithCurrent(t *testing.T) {
+	proj := filepath.Join(t.TempDir(), "app")
+	quoted, err := json.Marshal(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		old = `{"item":"figma-source-of-truth","runtimes":["codex","claude"],"settings":{"frontend":"off","backend":"required"}}`
+		cur = `{"item":"design-source-of-truth","runtimes":["claude"],"settings":{"frontend":"required"}}`
+	)
+	merged := Entry{
+		Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"claude", "codex"},
+		Settings: Settings{{"frontend", "required"}, {"backend", "required"}},
+	}
+	plainOld := Entry{
+		Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"codex", "claude"},
+		Settings: Settings{{"frontend", "off"}, {"backend", "required"}},
+	}
+	plainCur := Entry{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"claude"}, Settings: Settings{{"frontend", "required"}}}
+	inProject := func(s string) string { return `{"project":` + string(quoted) + `,` + s[1:] }
+	at := func(e Entry) Entry { e.Project = proj; return e }
+
+	tests := []struct {
+		name    string
+		entries []string
+		want    []Entry
+		keys    []string
+	}{
+		{"old first", []string{old, cur}, []Entry{merged}, nil},
+		{"new first, new settings win", []string{cur, old}, []Entry{merged}, nil},
+		{"same project", []string{inProject(old), inProject(cur)}, []Entry{at(merged)}, nil},
+		{"different project", []string{inProject(old), cur}, []Entry{at(plainOld), plainCur}, nil},
+		{"user and project scope", []string{old, inProject(cur)}, []Entry{plainOld, at(plainCur)}, nil},
+		{"two current duplicates", []string{cur, cur}, []Entry{plainCur, plainCur}, nil},
+		{"two old duplicates", []string{old, old}, []Entry{plainOld, plainOld}, nil},
+		{"unknown keys", []string{
+			`{"item":"figma-source-of-truth","later":1,"settings":{"deep":{"a":1}}}`,
+			`{"item":"design-source-of-truth"}`,
+		}, []Entry{{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{}, Settings: Settings{}}}, []string{`"later": 1`, `"deep": {`}},
+		{"unknown keys in both", []string{
+			`{"item":"figma-source-of-truth","later":1,"both":"old","settings":{"x":{"a":1}}}`,
+			`{"item":"design-source-of-truth","other":2,"both":"new","settings":{"y":{"b":1}}}`,
+		}, []Entry{{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{}, Settings: Settings{}}},
+			[]string{`"later": 1`, `"other": 2`, `"both": "new"`, `"x": {`, `"y": {`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			check := func(data []byte) Config {
+				t.Helper()
+				cfg, err := Parse(data, DefaultOptions())
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := slices.Clone(cfg.Catalog)
+				for i := range got {
+					got[i].extra, got[i].settingsExtra = "", ""
+					if len(got[i].Settings) == 0 {
+						got[i].Settings = Settings{}
+					}
+				}
+				if !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("catalog = %+v, want %+v", got, tt.want)
+				}
+				return cfg
+			}
+			saved := check([]byte(`{"catalog":[` + strings.Join(tt.entries, ",") + `]}`)).Marshal()
+			check(saved)
+			if strings.Contains(string(saved), "figma-source-of-truth") {
+				t.Errorf("old name saved:\n%s", saved)
+			}
+			for _, k := range tt.keys {
+				if !strings.Contains(string(saved), k) {
+					t.Errorf("saved lacks %s:\n%s", k, saved)
+				}
+			}
+		})
 	}
 }
 
