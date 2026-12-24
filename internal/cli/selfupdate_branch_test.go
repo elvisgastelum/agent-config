@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,7 +56,7 @@ func TestSelfUpdateToABranch(t *testing.T) {
 	repo := sourcetest.New(t)
 	head := repo.Head(t)
 	// sandbox hides git and go, which this needs.
-	vars, path := sourcetest.Env(t, ""), os.Getenv("PATH")
+	vars, path := sourcetest.Env(t, ""), paths.FromOS().Var("PATH")
 	home := sandbox(t)
 	t.Setenv("PATH", path)
 	vars["HOME"], vars["USERPROFILE"] = home, home

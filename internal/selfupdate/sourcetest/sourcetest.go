@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
 // Branch is the branch a new Repo has beside main.
@@ -128,7 +130,7 @@ func Env(t testing.TB, home string) map[string]string {
 		t.Fatal(err)
 	}
 	env := map[string]string{}
-	for _, kv := range os.Environ() {
+	for _, kv := range paths.FromOS().Environ() {
 		k, v, _ := strings.Cut(kv, "=")
 		upper := strings.ToUpper(k)
 		skip := k == ""

@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -147,10 +149,39 @@ func MissingBuildTools(o Options) []MissingTool {
 	if _, err := o.findGit(); err != nil {
 		out = append(out, o.missingTool("git", err))
 	}
-	if _, err := o.look("go"); err != nil {
+	if goBin, err := o.look("go"); err != nil {
 		out = append(out, o.missingTool("Go", err))
+	} else if why := o.unusableGo(goBin); why != "" {
+		// A package manager may be where the old one came from.
+		out = append(out, MissingTool{Name: "Go", Reason: "a build from a branch needs Go 1." + strconv.Itoa(minGoMinor) + " or newer, " + why + "; install it from " + goPage})
 	}
 	return out
+}
+
+// minGoMinor is the first Go 1 minor version that downloads the version a branch asks for itself.
+const minGoMinor = 21
+
+const (
+	gitPage = "https://git-scm.com/downloads"
+	goPage  = "https://go.dev/dl/"
+)
+
+var goVersionRE = regexp.MustCompile(`\bgo1\.([0-9]+)`)
+
+// unusableGo says why the go command at goBin cannot build a branch, or is "".
+func (o Options) unusableGo(goBin string) string {
+	// Outside any module, so that no go.mod asks for another version.
+	cmd := command{bin: goBin, dir: os.TempDir(), timeout: gitTimeout, env: append(o.toolEnv(), "GOTOOLCHAIN=local", "GOWORK=off")}
+	out, err := cmd.run(context.Background(), "env", "GOVERSION")
+	if err != nil {
+		return fmt.Sprintf("and %s does not run: %v", goBin, err)
+	}
+	if m := goVersionRE.FindStringSubmatch(out); m != nil {
+		if minor, err := strconv.Atoi(m[1]); err == nil && minor < minGoMinor {
+			return fmt.Sprintf("and %s is Go 1.%d", goBin, minor)
+		}
+	}
+	return ""
 }
 
 func (o Options) look(name string) (string, error) {
@@ -209,9 +240,9 @@ func (o Options) missingTool(name string, cause error) MissingTool {
 			return m
 		}
 	}
-	page := "https://git-scm.com/downloads"
+	page := gitPage
 	if name == "Go" {
-		page = "https://go.dev/dl/"
+		page = goPage
 	}
 	m.Reason += "; install it from " + page
 	return m
@@ -259,7 +290,8 @@ func (o Options) checkBranch(ctx context.Context, c Check, b BranchBuild) Check 
 	if err := repo.checkModule(ctx, b); err != nil {
 		return fail(err)
 	}
-	line, base, err := repo.base(ctx, b, o.releaseLine(), method)
+	line := o.releaseLine()
+	base, err := repo.base(ctx, b, line, method)
 	if err != nil {
 		return fail(err)
 	}
@@ -342,7 +374,8 @@ func (c command) run(ctx context.Context, args ...string) (string, error) {
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
-	if err == nil {
+	if err == nil || errors.Is(err, exec.ErrWaitDelay) {
+		// ErrWaitDelay means that it succeeded, but such a grandchild was cut off.
 		return out.String(), nil
 	}
 	if ctx.Err() != nil {
@@ -384,11 +417,7 @@ var gitLocalEnv = []string{
 // toolEnv is the environment of git and go: o's, without another repository's variables, and with
 // git set to never ask for anything.
 func (o Options) toolEnv() []string {
-	env := os.Environ()
-	if o.Env != nil {
-		env = o.Env.Environ()
-	}
-	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+	env := slices.DeleteFunc(slices.Clone(o.env().Environ()), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
 		return slices.Contains(gitLocalEnv, strings.ToUpper(name))
 	})
@@ -501,40 +530,41 @@ func (g gitRepo) checkModule(ctx context.Context, b BranchBuild) error {
 	return fmt.Errorf("%s does not have the source of agent-config: its go.mod is not that of %s", b, sourceModule)
 }
 
-// base is the newest release in the history of b.Commit that keeps the items and settings it does not
-// know, and its line: the build counts as that version of that line. The running line wins over the
-// others. A commit without one could drop saved settings, as in refuseTarget.
-func (g gitRepo) base(ctx context.Context, b BranchBuild, running string, method Method) (line, base string, err error) {
+// base is the newest release of line in the history of b.Commit that keeps the items and settings it
+// does not know: the build counts as that version. A commit without one could drop saved settings, as
+// in refuseTarget. Releases of other lines do not count, because only Options.Line crosses lines.
+func (g gitRepo) base(ctx context.Context, b BranchBuild, line string, method Method) (string, error) {
+	oldest := version.MinSwitchVersion(line)
+	if oldest == "" {
+		return "", fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so a build from a branch could lose saved settings", line)
+	}
 	out, err := g.git(ctx, "for-each-ref", "--merged="+b.Commit, "--format=%(refname:strip=2)", "refs/tags")
 	if err != nil {
-		return "", "", fmt.Errorf("could not read the release tags of %s: %w", b, err)
+		return "", fmt.Errorf("could not read the release tags of %s: %w", b, err)
 	}
-	best := map[string]string{}
+	best := ""
 	for tag := range strings.Lines(out) {
 		v, ok := strings.CutPrefix(strings.TrimSpace(tag), "v")
 		l, _, known := classifyTag(v)
-		oldest := version.MinSwitchVersion(l)
-		if !ok || !known || oldest == "" || compareRelease(v, oldest) < 0 {
+		if !ok || !known || l != line || compareRelease(v, oldest) < 0 {
 			continue
 		}
-		if best[l] == "" || compareRelease(v, best[l]) > 0 {
-			best[l] = v
+		if best == "" || compareRelease(v, best) > 0 {
+			best = v
 		}
 	}
-	for _, l := range append([]string{running}, version.Lines()...) {
-		if best[l] != "" {
-			return l, best[l], nil
-		}
+	if best != "" {
+		return best, nil
 	}
-	why := fmt.Sprintf("%s has no release tag from v%s on in its history, so the build could lose saved settings", b, version.MinSwitchVersion(version.LineMain))
+	why := fmt.Sprintf("%s has no release tag of the %s line from v%s on in its history, so the build could lose saved settings", b, line, oldest)
 	if b.Checkout == "" {
-		return "", "", errors.New(why + "; merge the main branch into it first")
+		return "", errors.New(why + "; merge the main branch into it first")
 	}
 	fetch := "fetch --tags"
 	if shallow, err := g.git(ctx, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(shallow) == "true" {
 		fetch += " --unshallow"
 	}
-	return "", "", fmt.Errorf("%s; get the tags with `git -C %s %s %s`, or merge the main branch into it", why, quoteArg(b.Checkout, method), fetch, sourceURL)
+	return "", fmt.Errorf("%s; get the tags with `git -C %s %s %s`, or merge the main branch into it", why, quoteArg(b.Checkout, method), fetch, sourceURL)
 }
 
 // export writes the files of commit to the new folder src. It leaves the repository and its index

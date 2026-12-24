@@ -521,8 +521,8 @@ agi self-update --branch feat/x                          # from the official rep
 agi self-update --branch feat/x --checkout ~/src/agent-config   # from your own checkout
 ```
 
-- **Needs** git and Go 1.21 or newer. When one is missing, the run stops and names the command
-  that installs it. Go may download modules and the Go version the branch asks for.
+- **Needs** git and Go 1.21 or newer. When one is missing or Go is too old, the run stops and
+  says how to install it. Go may download modules and the Go version the branch asks for.
 - **Asks first:** the question shows the commit and says that the build is
   unsigned. Outside a terminal it needs `--yes`. `--dry-run` only checks.
 - **What is built:** exactly the commit that was shown, never uncommitted files.
@@ -540,8 +540,8 @@ agi self-update --branch feat/x --checkout ~/src/agent-config   # from your own 
 - **The same as for every update:** a restore point comes first, a build that
   fails or does not run changes nothing, and the new binary re-applies the
   installed items.
-- **Refused:** a branch without a release from v0.33.0 on in its history, which
-  could drop saved settings; a repository that is not agent-config; and `--branch`
+- **Refused:** a branch without a release of the installed line in its history that keeps
+  saved settings (v0.33.0 or newer on the main line; the gueyp line has none yet); a repository that is not agent-config; and `--branch`
   together with `--channel`, `--line`, `--pre`, `--stable` or `--restore`.
 - **Only this command starts one.** No file of a repository can, and neither can the saved
   `channel` alone. `agi doctor` warns as long as a branch build is installed.

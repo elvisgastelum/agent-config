@@ -287,6 +287,7 @@ func TestBranchBuildThatDoesNotCompileChangesNothing(t *testing.T) {
 }
 
 func TestBranchBuildNeedsGitAndGo(t *testing.T) {
+	realGo := sourcetest.GoBinary(t)
 	for _, tc := range []struct {
 		goos string
 		have []string
@@ -309,6 +310,9 @@ func TestBranchBuildNeedsGitAndGo(t *testing.T) {
 		o.GOOS = tc.goos
 		o.lookPath = func(name string) (string, error) {
 			if slices.Contains(tc.have, name) {
+				if name == "go" {
+					return realGo, nil
+				}
 				return "/tools/" + name, nil
 			}
 			return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
@@ -328,6 +332,34 @@ func TestBranchBuildNeedsGitAndGo(t *testing.T) {
 			}
 		}
 		sameSnapshot(t, before, installSnapshot(t, in))
+	}
+}
+
+// A Go that is there but cannot build counts as missing, before anything is asked or built.
+func TestBranchBuildNeedsANewEnoughGo(t *testing.T) {
+	skipWindows(t)
+	for body, want := range map[string]string{
+		"echo go1.19.8":                     " is Go 1.19; install it from https://go.dev/dl/",
+		"echo broken >&2; exit 3":           " does not run: exit status 3: broken; install it from https://go.dev/dl/",
+		"echo go1.21.0":                     "",
+		"echo devel go1.28-abcdef":          "",
+		"echo go1.27.5; sleep 30 & echo; :": "",
+	} {
+		_, o := branchInstall(t)
+		fake := filepath.Join(t.TempDir(), "go")
+		if err := os.WriteFile(fake, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		o.lookPath = func(name string) (string, error) {
+			if name == "go" {
+				return fake, nil
+			}
+			return exec.LookPath(name)
+		}
+		got := MissingBuildTools(o)
+		if want == "" && len(got) != 0 || want != "" && (len(got) != 1 || got[0].Command != "" || !strings.HasSuffix(got[0].Reason, want)) {
+			t.Errorf("%s: got %+v, want %q", body, got, want)
+		}
 	}
 }
 
@@ -358,7 +390,7 @@ func TestBranchBuildRefusals(t *testing.T) {
 		{"no checkout", Options{Branch: "x", Checkout: filepath.Join(plain, "gone")}, "cannot use the checkout"},
 		{"not a repository", Options{Branch: "x", Checkout: plain}, "is not a git checkout that can be used"},
 		{"other project", Options{Branch: sourcetest.Branch, Checkout: other.Dir}, "does not have the source of agent-config"},
-		{"no release that keeps settings", Options{Branch: sourcetest.Branch, Checkout: untagged.Dir}, "has no release tag from v0.33.0 on in its history, so the build could lose saved settings; get the tags with `git -C "},
+		{"no release that keeps settings", Options{Branch: sourcetest.Branch, Checkout: untagged.Dir}, "has no release tag of the main line from v0.33.0 on in its history, so the build could lose saved settings; get the tags with `git -C "},
 	} {
 		o := base
 		o.Branch, o.Checkout, o.Channel, o.Line = tc.o.Branch, tc.o.Checkout, tc.o.Channel, tc.o.Line
@@ -368,6 +400,13 @@ func TestBranchBuildRefusals(t *testing.T) {
 		}
 	}
 	sameSnapshot(t, before, installSnapshot(t, in))
+
+	// A build never moves the install to another line.
+	gueyp := base
+	gueyp.line, gueyp.Branch, gueyp.Checkout = version.LineGueyp, sourcetest.Branch, repo.Dir
+	if c := CheckForUpdate(context.Background(), gueyp); c.Updatable || !strings.Contains(c.Reason, "no release of the gueyp line keeps the settings") {
+		t.Errorf("gueyp line: check = %+v", c)
+	}
 
 	// A hand-built Check cannot smuggle anything into the build either.
 	base.Branch, base.Checkout = sourcetest.Branch, repo.Dir
