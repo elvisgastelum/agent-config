@@ -8,6 +8,6 @@ Claude Code
   unchanged planning agent planner-deep (claude-opus-5-5) ~\.claude\agents\planner-deep.md
   unchanged planning instructions block ~\.claude\CLAUDE.md
   unchanged PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now)$) planning guard ~\.claude\settings.json
-  update    figma source of truth skill figma-source-of-truth ~\.claude\skills\figma-source-of-truth\SKILL.md
+  update    design source of truth skill design-source-of-truth ~\.claude\skills\design-source-of-truth\SKILL.md
 
 Applied 4 change(s). Restart running agent sessions to load them.

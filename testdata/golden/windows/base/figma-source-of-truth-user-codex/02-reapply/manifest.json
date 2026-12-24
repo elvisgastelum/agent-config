@@ -5,15 +5,15 @@
       "kind": "file",
       "runtime": "codex",
       "component": "catalog",
-      "path": "<HOME>\\.codex\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.codex\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.codex\\skills\\figma-source-of-truth",
+        "<HOME>\\.codex\\skills\\design-source-of-truth",
         "<HOME>\\.codex\\skills",
         "<HOME>\\.codex"
       ],
-      "sha": "ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>"
     }
   ]

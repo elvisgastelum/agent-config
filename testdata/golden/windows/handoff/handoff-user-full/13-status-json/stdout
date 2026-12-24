@@ -1244,7 +1244,7 @@
       "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "31a0900c71a1003f34cf14ff5bf90a8d6d8a407815410a58f6de1aba44def33f",
+      "sha": "f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1317,7 +1317,7 @@
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "6006b57c4209ad2e224ee5f564fd7c78e90cab9cde31db5158ebb53d6f947239",
+      "sha": "47572ea1f553f3d6caf0f62fd448676a56ebb910405932a10a2367b7f1ee8a7e",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1391,7 +1391,7 @@
       "label": "kaneo agent kaneo-scribe (session model, low effort)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "b332d70b8f99ea25489520f938bff6e901222e7677d5e4e607131731a3b24cd3",
+      "sha": "872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1459,7 +1459,7 @@
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
       "item": "kaneo@user",
       "createdDirs": [],
-      "sha": "35440b1054e079d23a19e6880838547fe1d869dce3213d8f82cab326b20352eb",
+      "sha": "113068a0c66f336c909df1b1365d2a43a006802c761aa0b4c355ae736ea32439",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1796,7 +1796,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\continue"
       ],
-      "sha": "85bb6072d7b10a4dde4882e965b8f6f296c5402ab09cf599c545a4026720b9ec",
+      "sha": "c38675ed383fbf6596785682309b9b3f7959ed937bcf524895167b05d574facf",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1810,7 +1810,7 @@
       "createdDirs": [
         "<HOME>\\.config\\opencode\\commands"
       ],
-      "sha": "745a22355e189b0d8416aed943789e5b8c1a659f250da3b86aeda39f320731af",
+      "sha": "18e8fab0a08f90e1edf181266be917dcc8a3ac65f0e5aa1af39567cf75d2f70d",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1824,7 +1824,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\continue"
       ],
-      "sha": "98394ed6cef81bffbf23fe4695427dc95958e6d91209ddd25b1157479a54e1bc",
+      "sha": "e38b61545ad31b3bcbeeba46ae5b27c4a90d3279eac6e4673ead0dd2b05502f8",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1852,7 +1852,7 @@
       "createdDirs": [
         "<HOME>\\.pi\\agent\\prompts"
       ],
-      "sha": "cb3a0627d81e4d1a15a80d9bf6e100ab71040e2bcc5fd09c47ad2b0a6b6aeaa8",
+      "sha": "fb9cb060cda7b31ae57ace7b4bc12567e133dae80e520962351ccb2031234329",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1866,7 +1866,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "9876c75000d76edd3a7223e67403b5e4834d367b35857a68a253ace971f24cd3",
+      "sha": "84686c04ab7c3b3b984f3c926d52aefa1158c7886e776d1aac20d91bfd84f68d",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1897,7 +1897,7 @@
       "label": "brief action",
       "item": "brief@user",
       "createdDirs": [],
-      "sha": "cb4e2ab601715b94853785036772657689212a2cc09d616b8725a2551e28f72b",
+      "sha": "1d5dd44af2a720e63ff59b816b1f7a6f6da08e93ac70bc3f5b6b865099872d2d",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1911,7 +1911,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\brief"
       ],
-      "sha": "56b8cd346eb2058dffbc38e26d2993fc221feb01dd7d7645ed475214deb3ba84",
+      "sha": "b3df1359840ed764da79aa0db24142284c91d8cb1cef9451ce42575ef410d15e",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1937,7 +1937,7 @@
       "label": "brief action",
       "item": "brief@user",
       "createdDirs": [],
-      "sha": "de21ea407216ad4a4718edf8991852b0c4d08aa8adf20b4739099a2b28dd7cad",
+      "sha": "5de5656fdae17fe8d18141bb8149fb534bf8e5dccea933aa0679e5baa9ae5d85",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -1951,7 +1951,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "aa6543c0e77889c38249d8a0e66ca363060714d604e6a6c3f4ee2cc92fe16d16",
+      "sha": "483933c9cd28858d255e9851ab4a6dfaaace02371b58b3d563c37b24f0cf2a7b",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2037,7 +2037,7 @@
       "label": "planning action",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "155c11661a79cb8d923d8389363ac9fd216248884950602008f8c246f9b7c4d9",
+      "sha": "0327d31f98c071b6e4765877a33bf554d991159d197fd6f83aeb1653c39b99bd",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2106,7 +2106,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\planning"
       ],
-      "sha": "cab19d2480daafdf1ea45e0452451db2bdc98887b5b6c97e6edc15ddec6493f9",
+      "sha": "bf626a1d2af411820623793961e2390b910ffcd39fa88bd27e4480c6aaa75675",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2187,7 +2187,7 @@
       "label": "planning action",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "bf5f303afade37a191953ea960c02dfe1df5c4b211cd6b5fd0efe48207810769",
+      "sha": "137c9b747dc2a2ff2ac269b9def3938b65a94836d9d8c897ecf958866fb37ecd",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2382,13 +2382,13 @@
       "kind": "file",
       "runtime": "claude",
       "component": "catalog",
-      "path": "<HOME>\\.claude\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.claude\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.claude\\skills\\figma-source-of-truth"
+        "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2396,13 +2396,13 @@
       "kind": "file",
       "runtime": "opencode",
       "component": "catalog",
-      "path": "<HOME>\\.config\\opencode\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.config\\opencode\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.config\\opencode\\skills\\figma-source-of-truth"
+        "<HOME>\\.config\\opencode\\skills\\design-source-of-truth"
       ],
-      "sha": "ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2410,13 +2410,13 @@
       "kind": "file",
       "runtime": "codex",
       "component": "catalog",
-      "path": "<HOME>\\.codex\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.codex\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.codex\\skills\\figma-source-of-truth"
+        "<HOME>\\.codex\\skills\\design-source-of-truth"
       ],
-      "sha": "ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2424,13 +2424,13 @@
       "kind": "file",
       "runtime": "pi",
       "component": "catalog",
-      "path": "<HOME>\\.pi\\agent\\skills\\figma-source-of-truth\\SKILL.md",
-      "label": "figma source of truth skill figma-source-of-truth",
-      "item": "figma-source-of-truth@user",
+      "path": "<HOME>\\.pi\\agent\\skills\\design-source-of-truth\\SKILL.md",
+      "label": "design source of truth skill design-source-of-truth",
+      "item": "design-source-of-truth@user",
       "createdDirs": [
-        "<HOME>\\.pi\\agent\\skills\\figma-source-of-truth"
+        "<HOME>\\.pi\\agent\\skills\\design-source-of-truth"
       ],
-      "sha": "ce6ae527f44de102abf700e83d818ef3a5d54b7ddd0de60b2191ddc906fb6c97",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>",
       "state": "ok"
     },
