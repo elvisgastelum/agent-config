@@ -996,18 +996,20 @@ func splitDifference(text string, kinds []byte) string {
 // go on with the word.
 var plainDescriptor = regexp.MustCompile("^(?:[0-9]{1,2}|-)(?:[ \t\n;&|)`]|$)")
 
-// plainDupFile is the start of a file name after >&, which the splitter reads as the shell does:
-// after a space or a tab, or starting with a character that is no descriptor or operator.
-var plainDupFile = regexp.MustCompile(`^[ \t\w./"'$]`)
+// plainDupFile is a file name after >& that every shell reads as it is written: one whole unquoted
+// word of plain characters. Older bash (3.2 on macOS, 5.2) expands the word after >& a second time
+// when it names a file, so >&'$(cmd)' runs cmd and >&"a\\b" writes ab there. Without a space the
+// word may not start with a digit, which the splitter takes for a descriptor.
+var plainDupFile = regexp.MustCompile("^(?:[ \t]+[\\w./]|[A-Za-z_./])[\\w./:,@%+-]*(?:[ \t\n;&|)`]|$)")
 
 // descriptorMisread reports whether an unquoted >& or <& has a target the splitter and the shell
 // may read differently. The splitter takes the digits and dashes after >& for a descriptor and
 // starts a new word after them, so in >&2/../f it sees a copy of descriptor 2 where the shell
-// writes a file. Only a whole descriptor passes, or, after >&, the start of a file name, which is
-// checked as a path. zsh's >>& takes no descriptor (>>&2 writes a file named 2), and its >&| and
-// >&! are operators.
+// writes a file. Only a whole descriptor passes, or, after >&, a plain file name, which is checked
+// as a path. zsh's >>& takes no descriptor (>>&2 writes a file named 2), and its >&| and >&! are
+// operators.
 func descriptorMisread(text string, kinds []byte) bool {
-	// A backquote ends a descriptor only when it closes a substitution around it.
+	// A backquote ends a target only when it closes a substitution around it.
 	closing := map[int]bool{}
 	for _, sub := range substitutions(text, kinds) {
 		closing[sub.to-1] = true
@@ -1018,14 +1020,14 @@ func descriptorMisread(text string, kinds []byte) bool {
 		}
 		target := text[i+2:]
 		appends := i > 0 && text[i-1] == '>' && kinds[i-1] == kindNone
-		if m := plainDescriptor.FindString(target); m != "" && !appends {
-			if strings.HasSuffix(m, "`") && !closing[i+1+len(m)] {
-				return true
-			}
-			continue
+		m := ""
+		if !appends {
+			m = plainDescriptor.FindString(target)
 		}
-		digit := target != "" && target[0] >= '0' && target[0] <= '9'
-		if text[i] == '<' || digit || !plainDupFile.MatchString(target) {
+		if m == "" && text[i] == '>' {
+			m = plainDupFile.FindString(target)
+		}
+		if m == "" || strings.HasSuffix(m, "`") && !closing[i+1+len(m)] {
 			return true
 		}
 	}

@@ -2871,6 +2871,12 @@
    "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
   },
   {
+   "name": "both outputs into a quoted substitution, which older bash runs",
+   "command": "echo x >&'$(touch f)'",
+   "decision": "deny",
+   "detail": "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+  },
+  {
    "name": "descriptor copies",
    "command": "ls 2>&1 | cat && echo x >&2 && echo \"$(ls 2>&1)\" && echo `ls 2>&1`",
    "decision": "allow"

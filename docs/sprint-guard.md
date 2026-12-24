@@ -81,7 +81,7 @@ Everything else the planning guard refuses, with a reason that names what was re
 - every git subcommand not on the read list: `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `remote add` or `set-url`, `config` writes, and so on;
 - any `agent-config` command outside the read-only forms above;
 - `$"..."` quoting, and a heredoc or here-string whose end the guard and the shell could read differently (see [planning-guard.md](planning-guard.md#bash-allow-list));
-- a `>&` or `<&` redirect with anything glued to the descriptor (`>&2/path`, which the shell reads as a file), and, in a command that also holds a `cd`, a substitution that would write to a relative path (see [planning-guard.md](planning-guard.md#bash-allow-list));
+- a `>&` or `<&` redirect with anything glued to the descriptor (`>&2/path`, which the shell reads as a file), a `>&` whose file name is not one plain unquoted word (`>&'$(cmd)'` runs `cmd` in older bash), and, in a command that also holds a `cd`, a substitution that would write to a relative path (see [planning-guard.md](planning-guard.md#bash-allow-list));
 - a command whose name comes from a variable or substitution;
 - any Bash command that uses `$'...'` quoting, mentions `HOME=`, `XDG_` or `GIT_*` (after quotes and backslashes are removed), or has a word with a `$` before its first `=`;
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
