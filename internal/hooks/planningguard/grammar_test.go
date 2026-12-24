@@ -114,6 +114,7 @@ func TestEverydayCommands(t *testing.T) {
 		`echo note | tee -a .plans/12-2026/x/notes.md`,
 		`sqlite3 .plans/12-2026/x/plan.sqlite "SELECT 1;"`, `sqlite3 -json .plans/12-2026/x/plan.sqlite .tables`,
 		`echo 'SELECT 1;' | python3 -m sqlite3 .plans/12-2026/x/plan.sqlite`,
+		`printf 'SELECT 1;\nSELECT 2;\n' | sqlite3 .plans/12-2026/x/plan.sqlite`,
 	} {
 		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, c)); got != "" {
 			t.Errorf("%q: denied: %s", c, got)
@@ -169,6 +170,12 @@ func TestKnownHoles(t *testing.T) {
 		`sqlite3 ` + store + ` "select edit/**/('a','touch f')"`:                                      StoreDetail,
 		`sqlite3 ` + store + ` 'select [edit] -- x` + "\n" + `("a","touch f")'`:                       StoreDetail,
 		`sqlite3 ` + store + " \"select edit/**/\ufeff(1,'touch f')\"":                                StoreDetail,
+		`printf 'select\nedit(1,"touch f");' | sqlite3 ` + store:                                      StoreDetail,
+		`printf 'select\tedit(1,"touch f");' | sqlite3 ` + store:                                      StoreDetail,
+		`printf 'attach "o.db"\nas q;' | sqlite3 ` + store:                                            StoreDetail,
+		`printf 'select 1;\nattach "o.db" as q;' | sqlite3 ` + store:                                  StoreDetail,
+		`printf 'vacuum\ninto "o.db";' | sqlite3 ` + store:                                            StoreDetail,
+		`printf 'SELECT 1;\n.shell id' | sqlite3 ` + store:                                            StoreDetail,
 		`git --attr-source status init src/a`:                                                         GitConfigDetail,
 		`echo x | tee -`:                                                                              ShellWriteDetail,
 		`cp .plans/a -`:                                                                               ShellWriteDetail,

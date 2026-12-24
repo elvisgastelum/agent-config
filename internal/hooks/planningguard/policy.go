@@ -81,12 +81,12 @@ func NotAllowedDetail(name string) string {
 var (
 	pyVersion   = regexp.MustCompile(`^-3(\.[0-9]+)?$`)
 	pySafeFlags = regexp.MustCompile(`^-[IEsBP]+$`)
-	// dotCommand finds a word that starts like a sqlite3 dot-command: at the start, after
-	// whitespace or a quote, or after a literal \n. sqlite3 skips blanks after the dot.
-	dotCommand = regexp.MustCompile(`(?i)(?:^|\s|['"]|\\n)\.\s*([a-z]+)`)
+	// dotCommand finds a word that starts like a sqlite3 dot-command: at the start or after
+	// whitespace or a quote. sqlite3 skips blanks after the dot.
+	dotCommand = regexp.MustCompile(`(?i)(?:^|\s|['"])\.\s*([a-z]+)`)
 	// quotedDotCommand finds a line that starts with a dot and a quote: sqlite3 decodes the
 	// escapes in ."\163hell".
-	quotedDotCommand = regexp.MustCompile(`(?:^|\n|\\n)\s*\.\s*["']`)
+	quotedDotCommand = regexp.MustCompile(`(?:^|\n)\s*\.\s*["']`)
 	// storeSQL is SQL that opens, writes or runs another file. SQL lets a closing quote,
 	// blanks (a byte order mark is one) and comments stand between a function name and its parenthesis.
 	storeSQL = regexp.MustCompile(`(?is)load_extension|writefile|\bedit\b(?:\W|/\*.*?\*/|--[^\n]*\n)*\(|fts3_tokenizer|zipfile|\battach\b.*\bas\b|\bvacuum\b.*\binto\b`)
@@ -381,12 +381,18 @@ func storeInput(args, feeder []string) string {
 		}
 		args = append(slices.Clone(args), words...)
 	}
+	// Only some echoes decode a \n, so the text is checked with it and with the newline.
 	text := strings.Join(args, "\n")
-	if quotedDotCommand.MatchString(text) || storeText(text) || storeText(unquote.Replace(text)) {
-		return StoreDetail
+	for _, t := range []string{text, blankEscapes.Replace(text)} {
+		if quotedDotCommand.MatchString(t) || storeText(t) || storeText(unquote.Replace(t)) {
+			return StoreDetail
+		}
 	}
 	return ""
 }
+
+// blankEscapes decodes the only escapes a feeder of a store may hold (storeEscape).
+var blankEscapes = strings.NewReplacer(`\n`, "\n", `\t`, "\t")
 
 // unquote drops the quotes sqlite3 drops from the words of a dot-command (."sh"ell).
 var unquote = strings.NewReplacer("'", "", `"`, "", `\`, "")

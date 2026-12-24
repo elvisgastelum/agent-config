@@ -149,8 +149,8 @@ func TestRulesFailClosed(t *testing.T) {
 		{ShellWriteRule, map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": "ls"}}, ShellWriteDetail},
 		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": ""}}, ShellWriteDetail},
 		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": "ls > .plans/x/out"}}, ""},
-		// popd leaves the folder unknown; then a relative path needs process.cwd(), which fails.
-		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": "cat && touch /tmp/x"}}, ShellWriteDetail},
+		// A cd through /proc leaves the folder unknown; then a path needs process.cwd(), which fails.
+		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": "cd /proc/self/cwd && touch /tmp/x"}}, ShellWriteDetail},
 		{WriterAgentRule, map[string]any{"tool_name": "Task", "tool_input": map[string]any{"subagent_type": " \u3000"}}, WriterAgentDetail(MissingAgentType)},
 		{WriterAgentRule, map[string]any{"tool_name": "Agent", "tool_input": map[string]any{"subagent_type": "x:LADDER-EDIT-deep"}}, WriterAgentDetail("x:LADDER-EDIT-deep")},
 		// JavaScript lowers İ to "i̇", so this is not a ladder-edit agent.
@@ -304,7 +304,11 @@ func TestRepoRootOfBareFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := New(testHost(bare, nil)).RepoRoot(bare); got != bare {
+	g := New(testHost(bare, nil))
+	if got := g.RepoRoot(bare); got != bare {
 		t.Errorf("RepoRoot = %q, want %q", got, bare)
+	}
+	if got := g.OwnersOf([]Owner{{ID: "x", Dir: filepath.Join(root, ".plans")}}, bare); got != nil {
+		t.Errorf("OwnersOf = %v, want none", got)
 	}
 }

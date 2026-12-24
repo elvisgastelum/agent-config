@@ -52,7 +52,7 @@ type Host struct {
 // Guard is one hook run: the host plus what the run has already worked out.
 type Guard struct {
 	host Host
-	// roots caches repoRoot by folder: one git run per folder per hook run.
+	// roots caches topLevel by folder: one git run per folder per hook run.
 	roots map[string]string
 	// policy is the boundary the write checks apply; New gives planning's allow-list policy.
 	policy Policy
@@ -373,25 +373,31 @@ func (g *Guard) gitEnv() []string {
 // from the nearest existing folder, so a `cd` into a folder a command creates first keeps the
 // root.
 func (g *Guard) RepoRoot(cwd string) string {
+	if root := g.topLevel(cwd); root != "" {
+		return root
+	}
+	return cwd
+}
+
+// topLevel is the root git names for cwd, "" when it names none.
+func (g *Guard) topLevel(cwd string) string {
 	if root, ok := g.roots[cwd]; ok {
 		return root
 	}
-	root := cwd
 	if processPath(cwd) {
-		return root
+		return ""
 	}
 	// The one process the guard starts: git, with stdin and stderr closed, as the TS guard runs it.
 	// A folder under .plans/ that looks like a bare repository must not name the root in its config.
 	cmd := exec.Command("git", "-c", "safe.bareRepository=explicit", "rev-parse", "--show-toplevel")
 	cmd.Dir = existingDir(cwd)
 	cmd.Env = g.gitEnv()
-	if out, err := cmd.Output(); err == nil {
-		if trimmed := jsTrim(string(out)); trimmed != "" {
-			root = trimmed
-		}
+	out, err := cmd.Output()
+	if err != nil {
+		out = nil
 	}
-	g.roots[cwd] = root
-	return root
+	g.roots[cwd] = jsTrim(string(out))
+	return g.roots[cwd]
 }
 
 // realpath is fs.realpathSync: the absolute, symlink-free path of an existing entry.
