@@ -191,18 +191,32 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 		}
 	}
 	// A backup left behind would keep the engine's folder, and NewPlan refuses its name.
-	for _, b := range engineBackups(p.DB) {
-		if err := removeEngineFile(b); err != nil {
-			return rep, fmt.Errorf("planstore: delete %s: %w", b, err)
+	// Symlinked folders are not the plan's (scan skips them too), so they are left alone.
+	engineDir := filepath.Dir(p.DB)
+	monthDir := filepath.Dir(engineDir)
+	own := isRealDir(engineDir) && isRealDir(monthDir)
+	if own {
+		for _, b := range engineBackups(p.DB) {
+			if err := removeEngineFile(b); err != nil {
+				return rep, fmt.Errorf("planstore: delete %s: %w", b, err)
+			}
 		}
 	}
 	if err := os.RemoveAll(dir); err != nil {
 		return rep, fmt.Errorf("planstore: delete %s: %w", dir, err)
 	}
 	_ = os.Remove(filepath.Dir(dir)) // the month folder, when empty
-	_ = os.Remove(filepath.Dir(p.DB))
-	_ = os.Remove(filepath.Dir(filepath.Dir(p.DB)))
+	if own {
+		_ = os.Remove(engineDir)
+		_ = os.Remove(monthDir)
+	}
 	return rep, nil
+}
+
+// isRealDir reports whether path is a directory and not a symlink to one.
+func isRealDir(path string) bool {
+	st, err := os.Lstat(path)
+	return err == nil && st.IsDir()
 }
 
 // deleteLocked runs after the plan's files are gone and before the engine lock is released (tests).

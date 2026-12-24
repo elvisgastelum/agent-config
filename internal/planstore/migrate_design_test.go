@@ -552,7 +552,11 @@ func TestWorktreeLegacyStoreBackupFollowsTheEngine(t *testing.T) {
 	// Only the names Migrate gives go with the plan.
 	p = findPlan(t, info, "wt-figma")
 	var mine []string
-	for _, end := range []string{"-mine", ".0", ".01", ".+1", "."} {
+	ends := []string{"-mine", ".0", ".01", ".+1"}
+	if runtime.GOOS != "windows" { // which drops a trailing dot
+		ends = append(ends, ".")
+	}
+	for _, end := range ends {
 		mine = append(mine, p.DB+design.BackupSuffix+end)
 		writeFile(t, mine[len(mine)-1], "kept by the user")
 	}
@@ -592,5 +596,34 @@ func TestDeletedMigratedPlanFreesItsName(t *testing.T) {
 				t.Errorf("new plan after delete: %v", err)
 			}
 		})
+	}
+}
+
+func TestDeletePlanLeavesASymlinkedMonthAlone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need a privilege on Windows")
+	}
+	info := testInfo(t, true)
+	p := importedPlan(t, info, "again")
+	if err := os.Remove(p.DB); err != nil {
+		t.Fatal(err)
+	}
+	month := filepath.Dir(filepath.Dir(p.DB))
+	elsewhere := filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.Rename(month, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, month); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(elsewhere, "again", filepath.Base(p.DB)+design.BackupSuffix)
+	writeFile(t, backup, "backup")
+	if _, err := DeletePlan(context.Background(), info.Root, p, "again"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{backup, month} {
+		if _, err := os.Lstat(path); err != nil {
+			t.Errorf("%s: %v", path, err)
+		}
 	}
 }
