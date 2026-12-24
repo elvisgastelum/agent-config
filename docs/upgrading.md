@@ -39,6 +39,12 @@ Project-scope hooks that `agi` writes call `agi` in exec form (`{"command":"agi"
 
 Every teammate must upgrade `agi` before re-applying a shared repo. Upgrade first, then run `agi apply` (or re-apply from the TUI).
 
+## Later updates
+
+`agi self-update` replaces the binary and has the new one re-apply the installed items, in your user settings and in every saved project, before it returns. There is no second command to run; restart running agent sessions to load the result. If the re-apply fails, the update stays and the warning names the command to run. See [install.md](install.md#receipt).
+
+After `brew upgrade` or `scoop update`, run `agi install`. Until then the first `agi` command re-applies the items, but hooks and the status line do not.
+
 ## Package channels
 
 Homebrew cask and Scoop get main-line stable releases only. Pre-releases come from `next` on two channels: `development` (`vX.Y.Z-dev.N`) and `experimental` (`vX.Y.Z-exp.N`); see [release.md](release.md#channels-and-lines). To test one, opt in with `--channel development` or `--channel experimental` (`-Channel` for `install.ps1`); `--pre` and `-Pre` mean `development`:

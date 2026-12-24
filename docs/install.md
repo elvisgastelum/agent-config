@@ -471,18 +471,31 @@ another one.
   first one of its line that keeps the items and settings it does not know:
   an earlier one would drop them from `config.json`. That is v0.33.0 on the main
   line. The gueyp line has no such release yet, so a switch to it is refused.
-- When the binary is replaced and the channel or line changed, or the version is
-  lower, the new binary re-applies the installed items (`agi install --yes`)
-  before the command returns, so the files on disk match it. When that fails the
-  new binary stays, a warning gives the reason and the command to run, and the
-  next start tries again.
 - A Homebrew, Scoop or `go install` copy has only stable main-line releases.
   Asked for anything else, it exits 1 and names the commands that remove it and
   install the wanted one. A line that is refused as above is refused here too.
 
 A run with a channel or line flag saves the choice in the global `config.json`
-([settings.md](settings.md#release-channel)). Other updates leave `config.json`
-as it is, and their items are re-applied on the next start of the new version.
+([settings.md](settings.md#release-channel)). Other updates leave the saved
+channel as it is.
+
+Every `agi self-update` that replaces the binary, a plain update, a switch, a
+downgrade or a reinstall with `--force`, from the command line or the app, then
+runs the new binary once as `agi install --yes` and waits for it. So the files,
+hook entries and status line of every saved item, at user scope and in each
+project whose folder still exists, match the new version before the command
+returns.
+
+- When that run fails, the new binary stays, a warning gives the reason and the
+  command to run (`agent-config install`), and the next start tries again. The
+  app also offers to try again at once.
+- Nothing runs, and nothing is warned about, when no item is installed or
+  `config.json` cannot be read, or on a TypeScript install not yet taken over.
+  The same holds when the new version knows none of the saved items.
+- `--dry-run`, a declined update and a run that only saves the channel start
+  nothing.
+- A package manager's upgrade cannot do this: the first `agi` command after it
+  re-applies the items, or run `agi install`.
 
 `agi self-update` reads the release list 100 releases at a time until it finds
 one of its line and channel, up to the newest 1000: both lines publish there.

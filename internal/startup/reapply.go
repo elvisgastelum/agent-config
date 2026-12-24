@@ -26,7 +26,7 @@ import (
 // The marker says "the start-up re-apply is done for version X". It is a JSON object followed
 // by a newline, for example {"format":1,"version":"0.31.0"}, where version is the agi version
 // whose start-up re-apply finished. Reapply writes it after every re-apply; self-update writes it
-// through RequestReapply, ForceReapply and FinishReapply; any other writer uses WriteMarker.
+// through ForceReapply and FinishReapply; any other writer uses WriteMarker.
 //
 // The reader (Reapply) re-applies the saved configuration when the running binary is newer
 // than the marker's version. So:
@@ -246,73 +246,16 @@ func keepBaseline(p paths.Paths, baseline string, err error) error {
 	return err
 }
 
-// RequestReapply makes the next start of version to re-apply the saved configuration once.
-// Self-update calls it after replacing the binary at version from with version to: the old
-// binary cannot re-apply the new binary's content itself, so it leaves a marker that is older
-// than to (writing to would suppress the re-apply).
-//
-// Every skip returns (false, nil) before touching the disk: a version that does not parse or a
-// to that is not newer than from (a same-version reinstall or a downgrade), a manifest that is
-// missing, unreadable or not entirely from the Go era, a TypeScript install not yet taken
-// over, a marker from a newer format (left alone), and a baseline (the marker's version, else
-// the highest manifest record version) that to does not pass: another agi copy at to or later
-// already applied, and re-applying with to would roll its content back. The marker gets from,
-// or the baseline when that is lower (for example one a failed re-apply pinned).
-func RequestReapply(p paths.Paths, from, to string) (wrote bool, err error) {
-	if _, err := version.Parse(from); err != nil {
-		return false, nil
-	}
-	if _, err := version.Parse(to); err != nil {
-		return false, nil
-	}
-	if !version.IsNewer(to, from) {
-		return false, nil
-	}
-	m, err := manifest.Load(p.StatePaths().Manifest)
-	if err != nil {
-		return false, nil
-	}
-	baseline, ok := goEra(m)
-	if !ok {
-		return false, nil
-	}
-	if detect.FindTSInstall(p).Found() {
-		return false, nil
-	}
-	marker, found, err := ReadMarker(p)
-	if err != nil {
-		return false, err
-	}
-	if found {
-		if marker.Format > MarkerFormat {
-			return false, nil
-		}
-		if _, err := version.Parse(marker.Version); err == nil {
-			baseline = marker.Version
-		}
-	}
-	if !version.IsNewer(to, baseline) {
-		return false, nil
-	}
-	target := from
-	if version.IsNewer(from, baseline) {
-		target = baseline
-	}
-	if err := WriteMarker(p, target); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
 // ForceReapply prepares a re-apply by a binary that is not necessarily newer than the one that
-// applied last: self-update calls it after a switch of channel or line, or a downgrade, and then
-// runs the new binary. It pins the marker to the oldest version, so that every start of the new
-// binary re-applies until one succeeds, even when self-update is interrupted.
+// applied last: self-update calls it after every replaced binary, and then runs the new one, since
+// the old binary cannot apply the new one's content. It pins the marker to the oldest version, so
+// that every start of the new binary re-applies until one succeeds, even when self-update is
+// interrupted.
 //
 // needed is false, with nothing written, when nothing is there to re-apply: a manifest that is
 // missing, unreadable, empty or not entirely from the Go era, a TypeScript install not yet taken
-// over, or a configuration without items. A marker from a newer format is left alone, but the
-// re-apply is still needed.
+// over, or a configuration that has no items or cannot be read. A marker from a newer format is
+// left alone, but the re-apply is still needed.
 func ForceReapply(p paths.Paths) (needed bool, err error) {
 	m, err := manifest.Load(p.StatePaths().Manifest)
 	if err != nil {
@@ -324,13 +267,13 @@ func ForceReapply(p paths.Paths) (needed bool, err error) {
 	if detect.FindTSInstall(p).Found() {
 		return false, nil
 	}
-	// The items this binary does not know count: the new one may have them. A configuration that
-	// cannot be read is left for the new binary to report.
-	if config.CheckFile(p.ConfigPath()) == nil {
-		cfg, err := config.LoadWith(p.ConfigPath(), catalog.ConfigOptions())
-		if err == nil && len(cfg.Catalog)+len(cfg.Unknown) == 0 {
-			return false, nil
-		}
+	if config.CheckFile(p.ConfigPath()) != nil {
+		return false, nil
+	}
+	// The items this binary does not know count: the new one may have them.
+	cfg, err := config.LoadWith(p.ConfigPath(), catalog.ConfigOptions())
+	if err != nil || len(cfg.Catalog)+len(cfg.Unknown) == 0 {
+		return false, nil
 	}
 	return true, writeUnlessNewer(p, version.FirstGoVersion)
 }

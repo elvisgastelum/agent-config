@@ -130,31 +130,82 @@ func TestFailedReapplyKeepsTheNewBinary(t *testing.T) {
 	}
 }
 
-// Nothing installed means nothing to re-apply, and an update that switches nothing leaves the
-// re-apply to the next start.
-func TestReapplyRunsOnlyAfterASwitchWithItems(t *testing.T) {
+// Every replaced binary re-applies the installed items once; nothing installed, or a
+// configuration that cannot be read, runs nothing.
+func TestReapplyRunsAfterEveryUpdateWithItems(t *testing.T) {
 	skipWindows(t)
 	for _, tc := range []struct {
-		name, current, channel string
-		seed, want             bool
+		name, line, current, target, channel string
+		force                                bool
+		config                               string // replaces the seeded one; "-" seeds nothing
+		want                                 int
 	}{
-		{"nothing installed", "0.35.0-dev.3", ChannelStable, false, false},
-		{"plain update", "0.33.0", "", true, false},
-		{"same channel by flag", "0.33.0", ChannelDevelopment, true, false},
-		{"newer version of another channel", "0.33.0", ChannelStable, true, true},
+		{"plain update", version.LineMain, "0.33.0", "0.34.0", "", false, "", 1},
+		{"same channel by flag", version.LineMain, "0.33.0", "0.34.0", ChannelDevelopment, false, "", 1},
+		{"newer version of another channel", version.LineMain, "0.33.0", "0.34.0", ChannelStable, false, "", 1},
+		{"same version with force", version.LineMain, "0.34.0", "0.34.0", "", true, "", 1},
+		{"gueyp development to stable", version.LineGueyp, "0.35.0-gueyp.dev.3", "0.35.0-gueyp.1", "", false, "", 1},
+		{"nothing installed", version.LineMain, "0.33.0", "0.34.0", "", false, "-", 0},
+		{"config not JSON", version.LineMain, "0.33.0", "0.34.0", "", false, "not json", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			signer := verify.IdentityStable
+			if tc.line == version.LineGueyp {
+				signer = verify.IdentityGueyp
+			}
 			in := newInstall(t, tc.current, ChannelPre)
-			o := in.options(newWorld(t, spec("0.34.0"), nil))
-			o.Channel, o.Force = tc.channel, true
-			if tc.seed {
+			o := in.options(newWorld(t, &relSpec{version: tc.target, signer: signer}, nil))
+			o.line, o.Channel, o.Force = tc.line, tc.channel, tc.force
+			if tc.config != "-" {
 				seedInstalled(t, *o.Env, tc.current)
 			}
-			ran := false
-			o.reapply = func(context.Context, string) error { ran = true; return nil }
+			if tc.config != "" && tc.config != "-" {
+				if err := os.WriteFile(o.Env.ConfigPath(), []byte(tc.config), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ran := 0
+			o.reapply = func(context.Context, string) ([]string, error) { ran++; return nil, nil }
 			res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
-			if res.Err != nil || !res.Updated || ran != tc.want || res.Reapplied != tc.want {
-				t.Fatalf("ran = %v, run = %+v", ran, res)
+			if res.Err != nil || !res.Updated || res.Version != tc.target || ran != tc.want || res.Reapplied != (tc.want == 1) || res.Warning != "" {
+				t.Fatalf("ran = %d, run = %+v", ran, res)
+			}
+			if tc.want == 1 {
+				if got := marker(t, *o.Env); got != tc.target {
+					t.Errorf("marker = %q", got)
+				}
+			} else if _, err := os.Stat(startup.MarkerPath(*o.Env)); !os.IsNotExist(err) {
+				t.Errorf("marker written: %v", err)
+			}
+		})
+	}
+}
+
+// A new binary that knows none of the saved items is no failure; any other exit 2 is.
+func TestReapplyWithNothingToInstall(t *testing.T) {
+	skipWindows(t)
+	for _, tc := range []struct {
+		name, stderr, marker string
+		warns                bool
+	}{
+		{"nothing to install", "error: nothing to install yet; add a catalog item", "0.34.0", false},
+		{"other usage error", "error: unknown flag", version.FirstGoVersion, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 0.34.0; exit 0; fi\n" +
+				"echo '" + tc.stderr + "' >&2\nexit 2\n"
+			in := newInstall(t, "0.33.0", ChannelStable)
+			o := in.options(newWorld(t, &relSpec{version: "0.34.0", script: script}, nil))
+			seedInstalled(t, *o.Env, "0.33.0")
+			res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
+			if res.Err != nil || !res.Updated || res.Reapplied || (res.Warning != "") != tc.warns {
+				t.Fatalf("run = %+v", res)
+			}
+			if tc.warns && !strings.Contains(res.Warning, tc.stderr) {
+				t.Errorf("warning = %q", res.Warning)
+			}
+			if got := marker(t, *o.Env); got != tc.marker {
+				t.Errorf("marker = %q, want %q", got, tc.marker)
 			}
 		})
 	}
@@ -365,5 +416,15 @@ func TestResolveReadsFurtherPages(t *testing.T) {
 	pages, endless = nil, true
 	if _, _, err := s.resolve(context.Background(), version.LineMain, ChannelStable); !errors.Is(err, errNoStable) || len(pages) != maxListingPages {
 		t.Errorf("endless listing: %v after %d pages", err, len(pages))
+	}
+}
+
+func TestReapplyNotes(t *testing.T) {
+	out := "agent-config: ~/a.md was edited since install; your copy was saved to ~/a.md.bak\r\n" +
+		"agent-config: warning: start-up re-apply failed: disk full; it runs again on the next start\n" +
+		"create  agent  ~/note a\n\nnote ~/b.md was edited\nApplied 1 change(s).\n"
+	want := []string{"~/a.md was edited since install; your copy was saved to ~/a.md.bak", "~/b.md was edited"}
+	if got := reapplyNotes(out); !slices.Equal(got, want) {
+		t.Errorf("notes = %q, want %q", got, want)
 	}
 }

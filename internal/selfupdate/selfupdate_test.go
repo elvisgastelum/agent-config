@@ -547,27 +547,12 @@ func seedManifest(t *testing.T, env paths.Paths, ver string) {
 	}
 }
 
-func TestUpdateRequestsStartupReapply(t *testing.T) {
-	skipWindows(t)
-	url := newWorld(t, spec("0.31.0"), nil)
-	in := newInstall(t, "0.30.0", ChannelStable)
-	o := in.options(url)
-	seedManifest(t, *o.Env, "0.30.0")
-	res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
-	if res.Err != nil || !res.Updated || res.Warning != "" {
-		t.Fatalf("run = %+v", res)
-	}
-	if got := readFile(t, startup.MarkerPath(*o.Env)); got != `{"format":1,"version":"0.30.0"}`+"\n" {
-		t.Fatalf("marker = %q", got)
-	}
-}
-
 func TestUpdateWarnsWhenMarkerCannotBeWritten(t *testing.T) {
 	skipWindows(t)
 	url := newWorld(t, spec("0.31.0"), nil)
 	in := newInstall(t, "0.30.0", ChannelStable)
 	o := in.options(url)
-	seedManifest(t, *o.Env, "0.30.0")
+	seedInstalled(t, *o.Env, "0.30.0")
 	if err := os.Mkdir(startup.MarkerPath(*o.Env), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -575,7 +560,7 @@ func TestUpdateWarnsWhenMarkerCannotBeWritten(t *testing.T) {
 	if res.Err != nil || !res.Updated {
 		t.Fatalf("run = %+v", res)
 	}
-	if !strings.Contains(res.Warning, "could not record the start-up re-apply") {
+	if !strings.Contains(res.Warning, "could not record the re-apply of the installed items") {
 		t.Fatalf("warning = %q", res.Warning)
 	}
 	out, err := exec.Command(in.exe, "--version").Output()
@@ -591,33 +576,25 @@ func TestUpdateWarnsWhenMarkerCannotBeWritten(t *testing.T) {
 	}
 }
 
-func TestForcedSameVersionWritesNoMarker(t *testing.T) {
+// A manifest without configured items, or none at all, leaves nothing to re-apply.
+func TestUpdateWithoutItemsWritesNoMarker(t *testing.T) {
 	skipWindows(t)
-	url := newWorld(t, spec("0.30.0"), nil)
-	in := newInstall(t, "0.30.0", ChannelStable)
-	o := in.options(url)
-	o.Force = true
-	seedManifest(t, *o.Env, "0.30.0")
-	res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
-	if res.Err != nil || !res.Updated {
-		t.Fatalf("run = %+v", res)
-	}
-	if _, err := os.Stat(startup.MarkerPath(*o.Env)); !os.IsNotExist(err) {
-		t.Fatalf("marker written: %v", err)
-	}
-}
-
-func TestUpdateWithoutManifestWritesNoMarker(t *testing.T) {
-	skipWindows(t)
-	url := newWorld(t, spec("0.31.0"), nil)
-	in := newInstall(t, "0.30.0", ChannelStable)
-	o := in.options(url)
-	res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
-	if res.Err != nil || !res.Updated || res.Warning != "" {
-		t.Fatalf("run = %+v", res)
-	}
-	if _, err := os.Stat(startup.MarkerPath(*o.Env)); !os.IsNotExist(err) {
-		t.Fatalf("marker written: %v", err)
+	for name, manifest := range map[string]bool{"no manifest": false, "no items": true} {
+		t.Run(name, func(t *testing.T) {
+			url := newWorld(t, spec("0.31.0"), nil)
+			in := newInstall(t, "0.30.0", ChannelStable)
+			o := in.options(url)
+			if manifest {
+				seedManifest(t, *o.Env, "0.30.0")
+			}
+			res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
+			if res.Err != nil || !res.Updated || res.Reapplied || res.Warning != "" {
+				t.Fatalf("run = %+v", res)
+			}
+			if _, err := os.Stat(startup.MarkerPath(*o.Env)); !os.IsNotExist(err) {
+				t.Fatalf("marker written: %v", err)
+			}
+		})
 	}
 }
 
