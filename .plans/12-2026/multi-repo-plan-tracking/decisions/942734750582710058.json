@@ -1,0 +1,8 @@
+{
+  "answer": "agi self-update --line main|gueyp, alone or with --channel, --pre or --stable. A line switch always installs the newest release of the target line and channel, also when its version is lower, after the usual confirmation or --yes. In the same line an older release still needs --force; without it only the followed channel changes. No other input crosses lines, the line saved in config.json included. Homebrew, Scoop and go install copies exit 1 and name the commands that switch, unless asked for main stable.",
+  "decided_by": "recommendation",
+  "id": 942734750582710058,
+  "question": "How is a switch asked for, and when does it install an older version?",
+  "topic": "channels",
+  "why": "Versions of two lines are not comparable, so a lower number is no warning there; in one line the need for --force was already documented. Decided in IPT-24."
+}

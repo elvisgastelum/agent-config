@@ -10,6 +10,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -36,7 +37,8 @@ func (p Plan) Changes() []ops.Planned {
 // BuildPlan plans every saved catalog entry, or with only just those (keys such as
 // "kaneo@user"), leaving the other entries alone. Planning a composer also plans the items
 // it composes into. Installed parts the configuration no longer produces plan as removals,
-// except those of a saved entry whose item this version does not have.
+// except those of a saved entry whose item this version does not have, and those of a runtime
+// this version does not have.
 func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	if only != nil {
 		only = catalog.WithComposed(cfg, only)
@@ -106,6 +108,10 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 		// The hook shim is not a catalog entry: ReconcilePlan owns its whole lifecycle,
 		// including a shim at an old path that a remaining hook still runs.
 		if item == hookcmd.ShimItem || unknown[item] {
+			continue
+		}
+		// A runtime this version does not have: its files belong to the version that has it.
+		if r.Runtime != "" && !tiers.IsRuntime(string(r.Runtime)) {
 			continue
 		}
 		// The records an item left under its old id belong to the renamed item's entry: planning

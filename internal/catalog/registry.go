@@ -322,7 +322,8 @@ func keepUndeclaredSettings(e, old config.Entry) config.Entry {
 }
 
 // ForgetCatalog drops uninstalled runtimes from the entries match selects, and drops entries
-// left with none. An empty runtimes drops every matching entry. Entries of unknown items are
+// left with none; an entry left with only runtime names this version does not have stays, with
+// those. An empty runtimes drops every matching entry. Entries of unknown items are
 // forgotten the same way.
 func ForgetCatalog(cfg *config.Config, match func(config.Entry) bool, runtimes []tiers.Runtime) {
 	out := make([]config.Entry, 0, len(cfg.Catalog))
@@ -331,7 +332,7 @@ func ForgetCatalog(cfg *config.Config, match func(config.Entry) bool, runtimes [
 			out = append(out, e)
 			continue
 		}
-		var left []tiers.Runtime
+		left := []tiers.Runtime{}
 		if len(runtimes) > 0 {
 			for _, r := range e.Runtimes {
 				if !slices.Contains(runtimes, r) {
@@ -339,7 +340,7 @@ func ForgetCatalog(cfg *config.Config, match func(config.Entry) bool, runtimes [
 				}
 			}
 		}
-		if len(left) > 0 {
+		if len(left) > 0 || (len(runtimes) > 0 && e.HasUnknownRuntimes()) {
 			e.Runtimes = left
 			out = append(out, e)
 		}

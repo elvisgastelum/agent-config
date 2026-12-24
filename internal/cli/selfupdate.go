@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 func newSelfUpdateCommand() *cobra.Command {
@@ -27,7 +29,11 @@ func newSelfUpdateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			o := selfupdate.Options{Force: v.flag("force"), Channel: channel}
+			line := v.str("line")
+			if v.has("line") && !version.IsLine(line) {
+				return usageErrorf("--line: unknown release line %q (want %s)", line, strings.Join(version.Lines(), " or "))
+			}
+			o := selfupdate.Options{Force: v.flag("force"), Channel: channel, Line: line}
 			return newRunner(cmd).selfUpdate(cmd.Context(), v, o)
 		},
 	}
@@ -86,7 +92,7 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		}
 		return nil
 	}
-	if check.PackageManaged() {
+	if check.PackageManaged() && !check.Refused() {
 		return done(false, ExitOK)
 	}
 	if !check.Updatable {
@@ -125,7 +131,10 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		}
 	}
 	text := res.Message
-	if res.Updated {
+	switch {
+	case res.Reapplied:
+		text += " and re-applied the installed items with it. Restart running agent sessions to load them."
+	case res.Updated:
 		text += ". Run `agent-config install` to re-apply your configuration with it."
 	}
 	members := []jsonc.Member{
@@ -134,6 +143,9 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		member("version", jsonc.NewString(res.Version)),
 		member("channel", jsonc.NewString(res.Channel)),
 		member("message", jsonc.NewString(res.Message)),
+	}
+	if res.Reapplied {
+		members = append(members, member("reapplied", jsonc.NewBool(true)))
 	}
 	if res.Backup != "" {
 		members = append(members, member("backup", jsonc.NewString(res.Backup)))
@@ -145,11 +157,11 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 	return nil
 }
 
-// saveWantedChannel records a channel picked by flag in the global config, once the receipt
+// saveWantedChannel records a channel or line picked by flag in the global config, once the receipt
 // follows it, so the two agree. It saves the receipt's line with it. Without a flag it saves
 // nothing. A failure is a warning: the update itself is done, and doctor reports the mismatch.
 func (r *runner) saveWantedChannel(in selfupdate.Install, o selfupdate.Options) {
-	if o.Channel == "" {
+	if o.Channel == "" && o.Line == "" {
 		return
 	}
 	rec, err := selfupdate.ReadReceipt(in.ReceiptPath)
@@ -196,7 +208,7 @@ func checkJSON(c selfupdate.Check) *jsonc.Value {
 	if c.Reason != "" {
 		ms = append(ms, member("reason", jsonc.NewString(c.Reason)))
 	}
-	if cmd := c.Install.UpgradeCommand(); c.PackageManaged() && cmd != "" {
+	if cmd := c.Install.UpgradeCommand(); c.PackageManaged() && !c.Refused() && cmd != "" {
 		ms = append(ms, member("upgrade_command", jsonc.NewString(cmd)))
 	}
 	if c.Channel != "" {
@@ -213,6 +225,9 @@ func checkJSON(c selfupdate.Check) *jsonc.Value {
 			member("available", jsonc.NewBool(c.Available)),
 			member("downgrade", jsonc.NewBool(c.Downgrade)),
 		)
+	}
+	if c.LineChanged {
+		ms = append(ms, member("line", jsonc.NewString(c.Line)), member("line_changed", jsonc.NewBool(true)))
 	}
 	if c.ChannelChanged {
 		ms = append(ms, member("channel_changed", jsonc.NewBool(true)))

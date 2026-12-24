@@ -50,7 +50,11 @@ type Options struct {
 	// experimental; pre means development) and is saved in the receipt; empty
 	// keeps the receipt's channel.
 	Channel string
-	// line is the release line to follow; empty means version.ReleaseLine()
+	// Line switches the release line (main or gueyp) and is saved in the
+	// receipt; empty keeps the line of the running build. Only an explicit
+	// request may set it: every other update stays in its line.
+	Line string
+	// line is the release line of Executable; empty means version.ReleaseLine()
 	// (tests set it).
 	line string
 	// Force allows reinstalling the same version and installing an older one.
@@ -75,6 +79,9 @@ type Options struct {
 	// WithChecksumVerifier sets it, and only under go test.
 	verifyChecksums ChecksumVerifier
 
+	// reapply replaces the re-apply run of the new binary in tests.
+	reapply func(ctx context.Context, exe string) error
+
 	// now replaces time.Now in tests.
 	now func() time.Time
 }
@@ -90,6 +97,8 @@ const (
 	StepSmokeTest Step = "smoke-test"
 	StepSwap      Step = "swap"
 	StepReceipt   Step = "receipt"
+	// StepReapply only follows a switch of channel or line, or a downgrade.
+	StepReapply Step = "re-apply"
 )
 
 // Progress is one progress report of Run.
@@ -112,13 +121,19 @@ type Check struct {
 	// Channel is the channel followed: ChannelStable, ChannelDevelopment or
 	// ChannelExperimental.
 	Channel string
-	// ChannelChanged is true when Options.Channel differs from the receipt.
+	// ChannelChanged is true when Options.Channel, or a given Options.Line,
+	// differs from the receipt.
 	ChannelChanged bool
+	// Line is the release line Latest belongs to.
+	Line string
+	// LineChanged is true when Line is not the line of the running build. Its
+	// newest release is then installed even when its version is lower.
+	LineChanged bool
 	// Current is the running version; Latest the newest release the channel
 	// follows, from Repo, as the archive Asset.
 	Current, Latest, Repo, Asset string
 	// Available is true when Run would install Latest: it is newer than
-	// Current, or Force allows the reinstall or downgrade.
+	// Current, on another line, or Force allows the reinstall or downgrade.
 	Available bool
 	// Downgrade is true when Latest is older than Current.
 	Downgrade bool
@@ -136,13 +151,19 @@ func (c Check) PackageManaged() bool { return c.Install.Manager() != "" }
 // channel switch in the receipt.
 func (c Check) NeedsRun() bool { return c.Updatable && (c.Available || c.ChannelChanged) }
 
+// Refused reports whether a package manager owns the binary and cannot provide
+// the channel or line asked for. Reason then names the command that does.
+func (c Check) Refused() bool { return c.PackageManaged() && c.ChannelChanged }
+
 // Summary is the one-line status for the user.
 func (c Check) Summary() string {
 	switch {
-	case c.PackageManaged():
+	case c.PackageManaged() && !c.Refused():
 		return fmt.Sprintf("agi was installed with %s; update it with: %s", c.Install.Manager(), c.Install.UpgradeCommand())
 	case !c.Updatable:
 		return "cannot update: " + c.Reason
+	case c.Available && c.LineChanged:
+		return fmt.Sprintf("switch to the %s line: v%s -> v%s (%s, %s)", c.Line, c.Current, c.Latest, c.Channel, c.Repo)
 	case c.Available && c.Downgrade:
 		return fmt.Sprintf("downgrade available: v%s -> v%s (%s, %s)", c.Current, c.Latest, c.Channel, c.Repo)
 	case c.Available && c.Latest == c.Current:
@@ -198,12 +219,53 @@ func (o Options) timeNow() time.Time {
 	return time.Now()
 }
 
-// releaseLine is the release line to follow.
+// releaseLine is the release line of the running build.
 func (o Options) releaseLine() string {
 	if o.line != "" {
 		return o.line
 	}
 	return version.ReleaseLine()
+}
+
+// targetLine is the release line to follow: the one asked for, else the
+// running build's own.
+func (o Options) targetLine() string {
+	if o.Line != "" {
+		return o.Line
+	}
+	return o.releaseLine()
+}
+
+// refuseTarget is the reason why latest may not replace current, or nil. A
+// release of another line, or an older one, must be recent enough to keep the
+// items and settings it does not know: an earlier one would drop them from
+// config.json when it saves it.
+func (o Options) refuseTarget(current, latest string) error {
+	line := o.targetLine()
+	if line == o.releaseLine() && compareRelease(current, latest) <= 0 {
+		return nil
+	}
+	oldest := version.MinSwitchVersion(line)
+	if oldest == "" {
+		return fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so switching to v%s could lose saved settings; stay on v%s", line, latest, current)
+	}
+	if compareRelease(latest, oldest) < 0 {
+		return fmt.Errorf("v%s is older than v%s, the first release of the %s line that keeps the settings it does not know, so switching to it could lose saved settings; stay on v%s", latest, oldest, line, current)
+	}
+	return nil
+}
+
+// installCommand is the one-liner that installs what o asks for over nothing:
+// the target line's own, for the channel asked for when there is one.
+func (o Options) installCommand() string {
+	if o.Channel == "" {
+		return version.InstallCommandFor(o.targetLine())
+	}
+	method := MethodInstallSh
+	if o.goos() == "windows" {
+		method = MethodInstallPs1
+	}
+	return scriptCommand(method, o.targetLine(), o.Channel, "")
 }
 
 // CheckForUpdate detects the install and, for a receipt install, resolves the
@@ -221,11 +283,22 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 		}
 		o.Channel = ch
 	}
+	if o.Line != "" && !version.IsLine(o.Line) {
+		c.Reason = unknownLine(o.Line).Error()
+		return c
+	}
+	c.Line = o.targetLine()
+	c.LineChanged = c.Line != o.releaseLine()
 	if !in.SelfManaged() {
 		if in.ReceiptErr != nil {
-			c.Reason = fmt.Sprintf("the install receipt cannot be used (%v); reinstall with: %s", in.ReceiptErr, version.InstallCommandFor(o.releaseLine()))
+			c.Reason = fmt.Sprintf("the install receipt cannot be used (%v); reinstall with: %s", in.ReceiptErr, o.installCommand())
 		} else if in.Method == MethodUnknown {
-			c.Reason = fmt.Sprintf("no install receipt next to %s, so agi does not know how it was installed; reinstall with: %s", in.Executable, version.InstallCommandFor(o.releaseLine()))
+			c.Reason = fmt.Sprintf("no install receipt next to %s, so agi does not know how it was installed; reinstall with: %s", in.Executable, o.installCommand())
+		} else if c.LineChanged || (o.Channel != "" && o.Channel != ChannelStable) {
+			// Package managers carry only the main line's stable releases.
+			c.Channel, c.ChannelChanged = o.Channel, true
+			c.Reason = fmt.Sprintf("agi was installed with %s, which has only stable releases of the main line; to switch, remove it with `%s`, then install with: %s",
+				in.Manager(), in.removeCommand(), o.installCommand())
 		} else {
 			c.Reason = "installed with " + in.Manager()
 		}
@@ -235,8 +308,11 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	if o.Channel != "" && o.Channel != c.Channel {
 		c.Channel, c.ChannelChanged = o.Channel, true
 	}
+	if o.Line != "" && o.Line != in.Receipt.Line {
+		c.ChannelChanged = true
+	}
 	if !isReleaseVersion(c.Current) {
-		c.Reason = fmt.Sprintf("agi v%s is a development build with no release tag, so self-update cannot tell which release replaces it; install a release with: %s", c.Current, version.InstallCommandFor(o.releaseLine()))
+		c.Reason = fmt.Sprintf("agi v%s is a development build with no release tag, so self-update cannot tell which release replaces it; install a release with: %s", c.Current, o.installCommand())
 		return c
 	}
 	src, err := o.source()
@@ -247,16 +323,22 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 	if src.web != githubWeb {
 		c.Warning = fmt.Sprintf("%s is set; downloading from %s (test only)", EnvBaseURL, src.web)
 	}
-	latest, repo, err := src.resolve(ctx, o.releaseLine(), c.Channel)
+	latest, repo, err := src.resolve(ctx, c.Line, c.Channel)
 	if err != nil {
 		c.Reason = err.Error()
 		return c
 	}
-	c.Updatable = true
 	c.Latest, c.Repo = latest, repo
 	c.Asset = assetName(latest, o.goos(), o.goarch())
 	c.Downgrade = compareRelease(c.Current, latest) > 0
-	c.Available = compareRelease(latest, c.Current) > 0 || (o.Force && (c.Downgrade || latest == c.Current))
+	c.Available = c.LineChanged || compareRelease(latest, c.Current) > 0 || (o.Force && (c.Downgrade || latest == c.Current))
+	if c.Available {
+		if err := o.refuseTarget(c.Current, latest); err != nil {
+			c.Available, c.Reason = false, err.Error()
+			return c
+		}
+	}
+	c.Updatable = true
 	return c
 }
 
@@ -278,6 +360,8 @@ type Result struct {
 	Err error
 	// Inconsistent is set when a rollback itself failed.
 	Inconsistent bool
+	// Reapplied is true when the new binary re-applied the installed items.
+	Reapplied bool
 	// Warning is a problem after a successful update that the user should know about; empty
 	// when none.
 	Warning string
@@ -285,6 +369,8 @@ type Result struct {
 
 // Run carries out c, the result of CheckForUpdate with the same Options:
 // it installs c.Latest after verifying it, or only saves a channel switch.
+// After a switch of channel or line, or a downgrade, it also has the new
+// binary re-apply the installed items.
 func Run(ctx context.Context, c Check, o Options) Result {
 	fail := func(err error) Result {
 		return Result{
@@ -301,7 +387,7 @@ func Run(ctx context.Context, c Check, o Options) Result {
 			return Result{Version: c.Current, Channel: c.Channel, Message: c.Summary()}
 		}
 		r := *in.Receipt
-		r.follow(o.releaseLine(), c.Channel)
+		r.follow(o.targetLine(), c.Channel)
 		if err := writeReceipt(in.ReceiptPath, r); err != nil {
 			return fail(err)
 		}
@@ -321,6 +407,9 @@ func Run(ctx context.Context, c Check, o Options) Result {
 			res.Message = fmt.Sprintf("Update failed: %v; the previous version is still installed.", err)
 		}
 		return res
+	}
+	if o.targetLine() != o.releaseLine() || c.ChannelChanged || c.Downgrade {
+		o.reapplyWith(ctx, &res, c)
 	}
 	return res
 }
@@ -354,6 +443,9 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	if in.Receipt == nil || in.ReceiptPath == "" {
 		return Result{}, errors.New("no install receipt")
 	}
+	if err := o.refuseTarget(c.Current, c.Latest); err != nil {
+		return Result{}, err
+	}
 	src, err := o.source()
 	if err != nil {
 		return Result{}, err
@@ -381,7 +473,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 
 	o.progress(StepVerify, "verifying the signature and checksum of "+c.Asset)
-	identities, err := identitiesFor(c.Repo, o.releaseLine(), c.Latest)
+	identities, err := identitiesFor(c.Repo, o.targetLine(), c.Latest)
 	if err != nil {
 		return Result{}, err
 	}
@@ -413,7 +505,7 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	}
 
 	receipt := *in.Receipt
-	receipt.follow(o.releaseLine(), c.Channel)
+	receipt.follow(o.targetLine(), c.Channel)
 	receipt.Version, receipt.Repo, receipt.Asset = c.Latest, c.Repo, c.Asset
 	receipt.SHA256, receipt.Signature = sum, SignatureSigstore
 	receipt.InstalledAt = receiptTime(o.timeNow())
@@ -490,26 +582,21 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 }
 
 // identitiesFor is the set of certificate identities accepted for release ver
-// (no leading "v") of repo: the ones the verifier trusts for line
-// (verify.IdentitiesFor), and for a stable release of the main line only
-// verify.IdentityStable, because the next branch signs development and
-// experimental releases only. Releases of any other repository, the archived
+// (no leading "v") of repo: the signers of line, the target line, for the
+// channel ver belongs to (verify.ChannelIdentities). Releases of any other repository, the archived
 // pre-cutover one included, and versions that are not a release of line are
 // refused.
 func identitiesFor(repo, line, ver string) ([]string, error) {
 	if repo != Repo {
 		return nil, fmt.Errorf("unknown release repository %s", repo)
 	}
-	ids := verify.IdentitiesFor(line)
-	if len(ids) == 0 {
-		return nil, fmt.Errorf("no trusted release identity for release line %q", line)
-	}
 	l, channel, ok := classifyTag(ver)
 	if !ok || l != line {
 		return nil, fmt.Errorf("v%s is not a release of the %s line", ver, line)
 	}
-	if line == version.LineMain && channel == ChannelStable {
-		return []string{verify.IdentityStable}, nil
+	ids := verify.ChannelIdentities(line, channel)
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("no trusted release identity for %s releases of the %s line", channel, line)
 	}
 	return ids, nil
 }
@@ -551,7 +638,7 @@ func (o Options) sigstoreVerifier(checksums, bundle []byte, identities []string)
 		}
 		tm = tr
 	}
-	vc, err := verify.VerifyChecksums(o.releaseLine(), checksums, bundle, verify.Options{
+	vc, err := verify.VerifyChecksums(o.targetLine(), checksums, bundle, verify.Options{
 		TrustedMaterial: tm,
 		Identities:      identities,
 	})

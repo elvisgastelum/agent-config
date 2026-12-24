@@ -42,7 +42,8 @@ another line's identity, and an unknown line is an error, never the main line.
 A build reports the main line unless it is stamped `gueyp` (`version.Line`, see
 `internal/version`), so every build of `main` and `next` is a main-line build.
 `agi self-update` passes the build's own line, so updates stay in it on every
-channel.
+channel. `agi self-update --line <line>` passes the line it switches to: the
+running build's own signers are then not accepted.
 
 Pre-releases made before the cutover (`0.30.0-alpha.N`, `0.30.0-beta.N`) were
 signed by the archived `elvisgastelum/agent-config-binary` repository's

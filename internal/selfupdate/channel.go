@@ -84,6 +84,22 @@ func (i Install) UpgradeCommand() string {
 	return ""
 }
 
+// removeCommand removes a package-manager install; empty for the others.
+func (i Install) removeCommand() string {
+	switch i.Method {
+	case MethodHomebrew:
+		return "brew uninstall --cask " + homebrewCask
+	case MethodScoop:
+		return "scoop uninstall " + scoopApp
+	case MethodGoInstall:
+		if strings.EqualFold(filepath.Ext(i.Executable), ".exe") {
+			return "Remove-Item '" + strings.ReplaceAll(i.Executable, "'", "''") + "'"
+		}
+		return "rm '" + strings.ReplaceAll(i.Executable, "'", `'\''`) + "'"
+	}
+	return ""
+}
+
 // Detect finds the install channel of the binary at exe: a valid receipt next
 // to it first (written by install.sh or install.ps1), then path heuristics for
 // Homebrew, Scoop and go install. An empty exe means os.Executable;

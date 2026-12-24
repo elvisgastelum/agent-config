@@ -58,7 +58,7 @@ While `/planning` runs, the guard lets Bash run only a fixed list of commands (A
 
 ### Self-update
 
-`agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. See [install.md](install.md#receipt).
+`agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. `--channel`, `--line`, `--pre` and `--stable` are Go-only flags. After a switch, the new binary re-applies the installed items. See [install.md](install.md#receipt).
 
 ### JSON shapes
 

@@ -30,6 +30,11 @@ func TestLinesTable(t *testing.T) {
 			t.Errorf("%s: marker %q is repeated or reserved", l.name, l.marker)
 		}
 		markers[l.marker] = true
+		if l.minSwitch != "" {
+			if line, _, ok := Classify(l.minSwitch); !ok || line != l.name {
+				t.Errorf("%s: minimum version %q is not a release of the line", l.name, l.minSwitch)
+			}
+		}
 		if !slices.Contains(channels, l.installChannel) {
 			t.Errorf("%s: unknown install channel %q", l.name, l.installChannel)
 		}
@@ -48,6 +53,14 @@ func TestLinesTable(t *testing.T) {
 			if len(ChannelSignerBranches(l.name, c)) == 0 {
 				t.Errorf("%s: no signer for channel %s", l.name, c)
 			}
+		}
+	}
+}
+
+func TestMinSwitchVersion(t *testing.T) {
+	for line, want := range map[string]string{LineMain: "0.33.0", LineGueyp: "", "": "", "next": ""} {
+		if got := MinSwitchVersion(line); got != want {
+			t.Errorf("MinSwitchVersion(%q) = %q, want %q", line, got, want)
 		}
 	}
 }
