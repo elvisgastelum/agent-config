@@ -107,7 +107,7 @@ A Bash command that names `agi` or `agent-config` with the word `query` or `plan
 
 - One or more simple commands joined by `&&` or a single `|`.
 - Each command is a word followed by words and redirects, separated by spaces or tabs.
-- A word is plain (letters, digits and `_ . / : , @ % + - =`, not starting with `=`), or wholly inside one pair of single or double quotes and not empty. `--plan="x"` and `"a"b` are not words: write `--plan x`.
+- A word is plain (letters, digits and `_ . / : , @ % + - =`, not starting with `=`), or wholly inside one pair of single or double quotes and not empty. `--plan="x"` and `"a"b` are not words: write `--plan x`. On Windows a plain word may also hold an 8.3 short name (`C:/Users/RUNNER~1/repo`): a `~` between a letter, digit, `_` or `-` and a digit. Quote a path with backslashes (`'C:\repo'`), since Git Bash drops them unquoted.
 - Quoted words may hold newlines. Double quotes may not hold a backquote or a `$`, except a `$` right before a dot (`'$.a'` in SQL) or after a backslash; and no backslash right before a newline.
 - A simple redirect is `> file`, `>> file`, `1> file`, `1>> file`, `2> file`, `2>> file` or `2>&1`, after a space or tab. The space before the file is optional and the file is one word. Input redirects, `&>`, `>&2` and `>|` are not simple. The file must still be under `.plans/` or `/dev/null`.
 

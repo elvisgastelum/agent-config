@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -391,9 +394,65 @@ func TestAgiCommandsWindows(t *testing.T) {
 		`agi.exe plan export --out C:/x.sqlite`: ShellWriteDetail,
 		`agi.exe query x`:                       "", `AGI.EXE plan progress`: "", `agi --project . plan progress`: "",
 		`agi query --project /c/other x`: ShellWriteDetail,
+		// An 8.3 short name is a plain word; a ~ the shell may expand is not.
+		`agi plan export --out .plans/LONGFI~1/x.sqlite`: "", `agi query --plan LONGFI~1 x`: "",
+		`agi plan export --out ../LONGFI~1/x.sqlite`: ShellWriteDetail,
+		`agi query --project ~1 x`:                   StoreGrammarDetail, `agi query --project=~1 x`: StoreGrammarDetail,
+		`agi query --project C:~1 x`: StoreGrammarDetail, `agi query --project a~b x`: StoreGrammarDetail,
+		`agi query --project ~/x x`: StoreGrammarDetail, `AGENT~1.EXE query x`: OpaqueShellDetail,
+		`AGI~1.EXE query x`: OpaqueShellDetail,
+		// Unquoted, Git Bash drops the backslashes.
+		`agi plan export --out C:\repo\.plans\x.sqlite`: StoreGrammarDetail,
 	} {
 		if got := ShellWriteRule(g, bashInput(root, command)); got != want {
 			t.Errorf("%q: got %q, want %q", command, got, want)
+		}
+	}
+	setGOOS(t, "linux")
+	g = New(testHost(root, nil)) // a Guard caches verdicts, so a new one reads the new OS
+	if got := ShellWriteRule(g, bashInput(root, `agi query --plan LONGFI~1 x`)); got != StoreGrammarDetail {
+		t.Errorf("linux short name: got %q", got)
+	}
+}
+
+// TestAgiCommandsWindowsPaths: agi query and agi plan take the path spellings an agent writes on
+// Windows, quoted or with slashes, long or with 8.3 short names.
+func TestAgiCommandsWindowsPaths(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip(windowsOnly)
+	}
+	root, other := gitRepo(t), gitRepo(t)
+	g := New(testHost(root, nil))
+	spellings := func(path string) []string {
+		slashed := filepath.ToSlash(path)
+		return []string{`'` + path + `'`, `"` + path + `"`, slashed, `"` + slashed + `"`, "/" + strings.ToLower(path[:1]) + slashed[2:]}
+	}
+	// t.TempDir names its folder as TEMP does, on GitHub's runners with a short name (RUNNER~1).
+	short := t.TempDir()
+	t.Logf("short name spelling: %s", short)
+	if out, err := exec.Command("git", "-c", "init.templateDir=", "init", "-q", short).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	for _, repo := range []string{root, short} {
+		for _, path := range spellings(repo) {
+			if got := ShellWriteRule(g, bashInput(repo, `agi query --project `+path+` "SELECT 1"`)); got != "" {
+				t.Errorf("--project %s: got %q", path, got)
+			}
+		}
+		for _, path := range spellings(repo + `\.plans\x\e.sqlite`) {
+			if got := ShellWriteRule(g, bashInput(repo, `agi plan export --out `+path)); got != "" {
+				t.Errorf("--out %s: got %q", path, got)
+			}
+		}
+		for _, path := range spellings(other) {
+			if got := ShellWriteRule(g, bashInput(repo, `agi query --project `+path+` "SELECT 1"`)); got != ShellWriteDetail {
+				t.Errorf("--project %s: got %q", path, got)
+			}
+		}
+		for _, path := range spellings(repo + `\src\e.sqlite`) {
+			if got := ShellWriteRule(g, bashInput(repo, `agi plan export --out `+path)); got != ShellWriteDetail {
+				t.Errorf("--out %s: got %q", path, got)
+			}
 		}
 	}
 }
