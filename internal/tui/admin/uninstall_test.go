@@ -2,16 +2,24 @@ package admin_test
 
 import (
 	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	conf "github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/golden"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tui/admin"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
@@ -71,6 +79,12 @@ func openUninstall(h *apptest.Harness) {
 	h.Press("end", "up", "up", "up", "enter")
 }
 
+// pickAgents answers the first question with Agents.
+func pickAgents(h *apptest.Harness) {
+	h.WaitFor("What do you want to uninstall?")
+	h.Press("down", "enter")
+}
+
 func exitApp(h *apptest.Harness) {
 	h.WaitFor(menu)
 	h.Press("end", "enter")
@@ -79,6 +93,7 @@ func exitApp(h *apptest.Harness) {
 func TestUninstallGolden(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{Setup: seedEdited})
 	openUninstall(h)
+	pickAgents(h)
 	h.WaitFor("Uninstall from which agents?", "Claude Code", "Codex")
 	h.Press(" ", "enter") // uncheck Claude Code, the first one
 	h.WaitFor("Remove agent-config files and restore what they replaced?", "Yes / No")
@@ -109,6 +124,7 @@ func TestUninstallDeclineKeepsFiles(t *testing.T) {
 			h := apptest.Start(t, apptest.Options{Setup: seedEdited})
 			before := tree(t, h.Env.Root)
 			openUninstall(h)
+			pickAgents(h)
 			h.WaitFor("Uninstall from which agents?")
 			h.Press("enter")
 			h.WaitFor("Remove agent-config files")
@@ -129,6 +145,7 @@ func TestUninstallDeclineKeepsFiles(t *testing.T) {
 func TestUninstallDeclineForce(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{Setup: seedEdited})
 	openUninstall(h)
+	pickAgents(h)
 	h.WaitFor("Uninstall from which agents?")
 	h.Press("enter")
 	h.WaitFor("Remove agent-config files")
@@ -161,6 +178,7 @@ func TestUninstallNothingInstalled(t *testing.T) {
 func TestUninstallRequiresOne(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{Setup: seedInstall})
 	openUninstall(h)
+	pickAgents(h)
 	h.WaitFor("Uninstall from which agents?")
 	h.Press("a", "enter") // all off, then submit
 	h.WaitFor("Select at least one.")
@@ -177,6 +195,7 @@ func TestUninstallRequiresOne(t *testing.T) {
 func TestUninstallAccessible(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{Setup: seedEdited, Accessible: true})
 	openUninstall(h)
+	pickAgents(h)
 	h.WaitFor("[x] Claude Code", "[x] Codex", "> [x]")
 	h.Press(" ", "enter")
 	h.WaitFor("Yes / No", "> Yes")
@@ -198,6 +217,7 @@ func TestUninstallAccessible(t *testing.T) {
 func TestUninstallKeys(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{Setup: seedInstall})
 	openUninstall(h)
+	pickAgents(h)
 	h.WaitFor("Uninstall from which agents?")
 	h.Press("?")
 	h.WaitFor("Keys")
@@ -206,6 +226,7 @@ func TestUninstallKeys(t *testing.T) {
 	h.Press("esc")
 	h.WaitFor(menu)
 	h.Press("end", "up", "up", "up", "enter")
+	pickAgents(h)
 	h.WaitFor("Uninstall from which agents?")
 	h.Press("ctrl+c")
 	m := h.Finish()
@@ -217,6 +238,7 @@ func TestUninstallKeys(t *testing.T) {
 func TestUninstallTypedAheadNeverForces(t *testing.T) {
 	h := apptest.Start(t, apptest.Options{Setup: seedEdited})
 	openUninstall(h)
+	pickAgents(h)
 	h.WaitFor("Uninstall from which agents?", "Claude Code", "Codex")
 	h.Press(" ", "enter")
 	h.WaitFor("Remove agent-config files and restore what they replaced?")
@@ -248,6 +270,8 @@ func TestUninstallQuestionStaysVisible(t *testing.T) {
 	env := &tuiapp.Env{App: a}
 	var f tuiapp.Flow = admin.UninstallFlow(env)
 	f, _ = f.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown}) // Agents
+	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	// uncheck Claude Code, keep Codex
 	f, _ = f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(" ")})
 	f, cmd := f.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -263,4 +287,478 @@ func TestUninstallQuestionStaysVisible(t *testing.T) {
 	if cmd == nil {
 		t.Error("the force question is not guarded")
 	}
+}
+
+// install is `install <id> --runtime <runtimes> [--project <project>] --yes`.
+func install(t testing.TB, a *app.App, id, project string, runtimes ...string) {
+	t.Helper()
+	cfg, err := a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := app.InstallOptions{Runtimes: runtimes}
+	if project != "" {
+		o.Project = &project
+	}
+	plan, err := a.PlanInstall(&cfg, id, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Apply(cfg, plan); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// screen drives the flow without the shell, so every view is read whole.
+type screen struct {
+	t    *testing.T
+	env  golden.Env
+	app  *app.App
+	flow tuiapp.Flow // nil once the flow closed
+}
+
+func newScreen(t *testing.T) *screen {
+	t.Helper()
+	env, a := apptest.NewApp(t)
+	return &screen{t: t, env: env, app: a}
+}
+
+func (s *screen) open(accessible bool, width, height int) *screen {
+	s.flow = admin.UninstallFlow(&tuiapp.Env{App: s.app, Accessible: accessible})
+	s.flow, _ = s.flow.Update(tea.WindowSizeMsg{Width: width, Height: height})
+	return s
+}
+
+// press sends each key and waits for the guard of a new question to arm.
+func (s *screen) press(names ...string) {
+	s.t.Helper()
+	types := map[string]tea.KeyType{"enter": tea.KeyEnter, "esc": tea.KeyEsc, "up": tea.KeyUp, "down": tea.KeyDown}
+	for _, n := range names {
+		if s.flow == nil {
+			s.t.Fatalf("the flow closed before %q", n)
+		}
+		k, ok := types[n]
+		msg := tea.KeyMsg{Type: k}
+		if !ok {
+			msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(n)}
+		}
+		var cmd tea.Cmd
+		s.flow, cmd = s.flow.Update(msg)
+		if cmd != nil {
+			s.flow, _ = s.flow.Update(cmd())
+		}
+	}
+}
+
+// check moves to the option naming label and toggles it.
+func (s *screen) check(label string) {
+	s.t.Helper()
+	for range 50 {
+		s.press("up")
+	}
+	for range 50 {
+		for _, line := range strings.Split(s.flow.View(), "\n") {
+			if strings.HasPrefix(line, "› ") && strings.Contains(line, label) {
+				s.press(" ")
+				return
+			}
+		}
+		s.press("down")
+	}
+	s.t.Fatalf("no option %q:\n%s", label, s.flow.View())
+}
+
+func (s *screen) has(texts ...string) {
+	s.t.Helper()
+	view := s.flow.View()
+	for _, want := range texts {
+		if !strings.Contains(view, want) {
+			s.t.Errorf("the view lacks %q:\n%s", want, view)
+		}
+	}
+}
+
+func (s *screen) manifestPath() string { return s.app.Paths().StatePaths().Manifest }
+
+// records are the manifest's records of an entry.
+func (s *screen) records(key string) []manifest.Record {
+	s.t.Helper()
+	m, err := manifest.Load(s.manifestPath())
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	var out []manifest.Record
+	for _, r := range m.Records {
+		if r.Item != nil && *r.Item == key {
+			out = append(out, *r)
+		}
+	}
+	return out
+}
+
+// files is the content of every whole file an entry's records own; shared files such as
+// settings.json outlive any one item.
+func (s *screen) files(key string) map[string]string {
+	s.t.Helper()
+	out := map[string]string{}
+	for _, r := range s.records(key) {
+		if r.Kind != manifest.KindFile {
+			continue
+		}
+		b, err := os.ReadFile(r.Path)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		out[r.Path] = string(b)
+	}
+	return out
+}
+
+// saved is the keys of the saved entries, unknown ones included.
+func (s *screen) saved() []string {
+	s.t.Helper()
+	cfg, err := s.app.LoadConfig()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	var out []string
+	for _, e := range cfg.Catalog {
+		out = append(out, catalog.EntryKey(e.Item, e.Project))
+	}
+	for _, u := range cfg.Unknown {
+		out = append(out, catalog.EntryKey(u.Item, u.Project))
+	}
+	return out
+}
+
+// gone fails unless the entry's files, records and saved entry are removed.
+func (s *screen) gone(key string, files map[string]string) {
+	s.t.Helper()
+	for p := range files {
+		if _, err := os.Stat(p); err == nil {
+			s.t.Errorf("%s remains", p)
+		}
+	}
+	if len(s.records(key)) != 0 || slices.Contains(s.saved(), key) {
+		s.t.Errorf("%s: %d records, saved %v", key, len(s.records(key)), s.saved())
+	}
+}
+
+// untouched fails unless the entry's files, records and saved entry are as before.
+func (s *screen) untouched(key string, files map[string]string, records []manifest.Record) {
+	s.t.Helper()
+	if !maps.Equal(files, s.files(key)) || !reflect.DeepEqual(records, s.records(key)) || !slices.Contains(s.saved(), key) {
+		s.t.Errorf("%s changed: saved %v", key, s.saved())
+	}
+}
+
+func (s *screen) rewrite(path, old, new string) {
+	s.t.Helper()
+	b, err := os.ReadFile(path)
+	if err == nil {
+		err = os.WriteFile(path, []byte(strings.ReplaceAll(string(b), old, new)), 0o644)
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// renameBrief makes the installed brief an item this version does not have, in the manifest
+// and, when config is true, in the saved configuration.
+func (s *screen) renameBrief(config bool) {
+	s.t.Helper()
+	s.rewrite(s.manifestPath(), `"brief@user"`, `"fake-gone@user"`)
+	if config {
+		s.rewrite(s.app.Paths().ConfigPath(), `"brief"`, `"fake-gone"`)
+	}
+}
+
+// saveUnknown writes a saved configuration naming items this version does not have.
+func (s *screen) saveUnknown(ids ...string) {
+	s.t.Helper()
+	entries := make([]string, len(ids))
+	for i, id := range ids {
+		entries[i] = `{"item":"` + id + `","runtimes":["claude"]}`
+	}
+	p := s.app.Paths().ConfigPath()
+	err := os.MkdirAll(filepath.Dir(p), 0o755)
+	if err == nil {
+		err = os.WriteFile(p, []byte(`{"catalog":[`+strings.Join(entries, ",")+`]}`), 0o644)
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+const (
+	ladderKey  = "model-ladder@user"
+	briefKey   = "brief@user"
+	briefLabel = "Brief a Kaneo epic"
+)
+
+func ladderAndBrief(t *testing.T) *screen {
+	t.Helper()
+	s := newScreen(t)
+	seedInstall(t, s.app)
+	install(t, s.app, "brief", "", "claude")
+	return s
+}
+
+func TestUninstallPickOneItem(t *testing.T) {
+	s := ladderAndBrief(t)
+	ladder, brief := s.files(ladderKey), s.files(briefKey)
+	records := s.records(ladderKey)
+	s.open(false, 200, 60).has("What do you want to uninstall?", "› Items:")
+	s.press("enter")
+	s.has("Which items do you want to uninstall?", "◻ "+briefLabel)
+	s.check(briefLabel)
+	s.press("enter")
+	s.has(briefLabel, "Remove 1 item(s) and restore what they replaced?")
+	s.press("y")
+	s.has(": undid ")
+	s.gone(briefKey, brief)
+	s.untouched(ladderKey, ladder, records)
+}
+
+func TestUninstallChangesNothing(t *testing.T) {
+	cases := map[string][]string{
+		"first question": {"esc"},
+		"item picker":    {"enter", "esc"},
+		"agent picker":   {"down", "enter", "esc"},
+		"confirm n":      {"enter", " ", "enter", "n"},
+		"confirm esc":    {"enter", " ", "enter", "esc"},
+	}
+	for name, keys := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := ladderAndBrief(t)
+			before := tree(t, s.env.Root)
+			s.open(false, 80, 24).press(keys...)
+			if s.flow != nil {
+				t.Errorf("the flow is still open:\n%s", s.flow.View())
+			}
+			if !maps.Equal(before, tree(t, s.env.Root)) {
+				t.Error("the file tree changed")
+			}
+		})
+	}
+	t.Run("nothing picked", func(t *testing.T) {
+		s := ladderAndBrief(t)
+		before := tree(t, s.env.Root)
+		s.open(false, 80, 24).press("enter", "enter")
+		s.has("Select at least one.")
+		if !maps.Equal(before, tree(t, s.env.Root)) {
+			t.Error("the file tree changed")
+		}
+	})
+}
+
+func TestUninstallUnknownItem(t *testing.T) {
+	for name, config := range map[string]bool{"saved and recorded": true, "manifest only": false} {
+		t.Run(name, func(t *testing.T) {
+			s := ladderAndBrief(t)
+			if !config {
+				cfg, err := s.app.LoadConfig()
+				if err != nil {
+					t.Fatal(err)
+				}
+				cfg.Catalog = slices.DeleteFunc(cfg.Catalog, func(e conf.Entry) bool { return e.Item == "brief" })
+				if err := s.app.SaveConfig(cfg); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s.renameBrief(config)
+			files := s.files("fake-gone@user")
+			s.open(false, 200, 60).press("enter")
+			s.check("fake-gone (user, not in this version)")
+			s.press("enter", "y")
+			s.has("fake-gone (user, not in this version): undid ")
+			s.gone("fake-gone@user", files)
+		})
+	}
+	t.Run("config only", func(t *testing.T) {
+		s := newScreen(t)
+		s.saveUnknown("fake-gone")
+		// no agent has records, so the item picker opens first
+		s.open(false, 200, 60).has("Which items")
+		s.press(" ", "enter", "y")
+		s.has("fake-gone (user, not in this version): no files to remove, forgot its saved entry.")
+		s.gone("fake-gone@user", nil)
+	})
+}
+
+func TestUninstallAgentsWithUnknownItem(t *testing.T) {
+	const note = "Left fake-gone (user, not in this version): it can only be removed from every agent at once. Pick it under Items."
+	setup := func(t *testing.T) *screen {
+		s := newScreen(t)
+		seedInstall(t, s.app)
+		install(t, s.app, "brief", "", "claude", "codex")
+		s.renameBrief(true)
+		return s
+	}
+	t.Run("one agent", func(t *testing.T) {
+		s := setup(t)
+		files, records := s.files("fake-gone@user"), s.records("fake-gone@user")
+		s.open(false, 200, 60).press("down", "enter")
+		s.check("Claude Code")
+		s.press("enter")
+		s.has(note, "Remove agent-config files")
+		s.press("y")
+		s.has(note, "Undid ")
+		s.untouched("fake-gone@user", files, records)
+		for _, r := range s.records(ladderKey) {
+			if r.Runtime == "codex" {
+				t.Errorf("%s remains for codex", r.Path)
+			}
+		}
+		if len(s.records(ladderKey)) == 0 {
+			t.Error("the claude ladder is gone")
+		}
+	})
+	t.Run("every agent", func(t *testing.T) {
+		s := setup(t)
+		files := s.files("fake-gone@user")
+		s.open(false, 200, 60).press("down", "enter", "enter", "y")
+		s.gone("fake-gone@user", files)
+		if len(s.records(ladderKey)) != 0 {
+			t.Error("ladder records remain")
+		}
+	})
+	t.Run("nothing to run", func(t *testing.T) {
+		s := newScreen(t)
+		install(t, s.app, "brief", "", "claude", "codex")
+		s.renameBrief(true)
+		before := tree(t, s.env.Root)
+		s.open(false, 200, 60).press("down", "enter")
+		s.check("Claude Code")
+		s.press("enter")
+		s.has(note)
+		if strings.Contains(s.flow.View(), "Yes") || !maps.Equal(before, tree(t, s.env.Root)) {
+			t.Errorf("asked or changed something:\n%s", s.flow.View())
+		}
+	})
+}
+
+func TestUninstallScopesAreSeparate(t *testing.T) {
+	s := newScreen(t)
+	install(t, s.app, "brief", "", "claude")
+	install(t, s.app, "brief", s.env.Project, "claude")
+	projectKey := catalog.EntryKey("brief", s.env.Project)
+	user, files, records := s.files(briefKey), s.files(projectKey), s.records(projectKey)
+	s.open(false, 300, 60).press("enter")
+	s.has("(user)", "(project "+s.env.Project+")")
+	s.press(" ", "enter", "y")
+	s.gone(briefKey, user)
+	s.untouched(projectKey, files, records)
+}
+
+func TestUninstallOneFailureKeepsGoing(t *testing.T) {
+	s := ladderAndBrief(t)
+	brief := s.files(briefKey)
+	// give one ladder record a kind this version does not support
+	raw, err := os.ReadFile(s.manifestPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	var broken string
+	for _, v := range m["records"].([]any) {
+		if r := v.(map[string]any); broken == "" && r["item"] == ladderKey && r["kind"] == "file" {
+			r["kind"], broken = "later-kind", r["path"].(string)
+		}
+	}
+	if raw, err = json.Marshal(m); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.manifestPath(), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(broken); err != nil || len(s.records(ladderKey)) == 0 {
+		t.Fatalf("broken record %q: %v", broken, err)
+	}
+	s.open(false, 300, 60).press("enter", "a", "enter", "y")
+	s.has("error: Model ladder", "later-kind", briefLabel, ": undid ")
+	s.gone(briefKey, brief)
+}
+
+func TestUninstallItemsForce(t *testing.T) {
+	s := newScreen(t)
+	seedEdited(t, s.app)
+	install(t, s.app, "brief", "", "claude")
+	ladder, brief := s.files(ladderKey), s.files(briefKey)
+	s.open(false, 200, 60).press("enter", "a", "enter", "y")
+	s.has("Kept "+filepath.FromSlash("~/.codex/agents/ladder-read-fast.toml"), "Remove the files you changed too?")
+	s.press("y")
+	s.has("Removed 1 more.")
+	if n := strings.Count(s.flow.View(), briefLabel); n != 1 {
+		t.Errorf("brief is reported %d times:\n%s", n, s.flow.View())
+	}
+	s.gone(ladderKey, ladder)
+	s.gone(briefKey, brief)
+}
+
+func TestUninstallComposerAndComposed(t *testing.T) {
+	const t3Key = "t3-code-integration@user"
+	for _, answer := range []string{"n", "y"} {
+		t.Run(answer, func(t *testing.T) {
+			s := newScreen(t)
+			install(t, s.app, "brief", "", "claude", "codex")
+			install(t, s.app, "t3-code-integration", "", "claude", "codex")
+			brief := s.files(briefKey)
+			// An edit to each: removing the composer rewrites the composed item's files, so only the
+			// composer's own edited file is kept.
+			for _, key := range []string{briefKey, t3Key} {
+				for p := range s.files(key) {
+					if err := os.WriteFile(p, []byte("edited\n"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					break
+				}
+			}
+			s.open(false, 200, 60).press("enter", "a", "enter", "y")
+			s.has("Remove the files you changed too?")
+			s.press(answer)
+			s.gone(briefKey, brief)
+		})
+	}
+}
+
+func TestUninstallLongListScrolls(t *testing.T) {
+	s := newScreen(t)
+	ids := make([]string, 30)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("item-%02d", i)
+		if i%3 == 0 {
+			ids[i] += strings.Repeat("-long", 20)
+		}
+	}
+	s.saveUnknown(ids...)
+	s.open(false, 80, 24)
+	at := 0
+	for _, want := range []int{0, 15, 29} {
+		for ; at < want; at++ {
+			s.press("down")
+		}
+		s.has(fmt.Sprintf("› ◻ item-%02d", want), "Which items")
+		if n := strings.Count(s.flow.View(), "\n") + 1; n > 24-4 {
+			t.Errorf("%d rows at option %d:\n%s", n, want, s.flow.View())
+		}
+	}
+	s.has("more above")
+	s.press("enter")
+	s.has("Select at least one.", "› ◻ item-29")
+	if n := strings.Count(s.flow.View(), "\n") + 1; n > 24-4 {
+		t.Errorf("%d rows with the error", n)
+	}
+}
+
+func TestUninstallAccessibleFirstQuestion(t *testing.T) {
+	s := ladderAndBrief(t)
+	s.open(true, 80, 24).has("What do you want to uninstall?", "> Items:", "  Agents:")
+	s.press("j")
+	s.has("  Items:", "> Agents:")
+	s.press("k")
+	s.has("> Items:")
 }
