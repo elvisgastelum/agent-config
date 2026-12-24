@@ -1422,11 +1422,24 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 	}
 	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
 	var create bool
+	seen := map[string]bool{}
+	var checkouts []string
 	for _, step := range steps {
-		if step["name"] != "Create the tag" {
+		name, _ := step["name"].(string)
+		seen[name] = true
+		if with, _ := step["with"].(map[string]any); with["ref"] == "refs/tags/${{ steps.tag.outputs.tag }}" {
+			checkouts = append(checkouts, fmt.Sprintf("%v after create %v", step["if"], create))
+		}
+		if name != "Create the tag" {
 			continue
 		}
 		create = true
+		// A commit the checks refuse must not be left with a tag.
+		for _, check := range []string{"Require signing in the tagged config", notesStepName} {
+			if !seen[check] {
+				t.Errorf("Create the tag must come after the step %q", check)
+			}
+		}
 		run, _ := step["run"].(string)
 		if step["if"] != "steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
 			t.Errorf("Create the tag must run only when step tag says create, push $GITHUB_SHA to the tag without force, got if %v run %q", step["if"], run)
@@ -1434,6 +1447,14 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 	}
 	if !create {
 		t.Errorf("jobs.goreleaser must have a Create the tag step")
+	}
+	// An existing tag is checked out before the checks, a new one once it exists.
+	want := []string{
+		"steps.tag.outputs.create != 'true' && steps.tag.outputs.skip != 'true' after create false",
+		"steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true' after create true",
+	}
+	if !slices.Equal(checkouts, want) {
+		t.Errorf("jobs.goreleaser must check out the tag as %q, got %q", want, checkouts)
 	}
 }
 

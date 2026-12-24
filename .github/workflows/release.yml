@@ -142,20 +142,12 @@ jobs:
         run: |
           echo "::notice title=Release skipped::$GITHUB_SHA is already in $LATEST, a tag on its line; nothing was tagged or published"
 
-      # A numbered tag goes on the dispatched commit, pushed straight to the
-      # remote (no local tag is left on the runner). The push is not forced,
-      # so it fails if another run already took this tag. If a later step
-      # fails, the tag stays without a release: dispatch again with that full
-      # tag to release it.
-      - name: Create the tag
-        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          git push origin "$GITHUB_SHA:refs/tags/$TAG"
-
+      # An existing tag is checked out now. For a tag this run will create, the
+      # dispatched commit is already checked out and is what the tag will point
+      # at, so the two checks below read the same files before the tag exists:
+      # a commit they refuse is never tagged.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.tag.outputs.skip != 'true'
+        if: steps.tag.outputs.create != 'true' && steps.tag.outputs.skip != 'true'
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
           fetch-depth: 0
@@ -170,30 +162,32 @@ jobs:
             exit 1
           fi
 
-      # The release notes are the tag's own section of the tagged CHANGELOG.md:
-      # the lines under the heading "## <tag>" or "## <tag> (<date>)", up to
-      # the next "## " heading, without surrounding blank lines. The heading
-      # must match the tag exactly (v0.3 never matches "## v0.32.0"). A stable
-      # tag with no section, and any tag with an empty section or more than one
-      # section, fails here, before anything is built or published. A -dev.N or
-      # -exp.N tag is numbered by this run, after its commit was written, so
-      # without its own section it takes the "## Unreleased" section, or one
-      # line naming the tag when that is missing or empty. GoReleaser gets the
-      # file with --release-notes, which replaces its git-log changelog.
+      # The release notes are the tag's own section of its CHANGELOG.md: the
+      # lines under the heading "## <tag>" or "## <tag> (<date>)", up to the
+      # next "## " heading, without surrounding blank lines. The heading must
+      # match the tag exactly (v0.3 never matches "## v0.32.0"). A -dev.N or
+      # -exp.N tag is numbered by the run, so its commit cannot know N: without
+      # its own section it takes the "## Unreleased" section. A tag with no
+      # section to take, an empty one or more than one fails here, before
+      # anything is tagged, built or published. GoReleaser gets the file with
+      # --release-notes, which replaces its git-log changelog.
       - name: Release notes from CHANGELOG.md
         if: steps.tag.outputs.skip != 'true'
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           notes="$RUNNER_TEMP/release-notes.md"
+          count_sections() {
+            awk -v tag="$1" '{ sub(/\r$/, "") } $1 == "##" && $2 == tag && (NF == 2 || $3 ~ /^\(/) { n++ } END { print n + 0 }' CHANGELOG.md
+          }
           section="$TAG"
-          numbered=false
-          if printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-(dev|exp)\.[0-9]+$'; then numbered=true; fi
-          count="$(awk -v tag="$TAG" '{ sub(/\r$/, "") } $1 == "##" && $2 == tag && (NF == 2 || $3 ~ /^\(/) { n++ } END { print n + 0 }' CHANGELOG.md)"
-          if [ "$count" = 0 ] && [ "$numbered" = true ]; then
+          count="$(count_sections "$section")"
+          if [ "$count" = 0 ] && printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-(dev|exp)\.[0-9]+$'; then
             section=Unreleased
-          elif [ "$count" != 1 ]; then
-            echo "CHANGELOG.md must have exactly one \"## $TAG\" section for the release notes, found $count; add it and tag again" >&2
+            count="$(count_sections "$section")"
+          fi
+          if [ "$count" != 1 ]; then
+            echo "CHANGELOG.md must have exactly one \"## $section\" section for the release notes of $TAG, found $count; add it and tag again" >&2
             exit 1
           fi
           awk -v tag="$section" '
@@ -205,13 +199,28 @@ jobs:
               last = n; while (last >= first && lines[last] ~ /^[[:space:]]*$/) last--
               for (i = first; i <= last; i++) print lines[i]
             }' CHANGELOG.md > "$notes"
-          if [ ! -s "$notes" ] && [ "$section" = Unreleased ]; then
-            echo "Pre-release $TAG." > "$notes"
-          fi
           if [ ! -s "$notes" ]; then
-            echo "the \"## $TAG\" section of CHANGELOG.md is empty; write its release notes and tag again" >&2
+            echo "the \"## $section\" section of CHANGELOG.md is empty; write the release notes of $TAG and tag again" >&2
             exit 1
           fi
+
+      # A numbered tag goes on the dispatched commit, pushed straight to the
+      # remote (no local tag is left on the runner). The push is not forced,
+      # so it fails if another run already took this tag. If a later step
+      # fails, the tag stays without a release: dispatch again with that full
+      # tag to release it.
+      - name: Create the tag
+        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git push origin "$GITHUB_SHA:refs/tags/$TAG"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.tag.outputs.skip != 'true'

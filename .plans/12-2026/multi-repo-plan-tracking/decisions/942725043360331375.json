@@ -1,8 +1,8 @@
 {
-  "answer": "Its own CHANGELOG.md section when there is one, else the Unreleased section, else one line naming the tag. Stable tags still need their own section.",
+  "answer": "Its own CHANGELOG.md section when there is one, else the Unreleased section. The run fails when that section is missing, empty or duplicated, before the tag is created. Stable tags always need their own section.",
   "decided_by": "recommendation",
   "id": 942725043360331375,
   "question": "Which release notes does a numbered -dev.N or -exp.N release from next get?",
   "topic": "releases",
-  "why": "release.yml picks N and pushes the tag itself, so no commit can hold that heading beforehand, and a failure at that step would leave a tag without a release. Decided in IPT-11."
+  "why": "release.yml picks N itself, so no commit can hold that heading beforehand. The notes and signing checks run before the tag is pushed, so a refused commit is never tagged. Decided in IPT-11, worded with IPT-16."
 }
