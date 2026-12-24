@@ -87,9 +87,9 @@ var (
 	// quotedDotCommand finds a line that starts with a dot and a quote: sqlite3 decodes the
 	// escapes in ."\163hell".
 	quotedDotCommand = regexp.MustCompile(`(?:^|\n|\\n)\s*\.\s*["']`)
-	// storeSQL is SQL that opens, writes or runs another file. SQL lets a closing quote and
-	// comments stand between a function name and its parenthesis.
-	storeSQL = regexp.MustCompile(`(?is)load_extension|writefile|edit[\s"\]` + "`" + `]*(?:(?:/\*.*?\*/|--[^\n]*\n)\s*)*\(|fts3_tokenizer|zipfile|\battach\b.*\bas\b|\bvacuum\b.*\binto\b`)
+	// storeSQL is SQL that opens, writes or runs another file. SQL lets a closing quote,
+	// blanks (a byte order mark is one) and comments stand between a function name and its parenthesis.
+	storeSQL = regexp.MustCompile(`(?is)load_extension|writefile|\bedit\b(?:\W|/\*.*?\*/|--[^\n]*\n)*\(|fts3_tokenizer|zipfile|\battach\b.*\bas\b|\bvacuum\b.*\binto\b`)
 	// storeEscape is a backslash echo or printf could decode into a character the check does not see.
 	storeEscape = regexp.MustCompile(`\\(?:[^nt]|$)`)
 )

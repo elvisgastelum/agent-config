@@ -168,6 +168,7 @@ func TestKnownHoles(t *testing.T) {
 		`cat x.sql | sqlite3 ` + store:                                                                StoreInputDetail,
 		`sqlite3 ` + store + ` "select edit/**/('a','touch f')"`:                                      StoreDetail,
 		`sqlite3 ` + store + ` 'select [edit] -- x` + "\n" + `("a","touch f")'`:                       StoreDetail,
+		`sqlite3 ` + store + " \"select edit/**/\ufeff(1,'touch f')\"":                                StoreDetail,
 		`git --attr-source status init src/a`:                                                         GitConfigDetail,
 		`echo x | tee -`:                                                                              ShellWriteDetail,
 		`cp .plans/a -`:                                                                               ShellWriteDetail,

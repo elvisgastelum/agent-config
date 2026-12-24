@@ -381,7 +381,8 @@ func (g *Guard) RepoRoot(cwd string) string {
 		return root
 	}
 	// The one process the guard starts: git, with stdin and stderr closed, as the TS guard runs it.
-	cmd := exec.Command("git", "rev-parse", "--show-toplevel")
+	// A folder under .plans/ that looks like a bare repository must not name the root in its config.
+	cmd := exec.Command("git", "-c", "safe.bareRepository=explicit", "rev-parse", "--show-toplevel")
 	cmd.Dir = existingDir(cwd)
 	cmd.Env = g.gitEnv()
 	if out, err := cmd.Output(); err == nil {

@@ -286,3 +286,25 @@ func FuzzParseJSON(f *testing.F) {
 		}
 	})
 }
+
+// TestRepoRootOfBareFolder: a folder written to look like a bare repository does not name the
+// root through its core.worktree.
+func TestRepoRootOfBareFolder(t *testing.T) {
+	root, other := gitRepo(t), gitRepo(t)
+	bare := filepath.Join(root, ".plans", "b")
+	for _, dir := range []string{"objects", "refs"} {
+		if err := os.MkdirAll(filepath.Join(bare, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, text := range map[string]string{
+		"HEAD": "ref: refs/heads/main\n", "config": "[core]\n\trepositoryformatversion = 0\n\tworktree = " + filepath.ToSlash(other) + "\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bare, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := New(testHost(bare, nil)).RepoRoot(bare); got != bare {
+		t.Errorf("RepoRoot = %q, want %q", got, bare)
+	}
+}
