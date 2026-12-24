@@ -66,7 +66,9 @@ func (blockHandler) undo(e *Engine, r *manifest.Record, current string, _ bool) 
 		next = textedit.CutBlock(current, markers)
 	}
 	// While another block ends the file, that one's record takes the missing newline over.
-	if r.TrailingNewline != nil && !*r.TrailingNewline && !endsInBlock(next) {
+	// In a file agent-config created, newlines with no text before them are blank lines of the user.
+	onlyBlank := isTrue(r.CreatedFile) && strings.Trim(next, "\n") == ""
+	if r.TrailingNewline != nil && !*r.TrailingNewline && !endsInBlock(next) && !onlyBlank {
 		next = strings.TrimSuffix(next, "\n")
 	}
 	if isTrue(r.CreatedFile) && next == "" {

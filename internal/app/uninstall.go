@@ -192,16 +192,18 @@ func (a *App) changedWithout(cfg config.Config, sel Selection) func(*manifest.Re
 	for _, op := range catalog.Ops(a.Context(cfg), nil) {
 		with[manifest.OpKey(op)] = op
 	}
-	saved := slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool {
-		return catalog.EntryKey(e.Item, e.Project) == sel.Key &&
-			!slices.ContainsFunc(sel.Runtimes, func(r tiers.Runtime) bool { return !slices.Contains(e.Runtimes, r) })
-	})
+	var saved []tiers.Runtime
+	for _, e := range cfg.Catalog {
+		if catalog.EntryKey(e.Item, e.Project) == sel.Key {
+			saved = append(saved, e.Runtimes...)
+		}
+	}
 	return func(r *manifest.Record, op manifest.Op) bool {
 		if !reflect.DeepEqual(with[manifest.OpKey(op)], op) {
 			return true
 		}
-		// An earlier run forgot the composer and then stopped: only the record still shows its lines.
-		return !saved && r.Kind == manifest.KindFile && (r.Sha == nil || *r.Sha != ops.Sha256(op.Content))
+		// An earlier run forgot the composer here and then stopped: only the record still shows its lines.
+		return !slices.Contains(saved, op.Runtime) && r.Kind == manifest.KindFile && (r.Sha == nil || *r.Sha != ops.Sha256(op.Content))
 	}
 }
 

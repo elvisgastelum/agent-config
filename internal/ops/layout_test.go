@@ -95,18 +95,39 @@ func TestInstallAfterBlankLinesKeepsTheFile(t *testing.T) {
 		for _, order := range [][]string{{"a", "b"}, {"b", "a"}} {
 			e, home := newEngine(t)
 			doc := filepath.Join(home, "R.md")
-			block := func(item string) manifest.Op {
-				return manifest.Op{Kind: manifest.KindBlock, Path: doc, Label: item, Item: item, Component: item, Runtime: "claude",
-					Content: item, Markers: [][2]string{{"<!-- BEGIN agent-config:" + item + " -->", "<!-- END agent-config:" + item + " -->"}}}
-			}
-			apply(t, e, block("a"))
+			apply(t, e, blockIn(doc, "a"))
 			put(t, doc, read(t, doc)+blank)
-			apply(t, e, block("b"))
+			apply(t, e, blockIn(doc, "b"))
 			for _, item := range order {
 				uninstallItem(t, e, item)
 			}
 			if !exists(doc) {
 				t.Errorf("blank lines %q, uninstalled %v: the user's file was removed", blank, order)
+			}
+		}
+	}
+}
+
+func blockIn(path, item string) manifest.Op {
+	return manifest.Op{Kind: manifest.KindBlock, Path: path, Label: item, Item: item, Component: item, Runtime: "claude",
+		Content: item, Markers: manifest.Markers{{"<!-- BEGIN agent-config:" + item + " -->", "<!-- END agent-config:" + item + " -->"}}}
+}
+
+// The last newline the user's editor left out comes off their text again, not off their blank lines.
+func TestUninstallKeepsBlankLinesAfterAMissingNewline(t *testing.T) {
+	for added, want := range map[string]string{"\n": "\n", "\n\n": "\n\n", "": ""} {
+		for _, order := range [][]string{{"a", "b"}, {"b", "a"}} {
+			e, home := newEngine(t)
+			doc := filepath.Join(home, "R.md")
+			apply(t, e, blockIn(doc, "a"))
+			put(t, doc, strings.TrimSuffix(read(t, doc), "\n"))
+			apply(t, e, blockIn(doc, "b"))
+			put(t, doc, read(t, doc)+added)
+			for _, item := range order {
+				uninstallItem(t, e, item)
+			}
+			if exists(doc) != (want != "") || (want != "" && read(t, doc) != want) {
+				t.Errorf("added %q, uninstalled %v: there = %v", added, order, exists(doc))
 			}
 		}
 	}

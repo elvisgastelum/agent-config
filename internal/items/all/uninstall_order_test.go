@@ -212,7 +212,8 @@ func TestUninstallComposerRerunTakesItsLinesOut(t *testing.T) {
 	if os.PathSeparator != '/' {
 		t.Skip("posix paths")
 	}
-	for _, runtimes := range [][]string{nil, {"--runtime", "claude"}} {
+	claude := []string{"--runtime", "claude"}
+	for _, runs := range [][2][]string{{nil, nil}, {claude, claude}, {claude, nil}} {
 		e := newCLIEnv(t, "user", []tiers.Runtime{tiers.Claude, tiers.Codex})
 		e.install(t, "planning")
 		want := readText(t, filepath.Join(e.home, ".claude", "skills", "planning", "SKILL.md"))
@@ -221,15 +222,15 @@ func TestUninstallComposerRerunTakesItsLinesOut(t *testing.T) {
 		writeText(t, skill, readText(t, skill)+"mine\n")
 		settings := readText(t, e.claudeSettings())
 		writeText(t, e.claudeSettings(), "{ broken")
-		args := append([]string{"uninstall", "t3-code-integration", "--yes"}, runtimes...)
-		e.run(t, cli.ExitFailure, args...)
+		args := []string{"uninstall", "t3-code-integration", "--yes"}
+		e.run(t, cli.ExitFailure, slices.Concat(args, runs[0])...)
 		writeText(t, e.claudeSettings(), settings)
-		out := e.run(t, cli.ExitOK, args...)
+		out := e.run(t, cli.ExitOK, slices.Concat(args, runs[1])...)
 		if got := readText(t, skill); got != want {
-			t.Errorf("%v: T3's lines are still there: %s", runtimes, got)
+			t.Errorf("%v: T3's lines are still there: %s", runs, got)
 		}
 		if !strings.Contains(out, "your copy was saved to ") {
-			t.Errorf("%v: the copy is not named: %s", runtimes, out)
+			t.Errorf("%v: the copy is not named: %s", runs, out)
 		}
 	}
 }
