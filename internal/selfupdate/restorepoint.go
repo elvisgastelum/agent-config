@@ -75,7 +75,8 @@ func RestoreDir(p paths.Paths) string { return filepath.Join(p.StatePaths().Dir,
 // Point describes a restore point (point.json).
 type Point struct {
 	Format int `json:"format"`
-	// Version, Line and Channel are those of the saved binary and receipt.
+	// Version, Line and Channel are those of the saved binary and receipt; Channel is
+	// config.ChannelBranch for a branch build.
 	Version string `json:"version"`
 	Line    string `json:"line"`
 	Channel string `json:"channel"`
@@ -332,7 +333,7 @@ func (o Options) writePoint(ctx context.Context, dir, name string, in Install, s
 		return err
 	}
 	p := Point{
-		Format: pointFormat, Version: o.installedVersion(ctx, in), Line: in.Receipt.Line, Channel: in.Receipt.ChannelName,
+		Format: pointFormat, Version: o.installedVersion(ctx, in), Line: in.Receipt.Line, Channel: in.Receipt.Follows().Name,
 		Executable: in.Executable, SavedAt: receiptTime(o.timeNow()),
 		Files: []PointFile{{Name: savedBinary, Mode: uint32(st.Mode().Perm()), SHA256: sum}},
 	}

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -47,18 +49,63 @@ func (c Channel) String() string {
 	return c.Name
 }
 
-func (c Channel) check() error {
+// CheckBranch reports why name cannot be the branch of a ChannelBranch choice, or nil. It takes less
+// than git does: the name ends up in the arguments of git and in commands shown to the user, so
+// besides letters and digits only -_./+#@=, are allowed, and no leading "-", which would be a flag.
+func CheckBranch(name string) error {
+	bad := func(why string) error { return fmt.Errorf("cannot build from the branch name %q: %s", name, why) }
+	switch {
+	case name == "":
+		return errors.New("must name the branch to build")
+	case strings.HasPrefix(name, "-"):
+		return bad("it starts with -")
+	case !utf8.ValidString(name):
+		return bad("it is not valid UTF-8")
+	}
+	for _, r := range name {
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_./+#@=,", r) {
+			return bad(fmt.Sprintf("%q is not allowed", r))
+		}
+	}
+	// The rules of git check-ref-format that the characters above can break.
+	if name == "@" || strings.Contains(name, "..") || strings.HasSuffix(name, ".") {
+		return bad("git does not accept it")
+	}
+	for part := range strings.SplitSeq(name, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return bad("git does not accept it")
+		}
+	}
+	return nil
+}
+
+// checkCheckout reports why path cannot be the Checkout of a ChannelBranch choice, or nil.
+func checkCheckout(path string) error {
+	if path == "" {
+		return nil
+	}
+	if !filepath.IsAbs(path) {
+		return errors.New("must be an absolute path")
+	}
+	if !utf8.ValidString(path) || strings.ContainsFunc(path, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return errors.New("has a character that cannot be shown")
+	}
+	return nil
+}
+
+// Check reports why c cannot be saved or followed, or nil.
+func (c Channel) Check() error {
 	switch c.Name {
 	case version.ChannelStable, version.ChannelDevelopment, version.ChannelExperimental:
 		if c.Line != "" && !version.IsLine(c.Line) {
 			return fmt.Errorf("%s.line: unknown release line %q", ChannelKey, c.Line)
 		}
 	case ChannelBranch:
-		if c.Branch == "" {
-			return fmt.Errorf("%s.branch: must name the branch to build", ChannelKey)
+		if err := CheckBranch(c.Branch); err != nil {
+			return fmt.Errorf("%s.branch: %w", ChannelKey, err)
 		}
-		if c.Checkout != "" && !filepath.IsAbs(c.Checkout) {
-			return fmt.Errorf("%s.checkout: must be an absolute path", ChannelKey)
+		if err := checkCheckout(c.Checkout); err != nil {
+			return fmt.Errorf("%s.checkout: %w", ChannelKey, err)
 		}
 	case "":
 		return fmt.Errorf("%s.name: must name a channel", ChannelKey)
@@ -107,7 +154,7 @@ func parseChannel(v value) (Channel, error) {
 			*dst = v.obj[k].str
 		}
 	}
-	if err := c.check(); err != nil {
+	if err := c.Check(); err != nil {
 		return Channel{}, err
 	}
 	c.extra = extrasOf(v, func(k string) bool { return fields[k] != nil })
@@ -118,7 +165,7 @@ func parseChannel(v value) (Channel, error) {
 // as it is; a missing file is created with the channel alone, so the defaults stay unsaved. It
 // refuses a file it cannot read, and does not write when the choice is already saved.
 func SaveChannel(path string, c Channel) error {
-	if err := c.check(); err != nil {
+	if err := c.Check(); err != nil {
 		return err
 	}
 	if err := CheckFile(path); err != nil {

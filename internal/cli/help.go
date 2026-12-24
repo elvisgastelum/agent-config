@@ -47,6 +47,8 @@ Usage:
                                    ` + "`" + `agent-config update` + "`" + ` and ` + "`" + `agi u` + "`" + ` are the same command
                                    --channel stable|development|experimental switches the channel
                                    --line main|gueyp switches the release line
+                                  --branch <name> builds that branch here, unsigned, with git
+                                  and Go; --checkout <path> takes it from a local checkout
                                    --restore brings back the version, configuration and items
                                    from before the last update or switch, without a download
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then

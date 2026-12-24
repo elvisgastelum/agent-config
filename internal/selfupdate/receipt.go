@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -29,6 +30,12 @@ type Receipt struct {
 	Channel     string `json:"channel"`
 	ChannelName string `json:"channel_name,omitempty"`
 	Line        string `json:"line,omitempty"`
+	// Branch, Checkout and Commit are set for a build from a git branch only (see BranchBuild).
+	// ChannelName and Line then keep the release channel to go back to, so that an agi that does not
+	// know these fields can still read the receipt; it refuses to update a branch build's version.
+	Branch      string `json:"branch,omitempty"`
+	Checkout    string `json:"checkout,omitempty"`
+	Commit      string `json:"commit,omitempty"`
 	Version     string `json:"version"`
 	Repo        string `json:"repo"`
 	Asset       string `json:"asset"`
@@ -40,6 +47,10 @@ type Receipt struct {
 // SignatureSigstore is the receipt signature value for a release checked by
 // internal/verify (Sigstore bundle and checksum, natively).
 const SignatureSigstore = "sigstore"
+
+// SignatureUnsigned is the receipt signature value of a branch build: nobody signed it. Asset is
+// empty then, and SHA256 is that of the binary.
+const SignatureUnsigned = "unsigned"
 
 // maxReceiptSize bounds the receipt read; a real one is a few hundred bytes.
 const maxReceiptSize = 64 << 10
@@ -88,7 +99,24 @@ func ReadReceipt(path string) (Receipt, error) {
 	if !version.IsLine(r.Line) {
 		return Receipt{}, fmt.Errorf("%s: unknown release line %q", path, r.Line)
 	}
+	if r.Branch != "" || r.Checkout != "" || r.Commit != "" {
+		if err := r.Follows().Check(); err != nil {
+			return Receipt{}, fmt.Errorf("%s: %w", path, err)
+		}
+		if !version.IsCommit(r.Commit) || r.Signature != SignatureUnsigned {
+			return Receipt{}, fmt.Errorf("%s: the record of the branch build is incomplete", path)
+		}
+	}
 	return r, nil
+}
+
+// Follows is the channel self-update follows from r, in the form the config saves: a branch build,
+// or a release channel with its line.
+func (r Receipt) Follows() config.Channel {
+	if r.Branch != "" || r.Checkout != "" || r.Commit != "" {
+		return config.Channel{Name: config.ChannelBranch, Branch: r.Branch, Checkout: r.Checkout}
+	}
+	return config.Channel{Name: r.ChannelName, Line: r.Line}
 }
 
 // legacyChannel is the channel field value for a canonical channel name:
@@ -100,14 +128,16 @@ func legacyChannel(name string) string {
 	return ChannelPre
 }
 
-// follow records line and the canonical channel name in r, with the legacy
-// channel field older binaries read.
+// follow records line and the canonical channel name of a release in r, with the
+// legacy channel field older binaries read.
 func (r *Receipt) follow(line, channel string) {
+	r.Branch, r.Checkout, r.Commit = "", "", ""
 	r.Line, r.ChannelName, r.Channel = line, channel, legacyChannel(channel)
 }
 
 // marshal writes the receipt in install.sh's field order and layout, with
-// channel_name and line after channel when they are set.
+// channel_name, line and the fields of a branch build after channel when they
+// are set.
 func (r Receipt) marshal() []byte {
 	var b strings.Builder
 	field := func(k, v string, last bool) {
@@ -127,6 +157,13 @@ func (r Receipt) marshal() []byte {
 	}
 	if r.Line != "" {
 		field("line", r.Line, false)
+	}
+	if r.Branch != "" {
+		field("branch", r.Branch, false)
+		if r.Checkout != "" {
+			field("checkout", r.Checkout, false)
+		}
+		field("commit", r.Commit, false)
 	}
 	field("version", r.Version, false)
 	field("repo", r.Repo, false)

@@ -131,8 +131,8 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 | A release channel of a named line | `{"name": "experimental", "line": "gueyp"}` (`main` or `gueyp`) |
 | A build from a branch | `{"name": "branch", "branch": "feat/x", "checkout": "/path/to/clone"}`; without `checkout`, a clone agent-config manages |
 
-- `agi self-update --channel <name>` (or `--pre`, `--stable`) or `--line <line>` saves the channel, with the line in the
-  receipt, once the receipt follows it. A dry run, a declined or failed update, and a run without one
+- `agi self-update --channel <name>` (or `--pre`, `--stable`), `--line <line>` or `--branch <name>` saves the
+  channel, with the line in the receipt, once the receipt follows it. A dry run, a declined or failed update, and a run without one
   of those flags save nothing. The rest of `config.json` is left as it is.
 - `agi doctor` prints a `channel` warning when the saved channel and the receipt differ, with the
   command that follows the saved one and the command that keeps the installed one. For a
@@ -143,9 +143,13 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 - `install.sh` and `install.ps1` write only the receipt. After reinstalling with another channel, run
   the command `agi doctor` shows.
 - Saving the channel does not change what a plain `agi self-update` installs: that follows the
-  receipt. This version cannot build from a branch; it only keeps and reports the choice.
+  receipt. So a saved branch is never built on its own: `agi doctor` names the
+  `agi self-update --branch` command that does it ([Branch builds](install.md#branch-builds)).
+- A branch name may have letters, digits and `-_./+#@=,`, and must not start with `-`.
 - A `channel` this version cannot read is always reported by `agi doctor`, also without a receipt,
   and kept as it is.
+- `agi doctor` also prints an `unsigned build` warning while the installed `agi` is built from a branch,
+  with its commit and the command that goes back to a release.
 - Only this file can choose a channel. In `.plans/settings.json` or `.plans/settings.local.json`,
   `channel` is an unknown field and an error.
 

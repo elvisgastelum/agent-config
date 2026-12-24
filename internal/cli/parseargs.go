@@ -118,6 +118,8 @@ func buildGlobalOptions() []globalOption {
 		globalOption{name: "password-file", str: true},
 		globalOption{name: "channel", str: true},
 		globalOption{name: "line", str: true},
+		globalOption{name: "branch", str: true},
+		globalOption{name: "checkout", str: true},
 		globalOption{name: "pre"},
 		globalOption{name: "stable"},
 		globalOption{name: "restore"},

@@ -29,7 +29,7 @@ func TestCheckChannel(t *testing.T) {
 		{"other line, same channel", `{"channel":{"name":"stable","line":"main"}}`, `"channel":"stable","line":"gueyp"`, []string{
 			"to follow the saved channel, run `agent-config self-update --channel stable --line main`", keepStable}},
 		{"branch", `{"channel":{"name":"branch","branch":"feat/x"}}`, `"channel":"stable"`, []string{
-			"the saved channel is a build of branch feat/x", "this version cannot build from a branch", keepStable}},
+			"the saved channel is a build of branch feat/x", "to build and follow the saved branch, which is unsigned, run `agent-config self-update --branch feat/x`", keepStable}},
 		{"unreadable choice", `{"channel":{"name":"nightly"}}`, `"channel":"stable"`, []string{
 			`cannot be used by this version and is kept as it is: channel.name: unknown channel "nightly"`,
 			"to replace it, run `agent-config self-update --channel stable` or name another channel"}},

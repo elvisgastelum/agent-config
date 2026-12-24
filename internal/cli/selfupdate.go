@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -26,7 +27,7 @@ func newSelfUpdateCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
 			if v.flag("restore") {
-				if g, ok := v.firstGiven("channel", "line", "pre", "stable", "force"); ok {
+				if g, ok := v.firstGiven("branch", "checkout", "channel", "line", "pre", "stable", "force"); ok {
 					return usageErrorf("--restore and --%s cannot be used together", g)
 				}
 				return newRunner(cmd).restore(cmd.Context(), v, selfupdate.Options{})
@@ -39,7 +40,11 @@ func newSelfUpdateCommand() *cobra.Command {
 			if v.has("line") && !version.IsLine(line) {
 				return usageErrorf("--line: unknown release line %q (want %s)", line, strings.Join(version.Lines(), " or "))
 			}
-			o := selfupdate.Options{Force: v.flag("force"), Channel: channel, Line: line}
+			branch, checkout, err := selfUpdateBranch(v)
+			if err != nil {
+				return err
+			}
+			o := selfupdate.Options{Branch: branch, Checkout: checkout, Force: v.flag("force"), Channel: channel, Line: line}
 			return newRunner(cmd).selfUpdate(cmd.Context(), v, o)
 		},
 	}
@@ -74,6 +79,34 @@ func selfUpdateChannel(v flagValues) (string, error) {
 		return selfupdate.ChannelStable, nil
 	}
 	return "", nil
+}
+
+// selfUpdateBranch is the branch --branch builds from, and --checkout as an absolute path; both are
+// empty without --branch.
+func selfUpdateBranch(v flagValues) (branch, checkout string, err error) {
+	if !v.has("branch") {
+		if v.has("checkout") {
+			return "", "", usageErrorf("--checkout needs --branch")
+		}
+		return "", "", nil
+	}
+	if g, ok := v.firstGiven("channel", "line", "pre", "stable"); ok {
+		return "", "", usageErrorf("--branch and --%s cannot be used together", g)
+	}
+	branch = v.str("branch")
+	if err := config.CheckBranch(branch); err != nil {
+		return "", "", usageErrorf("--branch: %v", err)
+	}
+	if v.has("checkout") {
+		checkout = v.str("checkout")
+		if checkout == "" || strings.HasPrefix(checkout, "-") {
+			return "", "", usageErrorf("--checkout: must be the path of a git checkout, got %q", checkout)
+		}
+		if checkout, err = filepath.Abs(checkout); err != nil {
+			return "", "", err
+		}
+	}
+	return branch, checkout, nil
 }
 
 // selfUpdate checks, prints the summary, asks unless --yes, then updates, as the self-update
@@ -251,16 +284,16 @@ func restoreJSON(c selfupdate.RestoreCheck) *jsonc.Value {
 	return jsonc.NewObject(ms...)
 }
 
-// saveWantedChannel records a channel or line picked by flag in the global config, once the receipt
+// saveWantedChannel records a channel, line or branch picked by flag in the global config, once the receipt
 // follows it, so the two agree. It saves the receipt's line with it. Without a flag it saves
 // nothing. A failure is a warning: the update itself is done, and doctor reports the mismatch.
 func (r *runner) saveWantedChannel(in selfupdate.Install, o selfupdate.Options) {
-	if o.Channel == "" && o.Line == "" {
+	if o.Channel == "" && o.Line == "" && o.Branch == "" {
 		return
 	}
 	rec, err := selfupdate.ReadReceipt(in.ReceiptPath)
 	if err == nil {
-		err = config.SaveChannel(r.app.Paths().ConfigPath(), config.Channel{Name: rec.ChannelName, Line: rec.Line})
+		err = config.SaveChannel(r.app.Paths().ConfigPath(), rec.Follows())
 	}
 	if err != nil {
 		r.errorf("warning: could not save the chosen channel in the configuration: %v\n", err)
@@ -309,13 +342,21 @@ func checkJSON(c selfupdate.Check) *jsonc.Value {
 		ms = append(ms, member("channel", jsonc.NewString(c.Channel)))
 	}
 	ms = append(ms, member("current", jsonc.NewObject(member("version", jsonc.NewString(c.Current)))))
+	if b := c.Build; b != nil {
+		build := []jsonc.Member{member("name", jsonc.NewString(b.Branch))}
+		if b.Checkout != "" {
+			build = append(build, member("checkout", jsonc.NewString(b.Checkout)))
+		}
+		build = append(build, member("commit", jsonc.NewString(b.Commit)), member("signed", jsonc.NewBool(false)))
+		ms = append(ms, member("branch", jsonc.NewObject(build...)))
+	}
 	if c.Latest != "" {
+		latest := []jsonc.Member{member("version", jsonc.NewString(c.Latest)), member("repo", jsonc.NewString(c.Repo))}
+		if c.Build == nil {
+			latest = append(latest, member("asset", jsonc.NewString(c.Asset)))
+		}
 		ms = append(ms,
-			member("latest", jsonc.NewObject(
-				member("version", jsonc.NewString(c.Latest)),
-				member("repo", jsonc.NewString(c.Repo)),
-				member("asset", jsonc.NewString(c.Asset)),
-			)),
+			member("latest", jsonc.NewObject(latest...)),
 			member("available", jsonc.NewBool(c.Available)),
 			member("downgrade", jsonc.NewBool(c.Downgrade)),
 		)
