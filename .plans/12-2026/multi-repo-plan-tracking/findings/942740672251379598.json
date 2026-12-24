@@ -1,0 +1,11 @@
+{
+  "detail": "The planning guard allows these forms, which IPT-81 found outside its five forms. (1) Brace expansion with a character whose last byte is 0xA0, which the guard takes for a space: `touch .plans/x/{à,../../a}` writes a at the repo root in bash and zsh. (2) zsh short if after a subshell: `if (true) touch src/a` writes src/a, and `if (true) git push` is also allowed. (3) zsh directory stack: `cd .plans && cd +0 && touch ../f` writes f at the repo root. (4) zsh group and numeric glob, seen by a reviewer and not repeated: `cd .plans/x && { cd } && touch a` writes to the home folder, and `echo x | tee <1-9>` overwrites a file named 1 to 9. (5) zsh group closed by a glued brace: `{ cp .plans/x/plan.md .plans/..}` names .plans/.. to zsh; no write was seen.",
+  "id": 942740672251379598,
+  "kind": "gap",
+  "lens": "security",
+  "recommendation": "Do not patch them one by one: in a new ticket, let the planning guard allow only a small set of simple command forms and refuse the rest (user decision, topic guards).",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "A planning session can write outside .plans/ with them, and the prd and sprint guards share most of the checks."
+}

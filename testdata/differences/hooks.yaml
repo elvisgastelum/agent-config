@@ -650,6 +650,9 @@ differences:
 # installed statusLine command under sh -c, matches the TypeScript recording, except the
 # planning-guard cases testdata/hooks/planning-guard-overrides.json lists: the planning allow-list
 # (ACG-51) denies them, or denies them with a new detail, on purpose.
+  - path: "hooks-e2e/planning-guard/144-decide/*/stdout"
+    reason: "The planning guard still denies this recorded >| command, but as a redirect form the shells and the guard read differently, before the write check; testdata/hooks/planning-guard-overrides.json gives the detail."
+    decision: "IPT-81 (epic IPT-1): the guards refuse >| and >!"
   - path: "hooks-e2e/planning-guard/145-decide/*/stdout"
     reason: "The planning allow-list (ACG-51) denies this recorded case, or denies it with a new detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason."
     decision: "user decision 2026-12-16 (ACG-51): planning-guard uses an allow-list like prd-guard"

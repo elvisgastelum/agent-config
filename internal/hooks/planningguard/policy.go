@@ -56,6 +56,15 @@ const (
 	// DescriptorDetail is the detail a >& or <& redirect is denied with when its target is not one
 	// of the forms the guard and the shell read alike.
 	DescriptorDetail = "a >& or <& redirect may name only a descriptor on its own (2>&1, >&2, >&-): the shell reads >&2/path as a file. Write > file for a file."
+	// ClobberDetail is a > followed by | or !: the splitter reads >| as a pipe and >!f as a file
+	// named !f, and zsh writes f for both.
+	ClobberDetail = "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !."
+	// RedirectWordDetail is a word before a redirect that only some shells take for a descriptor.
+	RedirectWordDetail = "only one plain digit may touch a < or > as its descriptor (2>file): the shells and the guard disagree on 12>, \"2\">, 2&>, 2<<EOF and {name}>, so one of them would drop a word that another keeps. Put a space before the redirect, and quote a '{name}' before it."
+	// TrailingBackslashDetail is a command that ends in a backslash.
+	TrailingBackslashDetail = "a backslash at the very end of a command cannot be checked: bash keeps it in the last word and zsh drops it. Leave it out, or quote it."
+	// BraceContinuationDetail is a word that ends in an unmatched } right before a line continuation.
+	BraceContinuationDetail = "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
 	// NestedQuoteDetail is the detail a substitution whose quotes leave the guard unsure where
 	// the enclosing double quotes end is denied with.
 	NestedQuoteDetail = "quotes inside a substitution within \"...\" cannot be checked when they leave the guard unsure where the double quotes end: quote the substitution's words with the same kind of quote, or move it out of the double quotes."
@@ -916,7 +925,8 @@ func HasAnsiQuote(command string) bool {
 
 // SharedPre is the Policy.Pre both the planning and prd guards run, on the command with its
 // line continuations joined (the shell joins them before reading anything): $'...' quoting,
-// $"..." quoting, shell comments, $[...] and $((...)) arithmetic, ${...} other than ${NAME}, and zsh parameter
+// $"..." quoting, shell comments, function definitions, words that only some shells take for a
+// descriptor, $[...] and $((...)) arithmetic, ${...} other than ${NAME}, and zsh parameter
 // flags and subscripts. The splitter cannot see any of them. It also runs on every
 // substitution body.
 func SharedPre(g *Guard, command string) string {
@@ -949,6 +959,23 @@ func sharedText(g *Guard, text string) string {
 	}
 	if descriptorMisread(text, kinds) {
 		return DescriptorDetail
+	}
+	if clobberRedirect(text, kinds) {
+		return ClobberDetail
+	}
+	if n := len(text); n > 0 && text[n-1] == '\\' && (kinds[n-1] == kindNone || kinds[n-1] == kindDouble) {
+		return TrailingBackslashDetail
+	}
+	top, topKinds := topLevel(text, kinds)
+	if braceContinuation(top, topKinds) {
+		return BraceContinuationDetail
+	}
+	tokens := shellTokens(top, topKinds)
+	if redirectWordMisread(top, topKinds, tokens) {
+		return RedirectWordDetail
+	}
+	if emptyParens(text, kinds) || functionKeyword(top, topKinds, tokens) {
+		return GlobDetail
 	}
 	if heredocMisread(text, kinds) {
 		return HeredocEndDetail
@@ -1032,6 +1059,211 @@ func descriptorMisread(text string, kinds []byte) bool {
 		}
 	}
 	return false
+}
+
+// clobberRedirect reports whether an unquoted > is followed by | or !, as in >|f, >>!f and &>!f.
+func clobberRedirect(text string, kinds []byte) bool {
+	for i := 0; i+1 < len(text); i++ {
+		if text[i] == '>' && kinds[i] == kindNone && kinds[i+1] == kindNone && (text[i+1] == '|' || text[i+1] == '!') {
+			return true
+		}
+	}
+	return false
+}
+
+// braceContinuation reports whether an unquoted } right before a backslash-newline is one that zsh
+// drops from the end of its word, so .plans/..}\<newline> is .plans/.. to it. zsh keeps a } that
+// an unquoted { opens in the same word (${NAME}, HEAD@{1}), and one that stands alone closes a group.
+func braceContinuation(text string, kinds []byte) bool {
+	var froms map[int]int
+	for i := 1; i+2 < len(text); i++ {
+		if text[i] != '}' || kinds[i] != kindNone || text[i+1] != '\\' || text[i+2] != '\n' {
+			continue
+		}
+		if froms == nil {
+			froms = map[int]int{}
+			for _, sub := range substitutions(text, kinds) {
+				froms[sub.to-1] = sub.from
+			}
+		}
+		if !braceStays(text, kinds, i, froms) {
+			return true
+		}
+	}
+	return false
+}
+
+// braceStays reports whether the } at i is matched by a { of its word or is a word of its own. froms
+// maps the last byte of each substitution to its first: a { in its body does not match a } outside.
+func braceStays(text string, kinds []byte, i int, froms map[int]int) bool {
+	alone, open := true, 0
+	for j := i - 1; j >= 0; j-- {
+		if from, ok := froms[j]; ok {
+			alone, j = false, from
+			continue
+		}
+		switch {
+		case kinds[j] == kindEscape && text[j] == '\n':
+			j-- // a line continuation
+		case kinds[j] != kindNone:
+			alone = false
+		case strings.IndexByte(" \t\n;&|()<>", text[j]) >= 0:
+			return alone && strings.IndexByte("|(<>", text[j]) < 0
+		case text[j] == '{' && open == 0:
+			return true
+		case text[j] == '{':
+			open--
+		case text[j] == '}':
+			open++
+			alone = false
+		default:
+			alone = false
+		}
+	}
+	return alone
+}
+
+// token is a span of a command's text: one unquoted operator byte (op is that byte), or a word
+// (op is 0), quotes and whole substitutions included.
+type token struct {
+	from, to int
+	op       byte
+}
+
+// shellTokens splits text into words and the operator bytes ; & | ( ) < > and newline. The bodies
+// of substitutions are part of their word: Policy.Pre reads each on its own.
+func shellTokens(text string, kinds []byte) []token {
+	ends := map[int]int{}
+	for _, sub := range substitutions(text, kinds) {
+		ends[sub.from] = min(sub.to, len(text))
+	}
+	var tokens []token
+	start := -1
+	end := func(at int) {
+		if start >= 0 {
+			tokens = append(tokens, token{from: start, to: at})
+			start = -1
+		}
+	}
+	for i := 0; i < len(text); i++ {
+		to, isSub := ends[i]
+		switch {
+		case !isSub && kinds[i] == kindNone && (text[i] == ' ' || text[i] == '\t'):
+			end(i)
+		case !isSub && kinds[i] == kindNone && strings.IndexByte(";&|()<>\n", text[i]) >= 0:
+			end(i)
+			tokens = append(tokens, token{from: i, to: i + 1, op: text[i]})
+		default:
+			if start < 0 {
+				start = i
+			}
+			if isSub {
+				i = to - 1
+			}
+		}
+	}
+	end(len(text))
+	return tokens
+}
+
+// redirectAt reports whether a redirect operator (<, > or &>) starts at tokens[i].
+func redirectAt(tokens []token, i int) bool {
+	if i >= len(tokens) {
+		return false
+	}
+	switch tokens[i].op {
+	case '<', '>':
+		return true
+	case '&':
+		return i+1 < len(tokens) && tokens[i+1].op == '>' && tokens[i+1].from == tokens[i].to
+	}
+	return false
+}
+
+// allDigits is a word of digits only.
+var allDigits = regexp.MustCompile(`^[0-9]+$`)
+
+// redirectWordMisread reports whether the word before a redirect is a descriptor to one of the
+// shells or the splitter and a word to another. The splitter drops every word of digits that
+// touches a < or >, also a quoted one or one too large to be a descriptor; bash reads several
+// digits and zsh only one. Before &> only zsh takes a digit, and before << the splitter keeps it. A {name} is a variable that receives
+// the descriptor: to bash 4.1 and later when it touches the redirect, to zsh also with blanks
+// between them.
+func redirectWordMisread(text string, kinds []byte, tokens []token) bool {
+	for i, tok := range tokens {
+		if tok.op != 0 || !redirectAt(tokens, i+1) {
+			continue
+		}
+		word, next := text[tok.from:tok.to], tokens[i+1]
+		if len(word) > 2 && word[0] == '{' && word[len(word)-1] == '}' && kinds[tok.from] == kindNone && kinds[tok.to-1] == kindNone {
+			return true
+		}
+		if next.from != tok.to || !allDigits.MatchString(quoting.Replace(word)) {
+			continue
+		}
+		// The shells drop a line continuation before the digit. After it, zsh takes the digit for a word.
+		for strings.HasPrefix(word, "\\\n") {
+			word = word[2:]
+		}
+		if single := len(word) == 1; next.op == '&' && single || next.op != '&' && (!single || heredocOperator(text[next.from:]) > 0) {
+			return true
+		}
+	}
+	return false
+}
+
+// emptyParens reports whether an unquoted ( is closed with only whitespace after it: a function
+// definition, also with a space before it (ls () (cd x)), or zsh's anonymous () { ...; }. The body
+// is read as commands of the line, so a cd in it would count for the commands after it. An empty
+// $(), <() or >() passes, but after an escaped $, < or > the ( opens no substitution.
+func emptyParens(text string, kinds []byte) bool {
+	for i := range len(text) {
+		if text[i] != '(' || kinds[i] != kindNone || i > 0 && kinds[i-1] == kindNone && strings.IndexByte("$<>", text[i-1]) >= 0 {
+			continue
+		}
+		if strings.HasPrefix(strings.TrimLeft(text[i+1:], " \t\r\n"), ")") {
+			return true
+		}
+	}
+	return false
+}
+
+// functionKeyword reports whether an unquoted word function stands where a command starts, which
+// defines a function: only control-flow words, assignments and redirects may stand before it in
+// its simple command. As an argument (grep function x) it passes.
+func functionKeyword(text string, kinds []byte, tokens []token) bool {
+	named, target := false, false
+	for i, tok := range tokens {
+		switch {
+		case tok.op == '<' || tok.op == '>':
+			target = true
+		case tok.op == '&' && (redirectAt(tokens, i) || i > 0 && tokens[i-1].to == tok.from && (tokens[i-1].op == '<' || tokens[i-1].op == '>')):
+		case tok.op != 0:
+			named, target = false, false
+		case target:
+			// The - of <<- belongs to the operator: the delimiter may follow after a blank.
+			target = text[tok.from:tok.to] == "-" && heredocDash(tokens, i)
+		default:
+			word := text[tok.from:tok.to]
+			switch {
+			case word == "function" && kinds[tok.from] == kindNone && !named:
+				return true
+			case word == "{" || word == "}":
+				named = false
+			case reservedWords[word] || word == "time" || word == "coproc" || word == "nocorrect" || assignment.MatchString(word):
+			case len(word) == 1 && allDigits.MatchString(word) && redirectAt(tokens, i+1) && tokens[i+1].from == tok.to:
+			default:
+				named = true
+			}
+		}
+	}
+	return false
+}
+
+// heredocDash reports whether the word tokens[i], a -, touches a << that is not a <<<.
+func heredocDash(tokens []token, i int) bool {
+	open := func(k int) bool { return k >= 0 && tokens[k].op == '<' && tokens[k].to == tokens[k+1].from }
+	return open(i-1) && open(i-2) && !open(i-3)
 }
 
 // plainDelimiter is a heredoc delimiter the splitter, quoteKinds and the shell read alike: one
@@ -1230,7 +1462,10 @@ func gluedParen(command string, kinds []byte) bool {
 		if command[i] != '(' || kinds[i] != kindNone {
 			continue
 		}
-		if prev := command[i-1]; !isJSSpace(rune(prev)) && !strings.ContainsRune("$<>(|&;", rune(prev)) {
+		prev := command[i-1]
+		// An escaped $, <, ; or space is a character of the word, not the start of a substitution
+		// or the end of a word. An escaped newline is a line continuation.
+		if kinds[i-1] == kindEscape && prev != '\n' || !isJSSpace(rune(prev)) && !strings.ContainsRune("$<>(|&;", rune(prev)) {
 			return true
 		}
 	}

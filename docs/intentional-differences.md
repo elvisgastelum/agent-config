@@ -618,6 +618,8 @@ No listed entries.
 - The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `handoff-project-full/10-status-json/stdout`
   - `handoff-user-full/13-status-json/stdout`
+- The planning guard still denies this recorded >| command, but as a redirect form the shells and the guard read differently, before the write check; testdata/hooks/planning-guard-overrides.json gives the detail. (decision: IPT-81 (epic IPT-1): the guards refuse >| and >!)
+  - `hooks-e2e/planning-guard/144-decide/*/stdout`
 - The planning allow-list (ACG-51) denies this recorded case, or denies it with a new detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-16 (ACG-51): planning-guard uses an allow-list like prd-guard)
   - `hooks-e2e/planning-guard/145-decide/*/stdout`
   - `hooks-e2e/planning-guard/146-decide/*/stdout`
