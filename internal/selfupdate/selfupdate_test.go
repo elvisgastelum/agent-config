@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -487,15 +488,33 @@ func TestChannelSwitchToOlderChannel(t *testing.T) {
 }
 
 func TestIdentitiesFor(t *testing.T) {
-	got, err := identitiesFor(Repo, version.LineMain)
-	if err != nil || len(got) != 2 || got[0] != verify.IdentityStable || got[1] != verify.IdentityNext {
-		t.Errorf("identitiesFor(%s, main) = %q, %v", Repo, got, err)
-	}
-	if got, err := identitiesFor(Repo, version.LineGueyp); err != nil || len(got) != 1 || got[0] != verify.IdentityGueyp {
-		t.Errorf("identitiesFor(%s, gueyp) = %q, %v", Repo, got, err)
+	M, G := version.LineMain, version.LineGueyp
+	both := []string{verify.IdentityStable, verify.IdentityNext}
+	for _, tc := range []struct {
+		line, ver string
+		want      []string // nil means refused
+	}{
+		{M, "0.31.0", []string{verify.IdentityStable}},
+		{M, "0.31.0-dev.1", both},
+		{M, "0.31.0-exp.1", both},
+		{G, "0.31.0-gueyp.1", []string{verify.IdentityGueyp}},
+		{G, "0.31.0-gueyp.dev.1", []string{verify.IdentityGueyp}},
+		{G, "0.31.0-gueyp.exp.1", []string{verify.IdentityGueyp}},
+		{M, "0.31.0-gueyp.1", nil},
+		{M, "0.31.0-gueyp.exp.1", nil},
+		{G, "0.31.0", nil},
+		{G, "0.31.0-exp.1", nil},
+		{M, "0.31.0-rc.1", nil},
+		{M, "", nil},
+		{"next", "0.31.0", nil},
+	} {
+		got, err := identitiesFor(Repo, tc.line, tc.ver)
+		if !slices.Equal(got, tc.want) || (err != nil) != (tc.want == nil) {
+			t.Errorf("identitiesFor(%s, %s, %q) = %q, %v, want %q", Repo, tc.line, tc.ver, got, err, tc.want)
+		}
 	}
 	for _, repo := range []string{archivedRepo, "someone/else"} {
-		if _, err := identitiesFor(repo, version.LineMain); err == nil {
+		if _, err := identitiesFor(repo, M, "0.31.0"); err == nil {
 			t.Errorf("identitiesFor accepted %s", repo)
 		}
 	}
@@ -802,6 +821,76 @@ func TestMainLineRejectsGueypIdentity(t *testing.T) {
 	c := CheckForUpdate(context.Background(), o)
 	if res := Run(context.Background(), c, o); res.Err == nil || res.Updated {
 		t.Fatalf("run = %+v", res)
+	}
+}
+
+// A stable release signed from refs/heads/next is rejected on the main line:
+// only the main branch signs stable releases.
+func TestStableReleaseSignedByNextIdentityIsRejected(t *testing.T) {
+	skipWindows(t)
+	for _, channel := range []string{ChannelStable, ChannelDevelopment, ChannelExperimental} {
+		url := newWorld(t, &relSpec{version: "0.31.0", signer: verify.IdentityNext}, nil)
+		in := newInstall(t, "0.30.0", ChannelStable)
+		before := snapshot(t, in.dir)
+		o := in.options(url)
+		o.Channel = channel
+		c := CheckForUpdate(context.Background(), o)
+		if !c.Available || c.Latest != "0.31.0" {
+			t.Fatalf("%s: check = %+v", channel, c)
+		}
+		res := Run(context.Background(), c, o)
+		if res.Err == nil || res.Updated || !strings.Contains(res.Err.Error(), "verification failed") {
+			t.Fatalf("%s: run = %+v", channel, res)
+		}
+		sameSnapshot(t, before, snapshot(t, in.dir))
+	}
+}
+
+// An update stays on the line of the running build, whatever newer release
+// the other line has and whatever line the receipt names.
+func TestUpdateStaysInsideTheBuildLine(t *testing.T) {
+	skipWindows(t)
+	M, G := version.LineMain, version.LineGueyp
+	for _, tc := range []struct{ line, channel, current, want string }{
+		{M, ChannelStable, "0.30.0", "0.31.0"},
+		{M, ChannelDevelopment, "0.30.0", "0.32.0-dev.1"},
+		{M, ChannelExperimental, "0.30.0", "0.32.0-exp.1"},
+		{G, ChannelStable, "0.30.0-gueyp.1", "0.41.0-gueyp.1"},
+		{G, ChannelDevelopment, "0.30.0-gueyp.1", "0.42.0-gueyp.dev.1"},
+		{G, ChannelExperimental, "0.30.0-gueyp.1", "0.42.0-gueyp.exp.1"},
+	} {
+		for _, receiptLine := range []string{M, G} {
+			t.Run(tc.line+"/"+tc.channel+"/receipt "+receiptLine, func(t *testing.T) {
+				var pairs []served
+				for _, v := range []string{"0.31.0", "0.32.0-dev.1", "0.32.0-exp.1"} {
+					pairs = append(pairs, served{Repo, writeRelease(t, relSpec{version: v}, Repo)})
+				}
+				for _, v := range []string{"0.41.0-gueyp.1", "0.42.0-gueyp.dev.1", "0.42.0-gueyp.exp.1"} {
+					pairs = append(pairs, served{Repo, writeRelease(t, relSpec{version: v, signer: verify.IdentityGueyp}, Repo)})
+				}
+				in := newInstall(t, tc.current, ChannelStable)
+				rec := in.rec
+				rec.follow(receiptLine, tc.channel)
+				if err := writeReceipt(in.receipt, rec); err != nil {
+					t.Fatal(err)
+				}
+				o := in.options(serveWorld(t, pairs...))
+				if tc.line == G {
+					o.line = G // the main line is the default of this build
+				}
+				c := CheckForUpdate(context.Background(), o)
+				if !c.Available || c.Latest != tc.want {
+					t.Fatalf("check = %+v, want %s", c, tc.want)
+				}
+				if res := Run(context.Background(), c, o); res.Err != nil || !res.Updated || res.Version != tc.want {
+					t.Fatalf("run = %+v", res)
+				}
+				r, err := ReadReceipt(in.receipt)
+				if err != nil || r.Line != tc.line || r.ChannelName != tc.channel || r.Version != tc.want {
+					t.Fatalf("receipt = %+v, %v", r, err)
+				}
+			})
+		}
 	}
 }
 
