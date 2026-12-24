@@ -195,8 +195,7 @@ Each script installs one release line, set by the `AGI_LINE` assignment in
 command-line flag changes it. The scripts on `main` and `next` install
 the main line; the `gueyp` branch has its own copies for the gueyp line. They list
 the releases of `elvisgastelum/agent-config` once and pick by the tag forms of
-their line, the same rule as `agi self-update` (`internal/selfupdate`) except for
-one gueyp-line ranking described below the table. A tag counts only
+their line, the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
 when it is `v` plus well-formed semver at or above 0.30.0; older tags are the
 TypeScript CLI and are never installed.
 
@@ -211,12 +210,6 @@ and experimental build of the same `X.Y.Z`: on the main line `X.Y.Z` outranks
 `X.Y.Z-dev.N` and `X.Y.Z-exp.N`, and on the gueyp line `X.Y.Z-gueyp.M`
 outranks `X.Y.Z-gueyp.dev.N` and `X.Y.Z-gueyp.exp.N`. A follower of a
 pre-release channel is therefore not left behind once the stable ships.
-
-The exception is an install script on the gueyp line: it compares plain semver,
-which ranks a number below a word, so with `--channel development` or
-`--channel experimental` it picks `X.Y.Z-gueyp.dev.N` or `X.Y.Z-gueyp.exp.N`
-over `X.Y.Z-gueyp.M` of the same `X.Y.Z`. `agi self-update` then offers the
-stable build. The main line has no such difference.
 
 Development never takes an `-exp` tag and experimental never
 takes a `-dev` tag. Every other form is picked by no channel: the other

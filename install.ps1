@@ -239,10 +239,34 @@ function Get-AgiTagChannel {
     return $null
 }
 
-# Select-AgiRelease returns the highest version (without the leading v) among
-# the tags of a line and channel that is at least the minimum, or $null when
-# none qualifies (Go pick). stable keeps stable tags; development keeps stable
-# and -dev.N; experimental keeps stable and -exp.N.
+# Compare-AgiRelease returns -1, 0 or 1 comparing two releases of a line, as
+# compareRelease in internal/selfupdate/source_channel.go: semver precedence,
+# except that a stable release outranks every development and experimental
+# release of the same X.Y.Z. Plain semver ranks X.Y.Z-gueyp.dev.N above
+# X.Y.Z-gueyp.M, because a number sorts below a word.
+function Compare-AgiRelease {
+    param([string]$Line, [string]$a, [string]$b)
+    $ca = Get-AgiTagChannel $Line $a
+    $cb = Get-AgiTagChannel $Line $b
+    if (($null -ne $ca) -and ($null -ne $cb)) {
+        $sa = $ca -ceq 'stable'
+        $sb = $cb -ceq 'stable'
+        if ($sa -ne $sb) {
+            $xa = $a.Split('-')[0]
+            $xb = $b.Split('-')[0]
+            $c = Compare-AgiSemver $xa $xb
+            if ($c -ne 0) { return $c }
+            if ($sa) { return 1 }
+            return -1
+        }
+    }
+    return (Compare-AgiSemver $a $b)
+}
+
+# Select-AgiRelease returns the highest version (without the leading v, by
+# Compare-AgiRelease) among the tags of a line and channel that is at least the
+# minimum, or $null when none qualifies (Go pick). stable keeps stable tags;
+# development keeps stable and -dev.N; experimental keeps stable and -exp.N.
 function Select-AgiRelease {
     param([string[]]$Tags, [string]$Line, [string]$Channel)
     $best = $null
@@ -255,7 +279,7 @@ function Select-AgiRelease {
         if ($null -eq $class) { continue }
         if (($class -cne 'stable') -and ($class -cne $Channel)) { continue }
         if ((Compare-AgiSemver $v $script:AgiMinVersion) -lt 0) { continue }
-        if (($null -eq $best) -or ((Compare-AgiSemver $v $best) -gt 0)) { $best = $v }
+        if (($null -eq $best) -or ((Compare-AgiRelease $Line $v $best) -gt 0)) { $best = $v }
     }
     return $best
 }

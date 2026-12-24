@@ -440,11 +440,27 @@ line_kind() {
 	esac
 }
 
-# pick_release CHANNEL prints the highest version on stdin that is at least
-# MIN_VERSION and belongs to CHANNEL of the AGI_LINE line: stable keeps stable
-# releases, development stable and -dev.N, experimental stable and -exp.N.
+# release_cmp A KIND_A B KIND_B prints -1, 0 or 1 comparing two releases of one
+# line with their line_kind, as compareRelease in internal/selfupdate: semver
+# precedence, except that a stable release outranks every development and
+# experimental release of the same X.Y.Z. Plain semver ranks X.Y.Z-gueyp.dev.N
+# above X.Y.Z-gueyp.M, because a number sorts below a word.
+release_cmp() {
+	case "$2:$4" in
+	stable:stable) semver_cmp "$1" "$3" ;;
+	stable:*) if [ "$(semver_cmp "${1%%-*}" "${3%%-*}")" -ge 0 ]; then printf '1'; else printf '%s' -1; fi ;;
+	*:stable) if [ "$(semver_cmp "${1%%-*}" "${3%%-*}")" -gt 0 ]; then printf '1'; else printf '%s' -1; fi ;;
+	*) semver_cmp "$1" "$3" ;;
+	esac
+}
+
+# pick_release CHANNEL prints the highest version (by release_cmp) on stdin
+# that is at least MIN_VERSION and belongs to CHANNEL of the AGI_LINE line:
+# stable keeps stable releases, development stable and -dev.N, experimental
+# stable and -exp.N.
 pick_release() {
 	best=""
+	best_kind=""
 	while IFS= read -r v; do
 		kind=$(line_kind "$AGI_LINE" "$v")
 		case "$kind" in
@@ -453,7 +469,10 @@ pick_release() {
 		*) [ "$kind" = "$1" ] || continue ;;
 		esac
 		[ "$(semver_cmp "$v" "$MIN_VERSION")" -ge 0 ] || continue
-		if [ -z "$best" ] || [ "$(semver_cmp "$v" "$best")" -gt 0 ]; then best="$v"; fi
+		if [ -z "$best" ] || [ "$(release_cmp "$v" "$kind" "$best" "$best_kind")" -gt 0 ]; then
+			best="$v"
+			best_kind="$kind"
+		fi
 	done
 	printf '%s' "$best"
 }

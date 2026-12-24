@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "consistency",
   "recommendation": "Rank stable above dev and exp of the same X.Y.Z in both scripts and update the two gueyp cases of TestChannelSelection, in a ticket of its own that also reaches the gueyp branch. docs/install.md states the difference until then.",
-  "resolution": null,
-  "status": "open",
-  "ticket_id": null,
+  "resolution": "IPT-80: install.sh (release_cmp) and install.ps1 (Compare-AgiRelease) rank like compareRelease, the gueyp cases of TestChannelSelection and the PowerShell unit tests assert it, and docs/install.md states one rule. IPT-30 carries it to the gueyp branch.",
+  "status": "ticketed",
+  "ticket_id": "1mam5sc0fewn6s",
   "why": "A gueyp install by script can land on an older build than the one agi self-update then offers, against decision 942700208571836194."
 }
