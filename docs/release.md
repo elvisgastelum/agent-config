@@ -417,8 +417,9 @@ each with its own tag form (`classifyTag` in
   counter, build metadata) belongs to no channel.
 - A build trusts only the signer identities of its own line
   (`verify.IdentitiesFor`, [verify.md](verify.md)): a main build accepts
-  `release.yml` on `main` or `next`, a gueyp build only `release.yml` on
-  `gueyp`. The archived agent-config-binary identity is no longer trusted.
+  a stable release only from `release.yml` on `main`, and the `next` signer only
+  for `-dev.N` and `-exp.N` releases. A gueyp build accepts only `release.yml` on
+  `gueyp`. Automatic updates stay in the build's line on every channel. The archived agent-config-binary identity is no longer trusted.
 - Only the experimental form of the gueyp line is released, by the workflow of
   the `gueyp` branch.
 - A build whose version is not a release (the untagged `0.30.0-dev`, a
@@ -540,8 +541,8 @@ the identities of its build's line (`verify.IdentitiesFor`, [verify.md](verify.m
 channel (`--channel`/`-Channel`; `--pre`/`-Pre` is `development`), with the same
 rule as `agi self-update` ([install.md](install.md#release-selection)). They
 never read agent-config-binary, and they verify every release, a pinned one
-included, against the main-line identities only (`release.yml` on `main` or
-`next`, [verify.md](verify.md)). The archived pre-releases therefore no longer
+included, against the main-line identities only (`release.yml` on `main`, or on
+`next` for `-dev.N` and `-exp.N`, [verify.md](verify.md)). The archived pre-releases therefore no longer
 install through the scripts; an install made before the cutover with `--pre`
 moves to agent-config by reinstalling with the one-liner.
 

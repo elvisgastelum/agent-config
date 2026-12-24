@@ -23,13 +23,21 @@ These names are a contract. `internal/verify` (RIG-52) and `install.sh`
 
 For a release attested after publication (v0.30.0), the attestation comes from an attest-only run (`attest_only`) of the same workflow ([Attesting a published release](release.md#attesting-a-published-release)), and it records that run.
 
-Accept only the identities of your build's release line, by exact match, with
-that issuer (`install.sh` and `install.ps1` pass an anchored regular expression
-that matches exactly those strings and nothing else). A main-line build accepts the `main` and `next`
-identities and rejects a `gueyp` signature; a gueyp-line build accepts only the
-`gueyp` identity. The line is stamped at build time (`version.Line`, see
-`internal/version`); an unstamped or unknown value is the main line, so every
-build of `main` and `next` is a main-line build.
+Accept only the identity for the kind of release you verify, by exact match,
+with that issuer (`install.sh` and `install.ps1` pass an anchored regular
+expression that matches nothing else):
+
+- A stable main-line release (`X.Y.Z`) is accepted only from `release.yml` on
+  `refs/heads/main`.
+- The `refs/heads/next` identity is valid only for `-dev.N` and `-exp.N`
+  pre-releases of the main line. A stable release signed on `next` is refused.
+- A gueyp-line release is accepted only from `refs/heads/gueyp`, and only by a
+  gueyp-line build or the installers of the `gueyp` branch. A main-line build
+  refuses it.
+
+A build reports the main line unless it is stamped `gueyp` (`version.Line`, see
+`internal/version`), so every build of `main` and `next` is a main-line build.
+Automatic updates stay in the build's line on every channel.
 
 Pre-releases made before the cutover (`0.30.0-alpha.N`, `0.30.0-beta.N`) were
 signed by the archived `elvisgastelum/agent-config-binary` repository's
@@ -38,8 +46,7 @@ identity on no line, so those bundles no longer verify there, and
 `agi self-update` no longer lists or installs releases of the archived
 repository. `install.sh` and `install.ps1` do the same: they list only
 `elvisgastelum/agent-config` and accept only the main-line identities, which
-they pass to cosign and `gh` as one anchored regular expression matching
-exactly the `main` and `next` identities above. To check one by hand, download it from
+they pass to cosign and `gh` as an anchored regular expression. To check one by hand, download it from
 `elvisgastelum/agent-config-binary` and give cosign that repository's identity,
 `https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main`.
 
@@ -128,7 +135,8 @@ The policy, all of it required:
   refused.
 - The certificate chains to a Fulcio CA in the trusted root, carries a signed
   certificate timestamp from a trusted CT log, and its issuer and identity
-  match `Issuer` and one of the build line's identities exactly.
+  match `Issuer` and one of the build line's identities exactly. For a stable
+  main-line release, `agi self-update` accepts only `IdentityStable`.
   `Options.Identities` can narrow them, never widen them: naming another
   line's identity is `ErrIdentityNotAllowed`.
 - The signature is in a trusted transparency log, and a log or timestamp

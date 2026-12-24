@@ -272,10 +272,11 @@ Every download is checked in this order:
 
 The certificate identities and the OIDC issuer are the ones listed in
 [verify.md](verify.md) for the script's line: on the main line the
-`agent-config` `release.yml` workflow on branch `main` or `next`, on the gueyp
-line that workflow on branch `gueyp` only. The scripts pass them to cosign
-(`--certificate-identity-regexp`) and `gh` (`--cert-identity-regex`) as one
-anchored regular expression that matches exactly those identities, so a
+`agent-config` `release.yml` workflow on branch `main` for a stable release, and
+on `next` only for `-dev.N` and `-exp.N` releases; on the gueyp line that
+workflow on branch `gueyp` only. The scripts pass the identity to cosign
+(`--certificate-identity-regexp`) and `gh` (`--cert-identity-regex`) as an
+anchored regular expression that matches nothing else, so a
 gueyp-line script refuses a release signed on `main` or `next`.
 
 `--require-signature` turns the warning into a failure. A signature that fails
@@ -586,7 +587,7 @@ Windows PowerShell 5.1) runs `--require-signature` installs:
 
 Every verification line names the identity it checks against, for example
 `verifying the signature of checksums.txt with cosign (identity
-release.yml@refs/heads/main or next)`; the tag-form scripts assert it.
+release.yml@refs/heads/main)`; the tag-form scripts assert it.
 
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-stable -f

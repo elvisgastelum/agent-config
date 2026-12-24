@@ -17,7 +17,7 @@ the release workflow.
 - `design-source-of-truth` replaces `figma-source-of-truth` and also reads FigCraft designs. A saved Figma item becomes the design item, its flags are now `--design-*`, and the `--figma-*` flags still work with a warning.
 - Plan stores move from the `figma_*` tables to `design_*` on first use. `agi query` backs up an existing `plan.sqlite` first.
 - While `/planning` runs, the planning guard lets Bash run only a fixed list of commands. `agi query` and `agi plan` are on it. See [planning-guard](https://github.com/elvisgastelum/agent-config/blob/main/docs/planning-guard.md).
-- `--pre` now means the development channel, and a build trusts only the release signers of its own line, `main` or `gueyp`. The archived agent-config-binary releases no longer install.
+- `--pre` now means the development channel, and a build trusts only the release signers of its own line, `main` or `gueyp`. A stable release is accepted only when it was signed on `main`. The archived agent-config-binary releases no longer install.
 - `agi catalog --json` adds `maturity` to every item.
 
 ### Upgrade notes
