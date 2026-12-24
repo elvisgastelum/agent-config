@@ -450,6 +450,8 @@ experimental.
 
 - `agi catalog`, the TUI and the item list of an install error show only the
   items of the channel. `agi catalog --json` adds `maturity` to each.
+  The TUI's Catalog and Uninstall screens also list an installed item above the
+  channel, with its maturity, so that it can be removed.
 - Installing an item above the channel exits 2 and names the command that
   switches channel (`agi self-update --channel <maturity>`). Uninstalling it
   stays allowed.

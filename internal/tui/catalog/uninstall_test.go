@@ -806,6 +806,94 @@ func TestUninstallUnknownItemFromCatalog(t *testing.T) {
 	}
 }
 
+// An installed item above the channel is listed with its maturity and can only be removed; the
+// unknown item after it still opens as itself.
+func TestUninstallHiddenItemFromCatalog(t *testing.T) {
+	const id, title, label = "zz-hidden", "Zz Hidden", "Zz Hidden (experimental)"
+	const unknownKey, unknownLabel = "fake-gone@user", "fake-gone (user, not in this version)"
+	const key = id + "@user"
+	for name, edited := range map[string]bool{"unchanged": false, "edited": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(catalog.RegisterTemporary(catalog.Item{
+				ID:       id,
+				Title:    title,
+				Maturity: catalog.MaturityExperimental,
+				Ops: func(ctx catalog.Context, entry config.Entry, rt tiers.Runtime) []manifest.Op {
+					return []manifest.Op{{
+						Kind:      manifest.KindFile,
+						Runtime:   rt,
+						Component: "catalog",
+						Path:      catalog.LayoutFor(ctx.Paths, rt, entry.Project).Skills + "/zz-hidden/SKILL.md",
+						Label:     "zz hidden",
+						Content:   "zz hidden body\n",
+					}}
+				},
+			}))
+			var p string
+			h := apptest.Start(t, apptest.Options{Setup: func(tb testing.TB, a *app.App) {
+				install(tb, a, entry(id, ""), entry("continue", ""))
+				if edited {
+					p = edit(tb, a, key)
+				}
+				rewrite(tb, a.Paths().ConfigPath(), `"continue"`, `"fake-gone"`)
+				rewrite(tb, a.Paths().StatePaths().Manifest, `"continue@user"`, `"`+unknownKey+`"`)
+				tb.Cleanup(catalog.SetChannel("stable"))
+			}})
+			files, others := records(t, h.App, key), records(t, h.App, unknownKey)
+			if len(files) == 0 || len(others) == 0 {
+				t.Fatalf("%d and %d record(s)", len(files), len(others))
+			}
+			// The unknown item is the last row, the hidden one just above it.
+			openRow := func(want, action string, keys ...string) {
+				h.Press("enter")
+				h.WaitFor("Which catalog item?")
+				h.Press(append(keys, "enter")...)
+				h.WaitFor(want, action)
+			}
+			openRow(unknownLabel, "remove and restore", "end")
+			if view := h.Model.View(); strings.Contains(view, label) {
+				t.Errorf("the unknown row opened the hidden item:\n%s", view)
+			}
+			h.Press("esc", "esc")
+			h.WaitFor(menu)
+			openRow(label, "remove and restore", "end", "up")
+			if view := h.Model.View(); strings.Contains(view, "Install or update") || strings.Contains(view, unknownLabel) {
+				t.Errorf("wrong actions for the hidden item:\n%s", view)
+			}
+			h.Press("enter")
+			if edited {
+				keepEdited(h)
+				if read(t, p) != "edited\n" {
+					t.Fatalf("%s changed", p)
+				}
+				openRow(label, "Remove kept files", "end", "up")
+				openKept(h, title)
+				h.Press("y")
+				h.WaitFor("Removed 1 kept change(s).")
+			} else {
+				armed(h, "change(s)?")
+				h.Press("y")
+				h.WaitFor("Undid ")
+			}
+			leave(h)
+			assertGone(t, h.App, key, files)
+			left := records(t, h.App, unknownKey)
+			if len(left) != len(others) {
+				t.Errorf("unknown item: %d of %d records", len(left), len(others))
+			}
+			for _, e := range left {
+				if e.State != ops.StateOK {
+					t.Errorf("%s is %s", e.Record.Path, e.State)
+				}
+			}
+			cfg, err := h.App.LoadConfig()
+			if err != nil || len(cfg.Unknown) != 1 {
+				t.Errorf("unknown entries: %v, %v", cfg.Unknown, err)
+			}
+		})
+	}
+}
+
 // Records keep the name an item was installed under: a renamed one is still that item.
 func TestUninstallRecordsUnderAnOldName(t *testing.T) {
 	var files []app.StatusEntry

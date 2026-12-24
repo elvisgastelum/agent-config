@@ -60,38 +60,55 @@ func CatalogFlow(env *tuiapp.Env) tuiapp.Flow {
 	return s.w.start(s.pickItem(cfg, m.Records))
 }
 
-// pickItem lists the catalog items, then the installed ones this version does not have.
+// pickItem lists the catalog items, then the installed ones this channel hides, then the
+// installed ones this version does not have. The last two can only be removed.
 func (s *session) pickItem(cfg config.Config, records []*manifest.Record) outcome {
-	items := catalog.Items()
-	opts := make([]option, len(items))
-	scopes := make([][]scope, len(items))
-	for i, it := range items {
-		scopes[i] = s.scopesOf(cfg, records, it)
+	var opts []option
+	// open[i] is what choosing opts[i] does.
+	var open []func() outcome
+	add := func(o option, f func() outcome) {
+		opts, open = append(opts, o), append(open, f)
+	}
+	visible := map[string]bool{}
+	for _, it := range catalog.Items() {
+		visible[it.ID] = true
+		scopes := s.scopesOf(cfg, records, it)
 		hint := it.Description
-		if len(scopes[i]) > 0 {
-			hint = scopesHint(scopes[i])
+		if len(scopes) > 0 {
+			hint = scopesHint(scopes)
 		}
-		opts[i] = option{value: it.ID, label: it.Title, hint: hint}
+		add(option{value: it.ID, label: it.Title, hint: hint}, func() outcome {
+			s.title = it.Title
+			if len(scopes) == 0 {
+				return s.itemSteps(it)
+			}
+			return s.pickAction(it.Title, &it, scopes)
+		})
 	}
-	unknown := app.UnknownItemsIn(cfg, records)
-	for _, u := range unknown {
-		opts = append(opts, option{value: u.Key, label: app.EntryLabel(u.Key, s.env.App.Tildify)})
+	for _, it := range catalog.All() {
+		if visible[it.ID] {
+			continue
+		}
+		scopes := s.scopesOf(cfg, records, it)
+		if len(scopes) == 0 {
+			continue
+		}
+		label := it.Title + " (" + string(it.EffectiveMaturity()) + ")"
+		add(option{value: it.ID, label: label, hint: scopesHint(scopes)}, func() outcome {
+			s.title = it.Title
+			return s.pickAction(label, nil, scopes)
+		})
 	}
-	p := newSelect(s.look, "Which catalog item?", opts, "")
-	return push(p, func() outcome {
-		if i := p.index() - len(items); i >= 0 {
-			u := unknown[i]
+	for _, u := range app.UnknownItemsIn(cfg, records) {
+		label := app.EntryLabel(u.Key, s.env.App.Tildify)
+		add(option{value: u.Key, label: label}, func() outcome {
 			s.title = u.Item
 			sc := s.newScope(cfg, records, config.Entry{Item: u.Item, Project: u.Project, Runtimes: u.Runtimes})
-			return s.pickAction(app.EntryLabel(u.Key, s.env.App.Tildify), nil, []scope{sc})
-		}
-		it := items[p.index()]
-		s.title = it.Title
-		if len(scopes[p.index()]) == 0 {
-			return s.itemSteps(it)
-		}
-		return s.pickAction(it.Title, &it, scopes[p.index()])
-	})
+			return s.pickAction(label, nil, []scope{sc})
+		})
+	}
+	p := newSelect(s.look, "Which catalog item?", opts, "")
+	return push(p, func() outcome { return open[p.index()]() })
 }
 
 // scope is one place an item is installed at.
@@ -157,7 +174,7 @@ func scopesHint(scopes []scope) string {
 }
 
 // pickAction asks what to do with an item that is already installed. it is nil for one this
-// version does not have, which can only be removed.
+// version does not have or this channel hides, which can only be removed.
 func (s *session) pickAction(message string, it *catalog.Item, scopes []scope) outcome {
 	var opts []option
 	if it != nil {
