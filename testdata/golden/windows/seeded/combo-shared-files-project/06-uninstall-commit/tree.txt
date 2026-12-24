@@ -4,7 +4,7 @@ HOME/.config/agent-config/config.json	0644	d79c123998c400089d78db6fda69cc749da15
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	d1fb23c947edf32a48db29d2decc40874ccff44b58869288050db382373ffb95
+HOME/.local/state/agent-config/manifest.json	0644	f9a45a740b1fc47dc8b7e732c9d3f8e9a4afd8dca4904208f3341e601dc1e089
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/kaneo-work-tracking/	dir

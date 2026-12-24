@@ -16,6 +16,10 @@ The status line is `agi statusline`. Go writes no `statusline.sh` and needs no `
 
 User-scope hooks call a fixed shim under `<data dir>/bin`. On Linux and macOS it is a POSIX sh script that finds `agi`, so switching install channels needs no re-apply. On Windows it is the `agi.exe` launcher from the release zip, which runs the `agi.exe` named in `agi.target`.
 
+### Uninstall in any order
+
+TypeScript removes a shared file or folder only with the item that created it, so uninstalling that item first leaves an empty file or folder. Go passes what an undone record proves to the records that stay, and the last one removes it (IPT-78). A shared file agi created stays when it holds the user's blank lines or a comment, where TypeScript deletes it. Removing T3 or Design keeps edits to composed files it does not change and names the copy of the ones it does. See [uninstall.md](uninstall.md#shared-files-and-folders).
+
 ### Fail-closed project hooks
 
 Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "block"`. Without `agi` the hook cannot start and blocks the tool call. `agi doctor` has a `project hooks` check for it (RIG-84); TypeScript had none.
@@ -902,7 +906,15 @@ No listed entries.
 
 ### uninstall.yaml
 
-No listed entries.
+- Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it. (decision: IPT-78: uninstall in any order leaves no empty shared file or folder)
+  - `combo-figma-on-off/11-uninstall-planning/HOME/.claude`
+  - `combo-figma-on-off/11-uninstall-planning/HOME/.claude/skills`
+  - `combo-shared-files-project/09-uninstall-planning/PROJECT/**`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/CLAUDE.md`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/agents`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/skills`
+  - `removal-of-everything/2/tree/.claude/agents`
 
 ### unknown-items.yaml
 

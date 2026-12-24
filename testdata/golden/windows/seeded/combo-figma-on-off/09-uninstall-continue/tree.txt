@@ -16,4 +16,4 @@ HOME/.config/agent-config/config.json	0644	bac6468a8826c6bec6126e88e29c2ff279601
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	6901284ff4e056503b2533bb8ab2817ccb9d1973dd7bc882bb2eadbce7fb3e97
+HOME/.local/state/agent-config/manifest.json	0644	54ec847f60a4d889b912b7bb0da691e3dcdd36bbc26b3926350e92c09d823b6e
