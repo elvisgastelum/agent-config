@@ -12,9 +12,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/startup"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -507,6 +512,29 @@ func TestInterruptedRestoreThenAnotherRun(t *testing.T) {
 			t.Errorf("current = v%s", p.Version)
 		}
 	})
+	t.Run("earlier point cannot come back", func(t *testing.T) {
+		w, next := interrupted(t)
+		dir := RestoreDir(w.env)
+		s, err := w.after.saveRestorePoint(context.Background(), CheckRestore(w.after).Install)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// drop finds no previous, as when its rename fails.
+		aside := filepath.Join(dir, "aside")
+		if err := os.Rename(filepath.Join(dir, pointPrevious), aside); err != nil {
+			t.Fatal(err)
+		}
+		s.drop()
+		if err := os.Rename(aside, filepath.Join(dir, pointPrevious)); err != nil {
+			t.Fatal(err)
+		}
+		if err := settlePoints(dir); err != nil {
+			t.Fatal(err)
+		}
+		if p, ok := SavedPoint(w.env); !ok || p.Version != "0.35.0-dev.3" || !exists(osFS{}, next) {
+			t.Errorf("current = v%s, next there = %v", p.Version, exists(osFS{}, next))
+		}
+	})
 	t.Run("reinstalled", func(t *testing.T) {
 		w, _ := interrupted(t)
 		if err := os.WriteFile(w.in.exe, []byte(reapplyScript("0.36.0", 0)), 0o755); err != nil {
@@ -649,12 +677,29 @@ func TestRestoreRecords(t *testing.T) {
 		w, o := setup(t)
 		update(t, o)
 		seedInstalled(t, w.env, "0.35.0")
+		// Two files of the item, one of which the user edited.
+		ver, sum := "0.35.0", sha256Hex([]byte("content"))
+		var records []*manifest.Record
+		for _, name := range []string{"plain", "edited"} {
+			p := filepath.Join(w.env.Home(), name)
+			if err := os.WriteFile(p, []byte("content"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			records = append(records, &manifest.Record{Kind: manifest.KindFile, Runtime: "claude", Component: "c", Path: p, Label: name, Sha: &sum, Version: &ver})
+		}
+		if err := manifest.Save(w.env.StatePaths().Manifest, &manifest.Manifest{Records: records}); err != nil {
+			t.Fatal(err)
+		}
+		edited := records[1].Path
+		if err := os.WriteFile(edited, []byte("mine"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		res := w.restore(t, o)
-		if res.Err != nil || res.Reapplied || res.Warning != "" || len(res.Notes) != 0 {
+		if res.Err != nil || res.Reapplied || res.Warning != "" || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], edited+" was installed since, but it was edited") {
 			t.Fatalf("restore = %+v", res)
 		}
-		if got := readFile(t, filepath.Join(w.env.Home(), "ran")); !strings.HasPrefix(got, "uninstall --yes\n") {
-			t.Errorf("ran %q", got)
+		if exists(osFS{}, records[0].Path) || readFile(t, edited) != "mine" {
+			t.Error("the plain file stayed or the edited one changed")
 		}
 		if _, err := os.Stat(w.env.ConfigPath()); !os.IsNotExist(err) {
 			t.Errorf("a config that did not exist: %v", err)
@@ -681,6 +726,19 @@ func TestRestoreRecords(t *testing.T) {
 		}
 		seedInstalled(t, w.env, "0.34.0")
 		update(t, o)
+		// Another file of an item the saved configuration lists: only a re-apply may replace it.
+		item, ver, sum, listed := "some-item@user", "0.35.0", sha256Hex([]byte("content")), filepath.Join(w.env.Home(), "listed")
+		if err := os.WriteFile(listed, []byte("content"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		m, err := manifest.Load(w.env.StatePaths().Manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.Records = append(m.Records, &manifest.Record{Kind: manifest.KindFile, Item: &item, Runtime: "claude", Path: listed, Label: "listed", Sha: &sum, Version: &ver})
+		if err := manifest.Save(w.env.StatePaths().Manifest, m); err != nil {
+			t.Fatal(err)
+		}
 		o.Current = "0.35.0"
 		res := w.restore(t, o)
 		if res.Err != nil || res.Reapplied || !strings.Contains(res.Warning, "run `agent-config install` to re-apply them") {
@@ -689,7 +747,42 @@ func TestRestoreRecords(t *testing.T) {
 		if got := marker(t, w.env); got != version.FirstGoVersion {
 			t.Errorf("marker = %q, want one that the next start re-applies over", got)
 		}
+		if !exists(osFS{}, listed) {
+			t.Error("a file of a listed item is gone before the re-apply worked")
+		}
 	})
+}
+
+// Only what the restored configuration does not list may count as installed since.
+func TestListed(t *testing.T) {
+	cfg, err := config.Parse([]byte(`{"components":["skill"],"catalog":[
+		{"item":"continue","runtimes":["claude"]},{"item":"model-ladder","runtimes":["claude"]},
+		{"item":"continue","project":"/repo","runtimes":["pi"]},{"item":"not-known","runtimes":["claude"]}]}`), catalog.ConfigOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		item      string
+		runtime   tiers.Runtime
+		component string
+		want      bool
+	}{
+		{"continue@user", "claude", "", true},
+		{"continue@user", "pi", "", false},
+		{"continue@user", "", "", true},
+		{"continue@/repo", "pi", "", true},
+		{"continue@/other", "pi", "", false},
+		{"not-known@user", "pi", "", true},
+		{"kaneo@user", "claude", "", false},
+		{"model-ladder@user", "claude", "skill", true},
+		{"model-ladder@user", "claude", "agents", false},
+		{hookcmd.ShimItem, "", "", true},
+	} {
+		r := &manifest.Record{Item: &c.item, Runtime: c.runtime, Component: c.component}
+		if got := listed(cfg, r); got != c.want {
+			t.Errorf("listed(%s %s %s) = %v", c.item, c.runtime, c.component, got)
+		}
+	}
 }
 
 // A config kept elsewhere through a symlink stays one.

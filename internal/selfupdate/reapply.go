@@ -62,14 +62,9 @@ func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string,
 // runReapply runs exe install --yes, with no terminal and in o's environment. It returns the notes
 // of the run, also when that failed.
 func (o Options) runReapply(ctx context.Context, exe string) ([]string, error) {
-	return o.runInstalled(ctx, exe, "install")
-}
-
-// runInstalled runs exe <command> --yes like runReapply.
-func (o Options) runInstalled(ctx context.Context, exe, command string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, reapplyTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, exe, command, "--yes")
+	cmd := exec.CommandContext(ctx, exe, "install", "--yes")
 	if o.Env != nil {
 		cmd.Env = o.Env.Environ()
 	}
@@ -87,7 +82,7 @@ func (o Options) runInstalled(ctx context.Context, exe, command string) ([]strin
 	if ctx.Err() != nil {
 		err = errors.Join(ctx.Err(), err)
 	}
-	return notes, fmt.Errorf("`%s --yes` failed (%w)%s", command, err, lastLine(out))
+	return notes, fmt.Errorf("`install --yes` failed (%w)%s", err, lastLine(out))
 }
 
 // reapplyNotes picks the notes and warnings out of the output of install --yes. The start-up

@@ -11,9 +11,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -87,8 +90,8 @@ func (p Point) belongsTo(in Install) error {
 // replaces becomes the restore point, so a second Restore undoes the first.
 //
 // The records are not copied back, because they must describe what is on disk, which the replaced
-// version wrote. The restored binary re-applies the restored configuration over them instead: that
-// removes what only the replaced version wrote and leaves its own records. The saved records are
+// version wrote. Instead, the restored binary re-applies the restored configuration over them, which
+// leaves its own records, and what only the replaced version knew is undone. The saved records are
 // used only when the current ones are missing or cannot be read.
 //
 // A failure before the binary and the files are in place leaves everything as it was. When agi is
@@ -123,9 +126,13 @@ func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 		Updated: true, Version: p.Version, Channel: p.Channel,
 		Message: fmt.Sprintf("Restored v%s (%s) and its configuration", p.Version, p.Channel),
 	}
-	if !o.reapplyWith(ctx, &res, c.Install.Executable, c.Current, done.uninstalledSince && o.hasItems()) {
-		o.finishWithoutItems(ctx, &res, c.Install, done)
+	if !o.reapplyWith(ctx, &res, c.Install.Executable, c.Current, o.itemsWithoutRecords()) {
+		// Nothing to re-apply, so nothing to retry on the next start either.
+		if err := writeFileState(startup.MarkerPath(o.env()), done.marker); err != nil {
+			res.Warning = fmt.Sprintf("could not restore the start-up marker: %v", err)
+		}
 	}
+	res.Notes = append(res.Notes, o.removeLeftovers(done.known, p.Version, res.Reapplied)...)
 	// Only now does the replaced state become the restore point: until here another Restore must
 	// carry on with this one instead of undoing it.
 	current := filepath.Join(dir, pointCurrent)
@@ -142,16 +149,75 @@ func Restore(ctx context.Context, c RestoreCheck, o Options) Result {
 
 // restored is what restoreFiles leaves for the re-apply.
 type restored struct {
-	state map[string]*fileState
-	// installedSince is true when the records have an entry that the saved ones lack.
-	installedSince bool
-	// uninstalledSince is true when the records are empty and the saved ones are not. The marker
-	// contract sees nothing to re-apply then, so Restore asks for it.
-	uninstalledSince bool
+	// marker is the saved start-up marker.
+	marker *fileState
+	// known has the key of every saved record; nil when the saved records cannot be read.
+	known map[string]bool
 }
 
-// hasItems reports whether the global configuration can be read and lists items.
-func (o Options) hasItems() bool {
+// removeLeftovers undoes the current records that the saved ones do not have and that are not for
+// something the restored configuration lists. The re-apply of the restored version leaves an item or
+// a runtime alone that only the replaced version knows, and does not run when the configuration
+// lists nothing. This comes after it, because it hands what it knows of a replaced hook entry on to
+// the new one. What it wrote itself always stays. It returns notes about files that stayed edited.
+func (o Options) removeLeftovers(known map[string]bool, restored string, reapplied bool) []string {
+	if known == nil {
+		return nil
+	}
+	engine := app.New(o.env()).Engine
+	cfg, err := config.LoadWith(o.env().ConfigPath(), catalog.ConfigOptions())
+	var results []ops.UndoResult
+	if err == nil {
+		results, err = engine.Uninstall(func(r *manifest.Record) bool {
+			written := reapplied && r.Version != nil && *r.Version == restored
+			return !written && !known[manifest.RecordKey(r)] && !listed(cfg, r)
+		}, false)
+	}
+	if err == nil {
+		var pruned []ops.UndoResult
+		pruned, err = hookcmd.PruneShim(engine, false)
+		results = append(results, pruned...)
+	}
+	var notes []string
+	for _, r := range results {
+		if r.Outcome == ops.UndoKeptModified {
+			notes = append(notes, fmt.Sprintf("%s was installed since, but it was edited, so it stays: %s", r.Record.Path, r.Note))
+		}
+	}
+	if err != nil {
+		notes = append(notes, fmt.Sprintf("warning: some of what was installed since could not be removed: %v; run `agent-config status` to list it", err))
+	}
+	return notes
+}
+
+// listed reports whether r is for an item, runtime and component that cfg lists. The hook shim counts
+// as listed, because only the hooks that remain decide about it.
+func listed(cfg config.Config, r *manifest.Record) bool {
+	if r.Item == nil || *r.Item == hookcmd.ShimItem {
+		return true
+	}
+	key := catalog.CurrentKey(*r.Item)
+	for _, e := range cfg.Unknown {
+		if catalog.EntryKey(e.Item, e.Project) == key {
+			return true
+		}
+	}
+	for _, e := range cfg.Catalog {
+		if catalog.EntryKey(e.Item, e.Project) == key {
+			return (r.Runtime == "" || slices.Contains(e.Runtimes, r.Runtime)) &&
+				(e.Item != config.LadderItem || r.Component == "" || slices.Contains(cfg.Components, r.Component))
+		}
+	}
+	return false
+}
+
+// itemsWithoutRecords reports whether the configuration lists items and the records are empty, as after
+// a full uninstall. The marker contract sees nothing to re-apply then, so Restore asks for it.
+func (o Options) itemsWithoutRecords() bool {
+	m, err := manifest.Load(o.env().StatePaths().Manifest)
+	if err != nil || len(m.Records) > 0 {
+		return false
+	}
 	cfg, err := config.LoadWith(o.env().ConfigPath(), catalog.ConfigOptions())
 	return err == nil && len(cfg.Catalog)+len(cfg.Unknown) > 0
 }
@@ -232,16 +298,14 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (
 	for _, name := range []string{savedReceipt, savedConfig, savedMigrations} {
 		want[name] = state[name]
 	}
-	liveRecords, liveErr := manifest.Load(env.StatePaths().Manifest)
-	if liveErr != nil || live[savedManifest] == nil {
+	if _, err := manifest.Load(env.StatePaths().Manifest); err != nil || live[savedManifest] == nil {
 		want[savedManifest] = state[savedManifest]
-	} else if old, err := manifest.Load(filepath.Join(current, savedManifest)); err == nil {
-		known := map[string]bool{}
+	}
+	if old, err := manifest.Load(filepath.Join(current, savedManifest)); err == nil {
+		out.known = map[string]bool{}
 		for _, r := range old.Records {
-			known[manifest.RecordKey(r)] = true
+			out.known[manifest.RecordKey(r)] = true
 		}
-		out.uninstalledSince = len(liveRecords.Records) == 0 && len(old.Records) > 0
-		out.installedSince = slices.ContainsFunc(liveRecords.Records, func(r *manifest.Record) bool { return !known[manifest.RecordKey(r)] })
 	}
 	put := func() error {
 		// In the order of savedState: the receipt, which names the version that runs, goes first.
@@ -270,7 +334,7 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (
 		}
 		return out, false, errors.Join(err, writeFileState(startup.MarkerPath(env), live[savedMarker]), forget())
 	}
-	out.state = state
+	out.marker = state[savedMarker]
 	return out, false, nil
 }
 
@@ -332,29 +396,4 @@ func (o Options) saveNext(ctx context.Context, dir string, in Install, live, sta
 		return false, errors.Join(err, os.RemoveAll(next))
 	}
 	return false, nil
-}
-
-// finishWithoutItems ends a Restore whose configuration has nothing to re-apply. Items installed
-// since the restore point was saved are then removed by the restored binary, since no saved item
-// makes a re-apply do it, and the saved start-up marker comes back.
-func (o Options) finishWithoutItems(ctx context.Context, res *Result, in Install, r restored) {
-	env := o.env()
-	cfg, err := config.LoadWith(env.ConfigPath(), catalog.ConfigOptions())
-	if r.installedSince && err == nil && len(cfg.Catalog)+len(cfg.Unknown) == 0 {
-		o.progress(StepReapply, "removing the items installed since")
-		notes, err := o.runInstalled(ctx, in.Executable, "uninstall")
-		res.Notes = append(res.Notes, notes...)
-		if err != nil {
-			res.Notes = append(res.Notes, fmt.Sprintf("some files of the items installed since could not be removed: %v; run `agent-config status` to list them", err))
-		}
-		// uninstall saves the configuration in its own form.
-		for _, name := range []string{savedConfig, savedMigrations} {
-			if err := writeFileState(statePath(env, in, name), r.state[name]); err != nil {
-				res.Warning = fmt.Sprintf("could not restore %s: %v", statePath(env, in, name), err)
-			}
-		}
-	}
-	if err := writeFileState(startup.MarkerPath(env), r.state[savedMarker]); err != nil {
-		res.Warning = fmt.Sprintf("could not restore the start-up marker: %v", err)
-	}
 }

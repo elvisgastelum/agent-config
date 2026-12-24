@@ -52,6 +52,51 @@ func TestSelfUpdateRestoreUsage(t *testing.T) {
 	}
 }
 
+// withoutContinue is a build overlay for an agi that lacks the continue item.
+func withoutContinue(t *testing.T) string {
+	t.Helper()
+	files, err := filepath.Glob("../items/all/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	replace := map[string]string{}
+	for _, f := range files {
+		var kept []string
+		cut := false
+		for _, line := range strings.Split(readFile(t, f), "\n") {
+			if strings.Contains(line, `internal/items/continue"`) {
+				cut = true
+				continue
+			}
+			kept = append(kept, line)
+		}
+		if !cut {
+			continue
+		}
+		src, err := filepath.Abs(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		replace[src] = filepath.Join(dir, filepath.Base(f))
+		if err := os.WriteFile(replace[src], []byte(strings.Join(kept, "\n")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(replace) != 1 {
+		t.Fatalf("%d files import the continue item", len(replace))
+	}
+	overlay, err := json.Marshal(map[string]any{"Replace": replace})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "overlay.json")
+	if err := os.WriteFile(file, overlay, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
 func parsed(t *testing.T, text string) any {
 	t.Helper()
 	var v any
@@ -96,7 +141,8 @@ func TestSwitchThenRestore(t *testing.T) {
 	const current, target = "0.34.0", "0.35.0"
 	old := filepath.Join(t.TempDir(), "agi")
 	const pkg = "github.com/elvisgastelum/agent-config/internal/version."
-	if out, err := exec.Command("go", "build", "-ldflags", "-s -w -X "+pkg+"Version="+current+" -X "+pkg+"Line=main", "-o", old, "../../cmd/agi").CombinedOutput(); err != nil {
+	// The old version does not know the continue item yet.
+	if out, err := exec.Command("go", "build", "-overlay", withoutContinue(t), "-ldflags", "-s -w -X "+pkg+"Version="+current+" -X "+pkg+"Line=main", "-o", old, "../../cmd/agi").CombinedOutput(); err != nil {
 		t.Fatalf("build agi: %v\n%s", err, out)
 	}
 	renamed := buildRenamedAgi(t, target)
@@ -148,6 +194,13 @@ func TestSwitchThenRestore(t *testing.T) {
 		}
 	}
 
+	// An item that only the new version knows.
+	later := filepath.Join(home, ".claude", "skills", "continue", "SKILL.md")
+	agi("install", "continue", "--runtime", "claude", "--yes")
+	if !exists(later) {
+		t.Fatalf("%s was not installed", later)
+	}
+
 	// Nothing listens there: a restore downloads nothing.
 	t.Setenv(selfupdate.EnvBaseURL, "http://127.0.0.1:1")
 	if got := agi("self-update", "--restore", "--dry-run"); !strings.Contains(got, "restore v"+current) {
@@ -190,6 +243,9 @@ func TestSwitchThenRestore(t *testing.T) {
 			t.Errorf("%s after the restore: %q", s, got)
 		}
 	}
+	if exists(later) {
+		t.Errorf("%s, installed since, is still there", later)
+	}
 	if got := recordsText(t, env.StatePaths().Manifest); got != records {
 		t.Errorf("records = %s\nwant %s", got, records)
 	}
@@ -202,6 +258,9 @@ func TestSwitchThenRestore(t *testing.T) {
 	agi("uninstall", "--yes")
 	for i, want := range []string{"renamed hook commit-guard", "", "renamed hook commit-guard"} {
 		agi("self-update", "--restore", "--yes")
+		if exists(later) != (want != "") {
+			t.Errorf("%s after restore %d: %v", later, i+2, exists(later))
+		}
 		for _, s := range settings {
 			got := ""
 			if exists(s) {

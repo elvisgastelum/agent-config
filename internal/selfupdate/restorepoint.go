@@ -517,8 +517,12 @@ func (s *saved) keep() {
 	s.release()
 }
 
-// unhold puts back what an interrupted Restore left.
+// unhold puts back what an interrupted Restore left. Without a current restore point it waits for
+// settlePoints, which must find previous first.
 func (s *saved) unhold() {
+	if !exists(osFS{}, filepath.Join(s.dir, pointCurrent)) {
+		return
+	}
 	if held := filepath.Join(s.dir, pointHeld); exists(osFS{}, held) {
 		_ = osFS{}.Rename(held, filepath.Join(s.dir, pointNext))
 	}

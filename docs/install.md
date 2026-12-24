@@ -537,12 +537,14 @@ is something to restore.
 - **What a restore does:** it checks every file against its checksum, runs the saved
   binary once with `--version`, swaps it in, and writes the receipt and the
   configuration back as they were. Changes made to `config.json` since then are undone
-  too. Then the restored binary re-applies its items, as after an update, so
-  hook entries and files that only the replaced version wrote are gone. The
-  records are the ones it writes; the saved records are used only when the
-  current ones are missing or cannot be read.
-- **Items installed since** the restore point was saved are removed with the
-  configuration that listed them.
+  too. Then the restored binary re-applies its items, as after an update, and
+  what is left of the replaced version is removed. So hook entries and files that
+  only that version wrote are gone. The records are the ones the re-apply writes;
+  the saved records are used only when the current ones are missing or cannot be
+  read.
+- **Items installed since** the restore point was saved are removed, also ones
+  that only the replaced version knows, and items uninstalled since come back. A
+  file you edited stays, with a note.
 - **A second restore** undoes the first: the state a restore replaces becomes the
   new restore point.
 - **Refused, with nothing changed:** a restore point that is missing, damaged, saved
