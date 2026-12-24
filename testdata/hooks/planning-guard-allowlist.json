@@ -3342,6 +3342,23 @@
    "command": "cp .plans/x/plan.md .plans/x/{a}/../../..}\\\n",
    "decision": "deny",
    "detail": "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+  },
+  {
+   "name": "brace in a backquote before a continuation",
+   "command": "ls .plans/x`echo {`}\\\n touch src/a",
+   "decision": "deny",
+   "detail": "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+  },
+  {
+   "name": "brace in a quoted substitution before a continuation",
+   "command": "echo \"$(echo \"{\")\"}\\\n touch src/a",
+   "decision": "deny",
+   "detail": "a } without a { before it in its word cannot be checked right before a backslash-newline: zsh drops it from the end of the word and bash keeps it. Put a space before the backslash, or quote the }."
+  },
+  {
+   "name": "allowed substitution in matched braces and a group after a heredoc",
+   "command": "echo a{$(echo 1)}\\\n b && { cat <<E\nx\nE\n}\\\n | head",
+   "decision": "allow"
   }
  ]
 }

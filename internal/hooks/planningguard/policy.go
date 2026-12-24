@@ -966,10 +966,10 @@ func sharedText(g *Guard, text string) string {
 	if n := len(text); n > 0 && text[n-1] == '\\' && (kinds[n-1] == kindNone || kinds[n-1] == kindDouble) {
 		return TrailingBackslashDetail
 	}
-	if braceContinuation(text, kinds) {
+	top, topKinds := topLevel(text, kinds)
+	if braceContinuation(top, topKinds) {
 		return BraceContinuationDetail
 	}
-	top, topKinds := topLevel(text, kinds)
 	tokens := shellTokens(top, topKinds)
 	if redirectWordMisread(top, topKinds, tokens) {
 		return RedirectWordDetail
@@ -1075,36 +1075,40 @@ func clobberRedirect(text string, kinds []byte) bool {
 // drops from the end of its word, so .plans/..}\<newline> is .plans/.. to it. zsh keeps a } that
 // an unquoted { opens in the same word (${NAME}, HEAD@{1}), and one that stands alone closes a group.
 func braceContinuation(text string, kinds []byte) bool {
-	var ends map[int]bool
+	var froms map[int]int
 	for i := 1; i+2 < len(text); i++ {
 		if text[i] != '}' || kinds[i] != kindNone || text[i+1] != '\\' || text[i+2] != '\n' {
 			continue
 		}
-		if ends == nil {
-			ends = map[int]bool{}
+		if froms == nil {
+			froms = map[int]int{}
 			for _, sub := range substitutions(text, kinds) {
-				ends[sub.to-1] = true
+				froms[sub.to-1] = sub.from
 			}
 		}
-		if !braceStays(text, kinds, i, ends) {
+		if !braceStays(text, kinds, i, froms) {
 			return true
 		}
 	}
 	return false
 }
 
-// braceStays reports whether the } at i is matched by a { of its word or is a word of its own. ends
-// holds the last byte of each substitution: a ) there is part of the word, not the end of a subshell.
-func braceStays(text string, kinds []byte, i int, ends map[int]bool) bool {
+// braceStays reports whether the } at i is matched by a { of its word or is a word of its own. froms
+// maps the last byte of each substitution to its first: a { in its body does not match a } outside.
+func braceStays(text string, kinds []byte, i int, froms map[int]int) bool {
 	alone, open := true, 0
 	for j := i - 1; j >= 0; j-- {
+		if from, ok := froms[j]; ok {
+			alone, j = false, from
+			continue
+		}
 		switch {
 		case kinds[j] == kindEscape && text[j] == '\n':
 			j-- // a line continuation
 		case kinds[j] != kindNone:
 			alone = false
 		case strings.IndexByte(" \t\n;&|()<>", text[j]) >= 0:
-			return alone && strings.IndexByte("|(<>", text[j]) < 0 && !ends[j]
+			return alone && strings.IndexByte("|(<>", text[j]) < 0
 		case text[j] == '{' && open == 0:
 			return true
 		case text[j] == '{':
