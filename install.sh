@@ -19,38 +19,53 @@ set -eu
 # Release source (docs/release.md) and signing identities (docs/verify.md).
 AGI_REPO="elvisgastelum/agent-config"
 # This script selects its signing identity and its tag forms by AGI_LINE: the
-# main line picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N tags and trusts the
-# releases of the main and next branches; the gueyp line picks X.Y.Z-gueyp.N,
+# main line picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N tags and trusts the main
+# branch, and the next branch for -dev.N and -exp.N; the gueyp line picks X.Y.Z-gueyp.N,
 # X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N tags and trusts the gueyp branch only.
 # The install.sh of the gueyp branch installs the gueyp line.
-AGI_LINE="gueyp"
+AGI_LINE="main"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
 
-# line_identity_regex LINE prints the anchored signing-identity regex of a
-# release line (internal/verify IdentitiesFor), or nothing and returns 1 for an
-# unknown line. The two regexes never match each other's identities.
+case "$AGI_LINE" in
+main | gueyp) ;;
+*)
+	printf 'install.sh: unknown release line: %s\n' "$AGI_LINE" >&2
+	exit 1
+	;;
+esac
+
+# line_identity_regex LINE VERSION prints the anchored regex of the signing
+# identities a release may have, or nothing and returns 1 for an unknown line.
+# On the main line the next branch signs only -dev.N and -exp.N releases, so
+# every other version, stable ones first, needs the main branch's signature
+# (internal/selfupdate identitiesFor). The regexes of the two lines never match
+# each other's identities.
 line_identity_regex() {
 	case "$1" in
-	main) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' ;;
+	main)
+		case "$(line_kind main "$2")" in
+		development | experimental) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' ;;
+		*) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/main$' ;;
+		esac
+		;;
 	gueyp) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' ;;
 	*) return 1 ;;
 	esac
 }
 
-IDENTITY_REGEX=$(line_identity_regex "$AGI_LINE") || {
-	printf 'install.sh: unknown release line: %s\n' "$AGI_LINE" >&2
-	exit 1
-}
-
-# line_identity_name LINE prints the signer identity a release line trusts, as
-# the verification log lines name it.
+# line_identity_name LINE VERSION prints the signers line_identity_regex
+# accepts, as the verification log lines name them.
 line_identity_name() {
 	case "$1" in
-	main) printf '%s' 'release.yml@refs/heads/main or next' ;;
+	main)
+		case "$(line_kind main "$2")" in
+		development | experimental) printf '%s' 'release.yml@refs/heads/main or next' ;;
+		*) printf '%s' 'release.yml@refs/heads/main' ;;
+		esac
+		;;
 	gueyp) printf '%s' 'release.yml@refs/heads/gueyp' ;;
 	esac
 }
-IDENTITY_NAME=$(line_identity_name "$AGI_LINE")
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 MIN_VERSION="0.30.0-0"
@@ -529,12 +544,15 @@ gh_usable() {
 # attestation (gh). It sets SIGNATURE to cosign, gh or none.
 verify_signature() {
 	SIGNATURE="none"
+	identity_regex=$(line_identity_regex "$AGI_LINE" "$VERSION") ||
+		die "no trusted signing identity for release line $AGI_LINE"
+	identity_name=$(line_identity_name "$AGI_LINE" "$VERSION")
 	if cosign_usable; then
 		fetch "$WEB_BASE/$REPO/releases/download/v$VERSION/checksums.txt.sigstore.json" "$TMP_DIR/checksums.txt.sigstore.json" ||
 			die "could not download the signature bundle checksums.txt.sigstore.json"
-		log "verifying the signature of checksums.txt with cosign (identity $IDENTITY_NAME)"
+		log "verifying the signature of checksums.txt with cosign (identity $identity_name)"
 		cosign verify-blob --bundle "$TMP_DIR/checksums.txt.sigstore.json" \
-			--certificate-identity-regexp "$IDENTITY_REGEX" \
+			--certificate-identity-regexp "$identity_regex" \
 			--certificate-oidc-issuer "$OIDC_ISSUER" \
 			"$TMP_DIR/checksums.txt" >&2 ||
 			die "signature verification of checksums.txt failed; nothing was installed"
@@ -542,11 +560,11 @@ verify_signature() {
 	elif gh_usable; then
 		fetch "$WEB_BASE/$REPO/releases/download/v$VERSION/attestation.sigstore.json" "$TMP_DIR/attestation.sigstore.json" ||
 			die "could not download the attestation bundle attestation.sigstore.json"
-		log "verifying the build attestation of $ASSET with gh (identity $IDENTITY_NAME)"
+		log "verifying the build attestation of $ASSET with gh (identity $identity_name)"
 		gh attestation verify "$TMP_DIR/$ASSET" \
 			--bundle "$TMP_DIR/attestation.sigstore.json" \
 			--repo "$REPO" \
-			--cert-identity-regex "$IDENTITY_REGEX" \
+			--cert-identity-regex "$identity_regex" \
 			--cert-oidc-issuer "$OIDC_ISSUER" >&2 ||
 			die "attestation verification of $ASSET failed; nothing was installed"
 		SIGNATURE="gh"

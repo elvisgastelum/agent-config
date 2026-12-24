@@ -82,7 +82,7 @@ Record every outcome in `design_gates`: the gate, its scope (`plan`, an epic ID 
 ### F1 Inventory
 
 1. Collect the references from the request, the epic, its tickets and the store. For each ticket in a gated track without one, ask for its design links (Figma frame or node URLs, or FigCraft links), several tickets per question.
-2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `design_designs` (D1, D2, …) and each element in `design_elements` (E1, E2, …), with copy word for word in `value`.
+2. Have the designer list the structure of each reference: frames, text, components and prototype links. Store each reference in `design_designs` and each element in `design_elements`, with copy word for word in `value`: leave the id out of each insert and end it with `RETURNING id` to read the id agi gave the row, then use that id in the rows that point to it.
 3. **Neighbors**: have the designer list sibling frames of each referenced frame that look related (the same name stem, state names) and the frames a prototype link leads to. Store them as `candidate` designs and ask the user which are in scope.
 4. For design-led work, show the frame list and ask the user to confirm the scope.
 
@@ -94,11 +94,11 @@ For every in-scope screen and flow, go through the flows and how the user moves 
 
 ### F3 Coverage: nothing missing
 
-Every "done when" criterion of a ticket in a gated track is one row in `design_requirements` (R1, R2, …), traced in `design_trace` to the elements it implements, or `origin = 'not_in_design'` (not in the design, whatever the tool) with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `design_coverage` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
+Every "done when" criterion of a ticket in a gated track is one row in `design_requirements`, traced in `design_trace` to the elements it implements, or `origin = 'not_in_design'` (not in the design, whatever the tool) with who decided it. Every in-scope element is traced, or set `out_of_scope` or `deferred` (to a ticket) with a reason. `design_coverage` lists what is still missing, one row per problem: unconfirmed neighbors, stale designs, untraced elements, untraced requirements and missing screen states. It passes with no row. In a suggested track each row becomes an open item in the brief's `## Gaps` instead of blocking.
 
 ### F4 Freshness
 
-The stored element rows are the pin; `design_designs.version` holds the file version when the tools return one. To check, the designer re-reads the pinned nodes and replies with the elements added, removed or changed. On any change, mark the design `stale`, list the affected R# and tickets, record a `change` gap, and stop the ticket until the user chooses: adopt the change (update the elements and the trace, reopen the affected tickets) or keep the pin (record it). Never adopt a change in the middle of a ticket on your own.
+The stored element rows are the pin; `design_designs.version` holds the file version when the tools return one. To check, the designer re-reads the pinned nodes and replies with the elements added, removed or changed. On any change, mark the design `stale`, list the affected requirement ids and tickets, record a `change` gap, and stop the ticket until the user chooses: adopt the change (update the elements and the trace, reopen the affected tickets) or keep the pin (record it). Never adopt a change in the middle of a ticket on your own.
 
 ### F5 Design check
 
@@ -133,7 +133,7 @@ The design wins by default. When the design and the code (or a constraint) disag
 
 ## Plan store tables
 
-Create them in the plan store before its first design write. Every statement is safe to repeat, and no existing table changes. Start every write with `PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;`.
+agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. During `/planning`, run `agi query --plan <plan id> "<SQL>"` instead, from the checkout the planning runs in, as the planning action does: its guard refuses a `--project` that names another checkout. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `design_designs`, `design_elements`, `design_requirements`, `design_gates` or `design_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `design_tracks`, `design_states` and `design_trace` are keyed by the rows they join. Run `SELECT * FROM design_coverage;` the same way.
 
 ```sql
 CREATE TABLE IF NOT EXISTS design_tracks (
@@ -244,141 +244,11 @@ CREATE VIEW IF NOT EXISTS figma_gaps AS SELECT * FROM design_gaps;
 CREATE VIEW IF NOT EXISTS figma_coverage AS SELECT * FROM design_coverage;
 ```
 
-A store made before the rename still holds the `figma_*` tables: `SELECT type FROM sqlite_master WHERE name = 'figma_tracks';` returns `table`. `agi query` migrates it on its first run, after a backup to `<store>.before-design`. Anywhere else, back the store up (`VACUUM INTO '<store>.before-design'`) and run this once with `sqlite3 -bail <store>`, so the first failing statement stops it and its transaction rolls back (a fallback without `-bail` must stop at the first error too); then `SELECT type FROM sqlite_master WHERE name = 'figma_tracks';` no longer returns `table`. The old names stay as read-only views:
-
-```sql
-PRAGMA busy_timeout = 5000;
-BEGIN IMMEDIATE;
-PRAGMA defer_foreign_keys = ON;
-DROP VIEW IF EXISTS figma_coverage;
-CREATE TABLE IF NOT EXISTS design_tracks (
-  scope TEXT PRIMARY KEY,
-  track TEXT NOT NULL CHECK (track IN ('design-led', 'frontend', 'backend', 'other')),
-  reason TEXT NOT NULL,
-  decided_by TEXT NOT NULL CHECK (decided_by IN ('user', 'recommendation'))
-);
-CREATE TABLE IF NOT EXISTS design_designs (
-  id TEXT PRIMARY KEY,
-  url TEXT NOT NULL,
-  file_key TEXT NOT NULL,
-  node_id TEXT,
-  scope_kind TEXT NOT NULL CHECK (scope_kind IN ('page', 'section', 'frame', 'node', 'board', 'spec')),
-  name TEXT NOT NULL,
-  version TEXT,
-  checked_at TEXT NOT NULL DEFAULT (datetime('now')),
-  status TEXT NOT NULL DEFAULT 'in_scope' CHECK (status IN ('candidate', 'in_scope', 'out_of_scope', 'stale', 'superseded')),
-  reason TEXT
-);
-CREATE TABLE IF NOT EXISTS design_elements (
-  id TEXT PRIMARY KEY,
-  design_id TEXT NOT NULL REFERENCES design_designs(id),
-  node_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('screen', 'state', 'transition', 'copy', 'field', 'action', 'validation', 'permission', 'data', 'component', 'token')),
-  screen_id TEXT REFERENCES design_elements(id),
-  label TEXT NOT NULL,
-  value TEXT,
-  status TEXT NOT NULL DEFAULT 'in_scope' CHECK (status IN ('in_scope', 'out_of_scope', 'deferred')),
-  reason TEXT,
-  deferred_to TEXT REFERENCES tickets(id) ON DELETE SET NULL,
-  CHECK (status = 'in_scope' OR reason IS NOT NULL)
-);
-CREATE TABLE IF NOT EXISTS design_states (
-  screen_id TEXT NOT NULL REFERENCES design_elements(id),
-  state TEXT NOT NULL CHECK (state IN ('empty', 'loading', 'error', 'success')),
-  source TEXT NOT NULL CHECK (source IN ('node', 'decision', 'not_applicable')),
-  element_id TEXT REFERENCES design_elements(id),
-  decision_id INTEGER REFERENCES decisions(id),
-  PRIMARY KEY (screen_id, state)
-);
-CREATE TABLE IF NOT EXISTS design_requirements (
-  id TEXT PRIMARY KEY,
-  ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
-  statement TEXT NOT NULL,
-  origin TEXT NOT NULL CHECK (origin IN ('figma', 'not_in_design', 'not_in_figma')),
-  decided_by TEXT CHECK (decided_by IN ('user', 'recommendation')),
-  decision_id INTEGER REFERENCES decisions(id),
-  CHECK (origin = 'figma' OR decided_by IS NOT NULL)
-);
-CREATE TABLE IF NOT EXISTS design_trace (
-  requirement_id TEXT NOT NULL REFERENCES design_requirements(id) ON DELETE CASCADE,
-  element_id TEXT NOT NULL REFERENCES design_elements(id),
-  PRIMARY KEY (requirement_id, element_id)
-);
-CREATE TABLE IF NOT EXISTS design_gates (
-  id INTEGER PRIMARY KEY,
-  gate TEXT NOT NULL CHECK (gate IN ('F1', 'F2', 'F3', 'F4', 'F5', 'F6')),
-  scope TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('passed', 'blocked', 'waived', 'skipped', 'degraded')),
-  reason TEXT,
-  decided_by TEXT CHECK (decided_by IN ('user', 'recommendation', 'check')),
-  at TEXT NOT NULL DEFAULT (datetime('now')),
-  CHECK (status <> 'waived' OR decided_by = 'user')
-);
-CREATE TABLE IF NOT EXISTS design_gaps (
-  id INTEGER PRIMARY KEY,
-  ticket_id TEXT REFERENCES tickets(id) ON DELETE CASCADE,
-  epic_id TEXT REFERENCES epics(id) ON DELETE CASCADE,
-  element_id TEXT REFERENCES design_elements(id),
-  kind TEXT NOT NULL CHECK (kind IN ('missing', 'differs', 'extra', 'stale', 'unverifiable', 'conflict', 'change')),
-  expected TEXT,
-  actual TEXT,
-  severity TEXT NOT NULL CHECK (severity IN ('low', 'medium', 'high')),
-  action TEXT NOT NULL CHECK (action IN ('fix', 'ask', 'defer')),
-  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'fixed', 'accepted', 'ticketed', 'dismissed')),
-  resolution TEXT
-);
-INSERT INTO design_tracks (scope, track, reason, decided_by) SELECT scope, track, reason, decided_by FROM figma_tracks;
-INSERT INTO design_designs (id, url, file_key, node_id, scope_kind, name, version, checked_at, status, reason) SELECT id, url, file_key, node_id, scope_kind, name, version, checked_at, status, reason FROM figma_designs;
-INSERT INTO design_elements (id, design_id, node_id, kind, screen_id, label, value, status, reason, deferred_to) SELECT id, design_id, node_id, kind, screen_id, label, value, status, reason, deferred_to FROM figma_elements;
-INSERT INTO design_states (screen_id, state, source, element_id, decision_id) SELECT screen_id, state, source, element_id, decision_id FROM figma_states;
-INSERT INTO design_requirements (id, ticket_id, statement, origin, decided_by, decision_id) SELECT id, ticket_id, statement, origin, decided_by, decision_id FROM figma_requirements;
-INSERT INTO design_trace (requirement_id, element_id) SELECT requirement_id, element_id FROM figma_trace;
-INSERT INTO design_gates (id, gate, scope, status, reason, decided_by, at) SELECT id, gate, scope, status, reason, decided_by, at FROM figma_gates;
-INSERT INTO design_gaps (id, ticket_id, epic_id, element_id, kind, expected, actual, severity, action, status, resolution) SELECT id, ticket_id, epic_id, element_id, kind, expected, actual, severity, action, status, resolution FROM figma_gaps;
-DROP TABLE figma_gaps;
-DROP TABLE figma_gates;
-DROP TABLE figma_trace;
-DROP TABLE figma_requirements;
-DROP TABLE figma_states;
-DROP TABLE figma_elements;
-DROP TABLE figma_designs;
-DROP TABLE figma_tracks;
-CREATE VIEW IF NOT EXISTS design_coverage AS
-SELECT 'unconfirmed_design' AS problem, d.id AS item, d.name AS detail
-FROM design_designs d WHERE d.status = 'candidate'
-UNION ALL
-SELECT 'stale_design', d.id, d.name FROM design_designs d WHERE d.status = 'stale'
-UNION ALL
-SELECT 'untraced_element', e.id, e.label FROM design_elements e
-JOIN design_designs d ON d.id = e.design_id AND d.status IN ('in_scope', 'stale')
-WHERE e.status = 'in_scope'
-  AND NOT EXISTS (SELECT 1 FROM design_trace t WHERE t.element_id = e.id)
-UNION ALL
-SELECT 'untraced_requirement', r.id, r.statement FROM design_requirements r
-WHERE r.origin = 'figma'
-  AND NOT EXISTS (SELECT 1 FROM design_trace t WHERE t.requirement_id = r.id)
-UNION ALL
-SELECT 'missing_state', s.id || ':' || st.state, s.label
-FROM design_elements s
-JOIN design_designs d ON d.id = s.design_id AND d.status IN ('in_scope', 'stale')
-CROSS JOIN (SELECT 'empty' AS state UNION ALL SELECT 'loading' UNION ALL SELECT 'error' UNION ALL SELECT 'success') st
-WHERE s.kind = 'screen' AND s.status = 'in_scope'
-  AND NOT EXISTS (SELECT 1 FROM design_states x WHERE x.screen_id = s.id AND x.state = st.state);
-CREATE VIEW IF NOT EXISTS figma_tracks AS SELECT * FROM design_tracks;
-CREATE VIEW IF NOT EXISTS figma_designs AS SELECT * FROM design_designs;
-CREATE VIEW IF NOT EXISTS figma_elements AS SELECT * FROM design_elements;
-CREATE VIEW IF NOT EXISTS figma_states AS SELECT * FROM design_states;
-CREATE VIEW IF NOT EXISTS figma_requirements AS SELECT * FROM design_requirements;
-CREATE VIEW IF NOT EXISTS figma_trace AS SELECT * FROM design_trace;
-CREATE VIEW IF NOT EXISTS figma_gates AS SELECT * FROM design_gates;
-CREATE VIEW IF NOT EXISTS figma_gaps AS SELECT * FROM design_gaps;
-CREATE VIEW IF NOT EXISTS figma_coverage AS SELECT * FROM design_coverage;
-COMMIT;
-```
+A store made before the rename held these tables under `figma_*` names. `agi query` moves them on its first run, after a backup to `<store>.before-design`, and keeps the old names as read-only views, so never migrate a store by hand.
 
 A Kaneo epic without a plan store keeps its references and its trace in the brief's `## Design` section, and each of its tickets in a gated track gets a `Design: <node links>` line (Figma URLs or FigCraft links).
 
-**Older names.** These labels used to name Figma, and the old names stay accepted: read `Figma gate:` as `Design gate:`, a ticket's `Figma:` line as its `Design:` line, `figma=required` as `design=required` and the origin `not_in_figma` as `not_in_design`. Write only the new names, except in a store whose `design_requirements` predates `not_in_design` (`SELECT instr(sql, 'not_in_design') FROM sqlite_master WHERE type = 'table' AND name = 'design_requirements';` returns 0): it takes only `not_in_figma` until `agi query` rebuilds the table, which it does on its first run, after the same backup.
+**Older names.** These labels used to name Figma, and the old names stay accepted: read `Figma gate:` as `Design gate:`, a ticket's `Figma:` line as its `Design:` line, `figma=required` as `design=required` and the origin `not_in_figma` as `not_in_design`. Write only the new names: `agi query` rebuilds a `design_requirements` table that predates `not_in_design` on its first run, after the same backup.
 
 ## The brief's Design section
 

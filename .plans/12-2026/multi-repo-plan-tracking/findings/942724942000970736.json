@@ -1,0 +1,11 @@
+{
+  "detail": "install.sh and install.ps1 of the gueyp side accept a signature of main or next for every main-line release (line_identity_regex in install.sh), while the installers of main accepted only main. Self-update got the narrower rule back in IPT-12. Found in IPT-12.",
+  "id": 942724942000970736,
+  "kind": "risk",
+  "lens": "security",
+  "recommendation": "In IPT-11: for a stable version of the main line accept only release.yml@refs/heads/main; keep next for -dev.N and -exp.N.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "The installers would accept a stable release signed from next, which main refuses today."
+}

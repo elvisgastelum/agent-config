@@ -5,8 +5,9 @@
 #
 # -Staged is the TestStageSignedReleases output: trusted_root.json and one dist directory per
 # release. Main line: 0.30.1, 0.31.0-dev.1, 0.31.0-exp.1, 0.30.0 signed for the main line;
-# 0.31.0-dev.2 signed for refs/heads/gueyp. Gueyp line: 0.30.1-gueyp.1, 0.31.0-gueyp.dev.1,
-# 0.31.0-gueyp.exp.1, 0.30.0-gueyp.exp.1, 0.30.0-gueyp.1 signed for refs/heads/gueyp;
+# 0.31.0-dev.2 signed for refs/heads/gueyp and stable 0.30.2 signed for refs/heads/next.
+# Gueyp line: 0.30.1-gueyp.1, 0.31.0-gueyp.dev.1, 0.31.0-gueyp.exp.1,
+# 0.30.0-gueyp.exp.1, 0.30.0-gueyp.1 signed for refs/heads/gueyp;
 # 0.31.0-gueyp.dev.2 signed for refs/heads/main. -CosignDir holds the test cosign.exe. Each
 # install runs with -RequireSignature and its own -BinDir. On the gueyp line the rollback pin of
 # 0.30.0-gueyp.exp.1 is followed by `agi self-update --channel experimental --dry-run`, which
@@ -27,7 +28,6 @@ $lineMatch = [regex]::Match([IO.File]::ReadAllText($installer), "(?m)^\`$script:
 if (-not $lineMatch.Success) { throw 'tagforms: cannot read $script:AgiLine from install.ps1' }
 $agiLine = $lineMatch.Groups[1].Value
 if ($agiLine -ne 'main' -and $agiLine -ne 'gueyp') { throw "tagforms: install.ps1 has no known `$script:AgiLine (got '$agiLine')" }
-$identity = if ($agiLine -eq 'main') { 'release.yml@refs/heads/main or next' } else { 'release.yml@refs/heads/gueyp' }
 $Staged = (Resolve-Path -LiteralPath $Staged).Path
 $ReleaseServer = (Resolve-Path -LiteralPath $ReleaseServer).Path
 $CosignDir = (Resolve-Path -LiteralPath $CosignDir).Path
@@ -125,9 +125,28 @@ function New-BinDir {
     return (Join-Path $script:Root "bin-$script:Count")
 }
 
+# The signers install.ps1 names for a version.
+function Get-ExpectedIdentity([string]$Version) {
+    if ($agiLine -ceq 'gueyp') { return 'release.yml@refs/heads/gueyp' }
+    if ($Version -cmatch '-(dev|exp)\.') { return 'release.yml@refs/heads/main or next' }
+    return 'release.yml@refs/heads/main'
+}
+
+# One install that must be refused for its signature and leave nothing behind.
+function Confirm-Refused([string]$Label, [string]$BaseUrl, [string[]]$ScriptArgs) {
+    $bin = New-BinDir
+    $r = Invoke-Installer $ScriptArgs $BaseUrl $bin
+    Confirm-That ($r.Code -ne 0) "${Label}: install.ps1 succeeded, want a refusal"
+    Confirm-That ($r.Output.Contains('signature verification of checksums.txt failed')) "${Label}: output lacks the verification failure"
+    Confirm-That (-not (Test-Path -LiteralPath (Join-Path $bin 'agi.exe'))) "${Label}: agi.exe was installed"
+    Confirm-That (-not (Test-Path -LiteralPath (Join-Path $bin 'agi.receipt.json'))) "${Label}: a receipt was written"
+    Write-Host "ok: $Label refused"
+}
+
 # One install that must succeed and leave a cosign-verified receipt for $Want.
 function Confirm-Install([string]$Label, [string]$Want, [string]$BaseUrl, [string[]]$ScriptArgs) {
     $bin = New-BinDir
+    $identity = Get-ExpectedIdentity $Want
     $r = Invoke-Installer $ScriptArgs $BaseUrl $bin
     Confirm-That ($r.Code -eq 0) "${Label}: install.ps1 exited $($r.Code), want 0"
     Confirm-That ($r.Output.Contains("verifying the signature of checksums.txt with cosign (identity $identity)")) "${Label}: output lacks the cosign verification line naming $identity"
@@ -190,13 +209,12 @@ try {
     }
 
     # A bundle signed for the other line's branch is not an identity of this line.
-    $bin = New-BinDir
-    $r = Invoke-Installer @('-Channel', 'development') $otherUrl $bin
-    Confirm-That ($r.Code -ne 0) "${refused}: install.ps1 succeeded, want a refusal"
-    Confirm-That ($r.Output.Contains('signature verification of checksums.txt failed')) "${refused}: output lacks the verification failure"
-    Confirm-That (-not (Test-Path -LiteralPath (Join-Path $bin 'agi.exe'))) "${refused}: agi.exe was installed"
-    Confirm-That (-not (Test-Path -LiteralPath (Join-Path $bin 'agi.receipt.json'))) "${refused}: a receipt was written"
-    Write-Host "ok: $refused refused"
+    Confirm-Refused $refused $otherUrl @('-Channel', 'development')
+    if ($agiLine -ceq 'main') {
+        # next signs only -dev.N and -exp.N, never a stable release.
+        $nextUrl = Start-ReleaseServer @((Join-Path $Staged '0.30.2')) 'next-stable'
+        Confirm-Refused 'next-signed stable release' $nextUrl @()
+    }
 
     Write-Host ''
     Write-Host "tagforms: all cases passed ($shellName)"

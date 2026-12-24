@@ -273,11 +273,12 @@ func Parse(data []byte, opts Options) (Config, error) {
 	}
 
 	if v, ok := raw.get("catalog"); ok && v.kind == kindArray {
+		old := []bool{} // old[i]: Catalog[i] was saved only under a renamed item's old id
 		for _, e := range v.arr {
 			if unknown, ok := parseUnknownEntry(e, opts); ok {
 				config.Unknown = append(config.Unknown, unknown)
 			} else if entry, ok := parseEntry(e, opts); ok {
-				config.Catalog = append(config.Catalog, entry)
+				config.Catalog, old = addEntry(config.Catalog, old, entry, savedUnderOldName(e, opts))
 			}
 		}
 	}
@@ -559,6 +560,45 @@ func parseEntry(raw value, opts Options) (Entry, bool) {
 		return k == "item" || k == "project" || k == "runtimes" || k == "settings"
 	})
 	return entry, true
+}
+
+// savedUnderOldName reports whether the saved entry names its item by a renamed id.
+func savedUnderOldName(raw value, opts Options) bool {
+	item, _ := raw.get("item")
+	_, renamed := opts.Renames[item.str]
+	return renamed
+}
+
+// addEntry appends e, or merges it with the entry of its item and scope saved under the other
+// name: loaded side by side, the first would win, even when it is the outdated one.
+func addEntry(catalog []Entry, old []bool, e Entry, isOld bool) ([]Entry, []bool) {
+	for i, have := range catalog {
+		if old[i] == isOld || have.Item != e.Item || have.Project != e.Project {
+			continue
+		}
+		current, outdated := have, e
+		if old[i] {
+			current, outdated = e, have
+		}
+		settings := slices.Clone(current.Settings)
+		for _, s := range outdated.Settings {
+			if _, ok := settings.Get(s.Key); !ok {
+				settings = append(settings, s)
+			}
+		}
+		runtimes := slices.Clone(current.Runtimes)
+		for _, r := range outdated.Runtimes {
+			if !slices.Contains(runtimes, r) {
+				runtimes = append(runtimes, r)
+			}
+		}
+		current.Settings, current.Runtimes = orderKeys(settings), runtimes
+		current.extra = current.extra.with(outdated.extra)
+		current.settingsExtra = current.settingsExtra.with(outdated.settingsExtra)
+		catalog[i], old[i] = current, false
+		return catalog, old
+	}
+	return append(catalog, e), append(old, isOld)
 }
 
 // settingsOf mirrors Object.entries(settings ?? {}) filtered to string values.

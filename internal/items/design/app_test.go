@@ -1,7 +1,6 @@
 package design_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,9 +25,16 @@ func oldInstall(t *testing.T, ver string) (string, *app.App, config.Config) {
 	t.Helper()
 	home := t.TempDir()
 	a := newApp(home)
-	installOnly(t, a, cfgOf(entry(design.DesignItem, "", "frontend", "required")), figmaKey(""))
+	return home, a, oldInstallIn(t, a, home, "", ver)
+}
 
-	skills := filepath.Join(home, ".claude", "skills")
+// oldInstallIn is oldInstall at the scope whose skills are under root: the user's home, or
+// project. others are saved and installed beside it.
+func oldInstallIn(t *testing.T, a *app.App, root, project, ver string, others ...config.Entry) config.Config {
+	t.Helper()
+	installOnly(t, a, cfgOf(append([]config.Entry{entry(design.DesignItem, project, "frontend", "required")}, others...)...))
+
+	skills := filepath.Join(root, ".claude", "skills")
 	if err := os.Rename(filepath.Join(skills, design.DesignItem), filepath.Join(skills, oldDesignItem)); err != nil {
 		t.Fatal(err)
 	}
@@ -56,14 +62,9 @@ func oldInstall(t *testing.T, ver string) (string, *app.App, config.Config) {
 	if err := os.MkdirAll(filepath.Dir(cfgFile), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(map[string]any{"version": 1, "catalog": []any{map[string]any{
-		"item":     oldDesignItem,
-		"runtimes": []string{"claude"},
-		"settings": map[string]string{"frontend": "required"},
-	}}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	old := entry(design.DesignItem, project, "frontend", "required")
+	raw := []byte(strings.Replace(string(cfgOf(append([]config.Entry{old}, others...)...).Marshal()),
+		`"`+design.DesignItem+`"`, `"`+oldDesignItem+`"`, 1))
 	if err := os.WriteFile(cfgFile, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -71,10 +72,10 @@ func oldInstall(t *testing.T, ver string) (string, *app.App, config.Config) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.Catalog) != 1 || loaded.Catalog[0].Item != design.DesignItem {
+	if len(loaded.Catalog) != 1+len(others) || loaded.Catalog[0].Item != design.DesignItem {
 		t.Fatalf("catalog = %+v", loaded.Catalog)
 	}
-	return home, a, loaded
+	return loaded
 }
 
 // oldSkillFile is the SKILL.md the old item wrote.
@@ -209,4 +210,189 @@ func TestUninstallRetiresOldRecords(t *testing.T) {
 	}
 	uninstall(t, a, catalog.EntryKey(item.ID, ""))
 	checkOnlyRenamed(t, home, a)
+}
+
+// The old item installed in a project moves to the new one there, and its actions keep one
+// design section each; the user's scope is left alone.
+func TestRenamedAtProjectScope(t *testing.T) {
+	for name, apply := range map[string]func(*testing.T, *app.App, config.Config, string){
+		"full re-apply": func(t *testing.T, a *app.App, cfg config.Config, _ string) { install(t, a, cfg) },
+		"install of the new item": func(t *testing.T, a *app.App, cfg config.Config, project string) {
+			installOnly(t, a, cfg, figmaKey(project))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home, project := t.TempDir(), t.TempDir()
+			a := newApp(home)
+			installOnly(t, a, cfgOf(actionEntries("")...), actionKeys("")...)
+			user := map[string]string{}
+			for _, item := range actionItems {
+				user[item] = readFile(t, actionPath(home, item))
+			}
+
+			cfg := oldInstallIn(t, a, project, project, "", actionEntries(project)...)
+			apply(t, a, cfg, project)
+
+			if !fileExists(skillPath(project)) {
+				t.Error("the renamed skill is not installed")
+			}
+			checkOnlyRenamed(t, project, a)
+			for _, item := range actionItems {
+				if n := strings.Count(readFile(t, actionPath(project, item)), section); n != 1 {
+					t.Errorf("%s holds the design section %d times", item, n)
+				}
+				if readFile(t, actionPath(home, item)) != user[item] {
+					t.Errorf("user %s changed", item)
+				}
+			}
+			if fileExists(skillPath(home)) {
+				t.Error("the skill was installed at user scope")
+			}
+		})
+	}
+}
+
+// bothInstalled leaves the files and records of the old and the new item at user scope, and
+// saves an entry for each.
+func bothInstalled(t *testing.T) (string, *app.App) {
+	t.Helper()
+	home, a, cfg := oldInstall(t, "")
+	file := a.Paths().StatePaths().Manifest
+	before, err := manifest.Load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSkill := readFile(t, oldSkillFile(home))
+	install(t, a, cfg)
+	m, err := manifest.Load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range before.Records {
+		if r.Item != nil && strings.HasPrefix(*r.Item, oldDesignItem+"@") {
+			m.Records = append(m.Records, r)
+		}
+	}
+	if err := manifest.Save(file, m); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(oldSkillFile(home)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(oldSkillFile(home), []byte(oldSkill), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	current := entry(design.DesignItem, "", "frontend", "required")
+	both := strings.Replace(string(cfgOf(current, current).Marshal()),
+		`"`+design.DesignItem+`"`, `"`+oldDesignItem+`"`, 1)
+	if err := os.WriteFile(a.Paths().ConfigPath(), []byte(both), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return home, a
+}
+
+func TestBothNamesInstalled(t *testing.T) {
+	t.Run("full re-apply", func(t *testing.T) {
+		home, a := bothInstalled(t)
+		cfg, err := a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		install(t, a, cfg)
+		if !fileExists(skillPath(home)) {
+			t.Error("the renamed skill is not installed")
+		}
+		checkOnlyRenamed(t, home, a)
+		saved, err := a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(saved.Catalog) != 1 || saved.Catalog[0].Item != design.DesignItem {
+			t.Errorf("catalog = %+v", saved.Catalog)
+		}
+	})
+	t.Run("uninstall", func(t *testing.T) {
+		home, a := bothInstalled(t)
+		uninstall(t, a, figmaKey(""))
+		if fileExists(skillPath(home)) || fileExists(oldSkillFile(home)) {
+			t.Error("a skill file remains")
+		}
+		m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range m.Records {
+			if r.Item != nil && strings.Contains(*r.Item, "source-of-truth@") {
+				t.Errorf("record remains: %s %s", *r.Item, r.Path)
+			}
+		}
+		saved, err := a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(saved.Catalog) != 0 {
+			t.Errorf("catalog = %+v", saved.Catalog)
+		}
+	})
+}
+
+func TestUninstallKeepsEditedOldFile(t *testing.T) {
+	home, a, _ := oldInstall(t, "")
+	const edited = "edited by the user\n"
+	if err := os.WriteFile(oldSkillFile(home), []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := a.UninstallSelection(app.Selection{Key: figmaKey("")}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(out.Kept(), func(r ops.UndoResult) bool { return r.Record.Path == oldSkillFile(home) }) {
+		t.Errorf("kept = %+v", out.Kept())
+	}
+	if got := readFile(t, oldSkillFile(home)); got != edited {
+		t.Errorf("old skill = %q", got)
+	}
+	cfg, err := a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Catalog) != 1 || cfg.Catalog[0].Item != design.DesignItem {
+		t.Fatalf("catalog = %+v", cfg.Catalog)
+	}
+	install(t, a, cfg)
+	if got := readFile(t, oldSkillFile(home)); got != edited {
+		t.Errorf("old skill after re-apply = %q", got)
+	}
+}
+
+func TestRenamedRecordsAreNotUnknown(t *testing.T) {
+	_, a, _ := oldInstall(t, "")
+	unknown, err := a.UnknownItems()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unknown) != 0 {
+		t.Errorf("unknown = %+v", unknown)
+	}
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old int
+	for _, r := range m.Records {
+		if r.Item != nil && *r.Item == oldDesignItem+"@user" {
+			old++
+			if !(app.Selection{Key: figmaKey("")}).Matches(r) {
+				t.Errorf("selection misses %s", r.Path)
+			}
+		}
+	}
+	if old == 0 {
+		t.Error("no record under the old id")
+	}
+	for _, scope := range []string{"", t.TempDir()} {
+		if got := catalog.CurrentKey(catalog.EntryKey(oldDesignItem, scope)); got != figmaKey(scope) {
+			t.Errorf("CurrentKey = %q, want %q", got, figmaKey(scope))
+		}
+	}
 }

@@ -33,6 +33,25 @@ func TestIdentitiesFor(t *testing.T) {
 	}
 }
 
+// TestDefaultBuildTrustsOnlyMainIdentities never sets the line: it checks the
+// build this code makes by default.
+func TestDefaultBuildTrustsOnlyMainIdentities(t *testing.T) {
+	if got := version.ReleaseLine(); got != version.LineMain {
+		t.Fatalf("ReleaseLine() = %q, want %q", got, version.LineMain)
+	}
+	if got, want := Identities(), []string{IdentityStable, IdentityNext}; !slices.Equal(got, want) {
+		t.Fatalf("Identities() = %q, want %q", got, want)
+	}
+	r := gueypSignedRelease(t)
+	if err := VerifyRelease(r.archivePath, r.asset, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
+		t.Fatalf("gueyp release: err = %v, want ErrSignature", err)
+	}
+	main := signedRelease(t, IdentityStable)
+	if err := VerifyRelease(main.archivePath, main.asset, main.checksums, main.bundle, main.opts); err != nil {
+		t.Fatalf("main release: %v", err)
+	}
+}
+
 func TestIdentitiesFollowReleaseLine(t *testing.T) {
 	for line, want := range map[string]string{
 		version.LineMain:  version.LineMain,
