@@ -1,0 +1,11 @@
+{
+  "done_when": "- a guard test denies `cd .plans && mkdir 2 && echo x >&2/../../zz9`; - plain `2>&1`, `>&2` and redirects inside .plans/ stay allowed; - a test denies `cd .plans/x && echo \"$(git status)\"` or judges git in the folder after the cd; - the prd and sprint guards are tested with the same forms; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1mam0d6mkfgqgz",
+  "kind": "gap",
+  "outcome": "The planning guard refuses a redirect such as `>&2/path`, which the shell treats as a file and the guard reads as a copy of descriptor 2, and judges a substitution beside a `cd` in the right folder or refuses it.",
+  "size": "P2",
+  "title": "Part 2: Refuse a redirect to a path glued to a file descriptor in the planning guard",
+  "touches": "internal/hooks, testdata/hooks",
+  "tracker_id": "IPT-79"
+}
