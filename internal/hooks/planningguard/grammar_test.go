@@ -20,7 +20,8 @@ import (
 var grammarPieces = []string{
 	" ", " ", " ", "\t", "\n", "'", "'", `"`, `"`, `\`, "$", "$.", "`", "a", "2", "1", "-", "--", "=", "--out=", ">", ">>", "2>", "2>&1",
 	"&1", "<", "<<", "&&agi ", " && agi ", "|agi ", " | agi ", ";", "{", "}", ",", "a..b", "*", "?", "[", "]", "!", "~", "#", "(", ")", "\r", "é", "\u00a0",
-	"'a b'", `"a b"`, `"it's"`, `'"'`, `"\""`, `"\\"`, `"\$a"`, `"\n"`, `"'$.a'"`, `""`, "''", "'a\nb'", "\"a\nb\"", "f", "a.b", "%", "+", "@", ":",
+	"'a b'", `"a b"`, `"it's"`, `'"'`, `"\""`, `"\\"`, `"\$a"`, `"\n"`, `"'$.a'"`, `""`, "''", "'a\nb'", "\"a\nb\"", "f", "a.b",
+	`"<(a "`, `">(a "`, `"$.("`, `"\\$(a "`, `")"`, `")"`, "' $(a '", "'${a'", "%", "+", "@", ":",
 }
 
 // grammarStub reads NUL-ended commands from $1 and runs each with an agi that appends its
@@ -31,7 +32,7 @@ LOG=$2
 while IFS= read -r -d '' c; do printf '\x1d' >>"$LOG"; ( eval "$c" ) </dev/null >/dev/null 2>&1; done <"$1"`
 
 // TestStoreGrammarMatchesShell: for random commands that parse as storeGrammar, the arguments the
-// guard judges are the ones the shells on this machine pass.
+// guard judges are the ones the shells on this machine pass, and the guard masks none of the text.
 func TestStoreGrammarMatchesShell(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the redirect targets are not Windows file names, and bash may be the WSL launcher")
@@ -59,7 +60,12 @@ func TestStoreGrammarMatchesShell(t *testing.T) {
 	}
 	guard := make([][]string, len(commands))
 	for i, c := range commands {
-		for _, pipeline := range shellsplit.Parse(shellText(c), nil) {
+		text := shellText(c)
+		kinds := quoteKinds(text)
+		if found := substitutions(text, kinds); len(found) > 0 || maskUnknowns(text, kinds, found) != text {
+			t.Errorf("%q: the guard masks a part of it: %d substitutions", c, len(found))
+		}
+		for _, pipeline := range shellsplit.Parse(text, nil) {
 			for _, words := range pipeline {
 				if len(words) == 0 {
 					continue // after a final newline

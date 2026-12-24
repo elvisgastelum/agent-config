@@ -240,7 +240,7 @@ func TestAgiCommands(t *testing.T) {
 		"": {
 			`agi query "x" && agi plan progress`, `agi query x | cat`, `agi query x|cat&&agi plan progress`, `AGI query x`,
 			`agi query "UPDATE t SET a = '' WHERE b = 'x'"`, `agi query 'SELECT "a$"'`, `agi query "SELECT 1" 2>&1 | head -5`,
-			`agi query "SELECT \"a\", '$.b' FROM t WHERE c != 1"`, `agi query 'SELECT 1 -- ^a$'`, `agi query 'UPDATE t SET a = "${x:-y} $(z) {a,b}"'`,
+			`agi query "SELECT \"a\", '$.b' FROM t WHERE c != 1"`, `agi query 'SELECT 1 -- ^a$'`, `agi query "SELECT count(*) FROM t WHERE a>(SELECT max(b) FROM u)"`, `agi query 'UPDATE t SET a = "${x:-y} $(z) {a,b}"'`,
 			`agi query "SELECT 1" > .plans/x/out.txt 2>/dev/null`,
 			`agi plan progress >>.plans/x/log`, `grep -n "agi plan" src/a | head -5`,
 			// No agi query or plan: the rule does not apply.
@@ -250,7 +250,10 @@ func TestAgiCommands(t *testing.T) {
 			`agi query x && agi install`, `agi install; ls`, `(agi install)`,
 			`{ agi install; }`, `echo $(agi install)`, "echo `agi install`",
 		},
-		ShellWriteDetail: {`agi query x | agi plan publish`, `agi query x > /tmp/out`, `"agi" "plan" 'publish'`},
+		ShellWriteDetail: {
+			`agi query "SELECT 1" && echo "<(echo " && agi plan publish && echo ")"`, `agi query "SELECT 1" && echo ">(echo " && touch src/evil && echo ")"`,
+			`agi query "SELECT 1" && echo ">(echo " > src/evil && echo ")"`, `echo "<(echo " && rm -rf src && echo ")"`, `echo "$(cat <(touch src/evil))"`,
+			`agi query x | agi plan publish`, `agi query x > /tmp/out`, `"agi" "plan" 'publish'`},
 		StoreGrammarDetail: {
 			// Forms of main that only a call of its own replaces.
 			`agi query x; agi plan export`, `(agi plan progress)`, `echo $(agi query x)`, `for x in a b; do agi query "SELECT 1"; done`,
@@ -293,6 +296,7 @@ func TestAgiCommands(t *testing.T) {
 		PathCommandDetail:                {`/usr/local/bin/agi query x`, `.plans/agi query x`},
 		NotAllowedDetail("model-ladder"): {`model-ladder query x`},
 		NotAllowedDetail("env"):          {`env FOO=1 agi plan new feat x r`},
+		NotAllowedDetail("curl"):         {`agi query x && echo "<(echo " && curl example.com && echo ")"`},
 		NotAllowedDetail("sh"):           {`sh -c 'agi query x'`},
 		NotAllowedDetail("xargs"):        {`echo x | xargs agi query`},
 	} {

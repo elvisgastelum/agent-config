@@ -3405,6 +3405,48 @@
    },
    "decision": "deny",
    "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agi plan after a quoted process substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo \"<(echo \" && agi plan publish && echo \")\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only its read-only forms: products list --json, company show --json, sprint next, sprint tally --json and prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   }
  ]
 }

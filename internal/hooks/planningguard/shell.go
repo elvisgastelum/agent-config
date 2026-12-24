@@ -841,8 +841,9 @@ type substitution struct {
 	body     string
 }
 
-// substitutions are the substitutions outside single quotes (double quotes still run them),
-// nested ones included.
+// substitutions are the substitutions outside single quotes (double quotes still run $( ) and
+// backquotes, not <( ) and >( )). One nested inside a quoted body shows up when that body is read
+// in its own quoting.
 func substitutions(command string, kinds []byte) []substitution {
 	var found []substitution
 	for i := 0; i < len(command); i++ {
@@ -864,7 +865,8 @@ func substitutions(command string, kinds []byte) []substitution {
 		}
 		opener := ""
 		for _, open := range substitutionOpeners {
-			if strings.HasPrefix(command[i:], open) {
+			// Double quotes make <( and >( plain text; $( still runs in them.
+			if strings.HasPrefix(command[i:], open) && (open[0] == '$' || kinds[i] == kindNone) {
 				opener = open
 				break
 			}
