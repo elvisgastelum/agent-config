@@ -28,9 +28,8 @@ that issuer (`install.sh` and `install.ps1` pass an anchored regular expression
 that matches exactly those strings and nothing else). A main-line build accepts the `main` and `next`
 identities and rejects a `gueyp` signature; a gueyp-line build accepts only the
 `gueyp` identity. The line is stamped at build time (`version.Line`, see
-`internal/version`); an unstamped or unknown value is the main line. On the
-`gueyp` branch, `internal/version/line_gueyp.go` sets the line to `gueyp`
-whatever is stamped.
+`internal/version`); an unstamped or unknown value is the main line, so every
+build of `main` and `next` is a main-line build.
 
 Pre-releases made before the cutover (`0.30.0-alpha.N`, `0.30.0-beta.N`) were
 signed by the archived `elvisgastelum/agent-config-binary` repository's
@@ -51,10 +50,10 @@ certificate identity is the workflow file at the ref the workflow ran from ("Use
 `gh workflow run --ref`). It is not the tag the workflow checks out and
 releases. Each release branch signs with its own identity: `main` for the main
 line's stable releases, `next` for its development and experimental releases,
-and `gueyp` for the gueyp line. `release.yml` releases stable tags from `main`
-and `-dev.N`/`-exp.N` tags from `next`, so a development or experimental
-release carries the `next` identity. Only the `gueyp` identity is trusted ahead
-of a workflow that releases from that branch.
+and `gueyp` for the gueyp line, whose releases come from that branch's own copy
+of `release.yml`. On `main` and `next` the workflow releases stable tags from
+`main` and `-dev.N`/`-exp.N` tags from `next`, so a development or experimental
+release carries the `next` identity.
 
 The certificate therefore binds a release to this repository's `release.yml`
 on one branch. Its commit extension is the head of that branch at dispatch

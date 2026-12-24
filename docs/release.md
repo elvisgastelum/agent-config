@@ -5,16 +5,18 @@ started by [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 [`tools/release/config_test.go`](../tools/release/config_test.go) checks the
 parts of this contract that other tooling relies on (targets, version ldflag,
 archive and checksum names, `prerelease: auto`, `skip_upload: auto`, the
-cosign signing and attestation setup, the release workflow's manual trigger and
-dedicated runner, and the runners of the CI, snapshot and install workflows), so `go test ./...` fails if they drift.
+cosign signing and attestation setup, the release workflow's manual trigger,
+branch refusal and concurrency and its dedicated runner, the package manager skips for pre-releases, and the runners of the CI, snapshot and install workflows), so `go test ./...` fails if they drift.
 
 ## Releases today
 
 CI runs on the self-hosted homelab runner, and `release.yml` runs on its own
-dedicated release runner. Pre-releases are published on
-agent-config-binary (the first, `v0.30.0-alpha.1`, is under
-[Release runs](#release-runs)). The stable `v0.30.0` is published on
-agent-config with a Homebrew cask and a Scoop manifest (see
+dedicated release runner. Every release is published and signed on
+agent-config: stable releases from `main`, and `-dev.N` and `-exp.N`
+pre-releases from `next` (see [Channels and lines](#channels-and-lines)). The
+pre-cutover pre-releases, the first being `v0.30.0-alpha.1` (see
+[Release runs](#release-runs)), stay on the archived agent-config-binary.
+Stable releases also update the Homebrew cask and the Scoop manifest (see
 [Package managers](#package-managers)). To build from source
 instead, install a clone of a tag with `make`:
 
@@ -68,12 +70,13 @@ no push, pull request, schedule, tag or release triggers. `install.yml`,
 `packages.yml` and `parity.yml` trigger on `workflow_dispatch` only, with a
 30-minute job timeout. `install.yml` runs `snapshot-linux` on the homelab
 runner, which runs the `tests/install` harness and installs the real snapshot
-with `install.sh --pre` and, from a stable-versioned rebuild, with plain
-`install.sh` ([docs/install.md, "Tests"](install.md#tests)), and `snapshot-macos`
-on GitHub-hosted `macos-latest`, which installs the snapshot through both
-channels the same way. `published-pre`, which installs the newest published
-pre-release on `ubuntu-latest` and `macos-latest` with `--require-signature`,
-runs with `gh workflow run install.yml --ref <branch> -f source=published-pre`.
+with `install.sh --pre --version <v>` and, from a stable-versioned rebuild, with
+`install.sh --version <v>` (no channel picks a snapshot version;
+[docs/install.md, "Tests"](install.md#tests)), and `snapshot-macos` on
+GitHub-hosted `macos-latest`, which installs the snapshot the same way.
+`published-pre`, which installs the newest published development release (or a
+newer stable) on `ubuntu-latest` and `macos-latest` with `--require-signature`, runs with
+`gh workflow run install.yml --ref <branch> -f source=published-pre`.
 `packages.yml` has two snapshot jobs. `homebrew` runs on GitHub-hosted
 `macos-latest`: it builds an unsigned
 snapshot, serves it from [`tools/releaseserver`](../tools/releaseserver), points
@@ -116,25 +119,82 @@ not run on `macos-latest`, on a
 runner, on a job of `install.yml` or `packages.yml` that runs on
 neither the homelab runner nor the GitHub-hosted labels `ubuntu-latest`,
 `macos-latest` and `windows-latest` (a `matrix.os` made only of those counts), on a `release.yml` job
-that does not run on exactly `[homelab-release]`, and on any other workflow that
-names `homelab-release`.
+that does not run on exactly `[homelab-release]`, on a `release.yml` job that does
+not refuse every ref but `main` and `next` before running any action or does not
+resolve its tag with `tools/release/releasetag`, on a `release.yml` concurrency
+other than one never-cancelled group per ref, on a `packages.yml` published job
+that does not skip `-dev`, `-exp` and `-gueyp` versions, and on any other
+workflow that names `homelab-release`.
 
-Run a release once the tag exists on the remote:
+`release.yml` runs only from `main` or `next`. Its first step refuses every
+other ref before any other action runs.
+[`tools/release/releasetag`](../tools/release/releasetag) then decides which tags
+each branch may release:
 
-```sh
-git tag v0.30.0-alpha.1 && git push origin v0.30.0-alpha.1
-gh workflow run release.yml -f tag=v0.30.0-alpha.1
-```
+- `main` releases only stable `vX.Y.Z`, and the tag must already exist on the
+  remote:
 
-The workflow must be run from `main` (it fails from any other ref), and the
-repository must be public. agent-config-binary was made public before the first
+  ```sh
+  git tag v0.34.0 && git push origin v0.34.0
+  gh workflow run release.yml --ref main -f tag=v0.34.0
+  ```
+
+- `next` releases only `vX.Y.Z-dev.N` (development) and `vX.Y.Z-exp.N`
+  (experimental). `gh workflow run release.yml --ref next -f tag=v0.34.0-dev`
+  numbers the tag: N is one more than the highest existing N for that version
+  and channel among the remote's tags (read with `git ls-remote`), starting at
+  1. Dev and exp are numbered separately. The run creates the tag on the
+  dispatched commit and pushes it without force, so the push fails if the tag
+  already exists. An existing `vX.Y.Z-dev.N` or `vX.Y.Z-exp.N` may be given in
+  full to release it as is. The tag is pushed before the tests and GoReleaser
+  run, so if a later step fails the tag stays without a release; dispatch again
+  with that full tag (`-f tag=v0.34.0-dev.3`) to release it, or the next
+  base-form dispatch takes the following N.
+
+The gueyp line is released from the `gueyp` branch by that branch's own copy of
+`release.yml`; the workflow on `main` and `next` does not release it. How it
+numbers and publishes is documented in `docs/release.md` on that branch.
+
+Each branch has one release run at a time (`concurrency: release-${{ github.ref }}`,
+never cancelled). A run that waits for another one numbers its tag after the
+running one has pushed its tag. GitHub keeps only one waiting run per group, so a
+third dispatch while one waits cancels the waiting one; dispatch it again.
+
+A release never publishes a commit older than the last tag on its line (the
+numbered tags of the same channel, across versions: `-dev` or `-exp`). Queued
+runs can execute out of commit order: on 2026-12-19, after the release runner
+came back, the gueyp line published `v0.30.0-gueyp.exp.2` on the newer commit
+`8a01028` and then `v0.30.0-gueyp.exp.3` on the older `eb7604e`, so
+`agi self-update` took the older code as newest. So when a run numbers a new
+tag, step "Resolve the tag" passes `-sha "$GITHUB_SHA"` to
+`tools/release/releasetag`, which reads the line's tags and their commits from
+`git ls-remote --tags` and asks `git merge-base --is-ancestor` whether any of
+them, highest version first, already contains the run's commit. Every tag is
+checked, not only the highest, because tags can already be out of order.
+If one does (an older commit, or the same one), the resolver prints
+`skip=true` and `latest=<that tag>`, the run logs a "Release skipped" notice
+naming the tag, and every later step is skipped: nothing is tagged, built or
+published, and the run succeeds. A newer commit gets the next N as before. The
+line spans versions, so on `next` a `v0.35.0-dev` dispatch on the commit that
+already holds `v0.34.0-dev.N` is skipped too: tag a newer commit for the new
+version. The first checkout fetches the full history (`fetch-depth: 0`) for
+this check; if git cannot answer (a commit missing from the clone), the run
+fails rather than publish.
+Releasing an existing full tag (a retry or `attest_only`) is not checked.
+
+The signing identity is `release.yml@refs/heads/main` for stable tags and
+`release.yml@refs/heads/next` for dev and exp tags. `attest_only` verifies with
+the identity of the branch it runs from, so attest a stable tag from `main` and
+a dev or exp tag from `next`.
+
+The repository must be public. agent-config-binary was made public before the first
 dispatch ([Release runs](#release-runs)), with the
 fork pull request approval setting in [CI](ci.md#public-repository-risk) on: GitHub stores artifact attestations only for public repositories (or
 private ones on GitHub Enterprise Cloud), so the "Require a public repository"
 gate stays and the workflow refuses to start on a private repository rather
 than publish a release it cannot attest. Only tags whose `.goreleaser.yaml` has the `signs:` block (tags
 cut after RIG-55 merged) are releasable; the workflow refuses older ones. It
-checks that the input is `v<semver>`, checks out that tag, takes the release
+resolves the tag with `tools/release/releasetag` (see above), checks out that tag, takes the release
 notes from the tag's own `## <tag>` section of the tagged `CHANGELOG.md`
 ([Release notes](#release-notes)), runs `go vet ./...` and `go test ./...` (the
 hook timing test on its own, as `ci.yml` does), then
@@ -144,13 +204,14 @@ attests the archives and uploads the attestation bundle with `gh`. It runs on
 the dedicated self-hosted release runner (label `homelab-release`,
 [CI](ci.md#the-runners)); cosign and the attestation sign with the job's GitHub
 OIDC token, which self-hosted runners get too, so the signing identity
-(`release.yml@refs/heads/main`) depends on the workflow file and ref, not on
+(`release.yml@refs/heads/main` for stable, `release.yml@refs/heads/next` for dev and exp) depends on the workflow file and ref, not on
 the runner. No other workflow may name that runner's label, so no pull request
 job in the repository's workflows runs on the runner that holds the release
 signing identity. A fork's pull request could still edit `runs-on` to reach it,
 so never approve a fork run whose diff touches `.github/workflows` ([CI](ci.md#public-repository-risk)). See [verify.md](verify.md).
 
-To turn automatic releases back on, swap the `on:` block for a tag push
+`main` and `next` release by hand only, never on a push. To turn automatic
+releases on for every tag, swap the `on:` block for a tag push
 trigger (the steps are described in the comment at the top of the file):
 
 ```yaml
@@ -168,7 +229,8 @@ blank edges trimmed. It replaces GoReleaser's git-log changelog (`changelog:` in
 `.goreleaser.yaml` is then skipped).
 
 The heading must match the tag exactly, so `v0.3` never takes `## v0.32.0`, and
-a pre-release tag such as `v0.30.0-beta.1` needs its own section. The workflow
+a pre-release tag needs its own section under its full number, such as
+`## v0.34.0-dev.1`. The workflow
 fails before building or publishing anything when the tag has no section, more
 than one, or an empty one, so write the section (with its upgrade notes) and
 commit it before tagging. The attest-only path builds nothing and does not read
@@ -179,9 +241,12 @@ runs the step against the real `CHANGELOG.md`.
 
 `release.yml` takes a boolean `attest_only` input. With `-f attest_only=true`
 and `-f tag=<tag>`, the goreleaser job is skipped and job `attest-existing` runs
-from `main` on the release runner. It downloads the release's archives,
+on the release runner from the branch it is dispatched from (`main` for a stable
+tag, `next` for a dev or exp tag). `-f tag` must be the full tag, such as
+`v0.34.0-dev.2`, not `v0.34.0-dev`. It downloads the release's archives,
 `checksums.txt` and `checksums.txt.sigstore.json`, verifies the `checksums.txt`
-cosign signature (identity `release.yml@refs/heads/main`) and the archive
+cosign signature (the identity of that branch: `release.yml@refs/heads/main` or
+`release.yml@refs/heads/next`) and the archive
 SHA-256s, refuses if the release already has `attestation.sigstore.json`, runs
 `actions/attest` on the downloaded `checksums.txt`, and uploads
 `attestation.sigstore.json` without `--clobber`. It builds and publishes nothing
@@ -227,21 +292,24 @@ assets of a dist directory in the GitHub Releases layout: the archives,
 directory is served.
 
 It listens on a loopback IP only: `127.0.0.1` on an ephemeral port by default,
-and non-loopback addresses are refused. It serves the release under both
-`elvisgastelum/agent-config` (every Go release after the cutover) and
-`elvisgastelum/agent-config-binary` (the pre-cutover pre-releases). One base
-URL stands in for both `https://github.com` and `https://api.github.com`:
+and non-loopback addresses are refused. By default it serves the release under
+`elvisgastelum/agent-config`, which publishes every Go release after the
+cutover; `-repo` (repeatable) serves it under other repositories instead. One
+base URL stands in for both `https://github.com` and `https://api.github.com`:
 
 | Endpoint | Returns |
 | --- | --- |
 | `GET /<owner>/<repo>/releases/download/<tag>/<asset>` | Asset bytes |
-| `GET /<owner>/<repo>/releases/latest/download/<asset>` | Asset bytes, if the release is not a pre-release |
-| `GET /repos/<owner>/<repo>/releases` | JSON list with the one release |
-| `GET /repos/<owner>/<repo>/releases/latest` | JSON release; 404 for a pre-release |
-| `GET /repos/<owner>/<repo>/releases/tags/<tag>` | JSON release |
+| `GET /<owner>/<repo>/releases/latest/download/<asset>` | Asset bytes of the latest release (the first that is not a pre-release) |
+| `GET /repos/<owner>/<repo>/releases` | JSON list of every release, in `-dir` order |
+| `GET /repos/<owner>/<repo>/releases/latest` | JSON of the first release that is not a pre-release; 404 when there is none |
+| `GET /repos/<owner>/<repo>/releases/tags/<tag>` | JSON release with that tag |
 
 Snapshot versions are pre-releases, so `/releases/latest` answers 404, as on
 GitHub, unless the server runs with `-stable`. Everything else is a 404.
+
+`-dir` may repeat: each directory is one release, listed newest first, and
+`/releases/latest` is the first one that is not a pre-release.
 
 ### CLI
 
@@ -251,11 +319,11 @@ go run ./tools/releaseserver/cmd/releaseserver -dir dist
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `-dir` | `dist` | GoReleaser dist directory to serve |
+| `-dir` | `dist` | GoReleaser dist directory to serve, one release each; repeatable, newest first |
 | `-addr` | `127.0.0.1:0` | Loopback host:port to listen on; port 0 picks a free one |
-| `-repo` | both repositories | `owner/name` to serve, repeatable |
-| `-tag` | `v<version>` | Release tag; by default read from the archive names |
-| `-stable` | off | Publish as a stable release, so `/releases/latest` serves it |
+| `-repo` | `elvisgastelum/agent-config` | `owner/name` to serve, repeatable |
+| `-tag` | `v<version>` | Release tag; by default read from the archive names. Only with a single `-dir` |
+| `-stable` | off | Publish every release as stable, so `/releases/latest` serves it |
 | `-url-file` | none | Also write the bare base URL to this file once listening |
 
 On start it prints `AGI_RELEASE_BASE_URL=http://127.0.0.1:<port>` on stdout,
@@ -312,9 +380,81 @@ the `v`, and the build injects it with
 ```
 
 so `agi --version` prints bare semver (`0.30.0-alpha.1`, `0.30.0`). Builds use
-`CGO_ENABLED=0`, `-trimpath` and `-s -w`. Go releases start at `0.30.0`;
-pre-releases are `0.30.0-alpha.N` and `0.30.0-beta.N`. Versions below
-`0.30.0-0` are the TypeScript era (0.26.x).
+`CGO_ENABLED=0`, `-trimpath` and `-s -w`. Go releases start at `0.30.0`.
+From `main`, releases are stable `X.Y.Z`. From `next`, releases are
+`X.Y.Z-dev.N` and `X.Y.Z-exp.N`. The `gueyp` branch releases
+`X.Y.Z-gueyp.exp.N` on its own line. Before the
+cutover, pre-releases were `0.30.0-alpha.N` and `0.30.0-beta.N` (history, see
+[Release runs](#release-runs)). Versions below `0.30.0-0` are the TypeScript era
+(0.26.x).
+
+## Channels and lines
+
+Every build belongs to one release line, `version.Line` in
+[`internal/version`](../internal/version): `main` or `gueyp`. `.goreleaser.yaml`
+builds with `-X github.com/elvisgastelum/agent-config/internal/version.Line=main`,
+and an empty or unknown value reads as `main`, so every build of `main` and
+`next`, `make install` included, is a main-line build. The `gueyp` branch builds
+the gueyp line. Each line has three channels,
+each with its own tag form (`classifyTag` in
+[`internal/selfupdate/source_channel.go`](../internal/selfupdate/source_channel.go)):
+
+| Line | Channel | Tag form | Released from | Signer identity (`release.yml@…`) |
+| --- | --- | --- | --- | --- |
+| `main` | `stable` | `vX.Y.Z` | `main` | `refs/heads/main` |
+| `main` | `development` | `vX.Y.Z-dev.N` | `next` | `refs/heads/next` |
+| `main` | `experimental` | `vX.Y.Z-exp.N` | `next` | `refs/heads/next` |
+| `gueyp` | `stable` | `vX.Y.Z-gueyp.N` | not released | `refs/heads/gueyp` |
+| `gueyp` | `development` | `vX.Y.Z-gueyp.dev.N` | not released | `refs/heads/gueyp` |
+| `gueyp` | `experimental` | `vX.Y.Z-gueyp.exp.N` | `gueyp` | `refs/heads/gueyp` |
+
+- Each channel follows the newest tag of its own form on its own line.
+  `development` and `experimental` also take a newer stable tag of the same
+  line, so a follower is not left behind once the stable ships; development
+  never takes an `-exp` tag and experimental never a `-dev` tag. Lines never
+  mix: a main build never picks a `-gueyp` tag and a gueyp build never picks a
+  main tag. Any other form (`-alpha`, `-beta`, `-rc`, a marker without a
+  counter, build metadata) belongs to no channel.
+- A build trusts only the signer identities of its own line
+  (`verify.IdentitiesFor`, [verify.md](verify.md)): a main build accepts
+  `release.yml` on `main` or `next`, a gueyp build only `release.yml` on
+  `gueyp`. The archived agent-config-binary identity is no longer trusted.
+- Only the experimental form of the gueyp line is released, by the workflow of
+  the `gueyp` branch.
+- A build whose version is not a release (the untagged `0.30.0-dev`, a
+  GoReleaser snapshot) refuses `agi self-update` and names the install
+  command instead.
+
+Which installer carries what:
+
+| Installer | Main stable | Main development and experimental | Gueyp line |
+| --- | --- | --- | --- |
+| `install.sh`, `install.ps1` | default (`--channel stable`) | `--channel development` (`--pre`, `-Pre`), `--channel experimental` | only the scripts of the `gueyp` branch |
+| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | only from a gueyp build |
+| Homebrew cask, Scoop | yes | no | no |
+
+Package managers get main stable releases only: every GoReleaser publisher
+sets `skip_upload: auto`, and the published jobs of `packages.yml` skip
+`-dev`, `-exp` and `-gueyp` versions ([Package managers](#package-managers)).
+Channels, the receipt and the install options are in
+[install.md](install.md#release-selection).
+
+### Item maturity
+
+Every catalog item has a maturity: `stable`, `development` or `experimental`.
+An item that sets none is `stable`, and every current item is, `prd` and
+`sprint` included. A channel shows the items at its maturity or below, in the
+order stable < development < experimental. A build whose version is not a
+release (a plain `make install` between tags, a snapshot) counts as
+experimental.
+
+- `agi catalog`, the TUI and the item list of an install error show only the
+  items of the channel. `agi catalog --json` adds `maturity` to each.
+- Installing an item above the channel exits 2 and names the command that
+  switches channel (`agi self-update --channel <maturity>`). Uninstalling it
+  stays allowed.
+- An installed item stays installed when the channel hides it. A self-update
+  that ends on such a channel warns about each one.
 
 ## Release assets
 
@@ -352,8 +492,10 @@ release server ([RIG-59](#local-release-server)), install.sh (RIG-56) and releas
 
 The release repository is the repository the workflow runs in: the config sets
 no `release.github` owner or name, so GoReleaser takes it from the checkout's
-git remote. The same file therefore publishes on agent-config-binary now and
-on agent-config after the cutover merge. `prerelease: auto` marks a release as
+git remote. Every release is therefore published on agent-config: stable from
+`main`, `-dev.N` and `-exp.N` pre-releases from `next`. Before the cutover
+merge, the same file published the alpha and beta pre-releases on the now
+archived agent-config-binary. `prerelease: auto` marks a release as
 a GitHub pre-release when its tag has a semver pre-release part.
 
 | Tags | Repository | Notes |
@@ -361,10 +503,10 @@ a GitHub pre-release when its tag has a semver pre-release part.
 | `v0.30.0-alpha.N`, `v0.30.0-beta.N` (Go pre-releases before the cutover) | `elvisgastelum/agent-config-binary` only | Never pushed to agent-config, and never moved: they stay there after the repository is archived. |
 | `v0.26.x` (TypeScript) | `elvisgastelum/agent-config` | On TS commits; expected and left as is. |
 | `v0.30.0` and later (Go stable) | `elvisgastelum/agent-config` main | The first, `v0.30.0`, is tagged on agent-config main right after the cutover merge. |
-| Go pre-releases after the cutover | `elvisgastelum/agent-config` main | GitHub pre-releases on the same repository as stable, published by the same `release.yml`. |
+| Go pre-releases after the cutover (`-dev.N`, `-exp.N`) | `elvisgastelum/agent-config` next | GitHub pre-releases on the same repository as stable, published by the same `release.yml`. |
 
-Nothing is tagged or published on agent-config before the merge. After a
-pre-release, this still lists only `v0.26.x` tags:
+Before the cutover merge, nothing was tagged or published on agent-config:
+after a pre-cutover pre-release, this listed only `v0.26.x` tags:
 
 ```sh
 git ls-remote --tags https://github.com/elvisgastelum/agent-config
@@ -389,39 +531,58 @@ Decided on 2026-12-11 (RIG-115):
    made before the cutover with `--pre` keeps updating.
 4. agent-config-binary's tags and releases are not moved.
 
-`install.sh`, `install.ps1` and `agi self-update` (`internal/selfupdate`)
-resolve a channel the same way, from two repositories named once near the
-top of each (`AGI_REPO` and `LEGACY_PRE_REPO`, `$script:AgiRepo` and
-`$script:AgiLegacyPreRepo`, `selfupdate.Repo` and `selfupdate.LegacyPreRepo`):
+`agi self-update` (`internal/selfupdate`) lists releases only on agent-config
+(`selfupdate.Repo`), never on agent-config-binary, and verifies them against
+the identities of its build's line (`verify.IdentitiesFor`, [verify.md](verify.md)).
 
-- A release counts only when its tag is `v` plus well-formed semver at or
-  above `0.30.0-0`, so agent-config's TypeScript `v0.26.x` releases never
-  count, and it is a pre-release exactly when its version has a semver
-  pre-release part (what `prerelease: auto` marks).
-- **stable** is the newest stable release on agent-config. It never takes a
-  pre-release and never reads agent-config-binary.
-- **pre** is the newest release on agent-config, pre-releases included, unless
-  the newest release on agent-config-binary is strictly newer; a tie stays on
-  agent-config. Before the cutover (and until the first pre-release lands on
-  agent-config) this is agent-config-binary's newest pre-release, as before.
-- A pinned pre-release version is taken from agent-config when it is listed
-  there, else from agent-config-binary.
-- The signing identity follows the repository the release came from:
-  agent-config's `release.yml` for agent-config, agent-config-binary's for
-  agent-config-binary ([verify.md](verify.md)).
+`install.sh` and `install.ps1` list only agent-config (`AGI_REPO`,
+`$script:AgiRepo`) too, and pick a release by the main line's tag forms and the
+channel (`--channel`/`-Channel`; `--pre`/`-Pre` is `development`), with the same
+rule as `agi self-update` ([install.md](install.md#release-selection)). They
+never read agent-config-binary, and they verify every release, a pinned one
+included, against the main-line identities only (`release.yml` on `main` or
+`next`, [verify.md](verify.md)). The archived pre-releases therefore no longer
+install through the scripts; an install made before the cutover with `--pre`
+moves to agent-config by reinstalling with the one-liner.
 
 The receipt's `repo` only records where the installed binary came from; the
 channel decides where updates come from. A receipt written before the cutover
-(`"channel": "pre"`, `"repo": "elvisgastelum/agent-config-binary"`) therefore
-moves onto agent-config at the first pre-release (or stable release) there
-that is newer, and the receipt is rewritten with the new `repo`. Binaries
-released before this change list only agent-config-binary for pre-releases:
-they move forward when agent-config has a newer stable release, or by
-reinstalling with the one-liner and `--pre`. So before agent-config-binary is
-archived, the cutover publishes one last pre-release there from a commit that
-contains this change: every `--pre` install updates to it and from then on also
-lists agent-config. agent-config-binary must stay readable (archived, not
-deleted) for as long as such installs exist.
+(`"channel": "pre"`, `"repo": "elvisgastelum/agent-config-binary"`) moves onto
+agent-config at the first release there that its channel takes, and the receipt
+is rewritten with the new `repo`. agent-config-binary must stay readable
+(archived, not deleted) for as long as binaries released before the cutover,
+which list only agent-config-binary for pre-releases, are still installed.
+
+### Old 0.30.x binaries on the pre channel
+
+A binary released before this scheme (`v0.30.0` to `v0.33.0`, and any build of
+`main` before the channels and lines change) knows only the channels `stable` and `pre`. Its
+resolver (`internal/selfupdate/source.go` at `v0.33.0`) gives `pre` the newest
+Go release on agent-config of any form, pre-releases included, or the newest
+agent-config-binary release when that one is newer. It does not tell `-dev`
+from `-exp`: semver orders `-exp.N` above `-dev.N` of the same `X.Y.Z`, so once
+`next` publishes, the newest release it sees can be an `-exp` build.
+
+It verifies that release only against `release.yml` on `main`
+(`identityFor` at `v0.33.0`). `-dev` and `-exp` releases are signed by
+`release.yml` on `next`, so `agi self-update` on an old binary picks the newest
+pre-release, fails with `verification failed`, and replaces nothing. It never
+installs the `-exp` build; it stays on its version until one of these:
+
+1. The newest release on agent-config is a stable `vX.Y.Z` (signed on `main`):
+   the old binary updates to it, and the receipt keeps `"channel": "pre"`.
+2. The user reinstalls with `install.sh --channel development` (or `--pre`,
+   `install.ps1 -Pre`).
+3. The user runs `agi self-update --stable` on the old binary: it records the
+   `stable` channel and updates to the newest stable once one is newer than
+   the installed version, leaving the pre-release channels.
+
+From then on (cases 1 and 2) the new binary follows `development`: a
+receipt with `"channel": "pre"` and no `channel_name` reads as `development`,
+and a reinstall writes `"channel_name": "development"`. It
+follows `vX.Y.Z-dev.N` and newer stables, never `-exp`, until the user runs
+`agi self-update --channel experimental`. A `stable` receipt is not affected:
+the old resolver never offers a pre-release to it.
 
 ## Release runs
 
@@ -536,7 +697,9 @@ Windows.
 ## Package managers
 
 Pre-releases go to GitHub Releases only (agent-config-binary before the cutover,
-agent-config after it), never to a package manager.
+agent-config after it), never to a package manager. Package managers get stable
+releases only: GoReleaser's `skip_upload: auto` skips pre-releases, and the
+published jobs in `packages.yml` skip versions with `-dev`, `-exp` or `-gueyp`.
 
 ### Homebrew
 
@@ -632,6 +795,46 @@ No token or key is stored in the repository.
 These are owner-only steps (runners in [CI](ci.md#operating-them)); none of them
 are done by an agent, and secret values are never written to the repository or a
 ticket.
+
+## Rollback
+
+A bad release is never deleted. Releases are signed and attested, installs and
+receipts name them, and `install.sh --version` and `install.ps1 -Version`
+download a pinned tag from the release, so deleting one breaks every pinned
+install. Roll back by publishing a higher version built from a revert:
+
+1. Revert the bad change on the branch that released it (`main` for stable,
+   `next` for `-dev` and `-exp`).
+2. Release the next version of the same channel: the next patch version from
+   `main` (for example `v0.34.1` after `v0.34.0`, tagged on the revert first,
+   as every `main` release), or
+   `vX.Y.Z-dev` or `vX.Y.Z-exp` from `next`, which `tools/release/releasetag`
+   numbers with the next counter.
+3. Every follower of the channel then updates to it: each channel follows its
+   newest tag, so `agi self-update` and the install scripts move past the bad
+   release.
+
+Until the fix ships, a user pins an earlier tag:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --version <earlier version>
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Version <earlier version>
+```
+
+The pinned install is still verified against the main line's identities, and
+the verification line names the identity it checked. The receipt records the
+pinned tag's channel, and `agi self-update` offers the newest release of that
+channel again, the bad one included, so wait for the fixed release before
+running it. The gueyp line is pinned the same way with the installers of the
+`gueyp` branch, which trust only that branch's identity.
+
+The snapshot jobs of `install.yml` test the pin with `--version 0.30.0` while a
+newer tag is staged ([Install](install.md#tests)). Package manager users install
+the earlier version the way their package manager allows; only stable releases
+reach them.
 
 ## Cutover runbook
 

@@ -191,8 +191,8 @@ Production never sets it. See [release.md](release.md).
 ## Release selection
 
 Each script installs one release line, set by `AGI_LINE` in `install.sh` and
-`$script:AgiLine` in `install.ps1`. The scripts of the `gueyp` branch install
-the gueyp line; those of `main` and `next` install the main line. They list
+`$script:AgiLine` in `install.ps1`. The scripts on `main` and `next` install
+the main line; the `gueyp` branch has its own copies for the gueyp line. They list
 the releases of `elvisgastelum/agent-config` once and pick by the tag forms of
 their line, the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
 when it is `v` plus well-formed semver at or above 0.30.0; older tags are the
@@ -229,10 +229,10 @@ or `--pre`; without one, a tag form of the script's line records its channel
 
 Which tags each line uses, which branch releases it and which installer
 carries it are in
-[release.md](release.md#channels-and-lines): Homebrew, AUR and Scoop get main
+[release.md](release.md#channels-and-lines): Homebrew and Scoop get main
 stable releases only.
 
-An install made by a `v0.30.0` binary with `--pre` (receipt `"channel": "pre"`
+An install made with `--pre` by a `v0.30.0` to `v0.33.0` binary (receipt `"channel": "pre"`
 without `channel_name`) cannot update itself onto a `-dev` or `-exp` release,
 which `release.yml` signs on `next`; reinstall with `--channel development`.
 After that the receipt carries `"channel_name": "development"` beside the legacy `"channel": "pre"`. See
@@ -569,33 +569,24 @@ snapshot jobs. The `published-pre` source runs only by hand
 development release (or a newer stable) on `ubuntu-latest` and `macos-latest` and checks the
 signature with `--require-signature`.
 
-All three snapshot jobs also install the tag forms of the installers' line
-with real signatures. `install.yml` stages the releases of the branch's line:
-the gueyp list below on `gueyp`. `TestStageSignedReleases` rebuilds agi into the host
+All three snapshot jobs also install the tag forms of the main line with real
+signatures. `TestStageSignedReleases` rebuilds agi into the host
 snapshot archive as each version and signs it; a test cosign verifies them
 against a local trust root. `tests/install/tagforms.sh` (and
 `tests/install-windows/tagforms.ps1` on Windows, under PowerShell 7 and
-Windows PowerShell 5.1) reads the line from the installer and runs
-`--require-signature` installs:
+Windows PowerShell 5.1) runs `--require-signature` installs:
 
-- Main line: `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0` signed
-  under the main identity. No channel installs `0.30.1`, `--channel
+- `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0` are signed
+  under the main-line identities. No channel installs `0.30.1`, `--channel
   development` and `--pre` install `0.31.0-dev.1`, `--channel experimental`
   installs `0.31.0-exp.1`, and `--version 0.30.0` pins an earlier main tag
-  while `0.30.1` is newest. `0.31.0-dev.2`, signed for `refs/heads/gueyp`, is
-  refused and leaves nothing installed.
-- Gueyp line: `0.30.1-gueyp.1`, `0.31.0-gueyp.dev.1`, `0.31.0-gueyp.exp.1`,
-  `0.30.0-gueyp.exp.1` and `0.30.0-gueyp.1` signed under the gueyp identity,
-  picked the same way; `--version 0.30.0-gueyp.1` pins an earlier gueyp tag.
-  The rollback pin `--version 0.30.0-gueyp.exp.1` installs that tag, and
-  `agi self-update --channel experimental --dry-run` on it then finds
-  `0.31.0-gueyp.exp.1` ([Release](release.md#rollback)).
-  `0.31.0-gueyp.dev.2`, signed for `refs/heads/main`, is refused and leaves
-  nothing installed.
+  while `0.30.1` is newest.
+- `0.31.0-dev.2`, signed for `refs/heads/gueyp`, is refused and leaves nothing
+  installed.
 
 Every verification line names the identity it checks against, for example
 `verifying the signature of checksums.txt with cosign (identity
-release.yml@refs/heads/gueyp)`; the tag-form scripts assert it.
+release.yml@refs/heads/main or next)`; the tag-form scripts assert it.
 
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-stable -f
@@ -604,16 +595,6 @@ job runs `install.sh --version V --require-signature` on `ubuntu-latest` and
 `macos-latest`, and its `published-stable-windows` job runs
 `install.ps1 -Version V -RequireSignature` on `windows-latest` under PowerShell 7
 and Windows PowerShell 5.1. Each asserts that `agi --version` prints `V`.
-
-The `published-gueyp-rollback` source of `install.yml` runs only by hand too
-(`gh workflow run install.yml --ref gueyp -f source=published-gueyp-rollback -f
-rollback-from=<x.y.z-gueyp.exp.n>`, default `0.30.0-gueyp.exp.1`). Its
-`published-gueyp-rollback` job (`ubuntu-latest`, `macos-latest`) and
-`published-gueyp-rollback-windows` job (`windows-latest`, PowerShell 7) pin that
-published experimental tag with `--version` / `-Version` and
-`--require-signature`, then run `agi self-update --channel experimental`: it
-must find a newer `-gueyp.exp.N` tag, install it, and `agi --version` must
-print it ([Release](release.md#rollback)).
 
 The `published` source of `packages.yml` also runs only by hand
 (`gh workflow run packages.yml --ref <branch> -f source=published -f

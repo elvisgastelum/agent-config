@@ -47,5 +47,5 @@ installed items.
 
 - Removing the item that created a shared file (such as `CLAUDE.md` or `AGENTS.md`) before the others
   that use it can leave an empty file or folder behind.
-- Removing T3 or Figma re-applies the items they include, which replaces files of those items you
+- Removing T3 or Design re-applies the items they include, which replaces files of those items you
   edited. A backup is saved, but it is not named in the output.
