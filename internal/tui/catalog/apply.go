@@ -73,16 +73,7 @@ func (s *session) confirmApply(plan app.Plan, cfg config.Config, warns []string)
 	}
 	body := func(room int) []string {
 		lines := slices.Clone(warns)
-		lines = append(lines, "Plan")
-		pl := strings.Split(planText, "\n")
-		if room > 0 {
-			avail := max(room-len(lines)-1, 3)
-			if len(pl) > avail {
-				hidden := len(pl) - avail + 1
-				pl = append(pl[:avail-1:avail-1], fmt.Sprintf("… %d more line(s)", hidden))
-			}
-		}
-		return append(append(lines, pl...), "")
+		return fit(append(lines, "Plan"), strings.Split(planText, "\n"), room)
 	}
 	c := newConfirm(s.look, fmt.Sprintf("Apply %d change(s)?", changes), body, s.room)
 	return push(c, func() outcome {
@@ -91,6 +82,19 @@ func (s *session) confirmApply(plan app.Plan, cfg config.Config, warns []string)
 		}
 		return s.apply(plan, cfg, plain)
 	})
+}
+
+// fit is a confirm body: head, tail and an empty line. A tail longer than the room is cut under
+// a count of what is hidden; a room of 0 means no limit.
+func fit(head, tail []string, room int) []string {
+	if room > 0 {
+		avail := max(room-len(head)-1, 3)
+		if len(tail) > avail {
+			hidden := len(tail) - avail + 1
+			tail = append(tail[:avail-1:avail-1], fmt.Sprintf("… %d more line(s)", hidden))
+		}
+	}
+	return append(append(head, tail...), "")
 }
 
 // apply writes the plan and reports how it went.
