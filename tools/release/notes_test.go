@@ -200,6 +200,15 @@ func TestReleaseNotesFromChangelog(t *testing.T) {
 		{"duplicated section", "## v1.0.0\n- a\n## v1.0.0\n- b\n", "v1.0.0", "exactly one", ""},
 		{"pre-release heading is not the stable tag", "## v1.0.0-rc.1\n- a\n", "v1.0.0", "exactly one", ""},
 		{"last section in the file", "## v1.0.0\n\n- last\n\n", "v1.0.0", "", "- last\n"},
+		{"numbered dev tag with its own section", "## Unreleased\n- u\n## v1.0.0-dev.2\n- a\n", "v1.0.0-dev.2", "", "- a\n"},
+		{"numbered dev tag takes Unreleased", "## Unreleased\n\n- u\n\n## v0.9.0\n- b\n", "v1.0.0-dev.2", "", "- u\n"},
+		{"numbered exp tag takes Unreleased", "## Unreleased\n\n- u\n\n## v0.9.0\n- b\n", "v1.0.0-exp.12", "", "- u\n"},
+		{"numbered tag with an empty Unreleased", "## Unreleased\n\n## v0.9.0\n- b\n", "v1.0.0-exp.1", "", "Pre-release v1.0.0-exp.1.\n"},
+		{"numbered tag without Unreleased", "## v0.9.0\n- b\n", "v1.0.0-dev.1", "", "Pre-release v1.0.0-dev.1.\n"},
+		{"numbered tag with an empty own section", "## Unreleased\n- u\n## v1.0.0-dev.1\n\n", "v1.0.0-dev.1", "is empty", ""},
+		{"numbered tag with a duplicated section", "## v1.0.0-dev.1\n- a\n## v1.0.0-dev.1\n- b\n", "v1.0.0-dev.1", "exactly one", ""},
+		{"stable tag never takes Unreleased", "## Unreleased\n- u\n", "v1.0.0", "exactly one", ""},
+		{"other pre-release never takes Unreleased", "## Unreleased\n- u\n", "v1.0.0-rc.1", "exactly one", ""},
 		{"CRLF line endings", "## v1.0.0\r\n\r\n- a\r\n\r\n## v0.9.0\r\n- b\r\n", "v1.0.0", "", "- a\n"},
 	}
 	for _, f := range fixtures {

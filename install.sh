@@ -23,7 +23,7 @@ AGI_REPO="elvisgastelum/agent-config"
 # releases of the main and next branches; the gueyp line picks X.Y.Z-gueyp.N,
 # X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N tags and trusts the gueyp branch only.
 # The install.sh of the gueyp branch installs the gueyp line.
-AGI_LINE="gueyp"
+AGI_LINE="main"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
 
 # line_identity_regex LINE prints the anchored signing-identity regex of a

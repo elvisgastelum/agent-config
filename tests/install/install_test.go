@@ -1282,3 +1282,27 @@ func TestShellMatrix(t *testing.T) {
 		})
 	}
 }
+
+// TestDefaultLineIsMain pins the release line both installers ship: main. The
+// gueyp line is installed by the installers of the gueyp branch, or by a copy
+// whose line assignment was changed on purpose (lineScript). install.ps1 is
+// checked as text, because unit.ps1 needs PowerShell.
+func TestDefaultLineIsMain(t *testing.T) {
+	for file, assignment := range map[string]string{
+		"install.sh":  `(?m)^\s*AGI_LINE=(.*?)\r?$`,
+		"install.ps1": `(?m)^\s*\$script:AgiLine\s*=\s*(.*?)\r?$`,
+	} {
+		src, err := os.ReadFile(repoPath(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := regexp.MustCompile(assignment).FindAllSubmatch(src, -1)
+		if len(found) != 1 {
+			t.Errorf("%s assigns its release line %d times, want once", file, len(found))
+			continue
+		}
+		if got := strings.Trim(string(found[0][1]), `"'`); got != "main" {
+			t.Errorf("%s installs the %q line by default, want main", file, got)
+		}
+	}
+}

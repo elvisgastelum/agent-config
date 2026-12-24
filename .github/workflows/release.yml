@@ -1,8 +1,17 @@
 # This workflow only runs when started by hand (Actions tab, "Run workflow", or
-# `gh workflow run release.yml -f tag=v0.30.0-alpha.1`). It has no push,
+# `gh workflow run release.yml --ref main -f tag=v0.31.0`). It has no push,
 # pull_request, schedule, tag or release triggers. It runs only on the
 # dedicated self-hosted release runner (label homelab-release, docs/ci.md),
 # which no pull request workflow targets, and shares no state with PR jobs.
+#
+# It runs only from main or next, and tools/release/releasetag decides which
+# tags each may release: main only stable vX.Y.Z (an existing tag); next only
+# vX.Y.Z-dev.N and vX.Y.Z-exp.N. On next, `-f tag=v0.31.0-dev` (or -exp)
+# numbers the tag itself: N is one more than the highest existing N for that
+# version and channel, and the run tags the dispatched commit, unless a
+# numbered tag of that channel already contains it: then the run skips and
+# publishes nothing (ACG-79). Every other branch is refused. docs/release.md
+# describes the rules.
 #
 # To switch to tag-triggered releases, replace the `on:` block below with:
 #
@@ -11,11 +20,12 @@
 #       tags:
 #         - "v*"
 #
-# and drop the `inputs.tag` references, the "Require main" step, and the
-# `attest_only` input with the `attest-existing` job (attest-only needs a
-# manual dispatch, so it has no meaning for tag pushes). The pushed tag is
-# then the checked-out ref. That also changes the signing
-# identity from ...release.yml@refs/heads/main to ...release.yml@refs/tags/v*;
+# and drop the `inputs.tag` references, the "Require main or next" and
+# "Resolve the tag" steps, and the `attest_only` input with the
+# `attest-existing` job (attest-only needs a manual dispatch, so it has no
+# meaning for tag pushes). The pushed tag is then the checked-out ref. That
+# also changes the signing identity from ...release.yml@refs/heads/main (or
+# refs/heads/next) to ...release.yml@refs/tags/v*;
 # update docs/verify.md and every verifier (internal/verify, install.sh) in
 # the same change. docs/release.md describes the release flow and
 # docs/verify.md how users verify it.
@@ -25,7 +35,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to release, such as v0.30.0-alpha.1
+        description: "From main: an existing stable tag, such as v0.31.0. From next: v0.31.0-dev or v0.31.0-exp to number it automatically, or an existing v0.31.0-dev.N / v0.31.0-exp.N"
         required: true
         type: string
       attest_only:
@@ -42,6 +52,15 @@ permissions:
   id-token: write
   attestations: write
 
+# One release run per branch at a time, never cancelled: the next run on the
+# same branch waits, then numbers its tag from the tags this one pushed. GitHub
+# keeps only one waiting run per group, so a third dispatch while one waits
+# cancels the waiting one; dispatch it again. The tag push itself refuses a tag
+# that already exists, so two runs can never publish the same N.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   goreleaser:
     if: ${{ !inputs.attest_only }}
@@ -54,16 +73,21 @@ jobs:
     timeout-minutes: 60
     steps:
       # The Sigstore certificate identity is this workflow file at the ref it
-      # ran from, so releases only run from main: every signature then
-      # carries the one identity docs/verify.md documents.
-      - name: Require main
+      # ran from, so releases only run from main (stable) or next (dev and
+      # exp): every signature then carries one of the two identities the main
+      # line trusts (docs/verify.md). The gueyp branch releases with its own
+      # copy of this workflow, never with this one.
+      - name: Require main or next
         env:
           REF: ${{ github.ref }}
         run: |
-          if [ "$REF" != "refs/heads/main" ]; then
-            echo "run this workflow from main (Use workflow from: main), got: $REF" >&2
-            exit 1
-          fi
+          case "$REF" in
+            refs/heads/main | refs/heads/next) ;;
+            *)
+              echo "run this workflow from main or next (Use workflow from: main or next), got: $REF" >&2
+              exit 1
+              ;;
+          esac
 
       # GitHub stores artifact attestations only for public repositories (or
       # private ones on Enterprise Cloud). Fail here, before GoReleaser
@@ -78,23 +102,68 @@ jobs:
             exit 1
           fi
 
-      - name: Check the tag
-        env:
-          TAG: ${{ inputs.tag }}
-        run: |
-          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "tag must be v<semver>, got: $TAG" >&2
-            exit 1
-          fi
-
+      # The dispatched commit, for the resolver below (and, on next, the
+      # commit a numbered tag is created on), with the full history and tags
+      # so the resolver can check it against the commits of the line's tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # homelab-release is a persistent runner: its module cache survives
+          # between runs, and restoring the Actions cache over those read-only
+          # files fails (tar: File exists).
+          cache: false
+
+      # Checks the tag against the branch (tools/release/releasetag) and, for
+      # vX.Y.Z-dev or vX.Y.Z-exp on next, numbers it from the remote's tags.
+      # Dispatches can run out of commit order (ACG-79): when a numbered tag
+      # of the same channel already contains $GITHUB_SHA (an older or the
+      # same commit), the resolver says skip=true and every later step is
+      # skipped, so an older commit never gets a newer tag. The run still
+      # succeeds. If git cannot tell, the resolver fails the run. main and a
+      # full next tag release an existing tag and are not checked.
+      - id: tag
+        name: Resolve the tag
+        env:
+          REF: ${{ github.ref }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          git ls-remote --tags origin 'refs/tags/v*' > "$RUNNER_TEMP/tags"
+          go run ./tools/release/releasetag/cmd/releasetag -ref "$REF" -tag "$TAG" -repo "$REPO" -sha "$GITHUB_SHA" -tags-file "$RUNNER_TEMP/tags" >> "$GITHUB_OUTPUT"
+
+      - name: Skip a commit a tag on its line already contains
+        if: steps.tag.outputs.skip == 'true'
+        env:
+          LATEST: ${{ steps.tag.outputs.latest }}
+        run: |
+          echo "::notice title=Release skipped::$GITHUB_SHA is already in $LATEST, a tag on its line; nothing was tagged or published"
+
+      # A numbered tag goes on the dispatched commit, pushed straight to the
+      # remote (no local tag is left on the runner). The push is not forced,
+      # so it fails if another run already took this tag. If a later step
+      # fails, the tag stays without a release: dispatch again with that full
+      # tag to release it.
+      - name: Create the tag
+        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git push origin "$GITHUB_SHA:refs/tags/$TAG"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
           fetch-depth: 0
 
       # .goreleaser.yaml comes from the tag, so a tag cut before signing was
       # added would publish an unsigned release. Refuse it.
       - name: Require signing in the tagged config
+        if: steps.tag.outputs.skip != 'true'
         run: |
           if ! grep -q '^signs:' .goreleaser.yaml; then
             echo "the tagged .goreleaser.yaml has no signs: block; tag a newer commit" >&2
@@ -104,22 +173,30 @@ jobs:
       # The release notes are the tag's own section of the tagged CHANGELOG.md:
       # the lines under the heading "## <tag>" or "## <tag> (<date>)", up to
       # the next "## " heading, without surrounding blank lines. The heading
-      # must match the tag exactly (v0.3 never matches "## v0.32.0", and a
-      # pre-release tag needs its own "## v0.30.0-beta.1" section). A tag with
-      # no section, an empty section or more than one section fails here,
-      # before anything is built or published. GoReleaser gets the file with
-      # --release-notes, which replaces its git-log changelog.
+      # must match the tag exactly (v0.3 never matches "## v0.32.0"). A stable
+      # tag with no section, and any tag with an empty section or more than one
+      # section, fails here, before anything is built or published. A -dev.N or
+      # -exp.N tag is numbered by this run, after its commit was written, so
+      # without its own section it takes the "## Unreleased" section, or one
+      # line naming the tag when that is missing or empty. GoReleaser gets the
+      # file with --release-notes, which replaces its git-log changelog.
       - name: Release notes from CHANGELOG.md
+        if: steps.tag.outputs.skip != 'true'
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           notes="$RUNNER_TEMP/release-notes.md"
+          section="$TAG"
+          numbered=false
+          if printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-(dev|exp)\.[0-9]+$'; then numbered=true; fi
           count="$(awk -v tag="$TAG" '{ sub(/\r$/, "") } $1 == "##" && $2 == tag && (NF == 2 || $3 ~ /^\(/) { n++ } END { print n + 0 }' CHANGELOG.md)"
-          if [ "$count" != 1 ]; then
+          if [ "$count" = 0 ] && [ "$numbered" = true ]; then
+            section=Unreleased
+          elif [ "$count" != 1 ]; then
             echo "CHANGELOG.md must have exactly one \"## $TAG\" section for the release notes, found $count; add it and tag again" >&2
             exit 1
           fi
-          awk -v tag="$TAG" '
+          awk -v tag="$section" '
             { sub(/\r$/, "") }
             $1 == "##" { if (in_section) exit; if ($2 == tag && (NF == 2 || $3 ~ /^\(/)) { in_section = 1; next } }
             in_section { lines[++n] = $0 }
@@ -128,12 +205,16 @@ jobs:
               last = n; while (last >= first && lines[last] ~ /^[[:space:]]*$/) last--
               for (i = first; i <= last; i++) print lines[i]
             }' CHANGELOG.md > "$notes"
+          if [ ! -s "$notes" ] && [ "$section" = Unreleased ]; then
+            echo "Pre-release $TAG." > "$notes"
+          fi
           if [ ! -s "$notes" ]; then
             echo "the \"## $TAG\" section of CHANGELOG.md is empty; write its release notes and tag again" >&2
             exit 1
           fi
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.tag.outputs.skip != 'true'
         with:
           go-version-file: go.mod
           # homelab-release is a persistent runner: its module cache survives
@@ -144,6 +225,7 @@ jobs:
       # As ci.yml runs it: the hook timing test runs alone, because beside
       # the other test packages the runner's cores are contended.
       - name: Test
+        if: steps.tag.outputs.skip != 'true'
         run: |
           go vet ./...
           go test -skip '^TestHookMedianRunTime$' ./...
@@ -153,6 +235,7 @@ jobs:
       # install a pinned release, checked against its published SHA-256, into
       # this job's temporary directory before anything is published.
       - name: Install gh
+        if: steps.tag.outputs.skip != 'true'
         env:
           GH_VERSION: 2.106.0
           GH_SHA256: a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033
@@ -164,6 +247,7 @@ jobs:
           echo "$RUNNER_TEMP/gh_${GH_VERSION}_linux_amd64/bin" >> "$GITHUB_PATH"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.tag.outputs.skip != 'true'
         with:
           cosign-release: v3.1.5
           # A fresh, verified cosign every run, not one left in $HOME on the
@@ -171,6 +255,7 @@ jobs:
           install-dir: ${{ runner.temp }}/cosign
 
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        if: steps.tag.outputs.skip != 'true'
         with:
           distribution: goreleaser
           version: v2.20.5
@@ -178,7 +263,7 @@ jobs:
           args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: ${{ inputs.tag }}
+          GORELEASER_CURRENT_TAG: ${{ steps.tag.outputs.tag }}
           # Used only by the Homebrew cask, which skips pre-releases (skip_upload: auto).
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           # Contents read/write on elvisgastelum/scoop-bucket, read only when GoReleaser
@@ -190,15 +275,17 @@ jobs:
       # listed in checksums.txt, stored in GitHub's attestation store.
       - id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: steps.tag.outputs.skip != 'true'
         with:
           subject-checksums: dist/checksums.txt
 
       # The same attestation bundle as a release asset, so it can be verified
       # without the attestation API (gh attestation verify --bundle attestation.sigstore.json).
       - name: Upload the attestation bundle
+        if: steps.tag.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           cp "$BUNDLE" dist/attestation.sigstore.json
@@ -213,14 +300,17 @@ jobs:
     runs-on: [homelab-release]
     timeout-minutes: 20
     steps:
-      - name: Require main
+      - name: Require main or next
         env:
           REF: ${{ github.ref }}
         run: |
-          if [ "$REF" != "refs/heads/main" ]; then
-            echo "run this workflow from main (Use workflow from: main), got: $REF" >&2
-            exit 1
-          fi
+          case "$REF" in
+            refs/heads/main | refs/heads/next) ;;
+            *)
+              echo "run this workflow from main or next (Use workflow from: main or next), got: $REF" >&2
+              exit 1
+              ;;
+          esac
 
       - name: Require a public repository
         env:
@@ -231,14 +321,26 @@ jobs:
             exit 1
           fi
 
-      - name: Check the tag
+      # The dispatched commit, for the resolver below. This job creates no tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # homelab-release is a persistent runner: its module cache survives
+          # between runs, and restoring the Actions cache over those read-only
+          # files fails (tar: File exists).
+          cache: false
+
+      # Checks the tag against the branch (tools/release/releasetag): main
+      # attests only stable tags, next only vX.Y.Z-dev.N and vX.Y.Z-exp.N.
+      - id: tag
+        name: Resolve the tag
         env:
+          REF: ${{ github.ref }}
           TAG: ${{ inputs.tag }}
-        run: |
-          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "tag must be v<semver>, got: $TAG" >&2
-            exit 1
-          fi
+          REPO: ${{ github.repository }}
+        run: go run ./tools/release/releasetag/cmd/releasetag -attest-only -ref "$REF" -tag "$TAG" -repo "$REPO" >> "$GITHUB_OUTPUT"
 
       - name: Install gh
         env:
@@ -262,7 +364,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           names="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
           if printf '%s\n' "$names" | grep -Fxq attestation.sigstore.json; then
@@ -272,10 +374,14 @@ jobs:
           mkdir "$RUNNER_TEMP/rel"
           gh release download "$TAG" -D "$RUNNER_TEMP/rel" -p 'agent-config_*' -p checksums.txt -p checksums.txt.sigstore.json
 
+      # The identity of the branch this run releases from: main signed the
+      # stable tags, next the dev and exp tags.
       - name: Verify the assets
         working-directory: ${{ runner.temp }}/rel
+        env:
+          IDENTITY: ${{ steps.tag.outputs.identity }}
         run: |
-          cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+          cosign verify-blob --bundle checksums.txt.sigstore.json --certificate-identity "$IDENTITY" --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
           sha256sum --check --strict checksums.txt
 
       - id: attest
@@ -287,7 +393,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ steps.tag.outputs.tag }}
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           cp "$BUNDLE" "$RUNNER_TEMP/rel/attestation.sigstore.json"

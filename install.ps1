@@ -29,7 +29,7 @@ $script:AgiRepo = 'elvisgastelum/agent-config'
 # main line trusts releases of the main and next branches, the gueyp line
 # releases of the gueyp branch only (internal/verify IdentitiesFor). The
 # install.ps1 of the gueyp branch installs the gueyp line.
-$script:AgiLine = 'gueyp'
+$script:AgiLine = 'main'
 $script:AgiOidcIssuer = 'https://token.actions.githubusercontent.com'
 
 # Get-AgiLineIdentityRegexp returns the anchored signing-identity regexp of a
