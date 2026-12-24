@@ -155,7 +155,6 @@ func replayCombo(t *testing.T, name string) {
 		}
 		want := parseTree(t, treeFile)
 		got := e.goTree(t)
-		stripScribeActivity(t, got)
 		compareTree(t, e, goldenSeeded, name, step, want, got, listed)
 		for _, k := range settings {
 			_, w := want[k]
@@ -170,32 +169,6 @@ func replayCombo(t *testing.T, name string) {
 			}
 		}
 		checkT3Sections(t, e, label, cfg, got)
-	}
-}
-
-// stripScribeActivity points each kaneo-scribe agent file in got at a copy without the two
-// Go-only additions (ACG-8, testdata/differences/kaneo.yaml): the list_task_activity tool token
-// and the activity-request rule line. The rest of the file is still compared with TypeScript's.
-func stripScribeActivity(t *testing.T, got tree) {
-	t.Helper()
-	dir := t.TempDir()
-	for k, g := range got {
-		if g.file == "" || !strings.Contains(k, "/agents/kaneo-scribe.") {
-			continue
-		}
-		b, err := os.ReadFile(g.file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := strings.ReplaceAll(string(b), ", mcp__kaneo__list_task_activity", "")
-		lines := strings.SplitAfter(text, "\n")
-		lines = slices.DeleteFunc(lines, func(l string) bool { return strings.HasPrefix(l, "- For an activity request") })
-		f := filepath.Join(dir, strings.ReplaceAll(k, "/", "__"))
-		if err := os.WriteFile(f, []byte(strings.Join(lines, "")), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		g.file = f
-		got[k] = g
 	}
 }
 
