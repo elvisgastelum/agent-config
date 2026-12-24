@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/golden"
+
+	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 )
 
 // The TypeScript installs these tests take over are the trees the goldens recorded from the
@@ -215,6 +217,30 @@ func (h tsHome) snapshotTree(t *testing.T) map[string]treeEntry {
 		}
 	}
 	return out
+}
+
+// stripScribeActivity re-hashes each kaneo-scribe agent file without the two Go-only additions
+// (ACG-8, testdata/differences/kaneo.yaml): the list_task_activity tool token and the
+// activity-request rule line. The rest of the file is still compared with TypeScript's.
+func stripScribeActivity(t *testing.T, h tsHome, tr map[string]treeEntry) map[string]treeEntry {
+	t.Helper()
+	for k, e := range tr {
+		if e.kind != "file" || !strings.Contains(k, "/agents/kaneo-scribe.") {
+			continue
+		}
+		data, err := os.ReadFile(h.hostPath(t, k))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := strings.ReplaceAll(h.normalise(string(data)), ", mcp__kaneo__list_task_activity", "")
+		lines := slices.DeleteFunc(strings.SplitAfter(text, "\n"), func(l string) bool {
+			return strings.HasPrefix(l, "- For an activity request")
+		})
+		sum := sha256.Sum256([]byte(strings.Join(lines, "")))
+		e.sha = hex.EncodeToString(sum[:])
+		tr[k] = e
+	}
+	return tr
 }
 
 // emptyDir reports whether key is a folder with nothing in it in tree. TypeScript leaves the
@@ -459,7 +485,7 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 			lastCode, partial := ExitOK, true
 			for _, u := range c.uninstalls {
 				h.applyEdits(t, u)
-				args := strings.Fields(h.denormalise(strings.TrimSpace(readFile(t, filepath.Join(u, "cmd")))))[1:]
+				args := tsrename.Args(strings.Fields(h.denormalise(strings.TrimSpace(readFile(t, filepath.Join(u, "cmd")))))[1:])
 				if _, err := fmt.Sscan(readFile(t, filepath.Join(u, "exit_code")), &lastCode); err != nil {
 					t.Fatal(err)
 				}
@@ -468,7 +494,7 @@ func TestFinishUpgradeGoldens(t *testing.T) {
 				if partial = hasTSHookFiles(want); partial {
 					continue
 				}
-				if d := unlisted(diffTrees(want, h.snapshotTree(t)), listed, c.scenario, filepath.Base(u)); len(d) > 0 {
+				if d := unlisted(diffTrees(want, stripScribeActivity(t, h, h.snapshotTree(t))), listed, c.scenario, filepath.Base(u)); len(d) > 0 {
 					t.Errorf("%s after the take-over differs from TypeScript's:\n%s", filepath.Base(u), strings.Join(d, "\n"))
 				}
 			}

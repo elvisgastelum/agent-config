@@ -17,25 +17,48 @@ These names are a contract. `internal/verify` (RIG-52) and `install.sh`
 | Checksums signature bundle asset | `checksums.txt.sigstore.json`: cosign keyless `sign-blob` of `checksums.txt`, Sigstore bundle format |
 | Attestation bundle asset | `attestation.sigstore.json`: SLSA build provenance, one attestation whose subjects are every archive in `checksums.txt`; also stored in GitHub's attestation store |
 | OIDC issuer | `https://token.actions.githubusercontent.com` |
-| Certificate identity for pre-releases made before the cutover (agent-config-binary, archived) | `https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main` |
-| Certificate identity for releases after the cutover (stable and pre-releases) | `https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main` |
+| Certificate identity, main line: stable releases, from branch `main` | `https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main` |
+| Certificate identity, main line: development and experimental releases (`-dev.N`, `-exp.N`), from branch `next` | `https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next` |
+| Certificate identity, gueyp line: every release, from branch `gueyp` | `https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp` |
 
 For a release attested after publication (v0.30.0), the attestation comes from an attest-only run (`attest_only`) of the same workflow ([Attesting a published release](release.md#attesting-a-published-release)), and it records that run.
 
-Accept exactly these two identities, by exact match (no regexp), with that
-issuer.
+Accept only the identities of your build's release line, by exact match, with
+that issuer (`install.sh` and `install.ps1` pass an anchored regular expression
+that matches exactly those strings and nothing else). A main-line build accepts the `main` and `next`
+identities and rejects a `gueyp` signature; a gueyp-line build accepts only the
+`gueyp` identity. The line is stamped at build time (`version.Line`, see
+`internal/version`); an unstamped or unknown value is the main line. On the
+`gueyp` branch, `internal/version/line_gueyp.go` sets the line to `gueyp`
+whatever is stamped.
 
-## Why the identity ends in @refs/heads/main
+Pre-releases made before the cutover (`0.30.0-alpha.N`, `0.30.0-beta.N`) were
+signed by the archived `elvisgastelum/agent-config-binary` repository's
+`release.yml`. `internal/verify` (and so `agi self-update`) trusts that
+identity on no line, so those bundles no longer verify there, and
+`agi self-update` no longer lists or installs releases of the archived
+repository. `install.sh` and `install.ps1` do the same: they list only
+`elvisgastelum/agent-config` and accept only the main-line identities, which
+they pass to cosign and `gh` as one anchored regular expression matching
+exactly the `main` and `next` identities above. To check one by hand, download it from
+`elvisgastelum/agent-config-binary` and give cosign that repository's identity,
+`https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main`.
+
+## Why the identity ends in @refs/heads/<branch>
 
 The workflow is manual-only (`workflow_dispatch`, a deliberate choice). The
 certificate identity is the workflow file at the ref the workflow ran from ("Use workflow from", or
 `gh workflow run --ref`). It is not the tag the workflow checks out and
-releases. `release.yml` refuses to run from any ref but `main`, so every
-signature carries the `@refs/heads/main` identity.
+releases. Each release branch signs with its own identity: `main` for the main
+line's stable releases, `next` for its development and experimental releases,
+and `gueyp` for the gueyp line. `release.yml` releases stable tags from `main`
+and `-dev.N`/`-exp.N` tags from `next`, so a development or experimental
+release carries the `next` identity. Only the `gueyp` identity is trusted ahead
+of a workflow that releases from that branch.
 
 The certificate therefore binds a release to this repository's `release.yml`
-on `main`. Its commit extension is the head of `main` at dispatch time, which
-is not necessarily the tagged commit.
+on one branch. Its commit extension is the head of that branch at dispatch
+time, which is not necessarily the tagged commit.
 
 ## If tag triggers are re-enabled
 
@@ -46,15 +69,14 @@ one per tag. Then:
 - Verifiers must switch to that exact per-version identity, built from the
   version being verified.
 - This file, `internal/verify` and `install.sh` change in the same PR.
-- Releases signed before the switch keep the `main` identity, so verifiers
+- Releases signed before the switch keep their branch identity, so verifiers
   must keep accepting it for older versions.
 
 ## Verify a release
 
-Releases live on `elvisgastelum/agent-config`. A pre-release made before the
-cutover, such as `0.30.0-alpha.1`, lives on the archived `agent-config-binary`:
-use `elvisgastelum/agent-config-binary` in the repository and in the identity
-instead.
+Releases live on `elvisgastelum/agent-config`. The example verifies a main-line
+stable release; for another release use the identity of the branch it was
+released from (`@refs/heads/next` or `@refs/heads/gueyp`).
 cosign v3 or later is needed (the bundle is written by cosign v3.1.5).
 
 ```sh
@@ -88,8 +110,10 @@ checksums.txt` in place of `sha256sum`.
 [sigstore-go](https://github.com/sigstore/sigstore-go) (pinned in `go.mod`),
 with no `cosign` or `gh` binary. The constants in the table above are Go
 constants in `internal/verify/verify.go` (`BundleAsset`, `Issuer`,
-`IdentityBinary`, `IdentityStable`), and `internal/verify/docs_test.go` fails
-if this table and the code disagree.
+`IdentityStable`, `IdentityNext`, `IdentityGueyp`), `verify.IdentitiesFor(line)`
+maps a release line to its identities, and `verify.Identities()` is the set of
+this build's own line. `internal/verify/docs_test.go` fails if this table and
+the code disagree.
 
 ```go
 tr, err := verify.PublicGoodTrustedRoot("")         // TUF-updated Sigstore public-good root
@@ -105,8 +129,9 @@ The policy, all of it required:
   refused.
 - The certificate chains to a Fulcio CA in the trusted root, carries a signed
   certificate timestamp from a trusted CT log, and its issuer and identity
-  match `Issuer` and one of the two identities exactly.
-  `Options.Identities` can narrow the two to one, never widen them.
+  match `Issuer` and one of the build line's identities exactly.
+  `Options.Identities` can narrow them, never widen them: naming another
+  line's identity is `ErrIdentityNotAllowed`.
 - The signature is in a trusted transparency log, and a log or timestamp
   authority time falls inside the certificate's validity.
 - `checksums.txt` is strict sha256sum output: lowercase hex, two spaces (or

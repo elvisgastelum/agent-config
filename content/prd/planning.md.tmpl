@@ -1,0 +1,10 @@
+## PRD input
+
+`{{.Cmd}} <PRD id|url>` plans from a ready PRD instead of a free request. An argument that names a PRD id (such as `PRD-POS-001`) or a PRD URL is a PRD input; anything else is a request as before.
+
+- **Resolve.** Run `agent-config prd find <PRD id|url>`; it prints the PRD file path. When it fails, stop and show its error.
+- **Status gate.** Read the file's frontmatter `status`. Plan only when it is `ready` or `building`. When it is `draft`, stop: the PRD is not ready yet, finish it with `{{.PRDCmd}}` first. When it is `shipped`, stop: the PRD is already shipped, write a new PRD for new work. When it is `archived`, stop: the PRD is archived and is not planned.
+- **Read only.** Never write, move or commit the PRD file, its status included: `{{.PRDCmd}}` owns every change to it. A gap the PRD does not answer becomes a question to the user or a gap ticket, never an edit to the PRD.
+- **Rules are facts.** In step 2, record each live rule (a `### R<n>` heading not marked deprecated) as one row in `facts` with topic `prd`, the rule's name and sentence as the fact, and source `prd:<id>#rN`, such as `prd:PRD-POS-001#r3`. Deprecated rules are not recorded and need no story. The PRD's open questions, edge cases and out-of-scope list are facts too, sourced `prd:<id>`.
+- **Cite the rule.** Every "done when" criterion of an epic or story built from a rule cites its R#, such as `(R3)`.
+- **Coverage check.** Before the draft passes its review (step 5) and again in the final review (step 6), list every live `prd:<id>#rN` fact and check that at least one story's "done when" cites its R#. While a live R# has no story, the draft fails: record a finding naming the R# and draft again.

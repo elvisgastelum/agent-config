@@ -1,0 +1,3410 @@
+{
+ "name": "sprint-guard",
+ "note": "Go-only suite for agent-config hook sprint-guard (no TypeScript counterpart); own schema, replayed by internal/cli/hook_sprintguard_test.go. {sandbox} is the per-case sandbox folder.",
+ "cases": [
+  {
+   "name": "allow write sprint page",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sprint-2026-07.md",
+    "content": "x"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow write roadmap",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/roadmap.md",
+    "content": "x"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow edit prd frontmatter",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Edit",
+   "tool_input": {
+    "file_path": "{sandbox}/prds/feature.md",
+    "old_string": "a",
+    "new_string": "b"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow write prd subfolder md",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/prds/sub/feature.md",
+    "content": "x"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow read tool anywhere",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Read",
+   "tool_input": {
+    "file_path": "/etc/hosts"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow add commit push company from anywhere",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/company && git add sprint-2026-07.md && git commit -m x && git push origin HEAD"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow push prd with -C",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C {sandbox}/prds push origin main"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow push origin main in prds",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow git status",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git status"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow products list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config products list --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow company show",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config company show --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow sprint next",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config sprint next"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow sprint tally",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config sprint tally --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow prd check",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config prd check a.md"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow echo piped into sprint tally",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo '{}' | agent-config sprint tally --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "inactive after sprint then prd",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/other/a.md",
+    "content": "x"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "active after sprint then compact",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/compact</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/other/a.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "inactive by a model sprint skill call",
+   "transcript": [
+    {
+     "type": "assistant",
+     "message": {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "t1",
+        "name": "Skill",
+        "input": {
+         "skill": "sprint"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/other/a.md",
+    "content": "x"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow push company scp origin",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true,
+     "origin_url": "git@example.invalid:company.git"
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow push company credential origin",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true,
+     "origin_url": "https://user:tok@example.invalid/company.git"
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny write notes in company",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/notes.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write sprint page in company subfolder",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sub/sprint-2026-07.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write sprint page without name",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sprint-.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write non-md in prds",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/prds/script.sh",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write md in other repo",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/other/a.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write traversal out of company",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/../other/sprint-2026-07.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write git hook in company",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/.git/hooks/pre-commit",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write absolute outside",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "/etc/sprint-2026-07.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write company page without origin",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": false
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sprint-2026-07.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write company page without company block",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sprint-2026-07.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny shell redirect in other",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x > {sandbox}/other/a.md"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: shell commands may write only the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny shell redirect company notes",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "printf x > {sandbox}/company/notes.md"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: shell commands may write only the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny bare git push",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git push plus refspec",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin +main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git push delete refspec",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin :main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git push to url",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push https://example.invalid/company.git main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git push to other remote",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push upstream main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git push force",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push --force origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git -c push",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -c core.hooksPath=x push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git --git-dir push",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git --git-dir=x push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git write in other",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git commit -m x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git -C other push",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C {sandbox}/other push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git pull",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git pull"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not change other history, branches or the checked-out tree; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git remote set-url",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git remote set-url origin https://evil.invalid/x.git"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not change other history, branches or the checked-out tree; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny GIT_DIR assignment",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "GIT_DIR=x git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: commands may not set GIT_*, HOME or XDG_* variables, build a variable name at run time, or use $'...' quoting. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git write sharing command with agent-config",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config sprint tally --json && git commit -m x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny push when company remote unset",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push needs company.remote in products.json, and it is not set: the user sets remote in the company block of products.json (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny push from prd when company remote unset",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push needs company.remote in products.json, and it is not set: the user sets remote in the company block of products.json (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow git write in company when company remote unset",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git commit -m x"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny push company origin mismatch path",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true,
+     "origin_url": "https://example.invalid/evil.git"
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push goes only to company.remote (https://example.invalid/company.git), and origin pushes to example.invalid/evil: the user fixes the origin remote or company.remote (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny push company origin mismatch host",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true,
+     "origin_url": "https://evil.invalid/company.git"
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push goes only to company.remote (https://example.invalid/company.git), and origin pushes to evil.invalid/company: the user fixes the origin remote or company.remote (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny push company mismatch via push_url",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true,
+     "push_url": "https://example.invalid/evil.git"
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push goes only to company.remote (https://example.invalid/company.git), and origin pushes to example.invalid/evil: the user fixes the origin remote or company.remote (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny push company unsupported origin url",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true,
+     "origin_url": "/some/local/path"
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push goes only to company.remote (https://example.invalid/company.git), and origin pushes to an unsupported URL: the user fixes the origin remote or company.remote (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny push prd remote unset",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push needs the prd_remote of product boxha in products.json, and it is not set: the user sets it with agent-config products set boxha --prd-remote <url> (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny push prd remote mismatch",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true,
+     "origin_url": "https://example.invalid/other.git"
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git push origin main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git push goes only to the prd_remote of product boxha (https://example.invalid/prds.git), and origin pushes to example.invalid/other: the user fixes the origin remote or prd_remote (see docs/products.md). /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny python",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "python3 -c 'print(1)'"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: the command python3 is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny rm not on allow-list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "rm {sandbox}/company/sprint-2026-07.md"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: the command rm is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny cp not on allow-list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cp a.md b.md"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: the command cp is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny mv not on allow-list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "mv a.md b.md"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: the command mv is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny touch not on allow-list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "touch x.md"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: the command touch is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny mkdir not on allow-list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "mkdir x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: the command mkdir is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny command by relative path",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "./x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: commands run by path (./x, /usr/bin/x, dir/x) cannot be checked: name an allow-listed command instead. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny command from variable",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "$CMD"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: a command whose name comes from a variable or substitution cannot be checked. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agent-config products add",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config products add x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only its read-only forms: products list --json, company show --json, sprint next, sprint tally --json and prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agent-config company set",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config company set --path x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only its read-only forms: products list --json, company show --json, sprint next, sprint tally --json and prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agent-config sprint next with option",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config sprint next --year 2026"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only its read-only forms: products list --json, company show --json, sprint next, sprint tally --json and prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny find delete",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "find . -delete"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: find may not run -exec, -execdir, -ok, -okdir, -delete, -fprint, -fprint0, -fprintf or -fls. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git log output",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git log --output=x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not write files or run commands through --output, git grep -O or --open-files-in-pager. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny writer agent",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Agent",
+   "tool_input": {
+    "subagent_type": "general-purpose",
+    "prompt": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: the sub-agent general-purpose can write files, so it cannot start; read-only agents such as planners, readers, explorers, researchers and reviewers still run. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny arithmetic expansion",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo $((1+1))"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: $[...] and $((...)) arithmetic cannot be checked: it can run commands through array subscripts. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny glob qualifier",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ls *(e:x:)"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: zsh glob qualifiers, =(...) and function definitions cannot be checked. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny for short form",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "for x (a) touch {sandbox}/other/x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny write sprint page symlink to existing target",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sprint-1.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session).",
+   "links": {
+    "{sandbox}/company/sprint-1.md": "{sandbox}/other/x.md"
+   },
+   "files": [
+    "{sandbox}/other/x.md"
+   ]
+  },
+  {
+   "name": "deny write sprint page symlink to dangling target",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sprint-1.md",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session).",
+   "links": {
+    "{sandbox}/company/sprint-1.md": "{sandbox}/other/x.md"
+   }
+  },
+  {
+   "name": "allow multiedit sprint page",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "MultiEdit",
+   "tool_input": {
+    "file_path": "{sandbox}/company/sprint-2026-07.md",
+    "edits": [
+     {
+      "old_string": "a",
+      "new_string": "b"
+     }
+    ]
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow multiedit prd md",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "MultiEdit",
+   "tool_input": {
+    "file_path": "{sandbox}/prds/feature.md",
+    "edits": [
+     {
+      "old_string": "a",
+      "new_string": "b"
+     }
+    ]
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny notebook edit non-md in prds",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "NotebookEdit",
+   "tool_input": {
+    "notebook_path": "{sandbox}/prds/analysis.ipynb",
+    "new_source": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny multiedit non-md in prds",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "MultiEdit",
+   "tool_input": {
+    "file_path": "{sandbox}/prds/script.sh",
+    "edits": [
+     {
+      "old_string": "a",
+      "new_string": "b"
+     }
+    ]
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow write md in company nested in prd_path",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/prds/company": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/prds/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/prds/company/notes.md",
+    "content": "x"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny write non-md in company nested in prd_path",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/prds/company": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/prds/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/prds/company",
+   "tool_name": "Write",
+   "tool_input": {
+    "file_path": "{sandbox}/prds/company/notes.txt",
+    "content": "x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  }
+ ]
+}

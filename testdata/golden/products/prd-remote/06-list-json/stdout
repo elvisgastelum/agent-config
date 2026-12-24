@@ -1,0 +1,15 @@
+{
+  "path": "<HOME>/.config/agent-config/products.json",
+  "products": [
+    {
+      "id": "boxha",
+      "prd_path": "<HOME>/boxha-prds",
+      "prd_remote": "git@gitlab.com:gueyp/boxha/prds.git"
+    },
+    {
+      "id": "yoomi",
+      "prd_path": "<HOME>/yoomi-prds",
+      "prd_remote": "https://gitlab.com/gueyp/yoomi/prds"
+    }
+  ]
+}

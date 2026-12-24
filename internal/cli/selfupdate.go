@@ -2,10 +2,16 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"slices"
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 )
 
@@ -17,20 +23,45 @@ func newSelfUpdateCommand() *cobra.Command {
 		Args:    cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
-			o := selfupdate.Options{Force: v.flag("force")}
-			switch {
-			case v.flag("pre") && v.flag("stable"):
-				return usageErrorf("--pre and --stable cannot be used together")
-			case v.flag("pre"):
-				o.Channel = selfupdate.ChannelPre
-			case v.flag("stable"):
-				o.Channel = selfupdate.ChannelStable
+			channel, err := selfUpdateChannel(v)
+			if err != nil {
+				return err
 			}
+			o := selfupdate.Options{Force: v.flag("force"), Channel: channel}
 			return newRunner(cmd).selfUpdate(cmd.Context(), v, o)
 		},
 	}
 	useGlobalFlags(cmd)
 	return cmd
+}
+
+// selfUpdateChannel is the channel self-update switches to: --channel
+// stable|development|experimental, --pre (the alias of --channel development)
+// or --stable; empty keeps the receipt's channel. Two of them together are a
+// usage error.
+func selfUpdateChannel(v flagValues) (string, error) {
+	var given []string
+	for _, f := range []string{"channel", "pre", "stable"} {
+		if v.has(f) {
+			given = append(given, "--"+f)
+		}
+	}
+	if len(given) > 1 {
+		return "", usageErrorf("%s and %s cannot be used together", given[0], given[1])
+	}
+	switch {
+	case v.has("channel"):
+		ch, err := selfupdate.ParseChannel(v.str("channel"))
+		if err != nil {
+			return "", usageErrorf("--channel: %v", err)
+		}
+		return ch, nil
+	case v.flag("pre"):
+		return selfupdate.ChannelDevelopment, nil
+	case v.flag("stable"):
+		return selfupdate.ChannelStable, nil
+	}
+	return "", nil
 }
 
 // selfUpdate checks, prints the summary, asks unless --yes, then updates, as the self-update
@@ -78,6 +109,16 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 	if res.Warning != "" {
 		r.errorf("warning: %s\n", res.Warning)
 	}
+	if res.Err == nil {
+		if r.app == nil {
+			r.app = app.New(paths.FromOS())
+		}
+		if cfg, err := r.app.LoadConfig(); err == nil {
+			for _, w := range hiddenInstalledWarnings(cfg, res.Channel) {
+				r.errorf("%s\n", w)
+			}
+		}
+	}
 	text := res.Message
 	if res.Updated {
 		text += ". Run `agent-config install` to re-apply your configuration with it."
@@ -97,6 +138,31 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 		return exitPrinted(ExitFailure)
 	}
 	return nil
+}
+
+// hiddenInstalledWarnings is one warning line per installed catalog item that the channel
+// hides. Such items stay installed and saved; only installing them again is refused.
+// An empty or unknown channel (no receipt) warns about nothing.
+func hiddenInstalledWarnings(cfg config.Config, channel string) []string {
+	channel, err := selfupdate.ParseChannel(channel)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	var seen []string
+	for _, e := range cfg.Catalog {
+		it, ok := catalog.Lookup(e.Item)
+		if !ok || slices.Contains(seen, it.ID) {
+			continue
+		}
+		m := it.EffectiveMaturity()
+		if catalog.Visible(m, channel) {
+			continue
+		}
+		seen = append(seen, it.ID)
+		out = append(out, fmt.Sprintf("warning: %s is %s and stays installed, but the %s channel hides it; switch back with: agent-config self-update --channel %s", it.ID, m, channel, m))
+	}
+	return out
 }
 
 // checkJSON is the check object of the --json output.

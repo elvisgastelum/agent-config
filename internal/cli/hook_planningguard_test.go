@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,6 +11,13 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
+
+// planningGuardDeny is what the planning guard prints to deny with detail.
+func planningGuardDeny(detail string) string {
+	var out bytes.Buffer
+	planningguard.WriteDeny(&out, planningguard.BlockMessage(detail))
+	return out.String()
+}
 
 func planningGuardFixtures(t testing.TB) (string, []hookfixtures.Case) {
 	t.Helper()
@@ -21,9 +29,19 @@ func planningGuardFixtures(t testing.TB) (string, []hookfixtures.Case) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	over, err := hookfixtures.LoadOverrides(dir, planningguard.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var cases []hookfixtures.Case
 	for _, c := range suite.Cases {
 		if c.Hook != nil {
+			if o, ok := over[c.Name]; ok {
+				// The recorded result changed on purpose (planning-guard-overrides.json).
+				hook := *c.Hook
+				hook.Stdout = planningGuardDeny(o.Detail)
+				c.Hook = &hook
+			}
 			cases = append(cases, c)
 		}
 	}

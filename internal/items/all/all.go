@@ -6,13 +6,15 @@ package all
 import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
+	"github.com/elvisgastelum/agent-config/internal/items/prd"
+	"github.com/elvisgastelum/agent-config/internal/items/sprint"
 
 	// Each of these registers its item (and any composer) in its init.
 	_ "github.com/elvisgastelum/agent-config/internal/items/brief"
 	_ "github.com/elvisgastelum/agent-config/internal/items/bypass"
 	_ "github.com/elvisgastelum/agent-config/internal/items/commit"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
-	_ "github.com/elvisgastelum/agent-config/internal/items/figma"
+	_ "github.com/elvisgastelum/agent-config/internal/items/design"
 	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	_ "github.com/elvisgastelum/agent-config/internal/items/macfixskill"
 	_ "github.com/elvisgastelum/agent-config/internal/items/statusline"
@@ -22,4 +24,10 @@ import (
 
 // The planning package leaves its registration to the catalog wiring, so its own tests can
 // register it without a duplicate.
-func init() { catalog.Register(planning.Item()) }
+func init() {
+	catalog.Register(planning.Item())
+	catalog.Register(prd.Item())
+	catalog.Register(sprint.Item())
+	catalog.RegisterComposer(prd.Composer)
+	catalog.RegisterComposer(sprint.Composer)
+}

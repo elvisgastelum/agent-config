@@ -25,10 +25,17 @@ plan is hidden from the hub and the pickers.
 .plans/<MM-yyyy>/<slug>/progress/events/<id>.json
 ```
 
-The figma source-of-truth tables follow the same pattern, one directory per table, one file per
-record: `figma_tracks/<scope>`, `figma_designs/<id>`, `figma_elements/<id>`,
-`figma_states/<screen_id>--<state>`, `figma_requirements/<id>`,
-`figma_trace/<requirement_id>--<element_id>`, `figma_gates/<id>` and `figma_gaps/<id>`.
+The design source-of-truth tables follow the same pattern, one directory per table, one file per
+record: `design_tracks/<scope>`, `design_designs/<id>`, `design_elements/<id>`,
+`design_states/<screen_id>--<state>`, `design_requirements/<id>`,
+`design_trace/<requirement_id>--<element_id>`, `design_gates/<id>` and `design_gaps/<id>`.
+
+A plan written before the rename holds the same records in `figma_*` directories. It is read as
+is, and the next export or write rewrites it as `design_*` directories and removes the `figma_*`
+JSON files. A record held under both names must have identical contents, or the import fails and
+names both files. `agi query` also migrates an existing `plan.sqlite` that still has `figma_*`
+tables: it first copies the store to `plan.sqlite.before-design` (ignored by git through
+`*.sqlite*`), then moves the rows to the `design_*` tables.
 
 Characters outside `A-Z a-z 0-9 . _ -` in an id are written as `%XX` in the file name. Empty ids,
 `.` and `..` are refused.

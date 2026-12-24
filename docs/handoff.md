@@ -14,7 +14,21 @@ A saved `kick-off` catalog entry is not an older layout: config loading renames 
 
     curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/v0.26.0/install.sh | AGENT_CONFIG_REF=v0.26.0 bash
 
-then run the Go installer (`hookcmd.InstallCommand`).
+then run the Go installer (`version.MainInstallCommand`).
+
+## One-way alias and minimum version
+
+The item `figma-source-of-truth` is now `design-source-of-truth` (ACG-27). Its flags are renamed too, shipped in v0.31.0. The old `--figma-*` flags still work as deprecated aliases in v0.31.0: each prints one warning naming its replacement and is removed in v0.32.0 (ACG-66):
+
+- `--figma-design-led` becomes `--design-design-led`;
+- `--figma-frontend` becomes `--design-frontend`;
+- `--figma-backend` becomes `--design-backend`;
+- `--figma-other` becomes `--design-other`;
+- `--figma-human-review` becomes `--design-human-review`.
+
+A saved config entry naming `figma-source-of-truth` loads as `design-source-of-truth` (`config.RenamedItems`). The alias is one-way: the new id is never written back as the old one. An older binary does not know `design-source-of-truth`, so downgrading below the minimum version leaves an entry it cannot read.
+
+The minimum version is v0.31.0, the first v0.31.0-dev build on `next`. Stable v0.31.0 has it too. Do not downgrade a machine that holds this entry below v0.31.0.
 
 ## TypeScript install not taken over
 

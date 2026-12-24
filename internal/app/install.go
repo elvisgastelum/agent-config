@@ -12,7 +12,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -32,7 +32,7 @@ func usageErrorf(format string, args ...any) error {
 var LadderFlags = []string{"component", "model", "effort", "review", "min-lines"}
 
 // SettingFlags set an item's settings, so they only apply to install.
-func SettingFlags() []string { return append([]string{"url"}, figma.Flags()...) }
+func SettingFlags() []string { return append([]string{"url"}, design.Flags()...) }
 
 // CatalogOnlyFlags are the flags that need an item.
 func CatalogOnlyFlags() []string { return append([]string{"project"}, SettingFlags()...) }
@@ -221,6 +221,10 @@ func PositiveInt(raw string) (int, bool) {
 // same terms (the returned item then has only its ID), and names the scopes that have it when
 // the given one does not.
 func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (catalog.Item, string, error) {
+	// An old id of a renamed item names the item under its new id.
+	if to, ok := catalog.Renamed(id); ok {
+		id = to
+	}
 	item, ok := catalog.Lookup(id)
 	if !ok {
 		// An id the config renames on load is not an unknown item, though old records name it.
@@ -235,6 +239,9 @@ func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (cata
 			ids = append(ids, i.ID)
 		}
 		return item, "", usageErrorf("unknown catalog item %q; available: %s", id, strings.Join(ids, ", "))
+	}
+	if m := item.EffectiveMaturity(); !forUninstall && !catalog.Visible(m, catalog.Channel()) {
+		return item, "", usageErrorf("item %q is %s, but this agent-config is on the %s channel; to install it, switch channel with: agent-config self-update --channel %s", id, m, catalog.Channel(), m)
 	}
 	if project == nil {
 		return item, "", nil

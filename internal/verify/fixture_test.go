@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/version"
 	protobundle "github.com/sigstore/protobuf-specs/gen/pb-go/bundle/v1"
 	protocommon "github.com/sigstore/protobuf-specs/gen/pb-go/common/v1"
 	protorekor "github.com/sigstore/protobuf-specs/gen/pb-go/rekor/v1"
@@ -139,14 +140,49 @@ func logEntry(t *testing.T, vs *ca.VirtualSigstore, entry *tlog.Entry) *protorek
 }
 
 func TestFixtureBundleVerifies(t *testing.T) {
+	// Main-line fixtures: pin the main line (gueyp builds trust only the gueyp identity).
+	setLine(t, version.LineMain)
 	vs := newSigstore(t)
 	checksums := []byte("0000000000000000000000000000000000000000000000000000000000000000  agent-config_1.0.0_linux_amd64.tar.gz\n")
-	b := signBundle(t, vs, IdentityBinary, Issuer, checksums)
+	b := signBundle(t, vs, IdentityStable, Issuer, checksums)
 	c, err := VerifyChecksums(checksums, b, Options{TrustedMaterial: vs, skipSCT: true})
 	if err != nil {
 		t.Fatalf("VerifyChecksums: %v", err)
 	}
-	if c.Identity() != IdentityBinary {
+	if c.Identity() != IdentityStable {
 		t.Fatalf("identity = %q", c.Identity())
 	}
+}
+
+// lineRelease is a synthetic signed release: one archive, the checksums.txt
+// listing it, and its Sigstore bundle signed in a virtual Sigstore.
+type lineRelease struct {
+	asset, archivePath string
+	checksums, bundle  []byte
+	opts               Options
+}
+
+// signedRelease writes a synthetic release whose checksums.txt is signed by
+// identity, with Options that trust that virtual Sigstore.
+func signedRelease(t *testing.T, identity string) lineRelease {
+	t.Helper()
+	vs := newSigstore(t)
+	const asset = "agent-config_1.0.0_linux_amd64.tar.gz"
+	archive := []byte("synthetic " + asset)
+	checksums := []byte(sum(archive) + "  " + asset + "\n")
+	return lineRelease{
+		asset:       asset,
+		archivePath: writeFile(t, asset, archive),
+		checksums:   checksums,
+		bundle:      signBundle(t, vs, identity, Issuer, checksums),
+		opts:        opts(vs),
+	}
+}
+
+// gueypSignedRelease is a synthetic gueyp-line release, signed by
+// IdentityGueyp: a main-line build must reject it, a gueyp-line build accept
+// it.
+func gueypSignedRelease(t *testing.T) lineRelease {
+	t.Helper()
+	return signedRelease(t, IdentityGueyp)
 }

@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: products[0].prd_remote "file:///srv/a.git" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path

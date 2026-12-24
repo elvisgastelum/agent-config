@@ -1,0 +1,2 @@
+path:          <HOME>/company
+url_template:  https://docs.example.ts.net/company/{slug}

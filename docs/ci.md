@@ -34,11 +34,11 @@ only workflow files; `tools/release/config_test.go` pins that set, and that
 `parity.yml`, `install.yml` and `packages.yml` trigger on `workflow_dispatch`
 only. Dispatched jobs run on the homelab runner or on the GitHub-hosted labels
 `ubuntu-latest`, `macos-latest` or `windows-latest`. The only jobs that run on
-`windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows` and
-`published-stable-windows`, and `packages.yml` `scoop` and `scoop-published`; no
+`windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows`,
+`published-stable-windows` and `published-gueyp-rollback-windows`, and `packages.yml` `scoop` and `scoop-published`; no
 other job may (`TestCIWorkflowWindowsJob`).
-`release.yml` runs only when dispatched by
-hand, and only on the dedicated release runner, `runs-on: [homelab-release]`
+`release.yml` runs when dispatched by
+hand and on every push to `gueyp`, and only on the dedicated release runner, `runs-on: [homelab-release]`
 (`TestReleaseWorkflowSelfHosted`); no job in any other workflow may name that
 label (`TestReleaseRunnerReserved`), so no pull request job can run on the
 runner that holds the release signing identity
@@ -78,16 +78,22 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   macOS parity milestone. It skips the hook timing test, which `ci.yml` measures
   on the homelab runner.
 - `install.yml` (`gh workflow run install.yml --ref <branch>`, which defaults to
-  `source=snapshot`). Job `snapshot-linux` runs on the homelab runner and tests
-  the snapshot served by the local release server through `install.sh --pre` and
-  the stable channel. Job `snapshot-macos` runs the same checks on
-  `macos-latest`.
+  `source=snapshot`). Job `snapshot-linux` runs on the homelab runner and installs
+  the snapshot served by the local release server pinned with `install.sh --pre
+  --version <v>` and the stable rebuild with `install.sh --version <v>`. Job
+  `snapshot-macos` runs the same checks on `macos-latest`.
 - `install.yml`, job `snapshot-windows`, on `windows-latest` with `pwsh` as the
   default shell. It builds the snapshot and the stable rebuild, builds the release
   server, lints `install.ps1` and `tests/install-windows/` with PSScriptAnalyzer
   1.25.0, and runs `tests/install-windows/unit.ps1` and `e2e.ps1` under `pwsh` and
   under Windows PowerShell 5.1 (RIG-67). `e2e.ps1` starts the release servers
-  itself and installs through both channels.
+  itself and installs the pre and stable snapshots pinned with `-Version`.
+- `install.yml`, jobs `snapshot-linux`, `snapshot-macos` and `snapshot-windows`
+  also stage signed main-line releases (`TestStageSignedReleases`, a local trust
+  root and a test cosign) and run `tests/install/tagforms.sh` or
+  `tests/install-windows/tagforms.ps1`: the tag forms `0.30.1`, `0.31.0-dev.1`
+  and `0.31.0-exp.1` install with `--require-signature`, `--version 0.30.0` pins
+  an earlier main tag, and a gueyp-signed release is refused.
 - `packages.yml` (`gh workflow run packages.yml --ref <branch>`, which defaults to
   `source=snapshot`), job `homebrew`, the Homebrew cask install test. It builds an
   unsigned snapshot, serves it from the local release server, points the rendered
@@ -229,6 +235,60 @@ pct exec 116 -- su - runner -c "cd ~/$dir && ./config.sh --unattended \
 ```sh
 pct exec 116 -- bash -c "cd /home/runner/$dir && ./svc.sh install runner && ./svc.sh start"
 ```
+
+### Release runner upkeep
+
+From 2026-12-19 00:37Z to about 18:48Z the release runner took no jobs, after a
+run tried to restore about 2.5 GB of Go cache over its persistent module cache,
+and release runs sat queued with no alert (ACG-83). `release.yml` now sets
+`cache: false` on every `actions/setup-go` step, but the module and build caches
+still grow on the runner.
+
+Restart: the service commands above (`pct exec 116 -- systemctl status|restart
+'actions.runner.*'`), or, as root, `./svc.sh status|stop|start` in
+`/home/runner/actions-runner-agent-config` (the `agent-config` registration) or
+`/home/runner/actions-runner` (`agent-config-binary`). Then check that the
+runner's `status` is `online`:
+
+```sh
+gh api repos/elvisgastelum/agent-config/actions/runners -q '.runners[] | {name, status}'
+```
+
+Cache cleanup: on the release runner, as `runner`, with the Go that
+`actions/setup-go` left in the runner's tool cache (Go is not installed
+system-wide; on a default runner the tool cache is `_work/_tool/go` under the
+runner directory). Read the cache paths first and clean the ones it prints:
+
+```sh
+go env GOMODCACHE GOCACHE   # where the caches are
+go clean -modcache          # module cache
+go clean -cache             # build cache
+```
+
+Run it when no release run is in progress, on a schedule (weekly) or when the
+rootfs (20 GiB) passes a disk threshold, and right after a run fails on a cache
+restore. The schedule and the threshold live on the host:
+`<OPERATOR: cron entry or systemd timer, and disk threshold>` (pending, ACG-83).
+
+Stuck run: a release run is stuck when it stays `queued` longer than
+`<OPERATOR: N>` hours (a healthy run starts within minutes), or `in_progress`
+past its job timeout (60 minutes for `goreleaser`, 20 for `attest-existing`).
+A run `pending` behind another run of the same ref (the `release-<ref>`
+concurrency group) is expected; a `queued` run points at the runner. List them
+with:
+
+```sh
+gh run list --repo elvisgastelum/agent-config --workflow release.yml --status queued
+gh run list --repo elvisgastelum/agent-config --workflow release.yml --status in_progress
+```
+
+Then check, in order: the runner is `online` (the `runners` API above), its
+service is running, and the rootfs has free space (`pct exec 116 -- df -h /`).
+Restart the service or clean the caches, and the queued runs start, possibly
+out of commit order; a cancelled run is dispatched again
+([The release workflows](release.md#the-release-workflows)). The
+scheduled check or alert that runs these commands lives outside the repository:
+`<OPERATOR: where the check runs and who it alerts>` (pending, ACG-83).
 
 ## Public repository risk
 

@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -226,6 +227,42 @@ func Load(dir, name string) (Suite, error) {
 	}
 	var s Suite
 	return s, readJSON(filepath.Join(dir, name+".json"), &s)
+}
+
+// Override is one entry of <suite>-overrides.json: a recorded case whose result changed on
+// purpose after the recording froze. Detail is the deny detail the guard answers with now;
+// Reason says why the decision changed.
+type Override struct {
+	Case   string `json:"case"`
+	Detail string `json:"detail"`
+	Reason string `json:"reason"`
+}
+
+// LoadOverrides reads <name>-overrides.json, by case name; a suite without one has none. The
+// file must carry a note, and every override a case, a detail and a reason, once each.
+func LoadOverrides(dir, name string) (map[string]Override, error) {
+	var file struct {
+		Note      string     `json:"note"`
+		Overrides []Override `json:"overrides"`
+	}
+	path := filepath.Join(dir, name+"-overrides.json")
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return map[string]Override{}, nil
+	}
+	if err := readJSON(path, &file); err != nil {
+		return nil, err
+	}
+	if file.Note == "" {
+		return nil, fmt.Errorf("hookfixtures: %s has no note", path)
+	}
+	out := make(map[string]Override, len(file.Overrides))
+	for _, o := range file.Overrides {
+		if _, dup := out[o.Case]; dup || o.Case == "" || o.Detail == "" || o.Reason == "" {
+			return nil, fmt.Errorf("hookfixtures: override %q in %s is duplicated or has no case, detail or reason", o.Case, path)
+		}
+		out[o.Case] = o
+	}
+	return out, nil
 }
 
 // LoadStatusline reads statusline.json.

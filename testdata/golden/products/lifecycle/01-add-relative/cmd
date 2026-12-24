@@ -1,0 +1,1 @@
+agent-config products add yoomi --prd-path prds/yoomi --name Yoomi --url-template https://docs.example.ts.net/yoomi/{slug}

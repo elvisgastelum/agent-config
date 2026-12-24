@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "solo",
+      "prd_path": "<HOME>/solo-prds"
+    }
+  ],
+  "company": {
+    "path": "<HOME>/Development/company"
+  }
+}

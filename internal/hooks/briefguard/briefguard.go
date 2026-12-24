@@ -36,6 +36,7 @@ import (
 	"syscall"
 	"unicode/utf8"
 
+	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/shellsplit"
 )
 
@@ -218,6 +219,9 @@ func Decide(input any, env Env) (string, bool) {
 		return "", false
 	case shellTool:
 		if command, ok := args["command"].(string); ok {
+			if reason, denied := hiddenCheck(command); denied {
+				return reason, true
+			}
 			return copyCheck(command, in["cwd"], env)
 		}
 	case writeTool:
@@ -478,6 +482,239 @@ func resolveBriefPath(text string, cwd any, env Env) (string, bool) {
 		return "", false
 	}
 	return joinPath(dir, path), true
+}
+
+// hiddenCheck denies a command that holds a shell comment or $'...' quoting and mentions a
+// clipboard tool or a brief (ACG-53). Neither the splitter nor its quote reading knows either
+// form, so a quote inside a comment (ls #'...) or an escaped quote in $'...' would hide the copy
+// that follows from copyCheck. The checks are planning-guard's (planningguard.HasAnsiQuote and
+// CommentPre, on the command as written and with line continuations joined); brief-guard runs
+// on every Bash call, so they deny only a command that could copy a brief: one that names a
+// clipboard tool or a brief, or holds an expansion, which can build either name.
+func hiddenCheck(command string) (string, bool) {
+	detail := ""
+	if planningguard.HasAnsiQuote(command) {
+		detail = planningguard.AnsiQuoteDetail
+	} else {
+		for _, text := range []string{command, joinContinuations(command)} {
+			if detail = planningguard.CommentPre(nil, text); detail != "" {
+				break
+			}
+		}
+	}
+	if detail == "" || !mentionsCopy(command) && !hasExpansion(command) {
+		return "", false
+	}
+	return Name + ": " + detail, true
+}
+
+// hasExpansion reports whether command holds a backtick or a $ the shell can expand: ${, $(, or
+// $ before a name, a digit or a special parameter, or $"...", which drops its $. A $' is ANSI-C
+// quoting, already caught by HasAnsiQuote, and a lone
+// $ is a literal. Quotes and continuations are not read: a misread quote must not hide one.
+func hasExpansion(command string) bool {
+	joined := joinContinuations(command)
+	if strings.ContainsRune(joined, '`') {
+		return true
+	}
+	for i := 0; i+1 < len(joined); i++ {
+		if joined[i] != '$' {
+			continue
+		}
+		c := joined[i+1]
+		if c == '{' || c == '(' || c == '"' || c == '_' || c == '@' || c == '*' || c == '#' || c == '?' || c == '!' || c == '-' ||
+			c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
+			return true
+		}
+	}
+	return false
+}
+
+// mentionsCopy reports whether command could name a clipboard tool or a brief. It reads the
+// text, not the split words, so a quote the splitter misreads cannot hide either: with line
+// continuations joined, every quote and backslash removed and case ignored, either reading of
+// the text (as written, with its $'...' escapes decoded as bash reads them, or with every $'
+// decoded as one, which no misread quote can hide) holds a clipboard tool name as a
+// whole word, or agent-config/briefs/.
+func mentionsCopy(command string) bool {
+	joined := joinContinuations(command)
+	for _, text := range []string{joined, decodeAnsiQuotes(joined), decodeEveryAnsiQuote(joined)} {
+		text = strings.ToLower(strings.Map(func(r rune) rune {
+			if r == '\'' || r == '"' || r == '\\' {
+				return -1
+			}
+			return r
+		}, text))
+		if strings.Contains(text, "agent-config/briefs/") {
+			return true
+		}
+		for name := range clipboardTools {
+			if containsWord(text, strings.ToLower(name)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// containsWord reports whether word occurs in text with no letter, digit, _ or - right before or
+// after it: clip matches clip and clip.exe, not clippy or eclipse.
+func containsWord(text, word string) bool {
+	for i := 0; ; {
+		j := strings.Index(text[i:], word)
+		if j < 0 {
+			return false
+		}
+		start, end := i+j, i+j+len(word)
+		if (start == 0 || !isWordByte(text[start-1])) && (end == len(text) || !isWordByte(text[end])) {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+// isWordByte reports whether c is a letter, digit, _ or -.
+func isWordByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-'
+}
+
+// joinContinuations removes every backslash-newline, as the shell does before reading anything.
+func joinContinuations(command string) string {
+	return strings.NewReplacer("\\\r\n", "", "\\\n", "").Replace(command)
+}
+
+// ansiEscapes are the one-character $'...' escapes.
+var ansiEscapes = map[byte]byte{
+	'a': 7, 'b': 8, 'e': 27, 'E': 27, 'f': 12, 'n': '\n', 'r': '\r', 't': '\t', 'v': 11,
+	'\\': '\\', '\'': '\'', '"': '"', '?': '?',
+}
+
+// decodeAnsiQuotes replaces each $'...' that bash reads as one (outside quotes and comments, its
+// $ not backslash-escaped) with the text its escapes spell:
+// \a and the other one-character escapes, \nnn octal, \xHH, \uHHHH, \UHHHHHHHH and \cX. An
+// unknown escape stays as written; an unterminated quote runs to the end.
+func decodeAnsiQuotes(text string) string {
+	var b strings.Builder
+	var quote byte // the open ' or ", or 0 outside quotes
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		switch {
+		case quote == '\'':
+			if c == '\'' {
+				quote = 0
+			}
+		case c == '\\' && i+1 < len(text):
+			// An escaped character outside quotes or in "..." starts nothing.
+			b.WriteByte(c)
+			i++
+			c = text[i]
+		case quote == '"':
+			if c == '"' {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			quote = c
+		case c == '#' && (i == 0 || strings.IndexByte(" \t\n;&|()<>", text[i-1]) >= 0):
+			// A comment runs to the end of the line; quotes in it open nothing.
+			end := strings.IndexByte(text[i:], '\n')
+			if end < 0 {
+				end = len(text) - i
+			}
+			b.WriteString(text[i : i+end])
+			i += end - 1
+			continue
+		case c == '$' && i+1 < len(text) && text[i+1] == '\'':
+			i = decodeAnsiQuote(&b, text, i+2)
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
+// decodeEveryAnsiQuote is decodeAnsiQuotes with every $' read as the start of a $'...', quoted or
+// not.
+func decodeEveryAnsiQuote(text string) string {
+	var b strings.Builder
+	for i := 0; i < len(text); i++ {
+		if text[i] == '$' && i+1 < len(text) && text[i+1] == '\'' {
+			i = decodeAnsiQuote(&b, text, i+2)
+			continue
+		}
+		b.WriteByte(text[i])
+	}
+	return b.String()
+}
+
+// decodeAnsiQuote writes to b the text the escapes of the $'...' body starting at text[i] spell,
+// and returns the index of its closing quote (len(text) when it is unterminated).
+func decodeAnsiQuote(b *strings.Builder, text string, i int) int {
+	for ; i < len(text) && text[i] != '\''; i++ {
+		if text[i] != '\\' || i+1 >= len(text) {
+			b.WriteByte(text[i])
+			continue
+		}
+		i++
+		c := text[i]
+		if e, ok := ansiEscapes[c]; ok {
+			b.WriteByte(e)
+			continue
+		}
+		base, width := 0, 0
+		switch {
+		case c >= '0' && c <= '7':
+			base, width = 8, 3
+			i-- // the first digit is part of the number
+		case c == 'x':
+			base, width = 16, 2
+		case c == 'u':
+			base, width = 16, 4
+		case c == 'U':
+			base, width = 16, 8
+		case c == 'c' && i+1 < len(text):
+			i++
+			b.WriteByte(text[i] & 0x1f)
+			continue
+		}
+		if base == 0 {
+			b.WriteByte('\\')
+			b.WriteByte(c)
+			continue
+		}
+		n, digits := 0, 0
+		for ; digits < width && i+1 < len(text); digits++ {
+			d := digitValue(text[i+1])
+			if d < 0 || d >= base {
+				break
+			}
+			n = n*base + d
+			i++
+		}
+		if digits == 0 {
+			b.WriteByte('\\')
+			b.WriteByte(c)
+			continue
+		}
+		if base == 8 || c == 'x' {
+			b.WriteByte(byte(n))
+		} else {
+			b.WriteRune(rune(n))
+		}
+	}
+	return i
+}
+
+// digitValue is the value of a hexadecimal digit, or -1.
+func digitValue(c byte) int {
+	switch {
+	case c >= '0' && c <= '9':
+		return int(c - '0')
+	case c >= 'a' && c <= 'f':
+		return int(c-'a') + 10
+	case c >= 'A' && c <= 'F':
+		return int(c-'A') + 10
+	}
+	return -1
 }
 
 // copyCheck holds a command that copies to the clipboard and names a brief to the copy alone, so

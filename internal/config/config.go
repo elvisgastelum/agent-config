@@ -25,6 +25,11 @@ const DefaultMinLines = 350
 // LadderItem is the catalog item that says which runtimes get the ladder.
 const LadderItem = "model-ladder"
 
+// DesignRootKey is the config key naming the per-machine folder FigCraft
+// `figcraft:<path>#<node>` links resolve against; it is the same key as the gueyp branch's
+// products `design_root`.
+const DesignRootKey = "design_root"
+
 // Components lists the ladder's installable components in display order.
 var Components = []string{"agents", "skill", "instructions", "read-guard", "review-models"}
 
@@ -43,7 +48,7 @@ var Items = []Item{
 	{ID: "brief"},
 	{ID: "planning"},
 	{ID: "t3-code-integration"},
-	{ID: "figma-source-of-truth"},
+	{ID: "design-source-of-truth"},
 	{ID: "statusline", UserOnly: true},
 	{ID: "bypass-permissions", UserOnly: true},
 	{ID: "fix-claude-code-permissions", UserOnly: true},
@@ -52,7 +57,7 @@ var Items = []Item{
 // RenamedItems maps catalog items saved under their old id to the new one. Only the saved
 // entry is renamed: the manifest keeps the old item's records, which a full re-apply undoes
 // as retired while it installs the new ones.
-var RenamedItems = map[string]string{"kick-off": "brief"}
+var RenamedItems = map[string]string{"kick-off": "brief", "figma-source-of-truth": "design-source-of-truth"}
 
 // Options is the catalog knowledge Parse checks saved entries against.
 type Options struct {
@@ -123,6 +128,9 @@ type Config struct {
 	// PlansErr is not saved: why the saved "plans" or "kaneoInstances" members could not be
 	// read; nil when fine.
 	PlansErr error
+	// DesignRoot is the per-machine design root; empty means unset. It is Go-only:
+	// TypeScript 0.26 drops it.
+	DesignRoot string
 	// extra is the unknown members of the saved objects, keyed by the object's path ("" is
 	// the root); nil when there is nothing. Copies share it, so it never changes after Parse.
 	extra map[string]extras
@@ -272,6 +280,10 @@ func Parse(data []byte, opts Options) (Config, error) {
 				config.Catalog = append(config.Catalog, entry)
 			}
 		}
+	}
+
+	if v, ok := raw.get(DesignRootKey); ok && v.isString() && strings.TrimSpace(v.str) != "" {
+		config.DesignRoot = v.str
 	}
 
 	// Before 0.5.0 the ladder's runtimes were saved on their own; they become its catalog entry.
@@ -707,6 +719,9 @@ func (c Config) Marshal() []byte {
 			insts = append(insts, outObject(in.extra.appendTo([]member{{"name", outString(in.Name)}, {"url", outString(in.URL)}})))
 		}
 		docMembers = append(docMembers, member{"kaneoInstances", outArray(insts)})
+	}
+	if c.DesignRoot != "" {
+		docMembers = append(docMembers, member{DesignRootKey, outString(c.DesignRoot)})
 	}
 	doc := outObject(c.extra[""].appendTo(docMembers))
 	var b strings.Builder

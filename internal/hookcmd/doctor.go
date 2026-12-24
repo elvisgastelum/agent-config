@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // ProjectHooksWarning says a project's committed hooks call agi but agi is not on PATH.
@@ -45,7 +46,7 @@ func CheckProjectHooks(projectDir string, lookPath func(string) (string, error))
 	return &ProjectHooksWarning{
 		Settings: file,
 		Message: file + " runs " + ProjectCommand + " hooks but " + ProjectCommand + " is not on PATH, so guarded tool calls are blocked. Install it with: " +
-			InstallCommand + " (" + InstallURL + ")",
+			version.InstallCommand() + " (" + InstallURL + ")",
 	}, nil
 }
 

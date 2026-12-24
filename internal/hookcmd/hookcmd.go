@@ -8,6 +8,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // Scope says where a hook entry is installed.
@@ -27,9 +28,6 @@ const ProjectCommand = "agi"
 // MinClaudeCodeVersion is the first Claude Code version with the hook "onFailure" field.
 // agi doctor does not check it yet. Raise it if "args" turns out to be newer.
 const MinClaudeCodeVersion = "2.1.295"
-
-// InstallCommand installs agi on Linux and macOS.
-const InstallCommand = "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh"
 
 // WindowsInstallCommand installs agi on Windows, from Git Bash.
 const WindowsInstallCommand = "git clone https://github.com/elvisgastelum/agent-config && cd agent-config && make install"
@@ -52,7 +50,7 @@ func NotFoundLine() string {
 
 // notFoundPosix is the not-found line of the POSIX shim, whatever the target OS.
 func notFoundPosix() string {
-	return "agi: not found; install it with: " + InstallCommand + " (" + InstallURL + ")"
+	return "agi: not found; install it with: " + version.InstallCommand() + " (" + InstallURL + ")"
 }
 
 // IsGuardEvent reports whether event can block a tool call, so its hooks fail closed.

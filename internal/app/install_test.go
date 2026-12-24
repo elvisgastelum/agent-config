@@ -288,8 +288,10 @@ func TestCatalogTargetUnknownItem(t *testing.T) {
 		e := newEnv(t)
 		install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude)), nil)
 		retire(t, e, "fake-skill", "kick-off", "")
-		_, _, err := e.a.CatalogTarget("kick-off", nil, true)
-		wantUsage(t, err, `unknown catalog item "kick-off"; available: `)
+		item, _, err := e.a.CatalogTarget("kick-off", nil, true)
+		if err != nil || item.ID != "brief" {
+			t.Errorf("target = %q, %v; want brief", item.ID, err)
+		}
 	})
 	t.Run("the hook shim is not an item", func(t *testing.T) {
 		e := newEnv(t)
@@ -459,4 +461,23 @@ func TestPlanInstall(t *testing.T) {
 			t.Errorf("minLines = %d", cfg.MinLines)
 		}
 	})
+}
+
+func TestCatalogTargetRefusesItemAboveChannel(t *testing.T) {
+	e := newEnv(t)
+	want := `item "fake-experimental" is experimental, but this agent-config is on the stable channel; to install it, switch channel with: agent-config self-update --channel experimental`
+	restore := catalog.SetChannel("stable")
+	_, _, err := e.a.CatalogTarget("fake-experimental", nil, false)
+	wantUsage(t, err, want)
+	if err != nil && err.Error() != want {
+		t.Errorf("message = %q", err.Error())
+	}
+	if _, _, err := e.a.CatalogTarget("fake-experimental", nil, true); err != nil {
+		t.Errorf("uninstall refused: %v", err)
+	}
+	restore()
+	defer catalog.SetChannel("experimental")()
+	if _, _, err := e.a.CatalogTarget("fake-experimental", nil, false); err != nil {
+		t.Errorf("experimental channel refused: %v", err)
+	}
 }

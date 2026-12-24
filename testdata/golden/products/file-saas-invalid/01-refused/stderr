@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: products[1].saas_default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a

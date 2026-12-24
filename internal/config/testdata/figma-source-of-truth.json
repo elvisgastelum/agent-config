@@ -1,0 +1,1 @@
+{"version":1,"catalog":[{"item":"figma-source-of-truth","project":"/work/app","runtimes":["claude","codex"],"settings":{"design-led":"required","frontend":"suggested","backend":"off","other":"off","human-review":"design-led,frontend"}},{"item":"figma-source-of-truth","runtimes":["pi"],"settings":{}}]}

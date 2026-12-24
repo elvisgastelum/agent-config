@@ -74,25 +74,47 @@ func TestRecordedCases(t *testing.T) {
 	if len(suite.Cases) != src.Cases[Name] || len(suite.Cases) != 317 {
 		t.Fatalf("%d cases, source.json says %d, the ticket 317", len(suite.Cases), src.Cases[Name])
 	}
-	hooks := 0
+	over, err := hookfixtures.LoadOverrides(dir, Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hooks, used := 0, map[string]bool{}
 	for _, c := range suite.Cases {
 		t.Run(c.Name, func(t *testing.T) {
 			sandbox := hookfixtures.Sandbox(t, dir, c.Tree)
+			o, overridden := over[c.Name]
+			used[c.Name] = overridden
+			detail := ""
+			if overridden {
+				detail = o.Detail
+			}
 			if c.Kind == hookfixtures.KindCall {
-				checkCall(t, c, sandbox)
+				checkCall(t, c, sandbox, detail)
 			}
 			if c.Hook != nil {
 				hooks++
-				checkHook(t, c.Hook, sandbox)
+				checkHook(t, c.Hook, sandbox, detail)
 			}
 		})
 	}
 	if hooks != 248 {
 		t.Errorf("%d hook runs replayed, want 248", hooks)
 	}
+	for name := range over {
+		if _, exists := used[name]; !exists {
+			t.Errorf("override names the case %q, which does not exist", name)
+		}
+	}
 }
 
-func checkCall(t *testing.T, c hookfixtures.Case, sandbox string) {
+// denyOutput is what the hook prints to deny with BlockMessage(detail).
+func denyOutput(detail string) string {
+	var out bytes.Buffer
+	WriteDeny(&out, BlockMessage(detail))
+	return out.String()
+}
+
+func checkCall(t *testing.T, c hookfixtures.Case, sandbox, override string) {
 	t.Helper()
 	t.Chdir(hookfixtures.Expand(c.Cwd, sandbox))
 	g := New(hostOf(c.Env, sandbox))
@@ -135,17 +157,33 @@ func checkCall(t *testing.T, c hookfixtures.Case, sandbox string) {
 		}
 		want = hookfixtures.Expand(s, sandbox)
 	}
+	if override != "" {
+		if c.Func != "decide" {
+			t.Fatalf("override on %s: only decide calls can change", c.Func)
+		}
+		if want == BlockMessage(override) {
+			t.Fatalf("override %q: the recorded result already is that", override)
+		}
+		want = BlockMessage(override)
+	}
 	if got != want {
 		t.Errorf("%s: %s\ngot  %q\nwant %q", c.Src, c.Assert, got, want)
 	}
 }
 
-func checkHook(t *testing.T, h *hookfixtures.HookRun, sandbox string) {
+func checkHook(t *testing.T, h *hookfixtures.HookRun, sandbox, override string) {
 	t.Helper()
 	t.Chdir(hookfixtures.Expand(h.Cwd, sandbox))
 	var out bytes.Buffer
 	code := Run(strings.NewReader(hookfixtures.Expand(h.Stdin, sandbox)), &out, hostOf(h.Env, sandbox))
-	if want := hookfixtures.Expand(h.Stdout, sandbox); code != h.ExitCode || out.String() != want || h.Stderr != "" {
+	want := hookfixtures.Expand(h.Stdout, sandbox)
+	if override != "" {
+		if want == denyOutput(override) {
+			t.Fatalf("override %q: the recorded output already is that", override)
+		}
+		want = denyOutput(override)
+	}
+	if code != h.ExitCode || out.String() != want || h.Stderr != "" {
 		t.Errorf("hook run: code %d stdout %q\nwant code %d stdout %q stderr %q", code, out.String(), h.ExitCode, want, h.Stderr)
 	}
 }

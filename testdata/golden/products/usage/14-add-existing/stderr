@@ -1,0 +1,2 @@
+error: product "yoomi" already exists; change it with agent-config products set yoomi
+Run agent-config --help for usage.

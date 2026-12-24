@@ -1,0 +1,11 @@
+boxha  Boxha Boox
+  prd_path:      <HOME>/Development/boxha-prds
+  prd_remote:    (not set)
+  url_template:  https://docs.example.ts.net/boxha/{slug}
+  saas_default:  n/a
+
+yoomi  Yoomi
+  prd_path:      <HOME>/Development/yoomi-prds
+  prd_remote:    (not set)
+  url_template:  https://docs.example.ts.net/yoomi/{slug}
+  saas_default:  (not set)

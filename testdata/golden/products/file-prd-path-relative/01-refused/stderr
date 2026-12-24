@@ -1,0 +1,1 @@
+error: <HOME>/.config/agent-config/products.json: products[0].prd_path "prds/a" must be an absolute path

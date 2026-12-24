@@ -19,6 +19,10 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $installer = Join-Path $repoRoot 'install.ps1'
+# The release line install.ps1 installs ($script:AgiLine), read from the script under test.
+$lineMatch = [regex]::Match([IO.File]::ReadAllText($installer), "(?m)^\`$script:AgiLine = '([a-z]+)'\r?$")
+if (-not $lineMatch.Success) { throw 'e2e: cannot read $script:AgiLine from install.ps1' }
+$agiLine = $lineMatch.Groups[1].Value
 $Dist = (Resolve-Path -LiteralPath $Dist).Path
 $StableDist = (Resolve-Path -LiteralPath $StableDist).Path
 $ReleaseServer = (Resolve-Path -LiteralPath $ReleaseServer).Path
@@ -26,8 +30,9 @@ $shell = (Get-Process -Id $PID).Path
 $shellName = [IO.Path]::GetFileNameWithoutExtension($shell)
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-# The release server serves the snapshot under both repositories; -Pre takes
-# agent-config on a tie with the legacy binary repo (docs/release.md).
+# The release server serves the CI snapshots (0.30.0-0.snapshot+<commit> and
+# 0.30.0+snapshot.<commit>) under agent-config. No channel picks a snapshot
+# (they are not -dev.N or -exp.N tags), so the installs pin them with -Version.
 $agiRepo = 'elvisgastelum/agent-config'
 $preAsset = "agent-config_${WantPre}_windows_amd64.zip"
 
@@ -219,8 +224,8 @@ try {
     $targetFile = Join-Path $dataBin 'agi.target'
 
     # 1. pre install
-    Write-Step '1. install the pre-release snapshot'
-    $r = Invoke-Installer @('-Pre', '-BinDir', $bin) $preUrl
+    Write-Step '1. install the pre-release snapshot (pinned)'
+    $r = Invoke-Installer @('-Version', $WantPre, '-BinDir', $bin) $preUrl
     Confirm-That ($r.Code -eq 0) "pre install exited $($r.Code)"
     Confirm-OutputText $r.Output 'only the SHA-256 checksum was verified' 'pre install'
     $v = Invoke-Native (Join-Path $bin 'agi.exe') @('--version') @{}
@@ -235,6 +240,7 @@ try {
     $sha = Get-FileSha256 (Join-Path $Dist $preAsset)
     # Exact layout and key order from the spec; only installed_at is a pattern.
     $layout = '^\{\n  "schema": 1,\n  "method": "install\.ps1",\n  "channel": "pre",\n' +
+        '  "channel_name": "development",\n  "line": "' + $agiLine + '",\n' +
         '  "version": "' + [regex]::Escape($WantPre) + '",\n' +
         '  "repo": "' + [regex]::Escape($agiRepo) + '",\n' +
         '  "asset": "' + [regex]::Escape($preAsset) + '",\n' +
@@ -245,11 +251,14 @@ try {
     Confirm-That ($receipt.schema -eq 1 -and $receipt.method -ceq 'install.ps1') 'receipt schema/method'
     Confirm-That ($receipt.sha256 -ceq $sha) 'receipt sha256 differs from the served zip'
 
-    # agi must accept the receipt as an install it may update.
+    # agi must accept the receipt (method install.ps1). The snapshot build has
+    # no release tag, so self-update refuses it with the installer hint and a
+    # non-zero exit instead of guessing which release replaces it.
     $su = Invoke-Native (Join-Path $bin 'agi.exe') @('self-update', '--dry-run', '--json') @{ AGI_RELEASE_BASE_URL = $preUrl }
-    Confirm-That ($su.Code -eq 0) "self-update --dry-run --json exited $($su.Code)"
+    Confirm-That ($su.Code -ne 0) "self-update --dry-run --json on an untagged build exited $($su.Code), want non-zero"
     $suJson = $su.Stdout | ConvertFrom-Json
-    Confirm-That ($suJson.check.updatable -eq $true) 'self-update did not accept the install receipt (check.updatable is not true)'
+    Confirm-That ($suJson.check.updatable -eq $false) 'self-update reported an untagged build as updatable'
+    Confirm-That ($suJson.check.reason -clike '*development build with no release tag*install a release with:*') "self-update reason is [$($suJson.check.reason)]"
     Confirm-That ($suJson.check.method -ceq 'install.ps1') "self-update method is [$($suJson.check.method)]"
     Confirm-That ($suJson.check.current.version -ceq $WantPre) "self-update current version is [$($suJson.check.current.version)]"
     Confirm-That ($suJson.updated -eq $false) 'self-update --dry-run reported updated'
@@ -265,7 +274,7 @@ try {
 
     # 2. same install again
     Write-Step '2. re-run the same install'
-    $r = Invoke-Installer @('-Pre', '-BinDir', $bin) $preUrl
+    $r = Invoke-Installer @('-Version', $WantPre, '-BinDir', $bin) $preUrl
     Confirm-That ($r.Code -eq 0) "second install exited $($r.Code)"
     Confirm-That ((Get-UserPathCount $bin) -eq 1) 'second install duplicated the bin dir in the user PATH'
     Confirm-OutputText $r.Output 'is already on your user PATH' 'second install'
@@ -287,7 +296,7 @@ try {
     try {
         Start-Sleep -Milliseconds 500
         Confirm-That (-not $holder.HasExited) "the agi hook process exited early (exit $($holder.ExitCode)); it must hold agi.exe"
-        $r = Invoke-Installer @('-Pre', '-BinDir', $bin) $preUrl
+        $r = Invoke-Installer @('-Version', $WantPre, '-BinDir', $bin) $preUrl
         Confirm-That ($r.Code -eq 0) "reinstall while agi.exe runs exited $($r.Code)"
         $v = Invoke-Native $agiExe @('--version') @{}
         Confirm-That ($v.Stdout -ceq $WantPre) "agi --version after the reinstall is [$($v.Stdout)], want [$WantPre]"
@@ -329,7 +338,7 @@ try {
     $targetBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes($targetFile))
     $lock = [IO.File]::Open($agiExe, 'Open', 'Read', 'Read')
     try {
-        $r = Invoke-Installer @('-Pre', '-BinDir', $bin) $preUrl
+        $r = Invoke-Installer @('-Version', $WantPre, '-BinDir', $bin) $preUrl
     }
     finally {
         $lock.Dispose()
@@ -353,7 +362,7 @@ try {
     $targetBefore = [Convert]::ToBase64String([IO.File]::ReadAllBytes($targetFile))
     $lock = [IO.File]::Open($launcher, 'Open', 'Read', 'Read')
     try {
-        $r = Invoke-Installer @('-Pre', '-BinDir', $bin) $preUrl
+        $r = Invoke-Installer @('-Version', $WantPre, '-BinDir', $bin) $preUrl
     }
     finally {
         $lock.Dispose()
@@ -393,14 +402,14 @@ try {
         })
     [IO.File]::WriteAllText((Join-Path $tampered 'checksums.txt'), (($patched -join "`n") + "`n"), $utf8NoBom)
     $badUrl = Start-ReleaseServer $tampered 'tampered' $false
-    $r = Invoke-Installer @('-Pre', '-BinDir', (Join-Path $root 'bin-bad')) $badUrl
+    $r = Invoke-Installer @('-Version', $WantPre, '-BinDir', (Join-Path $root 'bin-bad')) $badUrl
     Confirm-That ($r.Code -ne 0) 'install with a wrong checksum succeeded'
     Confirm-OutputText $r.Output 'checksum mismatch for' 'tampered install'
     Confirm-NoPath (Join-Path $root 'bin-bad\agi.exe')
 
     # 5. -RequireSignature without a signer
     Write-Step '5. -RequireSignature without cosign or gh'
-    $r = Invoke-Installer @('-Pre', '-RequireSignature', '-BinDir', (Join-Path $root 'bin-sig')) $preUrl
+    $r = Invoke-Installer @('-Version', $WantPre, '-RequireSignature', '-BinDir', (Join-Path $root 'bin-sig')) $preUrl
     Confirm-That ($r.Code -ne 0) '-RequireSignature install succeeded'
     if (Get-Command cosign -ErrorAction SilentlyContinue) {
         # cosign exists on this machine: it fails on the missing bundle or the unsigned snapshot.
@@ -411,15 +420,27 @@ try {
     }
     Confirm-NoPath (Join-Path $root 'bin-sig\agi.exe')
 
+    # 5b. no channel picks a snapshot tag: the channel flags fail with the channel message
+    Write-Step '5b. -Pre and -Channel find no release among snapshot tags'
+    $r = Invoke-Installer @('-Pre', '-BinDir', (Join-Path $root 'bin-nochan')) $preUrl
+    Confirm-That ($r.Code -ne 0) '-Pre install without a -dev.N tag succeeded'
+    Confirm-OutputText $r.Output "no development agi release for the $agiLine line exists yet" '-Pre without a development tag'
+    $r = Invoke-Installer @('-Channel', 'bogus', '-BinDir', (Join-Path $root 'bin-nochan')) $preUrl
+    Confirm-That ($r.Code -ne 0) '-Channel bogus install succeeded'
+    Confirm-OutputText $r.Output 'unknown channel: bogus (want stable, development or experimental)' '-Channel bogus'
+    Confirm-NoPath (Join-Path $root 'bin-nochan\agi.exe')
+
     # 6. stable install (rewrites agi.target to the new bin dir)
-    Write-Step '6. install the stable snapshot'
+    Write-Step '6. install the stable snapshot (pinned)'
     $binStable = Join-Path $root 'bin-stable'
-    $r = Invoke-Installer @('-BinDir', $binStable) $stableUrl
+    $r = Invoke-Installer @('-Version', $WantStable, '-BinDir', $binStable) $stableUrl
     Confirm-That ($r.Code -eq 0) "stable install exited $($r.Code)"
     $v = Invoke-Native (Join-Path $binStable 'agi.exe') @('--version') @{}
     Confirm-That ($v.Stdout -ceq $WantStable) "stable agi --version is [$($v.Stdout)], want [$WantStable]"
     $stableReceipt = [IO.File]::ReadAllText((Join-Path $binStable 'agi.receipt.json')) | ConvertFrom-Json
     Confirm-That ($stableReceipt.channel -ceq 'stable') "stable receipt channel is [$($stableReceipt.channel)]"
+    Confirm-That ($stableReceipt.channel_name -ceq 'stable') "stable receipt channel_name is [$($stableReceipt.channel_name)]"
+    Confirm-That ($stableReceipt.line -ceq $agiLine) "stable receipt line is [$($stableReceipt.line)]"
     Confirm-That ($stableReceipt.repo -ceq $agiRepo) "stable receipt repo is [$($stableReceipt.repo)]"
 
     # 9. uninstall the pre install while agi.target names the stable one: launcher stays
@@ -465,7 +486,7 @@ try {
     $binSb = Join-Path $root 'bin-sb'
     $sbPrefix = "& ([scriptblock]::Create([IO.File]::ReadAllText('$installer')))"
     $sbEnv = Get-BaseEnv $preUrl
-    $r = Invoke-Native $shell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "$sbPrefix -Pre -BinDir '$binSb'") $sbEnv
+    $r = Invoke-Native $shell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "$sbPrefix -Version '$WantPre' -BinDir '$binSb'") $sbEnv
     Confirm-That ($r.Code -eq 0) "script block install exited $($r.Code)"
     $v = Invoke-Native (Join-Path $binSb 'agi.exe') @('--version') @{}
     Confirm-That ($v.Stdout -ceq $WantPre) "script block install --version is [$($v.Stdout)], want [$WantPre]"

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 )
 
 // recordFlag makes TestReplayRealAgi write what agi produced, per group, for hand review:
@@ -198,6 +200,7 @@ func TestReplayRealAgi(t *testing.T) {
 					Scenario:       scenario,
 					Run:            agiRunner(bin),
 					Version:        replayVersion,
+					TranslateArgs:  tsrename.Args,
 				}
 				if winGoldens {
 					opts.Differences = []Entry{}
@@ -284,13 +287,14 @@ func TestWindowsGoldensJustified(t *testing.T) {
 				t.Run(group+"/"+scenario, func(t *testing.T) {
 					t.Parallel()
 					rep, err := Replay(Options{
-						GoldenDir:   goldenDir,
-						SeedDir:     filepath.Join(repo, "testdata", "golden", group),
-						Canonical:   windowsCanonical,
-						Differences: entries,
-						Scenario:    scenario,
-						Run:         agiRunner(bin),
-						Version:     replayVersion,
+						GoldenDir:     goldenDir,
+						SeedDir:       filepath.Join(repo, "testdata", "golden", group),
+						Canonical:     windowsCanonical,
+						Differences:   entries,
+						Scenario:      scenario,
+						Run:           agiRunner(bin),
+						Version:       replayVersion,
+						TranslateArgs: tsrename.Args,
 					})
 					if err != nil {
 						t.Fatal(err)

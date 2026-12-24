@@ -594,7 +594,7 @@ func TestQueryWriteSafetyText(t *testing.T) {
 		name, sql, want string
 		inject          func()
 	}{
-		{"check", "INSERT INTO figma_tracks (scope, track, reason, decided_by) VALUES ('plan', 'bogus', 'r', 'user')", "check", func() {}},
+		{"check", "INSERT INTO design_tracks (scope, track, reason, decided_by) VALUES ('plan', 'bogus', 'r', 'user')", "check", func() {}},
 		{"check on tickets", "UPDATE tickets SET status = 'bogus'", "check", func() {}},
 		{"foreign key update", "UPDATE tickets SET epic_id = 'nope' WHERE id = 'T1'", "foreign key", func() {}},
 		{"foreign key insert", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T9', 'NOPE', 't', 'o', 'd', 'P2', 'x')", "foreign key", func() {}},

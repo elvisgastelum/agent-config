@@ -1,0 +1,1 @@
+agent-config products add amp --prd-path ~/amp --url-template https://x/{slug}?a=1&b=<2>

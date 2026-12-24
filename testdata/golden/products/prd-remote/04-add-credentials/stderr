@@ -1,0 +1,2 @@
+error: --prd-remote "https://oauth2:tok@gitlab.com/gueyp/amp/prds" must not carry credentials
+Run agent-config --help for usage.

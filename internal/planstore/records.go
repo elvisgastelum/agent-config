@@ -18,23 +18,24 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/elvisgastelum/agent-config/internal/items/figma"
+	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
 // Kind is one table of the plan store as it is written to the plan directory.
 type Kind struct {
 	Table    string   // SQLite table; also the directory name under the plan dir
+	Legacy   string   // directory a plan written before the design_ rename holds the records in (figma_*); empty for the core tables
 	Key      []string // columns that name a row's file, joined by "--": tickets/T1.json, blocks/<blocker>--<blocked>.json
 	Progress []string // progress columns: kept out of the record files and written as progress events (see events.go)
 	File     string   // set only for the singleton plan row: "plan.json" (PlanJSON) at the plan dir root; its key column id is left out of the JSON and is always 1 on import
-	Optional bool     // table may be absent from a store (figma_*)
+	Optional bool     // table may be absent from a store (design_*)
 }
 
 // ProgressTables are whole tables of progress: kept out of the record files and written as
 // progress events (see events.go).
 var ProgressTables = []string{"ticket_sessions"}
 
-// Kinds lists the exported tables: the core tables, then the figma item's tables (Optional).
+// Kinds lists the exported tables: the core tables, then the design item's tables (Optional).
 func Kinds() []Kind {
 	kinds := []Kind{
 		{Table: "plan", Key: []string{"id"}, File: PlanJSON},
@@ -45,8 +46,8 @@ func Kinds() []Kind {
 		{Table: "blocks", Key: []string{"blocker", "blocked"}},
 		{Table: "findings", Key: []string{"id"}},
 	}
-	for _, t := range figma.Tables() {
-		kinds = append(kinds, Kind{Table: t.Name, Key: t.Key, Optional: true})
+	for _, t := range design.Tables() {
+		kinds = append(kinds, Kind{Table: t.Name, Legacy: t.Legacy, Key: t.Key, Optional: true})
 	}
 	return kinds
 }
@@ -169,6 +170,27 @@ func tableColumns(ctx context.Context, q querier, table string) ([]string, error
 	return cols, rows.Err()
 }
 
+// sourceTable is the table a Kind's rows are read from and its columns. It is the Kind's own table;
+// for a store made before the design_ rename that is not migrated yet it is the legacy figma_
+// table, so a read never has to write. No columns mean the Kind has no table.
+func sourceTable(ctx context.Context, q querier, k Kind) (string, []string, error) {
+	cols, err := tableColumns(ctx, q, k.Table)
+	if err != nil || len(cols) > 0 || k.Legacy == "" {
+		return k.Table, cols, err
+	}
+	var typ string
+	switch err := q.QueryRowContext(ctx, "SELECT type FROM sqlite_master WHERE name = ?", k.Legacy).Scan(&typ); {
+	case errors.Is(err, sql.ErrNoRows):
+		return k.Table, nil, nil
+	case err != nil:
+		return k.Table, nil, err
+	case typ != "table":
+		return k.Table, nil, nil
+	}
+	cols, err = tableColumns(ctx, q, k.Legacy)
+	return k.Legacy, cols, err
+}
+
 // ExportResult counts what WriteRecordDir did: rows read, files written (changed or new) and files pruned.
 type ExportResult struct{ Records, Written, Removed int }
 
@@ -224,6 +246,13 @@ func writeRecordFiles(dir string, files map[string][]byte) (written, removed int
 			return written, removed, err
 		}
 		removed += n
+		if k.Legacy != "" {
+			n, err := prune(dir, k.Legacy, nil)
+			if err != nil {
+				return written, removed, err
+			}
+			removed += n
+		}
 	}
 	return written, removed, nil
 }
@@ -238,7 +267,7 @@ func renderRecords(ctx context.Context, q querier) (map[string][]byte, int, erro
 	files := map[string][]byte{}
 	total := 0
 	for _, k := range Kinds() {
-		cols, err := tableColumns(ctx, q, k.Table)
+		src, cols, err := sourceTable(ctx, q, k)
 		if err != nil {
 			return nil, 0, fmt.Errorf("planstore: export %s: %w", k.Table, err)
 		}
@@ -248,7 +277,7 @@ func renderRecords(ctx context.Context, q querier) (map[string][]byte, int, erro
 			}
 			return nil, 0, fmt.Errorf("planstore: export: the store has no %s table", k.Table)
 		}
-		n, err := exportKind(ctx, q, k, cols, files)
+		n, err := exportKind(ctx, q, k, src, cols, files)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -279,9 +308,19 @@ func refuseUnknown(ctx context.Context, tx querier) error {
 		return fmt.Errorf("planstore: export: list tables: %w", err)
 	}
 	known := KnownTables()
+	// A figma_ table of a store not migrated yet is read as the design_ table it becomes.
+	legacyRead := map[string]bool{}
+	for _, k := range Kinds() {
+		if k.Legacy == "" {
+			continue
+		}
+		if src, _, err := sourceTable(ctx, tx, k); err == nil && src == k.Legacy {
+			legacyRead[k.Legacy] = true
+		}
+	}
 	var unknown []string
 	for _, name := range tables {
-		if _, found := slices.BinarySearch(known, name); found || name == cacheMetaTable || name == eventsTable || name == exportMetaTable {
+		if _, found := slices.BinarySearch(known, name); found || legacyRead[name] || name == cacheMetaTable || name == eventsTable || name == exportMetaTable {
 			continue
 		}
 		var has bool
@@ -300,13 +339,13 @@ func refuseUnknown(ctx context.Context, tx querier) error {
 }
 
 // exportKind encodes every row of one table into files and returns the row count.
-func exportKind(ctx context.Context, tx querier, k Kind, cols []string, files map[string][]byte) (int, error) {
+func exportKind(ctx context.Context, tx querier, k Kind, src string, cols []string, files map[string][]byte) (int, error) {
 	for _, c := range k.Key {
 		if !slices.Contains(cols, c) {
 			return 0, fmt.Errorf("planstore: export: %s has no %s column", k.Table, c)
 		}
 	}
-	query := "SELECT " + strings.Join(quoteAll(cols), ", ") + " FROM " + quote(k.Table)
+	query := "SELECT " + strings.Join(quoteAll(cols), ", ") + " FROM " + quote(src)
 	if k.File != "" {
 		query += " WHERE " + quote(k.Key[0]) + " = 1"
 	}
@@ -566,15 +605,21 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 		return res, fmt.Errorf("planstore: import: %w", err)
 	}
 
+	// A store that still holds the figma_ tables is migrated before anything creates the design_
+	// tables, or the copy would collide with their rows.
+	if _, err := design.MigrateTx(ctx, tx); err != nil {
+		return res, fmt.Errorf("planstore: import: %w", err)
+	}
+
 	columns := map[string][]string{}
 	for _, k := range Kinds() {
 		cols, err := tableColumns(ctx, tx, k.Table)
 		if err != nil {
 			return res, fmt.Errorf("planstore: import %s: %w", k.Table, err)
 		}
-		if len(cols) == 0 && k.Optional && figmaHasFiles(recs, k) {
-			if _, err := tx.ExecContext(ctx, figma.Schema()); err != nil {
-				return res, fmt.Errorf("planstore: import: figma schema: %w", err)
+		if len(cols) == 0 && k.Optional && designHasFiles(recs, k) {
+			if _, err := tx.ExecContext(ctx, design.Schema()); err != nil {
+				return res, fmt.Errorf("planstore: import: design schema: %w", err)
 			}
 			if cols, err = tableColumns(ctx, tx, k.Table); err != nil {
 				return res, fmt.Errorf("planstore: import %s: %w", k.Table, err)
@@ -655,41 +700,81 @@ func recordFiles(dir string) (map[string][]byte, error) { return recordFilesIn(d
 
 // recordFilesIn is recordFiles; with requirePlan false a missing plan.json is left out instead.
 func recordFilesIn(dir string, requirePlan bool) (map[string][]byte, error) {
-	files := map[string][]byte{}
+	files, _, err := recordFilesLegacy(dir, requirePlan)
+	return files, err
+}
+
+// recordFilesLegacy is recordFilesIn that also returns the files of the legacy directories (a plan
+// written before the design_ rename), keyed by their own relative path. In files each of them is
+// held under its design_ path; a record held under both names must have identical bytes.
+func recordFilesLegacy(dir string, requirePlan bool) (files, legacy map[string][]byte, err error) {
+	files = map[string][]byte{}
+	legacy = map[string][]byte{}
+	readDir := func(sub string) ([]string, error) {
+		entries, err := os.ReadDir(filepath.Join(dir, sub))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("planstore: read %s: %w", sub, err)
+		}
+		var paths []string
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+				paths = append(paths, sub+"/"+e.Name())
+			}
+		}
+		return paths, nil
+	}
+	read := func(p string) ([]byte, error) {
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+		if err != nil {
+			return nil, fmt.Errorf("planstore: read %s: %w", p, err)
+		}
+		return data, nil
+	}
 	for _, k := range Kinds() {
 		var paths []string
 		if k.File != "" {
 			if !requirePlan {
 				if ok, err := isRegular(filepath.Join(dir, k.File)); err != nil {
-					return nil, err
+					return nil, nil, err
 				} else if !ok {
 					continue
 				}
 			}
 			paths = []string{k.File}
-		} else {
-			entries, err := os.ReadDir(filepath.Join(dir, k.Table))
-			if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return nil, fmt.Errorf("planstore: read %s: %w", k.Table, err)
-			}
-			for _, e := range entries {
-				if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-					paths = append(paths, k.Table+"/"+e.Name())
-				}
-			}
+		} else if paths, err = readDir(k.Table); err != nil {
+			return nil, nil, err
 		}
 		for _, p := range paths {
-			data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(p)))
+			data, err := read(p)
 			if err != nil {
-				return nil, fmt.Errorf("planstore: read %s: %w", p, err)
+				return nil, nil, err
 			}
 			files[p] = data
 		}
+		if k.Legacy == "" {
+			continue
+		}
+		old, err := readDir(k.Legacy)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, p := range old {
+			data, err := read(p)
+			if err != nil {
+				return nil, nil, err
+			}
+			legacy[p] = data
+			target := k.Table + p[len(k.Legacy):]
+			if have, ok := files[target]; ok && !bytes.Equal(have, data) {
+				return nil, nil, fmt.Errorf("planstore: import: %s and %s hold the same record with different contents; keep one", p, target)
+			}
+			files[target] = data
+		}
 	}
-	return files, nil
+	return files, legacy, nil
 }
 
-func figmaHasFiles(recs []record, k Kind) bool {
+func designHasFiles(recs []record, k Kind) bool {
 	for _, r := range recs {
 		if r.kind.Table == k.Table {
 			return true

@@ -8,7 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
+	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -403,7 +407,7 @@ func TestInstallReplacesExistingFileAndReports(t *testing.T) {
 func TestHookFailsClosed(t *testing.T) {
 	home := sandbox(t)
 	for name, want := range map[string]string{
-		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, read-guard)\n",
+		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard)\n",
 	} {
 		withStdin(t, "{}")
 		if _, errs := runWant(t, 2, "hook", name); errs != want {
@@ -538,5 +542,28 @@ func TestInstallExplicit55ModelSurvivesMove(t *testing.T) {
 	}
 	if !exists(marker) {
 		t.Error("migrations.json was not written")
+	}
+}
+
+// withExperimentalItem registers an experimental item for the test only.
+func withExperimentalItem(t *testing.T, id string) {
+	t.Helper()
+	t.Cleanup(catalog.RegisterTemporary(catalog.Item{
+		ID:       id,
+		Maturity: catalog.MaturityExperimental,
+		Ops:      func(catalog.Context, config.Entry, tiers.Runtime) []manifest.Op { return nil },
+	}))
+}
+
+func TestInstallExperimentalItemOnStableIsRefused(t *testing.T) {
+	home := sandbox(t)
+	withExperimentalItem(t, "cli-fake-experimental")
+	t.Cleanup(catalog.SetChannel("stable"))
+	code, _, errs := run("install", "cli-fake-experimental", "--runtime", "claude")
+	if code != ExitUsage || !strings.Contains(errs, "agent-config self-update --channel experimental") {
+		t.Errorf("code = %d, stderr = %q", code, errs)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config/agent-config/config.json")); err == nil {
+		t.Error("a config was saved")
 	}
 }

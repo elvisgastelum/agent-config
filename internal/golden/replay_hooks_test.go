@@ -18,6 +18,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/hookfixtures"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // hooksScenario is the scenario name of the installed-hooks replay: the first segment of its
@@ -392,7 +393,7 @@ func TestReplayRealAgiInstalledHooks(t *testing.T) {
 			t.Skipf("user-scope and statusLine absent-agi checks skipped: the host has %s/agi, which the shim searches", d)
 		}
 	}
-	wantErr := "agi: not found; install it with: " + hookcmd.InstallCommand + " (" + hookcmd.InstallURL + ")\n"
+	wantErr := "agi: not found; install it with: " + version.InstallCommand() + " (" + hookcmd.InstallURL + ")\n"
 	for name, h := range entries["user"] {
 		got := runExecEntry(t, h, []string{"HOME=" + env.Home, pathFor["user"]}, cwd, stdin)
 		if got.StartErr != nil || got.ExitCode != 2 || got.Stdout != "" || got.Stderr != wantErr {
