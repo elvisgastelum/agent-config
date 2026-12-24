@@ -10,6 +10,8 @@ catalog items. To remove the `agi` program itself, run `agi uninstall` first and
   removes the item at user scope.
 - **Catalog screen**: open `agi`, choose an installed item, then Uninstall. It asks which scope when
   the item is installed at more than one, asks for confirmation, and removes only that item there.
+  An installed item that your channel does not list still shows there, marked with its maturity, and
+  can only be uninstalled.
 - **Uninstall screen**: choose Items and check the ones to remove. The same item at user scope and in
   a project is listed twice. Unchecked items stay installed. Choose Agents to remove everything from
   the agents you pick instead.

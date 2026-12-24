@@ -20,16 +20,15 @@ func TestCatalogOrder(t *testing.T) {
 	}
 }
 
-// TestPRDAndSprintAreExperimental pins prd and sprint as experimental (ACG-35): a stable build
-// hides them from the catalog, an experimental build lists them.
-func TestPRDAndSprintAreExperimental(t *testing.T) {
+// TestPRDAndSprintAreStable pins prd and sprint as ordinary items: every channel lists them, stable included.
+func TestPRDAndSprintAreStable(t *testing.T) {
 	for _, id := range []string{"prd", "sprint"} {
 		it, ok := catalog.Lookup(id)
 		if !ok {
 			t.Fatalf("catalog.Lookup(%q) found nothing", id)
 		}
-		if got := it.EffectiveMaturity(); got != catalog.MaturityExperimental {
-			t.Errorf("%s maturity = %q, want %q", id, got, catalog.MaturityExperimental)
+		if got := it.EffectiveMaturity(); got != catalog.MaturityStable {
+			t.Errorf("%s maturity = %q, want %q", id, got, catalog.MaturityStable)
 		}
 	}
 	listed := func(channel string) []string {
@@ -40,14 +39,11 @@ func TestPRDAndSprintAreExperimental(t *testing.T) {
 		}
 		return ids
 	}
-	for _, c := range []struct {
-		channel string
-		want    bool
-	}{{"stable", false}, {"development", false}, {"experimental", true}} {
-		ids := listed(c.channel)
+	for _, channel := range []string{"stable", "development", "experimental"} {
+		ids := listed(channel)
 		for _, id := range []string{"prd", "sprint"} {
-			if got := slices.Contains(ids, id); got != c.want {
-				t.Errorf("channel %s lists %s = %v, want %v", c.channel, id, got, c.want)
+			if !slices.Contains(ids, id) {
+				t.Errorf("channel %s does not list %s", channel, id)
 			}
 		}
 	}

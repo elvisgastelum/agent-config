@@ -22,6 +22,7 @@ import (
 	conf "github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/tui/admin"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
@@ -586,6 +587,47 @@ func TestUninstallUnknownItem(t *testing.T) {
 		s.has("fake-gone (user, not in this version): no files to remove, forgot its saved entry.")
 		s.gone("fake-gone@user", nil)
 	})
+}
+
+// An installed item above the channel is a known one: it lists in catalog order, before the
+// unknown items.
+func TestUninstallHiddenItem(t *testing.T) {
+	const id, title = "zz-hidden", "Zz Hidden"
+	t.Cleanup(catalog.RegisterTemporary(catalog.Item{
+		ID:       id,
+		Title:    title,
+		Maturity: catalog.MaturityExperimental,
+		Ops: func(ctx catalog.Context, entry conf.Entry, rt tiers.Runtime) []manifest.Op {
+			return []manifest.Op{{
+				Kind:      manifest.KindFile,
+				Runtime:   rt,
+				Component: "catalog",
+				Path:      catalog.LayoutFor(ctx.Paths, rt, entry.Project).Skills + "/zz-hidden/SKILL.md",
+				Label:     "zz hidden",
+				Content:   "zz hidden body\n",
+			}}
+		},
+	}))
+	t.Cleanup(catalog.SetChannel("experimental"))
+	s := ladderAndBrief(t)
+	install(t, s.app, id, "", "claude")
+	s.renameBrief(true)
+	t.Cleanup(catalog.SetChannel("stable"))
+	const key = id + "@user"
+	hidden, ladder, unknown := s.files(key), s.files(ladderKey), s.files("fake-gone@user")
+	ladderRecords, unknownRecords := s.records(ladderKey), s.records("fake-gone@user")
+	s.open(false, 200, 60).press("enter")
+	view := s.flow.View()
+	at, gone := strings.Index(view, title), strings.Index(view, "fake-gone (user, not in this version)")
+	if at < 0 || gone < 0 || at > gone || strings.Count(view, "not in this version") != 1 {
+		t.Errorf("listed wrongly:\n%s", view)
+	}
+	s.check(title)
+	s.press("enter", "y")
+	s.has(": undid ")
+	s.gone(key, hidden)
+	s.untouched(ladderKey, ladder, ladderRecords)
+	s.untouched("fake-gone@user", unknown, unknownRecords)
 }
 
 func TestUninstallAgentsWithUnknownItem(t *testing.T) {

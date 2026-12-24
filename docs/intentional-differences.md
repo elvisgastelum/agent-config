@@ -745,7 +745,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### maturity.yaml
 
-- Every item carries a "maturity" member (stable, development or experimental; every current item is stable except prd and sprint, which are experimental since ACG-35), and the list holds only the items the binary's channel shows (ACG-18). TypeScript 0.26 has no maturity; the item is also renamed design-source-of-truth (ACG-27). Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: item maturity filtered by the binary channel (ACG-43, ACG-18))
+- Every item carries a "maturity" member (stable, development or experimental; every current item is stable), and the list holds only the items the binary's channel shows (ACG-18). TypeScript 0.26 has no maturity; the item is also renamed design-source-of-truth (ACG-27). Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: item maturity filtered by the binary channel (ACG-43, ACG-18))
   - `brief-project-codex/07-catalog-json/stdout`
   - `brief-project-opencode/07-catalog-json/stdout`
   - `brief-project-pi/07-catalog-json/stdout`

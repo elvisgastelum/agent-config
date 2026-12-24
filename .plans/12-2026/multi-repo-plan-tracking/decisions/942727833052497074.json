@@ -1,0 +1,8 @@
+{
+  "answer": "It lists the item after the visible ones and before those not in this version, with its maturity in the label. It can only be uninstalled there, or have its kept files removed. An item above the channel that is not installed stays out of the picker.",
+  "decided_by": "recommendation",
+  "id": 942727833052497074,
+  "question": "What does the Catalog screen show for an installed item above the channel?",
+  "topic": "tui",
+  "why": "Per-item uninstall came from main and channels from gueyp. Together they left such an item with no row in the Catalog screen, so it could not be uninstalled there. Found in IPT-17."
+}

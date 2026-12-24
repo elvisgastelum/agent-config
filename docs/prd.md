@@ -11,7 +11,7 @@ agi prd scan <path>...
 
 Installed at the same scope as `planning` or `design-source-of-truth`, the prd catalog item adds a section to each: `/planning` takes a ready PRD as its input, and the design skill gets **PRD rules**, which reads the PRD's status with `agi prd find` at run time, traces its rules in the design gates, keeps the backend track at least suggested while the PRD is ready and resolves the PRD's `figcraft:` links against the `design_root` that `agi products list --json` prints. At another scope it adds nothing.
 
-The prd catalog item is stable: `agi catalog` lists it on every channel, and `agi install prd` and `agi uninstall prd` add and remove it like any other item. `/planning` and the design skill get their PRD sections only where prd is installed. The `agi prd` commands need no installed item.
+The prd catalog item is stable: `agi catalog` lists it on every channel, and `agi install prd` and `agi uninstall prd` add and remove it like any other item. `/planning` and the design skill get their PRD sections only where prd is installed. The `agi prd` commands need no installed item. Uninstalling prd keeps `products.json` and every PRD: they are your data, and `/sprint` and the `agi` commands read them too.
 
 `agi prd check` is the mechanical ready gate of one PRD file and needs no `products.json`; see [prd-check.md](prd-check.md).
 
