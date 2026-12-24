@@ -1,5 +1,5 @@
 {
- "note": "Recorded cases of planning-guard.json whose result changed with the allow-list (ACG-51) and the grammar of the allowed command forms (IPT-83). planning-guard.json stays frozen: TestRecordedCases expects BlockMessage(detail) from the decide call, and the matching deny on stdout from the hook run, of each case named here, and fails if a case does not exist or its recorded result already was that. Every other recorded case is unchanged.",
+ "note": "Recorded cases of planning-guard.json whose result changed with the allow-list (ACG-51) and the grammar of the allowed command forms (IPT-83). planning-guard.json stays frozen: TestRecordedCases expects BlockMessage(detail) from the decide call, and the matching deny on stdout from the hook run, of each case named here, and fails if a case does not exist or its recorded result already was that. An override with not_windows holds on every system but Windows. Every other recorded case is unchanged.",
  "overrides": [
   {
    "case": "141-decide",
@@ -109,7 +109,8 @@
   {
    "case": "207-decide",
    "detail": "this form of command is not one the guard reads. Quote the whole word when it holds anything but letters, digits and _ . / : , @ % + - =, or starts with =, and write a path out instead of ~. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them.",
-   "reason": "the command has an unquoted word with a character the grammar does not hold, which the grammar of the allowed forms does not hold"
+   "reason": "git reset HEAD~1 has an unquoted ~, which the grammar of the allowed forms does not hold; on Windows it may be part of an 8.3 short name, so there the git rule still refuses it",
+   "not_windows": true
   },
   {
    "case": "213-decide",

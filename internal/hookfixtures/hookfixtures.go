@@ -16,9 +16,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -236,10 +238,13 @@ type Override struct {
 	Case   string `json:"case"`
 	Detail string `json:"detail"`
 	Reason string `json:"reason"`
+	// NotWindows says that the recorded result still holds on Windows.
+	NotWindows bool `json:"not_windows"`
 }
 
-// LoadOverrides reads <name>-overrides.json, by case name; a suite without one has none. The
-// file must carry a note, and every override a case, a detail and a reason, once each.
+// LoadOverrides reads <name>-overrides.json, by case name, without the ones that do not hold on this
+// system; a suite without one has none. The file must carry a note, and every override a case, a
+// detail and a reason, once each.
 func LoadOverrides(dir, name string) (map[string]Override, error) {
 	var file struct {
 		Note      string     `json:"note"`
@@ -261,6 +266,9 @@ func LoadOverrides(dir, name string) (map[string]Override, error) {
 			return nil, fmt.Errorf("hookfixtures: override %q in %s is duplicated or has no case, detail or reason", o.Case, path)
 		}
 		out[o.Case] = o
+	}
+	if runtime.GOOS == "windows" {
+		maps.DeleteFunc(out, func(_ string, o Override) bool { return o.NotWindows })
 	}
 	return out, nil
 }
