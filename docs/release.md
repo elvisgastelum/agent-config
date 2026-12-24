@@ -194,9 +194,9 @@ private ones on GitHub Enterprise Cloud), so the "Require a public repository"
 gate stays and the workflow refuses to start on a private repository rather
 than publish a release it cannot attest. Only tags whose `.goreleaser.yaml` has the `signs:` block (tags
 cut after RIG-55 merged) are releasable; the workflow refuses older ones. It
-resolves the tag with `tools/release/releasetag` (see above), checks out that tag, takes the release
-notes from the tag's own `## <tag>` section of the tagged `CHANGELOG.md`
-([Release notes](#release-notes)), runs `go vet ./...` and `go test ./...` (the
+resolves the tag with `tools/release/releasetag` (see above), takes the release
+notes from the `CHANGELOG.md` of the commit it releases
+([Release notes](#release-notes)), creates the tag when it numbered one, checks out that tag, runs `go vet ./...` and `go test ./...` (the
 hook timing test on its own, as `ci.yml` does), then
 `goreleaser release --clean --release-notes <file>`, which signs `checksums.txt`
 with cosign. It then
@@ -223,17 +223,16 @@ on:
 
 ### Release notes
 
-The GitHub release body is the tag's `CHANGELOG.md` section: the lines under
+The GitHub release body is a `CHANGELOG.md` section, for a stable tag its own: the lines under
 `## v0.32.0` or `## v0.31.1 (2026-12-21)` up to the next `## ` heading, with
 blank edges trimmed. It replaces GoReleaser's git-log changelog (`changelog:` in
 `.goreleaser.yaml` is then skipped).
 
-The heading must match the tag exactly, so `v0.3` never takes `## v0.32.0`, and
-a pre-release tag needs its own section under its full number, such as
-`## v0.34.0-dev.1`. The workflow
-fails before building or publishing anything when the tag has no section, more
-than one, or an empty one, so write the section (with its upgrade notes) and
-commit it before tagging. The attest-only path builds nothing and does not read
+A stable tag needs its own `## <tag>` section. A `-dev.N` or `-exp.N` tag
+without its own section uses `## Unreleased`. The run fails when that section is
+missing, empty or duplicated, before a numbered tag is created. The heading must
+match the tag exactly, so `v0.3` never takes `## v0.32.0`. Write the section of
+a stable tag (with its upgrade notes) and commit it before tagging. The attest-only path builds nothing and does not read
 `CHANGELOG.md`. `TestReleaseNotesFromChangelog` in `tools/release/notes_test.go`
 runs the step against the real `CHANGELOG.md`.
 

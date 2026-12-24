@@ -190,8 +190,9 @@ Production never sets it. See [release.md](release.md).
 
 ## Release selection
 
-Each script installs one release line, set by `AGI_LINE` in `install.sh` and
-`$script:AgiLine` in `install.ps1`. The scripts on `main` and `next` install
+Each script installs one release line, set by the `AGI_LINE` assignment in
+`install.sh` and the `$script:AgiLine` assignment in `install.ps1`; no
+command-line flag changes it. The scripts on `main` and `next` install
 the main line; the `gueyp` branch has its own copies for the gueyp line. They list
 the releases of `elvisgastelum/agent-config` once and pick by the tag forms of
 their line, the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
