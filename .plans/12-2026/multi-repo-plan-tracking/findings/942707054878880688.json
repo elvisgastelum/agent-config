@@ -1,0 +1,11 @@
+{
+  "detail": "Only the record that created a shared file or folder deletes it (Engine.Uninstall in internal/ops/ops.go). When that item is removed while others still use the file, nobody deletes it later: uninstall t3-code-integration then commit leaves empty CLAUDE.md and AGENTS.md files and empty skills folders. The CLI does this too. The Uninstall item picker removes the newest items first, which avoids most cases, but not a composer that created the file or items whose records interleave. Found in IPT-5.",
+  "id": 942707054878880688,
+  "kind": "risk",
+  "lens": "resilience",
+  "recommendation": "When undoing a record with createdFile or createdDirs whose file stays, hand that ownership to a remaining record of the same path, in a ticket of its own, and check the parity goldens.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": null,
+  "why": "Empty files and folders agent-config created stay behind after everything is uninstalled."
+}
