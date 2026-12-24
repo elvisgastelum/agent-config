@@ -12,6 +12,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/handoff/detect"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -25,7 +26,7 @@ import (
 // The marker says "the start-up re-apply is done for version X". It is a JSON object followed
 // by a newline, for example {"format":1,"version":"0.31.0"}, where version is the agi version
 // whose start-up re-apply finished. Reapply writes it after every re-apply; self-update writes it
-// through RequestReapply; any other writer uses WriteMarker.
+// through RequestReapply, ForceReapply and FinishReapply; any other writer uses WriteMarker.
 //
 // The reader (Reapply) re-applies the saved configuration when the running binary is newer
 // than the marker's version. So:
@@ -301,4 +302,52 @@ func RequestReapply(p paths.Paths, from, to string) (wrote bool, err error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// ForceReapply prepares a re-apply by a binary that is not necessarily newer than the one that
+// applied last: self-update calls it after a switch of channel or line, or a downgrade, and then
+// runs the new binary. It pins the marker to the oldest version, so that every start of the new
+// binary re-applies until one succeeds, even when self-update is interrupted.
+//
+// needed is false, with nothing written, when nothing is there to re-apply: a manifest that is
+// missing, unreadable, empty or not entirely from the Go era, a TypeScript install not yet taken
+// over, or a configuration without items. A marker from a newer format is left alone, but the
+// re-apply is still needed.
+func ForceReapply(p paths.Paths) (needed bool, err error) {
+	m, err := manifest.Load(p.StatePaths().Manifest)
+	if err != nil {
+		return false, nil
+	}
+	if _, ok := goEra(m); !ok {
+		return false, nil
+	}
+	if detect.FindTSInstall(p).Found() {
+		return false, nil
+	}
+	// The items this binary does not know count: the new one may have them. A configuration that
+	// cannot be read is left for the new binary to report.
+	if config.CheckFile(p.ConfigPath()) == nil {
+		cfg, err := config.LoadWith(p.ConfigPath(), catalog.ConfigOptions())
+		if err == nil && len(cfg.Catalog)+len(cfg.Unknown) == 0 {
+			return false, nil
+		}
+	}
+	return true, writeUnlessNewer(p, version.FirstGoVersion)
+}
+
+// FinishReapply records that the binary at version v re-applied the configuration after a
+// ForceReapply. It writes v also when it is older than the version that applied before: a higher
+// one would keep the next update of v from re-applying.
+func FinishReapply(p paths.Paths, v string) error { return writeUnlessNewer(p, v) }
+
+// writeUnlessNewer writes the marker unless the one there has a newer format.
+func writeUnlessNewer(p paths.Paths, v string) error {
+	marker, found, err := ReadMarker(p)
+	if err != nil {
+		return err
+	}
+	if found && marker.Format > MarkerFormat {
+		return nil
+	}
+	return WriteMarker(p, v)
 }

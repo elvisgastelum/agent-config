@@ -9,6 +9,11 @@ the release workflow.
 - On the gueyp line, `install.sh` and `install.ps1` now rank a stable build above the development and experimental builds of the same version, as `agi self-update` does. With `--channel development` or `experimental` they used to install the older pre-release build.
 - In Claude Code, the planning, prd and sprint guards refuse three forms that could get past them: a redirect glued to a file descriptor (`>&2/path`), which the shell writes as a file; a quoted or built file name after `>&` (`>&'$(cmd)'`), which bash before 5.3 reads twice and so runs `cmd`; and a substitution beside a `cd` that depends on the folder it runs in, such as `cd dir && echo "$(git status)"` while planning. `2>&1`, `>&2` and `>&-` still pass.
 - `agi self-update --channel <name>` also saves the channel in the global `config.json`, and `agi doctor` warns when the saved channel and the install receipt differ. An install without a saved channel sees no change. See [Release channel](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#release-channel).
+- `agi self-update --line main|gueyp` switches the release line, and only that flag does. The download must be signed by the target line's own release workflow. A switch to another line, or a downgrade, refuses a release from before v0.33.0, which could drop saved items and settings, and refuses the gueyp line until one of its releases keeps them. See [Receipt](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#receipt).
+- After a switch of channel or line that replaces the binary, and after a downgrade, `agi self-update` has the new binary re-apply the installed items before it returns.
+- `agi self-update --channel` or `--line` on a Homebrew, Scoop or `go install` copy, which carries only stable main-line releases, now exits 1 and names the commands that switch.
+- `agi self-update` finds the newest release of its line also behind more than 100 newer releases of the other line.
+- An install no longer removes the files of a runtime that only another version knows, and an uninstall limited to some runtimes keeps the item saved for such a runtime.
 - Component and runtime names that only another version knows are kept in `config.json` when it is saved.
 
 ## v0.34.0

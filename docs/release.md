@@ -411,14 +411,16 @@ each with its own tag form (`classifyTag` in
   `development` and `experimental` also take a newer stable tag of the same
   line, so a follower is not left behind once the stable ships; development
   never takes an `-exp` tag and experimental never a `-dev` tag. Lines never
-  mix: a main build never picks a `-gueyp` tag and a gueyp build never picks a
-  main tag. Any other form (`-alpha`, `-beta`, `-rc`, a marker without a
+  mix: without `--line`, a main build never picks a `-gueyp` tag and a gueyp
+  build never picks a main tag. Any other form (`-alpha`, `-beta`, `-rc`, a marker without a
   counter, build metadata) belongs to no channel.
 - A build trusts only the signer identities of its own line
   (`verify.IdentitiesFor`, [verify.md](verify.md)): a main build accepts
   a stable release only from `release.yml` on `main`, and the `next` signer only
   for `-dev.N` and `-exp.N` releases. A gueyp build accepts only `release.yml` on
-  `gueyp`. Automatic updates stay in the build's line on every channel. The archived agent-config-binary identity is no longer trusted.
+  `gueyp`. Automatic updates stay in the build's line on every channel; only
+  `agi self-update --line` crosses it, and then it accepts only the signers of
+  the target line. The archived agent-config-binary identity is no longer trusted.
 - Only the experimental form of the gueyp line is released, by the workflow of
   the `gueyp` branch.
 - A build whose version is not a release (the untagged `0.30.0-dev`, a
@@ -430,7 +432,7 @@ Which installer carries what:
 | Installer | Main stable | Main development and experimental | Gueyp line |
 | --- | --- | --- | --- |
 | `install.sh`, `install.ps1` | default (`--channel stable`) | `--channel development` (`--pre`, `-Pre`), `--channel experimental` | only the scripts of the `gueyp` branch |
-| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | only from a gueyp build |
+| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | from a gueyp build; `--line gueyp` once a gueyp release keeps unknown settings |
 | Homebrew cask, Scoop | yes | no | no |
 
 Package managers get main stable releases only: every GoReleaser publisher

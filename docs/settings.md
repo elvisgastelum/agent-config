@@ -131,11 +131,12 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 | A release channel of a named line | `{"name": "experimental", "line": "gueyp"}` (`main` or `gueyp`) |
 | A build from a branch | `{"name": "branch", "branch": "feat/x", "checkout": "/path/to/clone"}`; without `checkout`, a clone agent-config manages |
 
-- `agi self-update --channel <name>` (or `--pre`, `--stable`) saves the channel, with the line in the
+- `agi self-update --channel <name>` (or `--pre`, `--stable`) or `--line <line>` saves the channel, with the line in the
   receipt, once the receipt follows it. A dry run, a declined or failed update, and a run without one
   of those flags save nothing. The rest of `config.json` is left as it is.
 - `agi doctor` prints a `channel` warning when the saved channel and the receipt differ, with the
-  command that follows the saved one and the command that keeps the installed one. It prints nothing
+  command that follows the saved one and the command that keeps the installed one. For a
+  line that `agi self-update --line` refuses it gives the reason instead. It prints nothing
   when they match or when there is no receipt, as with Homebrew, Scoop or a source build. When a
   source build replaced an installed binary and its receipt is still there, `agi self-update` refuses
   to run, so doctor says to reinstall a release or to remove `channel` instead.

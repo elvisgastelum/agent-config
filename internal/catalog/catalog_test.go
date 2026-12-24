@@ -529,6 +529,33 @@ func TestForgetCatalog(t *testing.T) {
 	}
 }
 
+// An entry also saved for a runtime this version does not have stays for it.
+func TestForgetCatalogKeepsUnknownRuntimes(t *testing.T) {
+	withRegistry(t)
+	Register(Item{ID: "kaneo", Ops: noOps})
+	all := func(config.Entry) bool { return true }
+	parse := func() config.Config {
+		cfg, err := config.Parse([]byte(`{"catalog":[{"item":"kaneo","runtimes":["claude","mars"],"settings":{}}]}`), ConfigOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	cfg := parse()
+	ForgetCatalog(&cfg, all, []tiers.Runtime{tiers.Claude})
+	saved := string(cfg.Marshal())
+	if len(cfg.Catalog) != 1 || len(cfg.Catalog[0].Runtimes) != 0 || !strings.Contains(saved, `"mars"`) || strings.Contains(saved, `"kaneo",
+      "runtimes": [
+        "claude"`) {
+		t.Errorf("catalog = %+v\n%s", cfg.Catalog, saved)
+	}
+	cfg = parse()
+	ForgetCatalog(&cfg, all, nil)
+	if len(cfg.Catalog) != 0 {
+		t.Errorf("without runtimes: %+v", cfg.Catalog)
+	}
+}
+
 func TestUpsertEntry(t *testing.T) {
 	cfg := config.Config{Catalog: []config.Entry{{Item: "a"}, {Item: "b"}}}
 	UpsertEntry(&cfg, config.Entry{Item: "a", Runtimes: []tiers.Runtime{tiers.Pi}})

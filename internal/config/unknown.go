@@ -202,6 +202,9 @@ func (u UnknownEntry) without(runtimes []tiers.Runtime) (UnknownEntry, bool) {
 	return u, true
 }
 
+// HasUnknownRuntimes reports whether the entry was saved for a runtime this binary does not have.
+func (e Entry) HasUnknownRuntimes() bool { return len(e.unknownRuntimes) > 0 }
+
 // KeepUnknownKeys returns e with old's unknown keys and runtime names where e has none of its own.
 func (e Entry) KeepUnknownKeys(old Entry) Entry {
 	if e.extra == "" {

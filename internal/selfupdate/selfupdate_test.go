@@ -205,8 +205,8 @@ func TestChannelSwitchOnly(t *testing.T) {
 
 func TestDowngrade(t *testing.T) {
 	skipWindows(t)
-	url := newWorld(t, spec("0.31.0"), nil)
-	in := newInstall(t, "0.32.0", ChannelStable)
+	url := newWorld(t, spec("0.34.0"), nil)
+	in := newInstall(t, "0.35.0", ChannelStable)
 	o := in.options(url)
 	c := CheckForUpdate(context.Background(), o)
 	if !c.Downgrade || c.Available || !strings.Contains(c.Summary(), "--force") {
@@ -218,11 +218,11 @@ func TestDowngrade(t *testing.T) {
 		t.Fatalf("forced check = %+v", c)
 	}
 	res := Run(context.Background(), c, o)
-	if res.Err != nil || !res.Updated || res.Version != "0.31.0" {
+	if res.Err != nil || !res.Updated || res.Version != "0.34.0" {
 		t.Fatalf("run = %+v", res)
 	}
 	r, _ := ReadReceipt(in.receipt)
-	if r.Version != "0.31.0" {
+	if r.Version != "0.34.0" {
 		t.Fatalf("receipt = %+v", r)
 	}
 }

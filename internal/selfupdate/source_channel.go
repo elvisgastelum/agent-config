@@ -3,6 +3,8 @@ package selfupdate
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -30,6 +32,10 @@ func ParseChannel(s string) (string, error) {
 		return ChannelExperimental, nil
 	}
 	return "", fmt.Errorf("unknown channel %q (want stable, development or experimental)", s)
+}
+
+func unknownLine(line string) error {
+	return fmt.Errorf("unknown release line %q (want %s)", line, strings.Join(version.Lines(), " or "))
 }
 
 // classifyTag returns the release line and channel of a release version (no
@@ -142,8 +148,10 @@ func cmpCore(a, b version.Semver) int {
 	return 0
 }
 
-// resolve picks the release a release line and channel follow, listing Repo
-// once (see pick for the rule). The archived pre-cutover repository is never
+// resolve picks the release a release line and channel follow (see pick for the
+// rule). Every line publishes on Repo, so it reads the listing until a page
+// holds a release of exactly this line and channel: a stable release alone does
+// not end the search of a pre-release channel. The archived pre-cutover repository is never
 // listed: its tags (alpha, beta) are not of any channel's form.
 func (s *source) resolve(ctx context.Context, line, channel string) (ver, repo string, err error) {
 	channel, err = ParseChannel(channel)
@@ -151,9 +159,14 @@ func (s *source) resolve(ctx context.Context, line, channel string) (ver, repo s
 		return "", "", err
 	}
 	if !version.IsLine(line) {
-		return "", "", fmt.Errorf("unknown release line %q", line)
+		return "", "", unknownLine(line)
 	}
-	vs, err := s.versions(ctx, Repo, true)
+	vs, err := s.versions(ctx, Repo, true, func(page []string) bool {
+		return slices.ContainsFunc(page, func(v string) bool {
+			l, c, ok := classifyTag(v)
+			return ok && l == line && c == channel
+		})
+	})
 	if err != nil {
 		return "", "", err
 	}

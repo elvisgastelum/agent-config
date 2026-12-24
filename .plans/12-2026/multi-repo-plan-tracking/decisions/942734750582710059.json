@@ -1,0 +1,8 @@
+{
+  "answer": "self-update pins the start-up marker to the lowest Go version, runs the new binary once as install --yes with no terminal, waits, and then sets the marker to the installed version. When the run fails the new binary stays, a warning gives the reason and the command, and the pinned marker makes the next start retry. IPT-24 does it after a replaced binary with a changed channel or line or a lower version; IPT-25 extends it to every self-update (the condition in selfupdate.Run). Without items there is nothing to run.",
+  "decided_by": "recommendation",
+  "id": 942734750582710059,
+  "question": "How does a switch re-apply the installed items?",
+  "topic": "channels",
+  "why": "The old binary cannot render the new content, and published releases already know install --yes. A marker left at the higher version would make the next update skip its re-apply."
+}

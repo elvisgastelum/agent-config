@@ -483,6 +483,41 @@ func saveUnknown(t *testing.T, e *env, project string, runtimes ...tiers.Runtime
 	return skillPath(e, runtimes[0], project)
 }
 
+// The files of a runtime only another version has stay when this one applies.
+func TestUnknownRuntimeRecordsStay(t *testing.T) {
+	e := newEnv(t)
+	cfg := cfgWith(entry("fake-skill", "", tiers.Claude, tiers.Codex))
+	install(t, e, cfg, nil)
+	skill, other := skillPath(e, tiers.Claude, ""), skillPath(e, tiers.Codex, "")
+	path := e.a.Paths().StatePaths().Manifest
+	m, err := manifest.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range m.Records {
+		if r.Runtime == tiers.Codex {
+			r.Runtime = "mars"
+		}
+	}
+	if err := manifest.Save(path, m); err != nil {
+		t.Fatal(err)
+	}
+	for _, only := range [][]string{nil, {"fake-skill@user"}} {
+		cfg := cfgWith(entry("fake-skill", "", tiers.Claude))
+		plan, err := e.a.BuildPlan(cfg, only)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := removals(plan); len(got) != 0 {
+			t.Errorf("only %v: removals = %+v", only, got)
+		}
+		install(t, e, cfg, only)
+	}
+	if !exists(skill) || !exists(other) {
+		t.Errorf("skill = %v, other = %v", exists(skill), exists(other))
+	}
+}
+
 func TestUnknownItems(t *testing.T) {
 	for _, scope := range []string{"user", "project"} {
 		t.Run("a saved entry keeps its files at "+scope+" scope", func(t *testing.T) {

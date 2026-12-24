@@ -17,6 +17,10 @@ type lineSpec struct {
 	marker string
 	// installChannel is the channel the line's install one-liner asks for.
 	installChannel string
+	// minSwitch is the oldest version of the line a switch may install: the
+	// first release that keeps the items and settings it does not know when it
+	// saves config.json. Empty means no release of the line does so yet.
+	minSwitch string
 	// signers are the branches whose release.yml signs the line's releases.
 	signers []lineSigner
 }
@@ -40,6 +44,7 @@ var lines = []lineSpec{
 	{
 		name:           LineMain,
 		installChannel: ChannelStable,
+		minSwitch:      "0.33.0",
 		signers: []lineSigner{
 			{BranchMain, []string{ChannelStable, ChannelDevelopment, ChannelExperimental}},
 			{BranchNext, []string{ChannelDevelopment, ChannelExperimental}},
@@ -73,6 +78,14 @@ func Lines() []string {
 		names = append(names, l.name)
 	}
 	return names
+}
+
+// MinSwitchVersion returns the oldest version of line that a switch to another
+// line or to an older version may install, or "" when no release of the line
+// qualifies yet or the line is unknown.
+func MinSwitchVersion(line string) string {
+	l, _ := lineByName(line)
+	return l.minSwitch
 }
 
 // SignerBranches returns the branches trusted to sign the releases of line on

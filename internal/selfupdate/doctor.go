@@ -63,7 +63,12 @@ func checkChannel(cfg config.Config, in Install, release bool) []app.Check {
 	switch {
 	case want.Name == config.ChannelBranch:
 		follow = "this version cannot build from a branch"
-	case !sameLine || !release:
+	case !sameLine && version.MinSwitchVersion(line) == "":
+		follow = fmt.Sprintf("no release of the %s line keeps the settings it does not know yet, so this version does not switch to it", line)
+	case !sameLine && release:
+		follow = fmt.Sprintf("to follow the saved channel, run `%s --line %s`", switchCommand(want.Name), line)
+	case !release:
+		// self-update refuses a source build.
 		follow = fmt.Sprintf("to follow the saved channel, reinstall with `%s`", reinstallCommand(in, line, want.Name))
 	default:
 		follow = fmt.Sprintf("to follow the saved channel, run `%s`", switchCommand(want.Name))
@@ -76,11 +81,24 @@ func switchCommand(channel string) string { return "agent-config self-update --c
 
 // reinstallCommand is the one-liner that reinstalls in over itself from line, following channel.
 func reinstallCommand(in Install, line, channel string) string {
+	return scriptCommand(in.Method, line, channel, filepath.Dir(in.Executable))
+}
+
+// scriptCommand is the one-liner that runs line's install.ps1 when method is MethodInstallPs1,
+// else its install.sh, for channel. An empty dir means the script's own folder.
+func scriptCommand(method Method, line, channel, dir string) string {
 	script, _, _ := strings.Cut(version.InstallCommandFor(line), " | sh")
-	dir := filepath.Dir(in.Executable)
-	if in.Method == MethodInstallPs1 {
+	if method == MethodInstallPs1 {
 		url := strings.TrimSuffix(strings.TrimPrefix(script, "curl -fsSL "), ".sh") + ".ps1"
-		return fmt.Sprintf("& ([scriptblock]::Create((irm %s))) -Channel %s -BinDir '%s'", url, channel, strings.ReplaceAll(dir, "'", "''"))
+		cmd := fmt.Sprintf("& ([scriptblock]::Create((irm %s))) -Channel %s", url, channel)
+		if dir != "" {
+			cmd += " -BinDir '" + strings.ReplaceAll(dir, "'", "''") + "'"
+		}
+		return cmd
 	}
-	return fmt.Sprintf("%s | sh -s -- --channel %s --bin-dir '%s'", script, channel, strings.ReplaceAll(dir, "'", `'\''`))
+	cmd := fmt.Sprintf("%s | sh -s -- --channel %s", script, channel)
+	if dir != "" {
+		cmd += " --bin-dir '" + strings.ReplaceAll(dir, "'", `'\''`) + "'"
+	}
+	return cmd
 }

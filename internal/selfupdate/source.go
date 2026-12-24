@@ -42,6 +42,8 @@ const (
 	maxBinarySize   = 256 << 20
 	httpTimeout     = 10 * time.Minute
 	listingPageSize = 100
+	// maxListingPages bounds one listing: the newest 1000 releases.
+	maxListingPages = 10
 )
 
 const githubWeb = "https://github.com"
@@ -158,21 +160,38 @@ func (s *source) downloadURL(repo, ver, asset string) string {
 
 // versions lists the release versions of repo (tags v<semver>, drafts left
 // out) that are Go-era (at least version.FirstGoVersion), keeping
-// pre-releases only when withPre is set.
-func (s *source) versions(ctx context.Context, repo string, withPre bool) ([]string, error) {
-	data, err := s.getBytes(ctx, fmt.Sprintf("%s/repos/%s/releases?per_page=%d", s.api, repo, listingPageSize), maxListingSize)
+// pre-releases only when withPre is set. It reads the listing newest first,
+// page by page, until enough reports true for the versions of a page, the
+// listing ends, or maxListingPages were read.
+func (s *source) versions(ctx context.Context, repo string, withPre bool, enough func([]string) bool) ([]string, error) {
+	var out []string
+	for page := 1; page <= maxListingPages; page++ {
+		vs, last, err := s.versionsPage(ctx, repo, withPre, page)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, vs...)
+		if last || enough(vs) {
+			break
+		}
+	}
+	return out, nil
+}
+
+// versionsPage is one page of versions; last is true when no page follows it.
+func (s *source) versionsPage(ctx context.Context, repo string, withPre bool, page int) (out []string, last bool, err error) {
+	data, err := s.getBytes(ctx, fmt.Sprintf("%s/repos/%s/releases?per_page=%d&page=%d", s.api, repo, listingPageSize, page), maxListingSize)
 	if err != nil {
-		return nil, fmt.Errorf("could not list the releases of %s: %w", repo, err)
+		return nil, false, fmt.Errorf("could not list the releases of %s: %w", repo, err)
 	}
 	var list []struct {
 		TagName string `json:"tag_name"`
 		Draft   bool   `json:"draft"`
 	}
 	if err := json.Unmarshal(data, &list); err != nil {
-		return nil, fmt.Errorf("could not list the releases of %s: %w", repo, err)
+		return nil, false, fmt.Errorf("could not list the releases of %s: %w", repo, err)
 	}
 	first, _ := version.Parse(version.FirstGoVersion)
-	var out []string
 	for _, r := range list {
 		if r.Draft || !strings.HasPrefix(r.TagName, "v") {
 			continue
@@ -191,7 +210,7 @@ func (s *source) versions(ctx context.Context, repo string, withPre bool) ([]str
 		}
 		out = append(out, v)
 	}
-	return out, nil
+	return out, len(list) < listingPageSize, nil
 }
 
 // errNoStable is the stable channel with no Go stable release yet.

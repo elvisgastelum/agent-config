@@ -455,7 +455,37 @@ one of the three may be given. When the new channel has no newer release, the
 switch only rewrites the receipt. Switching to a lower channel keeps the
 installed items that the new channel hides. Every self-update that ends on a
 channel hiding installed items prints one warning for each, naming the command
-to switch back; it changes neither the config nor the files on disk.
+to switch back.
+
+`agi self-update --line main|gueyp` switches the release line, alone (the
+channel stays) or with a channel flag. Only this flag crosses lines: every other
+run stays in the line of the installed binary, also when `config.json` names
+another one.
+
+- A line switch installs the newest release of that line and channel, also when
+  its version is lower. In the same line, an older release needs `--force`:
+  `agi self-update --channel stable --force`.
+- The download must be signed by the target line's own release workflow
+  ([verify.md](verify.md)).
+- A switch to another line, and any downgrade, refuses a release older than the
+  first one of its line that keeps the items and settings it does not know:
+  an earlier one would drop them from `config.json`. That is v0.33.0 on the main
+  line. The gueyp line has no such release yet, so a switch to it is refused.
+- When the binary is replaced and the channel or line changed, or the version is
+  lower, the new binary re-applies the installed items (`agi install --yes`)
+  before the command returns, so the files on disk match it. When that fails the
+  new binary stays, a warning gives the reason and the command to run, and the
+  next start tries again.
+- A Homebrew, Scoop or `go install` copy has only stable main-line releases.
+  Asked for anything else, it exits 1 and names the commands that remove it and
+  install the wanted one. A line that is refused as above is refused here too.
+
+A run with a channel or line flag saves the choice in the global `config.json`
+([settings.md](settings.md#release-channel)). Other updates leave `config.json`
+as it is, and their items are re-applied on the next start of the new version.
+
+`agi self-update` reads the release list 100 releases at a time until it finds
+one of its line and channel, up to the newest 1000: both lines publish there.
 
 ## JSON output
 
