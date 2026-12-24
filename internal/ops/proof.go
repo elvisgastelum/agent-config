@@ -92,6 +92,11 @@ func (p *proofs) settlePlan(plan []Planned, set *recordSet) {
 		}
 	}
 	for _, r := range p.records {
+		// Another value may be in a file the user made again: writing over it must not make that
+		// file, or its folder, agent-config's.
+		if r.Kind == manifest.KindJSONSet && !p.intact[r] && items[itemOf(r)] {
+			p.gone[r] = true
+		}
 		if key := manifest.RecordKey(r); p.gone[r] && items[itemOf(r)] && set.get(key) == r {
 			settled := p.settle(r)
 			p.gone[settled] = true

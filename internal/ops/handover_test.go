@@ -678,3 +678,34 @@ func TestReplacedLinkHandsOverNoRemovedFolder(t *testing.T) {
 		t.Error("the user's folder was removed")
 	}
 }
+
+// A value the user changed may be in a file they made again: writing over it proves nothing.
+func TestReapplyOverAChangedValueProvesNothing(t *testing.T) {
+	e, home := newEngine(t)
+	dir := filepath.Join(home, "d")
+	conf := filepath.Join(dir, "c.json")
+	apply(t, e, setOp(t, conf, []string{"x", "model"}, `"agi"`))
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	put(t, conf, "{\n  \"x\": {\n    \"model\": \"mine\"\n  }\n}\n")
+	apply(t, e, setOp(t, conf, []string{"x", "model"}, `"agi"`))
+	uninstallAll(t, e, false)
+	if !exists(conf) {
+		t.Error("the user's file was removed")
+	}
+}
+
+// With another value of the item still as written, the file is the one it created.
+func TestReapplyOverOneChangedValueKeepsTheProof(t *testing.T) {
+	e, home := newEngine(t)
+	conf := filepath.Join(home, "d", "c.json")
+	a, b := setOp(t, conf, []string{"x", "a"}, `1`), setOp(t, conf, []string{"x", "b"}, `1`)
+	apply(t, e, a, b)
+	put(t, conf, strings.Replace(read(t, conf), "\"a\": 1", "\"a\": 2", 1))
+	apply(t, e, a, b)
+	uninstallAll(t, e, false)
+	if exists(filepath.Dir(conf)) {
+		t.Error("the folder agent-config created stays")
+	}
+}

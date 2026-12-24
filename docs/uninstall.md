@@ -74,4 +74,8 @@ The next `agi install` or Re-apply writes the items as agi has them again.
 - If you delete or edit by hand every file an item has in a folder, or every part it has in a shared
   file, and at least one of them was deleted, agi cannot tell that the folder or the shared file is
   still the one it created, even after a re-apply. An empty one may stay then, and so may a folder in
-  the place of a broken link that agi replaced.
+  the place of a broken link that agi replaced. The same goes for a JSON file in which you changed
+  every setting of an item before a re-apply.
+- If you delete a file that belongs to one item, make another one at the same path and then re-apply,
+  agi takes yours for an edit of its own. It saves a copy, and uninstalling the item removes the file,
+  and its folder when agi had created that.
