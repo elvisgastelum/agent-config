@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
@@ -97,9 +98,47 @@ func moveEngine(from, to string) (bool, error) {
 		}
 		moved = append(moved, suffix)
 	}
+	moveBackups(from, to)
 	// The engine moved; a .gitignore that cannot be written is not worth failing the import for.
 	_, _ = EnsureGitignore(filepath.Dir(filepath.Dir(filepath.Dir(to))))
 	return true, nil
+}
+
+// moveBackups moves the copies design.Migrate made beside the engine from to beside to, each to a
+// free name. One that cannot move stays where it is.
+func moveBackups(from, to string) {
+	for _, b := range engineBackups(from) {
+		base := to + design.BackupSuffix
+		for i, name := 1, base; ; i++ {
+			if _, err := os.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+				_ = os.Rename(b, name)
+				break
+			} else if err != nil {
+				break
+			}
+			name = fmt.Sprintf("%s.%d", base, i)
+		}
+	}
+}
+
+// engineBackups is the copies design.Migrate made beside the engine at path: path plus
+// design.BackupSuffix, then .1, .2, ...
+func engineBackups(path string) []string {
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	var out []string
+	for _, e := range entries {
+		rest, ok := strings.CutPrefix(e.Name(), filepath.Base(path)+design.BackupSuffix)
+		if !ok || !e.Type().IsRegular() {
+			continue
+		}
+		if n, numbered := strings.CutPrefix(rest, "."); rest != "" {
+			if _, err := strconv.ParseUint(n, 10, 32); !numbered || err != nil {
+				continue
+			}
+		}
+		out = append(out, filepath.Join(filepath.Dir(path), e.Name()))
+	}
+	return out
 }
 
 func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {

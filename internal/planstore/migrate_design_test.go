@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
@@ -512,5 +513,70 @@ func TestQuerySQLiteReadOnlyLegacyStoreIsReadAsIs(t *testing.T) {
 	}
 	if !bytes.Equal(before, after) {
 		t.Error("the store changed")
+	}
+}
+
+// The backup made while importing a worktree's legacy store goes to the main checkout with the
+// engine, beside one already there, and goes with the plan, so the name can be used again.
+func TestWorktreeLegacyStoreBackupFollowsTheEngine(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, true)
+	legacyPlan(t, info.Root, "wt-figma", func(db *sql.DB) {
+		seedFigma(t, db)
+		legacyLayout(t, db)
+	})
+	p := findPlan(t, info, "wt-figma")
+	taken := p.Engine + design.BackupSuffix
+	if err := os.MkdirAll(filepath.Dir(p.Engine), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, taken, "an older backup")
+	if _, err := ImportPlan(ctx, info.Root, p); err != nil {
+		t.Fatal(err)
+	}
+	if left := engineBackups(p.DB); len(left) != 0 {
+		t.Errorf("left in the worktree: %v", left)
+	}
+	if got, _ := os.ReadFile(taken); string(got) != "an older backup" {
+		t.Error("the older backup was overwritten")
+	}
+	backup, err := Open(taken + ".1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, backup, "SELECT count(*) FROM figma_tracks"); n == 0 {
+		t.Error("the moved backup has no figma_tracks rows")
+	}
+	backup.Close()
+
+	// Only the backups' own names go with the plan.
+	p = findPlan(t, info, "wt-figma")
+	mine := p.DB + design.BackupSuffix + "-mine"
+	writeFile(t, mine, "kept by the user")
+	if _, err := DeletePlan(ctx, info.Root, p, "wt-figma"); err != nil {
+		t.Fatal(err)
+	}
+	if left := engineBackups(p.DB); len(left) != 0 {
+		t.Errorf("left after delete: %v", left)
+	}
+	if err := os.Remove(mine); err != nil {
+		t.Fatalf("the user's file is gone: %v", err)
+	}
+	if err := os.Remove(filepath.Dir(mine)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDeletedMigratedPlanFreesItsName(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, true)
+	p := importedPlan(t, info, "again")
+	writeFile(t, p.DB+design.BackupSuffix, "backup")
+	if _, err := DeletePlan(ctx, info.Root, p, "again"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	if _, err := NewPlan(ctx, info, NewOptions{Kind: "feat", Name: "again", Request: "r", Tracker: "store", Now: now}); err != nil {
+		t.Errorf("new plan after delete: %v", err)
 	}
 }
