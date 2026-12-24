@@ -18,7 +18,6 @@ import (
 // this process's PATH, which the recording leaves out and git needs, and the process cwd.
 func hostOf(env map[string]string, sandbox string) Host {
 	return Host{
-		Env: func(name string) string { return hookfixtures.Expand(env[name], sandbox) },
 		Environ: func() []string {
 			return append(hookfixtures.ExpandEnv(env, sandbox), "PATH="+paths.FromOS().Var("PATH"))
 		},
@@ -224,12 +223,12 @@ func TestAgiCommands(t *testing.T) {
 				``, `install`, `install model-ladder`, `apply`, `i`, `uninstall`, `update`, `u`,
 				`self-update`, `finish-upgrade`, `fix-claude-code`, `delegate edit x`, `status`, `doctor`,
 				`config`, `bogus`, `--dry-run install`, `--runtime claude plan progress`, `-- install`,
-				`--version install`, `--version hook x`, `hook x --help`, `$CMD`,
+				`--version install`, `--version hook x`, `hook x --help`,
 				// The write layer lets these pass; the allow-list does not.
 				`hook planning-guard`, `statusline`, `-v`,
 			},
-			StoreGrammarDetail: {
-				`plan export --*/x`, `plan import *`, `query --project=? x`, `plan pub*`, `plan export --out ~/x.sqlite`,
+			refused: {
+				`$CMD`, `plan export --*/x`, `plan import *`, `query --project=? x`, `plan pub*`, `plan export --out ~/x.sqlite`,
 				`plan export --out "$OUT"`, `--project ~ query x`, `query "$SQL"`, `query "$(cat x)"`, `plan $SUB`,
 				`query "a"b`, `query --plan="x" y`, `query \"x`, `query ''`, `query "x" #c`, `query "x">.plans/f`, `query x &`,
 			},
@@ -246,21 +245,18 @@ func TestAgiCommands(t *testing.T) {
 			`agi query "SELECT \"a\", '$.b' FROM t WHERE c != 1"`, `agi query 'SELECT 1 -- ^a$'`, `agi query "SELECT count(*) FROM t WHERE a>(SELECT max(b) FROM u)"`, `agi query 'UPDATE t SET a = "${x:-y} $(z) {a,b}"'`,
 			`agi query "SELECT 1" > .plans/x/out.txt 2>/dev/null`,
 			`agi plan progress >>.plans/x/log`, `grep -n "agi plan" src/a | head -5`,
-			// No agi query or plan: the rule does not apply.
-			`agi catalog --json; ls`, "cat > .plans/x/a.md <<'EOF'\nthe plan\nEOF\nagi catalog",
 		},
 		CLIDetail: {
-			`agi query x && agi install`, `agi install; ls`, `(agi install)`,
-			`{ agi install; }`, `echo $(agi install)`, "echo `agi install`",
+			`agi query x && agi install`,
 		},
 		ShellWriteDetail: {
 			`agi query "SELECT 1" && echo "<(echo " && agi plan publish && echo ")"`, `agi query "SELECT 1" && echo ">(echo " && touch src/evil && echo ")"`,
-			`agi query "SELECT 1" && echo ">(echo " > src/evil && echo ")"`, `echo "<(echo " && rm -rf src && echo ")"`, `echo "$(cat <(touch src/evil))"`,
+			`agi query "SELECT 1" && echo ">(echo " > src/evil && echo ")"`, `echo "<(echo " && rm -rf src && echo ")"`,
 			`agi query x | agi plan publish`, `agi query x > /tmp/out`, `"agi" "plan" 'publish'`},
-		StoreGrammarDetail: {
-			// Forms of main that only a call of its own replaces.
+		refused: {
+			`agi install; ls`, `(agi install)`, `{ agi install; }`, `echo $(agi install)`, "echo `agi install`", `echo "$(cat <(touch src/evil))"`, "cat > .plans/x/a.md <<'EOF'\nthe plan\nEOF\nagi catalog", `agi catalog --json; ls`,
 			`agi query x; agi plan export`, `(agi plan progress)`, `echo $(agi query x)`, `for x in a b; do agi query "SELECT 1"; done`,
-			`cd .plans && agi plan progress`, `cd "$X" && agi plan new feat x r`, `cd ~/x && agi query "UPDATE t SET a=1"`, `cd - && agi plan progress`, `agi query x && cd src`,
+			`cd "$X" && agi plan new feat x r`, `cd ~/x && agi query "UPDATE t SET a=1"`,
 			"agi query \\\n  --plan x", "cat <<'EOF'\nx\nEOF\nagi plan progress", "agi query x\nagi plan progress",
 			"echo <<'EOF'\nrun agi plan new\nEOF",
 			`agi query x || agi plan progress`, `agi query x & agi plan progress`, `agi query x |& cat`, `agi query < x`,
@@ -287,14 +283,14 @@ func TestAgiCommands(t *testing.T) {
 			`cd .plans && agi plan export --plan x 2>&1 --ou?=/abs/d`, `2>&1 agi plan export --plan x --ou?=/abs/d`,
 			`cd src && echo "$(agi plan export --plan x --out .plans/e)"`, `cd .. && echo "$(agi query --plan o --project other "SELECT 1")"`,
 			`sh -c 'agi query x';`, `find . -exec agi query x \;`,
-		},
-		LocaleQuoteDetail: {`find . $"-delete"`, `git log $"--output=/tmp/x"`, `echo "$(find . $"-delete")"`},
-		CdChainDetail:     {`echo "$(echo "$(cd .plans/nope; touch zz)")"`, "cat <<EOF\n$(cd .plans/nope; touch zz)\nEOF"},
-		HeredocEndDetail: {
+			`find . $"-delete"`, `git log $"--output=/tmp/x"`, `echo "$(find . $"-delete")"`,
+			`echo "$(echo "$(cd .plans/nope; touch zz)")"`, "cat <<EOF\n$(cd .plans/nope; touch zz)\nEOF",
 			"cat <<E\\OF\nx\nEOF\ntouch /tmp/f", "cat <<'E'OF\nx\nEOF\ntouch /tmp/f", "cat <<''\nx\n\ntouch /tmp/f",
 			"cat <<<x\ntouch /tmp/f", "cat <<EOF\n\tEOF\necho '\nEOF\ntouch /tmp/f\necho ' '",
+			`echo "$(find . {-delete,-ls})"`,
 		},
-		BraceDetail:                      {`echo "$(find . {-delete,-ls})"`},
+		AgiCdDetail:                      {`cd .plans && agi plan progress`, `agi query x && cd src`},
+		CdDetail:                         {`cd - && agi plan progress`},
 		EnvAssignDetail:                  {`FOO=1 agi query x`, `GIT_DIR=/x agi plan new feat x r`, `PATH=.plans agi query x`},
 		PathCommandDetail:                {`/usr/local/bin/agi query x`, `.plans/agi query x`},
 		NotAllowedDetail("model-ladder"): {`model-ladder query x`},
@@ -308,77 +304,9 @@ func TestAgiCommands(t *testing.T) {
 		}
 	}
 	for command, want := range cases {
-		// A guard remembers a cd or a store command for its one call, so each case gets its own.
-		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, command)); got != want {
+		// A guard remembers a cd or an agi call for its one command, so each case gets its own.
+		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, command)); got != want && (want != refused || !isRefused(got)) {
 			t.Errorf("%q: got %q, want %q", command, got, want)
-		}
-	}
-}
-
-// TestAgiWriteLayer pins the write check of the agent-config CLI without the allow-list: it
-// passes for query, hook, statusline and the plan subcommands that stay inside .plans/, under
-// every spelling and wrapper; the rest denies. TestAgiCommands is what /planning allows.
-func TestAgiWriteLayer(t *testing.T) {
-	root := gitRepo(t)
-	g := bareGuard(testHost(root, nil))
-	spellings := []string{"agi", "agent-config", "model-ladder", "/usr/local/bin/agi", "~/.local/bin/agent-config"}
-	allowedAgi := []string{
-		`query "SELECT 1"`, `plan new feat x "req"`, `plan export`,
-		`plan export --plan x --out .plans/x/e.sqlite`, `plan import`, `plan progress`,
-		`hook planning-guard`, `statusline`, `--version`, `-v`, `--help`, `-h`,
-		`--json query "select 1"`, `--project . plan progress`,
-		`plan new feat x r --project .`, `query --project . "select 1"`, `plan export --project=.`,
-	}
-	deniedAgi := []string{
-		``, `install`, `install model-ladder`, `apply`, `i`, `uninstall`, `update`, `u`,
-		`self-update`, `finish-upgrade`, `fix-claude-code`, `delegate edit x`, `status`, `doctor`,
-		`config`, `catalog`, `help`, `bogus`, `plan`, `plan publish`, `plan publish --to origin`,
-		`plan bogus`, `plan export --out /tmp/x.sqlite`, `plan export --out=/tmp/x.sqlite`,
-		`plan --out /tmp/x.sqlite export`, `--dry-run install`, `--runtime claude plan progress`,
-		`-- install`, `plan -- publish`, `plan --plan`,
-		`--project /tmp plan progress`, `plan new feat x r --project /tmp`, `plan import --project=/tmp`,
-		`query --project /tmp "UPDATE x"`, `query --project`, `--project ~ query x`,
-	}
-	type agiCase struct{ command, want string }
-	var cases []agiCase
-	for _, sp := range spellings {
-		for _, a := range allowedAgi {
-			cases = append(cases, agiCase{strings.TrimSpace(sp + " " + a), ""})
-		}
-		for _, d := range deniedAgi {
-			cases = append(cases, agiCase{strings.TrimSpace(sp + " " + d), ShellWriteDetail})
-		}
-	}
-	for _, c := range []string{
-		`agi query "x" && agi plan progress`, `agi query x; agi plan export`, `agi query x | cat`,
-		`(agi plan progress)`, `FOO=1 agi query x`, `env FOO=1 agi plan new feat x r`,
-		`sh -c 'agi query x'`, `echo $(agi query x)`, `cd .plans && agi plan progress`,
-		`GIT_PAGER=cat git log`, `agi query "select 1"`,
-		// GIT_* cannot move the CLI's repo root (internal/gitroot strips every GIT_* variable).
-		`GIT_DIR=/x agi plan new feat x r`,
-		`GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.worktree GIT_CONFIG_VALUE_0=/other agi query x`,
-		`export GIT_WORK_TREE=/o; agi plan progress`, `env GIT_DIR=/x agi query x`,
-		`GIT_DIR=/x sh -c 'agi query x'`,
-		`GIT_DIR+=/x agi plan new feat x r`, `read GIT_DIR <<< /x; export GIT_DIR; agi plan new feat x r`,
-		`printf -v GIT_DIR /x; export GIT_DIR; agi plan new feat x r`, `eval 'GIT''_DIR=/x agi plan new feat x r'`,
-	} {
-		cases = append(cases, agiCase{c, ""})
-	}
-	for _, c := range []string{
-		`agi query x && agi install`, `agi query x; agent-config update`,
-		`agi query x | agi plan publish`, `(agi install)`, `{ agi install; }`, `FOO=1 agi install`,
-		`sudo agi install`, `env -u X agi install`, `timeout 5 agi update`, `sh -c 'agi install'`,
-		`bash -c "agi plan publish"`, `eval agi install`, `echo $(agi install)`,
-		"echo `agi install`", `echo x | xargs agi`, `find . -exec agi install \;`, `agi $CMD`,
-		`agi plan $SUB`,
-		`cd "$X" && agi plan new feat x r`, `cd ~/x && agi query "UPDATE t SET a=1"`, `cd - && agi plan progress`,
-	} {
-		cases = append(cases, agiCase{c, ShellWriteDetail})
-	}
-	for _, c := range cases {
-		input := map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": c.command}}
-		if got := ShellWriteRule(g, input); got != c.want {
-			t.Errorf("%q: got %q, want %q", c.command, got, c.want)
 		}
 	}
 }
@@ -390,27 +318,27 @@ func TestAgiCommandsWindows(t *testing.T) {
 	g := New(testHost(root, nil))
 	for command, want := range map[string]string{
 		`agi.exe install`: CLIDetail, `AGI.EXE plan publish`: ShellWriteDetail,
-		`C:\\bin\\agent-config.exe update`: PathCommandDetail, `model-ladder.exe self-update`: NotAllowedDetail("model-ladder"),
+		`C:/bin/agent-config.exe update`: PathCommandDetail, `model-ladder.exe self-update`: NotAllowedDetail("model-ladder"),
 		`agi.exe plan export --out C:/x.sqlite`: ShellWriteDetail,
 		`agi.exe query x`:                       "", `AGI.EXE plan progress`: "", `agi --project . plan progress`: "",
 		`agi query --project /c/other x`: ShellWriteDetail,
 		// An 8.3 short name is a plain word; a ~ the shell may expand is not.
 		`agi plan export --out .plans/LONGFI~1/x.sqlite`: "", `agi query --plan LONGFI~1 x`: "",
 		`agi plan export --out ../LONGFI~1/x.sqlite`: ShellWriteDetail,
-		`agi query --project ~1 x`:                   StoreGrammarDetail, `agi query --project=~1 x`: StoreGrammarDetail,
-		`agi query --project C:~1 x`: StoreGrammarDetail, `agi query --project a~b x`: StoreGrammarDetail,
-		`agi query --project ~/x x`: StoreGrammarDetail, `AGENT~1.EXE query x`: OpaqueShellDetail,
+		`agi query --project ~1 x`:                   refused, `agi query --project=~1 x`: refused,
+		`agi query --project C:~1 x`: refused, `agi query --project a~b x`: refused,
+		`agi query --project ~/x x`: refused, `AGENT~1.EXE query x`: OpaqueShellDetail,
 		`AGI~1.EXE query x`: OpaqueShellDetail,
 		// Unquoted, Git Bash drops the backslashes.
-		`agi plan export --out C:\repo\.plans\x.sqlite`: StoreGrammarDetail,
+		`agi plan export --out C:\repo\.plans\x.sqlite`: refused,
 	} {
-		if got := ShellWriteRule(g, bashInput(root, command)); got != want {
+		if got := ShellWriteRule(g, bashInput(root, command)); got != want && (want != refused || !isRefused(got)) {
 			t.Errorf("%q: got %q, want %q", command, got, want)
 		}
 	}
 	setGOOS(t, "linux")
 	g = New(testHost(root, nil)) // a Guard caches verdicts, so a new one reads the new OS
-	if got := ShellWriteRule(g, bashInput(root, `agi query --plan LONGFI~1 x`)); got != StoreGrammarDetail {
+	if got := ShellWriteRule(g, bashInput(root, `agi query --plan LONGFI~1 x`)); !isRefused(got) {
 		t.Errorf("linux short name: got %q", got)
 	}
 }

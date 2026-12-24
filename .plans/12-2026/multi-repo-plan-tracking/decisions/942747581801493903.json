@@ -1,0 +1,8 @@
+{
+  "answer": "Simple commands joined by && or a single |, made of plain or wholly quoted words, with the redirects >, >>, 1>, 1>>, 2>, 2>> to a word, and 2>&1. cd x && ... is allowed with one plain folder. Heredocs, variables, substitutions, globs, braces, loops, groups, ;, ||, &, <, comments, [ ], backslashes outside quotes, empty words and words quoted only in part are refused, and the reason names the plain way to write the command. The grammar is in docs/planning-guard.md.",
+  "decided_by": "recommendation",
+  "id": 942747581801493903,
+  "question": "Which Bash command forms do the planning, prd and sprint guards allow?",
+  "topic": "guards",
+  "why": "The planning, prd and sprint skills, the shared snippets and the planner and ladder agents use quoted SQL, single pipes and git with cd or -C, and none of them uses a heredoc, a variable, a glob or a loop. bash and zsh read the refused forms differently in enough cases that a check of each one never ended."
+}
