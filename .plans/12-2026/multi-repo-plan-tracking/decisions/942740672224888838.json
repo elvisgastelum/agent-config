@@ -1,0 +1,8 @@
+{
+  "answer": "Holes found in IPT-81 outside its five forms: not patched one by one; a new ticket makes the planning guard allow only a small set of simple command forms and refuse the rest",
+  "decided_by": "user",
+  "id": 942740672224888838,
+  "question": "What happens to the guard holes found in IPT-81 outside its five forms?",
+  "topic": "guards",
+  "why": "Each review round found another form the guard and a shell read differently, so patching single forms does not end."
+}

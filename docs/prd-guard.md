@@ -76,6 +76,7 @@ Everything else the planning guard refuses, with a reason that names what was re
 - any `agent-config` command outside the read-only forms above (launchers such as `npx` and `pnpm`, and wrappers such as `env` and `xargs`, are not on the Bash allow-list);
 - `$"..."` quoting, and a heredoc or here-string whose end the guard and the shell could read differently (see [planning-guard.md](planning-guard.md#bash-allow-list));
 - a `>&` or `<&` redirect with anything glued to the descriptor (`>&2/path`, which the shell reads as a file), a `>&` whose file name is not one plain unquoted word (`>&'$(cmd)'` runs `cmd` in older bash), and, in a command that also holds a `cd`, a substitution that would write to a relative path (see [planning-guard.md](planning-guard.md#bash-allow-list));
+- the redirect, end-of-command and function forms the shells read differently from the guard: `>|` and `>!`, a word such as `12`, `"2"` or `{name}` touching a redirect, a backslash at the end of the command, and function definitions (`ls () (...)`, `function ls {...}`) (see [planning-guard.md](planning-guard.md#bash-allow-list));
 - a command whose name comes from a variable or substitution (`a=agi; $a products add x`), which cannot be checked;
 - command names are matched in lower case without `.exe`, so `Git`, `GIT` and `AGI` are checked like `git` and `agi`;
 - any Bash command that uses `$'...'` quoting (it can spell any name by code), mentions `HOME=` or `XDG_`, or has a word with a `$` before its first `=` (a variable-built assignment name such as `${G}T_DIR=x`);

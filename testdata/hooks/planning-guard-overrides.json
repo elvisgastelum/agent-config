@@ -253,13 +253,13 @@
   },
   {
    "case": "307-decide",
-   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
-   "reason": "f is not on the planning allow-list, so it is denied by name before any write check"
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked.",
+   "reason": "a function definition is denied before the allow-list reads its words (IPT-81)"
   },
   {
    "case": "308-decide",
-   "detail": "the command f is not on the planning allow-list: Bash may run only cd, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test, [, true, false, which, type, git, agent-config, agi, sqlite3, python, python3, py, mkdir, touch, cp, mv, rm and tee.",
-   "reason": "f is not on the planning allow-list, so it is denied by name before any write check"
+   "detail": "zsh glob qualifiers, =(...) and function definitions cannot be checked.",
+   "reason": "a function definition is denied before the allow-list reads its words (IPT-81)"
   },
   {
    "case": "309-decide",
@@ -285,6 +285,11 @@
    "case": "285-decide",
    "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor build SQL from substitutions, loops or escapes.",
    "reason": "a variable in a store command can hide a dot-command (\"$NOPE.shell ...\"), so store commands take no $ expansions"
+  },
+  {
+   "case": "144-decide",
+   "detail": "a redirect may not be written >| or >!: zsh reads both as an overwrite of the file after them, and the guard does not. Write > file, or > '!file' for a name that starts with !.",
+   "reason": ">| is denied as a redirect form, before the write check (IPT-81)"
   }
  ]
 }
