@@ -1,0 +1,11 @@
+{
+  "done_when": "- both scripts read further pages with the same rule and the same limit as self-update; - a test with more than 100 newer releases of the other line installs the right release, for both lines; - an install whose release is on the first page still makes one list request; - docs/install.md describes one rule for the scripts and self-update; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1mame9820sqmhc",
+  "kind": "gap",
+  "outcome": "install.sh and install.ps1 read the release listing in pages of 100 until a page holds a release of their line and the asked channel, up to 10 pages, as agi self-update does since IPT-24, so an install finds its release behind more than 100 newer releases of the other line.",
+  "size": "P2",
+  "title": "Part 3: Let the install scripts look past the newest 100 releases",
+  "touches": "install.sh, install.ps1, tests/install, tests/install-windows, docs/install.md",
+  "tracker_id": "IPT-82"
+}

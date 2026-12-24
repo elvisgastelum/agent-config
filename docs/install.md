@@ -244,6 +244,14 @@ To roll back, pin an earlier version with `--version` (`-Version` for
 `install.ps1`); bad releases are fixed by a newer release, never deleted
 ([release.md](release.md#rollback)).
 
+### Release listing
+
+The install scripts and `agi self-update` read the release list the same way,
+because both lines publish in it: newest first, 100 releases at a time, until a
+page holds a release of exactly the wanted line and channel, up to the newest
+1000. They then pick among everything they read. A page that cannot be read is
+an error.
+
 The release listing comes from the GitHub API, which limits anonymous requests
 per IP address; shared CI runners often hit that limit (HTTP 403). When
 `GH_TOKEN` (or else `GITHUB_TOKEN`) is set, the script sends it as a bearer
@@ -497,6 +505,9 @@ returns.
 - A package manager's upgrade cannot do this: the first `agi` command after it
   re-applies the items, or run `agi install`.
 
+`agi self-update` reads the release list as the install scripts do
+([release listing](#release-listing)).
+
 ### Restore point
 
 Before it changes anything, `agi self-update` saves a restore point. It does so
@@ -539,8 +550,9 @@ is something to restore.
   version of a switch does not apply.
 - **When it fails**, the installed version and files come back. When it is stopped
   half way, run it again to finish it; until then the next `agi` command
-  re-applies the items that are configured. A `config.json` you edited in between
-  is kept as `config.edited-1.json` in the restore point until the next update or restore. When only the re-apply fails, the
+  re-applies the items that are configured. A `config.json` that
+  changed in between is kept as `config.edited-1.json` in the restore point
+  until the next update or restore. When only the re-apply fails, the
   restored version stays and the warning names the command to run.
 - `--restore` cannot be combined with `--channel`, `--line`, `--pre`, `--stable`
   or `--force`. `--dry-run` only checks the restore point. Outside a terminal it
@@ -556,11 +568,6 @@ With `--json`, `--restore` prints `restore` (`restorable`, `method`,
 `saved` with `version`, `channel`, `line` and `saved_at`) and `restored`. After a
 restore it adds `version`, `channel`, `message` and, when items were re-applied,
 `reapplied`.
-
-### Release list
-
-`agi self-update` reads the release list 100 releases at a time until it finds
-one of its line and channel, up to the newest 1000: both lines publish there.
 
 ## JSON output
 

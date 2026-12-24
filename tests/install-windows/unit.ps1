@@ -91,8 +91,8 @@ Confirm-Equal 'compare: shorter identifier list is lower' -1 (Compare-AgiSemver 
 # ---- Select-AgiRelease (the main line, mirrors Go pick)
 $fixture = @(
     'v0.29.0', 'v0.30.0', 'v0.31.0', 'v0.31.1-dev.1', 'v0.32.0-dev.2', 'v0.32.0-dev.10',
-    'v0.31.5-exp.1', 'v0.33.0-exp.3', 'v0.40.0-gueyp.1', 'v0.40.0-gueyp.dev.1',
-    'v0.40.0-gueyp.exp.1', 'v0.50.0-alpha.1', 'v0.50.0-rc.1', 'v0.34.0-dev'
+    'v0.31.5-exp.1', 'v0.33.0-exp.3', 'v0.40.0-gueyp.1', 'v0.41.0-gueyp.dev.1',
+    'v0.42.0-gueyp.exp.1', 'v0.50.0-alpha.1', 'v0.50.0-rc.1', 'v0.34.0-dev'
 )
 Confirm-Equal 'select: stable picks the newest stable tag' '0.31.0' (Select-AgiRelease -Tags $fixture -Line 'main' -Channel 'stable')
 Confirm-Equal 'select: development picks the highest -dev.N numerically' '0.32.0-dev.10' (Select-AgiRelease -Tags $fixture -Line 'main' -Channel 'development')
@@ -112,8 +112,8 @@ Confirm-Equal 'select: build metadata is on no channel' $null (Select-AgiRelease
 Confirm-Equal 'select: leading-zero counter is on no channel' $null (Select-AgiRelease -Tags @('v0.31.0-dev.01') -Line 'main' -Channel 'development')
 Confirm-Equal 'select: skips non-v and invalid tags' '0.30.1' (Select-AgiRelease -Tags @('0.99.0', 'vfoo', 'v01.0.0', 'v0.30.1') -Line 'main' -Channel 'stable')
 Confirm-Equal 'select: gueyp stable picks the gueyp stable tag' '0.40.0-gueyp.1' (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'stable')
-Confirm-Equal 'select: gueyp development picks the highest gueyp dev tag' '0.40.0-gueyp.dev.2' (Select-AgiRelease -Tags ($fixture + 'v0.40.0-gueyp.dev.2') -Line 'gueyp' -Channel 'development')
-Confirm-Equal 'select: gueyp experimental picks the gueyp exp tag' '0.40.0-gueyp.exp.1' (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'experimental')
+Confirm-Equal 'select: gueyp development picks the highest gueyp dev tag' '0.41.0-gueyp.dev.2' (Select-AgiRelease -Tags ($fixture + 'v0.41.0-gueyp.dev.2') -Line 'gueyp' -Channel 'development')
+Confirm-Equal 'select: gueyp experimental picks the gueyp exp tag' '0.42.0-gueyp.exp.1' (Select-AgiRelease -Tags $fixture -Line 'gueyp' -Channel 'experimental')
 Confirm-Equal 'select: gueyp development takes a stable of the same core over its dev tag' '0.32.0-gueyp.1' (Select-AgiRelease -Tags @('v0.32.0-gueyp.1', 'v0.32.0-gueyp.dev.5') -Line 'gueyp' -Channel 'development')
 Confirm-Equal 'select: gueyp development takes a stable of the same core over its dev tag listed last' '0.32.0-gueyp.1' (Select-AgiRelease -Tags @('v0.32.0-gueyp.dev.5', 'v0.32.0-gueyp.1') -Line 'gueyp' -Channel 'development')
 Confirm-Equal 'select: gueyp development takes a newer dev tag over a stable' '0.32.1-gueyp.dev.1' (Select-AgiRelease -Tags @('v0.32.0-gueyp.2', 'v0.32.1-gueyp.dev.1') -Line 'gueyp' -Channel 'development')
@@ -561,15 +561,85 @@ Confirm-Equal 'gh args: regex flag and value' $identityRe $ghArgs[$ghArgs.IndexO
 Confirm-Equal 'gh args: no exact identity flag' $false ($ghArgs -contains '--cert-identity')
 Confirm-Equal 'gh args: repo' 'elvisgastelum/agent-config' $ghArgs[$ghArgs.IndexOf('--repo') + 1]
 
-# ---- Resolve-AgiVersion (the tag listing is mocked)
+# ---- release listing pages (Invoke-AgiHttp is mocked)
 $agiRepoName = 'elvisgastelum/agent-config'
+$page = Read-AgiReleasePage '[{"tag_name":"v0.31.0"},{"tag_name":"v0.32.0","draft":true},{"name":"no tag"}]'
+Confirm-Equal 'page: drafts are counted but give no tag' '3|v0.31.0' "$($page.Count)|$($page.Tags -join ',')"
+$page = Read-AgiReleasePage '[]'
+Confirm-Equal 'page: empty' '0|' "$($page.Count)|$($page.Tags -join ',')"
+Confirm-Throw 'page: an object is not a list' { Read-AgiReleasePage '{"message":"x"}' }
+Confirm-Throw 'page: an empty body is not a list' { Read-AgiReleasePage '' }
+
+# FakePages holds the body of each page, or a status number that fails it; a page
+# after the last one is empty. HttpCalls records "<page>" or "<page>+token".
+$script:FakePages = @()
+$script:HttpCalls = @()
+$script:RejectToken = $false
+function Invoke-AgiHttp {
+    param([string]$Url, [hashtable]$Headers = @{}, [bool]$Follow = $true, [string]$OutFile = '')
+    $null = $Follow, $OutFile # same signature as the real function
+    $prefix = "https://api.github.com/repos/$agiRepoName/releases?per_page=100&page="
+    if (-not $Url.StartsWith($prefix, [StringComparison]::Ordinal)) { throw "unexpected URL $Url" }
+    $number = [int]$Url.Substring($prefix.Length)
+    if ($Headers.ContainsKey('Authorization')) {
+        $script:HttpCalls += "$number+token"
+        if ($script:RejectToken) { return [pscustomobject]@{ Status = 401; Body = $null } }
+    } else {
+        $script:HttpCalls += "$number"
+    }
+    if ($number -gt $script:FakePages.Count) { return [pscustomobject]@{ Status = 200; Body = '[]' } }
+    $body = $script:FakePages[$number - 1]
+    if ($body -is [int]) { return [pscustomobject]@{ Status = $body; Body = $null } }
+    return [pscustomobject]@{ Status = 200; Body = $body }
+}
+# New-FakePage is a page of $Count releases: $Tags, then tags made from $Format.
+function New-FakePage {
+    param([string]$Format, [string[]]$Tags = @(), [int]$Count = 100)
+    $items = @($Tags)
+    for ($i = $items.Count; $i -lt $Count; $i++) { $items += ($Format -f $i) }
+    return '[' + (@($items | ForEach-Object { '{"tag_name":"' + $_ + '","draft":false}' }) -join ',') + ']'
+}
+# Resolve-Paged returns "<version>|<calls>" of a resolve over $Pages.
+function Resolve-Paged {
+    param([object[]]$Pages, [string]$Channel = '', [string]$Token = '')
+    $script:FakePages = $Pages
+    $script:HttpCalls = @()
+    $r = Resolve-AgiVersion -Pin '' -Channel $Channel -ApiBase 'https://api.github.com' -Token $Token
+    return "$($r.Version)|$($script:HttpCalls -join ',')"
+}
+$gueypPage = New-FakePage 'v0.40.0-gueyp.{0}'
+$mainPage = New-FakePage 'v0.40.{0}'
+Confirm-Equal 'paging: a release on the first page needs one request' '0.31.0|1' (Resolve-Paged @((New-FakePage 'v0.40.0-gueyp.{0}' @('v0.31.0')), $mainPage))
+Confirm-Equal 'paging: a short page ends the listing' '0.31.0|1' (Resolve-Paged @((New-FakePage 'v0.31.0' @() 1), $mainPage))
+Confirm-Equal 'paging: main stable behind 200 gueyp releases' '0.31.0|1,2,3' (Resolve-Paged @($gueypPage, $gueypPage, (New-FakePage 'v0.31.0' @() 1)))
+Confirm-Equal 'paging: a page that holds only a stable does not end a development search' '0.32.0-dev.1|1,2' (Resolve-Paged @((New-FakePage 'v0.40.0-gueyp.{0}' @('v0.31.0')), (New-FakePage 'v0.32.0-dev.1' @() 1)) 'development')
+Confirm-Equal 'paging: the pick is among every page read' '0.33.0|1,2' (Resolve-Paged @((New-FakePage 'v0.40.0-gueyp.{0}' @('v0.33.0')), (New-FakePage 'v0.32.0-dev.1' @() 1)) 'development')
+Confirm-Equal 'paging: TypeScript releases do not end the search' '0.30.0|1,2' (Resolve-Paged @((New-FakePage 'v0.26.{0}'), (New-FakePage 'v0.30.0' @() 1)))
+Confirm-Throw 'paging: nothing after ten pages' { Resolve-Paged @(@($gueypPage) * 10 + @($mainPage)) } @('no stable agi release exists yet')
+Confirm-Equal 'paging: ten pages at most' '1,2,3,4,5,6,7,8,9,10' ($script:HttpCalls -join ',')
+Confirm-Throw 'paging: a failed later page is an error' { Resolve-Paged @((New-FakePage 'v0.40.0-gueyp.{0}' @('v0.31.0')), 403) 'development' } @("could not list the releases of $agiRepoName")
+Confirm-Throw 'paging: a later page that is not a list is an error' { Resolve-Paged @((New-FakePage 'v0.40.0-gueyp.{0}' @('v0.31.0')), '{"message":"x"}') 'development' } @("could not list the releases of $agiRepoName")
+Confirm-Equal 'paging: the token goes with every page' '0.31.0|1+token,2+token' (Resolve-Paged @($gueypPage, (New-FakePage 'v0.31.0' @() 1)) '' 'secret')
+$script:RejectToken = $true
+Confirm-Equal 'paging: a rejected token is sent once' '0.31.0|1+token,1,2' (Resolve-Paged @($gueypPage, (New-FakePage 'v0.31.0' @() 1)) '' 'secret')
+$script:RejectToken = $false
+$script:AgiLine = 'gueyp'
+try {
+    Confirm-Equal 'paging (gueyp line): stable behind 100 main releases' '0.31.0-gueyp.1|1,2' (Resolve-Paged @($mainPage, (New-FakePage 'v0.31.0-gueyp.1' @() 1)))
+    Confirm-Equal 'paging (gueyp line): a page that holds only a stable does not end an experimental search' '0.32.0-gueyp.exp.1|1,2' (Resolve-Paged @((New-FakePage 'v0.40.{0}' @('v0.31.0-gueyp.1')), (New-FakePage 'v0.32.0-gueyp.exp.1' @() 1)) 'experimental')
+}
+finally {
+    $script:AgiLine = 'main'
+}
+
+# ---- Resolve-AgiVersion (the tag listing is mocked)
 Confirm-Equal 'resolve: repo constant' $agiRepoName $script:AgiRepo
 Confirm-Equal 'resolve: line constant' 'main' $script:AgiLine
 $script:FakeTags = @{}
 $script:ListCalls = @()
 function Get-AgiReleaseTag {
-    param([string]$ApiBase, [string]$Repo, [string]$Token)
-    $null = $ApiBase, $Token # same signature as the real function; the mock only keys on $Repo
+    param([string]$ApiBase, [string]$Repo, [string]$Token, [string]$Line, [string]$Channel)
+    $null = $ApiBase, $Token, $Line, $Channel # same signature as the real function; the mock only keys on $Repo
     $script:ListCalls += $Repo
     return (, @($script:FakeTags[$Repo]))
 }
@@ -611,8 +681,8 @@ Confirm-Throw 'resolve: pin below the minimum' { Resolve-Fake -Main @() -Pin '0.
 $script:AgiLine = 'gueyp'
 try {
     Confirm-Equal 'resolve (gueyp line): default is stable' "0.40.0-gueyp.1|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main $fixture)
-    Confirm-Equal 'resolve (gueyp line): development channel' "0.40.0-gueyp.dev.1|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main $fixture -Channel 'development')
-    Confirm-Equal 'resolve (gueyp line): experimental channel' "0.40.0-gueyp.exp.1|$agiRepoName|pre|experimental|gueyp" (Resolve-Fake -Main $fixture -Channel 'experimental')
+    Confirm-Equal 'resolve (gueyp line): development channel' "0.41.0-gueyp.dev.1|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main $fixture -Channel 'development')
+    Confirm-Equal 'resolve (gueyp line): experimental channel' "0.42.0-gueyp.exp.1|$agiRepoName|pre|experimental|gueyp" (Resolve-Fake -Main $fixture -Channel 'experimental')
     Confirm-Equal 'resolve (gueyp line): development can land on a newer stable' "0.33.0-gueyp.1|$agiRepoName|pre|development|gueyp" (Resolve-Fake -Main @('v0.33.0-gueyp.1', 'v0.32.0-gueyp.dev.5') -Channel 'development')
     Confirm-Throw 'resolve (gueyp line): development with only main-line tags fails' { Resolve-Fake -Main @('v0.40.0', 'v0.40.0-dev.1') -Channel 'development' } @('no development agi release for the gueyp line exists yet in elvisgastelum/agent-config')
     Confirm-Equal 'resolve (gueyp line): pinned gueyp stable tag derives stable' "0.40.0-gueyp.1|$agiRepoName|stable|stable|gueyp" (Resolve-Fake -Main @() -Pin '0.40.0-gueyp.1')

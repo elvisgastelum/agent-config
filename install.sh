@@ -69,10 +69,15 @@ line_identity_name() {
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 MIN_VERSION="0.30.0-0"
+# The release listing is read in pages of LISTING_PAGE_SIZE, at most
+# LISTING_MAX_PAGES of them, as in internal/selfupdate/source.go.
+LISTING_PAGE_SIZE=100
+LISTING_MAX_PAGES=10
 RECEIPT_NAME="agi.receipt.json"
 ALIASES="agent-config model-ladder"
 
 TMP_DIR=""
+LISTING_HEADER=""
 STAGED=""
 JSON=0
 DRY_RUN=0
@@ -217,9 +222,11 @@ parse_args() {
 	done
 }
 
-# valid_version accepts semver without a leading v: x.y.z[-pre][+build].
+# VERSION_REGEX is semver without a leading v: x.y.z[-pre][+build].
+VERSION_REGEX='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+
 valid_version() {
-	printf '%s\n' "$1" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+	printf '%s\n' "$1" | grep -Eq "$VERSION_REGEX"
 }
 
 is_prerelease() {
@@ -378,36 +385,72 @@ fetch_auth() {
 	return 1
 }
 
-# fetch_releases REPO FILE saves the release listing of REPO to FILE. With a
-# token (auth_header) it tries an authenticated request first, which raises the
-# GitHub API rate limit, and falls back to an anonymous one when that fails.
+# fetch_releases REPO FILE PAGE saves one page of the release listing of REPO to
+# FILE. With a token (LISTING_HEADER, from auth_header) it tries an authenticated
+# request first, which raises the GitHub API rate limit, and falls back to an
+# anonymous one when that fails; a rejected token is not sent again.
 fetch_releases() {
-	url="$API_BASE/repos/$1/releases?per_page=100"
-	header=$(auth_header)
-	if [ -n "$header" ]; then
+	url="$API_BASE/repos/$1/releases?per_page=$LISTING_PAGE_SIZE&page=$3"
+	if [ -n "$LISTING_HEADER" ]; then
 		rc=0
-		fetch_auth "$url" "$2" "$header" || rc=$?
-		rm -f "$header"
+		fetch_auth "$url" "$2" "$LISTING_HEADER" || rc=$?
 		[ "$rc" = 0 ] && return 0
 		if [ "$rc" = 2 ]; then
 			warn "GitHub rejected GH_TOKEN/GITHUB_TOKEN; listing the releases of $1 without it"
+			rm -f "$LISTING_HEADER"
+			LISTING_HEADER=""
 		fi
 	fi
 	fetch "$url" "$2" ||
 		die "could not list the releases of $1"
 }
 
-# list_versions FILE prints the release versions in a saved listing, one per
-# line, without the leading v. Only well-formed tags are kept.
+# read_releases REPO CHANNEL FILE saves the release versions of REPO to FILE. As
+# versions and resolve in internal/selfupdate, it reads the listing newest first,
+# page by page, until a page holds a release of exactly the AGI_LINE line and
+# CHANNEL, the listing ends, or LISTING_MAX_PAGES were read: both release lines
+# publish in the same listing. A page that cannot be read is an error.
+read_releases() {
+	LISTING_HEADER=$(auth_header)
+	: >"$3"
+	page=1
+	while :; do
+		fetch_releases "$1" "$TMP_DIR/page.json" "$page"
+		is_listing "$TMP_DIR/page.json" || die "could not list the releases of $1: the answer is not a list"
+		list_versions "$TMP_DIR/page.json" >"$TMP_DIR/page.txt"
+		cat "$TMP_DIR/page.txt" >>"$3"
+		if [ "$(count_releases "$TMP_DIR/page.json")" -lt "$LISTING_PAGE_SIZE" ] ||
+			[ "$page" -ge "$LISTING_MAX_PAGES" ] ||
+			holds_release "$2" <"$TMP_DIR/page.txt"; then
+			break
+		fi
+		page=$((page + 1))
+	done
+	[ -z "$LISTING_HEADER" ] || rm -f "$LISTING_HEADER"
+	LISTING_HEADER=""
+}
+
+# is_listing FILE succeeds when FILE holds a JSON array.
+is_listing() {
+	[ "$(LC_ALL=C awk 'NF { print substr($1, 1, 1); exit }' "$1")" = "[" ]
+}
+
+# count_releases FILE prints how many releases a saved page holds, whatever
+# their tags are.
+count_releases() {
+	# shellcheck disable=SC2020 # three characters to three newlines
+	tr ',{}' '\n\n\n' <"$1" | grep -c '^[[:space:]]*"tag_name"[[:space:]]*:' || true
+}
+
+# list_versions FILE prints the release versions in a saved page, one per line,
+# without the leading v. Only well-formed tags are kept.
 list_versions() {
 	# Each "tag_name": "..." pair; an escaped quote inside a string body
 	# (\"tag_name\") cannot match because the key must end in a bare quote.
 	# shellcheck disable=SC2020 # three characters to three newlines
 	tr ',{}' '\n\n\n' <"$1" |
 		sed -n 's/^[[:space:]]*"tag_name"[[:space:]]*:[[:space:]]*"v\([^"]*\)"[[:space:]]*$/\1/p' |
-		while IFS= read -r v; do
-			if valid_version "$v"; then printf '%s\n' "$v"; fi
-		done
+		grep -E "$VERSION_REGEX" || true
 }
 
 # line_kind LINE VERSION prints the channel kind of a release version on a
@@ -418,6 +461,14 @@ list_versions() {
 # X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N.
 line_kind() {
 	n='(0|[1-9][0-9]*)'
+	# The listing holds the releases of both lines: skip the other line's tags
+	# before starting any grep.
+	case "$1:$2" in
+	main:*-dev.* | main:*-exp.*) ;;
+	main:*-*) return 0 ;;
+	gueyp:*-gueyp.*) ;;
+	gueyp:*) return 0 ;;
+	esac
 	case "$1" in
 	main)
 		if printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n\$"; then
@@ -452,6 +503,17 @@ release_cmp() {
 	*:stable) if [ "$(semver_cmp "${1%%-*}" "${3%%-*}")" -gt 0 ]; then printf '1'; else printf '%s' -1; fi ;;
 	*) semver_cmp "$1" "$3" ;;
 	esac
+}
+
+# holds_release CHANNEL succeeds when stdin has a version of exactly CHANNEL of
+# the AGI_LINE line that is at least MIN_VERSION. A stable release is not enough
+# for a pre-release channel.
+holds_release() {
+	while IFS= read -r v; do
+		[ "$(line_kind "$AGI_LINE" "$v")" = "$1" ] || continue
+		if [ "$(semver_cmp "$v" "$MIN_VERSION")" -ge 0 ]; then return 0; fi
+	done
+	return 1
 }
 
 # pick_release CHANNEL prints the highest version (by release_cmp) on stdin
@@ -504,8 +566,8 @@ resolve_version() {
 			die "version $VERSION predates the Go agi (0.30.0); TypeScript versions are not installed by this script"
 		if [ "$CHANNEL_FLAGS" = 0 ]; then CHANNEL_NAME=$(pin_channel "$VERSION"); fi
 	else
-		fetch_releases "$AGI_REPO" "$TMP_DIR/agi.json"
-		VERSION=$(list_versions "$TMP_DIR/agi.json" | pick_release "$CHANNEL_NAME")
+		read_releases "$AGI_REPO" "$CHANNEL_NAME" "$TMP_DIR/versions.txt"
+		VERSION=$(pick_release "$CHANNEL_NAME" <"$TMP_DIR/versions.txt")
 		if [ -z "$VERSION" ]; then
 			if [ "$CHANNEL_NAME" = stable ]; then
 				die "no stable agi release exists yet in $AGI_REPO; run with --channel development to install the newest development release"
