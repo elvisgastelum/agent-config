@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
 // TestMaintenanceDocumented keeps the list in docs/sprint-guard.md equal to the code's.
@@ -120,5 +121,59 @@ func TestAgentConfigForms(t *testing.T) {
 		if planningguard.CLIReads(args, planningguard.SprintReads) {
 			t.Errorf("%q: allowed", args)
 		}
+	}
+}
+
+// TestNoBareRepository: no path a /sprint run may write is a file of a bare repository, whose
+// config git would run programs from.
+func TestNoBareRepository(t *testing.T) {
+	dir := t.TempDir()
+	g := planningguard.New(Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return dir, nil }})
+	for _, company := range []bool{true, false} {
+		d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "a", Dir: dir, Company: company}}}
+		for _, name := range []string{"HEAD", "config", "x/HEAD", "x/head", "x/config", "x/objects/info/alternates", "x/refs/heads/main"} {
+			if d.allowed(g, name, dir) {
+				t.Errorf("company %v: %s: allowed", company, name)
+			}
+		}
+		if !d.allowed(g, "sprint-1.md", dir) {
+			t.Errorf("company %v: sprint-1.md: denied", company)
+		}
+	}
+}
+
+// TestGitUnderPlans: no git call runs inside .plans/, where /planning may have written a repository
+// whose config runs programs, or in a folder that cannot be known; it runs in a PRD checkout outside
+// the current repository.
+func TestGitUnderPlans(t *testing.T) {
+	repo, prds := t.TempDir(), t.TempDir()
+	for _, dir := range []string{filepath.Join(repo, ".plans", "x"), filepath.Join(repo, "docs"), filepath.Join(prds, "sub")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commands := map[string]bool{
+		"git -C .plans/x status": true, "git -C .plans status": true, "cd .plans/x && git log": true,
+		"cd .plans && git -C x show": true, "git -C docs/../.plans/x status": true, "git -C .Plans/x status": true,
+		"git -C .plans/x add a.md": true, "git -C .plans/x commit -m x": true, "git -C .plans/x push origin": true,
+		"git status": false, "git -C docs log": false, "git -C .plans/.. status": false,
+		"git -C '" + prds + "' status": false, "cd '" + prds + "' && git -C sub log": false,
+	}
+	if err := os.Symlink(filepath.Join(repo, ".plans", "x"), filepath.Join(repo, "link")); err == nil {
+		commands["git -C link status"] = true
+		commands["cd link && git log"] = true
+	}
+	d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "alpha", Dir: prds}}}
+	host := Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return repo, nil }}
+	for command, want := range commands {
+		g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+		input := map[string]any{"cwd": repo, "tool_name": "Bash", "tool_input": map[string]any{"command": command}}
+		if got := planningguard.ShellWriteRule(g, input); (got == planningguard.GitPlansDetail) != want || !want && got != "" {
+			t.Errorf("%s: %q", command, got)
+		}
+	}
+	g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+	if got := d.git(g, []string{"status"}, ""); got != planningguard.GitPlansDetail {
+		t.Errorf("git status in an unknown folder: %q", got)
 	}
 }

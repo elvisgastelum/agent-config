@@ -4,8 +4,8 @@
 // action in the transcript, tool calls run through Rules and the first rule that objects denies
 // the call.
 //
-// A /prd run may write only inside the prd_path of a product in products.json whose checkout
-// has an origin remote, commit there, push there only when every push URL of origin names the
+// A /prd run may write only the .md files inside the prd_path of a product in products.json whose
+// checkout has an origin remote, commit there, push there only when every push URL of origin names the
 // product's prd_remote (products.RemoteKey decides; an unset prd_remote denies every push),
 // and run the read-only forms of agent-config: `products list --json` and
 // `prd id|find|check|scan`. Everything else the planning rules refuse is refused
@@ -16,8 +16,13 @@
 package prdguard
 
 import (
+	"errors"
 	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/products"
@@ -34,9 +39,9 @@ type Host = planningguard.Host
 
 const (
 	// FileWriteDetail is the detail the file-write rule denies with.
-	FileWriteDetail = "file writes are allowed only inside a product's prd_path that has an origin remote."
+	FileWriteDetail = "file writes are allowed only to the .md files inside a product's prd_path that has an origin remote."
 	// ShellWriteDetail is the detail the shell-write rule denies with.
-	ShellWriteDetail = "shell commands may write only inside a product's prd_path that has an origin remote."
+	ShellWriteDetail = "shell commands may write only the .md files inside a product's prd_path that has an origin remote."
 	// GitDetail is the detail a git add, commit or push outside the allowed form is denied with.
 	GitDetail = "git add, commit and push run only in a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass."
 	// GitHistoryDetail is the detail any other history, branch or checked-out tree change is
@@ -133,15 +138,36 @@ func (d *dirs) get(g *planningguard.Guard) []planningguard.Owner {
 	return d.list
 }
 
-// allowed reports whether path, resolved from cwd, lies strictly inside a qualified PRD folder:
-// the folder itself is never a write target.
+// allowed reports whether path, resolved from cwd, is a .md file strictly inside a qualified PRD
+// folder. Any other name could build a bare repository (HEAD, config, objects/, refs/), and git
+// runs the programs its config names. The name as written counts too, not only where it leads: mv
+// replaces a symlink instead of writing through it. A folder is no .md file whatever its name: cp -r
+// and mv would bring along all it holds, such as a repository /planning wrote under .plans/.
 func (d *dirs) allowed(g *planningguard.Guard, path, cwd string) bool {
+	if !markdown(path) {
+		return false
+	}
 	for _, p := range d.get(g) {
-		if rel, ok := g.Rel(p.Dir, path, cwd); ok && rel != "." && !planningguard.HasGitComponent(rel) {
+		if rel, ok := g.Rel(p.Dir, path, cwd); ok && markdown(rel) && !planningguard.HasGitComponent(rel) && !folder(filepath.Join(p.Dir, rel)) {
 			return true
 		}
 	}
 	return false
+}
+
+// markdown reports whether path names a .md file, in any letter case.
+func markdown(path string) bool {
+	return strings.HasSuffix(strings.ToLower(path), ".md")
+}
+
+// folder reports whether path is an existing folder, or something that cannot be read.
+func folder(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		// ENOTDIR: WriteDetail also asks for b.md/a.md in cp a.md b.md, below a file.
+		return !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR)
+	}
+	return info.IsDir()
 }
 
 // inside reports whether folder's repository root is a qualified PRD folder or inside one.
@@ -197,6 +223,7 @@ func (d *dirs) command(g *planningguard.Guard, c planningguard.Call) string {
 
 // git checks git add, commit and push: they run only in a qualified checkout, and push goes only to
 // origin. Every other subcommand must be one of the read forms.
+// GitCall refuses all of them inside .plans/ and in a folder it cannot tell.
 func (d *dirs) git(g *planningguard.Guard, args []string, dir string) string {
 	folder, sub, rest, detail := g.GitCall(args, dir)
 	if detail != "" || sub == "" {
@@ -205,7 +232,7 @@ func (d *dirs) git(g *planningguard.Guard, args []string, dir string) string {
 	switch sub {
 	case "add", "commit", "push":
 		d.gitWrite = true
-		if folder == "" || !d.inside(g, folder) || sub == "push" && !planningguard.PushAllowed(rest) {
+		if !d.inside(g, folder) || sub == "push" && !planningguard.PushAllowed(rest) {
 			return GitDetail
 		}
 		if sub == "push" {

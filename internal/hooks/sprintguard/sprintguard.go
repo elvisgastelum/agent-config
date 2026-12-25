@@ -256,6 +256,7 @@ func (d *dirs) command(g *planningguard.Guard, c planningguard.Call) string {
 
 // git checks git add, commit and push: they run only in a qualified checkout, and push goes only to
 // origin. Every other subcommand must be one of the read forms.
+// GitCall refuses all of them inside .plans/ and in a folder it cannot tell.
 func (d *dirs) git(g *planningguard.Guard, args []string, dir string) string {
 	folder, sub, rest, detail := g.GitCall(args, dir)
 	if detail != "" || sub == "" {
@@ -264,7 +265,7 @@ func (d *dirs) git(g *planningguard.Guard, args []string, dir string) string {
 	switch sub {
 	case "add", "commit", "push":
 		d.gitWrite = true
-		if folder == "" || !d.inside(g, folder) || sub == "push" && !planningguard.PushAllowed(rest) {
+		if !d.inside(g, folder) || sub == "push" && !planningguard.PushAllowed(rest) {
 			return GitDetail
 		}
 		if sub == "push" {
