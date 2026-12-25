@@ -1,8 +1,3 @@
-HOME/.claude/	dir
-HOME/.claude/CLAUDE.md	0644	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-HOME/.claude/agents/	dir
-HOME/.claude/settings.json	0644	4a7399f55379dfd1b1d5b58818fe525da7bd3cddd26d0acc9abbef377dc7e142
-HOME/.claude/skills/	dir
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	409ccd5c4420c7fbf234433a254e9162947e5d3a2d1c5c018db07347a8ba2216

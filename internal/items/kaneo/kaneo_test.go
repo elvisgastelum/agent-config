@@ -378,7 +378,8 @@ func TestRestoreSharedReportsDirectoryInTheWay(t *testing.T) {
 	if owner == "" {
 		t.Fatal("AGENTS.md has no record")
 	}
-	if _, err := e.a.UninstallSelection(app.Selection{Key: key(p), Runtimes: []tiers.Runtime{owner}}, false); err != nil {
+	out, err := e.a.UninstallSelection(app.Selection{Key: key(p), Runtimes: []tiers.Runtime{owner}}, false)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(agents); err != nil {
@@ -394,7 +395,7 @@ func TestRestoreSharedReportsDirectoryInTheWay(t *testing.T) {
 		}
 	}
 	cfg = cfgWith(kaneoEntry(p, remaining...))
-	errs, err := e.a.RestoreShared(cfg, []string{agents})
+	errs, err := e.a.RestoreShared(cfg, out.Results)
 	if err != nil {
 		t.Fatal(err)
 	}

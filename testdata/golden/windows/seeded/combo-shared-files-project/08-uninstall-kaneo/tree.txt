@@ -4,7 +4,7 @@ HOME/.config/agent-config/config.json	0644	535d0546801994dfeebfc35f8a860411be13c
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	e2574e8cfaeebe14c1cc5bd712a55902bd588e49fc0eaeccc0cd21f5e24894db
+HOME/.local/state/agent-config/manifest.json	0644	d9cf1728ab35568b6a6e6b290ffcc951c16a0b7be571f118915b6b51e4b18d1f
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/planning/	dir

@@ -399,6 +399,30 @@ func TestUninstallRestoreErrors(t *testing.T) {
 	}
 }
 
+// The copy of an edited file that removing the composer writes again is named.
+func TestUninstallComposerNamesBackup(t *testing.T) {
+	var p string
+	h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+		install(t, a, entry("continue", ""), entry("t3-code-integration", ""))
+		for _, e := range records(t, a, "continue@user") {
+			if e.Record.Kind == manifest.KindFile {
+				p = e.Record.Path
+				break
+			}
+		}
+		if err := os.WriteFile(p, []byte("edited\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	openUninstall(t, h, "t3-code-integration")
+	armed(h, "change(s)?")
+	h.Press("y")
+	h.WaitFor("Undid ") // A long path wraps the note itself on screen, but not after quit.
+	if out := leave(h); !strings.Contains(out, p+" was edited since install; your copy was saved to ") {
+		t.Errorf("after quit:\n%s", out)
+	}
+}
+
 // An error partway leaves the entry saved, and a second uninstall finishes the job.
 func TestUninstallStoppedPartway(t *testing.T) {
 	needsReadOnly(t)

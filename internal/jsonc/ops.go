@@ -252,6 +252,61 @@ func SetJSON(text string, path []any, value *Value) (string, error) {
 	return ApplyEdits(text, edits)
 }
 
+// DropsComment reports whether after, an edit of before, lost a comment. Removing a member can take
+// one beside it along, and an empty container may still hold one: the parsed values do not show it.
+func DropsComment(before, after string) bool {
+	count := func(text string) int {
+		_, errs := ParseTree(text, &ParseOptions{DisallowComments: true})
+		n := 0
+		for _, e := range errs {
+			if e.Error == InvalidCommentToken {
+				n++
+			}
+		}
+		return n
+	}
+	return count(after) < count(before)
+}
+
+// OwnLayout reports whether text, which must be valid, has only the whitespace the functions here
+// write into a file that starts as `{}`: each member on its own line indented by two spaces, or an
+// appended array element on one line. A comment, a blank line, a stray space or another indent is
+// somebody else's. The newline at the end may be missing.
+func OwnLayout(text string) bool {
+	sc := newScanner(text, false)
+	last, depth, gap := kindEOF, 0, ""
+	for {
+		token := sc.scan()
+		if token == kindTrivia || token == kindLineBreakTrivia {
+			gap += sc.getTokenValue()
+			continue
+		}
+		opens := last == kindOpenBraceToken || last == kindOpenBracketToken
+		closes := token == kindCloseBraceToken || token == kindCloseBracketToken
+		if opens {
+			depth++
+		}
+		if closes {
+			depth--
+		}
+		ok := gap == ""
+		switch {
+		case token == kindLineCommentTrivia || token == kindBlockCommentTrivia || token == kindUnknown:
+			return false
+		case token == kindEOF:
+			return ok || gap == "\n"
+		case opens || closes || last == kindCommaToken:
+			ok = ok || gap == "\n"+strings.Repeat("  ", max(depth, 0)) || (last == kindCommaToken && gap == " ")
+		case last == kindColonToken:
+			ok = ok || gap == " "
+		}
+		if !ok {
+			return false
+		}
+		last, gap = token, ""
+	}
+}
+
 // PruneParents removes the now-empty parent objects created for a key.
 func PruneParents(text string, pointer []string, keepDepth int) (string, error) {
 	out := text

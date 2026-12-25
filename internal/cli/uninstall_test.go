@@ -441,3 +441,42 @@ func TestInstallMigratesFigmaEntry(t *testing.T) {
 		}
 	})
 }
+
+// An uninstall that stopped before it wrote a composer's items again does so on the next run, which
+// finds no records left: it still names the copy of an edited file.
+func TestUninstallRerunNamesTheCopy(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a file this user cannot write to")
+	}
+	for _, asJSON := range []bool{false, true} {
+		t.Run(fmt.Sprintf("json=%v", asJSON), func(t *testing.T) {
+			home := sandbox(t)
+			runWant(t, 0, "install", "planning", "--runtime", "claude", "--yes")
+			runWant(t, 0, "install", "t3-code-integration", "--runtime", "claude", "--yes")
+			skill := filepath.Join(home, ".claude/skills/planning/SKILL.md")
+			edited := readFile(t, skill) + "mine\n"
+			if err := os.WriteFile(skill, []byte(edited), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			conf := filepath.Join(home, ".config/agent-config/config.json")
+			if err := os.Chmod(conf, 0o444); err != nil {
+				t.Fatal(err)
+			}
+			runWant(t, 1, "uninstall", "t3-code-integration", "--yes")
+			if readFile(t, skill) != edited {
+				t.Fatal("the first run already wrote the file")
+			}
+			if err := os.Chmod(conf, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"uninstall", "t3-code-integration", "--yes"}
+			if asJSON {
+				args = append(args, "--json")
+			}
+			out, _ := runWant(t, 0, args...)
+			if asJSON != strings.Contains(out, `"notes": [`) || !strings.Contains(out, "your copy was saved to ") || !strings.Contains(out, "planning/SKILL.md") {
+				t.Errorf("stdout = %s", out)
+			}
+		})
+	}
+}
