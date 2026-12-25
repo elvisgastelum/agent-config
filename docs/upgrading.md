@@ -7,7 +7,7 @@
 
 Every machine on the main line must run v0.35.0 before it gets the release after it. That release renames commands that installed hooks call, so the hook entries must be rewritten in the same step as the update. v0.35.0 is the first version whose `agi self-update` has the new binary do that before it returns. v0.34.0 and older only replace the binary: the hooks keep the old command names until the next `agi` command you run yourself, because a hook never starts the re-apply. Until then guard hooks can block the agent's tool calls.
 
-`agi --version` prints the version you have. A version with `-gueyp` belongs to the gueyp line: do not run the commands of this section there, because they move the install to the main line and there is no way back yet.
+`agi --version` prints the version you have. A version with `-gueyp` belongs to the gueyp line: do not run the install script commands of this section there. They move the install to the main line, and `agi self-update --line gueyp` cannot switch back yet; only the install scripts of the `gueyp` branch can.
 
 The install scripts put `agi` in `~/.local/bin`. If yours is in another folder, add that folder to every script command below, `--bin-dir <folder>` or `-BinDir <folder>` on Windows. Otherwise you get a second copy and keep running the old one.
 

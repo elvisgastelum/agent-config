@@ -53,7 +53,7 @@ Guards in Claude Code
   - Later, install this version by number (`install.sh --version 0.35.0`, or `install.ps1 -Version 0.35.0`), run `agi install`, and then `agi self-update`. Add `--bin-dir <folder>` (`-BinDir <folder>`) if `agi` is not in `~/.local/bin`.
   - With Homebrew or Scoop, run `agi install` after every upgrade, this one and the next.
   - The full commands, also for a machine that already jumped, are in [Update through v0.35.0](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#update-through-v0350).
-- v0.34.0 and older have no `--restore` and save no restore point, so the update to v0.35.0 cannot be undone with it. To go back, run the install script with `--version 0.34.0` (`-Version 0.34.0`) and then `agi install`. From v0.35.0 on, every `agi self-update` can be undone.
+- v0.34.0 and older have no `--restore` and save no restore point, so the update to v0.35.0 cannot be undone with it. To go back, run the install script with `--version 0.34.0` (`-Version 0.34.0`), and the folder as above if `agi` is elsewhere, and then `agi install`. From v0.35.0 on, every `agi self-update` can be undone.
 
 ### Known issues
 
