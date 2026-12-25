@@ -163,7 +163,15 @@ func (g *Guard) plansFree(folder string) bool {
 	}
 	real, ok := g.realOf(folder)
 	if !ok {
-		return false
+		// realOf does not see through a junction or a mounted folder on Windows; for a folder that
+		// exists the system does.
+		if !windowsFS || processPath(folder) {
+			return false
+		}
+		var err error
+		if real, err = gitsafe.Real(folder); err != nil {
+			return false
+		}
 	}
 	return gitsafe.OutsidePlans(real) == real
 }

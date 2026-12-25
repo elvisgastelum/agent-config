@@ -181,3 +181,29 @@ func TestWindowsDevicesAndJunctions(t *testing.T) {
 		t.Errorf("junction: got %q", got)
 	}
 }
+
+// TestAgiBelowJunction: agi query runs in a project below a junction, and not where a junction leads
+// into .plans.
+func TestAgiBelowJunction(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip(windowsOnly)
+	}
+	root, links := gitRepo(t), t.TempDir()
+	setGOOS(t, "windows")
+	for name, target := range map[string]string{"up": filepath.Dir(root), "planted": filepath.Join(root, ".plans", "x")} {
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(links, name), target).CombinedOutput(); err != nil {
+			t.Skipf("mklink /J failed: %v %s", err, out)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".plans", "x", "y"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Join(links, "up", filepath.Base(root))
+	for dir, want := range map[string]string{
+		project: "", filepath.Join(project, ".plans", "x"): AgiPlansDetail, filepath.Join(links, "planted", "y"): AgiPlansDetail,
+	} {
+		if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, `agi query "SELECT 1"`)); got != want {
+			t.Errorf("%s: %q, want %q", dir, got, want)
+		}
+	}
+}

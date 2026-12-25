@@ -19,18 +19,14 @@ import (
 const bareExplicit = "safe.bareRepository=explicit"
 
 // Folder is where git, or a program that runs git, may run for dir: dir without its symlinks or,
-// when that is in a .plans folder, the folder that holds the outermost .plans. Seen from there the
+// when it really lies in a .plans folder, the folder that holds the outermost .plans. Seen from there the
 // repository is the project the plans belong to. A dir that cannot be resolved is an error.
 func Folder(dir string) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err
 	}
-	real, err := filepath.EvalSymlinks(abs)
-	if err != nil {
-		return "", err
-	}
-	return OutsidePlans(real), nil
+	return folder(abs)
 }
 
 // OutsidePlans is path, absolute and without symlinks, up to its first .plans component in any
@@ -52,11 +48,11 @@ func OutsidePlans(path string) string {
 // Command is git, the program to start, with args in the Folder of dir. The caller sets the rest,
 // such as the environment.
 func Command(ctx context.Context, git, dir string, args ...string) (*exec.Cmd, error) {
-	folder, err := Folder(dir)
+	place, err := Folder(dir)
 	if err != nil {
 		return nil, err
 	}
 	cmd := exec.CommandContext(ctx, git, append([]string{"-c", bareExplicit}, args...)...)
-	cmd.Dir = folder
+	cmd.Dir = place
 	return cmd, nil
 }
