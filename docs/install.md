@@ -123,7 +123,7 @@ leaves it and says so. It keeps the directories and every other file. With
 
 ## From a git clone
 
-The stable `v0.30.0` is published, so the stable channel installs it: use
+Stable releases are published, so the stable channel installs the newest one: use
 `install.sh` (the default, see [Usage](#usage) above), the Homebrew cask or Scoop.
 `--channel development` above installs a development release instead. To build from source, use the clone
 below, which needs Go (the version in `go.mod`), `git` and `make`:
@@ -141,12 +141,12 @@ version is derived, are in [build.md](build.md#make).
 
 `make install` writes no receipt, so `agi` treats the binary as an unknown-channel
 install for self-update, unless an earlier `install.sh` install left a receipt in the
-same directory: `make install` and `make uninstall` leave that receipt as it is. To update, run `git pull && make install`. Once releases
-publish again, `install.sh` stays the path for installing from releases.
+same directory: `make install` and `make uninstall` leave that receipt as it is. To update, run `git pull && make install`. Use `install.sh` to
+install from releases instead.
 
 ## Scoop (Windows)
 
-Once a stable release is published, Scoop installs the Windows zip from the
+Scoop installs the Windows zip of the newest stable release from the
 `elvisgastelum/scoop-bucket` bucket:
 
 ```powershell
@@ -428,7 +428,7 @@ the aliases. The file looks like this:
 | `method` | `install.sh`, or `install.ps1` on Windows. `--uninstall` (`-Uninstall` for `install.ps1`) only removes a receipt written by its own script. `agi self-update` replaces only binaries whose receipt says `install.sh` or `install.ps1`. |
 | `channel` | `stable` or `pre`, the legacy channel field that older `agi` binaries and the install scripts read. `pre` stands for every channel but `stable`: `development` and `experimental` both write `pre`. |
 | `channel_name` | `stable`, `development` or `experimental`: the channel `agi self-update` follows. Absent in receipts written by older scripts and binaries. |
-| `line` | `main` or `gueyp`: the release line of the installed binary; the install scripts write `main`. Absent in older receipts. |
+| `line` | `main` or `gueyp`: the release line of the installed binary; each install script writes its own line, `main` for the scripts of `main`. Absent in older receipts. |
 | `version` | The installed version, without a leading `v`. |
 | `branch`, `checkout`, `commit` | Only for a [branch build](#branch-builds): the branch, the local checkout it came from (absent for the managed clone), and the full hash of the commit. `channel`, `channel_name` and `line` then keep the release channel to go back to. |
 | `repo` | The release repository the archive came from. Empty for a build from a local checkout. |
@@ -462,14 +462,15 @@ channel and rewrites the receipt; `--pre` is the same as
 `--channel development` and `--stable` the same as `--channel stable`. Only
 one of the three may be given. When the new channel has no newer release, the
 switch only rewrites the receipt. Switching to a lower channel keeps the
-installed items that the new channel hides. Every self-update that ends on a
-channel hiding installed items prints one warning for each, naming the command
-to switch back.
+installed items that the new channel hides. A self-update from the command line
+that changes the version or the channel, and a switch in the Channel tab, print
+one warning for each installed item the channel hides, naming the command to
+switch back.
 
 `agi self-update --line main|gueyp` switches the release line, alone (the
 channel stays) or with a channel flag. Only this flag, or the [Channel tab](settings.md#channel-tab)
-of the app, crosses lines: every other run stays in the line of the installed binary, also when `config.json` names
-another one.
+of the app, switches to another line: every other update stays in the line of the installed binary, also when `config.json` names
+another one. `--restore` goes back to the line saved in the restore point.
 
 - A line switch installs the newest release of that line and channel, also when
   its version is lower. In the same line, an older release needs `--force`:
@@ -557,8 +558,8 @@ a reinstall) and for a channel switch that only rewrites the receipt. When the
 restore point cannot be saved, the run stops with nothing changed.
 
 `agi self-update --restore` brings that state back, without a download. In the
-app it is the entry "Restore the previous version", which shows only when there
-is something to restore.
+app it is the entry "Restore the previous version", which shows once a restore
+point is saved and says so when that one cannot be used.
 
 - **What is saved:** the binary, the receipt, the global `config.json` and the
   `migrations.json` beside it, the install records (`manifest.json`) and the
@@ -597,13 +598,15 @@ is something to restore.
   changed in between is kept as `config.edited-1.json` in the restore point
   until the next update or restore. When only the re-apply fails, the
   restored version stays and the warning names the command to run.
-- `--restore` cannot be combined with `--channel`, `--line`, `--branch`, `--pre`,
-  `--stable` or `--force`. `--dry-run` only checks the restore point. Outside a terminal it
+- `--restore` cannot be combined with `--channel`, `--line`, `--branch`,
+  `--checkout`, `--pre`, `--stable` or `--force`. `--dry-run` only checks the restore point. Outside a terminal it
   needs `--yes`. A Homebrew, Scoop or `go install` copy has no restore point and
   gets its package manager's command, as for an update.
 - A version from before this command (v0.34.0 and older) saves no restore point
   and has no `--restore`. After a downgrade to one, run `agi self-update` to go forward again.
-- The uninstall scripts leave the folder. Delete `restore` in the state folder to
+  After an update from one there is nothing to restore yet:
+  [Going back from v0.35.0](upgrading.md#going-back-from-v0350) has the commands.
+- `agi uninstall` and the uninstall scripts leave the folder. Delete `restore` in the state folder to
   remove the copy of your configuration.
 
 With `--json`, `--restore` prints `restore` (`restorable`, `method`,
@@ -741,12 +744,23 @@ Windows PowerShell 5.1) runs `--require-signature` installs:
   development` and `--pre` install `0.31.0-dev.1`, `--channel experimental`
   installs `0.31.0-exp.1`, and `--version 0.30.0` pins an earlier main tag
   while `0.30.1` is newest.
-- `0.31.0-dev.2`, signed for `refs/heads/gueyp`, is refused and leaves nothing
-  installed.
+- `0.31.0-dev.2`, signed for `refs/heads/gueyp`, and the stable `0.30.2`, signed
+  for `refs/heads/next`, are refused and leave nothing installed.
 
 Every verification line names the identity it checks against, for example
 `verifying the signature of checksums.txt with cosign (identity
 release.yml@refs/heads/main)`; the tag-form scripts assert it.
+
+After the tag forms, all three jobs run `TestUpdateAndRestore` in `tests/install/`
+with a real `agi` in a temporary home. The install script installs `0.30.0`, that
+binary updates itself to `0.30.1` with `agi self-update`, and
+`agi self-update --restore` runs twice. After each step the test checks the version,
+the receipt and the installed items, on Windows also the version the hook launcher
+starts, and after a restore that `config.json` is back byte for byte. The staged
+binaries are built with the tag `agi_test_trust_root`: they trust the local root named
+by `AGI_TEST_TRUSTED_ROOT` and do not ask for a certificate timestamp (SCT), which the
+test signer cannot issue. No release is built with that tag, and
+`TestReleasesUseThePublicTrustRoot` in `tools/release` keeps it so.
 
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-stable -f

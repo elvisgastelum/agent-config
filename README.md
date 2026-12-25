@@ -78,6 +78,17 @@ make install
 
 The version comes from the git tag, so a clone needs its tags (`git fetch --tags`). The [Install](docs/install.md) page has the platform matrix and every channel, [Build](docs/build.md) the build details, and [Release](docs/release.md) the release flow.
 
+## Updating
+
+```sh
+agi self-update             # newest release of your channel; re-applies the installed items
+agi self-update --restore   # undo the last update or switch, without a download
+```
+
+`--channel stable|development|experimental` switches the channel, `--line` the release line, and `--branch <name>` builds an unsigned `agi` from a git branch. The Channel tab of the app's Configuration screen does the same. With Homebrew or Scoop, upgrade with the package manager, then run `agi install`. See [Receipt](docs/install.md#receipt), [Restore point](docs/install.md#restore-point) and [Branch builds](docs/install.md#branch-builds).
+
+From v0.34.0 or older, update to v0.35.0 before any later release: see [Update through v0.35.0](docs/upgrading.md#update-through-v0350).
+
 ## Upgrading from the TypeScript CLI
 
 This project began as a TypeScript CLI. `agi` is its Go rewrite and reads the same catalog. Run the install command above once per machine: it installs `agi` and, when it finds a TypeScript 0.26 install, runs `agi finish-upgrade --yes` itself.
@@ -94,7 +105,7 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 ## Docs
 
 - [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
-- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Plan settings](docs/settings.md), [Plan progress](docs/progress.md)
+- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan progress](docs/progress.md)
 - [Kaneo](docs/kaneo.md)
 - [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)
 - Guards: [planning](docs/planning-guard.md), [prd](docs/prd-guard.md), [sprint](docs/sprint-guard.md)

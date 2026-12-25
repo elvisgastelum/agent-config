@@ -16,7 +16,8 @@
 # them with --require-signature: no channel, development, --pre and experimental
 # pick the right tag form, --version pins the earlier main tag v0.30.0 while
 # v0.30.1 is newest, and a bundle signed for refs/heads/gueyp and a stable
-# release signed for refs/heads/next are refused.
+# release signed for refs/heads/next are refused. TestUpdateAndRestore then installs
+# v0.30.0, updates it with its own self-update and restores it twice.
 #
 # Started by hand with -f source=published-pre, the workflow instead installs
 # the newest published pre-release on GitHub-hosted Linux and macOS runners.
@@ -114,6 +115,13 @@ jobs:
       # refusal of a gueyp-signed bundle and a next-signed stable one, all with --require-signature.
       - name: Install main-line tag forms
         run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
+
+      # A real update from staged v0.30.0 to v0.30.1, then two restores.
+      - name: Update and restore
+        env:
+          AGI_E2E_STAGED: ${{ runner.temp }}/staged
+          AGI_E2E_COSIGN_DIR: ${{ runner.temp }}/testcosign
+        run: go test -count=1 -v -run '^TestUpdateAndRestore$' ./tests/install/
 
       - name: Install from snapshot (--pre)
         run: |
@@ -231,6 +239,13 @@ jobs:
       # refusal of a gueyp-signed bundle and a next-signed stable one, all with --require-signature.
       - name: Install main-line tag forms
         run: sh tests/install/tagforms.sh "$RUNNER_TEMP/staged" "$RUNNER_TEMP/releaseserver" "$RUNNER_TEMP/testcosign"
+
+      # A real update from staged v0.30.0 to v0.30.1, then two restores.
+      - name: Update and restore
+        env:
+          AGI_E2E_STAGED: ${{ runner.temp }}/staged
+          AGI_E2E_COSIGN_DIR: ${{ runner.temp }}/testcosign
+        run: go test -count=1 -v -run '^TestUpdateAndRestore$' ./tests/install/
 
       - name: Install from snapshot (--pre)
         run: |
@@ -416,6 +431,14 @@ jobs:
             -ReleaseServer "$env:RUNNER_TEMP\releaseserver.exe" `
             -CosignDir "$env:RUNNER_TEMP\testcosign"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # A real update from staged v0.30.0 to v0.30.1, then two restores: the running
+      # agi.exe replaces itself each time.
+      - name: Update and restore
+        env:
+          AGI_E2E_STAGED: ${{ runner.temp }}\staged
+          AGI_E2E_COSIGN_DIR: ${{ runner.temp }}\testcosign
+        run: go test -count=1 -v -run '^TestUpdateAndRestore$' ./tests/install/
 
   published-pre:
     if: github.event_name == 'workflow_dispatch' && inputs.source == 'published-pre'

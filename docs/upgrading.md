@@ -1,6 +1,76 @@
-# Upgrading from the TypeScript CLI
+# Upgrading
 
-This page is for a machine that has the TypeScript agent-config 0.26 installed. Run one command per machine, not per repo.
+- From an older `agi`: [Update through v0.35.0](#update-through-v0350) and [Later updates](#later-updates).
+- From the TypeScript CLI: [the one command](#the-one-command).
+
+## Update through v0.35.0
+
+Every machine on the main line must run v0.35.0 before it gets the release after it. That release renames commands that installed hooks call, so the hook entries must be rewritten in the same step as the update. v0.35.0 is the first version whose `agi self-update` has the new binary do that before it returns. v0.34.0 and older only replace the binary: the hooks keep the old command names until the next `agi` command you run yourself, because a hook never starts the re-apply. Until then guard hooks can block the agent's tool calls.
+
+`agi --version` prints the version you have. A version with `-gueyp` belongs to the gueyp line: do not run the install script commands of this section there. They move the install to the main line, and `agi self-update --line gueyp` cannot switch back yet; only the install scripts of the `gueyp` branch can.
+
+The install scripts put `agi` in `~/.local/bin`. If yours is in another folder, add that folder to every script command below, `--bin-dir <folder>` or `-BinDir <folder>` on Windows. Otherwise you get a second copy and keep running the old one.
+
+**While v0.35.0 is the newest release**, on an install from `install.sh` or `install.ps1`:
+
+```sh
+agi self-update
+agi install
+```
+
+The second command is needed this one time, because the old version runs the update.
+
+**Once a newer release is out**, install v0.35.0 by number first. Linux and macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --version 0.35.0
+agi install
+agi self-update
+```
+
+Windows (PowerShell):
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Version 0.35.0
+agi install
+agi self-update
+```
+
+The install now follows the stable channel. If you followed another one, end with `agi self-update --channel <name>` instead.
+
+**Homebrew and Scoop** install only their newest version and never re-apply the items, so v0.35.0 changes nothing there. Run `agi install` right after every upgrade, the next one included:
+
+```sh
+brew upgrade --cask elvisgastelum/tap/agent-config
+agi install
+```
+
+```powershell
+scoop update agent-config
+agi install
+```
+
+**A machine that already jumped over v0.35.0** is repaired by `agi install`. Then restart the running agent sessions.
+
+### Going back from v0.35.0
+
+v0.34.0 and older have no `agi self-update --restore`, and they save no restore point. So right after the update there is nothing to restore, and `--restore` says so. To go back, install the earlier version by number and re-apply its items:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --version 0.34.0
+agi install
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Version 0.34.0
+agi install
+```
+
+This does not bring back an earlier `config.json`. v0.33.0 and v0.34.0 keep the settings they do not know; an older version drops them. Every later `agi self-update` saves a [restore point](install.md#restore-point) first.
+
+## From the TypeScript CLI
+
+These sections, up to [Teammates](#teammates), are for a machine that has the TypeScript agent-config 0.26 installed. Run one command per machine, not per repo.
 
 ## The one command
 
@@ -41,7 +111,7 @@ Every teammate must upgrade `agi` before re-applying a shared repo. Upgrade firs
 
 ## Later updates
 
-`agi self-update` replaces the binary and has the new one re-apply the installed items, in your user settings and in every saved project, before it returns. There is no second command to run; restart running agent sessions to load the result. If the re-apply fails, the update stays and the warning names the command to run. See [install.md](install.md#receipt).
+From v0.35.0 on, `agi self-update` replaces the binary and has the new one re-apply the installed items, in your user settings and in every saved project, before it returns. There is no second command to run; restart running agent sessions to load the result. If the re-apply fails, the update stays and the warning names the command to run. See [install.md](install.md#receipt).
 
 After `brew upgrade` or `scoop update`, run `agi install`. Until then the first `agi` command re-applies the items, but hooks and the status line do not.
 
@@ -59,7 +129,7 @@ curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/ins
 
 A `v0.30.0` to `v0.33.0` install that followed pre-releases with `--pre` cannot update itself onto `-dev` or `-exp` releases, which are signed on `next`; run the `--pre` one-liner above once to move it to `development` ([release.md](release.md#old-030x-binaries-on-the-pre-channel)).
 
-To undo the last update or switch, run `agi self-update --restore`: it brings back the previous version with its configuration and items, without a download ([install.md](install.md#restore-point)).
+To undo the last update or switch of an `install.sh` or `install.ps1` install, run `agi self-update --restore`: it brings back the previous version with its configuration and items, without a download ([install.md](install.md#restore-point)).
 
 To roll back after a bad release, pin an earlier version with `--version <v>` (`-Version <v>`); see [release.md](release.md#rollback).
 

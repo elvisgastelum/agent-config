@@ -279,9 +279,14 @@ func rawLogIDs(t *testing.T, logs map[string]*root.TransparencyLog) map[string]*
 	return out
 }
 
+// stageBuildTag makes a staged agi verify its own updates against the root named by
+// AGI_TEST_TRUSTED_ROOT (internal/selfupdate/trustroot_e2e.go) instead of the public one, which
+// signed none of the staged releases.
+const stageBuildTag = "agi_test_trust_root"
+
 // buildAgi builds cmd/agi for the host with version stamped in, so the staged
 // binary reports the version of the release it ships in (install.sh checks
-// that). The ldflags mirror the agi build in .goreleaser.yaml. It returns the
+// that). The ldflags mirror the agi build in .goreleaser.yaml; only stageBuildTag differs. It returns the
 // binary path, in a t.TempDir().
 func buildAgi(t *testing.T, version string) string {
 	t.Helper()
@@ -299,7 +304,7 @@ func buildAgi(t *testing.T, version string) string {
 		out += ".exe"
 	}
 	const pkg = "github.com/elvisgastelum/agent-config/internal/version"
-	cmd := exec.Command(goBin, "build", "-trimpath",
+	cmd := exec.Command(goBin, "build", "-trimpath", "-tags", stageBuildTag,
 		"-ldflags", "-s -w -X "+pkg+".Version="+version+" -X "+pkg+".Line=main",
 		"-o", out, "./cmd/agi")
 	cmd.Dir = moduleRoot

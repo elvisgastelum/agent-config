@@ -108,15 +108,16 @@ Opening the tab looks up the published releases and changes nothing.
 A choice that is not available says so. Under the list, the tab gives the reason and the next command. The reasons are:
 
 - a Homebrew, Scoop or `go install` copy, which has only stable main-line releases
-- no install receipt
-- git or Go missing for a branch build
+- no install receipt, or one that cannot be read
+- a development build that no release replaces
+- git or Go missing, or Go older than 1.21, for a branch build
 - no published release yet
 - no connection
-- a line whose releases could lose saved settings (gueyp today)
+- a release older than v0.33.0, or a line whose releases could lose saved settings (gueyp today)
 
 Enter on such a row checks again.
 
-Enter on an available row does what `agi self-update --channel`, `--line` or `--branch` does. It checks again, asks, saves a restore point, replaces the binary and re-applies the installed items. Then the app closes. When only the followed channel changes, it does not ask.
+Enter on an available row does what `agi self-update --channel`, `--line` or `--branch` does. It checks again. When there is another version to install, it asks, saves a restore point, replaces the binary and re-applies the installed items; then the app closes, or offers to try again when the re-apply failed. When only the followed channel changes, it saves that without asking, and the app stays open.
 
 The branch row asks for the branch name and an optional path of a local checkout. The build is unsigned, so the question shows the commit and starts on No.
 
@@ -164,7 +165,7 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 - `agi doctor` prints a `channel` warning when the saved channel and the receipt differ, with the
   command that follows the saved one and the command that keeps the installed one. For a
   line that `agi self-update --line` refuses it gives the reason instead. It prints nothing
-  when they match or when there is no receipt, as with Homebrew, Scoop or a source build. When a
+  when they match or when there is no receipt, as with Homebrew, Scoop or a source build; a receipt that cannot be read is reported. When a
   source build replaced an installed binary and its receipt is still there, `agi self-update` refuses
   to run, so doctor says to reinstall a release or to remove `channel` instead.
 - `install.sh` and `install.ps1` write only the receipt. After reinstalling with another channel, run
