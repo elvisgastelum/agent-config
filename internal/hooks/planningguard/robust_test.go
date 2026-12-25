@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/gitsafe/planttest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -287,8 +288,8 @@ func FuzzParseJSON(f *testing.F) {
 	})
 }
 
-// TestRepoRootOfBareFolder: a folder written to look like a bare repository does not name the
-// root through its core.worktree.
+// TestRepoRootOfBareFolder: a folder under .plans/ written to look like a bare repository does not
+// name the root through its core.worktree.
 func TestRepoRootOfBareFolder(t *testing.T) {
 	root, other := gitRepo(t), gitRepo(t)
 	bare := filepath.Join(root, ".plans", "b")
@@ -305,10 +306,67 @@ func TestRepoRootOfBareFolder(t *testing.T) {
 		}
 	}
 	g := New(testHost(bare, nil))
-	if got := g.RepoRoot(bare); got != bare {
-		t.Errorf("RepoRoot = %q, want %q", got, bare)
+	if got := g.RepoRoot(bare); filepath.FromSlash(got) != root {
+		t.Errorf("RepoRoot = %q, want %q", got, root)
 	}
 	if got := g.OwnersOf([]Owner{{ID: "x", Dir: filepath.Join(root, ".plans")}}, bare); got != nil {
 		t.Errorf("OwnersOf = %v, want none", got)
+	}
+}
+
+// TestAgiUnderPlans: agi query and agi plan, which run git for their folder, do not run inside
+// .plans/, but do at the root of a checkout, in a sub-folder and in a linked worktree.
+func TestAgiUnderPlans(t *testing.T) {
+	root := gitRepo(t)
+	planttest.Git(t, root, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+		"commit", "-q", "--allow-empty", "-m", "x")
+	worktree := filepath.Join(filepath.Dir(root), "wt")
+	planttest.Git(t, root, "worktree", "add", "-q", worktree)
+	want := map[string]string{
+		root: "", worktree: "", filepath.Join(root, "src"): "", filepath.Join(worktree, ".plans"): AgiPlansDetail,
+		filepath.Join(root, ".plans"): AgiPlansDetail, filepath.Join(root, ".plans", "x"): AgiPlansDetail,
+		filepath.Join(root, ".Plans", "x"): AgiPlansDetail, filepath.Join(root, ".plans", "new"): AgiPlansDetail,
+	}
+	for dir := range want {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, ".plans", "x"), filepath.Join(root, "link")); err == nil {
+		want[filepath.Join(root, "link")] = AgiPlansDetail
+	}
+	for dir, detail := range want {
+		for _, command := range []string{`agi query "SELECT 1"`, `agi plan progress`, `agi plan new feat x "y"`, `agi --json plan export`} {
+			if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, command)); got != detail {
+				t.Errorf("%s in %s: %q, want %q", command, dir, got, detail)
+			}
+		}
+	}
+	for command, detail := range map[string]string{
+		`agi query --project . "SELECT 1"`: "", `agi query --project .plans/x "SELECT 1"`: ShellWriteDetail,
+		`agi --project=.plans plan progress`: ShellWriteDetail, `agi plan progress --project .plans/x`: ShellWriteDetail,
+	} {
+		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, command)); got != detail {
+			t.Errorf("%s: %q, want %q", command, got, detail)
+		}
+	}
+}
+
+// TestPlantedRoot: no repository under .plans/ names the root or an origin, and no program of it runs.
+func TestPlantedRoot(t *testing.T) {
+	for _, kind := range planttest.Kinds {
+		root := gitRepo(t)
+		planted := filepath.Join(root, ".plans", "x")
+		marker := planttest.Plant(t, planted, kind)
+		g := New(testHost(planted, nil))
+		if got := g.RepoRoot(planted); filepath.FromSlash(got) != root {
+			t.Errorf("%s: RepoRoot = %q, want %q", kind, got, root)
+		}
+		if g.HasOrigin(planted) {
+			t.Errorf("%s: the planted origin counts", kind)
+		}
+		if planttest.Ran(marker) {
+			t.Errorf("%s: the planted program ran", kind)
+		}
 	}
 }

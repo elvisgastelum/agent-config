@@ -27,15 +27,17 @@ package planningguard
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 )
 
 // Name is the hook name: `agi hook planning-guard`.
@@ -388,16 +390,13 @@ func (g *Guard) topLevel(cwd string) string {
 		return ""
 	}
 	// The one process the guard starts: git, with stdin and stderr closed, as the TS guard runs it.
-	// A folder under .plans/ that looks like a bare repository must not name the root in its config.
-	cmd := exec.Command("git", "-c", "safe.bareRepository=explicit", "rev-parse", "--show-toplevel")
-	cmd.Dir = existingDir(cwd)
-	cmd.Env = g.gitEnv()
-	out, err := cmd.Output()
+	// A repository written under .plans/ must not name the root in its config: see gitsafe.
+	root, err := g.Git(cwd, "rev-parse", "--show-toplevel")
 	if err != nil {
-		out = nil
+		root = ""
 	}
-	g.roots[cwd] = jsTrim(string(out))
-	return g.roots[cwd]
+	g.roots[cwd] = root
+	return root
 }
 
 // realpath is fs.realpathSync: the absolute, symlink-free path of an existing entry.
@@ -413,15 +412,16 @@ func (g *Guard) realpath(path string) (string, error) {
 }
 
 // processPath reports whether path leads through the process that opens it, as /proc/self/cwd and
-// /dev/fd/3 do: the shell would reach another file than the guard.
+// /dev/fd/3 do: the shell would reach another file than the guard. /.vol/<device>/<inode> on macOS
+// counts too: it names any file by number, so its real place cannot be read from the path.
 func processPath(path string) bool {
 	path = filepath.ToSlash(filepath.Clean(path)) + "/"
-	return hasFoldedPrefix(path, "/proc/") || hasFoldedPrefix(path, "/dev/fd/")
+	return hasFoldedPrefix(path, "/proc/") || hasFoldedPrefix(path, "/dev/fd/") || hasFoldedPrefix(path, "/.vol/")
 }
 
 // realOf is the real location of path: the deepest existing ancestor is resolved through
 // symlinks and the missing tail is re-joined onto it. It is false when an entry exists but
-// cannot be resolved, and for a path that means another file to each process.
+// cannot be resolved, and for a processPath.
 func (g *Guard) realOf(path string) (string, bool) {
 	if processPath(path) {
 		return "", false
@@ -543,11 +543,13 @@ func (g *Guard) Rel(dir, path, cwd string) (rel string, ok bool) {
 	return rel, true
 }
 
-// Git runs git with args from dir, the way the guard runs it (stdin closed, GIT_* removed from
-// the environment), and returns its trimmed standard output.
+// Git runs git with args for dir (gitsafe.Command), the way the guard runs it (stdin closed, GIT_*
+// removed from the environment), and returns its trimmed standard output.
 func (g *Guard) Git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir = existingDir(dir)
+	cmd, err := gitsafe.Command(context.Background(), "git", existingDir(dir), args...)
+	if err != nil {
+		return "", err
+	}
 	cmd.Env = g.gitEnv()
 	out, err := cmd.Output()
 	return jsTrim(string(out)), err

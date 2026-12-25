@@ -1,0 +1,11 @@
+{
+  "done_when": "- tests for the status line and for plan progress plant a bare repository, one with a .git folder and one with a .git file under .plans/ and show that their programs do not run; - the planning guard refuses agi query and agi plan in a folder inside .plans/, and /planning still runs both from the project root and from a worktree; - every other git call agi makes from the current folder is checked, and a test names the ones that do not use the helper with the reason; - both findings are resolved; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1manbtk49rmjbg",
+  "kind": "gap",
+  "outcome": "No git call that agi makes itself runs a program that a repository written under .plans/ names. One helper, internal/gitsafe, starts git for a folder that comes from the current folder, a hook payload or a plan: inside .plans/ it runs git in the folder that holds .plans, on any git version, and it passes safe.bareRepository=explicit. The planning guard refuses agi query and agi plan in a folder inside .plans/.",
+  "size": "P3",
+  "title": "Stop agi's own git calls from running a program planted under .plans/",
+  "touches": "internal/gitsafe, internal/statusline, internal/progress, internal/gitroot, internal/planstore, internal/delegate, internal/hooks/planningguard, docs/planning-guard.md, docs/progress.md, CHANGELOG.md",
+  "tracker_id": "IPT-85"
+}

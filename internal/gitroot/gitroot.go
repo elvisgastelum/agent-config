@@ -4,12 +4,14 @@ package gitroot
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -36,12 +38,14 @@ type Runner func(dir string, args ...string) (string, error)
 // Resolve resolves dir with the real git.
 func Resolve(dir string) (Info, error) { return ResolveWith(nil, dir) }
 
-// ResolveWith resolves dir with run; a nil run means the real git.
+// ResolveWith resolves dir with run; a nil run means the real git. A dir inside .plans/ resolves to
+// the repository that holds the .plans folder, never to one inside it (gitsafe.Folder).
 func ResolveWith(run Runner, dir string) (Info, error) {
 	if run == nil {
 		run = gitRun
 	}
-	abs, err := filepath.Abs(dir)
+	// git gives relative paths, which count from the folder it runs in.
+	abs, err := gitsafe.Folder(dir)
 	if err != nil {
 		return Info{}, err
 	}
@@ -123,7 +127,10 @@ func gitEnv(environ []string) []string {
 
 // gitRun runs the real git with an environment that cannot redirect it and English messages.
 func gitRun(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd, err := gitsafe.Command(context.Background(), "git", dir, args...)
+	if err != nil {
+		return "", err
+	}
 	cmd.Env = append(gitEnv(paths.FromOS().Environ()), "LC_ALL=C", "LANGUAGE=")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -132,6 +139,10 @@ func gitRun(dir string, args ...string) (string, error) {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && strings.Contains(msg, "not a git repository") {
 			return "", fmt.Errorf("%w: %s", ErrNotInRepo, dir)
+		}
+		// git names the setting when it refuses the bare repository dir is in.
+		if errors.As(err, &exitErr) && strings.Contains(msg, "safe.bareRepository") {
+			return "", fmt.Errorf("%w: %s", ErrNoWorkTree, dir)
 		}
 		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, msg)
 	}

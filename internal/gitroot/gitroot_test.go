@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/gitsafe/planttest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -196,7 +197,7 @@ func TestResolveWithRunner(t *testing.T) {
 	}
 
 	main := filepath.Join(t.TempDir(), "main")
-	wt := filepath.Join(t.TempDir(), "wt")
+	wt := t.TempDir()
 	info, err = ResolveWith(fake(map[string]string{
 		"rev-parse --git-dir --git-common-dir": filepath.ToSlash(main) + "/.git/worktrees/wt\r\n" + filepath.ToSlash(main) + "/.git",
 		"rev-parse --show-toplevel":            filepath.ToSlash(wt),
@@ -206,12 +207,31 @@ func TestResolveWithRunner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Root != filepath.Clean(wt) || info.MainCheckout != filepath.Clean(main) {
+	if info.Root != real(t, wt) || info.MainCheckout != filepath.Clean(main) {
 		t.Fatalf("linked: got %+v", info)
 	}
 
 	_, err = ResolveWith(func(string, ...string) (string, error) { return "", ErrNotInRepo }, tmp)
 	if !errors.Is(err, ErrNotInRepo) {
 		t.Fatalf("got %v, want ErrNotInRepo", err)
+	}
+}
+
+// TestResolvePlanted: a repository under .plans/ never names the root, and its programs do not run.
+func TestResolvePlanted(t *testing.T) {
+	for _, kind := range planttest.Kinds {
+		repo := newRepo(t)
+		planted := filepath.Join(repo, ".plans", "x")
+		marker := planttest.Plant(t, planted, kind)
+		info, err := Resolve(planted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := real(t, repo); info.Root != want || info.MainCheckout != want {
+			t.Errorf("%s: got %+v, want both %s", kind, info, want)
+		}
+		if planttest.Ran(marker) {
+			t.Errorf("%s: the planted program ran", kind)
+		}
 	}
 }

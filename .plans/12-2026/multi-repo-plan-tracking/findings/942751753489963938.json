@@ -1,0 +1,11 @@
+{
+  "detail": "The prd and sprint guards let git reads pass in any folder, .plans/ included. In one session /planning may write .plans/x/HEAD, config, objects/ and refs/ (its own guard refuses git there only while it is active); when the user then types /prd or /sprint, git -C .plans/x status passes and runs the program that config names. Older than IPT-84; found in its review, which replayed the planning and prd steps through agi hook and read the code for /sprint.",
+  "id": 942751753489963938,
+  "kind": "gap",
+  "lens": "security",
+  "recommendation": "Decide in a ticket of its own: refuse git inside .plans/ in the prd and sprint guards too (plansFree in internal/hooks/planningguard/policy.go), with a recorded case for each.",
+  "resolution": "IPT-84: GitCall in internal/hooks/planningguard/git.go refuses, for the three guards, every git call whose folder is inside .plans/ or cannot be known; TestGitUnderPlans in prdguard and sprintguard and recorded cases of both guards cover it.",
+  "status": "resolved",
+  "ticket_id": "1man7a5s3gnvzy",
+  "why": "A session that went from /planning to /prd or /sprint can run any program."
+}

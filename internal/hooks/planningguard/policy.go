@@ -1,10 +1,13 @@
 package planningguard
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 )
 
 // The planning policy: while /planning is active Bash may run only the commands on the
@@ -47,6 +50,9 @@ const (
 	// GitConfigDetail is the detail a git call with a global option that points it at other
 	// state is denied with.
 	GitConfigDetail = "git takes only -C <dir>, --no-pager and --no-optional-locks before its subcommand: other options such as -c or --git-dir can point git at other state or run commands."
+	// AgiPlansDetail is the detail an agi query or agi plan that runs inside .plans/, or names a
+	// project there, is denied with.
+	AgiPlansDetail = "agi query and agi plan may not run inside .plans/ or in a folder the guard cannot tell: run agi from the checkout."
 	// GitPlansDetail is the detail a git call that runs inside .plans/, or in a folder the guard
 	// cannot tell, is denied with.
 	GitPlansDetail = "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
@@ -157,15 +163,33 @@ func (g *Guard) plansFree(folder string) bool {
 		return false
 	}
 	real, ok := g.realOf(folder)
-	if !ok {
-		return false
-	}
-	for _, part := range strings.FieldsFunc(real, func(r rune) bool { return r == '/' || r == '\\' }) {
-		if strings.EqualFold(part, PlansDir) {
+	if windowsFS && !processPath(folder) {
+		// realOf fails below a junction or a mounted folder and does not follow one it ends at. The
+		// system does, for the deepest entry of folder that exists; a junction to a folder that does
+		// not exist, which a command may still create, denies.
+		entry := folder
+		info, err := os.Lstat(entry)
+		for err != nil && dirOf(entry) != entry {
+			entry = dirOf(entry)
+			info, err = os.Lstat(entry)
+		}
+		if err != nil {
 			return false
 		}
+		deep, err := gitsafe.Real(entry)
+		switch {
+		case err != nil:
+			// Some drives cannot name the real path; there a plain folder is what realOf says.
+			if info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+				return false
+			}
+		case gitsafe.OutsidePlans(deep) != deep:
+			return false
+		case !ok:
+			real, ok = folder, true // the missing rest may name .plans itself
+		}
 	}
-	return true
+	return ok && gitsafe.OutsidePlans(real) == real
 }
 
 // ---------------------------------------------------------------- commands

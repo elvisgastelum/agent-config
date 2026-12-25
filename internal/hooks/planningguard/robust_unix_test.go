@@ -49,7 +49,7 @@ func TestLinksInPaths(t *testing.T) {
 		}
 	}
 	for link, to := range map[string]string{
-		"/.plans/out": other + "/sub", "/.plans/in": "a/b", "/.plans/a/f": root + "/src/f", "/up": other + "/sub",
+		"/.plans/out": other + "/sub", "/.plans/in": "a/b", "/.plans/a/f": root + "/src/f", "/up": other + "/sub", "/src/plans": root + "/.plans/a",
 	} {
 		if err := os.Symlink(to, root+link); err != nil {
 			t.Fatal(err)
@@ -61,6 +61,7 @@ func TestLinksInPaths(t *testing.T) {
 		`cd .plans/out && touch ../f`:                        ShellWriteDetail,
 		`cd .plans/out/.. && touch f`:                        ShellWriteDetail,
 		`git -C up/.. status`:                                GitPlansDetail,
+		`git -C src/plans status`:                            GitPlansDetail,
 		`cd up && git -C .. status`:                          GitPlansDetail,
 		`echo x > .plans/a/f`:                                ShellWriteDetail,
 		`cp .plans/f .plans/a`:                               ShellWriteDetail,

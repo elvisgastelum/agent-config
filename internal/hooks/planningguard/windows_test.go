@@ -181,3 +181,52 @@ func TestWindowsDevicesAndJunctions(t *testing.T) {
 		t.Errorf("junction: got %q", got)
 	}
 }
+
+// TestAgiBelowJunction: agi query runs in a project below a junction, and not where a junction leads
+// into .plans.
+func TestAgiBelowJunction(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip(windowsOnly)
+	}
+	root, links := gitRepo(t), t.TempDir()
+	setGOOS(t, "windows")
+	for name, target := range map[string]string{"up": filepath.Dir(root), "planted": filepath.Join(root, ".plans", "x"),
+		"gone": filepath.Join(root, ".plans", "gone")} {
+		if err := os.MkdirAll(target, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", filepath.Join(links, name), target).CombinedOutput(); err != nil {
+			t.Skipf("mklink /J failed: %v %s", err, out)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".plans", "x", "y"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, ".plans", "gone")); err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Join(links, "up", filepath.Base(root))
+	for dir, want := range map[string]string{
+		project: "", filepath.Join(project, ".plans", "x"): AgiPlansDetail, filepath.Join(links, "planted", "y"): AgiPlansDetail,
+		filepath.Join(links, "gone"): AgiPlansDetail, filepath.Join(links, "gone", "new"): AgiPlansDetail,
+		filepath.Join(links, "planted"): AgiPlansDetail, filepath.Join(links, "planted", "new"): AgiPlansDetail,
+		filepath.Join(project, ".plans", "new"): AgiPlansDetail, filepath.Join(project, "new"): "",
+	} {
+		if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, `agi query "SELECT 1"`)); got != want {
+			t.Errorf("%s: %q, want %q", dir, got, want)
+		}
+		wantGit := ""
+		if want != "" {
+			wantGit = GitPlansDetail
+		}
+		if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, `git status`)); got != wantGit {
+			t.Errorf("git status in %s: %q, want %q", dir, got, wantGit)
+		}
+	}
+	for _, name := range []string{"planted", "gone", `gone\new`} {
+		command := `git -C '` + filepath.Join(links, name) + `' status`
+		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, command)); got != GitPlansDetail {
+			t.Errorf("%s: %q", command, got)
+		}
+	}
+}
