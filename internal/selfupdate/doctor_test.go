@@ -8,10 +8,12 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 func TestCheckChannel(t *testing.T) {
 	const keepStable = "to keep the installed one, run `agent-config self-update --channel stable`"
+	const noMinimum = "line without a minimum"
 	for _, tc := range []struct {
 		name, saved, receipt string
 		want                 []string // nil means no line
@@ -25,6 +27,8 @@ func TestCheckChannel(t *testing.T) {
 			"the saved channel is development on the main line, but the installed one is stable on the main line",
 			"to follow the saved channel, run `agent-config self-update --channel development`", keepStable}},
 		{"other line", `{"channel":{"name":"experimental","line":"gueyp"}}`, `"channel":"stable"`, []string{
+			"to follow the saved channel, run `agent-config self-update --channel experimental --line gueyp`", keepStable}},
+		{noMinimum, `{"channel":{"name":"experimental","line":"gueyp"}}`, `"channel":"stable"`, []string{
 			"no release of the gueyp line keeps the settings it does not know yet, so this version does not switch to it", keepStable}},
 		{"other line, same channel", `{"channel":{"name":"stable","line":"main"}}`, `"channel":"stable","line":"gueyp"`, []string{
 			"to follow the saved channel, run `agent-config self-update --channel stable --line main`", keepStable}},
@@ -38,6 +42,9 @@ func TestCheckChannel(t *testing.T) {
 		{"unreadable receipt", `{"channel":{"name":"stable"}}`, `"channel":"odd"`, []string{"the install receipt cannot be read"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if tc.name == noMinimum {
+				t.Cleanup(version.SetMinSwitchVersion(version.LineGueyp, ""))
+			}
 			cfg, err := config.Parse([]byte(tc.saved), config.DefaultOptions())
 			if err != nil {
 				t.Fatal(err)

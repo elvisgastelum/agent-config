@@ -1020,7 +1020,8 @@ func TestInstallWorkflowBothChannels(t *testing.T) {
 // releases (main, next and gueyp identities) and runs the tag-form script.
 func TestInstallWorkflowMainTagForms(t *testing.T) {
 	jobs := workflowJobs(t, "install.yml")
-	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp", "0.30.2=next"}
+	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp", "0.30.2=next",
+		"0.90.0=main", "0.90.0-gueyp.exp.1=gueyp"}
 	// stagedWith returns the step that runs TestStageSignedReleases, checking its env.
 	stagedWith := func(t *testing.T, name string, steps []any) {
 		t.Helper()
@@ -1083,8 +1084,8 @@ func TestInstallWorkflowMainTagForms(t *testing.T) {
 	}
 }
 
-// TestInstallWorkflowUpdateAndRestore keeps each snapshot job of install.yml running a real update
-// and restore between the staged releases, after they and the test cosign are built.
+// TestInstallWorkflowUpdateAndRestore keeps each snapshot job of install.yml running a real update,
+// switch between lines and restore with the staged releases, after they and the test cosign are built.
 func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
 	jobs := workflowJobs(t, "install.yml")
 	for _, name := range []string{"snapshot-linux", "snapshot-macos", "snapshot-windows"} {
@@ -1099,7 +1100,7 @@ func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
 				staged = i
 			case strings.Contains(run, "go build") && strings.Contains(run, "cmd/testcosign"):
 				cosign = i
-			case strings.Contains(run, "-run '^TestUpdateAndRestore$' ./tests/install/"):
+			case strings.Contains(run, "-run '^(TestUpdateAndRestore|TestSwitchLinesAndRestore)$' ./tests/install/"):
 				update = i
 				env, _ := step["env"].(map[string]any)
 				for _, key := range []string{"AGI_E2E_STAGED", "AGI_E2E_COSIGN_DIR"} {
@@ -1110,7 +1111,7 @@ func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
 			}
 		}
 		if staged < 0 || cosign < staged || update < cosign {
-			t.Errorf("install.yml %s must stage the releases (%d), build the test cosign (%d) and run TestUpdateAndRestore (%d), in that order", name, staged, cosign, update)
+			t.Errorf("install.yml %s must stage the releases (%d), build the test cosign (%d) and run TestUpdateAndRestore and TestSwitchLinesAndRestore (%d), in that order", name, staged, cosign, update)
 		}
 	}
 }

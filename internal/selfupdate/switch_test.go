@@ -62,9 +62,15 @@ func TestSwitchToAnOlderVersionReapplies(t *testing.T) {
 	}{
 		{"same line", version.LineMain, "0.35.0-dev.3", Options{Channel: ChannelStable, Force: true}, "downgrade available: v0.35.0-dev.3 -> v0.34.0"},
 		{"other line", version.LineGueyp, "0.35.0-gueyp.exp.3", Options{Line: version.LineMain, Channel: ChannelStable}, "switch to the main line: v0.35.0-gueyp.exp.3 -> v0.34.0 (stable"},
+		{"gueyp line", version.LineMain, "0.35.0", Options{Line: version.LineGueyp, Channel: ChannelExperimental}, "switch to the gueyp line: v0.35.0 -> v0.35.0-gueyp.exp.1 (experimental"},
+		{"same gueyp line", version.LineGueyp, "0.35.0-gueyp.exp.3", Options{Channel: ChannelExperimental, Force: true}, "downgrade available: v0.35.0-gueyp.exp.3 -> v0.35.0-gueyp.exp.1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			url := newWorld(t, &relSpec{version: "0.34.0", script: reapplyScript("0.34.0", 0)}, nil)
+			target, signer, wantLine, wantChannel := "0.34.0", verify.IdentityStable, version.LineMain, ChannelStable
+			if tc.opts.Channel == ChannelExperimental {
+				target, signer, wantLine, wantChannel = "0.35.0-gueyp.exp.1", verify.IdentityGueyp, version.LineGueyp, ChannelExperimental
+			}
+			url := newWorld(t, &relSpec{version: target, signer: signer, script: reapplyScript(target, 0)}, nil)
 			in := newInstall(t, tc.current, ChannelPre)
 			o := in.options(url)
 			o.line, o.Line, o.Channel, o.Force = tc.line, tc.opts.Line, tc.opts.Channel, tc.opts.Force
@@ -92,11 +98,11 @@ func TestSwitchToAnOlderVersionReapplies(t *testing.T) {
 				t.Errorf("re-apply saw %q, want %q", got, want)
 			}
 			// The marker holds the installed version, or its next update would skip its re-apply.
-			if got := marker(t, *o.Env); got != "0.34.0" {
+			if got := marker(t, *o.Env); got != target {
 				t.Errorf("marker = %q", got)
 			}
 			r, err := ReadReceipt(in.receipt)
-			if err != nil || r.Line != version.LineMain || r.ChannelName != ChannelStable || r.Version != "0.34.0" {
+			if err != nil || r.Line != wantLine || r.ChannelName != wantChannel || r.Version != target {
 				t.Errorf("receipt = %+v, %v", r, err)
 			}
 		})
@@ -214,22 +220,27 @@ func TestReapplyWithNothingToInstall(t *testing.T) {
 // The download is checked against the signer of the target line, never the running one's.
 func TestSwitchTrustsOnlyTheTargetLine(t *testing.T) {
 	skipWindows(t)
-	for signer, ok := range map[string]bool{verify.IdentityStable: true, verify.IdentityGueyp: false, verify.IdentityNext: false} {
-		in := newInstall(t, "0.35.0-gueyp.exp.3", ChannelPre)
-		o := in.options(newWorld(t, &relSpec{version: "0.34.0", signer: signer}, nil))
-		o.line, o.Line, o.Channel = version.LineGueyp, version.LineMain, ChannelStable
-		before := snapshot(t, in.dir)
-		res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
-		if ok {
-			if res.Err != nil || !res.Updated {
-				t.Errorf("%s: run = %+v", signer, res)
+	for _, tc := range []struct{ running, current, target, version, channel, signer string }{
+		{version.LineGueyp, "0.35.0-gueyp.exp.3", version.LineMain, "0.34.0", ChannelStable, verify.IdentityStable},
+		{version.LineMain, "0.35.0", version.LineGueyp, "0.35.0-gueyp.exp.1", ChannelExperimental, verify.IdentityGueyp},
+	} {
+		for _, signer := range []string{verify.IdentityStable, verify.IdentityNext, verify.IdentityGueyp} {
+			in := newInstall(t, tc.current, ChannelPre)
+			o := in.options(newWorld(t, &relSpec{version: tc.version, signer: signer}, nil))
+			o.line, o.Line, o.Channel = tc.running, tc.target, tc.channel
+			before := snapshot(t, in.dir)
+			res := Run(context.Background(), CheckForUpdate(context.Background(), o), o)
+			if signer == tc.signer {
+				if res.Err != nil || !res.Updated {
+					t.Errorf("to %s, %s: run = %+v", tc.target, signer, res)
+				}
+				continue
 			}
-			continue
+			if res.Err == nil || res.Updated || !strings.Contains(res.Message, "verification failed") {
+				t.Errorf("to %s, %s: run = %+v", tc.target, signer, res)
+			}
+			sameSnapshot(t, before, snapshot(t, in.dir))
 		}
-		if res.Err == nil || res.Updated || !strings.Contains(res.Message, "verification failed") {
-			t.Errorf("%s: run = %+v", signer, res)
-		}
-		sameSnapshot(t, before, snapshot(t, in.dir))
 	}
 }
 
@@ -250,6 +261,7 @@ func TestSigstoreVerifierUsesTheTargetLine(t *testing.T) {
 
 func TestSwitchRefusesTargetsBelowTheMinimum(t *testing.T) {
 	skipWindows(t)
+	const noMinimum = "line without a minimum"
 	for _, tc := range []struct {
 		name, line, current, target string
 		opts                        Options
@@ -259,12 +271,19 @@ func TestSwitchRefusesTargetsBelowTheMinimum(t *testing.T) {
 			"v0.32.0 is older than v0.33.0, the first release of the main line that keeps the settings it does not know, so switching to it could lose saved settings; stay on v0.32.0-gueyp.exp.1"},
 		{"downgrade", version.LineMain, "0.34.0", "0.32.0", Options{Force: true}, "v0.32.0 is older than v0.33.0"},
 		{"pre-release of the minimum", version.LineMain, "0.34.0", "0.33.0-dev.9", Options{Channel: ChannelDevelopment, Force: true}, "v0.33.0-dev.9 is older than v0.33.0"},
-		{"line without a minimum", version.LineMain, "0.34.0", "0.99.0-gueyp.exp.1", Options{Line: version.LineGueyp, Channel: ChannelExperimental},
+		{"gueyp line", version.LineMain, "0.34.0", "0.31.1-gueyp.exp.1", Options{Line: version.LineGueyp, Channel: ChannelExperimental},
+			"v0.31.1-gueyp.exp.1 is older than v0.35.0-gueyp.exp.1, the first release of the gueyp line that keeps the settings"},
+		{"downgrade on the gueyp line", version.LineGueyp, "0.35.0-gueyp.exp.2", "0.31.1-gueyp.exp.1", Options{Channel: ChannelExperimental, Force: true},
+			"v0.31.1-gueyp.exp.1 is older than v0.35.0-gueyp.exp.1"},
+		{noMinimum, version.LineMain, "0.34.0", "0.99.0-gueyp.exp.1", Options{Line: version.LineGueyp, Channel: ChannelExperimental},
 			"no release of the gueyp line keeps the settings it does not know yet"},
-		{"line without a minimum or a release of the channel", version.LineMain, "0.34.0", "0.99.0-gueyp.exp.1", Options{Line: version.LineGueyp},
+		{noMinimum + " or a release of the channel", version.LineMain, "0.34.0", "0.99.0-gueyp.exp.1", Options{Line: version.LineGueyp},
 			"no release of the gueyp line keeps the settings it does not know yet"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if strings.HasPrefix(tc.name, noMinimum) {
+				t.Cleanup(version.SetMinSwitchVersion(tc.opts.Line, ""))
+			}
 			in := newInstall(t, tc.current, ChannelStable)
 			signer := verify.IdentityStable
 			if strings.Contains(tc.target, "gueyp") {
@@ -350,7 +369,7 @@ func TestSwitchOnAPackageManagerInstall(t *testing.T) {
 		{brew, "linux", ChannelStable, version.LineMain, nil},
 		{brew, "linux", "", "", nil},
 		{brew, "linux", ChannelDevelopment, "", []string{"Homebrew", "`brew uninstall --cask elvisgastelum/tap/agent-config`", "curl -fsSL " + raw + "main/install.sh | sh -s -- --channel development"}},
-		{brew, "linux", "", version.LineGueyp, []string{"no release of the gueyp line keeps the settings it does not know yet"}},
+		{brew, "linux", "", version.LineGueyp, []string{"Homebrew", "`brew uninstall --cask elvisgastelum/tap/agent-config`", "curl -fsSL " + raw + "gueyp/install.sh | sh -s -- --channel experimental"}},
 		{odd, "linux", ChannelStable, "", nil},
 		{odd, "linux", ChannelDevelopment, "", []string{"the install receipt cannot be used", "main/install.sh | sh -s -- --channel development"}},
 		{goBin, "windows", ChannelExperimental, "", []string{"go install", "irm " + raw + "main/install.ps1))) -Channel experimental"}},

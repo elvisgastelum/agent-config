@@ -93,7 +93,9 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   root and a test cosign) and run `tests/install/tagforms.sh` or
   `tests/install-windows/tagforms.ps1`: the tag forms `0.30.1`, `0.31.0-dev.1`
   and `0.31.0-exp.1` install with `--require-signature`, `--version 0.30.0` pins
-  an earlier main tag, and a gueyp-signed release is refused.
+  an earlier main tag, and a gueyp-signed release is refused. `TestUpdateAndRestore`
+  and `TestSwitchLinesAndRestore` then update a real `agi`, move one from the gueyp line to
+  the main line and back, and restore each step.
 - `packages.yml` (`gh workflow run packages.yml --ref <branch>`, which defaults to
   `source=snapshot`), job `homebrew`, the Homebrew cask install test. It builds an
   unsigned snapshot, serves it from the local release server, points the rendered

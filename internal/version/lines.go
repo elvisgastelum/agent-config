@@ -54,6 +54,7 @@ var lines = []lineSpec{
 		name:           LineGueyp,
 		marker:         "gueyp",
 		installChannel: ChannelExperimental,
+		minSwitch:      "0.35.0-gueyp.exp.1",
 		signers: []lineSigner{
 			{BranchGueyp, []string{ChannelStable, ChannelDevelopment, ChannelExperimental}},
 		},
@@ -86,6 +87,15 @@ func Lines() []string {
 func MinSwitchVersion(line string) string {
 	l, _ := lineByName(line)
 	return l.minSwitch
+}
+
+// SetMinSwitchVersion overrides the MinSwitchVersion of line and returns a
+// function that restores it. It is a seam for tests.
+func SetMinSwitchVersion(line, oldest string) (restore func()) {
+	i := slices.IndexFunc(lines, func(l lineSpec) bool { return l.name == line })
+	old := lines[i].minSwitch
+	lines[i].minSwitch = oldest
+	return func() { lines[i].minSwitch = old }
 }
 
 // SignerBranches returns the branches trusted to sign the releases of line on

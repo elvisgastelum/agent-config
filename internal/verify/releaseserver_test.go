@@ -284,11 +284,11 @@ func rawLogIDs(t *testing.T, logs map[string]*root.TransparencyLog) map[string]*
 // signed none of the staged releases.
 const stageBuildTag = "agi_test_trust_root"
 
-// buildAgi builds cmd/agi for the host with version stamped in, so the staged
-// binary reports the version of the release it ships in (install.sh checks
-// that). The ldflags mirror the agi build in .goreleaser.yaml; only stageBuildTag differs. It returns the
+// buildAgi builds cmd/agi for the host with version v and its release line
+// stamped in, so the staged binary reports the version of the release it ships
+// in (install.sh checks that) and updates like a release of that line. The ldflags mirror the agi build in .goreleaser.yaml; only stageBuildTag differs. It returns the
 // binary path, in a t.TempDir().
-func buildAgi(t *testing.T, version string) string {
+func buildAgi(t *testing.T, v string) string {
 	t.Helper()
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	if _, err := os.Stat(goBin); err != nil {
@@ -303,9 +303,13 @@ func buildAgi(t *testing.T, version string) string {
 	if runtime.GOOS == "windows" {
 		out += ".exe"
 	}
+	line, _, ok := version.Classify(v)
+	if !ok {
+		t.Fatalf("%s is not a release version of a known line", v)
+	}
 	const pkg = "github.com/elvisgastelum/agent-config/internal/version"
 	cmd := exec.Command(goBin, "build", "-trimpath", "-tags", stageBuildTag,
-		"-ldflags", "-s -w -X "+pkg+".Version="+version+" -X "+pkg+".Line=main",
+		"-ldflags", "-s -w -X "+pkg+".Version="+v+" -X "+pkg+".Line="+line,
 		"-o", out, "./cmd/agi")
 	cmd.Dir = moduleRoot
 	if b, err := cmd.CombinedOutput(); err != nil {
