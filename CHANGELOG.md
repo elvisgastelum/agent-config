@@ -6,8 +6,13 @@ the release workflow.
 
 ## Unreleased
 
+### Changes
+
+- `agi self-update --line gueyp --channel experimental`, and the Channel tab, now switch a main install to the gueyp line, from v0.35.0-gueyp.exp.1 on. v0.35.0 refuses that switch. The download must be signed by the gueyp line's own release workflow, and `agi self-update --restore` goes back. See [The gueyp line](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#the-gueyp-line).
+
 ### Fixes
 
+- `agi self-update --branch` no longer changes the release line silently: a branch that builds another line than the installed one, such as `gueyp` on a main install, is refused before anything changes, and the message names the command that switches lines.
 - `agi install`, and the re-apply after an update or a restore, now record the running version when no file had to change, so `agi doctor` no longer keeps the "installed by another version" warning.
 
 ## v0.35.0

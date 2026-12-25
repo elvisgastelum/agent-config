@@ -4,7 +4,7 @@
 
 ## How to use it
 
-- Stories IPT-10 to IPT-19 run the lines that name them on the merge branch `IPT-10/merge-gueyp` before they are done. IPT-20 ticked every line: each proof passed on Linux on the commit that merged into `main`, and RI-7, which needs PowerShell, in the snapshot-windows job of the install.yml run [51571820951](https://github.com/elvisgastelum/agent-config/actions/runs/51571820951). IPT-31 checks every line again.
+- Stories IPT-10 to IPT-19 run the lines that name them on the merge branch `IPT-10/merge-gueyp` before they are done. IPT-20 ticked every line: each proof passed on Linux on the commit that merged into `main`, and RI-7, which needs PowerShell, in the snapshot-windows job of the install.yml run [51571820951](https://github.com/elvisgastelum/agent-config/actions/runs/51571820951). IPT-31 ran every proof again on Linux after both lines released v0.35.0, corrected the proofs whose tests had been renamed or replaced, and added [The two lines](#the-two-lines); RI-7 passed again in the install.yml run [51720224751](https://github.com/elvisgastelum/agent-config/actions/runs/51720224751).
 - Run a proof from the repository root in a POSIX shell. A `go test` line that prints `no tests to run` is a failure: the test is gone.
 - **To add** means `gueyp` has no test for the line, or its test asserts something that `main` decided differently. The named story adds the test under that name.
 - **Kept from `main`** marks behaviour of `main` that the merge must not lose. Its test is on `main`, not on `gueyp`.
@@ -25,6 +25,7 @@ After the merge it may print only these, each with its reason on this page:
 - `TestReleaseWorkflowGueypVerify` (NM-7) and `TestInstallWorkflowGueypTagForms` (RI-8)
 - `TestPRDAndSprintAreExperimental` (PRD-3, NM-9)
 - `TestManualMigrationBails`, replaced by `TestNoManualMigration` (ST-26)
+- `TestLineIdentityMatrix`, `TestMainBuildRejectsGueypRelease` and `TestGueypBuildRejectsMainRelease`, replaced by `TestTargetLineMatrix` (LC-18 to LC-20)
 
 ## Features
 
@@ -288,11 +289,11 @@ Claude Code hooks that hold a `/prd` or `/sprint` run to its own files. Docs: `d
   - Story: IPT-13
 - [x] **PG-8** A PRD push goes only to `origin`, without force or delete.
   - Evidence: `docs/prd-guard.md`, Push rule
-  - Proof: `go test ./internal/hooks/prdguard -run '^TestPushAllowed$'`
+  - Proof: `go test ./internal/cli -run '^TestHookReplaysPRDGuard$'`
   - Story: IPT-13
 - [x] **PG-9** A sprint push goes only to `origin`, without force or delete.
   - Evidence: `docs/sprint-guard.md`, Push rule
-  - Proof: `go test ./internal/hooks/sprintguard -run '^TestPushAllowed$'`
+  - Proof: `go test ./internal/cli -run '^TestHookReplaysSprintGuard$'`
   - Story: IPT-13
 - [x] **PG-10** A push whose real URL is not the configured remote is denied.
   - Evidence: `internal/hooks/planningguard/owners.go`
@@ -344,8 +345,8 @@ While `/planning` runs, Bash is held to an allow-list instead of a block-list. D
   - Proof: `go test ./internal/hooks/planningguard -run '^TestAllowListProbes$'`
   - Story: IPT-13
 - [x] **GP-2** **Kept from `main`:** `/planning` can still run `agi query`, `agi plan new`, `plan import`, `plan export` and `plan progress`, in the plain form of `docs/planning-guard.md`. `plan publish`, an `--out` outside `.plans/` and a `--project` of another checkout stay denied, also after `--version`.
-  - Evidence: `internal/hooks/planningguard` on `main`; `TestAgiWriteLayer` keeps the full table of `main` for the write check alone
-  - Proof: `go test ./internal/hooks/planningguard -run '^(TestAgiCommands|TestAgiWriteLayer|TestStoreGrammarMatchesShell)$'`
+  - Evidence: `internal/hooks/planningguard` on `main`
+  - Proof: `go test ./internal/hooks/planningguard -run '^(TestAgiCommands|TestGrammarMatchesShell)$'`
   - Story: IPT-13
 - [x] **GP-3** **Kept from `main`:** `agi query`, `plan new`, `plan export` and `plan progress` pass through `agi hook planning-guard`; GP-2 alone covers `plan import`.
   - Evidence: `internal/cli/hook_planningguard_test.go` on `main`
@@ -490,15 +491,15 @@ A line is `main` or `gueyp`; a channel is stable, development or experimental. D
   - Story: IPT-12
 - [x] **LC-18** Each line trusts only its own signers.
   - Evidence: `docs/verify.md`
-  - Proof: `go test ./internal/verify -run '^TestLineIdentityMatrix$'`
+  - Proof: `go test ./internal/verify -run '^TestTargetLineMatrix$'`
   - Story: IPT-12
 - [x] **LC-19** A main build refuses a release signed by gueyp.
   - Evidence: `internal/verify/verify.go`
-  - Proof: `go test ./internal/verify -run '^TestMainBuildRejectsGueypRelease$'`
+  - Proof: `go test ./internal/verify -run '^TestTargetLineMatrix$'`
   - Story: IPT-12
 - [x] **LC-20** A gueyp-line build refuses a release signed by main.
   - Evidence: `internal/verify/verify.go`
-  - Proof: `go test ./internal/verify -run '^TestGueypBuildRejectsMainRelease$'`
+  - Proof: `go test ./internal/verify -run '^TestTargetLineMatrix$'`
   - Story: IPT-12
 - [x] **LC-21** Self-update on the main line installs nothing that gueyp signed.
   - Evidence: `internal/selfupdate/selfupdate.go`
@@ -871,6 +872,35 @@ What the agents read. Texts that `gueyp` did not change (brief, continue, loop, 
   - Evidence: `.gitignore`
   - Proof: `git check-ignore -q .atl/x`
   - Story: IPT-10
+
+### The two lines
+
+`gueyp` stays its own line and channel with its own branch (IPT-31). An install moves between the lines only when asked.
+
+- [x] **TL-1** The table of lines holds `main` and `gueyp`, each with its own signers.
+  - Evidence: `internal/version/lines.go`
+  - Proof: `go test ./internal/version -run '^TestLinesTable$'`
+  - Story: IPT-31
+- [x] **TL-2** The `gueyp` branch exists.
+  - Evidence: `docs/release.md`
+  - Proof: `git ls-remote --exit-code origin refs/heads/gueyp`
+  - Story: IPT-31
+- [x] **TL-3** A gueyp build switches to main only with a release that main signed, and a main build to gueyp only with one that gueyp signed.
+  - Evidence: `docs/install.md`, The gueyp line
+  - Proof: `go test ./internal/selfupdate -run '^TestSwitchTrustsOnlyTheTargetLine$'`
+  - Story: IPT-31
+- [x] **TL-4** Restore after a line switch brings back the binary, receipt, configuration and records.
+  - Evidence: `docs/install.md`, Restore point
+  - Proof: `go test ./internal/selfupdate -run '^TestRestoreUndoesALineSwitch$'`
+  - Story: IPT-31
+- [x] **TL-5** A build from a branch never changes the line of the install.
+  - Evidence: `internal/selfupdate/branch.go`
+  - Proof: `go test ./internal/selfupdate -run '^TestBranchBuildOfAnotherLine$'`
+  - Story: IPT-31
+- [x] **TL-6** The three snapshot jobs of `install.yml` move a real gueyp build to main and back: `prd` and `sprint` stay listed and installable, and each restore brings the previous state back (`TestSwitchLinesAndRestore`, which needs the staged releases of those jobs).
+  - Evidence: `tests/install/updaterestore_test.go`
+  - Proof: `go test ./tools/release -run '^TestInstallWorkflowUpdateAndRestore$'`
+  - Story: IPT-31
 
 ## Not merged
 

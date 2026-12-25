@@ -432,7 +432,7 @@ Which installer carries what:
 | Installer | Main stable | Main development and experimental | Gueyp line |
 | --- | --- | --- | --- |
 | `install.sh`, `install.ps1` | default (`--channel stable`) | `--channel development` (`--pre`, `-Pre`), `--channel experimental` | only the scripts of the `gueyp` branch |
-| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | from a gueyp build; `--line gueyp` once a gueyp release keeps unknown settings |
+| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | from a gueyp build, or `--line gueyp --channel experimental` from a main release after v0.35.0 |
 | Homebrew cask, Scoop | yes | no | no |
 
 Package managers get main stable releases only: every GoReleaser publisher
