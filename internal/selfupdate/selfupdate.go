@@ -278,14 +278,29 @@ func (o Options) refuseTarget(in Install, current, latest string) error {
 		return noSwitchTarget(line, current)
 	}
 	if compareRelease(latest, oldest) < 0 {
-		return fmt.Errorf("v%s is older than v%s, the first release of the %s line that keeps the settings it does not know, so switching to it could lose saved settings; stay on v%s", latest, oldest, line, current)
+		return fmt.Errorf("v%s is older than v%s, the first release of the %s line that keeps the settings it does not know, so switching to it could lose saved settings; stay on v%s, which `%s` keeps up to date", latest, oldest, line, current, updateCommand)
 	}
 	return nil
 }
 
+// updateCommand updates agi in the channel and line it follows, or names the command that does.
+const updateCommand = "agent-config self-update"
+
+// command is the self-update command that asks for the channel and line o does.
+func (o Options) command() string {
+	cmd := updateCommand
+	if o.Channel != "" {
+		cmd += " --channel " + o.Channel
+	}
+	if o.Line != "" {
+		cmd += " --line " + o.Line
+	}
+	return cmd
+}
+
 // noSwitchTarget refuses line because version.MinSwitchVersion has none for it.
 func noSwitchTarget(line, current string) error {
-	return fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so switching to it could lose saved settings; stay on v%s", line, current)
+	return fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so switching to it could lose saved settings; stay on v%s, which `%s` keeps up to date", line, current, updateCommand)
 }
 
 // installCommand is the one-liner that installs what o asks for over nothing:
@@ -387,8 +402,15 @@ func CheckForUpdate(ctx context.Context, o Options) Check {
 		c.Warning = fmt.Sprintf("%s is set; downloading from %s (test only)", EnvBaseURL, src.web)
 	}
 	latest, repo, err := src.resolve(ctx, c.Line, c.Channel)
+	if errors.Is(err, errNoRelease) {
+		c.Reason = fmt.Sprintf("%v; once there is one, run `%s`", err, o.command())
+		return c
+	}
 	if err != nil {
 		c.Reason = err.Error()
+		if !errors.Is(err, errNoStable) {
+			c.Reason += fmt.Sprintf("; check the connection, then run `%s`", o.command())
+		}
 		return c
 	}
 	c.Latest, c.Repo = latest, repo
@@ -435,6 +457,7 @@ type Result struct {
 
 // Run carries out c, the result of CheckForUpdate with the same Options:
 // it installs c.Latest after verifying it, or only saves a channel switch.
+// A cancelled ctx stops it only before the restore point; what follows always runs to its end.
 // After every replaced binary, whether it is newer, older or the same version
 // again, it also has the new binary re-apply the installed items.
 func Run(ctx context.Context, c Check, o Options) Result {
@@ -453,6 +476,10 @@ func Run(ctx context.Context, c Check, o Options) Result {
 			// The receipt of a branch build changes only together with the binary.
 			return Result{Version: c.Current, Channel: c.Channel, Message: c.Summary()}
 		}
+		if err := ctx.Err(); err != nil {
+			return fail(err)
+		}
+		ctx = context.WithoutCancel(ctx)
 		r := *in.Receipt
 		r.follow(o.targetLine(), c.Channel)
 		o.progress(StepRestorePoint, "saving a restore point")
@@ -520,7 +547,15 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("cannot write to %s: %w", dir, err)
 	}
-	defer func() { _ = os.RemoveAll(tmp) }()
+	defer func() {
+		// A compiler of a cancelled build can still write for a moment.
+		for range 10 {
+			if os.RemoveAll(tmp) == nil {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}()
 
 	receipt := *in.Receipt
 	get := o.downloadRelease
@@ -543,6 +578,13 @@ func install(ctx context.Context, c Check, o Options) (Result, error) {
 		return Result{}, err
 	}
 	defer func() { _ = os.Remove(staged) }()
+
+	// Until here a cancelled ctx leaves everything as it was. From here on it is ignored: stopping
+	// halfway would need a rollback, or skip the re-apply.
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	ctx = context.WithoutCancel(ctx)
 
 	o.progress(StepRestorePoint, "saving a restore point")
 	point, err := o.saveRestorePoint(ctx, in)
@@ -811,6 +853,9 @@ func smokeTest(ctx context.Context, bin, want string) error {
 	cmd.Stdin = nil
 	out, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() != nil {
+			err = errors.Join(ctx.Err(), err)
+		}
 		return fmt.Errorf("agi v%s does not run on this system: %w", want, err)
 	}
 	if got := strings.TrimSpace(string(out)); got != want {

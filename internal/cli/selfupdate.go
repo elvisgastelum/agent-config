@@ -2,15 +2,12 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
-	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -167,7 +164,7 @@ func (r *runner) selfUpdate(ctx context.Context, v flagValues, o selfupdate.Opti
 	if res.Err == nil {
 		r.saveWantedChannel(check.Install, o)
 		if cfg, err := r.app.LoadConfig(); err == nil {
-			for _, w := range hiddenInstalledWarnings(cfg, res.Channel) {
+			for _, w := range selfupdate.HiddenItems(cfg, res.Channel) {
 				r.errorf("%s\n", w)
 			}
 		}
@@ -291,38 +288,9 @@ func (r *runner) saveWantedChannel(in selfupdate.Install, o selfupdate.Options) 
 	if o.Channel == "" && o.Line == "" && o.Branch == "" {
 		return
 	}
-	rec, err := selfupdate.ReadReceipt(in.ReceiptPath)
-	if err == nil {
-		err = config.SaveChannel(r.app.Paths().ConfigPath(), rec.Follows())
+	if err := selfupdate.SaveFollowed(r.app.Paths().ConfigPath(), in); err != nil {
+		r.errorf("warning: %v\n", err)
 	}
-	if err != nil {
-		r.errorf("warning: could not save the chosen channel in the configuration: %v\n", err)
-	}
-}
-
-// hiddenInstalledWarnings is one warning line per installed catalog item that the channel
-// hides. Such items stay installed and saved; only installing them again is refused.
-// An empty or unknown channel (no receipt) warns about nothing.
-func hiddenInstalledWarnings(cfg config.Config, channel string) []string {
-	channel, err := selfupdate.ParseChannel(channel)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	var seen []string
-	for _, e := range cfg.Catalog {
-		it, ok := catalog.Lookup(e.Item)
-		if !ok || slices.Contains(seen, it.ID) {
-			continue
-		}
-		m := it.EffectiveMaturity()
-		if catalog.Visible(m, channel) {
-			continue
-		}
-		seen = append(seen, it.ID)
-		out = append(out, fmt.Sprintf("warning: %s is %s and stays installed, but the %s channel hides it; switch back with: agent-config self-update --channel %s", it.ID, m, channel, m))
-	}
-	return out
 }
 
 // checkJSON is the check object of the --json output.

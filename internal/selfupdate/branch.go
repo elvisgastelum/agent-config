@@ -268,6 +268,42 @@ func (o Options) wantedBranch(in Install) (BranchBuild, bool) {
 	return in.Receipt.branchBuild()
 }
 
+// missingTools is the reason why this machine cannot build b, with the commands that fix it, or nil.
+func (o Options) missingTools(b BranchBuild, method Method) error {
+	missing := MissingBuildTools(o)
+	if len(missing) == 0 {
+		return nil
+	}
+	var why []string
+	for _, m := range missing {
+		why = append(why, m.String())
+	}
+	return fmt.Errorf("%s; then run `%s`", strings.Join(why, "; "), followCommand(b.channel(), method))
+}
+
+// noBranchBase refuses a build on line because version.MinSwitchVersion has none for it.
+func noBranchBase(line string) error {
+	return fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so a build from a branch could lose saved settings; stay on the releases, which `%s` keeps up to date", line, updateCommand)
+}
+
+// CannotBuild is the reason, with the next command, why no branch can be built and installed here
+// whatever its name is, or "". o.Branch only stands in the commands. It uses no network, so
+// CheckForUpdate can still refuse the branch.
+func CannotBuild(ctx context.Context, o Options) string {
+	in := o.Installed()
+	if !in.SelfManaged() {
+		// The install alone refuses it, before anything is downloaded.
+		return CheckForUpdate(ctx, o).Reason
+	}
+	if line := o.releaseLine(); version.MinSwitchVersion(line) == "" {
+		return noBranchBase(line).Error()
+	}
+	if err := o.missingTools(BranchBuild{Branch: o.Branch, Checkout: o.Checkout}, in.Method); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
 // checkBranch fills in c for the head of the branch of b. It refreshes the managed clone, and
 // changes nothing else.
 func (o Options) checkBranch(ctx context.Context, c Check, b BranchBuild) Check {
@@ -279,12 +315,8 @@ func (o Options) checkBranch(ctx context.Context, c Check, b BranchBuild) Check 
 	installed, _ := c.Install.Receipt.branchBuild()
 	c.Channel = config.ChannelBranch
 	c.ChannelChanged = installed.channel() != b.channel()
-	if missing := MissingBuildTools(o); len(missing) > 0 {
-		var why []string
-		for _, m := range missing {
-			why = append(why, m.String())
-		}
-		return fail(fmt.Errorf("%s; then run `%s`", strings.Join(why, "; "), followCommand(b.channel(), method)))
+	if err := o.missingTools(b, method); err != nil {
+		return fail(err)
 	}
 	repo, head, err := o.branchHead(ctx, b, method)
 	if err != nil {
@@ -325,7 +357,7 @@ func (o Options) buildBranch(ctx context.Context, c Check, tmp string, r *Receip
 		return "", errors.New(o.missingTool("Go", err).String())
 	}
 	o.progress(StepBuild, "building "+b.String())
-	repo, err := o.openRepo(ctx, b)
+	repo, err := o.openRepo(ctx, b, c.Install.Method)
 	if err != nil {
 		return "", err
 	}
@@ -342,7 +374,9 @@ func (o Options) buildBranch(ctx context.Context, c Check, tmp string, r *Receip
 		bin: goBin, dir: tmp, timeout: buildTimeout,
 		env: append(o.toolEnv(),
 			"CGO_ENABLED=0", "GOOS="+o.goos(), "GOARCH="+o.goarch(),
-			"GO111MODULE=on", "GOWORK=off", "GOFLAGS=-mod=readonly"),
+			"GO111MODULE=on", "GOWORK=off", "GOFLAGS=-mod=readonly",
+			// A cancelled go leaves its work folder behind; here it goes away with tmp.
+			"GOTMPDIR="+tmp),
 	}
 	if _, err := build.run(ctx, "build", "-C", src, "-trimpath", "-buildvcs=false",
 		"-ldflags=-s -w -X "+pkg+"Version="+c.Latest+" -X "+pkg+"Line="+c.Line, "-o", newBin, "./cmd/agi"); err != nil {
@@ -375,6 +409,7 @@ func (c command) run(ctx context.Context, args ...string) (string, error) {
 	cmd.Dir, cmd.Env = c.dir, c.env
 	// A grandchild that keeps the output open does not hold up the end.
 	cmd.WaitDelay = 5 * time.Second
+	cmd.Cancel = func() error { return stop(cmd) }
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
@@ -444,8 +479,21 @@ func (g gitRepo) git(ctx context.Context, args ...string) (string, error) {
 	return g.run(ctx, append(slices.Clone(gitFlags), args...)...)
 }
 
+// locked reports whether git failed on a lock file. The path in its message can be cut off, so the
+// start of the message counts too.
+func locked(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "cannot lock ref") || strings.Contains(msg, "could not lock config file") || strings.Contains(msg, ".lock'")
+}
+
+// unlock says what to do about a lock in the managed clone at dir. Another agi may be using the
+// clone, so agi does not remove the lock itself.
+func unlock(dir string, b BranchBuild, method Method) string {
+	return fmt.Sprintf("another git uses the clone in %s, or one was cut off: when none is running, delete that folder, then run `%s`", dir, followCommand(b.channel(), method))
+}
+
 // openRepo opens the repository b comes from: its checkout, or the managed clone, which it creates.
-func (o Options) openRepo(ctx context.Context, b BranchBuild) (gitRepo, error) {
+func (o Options) openRepo(ctx context.Context, b BranchBuild, method Method) (gitRepo, error) {
 	git, err := o.findGit()
 	if err != nil {
 		return gitRepo{}, errors.New(o.missingTool("git", err).String())
@@ -459,7 +507,11 @@ func (o Options) openRepo(ctx context.Context, b BranchBuild) (gitRepo, error) {
 		g.env = append(g.env, "GIT_DIR="+g.dir)
 		// This does nothing to a clone that is there, and completes one that was interrupted.
 		if _, err := g.git(ctx, "init", "--quiet", "--bare"); err != nil {
-			return gitRepo{}, fmt.Errorf("could not prepare the clone in %s: %w", g.dir, err)
+			err = fmt.Errorf("could not prepare the clone in %s: %w", g.dir, err)
+			if locked(err) {
+				err = fmt.Errorf("%w; %s", err, unlock(g.dir, b, method))
+			}
+			return gitRepo{}, err
 		}
 		return g, nil
 	}
@@ -482,7 +534,7 @@ func (o Options) openRepo(ctx context.Context, b BranchBuild) (gitRepo, error) {
 // branchHead opens the repository of b and returns the commit its branch is at. In the managed clone
 // it first fetches the branch and the release tags.
 func (o Options) branchHead(ctx context.Context, b BranchBuild, method Method) (gitRepo, string, error) {
-	g, err := o.openRepo(ctx, b)
+	g, err := o.openRepo(ctx, b, method)
 	if err != nil {
 		return g, "", err
 	}
@@ -501,6 +553,9 @@ func (o Options) branchHead(ctx context.Context, b BranchBuild, method Method) (
 			"+"+ref+":"+kept, "+refs/tags/v*:refs/tags/v*"); err != nil {
 			if strings.Contains(err.Error(), "couldn't find remote ref") {
 				return g, "", fmt.Errorf("%s has no branch %s; list its branches with `git ls-remote --heads %s`", Repo, b.Branch, url)
+			}
+			if locked(err) {
+				return g, "", fmt.Errorf("could not download branch %s of %s: %w; %s", b.Branch, Repo, err, unlock(g.dir, b, method))
 			}
 			return g, "", fmt.Errorf("could not download branch %s of %s: %w; check the connection, then run `%s`",
 				b.Branch, Repo, err, followCommand(b.channel(), method))
@@ -540,7 +595,7 @@ func (g gitRepo) checkModule(ctx context.Context, b BranchBuild) error {
 func (g gitRepo) base(ctx context.Context, b BranchBuild, line string, method Method) (string, error) {
 	oldest := version.MinSwitchVersion(line)
 	if oldest == "" {
-		return "", fmt.Errorf("no release of the %s line keeps the settings it does not know yet, so a build from a branch could lose saved settings", line)
+		return "", noBranchBase(line)
 	}
 	out, err := g.git(ctx, "for-each-ref", "--merged="+b.Commit, "--format=%(refname:strip=2)", "refs/tags")
 	if err != nil {

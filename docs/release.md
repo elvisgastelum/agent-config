@@ -419,7 +419,7 @@ each with its own tag form (`classifyTag` in
   a stable release only from `release.yml` on `main`, and the `next` signer only
   for `-dev.N` and `-exp.N` releases. A gueyp build accepts only `release.yml` on
   `gueyp`. Automatic updates stay in the build's line on every channel; only
-  `agi self-update --line` crosses it, and then it accepts only the signers of
+  `agi self-update --line` or the app's Channel tab crosses it, and then it accepts only the signers of
   the target line. The archived agent-config-binary identity is no longer trusted.
 - Only the experimental form of the gueyp line is released, by the workflow of
   the `gueyp` branch.

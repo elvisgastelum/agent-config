@@ -135,20 +135,20 @@ func TestHiddenInstalledWarnings(t *testing.T) {
 		{Item: "no-such-item"},
 	}}
 	want := []string{"warning: cli-fake-experimental is experimental and stays installed, but the stable channel hides it; switch back with: agent-config self-update --channel experimental"}
-	if got := hiddenInstalledWarnings(cfg, "stable"); !slices.Equal(got, want) {
+	if got := selfupdate.HiddenItems(cfg, "stable"); !slices.Equal(got, want) {
 		t.Errorf("stable: %q", got)
 	}
-	if got := hiddenInstalledWarnings(cfg, "experimental"); len(got) != 0 {
+	if got := selfupdate.HiddenItems(cfg, "experimental"); len(got) != 0 {
 		t.Errorf("experimental: %q", got)
 	}
 	// No receipt (or an unknown channel) gives no channel to compare: no warning.
 	for _, ch := range []string{"", "nightly"} {
-		if got := hiddenInstalledWarnings(cfg, ch); len(got) != 0 {
+		if got := selfupdate.HiddenItems(cfg, ch); len(got) != 0 {
 			t.Errorf("channel %q: %q", ch, got)
 		}
 	}
 	// "pre" is the legacy name of development, which also hides experimental items.
-	if got := hiddenInstalledWarnings(cfg, "pre"); len(got) != 1 {
+	if got := selfupdate.HiddenItems(cfg, "pre"); len(got) != 1 {
 		t.Errorf("pre: %q", got)
 	}
 }

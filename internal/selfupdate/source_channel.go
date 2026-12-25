@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -148,6 +149,14 @@ func cmpCore(a, b version.Semver) int {
 	return 0
 }
 
+// errNoRelease marks a line and channel that have published nothing yet.
+var errNoRelease = errors.New("no release")
+
+type noRelease string
+
+func (n noRelease) Error() string        { return "no " + string(n) + " agi release" }
+func (n noRelease) Is(target error) bool { return target == errNoRelease }
+
 // resolve picks the release a release line and channel follow (see pick for the
 // rule). Every line publishes on Repo, so it reads the listing until a page
 // holds a release of exactly this line and channel: a stable release alone does
@@ -176,5 +185,5 @@ func (s *source) resolve(ctx context.Context, line, channel string) (ver, repo s
 	if channel == ChannelStable && line == version.LineMain {
 		return "", "", errNoStable
 	}
-	return "", "", fmt.Errorf("no %s agi release for the %s line exists yet in %s", channel, line, Repo)
+	return "", "", fmt.Errorf("%w for the %s line exists yet in %s", noRelease(channel), line, Repo)
 }

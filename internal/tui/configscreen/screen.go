@@ -53,6 +53,20 @@ type capturer interface {
 	capturing() bool
 }
 
+// receiver is implemented by a tab that takes messages other than keys, such as the terminal size
+// or the result of its own background work, also while another tab is active.
+type receiver interface {
+	receive(msg tea.Msg) tea.Cmd
+}
+
+// shower is implemented by a tab that starts work when it becomes the active one.
+type shower interface {
+	shown() tea.Cmd
+}
+
+// openMsg replaces the screen with another flow, which a tab opened.
+type openMsg struct{ flow tuiapp.Flow }
+
 // screen is the Configuration screen: a tab strip and the active tab under it.
 type screen struct {
 	look
@@ -62,20 +76,28 @@ type screen struct {
 
 // Open builds the Configuration screen.
 func Open(env *tuiapp.Env) tuiapp.Flow {
-	return &screen{
-		look: look{env: env},
-		tabs: []tab{newGlobal(env), newRepository(env), newKaneo(env)},
-	}
+	s := &screen{look: look{env: env}}
+	s.tabs = []tab{newGlobal(env), newRepository(env), newKaneo(env), newChannel(env, s)}
+	return s
 }
 
 // Init implements tuiapp.Flow.
-func (s *screen) Init() tea.Cmd { return nil }
+func (s *screen) Init() tea.Cmd { return tea.WindowSize() }
 
 // Update implements tuiapp.Flow.
 func (s *screen) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 	k, ok := msg.(tea.KeyMsg)
 	if !ok {
-		return s, nil
+		if o, ok := msg.(openMsg); ok {
+			return o.flow, o.flow.Init()
+		}
+		var cmds []tea.Cmd
+		for _, t := range s.tabs {
+			if r, ok := t.(receiver); ok {
+				cmds = append(cmds, r.receive(msg))
+			}
+		}
+		return s, tea.Batch(cmds...)
 	}
 	if s.capturing() {
 		return s, s.tabs[s.active].update(k)
@@ -84,13 +106,11 @@ func (s *screen) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 	case "esc":
 		return nil, nil
 	case "left", "shift+tab":
-		s.move(-1)
+		return s, s.move(-1)
 	case "right", "tab":
-		s.move(1)
-	default:
-		return s, s.tabs[s.active].update(k)
+		return s, s.move(1)
 	}
-	return s, nil
+	return s, s.tabs[s.active].update(k)
 }
 
 // capturing reports whether the active tab takes over every key.
@@ -103,9 +123,13 @@ func (s *screen) capturing() bool {
 func (s *screen) CapturesInput() bool { return s.capturing() }
 
 // move switches the active tab, wrapping around; with one tab it does nothing.
-func (s *screen) move(by int) {
+func (s *screen) move(by int) tea.Cmd {
 	n := len(s.tabs)
 	s.active = ((s.active+by)%n + n) % n
+	if t, ok := s.tabs[s.active].(shower); ok {
+		return t.shown()
+	}
+	return nil
 }
 
 // View implements tuiapp.Flow.
@@ -137,5 +161,5 @@ func (s *screen) Keys() string {
 	if s.env.Accessible {
 		left, right = "left", "right"
 	}
-	return left + "/" + right + " or tab: switch tab · ↑/↓: move · enter: save · esc: back · ?: help · ctrl+c: quit"
+	return left + "/" + right + " or tab: switch tab · ↑/↓: move · enter: select · esc: back · ?: help · ctrl+c: quit"
 }
