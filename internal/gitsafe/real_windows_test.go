@@ -1,6 +1,7 @@
 package gitsafe
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,6 +36,18 @@ func TestJunctions(t *testing.T) {
 	}
 	if planttest.Ran(marker) {
 		t.Error("the planted program ran")
+	}
+
+	// A drive that cannot name the real path: a plain folder passes, a junction does not.
+	realPath = func(string) (string, error) { return "", errors.New("no real path") }
+	t.Cleanup(func() { realPath = Real })
+	if got, err := Folder(filepath.Join(root, ".plans", "x")); err != nil || got != root {
+		t.Errorf("Folder of a plain folder = %q, %v, want %q", got, err, root)
+	}
+	for _, dir := range []string{`planted`, `planted\.plans\y`, `proj\src`} {
+		if got, err := Folder(filepath.Join(links, dir)); err == nil {
+			t.Errorf("Folder(%s) = %q, want an error", dir, got)
+		}
 	}
 }
 

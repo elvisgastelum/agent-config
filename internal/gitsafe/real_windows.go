@@ -1,6 +1,7 @@
 package gitsafe
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -35,19 +36,31 @@ func Real(dir string) (string, error) {
 	return strings.TrimPrefix(path, `\\?\`), nil
 }
 
+// realPath is Real; the tests replace it.
+var realPath = Real
+
 // folder is Folder for an absolute dir. EvalSymlinks keeps the drive the user works on, but fails
 // below a junction or a mounted folder and does not follow one it ends at, so Real decides whether
-// the result lies in a .plans folder.
+// the result lies in a .plans folder. Some drives cannot name the real path: there only a plain
+// folder that EvalSymlinks resolved passes.
 func folder(dir string) (string, error) {
-	name, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		if _, realErr := Real(dir); realErr != nil {
-			return "", err
+	name, evalErr := filepath.EvalSymlinks(dir)
+	if evalErr != nil {
+		if _, err := os.Stat(dir); err != nil {
+			return "", evalErr
 		}
 		name = dir
 	}
 	out := OutsidePlans(name)
-	if real, err := Real(out); err == nil && OutsidePlans(real) != real {
+	real, err := realPath(out)
+	if err != nil {
+		info, statErr := os.Lstat(out)
+		if evalErr != nil || statErr != nil || info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return "", err
+		}
+		return out, nil
+	}
+	if OutsidePlans(real) != real {
 		return OutsidePlans(real), nil
 	}
 	return out, nil
