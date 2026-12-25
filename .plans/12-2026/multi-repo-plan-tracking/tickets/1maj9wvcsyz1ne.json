@@ -1,0 +1,11 @@
+{
+  "done_when": "- Linux CI is green and go test passes on the Mac named personal; - the release succeeds with release notes; - each epic done_when sentence has a named test or command that passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1ne",
+  "kind": "story",
+  "outcome": "Part 5 passes on Linux and macOS, is released, and every done-when line of the epic is checked. The loop starts the release itself once the Linux and macOS checks pass, as the next minor version with its own CHANGELOG section.\nCarries: D942699229080852855 D942699544627671416 D942699973240405153 D942700208571696135 F942699203525581621 N942699703887571568 N942699703887618045 D942700954954734598 D942700954954734599 N942700983317109475",
+  "size": "P3",
+  "title": "Part 5: Checkpoint with release and the epic done-when review",
+  "touches": "docs,CHANGELOG.md",
+  "tracker_id": "IPT-77"
+}

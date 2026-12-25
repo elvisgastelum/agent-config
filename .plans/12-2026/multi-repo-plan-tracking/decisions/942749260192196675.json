@@ -1,0 +1,8 @@
+{
+  "answer": "Only agi self-update --branch <name> [--checkout <path>] or the same options in the app start one; a saved channel only makes doctor name the command. The receipt adds branch, checkout and commit with signature unsigned, and keeps channel, channel_name and line as the release channel to go back to. The version is the newest release tag of the installed line in the history of the commit plus +branch.g<12 hex digits>. A history without a release that keeps unknown settings is refused, and so is every branch build on the gueyp line until that line has a minimum switch version.",
+  "decided_by": "recommendation",
+  "id": 942749260192196675,
+  "question": "How is a branch build chosen, recorded and versioned?",
+  "topic": "channels",
+  "why": "An older agi can still read the receipt, a build never crosses release lines without --line, and it cannot drop saved settings."
+}

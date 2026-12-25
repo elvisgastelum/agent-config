@@ -7,6 +7,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -31,10 +32,15 @@ func DefaultEntries() []Entry {
 			Hint: hint("write the saved catalog items again, e.g. after an update")},
 		{ID: "status", Label: "Status", Hint: hint("what is installed and whether it changed"), Open: StatusFlow},
 		{ID: "doctor", Label: "Doctor", Hint: hint("check runtimes and prerequisites"), Open: DoctorFlow},
+		{ID: "configuration", Label: "Configuration", Hint: hint("tracking mode and presets")},
 		{ID: "fix-claude", Label: FixTitle, Hint: hint("unblock a Claude Code binary macOS refuses to launch, here or over ssh")},
 		{ID: "uninstall", Label: "Uninstall", Hint: hint("remove and restore")},
 		{ID: "self-update", Label: "Update agent-config version", Hint: func(*Env) string {
 			return "installed v" + version.Version + "; checks GitHub for a newer one"
+		}},
+		{ID: "restore", Label: "Restore the previous version", Show: hasRestorePoint, Hint: func(env *Env) string {
+			p, _ := selfupdate.SavedPoint(env.App.Paths())
+			return "back to v" + p.Version + " and its configuration, without a download"
 		}},
 		{ID: "reset", Label: "Reset ladder choices",
 			Hint: hint("back to the recommended parts and models; keeps installed items"), Open: ResetFlow},
@@ -48,6 +54,12 @@ func hint(s string) func(*Env) string { return func(*Env) string { return s } }
 func hasSavedCatalog(env *Env) bool {
 	cfg, err := env.App.LoadConfig()
 	return err == nil && len(cfg.Catalog) > 0
+}
+
+// hasRestorePoint shows Restore only when self-update saved something to go back to.
+func hasRestorePoint(env *Env) bool {
+	_, ok := selfupdate.SavedPoint(env.App.Paths())
+	return ok
 }
 
 // TextFlow is a read-only view: a title and lines. Esc, Enter or q goes back to the menu. It is
@@ -107,10 +119,15 @@ func StatusFlow(env *Env) Flow {
 	if err != nil {
 		return errorFlow(title, err)
 	}
-	if len(entries) == 0 {
-		return reportedText(env, "Status", app.StatusText(nil, env.App.Tildify))
+	unknown, err := env.App.UnknownItems()
+	if err != nil {
+		return errorFlow(title, err)
 	}
-	return reportedText(env, title, app.StatusText(entries, env.App.Tildify))
+	text := app.StatusText(entries, unknown, env.App.Tildify)
+	if len(entries) == 0 && len(unknown) == 0 {
+		return reportedText(env, "Status", text)
+	}
+	return reportedText(env, title, text)
 }
 
 // DoctorFlow lists the doctor checks (doctorFlow in TS src/tui.ts) with the same text as

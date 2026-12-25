@@ -1,0 +1,11 @@
+{
+  "detail": "Finding 21 question D: masked token entry per Kaneo instance in the TUI.",
+  "id": 7,
+  "kind": "gap",
+  "lens": "risk",
+  "recommendation": "Ask in the interview.",
+  "resolution": "Decision 50 (masked entry, 0600 credentials file).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Tokens typed in the TUI must never echo or be written to committed files."
+}

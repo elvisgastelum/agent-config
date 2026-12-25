@@ -12,7 +12,12 @@ import (
 	"testing"
 )
 
-var updateGoldens = flag.Bool("update", false, "rewrite testdata/golden/products")
+// updatingGoldens reports whether -update was given: rewrite the products and sprint goldens. The
+// flag belongs to the golden package that apptest links into this test binary.
+func updatingGoldens() bool {
+	f := flag.Lookup("update")
+	return f != nil && f.Value.String() == "true"
+}
 
 // productsGoldenDir is absolute because every test changes the working directory.
 var productsGoldenDir = func() string {
@@ -139,7 +144,7 @@ func runProductsFlow(t *testing.T, dir string) {
 		for _, name := range []string{"stdout", "stderr", "exit_code", "products.json"} {
 			path := filepath.Join(stepDir, name)
 			content, present := got[name]
-			if *updateGoldens {
+			if updatingGoldens() {
 				if present {
 					if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 						t.Fatal(err)

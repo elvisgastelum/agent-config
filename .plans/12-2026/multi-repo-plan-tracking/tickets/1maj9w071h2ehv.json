@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test for every old name checks exit 2 and the message; - none of them runs the old command; - an old hook or statusline name also says to run agi install; - a test asserts that agi --help lists exactly install, catalog, status, doctor, config, uninstall, self-update, finish-upgrade and run",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w071h2ehv",
+  "kind": "story",
+  "outcome": "An old command name exits 2 and prints the new command and the item to install, with no alias. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 N942700441611771003 D942699239901601535 D942700208571925515 N942699703887618046 F942699221182043025 N942700983317109479",
+  "size": "P2",
+  "title": "Part 4: Print the new command when an old name is used",
+  "touches": "internal/cli/oldnames.go, internal/cli/root.go, internal/cli/help_test.go",
+  "tracker_id": "IPT-43"
+}

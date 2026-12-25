@@ -119,6 +119,34 @@ func TestNormalizerSHAMap(t *testing.T) {
 	}
 }
 
+func TestNormalizerModelIDs(t *testing.T) {
+	n, _ := newTestNormalizer(t)
+	for in, want := range map[string]string{
+		"claude-sonnet-5-6":            "claude-sonnet-5-5",
+		"claude-opus-5-6":              "claude-opus-5-5",
+		"anthropic/claude-opus-5-6":    "anthropic/claude-opus-5-5",
+		`"model": "claude-sonnet-5-6"`: `"model": "claude-sonnet-5-5"`,
+		"claude-haiku-5-5":             "claude-haiku-5-5",
+		"claude-sonnet-5-60":           "claude-sonnet-5-60",
+		"claude-sonnet-4-6":            "claude-sonnet-4-6",
+		"claude-haiku-5-6":             "claude-haiku-5-6",
+	} {
+		if got := n.Text(in); got != want {
+			t.Errorf("Text(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestNormalizerModelIDsLearnDigest(t *testing.T) {
+	n, _ := newTestNormalizer(t)
+	raw5_6 := []byte("model: claude-opus-5-6\nmodel: anthropic/claude-sonnet-5-6\n")
+	raw5_5 := []byte("model: claude-opus-5-5\nmodel: anthropic/claude-sonnet-5-5\n")
+	n.Learn(raw5_6)
+	if got, want := n.Text(sha256Hex(raw5_6)), sha256Hex(raw5_5); got != want {
+		t.Errorf("5-6 digest mapped to %q, want %q", got, want)
+	}
+}
+
 func TestRulesTokens(t *testing.T) {
 	if len(Rules()) == 0 {
 		t.Fatal("no rules")
@@ -135,8 +163,6 @@ func TestDoctorWindowsPlaceholders(t *testing.T) {
 	cases := map[string]string{
 		"ok   git bash           found, C:\\Program Files\\Git\\usr\\bin\\bash.exe\n": "ok   git bash           found, <GIT_BASH_PATH>\n",
 		`"detail": "found, C:\\Program Files\\Git\\bin\\bash.exe",`:                   `"detail": "found, <GIT_BASH_PATH>",`,
-		"ok   sqlite             `python3 -m sqlite3` runs SELECT 1\n":                "ok   sqlite             `<SQLITE_RUNNER>` runs SELECT 1\n",
-		`"detail": "` + "`py -3 -m sqlite3`" + ` runs SELECT 1"`:                      `"detail": "` + "`<SQLITE_RUNNER>`" + ` runs SELECT 1"`,
 		"warn git bash           not found (looked for bash.exe)\n":                   "warn git bash           not found (looked for bash.exe)\n",
 	}
 	for in, want := range cases {

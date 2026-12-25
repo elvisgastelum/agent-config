@@ -1,0 +1,8 @@
+{
+  "answer": "Part 1 per-item uninstall, part 2 converge gueyp into main, part 3 channel switch, part 4 agi run, part 5 tracking layer.",
+  "decided_by": "recommendation",
+  "id": 942699229080919463,
+  "question": "In what order are the parts built?",
+  "topic": "order",
+  "why": "The user wants uninstall first to test different states. Channels come before the rename so the breaking rename can be tested and rolled back through channels. Convergence comes before both because lines and the four new commands exist only on gueyp."
+}

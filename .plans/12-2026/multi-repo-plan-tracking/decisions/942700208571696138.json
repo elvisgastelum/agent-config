@@ -1,0 +1,8 @@
+{
+  "answer": "They are kept on load and save, listed as not in this version, and removable from the saved records. This ships before any channel switch. The Catalog also offers Remove kept files for an item whose edited files were kept.",
+  "decided_by": "user",
+  "id": 942700208571696138,
+  "question": "What happens to items and settings the binary does not know?",
+  "topic": "uninstall",
+  "why": "Loading drops unknown items today and saving writes only known fields. User accepted on 2026-12-23."
+}

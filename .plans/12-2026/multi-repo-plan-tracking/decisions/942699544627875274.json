@@ -1,0 +1,8 @@
+{
+  "answer": "The binary fetches and rebases, then pushes again. It stops for a person only when the same page file changed on both sides. The model still never pulls or rebases.",
+  "decided_by": "recommendation",
+  "id": 942699544627875274,
+  "question": "What happens to a page push that is rejected in the single plan repo?",
+  "topic": "tracking",
+  "why": "Records are pushed all the time in the shared repo, so the gueyp rule of stopping on every rejected push would stop almost every PRD or sprint push. This narrows the earlier decision that pages always stop on a rejected push."
+}

@@ -217,7 +217,9 @@ func PositiveInt(raw string) (int, bool) {
 
 // CatalogTarget is the item and scope a command names; project is the --project value, nil for
 // user scope. Uninstall also accepts a project directory that is gone, when agent-config still
-// knows an entry or installed files for it.
+// knows an entry or installed files for it. It accepts an item this version does not have on the
+// same terms (the returned item then has only its ID), and names the scopes that have it when
+// the given one does not.
 func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (catalog.Item, string, error) {
 	// An old id of a renamed item names the item under its new id.
 	if to, ok := catalog.Renamed(id); ok {
@@ -225,6 +227,13 @@ func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (cata
 	}
 	item, ok := catalog.Lookup(id)
 	if !ok {
+		// An id the config renames on load is not an unknown item, though old records name it.
+		_, renamed := catalog.ConfigOptions().Renames[id]
+		if forUninstall && !renamed {
+			if scope, known, err := a.unknownTarget(id, project); known || err != nil {
+				return catalog.Item{ID: id}, scope, err
+			}
+		}
 		var ids []string
 		for _, i := range catalog.Items() {
 			ids = append(ids, i.ID)
@@ -257,27 +266,79 @@ func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (cata
 	return item, "", usageErrorf("--project %s is not a directory", dir)
 }
 
+// unknownTarget is the uninstall scope of an item this version does not have. known is false,
+// with no error, when nothing saved names the item at any scope.
+func (a *App) unknownTarget(id string, project *string) (scope string, known bool, err error) {
+	if project != nil {
+		if scope, err = filepath.Abs(*project); err != nil {
+			return "", false, err
+		}
+	}
+	keys, err := a.knownKeys()
+	if err != nil {
+		return "", false, err
+	}
+	if slices.Contains(keys, catalog.EntryKey(id, scope)) {
+		return scope, true, nil
+	}
+	var scopes []string
+	for _, k := range keys {
+		if item, p := catalog.ParseEntryKey(k); item == id {
+			scopes = append(scopes, p)
+		}
+	}
+	if len(scopes) == 0 {
+		return "", false, nil
+	}
+	slices.Sort(scopes)
+	scopes = slices.Compact(scopes)
+	for i, p := range scopes {
+		if p == "" {
+			scopes[i] = "user scope"
+		} else {
+			scopes[i] = "--project " + p
+		}
+	}
+	at := "at user scope"
+	if project != nil {
+		at = "for --project " + scope
+	}
+	return "", false, usageErrorf("%q is not installed %s; it is installed at: %s", id, at, strings.Join(scopes, ", "))
+}
+
 // knowsEntry reports whether the saved configuration or the manifest has the entry.
 func (a *App) knowsEntry(key string) (bool, error) {
+	keys, err := a.knownKeys()
+	return slices.Contains(keys, key), err
+}
+
+// knownKeys is the entry keys the saved configuration and the manifest name, repeats included.
+func (a *App) knownKeys() ([]string, error) {
 	cfg, err := a.LoadConfig()
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	var keys []string
 	for _, e := range cfg.Catalog {
-		if catalog.EntryKey(e.Item, e.Project) == key {
-			return true, nil
-		}
+		keys = append(keys, catalog.EntryKey(e.Item, e.Project))
+	}
+	for _, u := range cfg.Unknown {
+		keys = append(keys, catalog.EntryKey(u.Item, u.Project))
 	}
 	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	for _, rec := range m.Records {
-		if rec.Item != nil && catalog.CurrentKey(*rec.Item) == key {
-			return true, nil
+		// The hook shim's records name no scope: it is not an item.
+		if rec.Item != nil && strings.Contains(*rec.Item, "@") {
+			keys = append(keys, *rec.Item)
+			if key := catalog.CurrentKey(*rec.Item); key != *rec.Item {
+				keys = append(keys, key)
+			}
 		}
 	}
-	return false, nil
+	return keys, nil
 }
 
 // InstallOptions is what an install asks for besides the item: the CLI flags as plain values.

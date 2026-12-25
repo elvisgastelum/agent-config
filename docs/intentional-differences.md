@@ -10,11 +10,15 @@ Hooks run as `agi hook <name>` in exec form (`command` plus `args`, no shell). T
 
 ### Status line
 
-The status line is `agi statusline`. Go writes no `statusline.sh` and needs no `jq`.
+The status line is `agi statusline`. Go writes no `statusline.sh` and needs no `jq`. Inside a `.plans` folder it shows the branch of the project, and inside a bare repository no branch, so that git runs no program a planted repository names. See [agi's own git calls](planning-guard.md#agis-own-git-calls).
 
 ### The fixed hook shim
 
 User-scope hooks call a fixed shim under `<data dir>/bin`. On Linux and macOS it is a POSIX sh script that finds `agi`, so switching install channels needs no re-apply. On Windows it is the `agi.exe` launcher from the release zip, which runs the `agi.exe` named in `agi.target`.
+
+### Uninstall in any order
+
+TypeScript removes a shared file or folder only with the item that created it, so uninstalling that item first leaves an empty file or folder. Go passes what an undone record proves to the records that stay, and the last one removes it (IPT-78). A shared file agi created stays when it holds the user's blank lines, a comment or another JSON layout, where TypeScript deletes it. Removing T3 or Design keeps what the user deleted, their settings and hooks, and edits to composed files it does not change, and names the copy of the ones it does. See [uninstall.md](uninstall.md#shared-files-and-folders).
 
 ### Fail-closed project hooks
 
@@ -22,21 +26,43 @@ Project-scope hooks call `agi` from `PATH`, and guard events carry `onFailure: "
 
 ### Install channels
 
-`install.sh`, `install.ps1`, Homebrew, AUR and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
+`install.sh`, `install.ps1`, Homebrew and Scoop install a release binary. `make install` builds from a clone. TypeScript installed from a git clone with its own installer. See [install.md](install.md).
+
+The channel the user picked is saved as `channel` in the global `config.json`, and `agi doctor` adds a `channel` line only when it differs from the install receipt. It adds an `unsigned build` line while `agi` is built from a branch. See [settings.md](settings.md#release-channel).
 
 ### Item maturity
 
-Every item has a maturity: `stable`, `development` or `experimental` (an item that sets none is `stable`; every current item is, except `prd` and `sprint`, which are `experimental`). The binary's channel comes from its version: `X.Y.Z` (or `X.Y.Z-gueyp.N`) is stable, `-dev.N` development and `-exp.N` experimental; a build whose version is not a release (a plain `make install`, a snapshot) counts as experimental. A channel shows the items at its maturity or below, in the order stable < development < experimental. `agi catalog`, `catalog --json`, the TUI and the install error's list of items show only those; `catalog --json` adds `"maturity"` to every item (`testdata/differences/maturity.yaml`). Saved entries of hidden items stay in the config and survive `apply`. Installing an item more experimental than the channel exits 2 and names the command to switch channel (`agi self-update --channel <maturity>`); uninstalling it stays allowed. `self-update` to a lower channel keeps such items installed; every self-update that ends on a channel hiding installed items warns about each. TypeScript 0.26 has no maturity.
+Every item has a maturity: `stable`, `development` or `experimental`. An item that sets none is `stable`, and every current item is, `prd` and `sprint` included. The binary's channel comes from its version: `X.Y.Z` is stable, `X.Y.Z-dev.N` development and `X.Y.Z-exp.N` experimental; a build whose version is not a release (a plain `make install` between tags, a snapshot) counts as experimental. A channel shows the items at its maturity or below, in the order stable < development < experimental, in `agi catalog`, the TUI and the install error's list of items. `agi catalog --json` adds `"maturity"` to every item (`testdata/differences/maturity.yaml`).
+
+Installing an item above the channel exits 2 and names the command that switches channel (`agi self-update --channel <maturity>`); uninstalling it stays allowed. Installed items the channel hides stay installed, and a self-update that ends on such a channel warns about each one. TypeScript 0.26 has no maturity. See [release.md](release.md#item-maturity).
+
+### prd and sprint are Go-only
+
+The catalog has two more items, `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. The commands behind them are `agi prd` and `agi sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+
+### products and company are Go-only
+
+`agi products` and `agi company` manage `products.json`, the PRD and sprint locations that the `/prd`, `/sprint` and `/planning` actions read. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
 
 ### Design source of truth rename
 
-Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its `--figma-*` flags to `--design-*` (ACG-27). The old flags (`--figma-design-led`, `--figma-frontend`, `--figma-backend`, `--figma-other`, `--figma-human-review`) still work as deprecated aliases in v0.31.0: each prints one stderr warning naming its `--design-*` replacement, and they are removed in v0.32.0 (ACG-66). Saved entries under the old id load as the new one, one-way. Files the old id installed are retired as the renamed item's own (ACG-84): installing the renamed item, or a bare `install`, undoes the manifest records the old id left that the new item no longer writes, whatever version recorded them, restoring what they replaced; a file changed since install is kept, as with any removal. `uninstall figma-source-of-truth` (and `install` with the old id) names the renamed item and removes both ids' records. See [handoff.md](handoff.md#one-way-alias-and-minimum-version).
+Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its `--figma-*` flags to `--design-*` (ACG-27). The old flags (`--figma-design-led`, `--figma-frontend`, `--figma-backend`, `--figma-other`, `--figma-human-review`) still work as deprecated aliases: each prints one stderr warning naming its `--design-*` replacement, and v0.36.0 removes them. Saved entries under the old id load as the new one, one-way. Files the old id installed are retired as the renamed item's own (ACG-84): installing the renamed item, or a bare `install`, undoes the manifest records the old id left that the new item no longer writes, whatever version recorded them, restoring what they replaced; a file changed since install is kept, as with any removal. Both `install` and `uninstall` accept the old id as the renamed item, and `uninstall` removes both ids' records. See [handoff.md](handoff.md#one-way-alias-and-minimum-version).
 
-The design skill's labels are tool-neutral too (ACG-76): the brief's `Design gate:` line (was `Figma gate:`), a ticket's `Design:` line (was `Figma:`), the run argument `design=required` (was `figma=required`) and the requirement origin `not_in_design` (was `not_in_figma`). Writers use the new names; the old ones stay accepted as aliases with no removal date, because /continue and existing briefs, tickets and plan stores use them. A plan store whose `design_requirements` table predates ACG-76 has a CHECK that accepts only `not_in_figma`: agi rebuilds that table and `design_trace` with the new CHECK when it opens the store or a plan's cache (after a backup to `<store>.before-design`), and the skill tells agents working on a store agi has not opened yet to write the old origin there.
+The design skill's labels are tool-neutral too (ACG-76): the brief's `Design gate:` line (was `Figma gate:`), a ticket's `Design:` line (was `Figma:`), the run argument `design=required` (was `figma=required`) and the requirement origin `not_in_design` (was `not_in_figma`). Writers use the new names; the old ones stay accepted as aliases with no removal date, because `/continue` and existing briefs, tickets and plan stores use them.
+
+The plan store's `figma_*` tables are now `design_*`; read-only views keep the old names. agi moves them when it opens a store or a plan's cache, after a backup to `<store>.before-design`, and rebuilds a `design_requirements` table whose CHECK accepts only `not_in_figma`. The design texts read and write these tables only through `agi query`, where TypeScript's ran `sqlite3`.
+
+### kaneo-scribe reads task activity
+
+The Go `kaneo-scribe` agent may also call `list_task_activity`, so `/sprint` can read `status_changed` events. TypeScript `KANEO_TOOLS` has 24 tools, Go 25, and the agent body gains an activity request rule (`testdata/differences/kaneo.yaml`).
+
+### The planning guard is an allow-list
+
+While `/planning` runs, the guard lets Bash run only a fixed list of commands (ACG-51); TypeScript's denied the writes it knew. `agi query` and `agi plan` are on the list, and a command that names one may hold no `cd`. The guard reads only a few [simple command forms](planning-guard.md#allowed-command-forms) that every shell reads alike and refuses the rest, with the plain way to write the command (IPT-83). `testdata/hooks/planning-guard-overrides.json` lists each recorded TypeScript case whose result changed: 17 were allowed and are now denied (`sed -n`, `chmod` and `ln` under `.plans/`, `env`, `xargs`, variables, heredocs...), and 67 were denied already and now carry another detail. See [planning-guard.md](planning-guard.md).
 
 ### Self-update
 
-`agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. See [install.md](install.md#receipt).
+`agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. `--channel`, `--line`, `--branch`, `--checkout`, `--pre` and `--stable` are Go-only flags. `--branch` builds an unsigned `agi` from a git branch. After every update, the new binary re-applies the installed items before the command returns. `--restore`, also Go-only, brings back the version, configuration and items from before the last update. See [install.md](install.md#receipt).
 
 ### JSON shapes
 
@@ -46,13 +72,16 @@ The design skill's labels are tool-neutral too (ACG-76): the brief's `Design gat
 
 `agi finish-upgrade` takes over a TypeScript install without losing uninstall information. See [handoff.md](handoff.md#finishing-the-upgrade) and [upgrading.md](upgrading.md).
 
-### products and company are Go-only
+### Bare `--project`
 
-`agi products` and `agi company` manage `products.json`, the PRD and sprint locations that the `/prd`, `/sprint` and `/planning` actions read. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
+`agi --project <dir>` with no command opens the TUI on that directory. TypeScript refused `--project` without an install or uninstall item. Go still refuses it on every other command, and a value that is not a directory is a usage error.
 
-### kaneo-scribe reads task activity
+### Unknown config entries
 
-The Go `kaneo-scribe` agent may also call `list_task_activity`, so `/sprint` can read `status_changed` events. TypeScript `KANEO_TOOLS` has 24 tools, Go 25, and the agent body gains an activity request rule.
+Go keeps catalog items, keys, component names and runtime names it does not know when it loads and saves `config.json`, and a full
+install keeps the files of such an item. TypeScript dropped them on the next save. `agi status` and
+`agi catalog` list these items as "not in this version", in `--json` as `unknownItems`. See
+[settings.md](settings.md#unknown-items-and-keys-in-configjson).
 
 ## Listed differences
 
@@ -68,6 +97,7 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 - Go installs no guard script; the guard is the `agi hook brief-guard` subcommand. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
   - `brief-*-claude/0[12]-*/*/.claude/hooks/agent-config/brief-guard.mjs`
+  - `unit/brief/ops/*/claude/missing/**/brief-guard.mjs`
 - The guard script's folder is not created because Go installs no guard script. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
   - `brief-*-claude/0[12]-*/*/.claude/hooks/agent-config`
   - `brief-*-claude/0[12]-*/*/.claude/hooks`
@@ -79,14 +109,36 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `brief-*-claude/0[12]-*/manifest.json`
 - At user scope apply, reapply, status, status --json and uninstall output list the hook shim's line or record in place of the brief-guard hook script. At project scope no shim line appears: the brief-guard hook script line or record is simply gone, and apply prints "Applied 2 change(s)" instead of 3. In status --json the hook record runs agi (project scope) or the shim (user scope) with args ["hook", "brief-guard"] instead of node on brief-guard.mjs. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
   - `brief-*-claude/0[12348]-*/stdout`
+- The brief skill, command and prompt (Markdown) read and write a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/brief/texts/Markdown/**`
+- The brief skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `brief-*-c*/0[12]-*/*/**/skills/brief/SKILL.md`
+  - `brief-*-opencode/0[12]-*/*/**/commands/brief.md`
+  - `brief-*-pi/0[12]-*/*/**/prompts/brief.md`
+- The recorded sha256 of the brief skill, command or prompt follows its new text (agi query instead of sqlite3). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `brief-*-codex/0[12]-*/manifest.json`
+  - `brief-*-codex/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-*-codex/04-status-json/stdout`
+  - `brief-*-opencode/0[12]-*/manifest.json`
+  - `brief-*-opencode/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-*-opencode/04-status-json/stdout`
+  - `brief-*-pi/0[12]-*/manifest.json`
+  - `brief-*-pi/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `brief-*-pi/04-status-json/stdout`
+- The brief skill, command and prompt op content reads and writes a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/brief/ops/*/*/0/content`
+
+### channel-doctor.yaml
+
+No listed entries.
 
 ### cli.yaml
 
-- Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner and in --version, where TS printed 0.26.0. Go's help also lists the Go-only products and company commands and their flags (--name, --prd-path, --url-template, --saas-default, --path) and the Go-only plan, plan import, plan export and query commands, which TS 0.26 did not have; the item is also renamed design-source-of-truth (ACG-27). (decision: parity)
+- Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner and in --version, where TS printed 0.26.0. Go's help also lists the Go-only plan, plan new, plan import, plan export, plan progress, plan publish and query commands, which TS 0.26 did not have. (decision: parity)
   - `help/0[1-46-9]-*/stdout`
-- Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner, where TS printed 0.26.0. Go's help also lists the Go-only products and company commands and their flags (--name, --prd-path, --url-template, --saas-default, --path) and the Go-only plan, plan import, plan export and query commands, which TS 0.26 did not have; the item is also renamed design-source-of-truth (ACG-27). (decision: parity)
+- Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner, where TS printed 0.26.0. Go's help also lists the Go-only plan, plan new, plan import, plan export, plan progress, plan publish and query commands, which TS 0.26 did not have. (decision: parity)
   - `help/1[0-8]-*/stdout`
-- The help banner printed before the no-TTY error carries Go's build version (0.30.0-replay in the replay) where TS printed 0.26.0. Go's help also lists the Go-only products and company commands and their flags (--name, --prd-path, --url-template, --saas-default, --path) and the Go-only plan, plan import, plan export and query commands, which TS 0.26 did not have; the item is also renamed design-source-of-truth (ACG-27). (decision: parity)
+- The help banner printed before the no-TTY error carries Go's build version (0.30.0-replay in the replay) where TS printed 0.26.0. Go's help also lists the Go-only plan, plan new, plan import, plan export, plan progress, plan publish and query commands, which TS 0.26 did not have. (decision: parity)
   - `bad-flags/06-no-args-no-tty/stderr`
 
 ### commit.yaml
@@ -96,40 +148,29 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 
 ### content-windows.yaml
 
-- The store fallback sentence ends with the Windows text (content.PythonFallbackWindows, RIG-63): Git for Windows is required, `py -3 -m sqlite3 <store>` is the third fallback and the store path takes forward slashes. (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `planning-*/*/**/skills/planning/SKILL.md`
-  - `planning-*/*/**/commands/planning.md`
-  - `planning-*/*/**/prompts/planning.md`
+- The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `planning-*-claude/*/manifest.json`
+  - `planning-*-claude/*/HOME/.local/state/agent-config/manifest.json`
+  - `combo-shared-files-*/*/manifest.json`
+  - `combo-shared-files-*/*/HOME/.local/state/agent-config/manifest.json`
+- The briefs folder is written as the absolute Windows path (`<HOME>\.local\state\agent-config\briefs`) instead of `~/.local/state/agent-config/briefs`, because briefDirText abbreviates only a path under the home folder plus `/` (RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `brief-*/*/**/skills/brief/SKILL.md`
   - `brief-*/*/**/commands/brief.md`
   - `brief-*/*/**/prompts/brief.md`
   - `continue-*/*/**/skills/continue/SKILL.md`
   - `continue-*/*/**/commands/continue.md`
   - `continue-*/*/**/prompts/continue.md`
-  - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
   - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
   - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
-  - `combo-t3-composed-user-claude/*/**/skills/planning/SKILL.md`
   - `combo-t3-composed-user-claude/*/**/skills/brief/SKILL.md`
   - `combo-t3-composed-user-claude/*/**/skills/continue/SKILL.md`
-  - `combo-t3-first-project-codex/*/**/skills/planning/SKILL.md`
-  - `combo-t3-first-project-codex/*/**/skills/brief/SKILL.md`
-  - `combo-t3-first-project-codex/*/**/skills/continue/SKILL.md`
-  - `combo-shared-files-*/*/**/skills/planning/SKILL.md`
-  - `combo-shared-files-*/*/**/commands/planning.md`
-  - `combo-shared-files-*/*/**/prompts/planning.md`
-  - `handoff-*-full/*/**/skills/planning/SKILL.md`
-  - `handoff-*-full/*/**/commands/planning.md`
-  - `handoff-*-full/*/**/prompts/planning.md`
   - `handoff-*-full/*/**/skills/brief/SKILL.md`
   - `handoff-*-full/*/**/commands/brief.md`
   - `handoff-*-full/*/**/prompts/brief.md`
   - `handoff-*-full/*/**/skills/continue/SKILL.md`
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/continue.md`
-- The file record's sha is the Windows text's (the skill text that renders the Windows store fallback, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `planning-*/*/manifest.json`
-  - `planning-*/*/HOME/.local/state/agent-config/manifest.json`
+- The file record's sha is the Windows text's (the brief and continue texts name the briefs folder as the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `brief-*/*/manifest.json`
   - `brief-*/*/HOME/.local/state/agent-config/manifest.json`
   - `continue-*/*/manifest.json`
@@ -138,10 +179,6 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `combo-figma-on-off/*/HOME/.local/state/agent-config/manifest.json`
   - `combo-t3-composed-user-claude/*/manifest.json`
   - `combo-t3-composed-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-t3-first-project-codex/*/manifest.json`
-  - `combo-t3-first-project-codex/*/HOME/.local/state/agent-config/manifest.json`
-  - `combo-shared-files-*/*/manifest.json`
-  - `combo-shared-files-*/*/HOME/.local/state/agent-config/manifest.json`
   - `handoff-*-full/*/manifest.json`
   - `handoff-*-full/*/HOME/.local/state/agent-config/manifest.json`
 - The planning-guard and brief-guard hook matchers list PowerShell after Bash on Windows (content.WindowsShellTools, RIG-63), so the entry's matcher and its label "PreToolUse hook (<matcher>) ..." differ. (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
@@ -158,13 +195,26 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-*-full/*/**/.claude/settings.json`
   - `handoff-*-full/*/stdout`
 
+### continue.yaml
+
+- The continue skill, command and prompt (continueMarkdown) read and write a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/continue/texts/continueMarkdown/**`
+- The continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `continue-*-c*/0[12]-*/*/**/skills/continue/SKILL.md`
+  - `continue-*-opencode/0[12]-*/*/**/commands/continue.md`
+  - `continue-*-pi/0[12]-*/*/**/prompts/continue.md`
+- The recorded sha256 of the continue skill, command or prompt follows its new text (agi query instead of sqlite3). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `continue-*/0[12]-*/manifest.json`
+  - `continue-*/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `continue-*/04-status-json/stdout`
+
 ### design-rename.yaml
 
 - Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the golden skill folder figma-source-of-truth and its files are missing, Go writes design-source-of-truth. (decision: Go-only: design-source-of-truth rename (ACG-27))
   - `figma-source-of-truth-*/*/**/skills/figma-source-of-truth/**`
   - `handoff-*-full/*/**/skills/figma-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/figma-source-of-truth/**`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. Since ACG-76 its labels are tool-neutral (`Design gate:`, the ticket line `Design:`, `design=required`, origin `not_in_design`), the Figma names still accepted as aliases. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the skill folder design-source-of-truth and its files are extra, the golden has figma-source-of-truth. Since ACG-29 its SKILL.md text is tool-agnostic, with Figma and FigCraft adapters and the design root in the FigCraft adapter. Since ACG-76 its labels are tool-neutral (`Design gate:`, the ticket line `Design:`, `design=required`, origin `not_in_design`), the Figma names still accepted as aliases. Its SKILL.md reads and writes the design_* tables only through agi query --project <main checkout root> --plan <plan id> (agi query --plan <plan id> during /planning, the form the planning guard allows), where TypeScript's figma skill runs sqlite3 with a PRAGMA prefix: agi creates the tables, and inserts leave the id out and end with RETURNING id, and the (D1, D2, ...), (E1, E2, ...) and (R1, R2, ...) id labels and the R# of the freshness check are gone. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-156 (epic RIG-149): the skill uses agi query; RIG-177 (epic RIG-149): its planning-time store command matches the planning guard)
   - `figma-source-of-truth-*/*/**/skills/design-source-of-truth/**`
   - `handoff-*-full/*/**/skills/design-source-of-truth/**`
   - `combo-figma-on-off/*/**/skills/design-source-of-truth/**`
@@ -175,23 +225,24 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `handoff-*-full/*/HOME/.config/agent-config/config.json`
   - `combo-figma-on-off/*/config.json`
   - `combo-figma-on-off/*/HOME/.config/agent-config/config.json`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill paths in manifest.json. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill paths in manifest.json. The recorded sha256 of the skill is the new text's, which uses agi query instead of sqlite3. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-156 (epic RIG-149): the skill uses agi query)
   - `figma-source-of-truth-*/*/manifest.json`
   - `figma-source-of-truth-*/*/HOME/.local/state/agent-config/manifest.json`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the plan, status and uninstall lines. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the plan, status and uninstall lines. The recorded sha256 of the skill is the new text's, which uses agi query instead of sqlite3. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-156 (epic RIG-149): the skill uses agi query)
   - `figma-source-of-truth-*/0[12348]-*/stdout`
-- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*. (decision: Go-only: design-source-of-truth rename (ACG-27))
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*. The text also reads and writes the plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA prefix, no python3 fallback and no migration paragraph; plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. Its design section reads and writes the design_* rows only through the same call, where TypeScript's uses sqlite3 and has the agent create figma_* tables; inserts leave the id out and end with RETURNING id. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-155 (epic RIG-149): continue, brief and loop content use agi query; RIG-176 (epic RIG-149): the design planning, brief and continue blocks use agi query)
   - `handoff-*-full/*/**/skills/brief/SKILL.md`
   - `handoff-*-full/*/**/skills/continue/SKILL.md`
-  - `handoff-*-full/*/**/skills/planning/SKILL.md`
   - `handoff-*-full/*/**/commands/brief.md`
   - `handoff-*-full/*/**/prompts/brief.md`
   - `handoff-*-full/*/**/commands/continue.md`
   - `handoff-*-full/*/**/prompts/continue.md`
-  - `handoff-*-full/*/**/commands/planning.md`
-  - `handoff-*-full/*/**/prompts/planning.md`
   - `combo-figma-on-off/*/**/skills/brief/SKILL.md`
   - `combo-figma-on-off/*/**/skills/continue/SKILL.md`
+- Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id and the --figma-* flags the composed text mentions are now design-source-of-truth and --design-*. The text also uses agi plan new and agi query instead of sqlite3 and the PRAGMA prefix. Its design section reads and writes the design_* rows only through agi query --plan <plan id>, where TypeScript's uses sqlite3 and has the agent create figma_* tables; inserts leave the id out and end with RETURNING id. (decision: Go-only: design-source-of-truth rename (ACG-27); RIG-154 (epic RIG-149): planning content uses agi query; RIG-176 (epic RIG-149): the design planning, brief and continue blocks use agi query)
+  - `handoff-*-full/*/**/skills/planning/SKILL.md`
+  - `handoff-*-full/*/**/commands/planning.md`
+  - `handoff-*-full/*/**/prompts/planning.md`
   - `combo-figma-on-off/*/**/skills/planning/SKILL.md`
 - Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the item id, label and skill path in the uninstall line. (decision: Go-only: design-source-of-truth rename (ACG-27))
   - `combo-figma-on-off/08-uninstall-figma-source-of-truth/stdout`
@@ -567,6 +618,34 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `handoff-project-full/10-status-json/stdout`
   - `handoff-user-full/13-status-json/stdout`
+- The planning guard reads only the forms of its grammar (docs/planning-guard.md) and refuses this recorded command, which TypeScript allowed or denied with another detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-24 (IPT-83, epic IPT-1): the guards allow a small set of simple command forms and refuse the rest)
+  - `hooks-e2e/planning-guard/141-decide/*/stdout`
+  - `hooks-e2e/planning-guard/144-decide/*/stdout`
+  - `hooks-e2e/planning-guard/207-decide/*/stdout`
+  - `hooks-e2e/planning-guard/215-decide/*/stdout`
+  - `hooks-e2e/planning-guard/216-decide/*/stdout`
+  - `hooks-e2e/planning-guard/218-decide/*/stdout`
+  - `hooks-e2e/planning-guard/251-decide/*/stdout`
+  - `hooks-e2e/planning-guard/259-decide/*/stdout`
+  - `hooks-e2e/planning-guard/262-decide/*/stdout`
+  - `hooks-e2e/planning-guard/263-decide/*/stdout`
+  - `hooks-e2e/planning-guard/267-decide/*/stdout`
+  - `hooks-e2e/planning-guard/275-decide/*/stdout`
+  - `hooks-e2e/planning-guard/276-decide/*/stdout`
+  - `hooks-e2e/planning-guard/277-decide/*/stdout`
+  - `hooks-e2e/planning-guard/278-decide/*/stdout`
+  - `hooks-e2e/planning-guard/280-decide/*/stdout`
+  - `hooks-e2e/planning-guard/281-decide/*/stdout`
+  - `hooks-e2e/planning-guard/284-decide/*/stdout`
+  - `hooks-e2e/planning-guard/286-decide/*/stdout`
+  - `hooks-e2e/planning-guard/287-decide/*/stdout`
+  - `hooks-e2e/planning-guard/288-decide/*/stdout`
+  - `hooks-e2e/planning-guard/289-decide/*/stdout`
+  - `hooks-e2e/planning-guard/290-decide/*/stdout`
+  - `hooks-e2e/planning-guard/291-decide/*/stdout`
+  - `hooks-e2e/planning-guard/292-decide/*/stdout`
+  - `hooks-e2e/planning-guard/310-decide/*/stdout`
+  - `hooks-e2e/planning-guard/311-decide/*/stdout`
 - The planning allow-list (ACG-51) denies this recorded case, or denies it with a new detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-16 (ACG-51): planning-guard uses an allow-list like prd-guard)
   - `hooks-e2e/planning-guard/145-decide/*/stdout`
   - `hooks-e2e/planning-guard/146-decide/*/stdout`
@@ -626,6 +705,19 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `hooks-e2e/planning-guard/314-decide/*/stdout`
   - `hooks-e2e/planning-guard/285-decide/*/stdout`
 
+### items-windows.yaml
+
+- The hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `unit/brief/constants/BRIEF_GUARD_MATCHER`
+  - `unit/planning/constants/PLANNING_GUARD_MATCHER`
+  - `unit/brief/ops/*/claude/*/matcher`
+  - `unit/planning/ops/claude/**/matcher`
+- The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `unit/brief/ops/*/claude/*/label`
+  - `unit/planning/ops/claude/**/label`
+- Op paths are built with filepath.Join (backslashes) against forward-slash golden paths. (decision: docs/windows.md (RIG-60): Quoting and backslashes)
+  - `unit/planning/ops/**/path`
+
 ### kaneo.yaml
 
 - Go's kaneo-scribe agent may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
@@ -648,12 +740,14 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `kaneo-*-opencode/0[12]-*/**/manifest.json`
   - `kaneo-*-pi/0[12]-*/**/manifest.json`
   - `seeded-jsonc-opencode/0[23]-*/**/manifest.json`
-  - `combo-t3-first-project-codex/0[5-7]-*/**/manifest.json`
 - The sha of the kaneo-scribe agent file in status --json is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity)
   - `kaneo-*-claude/04-status-json/stdout`
   - `kaneo-*-codex/04-status-json/stdout`
   - `kaneo-*-opencode/04-status-json/stdout`
   - `kaneo-*-pi/04-status-json/stdout`
+- The sha of the kaneo-scribe agent file in the manifest is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. The planning skill and planner agents have new shas too: they use agi plan new and agi query instead of sqlite3. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity; RIG-154 (epic RIG-149): planning content uses agi query)
+  - `combo-t3-first-project-codex/0[5-7]-*/**/manifest.json`
+- The sha of the kaneo-scribe agent file in status --json is the Go file's: it may also call list_task_activity (the /sprint action reads status_changed events, ACG-8) and its body has the activity request rule; TypeScript KANEO_TOOLS lacks it. The planning skill and planner agents have new shas too: they use agi plan new and agi query instead of sqlite3. Every other line equals the golden. (decision: ACG-8: kaneo-scribe gains list_task_activity; RIG-154 (epic RIG-149): planning content uses agi query)
   - `combo-t3-first-project-codex/08-status-json/stdout`
 
 ### ladder.yaml
@@ -677,9 +771,26 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `model-ladder-user-claude-existing/02-reapply/stdout`
   - `model-ladder-user-claude-existing/08-uninstall/stdout`
 
+### loop.yaml
+
+- StorePRLine names the plan folder (.plans/<MM-yyyy>/<slug>) instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/storePrLine`
+- SetStatus is a plain UPDATE run through agi query: no PRAGMA busy_timeout and foreign_keys write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/setStatus`
+- SetEpicMerged is a plain UPDATE run through agi query: no PRAGMA busy_timeout and foreign_keys write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/setEpicMerged`
+- PRDelivery names the plan folder in the store PR line and writes tickets.pr_url and the session end with agi query --project <main checkout root> --plan <plan id>. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/prDelivery`
+- EpicClosingStep writes epics.pr_url and epics.merged_at with agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/epicClosingStep`
+- The model routing table says store reads and writes go through agi query with the main checkout root and plan id, not the absolute store path and the PRAGMA write prefix. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/modelRouting/**`
+- StoreAccess describes plan discovery in .plans/*/*/plan.json and reads and writes through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/loop/texts/storeAccess`
+
 ### maturity.yaml
 
-- Every item carries a "maturity" member (stable, development or experimental; every current item is stable except prd and sprint, which are experimental since ACG-35), and the list holds only the items the binary's channel shows (ACG-18). TypeScript 0.26 has no maturity; the item is also renamed design-source-of-truth (ACG-27). Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: item maturity filtered by the binary channel (ACG-43, ACG-18))
+- Every item carries a "maturity" member (stable, development or experimental; every current item is stable), and the list holds only the items the binary's channel shows (ACG-18). TypeScript 0.26 has no maturity; the item is also renamed design-source-of-truth (ACG-27). Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: item maturity filtered by the binary channel (ACG-43, ACG-18))
   - `brief-project-codex/07-catalog-json/stdout`
   - `brief-project-opencode/07-catalog-json/stdout`
   - `brief-project-pi/07-catalog-json/stdout`
@@ -759,6 +870,40 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
   - `planning-*-claude/0[1-4]-*/stdout`
 - No "removed planning-guard hook script" line for planning-guard.mjs (Go writes no hook script); at user scope the removed hook shim is reported instead. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `planning-*-claude/08-uninstall/stdout`
+- PLAN_SCHEMA no longer starts with the `PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;` line: agi plan new and agi query open the store with those settings. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/constants/PLAN_SCHEMA`
+- The store path rule tells agents to use agi plan new and agi query --plan <plan id> instead of sqlite3. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/constants/STORE_PATH_RULE`
+- The planning skill, command and prompt (planningMarkdown) and the planner agents (plannerBody) use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/texts/**`
+- The planning skill, command and prompt now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-c*/*/**/skills/planning/SKILL.md`
+  - `combo-t3-composed-user-claude/*/**/skills/planning/SKILL.md`
+  - `combo-t3-first-project-codex/*/**/skills/planning/SKILL.md`
+  - `combo-shared-files-*/*/**/skills/planning/SKILL.md`
+  - `planning-*-opencode/*/**/commands/planning.md`
+  - `combo-shared-files-project/*/**/commands/planning.md`
+  - `planning-*-pi/*/**/prompts/planning.md`
+  - `combo-shared-files-project/*/**/prompts/planning.md`
+- The planner agents now use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-[cop][lpi]*/*/**/planner-*.md`
+  - `combo-figma-on-off/*/**/planner-*.md`
+  - `combo-t3-composed-user-claude/*/**/planner-*.md`
+  - `combo-shared-files-*/*/**/planner-*.md`
+  - `handoff-*-full/*/**/planner-*.md`
+  - `planning-*-codex/*/**/planner-*.toml`
+  - `combo-t3-first-project-codex/*/**/planner-*.toml`
+  - `combo-shared-files-*/*/**/planner-*.toml`
+  - `handoff-*-full/*/**/planner-*.toml`
+- The file record's sha is the new text's (the planning skill and planner agents use agi plan new and agi query instead of sqlite3). (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-[cop][oip]*/*/manifest.json`
+  - `combo-t3-first-project-codex/*/manifest.json`
+  - `planning-*-[cop][oip]*/*/HOME/.local/state/agent-config/manifest.json`
+  - `combo-t3-first-project-codex/*/HOME/.local/state/agent-config/manifest.json`
+- In status --json the planning file records' sha is the new text's (the planning skill and planner agents use agi plan new and agi query instead of sqlite3). (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `planning-*-[cop][oip]*/04-status-json/stdout`
+- The planning skill, command and prompt text use agi plan new and agi query instead of sqlite3 and the PRAGMA write prefix. (decision: RIG-154 (epic RIG-149): planning content uses agi query)
+  - `unit/planning/ops/*/*/*/0/content`
 
 ### statusline.yaml
 
@@ -779,25 +924,48 @@ go test ./internal/golden -run TestIntentionalDifferencesDoc -update
 - Missing: Go writes no statusline.sh; the status line runs `agi statusline` through the fixed shim. (decision: plan decision statusline (RIG-34))
   - `handoff-user-full/1[12]-*/HOME/.claude/statusline.sh`
 
+### t3.yaml
+
+- The brief and continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `combo-t3-composed-user-claude/*/**/skills/brief/SKILL.md`
+  - `combo-t3-composed-user-claude/*/**/skills/continue/SKILL.md`
+  - `combo-t3-first-project-codex/*/**/skills/brief/SKILL.md`
+  - `combo-t3-first-project-codex/*/**/skills/continue/SKILL.md`
+
+### uninstall.yaml
+
+- Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it. (decision: IPT-78: uninstall in any order leaves no empty shared file or folder)
+  - `combo-figma-on-off/11-uninstall-planning/HOME/.claude`
+  - `combo-figma-on-off/11-uninstall-planning/HOME/.claude/skills`
+  - `combo-shared-files-project/09-uninstall-planning/PROJECT/**`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/CLAUDE.md`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/agents`
+  - `combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/skills`
+  - `removal-of-everything/2/tree/.claude/agents`
+
+### unknown-items.yaml
+
+No listed entries.
+
 ### windows/content-sha-windows.yaml
 
-- The sha of the brief skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+- The sha of the brief skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `brief-*/*-status-json/stdout`
-- The sha of the continue skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
+- The sha of the continue skill, command or prompt is the Windows text's (the briefs folder is the absolute Windows path, RIG-110). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110))
   - `continue-*/*-status-json/stdout`
-- The sha of the planning skill, command or prompt is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `planning-*/*-status-json/stdout`
+- The settings.json record's sha is the Windows file's: the planning-guard matcher lists PowerShell after Bash (content.WindowsShellTools, RIG-63). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
+  - `planning-*-claude/*-status-json/stdout`
   - `combo-shared-files-user/*-status-json/stdout`
-- The sha of the brief, continue and planning skills is the Windows text's (content.PythonFallbackWindows, RIG-63). (decision: docs/windows.md (RIG-60): Skills calling sqlite3 or python3)
-  - `combo-t3-first-project-codex/*-status-json/stdout`
+- The sha of the brief and continue texts at user scope (briefs folder path, RIG-110) and of settings.json (the planning-guard and brief-guard matchers add PowerShell, RIG-63). (decision: docs/windows.md (RIG-60): Cosmetic follow-ups (RIG-110); The shell splitter and PowerShell / cmd syntax)
   - `combo-t3-composed-user-claude/*-status-json/stdout`
   - `handoff-*-full/*-status-json/stdout`
 
 ### windows/doctor-windows.yaml
 
-- Two Windows-only lines between `gentle-ai` and `managed files`: `git bash` (found, <GIT_BASH_PATH>, or the Git for Windows warning) and `sqlite` (`<SQLITE_RUNNER>` runs SELECT 1, or the Python/sqlite3 warning). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax; Skills calling sqlite3 or python3 (RIG-107))
+- One Windows-only line between `gentle-ai` and `managed files`: `git bash` (found, <GIT_BASH_PATH>, or the Git for Windows warning). (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `*/*-doctor/stdout`
-- Two Windows-only check records between `gentle-ai` and `managed files`: `git bash` and `sqlite`, as in the text doctor. (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax; Skills calling sqlite3 or python3 (RIG-107))
+- One Windows-only check record between `gentle-ai` and `managed files`: `git bash`, as in the text doctor. (decision: docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax)
   - `*/*-doctor-json/stdout`
 
 ### windows/paths-windows.yaml

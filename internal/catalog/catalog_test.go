@@ -124,7 +124,7 @@ func TestModelName(t *testing.T) {
 	if got := ModelName(tiers.Claude, cl, "", ""); got != "claude-haiku-5-5" {
 		t.Error(got)
 	}
-	if got := ModelName(tiers.Claude, cl, "", tiers.Deep); got != "claude-opus-5-5" {
+	if got := ModelName(tiers.Claude, cl, "", tiers.Deep); got != "claude-opus-5-6" {
 		t.Error(got)
 	}
 	cx := tiers.DefaultTierMap(tiers.Codex)
@@ -256,10 +256,10 @@ func TestRenderAgentTierAndEffort(t *testing.T) {
 		path    string
 		want    string
 	}{
-		{tiers.Claude, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: claude-opus-5-5\ntools: Read\n---\n\n" + body},
-		{tiers.OpenCode, "/a/x.md", "---\ndescription: \"d\"\nmode: subagent\nmodel: anthropic/claude-opus-5-5\npermission:\n  edit: deny\n---\n\n" + body},
+		{tiers.Claude, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: claude-opus-5-6\ntools: Read\n---\n\n" + body},
+		{tiers.OpenCode, "/a/x.md", "---\ndescription: \"d\"\nmode: subagent\nmodel: anthropic/claude-opus-5-6\npermission:\n  edit: deny\n---\n\n" + body},
 		{tiers.Codex, "/a/x.toml", "name = \"x\"\ndescription = \"d\"\nmodel_reasoning_effort = \"medium\"\nsandbox_mode = \"workspace-write\"\ndeveloper_instructions = " + tomlMultiline(body) + "\n"},
-		{tiers.Pi, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: anthropic/claude-opus-5-5\nthinking: medium\ntools:\n  - read\n---\n\n" + body},
+		{tiers.Pi, "/a/x.md", "---\nname: x\ndescription: \"d\"\nmodel: anthropic/claude-opus-5-6\nthinking: medium\ntools:\n  - read\n---\n\n" + body},
 	}
 	for _, c := range cases {
 		t.Run(string(c.runtime), func(t *testing.T) {
@@ -529,11 +529,68 @@ func TestForgetCatalog(t *testing.T) {
 	}
 }
 
+// An entry also saved for a runtime this version does not have stays for it.
+func TestForgetCatalogKeepsUnknownRuntimes(t *testing.T) {
+	withRegistry(t)
+	Register(Item{ID: "kaneo", Ops: noOps})
+	all := func(config.Entry) bool { return true }
+	parse := func() config.Config {
+		cfg, err := config.Parse([]byte(`{"catalog":[{"item":"kaneo","runtimes":["claude","mars"],"settings":{}}]}`), ConfigOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	cfg := parse()
+	ForgetCatalog(&cfg, all, []tiers.Runtime{tiers.Claude})
+	saved := string(cfg.Marshal())
+	if len(cfg.Catalog) != 1 || len(cfg.Catalog[0].Runtimes) != 0 || !strings.Contains(saved, `"mars"`) || strings.Contains(saved, `"kaneo",
+      "runtimes": [
+        "claude"`) {
+		t.Errorf("catalog = %+v\n%s", cfg.Catalog, saved)
+	}
+	cfg = parse()
+	ForgetCatalog(&cfg, all, nil)
+	if len(cfg.Catalog) != 0 {
+		t.Errorf("without runtimes: %+v", cfg.Catalog)
+	}
+}
+
 func TestUpsertEntry(t *testing.T) {
 	cfg := config.Config{Catalog: []config.Entry{{Item: "a"}, {Item: "b"}}}
 	UpsertEntry(&cfg, config.Entry{Item: "a", Runtimes: []tiers.Runtime{tiers.Pi}})
 	if len(cfg.Catalog) != 2 || cfg.Catalog[0].Item != "b" || cfg.Catalog[1].Item != "a" || len(cfg.Catalog[1].Runtimes) != 1 {
 		t.Errorf("%+v", cfg.Catalog)
+	}
+}
+
+func TestUpsertAndForgetUnknown(t *testing.T) {
+	withRegistry(t)
+	Register(Item{ID: "kaneo", Settings: []Setting{{Key: "url"}}, Ops: noOps})
+	const in = `{"catalog":[{"item":"kaneo","runtimes":["claude"],"note":"keep","settings":{"n":1,"later":"kept","url":"https://old.test"}},` +
+		`{"item":"later-item","runtimes":["claude"],"settings":{}}]}`
+	cfg, err := config.Parse([]byte(in), config.DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The spare capacity would let an append without a clone write into the caller's array.
+	settings := make(config.Settings, 0, 4)
+	UpsertEntry(&cfg, config.Entry{Item: "kaneo", Runtimes: []tiers.Runtime{tiers.Pi}, Settings: settings})
+	if spare := settings[:1][0]; spare.Key != "" {
+		t.Errorf("caller's settings written: %+v", spare)
+	}
+	saved := string(cfg.Marshal())
+	if strings.Contains(saved, "https://old.test") {
+		t.Errorf("omitted declared setting came back:\n%s", saved)
+	}
+	for _, want := range []string{`"note": "keep"`, `"n": 1`, `"later": "kept"`, `"later-item"`} {
+		if !strings.Contains(saved, want) {
+			t.Errorf("saved lacks %s:\n%s", want, saved)
+		}
+	}
+	ForgetCatalog(&cfg, func(e config.Entry) bool { return e.Item == "later-item" }, nil)
+	if len(cfg.Unknown) != 0 || len(cfg.Catalog) != 1 {
+		t.Errorf("unknown = %+v, catalog = %+v", cfg.Unknown, cfg.Catalog)
 	}
 }
 
@@ -601,5 +658,22 @@ func TestJSONGolden(t *testing.T) {
 				t.Errorf("catalog json differs:\n%s", got)
 			}
 		})
+	}
+}
+
+func TestCurrentKey(t *testing.T) {
+	withRegistry(t)
+	Register(Item{ID: "brief", Ops: noOps})
+	for key, want := range map[string]string{
+		"kick-off@user":   "brief@user",
+		"kick-off@/a/b@c": "brief@/a/b@c",
+		"brief@user":      "brief@user",
+		"nope@user":       "nope@user",
+		"kick-off":        "kick-off",
+		"":                "",
+	} {
+		if got := CurrentKey(key); got != want {
+			t.Errorf("CurrentKey(%q) = %q, want %q", key, got, want)
+		}
 	}
 }

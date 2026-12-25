@@ -1,0 +1,5 @@
+# IPT-22. TypeScript 0.26 had no release channels. Go saves the channel the user picked as "channel"
+# in the global config.json and prints a `channel` line in `doctor` when it differs from the install
+# receipt beside the binary, or cannot be read. With no saved channel, no receipt or no difference
+# there is no line, so no recorded golden shows it and there are no path entries.
+differences: []

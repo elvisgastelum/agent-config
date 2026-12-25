@@ -61,10 +61,8 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
     compares against Linux-recorded goldens normalizes path separators and file
     modes on Windows, or skips there with the remaining Windows gap as its reason;
   - the self-update swap test `TestWindowsSwapRunningExe` 20 times (RIG-65);
-  - `TestStoreCommands`, which runs the skills' `sqlite3`, `python -m sqlite3` and
-    `py -3 -m sqlite3` store commands against the plan schema (RIG-63);
   - the doctor Windows checks tests `TestDoctorWindows*` in `internal/app`
-    (git bash and the sqlite runner, RIG-107);
+    (git bash, RIG-107);
   - `TestInstallWindowsExe`, which runs `make install` with `OS=Windows_NT` and
     checks that `agi.exe` and the `.exe` aliases install (RIG-62).
 
@@ -91,25 +89,23 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   under Windows PowerShell 5.1 (RIG-67). `e2e.ps1` starts the release servers
   itself and installs the pre and stable snapshots pinned with `-Version`.
 - `install.yml`, jobs `snapshot-linux`, `snapshot-macos` and `snapshot-windows`
-  also stage signed main-line releases (`TestStageSignedReleases`, a local trust
+  also stage signed releases of the branch's line (`TestStageSignedReleases`, a local trust
   root and a test cosign) and run `tests/install/tagforms.sh` or
-  `tests/install-windows/tagforms.ps1`: the tag forms `0.30.1`, `0.31.0-dev.1`
-  and `0.31.0-exp.1` install with `--require-signature`, `--version 0.30.0` pins
-  an earlier main tag, and a gueyp-signed release is refused.
+  `tests/install-windows/tagforms.ps1`. On `gueyp` the tag forms `0.30.1-gueyp.1`,
+  `0.31.0-gueyp.dev.1` and `0.31.0-gueyp.exp.1` install with `--require-signature`,
+  `--version` pins `0.30.0-gueyp.1` and `0.30.0-gueyp.exp.1`, and a main-signed
+  release is refused. On `main` they are the main-line forms, and a gueyp-signed
+  release is refused.
+- `install.yml`, jobs `published-gueyp-rollback` and `published-gueyp-rollback-windows`
+  (`gh workflow run install.yml --ref gueyp -f source=published-gueyp-rollback -f
+  rollback-from=<x.y.z-gueyp.exp.n>`), pin a published gueyp release and update it to a
+  newer one ([Rollback](release.md#rollback)).
 - `packages.yml` (`gh workflow run packages.yml --ref <branch>`, which defaults to
   `source=snapshot`), job `homebrew`, the Homebrew cask install test. It builds an
   unsigned snapshot, serves it from the local release server, points the rendered
   cask at it, runs `brew install --cask` from a throwaway tap, then checks that
   `agi --version` works and that no `com.apple.quarantine` attribute is left on
   the installed `agi` binary.
-- `packages.yml`, job `aur`, on `ubuntu-latest` (x86_64, Docker preinstalled), the
-  AUR install test. It builds an unsigned snapshot, then runs
-  `go test ./tests/packages/aur/ -v -count=1 -aur-container`, which serves the
-  snapshot from the local release server, builds the rendered PKGBUILD with
-  `makepkg` as a non-root user in an `archlinux:base-devel` container, installs it
-  with `pacman -U`, and checks that `agi --version` prints the snapshot version
-  and that `agent-config --version`, `model-ladder --version` and
-  `pacman -Qi agent-config-bin` work. A plain `go test ./...` skips this test.
 - `packages.yml`, job `scoop`, on `windows-latest`, the Scoop install test. It
   builds an unsigned snapshot, installs Scoop with the official installer
   (`get.scoop.sh`, `-RunAsAdmin`), then runs `go test ./tests/packages/scoop/ -v
@@ -130,7 +126,7 @@ The TypeScript hand-off steps of `packages.yml`, the `TS_REF` install in CI and
 still exist and can be run locally. No `packages.yml` job needs the homelab
 runner or a secret.
 
-The `published-pre` job of `install.yml` (the newest published pre-release, on
+The `published-pre` job of `install.yml` (the newest published development release or a newer stable, on
 `ubuntu-latest` and `macos-latest`) runs by hand:
 `gh workflow run install.yml --ref <branch> -f source=published-pre`. The
 `published-stable` jobs of `install.yml` (`-f source=published-stable -f
@@ -143,7 +139,7 @@ every OS can install from a git clone with `make install`, which needs Go and gi
 
 | | PR runner | Release runner |
 | --- | --- | --- |
-| Runs | `ci.yml` job `test` on every pull request and push, and the dispatched `install.yml` job `snapshot-linux` (the macOS jobs run on GitHub-hosted `macos-latest`, the `packages.yml` `aur` job on `ubuntu-latest`, and every Windows job (`ci.yml` `windows`, `install.yml` `snapshot-windows`, `packages.yml` `scoop`, and the published Windows jobs) on `windows-latest`, not here) | `release.yml` only |
+| Runs | `ci.yml` job `test` on every pull request and push, and the dispatched `install.yml` job `snapshot-linux` (the macOS jobs run on GitHub-hosted `macos-latest`, and every Windows job (`ci.yml` `windows`, `install.yml` `snapshot-windows`, `packages.yml` `scoop`, and the published Windows jobs) on `windows-latest`, not here) | `release.yml` only |
 | Runner name | `gh-runner-agent-config` | `gh-runner-agent-config-release` |
 | Labels | `self-hosted`, `Linux`, `X64`, `homelab-lxc` | `homelab-release` only (registered with `--no-default-labels`) |
 | Host | Unprivileged LXC container `101` on the Proxmox node `pve-3` | Unprivileged LXC container `116` on the Proxmox node `pve-3` (`192.168.1.53`) |

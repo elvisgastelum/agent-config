@@ -1,0 +1,11 @@
+{
+  "done_when": "- From a subdirectory it returns `git rev-parse --show-toplevel`.\n- In a linked worktree it returns the worktree root and the main checkout (from --git-common-dir).\n- Outside a repo it returns ErrNotInRepo; tests use temporary repos.",
+  "epic_id": "E3",
+  "id": "S07",
+  "kind": "story",
+  "outcome": "One helper gives the repo root, the main checkout and a clear not-in-a-repo error.",
+  "size": "P2",
+  "title": "Git root and main checkout resolution",
+  "touches": "internal/gitroot/gitroot.go, internal/gitroot/gitroot_test.go",
+  "tracker_id": "RIG-135"
+}

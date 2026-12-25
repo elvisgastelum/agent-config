@@ -12,6 +12,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/version"
@@ -335,7 +336,7 @@ func TestStatusEmpty(t *testing.T) {
 
 func TestDoctorMatchesGoldenWithoutNodeCheck(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("doctor adds Windows-only git bash and sqlite check lines that the Linux golden does not have")
+		t.Skip("doctor adds a Windows-only git bash check line that the Linux golden does not have")
 	}
 	home := contentEnv(t)
 	out := runOK(t, "doctor")
@@ -372,10 +373,10 @@ func TestConfigMatchesGolden(t *testing.T) {
 		t.Skip("config prints the native C:\\... path (backslashes JSON-escaped in --json) where the Linux golden has <HOME>/.config/... forward slashes")
 	}
 	home := contentEnv(t)
-	if out, want := runOK(t, "config"), expand(readGolden(t, "content-empty/07-config/stdout"), home); out != want {
+	if out, want := golden.ModelIDs(runOK(t, "config")), expand(readGolden(t, "content-empty/07-config/stdout"), home); out != want {
 		t.Errorf("config = %q, want %q", out, want)
 	}
-	if out, want := runOK(t, "config", "--json"), expand(readGolden(t, "content-empty/08-config-json/stdout"), home); out != want {
+	if out, want := golden.ModelIDs(runOK(t, "config", "--json")), expand(readGolden(t, "content-empty/08-config-json/stdout"), home); out != want {
 		t.Errorf("config --json differs:\n got: %q\nwant: %q", out, want)
 	}
 }

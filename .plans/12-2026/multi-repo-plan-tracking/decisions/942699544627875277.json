@@ -1,0 +1,8 @@
+{
+  "answer": "Yes, as small stories at the end.",
+  "decided_by": "recommendation",
+  "id": 942699544627875277,
+  "question": "Are the GitLab and Gitea implementations of the pull request facade in this epic?",
+  "topic": "tracking",
+  "why": "The question was left unanswered, so the recommendation stands. The user asked for provider neutrality."
+}

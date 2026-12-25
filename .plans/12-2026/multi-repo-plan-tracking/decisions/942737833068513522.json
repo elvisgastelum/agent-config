@@ -1,0 +1,8 @@
+{
+  "answer": "After every replaced binary self-update runs the new binary as install --yes, except when the manifest is missing or not from the Go era, a TypeScript install is not taken over, or config.json has no items or cannot be read. A new binary that answers nothing to install yet with exit 2 knows none of the saved items: that is no failure and gives no warning. startup.RequestReapply is removed: ForceReapply and FinishReapply are the only marker writers of self-update. The re-apply covers what a bare install covers: every saved entry at user scope and in each project whose folder exists.",
+  "decided_by": "recommendation",
+  "id": 942737833068513522,
+  "question": "When does a self-update have nothing to re-apply?",
+  "topic": "channels",
+  "why": "The user has nothing to fix in these cases. A plain semver comparison skipped updates whose order differs by line. Published releases already print that text and exit 2."
+}

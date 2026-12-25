@@ -12,6 +12,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/commit"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
@@ -122,7 +123,7 @@ func compareTree(t *testing.T, step string, tree map[string]treeFile, home, proj
 			if err != nil {
 				return err
 			}
-			if _, ok := tree[root.prefix+filepath.ToSlash(rel)]; !ok {
+			if _, ok := tree[root.prefix+filepath.ToSlash(rel)]; !ok && !(root.prefix == "HOME/" && golden.GoOnlyFile(filepath.ToSlash(rel))) {
 				t.Errorf("%s: produced %s%s, not in the golden tree", step, root.prefix, filepath.ToSlash(rel))
 			}
 			return nil

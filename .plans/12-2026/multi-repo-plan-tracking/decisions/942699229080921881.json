@@ -1,0 +1,8 @@
+{
+  "answer": "The wanted channel goes in the global config. The receipt beside the binary keeps recording what is installed, and doctor reports a mismatch.",
+  "decided_by": "recommendation",
+  "id": 942699229080921881,
+  "question": "Where is the chosen channel saved?",
+  "topic": "channels",
+  "why": "Wanted and installed are different facts, and neither file holds the wanted channel today."
+}

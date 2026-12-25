@@ -350,3 +350,37 @@ func TestInstallWindowsExe(t *testing.T) {
 		}
 	}
 }
+
+// goWrapper writes a go wrapper that logs its arguments and returns the
+// wrapper and log paths: -trimpath keeps -ldflags out of the binary's build
+// info, so the stamp is read from the go command line.
+func goWrapper(t *testing.T) (wrapper, log string) {
+	t.Helper()
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("go not found on PATH")
+	}
+	dir := t.TempDir()
+	log = filepath.Join(dir, "go-args.log")
+	wrapper = filepath.Join(dir, "go-wrapper")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >>'" + log + "'\nexec '" + goBin + "' \"$@\"\n"
+	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return wrapper, log
+}
+
+// TestBuildRefusesUnknownLine checks that make build stops on a LINE that is
+// no release line.
+func TestBuildRefusesUnknownLine(t *testing.T) {
+	requireMake(t)
+	cmd := exec.Command("make", "OUT="+buildOut(t), "build", "LINE=other")
+	cmd.Dir = repoRoot(t)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("make build LINE=other succeeded, want a refusal:\n%s", out)
+	}
+	if want := "LINE must be gueyp on the gueyp branch, got other"; !strings.Contains(string(out), want) {
+		t.Fatalf("make build LINE=other output lacks %q:\n%s", want, out)
+	}
+}

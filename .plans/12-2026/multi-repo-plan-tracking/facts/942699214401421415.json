@@ -1,0 +1,6 @@
+{
+  "fact": "agi uninstall <item> refuses an id the running binary does not know (catalog.Lookup), even when saved records exist for it. An item installed by a gueyp binary cannot be removed by name from a main binary.",
+  "id": 942699214401421415,
+  "source": "internal/app/install.go:221-229",
+  "topic": "uninstall"
+}

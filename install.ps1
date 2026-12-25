@@ -26,44 +26,59 @@ $ErrorActionPreference = 'Stop'
 # Release sources (docs/release.md) and signing identities (docs/verify.md).
 $script:AgiRepo = 'elvisgastelum/agent-config'
 # This script selects its signing identity and its tag forms by AgiLine: the
-# main line trusts releases of the main and next branches, the gueyp line
-# releases of the gueyp branch only (internal/verify IdentitiesFor). The
-# install.ps1 of the gueyp branch installs the gueyp line.
+# main line trusts the main branch, and the next branch for -dev.N and -exp.N
+# releases; the gueyp line trusts the gueyp branch only. The install.ps1 of the
+# gueyp branch installs the gueyp line.
 $script:AgiLine = 'gueyp'
 $script:AgiOidcIssuer = 'https://token.actions.githubusercontent.com'
 
-# Get-AgiLineIdentityRegexp returns the anchored signing-identity regexp of a
-# release line, matched case-sensitively, or $null for an unknown line. The two
-# regexps never match each other's identities.
-function Get-AgiLineIdentityRegexp {
-    param([string]$Line)
-    switch -CaseSensitive ($Line) {
-        'main' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' }
-        'gueyp' { return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' }
-        default { return $null }
-    }
-}
-
-$script:AgiIdentityRegexp = Get-AgiLineIdentityRegexp $script:AgiLine
-if ($null -eq $script:AgiIdentityRegexp) {
+if ($script:AgiLine -cne 'main' -and $script:AgiLine -cne 'gueyp') {
     throw "install.ps1: unknown release line: $($script:AgiLine)"
 }
 
-# Get-AgiLineIdentityName returns the signer identity a release line trusts, as
-# the verification log lines name it.
-function Get-AgiLineIdentityName {
-    param([string]$Line)
-    switch -CaseSensitive ($Line) {
-        'main' { return 'release.yml@refs/heads/main or next' }
-        'gueyp' { return 'release.yml@refs/heads/gueyp' }
-        default { return $null }
+# Get-AgiLineIdentityRegexp returns the anchored regexp of the signing
+# identities a release may have, matched case-sensitively, or $null for an
+# unknown line. On the main line the next branch signs only -dev.N and -exp.N
+# releases, so every other version, stable ones first, needs the main branch's
+# signature (internal/selfupdate identitiesFor). The regexps of the two lines
+# never match each other's identities.
+function Get-AgiLineIdentityRegexp {
+    param([string]$Line, [string]$Version)
+    if ($Line -ceq 'main') {
+        $kind = Get-AgiTagChannel -Line $Line -Version $Version
+        if ($kind -ceq 'development' -or $kind -ceq 'experimental') {
+            return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$'
+        }
+        return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/main$'
     }
+    if ($Line -ceq 'gueyp') {
+        return '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$'
+    }
+    return $null
 }
 
-$script:AgiIdentityName = Get-AgiLineIdentityName $script:AgiLine
+# Get-AgiLineIdentityName returns the signers Get-AgiLineIdentityRegexp accepts,
+# as the verification log lines name them.
+function Get-AgiLineIdentityName {
+    param([string]$Line, [string]$Version)
+    if ($Line -ceq 'main') {
+        $kind = Get-AgiTagChannel -Line $Line -Version $Version
+        if ($kind -ceq 'development' -or $kind -ceq 'experimental') {
+            return 'release.yml@refs/heads/main or next'
+        }
+        return 'release.yml@refs/heads/main'
+    }
+    if ($Line -ceq 'gueyp') { return 'release.yml@refs/heads/gueyp' }
+    return $null
+}
+
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 $script:AgiMinVersion = '0.30.0-0'
+# The release listing is read in pages of AgiListingPageSize, at most
+# AgiListingMaxPages of them, as in internal/selfupdate/source.go.
+$script:AgiListingPageSize = 100
+$script:AgiListingMaxPages = 10
 $script:AgiReceiptName = 'agi.receipt.json'
 $script:AgiAllowHttp = $false
 # Set by the hand-off: it ran, and it left part of the TypeScript install.
@@ -228,23 +243,52 @@ function Get-AgiTagChannel {
     return $null
 }
 
-# Select-AgiRelease returns the highest version (without the leading v) among
-# the tags of a line and channel that is at least the minimum, or $null when
-# none qualifies (Go pick). stable keeps stable tags; development keeps stable
-# and -dev.N; experimental keeps stable and -exp.N.
+# Compare-AgiRelease returns -1, 0 or 1 comparing two releases of a line, as
+# compareRelease in internal/selfupdate/source_channel.go: semver precedence,
+# except that a stable release outranks every development and experimental
+# release of the same X.Y.Z. Plain semver ranks X.Y.Z-gueyp.dev.N above
+# X.Y.Z-gueyp.M, because a number sorts below a word.
+function Compare-AgiRelease {
+    param([string]$Line, [string]$a, [string]$b)
+    $ca = Get-AgiTagChannel $Line $a
+    $cb = Get-AgiTagChannel $Line $b
+    if (($null -ne $ca) -and ($null -ne $cb)) {
+        $sa = $ca -ceq 'stable'
+        $sb = $cb -ceq 'stable'
+        if ($sa -ne $sb) {
+            $xa = $a.Split('-')[0]
+            $xb = $b.Split('-')[0]
+            $c = Compare-AgiSemver $xa $xb
+            if ($c -ne 0) { return $c }
+            if ($sa) { return 1 }
+            return -1
+        }
+    }
+    return (Compare-AgiSemver $a $b)
+}
+
+# Test-AgiReleaseTag is true for the tag of a release of exactly this line and
+# channel that is at least the minimum.
+function Test-AgiReleaseTag {
+    param([string]$Tag, [string]$Line, [string]$Channel)
+    if (-not $Tag.StartsWith('v', [StringComparison]::Ordinal)) { return $false }
+    $v = $Tag.Substring(1)
+    if (-not (Test-AgiSemver $v)) { return $false }
+    if ((Get-AgiTagChannel $Line $v) -cne $Channel) { return $false }
+    return ((Compare-AgiSemver $v $script:AgiMinVersion) -ge 0)
+}
+
+# Select-AgiRelease returns the highest version (without the leading v, by
+# Compare-AgiRelease) among the tags of a line and channel that is at least the
+# minimum, or $null when none qualifies (Go pick). stable keeps stable tags;
+# development keeps stable and -dev.N; experimental keeps stable and -exp.N.
 function Select-AgiRelease {
     param([string[]]$Tags, [string]$Line, [string]$Channel)
     $best = $null
     foreach ($tag in @($Tags)) {
-        if ([string]::IsNullOrEmpty($tag)) { continue }
-        if (-not $tag.StartsWith('v', [StringComparison]::Ordinal)) { continue }
+        if (-not ((Test-AgiReleaseTag $tag $Line 'stable') -or (Test-AgiReleaseTag $tag $Line $Channel))) { continue }
         $v = $tag.Substring(1)
-        if (-not (Test-AgiSemver $v)) { continue }
-        $class = Get-AgiTagChannel $Line $v
-        if ($null -eq $class) { continue }
-        if (($class -cne 'stable') -and ($class -cne $Channel)) { continue }
-        if ((Compare-AgiSemver $v $script:AgiMinVersion) -lt 0) { continue }
-        if (($null -eq $best) -or ((Compare-AgiSemver $v $best) -gt 0)) { $best = $v }
+        if (($null -eq $best) -or ((Compare-AgiRelease $Line $v $best) -gt 0)) { $best = $v }
     }
     return $best
 }
@@ -675,50 +719,82 @@ function Save-AgiDownload {
     return $false
 }
 
-# Read-AgiReleaseTag returns the non-draft tag names of a release listing;
-# it throws on JSON it cannot parse.
-function Read-AgiReleaseTag {
+# Read-AgiReleasePage reads one page of a release listing: Tags are the tag
+# names of its releases without the drafts, Count is the number of all its
+# releases. It throws on JSON it cannot parse and on JSON that is not an array.
+function Read-AgiReleasePage {
     param([string]$Json)
+    if (-not $Json.TrimStart().StartsWith('[', [StringComparison]::Ordinal)) { throw 'the release listing is not a list' }
     $parsed = @(ConvertFrom-Json -InputObject $Json)
     $tags = @()
+    $count = 0
     foreach ($top in $parsed) {
         # Windows PowerShell 5.1 hands a JSON array over as one object.
         foreach ($item in @($top)) {
             if ($null -eq $item) { continue }
+            $count++
             $props = $item.PSObject.Properties
             if ($null -eq $props['tag_name']) { continue }
             if (($null -ne $props['draft']) -and ($props['draft'].Value -eq $true)) { continue }
             $tags += [string]$props['tag_name'].Value
         }
     }
-    return $tags
+    return [pscustomobject]@{ Tags = $tags; Count = $count; TokenRejected = $false }
 }
 
-# Get-AgiReleaseTag lists the releases of $Repo (install.sh fetch_releases).
-# With a token it tries an authenticated request first, following no redirect
-# so the header stays on that host, and falls back to an anonymous one.
-function Get-AgiReleaseTag {
-    param([string]$ApiBase, [string]$Repo, [string]$Token)
-    $url = "$ApiBase/repos/$Repo/releases?per_page=100"
+# Get-AgiReleasePage gets one page of the releases of $Repo (install.sh
+# fetch_releases). With a token it tries an authenticated request first,
+# following no redirect so the header stays on that host, and falls back to an
+# anonymous one; TokenRejected says that GitHub refused the token.
+function Get-AgiReleasePage {
+    param([string]$ApiBase, [string]$Repo, [string]$Token, [int]$Page)
+    $url = "$ApiBase/repos/$Repo/releases?per_page=$($script:AgiListingPageSize)&page=$Page"
+    $rejected = $false
     $headers = @{ 'User-Agent' = 'agi-install.ps1'; 'Accept' = 'application/vnd.github+json' }
     if (-not [string]::IsNullOrEmpty($Token)) {
         $authed = @{ 'User-Agent' = 'agi-install.ps1'; 'Accept' = 'application/vnd.github+json'; 'Authorization' = "Bearer $Token" }
         $r = Invoke-AgiHttp -Url $url -Headers $authed -Follow $false
         if ($r.Status -eq 200) {
-            try { return (, @(Read-AgiReleaseTag $r.Body)) } catch { Write-Verbose 'unparsable authenticated listing' }
+            try { return (Read-AgiReleasePage $r.Body) } catch { Write-Verbose 'unparsable authenticated listing' }
         }
         if ($r.Status -eq 401) {
+            $rejected = $true
             Write-AgiWarning "GitHub rejected GH_TOKEN/GITHUB_TOKEN; listing the releases of $Repo without it"
         }
     }
     for ($attempt = 0; $attempt -lt 3; $attempt++) {
         $r = Invoke-AgiHttp -Url $url -Headers $headers -Follow $true
         if ($r.Status -eq 200) {
-            try { return (, @(Read-AgiReleaseTag $r.Body)) } catch { break }
+            try { $result = Read-AgiReleasePage $r.Body } catch { break }
+            $result.TokenRejected = $rejected
+            return $result
         }
         if (($r.Status -ne 0) -and ($r.Status -lt 500)) { break }
     }
     Stop-AgiInstall "could not list the releases of $Repo"
+}
+
+# Get-AgiReleaseTag lists the releases of $Repo (install.sh read_releases). As
+# versions and resolve in internal/selfupdate, it reads the listing newest first,
+# page by page, until a page holds a release of exactly $Line and $Channel, the
+# listing ends, or AgiListingMaxPages were read: both release lines publish in
+# the same listing. A page that cannot be read is an error, and a rejected token
+# is not sent again.
+function Get-AgiReleaseTag {
+    param([string]$ApiBase, [string]$Repo, [string]$Token, [string]$Line, [string]$Channel)
+    $tags = @()
+    for ($page = 1; $page -le $script:AgiListingMaxPages; $page++) {
+        $listing = Get-AgiReleasePage -ApiBase $ApiBase -Repo $Repo -Token $Token -Page $page
+        if ($listing.TokenRejected) { $Token = '' }
+        $tags += @($listing.Tags)
+        if ($listing.Count -lt $script:AgiListingPageSize) { break }
+        $held = $false
+        foreach ($tag in @($listing.Tags)) {
+            if (Test-AgiReleaseTag $tag $Line $Channel) { $held = $true; break }
+        }
+        if ($held) { break }
+    }
+    return (, $tags)
 }
 
 # Resolve-AgiVersion picks the version, repo, channel (stable or pre, as the
@@ -758,7 +834,7 @@ function Resolve-AgiVersion {
     if ([string]::IsNullOrEmpty($name)) { $name = 'stable' }
     # Get-AgiReleaseTag returns its array wrapped (, @(...)): assign the
     # result, never wrap it in @() again.
-    $tags = Get-AgiReleaseTag $ApiBase $repo $Token
+    $tags = Get-AgiReleaseTag -ApiBase $ApiBase -Repo $repo -Token $Token -Line $line -Channel $name
     $best = Select-AgiRelease $tags $line $name
     if ($null -eq $best) {
         if ($name -ceq 'stable') {
@@ -830,18 +906,18 @@ function Test-AgiGhUsable {
 # Get-AgiCosignArgument and Get-AgiGhArgument are the verification arguments; both
 # match the signing identity against the line's regexp, never a single name.
 function Get-AgiCosignArgument {
-    param([string]$Bundle, [string]$Checksums)
+    param([string]$Bundle, [string]$Checksums, [string]$IdentityRegexp)
     return @('verify-blob', '--bundle', $Bundle,
-        '--certificate-identity-regexp', $script:AgiIdentityRegexp,
+        '--certificate-identity-regexp', $IdentityRegexp,
         '--certificate-oidc-issuer', $script:AgiOidcIssuer,
         $Checksums)
 }
 
 function Get-AgiGhArgument {
-    param([string]$Archive, [string]$Bundle, [string]$Repo)
+    param([string]$Archive, [string]$Bundle, [string]$Repo, [string]$IdentityRegexp)
     return @('attestation', 'verify', $Archive,
         '--bundle', $Bundle, '--repo', $Repo,
-        '--cert-identity-regex', $script:AgiIdentityRegexp,
+        '--cert-identity-regex', $IdentityRegexp,
         '--cert-oidc-issuer', $script:AgiOidcIssuer)
 }
 
@@ -852,14 +928,19 @@ function Test-AgiSignature {
         [string]$WebBase, [string]$Repo, [string]$Version, [string]$TmpDir,
         [string]$Asset, [bool]$RequireSignature
     )
+    $identityRegexp = Get-AgiLineIdentityRegexp -Line $script:AgiLine -Version $Version
+    if ([string]::IsNullOrEmpty($identityRegexp)) {
+        Stop-AgiInstall "no trusted signing identity for release line $($script:AgiLine)"
+    }
+    $identityName = Get-AgiLineIdentityName -Line $script:AgiLine -Version $Version
     if (Test-AgiCosignUsable) {
         $bundle = Join-Path $TmpDir 'checksums.txt.sigstore.json'
         $url = Get-AgiDownloadUrl $WebBase $Repo $Version 'checksums.txt.sigstore.json'
         if (-not (Save-AgiDownload $url $bundle)) {
             Stop-AgiInstall 'could not download the signature bundle checksums.txt.sigstore.json'
         }
-        Write-AgiLog "verifying the signature of checksums.txt with cosign (identity $($script:AgiIdentityName))"
-        $r = Invoke-AgiNative 'cosign' (Get-AgiCosignArgument $bundle (Join-Path $TmpDir 'checksums.txt'))
+        Write-AgiLog "verifying the signature of checksums.txt with cosign (identity $identityName)"
+        $r = Invoke-AgiNative 'cosign' (Get-AgiCosignArgument $bundle (Join-Path $TmpDir 'checksums.txt') $identityRegexp)
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {
             Stop-AgiInstall 'signature verification of checksums.txt failed; nothing was installed'
@@ -872,8 +953,8 @@ function Test-AgiSignature {
         if (-not (Save-AgiDownload $url $bundle)) {
             Stop-AgiInstall 'could not download the attestation bundle attestation.sigstore.json'
         }
-        Write-AgiLog "verifying the build attestation of $Asset with gh (identity $($script:AgiIdentityName))"
-        $r = Invoke-AgiNative 'gh' (Get-AgiGhArgument (Join-Path $TmpDir $Asset) $bundle $Repo)
+        Write-AgiLog "verifying the build attestation of $Asset with gh (identity $identityName)"
+        $r = Invoke-AgiNative 'gh' (Get-AgiGhArgument (Join-Path $TmpDir $Asset) $bundle $Repo $identityRegexp)
         if ($r.Output -ne '') { [Console]::Error.WriteLine($r.Output) }
         if ($r.ExitCode -ne 0) {
             Stop-AgiInstall "attestation verification of $Asset failed; nothing was installed"

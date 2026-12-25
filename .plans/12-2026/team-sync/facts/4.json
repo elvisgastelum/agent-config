@@ -1,0 +1,6 @@
+{
+  "fact": "Only global config exists (Load/Parse/Save); no repo or local layers.",
+  "id": 4,
+  "source": "internal/config/config.go:130-396",
+  "topic": "settings"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "As a catalog item named Track progress that lets the user choose between tracking managed by agent-config (the plan repo) and tracking managed by Kaneo. The agent-config tracking replaces Kaneo for this team, and Kaneo stays a choice.",
+  "decided_by": "user",
+  "id": 942699544627875275,
+  "question": "How is progress tracking offered?",
+  "topic": "track-progress",
+  "why": "User answer on 2026-12-23."
+}

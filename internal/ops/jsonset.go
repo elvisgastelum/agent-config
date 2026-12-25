@@ -107,20 +107,30 @@ func (jsonSetHandler) undo(e *Engine, r *manifest.Record, current string, force 
 	if restored {
 		back = r.Prev.Value // a nil value removes the key, as undefined does in TypeScript
 	}
-	next, err := jsonc.SetJSON(current, pathAny(r.Pointer), back)
-	if err != nil {
-		return UndoResult{}, err
+	next := current
+	if present || back != nil { // Removing a key whose parent is gone too is an error.
+		if next, err = jsonc.SetJSON(current, pathAny(r.Pointer), back); err != nil {
+			return UndoResult{}, err
+		}
 	}
 	if !restored {
 		keep := len(r.Pointer) - 1
 		if r.ExistingDepth != nil {
 			keep = *r.ExistingDepth
 		}
-		if next, err = jsonc.PruneParents(next, r.Pointer, keep); err != nil {
-			return UndoResult{}, err
+		// One parent at a time: one whose removal drops a comment is the user's too.
+		for depth := len(r.Pointer) - 1; depth > keep; depth-- {
+			pruned, err := jsonc.PruneParents(next, r.Pointer[:depth+1], depth-1)
+			if err != nil {
+				return UndoResult{}, err
+			}
+			if pruned == next || jsonc.DropsComment(next, pruned) {
+				break
+			}
+			next = pruned
 		}
 	}
-	if err := writeOrDropJSON(e, r, next); err != nil {
+	if err := writeOrDropJSON(e, r, current, next); err != nil {
 		return UndoResult{}, err
 	}
 	if restored {

@@ -16,8 +16,8 @@ agent-config: stable releases from `main`, and `-dev.N` and `-exp.N`
 pre-releases from `next` (see [Channels and lines](#channels-and-lines)). The
 pre-cutover pre-releases, the first being `v0.30.0-alpha.1` (see
 [Release runs](#release-runs)), stay on the archived agent-config-binary.
-The stable `v0.30.0` is published on agent-config with a Homebrew cask and a Scoop manifest (no AUR package for
-0.30.0, see [Package managers](#package-managers)). To build from source
+Stable releases also update the Homebrew cask and the Scoop manifest (see
+[Package managers](#package-managers)). To build from source
 instead, install a clone of a tag with `make`:
 
 ```sh
@@ -59,9 +59,9 @@ were removed.
 | `install.yml`, job `snapshot-macos` | by hand only (same command) | GitHub-hosted (`macos-latest`) |
 | `install.yml`, job `snapshot-windows` | by hand only (same command) | GitHub-hosted (`windows-latest`) |
 | `install.yml`, jobs `published-pre`, `published-stable` | by hand only: `-f source=published-pre`, or `-f source=published-stable -f version=<x.y.z>` | GitHub-hosted |
-| `release.yml` | by hand only | homelab release runner (`homelab-release`) |
+| `install.yml`, jobs `published-gueyp-rollback`, `published-gueyp-rollback-windows` | by hand only: `-f source=published-gueyp-rollback -f rollback-from=<x.y.z-gueyp.exp.n>` | GitHub-hosted |
+| `release.yml` | on every push to `gueyp`, and by hand | homelab release runner (`homelab-release`) |
 | `packages.yml`, job `homebrew` | by hand only: `gh workflow run packages.yml --ref <branch>` | GitHub-hosted (`macos-latest`) |
-| `packages.yml`, job `aur` | by hand only (same command) | GitHub-hosted (`ubuntu-latest`) |
 | `packages.yml`, job `scoop` | by hand only (same command) | GitHub-hosted (`windows-latest`) |
 | `packages.yml`, jobs `homebrew-published`, `scoop-published` | by hand only: `-f source=published -f version=<x.y.z>` | GitHub-hosted |
 | `parity.yml`, job `go-test` | by hand only: `gh workflow run parity.yml --ref <branch>` | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
@@ -75,19 +75,15 @@ with `install.sh --pre --version <v>` and, from a stable-versioned rebuild, with
 `install.sh --version <v>` (no channel picks a snapshot version;
 [docs/install.md, "Tests"](install.md#tests)), and `snapshot-macos` on
 GitHub-hosted `macos-latest`, which installs the snapshot the same way.
-`published-pre`, which installs the newest published pre-release on
-`ubuntu-latest` and `macos-latest` with `--require-signature`, runs with
+`published-pre`, which installs the newest published development release (or a
+newer stable) on `ubuntu-latest` and `macos-latest` with `--require-signature`, runs with
 `gh workflow run install.yml --ref <branch> -f source=published-pre`.
-`packages.yml` has three snapshot jobs. `homebrew` runs on GitHub-hosted
+`packages.yml` has two snapshot jobs. `homebrew` runs on GitHub-hosted
 `macos-latest`: it builds an unsigned
 snapshot, serves it from [`tools/releaseserver`](../tools/releaseserver), points
 the rendered Homebrew cask at it, installs it with `brew install --cask` from a
 throwaway local tap, then checks that `agi --version` works and that no
-`com.apple.quarantine` attribute is left on the installed `agi` binary. `aur`
-runs on GitHub-hosted `ubuntu-latest` (x86_64, with Docker preinstalled): it
-builds an unsigned snapshot, then runs the opt-in Arch container install test
-([AUR](#aur)), which builds and installs the rendered package in an
-`archlinux:base-devel` container. `scoop` runs on GitHub-hosted `windows-latest`: it builds an unsigned snapshot,
+`com.apple.quarantine` attribute is left on the installed `agi` binary. `scoop` runs on GitHub-hosted `windows-latest`: it builds an unsigned snapshot,
 installs Scoop with the official installer, then runs the opt-in Scoop install
 test ([Scoop](#scoop)), which installs the rendered manifest from the local
 release server. `packages.yml` no longer runs the TypeScript hand-off (RIG-160).
@@ -103,19 +99,19 @@ Job `windows` runs only by hand.
 `snapshot.yml` stay removed, and
 [`tools/release/config_test.go`](../tools/release/config_test.go) fails on any
 other workflow than `ci.yml`, `release.yml`, `install.yml`, `packages.yml` and
-`parity.yml`, on any trigger but `workflow_dispatch` in `release.yml`,
-`install.yml`, `packages.yml` and `parity.yml`, on a `ci.yml` that does not
+`parity.yml`, on any trigger but `workflow_dispatch` in `install.yml`,
+`packages.yml` and `parity.yml`, on any trigger of `release.yml` but
+`workflow_dispatch` and a push to `gueyp`, on a `ci.yml` that does not
 trigger on `pull_request`, `push` and `workflow_dispatch` with only the jobs
 `test` and `windows`, on a `ci.yml` `test` job that does not run on the homelab
 runner, on a `ci.yml` `windows` job whose `if` is not
 `github.event_name == 'workflow_dispatch'` or whose action SHAs differ from
-`parity.yml`'s, on `install.yml` snapshot jobs and `packages.yml` `homebrew`,
-`aur` and `scoop` jobs whose `if` is not `inputs.source == 'snapshot'`, on a
+`parity.yml`'s, on `install.yml` snapshot jobs and `packages.yml` `homebrew`
+and `scoop` jobs whose `if` is not `inputs.source == 'snapshot'`, on a
 `source` or `version` input missing from `install.yml` or `packages.yml`, on a
 `packages.yml` that uses `setup-node` or a hand-off step, on a `packages.yml`
 `homebrew` job that does
-not run on `macos-latest`, on a `packages.yml` `aur` job that does not run on
-`ubuntu-latest` or does not run the AUR test with `-aur-container`, on a
+not run on `macos-latest`, on a
 `packages.yml` `scoop` job that does not run on `windows-latest` (with the
 `ci.yml` `windows` job and the `install.yml` `snapshot-windows` job, the only
 `windows-latest` jobs), on an
@@ -132,9 +128,11 @@ other than one never-cancelled group per ref, on a `packages.yml` published job
 that does not skip `-dev`, `-exp` and `-gueyp` versions, and on any other
 workflow that names `homelab-release`.
 
+On the `gueyp` branch, whose copy of `release.yml` this page describes,
 `release.yml` runs only from `main`, `next` or `gueyp`. Its first step,
 "Require main, next or gueyp", refuses every other ref before any other action
-runs, and refuses a `push` event from any branch but `gueyp`.
+runs, and refuses a `push` event from any branch but `gueyp`. The copies on `main`
+and `next` have no push trigger and release nothing from `gueyp`.
 [`tools/release/releasetag`](../tools/release/releasetag) then decides which tags
 each branch may release:
 
@@ -142,12 +140,12 @@ each branch may release:
   remote:
 
   ```sh
-  git tag v0.31.0 && git push origin v0.31.0
-  gh workflow run release.yml --ref main -f tag=v0.31.0
+  git tag v0.34.0 && git push origin v0.34.0
+  gh workflow run release.yml --ref main -f tag=v0.34.0
   ```
 
 - `next` releases only `vX.Y.Z-dev.N` (development) and `vX.Y.Z-exp.N`
-  (experimental). `gh workflow run release.yml --ref next -f tag=v0.31.0-dev`
+  (experimental). `gh workflow run release.yml --ref next -f tag=v0.34.0-dev`
   numbers the tag: N is one more than the highest existing N for that version
   and channel among the remote's tags (read with `git ls-remote`), starting at
   1. Dev and exp are numbered separately. The run creates the tag on the
@@ -155,29 +153,40 @@ each branch may release:
   already exists. An existing `vX.Y.Z-dev.N` or `vX.Y.Z-exp.N` may be given in
   full to release it as is. The tag is pushed before the tests and GoReleaser
   run, so if a later step fails the tag stays without a release; dispatch again
-  with that full tag (`-f tag=v0.31.0-dev.3`) to release it, or the next
+  with that full tag (`-f tag=v0.34.0-dev.3`) to release it, or the next
   base-form dispatch takes the following N.
 
 - `gueyp` releases only `vX.Y.Z-gueyp.exp.N` (experimental), on every push to
-  `gueyp`, which is a merged pull request. Nothing else triggers it: not the
-  epic or pull request branches, `main` or `next`. A push has no tag input;
+  `gueyp`, which is a merged pull request. Nothing else triggers it: not a
+  pull request branch, `main` or `next`. A push has no tag input;
   `tools/release/releasetag` takes `<base>`, the highest stable `vX.Y.Z` tag on
   the remote (numeric compare, so `v0.10.0` beats `v0.9.0`; pre-releases do not
   count), and numbers `v<base>-gueyp.exp.N`: N is one more than the highest
-  existing `v<base>-gueyp.exp.N`, starting at 1. Today `<base>` is `v0.30.0`, so
-  the first gueyp release is `v0.30.0-gueyp.exp.1`. After `main` releases
-  `v0.31.0`, the next gueyp push publishes `v0.31.0-gueyp.exp.1` and the
-  numbering restarts. The run creates the tag on the pushed commit and pushes
-  it without force, so a duplicate N is refused. With no stable tag the run
-  fails ("gueyp releases need a stable vX.Y.Z tag to number from, found none").
-  By hand, `gh workflow run release.yml --ref gueyp -f tag=v0.30.0-gueyp.exp`
-  numbers the tag the same way, and an existing full
-  `v0.30.0-gueyp.exp.N` releases it as is (retry, or `attest_only`). GitHub
-  marks the release a pre-release (`prerelease: auto`), so Homebrew, AUR and
-  Scoop skip it (`skip_upload: auto`). As on `next`, the tag is pushed before
-  the tests and GoReleaser run: a push whose tests fail leaves its tag without
-  a release, and the next push takes the following N; dispatch the full tag
-  from `gueyp` to release it after a fix.
+  existing `v<base>-gueyp.exp.N`, starting at 1. While `v0.35.0` is the highest
+  stable tag, the first push publishes `v0.35.0-gueyp.exp.1`; after `main`
+  releases the next version, the numbering restarts on it. `<base>` only numbers
+  the tag: what a gueyp release contains is what `gueyp` holds, so merge `main`
+  into `gueyp` to bring its changes over ([Merging main into gueyp](#merging-main-into-gueyp)).
+  The run creates the tag on the
+  pushed commit and pushes it without force, so a duplicate N is refused. With no
+  stable tag the run fails ("gueyp releases need a stable vX.Y.Z tag to number
+  from, found none"). By hand, `gh workflow run release.yml --ref gueyp -f
+  tag=v0.35.0-gueyp.exp` numbers the tag the same way, and an existing full
+  `v0.35.0-gueyp.exp.N` releases it as is (retry, or `attest_only`). GitHub
+  marks the release a pre-release (`prerelease: auto`), so Homebrew and Scoop
+  skip it (`skip_upload: auto`).
+
+A failed run on `gueyp` is undone like this:
+
+- It failed before "Create the release tag", for example because
+  `## Unreleased` is empty: nothing was tagged. Merge the fix; that push releases.
+- It failed after the tag was pushed, in the tests or in GoReleaser before
+  publishing: the tag stays without a release, and no updater sees it. For a
+  passing failure, dispatch the full tag again from `gueyp`. When the code needs
+  a fix, merge it: that push takes the next N. Leave the unused tag in place.
+- It failed after GoReleaser published. In "Verify the gueyp signature", delete
+  the release and its tag before anything trusts it. Only in the attestation, run
+  `attest_only` ([below](#attesting-a-published-release)).
 
 Each branch has one release run at a time (`concurrency: release-${{ github.ref }}`,
 never cancelled). A run that waits for another one numbers its tag after the
@@ -188,22 +197,22 @@ waiting run, but the newer push contains its commit, so the newer run releases
 it.
 
 A release never publishes a commit older than the last tag on its line (the
-numbered tags of the same channel, across versions: `-gueyp.exp`, `-dev` or
-`-exp`). Queued runs can execute out of commit order: on 2026-12-19, after the
-release runner came back, `v0.30.0-gueyp.exp.2` went on the newer commit
+numbered tags of the same channel, across versions: `-gueyp.exp`, `-dev` or `-exp`). Queued
+runs can execute out of commit order: on 2026-12-19, after the release runner
+came back, the gueyp line published `v0.30.0-gueyp.exp.2` on the newer commit
 `8a01028` and then `v0.30.0-gueyp.exp.3` on the older `eb7604e`, so
 `agi self-update` took the older code as newest. So when a run numbers a new
 tag, step "Resolve the tag" passes `-sha "$GITHUB_SHA"` to
 `tools/release/releasetag`, which reads the line's tags and their commits from
 `git ls-remote --tags` and asks `git merge-base --is-ancestor` whether any of
 them, highest version first, already contains the run's commit. Every tag is
-checked, not only the highest, because the line above is already out of order.
+checked, not only the highest, because tags can already be out of order.
 If one does (an older commit, or the same one), the resolver prints
 `skip=true` and `latest=<that tag>`, the run logs a "Release skipped" notice
 naming the tag, and every later step is skipped: nothing is tagged, built or
 published, and the run succeeds. A newer commit gets the next N as before. The
-line spans versions, so on `next` a `v0.32.0-dev` dispatch on the commit that
-already holds `v0.31.0-dev.N` is skipped too: tag a newer commit for the new
+line spans versions, so on `next` a `v0.35.0-dev` dispatch on the commit that
+already holds `v0.34.0-dev.N` is skipped too: tag a newer commit for the new
 version. The first checkout fetches the full history (`fetch-depth: 0`) for
 this check; if git cannot answer (a commit missing from the clone), the run
 fails rather than publish.
@@ -213,12 +222,9 @@ The signing identity is `release.yml@refs/heads/main` for stable tags,
 `release.yml@refs/heads/next` for dev and exp tags and
 `release.yml@refs/heads/gueyp` for gueyp exp tags. A gueyp run verifies its
 `checksums.txt` signature against the gueyp identity (cosign `verify-blob`,
-step "Verify the gueyp signature") before it attests. GoReleaser has already
-published the release by then, so a failed check leaves it public without an
-attestation: delete that release and its tag before anything trusts it. `attest_only` verifies
+step "Verify the gueyp signature") before it attests. `attest_only` verifies
 with the identity of the branch it runs from, so attest a stable tag from
-`main`, a dev or exp tag from `next` and a gueyp exp tag from `gueyp`. The
-first real gueyp run is ACG-34.
+`main`, a dev or exp tag from `next` and a gueyp exp tag from `gueyp`.
 
 The repository must be public. agent-config-binary was made public before the first
 dispatch ([Release runs](#release-runs)), with the
@@ -227,9 +233,12 @@ private ones on GitHub Enterprise Cloud), so the "Require a public repository"
 gate stays and the workflow refuses to start on a private repository rather
 than publish a release it cannot attest. Only tags whose `.goreleaser.yaml` has the `signs:` block (tags
 cut after RIG-55 merged) are releasable; the workflow refuses older ones. It
-resolves the tag with `tools/release/releasetag` (see above), checks out that tag, runs `go vet ./...` and
-`go test ./...` (the hook timing test on its own, as `ci.yml` does), then
-`goreleaser release --clean`, which signs `checksums.txt` with cosign. It then
+resolves the tag with `tools/release/releasetag` (see above), takes the release
+notes from the `CHANGELOG.md` of the commit it releases
+([Release notes](#release-notes)), creates the tag when it numbered one, checks out that tag, runs `go vet ./...` and `go test ./...` (the
+hook timing test on its own, as `ci.yml` does), then
+`goreleaser release --clean --release-notes <file>`, which signs `checksums.txt`
+with cosign. It then
 attests the archives and uploads the attestation bundle with `gh`. It runs on
 the dedicated self-hosted release runner (label `homelab-release`,
 [CI](ci.md#the-runners)); cosign and the attestation sign with the job's GitHub
@@ -240,8 +249,8 @@ job in the repository's workflows runs on the runner that holds the release
 signing identity. A fork's pull request could still edit `runs-on` to reach it,
 so never approve a fork run whose diff touches `.github/workflows` ([CI](ci.md#public-repository-risk)). See [verify.md](verify.md).
 
-Only `gueyp` releases on push; `main` and `next` stay by hand. To turn
-automatic releases on for every tag, swap the `on:` block for a tag push
+Only `gueyp` releases on push; `main` and `next` stay by hand. To turn automatic
+releases on for every tag, swap the `on:` block for a tag push
 trigger (the steps are described in the comment at the top of the file):
 
 ```yaml
@@ -251,16 +260,46 @@ on:
       - "v*"
 ```
 
+### Release notes
+
+The GitHub release body is a `CHANGELOG.md` section, for a stable tag its own: the lines under
+`## v0.32.0` or `## v0.31.1 (2026-12-21)` up to the next `## ` heading, with
+blank edges trimmed. It replaces GoReleaser's git-log changelog (`changelog:` in
+`.goreleaser.yaml` is then skipped).
+
+A stable tag needs its own `## <tag>` section. A `-dev.N`, `-exp.N` or
+`-gueyp.exp.N` tag without its own section uses `## Unreleased`. The run fails when that section is
+missing, empty or duplicated, before a numbered tag is created. The heading must
+match the tag exactly, so `v0.3` never takes `## v0.32.0`. Write the section of
+a stable tag (with its upgrade notes) and commit it before tagging. The attest-only path builds nothing and does not read
+`CHANGELOG.md`.
+
+On `gueyp` every merge releases, so `## Unreleased` must never be empty there:
+it holds what the gueyp line has beyond the newest `main` release merged into it.
+A pull request into `gueyp` adds its lines to it, and one that merges a new
+`main` release drops the lines that release already has. `TestReleaseNotesFromChangelog` in `tools/release/notes_test.go`
+runs the step against the real `CHANGELOG.md`.
+
+### Merging main into gueyp
+
+`main` contains the history of `gueyp` and then removes the parts that only the
+gueyp line uses. A plain merge of `main` into `gueyp` therefore deletes them, or
+fast-forwards. Merge with `git merge --no-ff --no-commit origin/main` and restore
+every part listed under "Not merged" in
+[convergence-checklist.md](convergence-checklist.md#not-merged) in the same merge
+commit. Then check `## Unreleased` ([above](#release-notes)), and let the pull request
+build before it merges: the merge releases.
+
 ### Attesting a published release
 
 `release.yml` takes a boolean `attest_only` input. With `-f attest_only=true`
 and `-f tag=<tag>`, the goreleaser job is skipped and job `attest-existing` runs
 on the release runner from the branch it is dispatched from (`main` for a stable
-tag, `next` for a dev or exp tag). `-f tag` must be the full tag, such as
-`v0.31.0-dev.2`, not `v0.31.0-dev`. It downloads the release's archives,
+tag, `next` for a dev or exp tag, `gueyp` for a gueyp exp tag). `-f tag` must be the full tag, such as
+`v0.34.0-dev.2`, not `v0.34.0-dev`. It downloads the release's archives,
 `checksums.txt` and `checksums.txt.sigstore.json`, verifies the `checksums.txt`
-cosign signature (the identity of that branch: `release.yml@refs/heads/main` or
-`release.yml@refs/heads/next`) and the archive
+cosign signature (the identity of that branch: `release.yml@refs/heads/main`,
+`release.yml@refs/heads/next` or `release.yml@refs/heads/gueyp`) and the archive
 SHA-256s, refuses if the release already has `attestation.sigstore.json`, runs
 `actions/attest` on the downloaded `checksums.txt`, and uploads
 `attestation.sigstore.json` without `--clobber`. It builds and publishes nothing
@@ -315,7 +354,7 @@ base URL stands in for both `https://github.com` and `https://api.github.com`:
 | --- | --- |
 | `GET /<owner>/<repo>/releases/download/<tag>/<asset>` | Asset bytes |
 | `GET /<owner>/<repo>/releases/latest/download/<asset>` | Asset bytes of the latest release (the first that is not a pre-release) |
-| `GET /repos/<owner>/<repo>/releases` | JSON list of every release, in `-dir` order |
+| `GET /repos/<owner>/<repo>/releases` | JSON list of the releases in `-dir` order, paged by `per_page` (30 by default, at most 100) and `page` as on GitHub |
 | `GET /repos/<owner>/<repo>/releases/latest` | JSON of the first release that is not a pre-release; 404 when there is none |
 | `GET /repos/<owner>/<repo>/releases/tags/<tag>` | JSON release with that tag |
 
@@ -356,10 +395,8 @@ echo "AGI_RELEASE_BASE_URL=$(cat "$RUNNER_TEMP/release-url")"
 Install and package jobs (RIG-56, the `packages.yml` job for RIG-57) start the
 server with this same step. A job that starts it, when dispatched by hand, runs
 on the self-hosted homelab runner (the
-`install.yml` `snapshot-linux` job), on GitHub-hosted `macos-latest` (the
-`install.yml` `snapshot-macos` job and the `packages.yml` `homebrew` job) or on
-GitHub-hosted `ubuntu-latest` (the `packages.yml` `aur` job, whose test starts
-the server itself).
+`install.yml` `snapshot-linux` job), or on GitHub-hosted `macos-latest` (the
+`install.yml` `snapshot-macos` job and the `packages.yml` `homebrew` job).
 
 ### Go API
 
@@ -409,10 +446,11 @@ cutover, pre-releases were `0.30.0-alpha.N` and `0.30.0-beta.N` (history, see
 Every build belongs to one release line, `version.Line` in
 [`internal/version`](../internal/version): `main` or `gueyp`. `.goreleaser.yaml`
 builds with `-X github.com/elvisgastelum/agent-config/internal/version.Line=main`,
-and an empty or unknown value reads as `main`. On the `gueyp` branch,
+and an empty or unknown value reads as `main`, so every build of `main` and
+`next`, `make install` included, is a main-line build. On the `gueyp` branch,
 `internal/version/line_gueyp.go` (a file only that branch has) sets the line to
 `gueyp` whatever is stamped, so every build of its code, `make install`
-included, trusts only the `gueyp` signer identity. Each line has three channels,
+included, is a gueyp-line build. Each line has three channels,
 each with its own tag form (`classifyTag` in
 [`internal/selfupdate/source_channel.go`](../internal/selfupdate/source_channel.go)):
 
@@ -429,34 +467,59 @@ each with its own tag form (`classifyTag` in
   `development` and `experimental` also take a newer stable tag of the same
   line, so a follower is not left behind once the stable ships; development
   never takes an `-exp` tag and experimental never a `-dev` tag. Lines never
-  mix: a main build never picks a `-gueyp` tag and a gueyp build never picks a
-  main tag. Any other form (`-alpha`, `-beta`, `-rc`, a marker without a
+  mix: without `--line`, a main build never picks a `-gueyp` tag and a gueyp
+  build never picks a main tag. Any other form (`-alpha`, `-beta`, `-rc`, a marker without a
   counter, build metadata) belongs to no channel.
 - A build trusts only the signer identities of its own line
   (`verify.IdentitiesFor`, [verify.md](verify.md)): a main build accepts
-  `release.yml` on `main` or `next`, a gueyp build only `release.yml` on
-  `gueyp`. The archived agent-config-binary identity is no longer trusted.
-- Only the experimental gueyp form is released: `release.yml` publishes
-  `vX.Y.Z-gueyp.exp.N` on every push to `gueyp`. The gueyp stable and
-  development forms are not released yet; a later gueyp ticket confirms them.
-  The first real run is ACG-34.
+  a stable release only from `release.yml` on `main`, and the `next` signer only
+  for `-dev.N` and `-exp.N` releases. A gueyp build accepts only `release.yml` on
+  `gueyp`. Automatic updates stay in the build's line on every channel; only
+  `agi self-update --line` or the app's Channel tab crosses it, and then it accepts only the signers of
+  the target line. The archived agent-config-binary identity is no longer trusted.
+- Only the experimental form of the gueyp line is released, by the workflow of
+  the `gueyp` branch on every push to `gueyp`. A build from before
+  `0.35.0-gueyp.exp.1` drops saved items and settings it does not know, so a
+  switch to the line, and a downgrade in it, takes no older release
+  (`minSwitch` in [`internal/version/lines.go`](../internal/version/lines.go)).
 - A build whose version is not a release (the untagged `0.30.0-dev`, a
-  GoReleaser snapshot) refuses `agi self-update` and names the install
-  command instead.
+  GoReleaser snapshot) refuses to update to a release and names the install
+  command instead. With an install receipt, `--branch` and `--restore` still work.
 
 Which installer carries what:
 
 | Installer | Main stable | Main development and experimental | Gueyp line |
 | --- | --- | --- | --- |
-| `install.sh`, `install.ps1` | default (`--channel stable`) | `--channel development` (`--pre`, `-Pre`), `--channel experimental` | no channel picks a gueyp tag |
-| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | only from a gueyp build |
-| Homebrew cask, AUR (`agent-config-bin`), Scoop | yes | no | no |
+| `install.sh`, `install.ps1` | default (`--channel stable`) | `--channel development` (`--pre`, `-Pre`), `--channel experimental` | only the scripts of the `gueyp` branch |
+| `agi self-update` | `--channel stable` (`--stable`) | `--channel development` (`--pre`), `--channel experimental` | from a gueyp build, or with `--line gueyp --channel experimental` from v0.35.0-gueyp.exp.1 on, where the build knows that minimum |
+| Homebrew cask, Scoop | yes | no | no |
 
 Package managers get main stable releases only: every GoReleaser publisher
 sets `skip_upload: auto`, and the published jobs of `packages.yml` skip
 `-dev`, `-exp` and `-gueyp` versions ([Package managers](#package-managers)).
 Channels, the receipt and the install options are in
 [install.md](install.md#release-selection).
+
+### Item maturity
+
+Every catalog item has a maturity: `stable`, `development` or `experimental`.
+An item that sets none is `stable`. On the `gueyp` branch `prd` and `sprint` are
+`experimental`, so a gueyp build shows them on its experimental channel; on
+`main` every current item is `stable`. A channel shows the items at its maturity or below, in the
+order stable < development < experimental. A build whose version is not a
+release (a plain `make install` between tags, a snapshot) counts as
+experimental.
+
+- `agi catalog`, the TUI and the item list of an install error show only the
+  items of the channel. `agi catalog --json` adds `maturity` to each.
+  The TUI's Catalog and Uninstall screens also list an installed item above the
+  channel, with its maturity, so that it can be removed.
+- Installing an item above the channel exits 2 and names the command that
+  switches channel (`agi self-update --channel <maturity>`). Uninstalling it
+  stays allowed.
+- An installed item stays installed when the channel hides it. A self-update
+  that switches or updates onto such a channel warns about each one
+  ([install.md](install.md#receipt)).
 
 ## Release assets
 
@@ -542,8 +605,8 @@ the identities of its build's line (`verify.IdentitiesFor`, [verify.md](verify.m
 channel (`--channel`/`-Channel`; `--pre`/`-Pre` is `development`), with the same
 rule as `agi self-update` ([install.md](install.md#release-selection)). They
 never read agent-config-binary, and they verify every release, a pinned one
-included, against the main-line identities only (`release.yml` on `main` or
-`next`, [verify.md](verify.md)). The archived pre-releases therefore no longer
+included, against the main-line identities only (`release.yml` on `main`, or on
+`next` for `-dev.N` and `-exp.N`, [verify.md](verify.md)). The archived pre-releases therefore no longer
 install through the scripts; an install made before the cutover with `--pre`
 moves to agent-config by reinstalling with the one-liner.
 
@@ -557,16 +620,16 @@ which list only agent-config-binary for pre-releases, are still installed.
 
 ### Old 0.30.x binaries on the pre channel
 
-A binary released before this scheme (`v0.30.0`, and any build of `main` before
-the channels and lines change) knows only the channels `stable` and `pre`. Its
-resolver (`internal/selfupdate/source.go` at `v0.30.0`) gives `pre` the newest
+A binary released before this scheme (`v0.30.0` to `v0.33.0`, and any build of
+`main` before the channels and lines change) knows only the channels `stable` and `pre`. Its
+resolver (`internal/selfupdate/source.go` at `v0.33.0`) gives `pre` the newest
 Go release on agent-config of any form, pre-releases included, or the newest
 agent-config-binary release when that one is newer. It does not tell `-dev`
 from `-exp`: semver orders `-exp.N` above `-dev.N` of the same `X.Y.Z`, so once
 `next` publishes, the newest release it sees can be an `-exp` build.
 
 It verifies that release only against `release.yml` on `main`
-(`identityFor` at `v0.30.0`). `-dev` and `-exp` releases are signed by
+(`identityFor` at `v0.33.0`). `-dev` and `-exp` releases are signed by
 `release.yml` on `next`, so `agi self-update` on an old binary picks the newest
 pre-release, fails with `verification failed`, and replaces nothing. It never
 installs the `-exp` build; it stays on its version until one of these:
@@ -593,7 +656,12 @@ the old resolver never offers a pre-release to it.
 | `v0.30.0-alpha.1` | 2026-12-09 | `b032a32` (main after RIG-100) | [48390276328](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48390276328) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-alpha.1) |
 | `v0.30.0-beta.1` | 2026-12-10 | `ac279ab` (main after RIG-73) | [48656502417](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48656502417) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.1) |
 | `v0.30.0-beta.2` | 2026-12-11 | `8ec6d6c` (main after RIG-115 and RIG-114) | [48857092799](https://github.com/elvisgastelum/agent-config-binary/actions/runs/48857092799) | [Pre-release](https://github.com/elvisgastelum/agent-config-binary/releases/tag/v0.30.0-beta.2) |
-| `v0.30.0` | 2026-12-11 | `7e7ec3e` (the merge of agent-config-binary main `9b67059` into agent-config main, RIG-76) | [48895935281](https://github.com/elvisgastelum/agent-config/actions/runs/48895935281) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.30.0) (run failed at the AUR step after publishing; attested by run 49368084941) |
+| `v0.30.0` | 2026-12-11 | `7e7ec3e` (the merge of agent-config-binary main `9b67059` into agent-config main, RIG-76) | [48895935281](https://github.com/elvisgastelum/agent-config/actions/runs/48895935281) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.30.0) (run failed at the AUR step (since dropped) after publishing; attested by run 49368084941) |
+| `v0.31.0` | 2026-12-21 | `7f94e25` (main after #150, the v0.31.0 release notes) | [50735826345](https://github.com/elvisgastelum/agent-config/actions/runs/50735826345) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.31.0) (the first run, 50729092528, failed in the setup-go cache restore before publishing; run 50735826345, dispatched from main `7aa35c9` after #151 turned that cache off, failed at the AUR step after publishing; attested by run 50737675175) |
+| `v0.31.1` | 2026-12-21 | `7841444` (main after #154, the v0.31.1 release) | [50785484108](https://github.com/elvisgastelum/agent-config/actions/runs/50785484108) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.31.1) |
+| `v0.32.0` | 2026-12-22 | `e94259e` (main after #170, the v0.32.0 epic) | [51184667472](https://github.com/elvisgastelum/agent-config/actions/runs/51184667472) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.32.0) |
+| `v0.33.0` | 2026-12-24 | `a13f593` (main after #179, the v0.33.0 notes) | [51493063239](https://github.com/elvisgastelum/agent-config/actions/runs/51493063239) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.33.0) |
+| `v0.34.0` | 2026-12-24 | `123785e` (main after #181, the merge of gueyp into main) | [51594984770](https://github.com/elvisgastelum/agent-config/actions/runs/51594984770) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.34.0) |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
@@ -601,7 +669,7 @@ the release runner (`homelab-release`) and published the six archives
 (linux, darwin and windows on amd64 and arm64), `checksums.txt`,
 `checksums.txt.sigstore.json` and `attestation.sigstore.json` as a GitHub
 pre-release. GoReleaser skipped the Homebrew cask (`prerelease detected with
-'auto' upload`); AUR has no publisher, and agent-config got no tag or
+'auto' upload`); agent-config got no tag or
 release. It was verified with:
 
 ```sh
@@ -645,10 +713,8 @@ on the merge commit `7e7ec3e` on agent-config main and dispatched with `gh
 workflow run release.yml -f tag=v0.30.0` from main (run 48895935281, release
 runner `homelab-release`). The run published the six archives, `checksums.txt`
 and `checksums.txt.sigstore.json` (eight assets at that point; `attestation.sigstore.json` was added later) and the GitHub release,
-then failed in the GoReleaser step at the AUR publisher (the `AUR_KEY` was not
-on the AUR account); the attest step after it was skipped. AUR is not shipped
-in 0.30.0 (owner decision 2026-12-14); the `aurs:` config stays for a later
-release.
+then failed in the GoReleaser step at the AUR publisher (since dropped);
+the attest step after it was skipped.
 
 The attestation was added afterwards by an attest-only run of the same workflow
 on 2026-12-14, run
@@ -684,7 +750,7 @@ The tag list on agent-config is `v0.26.0` and `v0.30.0` only: the TypeScript
 The install tests of the published release are in
 [Published v0.30.0 install tests](#published-v0300-install-tests-rig-120):
 `install.sh` on Linux and macOS, `install.ps1` on Windows, Homebrew, Scoop and
-the TypeScript 0.26 take-over all pass; AUR is not shipped.
+the TypeScript 0.26 take-over all pass.
 
 The `windows` job of `ci.yml` ran on pull requests then (it runs only when
 dispatched by hand since RIG-160), so no run exists on the tag itself. It passed in run
@@ -721,54 +787,6 @@ only when dispatched by hand
 (`gh workflow run packages.yml --ref <branch>`). The offline Go checks run
 with `go test ./tests/packages/... ./tools/release/...`. The published cask was
 install-tested on 0.30.0 under RIG-120 ([Published v0.30.0 install tests](#published-v0300-install-tests-rig-120)).
-
-### AUR
-
-The AUR package is `agent-config-bin`, configured under `aurs:` in
-[`.goreleaser.yaml`](../.goreleaser.yaml) with `skip_upload: auto` and pushed to
-`ssh://aur@aur.archlinux.org/agent-config-bin.git`. Only stable tags publish
-it; for a pre-release (any semver prerelease, such as `v0.30.0-alpha.N`) the
-PKGBUILD is rendered but nothing is pushed. It is a `-bin` package: the PKGBUILD
-downloads the release archives from the GitHub release (`x86_64` is
-`linux_amd64`, `aarch64` is `linux_arm64`) with their sha256 sums. `package()`
-installs `agi` to `/usr/bin/agi`, symlinks `/usr/bin/agent-config` and
-`/usr/bin/model-ladder` to it, and installs the `LICENSE` under
-`/usr/share/licenses/agent-config-bin/`. The package provides and conflicts with
-`agent-config`. The package is not published for 0.30.0 (owner decision,
-2026-12-14); once it is, users run:
-
-```sh
-yay -S agent-config-bin
-```
-
-`agi` selfupdate detects this package by `/usr/bin/agi` being owned by
-`agent-config-bin`.
-
-What is tested where: GoReleaser renders `dist/aur/agent-config-bin.pkgbuild`
-and `.srcinfo` on every run, including `--snapshot --skip=sign`. The snapshot
-`pkgver` is the snapshot version with `-` as `_`, for example
-`0.30.0_0.snapshot+3d10be8`. `TestRenderedPKGBUILD` in
-`tests/packages/aur/aur_test.go` checks the rendered files whenever `dist/aur`
-exists. `TestArchContainerInstallsSnapshotPackage` is opt-in
-(`-aur-container`): it serves the snapshot from the local release server
-(`tools/releaseserver`), points a copy of the rendered PKGBUILD at it, runs
-`makepkg` as a non-root user in an `archlinux:base-devel` container (override
-with `-aur-image`; docker or podman, with `--platform linux/amd64 --network
-host`), installs the package with `pacman -U`, and checks `agi --version`,
-`agent-config --version`, `model-ladder --version` and `pacman -Qi`. Run it
-locally with:
-
-```sh
-goreleaser release --snapshot --clean --skip=sign
-go test ./tests/packages/aur/ -v -count=1 -aur-container
-```
-
-The `aur` job of `packages.yml` runs exactly these two commands on every pull
-request, and by hand (`gh workflow run packages.yml`), on GitHub-hosted
-`ubuntu-latest`, which is x86_64 with Docker preinstalled. A plain
-`go test ./...` skips the container test, because it needs `-aur-container`. An
-install test of the published package from the stable channel waits for the
-retire gate.
 
 ### Scoop
 
@@ -826,7 +844,6 @@ No token or key is stored in the repository.
 | `GITHUB_TOKEN` | GitHub, automatically per run | Creating the release and uploading assets on the workflow's own repository (the workflow grants `contents: write`), and `gh release upload` of the attestation bundle. |
 | `GitHub OIDC token` | GitHub, per run (`id-token: write`) | Keyless cosign signing and the attestation; nothing stored. |
 | `HOMEBREW_TAP_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the cask to `elvisgastelum/homebrew-tap`. A fine-grained token with Contents read/write on `elvisgastelum/homebrew-tap` only; used only by stable releases. |
-| `AUR_KEY` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it. The owner registers the matching public key on the AUR account; an agent never creates or reads it | Goreleaser step in `release.yml` pushing `agent-config-bin` to the AUR over SSH. The SSH private key; read only when GoReleaser pushes a stable release. |
 | `SCOOP_BUCKET_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the manifest to `elvisgastelum/scoop-bucket`. A fine-grained token with Contents read/write on `elvisgastelum/scoop-bucket` only; read only when a stable release publishes. |
 
 ### Stable release prerequisites on agent-config
@@ -836,7 +853,7 @@ No token or key is stored in the repository.
 | Repository is public | `release.yml` step "Require a public repository" fails otherwise | `gh api repos/elvisgastelum/agent-config --jq .visibility` |
 | Runner `gh-runner-agent-config` with label `homelab-lxc` online | `ci.yml` and `install.yml` job `snapshot-linux` | `gh api repos/elvisgastelum/agent-config/actions/runners` |
 | Runner `gh-runner-agent-config-release` with only the label `homelab-release` online | `release.yml` | `gh api repos/elvisgastelum/agent-config/actions/runners` |
-| Secrets `HOMEBREW_TAP_TOKEN`, `AUR_KEY` and `SCOOP_BUCKET_TOKEN` set | The GoReleaser step in `release.yml`; needed for stable releases only (pre-releases skip every publisher) | `gh secret list -R elvisgastelum/agent-config` (names only) |
+| Secrets `HOMEBREW_TAP_TOKEN` and `SCOOP_BUCKET_TOKEN` set | The GoReleaser step in `release.yml`; needed for stable releases only (pre-releases skip every publisher) | `gh secret list -R elvisgastelum/agent-config` (names only) |
 | `elvisgastelum/homebrew-tap` is public | The cask is pushed there and users tap it without credentials | `gh repo view elvisgastelum/homebrew-tap` |
 | `elvisgastelum/scoop-bucket` is public with a default branch | The manifest is pushed there and `scoop bucket add` clones it without credentials | `gh repo view elvisgastelum/scoop-bucket` |
 | Fork PR approval set to "Require approval for all external contributors" | A fork's pull request must not run on the self-hosted runners unreviewed ([CI](ci.md#public-repository-risk)) | Settings > Actions > General |
@@ -855,17 +872,18 @@ install. Roll back by publishing a higher version built from a revert:
 1. Revert the bad change on the branch that released it (`main` for stable,
    `next` for `-dev` and `-exp`, `gueyp` for `-gueyp.exp`).
 2. Release the next version of the same channel: the next patch version from
-   `main` (for example `v0.31.1` after `v0.31.0`, tagged on the revert first,
+   `main` (for example `v0.34.1` after `v0.34.0`, tagged on the revert first,
    as every `main` release), or
    `vX.Y.Z-dev` or `vX.Y.Z-exp` from `next`, which `tools/release/releasetag`
    numbers with the next counter. On the gueyp line it is the next
    `vX.Y.Z-gueyp.exp.N`: merge the revert into `gueyp`, whose push releases it.
-   The stable `vX.Y.Z-gueyp.N` and `vX.Y.Z-gueyp.dev.N` forms are not released.
 3. Every follower of the channel then updates to it: each channel follows its
    newest tag, so `agi self-update` and the install scripts move past the bad
    release.
 
-Until the fix ships, a user pins an earlier tag:
+Until the fix ships, a user who came to the bad release with `agi self-update` from
+v0.35.0 or later runs `agi self-update --restore`, which needs no download
+([Restore point](install.md#restore-point)). Anyone else pins an earlier tag:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --version <earlier version>
@@ -875,26 +893,30 @@ curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/ins
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1))) -Version <earlier version>
 ```
 
+The pinned install is still verified against the main line's identities, and
+the verification line names the identity it checked. The receipt records the
+pinned tag's channel, and `agi self-update` offers the newest release of that
+channel again, the bad one included, so wait for the fixed release before
+running it.
+
 On the gueyp line, pin with the `gueyp` branch's installers, which trust only
 `release.yml@refs/heads/gueyp`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.sh | sh -s -- --version 0.30.0-gueyp.exp.1
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.sh | sh -s -- --version <earlier x.y.z-gueyp.exp.n>
 agi self-update --channel experimental   # once the fixed -gueyp.exp.N is out
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.ps1))) -Version 0.30.0-gueyp.exp.1
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.ps1))) -Version <earlier x.y.z-gueyp.exp.n>
 ```
 
-The pinned install is still verified against its line's identities (the main
-line's for the `main` installers, `refs/heads/gueyp` for the `gueyp` ones), and
-the verification line names that identity. The pin records the tag's channel
-(`experimental` for `-gueyp.exp.N`). `agi self-update` on it offers the newest
-release of the receipt's channel again, the bad one included, so wait for the
-fixed release before running it.
+A gueyp release older than `0.35.0-gueyp.exp.1` drops the saved items and settings
+it does not know from `config.json`; copy that file first. Leaving the gueyp line
+for good is `agi self-update --line main --channel stable`.
 
-`install.yml` tests this path. Its snapshot jobs pin a staged
+The snapshot jobs of `install.yml` test the pin with `--version 0.30.0` while a
+newer tag is staged ([Install](install.md#tests)). On the `gueyp` branch they pin a staged
 `0.30.0-gueyp.exp.1` and check that `agi self-update --channel experimental
 --dry-run` finds the staged `0.31.0-gueyp.exp.1`. Against the published
 releases, run
@@ -902,9 +924,9 @@ releases, run
 rollback-from=<earlier x.y.z-gueyp.exp.n>` (default `0.30.0-gueyp.exp.1`): on
 `ubuntu-latest`, `macos-latest` and `windows-latest` it pins that tag with
 `--require-signature`, then `agi self-update --channel experimental --yes` must
-install a newer `-gueyp.exp.N` ([Install](install.md#tests)). Package
-manager users install the earlier version the way their package manager
-allows; only stable releases reach them.
+install a newer `-gueyp.exp.N`. Package manager users install
+the earlier version the way their package manager allows; only stable releases
+reach them.
 
 ## Cutover runbook
 
@@ -1052,11 +1074,9 @@ printf '\n## Known limits\n\n- Windows: taking over a TypeScript install and rol
 gh release edit v0.30.0 -R "$AC" --notes-file notes.md
 ```
 
-If the attest step did not run (for v0.30.0 the AUR step failed first), run the
+If the attest step did not run (for v0.30.0 the AUR step, since dropped, failed first), run the
 attest-only dispatch in [Attesting a published release](#attesting-a-published-release).
-Never re-dispatch the full release for a published tag. AUR was not published
-for 0.30.0 (owner decision, 2026-12-14); the `aurs:` config stays for a later
-release.
+Never re-dispatch the full release for a published tag.
 
 ### 8. Post-release checks (RIG-120)
 
@@ -1082,8 +1102,7 @@ git ls-remote --tags "https://github.com/$AC.git"
 
 `agi --version` prints `0.30.0`, and the tags are `v0.26.x` and `v0.30.0`
 only. Then check that the Homebrew cask and the Scoop manifest
-([Package managers](#package-managers)) show 0.30.0 (the AUR package is not
-expected for 0.30.0, see step 7), record the run
+([Package managers](#package-managers)) show 0.30.0, record the run
 in [Release runs](#release-runs), and archive (never delete)
 agent-config-binary. The install tests of the published release are recorded
 below.
@@ -1112,7 +1131,6 @@ gh workflow run packages.yml -R elvisgastelum/agent-config -f source=published -
 | Scoop `elvisgastelum/agent-config` from the bucket `elvisgastelum/scoop-bucket` | `windows-latest` | pass (install + `agi --version` + TypeScript 0.26 take-over) | same run |
 | TypeScript 0.26 take-over by `install.sh` stable | `ubuntu-latest`, `macos-latest` | pass | [49383193464](https://github.com/elvisgastelum/agent-config/actions/runs/49383193464) |
 | TypeScript 0.26 take-over by `install.ps1` stable | `windows-latest` (pwsh 7 and PowerShell 5.1) | pass | same run |
-| AUR `agent-config-bin` | n/a | not shipped in 0.30.0 (owner decision 2026-12-14), no test | n/a |
 
 The macOS Homebrew check was merged under RIG-72 without ever running on a
 runner. It now runs against the stable release (the Homebrew row above). The

@@ -8,6 +8,13 @@ import (
 // storeGlob).
 func StoreGlob() string { return content.PlansDir + "/*/*/" + content.PlanDB }
 
+// PlanGlob returns the path of every JSON plan, one folder per month and per plan (RIG-155).
+func PlanGlob() string { return content.PlansDir + "/*/*/plan.json" }
+
+// StoreQuery is the command that reads and writes a plan: agi resolves the plan in the main
+// checkout, sets its own pragmas and upgrades older plans (RIG-155).
+const StoreQuery = "agi query --project <main checkout root> --plan <plan id>"
+
 // WrittenStatus is the plan status the planning action sets once a plan is written; only such
 // plans are worked (store.ts WRITTEN_STATUS).
 const WrittenStatus = "written"
@@ -25,15 +32,16 @@ const (
 	EpicMergedAtColumn = "epics.merged_at"
 )
 
-// SetStatus returns the status write for the ticket `<ID>` (store.ts setStatus).
+// SetStatus returns the status write for the ticket `<ID>`, run through StoreQuery (RIG-155;
+// store.ts setStatus).
 func SetStatus(status string) string {
-	return content.StoreWritePrefix + " UPDATE tickets SET status = '" + status + "' WHERE id = '<ID>';"
+	return "UPDATE tickets SET status = '" + status + "' WHERE id = '<ID>';"
 }
 
 // SetEpicMerged returns the write that marks the epic `<epic id>` as reported merged, so later
-// runs skip it (store.ts setEpicMerged).
+// runs skip it, run through StoreQuery (RIG-155; store.ts setEpicMerged).
 func SetEpicMerged() string {
-	return content.StoreWritePrefix + " UPDATE epics SET merged_at = datetime('now') WHERE id = '<epic id>';"
+	return "UPDATE epics SET merged_at = datetime('now') WHERE id = '<epic id>';"
 }
 
 // StartSession is the session row a session or orchestrator adds when it takes the ticket
@@ -74,21 +82,19 @@ var StoreMigration = Migration{
 }
 
 type storeAccessData struct {
-	Scribe, PlansDir, StoreGlob, WrittenStatus, MonthOrderExample string
-	StoreWritePrefix, PythonFallback                              string
-	Migration                                                     Migration
-	EpicPRURLColumn, EpicMergedAtColumn, SessionsTable            string
-	PRURLColumn                                                   string
+	Scribe, PlansDir, PlanGlob, PlanDB, WrittenStatus, MonthOrderExample string
+	StoreQuery                                                           string
+	EpicPRURLColumn, EpicMergedAtColumn, SessionsTable                   string
+	PRURLColumn                                                          string
 }
 
 // StoreAccess returns the store rules every action renders under its own heading: lookup
-// order, discovery, writes, the migration and sessions (store.ts storeAccess).
+// order, discovery, writes and sessions (store.ts storeAccess).
 func StoreAccess(scribe string) string {
 	return content.MustRender("loop/store-access.md.tmpl", storeAccessData{
-		Scribe: scribe, PlansDir: content.PlansDir, StoreGlob: StoreGlob(),
+		Scribe: scribe, PlansDir: content.PlansDir, PlanGlob: PlanGlob(), PlanDB: content.PlanDB,
 		WrittenStatus: WrittenStatus, MonthOrderExample: MonthOrderExample,
-		StoreWritePrefix: content.StoreWritePrefix, PythonFallback: content.StorePythonFallback(),
-		Migration: StoreMigration, EpicPRURLColumn: EpicPRURLColumn,
+		StoreQuery: StoreQuery, EpicPRURLColumn: EpicPRURLColumn,
 		EpicMergedAtColumn: EpicMergedAtColumn, SessionsTable: SessionsTable, PRURLColumn: PRURLColumn,
 	})
 }

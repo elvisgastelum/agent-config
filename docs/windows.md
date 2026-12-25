@@ -39,11 +39,28 @@ Env overrides keep POSIX semantics (empty means unset): `CLAUDE_CONFIG_DIR`, `XD
 | Pi | `%USERPROFILE%\.pi\agent` |
 | agi state | `%USERPROFILE%\.local\state\agent-config` |
 | agi config | `%USERPROFILE%\.config\agent-config\config.json` |
+| agi credentials | `%USERPROFILE%\.config\agent-config\credentials.json` |
 
 **Windows test (RIG-61)**
 
 - Paths table test with `USERPROFILE=C:\Users\Jane Doe` and a different `HOME`.
 - On a `windows-latest` runner with each runtime installed, compare against `opencode debug paths` and each runtime's real config write location.
+
+## Credentials file
+
+**Facts**
+
+- Kaneo tokens live in `<config root>\agent-config\credentials.json`. The default is `%USERPROFILE%\.config\agent-config\credentials.json`, and `XDG_CONFIG_HOME` overrides the root. Entries are keyed by the normalised Kaneo instance URL (package `internal/credentials`).
+- POSIX file modes do not apply on Windows. `os.Chmod` only toggles the read-only bit. https://pkg.go.dev/os#Chmod
+- `CreateFile` applies the security descriptor in `SECURITY_ATTRIBUTES` when it creates the file. https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+- The SDDL `P` flag marks a DACL protected, so it inherits no ACEs from the parent. https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptor-string-format
+
+**Decision**
+
+- POSIX: the file is 0600 and its directory 0700, tightened on every write.
+- Windows: the temp file is created with the protected owner-only DACL already attached (`CreateFile` with `SECURITY_ATTRIBUTES`, `CREATE_NEW`), so no other user can open it at any point. When agi runs elevated, Windows makes Administrators the file's owner, and an owner can always change the DACL. The SDDL is `D:P(A;;FA;;;<user SID>)`: a single ACE granting the current user (token user SID) full access. It is then renamed over `credentials.json`; a same-volume rename keeps that DACL.
+- The directory keeps its inherited ACL. A protected DACL there would also lock SYSTEM and Administrators out of `config.json`.
+- Implemented in `internal/credentials/acl_windows.go` via `golang.org/x/sys/windows`. `credentials_windows_test.go` checks the DACL is protected and has exactly that one ACE.
 
 ## Hook shell, entry form and the fixed shim
 
@@ -71,7 +88,7 @@ Hook entries use exec form at both scopes on all OSes, never shell form. No entr
   - A Windows install channel updates the target file, never the shim path; `make install` does not install the shim. A locked running `agi.exe` (finding 15) therefore never blocks the shim.
   - `install.ps1` and Scoop install the launcher: they copy `agi-hook-shim.exe` from the zip to `<data dir>\bin\agi.exe` and write `agi.target` beside it, one line naming the `agi.exe` they installed (see Install channels and Scoop below).
   - `install.ps1` and Scoop install no `agent-config` or `model-ladder` aliases (symlinks need Developer Mode or admin, and a copy would go stale on self-update; GoReleaser cannot emit Scoop aliases). Only `make install` from Git Bash adds them, as hard links.
-  - On Linux and macOS the shim is `$XDG_DATA_HOME/agent-config/bin/agi` (default `~/.local/share/agent-config/bin/agi`), a POSIX sh script written by agi through a file Op. It runs the first `agi` found on PATH, then in the install.sh, Homebrew and AUR bin dirs, and exits 2 with an install line when none is found, so switching channels needs no re-apply.
+  - On Linux and macOS the shim is `$XDG_DATA_HOME/agent-config/bin/agi` (default `~/.local/share/agent-config/bin/agi`), a POSIX sh script written by agi through a file Op. It runs the first `agi` found on PATH, then in the install.sh and Homebrew bin dirs, and exits 2 with an install line when none is found, so switching channels needs no re-apply.
 - Project scope (committed, used by any teammate), guard events: `{"type":"command","command":"agi","args":["hook","<name>"],"onFailure":"block"}`. Other events omit `onFailure`.
   - A missing `agi` fails to start. With `onFailure: "block"` that blocks like exit 2. This is fail closed in every shell, Git Bash or not.
   - Limit against decision project-hooks: the blocking text is Claude Code's start-failure text, not our install link. The install link lives in `agi doctor` and the README. RIG-37 records the exact text Claude shows.
@@ -261,7 +278,7 @@ The decision: guards that act on commands (planning-guard, brief guard) treat as
 
 Guard matchers are `Bash|PowerShell`. Command names are matched case-insensitively with an optional `.exe` on Windows.
 
-As built (RIG-63), only planning-guard applies these rules (`internal/hooks/planningguard/windows.go`). Its Bash check is also an allow-list (ACG-51): only the commands listed in [planning-guard.md](planning-guard.md) run while planning is active, matched case-insensitively with `.exe` trimmed. It denies every `PowerShell` tool call while planning is active, and treats as opaque a Bash command that runs `powershell`, `pwsh`, `cmd`, `wsl`, a WSL distribution launcher, `winpty`, `start`, `conhost`, `wt`, `runas` or an 8.3 short name, or that holds a `-Command`, `/c`, `//c`, `/k`, `//k`, `/r`, `//r`, `-EncodedCommand`, `-enc` or `-ec` word. Limits:
+As built (RIG-63), only planning-guard applies these rules (`internal/hooks/planningguard/windows.go`). Its Bash check is also an allow-list: only the commands listed in [planning-guard.md](planning-guard.md) run while planning is active, matched case-insensitively with `.exe` trimmed. It denies every `PowerShell` tool call while planning is active, and treats as opaque a Bash command that runs `powershell`, `pwsh`, `cmd`, `wsl`, a WSL distribution launcher, `winpty`, `start`, `conhost`, `wt`, `runas` or an 8.3 short name, or that holds a `-Command`, `/c`, `//c`, `/k`, `//k`, `/r`, `//r`, `-EncodedCommand`, `-enc` or `-ec` word. Limits:
 
 - brief-guard lists `PowerShell` in its matcher on Windows but has no rule for it, so it lets every `PowerShell` tool call through, as it does any tool it does not check.
 - `wmic`, `cscript`, `wscript`, `mshta` and `.bat` or `.cmd` runners are not on the opaque list, but they are not on planning-guard's Bash allow-list either, so they are denied by name (see [planning-guard.md](planning-guard.md)).
@@ -276,33 +293,28 @@ On Windows, planning and brief (and any action whose guard reads shell commands)
 
 ## Skills calling sqlite3 or python3
 
-TS `src/planning.ts:122` `PYTHON_FALLBACK`: when `sqlite3` is missing, pipe the statements to `python3 -m sqlite3 <store>`.
+History. Up to RIG-154, RIG-155 and RIG-156 (epic RIG-149) the skills told agents to write the plan store with `sqlite3`, and when it was missing, to pipe the statements to `python3 -m sqlite3 <store>` (TS `src/planning.ts:122` `PYTHON_FALLBACK`). On Windows the text added a third fallback, `py -3 -m sqlite3 <store>` (RIG-63).
 
 **Facts**
 
-- Windows ships no `sqlite3` CLI. Git for Windows bundling `sqlite3` is unverified (no evidence found).
 - `python3` on Windows may be the Microsoft Store App Execution Alias stub, which returns an error when Python is not installed. The `py` launcher (`py -3`) exists for python.org installs, not the Store build. https://learn.microsoft.com/en-us/windows/python/faqs
 - The `python -m sqlite3` CLI was added in Python 3.12. https://docs.python.org/3.12/library/sqlite3.html , https://docs.python.org/3/whatsnew/3.12.html
 - Plan finding 45: TS planning-guard recognises only `sqlite3` and `python[0-9.]*` with POSIX `.plans/` paths.
 
-**Decision**
+**Now**
 
-Skills keep `sqlite3` first and `python3 -m sqlite3` second. On Windows the text adds a third fallback, `py -3 -m sqlite3 <store>`, and says to write the store path with forward slashes.
+Since those tickets every skill reads and writes the plan store through `agi query`, so Windows needs no sqlite3 CLI and no Python. RIG-177 deleted the leftover constants (`content.PythonFallback`, `PythonFallbackWindows`), which no skill rendered any more, and the `TestStoreCommands` CI step.
 
-The Windows text also renders at project scope. A project-scope skill applied on Windows therefore differs from one applied on Linux or macOS, and a repo that commits it sees the text change with the OS of whoever applied last. This is an accepted difference, listed in `testdata/differences/content-windows.yaml`.
+A project-scope difference remains: the planning-guard and brief-guard hook matchers read `Bash|PowerShell` on Windows only (`content.WindowsShellTools`), so a project-scope `.claude/settings.json` applied on Windows differs from one applied on Linux or macOS. It is listed in `testdata/differences/content-windows.yaml`.
 
-A second project-scope difference: the planning-guard and brief-guard hook matchers read `Bash|PowerShell` on Windows only (`content.WindowsShellTools`), so a project-scope `.claude/settings.json` applied on Windows differs from one applied on Linux or macOS in the same way. It is listed in the same file.
+planning-guard on Windows still accepts `sqlite3` and `sqlite3.exe`, and `python`, `python3`, `python3.x` (with `.exe`) and `py -3[.x]` only as `-m sqlite3 <store>`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted. That recognition is kept so a store write outside `.plans` stays denied.
 
-planning-guard on Windows accepts `sqlite3` and `sqlite3.exe`, and `python`, `python3`, `python3.x` (with `.exe`) and `py -3[.x]` only as `-m sqlite3 <store>`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted.
-
-`agi doctor` on Windows checks that one of these runs `SELECT 1`. It reports the Store stub as missing Python. The `sqlite` line tries `sqlite3`, `python3 -m sqlite3`, `python -m sqlite3` and `py -3 -m sqlite3` in that order, each with `:memory:` and `SELECT 1;`, and stops at the first that prints a `1` (RIG-107).
+Since RIG-157 `agi doctor` no longer checks for sqlite3 or Python, because the skills reach the plan store through `agi query`, so Windows needs neither.
 
 **Windows test (RIG-63)**
 
 - Each of the three commands, sent as Bash tool input, writing a store under `.plans\` is allowed. One writing outside is denied.
 - The same command as PowerShell tool input with no Git Bash is denied with the Git for Windows message.
-- Doctor output with none installed.
-- Check whether Git for Windows ships `sqlite3`.
 
 ## TUI terminals
 
@@ -397,6 +409,5 @@ The Scoop stable test ran on 2026-12-14 against the published v0.30.0 (job `scoo
 | Symlink error without privilege is 1314 | RIG-61 | Assert the error code on a non-admin runner without Developer Mode |
 | Junction needs no symlink privilege | RIG-61 | Restore a dir link on that runner |
 | Quoting or forward slashes fix issue 21878 | RIG-62 | Not needed by exec form; run the path-with-space test |
-| Git for Windows ships `sqlite3` | RIG-63 | List the tools on a `windows-latest` runner |
 | Store commands as Bash tool input are allowed under `.plans\`; PowerShell tool input with no Git Bash is denied with the Git for Windows message | RIG-63 | Send the three store commands both ways in the Windows test |
 | TUI renders and navigates in Windows Terminal and conhost; mintty prints what to run instead (unverified until the first ci.yml windows job run passes) | RIG-66 | ci.yml windows job on windows-latest; manual console run |

@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	password   = "Pa55-w0rd!zq"
+	password   = "unit-test-pw"
 	fakeBinary = "fake/bin/claude"
 	helpMarker = "show or hide this help"
 )
@@ -338,13 +338,13 @@ func TestStandaloneFixTypedPassword(t *testing.T) {
 			r := start(t, true, false)
 			r.press("enter", "down", "enter", "enter")
 			r.wait("Admin password")
-			typeIt(r, "Pa55")
+			typeIt(r, "unit")
 			r.wait(bullets(4))
 			// "?" is text while a password is typed, not the help key.
 			r.press("?")
 			r.wait(bullets(5))
 			r.backspace(1)
-			typeIt(r, "-w0rd!zq")
+			typeIt(r, "-test-pw")
 			r.wait(bullets(12))
 			r.press("enter")
 			r.wait("Claude Code launches.")
@@ -511,8 +511,8 @@ func TestMenuEntryOpensAndEscReturns(t *testing.T) {
 			teatest.WithDuration(apptest.Timeout), teatest.WithCheckInterval(5*time.Millisecond))
 	}
 	wait(tuiapp.FixTitle)
-	// Catalog, Status, Doctor, then the fix entry (Re-apply is hidden without a saved catalog).
-	h.Press("down", "down", "down", "enter")
+	// Catalog, Status, Doctor, Configuration, then the fix entry (Re-apply is hidden without a saved catalog).
+	h.Press("down", "down", "down", "down", "enter")
 	wait("which Mac?")
 	h.Press("esc")
 	wait("What do you want to do?")

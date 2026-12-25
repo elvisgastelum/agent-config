@@ -1,0 +1,11 @@
+{
+  "detail": "PRD ids are sequential per product and files are named by slug, so two people can create two PRDs with one id and git reports no conflict. Inferred from the layout.",
+  "id": 942699703887618048,
+  "kind": "risk",
+  "lens": "design",
+  "recommendation": "agi refuses a duplicate id at sync and in prd check, and the later one takes the next number.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Two different contracts answer to one id."
+}

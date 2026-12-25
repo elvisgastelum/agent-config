@@ -1,0 +1,8 @@
+{
+  "answer": "An explicit switch forces a re-apply by the new binary even when the target is not newer. The tab refuses targets older than the first release that tolerates unknown settings. A restore command and a TUI entry bring back the previous binary, config and records, and restore files are readable by the owner only.",
+  "decided_by": "user",
+  "id": 942700208571696137,
+  "question": "What keeps a switch safe?",
+  "topic": "channels",
+  "why": "Re-apply skips non-newer targets today and older binaries reject newer files. User accepted on 2026-12-23."
+}

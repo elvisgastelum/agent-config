@@ -1,0 +1,11 @@
+{
+  "done_when": "- `agi plan new <kind> <name> \"<request>\"` creates .plans/<MM-yyyy>/<name>/ in text or sqlite mode per settings (decision 54); an existing plan name is refused.\n- Both modes write .plans/.gitignore through the S02 helper when absent.\n- plan.tracker is set to 'kaneo' when tracking is kaneo, else 'store'.\n- The help reasons in testdata/differences/cli.yaml name the new command; docs/intentional-differences.md regenerated.\n- help.go and docs/plans.md document it.\n- Regenerates docs/intentional-differences.md with `go test ./internal/golden -run TestIntentionalDifferencesDoc -update` (generated file, not a touches path: on a merge conflict, regenerate it, never hand-merge).\n- testdata/golden/base untouched; testdata/golden/windows refreshed from the PR's golden-windows artifact per testdata/golden/windows/README.md \"Recording again\"; stale *-windows.yaml entries removed; TestReplayRealAgi and TestWindowsGoldensJustified pass.",
+  "epic_id": "E2",
+  "id": "S06",
+  "kind": "story",
+  "outcome": "Planning starts a new plan as JSON records or as plan.sqlite, following the effective storage setting.",
+  "size": "P2",
+  "title": "agi plan new creates a plan in the configured storage mode",
+  "touches": "internal/planstore/new.go, internal/planstore/new_test.go, internal/cli/plannew.go, internal/cli/plan.go, internal/cli/help.go, docs/plans.md, testdata/differences/cli.yaml, testdata/golden/windows/",
+  "tracker_id": "RIG-136"
+}

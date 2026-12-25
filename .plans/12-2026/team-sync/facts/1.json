@@ -1,0 +1,6 @@
+{
+  "fact": "Go 1.27, cobra CLI, bubbletea TUI; no SQLite driver in go.mod (agi query needs a new dependency: pure-Go modernc.org/sqlite vs cgo).",
+  "id": 1,
+  "source": "go.mod",
+  "topic": "stack"
+}

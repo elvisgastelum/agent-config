@@ -1,0 +1,6 @@
+{
+  "fact": "tracking is local, git or kaneo. Settings layers are the global config.json, the committed .plans/settings.json and the ignored .plans/settings.local.json in the main checkout. Unknown keys and keys containing token are rejected.",
+  "id": 942699203507168648,
+  "source": "docs/settings.md:11-25,105-113",
+  "topic": "plan-store"
+}

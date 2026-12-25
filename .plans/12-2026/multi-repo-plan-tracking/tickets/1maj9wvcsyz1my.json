@@ -1,0 +1,11 @@
+{
+  "done_when": "- the command compacts a plan and its dry run changes nothing; - random interleaving property tests leave the folded state unchanged; - two compactions merge mechanically; - a late event still applies correctly; - with a fixed clock, events past the retention period are deleted, newer ones stay, and the folded state is the same before and after",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1my",
+  "kind": "story",
+  "outcome": "agi run plan compact folds events into immutable per-plan snapshots that agi merges by highest event id per field. Folded events are kept for the retention period of the plan repo settings, 30 days by default, and a later run deletes those past it. Nothing else starts a compaction.\nCarries: D942699239901875637 D942700220165642517 F942699203507155064 N942699703887529253 N942700441611770998 D942700954954734600",
+  "size": "P5",
+  "title": "Part 5: Compact events into snapshots with a command a person runs",
+  "touches": "internal/planstore/compact.go, internal/planstore/events.go, internal/cli/plancompact.go",
+  "tracker_id": "IPT-64"
+}

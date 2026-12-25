@@ -1,0 +1,11 @@
+{
+  "done_when": "- a config test saves and reloads each channel kind; - doctor reports a mismatch between config and receipt and nothing when they match",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwt0gwhq",
+  "kind": "story",
+  "outcome": "The wanted channel is stored in the global config, the receipt keeps what is installed, and doctor reports when they differ.\nCarries: D942699229080921879 D942699229080921881 F942699214418098576 F942699214418098578 F942699214418166742",
+  "size": "P3",
+  "title": "Part 3: Save the wanted channel in global config and report a mismatch",
+  "touches": "internal/config,internal/app/doctor.go,testdata/differences/channel-doctor.yaml, docs/intentional-differences.md",
+  "tracker_id": "IPT-22"
+}

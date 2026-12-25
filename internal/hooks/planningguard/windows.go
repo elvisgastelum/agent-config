@@ -72,7 +72,11 @@ func opaqueName(name string) bool {
 
 // opaqueWindows reports whether a command is opaque on Windows: shellsplit.Opaque, an opaque
 // command name, or an opaque payload word.
-func opaqueWindows(c shellsplit.Command) bool {
+func opaqueWindows(words []string) bool {
+	var c shellsplit.Command
+	for _, w := range words {
+		c = append(c, shellsplit.Word{Text: w})
+	}
 	if shellsplit.Opaque(c) || opaqueName(shellsplit.CommandBase(shellsplit.CommandName(c))) {
 		return true
 	}
@@ -82,16 +86,6 @@ func opaqueWindows(c shellsplit.Command) bool {
 		}
 	}
 	return false
-}
-
-// foldedName reports whether name, the command of texts (its arguments are args), matched only
-// once folded: on Windows CD, cd.exe or /usr/bin/cd are not the cd builtin.
-func foldedName(texts, args []string, name string) bool {
-	if !onWindows() {
-		return false
-	}
-	at := len(texts) - len(args) - 1
-	return at < 0 || texts[at] != name
 }
 
 // reservedDevice is a Windows device name, which Win32 opens as a device in any folder and
@@ -118,29 +112,6 @@ func reparseFree(plans, rel string) bool {
 		}
 	}
 	return true
-}
-
-// commandName is the name a command word is matched by: its POSIX basename, and on Windows
-// lowercased with any "\" directory and one ".exe" removed.
-func commandName(text string) string {
-	if onWindows() {
-		return shellsplit.CommandBase(text)
-	}
-	return nodeBasename(text)
-}
-
-// windowsWriter is the Windows-only writer for a command name, or nil.
-func windowsWriter(name string) writer {
-	if !onWindows() {
-		return nil
-	}
-	if opaqueName(name) {
-		return func(*Guard, []string, where, int) string { return OpaqueShellDetail }
-	}
-	if name == "py" {
-		return shellWriteCommands["python"]
-	}
-	return nil
 }
 
 // msysDrive is a Git Bash drive path: /c or /c/rest.

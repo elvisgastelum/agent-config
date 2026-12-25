@@ -1,12 +1,16 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
 func roundTrip(t *testing.T, src string, opts Options) []byte {
@@ -34,7 +38,7 @@ func TestFixtures(t *testing.T) {
 	for _, want := range wants {
 		name := strings.TrimSuffix(filepath.Base(want), ".want.json")
 		t.Run(name, func(t *testing.T) {
-			if runtime.GOOS == "windows" && (name == "fixture-rename" || name == "kick-off") {
+			if runtime.GOOS == "windows" && (name == "fixture-rename" || name == "kick-off" || name == "plans") {
 				t.Skip("the fixture catalog entries carry POSIX project paths like /work/app; config.go drops a project that filepath.IsAbs rejects, and on Windows /work/app has no drive, so the entry loses its project and the Linux golden cannot be compared (product gap: a rooted drive-less path is dropped) (RIG-113)")
 			}
 			opts := DefaultOptions()
@@ -110,6 +114,85 @@ func TestFigmaSourceOfTruthRenamed(t *testing.T) {
 	}
 	if got := RenamedItems["figma-source-of-truth"]; got != "design-source-of-truth" {
 		t.Errorf("RenamedItems[figma-source-of-truth] = %q", got)
+	}
+}
+
+func TestRenamedEntryMergesWithCurrent(t *testing.T) {
+	proj := filepath.Join(t.TempDir(), "app")
+	quoted, err := json.Marshal(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		old = `{"item":"figma-source-of-truth","runtimes":["codex","claude"],"settings":{"frontend":"off","backend":"required"}}`
+		cur = `{"item":"design-source-of-truth","runtimes":["claude"],"settings":{"frontend":"required"}}`
+	)
+	merged := Entry{
+		Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"claude", "codex"},
+		Settings: Settings{{"frontend", "required"}, {"backend", "required"}},
+	}
+	plainOld := Entry{
+		Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"codex", "claude"},
+		Settings: Settings{{"frontend", "off"}, {"backend", "required"}},
+	}
+	plainCur := Entry{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{"claude"}, Settings: Settings{{"frontend", "required"}}}
+	inProject := func(s string) string { return `{"project":` + string(quoted) + `,` + s[1:] }
+	at := func(e Entry) Entry { e.Project = proj; return e }
+
+	tests := []struct {
+		name    string
+		entries []string
+		want    []Entry
+		keys    []string
+	}{
+		{"old first", []string{old, cur}, []Entry{merged}, nil},
+		{"new first, new settings win", []string{cur, old}, []Entry{merged}, nil},
+		{"same project", []string{inProject(old), inProject(cur)}, []Entry{at(merged)}, nil},
+		{"different project", []string{inProject(old), cur}, []Entry{at(plainOld), plainCur}, nil},
+		{"user and project scope", []string{old, inProject(cur)}, []Entry{plainOld, at(plainCur)}, nil},
+		{"two current duplicates", []string{cur, cur}, []Entry{plainCur, plainCur}, nil},
+		{"two old duplicates", []string{old, old}, []Entry{plainOld, plainOld}, nil},
+		{"unknown keys", []string{
+			`{"item":"figma-source-of-truth","later":1,"settings":{"deep":{"a":1}}}`,
+			`{"item":"design-source-of-truth"}`,
+		}, []Entry{{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{}, Settings: Settings{}}}, []string{`"later": 1`, `"deep": {`}},
+		{"unknown keys in both", []string{
+			`{"item":"figma-source-of-truth","later":1,"both":"old","settings":{"x":{"a":1}}}`,
+			`{"item":"design-source-of-truth","other":2,"both":"new","settings":{"y":{"b":1}}}`,
+		}, []Entry{{Item: "design-source-of-truth", Runtimes: []tiers.Runtime{}, Settings: Settings{}}},
+			[]string{`"later": 1`, `"other": 2`, `"both": "new"`, `"x": {`, `"y": {`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			check := func(data []byte) Config {
+				t.Helper()
+				cfg, err := Parse(data, DefaultOptions())
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := slices.Clone(cfg.Catalog)
+				for i := range got {
+					got[i].extra, got[i].settingsExtra = "", ""
+					if len(got[i].Settings) == 0 {
+						got[i].Settings = Settings{}
+					}
+				}
+				if !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("catalog = %+v, want %+v", got, tt.want)
+				}
+				return cfg
+			}
+			saved := check([]byte(`{"catalog":[` + strings.Join(tt.entries, ",") + `]}`)).Marshal()
+			check(saved)
+			if strings.Contains(string(saved), "figma-source-of-truth") {
+				t.Errorf("old name saved:\n%s", saved)
+			}
+			for _, k := range tt.keys {
+				if !strings.Contains(string(saved), k) {
+					t.Errorf("saved lacks %s:\n%s", k, saved)
+				}
+			}
+		})
 	}
 }
 
@@ -252,6 +335,152 @@ func TestSettingsSet(t *testing.T) {
 		t.Errorf("settings = %v", s)
 	}
 }
+
+func TestParsePlanSettings(t *testing.T) {
+	const tokenMsg = "token fields are not allowed in settings files; keep Kaneo tokens out of them"
+	tests := []struct {
+		name, in string
+		want     PlanSettings
+		errHas   string
+	}{
+		{"full", `{"kaneo":{"project":"rig","url":"https://k.example.com"},"tracking":"kaneo"}`,
+			PlanSettings{Tracking: "kaneo", KaneoURL: "https://k.example.com", KaneoProject: "rig"}, ""},
+		{"instance", `{"kaneo":{"instance":"work"}}`, PlanSettings{KaneoInstance: "work"}, ""},
+		{"unknown key", `{"foo":1}`, PlanSettings{}, "foo: unknown field"},
+		{"kaneo token", `{"kaneo":{"token":"x"}}`, PlanSettings{}, "kaneo.token: " + tokenMsg},
+		{"api token", `{"apiToken":"x"}`, PlanSettings{}, "apiToken: " + tokenMsg},
+		{"bad tracking", `{"tracking":"svn"}`, PlanSettings{Tracking: "svn"}, `tracking: unknown value "svn" (want local, git or kaneo)`},
+		{"bad url", `{"kaneo":{"url":"ftp://x"}}`, PlanSettings{KaneoURL: "ftp://x"}, "kaneo.url: must be an http or https URL"},
+		{"both", `{"kaneo":{"instance":"a","url":"https://x.io"}}`, PlanSettings{KaneoInstance: "a", KaneoURL: "https://x.io"}, "kaneo: set instance or url, not both"},
+		{"wrong type", `{"tracking":3}`, PlanSettings{}, "tracking: must be a string"},
+		{"empty", `{"kaneo":{"project":""}}`, PlanSettings{}, "kaneo.project: must not be empty"},
+		{"null", `null`, PlanSettings{}, "must be a JSON object"},
+		{"invalid json", `{`, PlanSettings{}, "invalid JSON: "},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ParsePlanSettings([]byte(tc.in))
+			if tc.errHas == "" {
+				if err != nil || got != tc.want {
+					t.Fatalf("got %+v, %v; want %+v", got, err, tc.want)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.errHas) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.errHas)
+			}
+		})
+	}
+}
+
+func TestInvalidPlansLoadLeniently(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	src := `{"plans":{"tracking":"svn","foo":1,"token":"s","kaneo":{"url":"https://k.io","apiToken":"s"}}}`
+	if err := os.WriteFile(path, []byte(src), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil || !strings.Contains(cfg.PlansErr.Error(), "plans.token") {
+		t.Fatalf("PlansErr = %v", cfg.PlansErr)
+	}
+	if cfg.Plans.Tracking != "svn" || cfg.Plans.KaneoURL != "https://k.io" {
+		t.Fatalf("Plans = %+v", cfg.Plans)
+	}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	saved, _ := os.ReadFile(path)
+	s := string(saved)
+	if !strings.Contains(s, `"tracking": "svn"`) || !strings.Contains(s, `"foo": 1`) || strings.Contains(strings.ToLower(s), "token") {
+		t.Errorf("saved:\n%s", s)
+	}
+}
+
+func TestDuplicateKaneoInstances(t *testing.T) {
+	src := `{"kaneoInstances":[{"name":"x","url":"https://a.io"},{"name":"x","url":"https://b.io"}]}`
+	cfg, err := Parse([]byte(src), DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil || !strings.Contains(cfg.PlansErr.Error(), `kaneoInstances[1].name: duplicate name "x"`) {
+		t.Fatalf("PlansErr = %v", cfg.PlansErr)
+	}
+	if len(cfg.KaneoInstances) != 2 {
+		t.Errorf("instances = %+v", cfg.KaneoInstances)
+	}
+}
+
+func TestKaneoInstancesURLScheme(t *testing.T) {
+	for _, u := range []string{"https://k.example.com", "http://localhost:3000", "http://127.0.0.1:3000"} {
+		src := `{"kaneoInstances":[{"name":"work","url":"` + u + `"}]}`
+		cfg, err := Parse([]byte(src), DefaultOptions())
+		if err != nil || cfg.PlansErr != nil || len(cfg.KaneoInstances) != 1 {
+			t.Errorf("%s: err=%v PlansErr=%v instances=%+v", u, err, cfg.PlansErr, cfg.KaneoInstances)
+		}
+	}
+	src := `{"kaneoInstances":[{"name":"work","url":"http://k.example.com"}]}`
+	cfg, err := Parse([]byte(src), DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil {
+		t.Fatal("PlansErr = nil")
+	}
+	for _, want := range []string{"kaneoInstances[0].url", `"work"`, "must use https"} {
+		if !strings.Contains(cfg.PlansErr.Error(), want) {
+			t.Errorf("PlansErr = %v, missing %q", cfg.PlansErr, want)
+		}
+	}
+	if strings.Contains(cfg.PlansErr.Error(), "k.example.com") {
+		t.Errorf("PlansErr = %v, echoes the URL", cfg.PlansErr)
+	}
+}
+
+func TestCheckFile(t *testing.T) {
+	cases := []struct {
+		name    string
+		content *string
+		dir     bool
+		want    string // substring of the error; empty means nil
+	}{
+		{name: "missing"},
+		{name: "empty", content: ptr(""), want: "config.json is not valid JSON"},
+		{name: "open brace", content: ptr("{"), want: "config.json is not valid JSON"},
+		{name: "array", content: ptr("[]"), want: "config.json is not a JSON object"},
+		{name: "string", content: ptr(`"x"`), want: "config.json is not a JSON object"},
+		{name: "null", content: ptr("null"), want: "config.json is not a JSON object"},
+		{name: "empty object", content: ptr("{}")},
+		{name: "plans", content: ptr(`{"plans":{"tracking":"git"}}`)},
+		{name: "directory", dir: true, want: "config.json cannot be read"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			switch {
+			case c.dir:
+				if err := os.Mkdir(path, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			case c.content != nil:
+				if err := os.WriteFile(path, []byte(*c.content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := CheckFile(path)
+			switch {
+			case c.want == "" && err != nil:
+				t.Errorf("CheckFile = %v, want nil", err)
+			case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+				t.Errorf("CheckFile = %v, want an error containing %q", err, c.want)
+			}
+		})
+	}
+}
+
+func ptr(s string) *string { return &s }
 
 func TestDesignRootRoundTrips(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "in.json")

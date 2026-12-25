@@ -1,0 +1,11 @@
+{
+  "done_when": "- internal/app/doctor_windows_checks.go (:42-106) and doctor.go (:51) drop the sqlite check; TestDoctorWindows* updated.\n- testdata/differences/windows/doctor-windows.yaml updated; ci.yml keeps the Doctor Windows checks step (:119-121) and only rewords the comment at :119; tools/release/config_test.go unchanged; docs/windows.md drops the sqlite3 requirement.\n- go test ./... passes.\n- testdata/golden/base untouched; testdata/golden/windows refreshed from the PR's golden-windows artifact per testdata/golden/windows/README.md \"Recording again\"; stale *-windows.yaml entries removed (testdata/differences/windows/doctor-windows.yaml); TestReplayRealAgi and TestWindowsGoldensJustified pass.",
+  "epic_id": "E7",
+  "id": "S24",
+  "kind": "story",
+  "outcome": "Windows no longer needs sqlite3 or python3 for plan stores once all content uses agi query.",
+  "size": "P2",
+  "title": "Drop the Windows sqlite3 doctor check and store docs",
+  "touches": "internal/app/doctor_windows_checks.go, internal/app/doctor.go, internal/app/doctor_windows_checks_test.go, internal/app/doctor_windows_native_test.go, testdata/differences/windows/doctor-windows.yaml, .github/workflows/ci.yml, docs/windows.md, testdata/golden/windows/",
+  "tracker_id": "RIG-157"
+}

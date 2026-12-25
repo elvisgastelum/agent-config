@@ -1,0 +1,8 @@
+{
+  "answer": "No. Sync, claims, authentication and remote identity use plain git. Only pull request state sits behind a facade with implementations for GitHub, GitLab and Gitea through their own command-line tools, and a plain-git fallback. The facade is chosen per repo from a committed map of host to provider kind.",
+  "decided_by": "user",
+  "id": 942699239902156390,
+  "question": "Is the plan repo tied to a git provider?",
+  "topic": "tracking",
+  "why": "User requirement on 2026-12-23: plan repos can be on any git provider, with facades where needed."
+}

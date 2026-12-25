@@ -1,0 +1,6 @@
+{
+  "fact": "Catalog screen: choosing Uninstall on an installed item returns the Not available yet stub, on main and on gueyp.",
+  "id": 942699214401421413,
+  "source": "internal/tui/catalog/catalog.go:107-108",
+  "topic": "uninstall"
+}

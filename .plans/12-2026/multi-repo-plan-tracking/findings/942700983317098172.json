@@ -1,0 +1,11 @@
+{
+  "detail": "The loop machine runs 0.32.0 and self-update has no version option, so an update would jump straight to the part 4 release and skip the re-apply protection that first ships in part 3.",
+  "id": 942700983317098172,
+  "kind": "red_flag",
+  "lens": "final",
+  "recommendation": "Name the three steps: install.sh --version <part 3 release>, agi install, agi self-update.",
+  "resolution": "Written into the part 3 and part 4 checkpoints (1maj9vmwtv20jq, 1maj9w071r7dnr).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Guarded tool calls can be blocked on the machine that runs the loop."
+}

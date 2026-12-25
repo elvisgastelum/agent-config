@@ -96,7 +96,7 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 
 	t.Run("picks todo tickets from the waves view and sets them in progress", func(t *testing.T) {
 		wantContains(t, sec, "SELECT w.wave, t.id, t.title FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' ORDER BY w.wave, t.id")
-		wantContains(t, sec, "`"+content.StoreWritePrefix+" UPDATE tickets SET status = 'in_progress' WHERE id = '<ID>';`")
+		wantContains(t, sec, "`UPDATE tickets SET status = 'in_progress' WHERE id = '<ID>';`")
 	})
 
 	t.Run("lists in-progress tickets with their non-ended sessions and lets the user decide", func(t *testing.T) {
@@ -114,14 +114,22 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 
 	t.Run("marks merged PRs done at pick, or prints the manual update without gh", func(t *testing.T) {
 		wantContains(t, sec, "each in_progress ticket with a `pr_url`: run `gh pr view <pr_url> --json state`; when its state is `MERGED`")
-		wantContains(t, sec, "`"+content.StoreWritePrefix+" UPDATE tickets SET status = 'done' WHERE id = '<ID>';`")
-		wantContains(t, sec, "Without `gh`, print that UPDATE line for the user to run")
+		wantContains(t, sec, "`UPDATE tickets SET status = 'done' WHERE id = '<ID>';`")
+		wantContains(t, sec, "Without `gh`, print that `agi query` command for the user to run")
 	})
 
 	t.Run("leaves the ticket in progress after a single run and delivers through the PR rules", func(t *testing.T) {
 		wantContains(t, sec, "A single run leaves the ticket in_progress")
 		wantContains(t, sec, loop.PRDelivery())
 		wantNotContains(t, sec, ".timeout")
+	})
+
+	t.Run("reads and writes the plan only through agi query", func(t *testing.T) {
+		wantContains(t, sec, "Without `gh`, print that `agi query` command for the user to run")
+		wantNotContains(t, text, "Bring it up to date")
+		for _, bad := range []string{"sqlite3", "PRAGMA", "python3 -m sqlite3"} {
+			wantNotContains(t, text, bad)
+		}
 	})
 
 	t.Run("keeps the Kaneo single-ticket flow", func(t *testing.T) {
@@ -134,12 +142,12 @@ func TestContinueMarkdownParallelModesOnStore(t *testing.T) {
 	text := Markdown(tiers.Claude, testModels, testBriefDir)
 	parallel := strings.SplitN(afterMarker(t, text, "### Parallel modes on a store"), "\n## ", 2)[0]
 
-	t.Run("the parent passes the main checkout's absolute store path to every orchestrator", func(t *testing.T) {
-		wantContains(t, parallel, "The parent resolves the main checkout's store to its absolute path and passes that path to every orchestrator")
+	t.Run("the parent passes the main checkout's absolute root and the plan id to every orchestrator", func(t *testing.T) {
+		wantContains(t, parallel, "The parent resolves the main checkout's root to its absolute path and passes it with the plan id to every orchestrator")
 	})
 
 	t.Run("each orchestrator writes the store itself and owns its session row", func(t *testing.T) {
-		wantContains(t, parallel, "writes that path directly, every write starting with `"+content.StoreWritePrefix+"`")
+		wantContains(t, parallel, "writes the plan itself with `"+loop.StoreQuery+"`:")
 		wantContains(t, parallel, "inserts its own `ticket_sessions` row when it starts")
 		wantContains(t, parallel, "updates its `last_seen_at` on each of its writes")
 		wantContains(t, parallel, "writes the PR URL to `tickets.pr_url` after opening the PR, and sets its `ended_at` when the PR is opened, it stops or it fails")
@@ -154,7 +162,7 @@ func TestContinueMarkdownParallelModesOnStore(t *testing.T) {
 	})
 
 	t.Run("the parent sets the ticket done after merge in both parallel modes", func(t *testing.T) {
-		wantContains(t, parallel, "In both parallel modes, after a PR merges, the parent runs `"+content.StoreWritePrefix+" UPDATE tickets SET status = 'done' WHERE id = '<ID>';`")
+		wantContains(t, parallel, "In both parallel modes, after a PR merges, the parent runs `UPDATE tickets SET status = 'done' WHERE id = '<ID>';`")
 		wantNotContains(t, parallel, ".timeout")
 	})
 
@@ -235,28 +243,28 @@ func TestContinueMarkdownClosesEpicBranchEpic(t *testing.T) {
 		wantContains(t, sec, closing+" In this mode, the missing work is added to the epic as open stories (through the scribe on Kaneo, as todo tickets with that `epic_id` in a store) and the run stops; the next `/continue "+content.ParallelWave+"` builds them.")
 	})
 
-	t.Run("checks store epic PRs in store flow step 3 and reports them merged or awaiting", func(t *testing.T) {
+	t.Run("checks store epic PRs in store flow step 2 and reports them merged or awaiting", func(t *testing.T) {
 		storeSec := storeSection(t, text)
-		step3 := strings.SplitN(afterMarker(t, storeSec, "3. **Close merged tickets.**"), "\n4. ", 2)[0]
+		step2 := strings.SplitN(afterMarker(t, storeSec, "2. **Close merged tickets.**"), "\n3. ", 2)[0]
 		query := "SELECT id, " + loop.EpicPRURLColumn + " FROM epics WHERE " + loop.EpicPRURLColumn + " IS NOT NULL AND " + loop.EpicMergedAtColumn + " IS NULL"
 		if got := EpicPRQuery(); got != query {
 			t.Errorf("EpicPRQuery() = %q, want %q", got, query)
 		}
-		wantContains(t, step3, "run `"+query+"`")
-		wantContains(t, step3, "for each epic with a PR URL, run `"+GHState+"` on that URL")
-		wantContains(t, step3, "when its state is `MERGED`, report the epic `merged`, whatever the status of its tickets")
-		wantContains(t, step3, "and run `"+loop.SetEpicMerged()+"` so no later run lists it again")
-		wantContains(t, step3, "otherwise report it `"+loop.AwaitingHumanMerge+"`")
-		wantContains(t, step3, "Without `gh`, print that command for the user to run instead.")
-		wantContains(t, step3, "An epic without a PR URL, or one already marked merged, is not reported.")
-		wantContains(t, step3, loop.EpicMergeRule)
+		wantContains(t, step2, "run `"+query+"`")
+		wantContains(t, step2, "for each epic with a PR URL, run `"+GHState+"` on that URL")
+		wantContains(t, step2, "when its state is `MERGED`, report the epic `merged`, whatever the status of its tickets")
+		wantContains(t, step2, "and run `"+loop.SetEpicMerged()+"` so no later run lists it again")
+		wantContains(t, step2, "otherwise report it `"+loop.AwaitingHumanMerge+"`")
+		wantContains(t, step2, "Without `gh`, print that `agi query` command for the user to run instead.")
+		wantContains(t, step2, "An epic without a PR URL, or one already marked merged, is not reported.")
+		wantContains(t, step2, loop.EpicMergeRule)
 		if n := strings.Count(text, "epics WHERE"); n != 1 {
 			t.Errorf("text has %d %q clauses, want 1", n, "epics WHERE")
 		}
 	})
 
 	t.Run("keeps the existing ticket close step", func(t *testing.T) {
-		wantContains(t, storeSection(t, text), "3. **Close merged tickets.** Run `SELECT id, pr_url FROM tickets WHERE status = 'in_progress' AND pr_url IS NOT NULL`, then for each in_progress ticket with a `pr_url`: run `gh pr view <pr_url> --json state`; when its state is `MERGED`, run `")
+		wantContains(t, storeSection(t, text), "2. **Close merged tickets.** Run `SELECT id, pr_url FROM tickets WHERE status = 'in_progress' AND pr_url IS NOT NULL`, then for each in_progress ticket with a `pr_url`: run `gh pr view <pr_url> --json state`; when its state is `MERGED`, run `")
 	})
 
 	t.Run("the Kaneo epic close step reads the epic PR comment, checks it and moves merged epics to Done", func(t *testing.T) {

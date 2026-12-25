@@ -10,7 +10,6 @@ import (
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
 )
@@ -37,10 +36,10 @@ func Open(path string) (*sql.DB, error) {
 	return db, nil
 }
 
-// Schema returns the plan store's schema without its leading pragmas: PRAGMA foreign_keys does
-// nothing inside a transaction, and Open already sets both pragmas on every connection.
+// Schema returns the plan store's schema. It holds no pragmas: Open sets foreign keys and the busy
+// timeout on every connection.
 func Schema() string {
-	return strings.TrimSpace(strings.TrimPrefix(planning.PlanSchema(), content.StoreWritePrefix))
+	return strings.TrimSpace(planning.PlanSchema())
 }
 
 // PlanStates are the values of plan.state: an active plan is worked, a cancelled one stays listed

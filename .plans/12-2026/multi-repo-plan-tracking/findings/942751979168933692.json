@@ -1,0 +1,11 @@
+{
+  "detail": "agi plan progress runs git ls-remote origin in the root it resolves (internal/progress/git.go), and the planning guard lets it run in a folder under .plans/. /planning may write a repository to .plans/x with core.worktree, core.sshCommand and an ssh origin, add a plan with git tracking under it, cd there and, in a second call, run agi plan progress: the planted command runs. Older than IPT-84; found in its second review, which ran it with a built agi.",
+  "id": 942751979168933692,
+  "kind": "gap",
+  "lens": "security",
+  "recommendation": "Decide in a ticket of its own: refuse agi query and agi plan in a folder inside .plans/ (plansFree in agiWrites, internal/hooks/planningguard/agi.go), and pass safe.bareRepository=explicit in internal/progress and internal/gitroot.",
+  "resolution": "Fixed in IPT-85: internal/gitroot and internal/progress start git, and gh, through internal/gitsafe, so a folder inside .plans/ resolves to the project that holds it; the planning guard refuses agi query and agi plan in such a folder.",
+  "status": "resolved",
+  "ticket_id": "1manbtk49rmjbg",
+  "why": "A /planning session can run any program."
+}

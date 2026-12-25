@@ -1,0 +1,11 @@
+{
+  "done_when": "- tests cover delete beside a new block without failing the import; - folding keeps titles and bodies; - findings and plan status are in the mutable list",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsbss48",
+  "kind": "story",
+  "outcome": "The record value is the base events fold over, every mutable field is listed, deletion is a tombstone and a dangling reference is set aside and reported.\nCarries: D942699239901754321 D942700220165642515 F942699159272958421 F942699203507168650 N942699693368288619",
+  "size": "P5",
+  "title": "Part 5: Give records a fold base, a mutable field list and tombstones",
+  "touches": "internal/planstore",
+  "tracker_id": "IPT-51"
+}

@@ -25,7 +25,7 @@ func TestSprintTallyGolden(t *testing.T) {
 		t.Fatalf("code %d stderr %q", code, errb.String())
 	}
 	golden := filepath.Join(dir, "stdout")
-	if *updateGoldens {
+	if updatingGoldens() {
 		if err := os.WriteFile(golden, out.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
 		}

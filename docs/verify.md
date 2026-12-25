@@ -23,14 +23,32 @@ These names are a contract. `internal/verify` (RIG-52) and `install.sh`
 
 For a release attested after publication (v0.30.0), the attestation comes from an attest-only run (`attest_only`) of the same workflow ([Attesting a published release](release.md#attesting-a-published-release)), and it records that run.
 
-Accept only the identities of your build's release line, by exact match, with
-that issuer (`install.sh` and `install.ps1` pass an anchored regular expression
-that matches exactly those strings and nothing else). A main-line build accepts the `main` and `next`
-identities and rejects a `gueyp` signature; a gueyp-line build accepts only the
-`gueyp` identity. The line is stamped at build time (`version.Line`, see
-`internal/version`); an unstamped or unknown value is the main line. On the
-`gueyp` branch, `internal/version/line_gueyp.go` sets the line to `gueyp`
-whatever is stamped.
+Accept only the identity for the kind of release you verify, by exact match,
+with that issuer (`install.sh` and `install.ps1` pass an anchored regular
+expression that matches nothing else):
+
+- A stable main-line release (`X.Y.Z`) is accepted only from `release.yml` on
+  `refs/heads/main`.
+- The `refs/heads/next` identity is valid only for `-dev.N` and `-exp.N`
+  pre-releases of the main line. A stable release signed on `next` is refused.
+- A gueyp-line release is accepted only from `refs/heads/gueyp`, and only when
+  the caller asks for the gueyp line: a gueyp-line build updating itself, or the
+  installers of the `gueyp` branch.
+
+In Go the caller names the target line, and the download is checked against
+that line's identities whatever line the running build is of. No line accepts
+another line's identity, and an unknown line is an error, never the main line.
+
+A build reports the main line unless it is stamped `gueyp` (`version.Line`, see
+`internal/version`), so every build of `main` and `next` is a main-line build.
+On the `gueyp` branch, `internal/version/line_gueyp.go` sets the line to `gueyp`
+whatever is stamped, so every build of its code is a gueyp-line build and, on a
+plain update, accepts only the `gueyp` identity.
+`agi self-update` passes the build's own line, so updates stay in it on every
+channel. `agi self-update --line <line>` passes the line it switches to: the
+running build's own signers are then not accepted. A build made by
+`agi self-update --branch` has no signature and is recorded as `unsigned`; going
+back to a release is verified as above ([install.md](install.md#branch-builds)).
 
 Pre-releases made before the cutover (`0.30.0-alpha.N`, `0.30.0-beta.N`) were
 signed by the archived `elvisgastelum/agent-config-binary` repository's
@@ -39,8 +57,7 @@ identity on no line, so those bundles no longer verify there, and
 `agi self-update` no longer lists or installs releases of the archived
 repository. `install.sh` and `install.ps1` do the same: they list only
 `elvisgastelum/agent-config` and accept only the main-line identities, which
-they pass to cosign and `gh` as one anchored regular expression matching
-exactly the `main` and `next` identities above. To check one by hand, download it from
+they pass to cosign and `gh` as an anchored regular expression. To check one by hand, download it from
 `elvisgastelum/agent-config-binary` and give cosign that repository's identity,
 `https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main`.
 
@@ -51,10 +68,10 @@ certificate identity is the workflow file at the ref the workflow ran from ("Use
 `gh workflow run --ref`). It is not the tag the workflow checks out and
 releases. Each release branch signs with its own identity: `main` for the main
 line's stable releases, `next` for its development and experimental releases,
-and `gueyp` for the gueyp line. `release.yml` releases stable tags from `main`
-and `-dev.N`/`-exp.N` tags from `next`, so a development or experimental
-release carries the `next` identity. Only the `gueyp` identity is trusted ahead
-of a workflow that releases from that branch.
+and `gueyp` for the gueyp line, whose releases come from that branch's own copy
+of `release.yml`, which runs on every push to `gueyp`. On `main` and `next` the workflow releases stable tags from
+`main` and `-dev.N`/`-exp.N` tags from `next`, so a development or experimental
+release carries the `next` identity.
 
 The certificate therefore binds a release to this repository's `release.yml`
 on one branch. Its commit extension is the head of that branch at dispatch
@@ -110,16 +127,22 @@ checksums.txt` in place of `sha256sum`.
 [sigstore-go](https://github.com/sigstore/sigstore-go) (pinned in `go.mod`),
 with no `cosign` or `gh` binary. The constants in the table above are Go
 constants in `internal/verify/verify.go` (`BundleAsset`, `Issuer`,
-`IdentityStable`, `IdentityNext`, `IdentityGueyp`), `verify.IdentitiesFor(line)`
-maps a release line to its identities, and `verify.Identities()` is the set of
-this build's own line. `internal/verify/docs_test.go` fails if this table and
-the code disagree.
+`IdentityStable`, `IdentityNext`, `IdentityGueyp`). `verify.IdentitiesFor(line)`
+maps a release line to its identities, and `verify.ChannelIdentities(line,
+channel)` narrows them to the ones that sign a channel.
+`internal/verify/docs_test.go` fails if this table and the code disagree.
+
+The lines table in `internal/version/lines.go` is the source of each line's
+version forms, channels and signing branches. In Go, a new line is one entry
+there plus its release workflow. `install.sh` and `install.ps1` keep their own
+copy, and the table above lists the identities: tests fail until both match the
+Go table.
 
 ```go
 tr, err := verify.PublicGoodTrustedRoot("")         // TUF-updated Sigstore public-good root
-sums, err := verify.VerifyChecksums(checksumsTxt, bundleJSON, verify.Options{TrustedMaterial: tr})
+sums, err := verify.VerifyChecksums(version.LineMain, checksumsTxt, bundleJSON, verify.Options{TrustedMaterial: tr})
 err = sums.VerifyFile("agent-config_0.30.0_linux_amd64.tar.gz", downloadedPath)
-// or both steps at once: verify.VerifyRelease(path, assetName, checksumsTxt, bundleJSON, opts)
+// or both steps at once: verify.VerifyRelease(line, path, assetName, checksumsTxt, bundleJSON, opts)
 ```
 
 The policy, all of it required:
@@ -129,9 +152,11 @@ The policy, all of it required:
   refused.
 - The certificate chains to a Fulcio CA in the trusted root, carries a signed
   certificate timestamp from a trusted CT log, and its issuer and identity
-  match `Issuer` and one of the build line's identities exactly.
+  match `Issuer` and one of the target line's identities exactly. For a stable
+  main-line release, `agi self-update` accepts only `IdentityStable`.
   `Options.Identities` can narrow them, never widen them: naming another
-  line's identity is `ErrIdentityNotAllowed`.
+  line's identity is `ErrIdentityNotAllowed`. A target line outside the table
+  is `ErrUnknownLine`.
 - The signature is in a trusted transparency log, and a log or timestamp
   authority time falls inside the certificate's validity.
 - `checksums.txt` is strict sha256sum output: lowercase hex, two spaces (or

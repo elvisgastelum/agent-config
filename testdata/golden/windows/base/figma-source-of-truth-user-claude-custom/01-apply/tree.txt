@@ -1,11 +1,11 @@
 HOME/.claude/	dir
 HOME/.claude/skills/	dir
 HOME/.claude/skills/design-source-of-truth/	dir
-HOME/.claude/skills/design-source-of-truth/SKILL.md	0644	a19814de0e83aa4e6ac078e0767d25557507890da008a53940719fc733d653a4
+HOME/.claude/skills/design-source-of-truth/SKILL.md	0644	073e94e167a0dd7fb6f6a8c15a7617089c00c52bdc2f5927f1ec836fcbec8ed2
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	f219ebef436927826d260f4f64c4be7e3b08ba7a51129dd781787b067e55b4eb
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	d5b0d7681331a99517fd2bdd355578c10db0ede4e25c6c99848af361bdc781e8
+HOME/.local/state/agent-config/manifest.json	0644	2b56977a2c3e8398d81822bf8610e2baf55672b3e09a96a326eb15c82d8716e9

@@ -24,7 +24,7 @@ Usage:
   agent-config products remove <id>
   agent-config company show [--json]
                                    show the company location in products.json
-  agent-config company set [--path <dir>] [--url-template <tpl>]
+  agent-config company set [--path <dir>] [--url-template <tpl>] [--remote <url>]
   agent-config prd id <product>    print the next free PRD id of a product (PRD-<PRODUCT>-NNN)
   agent-config prd find <id|url>   print the local file of a PRD, found by its id or by its public
                                    URL (never downloads)
@@ -42,6 +42,11 @@ Usage:
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    `agent-config update` and `agi u` are the same command
                                    --channel stable|development|experimental switches the channel
+                                   --line main|gueyp switches the release line
+                                  --branch <name> builds that branch here, unsigned, with git
+                                  and Go; --checkout <path> takes it from a local checkout
+                                   --restore brings back the version, configuration and items
+                                   from before the last update or switch, without a download
   agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
                                    diagnose or fix, with the admin password typed hidden
   agent-config fix-claude-code diagnose|fix
@@ -58,6 +63,11 @@ Usage:
                                    stdin; put a task that starts with - after --)
   agent-config plan                in a terminal: this checkout's plans with their progress,
                                    their actions and the import and export pickers
+  agent-config plan new <kind> <name> "<request>"
+                                   start a JSON plan in .plans/<MM-yyyy>/<name>: plan.json with
+                                   the request, kind fix | ticket | feat | epic | project and
+                                   the tracker from the plan settings (--project <dir>;
+                                   put a request that starts with - after --)
   agent-config plan import [--plan <name>]
                                    bring a SQLite plan into .plans/<MM-yyyy>/<slug> as plan.json,
                                    one JSON file per record and its progress as events; its
@@ -65,6 +75,17 @@ Usage:
   agent-config plan export [--plan <name>] [--out <file>]
                                    write a JSON plan as a standalone SQLite file (default:
                                    export.sqlite in the plan; both take --project <dir>)
+  agent-config plan progress [--plan <name>]
+                                   show each ticket's status and owner, read once from Kaneo,
+                                   from origin's branches and GitHub pull requests, or from the
+                                   plan alone, by the plan's tracking (--project <dir>; display
+                                   only, never writes the plan)
+  agent-config plan publish [--plan <name>] [--to upstream|origin]
+                                   check a JSON plan (schema, foreign keys, no secrets, clean
+                                   tree outside the plan) and commit and push only its directory
+                                   to origin when the branch has no upstream; it asks (or takes
+                                   --to) when the upstream is elsewhere (--project <dir>; plain
+                                   git always works too)
   agent-config query [--plan <name>] [--json] "<SQL>"
                                    run one SQL statement on a plan: reads print a table (--json:
                                    an array of objects); INSERT, UPDATE, DELETE and REPLACE commit
@@ -87,11 +108,11 @@ Other flags:
   --project <dir>                catalog item: install into this repository instead of user scope
   --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
-  --design-design-led <mode>      design-source-of-truth: required | suggested | off per track
-  --design-frontend <mode>        (defaults: design-led required, frontend and backend suggested,
-  --design-backend <mode>         other off; default: saved, else these)
+  --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
+  --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,
+  --design-backend <mode>        other off; default: saved, else these)
   --design-other <mode>
-  --design-human-review <tracks>  design-led | design-led,frontend | none (default design-led)
+  --design-human-review <tracks> design-led | design-led,frontend | none (default design-led)
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help
@@ -103,6 +124,7 @@ Products and company flags (`products add|set`, `company set`; see docs/products
   --url-template <tpl>           products, company: public URL of one page, with {slug} (products: {product})
   --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
   --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap
+  --remote <url>                 company: the company repository URL /sprint may push to (set: "" removes it)
 
 Fix flags (`fix-claude-code`):
   --binary <path>                target this claude binary instead of finding it

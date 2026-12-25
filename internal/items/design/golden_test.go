@@ -12,7 +12,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/golden/tsrename"
 	_ "github.com/elvisgastelum/agent-config/internal/items/brief"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
@@ -80,25 +80,17 @@ func isState(rel string) bool {
 	return rel == "HOME/.config/agent-config/config.json" || rel == "HOME/.local/state/agent-config/manifest.json"
 }
 
-// isGuard says whether a tree path belongs to the brief and planning guard hooks. The
-// TypeScript CLI installs them as node scripts; the Go CLI registers `agi hook <name>` in
-// settings.json instead (testdata/differences/brief.yaml, planning.yaml), so those files
-// are not compared here.
-func isGuard(rel string) bool {
-	return strings.HasPrefix(rel, "HOME/.claude/hooks/agent-config/") || rel == "HOME/.claude/settings.json" ||
-		strings.HasPrefix(rel, "HOME/.local/share/agent-config/")
-}
-
 // checkTree compares every file under home and project with the golden tree: each tree file
-// byte for byte and by mode, and no produced file outside it.
-func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string, skipGuard bool) {
+// byte for byte and by mode, and no produced file outside it. Keys that testdata/differences
+// lists for the scenario and step are not compared.
+func checkTree(t *testing.T, listed golden.Listed, blobs, scenario, step, treeFile_ string, home, project string) {
 	t.Helper()
 	want := readTree(t, treeFile_)
 	swap := strings.NewReplacer("<HOME>", home, "<PROJECT>", project)
 	jswap := strings.NewReplacer("<HOME>", jsonPath(home), "<PROJECT>", jsonPath(project))
 	translate := func(sw *strings.Replacer, blob []byte) string { return tsrename.Text(sw.Replace(string(blob))) }
 	for rel, f := range want {
-		if isState(rel) || skipGuard && isGuard(rel) {
+		if isState(rel) || listed.Match(scenario, step, rel) != nil {
 			continue
 		}
 		path := filepath.Join(home, strings.TrimPrefix(rel, "HOME/"))
@@ -118,11 +110,7 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 		if strings.HasSuffix(rel, ".json") {
 			sw = jswap
 		}
-		gotText := normalizeDesign(rel, string(got))
-		if runtime.GOOS == "windows" {
-			// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
-			gotText = strings.ReplaceAll(gotText, content.PythonFallbackWindows, content.PythonFallback)
-		}
+		gotText := string(got)
 		// Since ACG-29 the skill text is Go-only, tool-agnostic with Figma and FigCraft adapters; the
 		// departure is listed in testdata/differences/design-rename.yaml, so only its mode is checked here.
 		// TestWindowsGoldensJustified (internal/golden) still pins its full bytes on Linux and macOS against
@@ -156,7 +144,7 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 				return err
 			}
 			rel = root.prefix + filepath.ToSlash(rel)
-			if _, ok := want[rel]; !ok && !isState(rel) && (!skipGuard || !isGuard(rel)) {
+			if _, ok := want[rel]; !ok && !isState(rel) && !golden.GoOnlyFile(rel) && listed.Match(scenario, step, rel) == nil {
 				t.Errorf("%s: produced %s, which is not in the golden tree", step, rel)
 			}
 			return nil
@@ -165,39 +153,6 @@ func checkTree(t *testing.T, blobs, step, treeFile_ string, home, project string
 			t.Fatal(err)
 		}
 	}
-}
-
-// normalizeDesign turns the Go text of the design item (its skill and the sections the actions
-// render) back into the text the TypeScript goldens hold: it strips what ACG-28 added (the
-// migration paragraph and block, MigrationLine, the compat views of Schema) and maps the design_
-// table names to their figma_ names. Every other file is returned as it is.
-func normalizeDesign(rel, text string) string {
-	if !strings.Contains(rel, "/skills/"+design.DesignSkill+"/") && !strings.Contains(text, design.SectionHeading) {
-		return text
-	}
-	const lead = "A store made before the rename"
-	if i := strings.Index(text, lead); i >= 0 {
-		block := design.MigrationSQL() + "\n```\n\n"
-		if j := strings.Index(text[i:], block); j >= 0 {
-			text = text[:i] + text[i+j+len(block):]
-		}
-	}
-	text = strings.ReplaceAll(text, design.MigrationLine+"\n", "")
-	// ACG-76 renamed the Figma labels; the TypeScript text keeps the old ones.
-	text = strings.NewReplacer(
-		"(or its `Design:` line, or the older `Figma:` line)", "(or its `Figma:` line)",
-		"the line `Design: record", "the line `Figma: record",
-		"or origin 'not_in_design' (a store where `"+design.OriginCheck+"` returns 0 takes 'not_in_figma') with decided_by",
-		"or origin 'not_in_figma' with decided_by",
-	).Replace(text)
-	var names []string
-	for _, t := range design.Tables() {
-		text = strings.ReplaceAll(text, "\nCREATE VIEW IF NOT EXISTS "+t.Legacy+" AS SELECT * FROM "+t.Name+";", "")
-		names = append(names, t.Name, t.Legacy)
-	}
-	text = strings.ReplaceAll(text, "\nCREATE VIEW IF NOT EXISTS "+design.LegacyCoverageView+" AS SELECT * FROM "+design.CoverageView+";", "")
-	names = append(names, design.CoverageView, design.LegacyCoverageView)
-	return strings.NewReplacer(names...).Replace(text)
 }
 
 // jsonPath escapes the backslashes of a Windows path for a JSON string; it is the identity for
@@ -247,6 +202,10 @@ func install(t *testing.T, a *app.App, cfg config.Config) {
 }
 
 func TestGolden(t *testing.T) {
+	listed, err := golden.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, sc := range goldenScenarios {
 		t.Run(sc.name, func(t *testing.T) {
 			dir := filepath.Join(goldenBase, sc.name)
@@ -258,7 +217,7 @@ func TestGolden(t *testing.T) {
 			cfg := parseConfig(t, filepath.Join(dir, "01-apply", "config.json"), project)
 			a := newApp(home)
 			install(t, a, cfg)
-			checkTree(t, baseBlobs, "apply", filepath.Join(dir, "01-apply", "tree.txt"), home, project, false)
+			checkTree(t, listed, baseBlobs, sc.name, "01-apply", filepath.Join(dir, "01-apply", "tree.txt"), home, project)
 
 			plan, err := a.BuildPlan(cfg, nil)
 			if err != nil {
@@ -273,7 +232,7 @@ func TestGolden(t *testing.T) {
 			if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey(design.DesignItem, project)}, false); err != nil {
 				t.Fatal(err)
 			}
-			checkTree(t, baseBlobs, "uninstall", filepath.Join(dir, "08-uninstall", "tree.txt"), home, project, false)
+			checkTree(t, listed, baseBlobs, sc.name, "08-uninstall", filepath.Join(dir, "08-uninstall", "tree.txt"), home, project)
 		})
 	}
 }
@@ -281,6 +240,10 @@ func TestGolden(t *testing.T) {
 const comboDir = "../../../testdata/golden/seeded/combo-figma-on-off"
 
 func TestComboFigmaOnOff(t *testing.T) {
+	listed, err := golden.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows gap: the user-scope brief and continue skill text names the briefs folder as the absolute C:\\... path, not ~/.local/state/agent-config/briefs, because briefDirText (internal/items/brief/brief.go) abbreviates only a path under home+\"/\" (RIG-110)")
 	}
@@ -309,6 +272,6 @@ func TestComboFigmaOnOff(t *testing.T) {
 		} else if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey(st.uninstall, "")}, false); err != nil {
 			t.Fatal(err)
 		}
-		checkTree(t, "../../../testdata/golden/seeded/_blobs", st.dir, filepath.Join(dir, "tree.txt"), home, "", true)
+		checkTree(t, listed, "../../../testdata/golden/seeded/_blobs", "combo-figma-on-off", st.dir, filepath.Join(dir, "tree.txt"), home, "")
 	}
 }

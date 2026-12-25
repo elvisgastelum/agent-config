@@ -1,0 +1,8 @@
+{
+  "answer": "Yes. Events fold into a per-plan snapshot that keeps, per field, the id of the last event applied, so a late event still merges correctly and two compactions merge mechanically.",
+  "decided_by": "user",
+  "id": 942699239901875637,
+  "question": "Is event compaction in scope?",
+  "topic": "tracking",
+  "why": "User comment on 2026-12-23: add a compaction capability to the scope."
+}

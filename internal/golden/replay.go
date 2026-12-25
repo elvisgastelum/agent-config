@@ -885,9 +885,46 @@ func (r *replayer) hostBackupAncestor(rel string) bool {
 	return false
 }
 
+// goOnlyRel returns the slash path, relative to the home directory, of the one file only the Go
+// CLI writes: migrations.json beside config.json. It is "" when that file is not under home.
+func goOnlyRel(p paths.Paths) string {
+	home := strings.TrimRight(strings.ReplaceAll(p.Home(), `\`, "/"), "/")
+	file := strings.ReplaceAll(p.MigrationsPath(), `\`, "/")
+	if home == "" || !strings.HasPrefix(file, home+"/") {
+		return ""
+	}
+	return strings.TrimPrefix(file, home+"/")
+}
+
+// GoOnlyFile reports whether homeRel, a path relative to the sandbox home (either separator, with
+// an optional leading "HOME/"), is the one file only the Go CLI writes: .config/agent-config/migrations.json,
+// as laid out in the test sandboxes (HOME/.config on every OS). Tree comparisons against the
+// TypeScript goldens skip it on the HOME side.
+func GoOnlyFile(homeRel string) bool {
+	rel := strings.TrimPrefix(strings.ReplaceAll(homeRel, `\`, "/"), "HOME/")
+	return rel == ".config/agent-config/migrations.json"
+}
+
+// goOnlyFile is goOnlyRel for the paths agi sees in this sandbox: the same variables Vars gives it.
+func (e Env) goOnlyFile() string {
+	env := map[string]string{}
+	for _, kv := range e.Vars() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	platform := paths.Posix()
+	if runtime.GOOS == "windows" {
+		platform = paths.Windows()
+	}
+	return goOnlyRel(paths.New(env, platform, nil))
+}
+
 // snapshot lists every entry under the sandbox home and project directories, like the recorder.
 func (r *replayer) snapshot() ([]snapEntry, error) {
 	var entries []snapEntry
+	// migrations.json is Go-only (TypeScript never writes it), so it is hidden from tree comparison.
+	goOnly := r.env.goOnlyFile()
 	for _, base := range []struct{ prefix, dir string }{{"HOME", r.env.Home}, {"PROJECT", r.env.Project}} {
 		err := filepath.WalkDir(base.dir, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -901,6 +938,9 @@ func (r *replayer) snapshot() ([]snapEntry, error) {
 			info, err := os.Lstat(p)
 			if err != nil {
 				return err
+			}
+			if base.prefix == "HOME" && goOnly != "" && filepath.ToSlash(rel) == goOnly && info.Mode().IsRegular() {
+				return nil
 			}
 			switch {
 			case info.Mode()&fs.ModeSymlink != 0:

@@ -11,6 +11,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/items/t3"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -83,26 +84,12 @@ func replayCombo(t *testing.T, name string) {
 	e := newEnv(t)
 	cfg := cfgWith()
 
-	// What Go does differently from the recorded TypeScript run, each skipped in both trees.
-	skip := map[string]bool{}
-	// The user-scope hook shim: the Go app writes it for exec-form hooks, TypeScript has none.
-	for _, k := range shimKeys(e) {
-		skip[k] = true
-	}
-	// The TypeScript guard scripts: Go runs `agi hook <name>` from settings.json instead.
-	for _, p := range []string{"HOME", "PROJECT"} {
-		for _, k := range []string{
-			"/.claude/hooks/", "/.claude/hooks/agent-config/",
-			"/.claude/hooks/agent-config/brief-guard.mjs", "/.claude/hooks/agent-config/planning-guard.mjs",
-		} {
-			skip[p+k] = true
-		}
+	listed, err := golden.LoadListed()
+	if err != nil {
+		t.Fatal(err)
 	}
 	// settings.json holds the hook in exec form in Go; only its existence is compared.
 	settings := []string{"HOME/.claude/settings.json", "PROJECT/.claude/settings.json"}
-	for _, k := range settings {
-		skip[k] = true
-	}
 
 	for _, step := range sc.Steps {
 		cmdRaw, err := os.ReadFile(filepath.Join(dir, step, "cmd"))
@@ -168,11 +155,15 @@ func replayCombo(t *testing.T, name string) {
 		}
 		want := parseTree(t, treeFile)
 		got := e.goTree(t)
-		stripScribeActivity(t, got)
-		compareTree(t, e, goldenSeeded, name, step, want, got, skip)
+		compareTree(t, e, goldenSeeded, name, step, want, got, listed)
 		for _, k := range settings {
 			_, w := want[k]
 			_, g := got[k]
+			// Once planning, the last item with a hook, is gone, TypeScript leaves the file with an
+			// empty event (IPT-78, testdata/differences/uninstall.yaml).
+			if left := step == "12-uninstall-planning" || step == "13-uninstall-kaneo"; left && w && !g && name == "combo-t3-composed-user-claude" {
+				continue
+			}
 			if w != g {
 				t.Errorf("%s/%s: golden has it %v, Go has it %v", label, k, w, g)
 			}
@@ -183,32 +174,6 @@ func replayCombo(t *testing.T, name string) {
 			}
 		}
 		checkT3Sections(t, e, label, cfg, got)
-	}
-}
-
-// stripScribeActivity points each kaneo-scribe agent file in got at a copy without the two
-// Go-only additions (ACG-8, testdata/differences/kaneo.yaml): the list_task_activity tool token
-// and the activity-request rule line. The rest of the file is still compared with TypeScript's.
-func stripScribeActivity(t *testing.T, got tree) {
-	t.Helper()
-	dir := t.TempDir()
-	for k, g := range got {
-		if g.file == "" || !strings.Contains(k, "/agents/kaneo-scribe.") {
-			continue
-		}
-		b, err := os.ReadFile(g.file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := strings.ReplaceAll(string(b), ", mcp__kaneo__list_task_activity", "")
-		lines := strings.SplitAfter(text, "\n")
-		lines = slices.DeleteFunc(lines, func(l string) bool { return strings.HasPrefix(l, "- For an activity request") })
-		f := filepath.Join(dir, strings.ReplaceAll(k, "/", "__"))
-		if err := os.WriteFile(f, []byte(strings.Join(lines, "")), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		g.file = f
-		got[k] = g
 	}
 }
 

@@ -1,0 +1,11 @@
+{
+  "done_when": "- their tests pass under agi run; - products is available with either prd or sprint installed",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w070jvret",
+  "kind": "story",
+  "outcome": "The product, company, prd and sprint commands run only under agi run and belong to the items that declare them. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699229080921877 D942699239901601535 D942699239901601538 F942699214401421419\nScope update 2026-12-23: Their own differences files and pages change too.",
+  "size": "P3",
+  "title": "Part 4: Move products, company, prd and sprint under agi run",
+  "touches": "internal/cli/products.go,internal/cli/company.go,internal/cli/prd.go,internal/cli/sprint.go, testdata/differences, docs/differences",
+  "tracker_id": "IPT-41"
+}

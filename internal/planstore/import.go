@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
@@ -23,6 +24,7 @@ type ImportReport struct {
 	Removed int    // record files removed
 	Events  int    // new progress event files
 	InSync  bool   // the JSON plan already held everything: nothing was written
+	Engine  string // where the plan's engine is now: p.DB, or p.Engine once a legacy store moved there
 }
 
 // ImportConflictError means both sides changed: the JSON records of the checkout changed since
@@ -53,7 +55,92 @@ func (e *ImportConflictError) Error() string {
 // The engine of a JSON plan this checkout lacks is refused (CacheWithoutPlanError). Everything
 // runs under the engine's write lock; the files are staged, renamed into place and the engine
 // commits last, so a failure leaves the files and the engine as they were.
+//
+// A legacy store found in a linked worktree's own .plans (p.Engine set) is moved, after a
+// successful import, to p.Engine in the main checkout, where every checkout finds the engine; it
+// stays where it is when p.Engine already exists or the move fails.
 func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
+	rep, err := importPlan(ctx, root, p)
+	rep.Engine = p.DB
+	if err != nil || p.Engine == "" || p.Engine == p.DB {
+		return rep, err
+	}
+	if moved, merr := moveEngine(p.DB, p.Engine); merr == nil && moved {
+		rep.Engine = p.Engine
+	}
+	return rep, nil
+}
+
+// moveEngine moves the closed sqlite file from (and any -wal or -shm beside it) to to, unless
+// to already exists. It reports whether it moved the database.
+func moveEngine(from, to string) (bool, error) {
+	if _, err := os.Lstat(to); err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		return false, err
+	}
+	// Sidecars first: a database without its -wal would lose committed pages. Any failure puts
+	// back what already moved.
+	var moved []string
+	undo := func() {
+		for _, suffix := range moved {
+			_ = os.Rename(to+suffix, from+suffix)
+		}
+	}
+	for _, suffix := range []string{"-wal", "-shm", ""} {
+		if _, err := os.Lstat(from + suffix); err != nil && suffix != "" {
+			continue
+		}
+		if err := os.Rename(from+suffix, to+suffix); err != nil {
+			undo()
+			return false, err
+		}
+		moved = append(moved, suffix)
+	}
+	moveBackups(from, to)
+	// The engine moved; a .gitignore that cannot be written is not worth failing the import for.
+	_, _ = EnsureGitignore(filepath.Dir(filepath.Dir(filepath.Dir(to))))
+	return true, nil
+}
+
+// moveBackups moves the copies design.Migrate made beside the engine from to beside to, each to a
+// free name. One that cannot move stays where it is.
+func moveBackups(from, to string) {
+	for _, b := range engineBackups(from) {
+		base := to + design.BackupSuffix
+		// Link fails on a name that is taken, where Rename would replace the file.
+		err := os.Link(b, base)
+		for i := 1; errors.Is(err, fs.ErrExist); i++ {
+			err = os.Link(b, fmt.Sprintf("%s.%d", base, i))
+		}
+		if err == nil {
+			_ = os.Remove(b)
+		}
+	}
+}
+
+// engineBackups is the copies design.Migrate made beside the engine at path: path plus
+// design.BackupSuffix, then .1, .2, ...
+func engineBackups(path string) []string {
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	var out []string
+	for _, e := range entries {
+		rest, ok := strings.CutPrefix(e.Name(), filepath.Base(path)+design.BackupSuffix)
+		if !ok || !e.Type().IsRegular() {
+			continue
+		}
+		if n, numbered := strings.CutPrefix(rest, "."); rest != "" {
+			if i, err := strconv.Atoi(n); !numbered || err != nil || i < 1 || strconv.Itoa(i) != n {
+				continue
+			}
+		}
+		out = append(out, filepath.Join(filepath.Dir(path), e.Name()))
+	}
+	return out
+}
+
+func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
 	dir := filepath.Join(root, content.PlansDir, filepath.FromSlash(p.ID))
 	rep := ImportReport{Dir: dir}
 	hasJSON, err := isRegular(filepath.Join(dir, PlanJSON))

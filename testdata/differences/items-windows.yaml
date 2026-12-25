@@ -1,0 +1,27 @@
+# Windows-only unit-golden differences of the brief and planning items: the Go constants and ops
+# compared with the TypeScript fixtures (internal/items/*/golden_test.go, keys
+# "unit/<item>/<check>/..."). Only loaded on Windows; WindowsDifferences drops unit/ keys, since
+# they explain no scenario replay. Linux and macOS render the TypeScript values.
+goos: [windows]
+differences:
+  - path: unit/brief/constants/BRIEF_GUARD_MATCHER
+    reason: The hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/planning/constants/PLANNING_GUARD_MATCHER
+    reason: The hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/brief/ops/*/claude/*/matcher
+    reason: The hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/planning/ops/claude/**/matcher
+    reason: The hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/brief/ops/*/claude/*/label
+    reason: The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/planning/ops/claude/**/label
+    reason: The hook op's label names its matcher, which gains PowerShell on Windows (intended Windows difference from the TypeScript golden).
+    decision: "docs/windows.md (RIG-60): The shell splitter and PowerShell / cmd syntax"
+  - path: unit/planning/ops/**/path
+    reason: Op paths are built with filepath.Join (backslashes) against forward-slash golden paths.
+    decision: "docs/windows.md (RIG-60): Quoting and backslashes"

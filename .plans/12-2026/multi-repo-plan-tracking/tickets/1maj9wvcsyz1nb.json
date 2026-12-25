@@ -1,0 +1,11 @@
+{
+  "done_when": "- the dry run changes nothing; - a second run changes nothing; - source files are unchanged; - secrets block the move",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1nb",
+  "kind": "story",
+  "outcome": "A command copies plans from a code repo into the plan repo with a dry run, leaves sources intact and is safe to rerun.\nCarries: D942699544627875278 D942699544627875279 D942700220165642518 F942699159272692254 F942699203507155062",
+  "size": "P3",
+  "title": "Part 5: Move existing plans into the plan repo",
+  "touches": "internal/planrepo/move.go,internal/cli/planmove.go",
+  "tracker_id": "IPT-66"
+}

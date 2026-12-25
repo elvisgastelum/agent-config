@@ -1,0 +1,11 @@
+{
+  "done_when": "- each entry has a read-only mark; - write commands are denied by the planning guard test",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mr",
+  "kind": "story",
+  "outcome": "The claim, inbox, mcp, plan compact, plan move, and plan repo create and connect commands have table entries with owners and read-only marks, so later stories only fill their own files.\nCarries: D942699239901538456 D942699239901601537 D942700220165642520 D942700220165642521 N942700441611770998\nScope update 2026-12-23: The tracking items only arrive in IPT-69 and IPT-73, so the planning item owns these commands until IPT-73 moves the ownership.",
+  "size": "P2",
+  "title": "Part 5: Declare the tracking commands in the command table",
+  "touches": "internal/commands, internal/cli/claim.go, internal/cli/inbox.go, internal/cli/mcp.go, internal/cli/planmove.go, internal/cli/plancompact.go, internal/cli/planrepo.go",
+  "tracker_id": "IPT-50"
+}

@@ -15,7 +15,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
@@ -185,7 +184,7 @@ func (e *env) goTree(t *testing.T) tree {
 }
 
 // blob is a recorded file's content with the sandbox paths still normalised.
-func blob(t *testing.T, root, sha string) string {
+func blob(t testing.TB, root, sha string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root, "_blobs", sha))
 	if err != nil {
@@ -196,11 +195,7 @@ func blob(t *testing.T, root, sha string) string {
 
 func normalise(e *env, text string) string {
 	text = strings.ReplaceAll(strings.ReplaceAll(text, e.proj, "<PROJECT>"), e.home, "<HOME>")
-	if runtime.GOOS == "windows" {
-		// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
-		text = strings.ReplaceAll(text, content.PythonFallbackWindows, content.PythonFallback)
-	}
-	return text
+	return golden.ModelIDs(text)
 }
 
 // ignored is state the app may or may not write; no scenario compares it.
@@ -218,29 +213,14 @@ func ignored(key string) bool {
 	return false
 }
 
-// shimKeys is the user-scope hook shim and its directories, which only the Go app writes.
-func shimKeys(e *env) []string {
-	rel := strings.TrimPrefix(hookcmd.ShimPath(e.a.Paths()), e.home)
-	parts := strings.Split(strings.Trim(rel, "/"), "/")
-	var keys []string
-	for i := range parts {
-		k := "HOME/" + strings.Join(parts[:i+1], "/")
-		if i < len(parts)-1 {
-			k += "/"
-		}
-		keys = append(keys, k)
-	}
-	return keys
-}
-
 // compareTree reports every difference between the Go tree and the recorded one as an error
-// keyed <scenario>/<step>/<tree key>. The keys in skip are taken out of both trees, to be
-// asserted by the caller.
-func compareTree(t *testing.T, e *env, root, name, step string, want, got tree, skip map[string]bool) {
+// keyed <scenario>/<step>/<tree key>. The keys testdata/differences lists for the scenario and
+// step are taken out of both trees, to be asserted by the caller.
+func compareTree(t testing.TB, e *env, root, name, step string, want, got tree, listed golden.Listed) {
 	t.Helper()
 	label := func(k string) string { return name + "/" + step + "/" + k }
 	for _, k := range want.keys() {
-		if ignored(k) || skip[k] {
+		if ignored(k) || listed.Match(name, step, k) != nil {
 			continue
 		}
 		w := want[k]
@@ -268,9 +248,50 @@ func compareTree(t *testing.T, e *env, root, name, step string, want, got tree, 
 		}
 	}
 	for _, k := range got.keys() {
-		if _, ok := want[k]; !ok && !ignored(k) && !skip[k] {
+		if _, ok := want[k]; !ok && !ignored(k) && listed.Match(name, step, k) == nil {
 			t.Errorf("extra: %s", label(k))
 		}
+	}
+}
+
+// recorder is a testing.TB that records failures instead of failing the test.
+type recorder struct {
+	testing.TB
+	failures []string
+}
+
+func (r *recorder) Helper() {}
+func (r *recorder) Errorf(format string, args ...any) {
+	r.failures = append(r.failures, fmt.Sprintf(format, args...))
+}
+func (r *recorder) Error(args ...any) { r.failures = append(r.failures, fmt.Sprint(args...)) }
+func (r *recorder) Fatalf(format string, args ...any) {
+	r.failures = append(r.failures, fmt.Sprintf(format, args...))
+}
+
+// An unlisted difference fails, one a differences entry matches does not.
+func TestCompareTreeFailsOnUnlistedDifference(t *testing.T) {
+	e := newEnv(t)
+	cases := map[string]struct{ want, got tree }{
+		"differs": {tree{"HOME/x/": {line: "0755"}}, tree{"HOME/x/": {line: "0700"}}},
+		"missing": {tree{"HOME/x/": {line: "0755"}}, tree{}},
+		"extra":   {tree{}, tree{"HOME/x/": {line: "0755"}}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			other := golden.Listed{{Path: "scn/01-step/HOME/y/", Reason: "r", Decision: "d"}}
+			r := &recorder{TB: t}
+			compareTree(r, e, goldenBase, "scn", "01-step", c.want, c.got, other)
+			if len(r.failures) == 0 {
+				t.Error("an unlisted difference was not reported")
+			}
+			match := golden.Listed{{Path: "scn/*/HOME/x", Reason: "r", Decision: "d"}}
+			r = &recorder{TB: t}
+			compareTree(r, e, goldenBase, "scn", "01-step", c.want, c.got, match)
+			if len(r.failures) != 0 {
+				t.Errorf("a listed difference was reported: %v", r.failures)
+			}
+		})
 	}
 }
 

@@ -1,0 +1,6 @@
+{
+  "fact": "After an update a re-apply marker is written and the next start re-applies the saved items. Re-apply skips downgrades.",
+  "id": 942699214418098580,
+  "source": "gueyp internal/selfupdate/selfupdate.go:484-488; gueyp internal/startup/reapply.go:141-147",
+  "topic": "channels"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- prd check and sync refuse a duplicate id in a two-clone test; - a PRD is found through the plan repo product settings; - prd-guard tests pass; - a PRD push rejected by an unrelated change is retried and lands; - agi run products reads the plan repo settings; - agi run company is removed or prints its replacement; - the old products.json reader stays for the move command",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n9",
+  "kind": "story",
+  "outcome": "PRDs live in one folder per product in the plan repo, the separate PRD and company repos are gone, and a duplicate id is refused with the later one taking the next number.\nCarries: D942699239902156391 D942699544627875272 D942699544627875273 D942699544627875274 D942700220165642519 F942699214417806135 F942699214418098575 N942699703887618048 N942700441611770999 N942700983317109478",
+  "size": "P5",
+  "title": "Part 5: Keep PRDs in the plan repo and refuse duplicate ids",
+  "touches": "internal/prd,internal/products,internal/planrepo/pages.go,internal/hooks/prdguard,internal/items/prd,internal/cli/products.go,internal/cli/company.go",
+  "tracker_id": "IPT-65"
+}

@@ -1,0 +1,8 @@
+{
+  "done_when": "- Effective settings follow the precedence in tests for subdirectory, linked worktree and outside-a-repo.\n- The personal file is read from the main checkout in every worktree.\n- Presets solo, team, solo-with-kaneo, team-with-kaneo apply both modes.",
+  "goal": "Plan storage and tracking come from global config < committed .plans/settings.json < personal gitignored .plans/settings.local.json, resolved from the git root in subdirectories, worktrees and outside a repo (decisions 6, 16, 47, 48).",
+  "id": "E3",
+  "position": 3,
+  "title": "Layered plan settings",
+  "tracker_id": "RIG-130"
+}

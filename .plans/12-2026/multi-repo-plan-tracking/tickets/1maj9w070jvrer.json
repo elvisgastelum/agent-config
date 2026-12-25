@@ -1,0 +1,11 @@
+{
+  "done_when": "- their tests pass under agi run; - agi --help no longer lists them; - the remote form calls agi run on the other Mac and says to update agi there when that Mac has an older one",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w070jvrer",
+  "kind": "story",
+  "outcome": "delegate and fix-claude-code run only under agi run. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601535 F942699221181594742 F942699221182043029",
+  "size": "P2",
+  "title": "Part 4: Move delegate and fix-claude-code under agi run",
+  "touches": "internal/cli/delegate.go, internal/cli/fixclaudecode.go, internal/delegate, internal/macfix, internal/tui/macfix, testdata/differences/run-delegate.yaml, docs/differences/run-delegate.md",
+  "tracker_id": "IPT-38"
+}

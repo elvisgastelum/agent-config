@@ -232,6 +232,17 @@ func (p Paths) BriefsDir() string { return p.join(p.StatePaths().Dir, "briefs") 
 // ConfigPath is the agent-config configuration file.
 func (p Paths) ConfigPath() string { return p.join(p.configRoot(), "agent-config", "config.json") }
 
+// CredentialsPath is the file holding Kaneo tokens keyed by instance URL, beside the configuration file.
+func (p Paths) CredentialsPath() string {
+	return p.join(p.configRoot(), "agent-config", "credentials.json")
+}
+
+// MigrationsPath is the Go-only record of the one-time config migrations already applied,
+// beside the configuration file; the TypeScript CLI never reads it.
+func (p Paths) MigrationsPath() string {
+	return p.join(p.configRoot(), "agent-config", "migrations.json")
+}
+
 // LegacyDirs is where the pre-rename tool kept its state and configuration.
 func (p Paths) LegacyDirs() LegacyDirs {
 	return LegacyDirs{State: p.join(p.stateRoot(), LegacyName), Config: p.join(p.configRoot(), LegacyName)}

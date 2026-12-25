@@ -1,0 +1,8 @@
+{
+  "answer": "Superseded by this plan: the stub epic RIG-9 held every decision above plus a ticket (RIG-79) to re-run /planning once the Go code exists. That re-plan is this store.",
+  "decided_by": "user",
+  "id": 17,
+  "question": "How detailed is the team-sync part?",
+  "topic": "structure",
+  "why": "Carried over (decision 17); the Go code now exists (v0.30.0 released)."
+}

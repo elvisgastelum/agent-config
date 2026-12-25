@@ -1,9 +1,219 @@
 # Changelog
 
-Notable changes to the Go `agi` CLI. Release notes for each tag are generated
-from the git history by GoReleaser; this file records milestones.
+Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
+release notes for a tag are that tag's section below, passed to GoReleaser by
+the release workflow.
 
 ## Unreleased
+
+This is a release of the gueyp line. It brings everything of the main line up to [v0.35.0](https://github.com/elvisgastelum/agent-config/releases/tag/v0.35.0) to gueyp, and it is the first gueyp build that can move to the main line and back.
+
+### Highlights
+
+- Switch lines. The Channel tab of the Configuration screen, or `agi self-update --line main --channel stable`, moves this install to the main line. The download must be signed by the main line's own release workflow. See [The gueyp line](https://github.com/elvisgastelum/agent-config/blob/gueyp/docs/install.md#the-gueyp-line).
+- And back. `agi self-update --restore` returns to the gueyp build you came from. Any main release that knows this version also takes `agi self-update --line gueyp --channel experimental`; main v0.35.0 does not know it yet, so use the install script of the `gueyp` branch there.
+- Restore and branch builds. Every update saves a restore point and re-applies your installed items by itself. `agi self-update --branch gueyp` builds the head of the branch on this machine.
+- Automatic updates stay on the gueyp line and accept only releases signed on the `gueyp` branch, as before.
+
+### Differences from v0.35.0
+
+- `prd` and `sprint` are experimental items here, so they show on the experimental channel, which every gueyp release uses. On the main line they are stable. They stay installed when you change lines.
+
+### Upgrade notes
+
+- From v0.31.1-gueyp.exp.1 or older, run `agi self-update` and then `agi install`, and restart the running agent sessions. The second command is needed this one time: the old version runs the update and only replaces the binary. See [Update a gueyp install](https://github.com/elvisgastelum/agent-config/blob/gueyp/docs/upgrading.md#update-a-gueyp-install).
+- Do not go back below this version on a machine you use. Older gueyp builds drop the saved items and settings they do not know from `config.json`.
+
+## v0.35.0
+
+This release lets you choose which `agi` you run: a release channel, another release line or a build of a git branch, from the app or the command line. Every update now re-applies your installed items by itself and can be undone.
+
+**Update every machine to this version before you install the next release.** That release renames commands that installed hooks call, and v0.35.0 is the first version whose `agi self-update` has the new binary rewrite those hooks. See the upgrade notes below.
+
+### Highlights
+
+- Channel tab. The Configuration screen has a tab to switch between stable, development, experimental, another release line and a build of a branch. A choice that is not available shows why and the command to run next, and an unsigned branch build asks first and shows its commit. See [Channel tab](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#channel-tab).
+- Channel and line switches. `agi self-update --channel <name>` also saves the channel in the global `config.json`, and `agi doctor` warns when the saved channel and the install receipt differ. An install without a saved channel sees no change. `agi self-update --line main|gueyp` switches the release line, and only that flag or the Channel tab does. See [Release channel](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#release-channel) and [Receipt](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#receipt).
+- Restore. `agi self-update --restore`, and "Restore the previous version" in the app, undo the last update or switch without a download: the previous binary, receipt, configuration and installed items come back. A second restore undoes the first. See [Restore point](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#restore-point).
+- Branch builds. `agi self-update --branch <name>` builds `agi` from the head of a git branch with the git and Go on this machine, from a clone it manages or from `--checkout <path>`. See [Branch builds](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#branch-builds).
+- Clean uninstall. Uninstalling items in any order no longer leaves empty shared files and folders that agi created, such as `CLAUDE.md`, `AGENTS.md`, `settings.json` or `skills`. A shared file with anything of yours in it, blank lines and comments included, stays. See [Shared files and folders](https://github.com/elvisgastelum/agent-config/blob/main/docs/uninstall.md#shared-files-and-folders).
+
+### Changes
+
+Updates and channels
+
+- Every `agi self-update` that replaces the binary now has the new binary re-apply the installed items, in the user settings and in every saved project, before it returns, so there is no need to run `agent-config install` afterwards. The app does the same and only asks when the re-apply failed. A failure keeps the new binary, warns with the command to run, and is tried again on the next start.
+- Each update and switch first saves one restore point, about 26 MB, that only you can read, and stops when it cannot. It replaces the `agi.old` copy beside the binary.
+- A line switch accepts only a download signed by the target line's own release workflow. A switch to another line, or a downgrade, refuses a release from before v0.33.0, which could drop saved items and settings, and refuses the gueyp line until one of its releases keeps them.
+- A branch build is unsigned: the question before it shows the commit, the receipt records `unsigned` with the commit, and `agi doctor` warns while it is installed. A plain `agi self-update` then builds the new head of the branch, and `--channel stable` goes back to a signed release. Only `--branch` or the Channel tab starts a branch build, never a settings file.
+- `agi self-update --channel` or `--line` on a Homebrew, Scoop or `go install` copy, which carries only stable main-line releases, now exits 1 and names the commands that switch.
+- In the app, Esc or Ctrl+C now cancels an update while it downloads or builds. Once the new version is being put in place, it finishes first.
+
+Guards in Claude Code
+
+- The planning, prd and sprint guards now read only a few simple command forms that every shell reads alike, and refuse everything else: plain or wholly quoted words, joined by `&&` or `|`, with `>` and `>>` redirects and `2>&1`. Commands with `;`, `||`, a variable, a substitution, a heredoc, `< file`, an unquoted glob, a loop, `[ ... ]`, a comment or a word quoted only in part are refused, also harmless ones, and the reason names the plain way to write the command. This closes a series of forms that the shells and the guards read differently, the two known issues of v0.34.0 included: a redirect glued to a descriptor (`>&2/path`) and `git` inside `$(...)` after a `cd`. See [Allowed command forms](https://github.com/elvisgastelum/agent-config/blob/main/docs/planning-guard.md#allowed-command-forms).
+- The three guards accept only a few plain git options before the subcommand (`-C <dir>`, `--no-pager`, `--no-optional-locks`, version and help). `git --attr-source status push --force` used to pass as `git status`.
+- In the planning and prd guards, `cp`, `mv`, `rm`, `mkdir`, `touch` and `tee` take only a short list of options, such as `cp -r` and `mkdir -p`, after a `mv` only commands that read (not `git`) may follow in the same call, and `cp -r` refuses a folder that holds a symlink. `cp --parents`, `cp -S -- -t<dir>` and a `mv` of the working folder could write outside the allowed folder. A path with a `..` after a symlink that leads elsewhere is refused too, and so is `git config <name> -l`, which writes.
+- While `/planning` runs, three spellings of a sqlite3 dot-command that got past the planning guard and could run a program are refused: a blank after the dot (`. shell`), a quoted name (`."\163hell"`), and one built by a `printf` format (`%s.shell`). So are `edit/**/(` in SQL, a write to another checkout's `.plans/` after a `cd`, `tee -`, and paths through `/proc`, `/dev/fd` or `/.vol` (macOS).
+- While `/prd` runs, the prd guard lets it write only `.md` files in a product's `prd_path`, as `/sprint` already does. It could write any file there, also the `HEAD` and `config` of a bare git repository, and a `git status` in that folder then ran the program the config names. `mkdir` of a name that does not end in `.md`, and `cp` or `mv` of or into an existing folder, are refused; the Write tool makes the folder of a new file. See [Why only .md files](https://github.com/elvisgastelum/agent-config/blob/main/docs/prd-guard.md#why-only-md-files).
+- The prd and sprint guards refuse every git call inside a `.plans/` folder, as the planning guard does, and in a folder they cannot tell. Files that `/planning` wrote there could form a git repository, and after `/prd` or `/sprint` in the same session a `git status` in it ran the program its config names. While they run, a `prd_path` or `company.path` under a `.plans/` folder can no longer be committed or pushed.
+- `agi` itself no longer runs git inside a `.plans/` folder. A git repository that `/planning` wrote there could make `agi statusline` or `agi plan progress` run the program its config names. In such a folder the status line now shows the branch of the project, and `agi plan` and `agi query` use the project's plans; inside a bare repository the status line shows no branch. While `/planning` runs, `agi query` and `agi plan` are refused in a folder inside `.plans/`: run them from the project root or a worktree. See [agi's own git calls](https://github.com/elvisgastelum/agent-config/blob/main/docs/planning-guard.md#agis-own-git-calls).
+
+### Fixes
+
+- Removing T3 or Design no longer undoes what you changed in the items they include. Settings and hooks you changed, and anything you deleted, stay that way. So does an edited file that is the same with and without T3 or Design. For any other edited file, the command and both screens name the saved copy, and `agi uninstall --json` lists it under `notes`.
+- An install no longer removes the files of a runtime that only another version knows, and an uninstall limited to some runtimes keeps the item saved for such a runtime.
+- Component and runtime names that only another version knows are kept in `config.json` when it is saved.
+- `agi self-update` finds the newest release of its line also behind more than 100 newer releases of the other line, and so do `install.sh` and `install.ps1`.
+- On the gueyp line, `install.sh` and `install.ps1` now rank a stable build above the development and experimental builds of the same version, as `agi self-update` does. With `--channel development` or `experimental` they used to install the older pre-release build.
+
+### Upgrade notes
+
+- Everyone on the main line must update through v0.35.0 before the next release. An older version that jumps over it replaces the binary but leaves the installed hooks with their old command names, and hooks do not repair themselves.
+  - While v0.35.0 is the newest release, run `agi self-update`, then `agi install` once.
+  - Later, install this version by number (`install.sh --version 0.35.0`, or `install.ps1 -Version 0.35.0`), run `agi install`, and then `agi self-update`. Add `--bin-dir <folder>` (`-BinDir <folder>`) if `agi` is not in `~/.local/bin`.
+  - With Homebrew or Scoop, run `agi install` after every upgrade, this one and the next.
+  - The full commands, also for a machine that already jumped, are in [Update through v0.35.0](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#update-through-v0350).
+- v0.34.0 and older have no `--restore` and save no restore point, so the update to v0.35.0 cannot be undone with it. To go back, run the install script with `--version 0.34.0` (`-Version 0.34.0`), and the folder as above if `agi` is elsewhere, and then `agi install`. From v0.35.0 on, every `agi self-update` can be undone.
+
+### Known issues
+
+- What an uninstall by v0.34.0 or older left behind, such as an empty `CLAUDE.md`, stays. Delete it by hand. See [Known limits](https://github.com/elvisgastelum/agent-config/blob/main/docs/uninstall.md#known-limits).
+
+## v0.34.0
+
+This release merges the `gueyp` branch into `main` ([#181](https://github.com/elvisgastelum/agent-config/pull/181)). The gueyp release line keeps its own branch and releases.
+
+### Highlights
+
+- PRDs and sprints. Two new catalog items, installable on the stable channel: `prd` adds `/prd`, which interviews you and writes a PRD into the product's repository, and `sprint` adds `/sprint`, which plans, reports and closes a sprint. In Claude Code, each has a guard that limits what its action may write and push; the other agents follow the action's text. See [prd](https://github.com/elvisgastelum/agent-config/blob/main/docs/prd.md) and [sprint](https://github.com/elvisgastelum/agent-config/blob/main/docs/sprint.md).
+- `agi products` and `agi company` manage `products.json`, which says where each product keeps its PRDs and where the company keeps its sprint pages. `agi prd` and `agi sprint` are the commands behind the two actions. See [Products and company](https://github.com/elvisgastelum/agent-config/blob/main/docs/products.md).
+- Release channels: `agi self-update --channel stable|development|experimental`, `install.sh --channel` and `install.ps1 -Channel`. Stable stays the default. See [Channels and lines](https://github.com/elvisgastelum/agent-config/blob/main/docs/release.md#channels-and-lines).
+
+### Changes
+
+- `design-source-of-truth` replaces `figma-source-of-truth` and also reads FigCraft designs. A saved Figma item becomes the design item, its flags are now `--design-*`, and the `--figma-*` flags still work with a warning until v0.36.0 removes them.
+- Plan stores move from the `figma_*` tables to `design_*` on first use. `agi query` backs up an existing `plan.sqlite` first.
+- While `/planning` runs in Claude Code, the planning guard lets Bash run only a fixed list of commands. Commands such as `sed -n` and `xargs`, which v0.33.0 allowed, are refused. `agi query` and `agi plan new`, `import`, `export` and `progress` are on the list, in a plain form: quoted or plain words joined by `&&` or `|`, with no `cd`, `;`, variable or heredoc beside them ([#187](https://github.com/elvisgastelum/agent-config/pull/187)). See [planning-guard](https://github.com/elvisgastelum/agent-config/blob/main/docs/planning-guard.md).
+- In Claude Code, the brief guard, which checks every Bash call, also refuses a Bash command with a shell comment or `$'...'` quoting when the command holds an expansion or mentions the brief or a clipboard tool.
+- `--pre` now means the development channel, and a build trusts only the release signers of its own line, `main` or `gueyp`. A main-line stable release is accepted only when it was signed on `main`. The archived agent-config-binary releases no longer install.
+- `agi catalog --json` adds `maturity` to every item.
+- The Catalog and Uninstall screens list an installed item that the current channel hides, so it can be removed ([#189](https://github.com/elvisgastelum/agent-config/pull/189)).
+
+### Upgrade notes
+
+- An install from v0.30.0 to v0.33.0 that follows pre-releases (`--pre`) cannot update itself onto the new `-dev` and `-exp` releases. Reinstall once with `install.sh --pre` or `install.ps1 -Pre`.
+- After the update a saved Figma item is stored as `design-source-of-truth`, which older versions do not know. Do not downgrade such a machine below this version.
+- In a shared repository, have every teammate update first. A project install of `prd` or `sprint` commits a hook that v0.33.0 does not know and answers by blocking the tool call, and plan records move from `figma_*` to `design_*` folders that it does not read.
+
+### Known issues
+
+- While `/planning` runs, a redirect to a path glued to a descriptor (`>&2/path`) can write outside `.plans/`, and `git` inside `$(...)` after a `cd` is judged in the wrong folder.
+- Removing the item that created a shared file before the others that use it can leave an empty file or folder behind.
+- Removing T3 or the design item replaces files you edited in the items they include. A backup is saved, but the output does not name it.
+
+## v0.33.0
+
+### Highlights
+
+- Uninstall single items. The Catalog screen removes one installed item at the scope you choose, and the Uninstall screen lets you check the items to remove and leaves the others installed ([#176](https://github.com/elvisgastelum/agent-config/pull/176), [#177](https://github.com/elvisgastelum/agent-config/pull/177)). See [Uninstalling items](https://github.com/elvisgastelum/agent-config/blob/main/docs/uninstall.md).
+- Items and settings from another agent-config version are kept. Loading and saving `config.json` no longer drops catalog items or keys this version does not know, and a re-apply leaves their files alone ([#174](https://github.com/elvisgastelum/agent-config/pull/174)).
+- `agi status`, `agi catalog` and the Catalog list such an item as "not in this version", and `agi uninstall <item>` and both screens can remove it from its saved records ([#175](https://github.com/elvisgastelum/agent-config/pull/175), [#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+
+### Changes
+
+- The Catalog offers Remove kept files for an item whose edited files an uninstall kept, the model ladder included ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+- `agi status` lists a file of a kind only a newer version supports as `unknown` instead of failing ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+- `agi status --json` and `agi catalog --json` add `unknownItems` when there are any ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+
+### Fixes
+
+- An uninstall that an error stops partway saves and reports what it already undid ([#178](https://github.com/elvisgastelum/agent-config/pull/178)).
+- An uninstall refuses a file kind this version does not support before it removes anything ([#175](https://github.com/elvisgastelum/agent-config/pull/175)).
+
+### Known issues
+
+- Removing the item that created a shared file such as `CLAUDE.md` before the others that use it can leave an empty file or folder behind.
+- Removing T3 or Figma replaces files you edited in the items they include. A backup is saved, but the output does not name it.
+
+## v0.32.0
+
+### Changes
+
+- Default models: the sonnet tier (balanced) defaults to `claude-sonnet-5-6` and the opus tier (deep) to `claude-opus-5-6`; OpenCode and Pi get them `anthropic/` prefixed (`anthropic/claude-sonnet-5-6`, `anthropic/claude-opus-5-6`). The haiku tier (fast) stays `claude-haiku-5-5`.
+- One-time move: any Claude, OpenCode or Pi tier still set to exactly `claude-sonnet-5-5` or `claude-opus-5-5` (`anthropic/` prefixed for OpenCode and Pi), the old sonnet and opus defaults, moves to the matching 5-6 model once. A 5-5 model you choose after that move stays as you set it.
+
+### Upgrade notes
+
+- After upgrading, run `agent-config install` (the same as `agi install`) to rewrite the installed agent files with the new models.
+- The 5.6 models need Claude Code v2.1.354 or later. agent-config does not check this version (the hook minimum stays v2.1.295), so update Claude Code yourself before using them.
+
+## v0.31.1 (2026-12-21)
+
+### Fixes
+
+- Legacy SQLite plans written into a linked worktree are found again, and SQLite-only plans migrate to JSON on their own when `agi plan` opens or `agi query` first uses them ([#152](https://github.com/elvisgastelum/agent-config/pull/152))
+
+### Release
+
+- Drop the unsupported AUR package: the supported channels are the Homebrew cask, Scoop and the self-managing `install.sh` and `install.ps1` ([#153](https://github.com/elvisgastelum/agent-config/pull/153))
+
+## v0.31.0 (2026-12-21)
+
+### Highlights
+
+Plans and progress
+
+- JSON-only plans, `agi query` and the `agi plan` TUI ([#59](https://github.com/elvisgastelum/agent-config/pull/59))
+- One JSON file per plan record ([#84](https://github.com/elvisgastelum/agent-config/pull/84))
+- `agi plan new` creates a JSON plan ([#82](https://github.com/elvisgastelum/agent-config/pull/82))
+- Standalone plan export proven row for row ([#83](https://github.com/elvisgastelum/agent-config/pull/83))
+- team-sync plan committed as JSON ([#74](https://github.com/elvisgastelum/agent-config/pull/74))
+- Layered plan settings: global, repo, personal ([#76](https://github.com/elvisgastelum/agent-config/pull/76), [#88](https://github.com/elvisgastelum/agent-config/pull/88))
+- Solo, team and kaneo tracking presets ([#85](https://github.com/elvisgastelum/agent-config/pull/85))
+- Team and personal settings writers, with `.plans/.gitignore` ([#86](https://github.com/elvisgastelum/agent-config/pull/86))
+- Ticket progress from Kaneo, git branches and PRs, or local ([#117](https://github.com/elvisgastelum/agent-config/pull/117), [#126](https://github.com/elvisgastelum/agent-config/pull/126))
+- Ticket owner in progress ([#120](https://github.com/elvisgastelum/agent-config/pull/120))
+- `agi plan progress` shows ticket status and owner ([#121](https://github.com/elvisgastelum/agent-config/pull/121))
+- `agi plan publish` checks, commits and pushes a plan ([#125](https://github.com/elvisgastelum/agent-config/pull/125))
+- Publish publishes `.plans/.gitignore` and asks on a non-origin upstream ([#128](https://github.com/elvisgastelum/agent-config/pull/128))
+
+Kaneo
+
+- Kaneo client and credentials for several instances ([#111](https://github.com/elvisgastelum/agent-config/pull/111))
+- Credentials file per Kaneo instance ([#105](https://github.com/elvisgastelum/agent-config/pull/105))
+- Kaneo API client ([#106](https://github.com/elvisgastelum/agent-config/pull/106))
+- Kaneo instances and masked token entry in the TUI ([#107](https://github.com/elvisgastelum/agent-config/pull/107))
+- One https-only URL rule for client, credentials and config ([#108](https://github.com/elvisgastelum/agent-config/pull/108))
+- Stored token deleted when an instance is removed ([#109](https://github.com/elvisgastelum/agent-config/pull/109))
+- End-to-end token leak test ([#110](https://github.com/elvisgastelum/agent-config/pull/110))
+- List every stored credential ([#113](https://github.com/elvisgastelum/agent-config/pull/113))
+- List a project's Kaneo tasks with identifiers and normalized status ([#114](https://github.com/elvisgastelum/agent-config/pull/114))
+
+TUI
+
+- Configuration screen with Global and Repository tabs ([#100](https://github.com/elvisgastelum/agent-config/pull/100), [#93](https://github.com/elvisgastelum/agent-config/pull/93), [#99](https://github.com/elvisgastelum/agent-config/pull/99))
+- TUI opens on `--project` and passes its directory to the env ([#91](https://github.com/elvisgastelum/agent-config/pull/91))
+- Masked secret input exported as `secretinput` ([#104](https://github.com/elvisgastelum/agent-config/pull/104))
+
+Skills and hooks use `agi query`
+
+- Planning guard allows `agi query` and the plan store commands, denies other `agi` writers ([#133](https://github.com/elvisgastelum/agent-config/pull/133), [#148](https://github.com/elvisgastelum/agent-config/pull/148), [#149](https://github.com/elvisgastelum/agent-config/pull/149))
+- Planning skill and planner write the plan store through `agi query` ([#134](https://github.com/elvisgastelum/agent-config/pull/134))
+- Continue, brief and loop read and write plans through `agi query` ([#139](https://github.com/elvisgastelum/agent-config/pull/139))
+- Figma skill and blocks use `agi query` ([#140](https://github.com/elvisgastelum/agent-config/pull/140), [#145](https://github.com/elvisgastelum/agent-config/pull/145))
+- Windows `sqlite3` doctor check dropped ([#146](https://github.com/elvisgastelum/agent-config/pull/146))
+- `sqlite3` store fallback and its docs removed ([#147](https://github.com/elvisgastelum/agent-config/pull/147))
+- Golden tests skip only listed differences ([#132](https://github.com/elvisgastelum/agent-config/pull/132))
+
+CI and release
+
+- Pull requests run only the Linux test job ([#54](https://github.com/elvisgastelum/agent-config/pull/54))
+- CI, parity and install run on push to `main`, `next` and `gueyp` ([#25](https://github.com/elvisgastelum/agent-config/pull/25))
+- Attest an existing release with `attest_only` ([#17](https://github.com/elvisgastelum/agent-config/pull/17))
+- Cutover rehearsal removed, AUR test repo pin fixed ([#18](https://github.com/elvisgastelum/agent-config/pull/18))
+- Install tests cover the published stable release through every channel ([#19](https://github.com/elvisgastelum/agent-config/pull/19))
+- v0.30.0 release run and evidence recorded ([#20](https://github.com/elvisgastelum/agent-config/pull/20))
 
 ### JSON-only plans, `agi query` and the `agi plan` TUI (RIG-124)
 

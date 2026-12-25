@@ -154,3 +154,29 @@ func TestGitIsAncestor(t *testing.T) {
 		t.Errorf("unknown commit: got %v, %v, want an error", got, err)
 	}
 }
+
+// TestRunMain covers a stable release from main: it needs no -sha, runs no
+// ancestry check and prints main's identity.
+func TestRunMain(t *testing.T) {
+	never := func(a, b string) (bool, error) {
+		t.Errorf("a stable release must not check ancestry, got %s %s", a, b)
+		return false, nil
+	}
+	for _, attest := range []bool{false, true} {
+		var out, errb bytes.Buffer
+		args := []string{"-ref", "refs/heads/main", "-tag", "v0.31.0", "-repo", "o/r"}
+		if attest {
+			args = append(args, "-attest-only")
+		} else {
+			args = append(args, "-tags-file", "-")
+		}
+		stdin := strings.NewReader("c4\trefs/tags/v0.31.0\nc4\trefs/tags/v0.31.0-dev.1\n")
+		if code := run(args, stdin, &out, &errb, never); code != 0 {
+			t.Fatalf("attest=%v: code = %d, stderr = %q", attest, code, errb.String())
+		}
+		want := "tag=v0.31.0\ncreate=false\nidentity=https://github.com/o/r/.github/workflows/release.yml@refs/heads/main\nskip=false\n"
+		if out.String() != want || errb.Len() != 0 {
+			t.Errorf("attest=%v: stdout = %q stderr = %q, want %q and nothing", attest, out.String(), errb.String(), want)
+		}
+	}
+}

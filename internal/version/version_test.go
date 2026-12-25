@@ -1,6 +1,8 @@
 package version
 
-import "testing"
+import (
+	"testing"
+)
 
 func mustParse(t *testing.T, s string) Semver {
 	t.Helper()

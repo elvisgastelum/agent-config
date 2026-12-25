@@ -1,0 +1,6 @@
+{
+  "fact": "Kaneo REST API base path /api; auth `Authorization: Bearer <API key>` (keys from Settings > Account > API Keys). GET /api/task/tasks/{projectId} (page, limit) returns the board (columns with task buckets, paginated, not a flat array); GET /api/task/{id} returns one task; GET /api/task/by-ticket-id/{KEY-NUMBER} (optional workspaceId/workspaceSlug/projectId scope) is source-only, 404 when missing, 409 on a tie. Response field names for status/assignee/number not yet confirmed.",
+  "id": 11,
+  "source": "https://kaneo.app/docs/api-reference/introduction; github.com/usekaneo/kaneo apps/api/src/task/index.ts, ticket-id.ts, get-task-by-ticket-id.ts, apps/api/src/index.ts",
+  "topic": "kaneo-api"
+}

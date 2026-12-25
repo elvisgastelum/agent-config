@@ -60,6 +60,8 @@ The working directory is `<sandbox>/project`, stdin is closed, and each command 
 
 Each step with a command has `cmd`, `stdout`, `stderr` and `exit_code` (the number plus a newline). `config.json` and `manifest.json` are the sandbox `.config/agent-config/config.json` and `.local/state/agent-config/manifest.json`, written when they exist.
 
+`migrations.json` beside `config.json` is a Go-only file (the one-time 5-6 model move marker, RIG-182) that TypeScript never writes, so replay hides exactly that path from tree comparison on every OS.
+
 `tree.txt` has one sorted line per entry under the sandbox home and project, with paths starting `HOME/` or `PROJECT/`:
 
 - directory: `<path>/<TAB>dir`
@@ -175,7 +177,7 @@ All text is rewritten into environment-independent form with these tokens:
 | `<VERSION>` | TypeScript package version in version fields and `at <version>` text |
 | `<NODE_VERSION>` | `node --version` string |
 | `<GIT_BASH_PATH>` | the Git Bash path the Windows doctor check found, in `found, <path>` (RIG-107) |
-| `<SQLITE_RUNNER>` | the sqlite runner the Windows doctor check ran, in `` `<runner>` runs SELECT 1`` (RIG-107) |
+| `claude-{sonnet,opus}-5-5` | `claude-sonnet-5-6` and `claude-opus-5-6`, bare or `anthropic/`-prefixed (RIG-179); an id with a further `-` suffix is mapped too; others, such as `claude-haiku-5-5` or `claude-sonnet-5-60`, are left alone |
 | `<sha256>` | raw file digests replaced by digests of normalised content |
 
 Path needles are tried longest first. Each path is matched in its given form and its symlink-resolved form (on macOS this covers the `/private` prefix of temp directories), and also without the leading slash, the form backups use when mirroring an absolute path. A backup path therefore reads `backups/<STAMP><HOME>/...`: the HOME needle that keeps its leading slash matches first, and the slashless form only applies where no slash precedes it, such as tree directory names.
@@ -183,6 +185,8 @@ Path needles are tried longest first. Each path is matched in its given form and
 Stamp numbering: within one sandbox the same stamp always maps to the same token. Before a step is normalised, every not-yet-seen stamp in its tree paths, symlink targets, file contents, stdout and stderr is registered under one shared token: the first group stays `<STAMP>`, the next group is `<STAMP-2>`, and so on. A step is one CLI command, and the TS CLI stamps each backed-up file with its own clock reading, so one command can land in one or several stamp directories depending on the millisecond; sharing a token keeps the recording deterministic. A stamp met without registration gets its own next number. A replayer must reproduce this numbering: call `Normalizer.LearnStamps` once per step on that step's stdout, stderr, tree paths, symlink targets and file contents before any `Text` call, and, when materialising seeds, map `<STAMP>` and `<STAMP-N>` back to distinct real stamps in ascending order. `golden.Replay` does this: it calls `LearnStamps` once per step, maps each token back through the stamps it has learned, gives seed tokens that nothing has learned yet synthetic ascending stamps (`2000-01-01T00-00-00-001Z` for `<STAMP>`, `...-002Z` for `<STAMP-2>`, ...), and applies a step's `edits.json` before its command. Because stamp directories of one step then look identical, `tree.txt` lines are deduplicated after sorting.
 
 Sha rule: when a file's raw digest differs from the digest of its path-normalised content, the raw digest is rewritten to the normalised one wherever it appears, so manifests stay stable.
+
+Model-id rule (RIG-179): the default Claude sonnet and opus models moved from 5-5 to 5-6, but the frozen TypeScript goldens and the Go-recorded Windows goldens hold 5-5. The rule runs inside the base normalisation, so text and the sha map agree: a file holding 5-6 ids gets the same digest as the same file holding 5-5. `internal/ops/golden_jsonc_test.go` applies the same mapping (`golden.ModelIDs`) to the JSON it produces. No golden needs to be refreshed, the Windows goldens included.
 
 Backup-host-ancestor rule: directories inside `backups/<stamp>/` that mirror the host temp directories above the sandbox root (for example `tmp`) are omitted from `tree.txt`, because they differ per machine. See `hostBackupAncestor` in `tools/golden/record.go`. Their descendants are still recorded.
 

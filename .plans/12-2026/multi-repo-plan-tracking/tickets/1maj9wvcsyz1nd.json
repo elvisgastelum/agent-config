@@ -1,0 +1,11 @@
+{
+  "done_when": "- docs cover each topic including branch protection and secret rotation; - the later items (shared server, reconciler, mirror) are named as out of scope",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1nd",
+  "kind": "story",
+  "outcome": "Docs explain setup, modes, sync, trust, secrets, claims, moving and the choices left for later.\nCarries: D942699239901754324 D942699239902136111 D942699544627875279 D942699544627875280 D942700220165642523 D942700220165642524 F942699203507168651",
+  "size": "P3",
+  "title": "Part 5: Document the plan repo and tracking",
+  "touches": "docs,README.md",
+  "tracker_id": "IPT-76"
+}

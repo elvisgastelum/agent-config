@@ -1,0 +1,11 @@
+{
+  "done_when": "- two rival claims in a two-clone test end with one owner; - a claim offline shows as pending; - wall-clock ids are never used for order",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mx",
+  "kind": "story",
+  "outcome": "A claim counts once pushed, the first in pushed history wins, losers are released, and a stale claim is taken over only by an explicit command.\nCarries: D942699239901754320 D942700220165382665 D942700220165642525 F942699203507168650 N942699693368222713 D942699544627875274",
+  "size": "P3",
+  "title": "Part 5: Claim tickets so the first pushed claim wins",
+  "touches": "internal/planrepo/claims.go,internal/planstore/events.go,internal/cli/claim.go",
+  "tracker_id": "IPT-61"
+}

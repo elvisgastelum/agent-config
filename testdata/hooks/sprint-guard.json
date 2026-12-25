@@ -1658,7 +1658,7 @@
     "command": "git -c core.hooksPath=x push origin main"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: git takes only -C <dir>, --no-pager and --no-optional-locks before its subcommand: other options such as -c or --git-dir can point git at other state or run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny git --git-dir push",
@@ -1700,7 +1700,7 @@
     "command": "git --git-dir=x push origin main"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: git add, commit and push run only in the company.path checkout or a product's prd_path checkout that has an origin remote, and git push goes only to origin without force or delete; read forms such as git status, git diff and git log pass. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: git takes only -C <dir>, --no-pager and --no-optional-locks before its subcommand: other options such as -c or --git-dir can point git at other state or run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny git write in other",
@@ -1910,7 +1910,7 @@
     "command": "GIT_DIR=x git push origin main"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: commands may not set GIT_*, HOME or XDG_* variables, build a variable name at run time, or use $'...' quoting. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny git write sharing command with agent-config",
@@ -2372,7 +2372,7 @@
     "command": "python3 -c 'print(1)'"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: the command python3 is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: the command python3 is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf and test. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny rm not on allow-list",
@@ -2414,7 +2414,7 @@
     "command": "rm {sandbox}/company/sprint-2026-07.md"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: the command rm is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: the command rm is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf and test. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny cp not on allow-list",
@@ -2456,7 +2456,7 @@
     "command": "cp a.md b.md"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: the command cp is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: the command cp is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf and test. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny mv not on allow-list",
@@ -2498,7 +2498,7 @@
     "command": "mv a.md b.md"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: the command mv is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: the command mv is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf and test. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny touch not on allow-list",
@@ -2540,7 +2540,7 @@
     "command": "touch x.md"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: the command touch is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: the command touch is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf and test. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny mkdir not on allow-list",
@@ -2582,7 +2582,7 @@
     "command": "mkdir x"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: the command mkdir is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf, test and [. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: the command mkdir is not on the /sprint allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, echo, printf and test. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny command by relative path",
@@ -2666,7 +2666,7 @@
     "command": "$CMD"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: a command whose name comes from a variable or substitution cannot be checked. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny agent-config products add",
@@ -2961,7 +2961,7 @@
     "command": "echo $((1+1))"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: $[...] and $((...)) arithmetic cannot be checked: it can run commands through array subscripts. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny glob qualifier",
@@ -3003,7 +3003,7 @@
     "command": "ls *(e:x:)"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: zsh glob qualifiers, =(...) and function definitions cannot be checked. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Quote a pattern (find . -name '*.md') or name the files, and use test in place of [. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny for short form",
@@ -3045,7 +3045,7 @@
     "command": "for x (a) touch {sandbox}/other/x"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: zsh short forms of for, select, if, while and until cannot be checked: use the do ... done and then ... fi forms. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Run commands without ( ), { }, loops or functions, and quote a word that holds a bracket or brace. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny write sprint page symlink to existing target",
@@ -3405,6 +3405,1471 @@
    },
    "decision": "deny",
    "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agi plan after a quoted process substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo \"<(echo \" && agi plan publish && echo \")\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only its read-only forms: products list --json, company show --json, sprint next, sprint tally --json and prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny redirect glued to a descriptor",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >&2/../../other/f"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny redirect glued to a descriptor in a substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo \"$(echo x >&2/a)\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny both outputs into a quoted substitution, which older bash runs",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >&'$(touch f)'"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "now refused: allow descriptor copies",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ls 2>&1 | cat && echo x >&2"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny substitution write after cd outside",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/other && echo \"$(printf x > sprint-1.md)\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny substitution redirect write after cd in a nested substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo \"$(cd {sandbox}/other && echo $(printf x > sprint-1.md))\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "now refused: allow git read substitution after cd",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/other && echo \"$(git status)\""
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny redirect glued to a descriptor and an input substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >&2<(ls)/../../other/f"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny redirect glued to a descriptor and an output substitution",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >&2>(cat)/../../other/f"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny function body with a space",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ls () ( cd ../other && ls ) && ls"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Run commands without ( ), { }, loops or functions, and quote a word that holds a bracket or brace. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny function keyword",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "function ls { cd ../other; } && ls"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Run commands without ( ), { }, loops or functions, and quote a word that holds a bracket or brace. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny zsh overwrite redirect",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >!../other/f"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny overwrite redirect to a command name",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo x >|ls"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny trailing backslash",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cp a.md ..\\"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write the command on one line, and put a word in quotes instead of using a backslash; inside double quotes a backslash may not end a line. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny quoted digit before a redirect",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "touch \"2\">&2"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny digits too large for a descriptor",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "touch 99999999999999999999>&2"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny two digits before a redirect",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "touch 12>&2"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny digit before &>",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "touch 2&>/dev/null"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny descriptor variable",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {d}>&2 && ls"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Run commands without ( ), { }, loops or functions, and quote a word that holds a bracket or brace. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny descriptor variable before a spaced redirect",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {d} >/dev/null && ls"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Run commands without ( ), { }, loops or functions, and quote a word that holds a bracket or brace. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow one-digit descriptor and function as an argument",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "grep function a.md 2>/dev/null && echo '>!f ()'"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny function named after an escaped dollar",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "ls \\$() ( cd ../other && ls ) && ls"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Write the command on one line, and put a word in quotes instead of using a backslash; inside double quotes a backslash may not end a line. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny digit before a heredoc",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd 2<<E && ls\nE"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Heredocs, here-strings and input redirects are not read: name the file as an argument, quote the text as one argument, pipe it from echo, or write a file with the Write tool. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny brace before a continuation",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cp a.md ..}\\\n"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: this form of command is not one the guard reads. Run commands without ( ), { }, loops or functions, and quote a word that holds a bracket or brace. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "skill command 1",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C \"{sandbox}/prds\" commit -m \"docs(prd): plan PRD-012\""
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "skill command 2",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config prd find PRD-012"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "skill command 3",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "echo '{\"stories\": [{\"id\": \"A-1\", \"points\": 3}],\n \"note\": \"it costs $5\"}' | agent-config sprint tally --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny git global option hiding a push",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git --attr-source status push --force other main"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git takes only -C <dir>, --no-pager and --no-optional-locks before its subcommand: other options such as -c or --git-dir can point git at other state or run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git -C in a folder under .plans",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C .plans/x status"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git after a cd into a folder under .plans",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd .plans/x && git log"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git through a relative path under .plans",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C docs/../.plans/x diff"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git under .plans in another letter case",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C .Plans/x status"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny git commit under .plans in a prd_path",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C {sandbox}/prds/.plans/x commit -m x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands. /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow git reads in a prd_path outside the current repository",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/other",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "git -C {sandbox}/prds status && git -C {sandbox}/prds/docs log"
+   },
+   "decision": "allow"
   }
  ]
 }

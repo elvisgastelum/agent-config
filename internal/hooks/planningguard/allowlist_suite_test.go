@@ -83,6 +83,8 @@ func runProbe(t, suite *testing.T, c probeCase) {
 		}
 	}
 	expand := strings.NewReplacer("{repo}", root, "{outside}", outside).Replace
+	// Git Bash drops an unquoted backslash, so a command holds the folders with slashes.
+	expandCommand := strings.NewReplacer("{repo}", filepath.ToSlash(root), "{outside}", filepath.ToSlash(outside)).Replace
 	tool, cwd := c.Tool, expand(c.Cwd)
 	if tool == "" {
 		tool = "Bash"
@@ -92,7 +94,7 @@ func runProbe(t, suite *testing.T, c probeCase) {
 	}
 	toolInput := map[string]any{}
 	if c.Command != "" {
-		toolInput["command"] = expand(c.Command)
+		toolInput["command"] = expandCommand(c.Command)
 	}
 	if c.Path != "" {
 		toolInput["file_path"] = expand(c.Path)

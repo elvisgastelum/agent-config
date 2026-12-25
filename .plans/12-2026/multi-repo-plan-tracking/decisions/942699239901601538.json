@@ -1,0 +1,8 @@
+{
+  "answer": "When any item that declares it is installed. This covers products (prd, sprint) and query (planning, continue, brief, design).",
+  "decided_by": "recommendation",
+  "id": 942699239901601538,
+  "question": "When is a command shared by several items available?",
+  "topic": "agi-run",
+  "why": "Several items depend on the same command."
+}

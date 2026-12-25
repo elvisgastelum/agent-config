@@ -139,7 +139,12 @@ func preflight(cmd *cobra.Command, args []string) error {
 	if (command == "install" || command == "uninstall") && len(args) > 0 {
 		itemID = args[0]
 	}
-	if err := refuseCatalogFlags(v, itemID, command == "uninstall"); err != nil {
+	checked := v
+	if command == "" && len(args) == 0 {
+		// The bare command opens the TUI, which acts on the --project directory like install does.
+		checked.given = slices.DeleteFunc(slices.Clone(v.given), func(g string) bool { return g == "project" })
+	}
+	if err := refuseCatalogFlags(checked, itemID, command == "uninstall"); err != nil {
 		return err
 	}
 	if skipsReapply(v, command, args) {

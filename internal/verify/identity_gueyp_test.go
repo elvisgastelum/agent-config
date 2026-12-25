@@ -23,21 +23,21 @@ func TestGueypCodeTrustsOnlyGueypIdentity(t *testing.T) {
 func TestGueypCodeRejectsMainSignedBundle(t *testing.T) {
 	for _, id := range []string{IdentityStable, IdentityNext} {
 		r := signedRelease(t, id)
-		if _, err := VerifyChecksums(r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
+		if _, err := VerifyChecksums(version.ReleaseLine(), r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
 			t.Fatalf("%s: err = %v, want ErrSignature", id, err)
 		}
-		if err := VerifyRelease(r.archivePath, r.asset, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
+		if err := VerifyRelease(version.ReleaseLine(), r.archivePath, r.asset, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
 			t.Fatalf("%s: VerifyRelease err = %v, want ErrSignature", id, err)
 		}
 		// Naming a main identity cannot widen a gueyp build's trust.
 		o := r.opts
 		o.Identities = []string{id}
-		if _, err := VerifyChecksums(r.checksums, r.bundle, o); !errors.Is(err, ErrIdentityNotAllowed) {
+		if _, err := VerifyChecksums(version.ReleaseLine(), r.checksums, r.bundle, o); !errors.Is(err, ErrIdentityNotAllowed) {
 			t.Fatalf("%s requested: err = %v, want ErrIdentityNotAllowed", id, err)
 		}
 	}
 	r := gueypSignedRelease(t)
-	if err := VerifyRelease(r.archivePath, r.asset, r.checksums, r.bundle, r.opts); err != nil {
+	if err := VerifyRelease(version.ReleaseLine(), r.archivePath, r.asset, r.checksums, r.bundle, r.opts); err != nil {
 		t.Fatalf("gueyp release: %v", err)
 	}
 }

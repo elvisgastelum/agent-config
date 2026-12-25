@@ -1,0 +1,8 @@
+{
+  "answer": "A stable build outranks the development and experimental builds of the same version, as the code does, and the install doc is corrected. The signer table holds main and gueyp, and both stay in this epic. A new line is a table entry plus a release workflow.",
+  "decided_by": "recommendation",
+  "id": 942700208571836194,
+  "question": "Which build wins within one version, and which lines exist?",
+  "topic": "channels",
+  "why": "The doc and the code disagree, and semantic versioning ranks a release above its pre-releases."
+}

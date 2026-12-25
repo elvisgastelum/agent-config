@@ -11,24 +11,13 @@ import (
 // This file exists only on the gueyp branch: make install from it builds a
 // gueyp-line agi and refuses to stamp another line.
 
-// TestInstallKeepsGueypLine runs make install through a go wrapper that logs
-// its arguments (-trimpath keeps -ldflags out of the binary's build info) and
-// checks that the default build stamps the gueyp line and never main. The
-// stamp is belt and braces: internal/version/line_gueyp.go makes the gueyp
-// branch's code gueyp whatever is stamped (TestStampedLineCannotLeaveGueyp).
+// TestInstallKeepsGueypLine runs make install through goWrapper and checks
+// that the default build stamps the gueyp line and never main. The stamp
+// is belt and braces: internal/version/line_gueyp.go makes the gueyp branch's
+// code gueyp whatever is stamped (TestStampedLineCannotLeaveGueyp).
 func TestInstallKeepsGueypLine(t *testing.T) {
 	requireMake(t)
-	goBin, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("go not found on PATH")
-	}
-	dir := t.TempDir()
-	log := filepath.Join(dir, "go-args.log")
-	wrapper := filepath.Join(dir, "go-wrapper")
-	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >>'" + log + "'\nexec '" + goBin + "' \"$@\"\n"
-	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	wrapper, log := goWrapper(t)
 	prefix := t.TempDir()
 	runMake(t, buildOut(t), "install", "PREFIX="+prefix, "VERSION=1.2.3", "GO="+wrapper)
 	if !exists(filepath.Join(prefix, "bin", "agi")) {

@@ -4,11 +4,11 @@ HOME/.config/agent-config/config.json	0644	9f32e1d0a2966b556a0f6e0b9bd93d56361e3
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	2acbb4ee501e513ebc1d8d50d4b484612ababda27f017dc25bcc54fbb891597b
+HOME/.local/state/agent-config/manifest.json	0644	6619a6737dff08accc275a0affd4ce680f4faa6a0691e2ad27146b682209e898
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/continue/	dir
-PROJECT/.agents/skills/continue/SKILL.md	0644	e2e8047d29d6c937aa171b4b0c82cd0d8e08d0d76875d2249380a612fd9f49e5
+PROJECT/.agents/skills/continue/SKILL.md	0644	9a6232680f141375739814e1d0c779974948dac1656a44145e5ae5f474e74733
 PROJECT/.agents/skills/continue/agents/	dir
 PROJECT/.agents/skills/continue/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.agents/skills/t3-code/	dir

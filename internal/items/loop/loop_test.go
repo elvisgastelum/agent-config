@@ -30,9 +30,9 @@ func lineWith(t *testing.T, text, part string) string {
 
 func TestModelRouting(t *testing.T) {
 	table := ModelRouting(tiers.Claude, testModels, RoutedReview)
-	contains(t, table, "| Store reads and writes | the session or orchestrator working the ticket, at the absolute store path it was given; every write starts with `"+content.StoreWritePrefix+"` |")
-	if content.StoreWritePrefix != "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;" {
-		t.Errorf("write prefix is %q", content.StoreWritePrefix)
+	contains(t, table, "| Store reads and writes | the session or orchestrator working the ticket, with `"+StoreQuery+"` and the root and plan id it was given |")
+	if StoreQuery != "agi query --project <main checkout root> --plan <plan id>" {
+		t.Errorf("StoreQuery is %q", StoreQuery)
 	}
 	if strings.Contains(table, ".timeout") {
 		t.Error("table mentions .timeout")
@@ -53,12 +53,13 @@ func TestRoutedReview(t *testing.T) {
 
 func TestPRDelivery(t *testing.T) {
 	text := PRDelivery()
-	if got := StorePRLine(); got != "Plan: <ID> — <title> (.plans/<MM-yyyy>/<slug>/plan.sqlite)" {
+	if got := StorePRLine(); got != "Plan: <ID> — <title> (.plans/<MM-yyyy>/<slug>)" {
 		t.Errorf("StorePRLine = %q", got)
 	}
 	store := lineWith(t, text, "store ticket")
 	contains(t, store, "starts with `"+StorePRLine()+"`")
 	contains(t, store, "and has no Kaneo link line")
+	contains(t, store, "with `"+StoreQuery+"`")
 	if strings.Contains(store, "Kaneo: [") {
 		t.Error("store line has the Kaneo link line")
 	}
@@ -89,7 +90,7 @@ func TestEpicClosingStep(t *testing.T) {
 		"over `origin/<base>...origin/<epic-branch>`",
 		"open one PR `<epic-branch>` -> `<base>` whose body links every ticket, and do not merge it on its own",
 		EpicMergeRule,
-		"`" + EpicPRURLColumn + "`",
+		"write the PR URL to `" + EpicPRURLColumn + "` with `" + StoreQuery + "`",
 		"comment `" + EpicPRComment + " <epic-pr-url>` on the epic",
 		"move it to the project's review column (In Review) when one exists; otherwise it stays In Progress and the report says so",
 		"leaves deleting the epic branch to the human",

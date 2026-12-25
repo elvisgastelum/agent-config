@@ -1,0 +1,11 @@
+{
+  "done_when": "- the checklist covers prd, sprint, products.json, products and company commands, both guards, the guard policy, lines and channels, maturity and design; - each line names one test or command, skill text lines included; - the not-merged list names the forced gueyp line, the installer default and the release-on-push workflow; - it is merged into main before the merge branch is cut",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8f649p2",
+  "kind": "story",
+  "outcome": "Every gueyp feature has a line naming the test or command that proves it on main, and the parts left out are written down.\nCarries: D942699229080921876 D942699229080921878 D942700208571836192 F942699214401421418 F942699214401421419 N942699703887571568 F942699214401421422 D942700954954734596 D942700954954428054",
+  "size": "P2",
+  "title": "Part 2: Write the gueyp feature checklist and the list of what is not merged",
+  "touches": "docs/convergence-checklist.md",
+  "tracker_id": "IPT-9"
+}

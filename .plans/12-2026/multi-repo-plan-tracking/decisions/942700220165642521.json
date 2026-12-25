@@ -1,0 +1,8 @@
+{
+  "answer": "Hooks inject typed fields and ids by default. Free text is quoted, length-capped and labelled as data with its author. MCP read tools and write tools are separate, writes are never pre-approved, and they are denied during planning.",
+  "decided_by": "user",
+  "id": 942700220165642521,
+  "question": "How is teammate-written text kept from steering agents?",
+  "topic": "security",
+  "why": "One hostile record could steer every agent of the team. User accepted on 2026-12-23."
+}

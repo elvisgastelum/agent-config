@@ -36,9 +36,12 @@ func HasGitComponent(rel string) bool {
 
 // OwnersOf returns the owners in list whose folder holds folder's repository root, the most
 // specific only: of nested folders the deepest wins, and owners that share it all own the
-// checkout.
+// checkout. A folder in no work tree git can name has no owner.
 func (g *Guard) OwnersOf(list []Owner, folder string) []Owner {
-	root := g.RepoRoot(folder)
+	root := g.topLevel(folder)
+	if root == "" {
+		return nil
+	}
 	var found []Owner
 	best := -1
 	for _, o := range list {

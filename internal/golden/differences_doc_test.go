@@ -114,6 +114,7 @@ func TestIntentionalDifferencesDoc(t *testing.T) {
 	if doc[start:end] != block {
 		if *updateDoc {
 			doc = doc[:start] + block + doc[end:]
+			end = start + len(block)
 			if err := os.WriteFile(docPath, []byte(doc), 0o644); err != nil {
 				t.Fatal(err)
 			}

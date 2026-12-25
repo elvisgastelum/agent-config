@@ -11,8 +11,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/gitsafe/planttest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -21,7 +21,6 @@ const planningLine = `{"type":"user","message":{"content":"<command-name>/planni
 // testHost runs in dir with only PATH set; Getwd fails when wdErr is set.
 func testHost(dir string, wdErr error) Host {
 	return Host{
-		Env:     func(string) string { return "" },
 		Environ: func() []string { return []string{"PATH=" + paths.FromOS().Var("PATH")} },
 		Getwd: func() (string, error) {
 			if wdErr != nil {
@@ -135,7 +134,7 @@ func TestRunMalformedInput(t *testing.T) {
 // TestRulesFailClosed: inside a rule, a malformed call or an error denies.
 func TestRulesFailClosed(t *testing.T) {
 	root := gitRepo(t)
-	g := bareGuard(testHost(root, errors.New("cwd gone")))
+	g := New(testHost(root, errors.New("cwd gone")))
 	for _, c := range []struct {
 		rule  Rule
 		input any
@@ -151,8 +150,8 @@ func TestRulesFailClosed(t *testing.T) {
 		{ShellWriteRule, map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": "ls"}}, ShellWriteDetail},
 		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": ""}}, ShellWriteDetail},
 		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": "ls > .plans/x/out"}}, ""},
-		// popd leaves the folder unknown; then a relative path needs process.cwd(), which fails.
-		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": "popd; touch /tmp/x"}}, ShellWriteDetail},
+		// A cd through /proc leaves the folder unknown; then a path needs process.cwd(), which fails.
+		{ShellWriteRule, map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{"command": "cd /proc/self/cwd && touch /tmp/x"}}, ShellWriteDetail},
 		{WriterAgentRule, map[string]any{"tool_name": "Task", "tool_input": map[string]any{"subagent_type": " \u3000"}}, WriterAgentDetail(MissingAgentType)},
 		{WriterAgentRule, map[string]any{"tool_name": "Agent", "tool_input": map[string]any{"subagent_type": "x:LADDER-EDIT-deep"}}, WriterAgentDetail("x:LADDER-EDIT-deep")},
 		// JavaScript lowers İ to "i̇", so this is not a ladder-edit agent.
@@ -185,38 +184,6 @@ func TestRepoRootIgnoresGitEnv(t *testing.T) {
 	}
 }
 
-// TestHasSubshellKeepsTSQuirk pins the TypeScript's code point / UTF-16 index mix: after two
-// characters outside the BMP, the quoted "(" reads the kind of an unquoted character.
-func TestHasSubshellKeepsTSQuirk(t *testing.T) {
-	for command, want := range map[string]bool{
-		`"("`:        false,
-		`(cd x)`:     true,
-		`$(cd x)`:    false,
-		`é "("`:      false,
-		"😀😀 \"(\"":   true,
-		"😀😀 \"(\" ;": true,
-	} {
-		if got := hasSubshell(command, quoteKinds(command)); got != want {
-			t.Errorf("hasSubshell(%q) = %v, want %v", command, got, want)
-		}
-	}
-}
-
-// TestNestedSubstitutionsStayFast: nesting past maxDepth denies, and each level is checked
-// once per depth, not once per enclosing level.
-func TestNestedSubstitutionsStayFast(t *testing.T) {
-	root := gitRepo(t)
-	command := strings.Repeat("$(echo ", 400) + "x" + strings.Repeat(")", 400)
-	start := time.Now()
-	got := New(testHost(root, nil)).commandWrites(command, known(root), 0)
-	if got != ShellWriteDetail {
-		t.Errorf("got %q", got)
-	}
-	if d := time.Since(start); d > 10*time.Second {
-		t.Errorf("took %v", d)
-	}
-}
-
 var commandSeeds = []string{
 	"", "ls", "echo hi > .plans/x/a", "rm -rf src", "cat <<'EOF'\n$(rm x)\nEOF\n", "cat <<EOF",
 	"<<", "<<-", "<<<x", "`", "`\\", "$(", "$((", "<(", ">(", "${", "${A:-$B}", "$", "\\", "'", "\"",
@@ -229,9 +196,9 @@ var commandSeeds = []string{
 	"cd -", "pushd", "popd", "{", "}", "!", "x=1 y=2", "> /dev/null", "2>&1 >&2 &>x", "|& ||",
 }
 
-// FuzzCommandWrites: no command line makes the shell check panic (the rule would fail closed,
+// FuzzCheckCommand: no command line makes the shell check panic (the rule would fail closed,
 // but a panic there is still a bug).
-func FuzzCommandWrites(f *testing.F) {
+func FuzzCheckCommand(f *testing.F) {
 	for _, s := range commandSeeds {
 		f.Add(s)
 	}
@@ -241,8 +208,8 @@ func FuzzCommandWrites(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, command string) {
 		g := New(testHost(root, nil))
-		g.commandWrites(command, known(root), 0)
-		g.commandWrites(command, where{}, 0)
+		g.checkCommand(command, root)
+		g.checkCommand(command, "")
 	})
 }
 
@@ -297,18 +264,6 @@ func TestDeepNesting(t *testing.T) {
 	}
 }
 
-// TestInheritedEnvNames: the TypeScript splitter reads process.env[name], which finds the
-// Object.prototype names. Here the two passes read the heredoc delimiter differently, so the
-// splitter expands ${toString} instead of masking it, and the path stays outside .plans/.
-func TestInheritedEnvNames(t *testing.T) {
-	root := gitRepo(t)
-	input := map[string]any{"tool_name": "Bash", "cwd": root, "tool_input": map[string]any{
-		"command": "cat <<\\E\\F\nEF\nrm q/.${toString}./.plans/y\nE\\F"}}
-	if got := ShellWriteRule(New(testHost(root, nil)), input); got != ShellWriteDetail {
-		t.Errorf("got %q", got)
-	}
-}
-
 // FuzzParseJSON: parseJSON agrees with encoding/json (UseNumber) on everything encoding/json
 // can decode, and accepts nothing it rejects for any reason but nesting depth.
 func FuzzParseJSON(f *testing.F) {
@@ -331,4 +286,87 @@ func FuzzParseJSON(f *testing.F) {
 			t.Fatalf("parseJSON(%q) = %#v, encoding/json %#v", data, got, want)
 		}
 	})
+}
+
+// TestRepoRootOfBareFolder: a folder under .plans/ written to look like a bare repository does not
+// name the root through its core.worktree.
+func TestRepoRootOfBareFolder(t *testing.T) {
+	root, other := gitRepo(t), gitRepo(t)
+	bare := filepath.Join(root, ".plans", "b")
+	for _, dir := range []string{"objects", "refs"} {
+		if err := os.MkdirAll(filepath.Join(bare, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, text := range map[string]string{
+		"HEAD": "ref: refs/heads/main\n", "config": "[core]\n\trepositoryformatversion = 0\n\tworktree = " + filepath.ToSlash(other) + "\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bare, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := New(testHost(bare, nil))
+	if got := g.RepoRoot(bare); filepath.FromSlash(got) != root {
+		t.Errorf("RepoRoot = %q, want %q", got, root)
+	}
+	if got := g.OwnersOf([]Owner{{ID: "x", Dir: filepath.Join(root, ".plans")}}, bare); got != nil {
+		t.Errorf("OwnersOf = %v, want none", got)
+	}
+}
+
+// TestAgiUnderPlans: agi query and agi plan, which run git for their folder, do not run inside
+// .plans/, but do at the root of a checkout, in a sub-folder and in a linked worktree.
+func TestAgiUnderPlans(t *testing.T) {
+	root := gitRepo(t)
+	planttest.Git(t, root, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+		"commit", "-q", "--allow-empty", "-m", "x")
+	worktree := filepath.Join(filepath.Dir(root), "wt")
+	planttest.Git(t, root, "worktree", "add", "-q", worktree)
+	want := map[string]string{
+		root: "", worktree: "", filepath.Join(root, "src"): "", filepath.Join(worktree, ".plans"): AgiPlansDetail,
+		filepath.Join(root, ".plans"): AgiPlansDetail, filepath.Join(root, ".plans", "x"): AgiPlansDetail,
+		filepath.Join(root, ".Plans", "x"): AgiPlansDetail, filepath.Join(root, ".plans", "new"): AgiPlansDetail,
+	}
+	for dir := range want {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, ".plans", "x"), filepath.Join(root, "link")); err == nil {
+		want[filepath.Join(root, "link")] = AgiPlansDetail
+	}
+	for dir, detail := range want {
+		for _, command := range []string{`agi query "SELECT 1"`, `agi plan progress`, `agi plan new feat x "y"`, `agi --json plan export`} {
+			if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, command)); got != detail {
+				t.Errorf("%s in %s: %q, want %q", command, dir, got, detail)
+			}
+		}
+	}
+	for command, detail := range map[string]string{
+		`agi query --project . "SELECT 1"`: "", `agi query --project .plans/x "SELECT 1"`: ShellWriteDetail,
+		`agi --project=.plans plan progress`: ShellWriteDetail, `agi plan progress --project .plans/x`: ShellWriteDetail,
+	} {
+		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, command)); got != detail {
+			t.Errorf("%s: %q, want %q", command, got, detail)
+		}
+	}
+}
+
+// TestPlantedRoot: no repository under .plans/ names the root or an origin, and no program of it runs.
+func TestPlantedRoot(t *testing.T) {
+	for _, kind := range planttest.Kinds {
+		root := gitRepo(t)
+		planted := filepath.Join(root, ".plans", "x")
+		marker := planttest.Plant(t, planted, kind)
+		g := New(testHost(planted, nil))
+		if got := g.RepoRoot(planted); filepath.FromSlash(got) != root {
+			t.Errorf("%s: RepoRoot = %q, want %q", kind, got, root)
+		}
+		if g.HasOrigin(planted) {
+			t.Errorf("%s: the planted origin counts", kind)
+		}
+		if planttest.Ran(marker) {
+			t.Errorf("%s: the planted program ran", kind)
+		}
+	}
 }

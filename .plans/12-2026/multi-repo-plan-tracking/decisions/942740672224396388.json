@@ -1,0 +1,8 @@
+{
+  "answer": "IPT-81 review rounds: repeat until clean",
+  "decided_by": "user",
+  "id": 942740672224396388,
+  "question": "IPT-81 still had a review finding after three rounds: stop, or allow more rounds?",
+  "topic": "process",
+  "why": "Review and Fix repeat with no round limit, for this ticket only, until a deep review has no findings."
+}

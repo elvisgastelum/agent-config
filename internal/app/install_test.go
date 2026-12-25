@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -236,6 +237,71 @@ func TestCatalogTarget(t *testing.T) {
 	if scope != known {
 		t.Errorf("scope = %q, want %q", scope, known)
 	}
+}
+
+func TestCatalogTargetUnknownItem(t *testing.T) {
+	const unknown = `unknown catalog item "fake-gone"; available: `
+	t.Run("at user scope", func(t *testing.T) {
+		e := newEnv(t)
+		saveUnknown(t, e, "")
+		item, scope, err := e.a.CatalogTarget("fake-gone", nil, true)
+		if err != nil || scope != "" || item.ID != "fake-gone" {
+			t.Errorf("target = %q, %q, %v", item.ID, scope, err)
+		}
+		_, _, err = e.a.CatalogTarget("fake-gone", nil, false)
+		wantUsage(t, err, unknown)
+		_, _, err = e.a.CatalogTarget("fake-gone", &e.proj, true)
+		abs, _ := filepath.Abs(e.proj)
+		wantUsage(t, err, `"fake-gone" is not installed for --project `+abs+`; it is installed at: user scope`)
+	})
+	t.Run("at project scope, directory gone", func(t *testing.T) {
+		e := newEnv(t)
+		saveUnknown(t, e, e.proj)
+		if err := os.RemoveAll(e.proj); err != nil {
+			t.Fatal(err)
+		}
+		_, scope, err := e.a.CatalogTarget("fake-gone", &e.proj, true)
+		if want, _ := filepath.Abs(e.proj); err != nil || scope != want {
+			t.Errorf("scope = %q, %v, want %q", scope, err, want)
+		}
+		_, _, err = e.a.CatalogTarget("fake-gone", &e.proj, false)
+		wantUsage(t, err, unknown)
+		_, _, err = e.a.CatalogTarget("fake-gone", nil, true)
+		wantUsage(t, err, `"fake-gone" is not installed at user scope; it is installed at: --project `+e.proj)
+	})
+	t.Run("known only by records", func(t *testing.T) {
+		e := newEnv(t)
+		saveUnknown(t, e, "")
+		put(t, e.a.Paths().ConfigPath(), `{"catalog":[]}`)
+		if _, _, err := e.a.CatalogTarget("fake-gone", nil, true); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Run("known only by the saved entry", func(t *testing.T) {
+		e := newEnv(t)
+		put(t, e.a.Paths().ConfigPath(), `{"catalog":[{"item":"fake-gone","runtimes":["claude"]}]}`)
+		if _, _, err := e.a.CatalogTarget("fake-gone", nil, true); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Run("a renamed item is not unknown", func(t *testing.T) {
+		e := newEnv(t)
+		install(t, e, cfgWith(entry("fake-skill", "", tiers.Claude)), nil)
+		retire(t, e, "fake-skill", "kick-off", "")
+		item, _, err := e.a.CatalogTarget("kick-off", nil, true)
+		if err != nil || item.ID != "brief" {
+			t.Errorf("target = %q, %v; want brief", item.ID, err)
+		}
+	})
+	t.Run("the hook shim is not an item", func(t *testing.T) {
+		e := newEnv(t)
+		install(t, e, cfgWith(entry("fake-hook", "", tiers.Claude)), nil)
+		_, _, err := e.a.CatalogTarget("agi-hook-shim", nil, true)
+		wantUsage(t, err, `unknown catalog item "agi-hook-shim"; available: `)
+		// ParseEntryKey cuts the last character of a key without "@".
+		_, _, err = e.a.CatalogTarget("agi-hook-shi", nil, true)
+		wantUsage(t, err, `unknown catalog item "agi-hook-shi"; available: `)
+	})
 }
 
 func TestSaveEntry(t *testing.T) {

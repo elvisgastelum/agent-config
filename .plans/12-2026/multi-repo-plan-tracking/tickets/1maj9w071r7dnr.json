@@ -1,0 +1,11 @@
+{
+  "done_when": "- release notes list the part 3 release as the required step before this one, every old and new name, and the Homebrew and Scoop step; - Linux CI is green and go vet and go test pass on the Mac named personal over ssh; - the release succeeds; - on the loop machine agi is updated from the part 3 release between waves and a guarded tool call runs",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w071r7dnr",
+  "kind": "story",
+  "outcome": "agi run is documented and released, and the loop machine updates agi only now, between waves, followed by a re-apply. The release notes open with the rule to update through the part 3 release first; a jump from an older version needs agi install run by hand right after. The loop starts the release itself once the Linux and macOS checks pass, as the next minor version with its own CHANGELOG section. The loop machine runs 0.32.0, so between waves it does three steps: install.sh --version <part 3 release>, then agi install, then agi self-update.\nCarries: D942699544627875271 D942699973240405153 D942699973240521739 D942700208571696135 D942700208571925516 F942699203525581621 N942699703887618045 N942699703887618046 N942700441611538000 D942700954954734598 D942700954954734599 F942699214418166742 N942700983317098172 N942700983317109475 N942700983317109479",
+  "size": "P3",
+  "title": "Part 4: Checkpoint with docs, Linux and macOS runs, release and local update",
+  "touches": "docs,CHANGELOG.md",
+  "tracker_id": "IPT-47"
+}

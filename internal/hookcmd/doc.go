@@ -3,7 +3,7 @@
 // shim").
 //
 // At user scope an entry calls a fixed shim, an absolute path under the data dir, so that
-// switching install channels (install.sh, Homebrew, AUR) needs no re-apply: the shim finds
+// switching install channels (install.sh, Homebrew, Scoop) needs no re-apply: the shim finds
 // whichever agi is installed. At project scope the committed entry calls "agi" on PATH, and
 // onFailure "block" on guard events makes a missing agi fail closed.
 //

@@ -1,0 +1,11 @@
+{
+  "detail": "No part 5 story creates a plan repo or connects a code repo to one.",
+  "id": 942700441611770993,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "New part 5 story: create and connect a plan repo, P3, blocked by the command declaration and sync stories and blocking the Track progress and move stories.",
+  "resolution": "New story 1maja906jz023y creates a plan repo and connects a code repo, and blocks 1maj9wvcsyz1n3 and 1maj9wvcsyz1nb.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Nobody can start plan-repo mode."
+}

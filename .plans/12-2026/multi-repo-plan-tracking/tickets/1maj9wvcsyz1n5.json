@@ -1,0 +1,11 @@
+{
+  "done_when": "- text tests cover plan-repo wording; - the wave query in the continue and loop texts filters by the current repo and a store test runs it on a two-repo plan; - non-Claude texts name the inbox tool at both moments; - no skill stops on a plain rejected push, the only stop named is a same-page or same-line conflict, and a text test checks the prd and sprint texts for it; - no skill tells the model to pull or rebase",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n5",
+  "kind": "story",
+  "outcome": "Skills work against the plan repo, continue and loop pick only tickets of the current repo, PRD and sprint texts leave a rejected push to agi, and OpenCode, Codex and Pi are told to call the MCP inbox at the start and before closing a ticket.\nCarries: D942699239902156391 D942700220165642520 D942700220165642521 F942699214418098574 N942699703887618044 D942699239902270438 D942699544627875274 N942700441611770999 N942700441611771000",
+  "size": "P3",
+  "title": "Part 5: Update skills for plan-repo mode and the other runtimes",
+  "touches": "content, internal/content, internal/items, testdata/differences, docs/differences",
+  "tracker_id": "IPT-75"
+}

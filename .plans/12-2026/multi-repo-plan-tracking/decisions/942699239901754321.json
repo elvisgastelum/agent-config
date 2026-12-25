@@ -1,0 +1,8 @@
+{
+  "answer": "They are made impossible by construction: every mutable field is an event and decisions are immutable with a supersedes link. A model only proposes a resolution for semantic conflicts, for a human to settle, and never blocks the sync.",
+  "decided_by": "recommendation",
+  "id": 942699239901754321,
+  "question": "How are merge conflicts handled?",
+  "topic": "tracking",
+  "why": "One file per record and append-only events already merge cleanly in git. A model merging the source of truth would be non-deterministic."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "The working SQLite stays in the agent-config main checkout: /home/dev/Projects/agent-config/.plans/12-2026/team-sync/plan.sqlite (gitignored). The Go code was merged into the agent-config repo at the cutover (v0.30.0), so new work lands there, not in agent-config-binary. The committed form is the plan as JSON, one file per record (decision 9), so the team-sync plan can be committed. Exporting this plan to JSON is part of this plan's delivery.",
+  "decided_by": "user",
+  "id": 46,
+  "question": "Where does the team-sync plan live, given the SQLite store cannot be committed?",
+  "topic": "store-home",
+  "why": "User: work from the agent-config repo, the Go work is already in main; plans are migrated to JSON to be able to commit them for the team-sync plan modes."
+}

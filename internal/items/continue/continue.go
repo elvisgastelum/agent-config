@@ -80,7 +80,7 @@ func KaneoEpicCloseStep(scribe string) string {
 type storeFlowData struct {
 	Cmd, MergedQuery, GHState, MergedState, SetDone, SetInProgress, EpicPRQuery, SetEpicMerged string
 	AwaitingHumanMerge, EpicMergeRule, TodoQuery, InProgressQuery, StartSession, PRDelivery    string
-	CommitSkill, ParallelWave, PlansDir, StoreWritePrefix                                      string
+	CommitSkill, ParallelWave, PlansDir, StoreQuery                                            string
 }
 
 // storeFlow is the single-ticket flow on a plan store, after the shared store rules
@@ -94,7 +94,7 @@ func storeFlow(cmd string) string {
 		TodoQuery: todoQuery, InProgressQuery: inProgressQuery, StartSession: loop.StartSession,
 		PRDelivery: loop.PRDelivery(), CommitSkill: content.CommitSkill,
 		ParallelWave: content.ParallelWave, PlansDir: content.PlansDir,
-		StoreWritePrefix: content.StoreWritePrefix,
+		StoreQuery: loop.StoreQuery,
 	})
 }
 

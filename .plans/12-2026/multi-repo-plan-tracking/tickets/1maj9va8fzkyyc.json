@@ -1,0 +1,11 @@
+{
+  "done_when": "- text tests pass; - no conflict marker remains under content; - each checklist line about skill text names its test, and go test ./internal/content ./internal/items/... passes with those tests",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fzkyyc",
+  "kind": "story",
+  "outcome": "The planning, brief, continue, loop, ladder and other shared texts keep the changes of both branches. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611771003 N942700441611538001 D942700208571836192 F942699214401421417 F942699214401421418",
+  "size": "P3",
+  "title": "Part 2: Merge the shared skill texts",
+  "touches": "content/planning,content/brief,content/continue,content/loop,content/ladder,content/shared,content/t3,content/commit,content/kaneo,content/macfixskill,content/embed.go,internal/content",
+  "tracker_id": "IPT-14"
+}

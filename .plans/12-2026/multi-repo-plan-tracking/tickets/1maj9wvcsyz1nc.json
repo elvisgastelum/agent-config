@@ -1,0 +1,11 @@
+{
+  "done_when": "- a fixture move places each PRD in its product folder and writes the product settings; - dry run and rerun change nothing; - duplicate PRD ids are reported",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1nc",
+  "kind": "story",
+  "outcome": "The move command also carries PRDs, sprint pages and products.json into the plan repo under the same safety rules.\nCarries: D942699544627875272 D942699544627875273 D942700220165642518 F942699214401421421 F942699214417806135 F942699214417806136 N942699703887618041 D942700220165642519",
+  "size": "P3",
+  "title": "Part 5: Move gueyp PRDs, sprint pages and products.json",
+  "touches": "internal/planrepo/movepages.go,internal/planrepo/move.go,internal/cli/planmove.go",
+  "tracker_id": "IPT-71"
+}

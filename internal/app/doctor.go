@@ -44,12 +44,12 @@ const (
 	OrderPiSubagents = 400
 	// OrderInstallLocation is reserved for self-update's install location line.
 	OrderInstallLocation = 500
+	// OrderChannel is the unsigned build and channel lines, registered by internal/selfupdate, which reads the receipt.
+	OrderChannel = 550
 	// OrderGentleAI is the gentle-ai line.
 	OrderGentleAI = 600
 	// OrderGitBash is the git bash line; Windows only (RIG-107).
 	OrderGitBash = 650
-	// OrderSQLite is the sqlite line; Windows only (RIG-107).
-	OrderSQLite = 660
 	// OrderManagedFiles is the managed files line.
 	OrderManagedFiles = 700
 	// OrderInstalledVersion is the installed version line.
@@ -181,15 +181,22 @@ func init() {
 		return []Check{{Name: "gentle-ai", OK: true, Detail: detail}}, nil
 	})
 	RegisterCheck("managed files", OrderManagedFiles, func(env DoctorEnv) ([]Check, error) {
-		drifted := 0
+		drifted, unknown := 0, 0
 		for _, s := range env.Status {
-			if s.State != ops.StateOK {
+			switch s.State {
+			case ops.StateOK:
+			case ops.StateUnknown:
+				unknown++
+			default:
 				drifted++
 			}
 		}
 		detail := "all as installed"
 		if drifted > 0 {
 			detail = fmt.Sprintf("%d changed or missing (often `gentle-ai sync` resetting review models); run `agent-config install` to reapply", drifted)
+		}
+		if unknown > 0 {
+			detail += fmt.Sprintf("; %d not checked, installed by a newer version", unknown)
 		}
 		return []Check{{Name: "managed files", OK: drifted == 0, Detail: detail}}, nil
 	})

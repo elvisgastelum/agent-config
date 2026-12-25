@@ -1,0 +1,8 @@
+{
+  "answer": "Through hooks with a per-session cursor into the event log. The binary selects what to inject by fixed scope rules, in a fixed order, within a fixed budget, with no model involved. A setting picks the mode: off, session start only, deltas per prompt, or checkpoints only (claim, before commit or pull request, stop).",
+  "decided_by": "user",
+  "id": 942699239901754322,
+  "question": "How do updates reach a running agent?",
+  "topic": "tracking",
+  "why": "Sessions are turn-based and MCP notifications do not reach the model. The user asked for a deterministic way as an option."
+}

@@ -15,6 +15,10 @@ import (
 // ownArgsCommands are the commands that parse their own arguments: no global flag table, no preflight.
 var ownArgsCommands = []string{"hook", "statusline", "plan", "query"}
 
+// figmaFlagsRemovedIn is the release that drops the --figma-<x> aliases: they first reach main
+// users in v0.34.0, and v0.35.0 still takes them.
+const figmaFlagsRemovedIn = "v0.36.0"
+
 // deprecatedFigmaFlagPrefix is the old prefix of the design flags, before the ACG-27 rename.
 const deprecatedFigmaFlagPrefix = "figma-"
 
@@ -30,7 +34,7 @@ func buildDeprecatedFlagAliases() map[string]string {
 }
 
 // mapDeprecatedFlags rewrites the deprecated --figma-<x> aliases from the ACG-27 rename to
-// --design-<x>, removed in v0.32.0. It warns once per distinct old flag, in order of first
+// --design-<x>, removed in figmaFlagsRemovedIn. It warns once per distinct old flag, in order of first
 // appearance, leaves arguments after "--" and unknown flags alone, and returns a copy.
 func mapDeprecatedFlags(args []string, stderr io.Writer) []string {
 	out := slices.Clone(args)
@@ -63,7 +67,7 @@ func mapDeprecatedFlags(args []string, stderr io.Writer) []string {
 		}
 		if !warned[name] {
 			warned[name] = true
-			_, _ = fmt.Fprintf(stderr, "warning: --%s is deprecated and will be removed in v0.32.0; use --%s\n", name, repl)
+			_, _ = fmt.Fprintf(stderr, "warning: --%s is deprecated and will be removed in %s; use --%s\n", name, figmaFlagsRemovedIn, repl)
 		}
 		out[i] = "--" + repl + rest
 	}
@@ -113,8 +117,12 @@ func buildGlobalOptions() []globalOption {
 		globalOption{name: "password-stdin"},
 		globalOption{name: "password-file", str: true},
 		globalOption{name: "channel", str: true},
+		globalOption{name: "line", str: true},
+		globalOption{name: "branch", str: true},
+		globalOption{name: "checkout", str: true},
 		globalOption{name: "pre"},
 		globalOption{name: "stable"},
+		globalOption{name: "restore"},
 		globalOption{name: "yes", short: "y"},
 		globalOption{name: "dry-run"},
 		globalOption{name: "force"},

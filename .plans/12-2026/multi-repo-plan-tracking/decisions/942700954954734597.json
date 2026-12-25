@@ -1,0 +1,8 @@
+{
+  "answer": "A development branch may back the development channel for new features later. It is not built in this epic: the Channel tab offers what the merged release tooling already publishes, plus the gueyp line and a build from a branch.",
+  "decided_by": "user",
+  "id": 942700954954734597,
+  "question": "Which branch backs the development channel?",
+  "topic": "channels",
+  "why": "User answer on 2026-12-23: in the future a development branch can be the development channel."
+}

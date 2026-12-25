@@ -691,3 +691,34 @@ func TestFinishUpgradeRollsBackProjectAndSymlinks(t *testing.T) {
 		check(t, h)
 	})
 }
+
+// A take-over that fails after the re-apply leaves the old TypeScript config.json byte for byte
+// and no migrations.json: the 5-6 model move is rolled back with everything else.
+func TestFinishUpgradeRollsBackModelMove(t *testing.T) {
+	h := tsFixture(t)
+	cfgPath := filepath.Join(h.home, ".config", "agent-config", "config.json")
+	marker := filepath.Join(h.home, ".config", "agent-config", "migrations.json")
+	before := readFile(t, cfgPath)
+	if !strings.Contains(before, "claude-sonnet-5-5") && !strings.Contains(before, "claude-opus-5-5") {
+		t.Skip("the fixture config holds no 5-5 model")
+	}
+	if exists(marker) {
+		t.Fatal("fixture already has migrations.json")
+	}
+	force := upgrade.Options{AfterStep: func(s upgrade.Step) error {
+		if s == upgrade.StepReapply {
+			return errors.New("forced")
+		}
+		return nil
+	}}
+	res := upgrade.Execute(newUpgradePlan(t, force), force)
+	if res.Err == nil || !res.RolledBack || res.RestoreErr != nil {
+		t.Fatalf("result: err=%v rolledBack=%v restoreErr=%v", res.Err, res.RolledBack, res.RestoreErr)
+	}
+	if exists(marker) {
+		t.Error("migrations.json exists after rollback")
+	}
+	if got := readFile(t, cfgPath); got != before {
+		t.Errorf("config.json changed after rollback:\n%s", got)
+	}
+}

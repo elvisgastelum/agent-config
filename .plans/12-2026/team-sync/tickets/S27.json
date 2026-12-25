@@ -1,0 +1,11 @@
+{
+  "done_when": "- Item golden tree tests skip only the keys listed in testdata/differences, reusing the internal/golden differences loader (LoadDifferences, differences.go:40).\n- No hard-coded skips remain for planning, brief, continue, t3 and figma: planning/replay_test.go (:185-234), brief/app_test.go (:183), brief/tree_test.go, continue/item_test.go (:136, TestScenarios manifest shas), t3/helpers_test.go (:239), figma/golden_test.go (:208 TestGolden, :242 TestComboFigmaOnOff).\n- go test ./... passes.\n- TestFinishUpgradeGoldens (internal/cli/upgrade_golden_test.go, diffTrees :228, uninstall compare :436-441) drops from both trees only the keys a testdata/differences entry matches as <scenario>/<step>/<tree key> (golden.LoadDifferences + MatchPath); a test proves an unlisted content difference still fails.",
+  "epic_id": "E7",
+  "id": "S27",
+  "kind": "story",
+  "outcome": "The item tests that compare skill text with testdata/golden/base skip only the keys listed in testdata/differences.",
+  "size": "P3",
+  "title": "Item golden tree tests skip only listed differences",
+  "touches": "internal/items/planning/replay_test.go, internal/items/brief/app_test.go, internal/items/brief/tree_test.go, internal/items/continue/item_test.go, internal/items/t3/helpers_test.go, internal/items/figma/golden_test.go, internal/golden/differences.go, internal/cli/upgrade_golden_test.go",
+  "tracker_id": "RIG-153"
+}

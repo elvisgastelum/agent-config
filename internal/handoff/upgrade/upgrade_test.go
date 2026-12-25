@@ -3,7 +3,27 @@ package upgrade
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/config"
 )
+
+func TestWithoutProjectsUnknown(t *testing.T) {
+	root := t.TempDir()
+	gone, live := filepath.ToSlash(filepath.Join(root, "gone")), filepath.ToSlash(filepath.Join(root, "live"))
+	in := `{"catalog":[{"item":"later-item","project":"` + gone + `","runtimes":["claude"]},` +
+		`{"item":"later-item","project":"` + live + `","runtimes":["claude"]}]}`
+	cfg, err := config.Parse([]byte(in), config.DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := withoutProjects(cfg, []string{gone})
+	if len(out.Unknown) != 1 || out.Unknown[0].Project != live {
+		t.Errorf("unknown = %+v", out.Unknown)
+	}
+	if len(cfg.Unknown) != 2 {
+		t.Errorf("input changed: %+v", cfg.Unknown)
+	}
+}
 
 func TestDirtyOutside(t *testing.T) {
 	checkout := filepath.Join(string(filepath.Separator), "data", "agent-config")

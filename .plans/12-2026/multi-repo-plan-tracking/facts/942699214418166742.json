@@ -1,0 +1,6 @@
+{
+  "fact": "This machine runs agi 0.32.0 on the stable channel, installed by install.sh, linux arm64.",
+  "id": 942699214418166742,
+  "source": "~/.local/bin/agi.receipt.json",
+  "topic": "channels"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "The choice stays visible with the reason and the exact next command: a Homebrew or Scoop install, missing Go or git, no published release, or being offline. An unsigned branch build needs a confirmation that shows the commit, doctor warns about it, and it is never selected from a committed setting.",
+  "decided_by": "user",
+  "id": 942700208571836193,
+  "question": "What does the channel tab show for a choice it cannot offer?",
+  "topic": "channels",
+  "why": "No dead ends and no hidden loss of trust. User accepted on 2026-12-23."
+}

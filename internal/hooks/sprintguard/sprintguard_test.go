@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
 // TestMaintenanceDocumented keeps the list in docs/sprint-guard.md equal to the code's.
@@ -98,48 +99,81 @@ func TestCompanyFile(t *testing.T) {
 	}
 }
 
-func TestGitWritesOrRuns(t *testing.T) {
-	for name, tc := range map[string]struct {
-		sub  string
-		rest []string
-		want bool
-	}{
-		"output":             {"log", []string{"--output=x"}, true},
-		"output separate":    {"diff", []string{"--output", "x"}, true},
-		"output abbrev":      {"show", []string{"--outp=x"}, true},
-		"grep -O":            {"grep", []string{"-Oless", "x"}, true},
-		"grep cluster":       {"grep", []string{"-nOless", "x"}, true},
-		"grep open files":    {"grep", []string{"--open-files-in-pager=less", "x"}, true},
-		"grep plain":         {"grep", []string{"-n", "--only-matching", "x"}, false},
-		"log oneline":        {"log", []string{"--oneline"}, false},
-		"non grep uppercase": {"log", []string{"-O"}, false},
+// TestAgentConfigForms: only the read-only forms and plain help calls pass. query, plan, hook,
+// statusline and delegate do not, also with a --help the command would read as a value or operand.
+func TestAgentConfigForms(t *testing.T) {
+	for _, args := range [][]string{
+		{"products", "list", "--json"}, {"prd", "check", "a.md"}, {"prd", "find", "PRD-1"},
+		{"company", "show", "--json"}, {"sprint", "next"}, {"sprint", "tally", "--json"},
+		{"--help"}, {"-h"}, {"install", "--help"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			if got := gitWritesOrRuns(tc.sub, tc.rest); got != tc.want {
-				t.Errorf("gitWritesOrRuns = %v, want %v", got, tc.want)
-			}
-		})
+		if !planningguard.CLIReads(args, planningguard.SprintReads) {
+			t.Errorf("%q: denied", args)
+		}
+	}
+	for _, args := range [][]string{
+		nil, {"install"}, {"query", "SELECT 1"}, {"plan", "new", "feat", "x", "r"}, {"plan", "publish"},
+		{"plan", "new", "feat", "x", "--", "--help"}, {"plan", "export", "--out", "--help"},
+		{"query", "SELECT 1", "--project", "--help"}, {"--help", "plan", "publish"}, {"--version", "plan", "publish"},
+		{"hook", "x", "--help"}, {"delegate", "edit", "x", "--", "--help"}, {"delegate", "--help"},
+		{"install", "--", "--help"}, {"pla?", "export", "--out", "--help"},
+	} {
+		if planningguard.CLIReads(args, planningguard.SprintReads) {
+			t.Errorf("%q: allowed", args)
+		}
 	}
 }
 
-func TestPushAllowed(t *testing.T) {
-	for name, tc := range map[string]struct {
-		rest []string
-		want bool
-	}{
-		"no operand":     {nil, false},
-		"only option":    {[]string{"-u"}, false},
-		"origin":         {[]string{"origin"}, true},
-		"origin branch":  {[]string{"-u", "origin", "main"}, true},
-		"other remote":   {[]string{"upstream"}, false},
-		"force refspec":  {[]string{"origin", "+main"}, false},
-		"delete refspec": {[]string{"origin", ":main"}, false},
-		"force option":   {[]string{"--force", "origin"}, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := pushAllowed(tc.rest); got != tc.want {
-				t.Errorf("pushAllowed = %v, want %v", got, tc.want)
+// TestNoBareRepository: no path a /sprint run may write is a file of a bare repository, whose
+// config git would run programs from.
+func TestNoBareRepository(t *testing.T) {
+	dir := t.TempDir()
+	g := planningguard.New(Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return dir, nil }})
+	for _, company := range []bool{true, false} {
+		d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "a", Dir: dir, Company: company}}}
+		for _, name := range []string{"HEAD", "config", "x/HEAD", "x/head", "x/config", "x/objects/info/alternates", "x/refs/heads/main"} {
+			if d.allowed(g, name, dir) {
+				t.Errorf("company %v: %s: allowed", company, name)
 			}
-		})
+		}
+		if !d.allowed(g, "sprint-1.md", dir) {
+			t.Errorf("company %v: sprint-1.md: denied", company)
+		}
+	}
+}
+
+// TestGitUnderPlans: no git call runs inside .plans/, where /planning may have written a repository
+// whose config runs programs, or in a folder that cannot be known; it runs in a PRD checkout outside
+// the current repository.
+func TestGitUnderPlans(t *testing.T) {
+	repo, prds := t.TempDir(), t.TempDir()
+	for _, dir := range []string{filepath.Join(repo, ".plans", "x"), filepath.Join(repo, "docs"), filepath.Join(prds, "sub")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commands := map[string]bool{
+		"git -C .plans/x status": true, "git -C .plans status": true, "cd .plans/x && git log": true,
+		"cd .plans && git -C x show": true, "git -C docs/../.plans/x status": true, "git -C .Plans/x status": true,
+		"git -C .plans/x add a.md": true, "git -C .plans/x commit -m x": true, "git -C .plans/x push origin": true,
+		"git status": false, "git -C docs log": false, "git -C .plans/.. status": false,
+		"git -C '" + prds + "' status": false, "cd '" + prds + "' && git -C sub log": false,
+	}
+	if err := os.Symlink(filepath.Join(repo, ".plans", "x"), filepath.Join(repo, "link")); err == nil {
+		commands["git -C link status"] = true
+		commands["cd link && git log"] = true
+	}
+	d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "alpha", Dir: prds}}}
+	host := Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return repo, nil }}
+	for command, want := range commands {
+		g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+		input := map[string]any{"cwd": repo, "tool_name": "Bash", "tool_input": map[string]any{"command": command}}
+		if got := planningguard.ShellWriteRule(g, input); (got == planningguard.GitPlansDetail) != want || !want && got != "" {
+			t.Errorf("%s: %q", command, got)
+		}
+	}
+	g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+	if got := d.git(g, []string{"status"}, ""); got != planningguard.GitPlansDetail {
+		t.Errorf("git status in an unknown folder: %q", got)
 	}
 }

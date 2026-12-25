@@ -1,0 +1,8 @@
+{
+  "answer": "main. gueyp is merged into main. gueyp stays as its own line and channel, it is not retired in this epic, and its branch is never deleted.",
+  "decided_by": "user",
+  "id": 942699229080921876,
+  "question": "Which branch is the superset?",
+  "topic": "convergence",
+  "why": "User answers on 2026-12-23. The first answer spoke of retiring gueyp once main was confirmed, and the later answer keeps gueyp as its own channel until a stable flow works on main."
+}

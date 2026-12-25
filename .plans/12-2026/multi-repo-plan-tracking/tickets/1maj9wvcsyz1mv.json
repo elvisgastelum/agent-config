@@ -1,0 +1,11 @@
+{
+  "done_when": "- a two-clone test runs plain agi commands and sees a change in the other clone after its next command, with no sync call of its own; - offline commits are pushed later; - a push rejected by an unrelated change is retried and lands; - different lines of one body merge, and the same lines stop, name the file and overwrite nothing; - a same-page conflict stops and names the file; - hook and statusline runs never wait for the network; - no background process runs; - sync exposes before-commit and after-fetch steps that other files register, with a test; - a test shows query under the planning guard does not push",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mv",
+  "kind": "story",
+  "outcome": "After any agi command except hook, statusline and help, records and committed pages reach the remote with no manual git step, offline changes wait locally, and a plain rejected push is fetched, rebased and pushed again. The root command calls the sync, with a fetch before and a push after. Only two cases stop for a person: the same page file changed on both sides, or the same lines of a Markdown body changed on both sides.\nCarries: D942699239901754320 D942699239901754321 D942699239902156391 D942699544627875274 D942700220165642516 D942700220165642525 F942699214418098574 F942699203507168651 D942699544627875276 D942699973240521741 N942700441611770997 N942700983317109477\nScope update 2026-12-23: During a planning run sync may fetch and commit locally but never pushes; the push waits for the next command after the run. plan and query skip preflight (internal/cli/parseargs.go:15, internal/cli/root.go:95-100), so sync cannot live only in preflight.",
+  "size": "P5",
+  "title": "Part 5: Sync the plan repo with fetch, rebase and push",
+  "touches": "internal/planrepo/sync.go, internal/cli/root.go, internal/cli/preflight.go",
+  "tracker_id": "IPT-60"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "It needs git and Go on the machine, builds from a local checkout or a managed clone, is recorded as unsigned, and updating means rebuilding from the branch head.",
+  "decided_by": "recommendation",
+  "id": 942699229080921882,
+  "question": "How does a build from a branch work?",
+  "topic": "channels",
+  "why": "A branch has no signed release, and the user asked for compile from branch."
+}

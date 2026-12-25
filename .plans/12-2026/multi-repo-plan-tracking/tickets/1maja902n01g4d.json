@@ -1,0 +1,11 @@
+{
+  "done_when": "- go test ./internal/golden fails when a page is stale or missing and its -update flag rewrites the pages; - every entry of the old list appears in exactly one page under docs/differences; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maja902n01g4d",
+  "kind": "story",
+  "outcome": "docs/intentional-differences.md keeps its summary and links to one generated page per file of testdata/differences, so each later story changes only its own differences file and page. Today every differences change rewrites the one generated document (internal/golden/differences_doc_test.go), which parallel stories would all conflict on.\nCarries: F942699203525478520 F942699203525581622 N942700441611770994",
+  "size": "P2",
+  "title": "Part 4: Split the generated difference list into one page per file",
+  "touches": "internal/golden, docs/intentional-differences.md, docs/differences",
+  "tracker_id": "IPT-35"
+}

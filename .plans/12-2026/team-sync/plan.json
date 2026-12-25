@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-12-14 22:56:12",
+  "kind": "project",
+  "outcome": "A team commits plans to .plans as one JSON file per record and reads or changes them only through agi query, while each developer chooses solo or team mode, and Kaneo or local-only tracking, through layered settings and a Configuration screen in the TUI.",
+  "request": "RIG-79: re-plan team sync with /planning on the Go code base, keeping the decisions already taken (RIG-9 epic).",
+  "state": "active",
+  "status": "written",
+  "title": "team-sync",
+  "tracker": "kaneo"
+}

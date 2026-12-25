@@ -1,0 +1,11 @@
+{
+  "done_when": "- a guard test denies each of the five forms, in the planning guard and, where it applies, in the prd and sprint guards; - each new deny case fails with its fix turned off; - the forms allowed today that write only inside .plans/ stay allowed; - docs/planning-guard.md names the new rules; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1mamj56ge3p0hz",
+  "kind": "gap",
+  "outcome": "The planning, prd and sprint guards refuse five forms that a shell and the guard read differently: a function body that hides its `cd`, zsh's `>!`, a backslash at the end of the command, a word before a redirect taken for a descriptor (`\"2\">&2`, `12>&2`), and `{name}` before a redirect.",
+  "size": "P2",
+  "title": "Part 2: Close three older planning guard holes (function bodies, zsh >!, trailing backslash)",
+  "touches": "internal/hooks, testdata/hooks, docs/planning-guard.md",
+  "tracker_id": "IPT-81"
+}

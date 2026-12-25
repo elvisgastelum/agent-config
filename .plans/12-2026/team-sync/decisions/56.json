@@ -1,0 +1,8 @@
+{
+  "answer": "Only in the plan's gitignored plan.sqlite cache in the main checkout. Committed JSON holds plan knowledge only, never progress fields (tickets.status, tickets.pr_url, epics.pr_url, epics.merged_at, ticket_sessions), in every tracking mode. Local progress does not follow the developer to another machine.",
+  "decided_by": "user",
+  "id": 56,
+  "question": "With local-only tracking, where does ticket progress (status, PR URL, sessions) live?",
+  "topic": "local-progress",
+  "why": "User choice (2026-12-15), after the plan review found committed progress would turn every ticket move into a commit and possible conflict (decisions 3, 55)."
+}

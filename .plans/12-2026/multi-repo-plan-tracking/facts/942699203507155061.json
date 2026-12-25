@@ -1,0 +1,6 @@
+{
+  "fact": "Records other than progress (decisions, facts, findings, tickets, blocks) are read from the current checkout only. One added in a worktree is invisible to other worktrees until its branch is merged and the others pull it. The shared engine is rebuilt from whichever checkout queries.",
+  "id": 942699203507155061,
+  "source": "internal/planstore/resolve.go:187; docs/plan-query.md:107-110",
+  "topic": "plan-store"
+}

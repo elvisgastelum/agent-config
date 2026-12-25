@@ -102,24 +102,24 @@ func TestClaudeOpsOrderAndLabels(t *testing.T) {
 	}
 	wantHead := []string{
 		"file ladder-read-fast (claude-haiku-5-5)",
-		"file ladder-read-balanced (claude-sonnet-5-5)",
-		"file ladder-read-deep (claude-opus-5-5)",
+		"file ladder-read-balanced (claude-sonnet-5-6)",
+		"file ladder-read-deep (claude-opus-5-6)",
 		"file ladder-explorer-fast (claude-haiku-5-5)",
 	}
 	if !slices.Equal(got[:4], wantHead) {
 		t.Errorf("head = %v", got[:4])
 	}
 	tail := []string{
-		"file ladder-orchestrator (claude-opus-5-5)",
+		"file ladder-orchestrator (claude-opus-5-6)",
 		"file skill model-ladder",
 		"block instructions block",
 		"json-hook PreToolUse hook (Read|Bash)",
 		"json-set env AGENT_CONFIG_MIN_LINES=350",
-		"frontmatter review-risk → balanced (claude-sonnet-5-5)",
-		"frontmatter review-resilience → balanced (claude-sonnet-5-5)",
+		"frontmatter review-risk → balanced (claude-sonnet-5-6)",
+		"frontmatter review-resilience → balanced (claude-sonnet-5-6)",
 		"frontmatter review-readability → fast (claude-haiku-5-5)",
-		"frontmatter review-reliability → balanced (claude-sonnet-5-5)",
-		"frontmatter review-refuter → balanced (claude-sonnet-5-5)",
+		"frontmatter review-reliability → balanced (claude-sonnet-5-6)",
+		"frontmatter review-refuter → balanced (claude-sonnet-5-6)",
 	}
 	if !slices.Equal(got[21:], tail) {
 		t.Errorf("tail = %v", got[21:])
@@ -251,7 +251,7 @@ func TestClaudeAndPiAgentFrontmatter(t *testing.T) {
 	if !strings.Contains(design, "\ndisallowedTools: Bash, Edit, Write, NotebookEdit\n") || strings.Contains(design, "\ntools:") {
 		t.Errorf("claude designer = %.400s", design)
 	}
-	if strings.Contains(claude["ladder-orchestrator.md"], "tools:") || !strings.Contains(claude["ladder-orchestrator.md"], "\nmodel: claude-opus-5-5\n") {
+	if strings.Contains(claude["ladder-orchestrator.md"], "tools:") || !strings.Contains(claude["ladder-orchestrator.md"], "\nmodel: claude-opus-5-6\n") {
 		t.Errorf("claude orchestrator = %.300s", claude["ladder-orchestrator.md"])
 	}
 	pi := files(tiers.Pi)
@@ -388,9 +388,9 @@ func TestPiReviewOps(t *testing.T) {
 		requireParent bool
 	}
 	wants := []want{
-		{manifest.KindFrontmatter, filepath.Join(pi, "agents", "review-risk.md"), nil, "model", "anthropic/claude-sonnet-5-5", "review-risk → balanced (anthropic/claude-sonnet-5-5)", false},
-		{manifest.KindJSONSet, models, []string{"review-risk", "model"}, "", "anthropic/claude-sonnet-5-5", "review-risk → balanced (anthropic/claude-sonnet-5-5) [models.json]", true},
-		{manifest.KindJSONSet, profiles, []string{"model_profiles", "review-risk", "model"}, "", "anthropic/claude-sonnet-5-5", "review-risk → balanced (anthropic/claude-sonnet-5-5) [subagents.json]", true},
+		{manifest.KindFrontmatter, filepath.Join(pi, "agents", "review-risk.md"), nil, "model", "anthropic/claude-sonnet-5-6", "review-risk → balanced (anthropic/claude-sonnet-5-6)", false},
+		{manifest.KindJSONSet, models, []string{"review-risk", "model"}, "", "anthropic/claude-sonnet-5-6", "review-risk → balanced (anthropic/claude-sonnet-5-6) [models.json]", true},
+		{manifest.KindJSONSet, profiles, []string{"model_profiles", "review-risk", "model"}, "", "anthropic/claude-sonnet-5-6", "review-risk → balanced (anthropic/claude-sonnet-5-6) [subagents.json]", true},
 		{manifest.KindFrontmatter, filepath.Join(pi, "agents", "review-risk.md"), nil, "thinking", "medium", "review-risk thinking → medium", false},
 		{manifest.KindJSONSet, models, []string{"review-risk", "thinking"}, "", "medium", "review-risk thinking → medium [models.json]", true},
 		{manifest.KindJSONSet, profiles, []string{"model_profiles", "review-risk", "effort"}, "", "medium", "review-risk effort → medium [subagents.json]", true},

@@ -1,0 +1,6 @@
+{
+  "fact": "A checkout only lists a JSON plan whose plan.json is in that checkout. A worktree whose branch lacks the plan files gets a cache-without-plan error instead of the plan.",
+  "id": 942699159272692255,
+  "source": "internal/planstore/resolve.go:134-145,186-201",
+  "topic": "plan-store"
+}

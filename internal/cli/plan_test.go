@@ -78,12 +78,13 @@ func TestPlanBareWithoutTerminalIsAUsageError(t *testing.T) {
 	inEmptyRepo(t)
 	planSeams(t, false)
 	code, out, errs := run("plan")
-	if code != ExitUsage || out != "" || !strings.Contains(errs, "agi plan needs export or import") {
+	if code != ExitUsage || out != "" || !strings.Contains(errs, "agi plan needs new, export, import, progress or publish") {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
 }
 
 func TestPlanImportMakesAJSONPlanInOneStep(t *testing.T) {
+	noAutoImport(t)
 	repo := queryRepo(t)
 	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
 	dbPath := filepath.Join(planDir, "plan.sqlite")

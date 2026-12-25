@@ -1,0 +1,11 @@
+{
+  "detail": "/prd may write any file inside a PRD folder, so it can write HEAD, config, objects/ and refs/ into a sub-folder, or into a prd_path that is itself a sub-folder of a checkout. git then takes that folder for a bare repository, and a git read there (git -C prds/x status) runs the program its config names, such as core.fsmonitor. Older than IPT-83; found in its review. The sprint guard writes only .md files and the planning guard refuses git inside .plans/, so neither has it.",
+  "id": 942747874747975422,
+  "kind": "gap",
+  "lens": "security",
+  "recommendation": "Decide in a ticket of its own: let /prd write only .md files as /sprint does, or run git only at the root of a checkout the guard can name.",
+  "resolution": "IPT-84: the prd guard lets /prd write only .md files (dirs.allowed in internal/hooks/prdguard) and refuses to copy or move a folder, whatever its name; TestNoBareRepository, TestNoFolderMoves and TestMarkdownLinks cover it. The git calls of a session under the sprint and planning guards do not have the hole: TestNoBareRepository in sprintguard and TestKnownHoles in planningguard cover them.",
+  "status": "resolved",
+  "ticket_id": "1man7a5s3gnvzy",
+  "why": "A /prd session can run any program."
+}

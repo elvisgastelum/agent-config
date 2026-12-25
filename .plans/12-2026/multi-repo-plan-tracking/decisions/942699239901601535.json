@@ -1,0 +1,8 @@
+{
+  "answer": "All item commands, with no aliases: plan, query, delegate, hook, statusline, fix-claude-code, products, company, prd, sprint and every future item command. Top level keeps install, catalog, status, doctor, config, uninstall, self-update, finish-upgrade and run. Every skill and agent text is updated to the new names.",
+  "decided_by": "user",
+  "id": 942699239901601535,
+  "question": "Which commands move under agi run?",
+  "topic": "agi-run",
+  "why": "User answer on 2026-12-23: everything, no aliases, update the skills references to know this change."
+}

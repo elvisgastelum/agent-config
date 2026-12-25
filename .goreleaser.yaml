@@ -103,6 +103,9 @@ snapshot:
   # (after "+"), which stays valid semver even when it is all digits.
   version_template: "0.30.0-0.snapshot+{{ .ShortCommit }}"
 
+# release.yml passes the tag's CHANGELOG.md section with --release-notes,
+# which skips this git-log changelog; it applies only to runs without that
+# flag, such as snapshots (docs/release.md#release-notes).
 changelog:
   sort: asc
   use: git
@@ -114,11 +117,12 @@ release:
   draft: false
   mode: replace
 
-# Package publishers: the Homebrew cask, the AUR package and the Scoop manifest.
-# Every publisher must set `skip_upload: auto` so pre-releases never reach
-# Homebrew, the AUR or the Scoop bucket; tools/release/config_test.go enforces it.
-# Every -dev.N, -exp.N and -gueyp.exp.N tag has a semver pre-release part, so
-# GoReleaser marks it a pre-release (prerelease: auto above) and skips them all.
+# Package publishers: the Homebrew cask and the Scoop manifest, the only package
+# managers supported besides install.sh and install.ps1. Every publisher must set
+# `skip_upload: auto` so pre-releases never reach Homebrew or the Scoop bucket;
+# tools/release/config_test.go enforces it. Every -dev.N, -exp.N and -gueyp.exp.N
+# tag has a semver pre-release part, so GoReleaser marks it a pre-release
+# (prerelease: auto above) and skips them all.
 homebrew_casks:
   - name: agent-config
     ids: [agi]
@@ -143,34 +147,6 @@ homebrew_casks:
     caveats: |
       If this machine has a TypeScript agent-config install, finish the upgrade once with:
         #{HOMEBREW_PREFIX}/bin/agi finish-upgrade
-
-# The AUR package agent-config-bin installs the release archive for stable
-# releases only. GoReleaser renders PKGBUILD and .SRCINFO into dist/aur/ on
-# every run, including snapshots, and pushes them to the AUR only for a stable
-# tag. private_key is read only when it pushes (a bare {{ .Env.NAME }}, as for
-# the Homebrew token above): the repository secret AUR_KEY holds the SSH key.
-aurs:
-  - name: agent-config-bin
-    ids: [agi]
-    homepage: https://github.com/elvisgastelum/agent-config
-    description: Install and manage agent configuration for Claude Code, Codex and other runtimes
-    license: MIT
-    provides: [agent-config]
-    conflicts: [agent-config]
-    private_key: "{{ .Env.AUR_KEY }}"
-    git_url: ssh://aur@aur.archlinux.org/agent-config-bin.git
-    skip_upload: auto
-    # install is a file path: GoReleaser pushes the file to the AUR repo as
-    # agent-config.install and the PKGBUILD names it (install=agent-config.install).
-    # Its post_install prints the finish-upgrade line (docs/upgrading.md).
-    install: ./packaging/aur/agent-config.install
-    # The archive holds agi, LICENSE and README.md at its root. agent-config and
-    # model-ladder are symlinks to agi, as in the Makefile and install.sh.
-    package: |-
-      install -Dm755 "./agi" "${pkgdir}/usr/bin/agi"
-      ln -s agi "${pkgdir}/usr/bin/agent-config"
-      ln -s agi "${pkgdir}/usr/bin/model-ladder"
-      install -Dm644 "./LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 
 # The Scoop manifest agent-config.json goes to the bucket elvisgastelum/scoop-bucket
 # for stable releases only. GoReleaser renders it into dist/scoop/ on every run,

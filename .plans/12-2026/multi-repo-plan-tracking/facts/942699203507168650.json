@@ -1,0 +1,6 @@
+{
+  "fact": "New ids are time plus randomness (14 base32 characters for epics and tickets, an int63 for facts, decisions and findings), so two people never create the same id.",
+  "id": 942699203507168650,
+  "source": "internal/planstore/ids.go:34-76",
+  "topic": "plan-store"
+}

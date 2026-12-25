@@ -1,0 +1,8 @@
+{
+  "done_when": "- export/import round-trip a plan row for row and byte for byte.\n- `.plans/.gitignore` lists settings.local.json and *.sqlite* once agi writes plan files.\n- team-sync JSON is merged to main through a normal PR.",
+  "goal": "Plans move between SQLite and one JSON file per record with `agi plan export` / `agi plan import`, new plans start in the configured storage mode, and team-sync itself is committed as JSON (decisions 3, 9, 51).",
+  "id": "E2",
+  "position": 2,
+  "title": "Plans as one JSON file per record",
+  "tracker_id": "RIG-125"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Machine-written records sync automatically, done by the binary and never by the model. For PRD and sprint pages see the later decision on a rejected page push: the binary rebases and retries, and stops only when the same page changed on both sides.",
+  "decided_by": "recommendation",
+  "id": 942699239902156391,
+  "question": "Which network rule applies to which data?",
+  "topic": "tracking",
+  "why": "A silent rebase could trample human prose, while append-only records cannot conflict. The page half was narrowed on 2026-12-23 when everything moved into one repo."
+}

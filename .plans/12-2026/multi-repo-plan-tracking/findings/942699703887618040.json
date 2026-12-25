@@ -1,0 +1,11 @@
+{
+  "detail": "Preflight exemptions match top-level command names (internal/cli/root.go:97,140), planstore imports item packages (internal/planstore/records.go:21; internal/planstore/db.go:13-14), and stories in every part share root.go, config and planstore.",
+  "id": 942699703887618040,
+  "kind": "smell",
+  "lens": "design",
+  "recommendation": "A foundation story per part lands the command registry as a leaf package (names, owners, read-only marks, handlers bound in cli), the settings schema and the event format before the parallel waves.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Hooks under run would trigger a re-apply, command handlers on items create import cycles, and parallel stories collide."
+}

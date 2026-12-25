@@ -1,0 +1,11 @@
+{
+  "detail": "No integration branch is decided. /continue branches from the default branch, but /brief <EPIC-ID> recommends an epic branch where every ticket pull request merges and one human-approved pull request goes to the base at the end (internal/items/loop/loop.go:50-77; content/brief/brief.md.tmpl:51).",
+  "id": 942699693368222711,
+  "kind": "gap",
+  "lens": "delivery",
+  "recommendation": "Record that the integration branch is main with a release gate after each part, and answer /brief that way. Part 2 uses its own merge branch.",
+  "resolution": "User decided on 2026-12-23: integration branch is main with a release per part, and the gueyp merge uses its own merge branch.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "An epic branch contradicts the decision that every ticket branch starts from origin/main and holds everything back until the last story, while parts 2 and 3 need releases on the way."
+}

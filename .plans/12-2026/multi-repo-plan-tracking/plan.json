@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-12-23 19:57:38",
+  "kind": "epic",
+  "outcome": "One agi on main removes single items and switches channels safely, exposes only the commands of installed items under agi run, and tracks team work across repos through a provider-neutral git plan repo that agents and people keep in sync.",
+  "request": "Help me to review and find any issue on this work, i need to be able to loop into this as one single epic loop that can hold as many stories as needed, the tickets on kaneo should carry decisions, facts, findings, make sure the plan sqlite is accessible for all the worktrees during the implementation phase, since i dont want to leave out any decision, fact, block, finding, etc done here. We can save here the progress: https://kaneo.elvisgastelum.com/dashboard/workspace/hvGC20t2pPWwL3iamuq86zXJgvHchGXh/project/lgjbw89v7d28xm2df4ob1b85. The work: per-item uninstall in the TUI, converge the gueyp branch into main and retire it, a channel switch in the Configuration TUI including build from a branch, move every item command under agi run, and a team progress tracking layer on a provider-neutral git plan repo for vertical multi-repo work with PRDs and sprints.",
+  "state": "active",
+  "status": "written",
+  "title": "Multi-repo plan tracking, item commands and channels",
+  "tracker": "kaneo"
+}

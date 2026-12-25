@@ -1,0 +1,11 @@
+{
+  "detail": "Stories 1maj9wvcsyz1na and 1maj9wvcsyz1n5 carry the stop-on-rejection decision without the decision that replaced it, and the gueyp PRD and sprint texts still say stop.",
+  "id": 942700441611770999,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "Carry D942699544627875274. A rejected page push is rebased and retried, and no skill stops on a plain rejected push.",
+  "resolution": "1maj9wvcsyz1n9, 1maj9wvcsyz1na and 1maj9wvcsyz1n5 carry D942699544627875274; a rejected push is retried and no skill stops on it.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The superseded rule would survive in the skills."
+}

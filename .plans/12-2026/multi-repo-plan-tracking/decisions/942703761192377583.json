@@ -1,0 +1,8 @@
+{
+  "answer": "The test suites on Linux and on the Mac named personal, plus CI, with no human review, for IPT-8, IPT-20, IPT-29 and IPT-47. IPT-77 stops after they pass and waits for a full human review of the whole feature before the final release and before the epic moves to Done.",
+  "decided_by": "user",
+  "id": 942703761192377583,
+  "question": "Who verifies the part checkpoints?",
+  "topic": "delivery",
+  "why": "Decided in the /brief run on 2026-12-23."
+}

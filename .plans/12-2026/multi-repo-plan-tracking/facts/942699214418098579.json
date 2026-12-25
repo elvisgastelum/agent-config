@@ -1,0 +1,6 @@
+{
+  "fact": "make install builds a local binary into ~/.local/bin and writes no receipt. Nothing in self-update builds from source, and a build with + metadata is refused by gueyp self-update.",
+  "id": 942699214418098579,
+  "source": "Makefile:32-54; docs/install.md:139; gueyp internal/selfupdate/source_channel.go:59-63",
+  "topic": "channels"
+}

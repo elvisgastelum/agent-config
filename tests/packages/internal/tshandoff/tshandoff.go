@@ -1,5 +1,5 @@
 // Package tshandoff is the shared half of the package-manager hand-off tests
-// (Homebrew, AUR and Scoop). It builds a HOME holding a real TypeScript
+// (Homebrew and Scoop). It builds a HOME holding a real TypeScript
 // agent-config 0.26.x install, checks the post-install message of a package for
 // its finish-upgrade command, and asserts what running that command must do:
 // replace the TypeScript checkout and wrappers with the Go install, leave the

@@ -1,0 +1,11 @@
+{
+  "detail": "Events have no actor and anyone with push access can supersede a decision.",
+  "id": 942699693368288623,
+  "kind": "gap",
+  "lens": "risk",
+  "recommendation": "Record the actor on every event and decision, compare it with the commit author and flag mismatches, state that push access equals trust in version one, and require a branch protected from force pushes.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Authority can be forged and nobody can tell who decided what."
+}

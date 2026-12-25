@@ -1,0 +1,8 @@
+{
+  "answer": "`agi plan new` creates the plan folder and records in the storage mode the layered settings choose; the planning skill calls it instead of writing the schema with sqlite3.",
+  "decided_by": "user",
+  "id": 54,
+  "question": "How does planning create a new plan once raw sqlite3 is gone?",
+  "topic": "plan-create",
+  "why": "User choice (2026-12-15)."
+}
