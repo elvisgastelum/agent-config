@@ -43,7 +43,7 @@
     {
       "name": "project hooks",
       "ok": false,
-      "detail": "<PROJECT>\\.claude\\settings.json runs agi hooks but agi is not on PATH, so guarded tool calls are blocked. Install it with: curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh (https://github.com/elvisgastelum/agent-config#install)"
+      "detail": "<PROJECT>\\.claude\\settings.json runs agi hooks but agi is not on PATH, so guarded tool calls are blocked. Install it with: curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.sh | sh -s -- --channel experimental (https://github.com/elvisgastelum/agent-config#install)"
     }
   ]
 }
