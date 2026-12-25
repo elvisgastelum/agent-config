@@ -811,18 +811,15 @@ func withChecksumVerifier(o Options, v ChecksumVerifier, underTest bool) Options
 // sigstoreVerifier is the production verifier: internal/verify against the
 // configured or public-good trust root, narrowed to identities.
 func (o Options) sigstoreVerifier(checksums, bundle []byte, identities []string) (FileVerifier, error) {
-	tm := o.TrustedMaterial
-	if tm == nil {
-		tr, err := verify.PublicGoodTrustedRoot("")
-		if err != nil {
+	trust := verify.Options{TrustedMaterial: o.TrustedMaterial}
+	if o.TrustedMaterial == nil {
+		var err error
+		if trust, err = o.defaultTrust(); err != nil {
 			return nil, err
 		}
-		tm = tr
 	}
-	vc, err := verify.VerifyChecksums(o.targetLine(), checksums, bundle, verify.Options{
-		TrustedMaterial: tm,
-		Identities:      identities,
-	})
+	trust.Identities = identities
+	vc, err := verify.VerifyChecksums(o.targetLine(), checksums, bundle, trust)
 	if err != nil {
 		return nil, err
 	}

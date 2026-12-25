@@ -1,0 +1,256 @@
+package install_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/tools/releaseserver"
+)
+
+// realInstall is a home where the install script of this system installed a staged release.
+type realInstall struct {
+	t                          *testing.T
+	home, bin, data, configDir string
+	env                        []string
+}
+
+// TestUpdateAndRestore updates a real agi and restores it twice: the install script installs the
+// older of two staged releases, and that binary then replaces itself, on Windows while it runs.
+// CI runs it on every system (.github/workflows/install.yml) with
+//
+//	go test -count=1 -v -run '^TestUpdateAndRestore$' ./tests/install/
+//
+// and AGI_E2E_STAGED (the TestStageSignedReleases output) and AGI_E2E_COSIGN_DIR (the folder of
+// the test cosign), as absolute paths. It skips unless AGI_E2E_STAGED is set. Everything happens
+// in a temporary home; on Windows install.ps1 also adds the bin folder to the user PATH, which its
+// -Uninstall takes out again at the end.
+func TestUpdateAndRestore(t *testing.T) {
+	staged := paths.FromOS().Var("AGI_E2E_STAGED")
+	if staged == "" {
+		t.Skip("AGI_E2E_STAGED is not set")
+	}
+	older, newer := tv("0.30.0"), tv("0.30.1")
+	server := releaseserver.StartT(t, releaseserver.Options{
+		Dir: filepath.Join(staged, newer), Dirs: []string{filepath.Join(staged, older)},
+	})
+	in := newRealInstall(t, staged, server.URL)
+
+	in.script("--version", older, "--require-signature", "--bin-dir", in.bin)
+	in.wantVersion("install", older)
+
+	in.agi("install", "commit", "--runtime", "claude", "--yes")
+	in.wantItems("install", true, false)
+	oldConfig := in.config()
+
+	updated := in.agiJSON("self-update", "--yes", "--json")
+	if updated["updated"] != true || updated["reapplied"] != true || updated["version"] != newer {
+		t.Fatalf("self-update did not update to %s and re-apply: %v", newer, updated)
+	}
+	in.wantVersion("self-update", newer)
+	in.wantItems("self-update", true, false)
+
+	// What the restore must undo: one item more, one less, and so another configuration.
+	in.agi("install", "brief", "--runtime", "claude", "--yes")
+	in.agi("uninstall", "commit", "--yes")
+	in.wantItems("changes after the update", false, true)
+	newConfig := in.config()
+	if bytes.Equal(newConfig, oldConfig) {
+		t.Fatal("the configuration did not change, so a restore would prove nothing")
+	}
+
+	in.restore(older)
+	in.wantItems("restore", true, false)
+	in.wantConfig("restore", oldConfig)
+
+	// A second restore undoes the first.
+	in.restore(newer)
+	in.wantItems("second restore", false, true)
+	in.wantConfig("second restore", newConfig)
+}
+
+// newRealInstall returns an empty home whose processes download from url and trust the root of the
+// staged releases.
+func newRealInstall(t *testing.T, staged, url string) *realInstall {
+	t.Helper()
+	host := paths.FromOS()
+	cosign := host.Var("AGI_E2E_COSIGN_DIR")
+	if cosign == "" {
+		t.Fatal("AGI_E2E_COSIGN_DIR is not set")
+	}
+	// The long, resolved spelling, as a default install has it: agi.target names the binary, and
+	// self-update rewrites that file only when both name the same path. GitHub's Windows runners
+	// have a short 8.3 temporary folder.
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := &realInstall{
+		t: t, home: home, bin: filepath.Join(home, "bin"),
+		data: filepath.Join(home, "data"), configDir: filepath.Join(home, "config"),
+	}
+	path := ""
+	for _, kv := range host.Environ() {
+		name, value, _ := strings.Cut(kv, "=")
+		upper := strings.ToUpper(name)
+		switch {
+		case upper == "PATH":
+			path = value
+		case strings.HasPrefix(upper, "XDG_"), strings.HasPrefix(upper, "AGI_"), strings.HasPrefix(upper, "AGENT_CONFIG_"),
+			upper == "CLAUDE_CONFIG_DIR", upper == "GH_TOKEN", upper == "GITHUB_TOKEN", upper == "GOBIN", upper == "GOPATH":
+		default:
+			in.env = append(in.env, kv)
+		}
+	}
+	root := filepath.Join(staged, "trusted_root.json")
+	in.env = append(in.env,
+		"HOME="+home, "USERPROFILE="+home,
+		"XDG_DATA_HOME="+in.data, "XDG_CONFIG_HOME="+in.configDir, "XDG_STATE_HOME="+filepath.Join(home, "state"),
+		"GH_CONFIG_DIR="+filepath.Join(home, "gh"),
+		"PATH="+strings.Join([]string{in.bin, cosign, path}, string(os.PathListSeparator)),
+		"AGI_RELEASE_BASE_URL="+url,
+		"AGI_TEST_COSIGN_TRUSTED_ROOT="+root, "AGI_TEST_TRUSTED_ROOT="+root,
+	)
+	return in
+}
+
+// exec runs a program in the home and returns its stdout. The test ends when it fails.
+func (in *realInstall) exec(name string, args ...string) []byte {
+	in.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env, cmd.Dir = in.env, in.home
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	in.t.Logf("%s %s\n%s%s", filepath.Base(name), strings.Join(args, " "), stdout.String(), stderr.String())
+	if err != nil {
+		in.t.Fatalf("%s %s: %v", name, strings.Join(args, " "), err)
+	}
+	return stdout.Bytes()
+}
+
+// script runs install.sh, or on Windows install.ps1 with the same flags in its spelling.
+func (in *realInstall) script(args ...string) {
+	in.t.Helper()
+	if runtime.GOOS != "windows" {
+		in.exec("sh", append([]string{scriptPath(in.t)}, args...)...)
+		return
+	}
+	installer, err := filepath.Abs(repoPath("install.ps1"))
+	if err != nil {
+		in.t.Fatal(err)
+	}
+	ps1 := func(args ...string) {
+		in.exec("pwsh", append([]string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", installer}, args...)...)
+	}
+	spelling := map[string]string{"--version": "-Version", "--require-signature": "-RequireSignature", "--bin-dir": "-BinDir"}
+	for i, a := range args {
+		if s, ok := spelling[a]; ok {
+			args[i] = s
+		}
+	}
+	in.t.Cleanup(func() { ps1("-Uninstall", "-BinDir", in.bin) })
+	ps1(args...)
+}
+
+func exeName(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
+}
+
+func (in *realInstall) agi(args ...string) []byte {
+	in.t.Helper()
+	return in.exec(filepath.Join(in.bin, exeName("agi")), args...)
+}
+
+func (in *realInstall) agiJSON(args ...string) map[string]any {
+	in.t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(in.agi(args...), &doc); err != nil {
+		in.t.Fatalf("agi %s: %v", strings.Join(args, " "), err)
+	}
+	return doc
+}
+
+// restore runs self-update --restore and expects version back, with its items re-applied.
+func (in *realInstall) restore(version string) {
+	in.t.Helper()
+	res := in.agiJSON("self-update", "--restore", "--yes", "--json")
+	if res["restored"] != true || res["reapplied"] != true || res["version"] != version {
+		in.t.Fatalf("restore did not bring back %s and re-apply: %v", version, res)
+	}
+	in.wantVersion("restore", version)
+}
+
+// wantVersion checks the binary, the receipt and, on Windows, the launcher that hooks run.
+func (in *realInstall) wantVersion(step, want string) {
+	in.t.Helper()
+	if got := strings.TrimSpace(string(in.agi("--version"))); got != want {
+		in.t.Fatalf("after %s: agi --version is %q, want %q", step, got, want)
+	}
+	raw, err := os.ReadFile(filepath.Join(in.bin, "agi.receipt.json"))
+	if err != nil {
+		in.t.Fatal(err)
+	}
+	var rec struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &rec); err != nil || rec.Version != want {
+		in.t.Fatalf("after %s: the receipt names %q (err %v), want %q", step, rec.Version, err, want)
+	}
+	if runtime.GOOS == "windows" {
+		launcher := filepath.Join(in.data, "agent-config", "bin", "agi.exe")
+		if got := strings.TrimSpace(string(in.exec(launcher, "--version"))); got != want {
+			in.t.Fatalf("after %s: the hook launcher runs %q, want %q", step, got, want)
+		}
+	}
+}
+
+// wantItems checks which of the commit and brief items have their skill and guard hook in place.
+func (in *realInstall) wantItems(step string, commit, brief bool) {
+	in.t.Helper()
+	settings, err := os.ReadFile(filepath.Join(in.home, ".claude", "settings.json"))
+	if err != nil {
+		in.t.Fatal(err)
+	}
+	for item, want := range map[string]bool{"commit": commit, "brief": brief} {
+		_, err := os.Stat(filepath.Join(in.home, ".claude", "skills", item, "SKILL.md"))
+		if got := err == nil; got != want {
+			in.t.Errorf("after %s: skill %s installed = %v, want %v", step, item, got, want)
+		}
+		if got := bytes.Contains(settings, []byte(item+"-guard")); got != want {
+			in.t.Errorf("after %s: hook %s-guard in settings.json = %v, want %v", step, item, got, want)
+		}
+	}
+	if in.t.Failed() {
+		in.t.FailNow()
+	}
+}
+
+func (in *realInstall) config() []byte {
+	in.t.Helper()
+	data, err := os.ReadFile(filepath.Join(in.configDir, "agent-config", "config.json"))
+	if err != nil {
+		in.t.Fatal(err)
+	}
+	return data
+}
+
+func (in *realInstall) wantConfig(step string, want []byte) {
+	in.t.Helper()
+	if got := in.config(); !bytes.Equal(got, want) {
+		in.t.Fatalf("after %s: config.json is\n%s\nwant\n%s", step, got, want)
+	}
+}

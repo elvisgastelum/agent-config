@@ -1083,6 +1083,74 @@ func TestInstallWorkflowMainTagForms(t *testing.T) {
 	}
 }
 
+// TestInstallWorkflowUpdateAndRestore keeps each snapshot job of install.yml running a real update
+// and restore between the staged releases, after they and the test cosign are built.
+func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
+	jobs := workflowJobs(t, "install.yml")
+	for _, name := range []string{"snapshot-linux", "snapshot-macos", "snapshot-windows"} {
+		job, _ := jobs[name].(map[string]any)
+		steps, _ := job["steps"].([]any)
+		staged, cosign, update := -1, -1, -1
+		for i, s := range steps {
+			step, _ := s.(map[string]any)
+			run, _ := step["run"].(string)
+			switch {
+			case strings.Contains(run, "TestStageSignedReleases"):
+				staged = i
+			case strings.Contains(run, "go build") && strings.Contains(run, "cmd/testcosign"):
+				cosign = i
+			case strings.Contains(run, "-run '^TestUpdateAndRestore$' ./tests/install/"):
+				update = i
+				env, _ := step["env"].(map[string]any)
+				for _, key := range []string{"AGI_E2E_STAGED", "AGI_E2E_COSIGN_DIR"} {
+					if v, _ := env[key].(string); v == "" {
+						t.Errorf("install.yml %s must set %s, without it the test skips or fails", name, key)
+					}
+				}
+			}
+		}
+		if staged < 0 || cosign < staged || update < cosign {
+			t.Errorf("install.yml %s must stage the releases (%d), build the test cosign (%d) and run TestUpdateAndRestore (%d), in that order", name, staged, cosign, update)
+		}
+	}
+}
+
+// TestReleasesUseThePublicTrustRoot keeps the build tag of the staged test releases, whose
+// self-update trusts a local root, out of everything that builds a published agi.
+func TestReleasesUseThePublicTrustRoot(t *testing.T) {
+	const tag = "agi_test_trust_root"
+	for _, file := range []string{".goreleaser.yaml", "Makefile", "install.sh", "install.ps1", ".github/workflows/release.yml"} {
+		raw, err := os.ReadFile(repoPath(filepath.FromSlash(file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), tag) {
+			t.Errorf("%s must not name the test build tag %s", file, tag)
+		}
+	}
+	builds, _ := loadYAML(t, repoPath(".goreleaser.yaml"))["builds"].([]any)
+	if len(builds) == 0 {
+		t.Fatal(".goreleaser.yaml must have builds")
+	}
+	for _, b := range builds {
+		build := asMap(t, b, "build")
+		for _, key := range []string{"tags", "flags"} {
+			if v := fmt.Sprint(build[key]); strings.Contains(v, "-tags") || (key == "tags" && build[key] != nil) {
+				t.Errorf(".goreleaser.yaml build %v must set no build tags, got %s %s", build["id"], key, v)
+			}
+		}
+	}
+	for _, file := range []string{"internal/selfupdate/trustroot_e2e.go", "internal/verify/testroot_e2e.go"} {
+		src, err := os.ReadFile(repoPath(filepath.FromSlash(file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line, _, _ := strings.Cut(string(src), "\n"); strings.TrimSpace(line) != "//go:build "+tag {
+			t.Errorf("%s must be built only with the tag %s", file, tag)
+		}
+	}
+}
+
 // TestReleaseWorkflowSelfHosted pins release.yml to the dedicated release
 // runner, which holds nothing shared with pull request jobs, and keeps it
 // manual only.
