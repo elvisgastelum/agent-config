@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 )
 
 // The planning policy: while /planning is active Bash may run only the commands on the
@@ -47,6 +49,9 @@ const (
 	// GitConfigDetail is the detail a git call with a global option that points it at other
 	// state is denied with.
 	GitConfigDetail = "git takes only -C <dir>, --no-pager and --no-optional-locks before its subcommand: other options such as -c or --git-dir can point git at other state or run commands."
+	// AgiPlansDetail is the detail an agi query or agi plan that runs inside .plans/, or names a
+	// project there, is denied with.
+	AgiPlansDetail = "agi query and agi plan may not run inside .plans/ or in a folder the guard cannot tell: run agi from the checkout."
 	// GitPlansDetail is the detail a git call that runs inside .plans/, or in a folder the guard
 	// cannot tell, is denied with.
 	GitPlansDetail = "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."
@@ -160,12 +165,7 @@ func (g *Guard) plansFree(folder string) bool {
 	if !ok {
 		return false
 	}
-	for _, part := range strings.FieldsFunc(real, func(r rune) bool { return r == '/' || r == '\\' }) {
-		if strings.EqualFold(part, PlansDir) {
-			return false
-		}
-	}
-	return true
+	return gitsafe.OutsidePlans(real) == real
 }
 
 // ---------------------------------------------------------------- commands

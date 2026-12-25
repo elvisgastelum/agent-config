@@ -4,10 +4,12 @@ package statusline
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
-	"os/exec"
 	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 )
 
 const (
@@ -84,10 +86,13 @@ func Render(input []byte, pwd string) string {
 	return out
 }
 
-// git runs `git -C dir --no-optional-locks args...` and returns its stdout as bash command
+// git runs `git --no-optional-locks args...` for dir (gitsafe.Command) and returns its stdout as bash command
 // substitution captures it, and whether it exited 0.
 func git(dir string, args ...string) (string, bool) {
-	cmd := exec.Command("git", append([]string{"-C", dir, "--no-optional-locks"}, args...)...)
+	cmd, err := gitsafe.Command(context.Background(), "git", dir, append([]string{"--no-optional-locks"}, args...)...)
+	if err != nil {
+		return "", false
+	}
 	out, err := cmd.Output()
 	return strings.TrimRight(strings.ReplaceAll(string(out), "\x00", ""), "\n"), err == nil
 }

@@ -89,7 +89,7 @@ Only read forms run, in a folder outside `.plans/`.
 - Subcommands: `status`, `diff`, `log`, `show`, `rev-parse`, `ls-files`, `ls-tree`, `cat-file`, `blame`, `describe`, `shortlog`, `grep`, `rev-list`, `show-ref`, `check-ignore`, `version`, `var`, and the `branch`, `tag`, `stash` and `worktree` list forms. `git config` passes only with read options before the name (`--get`, `--get-all`, `--get-regexp`, `--list`, `-l`, plus `--show-origin`, `--name-only`, `-z`, `--null`, `--local`); `git remote` only bare, with `-v`, `get-url <name>` or `show [name]`. Every other subcommand (`init`, `clone`, `fetch`, `archive`, `commit`, `push`, `add`, `config` writes, ...) is denied as a git change.
 - Before the subcommand only `-C <dir>`, `--no-pager`, `-P`, `--no-optional-locks`, `--version`, `-v`, `--help` and `-h` pass. Every other global option (`-c`, `--git-dir`, `--work-tree`, `--attr-source`, ...) is denied: it can point git at other state, run commands or take the next word as its value.
 - `--output` (any abbreviation), `git grep -O` (also inside a cluster such as `-nOless`) and `--open-files-in-pager` are denied: they write a file or run a command.
-- The folder git runs in (the working directory, a `cd`, or `-C <dir>` with a plain path) must be known and must not be inside `.plans/`: a repository written under `.plans/` could carry a config that runs commands. `git -C .plans/x log` and `cd .plans && git log` are denied.
+- The folder git runs in (the working directory, a `cd`, or `-C <dir>` with a plain path) must be known and must not be inside `.plans/`: a repository written under `.plans/` could carry a config that runs commands. `git -C .plans/x log` and `cd .plans && git log` are denied. [agi's own git calls](#agis-own-git-calls) keep out of `.plans/` too.
 
 ## agi query and agi plan
 
@@ -97,11 +97,21 @@ The planning skill creates its plan with `agi plan new` and reads and writes it 
 
 - `plan` runs only `new`, `import`, `export` and `progress`. `plan publish` commits and pushes, so it is denied, as are a bare `plan` and any other subcommand.
 - `--out` must name a file under `.plans/`, outside any `.git` folder.
-- `--project` must name the checkout of the folder the command runs in, and that folder must be known: `agi query --project /other ...` is denied.
+- The folder the command runs in must be known and must not be inside `.plans/`, for the same reason as [git](#git): run `agi` from the project root or a worktree. The refusal is `agi query and agi plan may not run inside .plans/ or in a folder the guard cannot tell`.
+- `--project` must name the checkout of the folder the command runs in, and no folder inside `.plans/`: `agi query --project /other ...` is denied.
 - Before the command only `--json`, `--project <dir>`, `--version`, `-v`, `--help` and `-h` may stand, and no `--`. The limits hold after them too: `agi --version plan publish` is denied.
 - No `cd` may stand in the same Bash command, before or after the call: run `agi` from the checkout.
 
 `agi query` itself refuses SQL that leaves the plan, such as `ATTACH` and `VACUUM INTO`, so the guard does not read the SQL. A refused call gets `shell commands may write only under .plans/ at the repository root`. The rules of the allow-list still apply: `FOO=1 agi query ...`, `/usr/bin/agi query ...`, `env agi ...` and the old name `model-ladder` are denied.
+
+## agi's own git calls
+
+`agi` runs git itself, also in read-only commands such as `agi statusline`, and git runs the programs that a repository's config names. So `agi` never runs git, or `gh`, inside a `.plans` folder, whoever starts it:
+
+- For a folder inside `.plans/` (symlinks resolved, any letter case), it runs git in the folder that holds `.plans` instead. The status line then shows the branch of the project, and `agi plan` and `agi query` work on the project's plans. A repository below a `.plans` folder is never used, also not one you put there yourself. This does not depend on the git version.
+- It also passes `safe.bareRepository=explicit`, so a bare repository among the files of a project is not used either: inside one, the status line shows no branch. git before 2.38 ignores this setting; for those versions only the first rule holds.
+
+The status line, the guards, `agi plan`, `agi query`, the plan settings and `agi delegate` work this way. Two commands run git in a folder that no session chooses: `agi upgrade` in the TypeScript checkout that a wrapper on `PATH` names, and `agi self-update --branch` in its own clone or in the checkout you ask it to build.
 
 ## The store
 

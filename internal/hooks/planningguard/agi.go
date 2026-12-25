@@ -136,10 +136,10 @@ func (g *Guard) agiWrites(args []string, dir string) string {
 			i++
 		case arg == "--json", arg == "-h", arg == "--help", arg == "-v", arg == "--version":
 		case arg == "plan" || arg == "query":
-			// Without --project the CLI writes the .plans of whatever repo its working folder
-			// is in, so an unknown folder fails closed.
-			if dir == "" {
-				return ShellWriteDetail
+			// The CLI runs git for its working folder and writes the .plans of the repo it is in,
+			// so a folder inside .plans/, where a repo may be planted, or an unknown one denies.
+			if !g.plansFree(dir) {
+				return AgiPlansDetail
 			}
 			if arg == "plan" {
 				return g.agiPlanWrites(args[i+1:], dir)
@@ -173,7 +173,7 @@ func (g *Guard) agiQueryWrites(words []string, dir string) string {
 }
 
 // agiProjectOutside reports whether a --project value may name another checkout than the one
-// of dir; true denies.
+// of dir, or a folder inside .plans/; true denies.
 func (g *Guard) agiProjectOutside(value, dir string) bool {
 	if strings.HasPrefix(value, "~") || dir == "" {
 		return true
@@ -183,7 +183,11 @@ func (g *Guard) agiProjectOutside(value, dir string) bool {
 	if !okPath || !okDir {
 		return true
 	}
-	target, okTarget := g.realOf(g.RepoRoot(g.resolve(here, path)))
+	project := g.resolve(here, path)
+	if !g.plansFree(project) {
+		return true
+	}
+	target, okTarget := g.realOf(g.RepoRoot(project))
 	root, okRoot := g.realOf(g.RepoRoot(here))
 	return !okTarget || !okRoot || target != root
 }

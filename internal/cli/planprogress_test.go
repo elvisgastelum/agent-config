@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/gitsafe/planttest"
 	"github.com/elvisgastelum/agent-config/internal/kaneo"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/progress"
@@ -199,5 +200,35 @@ func TestPlanProgressWritesNothing(t *testing.T) {
 		if after[p] != b {
 			t.Errorf("%s changed", p)
 		}
+	}
+}
+
+// TestPlanProgressPlanted: agi plan progress in a repository under .plans/ that has a plan of its own
+// reads the project's plan, and no program of that repository runs.
+func TestPlanProgressPlanted(t *testing.T) {
+	for _, kind := range planttest.Kinds {
+		t.Run(kind, func(t *testing.T) {
+			repo := progressPlan(t, `{"tracking":"git"}`)
+			planted := filepath.Join(repo, ".plans", "x")
+			marker := planttest.Plant(t, planted, kind)
+			if err := os.CopyFS(filepath.Join(planted, ".plans", "12-2026"), os.DirFS(filepath.Join(repo, ".plans", "12-2026"))); err != nil {
+				t.Fatal(err)
+			}
+			writeSettings(t, planted, `{"tracking":"git"}`)
+			t.Chdir(planted)
+			for _, args := range [][]string{{"plan", "progress"}, {"plan", "progress", "--project", planted}, {"query", "SELECT id FROM tickets"}} {
+				// The project has no origin, so progress fails before it starts gh.
+				code, out, errs := run(args...)
+				if args[0] == "plan" && (code != ExitFailure || !strings.Contains(errs, "git ls-remote")) {
+					t.Errorf("%v: code=%d out=%q err=%q", args, code, out, errs)
+				}
+				if args[0] == "query" && (code != ExitOK || !strings.Contains(out, "T1")) {
+					t.Errorf("%v: code=%d out=%q err=%q", args, code, out, errs)
+				}
+			}
+			if planttest.Ran(marker) {
+				t.Error("the planted program ran")
+			}
+		})
 	}
 }

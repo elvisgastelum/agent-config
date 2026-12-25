@@ -25,7 +25,7 @@ Note: the task-list route `GET /tasks/{projectId}` was read from Kaneo's source 
 
 ## Git
 
-Runs `git ls-remote --heads origin` and `gh pr list --state all --limit 1000`.
+Runs `git ls-remote --heads origin` and `gh pr list --state all --limit 1000` in the checkout, never in a folder [inside `.plans/`](planning-guard.md#agis-own-git-calls).
 
 - Ticket branches are named `<ID>/...`, where ID is the tracker id or else the store id.
 - PRs match by head branch. For untracked tickets, a PR matches by its body's `Plan:` line.

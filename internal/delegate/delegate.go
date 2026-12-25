@@ -26,6 +26,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/runtimes"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -521,7 +522,10 @@ func (r Runner) workingTreeChanges(cwd string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, git, "-C", cwd, "diff", "--stat")
+	cmd, err := gitsafe.Command(ctx, git, cwd, "diff", "--stat")
+	if err != nil {
+		return ""
+	}
 	cmd.Env = r.Paths.Environ()
 	cmd.WaitDelay = 3 * time.Second
 	var out bytes.Buffer

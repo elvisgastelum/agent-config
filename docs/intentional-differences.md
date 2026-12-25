@@ -10,7 +10,7 @@ Hooks run as `agi hook <name>` in exec form (`command` plus `args`, no shell). T
 
 ### Status line
 
-The status line is `agi statusline`. Go writes no `statusline.sh` and needs no `jq`.
+The status line is `agi statusline`. Go writes no `statusline.sh` and needs no `jq`. Inside a `.plans` folder it shows the branch of the project, and inside a bare repository no branch, so that git runs no program a planted repository names. See [agi's own git calls](planning-guard.md#agis-own-git-calls).
 
 ### The fixed hook shim
 

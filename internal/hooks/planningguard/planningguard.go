@@ -27,15 +27,17 @@ package planningguard
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 )
 
 // Name is the hook name: `agi hook planning-guard`.
@@ -388,16 +390,13 @@ func (g *Guard) topLevel(cwd string) string {
 		return ""
 	}
 	// The one process the guard starts: git, with stdin and stderr closed, as the TS guard runs it.
-	// A folder under .plans/ that looks like a bare repository must not name the root in its config.
-	cmd := exec.Command("git", "-c", "safe.bareRepository=explicit", "rev-parse", "--show-toplevel")
-	cmd.Dir = existingDir(cwd)
-	cmd.Env = g.gitEnv()
-	out, err := cmd.Output()
+	// A repository written under .plans/ must not name the root in its config: see gitsafe.
+	root, err := g.Git(cwd, "rev-parse", "--show-toplevel")
 	if err != nil {
-		out = nil
+		root = ""
 	}
-	g.roots[cwd] = jsTrim(string(out))
-	return g.roots[cwd]
+	g.roots[cwd] = root
+	return root
 }
 
 // realpath is fs.realpathSync: the absolute, symlink-free path of an existing entry.
@@ -544,11 +543,13 @@ func (g *Guard) Rel(dir, path, cwd string) (rel string, ok bool) {
 	return rel, true
 }
 
-// Git runs git with args from dir, the way the guard runs it (stdin closed, GIT_* removed from
+// Git runs git with args for dir (gitsafe.Command), the way the guard runs it (stdin closed, GIT_* removed from
 // the environment), and returns its trimmed standard output.
 func (g *Guard) Git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir = existingDir(dir)
+	cmd, err := gitsafe.Command(context.Background(), "git", existingDir(dir), args...)
+	if err != nil {
+		return "", err
+	}
 	cmd.Env = g.gitEnv()
 	out, err := cmd.Output()
 	return jsTrim(string(out)), err

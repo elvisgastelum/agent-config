@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	osexec "os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -15,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -30,11 +30,13 @@ type GitRunner interface {
 // ExecGit is the GitRunner that starts real git processes.
 type ExecGit struct{}
 
-// Git runs git with args in dir. The environment cannot redirect git, messages are in English
+// Git runs git with args for dir (gitsafe.Command). The environment cannot redirect git, messages are in English
 // and nothing prompts; env is appended last.
 func (ExecGit) Git(ctx context.Context, dir string, env []string, stdin []byte, args ...string) ([]byte, error) {
-	cmd := osexec.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
+	cmd, err := gitsafe.Command(ctx, "git", dir, args...)
+	if err != nil {
+		return nil, fmt.Errorf("git: %w", err)
+	}
 	var base []string
 	for _, kv := range paths.FromOS().Environ() {
 		switch strings.ToUpper(strings.SplitN(kv, "=", 2)[0]) {
