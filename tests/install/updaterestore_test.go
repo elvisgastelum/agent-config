@@ -7,12 +7,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/version"
 	"github.com/elvisgastelum/agent-config/tools/releaseserver"
 )
 
@@ -21,13 +23,15 @@ type realInstall struct {
 	t                          *testing.T
 	home, bin, data, configDir string
 	env                        []string
+	// line is the release line of the install script; empty means the script's own.
+	line string
 }
 
 // TestUpdateAndRestore updates a real agi and restores it twice: the install script installs the
 // older of two staged releases, and that binary then replaces itself, on Windows while it runs.
 // CI runs it on every system (.github/workflows/install.yml) with
 //
-//	go test -count=1 -v -run '^TestUpdateAndRestore$' ./tests/install/
+//	go test -count=1 -v -run '^(TestUpdateAndRestore|TestSwitchLinesAndRestore)$' ./tests/install/
 //
 // and AGI_E2E_STAGED (the TestStageSignedReleases output) and AGI_E2E_COSIGN_DIR (the folder of
 // the test cosign), as absolute paths. It skips unless AGI_E2E_STAGED is set. Everything happens
@@ -75,6 +79,63 @@ func TestUpdateAndRestore(t *testing.T) {
 	in.restore(newer)
 	in.wantItems("second restore", false, true)
 	in.wantConfig("second restore", newConfig)
+}
+
+// The releases TestSwitchLinesAndRestore moves between. Both are built from this checkout; the numbers
+// only have to stay above version.MinSwitchVersion of their line.
+const (
+	stagedMain  = "0.90.0"
+	stagedGueyp = "0.90.0-gueyp.exp.1"
+)
+
+// TestSwitchLinesAndRestore moves a real gueyp-line agi to the main line and back, and restores each
+// step. The release list holds both lines, and each release is signed only by its own line's
+// branch, so a switch works only when the running agi checks the signer of the line it moves to. CI runs
+// it beside TestUpdateAndRestore, in the same way.
+func TestSwitchLinesAndRestore(t *testing.T) {
+	staged := paths.FromOS().Var("AGI_E2E_STAGED")
+	if staged == "" {
+		t.Skip("AGI_E2E_STAGED is not set")
+	}
+	if defaultLine != version.LineMain {
+		t.Skip("every build of this branch's code is of its own line, so it cannot stage a main release")
+	}
+	server := releaseserver.StartT(t, releaseserver.Options{
+		Dir: filepath.Join(staged, stagedMain), Dirs: []string{filepath.Join(staged, stagedGueyp)},
+	})
+	in := newRealInstall(t, staged, server.URL)
+	in.line = version.LineGueyp
+
+	in.script("--version", stagedGueyp, "--require-signature", "--bin-dir", in.bin)
+	in.wantRelease("install", stagedGueyp, version.LineGueyp, version.ChannelExperimental)
+	in.agi("install", "prd", "--runtime", "claude", "--yes")
+	in.wantInstalled("install", map[string]bool{"prd": true, "sprint": false})
+	gueypConfig, gueypReceipt := in.config(), in.receipt()
+
+	in.switchTo(version.LineMain, version.ChannelStable, stagedMain)
+	in.wantInstalled("switch to main", map[string]bool{"prd": true, "sprint": false})
+	in.wantListed("prd", "sprint")
+	in.agi("install", "sprint", "--runtime", "claude", "--yes")
+	in.wantInstalled("install on main", map[string]bool{"prd": true, "sprint": true})
+	mainConfig, mainReceipt := in.config(), in.receipt()
+
+	in.restore(stagedGueyp)
+	in.wantInstalled("restore of the gueyp build", map[string]bool{"prd": true, "sprint": false})
+	in.wantConfig("restore of the gueyp build", gueypConfig)
+	in.wantReceipt("restore of the gueyp build", gueypReceipt)
+
+	in.restore(stagedMain)
+	in.wantInstalled("second restore", map[string]bool{"prd": true, "sprint": true})
+	in.wantConfig("second restore", mainConfig)
+
+	in.switchTo(version.LineGueyp, version.ChannelExperimental, stagedGueyp)
+	in.wantInstalled("switch to gueyp", map[string]bool{"prd": true, "sprint": true})
+	in.wantListed("prd", "sprint")
+
+	in.restore(stagedMain)
+	in.wantInstalled("restore of the main build", map[string]bool{"prd": true, "sprint": true})
+	in.wantConfig("restore of the main build", mainConfig)
+	in.wantReceipt("restore of the main build", mainReceipt)
 }
 
 // newRealInstall returns an empty home whose processes download from url and trust the root of the
@@ -143,12 +204,19 @@ func (in *realInstall) exec(name string, args ...string) []byte {
 func (in *realInstall) script(args ...string) {
 	in.t.Helper()
 	if runtime.GOOS != "windows" {
-		in.exec("sh", append([]string{scriptPath(in.t)}, args...)...)
+		script := scriptPath(in.t)
+		if in.line != "" {
+			script = lineScript(in.t, in.line)
+		}
+		in.exec("sh", append([]string{script}, args...)...)
 		return
 	}
 	installer, err := filepath.Abs(repoPath("install.ps1"))
 	if err != nil {
 		in.t.Fatal(err)
+	}
+	if in.line != "" {
+		installer = ps1LineScript(in.t, installer, in.line)
 	}
 	ps1 := func(args ...string) {
 		in.exec("pwsh", append([]string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", installer}, args...)...)
@@ -161,6 +229,38 @@ func (in *realInstall) script(args ...string) {
 	}
 	in.t.Cleanup(func() { ps1("-Uninstall", "-BinDir", in.bin) })
 	ps1(args...)
+}
+
+var ps1LineAssignment = regexp.MustCompile(`(?m)^(\s*\$script:AgiLine\s*=\s*)'[a-z]+'`)
+
+// ps1LineScript is a copy of the install.ps1 at path that installs line, as lineScript is of install.sh.
+func ps1LineScript(t *testing.T, path, line string) string {
+	t.Helper()
+	src, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(ps1LineAssignment.FindAll(src, -1)); n != 1 {
+		t.Fatalf("install.ps1 has %d AgiLine assignment lines, want 1", n)
+	}
+	out := filepath.Join(t.TempDir(), "install.ps1")
+	writeFile(t, out, ps1LineAssignment.ReplaceAll(src, []byte("${1}'"+line+"'")), 0o644)
+	return out
+}
+
+// TestPS1LineScript keeps the copy working on the systems that cannot run it.
+func TestPS1LineScript(t *testing.T) {
+	src, err := os.ReadFile(repoPath("install.ps1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(ps1LineScript(t, repoPath("install.ps1"), "other"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := bytes.Replace(src, []byte("'"+defaultLine+"'"), []byte("'other'"), 1); !bytes.Equal(got, want) || bytes.Equal(got, src) {
+		t.Error("the copy does not differ from install.ps1 in its line alone")
+	}
 }
 
 func exeName(name string) string {
@@ -194,20 +294,53 @@ func (in *realInstall) restore(version string) {
 	in.wantVersion("restore", version)
 }
 
+// switchTo runs self-update --line and expects want, with its items re-applied.
+func (in *realInstall) switchTo(line, channel, want string) {
+	in.t.Helper()
+	res := in.agiJSON("self-update", "--line", line, "--channel", channel, "--yes", "--json")
+	if res["updated"] != true || res["reapplied"] != true || res["version"] != want {
+		in.t.Fatalf("self-update did not switch to %s and re-apply: %v", want, res)
+	}
+	in.wantRelease("switch to "+line, want, line, channel)
+}
+
+// wantRelease is wantVersion, and checks what the receipt says of the line, channel and signature.
+func (in *realInstall) wantRelease(step, want, line, channel string) {
+	in.t.Helper()
+	in.wantVersion(step, want)
+	var rec struct {
+		Line, Signature string
+		Channel         string `json:"channel_name"`
+	}
+	if err := json.Unmarshal(in.receipt(), &rec); err != nil {
+		in.t.Fatal(err)
+	}
+	if rec.Line != line || rec.Channel != channel || rec.Signature == "" || rec.Signature == "unsigned" {
+		in.t.Fatalf("after %s: the receipt says %+v, want a signed release of %s on the %s line", step, rec, channel, line)
+	}
+}
+
+// wantListed checks that agi catalog lists the items.
+func (in *realInstall) wantListed(items ...string) {
+	in.t.Helper()
+	out := in.agi("catalog", "--json")
+	for _, item := range items {
+		if !regexp.MustCompile(`"id":\s*"` + item + `"`).Match(out) {
+			in.t.Fatalf("agi catalog does not list %s", item)
+		}
+	}
+}
+
 // wantVersion checks the binary, the receipt and, on Windows, the launcher that hooks run.
 func (in *realInstall) wantVersion(step, want string) {
 	in.t.Helper()
 	if got := strings.TrimSpace(string(in.agi("--version"))); got != want {
 		in.t.Fatalf("after %s: agi --version is %q, want %q", step, got, want)
 	}
-	raw, err := os.ReadFile(filepath.Join(in.bin, "agi.receipt.json"))
-	if err != nil {
-		in.t.Fatal(err)
-	}
 	var rec struct {
 		Version string `json:"version"`
 	}
-	if err := json.Unmarshal(raw, &rec); err != nil || rec.Version != want {
+	if err := json.Unmarshal(in.receipt(), &rec); err != nil || rec.Version != want {
 		in.t.Fatalf("after %s: the receipt names %q (err %v), want %q", step, rec.Version, err, want)
 	}
 	if runtime.GOOS == "windows" {
@@ -221,11 +354,17 @@ func (in *realInstall) wantVersion(step, want string) {
 // wantItems checks which of the commit and brief items have their skill and guard hook in place.
 func (in *realInstall) wantItems(step string, commit, brief bool) {
 	in.t.Helper()
+	in.wantInstalled(step, map[string]bool{"commit": commit, "brief": brief})
+}
+
+// wantInstalled checks which items have their skill and guard hook in place.
+func (in *realInstall) wantInstalled(step string, items map[string]bool) {
+	in.t.Helper()
 	settings, err := os.ReadFile(filepath.Join(in.home, ".claude", "settings.json"))
 	if err != nil {
 		in.t.Fatal(err)
 	}
-	for item, want := range map[string]bool{"commit": commit, "brief": brief} {
+	for item, want := range items {
 		_, err := os.Stat(filepath.Join(in.home, ".claude", "skills", item, "SKILL.md"))
 		if got := err == nil; got != want {
 			in.t.Errorf("after %s: skill %s installed = %v, want %v", step, item, got, want)
@@ -236,6 +375,22 @@ func (in *realInstall) wantItems(step string, commit, brief bool) {
 	}
 	if in.t.Failed() {
 		in.t.FailNow()
+	}
+}
+
+func (in *realInstall) receipt() []byte {
+	in.t.Helper()
+	data, err := os.ReadFile(filepath.Join(in.bin, "agi.receipt.json"))
+	if err != nil {
+		in.t.Fatal(err)
+	}
+	return data
+}
+
+func (in *realInstall) wantReceipt(step string, want []byte) {
+	in.t.Helper()
+	if got := in.receipt(); !bytes.Equal(got, want) {
+		in.t.Fatalf("after %s: the receipt is\n%s\nwant\n%s", step, got, want)
 	}
 }
 
