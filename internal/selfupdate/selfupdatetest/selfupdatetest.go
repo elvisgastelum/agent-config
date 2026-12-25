@@ -21,6 +21,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/internal/verify"
+	"github.com/elvisgastelum/agent-config/internal/version"
 	"github.com/elvisgastelum/agent-config/tools/releaseserver"
 )
 
@@ -69,11 +70,10 @@ func WriteRelease(t testing.TB, version, script string, pre bool) string {
 	sum := sha256.Sum256(archive)
 	name := assetName(version)
 	checksums := []byte(hex.EncodeToString(sum[:]) + "  " + name + "\n")
-	identity := verify.IdentityStable
 	files := map[string][]byte{
 		name:                  archive,
 		verify.ChecksumsAsset: checksums,
-		verify.BundleAsset:    FakeBundle(identity, checksums),
+		verify.BundleAsset:    FakeBundle(signer(version), checksums),
 	}
 	for n, data := range files {
 		if err := os.WriteFile(filepath.Join(dir, n), data, 0o644); err != nil {
@@ -81,6 +81,14 @@ func WriteRelease(t testing.TB, version, script string, pre bool) string {
 		}
 	}
 	return dir
+}
+
+// signer is the identity that signs a release of v: its own line's first signer.
+func signer(v string) string {
+	if line, _, ok := version.Classify(v); ok {
+		return verify.IdentitiesFor(line)[0]
+	}
+	return verify.IdentityStable
 }
 
 // Serve serves the stable release dir and the pre release dir, both on
@@ -132,6 +140,16 @@ func Serve(t testing.TB, stableDir, preDir string) string {
 
 // Install is an install.sh-style install in a temp dir.
 type Install struct{ Dir, Exe, Receipt string }
+
+// UseLine makes this process a build of line for the test. An install without a
+// line in its receipt is on the main line, so its test names that line: the code
+// of the gueyp branch builds the gueyp line.
+func UseLine(t testing.TB, line string) {
+	t.Helper()
+	old := version.Line
+	t.Cleanup(func() { version.Line = old })
+	version.Line = line
+}
 
 // NewInstall writes an old executable and a receipt for version on channel.
 func NewInstall(t testing.TB, version, channel string) Install {

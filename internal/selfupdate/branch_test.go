@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -425,6 +426,7 @@ func TestBranchBuildRefusals(t *testing.T) {
 		{"not a repository", Options{Branch: "x", Checkout: plain}, "is not a git checkout that can be used"},
 		{"other project", Options{Branch: sourcetest.Branch, Checkout: other.Dir}, "does not have the source of agent-config"},
 		{"no release that keeps settings", Options{Branch: sourcetest.Branch, Checkout: untagged.Dir}, "has no release tag of the main line from v0.33.0 on in its history, so the build could lose saved settings; get the tags with `git -C "},
+		{"merge advice", Options{Branch: sourcetest.Branch, Checkout: untagged.Dir}, "/agent-config.git`, or merge the main branch into it"},
 	} {
 		o := base
 		o.Branch, o.Checkout, o.Channel, o.Line = tc.o.Branch, tc.o.Checkout, tc.o.Channel, tc.o.Line
@@ -438,9 +440,15 @@ func TestBranchBuildRefusals(t *testing.T) {
 	// A build never moves the install to another line.
 	gueyp := base
 	gueyp.line, gueyp.Branch, gueyp.Checkout = version.LineGueyp, sourcetest.Branch, repo.Dir
-	if c := CheckForUpdate(context.Background(), gueyp); c.Updatable || !strings.Contains(c.Reason, "no release of the gueyp line keeps the settings") {
+	if c := CheckForUpdate(context.Background(), gueyp); c.Updatable || !strings.Contains(c.Reason, "has no release tag of the gueyp line from v0.35.0-gueyp.exp.1 on") ||
+		!strings.Contains(c.Reason, ", or merge the gueyp branch into it if it is code of the gueyp line; if it is code of the main line, switch first with `agent-config self-update --channel stable --line main`, then run `agent-config self-update --branch feat/x --checkout ") {
 		t.Errorf("gueyp line: check = %+v", c)
 	}
+	restore := version.SetMinSwitchVersion(version.LineGueyp, "")
+	if c := CheckForUpdate(context.Background(), gueyp); c.Updatable || !strings.Contains(c.Reason, "no release of the gueyp line keeps the settings") {
+		t.Errorf("line without a minimum: check = %+v", c)
+	}
+	restore()
 
 	// A hand-built Check cannot smuggle anything into the build either.
 	base.Branch, base.Checkout = sourcetest.Branch, repo.Dir
@@ -460,6 +468,87 @@ func TestBranchBuildRefusals(t *testing.T) {
 		}
 	}
 	sameSnapshot(t, before, installSnapshot(t, in))
+}
+
+// A build of the gueyp line builds branches that hold a gueyp release, and the result stays on the line.
+func TestBranchBuildOnTheGueypLine(t *testing.T) {
+	repo := sourcetest.New(t)
+	repo.Git(t, "tag", "v0.35.0-gueyp.exp.1")
+	repo.Write(t, "README.md", "two\n")
+	head := repo.Save(t)
+	in, o := branchInstall(t)
+	in.rec.follow(version.LineGueyp, ChannelExperimental)
+	if err := writeReceipt(in.receipt, in.rec); err != nil {
+		t.Fatal(err)
+	}
+	seedInstalled(t, *o.Env, "0.35.0-gueyp.exp.1")
+	o.line, o.Current, o.Branch, o.Checkout = version.LineGueyp, "0.35.0-gueyp.exp.1", sourcetest.Branch, repo.Dir
+	c, _ := in.run(t, o)
+	if want := "0.35.0-gueyp.exp.1+branch.g" + head[:12]; c.Latest != want || c.LineChanged {
+		t.Errorf("check = %+v, want version %s", c, want)
+	}
+	if r := in.readReceipt(t); r.Line != version.LineGueyp || r.Version != c.Latest || r.Signature != SignatureUnsigned {
+		t.Errorf("receipt = %+v", r)
+	}
+	// The new binary is stamped with the line it was built from.
+	if got := readFile(t, filepath.Join(o.Env.Home(), "ran")); !strings.HasPrefix(got, c.Latest+" "+version.LineGueyp+" ") {
+		t.Errorf("the built agi reports %q", got)
+	}
+}
+
+// The gueyp branch sets its line in the source, whatever is stamped: such a build is refused on another
+// line, before anything of the install changes.
+func TestBranchBuildOfAnotherLine(t *testing.T) {
+	const setLine = "package version\n\nfunc init() { Line = %q }\n"
+	for _, tc := range []struct{ name, line, tag, sets, want string }{
+		{"gueyp source on main", version.LineMain, "0.34.0", version.LineGueyp,
+			"builds the gueyp line, and this install is on the main line, which a branch build does not change; " +
+				"switch first with `agent-config self-update --channel experimental --line gueyp`, then run `agent-config self-update --branch feat/x --checkout "},
+		{"main source on gueyp", version.LineGueyp, "0.35.0-gueyp.exp.1", version.LineMain,
+			"switch first with `agent-config self-update --channel stable --line main`, then run `"},
+		{"a line this version does not know", version.LineMain, "0.34.0", "other",
+			"builds the other line, and this install is on the main line, which a branch build does not change"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := sourcetest.New(t)
+			if tc.line == version.LineGueyp {
+				repo.Git(t, "tag", "v"+tc.tag)
+			}
+			repo.Write(t, "internal/version/line.go", fmt.Sprintf(setLine, tc.sets))
+			repo.Save(t)
+			in, o := branchInstall(t)
+			seedInstalled(t, *o.Env, tc.tag)
+			o.line, o.Current, o.Branch, o.Checkout = tc.line, tc.tag, sourcetest.Branch, repo.Dir
+			before := installSnapshot(t, in)
+			c := CheckForUpdate(context.Background(), o)
+			if !c.Updatable {
+				t.Fatalf("check = %+v", c)
+			}
+			res := Run(context.Background(), c, o)
+			if res.Err == nil || res.Updated || !strings.Contains(res.Message, tc.want) {
+				t.Errorf("run = %+v, want %q", res, tc.want)
+			}
+			sameSnapshot(t, before, installSnapshot(t, in))
+			if _, err := os.Stat(RestoreDir(*o.Env)); !os.IsNotExist(err) {
+				t.Errorf("restore folder: %v", err)
+			}
+		})
+	}
+}
+
+// Source from before v0.34.0 has no release lines: it is of the main line.
+func TestBranchBuildWithoutReleaseLines(t *testing.T) {
+	for line, ok := range map[string]bool{version.LineMain: true, version.LineGueyp: false} {
+		repo := sourcetest.New(t)
+		repo.Git(t, "tag", "v0.35.0-gueyp.exp.1")
+		repo.Write(t, "internal/version/version.go", "package version\n\nvar Version, Line = \"unset\", \"unset\"\n")
+		repo.Save(t)
+		_, o := branchInstall(t)
+		o.line, o.Branch, o.Checkout = line, sourcetest.Branch, repo.Dir
+		if res := Run(context.Background(), CheckForUpdate(context.Background(), o), o); res.Updated != ok {
+			t.Errorf("%s line: run = %+v", line, res)
+		}
+	}
 }
 
 // A package manager's install names the commands that lead to a branch build.
