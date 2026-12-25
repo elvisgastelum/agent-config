@@ -1,6 +1,7 @@
 package planningguard
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -164,14 +165,28 @@ func (g *Guard) plansFree(folder string) bool {
 	real, ok := g.realOf(folder)
 	if windowsFS && !processPath(folder) {
 		// realOf fails below a junction or a mounted folder and does not follow one it ends at. The
-		// system does, for the part of folder that exists.
-		if deep, err := gitsafe.Real(existingDir(folder)); err == nil {
-			if gitsafe.OutsidePlans(deep) != deep {
+		// system does, for the deepest entry of folder that exists; a junction to a folder that does
+		// not exist, which a command may still create, denies.
+		entry := folder
+		info, err := os.Lstat(entry)
+		for err != nil && dirOf(entry) != entry {
+			entry = dirOf(entry)
+			info, err = os.Lstat(entry)
+		}
+		if err != nil {
+			return false
+		}
+		deep, err := gitsafe.Real(entry)
+		switch {
+		case err != nil:
+			// Some drives cannot name the real path; there a plain folder is what realOf says.
+			if info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
 				return false
 			}
-			if !ok {
-				real, ok = folder, true // the missing rest may name .plans itself
-			}
+		case gitsafe.OutsidePlans(deep) != deep:
+			return false
+		case !ok:
+			real, ok = folder, true // the missing rest may name .plans itself
 		}
 	}
 	return ok && gitsafe.OutsidePlans(real) == real
