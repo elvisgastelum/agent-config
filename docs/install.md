@@ -580,8 +580,12 @@ agi self-update --branch feat/x --checkout ~/src/agent-config   # from your own 
 - **The version** is the newest release in the history of the branch with the commit,
   such as `0.34.0+branch.g0123456789ab`. The items shown are those of the experimental channel.
 - **Going back:** `agi self-update --channel stable` (or another channel) installs the newest release of that
-  channel, verified as always, also when its version is lower. `--restore` brings
+  channel, verified as always, also when its version is lower. On the gueyp line that is
+  `--channel experimental`, its only channel with releases. `--restore` brings
   back what was there before the build.
+- **The branch `gueyp`** always builds a gueyp-line `agi`, also when a main-line install
+  builds it. That build then follows the gueyp line. Go back with `--restore`, or with
+  `agi self-update --line main --channel stable`.
 - **The same as for every update:** a restore point comes first, a build that
   fails or does not run changes nothing, and the new binary re-applies the
   installed items.

@@ -918,6 +918,9 @@ These parts serve only the gueyp line, or would turn `main` into it (decision D9
 - [x] **NM-12** The gueyp branch rules in `AGENTS.md` and `CLAUDE.md`: the ACG project, its branch names and release on merge.
   - Proof of absence: `! grep -nE 'ACG|Every merge into .gueyp. publishes' AGENTS.md CLAUDE.md`
   - Story: IPT-16
+- [x] **NM-13** The gueyp install command in the Windows doctor goldens, which a gueyp build prints. It was missing on this list until IPT-30, because those files change with the merge.
+  - Proof of absence: `! git grep -n 'agent-config/gueyp/install.sh' -- testdata/golden/windows`
+  - Story: IPT-30
 
 A later merge of `main` into `gueyp` would delete these parts from `gueyp`, because `main` contains the `gueyp` history and then removes them. Whoever does that merge restores them; see [Merging main into gueyp](release.md#merging-main-into-gueyp).
 

@@ -178,7 +178,7 @@ each branch may release:
 
 A failed run on `gueyp` is undone like this:
 
-- It failed before "Create the release tag", for example because
+- It failed before "Create the tag", for example because
   `## Unreleased` is empty: nothing was tagged. Merge the fix; that push releases.
 - It failed after the tag was pushed, in the tests or in GoReleaser before
   publishing: the tag stays without a release, and no updater sees it. For a
