@@ -9,7 +9,9 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [
-        "<PROJECT>\\.claude\\skills\\planning"
+        "<PROJECT>\\.claude\\skills\\planning",
+        "<PROJECT>\\.claude\\skills",
+        "<PROJECT>\\.claude"
       ],
       "sha": "113aaaba8f0d8da687e754a4c0606859c8a951c4bf597af2e97941000abe77e4",
       "version": "<VERSION>"
@@ -21,7 +23,9 @@
       "path": "<PROJECT>\\.claude\\agents\\planner-fast.md",
       "label": "planning agent planner-fast (claude-haiku-5-5)",
       "item": "planning@<PROJECT>",
-      "createdDirs": [],
+      "createdDirs": [
+        "<PROJECT>\\.claude\\agents"
+      ],
       "sha": "a55b92a65ec6812eccb8dd506b8eccbf70fb338941f2be1bbcd42ecea5f92690",
       "version": "<VERSION>"
     },
@@ -55,7 +59,7 @@
       "label": "planning instructions block",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "createdFile": false,
+      "createdFile": true,
       "trailingNewline": true,
       "markers": [
         [
@@ -79,8 +83,8 @@
         "hook",
         "planning-guard"
       ],
-      "createdFile": false,
-      "hookCreated": "group",
+      "createdFile": true,
+      "hookCreated": "hooks",
       "version": "<VERSION>"
     },
     {
@@ -91,7 +95,8 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [
-        "<PROJECT>\\.opencode\\commands"
+        "<PROJECT>\\.opencode\\commands",
+        "<PROJECT>\\.opencode"
       ],
       "sha": "1fc8a0750c8ba583698cc5070208e7b5c22d43de0bc19d3d46ec03faa0b7c321",
       "version": "<VERSION>"
@@ -103,7 +108,9 @@
       "path": "<PROJECT>\\.opencode\\agents\\planner-fast.md",
       "label": "planning agent planner-fast (anthropic/claude-haiku-5-5)",
       "item": "planning@<PROJECT>",
-      "createdDirs": [],
+      "createdDirs": [
+        "<PROJECT>\\.opencode\\agents"
+      ],
       "sha": "6b4f2e016371ce8aec8d9a1ccfad957ab03f139bc4ef003062d4b8e366bd705d",
       "version": "<VERSION>"
     },
@@ -137,7 +144,7 @@
       "label": "planning instructions block",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "createdFile": false,
+      "createdFile": true,
       "trailingNewline": true,
       "markers": [
         [
@@ -155,7 +162,9 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [
-        "<PROJECT>\\.agents\\skills\\planning"
+        "<PROJECT>\\.agents\\skills\\planning",
+        "<PROJECT>\\.agents\\skills",
+        "<PROJECT>\\.agents"
       ],
       "sha": "4ce8ef04baafb96e99d3c1347d4cc1269e202a1ea1340a35b87870b79d59b4cd",
       "version": "<VERSION>"
@@ -180,7 +189,10 @@
       "path": "<PROJECT>\\.codex\\agents\\planner-fast.toml",
       "label": "planning agent planner-fast (session model, low effort)",
       "item": "planning@<PROJECT>",
-      "createdDirs": [],
+      "createdDirs": [
+        "<PROJECT>\\.codex\\agents",
+        "<PROJECT>\\.codex"
+      ],
       "sha": "17b40ad665d49ff9625be58eb0685fe23f31a585fa2f84e12a6afbd24b7dfa43",
       "version": "<VERSION>"
     },
@@ -214,7 +226,8 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [
-        "<PROJECT>\\.pi\\prompts"
+        "<PROJECT>\\.pi\\prompts",
+        "<PROJECT>\\.pi"
       ],
       "sha": "130f71240c1e99caa0073f5bbfa6c2bf0a09f09e7820223873cec2b1af03be51",
       "version": "<VERSION>"
@@ -226,7 +239,9 @@
       "path": "<PROJECT>\\.pi\\agents\\planner-fast.md",
       "label": "planning agent planner-fast (anthropic/claude-haiku-5-5)",
       "item": "planning@<PROJECT>",
-      "createdDirs": [],
+      "createdDirs": [
+        "<PROJECT>\\.pi\\agents"
+      ],
       "sha": "52e747990375e7ae4c445e19b52bb45f220c85c89ab85190fee2eb20ddec3366",
       "version": "<VERSION>"
     },

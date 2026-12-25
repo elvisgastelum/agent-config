@@ -45,7 +45,7 @@ Example global `config.json` excerpt:
 ## Configuration screen
 
 The TUI main menu has a "Configuration" entry, after "Doctor", that opens the Configuration screen.
-The screen has two tabs: Global and Repository.
+The screen has four tabs: Global, Repository, [Kaneo](kaneo.md#configuration-screen) and Channel.
 
 The Global tab lists the four presets and what each one sets. A preset sets only `plans.tracking`:
 
@@ -99,6 +99,33 @@ Keys: left or right (or tab) switch tabs, up and down move the cursor, enter sav
 
 There is no storage-mode control. Plans are always JSON.
 
+### Channel tab
+
+The Channel tab lists `stable`, `development` and `experimental` of the installed release line, the same three of each other line, and a build of a branch. The followed one is marked (current).
+
+Opening the tab looks up the published releases and changes nothing.
+
+A choice that is not available says so. Under the list, the tab gives the reason and the next command. The reasons are:
+
+- a Homebrew, Scoop or `go install` copy, which has only stable main-line releases
+- no install receipt
+- git or Go missing for a branch build
+- no published release yet
+- no connection
+- a line whose releases could lose saved settings (gueyp today)
+
+Enter on such a row checks again.
+
+Enter on an available row does what `agi self-update --channel`, `--line` or `--branch` does. It checks again, asks, saves a restore point, replaces the binary and re-applies the installed items. Then the app closes. When only the followed channel changes, it does not ask.
+
+The branch row asks for the branch name and an optional path of a local checkout. The build is unsigned, so the question shows the commit and starts on No.
+
+Esc cancels a check, a download or a build. Once the new version is being put in place, it runs to its end, also when you quit.
+
+The choice is saved as `channel` only after the switch succeeded. "Restore the previous version" in the main menu undoes it.
+
+See [Branch builds](install.md#branch-builds), [Restore point](install.md#restore-point) and the [Release channel](#release-channel) section.
+
 ## Validation
 
 These fail with a message that names the file and the field:
@@ -131,7 +158,7 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 | A release channel of a named line | `{"name": "experimental", "line": "gueyp"}` (`main` or `gueyp`) |
 | A build from a branch | `{"name": "branch", "branch": "feat/x", "checkout": "/path/to/clone"}`; without `checkout`, a clone agent-config manages |
 
-- `agi self-update --channel <name>` (or `--pre`, `--stable`), `--line <line>` or `--branch <name>` saves the
+- `agi self-update --channel <name>` (or `--pre`, `--stable`), `--line <line>` or `--branch <name>`, or the Channel tab of the Configuration screen, saves the
   channel, with the line in the receipt, once the receipt follows it. A dry run, a declined or failed update, and a run without one
   of those flags save nothing. The rest of `config.json` is left as it is.
 - `agi doctor` prints a `channel` warning when the saved channel and the receipt differ, with the

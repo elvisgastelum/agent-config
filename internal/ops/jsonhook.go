@@ -149,7 +149,7 @@ func (jsonHookHandler) undo(e *Engine, r *manifest.Record, current string, _ boo
 	if next == current {
 		return UndoResult{Record: r, Outcome: UndoAlreadyGone}, nil
 	}
-	if err := writeOrDropJSON(e, r, next); err != nil {
+	if err := writeOrDropJSON(e, r, current, next); err != nil {
 		return UndoResult{}, err
 	}
 	return UndoResult{Record: r, Outcome: UndoRemoved}, nil

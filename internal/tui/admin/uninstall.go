@@ -177,7 +177,7 @@ func newInstalledItem(a *app.App, key string, runtimes []tiers.Runtime) installe
 
 // removalOrder is the order to remove items in. Composers go first: removing one re-applies the
 // items it composes, which would put back an item removed just before it whose edited files were
-// kept. The rest go newest first, because only the item that created a shared file deletes it,
+// kept. The rest go newest first, because older records leave deleting a shared file to its creator,
 // and only once nothing else is left in it.
 func removalOrder(items []installedItem) []installedItem {
 	out := slices.Clone(items)
@@ -364,9 +364,11 @@ func (f *uninstall) sayOnce(id, line string) {
 	}
 }
 
-func (f *uninstall) sayNotes() {
-	for _, n := range f.notes {
-		f.say(n)
+func (f *uninstall) sayNotes() { f.sayAll(f.notes) }
+
+func (f *uninstall) sayAll(lines []string) {
+	for _, l := range lines {
+		f.say(l)
 	}
 }
 
@@ -409,6 +411,7 @@ func (f *uninstall) run(jobs []job, force bool) (keptIn []job) {
 	undone, found, failed := 0, 0, false
 	var left []ops.UndoResult
 	var restore []ops.OpError
+	var notes []string
 	for _, j := range jobs {
 		out, err := f.env.App.UninstallSelection(j.sel, force)
 		if err != nil {
@@ -425,6 +428,7 @@ func (f *uninstall) run(jobs []job, force bool) (keptIn []job) {
 		if !perItem {
 			left = append(left, out.Kept()...)
 			restore = append(restore, out.RestoreErrors...)
+			notes = append(notes, out.Notes...)
 			continue
 		}
 		switch {
@@ -434,6 +438,7 @@ func (f *uninstall) run(jobs []job, force bool) (keptIn []job) {
 			f.say(j.label + ": no files to remove, forgot its saved entry.")
 		}
 		f.sayKept(out.Kept())
+		f.sayAll(out.Notes)
 		f.sayRestore(out.RestoreErrors)
 	}
 	if perItem {
@@ -449,6 +454,7 @@ func (f *uninstall) run(jobs []job, force bool) (keptIn []job) {
 	if !force {
 		f.sayKept(left)
 	}
+	f.sayAll(notes)
 	f.sayRestore(restore)
 	return keptIn
 }

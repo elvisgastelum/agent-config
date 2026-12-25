@@ -232,6 +232,39 @@ func TestBranchBuildFromTheManagedClone(t *testing.T) {
 	}
 }
 
+// A git that was cut off can leave a lock in the managed clone; the reason names the folder.
+func TestBranchCheckMeetsALock(t *testing.T) {
+	repo := sourcetest.New(t)
+	_, o := branchInstall(t)
+	o = WithSourceRepository(o, repo.Dir)
+	o.Branch = sourcetest.Branch
+	if c := CheckForUpdate(context.Background(), o); !c.Updatable {
+		t.Fatalf("check = %+v", c)
+	}
+	clone := filepath.Join(o.Env.DataDir(), managedClone)
+	refs, err := filepath.Glob(filepath.Join(clone, "refs", "agi", "*"))
+	if err != nil || len(refs) != 1 {
+		t.Fatalf("refs = %q, %v", refs, err)
+	}
+	repo.Save(t)
+	for _, lock := range []string{refs[0] + ".lock", filepath.Join(clone, "config.lock")} {
+		if err := os.WriteFile(lock, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		c := CheckForUpdate(context.Background(), o)
+		want := "in " + clone + ", or one was cut off: when none is running, delete that folder, then run `agent-config self-update --branch " + sourcetest.Branch + "`"
+		if c.Updatable || !strings.Contains(c.Reason, want) {
+			t.Errorf("%s: reason = %q", filepath.Base(lock), c.Reason)
+		}
+		if err := os.Remove(lock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c := CheckForUpdate(context.Background(), o); !c.Updatable {
+		t.Errorf("without a lock: %+v", c)
+	}
+}
+
 // Going back to a release is verified like any update, whatever version the branch build has.
 func TestLeaveABranchBuild(t *testing.T) {
 	skipWindows(t)

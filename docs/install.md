@@ -467,8 +467,8 @@ channel hiding installed items prints one warning for each, naming the command
 to switch back.
 
 `agi self-update --line main|gueyp` switches the release line, alone (the
-channel stays) or with a channel flag. Only this flag crosses lines: every other
-run stays in the line of the installed binary, also when `config.json` names
+channel stays) or with a channel flag. Only this flag, or the [Channel tab](settings.md#channel-tab)
+of the app, crosses lines: every other run stays in the line of the installed binary, also when `config.json` names
 another one.
 
 - A line switch installs the newest release of that line and channel, also when
@@ -543,7 +543,7 @@ agi self-update --branch feat/x --checkout ~/src/agent-config   # from your own 
 - **Refused:** a branch without a release of the installed line in its history that keeps
   saved settings (v0.33.0 or newer on the main line; the gueyp line has none yet); a repository that is not agent-config; and `--branch`
   together with `--channel`, `--line`, `--pre`, `--stable` or `--restore`.
-- **Only this command starts one.** No file of a repository can, and neither can the saved
+- **Only this command or the Channel tab of the Configuration screen starts one.** No file of a repository can, and neither can the saved
   `channel` alone. `agi doctor` warns as long as a branch build is installed.
 
 With `--json`, `check` has `branch` with `name`, `checkout` when there is one,

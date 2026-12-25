@@ -59,9 +59,10 @@ func (g *guard) ignores(msg tea.Msg) bool {
 }
 
 // wrapTo word-wraps s to width columns, hard-wrapping long words such as paths; an unknown
-// width (0) or accessible mode leaves s as it is.
+// width (0) leaves s as it is. Accessible mode wraps too: the terminal output drops what is past
+// the width.
 func wrapTo(env *tuiapp.Env, width int, s string) string {
-	if width <= 0 || env.Accessible {
+	if width <= 0 {
 		return s
 	}
 	return ansi.Wrap(s, width, "")

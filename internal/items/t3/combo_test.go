@@ -159,6 +159,11 @@ func replayCombo(t *testing.T, name string) {
 		for _, k := range settings {
 			_, w := want[k]
 			_, g := got[k]
+			// Once planning, the last item with a hook, is gone, TypeScript leaves the file with an
+			// empty event (IPT-78, testdata/differences/uninstall.yaml).
+			if left := step == "12-uninstall-planning" || step == "13-uninstall-kaneo"; left && w && !g && name == "combo-t3-composed-user-claude" {
+				continue
+			}
 			if w != g {
 				t.Errorf("%s/%s: golden has it %v, Go has it %v", label, k, w, g)
 			}

@@ -9,7 +9,9 @@
       "label": "brief action",
       "item": "brief@user",
       "createdDirs": [
-        "<HOME>\\.claude\\skills\\brief"
+        "<HOME>\\.claude\\skills\\brief",
+        "<HOME>\\.claude\\skills",
+        "<HOME>\\.claude"
       ],
       "sha": "e22918a5e8426c98cf017d5caf2bcd012b9a4b70506349ee427369102860e5d0",
       "version": "<VERSION>"

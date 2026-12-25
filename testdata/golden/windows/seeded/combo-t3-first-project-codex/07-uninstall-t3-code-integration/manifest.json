@@ -9,7 +9,9 @@
       "label": "continue action",
       "item": "continue@<PROJECT>",
       "createdDirs": [
-        "<PROJECT>\\.agents\\skills\\continue"
+        "<PROJECT>\\.agents\\skills\\continue",
+        "<PROJECT>\\.agents\\skills",
+        "<PROJECT>\\.agents"
       ],
       "sha": "245eaccfeb357f30857bf33b535e1b70301a72b1f5e90cfe9a74150ac65b9703",
       "version": "<VERSION>"
@@ -123,7 +125,7 @@
       "label": "planning instructions block",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "createdFile": false,
+      "createdFile": true,
       "trailingNewline": true,
       "markers": [
         [
@@ -165,7 +167,7 @@
       "label": "kaneo instructions block",
       "item": "kaneo@<PROJECT>",
       "createdDirs": [],
-      "createdFile": false,
+      "createdFile": true,
       "trailingNewline": true,
       "markers": [
         [

@@ -323,8 +323,8 @@
         "hook",
         "planning-guard"
       ],
-      "createdFile": false,
-      "hookCreated": "group",
+      "createdFile": true,
+      "hookCreated": "hooks",
       "version": "<VERSION>"
     },
     {

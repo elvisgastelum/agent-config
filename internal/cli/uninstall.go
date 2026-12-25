@@ -78,14 +78,15 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 		}
 	}
 	// Nothing on disk: still forget a saved entry so `install` does not bring it back.
-	if len(entries) == 0 && key != "" && !dry {
-		if _, err := r.app.UninstallSelection(sel, false); err != nil {
-			return err
-		}
-	}
+	// That can also write the items of a composer again, when an earlier run stopped before it did.
 	if len(entries) == 0 {
-		r.output(asJSON, jsonc.NewObject(member("results", jsonc.NewArray())), "Nothing to uninstall.")
-		return nil
+		var out app.UninstallOutcome
+		if key != "" && !dry {
+			if out, err = r.app.UninstallSelection(sel, false); err != nil && len(out.Notes) == 0 {
+				return err
+			}
+		}
+		return r.uninstallReport(asJSON, nil, []string{"Nothing to uninstall."}, out, err)
 	}
 	if dry {
 		list, err := recordsJSON(entries)
@@ -129,7 +130,27 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 		results[i] = jsonc.NewObject(ms...)
 		lines[i] = fmt.Sprintf("%-13s %s  %s%s", string(res.Outcome), res.Record.Label, r.app.Tildify(res.Record.Path), note)
 	}
-	r.output(asJSON, jsonc.NewObject(member("results", jsonc.NewArray(results...))), strings.Join(lines, "\n"))
+	if err := r.uninstallReport(asJSON, results, lines, out, err); err != nil {
+		return err
+	}
+	// Finished, but files edited after install were kept: re-run with --force to remove them.
+	if slices.ContainsFunc(out.Results, func(res ops.UndoResult) bool { return res.Outcome == ops.UndoKeptModified }) {
+		return exitPrinted(ExitPartial)
+	}
+	return nil
+}
+
+// uninstallReport prints the results with the outcome's notes and the files that could not be put
+// back, and returns err or the failure those files are.
+func (r *runner) uninstallReport(asJSON bool, results []*jsonc.Value, lines []string, out app.UninstallOutcome, err error) error {
+	doc := []jsonc.Member{member("results", jsonc.NewArray(results...))}
+	if len(out.Notes) > 0 {
+		doc = append(doc, member("notes", jsonStrings(out.Notes)))
+	}
+	for _, n := range out.Notes {
+		lines = append(lines, r.yellow("note")+" "+n)
+	}
+	r.output(asJSON, jsonc.NewObject(doc...), strings.Join(lines, "\n"))
 	for _, e := range out.RestoreErrors {
 		r.errorf("error: could not restore %s (%s): %s\n", e.Op.Label, e.Op.Path, e.Err)
 	}
@@ -138,10 +159,6 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 	}
 	if len(out.RestoreErrors) > 0 {
 		return exitPrinted(ExitFailure)
-	}
-	// Finished, but files edited after install were kept: re-run with --force to remove them.
-	if slices.ContainsFunc(out.Results, func(res ops.UndoResult) bool { return res.Outcome == ops.UndoKeptModified }) {
-		return exitPrinted(ExitPartial)
 	}
 	return nil
 }
