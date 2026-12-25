@@ -46,9 +46,10 @@ There are four release workflows: `release.yml`, `install.yml`, `packages.yml`
 and `parity.yml`, next to `ci.yml`. The repository is public, so GitHub-hosted
 runners (`ubuntu-latest`, `macos-latest`, `windows-latest`) are free, and
 `install.yml`, `packages.yml` and `parity.yml` jobs may use them. `release.yml`
-is manual-only by design, so a release is always a deliberate dispatch. Before a
+runs by hand from `main` and `next`, and on every push to `gueyp`, so merging into
+`gueyp` is the decision to release. Before a
 release, dispatch the others by hand on the branch to release. Pull requests and
-pushes run only `ci.yml` job `test` (RIG-160); `snapshot.yml` and `handoff.yml`
+pushes run only `ci.yml` job `test` (RIG-160), and a push to `gueyp` also runs `release.yml`; `snapshot.yml` and `handoff.yml`
 were removed.
 
 | Workflow | Runs | Runner |
@@ -66,8 +67,8 @@ were removed.
 | `packages.yml`, jobs `homebrew-published`, `scoop-published` | by hand only: `-f source=published -f version=<x.y.z>` | GitHub-hosted |
 | `parity.yml`, job `go-test` | by hand only: `gh workflow run parity.yml --ref <branch>` | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
 
-`release.yml` is manual-only: it has a single trigger, `workflow_dispatch`, with
-no push, pull request, schedule, tag or release triggers. `install.yml`,
+`release.yml` has two triggers, `workflow_dispatch` and a push to `gueyp`, with
+no other push, pull request, schedule, tag or release trigger. `install.yml`,
 `packages.yml` and `parity.yml` trigger on `workflow_dispatch` only, with a
 30-minute job timeout. `install.yml` runs `snapshot-linux` on the homelab
 runner, which runs the `tests/install` harness and installs the real snapshot
@@ -605,8 +606,9 @@ the identities of its build's line (`verify.IdentitiesFor`, [verify.md](verify.m
 channel (`--channel`/`-Channel`; `--pre`/`-Pre` is `development`), with the same
 rule as `agi self-update` ([install.md](install.md#release-selection)). They
 never read agent-config-binary, and they verify every release, a pinned one
-included, against the main-line identities only (`release.yml` on `main`, or on
-`next` for `-dev.N` and `-exp.N`, [verify.md](verify.md)). The archived pre-releases therefore no longer
+included, against the identities of their own line only (on the main line `release.yml` on
+`main`, or on `next` for `-dev.N` and `-exp.N`; on the gueyp line `release.yml` on `gueyp`;
+[verify.md](verify.md)). The archived pre-releases therefore no longer
 install through the scripts; an install made before the cutover with `--pre`
 moves to agent-config by reinstalling with the one-liner.
 

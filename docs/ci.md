@@ -26,7 +26,8 @@ merge gate (RIG-160); nothing is a required check. Job `test`:
 (`TestCIWorkflowSelfHosted`) fails when a `ci.yml` job other than `windows` runs
 anywhere else.
 
-No other workflow runs on a pull request or a push. `ci.yml` job `windows`,
+No other workflow runs on a pull request or a push, except `release.yml` on a push to
+`gueyp`. `ci.yml` job `windows`,
 `parity.yml`, `install.yml` and `packages.yml` run only when dispatched by hand,
 before a release. `snapshot.yml` and `handoff.yml` were removed in RIG-160.
 `ci.yml`, `release.yml`, `install.yml`, `packages.yml` and `parity.yml` are the

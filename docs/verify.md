@@ -56,20 +56,21 @@ signed by the archived `elvisgastelum/agent-config-binary` repository's
 identity on no line, so those bundles no longer verify there, and
 `agi self-update` no longer lists or installs releases of the archived
 repository. `install.sh` and `install.ps1` do the same: they list only
-`elvisgastelum/agent-config` and accept only the main-line identities, which
-they pass to cosign and `gh` as an anchored regular expression. To check one by hand, download it from
+`elvisgastelum/agent-config` and accept only the identities of their own line (`gueyp`
+for the scripts of the `gueyp` branch), which they pass to cosign and `gh` as an anchored regular expression. To check one by hand, download it from
 `elvisgastelum/agent-config-binary` and give cosign that repository's identity,
 `https://github.com/elvisgastelum/agent-config-binary/.github/workflows/release.yml@refs/heads/main`.
 
 ## Why the identity ends in @refs/heads/<branch>
 
-The workflow is manual-only (`workflow_dispatch`, a deliberate choice). The
+The workflow runs by hand from `main` and `next` (`workflow_dispatch`, a deliberate choice)
+and on every push to `gueyp`. The
 certificate identity is the workflow file at the ref the workflow ran from ("Use workflow from", or
 `gh workflow run --ref`). It is not the tag the workflow checks out and
 releases. Each release branch signs with its own identity: `main` for the main
 line's stable releases, `next` for its development and experimental releases,
 and `gueyp` for the gueyp line, whose releases come from that branch's own copy
-of `release.yml`, which runs on every push to `gueyp`. On `main` and `next` the workflow releases stable tags from
+of `release.yml`. On `main` and `next` the workflow releases stable tags from
 `main` and `-dev.N`/`-exp.N` tags from `next`, so a development or experimental
 release carries the `next` identity.
 

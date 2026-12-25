@@ -5,7 +5,7 @@
 This is the copy of the `gueyp` branch, which has every part under [Not merged](#not-merged) (IPT-30 restored them after the merge of `main` v0.35.0). Three things differ from the copy on `main`:
 
 - Each "Proof of absence" must fail here: it finds the part.
-- PRD-3 and RI-8 name the tests of `main`. Here `TestPRDAndSprintAreExperimental` and `TestInstallWorkflowGueypTagForms` stand in their place.
+- Four lines name tests of `main`. Run these in their place: LC-2 `TestGueypCodeIsGueypLine`, PRD-3 `TestPRDAndSprintAreExperimental`, RI-8 `TestInstallWorkflowGueypTagForms` and RI-9 `TestInstallKeepsGueypLine`.
 - The command for missing tests prints only `TestManualMigrationBails` (ST-26) and `TestLineIdentityMatrix`, `TestMainBuildRejectsGueypRelease` and `TestGueypBuildRejectsMainRelease`, which `main` replaced by `TestTargetLineMatrix` after the merge. The three proofs that name them run that test instead.
 
 ## How to use it

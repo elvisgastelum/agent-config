@@ -23,7 +23,7 @@
 #       tags:
 #         - "v*"
 #
-# and drop the `inputs.tag` references, the "Require main or next" and
+# and drop the `inputs.tag` references, the "Require main, next or gueyp" and
 # "Resolve the tag" steps, and the `attest_only` input with the
 # `attest-existing` job (attest-only needs a manual dispatch, so it has no
 # meaning for tag pushes). The pushed tag is then the checked-out ref. That
