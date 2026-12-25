@@ -602,6 +602,7 @@ the old resolver never offers a pre-release to it.
 | `v0.32.0` | 2026-12-22 | `e94259e` (main after #170, the v0.32.0 epic) | [51184667472](https://github.com/elvisgastelum/agent-config/actions/runs/51184667472) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.32.0) |
 | `v0.33.0` | 2026-12-24 | `a13f593` (main after #179, the v0.33.0 notes) | [51493063239](https://github.com/elvisgastelum/agent-config/actions/runs/51493063239) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.33.0) |
 | `v0.34.0` | 2026-12-24 | `123785e` (main after #181, the merge of gueyp into main) | [51594984770](https://github.com/elvisgastelum/agent-config/actions/runs/51594984770) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.34.0) |
+| `v0.35.0` | 2026-12-25 | `9acf98b` (main after #208, the v0.35.0 release) | [51728238003](https://github.com/elvisgastelum/agent-config/actions/runs/51728238003) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.35.0) |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
