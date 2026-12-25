@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -614,6 +615,77 @@ func TestSkipKeepsRecordAndVersion(t *testing.T) {
 	}
 	if v := records(t, e)[0].Version; v == nil || *v != "9.9.9" {
 		t.Errorf("version = %v", v)
+	}
+}
+
+// A re-apply with nothing to change stamps the version on the records it confirms, and only those.
+func TestConfirmPlan(t *testing.T) {
+	e, home := newEngine(t)
+	same := filepath.Join(home, "same.md")
+	skipped := filepath.Join(home, "agent.md")
+	absent := filepath.Join(home, "absent.md")
+	users := filepath.Join(home, "users.md")
+	put(t, skipped, "---\nmodel: sonnet\n---\n")
+	apply(t, e, fileOp(same, "ours\n"), fmOp(skipped, "model", "haiku"), fileOp(absent, "ours\n"))
+	before := records(t, e)
+	if err := os.Remove(skipped); err != nil {
+		t.Fatal(err)
+	}
+	// Identical to what would be written, but the user's own file.
+	put(t, users, "ours\n")
+	old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(same, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	e.Version = "10.0.0"
+	plan := []Planned{
+		mustPlan(t, e, fileOp(same, "ours\n"), before[0]),
+		mustPlan(t, e, fmOp(skipped, "model", "haiku"), before[1]),
+		mustPlan(t, e, fileOp(users, "ours\n"), nil),
+	}
+	if plan[0].Action != ActionUnchanged || plan[1].Action != ActionSkip || plan[2].Action != ActionUnchanged {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if err := e.ConfirmPlan(plan); err != nil {
+		t.Fatal(err)
+	}
+	after := records(t, e)
+	if len(after) != 3 {
+		t.Fatalf("records = %+v", after)
+	}
+	want := *before[0]
+	want.Version = strPtr("10.0.0")
+	if !reflect.DeepEqual(*after[0], want) {
+		t.Errorf("unchanged record = %+v, want %+v", *after[0], want)
+	}
+	if !reflect.DeepEqual(after[1:], before[1:]) {
+		t.Errorf("skipped and unplanned records changed: %+v", after[1:])
+	}
+	if st, err := os.Stat(same); err != nil || !st.ModTime().Equal(old) || read(t, same) != "ours\n" {
+		t.Errorf("target rewritten: %v %v", st, err)
+	}
+
+	// Nothing left to stamp: the manifest is not rewritten.
+	file := e.Paths.StatePaths().Manifest
+	if err := os.Chtimes(file, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.ConfirmPlan(plan); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(file); err != nil || !st.ModTime().Equal(old) {
+		t.Errorf("manifest rewritten: %v %v", st, err)
+	}
+
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.ConfirmPlan(plan); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("manifest created: %v", err)
 	}
 }
 

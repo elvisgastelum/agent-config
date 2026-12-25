@@ -34,11 +34,14 @@ func (r ApplyResult) Count(action ops.Action) int {
 // Warnings is the plan's warnings.
 func (r ApplyResult) Warnings() []string { return r.Plan.Warnings }
 
-// Apply applies a confirmed plan and saves cfg. With nothing to change it only saves cfg and
-// leaves the manifest alone. A failed apply returns the error and does not save cfg. The dry
-// run and the confirmation stay in the CLI.
+// Apply applies a confirmed plan and saves cfg. With nothing to change it only stamps this version
+// on the installed records the plan confirms (TypeScript leaves them) and saves cfg. A failed apply
+// returns the error and does not save cfg. The dry run and the confirmation stay in the CLI.
 func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 	if len(plan.Changes()) == 0 {
+		if err := a.Engine.ConfirmPlan(plan.Ops); err != nil {
+			return ApplyResult{}, err
+		}
 		if err := a.SaveConfig(cfg); err != nil {
 			return ApplyResult{}, err
 		}

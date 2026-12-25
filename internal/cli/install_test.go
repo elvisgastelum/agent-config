@@ -12,6 +12,8 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -388,6 +390,38 @@ func TestInstallZeroChangesIsNotApplied(t *testing.T) {
 	out, _ := runWant(t, 0, "install", "commit", "--runtime", "claude", "--yes")
 	if !strings.HasSuffix(out, "0 change(s).\n") {
 		t.Errorf("stdout = %q", out[len(out)-40:])
+	}
+}
+
+// After an upgrade that changes no file, install alone must clear doctor's version warning.
+func TestInstallZeroChangesClearsVersionWarning(t *testing.T) {
+	contentEnv(t)
+	project := t.TempDir()
+	withVersion(t, "0.34.0")
+	runWant(t, 0, "install", "commit", "--runtime", "claude", "--yes")
+	runWant(t, 0, "install", "commit", "--runtime", "claude", "--project", project, "--yes")
+	version.Version = "0.35.0"
+	// Otherwise the start-up re-apply would stamp the records before install could.
+	if err := startup.WriteMarker(paths.FromOS(), "0.35.0"); err != nil {
+		t.Fatal(err)
+	}
+	manifestFile := paths.FromOS().StatePaths().Manifest
+	before := readFile(t, manifestFile)
+	runWant(t, 0, "install", "--dry-run")
+	if readFile(t, manifestFile) != before {
+		t.Error("dry run changed the manifest")
+	}
+	// doctor can fail on the sandbox's missing tools, so only its output counts.
+	if _, out, _ := run("doctor"); !strings.Contains(out, "installed by another version (0.34.0)") {
+		t.Errorf("doctor before = %s", out)
+	}
+	// Nothing to apply, so no --yes is needed outside a terminal.
+	out, _ := runWant(t, 0, "install")
+	if !strings.HasSuffix(out, "0 change(s).\n") {
+		t.Errorf("stdout = %q", out)
+	}
+	if _, out, _ := run("doctor"); !strings.Contains(out, "all at 0.35.0") {
+		t.Errorf("doctor after = %s", out)
 	}
 }
 

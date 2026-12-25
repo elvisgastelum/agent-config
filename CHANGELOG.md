@@ -6,6 +6,10 @@ the release workflow.
 
 ## Unreleased
 
+### Fixes
+
+- `agi install`, and the re-apply after an update or a restore, now record the running version when no file had to change, so `agi doctor` no longer keeps the "installed by another version" warning.
+
 ## v0.35.0
 
 This release lets you choose which `agi` you run: a release channel, another release line or a build of a git branch, from the app or the command line. Every update now re-applies your installed items by itself and can be undone.

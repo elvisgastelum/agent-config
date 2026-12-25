@@ -405,7 +405,7 @@ func (r *runner) applyAndReport(plan app.Plan, cfg config.Config, v flagValues, 
 	dry := v.flag("dry-run")
 	if dry || len(changes) == 0 {
 		if len(changes) == 0 && !dry {
-			if err := r.app.SaveConfig(cfg); err != nil {
+			if _, err := r.app.Apply(cfg, plan); err != nil {
 				return err
 			}
 		}
