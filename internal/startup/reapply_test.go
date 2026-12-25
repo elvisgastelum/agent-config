@@ -116,6 +116,23 @@ func reapply(t *testing.T, a *app.App) string {
 	return w.String()
 }
 
+// wantRecordVersions fails unless there are records and all of them carry version v.
+func wantRecordVersions(t *testing.T, a *app.App, v string) {
+	t.Helper()
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Records) == 0 {
+		t.Fatal("no records")
+	}
+	for _, r := range m.Records {
+		if r.Version == nil || *r.Version != v {
+			t.Errorf("%s: version = %v, want %s", r.Path, r.Version, v)
+		}
+	}
+}
+
 func TestMarkerRoundTrip(t *testing.T) {
 	p := newPaths(t.TempDir())
 	if err := WriteMarker(p, "0.31.0"); err != nil {
@@ -244,8 +261,13 @@ func TestReapplyKeepsUnknownItem(t *testing.T) {
 func TestReapplyUnchangedPrintsNothingButStamps(t *testing.T) {
 	home := t.TempDir()
 	a := at(install(t, home, "0.30.0"), "0.31.0")
+	before := tree(t, filepath.Join(home, ".claude"))
 	if out := reapply(t, a); out != "" {
 		t.Errorf("printed %q", out)
+	}
+	wantRecordVersions(t, a, "0.31.0")
+	if !reflect.DeepEqual(before, tree(t, filepath.Join(home, ".claude"))) {
+		t.Error("installed files changed")
 	}
 	if m := readMarker(t, a); m.Version != "0.31.0" {
 		t.Errorf("marker = %+v", m)

@@ -46,6 +46,21 @@ func TestForceReapplyForAnOlderVersion(t *testing.T) {
 	}
 }
 
+// A restore of an older version with the same files changes nothing on disk, yet the records must
+// say that the older version is installed.
+func TestForceReapplyStampsAnOlderVersionWithoutChanges(t *testing.T) {
+	home := t.TempDir()
+	old := install(t, home, "0.35.0")
+	if needed, err := ForceReapply(old.Paths()); err != nil || !needed {
+		t.Fatalf("needed = %v, %v", needed, err)
+	}
+	a := at(old, "0.34.0")
+	if out := reapply(t, a); out != "" {
+		t.Errorf("printed %q", out)
+	}
+	wantRecordVersions(t, a, "0.34.0")
+}
+
 // Once the re-apply finished, the next start of the same version does nothing.
 func TestForceReapplyDoesNotLoop(t *testing.T) {
 	home := t.TempDir()

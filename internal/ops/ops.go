@@ -383,6 +383,35 @@ func (e *Engine) ApplyPlan(plan []Planned) (ApplyResult, error) {
 	return result, nil
 }
 
+// ConfirmPlan stamps this version on the installed records that plan leaves unchanged, for a plan
+// with nothing to apply: this version would write what is already there. It writes only the
+// manifest, and only when a version differs. As in ApplyPlan, a skipped op keeps the version that
+// wrote it. An unchanged op without a record gets none: the file is not agent-config's.
+func (e *Engine) ConfirmPlan(plan []Planned) error {
+	file := e.Paths.StatePaths().Manifest
+	m, err := manifest.Load(file)
+	if err != nil {
+		return err
+	}
+	unchanged := map[string]bool{}
+	for _, p := range plan {
+		if p.Action == ActionUnchanged {
+			unchanged[manifest.OpKey(p.Op)] = true
+		}
+	}
+	stamped := false
+	for _, r := range m.Records {
+		if unchanged[manifest.RecordKey(r)] && (r.Version == nil || *r.Version != e.version()) {
+			r.Version = strPtr(e.version())
+			stamped = true
+		}
+	}
+	if !stamped {
+		return nil
+	}
+	return e.save(m.Records)
+}
+
 func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, result *ApplyResult) {
 	key := manifest.OpKey(planned.Op)
 	existing := set.get(key)

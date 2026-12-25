@@ -35,8 +35,8 @@ import (
 //     than the version stamped on the manifest records when no marker exists yet.
 //   - A writer that wants a re-apply on the next start writes an older version than the
 //     running one. Deleting the marker is not enough: without a marker the baseline is the
-//     highest version stamped on the manifest records, which a re-apply that changed
-//     something has already raised to the running version.
+//     highest version stamped on the manifest records, which a finished re-apply,
+//     also one without changes, has already raised to the running version.
 //   - A writer that has just re-applied for the running version writes that version, which
 //     suppresses the start-up re-apply.
 //   - A re-apply that fails writes the version it started from (the old baseline), so the
@@ -191,7 +191,11 @@ func Reapply(a *app.App, w io.Writer) error {
 		return err
 	}
 	if len(plan.Changes()) == 0 {
-		// Nothing to change: leave the configuration file alone and only record the version.
+		// Nothing to change: leave the configuration file alone and only record the version, on
+		// the installed records too.
+		if err := a.Engine.ConfirmPlan(plan.Ops); err != nil {
+			return keepBaseline(p, baseline, err)
+		}
 		return WriteMarker(p, bin)
 	}
 	res, err := a.Apply(cfg, plan)

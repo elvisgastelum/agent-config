@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -80,6 +81,36 @@ func TestDoctorOtherVersion(t *testing.T) {
 	want := "1 installed by another version (1.0.0); run `agent-config install` to bring them to 9.9.9"
 	if len(got) != 1 || got[0].Detail != want {
 		t.Errorf("installed version = %+v", got)
+	}
+}
+
+// Re-applying an unchanged configuration clears the warning without touching the installed files.
+func TestDoctorAfterReapplyWithoutChanges(t *testing.T) {
+	e := newEnv(t)
+	cfg := cfgWith(entry("fake-skill", "", tiers.Claude), entry("fake-skill", e.proj, tiers.Claude))
+	e.a.Engine.Version = "1.0.0"
+	install(t, e, cfg, nil)
+	e.a.Engine.Version = "9.9.9"
+	if got := find(doctor(t, e), "installed version"); len(got) != 1 || got[0].OK {
+		t.Fatalf("before: %+v", got)
+	}
+	// An old mtime makes any rewrite visible.
+	path := skillPath(e, tiers.Claude, e.proj)
+	old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	body := read(t, path)
+
+	if res := install(t, e, cfg, nil); res.Applied {
+		t.Errorf("applied = %+v", res)
+	}
+	got := find(doctor(t, e), "installed version")
+	if len(got) != 1 || !got[0].OK || got[0].Detail != "all at 9.9.9" {
+		t.Errorf("installed version = %+v", got)
+	}
+	if st, err := os.Stat(path); err != nil || !st.ModTime().Equal(old) || read(t, path) != body {
+		t.Errorf("project file rewritten: %v %v", st, err)
 	}
 }
 

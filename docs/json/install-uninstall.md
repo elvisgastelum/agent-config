@@ -48,7 +48,7 @@ When `errors` is not empty, the process exits with code 1. The JSON is still pri
 
 A dry run (`--dry-run`) and a run with no changes both print only `plan` and `applied`. The keys `notes` and `errors` are not present. `applied` is `false`.
 
-On a run with no changes, the saved configuration is still written.
+On a run with no changes, the saved configuration is still written, and the manifest records of the `unchanged` entries of the plan get the running version. A dry run writes neither.
 
 Example, trimmed from `testdata/golden/base/commit-user-claude/02-reapply/stdout`:
 

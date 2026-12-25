@@ -64,6 +64,10 @@ While `/planning` runs, the guard lets Bash run only a fixed list of commands (A
 
 `agi self-update` updates the binary from the receipt that the installer wrote. It refuses package-managed installs and names the package manager's command. `--channel`, `--line`, `--branch`, `--checkout`, `--pre` and `--stable` are Go-only flags. `--branch` builds an unsigned `agi` from a git branch. After every update, the new binary re-applies the installed items before the command returns. `--restore`, also Go-only, brings back the version, configuration and items from before the last update. See [install.md](install.md#receipt).
 
+### Installed version after a re-apply without changes
+
+When a re-apply finds nothing to change, Go still writes its version on the manifest records it confirmed (IPT-86), so `agi doctor` stops warning about another version. This holds for `agi install`, the app, and the re-apply after an update or a restore. TypeScript 0.26 left the records alone, so its warning stayed until a file changed. Only the manifest in the user's state directory is written, never an installed file, so a project install committed to git does not change. The run still reports 0 changes, asks nothing, and gives no record to a file that agent-config did not install. A dry run writes nothing. The goldens record one version throughout, so none of them shows this.
+
 ### JSON shapes
 
 `--json` output follows the documents in [json/](json/). Where they differ from TypeScript, they say so.
