@@ -201,9 +201,18 @@ func TestAgiBelowJunction(t *testing.T) {
 	project := filepath.Join(links, "up", filepath.Base(root))
 	for dir, want := range map[string]string{
 		project: "", filepath.Join(project, ".plans", "x"): AgiPlansDetail, filepath.Join(links, "planted", "y"): AgiPlansDetail,
+		filepath.Join(links, "planted"): AgiPlansDetail, filepath.Join(links, "planted", "new"): AgiPlansDetail,
+		filepath.Join(project, ".plans", "new"): AgiPlansDetail, filepath.Join(project, "new"): "",
 	} {
 		if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, `agi query "SELECT 1"`)); got != want {
 			t.Errorf("%s: %q, want %q", dir, got, want)
+		}
+		wantGit := ""
+		if want != "" {
+			wantGit = GitPlansDetail
+		}
+		if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, `git status`)); got != wantGit {
+			t.Errorf("git status in %s: %q, want %q", dir, got, wantGit)
 		}
 	}
 }

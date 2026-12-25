@@ -162,18 +162,19 @@ func (g *Guard) plansFree(folder string) bool {
 		return false
 	}
 	real, ok := g.realOf(folder)
-	if !ok {
-		// realOf does not see through a junction or a mounted folder on Windows; for a folder that
-		// exists the system does.
-		if !windowsFS || processPath(folder) {
-			return false
-		}
-		var err error
-		if real, err = gitsafe.Real(folder); err != nil {
-			return false
+	if windowsFS && !processPath(folder) {
+		// realOf fails below a junction or a mounted folder and does not follow one it ends at. The
+		// system does, for the part of folder that exists.
+		if deep, err := gitsafe.Real(existingDir(folder)); err == nil {
+			if gitsafe.OutsidePlans(deep) != deep {
+				return false
+			}
+			if !ok {
+				real, ok = folder, true // the missing rest may name .plans itself
+			}
 		}
 	}
-	return gitsafe.OutsidePlans(real) == real
+	return ok && gitsafe.OutsidePlans(real) == real
 }
 
 // ---------------------------------------------------------------- commands
