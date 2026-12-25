@@ -1,0 +1,8 @@
+{
+  "answer": "It stamps the running version on the manifest records of the items it found unchanged, and nothing else. Installed files are not written, the run still says 0 changes and asks nothing, a file without a record gets none, and a skipped item keeps the version that wrote it. TypeScript 0.26 left the records alone, so this is a listed intentional difference.",
+  "decided_by": "recommendation",
+  "id": 942761918107283835,
+  "question": "What does a re-apply with 0 changes write, when the installed records name another version?",
+  "topic": "install",
+  "why": "doctor told the user to run agi install, which could never clear its warning. A run with changes already stamps its unchanged items the same way. The manifest is in the state directory of the user, so a project install committed to git does not change."
+}

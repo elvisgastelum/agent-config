@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test installs an item, re-applies it with another version whose files are the same, and doctor no longer warns; - this holds for agi install, for the re-apply that self-update and restore run, and for user and project scope; - a dry run changes nothing; - a re-apply of a committed project install does not rewrite files that git tracks only to change a version; - docs/release.md has the release-run row of v0.35.0; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1mansy17y3bs8h",
+  "kind": "gap",
+  "outcome": "After an update whose item files are the same as before, agi install and the re-apply that self-update and restore run record the running version, so agi doctor stops warning that the items were installed by another version. No installed file is written and no question is asked.",
+  "size": "P2",
+  "title": "Clear the installed version warning after agi install when no file changed",
+  "touches": "internal/ops, internal/app, internal/cli, internal/startup, docs/intentional-differences.md, docs/release.md, CHANGELOG.md",
+  "tracker_id": "IPT-86"
+}
