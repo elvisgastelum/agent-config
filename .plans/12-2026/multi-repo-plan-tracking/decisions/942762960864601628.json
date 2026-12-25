@@ -1,0 +1,8 @@
+{
+  "answer": "It records the checksum (whole files) or the value (frontmatter and settings) that this version writes, the same as a run with changes. This extends the IPT-86 decision, which kept them. The backup and the previous value stay, so an uninstall restores what was there before the install. A settings record whose value differed no longer proves that agent-config created the file or object around it, so an uninstall may leave that empty. A file with other content, or without a record, is not touched.",
+  "decided_by": "recommendation",
+  "id": 942762960864601628,
+  "question": "What does a re-apply with 0 changes do with a record whose checksum or value is older than the unchanged file, such as after a git pull?",
+  "topic": "install",
+  "why": "The file is exactly what this version would write and agent-config already owns the record, so nothing of the user is taken over. Keeping the old checksum made status and doctor report the file as changed for good, and an uninstall left it behind."
+}
