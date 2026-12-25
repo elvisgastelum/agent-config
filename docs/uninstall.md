@@ -2,7 +2,13 @@
 
 `agi uninstall` removes what `agi install` wrote and restores what it replaced. This page is about
 catalog items. To remove the `agi` program itself, run `agi uninstall` first and then follow
-[Install](install.md#uninstall).
+[Install](install.md#uninstall). Neither removes two folders that `agi self-update` may have made; delete
+them by hand:
+
+- `restore` in the state folder (`~/.local/state/agent-config/restore`), the
+  [restore point](install.md#restore-point), which holds a copy of your configuration
+- `source.git` in the data folder (`~/.local/share/agent-config/source.git`), the clone for
+  [branch builds](install.md#branch-builds)
 
 ## One item
 

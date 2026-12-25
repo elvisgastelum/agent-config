@@ -424,8 +424,8 @@ each with its own tag form (`classifyTag` in
 - Only the experimental form of the gueyp line is released, by the workflow of
   the `gueyp` branch.
 - A build whose version is not a release (the untagged `0.30.0-dev`, a
-  GoReleaser snapshot) refuses `agi self-update` and names the install
-  command instead.
+  GoReleaser snapshot) refuses to update to a release and names the install
+  command instead. With an install receipt, `--branch` and `--restore` still work.
 
 Which installer carries what:
 
@@ -458,7 +458,8 @@ experimental.
   switches channel (`agi self-update --channel <maturity>`). Uninstalling it
   stays allowed.
 - An installed item stays installed when the channel hides it. A self-update
-  that ends on such a channel warns about each one.
+  that switches or updates onto such a channel warns about each one
+  ([install.md](install.md#receipt)).
 
 ## Release assets
 
@@ -819,7 +820,9 @@ install. Roll back by publishing a higher version built from a revert:
    newest tag, so `agi self-update` and the install scripts move past the bad
    release.
 
-Until the fix ships, a user pins an earlier tag:
+Until the fix ships, a user who came to the bad release with `agi self-update` from
+v0.35.0 or later runs `agi self-update --restore`, which needs no download
+([Restore point](install.md#restore-point)). Anyone else pins an earlier tag:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --version <earlier version>
