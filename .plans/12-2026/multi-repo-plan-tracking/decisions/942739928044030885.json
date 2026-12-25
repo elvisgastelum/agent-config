@@ -1,0 +1,8 @@
+{
+  "answer": "It verifies the checksums, swaps in the saved binary, writes back the receipt and configuration, and runs the restored binary as install --yes over the current records. The saved records are used only when the current ones are missing or unreadable. Items installed since are removed. The replaced state becomes the restore point, so a second restore undoes the first. A failure rolls back; one stopped half way is finished by another --restore. There is no download and no minimum version. Channel, line and force flags with --restore exit 2.",
+  "decided_by": "recommendation",
+  "id": 942739928044030885,
+  "question": "How does self-update --restore bring the previous state back?",
+  "topic": "channels",
+  "why": "The records must describe what is on disk, which the replaced version wrote: with the saved records in place the re-apply would leave its hook entries behind."
+}

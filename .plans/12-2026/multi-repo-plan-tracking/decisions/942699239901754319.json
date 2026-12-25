@@ -1,0 +1,8 @@
+{
+  "answer": "In a git plan repo shared by the team. Each code repo names it in its committed .plans/settings.json and agi keeps one clone per machine. The existing per-repo .plans mode stays for solo work.",
+  "decided_by": "recommendation",
+  "id": 942699239901754319,
+  "question": "Where is the truth for team plans?",
+  "topic": "tracking",
+  "why": "A plan stored in one code repo cannot describe a vertical slice, and progress on a feature branch is invisible until it merges."
+}

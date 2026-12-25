@@ -1,0 +1,11 @@
+{
+  "done_when": "- the package imports no item or planstore package; - every current item command has an entry; - a test fails for a command with no read-only mark",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w070jvrek",
+  "kind": "story",
+  "outcome": "A small package lists every command with its name, owning items and read-only mark, with handlers bound in the cli package. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901538456 D942699239901601537 D942699239901601538 D942700208571925515 F942699221181594742 N942699703887618040 F942699221182017134",
+  "size": "P3",
+  "title": "Part 4: Add the command table as its own package",
+  "touches": "internal/commands",
+  "tracker_id": "IPT-32"
+}

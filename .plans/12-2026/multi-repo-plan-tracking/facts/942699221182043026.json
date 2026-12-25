@@ -1,0 +1,6 @@
+{
+  "fact": "The TypeScript-recorded hook fixtures are frozen and their recorder is gone.",
+  "id": 942699221182043026,
+  "source": "testdata/hooks/README.md:3,16",
+  "topic": "agi-run"
+}

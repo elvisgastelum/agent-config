@@ -1,0 +1,8 @@
+{
+  "answer": "Repeat until clean: IPT-26 repeats Review and Fix with no round limit until a deep review has no findings.",
+  "decided_by": "user",
+  "id": 942740439145329833,
+  "question": "IPT-26 review rounds",
+  "topic": "process",
+  "why": "The third review of IPT-26 still had findings, and its fixes were unreviewed. The ticket replaces the binary and holds private data. Answered by the user on 2026-12-24."
+}

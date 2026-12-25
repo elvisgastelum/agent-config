@@ -6,7 +6,7 @@ The examples come from the recorded goldens under `testdata/golden/cli`. Long ar
 
 ## agi catalog --json
 
-Prints every registered item the binary's channel shows (see [Item maturity](../intentional-differences.md#item-maturity)), and for each item the catalog entries that are saved for it.
+Prints every registered item the binary's channel shows (see [Item maturity](../release.md#item-maturity)), and for each item the catalog entries that are saved for it.
 
 | key | type | meaning |
 | --- | --- | --- |
@@ -265,11 +265,11 @@ Example, with nothing installed. The `tiers` object is shortened to the claude r
           "effort": "low"
         },
         "balanced": {
-          "model": "claude-sonnet-5-5",
+          "model": "claude-sonnet-5-6",
           "effort": "medium"
         },
         "deep": {
-          "model": "claude-opus-5-5",
+          "model": "claude-opus-5-6",
           "effort": "high"
         }
       }

@@ -1,0 +1,6 @@
+{
+  "fact": "Compaction of progress events is not done.",
+  "id": 942699203507155064,
+  "source": "docs/plans.md:78",
+  "topic": "plan-store"
+}

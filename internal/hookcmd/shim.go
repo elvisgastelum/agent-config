@@ -77,7 +77,7 @@ func isAbs(s string) bool {
 }
 
 // DefaultBinDirs are the directories a channel installs agi into, searched after PATH:
-// install.sh (~/.local/bin), Homebrew (macOS ARM, macOS Intel and Linux) and the AUR.
+// install.sh (~/.local/bin), Homebrew (macOS ARM, macOS Intel and Linux) and /usr/bin.
 func DefaultBinDirs(p paths.Paths) []string {
 	return []string{
 		filepath.Join(p.Home(), ".local", "bin"),

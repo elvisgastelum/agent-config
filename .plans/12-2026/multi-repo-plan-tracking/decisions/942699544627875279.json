@@ -1,0 +1,8 @@
+{
+  "answer": "No. A model that proposes resolutions for contradicting decisions is left for later.",
+  "decided_by": "recommendation",
+  "id": 942699544627875279,
+  "question": "Is a reconciler agent in this epic?",
+  "topic": "tracking",
+  "why": "The question was left unanswered and it was not recommended. Contradictions are surfaced as findings for a person."
+}

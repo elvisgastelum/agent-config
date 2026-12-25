@@ -1,0 +1,6 @@
+{
+  "fact": "Repo rules: module github.com/elvisgastelum/agent-config, strict parity with the TypeScript 0.26.x CLI checked by goldens, intentional differences listed in docs/intentional-differences.md, ticket branches from origin/main merged by pull request, commits are one title line.",
+  "id": 942699203525581622,
+  "source": "CLAUDE.md",
+  "topic": "repo"
+}

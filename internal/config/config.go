@@ -1,10 +1,13 @@
 // Package config holds the user's saved choices so re-running (or installing from a
-// script) reproduces them. It ports src/config.ts: loading keeps what is recognized over
-// the defaults and saving writes the same bytes as JSON.stringify(config, null, 2).
+// script) reproduces them. It ports src/config.ts: loading reads what is recognized over
+// the defaults and saving writes the same bytes as JSON.stringify(config, null, 2). Catalog
+// items and keys this binary does not know are set apart and saved back as they were.
 package config
 
 import (
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/elvisgastelum/agent-config/internal/credentials"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -98,6 +102,11 @@ type Entry struct {
 	Project  string
 	Runtimes []tiers.Runtime
 	Settings Settings
+	// extra and settingsExtra are the saved members of the entry, and of its settings, that
+	// are not read.
+	extra, settingsExtra extras
+	// unknownRuntimes is the saved runtime names this binary does not have, kept for saving.
+	unknownRuntimes []string
 }
 
 // Config is the ladder's settings; which runtimes get it is its model-ladder catalog entry.
@@ -110,9 +119,51 @@ type Config struct {
 	MinLines    int
 	// Catalog lists the items to install.
 	Catalog []Entry
+	// Unknown is the saved catalog entries naming an item this binary does not have; they are
+	// not in Catalog, so nothing plans or installs them, and saving writes them back unchanged
+	// after the known entries.
+	Unknown []UnknownEntry
+	// Plans is the global layer of the plan settings.
+	Plans PlanSettings
+	// KaneoInstances names the Kaneo servers plan settings can point at.
+	KaneoInstances []KaneoInstance
+	// PlansErr is not saved: why the saved "plans" or "kaneoInstances" members could not be
+	// read; nil when fine.
+	PlansErr error
 	// DesignRoot is the per-machine design root; empty means unset. It is Go-only:
 	// TypeScript 0.26 drops it.
 	DesignRoot string
+	// Channel is the wanted release channel; zero means the user chose none. Go-only.
+	Channel Channel
+	// ChannelErr is not saved: why the saved "channel" member could not be read; nil when fine.
+	ChannelErr error
+	// channelRaw is the source text of a "channel" member that could not be read; it is written
+	// back while Channel is zero.
+	channelRaw string
+	// unknownComponents is the saved component names this binary does not have, kept for saving.
+	unknownComponents []string
+	// extra is the unknown members of the saved objects, keyed by the object's path ("" is
+	// the root); nil when there is nothing. Copies share it, so it never changes after Parse.
+	extra map[string]extras
+}
+
+// PlanSettings is one layer of the plan settings: the global layer lives under "plans" in
+// config.json, the repo and personal layers in .plans/settings.json and .plans/settings.local.json
+// (internal/plansettings resolves them). Empty strings mean unset.
+type PlanSettings struct {
+	Tracking      string // "local" | "git" | "kaneo"
+	KaneoInstance string // JSON kaneo.instance: a name from Config.KaneoInstances
+	KaneoURL      string // JSON kaneo.url: http(s) URL of a Kaneo instance
+	KaneoProject  string // JSON kaneo.project
+}
+
+// IsZero reports whether no setting is set.
+func (p PlanSettings) IsZero() bool { return p == PlanSettings{} }
+
+// KaneoInstance names a Kaneo server. Tokens never live in config files.
+type KaneoInstance struct {
+	Name, URL string
+	extra     extras
 }
 
 // Default returns the config used when nothing is saved.
@@ -134,7 +185,8 @@ func Default() Config {
 	return c
 }
 
-// Load reads the saved config at path over the defaults, dropping anything unrecognized.
+// Load reads the saved config at path over the defaults. Unknown items and keys are not read
+// but are kept for saving.
 func Load(path string) (Config, error) { return LoadWith(path, DefaultOptions()) }
 
 // LoadWith is Load with explicit catalog options. An unreadable or invalid file yields the
@@ -147,7 +199,28 @@ func LoadWith(path string, opts Options) (Config, error) {
 	return Parse(data, opts)
 }
 
-// Parse applies saved JSON bytes over the defaults.
+// CheckFile reports why the file at path would be loaded as the defaults although it exists, so
+// a screen that saves can refuse to overwrite it. A file that does not exist is fine.
+func CheckFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("%s cannot be read: %w", filepath.Base(path), err)
+	}
+	raw, err := decodeDocument(data)
+	if err != nil {
+		return fmt.Errorf("%s is not valid JSON", filepath.Base(path))
+	}
+	if raw.kind != kindObject {
+		return fmt.Errorf("%s is not a JSON object", filepath.Base(path))
+	}
+	return nil
+}
+
+// Parse applies saved JSON bytes over the defaults. Unknown items go to Config.Unknown and
+// unknown keys are kept for saving; invalid values of known keys are dropped.
 func Parse(data []byte, opts Options) (Config, error) {
 	config := Default()
 	raw, err := decodeDocument(data)
@@ -160,12 +233,15 @@ func Parse(data []byte, opts Options) (Config, error) {
 	if raw.kind != kindObject {
 		return config, nil
 	}
+	config.extra = documentExtras(raw)
 
 	if v, ok := raw.get("components"); ok && v.kind == kindArray {
 		config.Components = []string{}
 		for _, c := range v.arr {
 			if c.isString() && slices.Contains(Components, c.str) {
 				config.Components = append(config.Components, c.str)
+			} else if c.isString() {
+				config.unknownComponents = append(config.unknownComponents, c.str)
 			}
 		}
 	}
@@ -210,15 +286,24 @@ func Parse(data []byte, opts Options) (Config, error) {
 	}
 
 	if v, ok := raw.get("catalog"); ok && v.kind == kindArray {
+		old := []bool{} // old[i]: Catalog[i] was saved only under a renamed item's old id
 		for _, e := range v.arr {
-			if entry, ok := parseEntry(e, opts); ok {
-				config.Catalog = append(config.Catalog, entry)
+			if unknown, ok := parseUnknownEntry(e, opts); ok {
+				config.Unknown = append(config.Unknown, unknown)
+			} else if entry, ok := parseEntry(e, opts); ok {
+				config.Catalog, old = addEntry(config.Catalog, old, entry, savedUnderOldName(e, opts))
 			}
 		}
 	}
 
 	if v, ok := raw.get(DesignRootKey); ok && v.isString() && strings.TrimSpace(v.str) != "" {
 		config.DesignRoot = v.str
+	}
+
+	if v, ok := raw.get(ChannelKey); ok {
+		if config.Channel, config.ChannelErr = parseChannel(v); config.ChannelErr != nil {
+			config.channelRaw = v.raw
+		}
 	}
 
 	// Before 0.5.0 the ladder's runtimes were saved on their own; they become its catalog entry.
@@ -229,7 +314,216 @@ func Parse(data []byte, opts Options) (Config, error) {
 	if len(legacy) > 0 && !slices.ContainsFunc(config.Catalog, func(e Entry) bool { return e.Item == LadderItem }) {
 		config.Catalog = slices.Insert(config.Catalog, 0, Entry{Item: LadderItem, Runtimes: legacy, Settings: Settings{}})
 	}
+
+	// Plans never fail the load: keep what is typed right and report the first problem.
+	if v, ok := raw.get("plans"); ok {
+		config.Plans, config.PlansErr = parsePlans(v, "plans")
+	}
+	if v, ok := raw.get("kaneoInstances"); ok {
+		var err error
+		config.KaneoInstances, err = parseInstances(v)
+		if config.PlansErr == nil {
+			config.PlansErr = err
+		}
+	}
 	return config, nil
+}
+
+// ParsePlanSettings decodes a standalone plan settings layer file. Its errors never name the
+// file: callers prefix it.
+func ParsePlanSettings(data []byte) (PlanSettings, error) {
+	raw, err := decodeDocument(data)
+	if err != nil {
+		return PlanSettings{}, fmt.Errorf("invalid JSON: %v", err)
+	}
+	if raw.kind != kindObject {
+		return PlanSettings{}, errors.New("must be a JSON object")
+	}
+	return parsePlans(raw, "")
+}
+
+func joinPath(prefix, key string) string {
+	if prefix == "" {
+		return key
+	}
+	return prefix + "." + key
+}
+
+// tokenKeyErr reports the first key of an object that looks like a token.
+func tokenKeyErr(v value, prefix string) error {
+	for _, k := range v.keys {
+		if strings.Contains(strings.ToLower(k), "token") {
+			return fmt.Errorf("%s: token fields are not allowed in settings files; keep Kaneo tokens out of them", joinPath(prefix, k))
+		}
+	}
+	return nil
+}
+
+// checkURL is the rule for every saved Kaneo URL. kaneoInstances URLs additionally go
+// through credentials.CheckScheme.
+func checkURL(s, path string) error {
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("%s: must be an http or https URL", path)
+	}
+	return nil
+}
+
+// parsePlans validates one plan settings object. It returns the string fields it recognized
+// even when a value is invalid, together with the first error found.
+func parsePlans(v value, prefix string) (PlanSettings, error) {
+	var ps PlanSettings
+	if v.kind != kindObject {
+		if prefix == "" {
+			return ps, errors.New("must be a JSON object")
+		}
+		return ps, fmt.Errorf("%s: must be an object", prefix)
+	}
+	var first error
+	fail := func(err error) {
+		if first == nil {
+			first = err
+		}
+	}
+	fail(tokenKeyErr(v, prefix))
+	for _, k := range v.keys {
+		path := joinPath(prefix, k)
+		m := v.obj[k]
+		switch k {
+		case "tracking":
+			if !m.isString() {
+				fail(fmt.Errorf("%s: must be a string", path))
+				continue
+			}
+			ps.Tracking = m.str
+			switch m.str {
+			case "":
+				fail(fmt.Errorf("%s: must not be empty", path))
+			case "local", "git", "kaneo":
+			default:
+				fail(fmt.Errorf("%s: unknown value %q (want local, git or kaneo)", path, m.str))
+			}
+		case "kaneo":
+			if m.kind != kindObject {
+				fail(fmt.Errorf("%s: must be an object", path))
+				continue
+			}
+			fail(tokenKeyErr(m, path))
+			for _, kk := range m.keys {
+				kpath := path + "." + kk
+				kv := m.obj[kk]
+				if kk != "instance" && kk != "url" && kk != "project" {
+					if !strings.Contains(strings.ToLower(kk), "token") {
+						fail(fmt.Errorf("%s: unknown field", kpath))
+					}
+					continue
+				}
+				if !kv.isString() {
+					fail(fmt.Errorf("%s: must be a string", kpath))
+					continue
+				}
+				switch kk {
+				case "instance":
+					ps.KaneoInstance = kv.str
+				case "url":
+					ps.KaneoURL = kv.str
+				case "project":
+					ps.KaneoProject = kv.str
+				}
+				if kv.str == "" {
+					fail(fmt.Errorf("%s: must not be empty", kpath))
+				} else if kk == "url" {
+					if err := checkURL(kv.str, kpath); err != nil {
+						fail(err)
+					}
+				}
+			}
+			if ps.KaneoInstance != "" && ps.KaneoURL != "" {
+				fail(fmt.Errorf("%s: set instance or url, not both", path))
+			}
+		default:
+			if !strings.Contains(strings.ToLower(k), "token") {
+				fail(fmt.Errorf("%s: unknown field", path))
+			}
+		}
+	}
+	return ps, first
+}
+
+// parseInstances validates "kaneoInstances", keeping every instance whose name and url are
+// strings, and returns the first error found.
+func parseInstances(v value) ([]KaneoInstance, error) {
+	if v.kind != kindArray {
+		return nil, errors.New("kaneoInstances: must be an array")
+	}
+	var first error
+	fail := func(err error) {
+		if first == nil {
+			first = err
+		}
+	}
+	var list []KaneoInstance
+	seen := map[string]bool{}
+	for i, item := range v.arr {
+		path := fmt.Sprintf("kaneoInstances[%d]", i)
+		if item.kind != kindObject {
+			fail(fmt.Errorf("%s: must be an object", path))
+			continue
+		}
+		fail(tokenKeyErr(item, path))
+		var inst KaneoInstance
+		typed := 0
+		urlOK := false
+		for _, k := range item.keys {
+			kpath := path + "." + k
+			m := item.obj[k]
+			if k != "name" && k != "url" {
+				if !strings.Contains(strings.ToLower(k), "token") {
+					fail(fmt.Errorf("%s: unknown field", kpath))
+				}
+				continue
+			}
+			if !m.isString() {
+				fail(fmt.Errorf("%s: must be a string", kpath))
+				continue
+			}
+			typed++
+			if k == "name" {
+				inst.Name = m.str
+			} else {
+				inst.URL = m.str
+			}
+			if m.str == "" {
+				fail(fmt.Errorf("%s: must not be empty", kpath))
+			} else if k == "url" {
+				if err := checkURL(m.str, kpath); err != nil {
+					fail(err)
+				} else {
+					urlOK = true
+				}
+			} else if seen[m.str] {
+				fail(fmt.Errorf("%s: duplicate name %q", kpath, m.str))
+			} else {
+				seen[m.str] = true
+			}
+		}
+		if urlOK {
+			if err := credentials.CheckScheme(inst.URL); err != nil {
+				if inst.Name != "" {
+					fail(fmt.Errorf("%s.url: Kaneo instance %q: %v", path, inst.Name, err))
+				} else {
+					fail(fmt.Errorf("%s.url: %v", path, err))
+				}
+			}
+		}
+		if typed == 2 {
+			inst.extra = extrasOf(item, func(k string) bool { return k == "name" || k == "url" || isTokenKey(k) })
+			list = append(list, inst)
+		} else if first == nil {
+			fail(fmt.Errorf("%s: needs name and url", path))
+		}
+	}
+	return list, first
 }
 
 // runtimesOf keeps the array elements that are runtime names, in order.
@@ -243,6 +537,30 @@ func runtimesOf(v value) []tiers.Runtime {
 	return rts
 }
 
+// unknownRuntimesOf keeps the array elements that are strings but not runtime names, in order.
+func unknownRuntimesOf(v value) []string {
+	var names []string
+	for _, r := range v.arr {
+		if r.isString() && !tiers.IsRuntime(r.str) {
+			names = append(names, r.str)
+		}
+	}
+	return names
+}
+
+// savedItem is the catalog item a saved entry names, after renames; known is false when
+// opts has no such item.
+func savedItem(id string, opts Options) (Item, bool) {
+	if renamed, ok := opts.Renames[id]; ok {
+		id = renamed
+	}
+	idx := slices.IndexFunc(opts.Items, func(i Item) bool { return i.ID == id })
+	if idx < 0 {
+		return Item{}, false
+	}
+	return opts.Items[idx], true
+}
+
 // parseEntry returns a saved catalog entry, or false when it names an unknown item or is
 // malformed.
 func parseEntry(raw value, opts Options) (Entry, bool) {
@@ -250,15 +568,10 @@ func parseEntry(raw value, opts Options) (Entry, bool) {
 	if !ok || !itemVal.isString() {
 		return Entry{}, false
 	}
-	id := itemVal.str
-	if renamed, ok := opts.Renames[id]; ok {
-		id = renamed
-	}
-	idx := slices.IndexFunc(opts.Items, func(i Item) bool { return i.ID == id })
-	if idx < 0 {
+	item, known := savedItem(itemVal.str, opts)
+	if !known {
 		return Entry{}, false
 	}
-	item := opts.Items[idx]
 	entry := Entry{Item: item.ID, Runtimes: []tiers.Runtime{}, Settings: Settings{}}
 	if p, ok := raw.get("project"); ok {
 		if !p.isString() || !filepath.IsAbs(p.str) || item.UserOnly {
@@ -268,11 +581,62 @@ func parseEntry(raw value, opts Options) (Entry, bool) {
 	}
 	if r, ok := raw.get("runtimes"); ok && r.kind == kindArray {
 		entry.Runtimes = runtimesOf(r)
+		entry.unknownRuntimes = unknownRuntimesOf(r)
 	}
 	if s, ok := raw.get("settings"); ok {
 		entry.Settings = settingsOf(s)
+		entry.settingsExtra = extrasOf(s, func(k string) bool { return k == "__proto__" || s.obj[k].isString() })
 	}
+	entry.extra = extrasOf(raw, func(k string) bool {
+		return k == "item" || k == "project" || k == "runtimes" || k == "settings"
+	})
 	return entry, true
+}
+
+// savedUnderOldName reports whether the saved entry names its item by a renamed id.
+func savedUnderOldName(raw value, opts Options) bool {
+	item, _ := raw.get("item")
+	_, renamed := opts.Renames[item.str]
+	return renamed
+}
+
+// addEntry appends e, or merges it with the entry of its item and scope saved under the other
+// name: loaded side by side, the first would win, even when it is the outdated one.
+func addEntry(catalog []Entry, old []bool, e Entry, isOld bool) ([]Entry, []bool) {
+	for i, have := range catalog {
+		if old[i] == isOld || have.Item != e.Item || have.Project != e.Project {
+			continue
+		}
+		current, outdated := have, e
+		if old[i] {
+			current, outdated = e, have
+		}
+		settings := slices.Clone(current.Settings)
+		for _, s := range outdated.Settings {
+			if _, ok := settings.Get(s.Key); !ok {
+				settings = append(settings, s)
+			}
+		}
+		runtimes := slices.Clone(current.Runtimes)
+		for _, r := range outdated.Runtimes {
+			if !slices.Contains(runtimes, r) {
+				runtimes = append(runtimes, r)
+			}
+		}
+		current.Settings, current.Runtimes = orderKeys(settings), runtimes
+		unknown := slices.Clone(current.unknownRuntimes)
+		for _, r := range outdated.unknownRuntimes {
+			if !slices.Contains(unknown, r) {
+				unknown = append(unknown, r)
+			}
+		}
+		current.unknownRuntimes = unknown
+		current.extra = current.extra.with(outdated.extra)
+		current.settingsExtra = current.settingsExtra.with(outdated.settingsExtra)
+		catalog[i], old[i] = current, false
+		return catalog, old
+	}
+	return append(catalog, e), append(old, isOld)
 }
 
 // settingsOf mirrors Object.entries(settings ?? {}) filtered to string values.
@@ -356,22 +720,30 @@ func (c Config) Marshal() []byte {
 	for _, comp := range c.Components {
 		comps = append(comps, outString(comp))
 	}
+	for _, comp := range c.unknownComponents {
+		comps = append(comps, outString(comp))
+	}
 	tierMembers := []member{}
 	for _, r := range tiers.Runtimes {
 		perTier := []member{}
 		for _, t := range tiers.Tiers {
 			tm := c.Tiers[r][t]
-			perTier = append(perTier, member{string(t), outObject([]member{
+			fields := []member{
 				{"model", outString(tm.Model)},
 				{"effort", outString(string(tm.Effort))},
-			})})
+			}
+			fields = c.extra[joinPath("tiers", string(r)+"."+string(t))].appendTo(fields)
+			perTier = append(perTier, member{string(t), outObject(fields)})
 		}
+		perTier = c.extra[joinPath("tiers", string(r))].appendTo(perTier)
 		tierMembers = append(tierMembers, member{string(r), outObject(perTier)})
 	}
+	tierMembers = c.extra["tiers"].appendTo(tierMembers)
 	reviewMembers := []member{}
 	for _, l := range tiers.ReviewLenses {
 		reviewMembers = append(reviewMembers, member{string(l), outString(string(c.ReviewTiers[l]))})
 	}
+	reviewMembers = c.extra["reviewTiers"].appendTo(reviewMembers)
 	catalog := []out{}
 	for _, e := range c.Catalog {
 		m := []member{{"item", outString(e.Item)}}
@@ -382,14 +754,21 @@ func (c Config) Marshal() []byte {
 		for _, r := range e.Runtimes {
 			rts = append(rts, outString(string(r)))
 		}
+		for _, r := range e.unknownRuntimes {
+			rts = append(rts, outString(r))
+		}
 		settings := []member{}
 		for _, s := range e.Settings {
 			settings = append(settings, member{s.Key, outString(s.Value)})
 		}
+		settings = e.settingsExtra.appendTo(settings)
 		m = append(m, member{"runtimes", outArray(rts)}, member{"settings", outObject(settings)})
-		catalog = append(catalog, outObject(m))
+		catalog = append(catalog, outObject(e.extra.appendTo(m)))
 	}
-	members := []member{
+	for _, u := range c.Unknown {
+		catalog = append(catalog, outRaw(u.raw))
+	}
+	docMembers := []member{
 		{"version", outInt(c.Version)},
 		{"components", outArray(comps)},
 		{"tiers", outObject(tierMembers)},
@@ -397,10 +776,43 @@ func (c Config) Marshal() []byte {
 		{"minLines", outInt(c.MinLines)},
 		{"catalog", outArray(catalog)},
 	}
-	if c.DesignRoot != "" {
-		members = append(members, member{DesignRootKey, outString(c.DesignRoot)})
+	if !c.Plans.IsZero() || c.extra["plans"] != "" || c.extra["plans.kaneo"] != "" {
+		plans := []member{}
+		if c.Plans.Tracking != "" {
+			plans = append(plans, member{"tracking", outString(c.Plans.Tracking)})
+		}
+		kaneo := []member{}
+		if c.Plans.KaneoInstance != "" {
+			kaneo = append(kaneo, member{"instance", outString(c.Plans.KaneoInstance)})
+		}
+		if c.Plans.KaneoURL != "" {
+			kaneo = append(kaneo, member{"url", outString(c.Plans.KaneoURL)})
+		}
+		if c.Plans.KaneoProject != "" {
+			kaneo = append(kaneo, member{"project", outString(c.Plans.KaneoProject)})
+		}
+		kaneo = c.extra["plans.kaneo"].appendTo(kaneo)
+		if len(kaneo) > 0 {
+			plans = append(plans, member{"kaneo", outObject(kaneo)})
+		}
+		docMembers = append(docMembers, member{"plans", outObject(c.extra["plans"].appendTo(plans))})
 	}
-	doc := outObject(members)
+	if len(c.KaneoInstances) > 0 {
+		insts := []out{}
+		for _, in := range c.KaneoInstances {
+			insts = append(insts, outObject(in.extra.appendTo([]member{{"name", outString(in.Name)}, {"url", outString(in.URL)}})))
+		}
+		docMembers = append(docMembers, member{"kaneoInstances", outArray(insts)})
+	}
+	if c.DesignRoot != "" {
+		docMembers = append(docMembers, member{DesignRootKey, outString(c.DesignRoot)})
+	}
+	if !c.Channel.IsZero() {
+		docMembers = append(docMembers, member{ChannelKey, c.Channel.out()})
+	} else if c.channelRaw != "" {
+		docMembers = append(docMembers, member{ChannelKey, outRaw(c.channelRaw)})
+	}
+	doc := outObject(c.extra[""].appendTo(docMembers))
 	var b strings.Builder
 	doc.render(&b, 0)
 	b.WriteByte('\n')

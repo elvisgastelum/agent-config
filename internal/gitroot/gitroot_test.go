@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/gitsafe/planttest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -141,6 +142,36 @@ func TestResolveBareLinkedWorktree(t *testing.T) {
 	}
 }
 
+func TestGitEnv(t *testing.T) {
+	in := []string{"GIT_DIR=/a", "GIT_WORK_TREE=/b", "GIT_COMMON_DIR=/c", "GIT_INDEX_FILE=/d",
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.worktree", "GIT_CONFIG_VALUE_0=/e",
+		"GIT_CONFIG_PARAMETERS='x'", "GIT_CEILING_DIRECTORIES=/f", "git_dir=/g",
+		"PATH=/bin", "HOME=/h", "MY_GIT_DIR=/i", "GITHUB_TOKEN=t"}
+	got := gitEnv(in)
+	want := []string{"PATH=/bin", "HOME=/h", "MY_GIT_DIR=/i", "GITHUB_TOKEN=t"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestResolveIgnoresGitEnv(t *testing.T) {
+	a := newRepo(t)
+	sub := filepath.Join(a, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Under the old four-name filter git stopped at the ceiling and Resolve returned ErrNotInRepo.
+	t.Setenv("GIT_CEILING_DIRECTORIES", real(t, a))
+	info, err := Resolve(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := real(t, a)
+	if info.Root != want || info.MainCheckout != want {
+		t.Fatalf("got %+v, want both %s", info, want)
+	}
+}
+
 func fake(answers map[string]string) Runner {
 	return func(dir string, args ...string) (string, error) {
 		if out, ok := answers[strings.Join(args, " ")]; ok {
@@ -166,7 +197,7 @@ func TestResolveWithRunner(t *testing.T) {
 	}
 
 	main := filepath.Join(t.TempDir(), "main")
-	wt := filepath.Join(t.TempDir(), "wt")
+	wt := t.TempDir()
 	info, err = ResolveWith(fake(map[string]string{
 		"rev-parse --git-dir --git-common-dir": filepath.ToSlash(main) + "/.git/worktrees/wt\r\n" + filepath.ToSlash(main) + "/.git",
 		"rev-parse --show-toplevel":            filepath.ToSlash(wt),
@@ -176,12 +207,31 @@ func TestResolveWithRunner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Root != filepath.Clean(wt) || info.MainCheckout != filepath.Clean(main) {
+	if info.Root != real(t, wt) || info.MainCheckout != filepath.Clean(main) {
 		t.Fatalf("linked: got %+v", info)
 	}
 
 	_, err = ResolveWith(func(string, ...string) (string, error) { return "", ErrNotInRepo }, tmp)
 	if !errors.Is(err, ErrNotInRepo) {
 		t.Fatalf("got %v, want ErrNotInRepo", err)
+	}
+}
+
+// TestResolvePlanted: a repository under .plans/ never names the root, and its programs do not run.
+func TestResolvePlanted(t *testing.T) {
+	for _, kind := range planttest.Kinds {
+		repo := newRepo(t)
+		planted := filepath.Join(repo, ".plans", "x")
+		marker := planttest.Plant(t, planted, kind)
+		info, err := Resolve(planted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := real(t, repo); info.Root != want || info.MainCheckout != want {
+			t.Errorf("%s: got %+v, want both %s", kind, info, want)
+		}
+		if planttest.Ran(marker) {
+			t.Errorf("%s: the planted program ran", kind)
+		}
 	}
 }

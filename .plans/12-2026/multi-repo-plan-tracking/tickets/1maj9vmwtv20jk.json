@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test switches then runs agi self-update --restore and gets the previous binary, config and records; - restore files are owner-only; - the TUI entry runs the same restore",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20jk",
+  "kind": "story",
+  "outcome": "Every switch saves the binary, config and records readable by the owner only, and a restore command and a TUI entry bring them back.\nCarries: D942699229080921883 D942700208571696137 F942699214418098578 N942699693368253337 F942699221182043025",
+  "size": "P5",
+  "title": "Part 3: Save a restore point and restore it",
+  "touches": "internal/selfupdate,internal/cli/selfupdate.go,internal/tui/admin/update.go,internal/tui/app",
+  "tracker_id": "IPT-26"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "SQL INSERT/UPDATE/DELETE through `agi query`, in one transaction with schema checks (foreign keys, enums), writing only changed records back to their JSON files. Nobody edits plan text by hand. Reads and writes share the one command.",
+  "decided_by": "user",
+  "id": 10,
+  "question": "How do agents change a plan once it is text?",
+  "topic": "writes",
+  "why": "Carried over (decision 10): agents keep the SQL they use today."
+}

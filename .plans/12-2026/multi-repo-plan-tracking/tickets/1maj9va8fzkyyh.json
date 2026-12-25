@@ -1,0 +1,11 @@
+{
+  "done_when": "- git merge-base --is-ancestor origin/gueyp origin/main succeeds; - each checklist line has a passing test or command on main; - Linux CI is green and go vet and go test pass on the Mac named personal over ssh; - CHANGELOG describes the merge; - the release run succeeds and origin/gueyp still exists",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fzkyyh",
+  "kind": "story",
+  "outcome": "Main holds the merge, passes on Linux and macOS, every checklist line passes and a release is out; the gueyp branch is kept. Docs and CHANGELOG changes go into the merge branch first, both runs pass on it, then the loop merges the draft pull request into main itself, with a merge commit, never a squash. The loop starts the release itself once the Linux and macOS checks pass, as the next minor version with its own CHANGELOG section.\nCarries: D942699229080921876 D942699973240405153 D942700208571696135 D942700208571696136 D942700208571836192 F942699203525581621 N942699703887571568 N942699703887618045 N942700441611538001 D942700954954734598 D942700954954734599 D942700954954734596 N942700983317109475",
+  "size": "P3",
+  "title": "Part 2: Checkpoint merging the branch to main with docs, both runs and release",
+  "touches": "docs,CHANGELOG.md",
+  "tracker_id": "IPT-20"
+}

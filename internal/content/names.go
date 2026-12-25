@@ -61,26 +61,8 @@ const PlanDB = "plan.sqlite"
 // session is writing (planning.ts STORE_WRITE_PREFIX).
 const StoreWritePrefix = "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;"
 
-// PythonFallback tells how to write the store when sqlite3 is missing: python3 -m sqlite3
-// runs one statement per execute() (planning.ts PYTHON_FALLBACK).
-const PythonFallback = "When `sqlite3` is missing, pipe the same statements to `python3 -m sqlite3 <store>` on stdin, never two statements on one line: it runs one statement at a time, so each PRAGMA of the prefix goes on a line of its own."
-
-// PythonFallbackWindows is PythonFallback with the Windows store commands (RIG-63,
-// docs/windows.md "Skills calling sqlite3 or python3"): Git for Windows is required, the Python
-// launcher is the third fallback and the store path takes forward slashes.
-const PythonFallbackWindows = PythonFallback + " On Windows, Git for Windows is required: run store commands in Git Bash. When `python3` is missing too, pipe them the same way to `py -3 -m sqlite3 <store>`, and write the store path with forward slashes (`C:/repo/.plans/...`)."
-
 // goos is runtime.GOOS; tests set it to render the text of another OS.
 var goos = runtime.GOOS
-
-// StorePythonFallback is the store fallback sentence the skills render on this OS:
-// PythonFallbackWindows on Windows, PythonFallback (the TypeScript text) everywhere else.
-func StorePythonFallback() string {
-	if goos == "windows" {
-		return PythonFallbackWindows
-	}
-	return PythonFallback
-}
 
 // T3Server is the MCP server T3 Code adds to every session it starts (t3.ts T3_SERVER).
 const T3Server = "t3-code"

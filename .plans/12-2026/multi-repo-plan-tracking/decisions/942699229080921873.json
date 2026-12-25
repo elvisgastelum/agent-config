@@ -1,0 +1,8 @@
+{
+  "answer": "It runs the real uninstall of that item: pick the scope, confirm, remove, then offer to remove files the user edited.",
+  "decided_by": "user",
+  "id": 942699229080921873,
+  "question": "What does Uninstall in the Catalog screen do?",
+  "topic": "uninstall",
+  "why": "The engine and the command line already do it and only the screen is a stub."
+}

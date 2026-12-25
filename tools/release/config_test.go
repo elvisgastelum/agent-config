@@ -444,8 +444,7 @@ func assertMatrixBothOS(t *testing.T, file, name string, job map[string]any) {
 // packages.yml and parity.yml: each runs only from workflow_dispatch (no pull
 // request, no push; ci.yml's push.branches are pinned here too). The Linux
 // snapshot runs on the homelab runner, the macOS snapshot and the Homebrew job
-// run on macos-latest, the AUR job runs the container test on ubuntu-latest over
-// a snapshot build, the published pre-release check runs over ubuntu-latest and
+// run on macos-latest, there is no AUR job, the published pre-release check runs over ubuntu-latest and
 // macos-latest, the parity go-test job runs go test ./... on both hosted labels,
 // the packages.yml scoop job runs the ./tests/packages/scoop/ test with
 // -scoop-install over a snapshot build on exactly windows-latest, the snapshot
@@ -498,35 +497,9 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 		t.Errorf("packages.yml job homebrew runs-on must be exactly macos-latest, got %v", homebrew["runs-on"])
 	}
 
-	aur, ok := packagesJobs["aur"].(map[string]any)
-	if !ok {
-		t.Errorf("packages.yml must have an aur job")
-	} else {
-		if !onLabel(aur, "ubuntu-latest") {
-			t.Errorf("packages.yml job aur runs-on must be exactly ubuntu-latest, got %v", aur["runs-on"])
-		}
-		var test, snapshot bool
-		steps, _ := aur["steps"].([]any)
-		for _, s := range steps {
-			step, _ := s.(map[string]any)
-			run, _ := step["run"].(string)
-			uses, _ := step["uses"].(string)
-			if strings.Contains(run, "./tests/packages/aur/") && strings.Contains(run, "-aur-container") {
-				test = true
-			}
-			if strings.HasPrefix(uses, "goreleaser/goreleaser-action@") {
-				with, _ := step["with"].(map[string]any)
-				if args, _ := with["args"].(string); strings.Contains(args, "--snapshot") {
-					snapshot = true
-				}
-			}
-		}
-		if !test {
-			t.Errorf("packages.yml job aur must run ./tests/packages/aur/ with -aur-container")
-		}
-		if !snapshot {
-			t.Errorf("packages.yml job aur must build with a goreleaser-action step whose args contain --snapshot")
-		}
+	// The AUR is not a supported package manager: no job builds or tests it.
+	if _, ok := packagesJobs["aur"]; ok {
+		t.Errorf("packages.yml must not have an aur job: the AUR is not supported")
 	}
 
 	scoop, ok := packagesJobs["scoop"].(map[string]any)
@@ -656,7 +629,7 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 	assertPublishedJob(t, "packages.yml", "scoop-published", packagesJobs, "inputs.source == 'published'", windowsLabel, nil)
 
 	// The packages.yml snapshot jobs run only for source snapshot.
-	for _, name := range []string{"homebrew", "aur", "scoop"} {
+	for _, name := range []string{"homebrew", "scoop"} {
 		job, _ := packagesJobs[name].(map[string]any)
 		if cond, _ := job["if"].(string); strings.TrimSpace(cond) != snapshotIf {
 			t.Errorf("packages.yml job %s if must be exactly %q, got %q", name, snapshotIf, cond)
@@ -888,9 +861,6 @@ func TestCIWorkflowWindowsJob(t *testing.T) {
 	}
 	if !hasRun("TestWindowsSwapRunningExe", "-count=20", "./internal/selfupdate/") {
 		t.Errorf("ci.yml job windows must run TestWindowsSwapRunningExe with -count=20")
-	}
-	if !hasRun("TestStoreCommands", "./internal/items/planning/") {
-		t.Errorf("ci.yml job windows must run TestStoreCommands")
 	}
 	if !hasRun("TestDoctorWindows", "./internal/app/") {
 		t.Errorf("ci.yml job windows must run the TestDoctorWindows checks")
@@ -1152,6 +1122,74 @@ func TestInstallWorkflowGueypTagForms(t *testing.T) {
 	}
 }
 
+// TestInstallWorkflowUpdateAndRestore keeps each snapshot job of install.yml running a real update
+// and restore between the staged releases, after they and the test cosign are built.
+func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
+	jobs := workflowJobs(t, "install.yml")
+	for _, name := range []string{"snapshot-linux", "snapshot-macos", "snapshot-windows"} {
+		job, _ := jobs[name].(map[string]any)
+		steps, _ := job["steps"].([]any)
+		staged, cosign, update := -1, -1, -1
+		for i, s := range steps {
+			step, _ := s.(map[string]any)
+			run, _ := step["run"].(string)
+			switch {
+			case strings.Contains(run, "TestStageSignedReleases"):
+				staged = i
+			case strings.Contains(run, "go build") && strings.Contains(run, "cmd/testcosign"):
+				cosign = i
+			case strings.Contains(run, "-run '^TestUpdateAndRestore$' ./tests/install/"):
+				update = i
+				env, _ := step["env"].(map[string]any)
+				for _, key := range []string{"AGI_E2E_STAGED", "AGI_E2E_COSIGN_DIR"} {
+					if v, _ := env[key].(string); v == "" {
+						t.Errorf("install.yml %s must set %s, without it the test skips or fails", name, key)
+					}
+				}
+			}
+		}
+		if staged < 0 || cosign < staged || update < cosign {
+			t.Errorf("install.yml %s must stage the releases (%d), build the test cosign (%d) and run TestUpdateAndRestore (%d), in that order", name, staged, cosign, update)
+		}
+	}
+}
+
+// TestReleasesUseThePublicTrustRoot keeps the build tag of the staged test releases, whose
+// self-update trusts a local root, out of everything that builds a published agi.
+func TestReleasesUseThePublicTrustRoot(t *testing.T) {
+	const tag = "agi_test_trust_root"
+	for _, file := range []string{".goreleaser.yaml", "Makefile", "install.sh", "install.ps1", ".github/workflows/release.yml"} {
+		raw, err := os.ReadFile(repoPath(filepath.FromSlash(file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), tag) {
+			t.Errorf("%s must not name the test build tag %s", file, tag)
+		}
+	}
+	builds, _ := loadYAML(t, repoPath(".goreleaser.yaml"))["builds"].([]any)
+	if len(builds) == 0 {
+		t.Fatal(".goreleaser.yaml must have builds")
+	}
+	for _, b := range builds {
+		build := asMap(t, b, "build")
+		for _, key := range []string{"tags", "flags"} {
+			if v := fmt.Sprint(build[key]); strings.Contains(v, "-tags") || (key == "tags" && build[key] != nil) {
+				t.Errorf(".goreleaser.yaml build %v must set no build tags, got %s %s", build["id"], key, v)
+			}
+		}
+	}
+	for _, file := range []string{"internal/selfupdate/trustroot_e2e.go", "internal/verify/testroot_e2e.go"} {
+		src, err := os.ReadFile(repoPath(filepath.FromSlash(file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line, _, _ := strings.Cut(string(src), "\n"); strings.TrimSpace(line) != "//go:build "+tag {
+			t.Errorf("%s must be built only with the tag %s", file, tag)
+		}
+	}
+}
+
 // TestReleaseWorkflowSelfHosted pins release.yml to the dedicated release
 // runner, which holds nothing shared with pull request jobs, and keeps its
 // triggers to a manual dispatch and a push to gueyp only.
@@ -1174,6 +1212,17 @@ func TestReleaseWorkflowSelfHosted(t *testing.T) {
 		labels, isList := job["runs-on"].([]any)
 		if !isList || len(labels) != 1 || fmt.Sprint(labels[0]) != releaseLabel {
 			t.Errorf("release.yml job %s runs-on must be exactly [%s], got %v", name, releaseLabel, job["runs-on"])
+		}
+		// The runner is persistent: restoring the Actions cache over its
+		// read-only module cache fails.
+		steps, _ := job["steps"].([]any)
+		for i, s := range steps {
+			step, _ := s.(map[string]any)
+			uses, _ := step["uses"].(string)
+			with, _ := step["with"].(map[string]any)
+			if strings.HasPrefix(uses, "actions/setup-go@") && with["cache"] != false {
+				t.Errorf("release.yml job %s steps[%d] setup-go must set cache: false, got %v", name, i, with["cache"])
+			}
 		}
 	}
 }
@@ -1279,55 +1328,26 @@ func TestGoreleaserHomebrewCask(t *testing.T) {
 	}
 }
 
-func TestGoreleaserAUR(t *testing.T) {
+// TestGoreleaserPublishers pins the supported package managers: the Homebrew cask and the Scoop
+// manifest (with install.sh and install.ps1, which need no publisher). Every other GoReleaser
+// publisher, the AUR among them, is refused, and the cask packages the one release archive.
+func TestGoreleaserPublishers(t *testing.T) {
 	doc := loadYAML(t, repoPath(".goreleaser.yaml"))
 
-	aur := onlyEntry(t, doc, "aurs")
-	if aur["name"] != "agent-config-bin" {
-		t.Errorf("aurs name must be agent-config-bin, got %v", aur["name"])
-	}
-	if aur["skip_upload"] != "auto" {
-		t.Errorf("aurs skip_upload must be auto so pre-releases never reach the AUR, got %v", aur["skip_upload"])
+	for _, key := range []string{"brews", "aurs", "aur_sources", "nix", "winget", "krews", "chocolateys", "snapcrafts", "nfpms", "dockers", "kos"} {
+		if _, ok := doc[key]; ok {
+			t.Errorf(".goreleaser.yaml must not configure %s: only the Homebrew cask and Scoop are supported package managers", key)
+		}
 	}
 
-	// The package must be built from the archive the archives entry produces,
-	// the same one the Homebrew cask packages.
 	archive := onlyEntry(t, doc, "archives")
 	archiveID, _ := archive["id"].(string)
-	sameSet(t, aur["ids"], "aurs ids", archiveID)
 	cask := onlyEntry(t, doc, "homebrew_casks")
 	if cask["skip_upload"] != "auto" {
 		t.Errorf("homebrew_casks skip_upload must stay auto, got %v", cask["skip_upload"])
 	}
 	sameSet(t, cask["ids"], "homebrew_casks ids", archiveID)
-
-	sameSet(t, aur["provides"], "aurs provides", "agent-config")
-	sameSet(t, aur["conflicts"], "aurs conflicts", "agent-config")
-
-	// The key is read from the environment at release time, never written into the file.
-	key, _ := aur["private_key"].(string)
-	if key != "{{ .Env.AUR_KEY }}" {
-		t.Errorf("aurs private_key must be exactly {{ .Env.AUR_KEY }}, got %v", aur["private_key"])
-	}
-	if strings.Contains(key, "PRIVATE KEY") || strings.Contains(key, "OPENSSH") {
-		t.Errorf("aurs private_key must not hold literal key material")
-	}
-	if aur["git_url"] != "ssh://aur@aur.archlinux.org/agent-config-bin.git" {
-		t.Errorf("aurs git_url must be ssh://aur@aur.archlinux.org/agent-config-bin.git, got %v", aur["git_url"])
-	}
-
-	script, _ := aur["package"].(string)
-	if !strings.Contains(script, "usr/bin/agi") {
-		t.Errorf("aurs package must install usr/bin/agi, got %q", script)
-	}
-	for _, link := range []string{"agent-config", "model-ladder"} {
-		if !strings.Contains(script, "ln -s agi \"${pkgdir}/usr/bin/"+link+"\"") {
-			t.Errorf("aurs package must symlink %s to agi with ln -s agi, got %q", link, script)
-		}
-	}
-	if !strings.Contains(script, "LICENSE") {
-		t.Errorf("aurs package must install a LICENSE, got %q", script)
-	}
+	onlyEntry(t, doc, "scoops")
 }
 
 func TestGoreleaserScoop(t *testing.T) {
@@ -1426,10 +1446,13 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 				env := asMap(t, step["env"], "goreleaser env")
 				// Every publisher credential is a secrets reference, never a literal, and
 				// is passed to the step: GoReleaser fails a stable release on a missing one.
-				for _, name := range []string{"HOMEBREW_TAP_TOKEN", "AUR_KEY", "SCOOP_BUCKET_TOKEN"} {
+				for _, name := range []string{"HOMEBREW_TAP_TOKEN", "SCOOP_BUCKET_TOKEN"} {
 					if want := "${{ secrets." + name + " }}"; env[name] != want {
 						t.Errorf("goreleaser env %s must be %s, got %v", name, want, env[name])
 					}
+				}
+				if _, ok := env["AUR_KEY"]; ok {
+					t.Errorf("goreleaser env must not pass AUR_KEY: the AUR is not supported")
 				}
 			}
 			if strings.HasPrefix(uses, "actions/attest@") {
@@ -1453,7 +1476,10 @@ func TestReleaseWorkflowSigning(t *testing.T) {
 	}
 }
 
-// assertReleaseGuard checks that a release.yml job refuses every ref but main
+// releaseRefs is the whole case line that lets a ref through the release guard.
+var releaseRefs = regexp.MustCompile(`(?m)^\s*refs/heads/main \| refs/heads/next \| refs/heads/gueyp\) ;;$`)
+
+// assertReleaseGuard checks that a release.yml job refuses every ref but main,
 // next and gueyp before checkout, then resolves its tag with tools/release/releasetag
 // and uses only the resolved tag afterwards. It reports whether the guard
 // step was found.
@@ -1463,7 +1489,7 @@ func assertReleaseGuard(t *testing.T, job string, steps []map[string]any, attest
 	for i, step := range steps {
 		run, _ := step["run"].(string)
 		name, _ := step["name"].(string)
-		if name == "Require main, next or gueyp" && strings.Contains(run, "refs/heads/main | refs/heads/next | refs/heads/gueyp) ;;") && strings.Contains(run, "exit 1") {
+		if name == "Require main, next or gueyp" && releaseRefs.MatchString(run) && strings.Contains(run, "exit 1") {
 			guard = i
 			// Only the goreleaser job runs on a push, and only for gueyp.
 			if !attestOnly && !strings.Contains(run, "push:refs/heads/gueyp) ;;") {
@@ -1553,11 +1579,24 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 	}
 	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
 	var create bool
+	seen := map[string]bool{}
+	var checkouts []string
 	for _, step := range steps {
-		if step["name"] != "Create the tag" {
+		name, _ := step["name"].(string)
+		seen[name] = true
+		if with, _ := step["with"].(map[string]any); with["ref"] == "refs/tags/${{ steps.tag.outputs.tag }}" {
+			checkouts = append(checkouts, fmt.Sprintf("%v after create %v", step["if"], create))
+		}
+		if name != "Create the tag" {
 			continue
 		}
 		create = true
+		// A commit the checks refuse must not be left with a tag.
+		for _, check := range []string{"Require signing in the tagged config", notesStepName} {
+			if !seen[check] {
+				t.Errorf("Create the tag must come after the step %q", check)
+			}
+		}
 		run, _ := step["run"].(string)
 		if step["if"] != "steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'" || !strings.Contains(run, `git push origin "$GITHUB_SHA:refs/tags/$TAG"`) || strings.Contains(run, " -f") || strings.Contains(run, "--force") {
 			t.Errorf("Create the tag must run only when step tag says create, push $GITHUB_SHA to the tag without force, got if %v run %q", step["if"], run)
@@ -1565,6 +1604,14 @@ func TestReleaseWorkflowConcurrency(t *testing.T) {
 	}
 	if !create {
 		t.Errorf("jobs.goreleaser must have a Create the tag step")
+	}
+	// An existing tag is checked out before the checks, a new one once it exists.
+	want := []string{
+		"steps.tag.outputs.create != 'true' && steps.tag.outputs.skip != 'true' after create false",
+		"steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true' after create true",
+	}
+	if !slices.Equal(checkouts, want) {
+		t.Errorf("jobs.goreleaser must check out the tag as %q, got %q", want, checkouts)
 	}
 }
 
@@ -1740,20 +1787,6 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 		t.Errorf("homebrew_casks caveats must have an absolute #{HOMEBREW_PREFIX}/bin/agi finish-upgrade line, got %q", caveats)
 	}
 
-	aur := onlyEntry(t, doc, "aurs")
-	if aur["install"] != "./packaging/aur/agent-config.install" {
-		t.Errorf("aurs install must be ./packaging/aur/agent-config.install, got %v", aur["install"])
-	}
-	install, err := os.ReadFile(repoPath("packaging", "aur", "agent-config.install"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"post_install()", finishUpgradeLine, "/usr/bin/agi finish-upgrade"} {
-		if !strings.Contains(string(install), want) {
-			t.Errorf("packaging/aur/agent-config.install must contain %q", want)
-		}
-	}
-
 	scoop := onlyEntry(t, doc, "scoops")
 	var scoopFirst, scoopCmd bool
 	for _, line := range strList(t, scoop["post_install"], "scoops post_install") {
@@ -1775,20 +1808,22 @@ func TestPackageFinishUpgradeMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{finishUpgradeLine, "/usr/bin/agi finish-upgrade", "bin/agi finish-upgrade", "agi.exe finish-upgrade"} {
+	for _, want := range []string{finishUpgradeLine, "bin/agi finish-upgrade", "agi.exe finish-upgrade"} {
 		if !strings.Contains(string(upgrading), want) {
 			t.Errorf("docs/upgrading.md must contain %q", want)
 		}
 	}
 }
 
-// TestReleaseWorkflowSkipsStaleCommit pins ACG-79: a run whose commit the
-// tag on its line already contains (queued runs executing out of
-// commit order) publishes nothing. The resolver gets the commit, the clone
-// has the history git merge-base needs, the run explains the skip, and every
-// step after the resolver is guarded by its skip output.
+// TestReleaseWorkflowSkipsStaleCommit pins ACG-79 on next and gueyp: a run whose
+// commit a numbered tag of the same channel already contains publishes
+// nothing. The resolver gets the commit, the clone has the history git
+// merge-base needs, the run explains the skip, and every goreleaser step
+// after the resolver is guarded by its skip output. attest-existing releases
+// an existing tag and is left as it was: no -sha and no skip guard.
 func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
-	steps := releaseJobSteps(t, workflowJobs(t, "release.yml"), "goreleaser")
+	jobs := workflowJobs(t, "release.yml")
+	steps := releaseJobSteps(t, jobs, "goreleaser")
 	const guard = "steps.tag.outputs.skip != 'true'"
 	resolve, notice := -1, -1
 	for i, step := range steps {
@@ -1814,8 +1849,8 @@ func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
 		if step["name"] == "Skip a commit a tag on its line already contains" {
 			notice = i
 			run, _ := step["run"].(string)
-			if cond != "steps.tag.outputs.skip == 'true'" || !strings.Contains(run, "::notice") {
-				t.Errorf("the skip step must run only on skip and print a notice, got if %q run %q", cond, run)
+			if cond != "steps.tag.outputs.skip == 'true'" || !strings.Contains(run, "::notice title=Release skipped::") {
+				t.Errorf("the skip step must run only on skip and print a Release skipped notice, got if %q run %q", cond, run)
 			}
 			continue
 		}
@@ -1823,7 +1858,15 @@ func TestReleaseWorkflowSkipsStaleCommit(t *testing.T) {
 			t.Errorf("goreleaser steps[%d] (%v) after step tag must be guarded by %s, got if %q", i, step["name"], guard, cond)
 		}
 	}
-	if resolve < 0 || notice < 0 {
-		t.Errorf("goreleaser must have step tag (%d) and a step named Skip a commit a tag on its line already contains (%d)", resolve, notice)
+	if resolve < 0 || notice < 0 || notice != resolve+1 {
+		t.Errorf("goreleaser must have step tag (%d) followed by a step named Skip a commit a tag on its line already contains (%d)", resolve, notice)
+	}
+
+	for i, step := range releaseJobSteps(t, jobs, "attest-existing") {
+		run, _ := step["run"].(string)
+		cond, _ := step["if"].(string)
+		if strings.Contains(run, "-sha") || strings.Contains(cond, "skip") {
+			t.Errorf("attest-existing steps[%d] (%v) must stay unchanged: no -sha and no skip guard, got if %q run %q", i, step["name"], cond, run)
+		}
 	}
 }

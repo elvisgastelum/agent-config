@@ -23,7 +23,7 @@
 #       tags:
 #         - "v*"
 #
-# and drop the `inputs.tag` references, the "Require main or next" and
+# and drop the `inputs.tag` references, the "Require main, next or gueyp" and
 # "Resolve the tag" steps, and the `attest_only` input with the
 # `attest-existing` job (attest-only needs a manual dispatch, so it has no
 # meaning for tag pushes). The pushed tag is then the checked-out ref. That
@@ -138,11 +138,12 @@ jobs:
       # vX.Y.Z-dev or vX.Y.Z-exp on next and vX.Y.Z-gueyp.exp on gueyp,
       # numbers it from the remote's tags. A push to gueyp has no inputs, so
       # TAG is empty and the resolver takes the highest stable tag's version.
-      # Queued runs can execute out of commit order (ACG-79): when a tag on
-      # the line already contains $GITHUB_SHA (an older or the same commit),
-      # the resolver says skip=true and every later step is
+      # Queued runs can execute out of commit order (ACG-79): when a numbered tag
+      # of the same channel already contains $GITHUB_SHA (an older or the
+      # same commit), the resolver says skip=true and every later step is
       # skipped, so an older commit never gets a newer tag. The run still
-      # succeeds.
+      # succeeds. If git cannot tell, the resolver fails the run. main and a
+      # full next or gueyp tag release an existing tag and are not checked.
       - id: tag
         name: Resolve the tag
         env:
@@ -160,20 +161,12 @@ jobs:
         run: |
           echo "::notice title=Release skipped::$GITHUB_SHA is already in $LATEST, a tag on its line; nothing was tagged or published"
 
-      # A numbered tag goes on the dispatched commit, pushed straight to the
-      # remote (no local tag is left on the runner). The push is not forced,
-      # so it fails if another run already took this tag. If a later step
-      # fails, the tag stays without a release: dispatch again with that full
-      # tag to release it.
-      - name: Create the tag
-        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          git push origin "$GITHUB_SHA:refs/tags/$TAG"
-
+      # An existing tag is checked out now. For a tag this run will create, the
+      # dispatched commit is already checked out and is what the tag will point
+      # at, so the two checks below read the same files before the tag exists:
+      # a commit they refuse is never tagged.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.tag.outputs.skip != 'true'
+        if: steps.tag.outputs.create != 'true' && steps.tag.outputs.skip != 'true'
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
           fetch-depth: 0
@@ -187,6 +180,66 @@ jobs:
             echo "the tagged .goreleaser.yaml has no signs: block; tag a newer commit" >&2
             exit 1
           fi
+
+      # The release notes are the tag's own section of its CHANGELOG.md: the
+      # lines under the heading "## <tag>" or "## <tag> (<date>)", up to the
+      # next "## " heading, without surrounding blank lines. The heading must
+      # match the tag exactly (v0.3 never matches "## v0.32.0"). A -dev.N,
+      # -exp.N or -gueyp.exp.N tag is numbered by the run, so its commit cannot
+      # know N: without its own section it takes the "## Unreleased" section. A
+      # tag with no section to take, an empty one or more than one fails here,
+      # before anything is tagged, built or published. GoReleaser gets the file
+      # with --release-notes, which replaces its git-log changelog.
+      - name: Release notes from CHANGELOG.md
+        if: steps.tag.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          count_sections() {
+            awk -v tag="$1" '{ sub(/\r$/, "") } $1 == "##" && $2 == tag && (NF == 2 || $3 ~ /^\(/) { n++ } END { print n + 0 }' CHANGELOG.md
+          }
+          section="$TAG"
+          count="$(count_sections "$section")"
+          if [ "$count" = 0 ] && printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-(dev|exp|gueyp\.exp)\.[0-9]+$'; then
+            section=Unreleased
+            count="$(count_sections "$section")"
+          fi
+          if [ "$count" != 1 ]; then
+            echo "CHANGELOG.md must have exactly one \"## $section\" section for the release notes of $TAG, found $count; add it and tag again" >&2
+            exit 1
+          fi
+          awk -v tag="$section" '
+            { sub(/\r$/, "") }
+            $1 == "##" { if (in_section) exit; if ($2 == tag && (NF == 2 || $3 ~ /^\(/)) { in_section = 1; next } }
+            in_section { lines[++n] = $0 }
+            END {
+              first = 1; while (first <= n && lines[first] ~ /^[[:space:]]*$/) first++
+              last = n; while (last >= first && lines[last] ~ /^[[:space:]]*$/) last--
+              for (i = first; i <= last; i++) print lines[i]
+            }' CHANGELOG.md > "$notes"
+          if [ ! -s "$notes" ]; then
+            echo "the \"## $section\" section of CHANGELOG.md is empty; write the release notes of $TAG and tag again" >&2
+            exit 1
+          fi
+
+      # A numbered tag goes on the dispatched commit, pushed straight to the
+      # remote (no local tag is left on the runner). The push is not forced,
+      # so it fails if another run already took this tag. If a later step
+      # fails, the tag stays without a release: dispatch again with that full
+      # tag to release it.
+      - name: Create the tag
+        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git push origin "$GITHUB_SHA:refs/tags/$TAG"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.tag.outputs.create == 'true' && steps.tag.outputs.skip != 'true'
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.tag.outputs.skip != 'true'
@@ -234,15 +287,13 @@ jobs:
         with:
           distribution: goreleaser
           version: v2.20.5
-          args: release --clean
+          # The notes file sits outside dist/, which --clean empties.
+          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ steps.tag.outputs.tag }}
           # Used only by the Homebrew cask, which skips pre-releases (skip_upload: auto).
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          # The AUR SSH private key, read only when GoReleaser pushes agent-config-bin
-          # for a stable release (skip_upload: auto skips it for pre-releases).
-          AUR_KEY: ${{ secrets.AUR_KEY }}
           # Contents read/write on elvisgastelum/scoop-bucket, read only when GoReleaser
           # pushes agent-config.json for a stable release (skip_upload: auto skips it
           # for pre-releases).
@@ -267,8 +318,8 @@ jobs:
       # One SLSA build provenance attestation whose subjects are every archive
       # listed in checksums.txt, stored in GitHub's attestation store.
       - id: attest
-        if: steps.tag.outputs.skip != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: steps.tag.outputs.skip != 'true'
         with:
           subject-checksums: dist/checksums.txt
 
@@ -314,8 +365,7 @@ jobs:
             exit 1
           fi
 
-      # The dispatched commit, for the resolver below (and, on next, the
-      # commit a numbered tag is created on).
+      # The dispatched commit, for the resolver below. This job creates no tag.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

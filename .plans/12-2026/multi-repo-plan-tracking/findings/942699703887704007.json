@@ -1,0 +1,11 @@
+{
+  "detail": "gueyp renamed the figma item to design while main kept editing figma, and nobody decided which survives.",
+  "id": 942699703887704007,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "design replaces figma, the edits made on main are ported into it, and installed figma entries move through the renamed-item migration gueyp already has.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The merge cannot be finished without knowing which item is the real one and how installed copies migrate."
+}

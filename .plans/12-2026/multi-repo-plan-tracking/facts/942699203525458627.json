@@ -1,0 +1,6 @@
+{
+  "fact": "No hook injects plan state into model context. Items use only PreToolUse guards that deny. Plan context reaches a model only when skill text tells it to query.",
+  "id": 942699203525458627,
+  "source": "internal/hookcmd/hookcmd.go:58-61; grep for SessionStart, UserPromptSubmit, Stop found none",
+  "topic": "context"
+}

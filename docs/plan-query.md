@@ -80,12 +80,23 @@ from its records (see JSON plans).
 
 ## SQLite-only plans
 
-`agi query` still runs on a plan stored only as SQLite. It prints one hint on stderr and never
-converts the plan on its own:
+The first `agi query` of a plan stored only as SQLite migrates it: it runs `agi plan import` on the
+plan, answers from the new JSON plan and prints one note on stderr:
 
 ```
-hint: plan <id> is stored only as SQLite; run "agi plan import --plan <id>" to make it a JSON plan
+note: migrated plan <id> from SQLite to a JSON plan in <dir> (<n> records); <plan.sqlite> is its engine
 ```
+
+If the import refuses (see `agi plan import`), nothing is written and the query runs on the SQLite
+store with a hint that says why:
+
+```
+hint: plan <id> is stored only as SQLite and could not be migrated (<reason>); run "agi plan import --plan <id>" to make it a JSON plan
+```
+
+Legacy stores are found in the main checkout's `.plans` and, from a linked worktree, in that
+worktree's own `.plans` (older planning runs wrote them there). A worktree's store is moved to the
+main checkout once it is imported; the main checkout's store wins when both hold the same plan.
 
 ## JSON plans
 

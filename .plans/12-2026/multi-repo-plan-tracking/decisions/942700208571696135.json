@@ -1,0 +1,8 @@
+{
+  "answer": "Linux and macOS. Linux runs in pull request CI. macOS runs over ssh on the Mac named personal on the tailnet: bundle the branch, copy it to a temp folder there, run go vet and go test with a downloaded Go, then delete the folder. Windows runs are not a gate in this epic.",
+  "decided_by": "user",
+  "id": 942700208571696135,
+  "question": "Which systems must pass before a part is released?",
+  "topic": "delivery",
+  "why": "User answer on 2026-12-23. Reading Windows as not a gate is an interpretation of make linux and macos ready."
+}

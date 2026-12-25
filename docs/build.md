@@ -55,6 +55,7 @@ make install VERSION=1.2.3          # set the version by hand
 `make install` writes no install receipt (`install.sh` does), so `agi` treats the
 binary as an unknown-channel install for self-update, unless an earlier `install.sh`
 install left a receipt in the same directory: `make install` and `make uninstall`
-leave that receipt as it is. To update, run `git pull && make install`.
+leave that receipt as it is. To update, run `git pull && make install`. To have
+`agi self-update` build a branch and record it, see [Branch builds](install.md#branch-builds).
 
 A test covers the Makefile: `go test ./tests/make/`.

@@ -1,0 +1,8 @@
+{
+  "answer": "For docs-only tickets, Review and Fix repeat until there are no findings, with no round limit. Tickets that change code keep the limit of 3 rounds.",
+  "decided_by": "user",
+  "id": 942714382671610319,
+  "question": "How many review rounds may a ticket of this epic take?",
+  "topic": "delivery",
+  "why": "Answered by the user on 2026-12-24 during IPT-9"
+}

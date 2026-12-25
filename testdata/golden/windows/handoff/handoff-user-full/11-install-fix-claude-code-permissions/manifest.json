@@ -1667,7 +1667,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\continue"
       ],
-      "sha": "22d2a3c7f965b462b449e240a2f665698cbcfed9ed74a0c20a1d485d6f7f7ba0",
+      "sha": "c38675ed383fbf6596785682309b9b3f7959ed937bcf524895167b05d574facf",
       "version": "<VERSION>"
     },
     {
@@ -1680,7 +1680,7 @@
       "createdDirs": [
         "<HOME>\\.config\\opencode\\commands"
       ],
-      "sha": "8c36810bf3a77731eea1f578f622b505b2d11f59be00deadeefadc3c0633b480",
+      "sha": "18e8fab0a08f90e1edf181266be917dcc8a3ac65f0e5aa1af39567cf75d2f70d",
       "version": "<VERSION>"
     },
     {
@@ -1693,7 +1693,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\continue"
       ],
-      "sha": "b23b7241d4fc5ea07ae1e1262d74e1fa0dfa00b0dd290226b008114d7610d752",
+      "sha": "e38b61545ad31b3bcbeeba46ae5b27c4a90d3279eac6e4673ead0dd2b05502f8",
       "version": "<VERSION>"
     },
     {
@@ -1719,7 +1719,7 @@
       "createdDirs": [
         "<HOME>\\.pi\\agent\\prompts"
       ],
-      "sha": "9987759d821cd183c6b8ed93f21e762ff987afa58cb8d23804313b11c6803f2f",
+      "sha": "fb9cb060cda7b31ae57ace7b4bc12567e133dae80e520962351ccb2031234329",
       "version": "<VERSION>"
     },
     {
@@ -1732,7 +1732,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "920b3abcfa3440fb2860cac60117780bbfe7cf89d33355fa38ce950cfad7a961",
+      "sha": "84686c04ab7c3b3b984f3c926d52aefa1158c7886e776d1aac20d91bfd84f68d",
       "version": "<VERSION>"
     },
     {
@@ -1761,7 +1761,7 @@
       "label": "brief action",
       "item": "brief@user",
       "createdDirs": [],
-      "sha": "16fae46d7b53e4dd1868fd8bd56205af74c33178f04492ce3bc84408a9877930",
+      "sha": "1d5dd44af2a720e63ff59b816b1f7a6f6da08e93ac70bc3f5b6b865099872d2d",
       "version": "<VERSION>"
     },
     {
@@ -1774,7 +1774,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\brief"
       ],
-      "sha": "b1eab179afb625503f71d812d15a1b5318235da4eb187420053f593c55e85c44",
+      "sha": "b3df1359840ed764da79aa0db24142284c91d8cb1cef9451ce42575ef410d15e",
       "version": "<VERSION>"
     },
     {
@@ -1798,7 +1798,7 @@
       "label": "brief action",
       "item": "brief@user",
       "createdDirs": [],
-      "sha": "d543ce2e601b9177660474f1b4fac8b2ec25972513e6ebedbe00ba0cc0067d19",
+      "sha": "5de5656fdae17fe8d18141bb8149fb534bf8e5dccea933aa0679e5baa9ae5d85",
       "version": "<VERSION>"
     },
     {
@@ -1811,7 +1811,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "ec614e9a3a66990c703b18e85b0700c03b8a612bce2313a8d696a09aa39aae6a",
+      "sha": "483933c9cd28858d255e9851ab4a6dfaaace02371b58b3d563c37b24f0cf2a7b",
       "version": "<VERSION>"
     },
     {
@@ -1822,7 +1822,7 @@
       "label": "planning agent planner-fast (claude-haiku-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "a85ac2bbad2184301e853db311c3b6aad29e8cefcad5b604a70a2ecd531aa7e6",
+      "sha": "a55b92a65ec6812eccb8dd506b8eccbf70fb338941f2be1bbcd42ecea5f92690",
       "version": "<VERSION>"
     },
     {
@@ -1833,7 +1833,7 @@
       "label": "planning agent planner-balanced (claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "5d1b52139c3615728050c3c7070da02d68406d6f76621154cf76f724387bd2e5",
+      "sha": "13f0c57e0ada8bb51b205f8bd739537b49250c9f7f3e76faf0fc57a641fdffec",
       "version": "<VERSION>"
     },
     {
@@ -1844,7 +1844,7 @@
       "label": "planning agent planner-deep (claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "95fb0e5a1c57d4aa28a184961e3739396c65528bd81710a17b9cede2228e2e6b",
+      "sha": "cf871c635218609b3a5f01645d7ede19922acfc358f66471079e64e34f10409d",
       "version": "<VERSION>"
     },
     {
@@ -1891,7 +1891,7 @@
       "label": "planning action",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "5442072974c9295e12c2fe9dc51340918ba8800471feb73581c67f72e9417a79",
+      "sha": "0327d31f98c071b6e4765877a33bf554d991159d197fd6f83aeb1653c39b99bd",
       "version": "<VERSION>"
     },
     {
@@ -1902,7 +1902,7 @@
       "label": "planning agent planner-fast (anthropic/claude-haiku-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "bb55ab749ddd3cbd66a7451f9c7742625ffe5930d3f97d4c73a1987ffa1a2a93",
+      "sha": "6b4f2e016371ce8aec8d9a1ccfad957ab03f139bc4ef003062d4b8e366bd705d",
       "version": "<VERSION>"
     },
     {
@@ -1913,7 +1913,7 @@
       "label": "planning agent planner-balanced (anthropic/claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "c7570f83d7905bbdb7b168ee8f49917b342353fb8d6c0c10a337dadb52dba4ae",
+      "sha": "221a7aa09ef29cb41cf534e38acba01007ed59ac772ddc4f6cfc003211e46625",
       "version": "<VERSION>"
     },
     {
@@ -1924,7 +1924,7 @@
       "label": "planning agent planner-deep (anthropic/claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "2ca73b7f48a8d7690775cafabd5b72685f0c333b1e6b2d047b050aaa3a9ce324",
+      "sha": "81685c89e9a9cd43a7b3f486f2a486eb2d5c773449ffa6da039f07eef1376b89",
       "version": "<VERSION>"
     },
     {
@@ -1955,7 +1955,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\planning"
       ],
-      "sha": "ae2c004afec259839a484539f7df9cf714643a50fad3164ff4baa52bc7c170f2",
+      "sha": "bf626a1d2af411820623793961e2390b910ffcd39fa88bd27e4480c6aaa75675",
       "version": "<VERSION>"
     },
     {
@@ -1979,7 +1979,7 @@
       "label": "planning agent planner-fast (session model, low effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "ec065bb774d262526c8d7660dfb15dd8e611a087a71eb716ad8f3278d8f8fe0b",
+      "sha": "17b40ad665d49ff9625be58eb0685fe23f31a585fa2f84e12a6afbd24b7dfa43",
       "version": "<VERSION>"
     },
     {
@@ -1990,7 +1990,7 @@
       "label": "planning agent planner-balanced (session model, medium effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "f8212110d334d1e98d9f2c7ea8efdfe480c46691cbd4f795e752d70962f6cdd5",
+      "sha": "6b105758238c756c9b07289951d286d851b5b409c1ac2625ab16e07a2f7d24f3",
       "version": "<VERSION>"
     },
     {
@@ -2001,7 +2001,7 @@
       "label": "planning agent planner-deep (session model, high effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "e8910d8eaa77f74b07a84534211578d5a73333e331d2acaeaedc7ad4f0dace86",
+      "sha": "36fce0b6e7dd304ef22a134d9000279363395bea6fc8ef323bb7f61286ead936",
       "version": "<VERSION>"
     },
     {
@@ -2030,7 +2030,7 @@
       "label": "planning action",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "d0ca41fe6e5de320c80655d13cb15e4894a6ca1d5fbd744592abb4a2a1d9e123",
+      "sha": "137c9b747dc2a2ff2ac269b9def3938b65a94836d9d8c897ecf958866fb37ecd",
       "version": "<VERSION>"
     },
     {
@@ -2041,7 +2041,7 @@
       "label": "planning agent planner-fast (anthropic/claude-haiku-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "57226d0619b753075127a265185369c4d4fd3fcf889766cfb33087d1627dcd7a",
+      "sha": "52e747990375e7ae4c445e19b52bb45f220c85c89ab85190fee2eb20ddec3366",
       "version": "<VERSION>"
     },
     {
@@ -2052,7 +2052,7 @@
       "label": "planning agent planner-balanced (anthropic/claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "e7b102289eac025596c283d7cc4338c334ac95a8d63d1a061c4cda3ec54edd9c",
+      "sha": "816878dd0aad9c658f1e5fb3b1777ca0f160435a449f5210c6bd1a6f6638b635",
       "version": "<VERSION>"
     },
     {
@@ -2063,7 +2063,7 @@
       "label": "planning agent planner-deep (anthropic/claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "ede2759f4d974a0b3d9b730846f2341413ba3966ab72a8d919d09c4245d9dca4",
+      "sha": "78a519179f3b0506c82959320b0348da7556f2c2d91ca994ed5d2200d5cc9a5c",
       "version": "<VERSION>"
     },
     {
@@ -2218,7 +2218,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>"
     },
     {
@@ -2231,7 +2231,7 @@
       "createdDirs": [
         "<HOME>\\.config\\opencode\\skills\\design-source-of-truth"
       ],
-      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>"
     },
     {
@@ -2244,7 +2244,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\design-source-of-truth"
       ],
-      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>"
     },
     {
@@ -2257,7 +2257,7 @@
       "createdDirs": [
         "<HOME>\\.pi\\agent\\skills\\design-source-of-truth"
       ],
-      "sha": "513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6",
+      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
       "version": "<VERSION>"
     },
     {

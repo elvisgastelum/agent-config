@@ -1,0 +1,11 @@
+{
+  "done_when": "- docs/planning-guard.md defines the allowed forms on one page, and every other form is refused with a reason that names the plain way to write it; - a random test runs allowed forms in bash and zsh and finds no difference from the guard; - each hole of the IPT-81 finding is refused; - the commands the planning, prd and sprint skills and agents need still pass; - recorded cases that changed are listed as intentional differences; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1mamzvj187ht34",
+  "kind": "gap",
+  "outcome": "The planning, prd and sprint guards parse a Bash command with one small grammar of forms that every shell reads alike and refuse the rest, with a reason that names the plain way to write the command. The checks this makes useless are gone.",
+  "size": "P5",
+  "title": "Part 2: Let the planning guard allow only simple command forms",
+  "touches": "internal/hooks, testdata/hooks, testdata/differences, docs/planning-guard.md, docs/prd-guard.md, docs/sprint-guard.md",
+  "tracker_id": "IPT-83"
+}

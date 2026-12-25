@@ -1,0 +1,8 @@
+{
+  "answer": "Claude gets the hooks. OpenCode, Codex and Pi get the MCP inbox tool and skill text telling them to call it at the start and before closing a ticket.",
+  "decided_by": "user",
+  "id": 942700220165642520,
+  "question": "Which runtimes get updates, and how?",
+  "topic": "tracking",
+  "why": "Hooks and guards are Claude only today. User accepted on 2026-12-23."
+}

@@ -17,26 +17,23 @@ func TestOutputs(t *testing.T) {
 	}
 }
 
-// The skill shows the migration SQL and the three sections show the migration line (ACG-28).
+// The skill keeps the note about a store made before the rename, and no section names a
+// figma_ table (ACG-28).
 func TestMigrationTexts(t *testing.T) {
 	s := Resolved{Modes: DefaultModes, HumanReview: []string{"design-led"}}
 	skill := SkillMarkdown(s)
-	for _, want := range []string{MigrationSQL(), MigrationCheck, BackupSuffix} {
+	for _, want := range []string{"A store made before the rename", BackupSuffix} {
 		if !strings.Contains(skill, want) {
 			t.Errorf("skill lacks %q", want)
 		}
 	}
-	for name, got := range map[string]string{"planning": PlanningSection(s), "brief": BriefSection(s), "continue": ContinueSection(s)} {
-		if !strings.Contains(got, MigrationLine+"\n") {
-			t.Errorf("%s section lacks the migration line", name)
-		}
-		if strings.Contains(got, "figma_") && !strings.Contains(got, MigrationLine) {
-			t.Errorf("%s section still names a figma_ table outside the migration line", name)
-		}
+	names := []string{"figma_"}
+	for _, table := range Tables() {
+		names = append(names, table.Legacy)
 	}
-	for _, n := range []string{"figma_tracks", "figma_designs", "figma_elements", "figma_states", "figma_requirements", "figma_trace", "figma_gates", "figma_gaps"} {
-		for name, got := range map[string]string{"planning": PlanningSection(s), "brief": BriefSection(s), "continue": ContinueSection(s)} {
-			if strings.Contains(strings.ReplaceAll(got, MigrationLine, ""), n) {
+	for name, got := range map[string]string{"planning": PlanningSection(s), "brief": BriefSection(s), "continue": ContinueSection(s)} {
+		for _, n := range names {
+			if strings.Contains(got, n) {
 				t.Errorf("%s section names %s", name, n)
 			}
 		}

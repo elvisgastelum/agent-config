@@ -1,0 +1,6 @@
+{
+  "fact": "A PRD is Markdown with frontmatter and numbered rules R#, flat under products[].prd_path/<slug>.md, with id PRD-<PRODUCT>-NNN and lifecycle draft, ready, building, shipped, archived. /planning <PRD> records each live rule as a facts row with source prd:<id>#rN and never writes the PRD.",
+  "id": 942699214417806135,
+  "source": "gueyp docs/prd.md:17-33; gueyp content/prd/planning.md.tmpl:3-10",
+  "topic": "prd-sprint"
+}

@@ -8,27 +8,19 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate/selfupdatetest"
 	"github.com/elvisgastelum/agent-config/internal/tui/admin"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
-	"github.com/elvisgastelum/agent-config/internal/version"
 )
-
-// pinMainLine makes this build follow the main line for the test:
-// selfupdatetest serves main-line releases, and a gueyp build follows and
-// trusts only the gueyp line.
-func pinMainLine(t *testing.T) {
-	t.Helper()
-	old := version.Line
-	version.Line = version.LineMain
-	t.Cleanup(func() { version.Line = old })
-}
 
 // useOptions points the update flow at opts for the test.
 func useOptions(t *testing.T, opts selfupdate.Options) {
@@ -36,7 +28,6 @@ func useOptions(t *testing.T, opts selfupdate.Options) {
 	if runtime.GOOS == "windows" {
 		t.Skip("executes a shell-script binary")
 	}
-	pinMainLine(t)
 	old := admin.UpdateOptions
 	t.Cleanup(func() { admin.UpdateOptions = old })
 	admin.UpdateOptions = func(*tuiapp.Env) selfupdate.Options { return opts }
@@ -50,6 +41,7 @@ func openUpdate(h *apptest.Harness) {
 
 func release(t *testing.T, version string) (selfupdatetest.Install, string) {
 	t.Helper()
+	selfupdatetest.UseLine(t, "main")
 	inst := selfupdatetest.NewInstall(t, "0.30.0", "stable")
 	url := selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, version, "", false), "")
 	return inst, url
@@ -58,6 +50,7 @@ func release(t *testing.T, version string) (selfupdatetest.Install, string) {
 func TestUpdateInstalls(t *testing.T) {
 	inst, url := release(t, "0.31.0")
 	useOptions(t, inst.Options(url, "0.30.0"))
+	calls := stubReapply(t, "true")
 	h := apptest.Start(t, apptest.Options{})
 	before := h.State()
 	openUpdate(h)
@@ -69,6 +62,10 @@ func TestUpdateInstalls(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("after quit lacks %q:\n%s", want, out)
 		}
+	}
+	// Nothing is installed, so nothing is re-applied or asked.
+	if strings.Contains(out, "Try to re-apply") || strings.Contains(out, "Re-applied") || len(*calls) != 0 {
+		t.Errorf("re-apply without items (%q):\n%s", *calls, out)
 	}
 	if !strings.HasSuffix(out, "Done.\n") || h.Finish().ExitCode() != 0 {
 		t.Errorf("did not end with Done. and exit 0:\n%s", out)
@@ -87,55 +84,120 @@ func TestUpdateInstalls(t *testing.T) {
 	h.AssertUnchanged(before)
 }
 
-func TestUpdateReapplies(t *testing.T) {
-	inst, url := release(t, "0.31.0")
-	useOptions(t, inst.Options(url, "0.30.0"))
-	var got string
+// stubReapply makes the retry run the command name and records the executables it was asked for.
+func stubReapply(t *testing.T, name string) *[]string {
+	t.Helper()
+	calls := &[]string{}
 	old := admin.ReapplyCommand
 	t.Cleanup(func() { admin.ReapplyCommand = old })
 	admin.ReapplyCommand = func(exe string) *exec.Cmd {
-		got = exe
-		return exec.Command("true")
+		*calls = append(*calls, exe)
+		return exec.Command(name)
 	}
-	h := apptest.Start(t, apptest.Options{Setup: seedInstall})
+	return calls
+}
+
+// seedItems saves a Go-era manifest and a config with one item in the home of the update options,
+// so that the update has something to re-apply.
+func seedItems(t *testing.T, env paths.Paths) {
+	t.Helper()
+	ver := "0.30.0"
+	m := &manifest.Manifest{Records: []*manifest.Record{
+		{Kind: manifest.KindFile, Runtime: "claude", Component: "c", Path: "/p", Label: "l", Version: &ver},
+	}}
+	if err := manifest.Save(env.StatePaths().Manifest, m); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(env.ConfigPath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(env.ConfigPath(), []byte(`{"catalog":[{"item":"some-item","runtimes":["claude"]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// reapplying points the flow at a v0.31.0 whose re-apply records its arguments to $HOME/ran and
+// leaves with code, over an install with one item.
+func reapplying(t *testing.T, code int) (selfupdatetest.Install, paths.Paths) {
+	t.Helper()
+	selfupdatetest.UseLine(t, "main")
+	inst := selfupdatetest.NewInstall(t, "0.30.0", "stable")
+	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 0.31.0; exit 0; fi\n" +
+		"echo \"$*\" >> \"$HOME/ran\"\necho 'agent-config: your copy was saved to a.bak' >&2\nexit " + strconv.Itoa(code) + "\n"
+	opts := inst.Options(selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, "0.31.0", script, false), ""), "0.30.0")
+	useOptions(t, opts)
+	seedItems(t, *opts.Env)
+	return inst, *opts.Env
+}
+
+// ranOnce checks that the new binary re-applied exactly once.
+func ranOnce(t *testing.T, env paths.Paths) {
+	t.Helper()
+	if b, err := os.ReadFile(filepath.Join(env.Home(), "ran")); err != nil || string(b) != "install --yes\n" {
+		t.Errorf("re-apply ran %q, %v", b, err)
+	}
+}
+
+func TestUpdateReapplies(t *testing.T) {
+	_, env := reapplying(t, 0)
+	calls := stubReapply(t, "true")
+	h := apptest.Start(t, apptest.Options{})
 	before := h.State()
 	openUpdate(h)
 	h.WaitFor("Update agent-config now?")
 	admin.Settle()
 	h.Press("y")
-	h.WaitFor("Re-apply your saved configuration")
-	admin.Settle()
-	h.Press("y")
 	out := h.AfterQuit()
-	if got != inst.Exe {
-		t.Errorf("re-apply ran %q, want %q", got, inst.Exe)
+	for _, want := range []string{"your copy was saved to a.bak", "Re-applied the installed items with it", "Start agent-config again"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("after quit lacks %q:\n%s", want, out)
+		}
 	}
-	if !strings.Contains(out, "Start agent-config again") || strings.Contains(out, "Re-applying exited") {
-		t.Errorf("after quit:\n%s", out)
+	if strings.Contains(out, "Try to re-apply") || len(*calls) != 0 {
+		t.Errorf("asked to retry (%q):\n%s", *calls, out)
 	}
+	ranOnce(t, env)
 	h.AssertUnchanged(before)
 }
 
 func TestUpdateReapplyFails(t *testing.T) {
-	inst, url := release(t, "0.31.0")
-	useOptions(t, inst.Options(url, "0.30.0"))
-	old := admin.ReapplyCommand
-	t.Cleanup(func() { admin.ReapplyCommand = old })
-	admin.ReapplyCommand = func(string) *exec.Cmd { return exec.Command("false") }
-	h := apptest.Start(t, apptest.Options{Setup: seedInstall})
-	before := h.State()
-	openUpdate(h)
-	h.WaitFor("Update agent-config now?")
-	admin.Settle()
-	h.Press("y")
-	h.WaitFor("Re-apply your saved configuration")
-	admin.Settle()
-	h.Press("y")
-	out := h.AfterQuit()
-	if !strings.Contains(out, "Re-applying exited with code 1; run `agent-config install` to retry.") {
-		t.Errorf("after quit:\n%s", out)
+	const exited = "Re-applying exited with code 1; run `agent-config install` to retry."
+	for _, tc := range []struct {
+		name, answer, command string
+		runs                  int
+		exited                bool
+	}{
+		{"retry succeeds", "y", "true", 1, false},
+		{"retry fails", "y", "false", 1, true},
+		{"declined", "n", "true", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			inst, env := reapplying(t, 1)
+			calls := stubReapply(t, tc.command)
+			// The harness tells the flow no height to trim its lines to, so give it room.
+			h := apptest.Start(t, apptest.Options{Height: 40})
+			before := h.State()
+			openUpdate(h)
+			h.WaitFor("Update agent-config now?")
+			admin.Settle()
+			h.Press("y")
+			h.WaitFor("Try to re-apply")
+			admin.Settle()
+			h.Press(tc.answer)
+			out := h.AfterQuit()
+			if !strings.Contains(out, "could not re-apply the installed items") {
+				t.Errorf("after quit lacks the warning:\n%s", out)
+			}
+			if strings.Contains(out, exited) != tc.exited {
+				t.Errorf("exit message shown = %v:\n%s", !tc.exited, out)
+			}
+			if len(*calls) != tc.runs || tc.runs == 1 && (*calls)[0] != inst.Exe {
+				t.Errorf("retry ran %q, want %d of %q", *calls, tc.runs, inst.Exe)
+			}
+			ranOnce(t, env)
+			h.AssertUnchanged(before)
+		})
 	}
-	h.AssertUnchanged(before)
 }
 
 func TestUpdateDeclined(t *testing.T) {
@@ -246,7 +308,6 @@ func TestUpdateStaleCheckIgnored(t *testing.T) {
 	}))
 	t.Cleanup(proxy.Close)
 	first := true
-	pinMainLine(t)
 	old := admin.UpdateOptions
 	t.Cleanup(func() { admin.UpdateOptions = old })
 	if runtime.GOOS == "windows" {

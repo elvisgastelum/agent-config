@@ -1,0 +1,6 @@
+{
+  "fact": "A sprint is a flat page company.path/sprint-YYYY-NN.md plus roadmap.md. A page has start and end dates, no stated length and no intermediate checkpoints. sprint next gives the label and capacity, and sprint tally sums points from tracker JSON on stdin.",
+  "id": 942699214417806136,
+  "source": "gueyp docs/sprint.md:11-18,54-59,103-153; gueyp content/sprint/templates/sprint.md.tmpl:4-5",
+  "topic": "prd-sprint"
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Retire gueyp never said what happens to the branch, the signer entry or the push trigger.",
+  "id": 942700983317098174,
+  "kind": "red_flag",
+  "lens": "final",
+  "recommendation": "Say exactly what is kept and who decides.",
+  "resolution": "User decided on 2026-12-23 that gueyp stays as its own line and its branch is never deleted. 1maj9vmwtv20js now tests the switch both ways and retires nothing.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Someone could delete the branch or leave a half-retired line."
+}

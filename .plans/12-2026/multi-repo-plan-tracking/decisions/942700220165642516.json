@@ -1,0 +1,8 @@
+{
+  "answer": "Through one resolver that returns the records root, the engine and the lock, used by commands and guards alike. One lock covers the whole clone, and agi commits pages before any sync.",
+  "decided_by": "user",
+  "id": 942700220165642516,
+  "question": "How do commands and guards find the plan repo clone?",
+  "topic": "tracking",
+  "why": "Plans resolve only from the current checkout and the guard denies other checkouts today. User accepted on 2026-12-23."
+}

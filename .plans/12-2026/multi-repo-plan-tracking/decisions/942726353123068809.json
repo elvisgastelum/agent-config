@@ -1,0 +1,8 @@
+{
+  "answer": "Every plain agi query and agi plan allow case of main. This replaces the IPT-13 done-when line that named every main planning guard allow test. The cases of main with wrappers, assignments, command paths, model-ladder, hook, statusline or -v stay denied.",
+  "decided_by": "user",
+  "id": 942726353123068809,
+  "question": "Which allow cases of main must pass under the merged planning guard?",
+  "topic": "guards",
+  "why": "The gueyp allow-list denies those forms on purpose and the stricter side wins. Answered by the user on 2026-12-24."
+}

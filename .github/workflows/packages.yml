@@ -1,4 +1,4 @@
-# This workflow runs three package install tests when it is started by hand
+# This workflow runs two package install tests when it is started by hand
 # (workflow_dispatch: Actions tab, "Run workflow", or `gh workflow run
 # packages.yml`, which defaults to source snapshot), e.g. before a release. It
 # has no triggers on pull requests, pushes, schedules or tags.
@@ -8,17 +8,13 @@
 # that server and runs `brew install --cask` from a throwaway tap
 # (tests/packages/homebrew).
 #
-# aur: on a GitHub-hosted Linux runner, builds the same snapshot and builds and
-# installs the rendered AUR package inside an archlinux container
-# (tests/packages/aur).
-#
 # scoop: on a GitHub-hosted Windows runner, builds the same snapshot, installs
 # Scoop, points the rendered Scoop manifest at the local release server and runs
 # `scoop install` from the manifest file (tests/packages/scoop).
 #
 # A manual run can instead test the published packages of a stable release:
 # `gh workflow run packages.yml -f source=published -f version=<x.y.z>` (the
-# default version is 0.30.0). The homebrew, aur and scoop jobs then do not run,
+# default version is 0.30.0). The homebrew and scoop jobs then do not run,
 # and homebrew-published and scoop-published install the public Homebrew cask
 # (`brew install --cask elvisgastelum/tap/agent-config`) and the public Scoop app
 # (`scoop bucket add` the elvisgastelum bucket, then `scoop install
@@ -101,34 +97,6 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
           V: ${{ inputs.version }}
         run: go test ./tests/packages/homebrew/ -run Published -v -count=1 -published-version "$V"
-
-  aur:
-    if: inputs.source == 'snapshot'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      # Unsigned snapshot build: no tag, no publishing, no cosign.
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          distribution: goreleaser
-          version: v2.20.5
-          args: release --snapshot --clean --skip=sign
-
-      # The test starts the release server itself (tools/releaseserver) on
-      # dist/, points the rendered dist/aur PKGBUILD at it, and builds and
-      # installs it with makepkg and pacman in an archlinux:base-devel container
-      # (docker, --network host), then runs agi --version. The -aur-container
-      # flag opts in to the container run.
-      - name: Test AUR package
-        run: go test ./tests/packages/aur/ -v -count=1 -aur-container
 
   scoop:
     if: inputs.source == 'snapshot'

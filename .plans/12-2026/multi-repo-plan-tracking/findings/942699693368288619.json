@@ -1,0 +1,11 @@
+{
+  "detail": "A ticket deleted beside a new block fails the whole import (internal/planstore/records.go:856), events on missing rows are skipped, and folding resets fields to column defaults (internal/planstore/events.go:510) which titles and bodies lack.",
+  "id": 942699693368288619,
+  "kind": "red_flag",
+  "lens": "design",
+  "recommendation": "Deletion becomes a tombstone event and never a file removal, dangling references are quarantined and reported, and the record value is the base the events fold over. List every mutable field, findings and plan status included.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "One ordinary race makes the plan unreadable, and the rule that every mutable field is an event does not hold as the code stands."
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "gueyp has version.Line (main, gueyp) set by ldflags, the channels stable, development and experimental, self-update --channel, a signer trusted per line, and catalog maturity filtered by channel. main has only stable and pre and no lines.",
+  "id": 942699214418098576,
+  "source": "gueyp internal/version/version.go:4-30, channel.go:10-53; main internal/selfupdate/source.go:222-249",
+  "topic": "channels"
+}

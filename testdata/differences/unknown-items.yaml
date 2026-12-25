@@ -1,0 +1,7 @@
+# IPT-7. TypeScript 0.26 dropped catalog items it does not know, so nothing listed them. Go shows
+# them as "not in this version" at the end of `status` and `catalog`, and as "unknownItems" in their
+# --json output only when there are any. `status` lists a record of a kind only a newer version
+# supports as "unknown" instead of failing. An uninstall that fails partway saves the manifest for
+# what was already undone and prints it. Records under an old, renamed item name (kick-off) belong to
+# the item's new name. No recorded golden shows any of this, so there are no path entries.
+differences: []

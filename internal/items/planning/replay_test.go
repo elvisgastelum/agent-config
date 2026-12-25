@@ -16,7 +16,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
@@ -37,12 +36,17 @@ type sandbox struct {
 	root, home, project string
 	app                 *app.App
 	norm                *golden.Normalizer
+	listed              golden.Listed
 }
 
 func newSandbox(t *testing.T) *sandbox {
 	t.Helper()
+	listed, err := golden.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
 	root := t.TempDir()
-	s := &sandbox{root: root, home: filepath.Join(root, "home"), project: filepath.Join(root, "project")}
+	s := &sandbox{listed: listed, root: root, home: filepath.Join(root, "home"), project: filepath.Join(root, "project")}
 	for _, d := range []string{s.home, s.project} {
 		if err := os.Mkdir(d, 0o755); err != nil {
 			t.Fatal(err)
@@ -158,6 +162,9 @@ func (s *sandbox) producedTree(t *testing.T) (files map[string]fs.FileMode, dirs
 				return err
 			}
 			key := token + "/" + filepath.ToSlash(rel)
+			if token == "HOME" && golden.GoOnlyFile(key) {
+				return nil
+			}
 			if d.IsDir() {
 				dirs[key] = true
 				return nil
@@ -179,15 +186,17 @@ func (s *sandbox) producedTree(t *testing.T) (files map[string]fs.FileMode, dirs
 const (
 	configFile   = "HOME/.config/agent-config/config.json"
 	manifestFile = "HOME/.local/state/agent-config/manifest.json"
-	sharedDir    = "HOME/.local/share/"
 )
 
-// compareTree checks the sandbox against a recorded tree, with the exec-form hook differences
-// of testdata/differences/hooks.yaml for Claude: no hooks directory (the guard runs inside agi),
-// the shim under HOME/.local/share at user scope, and settings.json holding one exec-form
-// entry (checked by checkSettings) instead of the recorded node command.
+// compareTree checks the sandbox against a recorded tree, except the keys testdata/differences
+// lists for the scenario and step (hooks.yaml: no hooks directory, the shim under
+// HOME/.local/share at user scope, settings.json and manifests holding the exec-form entry).
+// settings.json is checked by checkSettings, and nothing may be written under the hooks
+// directories since the guard runs inside agi.
 func (s *sandbox) compareTree(t *testing.T, base, step string, rts []tiers.Runtime, project bool, afterUninstall bool) {
 	t.Helper()
+	scenario := filepath.Base(base)
+	listed := func(key string) bool { return s.listed.Match(scenario, step, key) != nil }
 	g := parseTree(t, filepath.Join(base, step, "tree.txt"))
 	claude := slices.Contains(rts, tiers.Claude)
 	settingsKey := "HOME/.claude/settings.json"
@@ -206,15 +215,12 @@ func (s *sandbox) compareTree(t *testing.T, base, step string, rts []tiers.Runti
 		}
 	}
 	for key, want := range g.files {
-		if key == configFile || key == manifestFile || (claude && underHooks(key)) {
+		if key == configFile || key == manifestFile || listed(key) {
 			continue
 		}
 		mode, ok := files[key]
 		if !ok {
 			t.Errorf("%s: %s is missing", step, key)
-			continue
-		}
-		if key == settingsKey && claude {
 			continue
 		}
 		if mode.Perm() != want.mode && runtime.GOOS != "windows" { // Windows reports 0666 for writable files; contents are compared below
@@ -229,10 +235,6 @@ func (s *sandbox) compareTree(t *testing.T, base, step string, rts []tiers.Runti
 			t.Fatal(err)
 		}
 		text := s.norm.Text(string(got))
-		if runtime.GOOS == "windows" {
-			// The Git for Windows paragraph is an intended Windows difference from the TypeScript text.
-			text = strings.ReplaceAll(text, content.PythonFallbackWindows, content.PythonFallback)
-		}
 		if text != string(blob) {
 			t.Errorf("%s: %s differs from blob %s:\n%s", step, key, want.sha[:12], firstDiff(text, string(blob)))
 		}
@@ -247,8 +249,7 @@ func (s *sandbox) compareTree(t *testing.T, base, step string, rts []tiers.Runti
 		switch {
 		case key == settingsKey && claude && !afterUninstall:
 			s.checkSettings(t, step, key, project)
-		case claude && !project && !afterUninstall && strings.HasPrefix(key, sharedDir):
-			// The fixed hook shim.
+		case listed(key):
 		default:
 			t.Errorf("%s: extra file %s", step, key)
 		}
@@ -257,7 +258,7 @@ func (s *sandbox) compareTree(t *testing.T, base, step string, rts []tiers.Runti
 		s.checkSettings(t, step, settingsKey, project)
 	}
 	for key := range g.dirs {
-		if underHooks(key) {
+		if listed(key) {
 			continue
 		}
 		if !dirs[key] {
@@ -265,7 +266,7 @@ func (s *sandbox) compareTree(t *testing.T, base, step string, rts []tiers.Runti
 		}
 	}
 	for key := range dirs {
-		if g.dirs[key] || underHooks(key) || (claude && !project && strings.HasPrefix(key+"/", sharedDir)) {
+		if g.dirs[key] || listed(key) {
 			continue
 		}
 		t.Errorf("%s: extra directory %s", step, key)

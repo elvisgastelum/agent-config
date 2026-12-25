@@ -1,0 +1,8 @@
+{
+  "answer": "Deleting a record is a tombstone event and never a file removal. A dangling reference is set aside and reported instead of failing the whole plan. The value in the record is the base the events fold over, and every mutable field is listed, findings and plan status included.",
+  "decided_by": "user",
+  "id": 942700220165642515,
+  "question": "How are records deleted and folded?",
+  "topic": "tracking",
+  "why": "A delete beside a new block fails the whole import today. User accepted on 2026-12-23."
+}

@@ -16,13 +16,12 @@ Windows reference (docs/windows.md), so these goldens are Go's own output, revie
 
 ## Doctor steps
 
-The `doctor` steps were recorded after RIG-107 (PR #94) merged. On Windows `agi doctor` adds a
-`git bash` and a `sqlite` check between `gentle-ai` and `managed files`, in text and `--json`.
-The replay sandbox has `PATH=<BIN>` and no `ProgramFiles` or `LocalAppData`, so on every runner
-both checks warn with fixed text (the Git for Windows and Python/sqlite3 install hints), and
-the goldens hold no machine-specific value. When a check does find Git Bash or a sqlite runner,
-the normaliser writes `found, <GIT_BASH_PATH>` and `` `<SQLITE_RUNNER>` runs SELECT 1``
-(`docs/golden.md`).
+The `doctor` steps were recorded after RIG-107 (PR #94) merged and re-recorded after RIG-157
+removed the `sqlite` check. On Windows `agi doctor` adds a `git bash` check between `gentle-ai`
+and `managed files`, in text and `--json`. The replay sandbox has `PATH=<BIN>` and no
+`ProgramFiles` or `LocalAppData`, so on every runner the check warns with fixed text (the Git for
+Windows install hint), and the goldens hold no machine-specific value. When the check does find
+Git Bash, the normaliser writes `found, <GIT_BASH_PATH>` (`docs/golden.md`).
 
 ## Review: how Windows differs from Linux and macOS
 
@@ -39,10 +38,10 @@ those files has to be listed scenario by scenario.
 | user scope `HOME/.local/share/**`, the shim manifest record | absent | the shim is the `agi.exe` launcher from the release zip; agi does not write it (RIG-62, RIG-105) | `hooks-windows.yaml` |
 | user-scope Claude plan and status output (22 scenarios) | no hook-shim line; `Applied N change(s)` one lower; in `status --json` the hook records (and the statusLine record of `handoff-user-full`) name the `agi.exe` launcher as their `command` (16 scenarios) | same | `windows/shim-windows.yaml` |
 | user scope `HOME/.claude/settings.json` (and the `dotfiles` file behind a symlink) | the hook command is the `agi.exe` launcher path | RIG-62 | `hooks-windows.yaml`, `windows/paths-windows.yaml` |
-| brief, continue and planning skill, command and prompt texts (both scopes) | the store fallback sentence ends with the Windows commands | RIG-63 | `content-windows.yaml` |
-| `status --json` of the brief, continue and planning scenarios | the `sha` of those texts | same | `windows/content-sha-windows.yaml` |
+| brief and continue skill, command and prompt texts (user scope) | the briefs folder is the absolute Windows path, not `~/.local/state/agent-config/briefs` | RIG-110 | `content-windows.yaml` |
+| `status --json` of the brief and continue scenarios, and the `settings.json` sha of the planning Claude scenarios | the `sha` of those texts and of `settings.json` | RIG-110, RIG-63 | `windows/content-sha-windows.yaml` |
 | planning-guard and brief-guard matchers in `settings.json` and plan lines (both scopes) | `PowerShell` is added | RIG-63 | `content-windows.yaml` |
-| `*-doctor` and `*-doctor-json` stdout (84 scenarios each) | a `git bash` and a `sqlite` line (or JSON record) between `gentle-ai` and `managed files`; nothing else, and stderr and exit codes match | RIG-107 | `windows/doctor-windows.yaml` |
+| `*-doctor` and `*-doctor-json` stdout (84 scenarios each) | a `git bash` line (or JSON record) between `gentle-ai` and `managed files`; nothing else, and stderr and exit codes match | RIG-107 | `windows/doctor-windows.yaml` |
 | file modes | none | Windows reports no exec bit, but the only `0755` file Go writes on Linux is the shim, which Windows does not have | |
 
 The rest of the project-scope tree (`PROJECT/**`) is byte-identical to Linux and macOS: no
@@ -62,10 +61,3 @@ what agi produced on that runner, replayed from the base goldens. To refresh the
    in a `*-windows.yaml` file, and each entry that has gone stale.
 
 Never copy a recording here without reviewing it.
-
-## Catalog maturity
-
-The `catalog --json` steps gained a `"maturity": "stable"` member after each item's
-`description` in ACG-18. It was added by hand, the same line Linux prints (every
-current item is stable), not re-recorded on Windows; the next Windows recording
-should match it unchanged.

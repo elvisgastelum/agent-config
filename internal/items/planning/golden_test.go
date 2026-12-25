@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	goldens "github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -159,10 +159,25 @@ func eq(t *testing.T, name, got, want string) {
 	}
 }
 
-func TestGoldenConstants(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip(`hook matcher gains PowerShell on Windows (intended Windows difference from the TypeScript golden)`)
+// eqListed is eq for a unit-golden key: a mismatch is tolerated when testdata/differences lists key.
+func eqListed(t *testing.T, listed goldens.Listed, key, name, got, want string) {
+	t.Helper()
+	if got != want && listed.MatchKey(key) == nil {
+		t.Errorf("%s: %s (key %s)", name, firstDiff(got, want), key)
 	}
+}
+
+func loadListed(t *testing.T) goldens.Listed {
+	t.Helper()
+	listed, err := goldens.LoadListed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return listed
+}
+
+func TestGoldenConstants(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	want := map[string]string{
 		"DRAFT_PHASE":                 DraftPhase,
@@ -180,7 +195,6 @@ func TestGoldenConstants(t *testing.T) {
 		"PLAN_DB":                     content.PlanDB,
 		"PLAN_SCHEMA":                 PlanSchema(),
 		"PLAN_STORE_PATH":             PlanStorePath,
-		"PYTHON_FALLBACK":             content.PythonFallback,
 		"READ_ONLY_SENTENCE":          ReadOnlySentence,
 		"STORE_PATH_RULE":             StorePathRule,
 		"STORE_WRITE_PREFIX":          content.StoreWritePrefix,
@@ -194,7 +208,7 @@ func TestGoldenConstants(t *testing.T) {
 			t.Errorf("constant %s has no Go counterpart", key)
 			continue
 		}
-		eq(t, key, got, w)
+		eqListed(t, listed, goldens.UnitScenario+"/planning/constants/"+key, key, got, w)
 	}
 }
 
@@ -262,22 +276,14 @@ func TestGoldenHelpers(t *testing.T) {
 	}
 }
 
-// tsText turns the Windows-only Git for Windows paragraph back into the TypeScript text, so
-// the rest of the produced text is still compared with the golden on Windows.
-func tsText(s string) string {
-	if runtime.GOOS == "windows" {
-		return strings.ReplaceAll(s, content.PythonFallbackWindows, content.PythonFallback)
-	}
-	return s
-}
-
 func TestGoldenTexts(t *testing.T) {
+	listed := loadListed(t)
 	g := loadGolden(t)
 	if len(g.PlannerBody) != len(tiers.Tiers) {
 		t.Fatalf("plannerBody has %d entries in fixture, want %d", len(g.PlannerBody), len(tiers.Tiers))
 	}
 	for _, c := range g.PlannerBody {
-		eq(t, "plannerBody("+string(c.Tier)+")", tsText(PlannerBody(c.Tier)), c.Text)
+		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/plannerBody/"+string(c.Tier), "plannerBody("+string(c.Tier)+")", PlannerBody(c.Tier), c.Text)
 	}
 	if len(g.PlanningMarkdown) != 8 {
 		t.Fatalf("planningMarkdown has %d entries in fixture, want 8", len(g.PlanningMarkdown))
@@ -286,7 +292,7 @@ func TestGoldenTexts(t *testing.T) {
 	for _, c := range g.PlanningMarkdown {
 		perRuntime[c.Runtime]++
 		ms := content.Models{Fast: c.Models.Fast, Balanced: c.Models.Balanced, Deep: c.Models.Deep}
-		eq(t, fmt.Sprintf("planningMarkdown(%s, %s)", c.Runtime, c.Models.Fast), tsText(PlanningMarkdown(c.Runtime, ms)), expandTemplate(g.Templates[c.Runtime], c.Models))
+		eqListed(t, listed, goldens.UnitScenario+"/planning/texts/planningMarkdown/"+string(c.Runtime)+"/"+c.Models.Fast, fmt.Sprintf("planningMarkdown(%s, %s)", c.Runtime, c.Models.Fast), PlanningMarkdown(c.Runtime, ms), expandTemplate(g.Templates[c.Runtime], c.Models))
 	}
 	for _, r := range tiers.Runtimes {
 		if perRuntime[r] != 2 {
@@ -320,9 +326,7 @@ func fixtureContext(t *testing.T, g golden, tierSet string) catalog.Context {
 }
 
 func TestGoldenOps(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip(`op paths are built with filepath.Join (backslashes) against forward-slash golden paths, and skill text gains the Git for Windows paragraph`)
-	}
+	listed := loadListed(t)
 	g := loadGolden(t)
 	if len(g.Ops) != 88 {
 		t.Fatalf("fixture has %d ops, want 88", len(g.Ops))
@@ -343,22 +347,33 @@ func TestGoldenOps(t *testing.T) {
 	item := Item()
 	for k, wantOps := range want {
 		name := fmt.Sprintf("%s/%s/%q", k.runtime, k.tierSet, k.project)
+		scope := "user"
+		if k.project != "" {
+			scope = "project"
+		}
+		unit := fmt.Sprintf("%s/planning/ops/%s/%s/%s/", goldens.UnitScenario, k.runtime, k.tierSet, scope)
 		ctx := fixtureContext(t, g, k.tierSet)
 		entry := config.Entry{Item: Planning, Project: k.project, Runtimes: []tiers.Runtime{k.runtime}}
 		got := item.Ops(ctx, entry, k.runtime)
 		if len(got) != len(wantOps) {
-			t.Errorf("%s: got %d ops, want %d", name, len(got), len(wantOps))
+			if listed.MatchKey(unit+"count") == nil {
+				t.Errorf("%s: got %d ops, want %d", name, len(got), len(wantOps))
+			}
 			continue
 		}
 		for i, w := range wantOps {
 			op := got[i]
 			at := fmt.Sprintf("%s[%d] %s", name, i, w.Label)
-			if op.Kind != w.Kind || op.Runtime != k.runtime || op.Component != "catalog" {
+			field := func(f, got, want string) {
+				t.Helper()
+				eqListed(t, listed, fmt.Sprintf("%s%d/%s", unit, i, f), at+" "+f, goldens.ModelIDs(got), want)
+			}
+			if (op.Kind != w.Kind || op.Runtime != k.runtime || op.Component != "catalog") && listed.MatchKey(fmt.Sprintf("%s%d/kind", unit, i)) == nil {
 				t.Errorf("%s: kind/runtime/component = %s/%s/%s, want %s/%s/catalog", at, op.Kind, op.Runtime, op.Component, w.Kind, k.runtime)
 			}
-			eq(t, at+" path", op.Path, w.Path)
-			eq(t, at+" label", op.Label, w.Label)
-			eq(t, at+" content", op.Content, g.opContent(t, w.Content))
+			field("path", op.Path, w.Path)
+			field("label", op.Label, w.Label)
+			field("content", op.Content, g.opContent(t, w.Content))
 			if len(op.Markers) != len(w.Markers) {
 				t.Errorf("%s: %d markers, want %d", at, len(op.Markers), len(w.Markers))
 			} else {
@@ -368,16 +383,16 @@ func TestGoldenOps(t *testing.T) {
 					}
 				}
 			}
-			eq(t, at+" event", op.Event, w.Event)
-			eq(t, at+" matcher", op.Matcher, w.Matcher)
+			field("event", op.Event, w.Event)
+			field("matcher", op.Matcher, w.Matcher)
 			if w.Kind == manifest.KindJSONHook {
-				scope := hookcmd.ScopeUser
+				hookScope := hookcmd.ScopeUser
 				if k.project != "" {
-					scope = hookcmd.ScopeProject
+					hookScope = hookcmd.ScopeProject
 				}
-				eq(t, at+" command", op.Command, hookcmd.Command(ctx.Paths, scope))
-				eq(t, at+" args", strings.Join(op.Args, " "), "hook "+PlanningGuardName)
-				eq(t, at+" onFailure", op.OnFailure, "block")
+				field("command", op.Command, hookcmd.Command(ctx.Paths, hookScope))
+				field("args", strings.Join(op.Args, " "), "hook "+PlanningGuardName)
+				field("onFailure", op.OnFailure, "block")
 			}
 		}
 	}

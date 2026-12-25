@@ -32,7 +32,7 @@ func TestSourceIgnoresTypeScriptAndDraftReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	got, err := s.versions(ctx, Repo, true)
+	got, err := s.versions(ctx, Repo, true, func([]string) bool { return false })
 	if err != nil || !reflect.DeepEqual(got, []string{"0.30.0", "0.31.0-dev.1"}) {
 		t.Fatalf("versions = %v, %v", got, err)
 	}

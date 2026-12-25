@@ -1,0 +1,6 @@
+{
+  "fact": "Progress (tickets.status, tickets.pr_url, epics.pr_url, epics.merged_at, ticket_sessions) is an append-only event log, one file per change. The engine keeps every event from any worktree, so all worktrees on one machine see progress at once.",
+  "id": 942699159272958421,
+  "source": "docs/plans.md:43-77",
+  "topic": "plan-store"
+}

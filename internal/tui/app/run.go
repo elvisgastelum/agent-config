@@ -29,6 +29,9 @@ func Mode(getenv func(string) string) (accessible, color bool) {
 // Options configures Run.
 type Options struct {
 	App *app.App
+	// Project is the directory the app acts on: the --project value, else the current directory.
+	// Empty in tests that do not care.
+	Project string
 	// Getenv reads the display mode (see Mode).
 	Getenv func(string) string
 	// In and Out are the terminal; Stdout gets the results after quit.
@@ -47,7 +50,7 @@ type Options struct {
 // Stdout, and returns the exit code: 0, or 130 on Ctrl+C.
 func Run(opts Options) (int, error) {
 	accessible, color := Mode(opts.Getenv)
-	env := &Env{App: opts.App, Accessible: accessible, Color: color}
+	env := &Env{App: opts.App, Project: opts.Project, Accessible: accessible, Color: color}
 	m := New(env, opts.Entries)
 	if opts.Start != nil {
 		m = NewStandalone(env, opts.Start)

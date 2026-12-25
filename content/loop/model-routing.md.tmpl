@@ -1,7 +1,7 @@
 | Phase | Agent |
 | --- | --- |
 | Kaneo reads and writes | `{{scribe}}` ({{.Models.Fast}}) |
-| Store reads and writes | the session or orchestrator working the ticket, at the absolute store path it was given; every write starts with `{{.StoreWritePrefix}}` |
+| Store reads and writes | the session or orchestrator working the ticket, with `{{.StoreQuery}}` and the root and plan id it was given |
 | parallel workers, one per ticket | `{{orchestrator}}` ({{.Models.Deep}}) |
 | explore | `{{agentName "explore" "fast"}}` ({{.Models.Fast}}), `{{agentName "explore" "balanced"}}` ({{.Models.Balanced}}) across several modules |
 | research | `{{agentName "research" "fast"}}` ({{.Models.Fast}}), climbing when sources disagree |

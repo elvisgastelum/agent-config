@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"strconv"
+
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
@@ -22,7 +24,11 @@ func newStatusCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			text := app.StatusText(entries, a.Tildify)
+			unknown, err := a.UnknownItems()
+			if err != nil {
+				return err
+			}
+			text := app.StatusText(entries, unknown, a.Tildify)
 			list := []*jsonc.Value{}
 			for _, e := range entries {
 				v := e.Record.JSON()
@@ -40,10 +46,38 @@ func newStatusCommand() *cobra.Command {
 				}
 				list = append(list, v)
 			}
-			data := jsonc.NewObject(jsonc.Member{Key: "entries", Value: jsonc.NewArray(list...)})
+			data := withUnknownItems(jsonc.NewObject(jsonc.Member{Key: "entries", Value: jsonc.NewArray(list...)}), unknown)
 			return writeOut(cmd.OutOrStdout(), asJSON, data, text)
 		},
 	}
 	useGlobalFlags(cmd)
 	return cmd
+}
+
+// withUnknownItems adds the installed items this version does not have to data, as
+// "unknownItems"; without any, data stays as it was.
+func withUnknownItems(data *jsonc.Value, unknown []app.UnknownItem) *jsonc.Value {
+	if len(unknown) == 0 {
+		return data
+	}
+	list := make([]*jsonc.Value, len(unknown))
+	for i, u := range unknown {
+		ms := []jsonc.Member{member("item", jsonc.NewString(u.Item))}
+		scope := "user"
+		if u.Project != "" {
+			scope = "project"
+			ms = append(ms, member("project", jsonc.NewString(u.Project)))
+		}
+		runtimes := make([]*jsonc.Value, len(u.Runtimes))
+		for j, r := range u.Runtimes {
+			runtimes[j] = jsonc.NewString(string(r))
+		}
+		list[i] = jsonc.NewObject(append(ms,
+			member("runtimes", jsonc.NewArray(runtimes...)),
+			member("scope", jsonc.NewString(scope)),
+			member("files", jsonc.NewNumber(strconv.Itoa(u.Files))),
+		)...)
+	}
+	data.Members = append(data.Members, member("unknownItems", jsonc.NewArray(list...)))
+	return data
 }

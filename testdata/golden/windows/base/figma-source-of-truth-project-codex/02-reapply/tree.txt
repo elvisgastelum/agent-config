@@ -4,8 +4,8 @@ HOME/.config/agent-config/config.json	0644	9cde30301c06ab432f439d45a5712e6a383f2
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	aadc383032b4094810c90ca295324b37a7007551687e2d5b747dc09a7eb23b6e
+HOME/.local/state/agent-config/manifest.json	0644	1c452b3c8bd34eab22da75ffbbcd51c9964b3b55444b858ff59c488b3b5da5fe
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/design-source-of-truth/	dir
-PROJECT/.agents/skills/design-source-of-truth/SKILL.md	0644	513e26b7695f76210db360585ea9db6638188521540d89fae94bc4957429f7e6
+PROJECT/.agents/skills/design-source-of-truth/SKILL.md	0644	77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2

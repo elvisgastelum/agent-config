@@ -1,0 +1,8 @@
+{
+  "answer": "Only between waves, after the rename release, followed by a re-apply. Stories test their changes with binaries built into temp folders and never replace the installed agi during a wave.",
+  "decided_by": "user",
+  "id": 942700208571925516,
+  "question": "When may the machine running this loop update agi?",
+  "topic": "delivery",
+  "why": "The installed /continue and /brief skills and guards call the command names that part 4 renames. User accepted on 2026-12-23."
+}

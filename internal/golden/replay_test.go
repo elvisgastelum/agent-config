@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
 const (
@@ -472,5 +474,78 @@ func skipFakeOnWindows(t *testing.T) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake scenario records bin/run.sh as 0755 and POSIX stdout paths; Windows reports the file as 0644 and prints backslash paths, so the Linux golden cannot be compared")
+	}
+}
+
+func TestGoOnlyRel(t *testing.T) {
+	const want = ".config/agent-config/migrations.json"
+	posix := paths.New(map[string]string{"HOME": "/home/u"}, paths.Posix(), nil)
+	if got := goOnlyRel(posix); got != want {
+		t.Errorf("posix = %q", got)
+	}
+	xdg := paths.New(map[string]string{"HOME": "/home/u", "XDG_CONFIG_HOME": "/home/u/cfg"}, paths.Posix(), nil)
+	if got := goOnlyRel(xdg); got != "cfg/agent-config/migrations.json" {
+		t.Errorf("xdg = %q", got)
+	}
+	outside := paths.New(map[string]string{"HOME": "/home/u", "XDG_CONFIG_HOME": "/etc/cfg"}, paths.Posix(), nil)
+	if got := goOnlyRel(outside); got != "" {
+		t.Errorf("outside = %q", got)
+	}
+	win := paths.New(map[string]string{"USERPROFILE": `C:\Users\u`}, paths.Windows(), nil)
+	if got := goOnlyRel(win); got != want {
+		t.Errorf("windows = %q", got)
+	}
+}
+
+func TestGoOnlyFile(t *testing.T) {
+	for p, want := range map[string]bool{
+		".config/agent-config/migrations.json":         true,
+		`.config\agent-config\migrations.json`:         true,
+		"HOME/.config/agent-config/migrations.json":    true,
+		`HOME\.config\agent-config\migrations.json`:    true,
+		".config/agent-config/migrations.json.bak":     false,
+		".config/agent-config/config.json":             false,
+		"PROJECT/.config/agent-config/migrations.json": false,
+	} {
+		if got := GoOnlyFile(p); got != want {
+			t.Errorf("GoOnlyFile(%q) = %v, want %v", p, got, want)
+		}
+	}
+}
+
+func TestSnapshotHidesOnlyMigrations(t *testing.T) {
+	root := t.TempDir()
+	env := Env{Root: root, Home: filepath.Join(root, "home"), Project: filepath.Join(root, "project"), Bin: filepath.Join(root, "bin")}
+	rel := env.goOnlyFile()
+	if rel == "" {
+		t.Skip("migrations path is not under the sandbox home")
+	}
+	for _, f := range []string{
+		filepath.Join(env.Home, filepath.FromSlash(rel)),
+		filepath.Join(env.Home, filepath.FromSlash(rel)+".bak"),
+		filepath.Join(env.Project, filepath.FromSlash(rel)),
+	} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := &replayer{env: env}
+	entries, err := r.snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range entries {
+		if e.kind == "file" {
+			got = append(got, e.path)
+		}
+	}
+	slices.Sort(got)
+	want := []string{"HOME/" + rel + ".bak", "PROJECT/" + rel}
+	if !slices.Equal(got, want) {
+		t.Errorf("files = %q, want %q", got, want)
 	}
 }

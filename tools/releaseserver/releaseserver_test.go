@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -713,5 +714,37 @@ func TestMultipleReleasesErrors(t *testing.T) {
 	}
 	if _, err := releaseserver.Start(releaseserver.Options{Dir: a, Dirs: []string{t.TempDir()}}); err == nil {
 		t.Error("empty extra dir: want an error")
+	}
+}
+
+func TestPage(t *testing.T) {
+	list := make([]int, 250)
+	for i := range list {
+		list[i] = i
+	}
+	for _, tc := range []struct {
+		query    string
+		first, n int
+	}{
+		{"", 0, 30},
+		{"page=2", 30, 30},
+		{"per_page=100", 0, 100},
+		{"per_page=100&page=3", 200, 50},
+		{"per_page=100&page=4", 0, 0},
+		{"per_page=125&page=2", 100, 100},
+		{"per_page=x&page=0", 0, 30},
+		{"page=9223372036854775807", 0, 0},
+	} {
+		query, err := url.ParseQuery(tc.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := releaseserver.Page(query, list)
+		if len(got) != tc.n || (tc.n > 0 && got[0] != tc.first) {
+			t.Errorf("Page(%q) = %v, want %d from %d", tc.query, got, tc.n, tc.first)
+		}
+	}
+	if got := releaseserver.Page(url.Values{}, []int(nil)); got == nil {
+		t.Error("Page of nothing is nil, which encodes as null")
 	}
 }

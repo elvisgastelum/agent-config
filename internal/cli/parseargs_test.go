@@ -65,6 +65,12 @@ func TestCheckParseArgs(t *testing.T) {
 	}
 }
 
+// jsonText is s as it reads inside a JSON string.
+func jsonText(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b[1 : len(b)-1])
+}
+
 func designOther(t *testing.T, home string) any {
 	t.Helper()
 	for _, e := range savedCatalog(t, home) {
@@ -86,9 +92,12 @@ func installDesign(t *testing.T, flag ...string) (home, out, errs string) {
 }
 
 func TestDeprecatedFigmaFlagWarnsAndApplies(t *testing.T) {
-	const warn = "warning: --figma-other is deprecated and will be removed in v0.32.0; use --design-other\n"
+	const warn = "warning: --figma-other is deprecated and will be removed in v0.36.0; use --design-other\n"
 	dHome, dOut, dErrs := installDesign(t, "--design-other", "suggested")
-	norm := func(s, home string) string { return strings.ReplaceAll(s, home, "<HOME>") }
+	// stdout is JSON, where a Windows path has its backslashes doubled.
+	norm := func(s, home string) string {
+		return strings.NewReplacer(jsonText(home), "<HOME>", home, "<HOME>").Replace(s)
+	}
 	wantCatalog, _ := json.Marshal(savedCatalog(t, dHome))
 	for _, flag := range [][]string{{"--figma-other", "suggested"}, {"--figma-other=suggested"}} {
 		home, out, errs := installDesign(t, flag...)
@@ -142,7 +151,7 @@ func TestMapDeprecatedFlagsCoversEveryDesignFlag(t *testing.T) {
 			if got[0] != strings.Replace(in[0], old, f, 1) {
 				t.Errorf("%v mapped to %v", in, got)
 			}
-			want := "warning: --" + old + " is deprecated and will be removed in v0.32.0; use --" + f + "\n"
+			want := "warning: --" + old + " is deprecated and will be removed in v0.36.0; use --" + f + "\n"
 			if errs.String() != want {
 				t.Errorf("%v: stderr %q, want %q", in, errs.String(), want)
 			}

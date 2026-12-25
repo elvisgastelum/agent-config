@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test migrates a saved figma entry to design; - the main changes to the figma content appear in content/design; - no figma item is listed in the catalog",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fz2jpj",
+  "kind": "story",
+  "outcome": "design is the only design item, it contains the edits main made to figma, and installed figma copies move to design. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611538001 D942700208571836191 F942699214401421419 N942699703887704007 F942699221182043030\nScope update 2026-12-23: The figma id also lives in internal/config/config.go:45,54, internal/catalog/registry.go:15, internal/catalog/composer.go:24 and internal/cli/help.go:87. Within wave 9 this story alone edits config, catalog and help.",
+  "size": "P3",
+  "title": "Part 2: Replace figma with design and port the edits made on main",
+  "touches": "content/design,content/figma,internal/items/design,internal/items/figma,internal/items/all,internal/migrate, internal/config, internal/catalog, internal/cli/help.go",
+  "tracker_id": "IPT-15"
+}

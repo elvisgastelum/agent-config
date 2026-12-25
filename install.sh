@@ -19,45 +19,65 @@ set -eu
 # Release source (docs/release.md) and signing identities (docs/verify.md).
 AGI_REPO="elvisgastelum/agent-config"
 # This script selects its signing identity and its tag forms by AGI_LINE: the
-# main line picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N tags and trusts the
-# releases of the main and next branches; the gueyp line picks X.Y.Z-gueyp.N,
+# main line picks X.Y.Z, X.Y.Z-dev.N and X.Y.Z-exp.N tags and trusts the main
+# branch, and the next branch for -dev.N and -exp.N; the gueyp line picks X.Y.Z-gueyp.N,
 # X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N tags and trusts the gueyp branch only.
 # The install.sh of the gueyp branch installs the gueyp line.
 AGI_LINE="gueyp"
 OIDC_ISSUER="https://token.actions.githubusercontent.com"
 
-# line_identity_regex LINE prints the anchored signing-identity regex of a
-# release line (internal/verify IdentitiesFor), or nothing and returns 1 for an
-# unknown line. The two regexes never match each other's identities.
+case "$AGI_LINE" in
+main | gueyp) ;;
+*)
+	printf 'install.sh: unknown release line: %s\n' "$AGI_LINE" >&2
+	exit 1
+	;;
+esac
+
+# line_identity_regex LINE VERSION prints the anchored regex of the signing
+# identities a release may have, or nothing and returns 1 for an unknown line.
+# On the main line the next branch signs only -dev.N and -exp.N releases, so
+# every other version, stable ones first, needs the main branch's signature
+# (internal/selfupdate identitiesFor). The regexes of the two lines never match
+# each other's identities.
 line_identity_regex() {
 	case "$1" in
-	main) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' ;;
+	main)
+		case "$(line_kind main "$2")" in
+		development | experimental) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/(main|next)$' ;;
+		*) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/main$' ;;
+		esac
+		;;
 	gueyp) printf '%s' '^https://github\.com/elvisgastelum/agent-config/\.github/workflows/release\.yml@refs/heads/gueyp$' ;;
 	*) return 1 ;;
 	esac
 }
 
-IDENTITY_REGEX=$(line_identity_regex "$AGI_LINE") || {
-	printf 'install.sh: unknown release line: %s\n' "$AGI_LINE" >&2
-	exit 1
-}
-
-# line_identity_name LINE prints the signer identity a release line trusts, as
-# the verification log lines name it.
+# line_identity_name LINE VERSION prints the signers line_identity_regex
+# accepts, as the verification log lines name them.
 line_identity_name() {
 	case "$1" in
-	main) printf '%s' 'release.yml@refs/heads/main or next' ;;
+	main)
+		case "$(line_kind main "$2")" in
+		development | experimental) printf '%s' 'release.yml@refs/heads/main or next' ;;
+		*) printf '%s' 'release.yml@refs/heads/main' ;;
+		esac
+		;;
 	gueyp) printf '%s' 'release.yml@refs/heads/gueyp' ;;
 	esac
 }
-IDENTITY_NAME=$(line_identity_name "$AGI_LINE")
 # Go releases start at 0.30.0 (0.30.0-0 is the lowest semver of it, so its
 # pre-releases count); older agent-config tags are the TypeScript CLI.
 MIN_VERSION="0.30.0-0"
+# The release listing is read in pages of LISTING_PAGE_SIZE, at most
+# LISTING_MAX_PAGES of them, as in internal/selfupdate/source.go.
+LISTING_PAGE_SIZE=100
+LISTING_MAX_PAGES=10
 RECEIPT_NAME="agi.receipt.json"
 ALIASES="agent-config model-ladder"
 
 TMP_DIR=""
+LISTING_HEADER=""
 STAGED=""
 JSON=0
 DRY_RUN=0
@@ -202,9 +222,11 @@ parse_args() {
 	done
 }
 
-# valid_version accepts semver without a leading v: x.y.z[-pre][+build].
+# VERSION_REGEX is semver without a leading v: x.y.z[-pre][+build].
+VERSION_REGEX='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+
 valid_version() {
-	printf '%s\n' "$1" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+	printf '%s\n' "$1" | grep -Eq "$VERSION_REGEX"
 }
 
 is_prerelease() {
@@ -363,36 +385,72 @@ fetch_auth() {
 	return 1
 }
 
-# fetch_releases REPO FILE saves the release listing of REPO to FILE. With a
-# token (auth_header) it tries an authenticated request first, which raises the
-# GitHub API rate limit, and falls back to an anonymous one when that fails.
+# fetch_releases REPO FILE PAGE saves one page of the release listing of REPO to
+# FILE. With a token (LISTING_HEADER, from auth_header) it tries an authenticated
+# request first, which raises the GitHub API rate limit, and falls back to an
+# anonymous one when that fails; a rejected token is not sent again.
 fetch_releases() {
-	url="$API_BASE/repos/$1/releases?per_page=100"
-	header=$(auth_header)
-	if [ -n "$header" ]; then
+	url="$API_BASE/repos/$1/releases?per_page=$LISTING_PAGE_SIZE&page=$3"
+	if [ -n "$LISTING_HEADER" ]; then
 		rc=0
-		fetch_auth "$url" "$2" "$header" || rc=$?
-		rm -f "$header"
+		fetch_auth "$url" "$2" "$LISTING_HEADER" || rc=$?
 		[ "$rc" = 0 ] && return 0
 		if [ "$rc" = 2 ]; then
 			warn "GitHub rejected GH_TOKEN/GITHUB_TOKEN; listing the releases of $1 without it"
+			rm -f "$LISTING_HEADER"
+			LISTING_HEADER=""
 		fi
 	fi
 	fetch "$url" "$2" ||
 		die "could not list the releases of $1"
 }
 
-# list_versions FILE prints the release versions in a saved listing, one per
-# line, without the leading v. Only well-formed tags are kept.
+# read_releases REPO CHANNEL FILE saves the release versions of REPO to FILE. As
+# versions and resolve in internal/selfupdate, it reads the listing newest first,
+# page by page, until a page holds a release of exactly the AGI_LINE line and
+# CHANNEL, the listing ends, or LISTING_MAX_PAGES were read: both release lines
+# publish in the same listing. A page that cannot be read is an error.
+read_releases() {
+	LISTING_HEADER=$(auth_header)
+	: >"$3"
+	page=1
+	while :; do
+		fetch_releases "$1" "$TMP_DIR/page.json" "$page"
+		is_listing "$TMP_DIR/page.json" || die "could not list the releases of $1: the answer is not a list"
+		list_versions "$TMP_DIR/page.json" >"$TMP_DIR/page.txt"
+		cat "$TMP_DIR/page.txt" >>"$3"
+		if [ "$(count_releases "$TMP_DIR/page.json")" -lt "$LISTING_PAGE_SIZE" ] ||
+			[ "$page" -ge "$LISTING_MAX_PAGES" ] ||
+			holds_release "$2" <"$TMP_DIR/page.txt"; then
+			break
+		fi
+		page=$((page + 1))
+	done
+	[ -z "$LISTING_HEADER" ] || rm -f "$LISTING_HEADER"
+	LISTING_HEADER=""
+}
+
+# is_listing FILE succeeds when FILE holds a JSON array.
+is_listing() {
+	[ "$(LC_ALL=C awk 'NF { print substr($1, 1, 1); exit }' "$1")" = "[" ]
+}
+
+# count_releases FILE prints how many releases a saved page holds, whatever
+# their tags are.
+count_releases() {
+	# shellcheck disable=SC2020 # three characters to three newlines
+	tr ',{}' '\n\n\n' <"$1" | grep -c '^[[:space:]]*"tag_name"[[:space:]]*:' || true
+}
+
+# list_versions FILE prints the release versions in a saved page, one per line,
+# without the leading v. Only well-formed tags are kept.
 list_versions() {
 	# Each "tag_name": "..." pair; an escaped quote inside a string body
 	# (\"tag_name\") cannot match because the key must end in a bare quote.
 	# shellcheck disable=SC2020 # three characters to three newlines
 	tr ',{}' '\n\n\n' <"$1" |
 		sed -n 's/^[[:space:]]*"tag_name"[[:space:]]*:[[:space:]]*"v\([^"]*\)"[[:space:]]*$/\1/p' |
-		while IFS= read -r v; do
-			if valid_version "$v"; then printf '%s\n' "$v"; fi
-		done
+		grep -E "$VERSION_REGEX" || true
 }
 
 # line_kind LINE VERSION prints the channel kind of a release version on a
@@ -403,6 +461,14 @@ list_versions() {
 # X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N.
 line_kind() {
 	n='(0|[1-9][0-9]*)'
+	# The listing holds the releases of both lines: skip the other line's tags
+	# before starting any grep.
+	case "$1:$2" in
+	main:*-dev.* | main:*-exp.*) ;;
+	main:*-*) return 0 ;;
+	gueyp:*-gueyp.*) ;;
+	gueyp:*) return 0 ;;
+	esac
 	case "$1" in
 	main)
 		if printf '%s\n' "$2" | grep -Eq "^$n\\.$n\\.$n\$"; then
@@ -425,11 +491,38 @@ line_kind() {
 	esac
 }
 
-# pick_release CHANNEL prints the highest version on stdin that is at least
-# MIN_VERSION and belongs to CHANNEL of the AGI_LINE line: stable keeps stable
-# releases, development stable and -dev.N, experimental stable and -exp.N.
+# release_cmp A KIND_A B KIND_B prints -1, 0 or 1 comparing two releases of one
+# line with their line_kind, as compareRelease in internal/selfupdate: semver
+# precedence, except that a stable release outranks every development and
+# experimental release of the same X.Y.Z. Plain semver ranks X.Y.Z-gueyp.dev.N
+# above X.Y.Z-gueyp.M, because a number sorts below a word.
+release_cmp() {
+	case "$2:$4" in
+	stable:stable) semver_cmp "$1" "$3" ;;
+	stable:*) if [ "$(semver_cmp "${1%%-*}" "${3%%-*}")" -ge 0 ]; then printf '1'; else printf '%s' -1; fi ;;
+	*:stable) if [ "$(semver_cmp "${1%%-*}" "${3%%-*}")" -gt 0 ]; then printf '1'; else printf '%s' -1; fi ;;
+	*) semver_cmp "$1" "$3" ;;
+	esac
+}
+
+# holds_release CHANNEL succeeds when stdin has a version of exactly CHANNEL of
+# the AGI_LINE line that is at least MIN_VERSION. A stable release is not enough
+# for a pre-release channel.
+holds_release() {
+	while IFS= read -r v; do
+		[ "$(line_kind "$AGI_LINE" "$v")" = "$1" ] || continue
+		if [ "$(semver_cmp "$v" "$MIN_VERSION")" -ge 0 ]; then return 0; fi
+	done
+	return 1
+}
+
+# pick_release CHANNEL prints the highest version (by release_cmp) on stdin
+# that is at least MIN_VERSION and belongs to CHANNEL of the AGI_LINE line:
+# stable keeps stable releases, development stable and -dev.N, experimental
+# stable and -exp.N.
 pick_release() {
 	best=""
+	best_kind=""
 	while IFS= read -r v; do
 		kind=$(line_kind "$AGI_LINE" "$v")
 		case "$kind" in
@@ -438,7 +531,10 @@ pick_release() {
 		*) [ "$kind" = "$1" ] || continue ;;
 		esac
 		[ "$(semver_cmp "$v" "$MIN_VERSION")" -ge 0 ] || continue
-		if [ -z "$best" ] || [ "$(semver_cmp "$v" "$best")" -gt 0 ]; then best="$v"; fi
+		if [ -z "$best" ] || [ "$(release_cmp "$v" "$kind" "$best" "$best_kind")" -gt 0 ]; then
+			best="$v"
+			best_kind="$kind"
+		fi
 	done
 	printf '%s' "$best"
 }
@@ -470,8 +566,8 @@ resolve_version() {
 			die "version $VERSION predates the Go agi (0.30.0); TypeScript versions are not installed by this script"
 		if [ "$CHANNEL_FLAGS" = 0 ]; then CHANNEL_NAME=$(pin_channel "$VERSION"); fi
 	else
-		fetch_releases "$AGI_REPO" "$TMP_DIR/agi.json"
-		VERSION=$(list_versions "$TMP_DIR/agi.json" | pick_release "$CHANNEL_NAME")
+		read_releases "$AGI_REPO" "$CHANNEL_NAME" "$TMP_DIR/versions.txt"
+		VERSION=$(pick_release "$CHANNEL_NAME" <"$TMP_DIR/versions.txt")
 		if [ -z "$VERSION" ]; then
 			if [ "$CHANNEL_NAME" = stable ]; then
 				die "no stable agi release exists yet in $AGI_REPO; run with --channel development to install the newest development release"
@@ -529,12 +625,15 @@ gh_usable() {
 # attestation (gh). It sets SIGNATURE to cosign, gh or none.
 verify_signature() {
 	SIGNATURE="none"
+	identity_regex=$(line_identity_regex "$AGI_LINE" "$VERSION") ||
+		die "no trusted signing identity for release line $AGI_LINE"
+	identity_name=$(line_identity_name "$AGI_LINE" "$VERSION")
 	if cosign_usable; then
 		fetch "$WEB_BASE/$REPO/releases/download/v$VERSION/checksums.txt.sigstore.json" "$TMP_DIR/checksums.txt.sigstore.json" ||
 			die "could not download the signature bundle checksums.txt.sigstore.json"
-		log "verifying the signature of checksums.txt with cosign (identity $IDENTITY_NAME)"
+		log "verifying the signature of checksums.txt with cosign (identity $identity_name)"
 		cosign verify-blob --bundle "$TMP_DIR/checksums.txt.sigstore.json" \
-			--certificate-identity-regexp "$IDENTITY_REGEX" \
+			--certificate-identity-regexp "$identity_regex" \
 			--certificate-oidc-issuer "$OIDC_ISSUER" \
 			"$TMP_DIR/checksums.txt" >&2 ||
 			die "signature verification of checksums.txt failed; nothing was installed"
@@ -542,11 +641,11 @@ verify_signature() {
 	elif gh_usable; then
 		fetch "$WEB_BASE/$REPO/releases/download/v$VERSION/attestation.sigstore.json" "$TMP_DIR/attestation.sigstore.json" ||
 			die "could not download the attestation bundle attestation.sigstore.json"
-		log "verifying the build attestation of $ASSET with gh (identity $IDENTITY_NAME)"
+		log "verifying the build attestation of $ASSET with gh (identity $identity_name)"
 		gh attestation verify "$TMP_DIR/$ASSET" \
 			--bundle "$TMP_DIR/attestation.sigstore.json" \
 			--repo "$REPO" \
-			--cert-identity-regex "$IDENTITY_REGEX" \
+			--cert-identity-regex "$identity_regex" \
 			--cert-oidc-issuer "$OIDC_ISSUER" >&2 ||
 			die "attestation verification of $ASSET failed; nothing was installed"
 		SIGNATURE="gh"

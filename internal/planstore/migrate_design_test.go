@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
@@ -512,5 +513,117 @@ func TestQuerySQLiteReadOnlyLegacyStoreIsReadAsIs(t *testing.T) {
 	}
 	if !bytes.Equal(before, after) {
 		t.Error("the store changed")
+	}
+}
+
+// The backup made while importing a worktree's legacy store goes to the main checkout with the
+// engine, beside one already there, and goes with the plan, so the name can be used again.
+func TestWorktreeLegacyStoreBackupFollowsTheEngine(t *testing.T) {
+	ctx := context.Background()
+	info := testInfo(t, true)
+	legacyPlan(t, info.Root, "wt-figma", func(db *sql.DB) {
+		seedFigma(t, db)
+		legacyLayout(t, db)
+	})
+	p := findPlan(t, info, "wt-figma")
+	taken := p.Engine + design.BackupSuffix
+	if err := os.MkdirAll(filepath.Dir(p.Engine), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, taken, "an older backup")
+	if _, err := ImportPlan(ctx, info.Root, p); err != nil {
+		t.Fatal(err)
+	}
+	if left := engineBackups(p.DB); len(left) != 0 {
+		t.Errorf("left in the worktree: %v", left)
+	}
+	if got, _ := os.ReadFile(taken); string(got) != "an older backup" {
+		t.Error("the older backup was overwritten")
+	}
+	backup, err := Open(taken + ".1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, backup, "SELECT count(*) FROM figma_tracks"); n == 0 {
+		t.Error("the moved backup has no figma_tracks rows")
+	}
+	backup.Close()
+
+	// Only the names Migrate gives go with the plan.
+	p = findPlan(t, info, "wt-figma")
+	var mine []string
+	ends := []string{"-mine", ".0", ".01", ".+1"}
+	if runtime.GOOS != "windows" { // which drops a trailing dot
+		ends = append(ends, ".")
+	}
+	for _, end := range ends {
+		mine = append(mine, p.DB+design.BackupSuffix+end)
+		writeFile(t, mine[len(mine)-1], "kept by the user")
+	}
+	if _, err := DeletePlan(ctx, info.Root, p, "wt-figma"); err != nil {
+		t.Fatal(err)
+	}
+	if left := engineBackups(p.DB); len(left) != 0 {
+		t.Errorf("left after delete: %v", left)
+	}
+	for _, path := range mine {
+		if err := os.Remove(path); err != nil {
+			t.Errorf("the user's file is gone: %v", err)
+		}
+	}
+	if err := os.Remove(filepath.Dir(p.DB)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDeletedMigratedPlanFreesItsName(t *testing.T) {
+	ctx := context.Background()
+	for name, engine := range map[string]bool{"with an engine": true, "engine deleted before": false} {
+		t.Run(name, func(t *testing.T) {
+			info := testInfo(t, true)
+			p := importedPlan(t, info, "again")
+			writeFile(t, p.DB+design.BackupSuffix, "backup")
+			if !engine {
+				if err := os.Remove(p.DB); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := DeletePlan(ctx, info.Root, p, "again"); err != nil {
+				t.Fatal(err)
+			}
+			now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+			if _, err := NewPlan(ctx, info, NewOptions{Kind: "feat", Name: "again", Request: "r", Tracker: "store", Now: now}); err != nil {
+				t.Errorf("new plan after delete: %v", err)
+			}
+		})
+	}
+}
+
+func TestDeletePlanLeavesASymlinkedMonthAlone(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need a privilege on Windows")
+	}
+	info := testInfo(t, true)
+	p := importedPlan(t, info, "again")
+	if err := os.Remove(p.DB); err != nil {
+		t.Fatal(err)
+	}
+	month := filepath.Dir(filepath.Dir(p.DB))
+	elsewhere := filepath.Join(t.TempDir(), "elsewhere")
+	if err := os.Rename(month, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, month); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(elsewhere, "again", filepath.Base(p.DB)+design.BackupSuffix)
+	writeFile(t, backup, "backup")
+	if _, err := DeletePlan(context.Background(), info.Root, p, "again"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{backup, month} {
+		if _, err := os.Lstat(path); err != nil {
+			t.Errorf("%s: %v", path, err)
+		}
 	}
 }

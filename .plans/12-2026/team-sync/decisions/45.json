@@ -1,0 +1,8 @@
+{
+  "answer": "Plain git plus an optional convenience: plan text is JSON under .plans and developers can commit and push it like code. agi plan publish is an optional command that runs the same checks (schema valid, no secrets, clean tree) and then commits and pushes. Git alone always works.",
+  "decided_by": "user",
+  "id": 45,
+  "question": "How does plan text reach the team? (deferred decision 15)",
+  "topic": "publishing",
+  "why": "User choice (2026-12-15)."
+}

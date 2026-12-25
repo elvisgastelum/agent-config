@@ -8,7 +8,7 @@ const (
 )
 
 // Classify returns the release line and channel of a release version (no
-// leading "v"). The tag forms are:
+// leading "v"), by the version forms of the lines table:
 //
 //	main line:  X.Y.Z, X.Y.Z-dev.N, X.Y.Z-exp.N
 //	gueyp line: X.Y.Z-gueyp.N, X.Y.Z-gueyp.dev.N, X.Y.Z-gueyp.exp.N
@@ -20,26 +20,39 @@ func Classify(v string) (line, channel string, ok bool) {
 	if err != nil || sv.String() != v || sv.Build != "" {
 		return "", "", false
 	}
-	pre := sv.Pre
-	if len(pre) == 0 {
-		return LineMain, ChannelStable, true
+	for _, l := range lines {
+		if channel, ok := l.channelOf(sv.Pre); ok {
+			return l.name, channel, true
+		}
 	}
-	line = LineMain
-	if pre[0] == "gueyp" {
-		line, pre = LineGueyp, pre[1:]
+	return "", "", false
+}
+
+// channelOf returns the channel of the pre-release identifiers pre on line l,
+// or false when they are not a version form of l.
+func (l lineSpec) channelOf(pre []string) (string, bool) {
+	if l.marker == "" {
+		if len(pre) == 0 {
+			return ChannelStable, true
+		}
+	} else {
+		if len(pre) == 0 || pre[0] != l.marker {
+			return "", false
+		}
+		pre = pre[1:]
 		if len(pre) == 1 && isNumeric(pre[0]) {
-			return line, ChannelStable, true
+			return ChannelStable, true
 		}
 	}
 	if len(pre) == 2 && isNumeric(pre[1]) {
 		switch pre[0] {
 		case "dev":
-			return line, ChannelDevelopment, true
+			return ChannelDevelopment, true
 		case "exp":
-			return line, ChannelExperimental, true
+			return ChannelExperimental, true
 		}
 	}
-	return "", "", false
+	return "", false
 }
 
 // CurrentChannel is the channel of this build's Version. A version that is not

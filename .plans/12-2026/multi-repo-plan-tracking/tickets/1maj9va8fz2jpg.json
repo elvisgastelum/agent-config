@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test shows a main build reports the main line; - line_gueyp.go is absent; - self-update and verify tests pass; - automatic updates stay inside the current line",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8fz2jpg",
+  "kind": "story",
+  "outcome": "Main has version lines, the three channels and per-line signers from gueyp, and a main build never reports the gueyp line. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611538001 D942699229080921878 D942699229080921879 F942699214401421420 F942699214418098576 F942699214418098577 F942699214418098580 F942699214401421422",
+  "size": "P3",
+  "title": "Part 2: Merge self-update, lines and channels without forcing the gueyp line",
+  "touches": "internal/selfupdate,internal/version,internal/verify,internal/startup",
+  "tracker_id": "IPT-12"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "v0.33.0 on the main line, and none yet on the gueyp line, so a switch to gueyp is refused with that reason. It is minSwitch of each line in internal/version/lines.go, read through version.MinSwitchVersion; IPT-30 sets it for gueyp to the first gueyp release that contains the merge of main, and main needs the same value. It applies to a change of line and to any downgrade, and self-update checks it both in the check and before the download. Moving forward in the own line has no minimum.",
+  "decided_by": "recommendation",
+  "id": 942734750582472092,
+  "question": "What is the oldest release a switch may install, and where is it set?",
+  "topic": "channels",
+  "why": "v0.33.0 is the first release with IPT-3, which keeps unknown items and keys. An earlier one drops them when it saves config.json. Decided in IPT-24."
+}

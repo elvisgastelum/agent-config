@@ -1,0 +1,8 @@
+{
+  "answer": "agi writes .plans/.gitignore listing settings.local.json and *.sqlite* the first time it creates settings.local.json or plan files. That ignore file is committed, so teammates are covered too.",
+  "decided_by": "user",
+  "id": 48,
+  "question": "Who keeps .plans/settings.local.json out of git? (finding 21 B)",
+  "topic": "gitignore",
+  "why": "User choice (2026-12-15). A committed personal override would leak local settings."
+}

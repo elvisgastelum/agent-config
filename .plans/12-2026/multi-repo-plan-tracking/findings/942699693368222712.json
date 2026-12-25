@@ -1,0 +1,11 @@
+{
+  "detail": "Project hooks are committed in repos and call agi hook <name> (internal/hookcmd/hookcmd.go:20-26,99). The decision to re-apply during the update covers only the updating machine. Teammates on another version, in either direction, and the running loop whose loaded skills keep the old names, get their guarded tool calls blocked. The exit-2 block itself is untested.",
+  "id": 942699693368222712,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": "Ask the user again with this fact: keep hook and statusline as permanent runtime entry points, or require a minimum agi version per repo and update the team together.",
+  "resolution": "User decided twice on 2026-12-23 to move hook and statusline with no alias. The risk is accepted: the team updates together and a repo states its minimum agi version.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "One person updating breaks every teammate who has not, for as long as versions differ."
+}

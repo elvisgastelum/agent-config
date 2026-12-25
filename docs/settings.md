@@ -1,0 +1,204 @@
+# Plan settings
+
+Plans are always JSON. The settings only choose how plan work is tracked: the tracking mode, and
+the Kaneo instance and project. There is no storage-mode setting.
+
+## Files and precedence
+
+A later layer wins field by field. A field a layer leaves out falls through to the layer below it.
+Tracking defaults to `local` when no layer sets it.
+
+| Layer | Level | File | Committed |
+| --- | --- | --- | --- |
+| 1 | global (lowest) | `plans` and `kaneoInstances` members of `config.json` in `$XDG_CONFIG_HOME/agent-config/` (default `~/.config/agent-config/config.json`) | no |
+| 2 | repo / team | `.plans/settings.json` in the current checkout | yes |
+| 3 | personal (highest) | `.plans/settings.local.json` in the main checkout | no, gitignored (`.plans/.gitignore` lists it) |
+
+The personal file lives in the main checkout, so every linked worktree of the repo shares it (a bare repository's worktrees each keep their own).
+
+## Fields
+
+- `tracking`: `local`, `git` or `kaneo`.
+- `kaneo.url`: http or https URL of the Kaneo instance.
+- `kaneo.instance`: name of an entry in the global `kaneoInstances` list. Set `url` or `instance`,
+  not both. Either one sets the instance URL.
+- `kaneo.project`: the Kaneo project.
+
+Example repo file:
+
+```json
+{
+  "tracking": "kaneo",
+  "kaneo": { "instance": "work", "project": "RIG" }
+}
+```
+
+Example global `config.json` excerpt:
+
+```json
+{
+  "plans": { "tracking": "local" },
+  "kaneoInstances": [{ "name": "work", "url": "https://kaneo.example.com" }]
+}
+```
+
+## Configuration screen
+
+The TUI main menu has a "Configuration" entry, after "Doctor", that opens the Configuration screen.
+The screen has four tabs: Global, Repository, [Kaneo](kaneo.md#configuration-screen) and Channel.
+
+The Global tab lists the four presets and what each one sets. A preset sets only `plans.tracking`:
+
+| Preset | Sets `plans.tracking` |
+| --- | --- |
+| `solo` | `local` |
+| `team` | `git` |
+| `solo-with-kaneo` | `kaneo` |
+| `team-with-kaneo` | `kaneo` |
+
+Pressing enter on a preset saves it to the global layer, the `plans` member of `config.json` (see
+[Files and precedence](#files-and-precedence)). Among the settings agent-config understands, only
+`plans.tracking` changes. The Kaneo instance, URL and project are left as they are. The file is
+rewritten in the normal format; members this version does not recognize are kept, after the ones
+it knows.
+
+- The current preset is recomputed from the saved tracking value, not stored.
+- `solo-with-kaneo` and `team-with-kaneo` both save `plans.tracking = kaneo`, and nothing in the
+  settings tells them apart. So when tracking is `kaneo`, the screen marks both rows as current and
+  starts the cursor on `team-with-kaneo`. This is deliberate.
+- When `config.json` is not valid JSON or not a JSON object, or when its `plans` or
+  `kaneoInstances` member does not parse, the tab shows the error and refuses to save, so a bad
+  file is never overwritten. Fix the file and open the screen again.
+
+### Repository tab
+
+The Repository tab covers the same scope that `--project <dir>` selects: the repository containing
+that directory, or the current directory when none is given. It has two sections:
+
+- Team (committed): `.plans/settings.json` in the checkout you are in.
+- Personal (this machine): `.plans/settings.local.json` in the repository's main checkout. In a
+  linked worktree that is the main checkout, not the worktree; a linked worktree of a bare
+  repository has no main checkout, so it uses its own `.plans`. The file is git-ignored, and
+  `.plans/.gitignore` is created to list it.
+
+Each section lists `inherit` and the four presets. Enter on a row saves it to that section's file
+and changes only `tracking`. `inherit` clears `tracking`, so the layer below decides: Team inherits
+the global setting and Personal inherits the Team setting. Kaneo fields already in the file are kept.
+When the section's tracking is `kaneo`, both Kaneo presets are marked (current), as on the Global tab.
+
+Precedence is unchanged: global < team < personal.
+
+Outside a repository, or when no project directory is known, the tab is disabled and says to run
+`agi` from a checkout or pass `--project <dir>`. The Global tab still works.
+
+An unusable layer file (invalid JSON, not a JSON object, a bad value, an unknown member, or a key
+whose name contains `token`) is shown as an error for that section and is never rewritten, so
+nothing in it is silently dropped. The other section keeps working.
+
+Keys: left or right (or tab) switch tabs, up and down move the cursor, enter saves, and esc goes back.
+
+There is no storage-mode control. Plans are always JSON.
+
+### Channel tab
+
+The Channel tab lists `stable`, `development` and `experimental` of the installed release line, the same three of each other line, and a build of a branch. The followed one is marked (current).
+
+Opening the tab looks up the published releases and changes nothing.
+
+A choice that is not available says so. Under the list, the tab gives the reason and the next command. The reasons are:
+
+- a Homebrew, Scoop or `go install` copy, which has only stable main-line releases
+- no install receipt, or one that cannot be read
+- a development build that no release replaces
+- git or Go missing, or Go older than 1.21, for a branch build
+- no published release yet
+- no connection
+- a release that could lose saved settings: older than v0.33.0 on the main line, or than v0.35.0-gueyp.exp.1 on the gueyp line
+
+Enter on such a row checks again.
+
+Enter on an available row does what `agi self-update --channel`, `--line` or `--branch` does. It checks again. When there is another version to install, it asks, saves a restore point, replaces the binary and re-applies the installed items; then the app closes, or offers to try again when the re-apply failed. When only the followed channel changes, it saves that without asking, and the app stays open.
+
+The branch row asks for the branch name and an optional path of a local checkout. The build is unsigned, so the question shows the commit and starts on No.
+
+Esc cancels a check, a download or a build. Once the new version is being put in place, it runs to its end, also when you quit.
+
+The choice is saved as `channel` only after the switch succeeded. "Restore the previous version" in the main menu undoes it.
+
+See [Branch builds](install.md#branch-builds), [Restore point](install.md#restore-point) and the [Release channel](#release-channel) section.
+
+## Validation
+
+These fail with a message that names the file and the field:
+
+- unknown fields
+- unknown values
+- empty strings
+- non-http URLs
+- an unknown instance name
+
+For example: `/path/to/repo/.plans/settings.json: tracking: unknown value "svn" (want local, git or kaneo)`.
+
+Any field whose name contains `token` is rejected. Kaneo tokens never go in these files.
+
+An invalid `plans` or `kaneoInstances` in `config.json` does not stop the config from loading for
+everything else. The error appears when plan settings are resolved. Saving the config keeps the
+recognized values and unknown fields, and drops token fields, values of the wrong type (for example
+a number for `tracking`), and `kaneoInstances` entries missing a string `name` or `url`. An unknown
+field in `plans` or `kaneoInstances` is still reported as an error until it is removed. A
+`config.json` with no plan settings and no Kaneo instances saves exactly as before.
+
+## Release channel
+
+`channel` in the global `config.json` is the channel you want. The install receipt beside the binary
+keeps recording what is installed. Without `channel`, nothing is compared.
+
+| Choice | Saved as |
+| --- | --- |
+| A release channel | `{"name": "stable"}`, `"development"` or `"experimental"`, on the installed line |
+| A release channel of a named line | `{"name": "experimental", "line": "gueyp"}` (`main` or `gueyp`) |
+| A build from a branch | `{"name": "branch", "branch": "feat/x", "checkout": "/path/to/clone"}`; without `checkout`, a clone agent-config manages |
+
+- `agi self-update --channel <name>` (or `--pre`, `--stable`), `--line <line>` or `--branch <name>`, or the Channel tab of the Configuration screen, saves the
+  channel, with the line in the receipt, once the receipt follows it. A dry run, a declined or failed update, and a run without one
+  of those flags save nothing. The rest of `config.json` is left as it is.
+- `agi doctor` prints a `channel` warning when the saved channel and the receipt differ, with the
+  command that follows the saved one and the command that keeps the installed one. For a
+  line that `agi self-update --line` refuses it gives the reason instead. It prints nothing
+  when they match or when there is no receipt, as with Homebrew, Scoop or a source build; a receipt that cannot be read is reported. When a
+  source build replaced an installed binary and its receipt is still there, `agi self-update` refuses
+  to run, so doctor says to reinstall a release or to remove `channel` instead.
+- `install.sh` and `install.ps1` write only the receipt. After reinstalling with another channel, run
+  the command `agi doctor` shows.
+- Saving the channel does not change what a plain `agi self-update` installs: that follows the
+  receipt. So a saved branch is never built on its own: `agi doctor` names the
+  `agi self-update --branch` command that does it ([Branch builds](install.md#branch-builds)).
+- A branch name may have letters, digits and `-_./+#@=,`, and must not start with `-`.
+- A `channel` this version cannot read is always reported by `agi doctor`, also without a receipt,
+  and kept as it is.
+- `agi doctor` also prints an `unsigned build` warning while the installed `agi` is built from a branch,
+  with its commit and the command that goes back to a release.
+- Only this file can choose a channel. In `.plans/settings.json` or `.plans/settings.local.json`,
+  `channel` is an unknown field and an error.
+
+## Unknown items and keys in config.json
+
+A different agent-config version may have saved catalog items or keys in `config.json` that this
+version does not have, or names of components and runtimes. Loading and saving keeps them unchanged, so switching versions loses nothing.
+Kept items are written after the known ones.
+
+An unknown item is not installed or updated. `agi install` and the re-apply after an upgrade leave
+its files and records alone. A full `agi uninstall` removes its files and its saved entry. Files
+installed by an item this version does not have, and that no saved entry names, are still removed
+by a full install, unless a newer version installed them.
+
+`agi status`, `agi catalog` and the Catalog and Uninstall screens list such an item as "not in this
+version" and offer to uninstall it. `agi status` shows a file of a kind only a newer version supports
+as `unknown`.
+
+To remove one unknown item, run `agi uninstall <item> [--project <dir>] [--runtime <runtime>]`. It
+works from the saved records. With `--runtime`, a file the item's other runtimes share (such as a
+project's `AGENTS.md` block) cannot be put back, so reinstall the item with a version that has it.
+
+The committed `.plans/settings.json` and the personal `.plans/settings.local.json` are different:
+they still reject unknown fields.

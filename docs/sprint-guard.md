@@ -25,11 +25,15 @@ The guard reads `products.json` (`agent-config company show --json`, `agent-conf
 - Shell writes (redirects and known writing commands) to the same files.
 - `git add` and `git commit` run in the company checkout or a PRD checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path); `git push` too, under the push rule below.
 - `git push` only to `origin`, with the same rules as prd-guard: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; `origin` must be written as the first operand (a bare `git push` or `git push -u` is denied); refspecs may not start with `+` (force) or contain `:` (delete or rename).
-- Read-only `agent-config` (or `agi`) forms: `products list [--json]`, `company show [--json]`, `sprint next [--json]`, `sprint tally [--json]` and `prd id`, `prd find`, `prd check` and `prd scan`, plus `--help` and `-h`.
+- Read-only `agent-config` (or `agi`) forms: `products list [--json]`, `company show [--json]`, `sprint next [--json]`, `sprint tally [--json]` and `prd id`, `prd find`, `prd check` and `prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
 - Read forms of git, as in prd-guard (`status`, `diff`, `log`, `show`, ... , read-only `git config` and `git remote`).
 - Every tool the planning guard does not guard.
 
 If `company.path` is nested in a `prd_path` (or the reverse), either rule may allow a write: a file that is a sprint page of the company folder or a `.md` file of a PRD folder passes.
+
+### Git under .plans/
+
+Git runs nowhere inside a `.plans/` folder (any letter case, also through a symlink) and in no folder the guard cannot tell: `/planning` may write any file there, so an earlier planning run in the same session could have left a repository whose config runs commands. A `company.path` or `prd_path` that itself lies under a `.plans/` folder therefore takes file writes but no git call, so its files can be neither committed nor pushed: keep the checkout outside `.plans/`.
 
 ### Push rule
 
@@ -67,9 +71,11 @@ git push goes only to the prd_remote of product <id> (<prd_remote>), and origin 
 
 ### Bash allow-list
 
-Bash is an allow-list: a simple command may be named only `cd`, `git`, `agent-config`, `agi`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `echo`, `printf`, `test` or `[` (lower case, `.exe` trimmed). Unlike `/prd` there is no `mkdir`, `mv`, `cp`, `rm` or `touch`: a `/sprint` run writes its files with the Write and Edit tools.
+A Bash command must have one of the [allowed command forms](planning-guard.md#allowed-command-forms), the same as while planning: plain or wholly quoted words, joined by `&&` or `|`, with `>` and `>>` redirects. Everything else is refused with the plain way to write it: `;`, `||`, variables, substitutions, heredocs, globs, loops, comments, assignments.
 
-Everything else is denied with `the command <name> is not on the /sprint allow-list: ...`, and the same classes of command as in prd-guard are denied: interpreters, shells and wrappers, commands run by path, assignments in command position (`PATH=` anywhere), `find` with `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, `printf -v`, and git read forms that write files or run commands (`--output`, `git grep -O`, `--open-files-in-pager`).
+In those forms, a simple command may be named only `cd`, `git`, `agent-config`, `agi`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `echo`, `printf` or `test` (lower case, `.exe` trimmed). Unlike `/prd` there is no `mkdir`, `mv`, `cp`, `rm` or `touch`: a `/sprint` run writes its files with the Write and Edit tools.
+
+Everything else is denied with `the command <name> is not on the /sprint allow-list: ...`, and the same classes of command as in prd-guard are denied: interpreters, shells and wrappers, commands run by path, `find` with `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, `printf -v`, and git read forms that write files or run commands (`--output`, `git grep -O`, `--open-files-in-pager`).
 
 ## What it denies
 
@@ -77,11 +83,11 @@ Everything else the planning guard refuses, with a reason that names what was re
 
 - file and shell writes outside the files above, or inside a folder without an origin remote;
 - `git add`, `git commit` or `git push` in a Bash command that runs anything besides `cd` and `git`: the git write runs in a call of its own;
-- `git add`, `git commit` or `git push` anywhere else, with `-c`, `--git-dir`, `--work-tree`, `--namespace`, `--config-env` or `--exec-path`, with a non-literal folder or argument, or any push other than the form above;
+- `git add`, `git commit` or `git push` anywhere else, with a global option other than the [plain ones](planning-guard.md#git), or any push other than the form above;
+- every git call in a folder inside `.plans/`, or in one the guard cannot tell;
 - every git subcommand not on the read list: `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `remote add` or `set-url`, `config` writes, and so on;
 - any `agent-config` command outside the read-only forms above;
-- a command whose name comes from a variable or substitution;
-- any Bash command that uses `$'...'` quoting, mentions `HOME=`, `XDG_` or `GIT_*` (after quotes and backslashes are removed), or has a word with a `$` before its first `=`;
+- a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
 
 A denied call returns a PreToolUse deny decision whose reason starts with `This session is running /sprint:` and ends with how to leave the run.
@@ -90,7 +96,7 @@ Unexpected hook input, or an error outside a rule, lets the call through: the gu
 
 ## Disable it
 
-Uninstall the `sprint` item (`agent-config uninstall`, or remove it with `agent-config install` choices); the hook entry in Claude's `settings.json` goes with it. The `/sprint` action itself keeps its text rule.
+Uninstall the `sprint` item (`agent-config uninstall`, or remove it with `agent-config install` choices); the hook entry in Claude's `settings.json` and the `/sprint` action go with it.
 
 ## Tests
 

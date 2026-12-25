@@ -1,0 +1,8 @@
+{
+  "answer": "Yes. prd and sprint are ordinary catalog items on main that can be installed and uninstalled as needed for testing, and each carries its own commands, hooks, settings and skills.",
+  "decided_by": "user",
+  "id": 942700954954428054,
+  "question": "Are prd and sprint visible on the stable channel of main?",
+  "topic": "convergence",
+  "why": "User answer on 2026-12-23. It replaces the earlier recommendation to hide them on stable, so people who move from gueyp to main keep them."
+}

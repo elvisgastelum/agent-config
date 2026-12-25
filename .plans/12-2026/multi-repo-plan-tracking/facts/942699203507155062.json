@@ -1,0 +1,6 @@
+{
+  "fact": "agi plan publish makes one commit holding only the plan directory and pushes it to the upstream or origin of the current branch, after schema and secret checks. Plain git add, commit and push of the plan directory works too.",
+  "id": 942699203507155062,
+  "source": "docs/plans.md:193-262",
+  "topic": "plan-store"
+}

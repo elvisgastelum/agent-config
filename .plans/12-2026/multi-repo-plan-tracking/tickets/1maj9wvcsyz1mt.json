@@ -1,0 +1,11 @@
+{
+  "done_when": "- tests reject a file remote, a symlink and a path escape; - a hook in the repo does not run; - the docs note that the branch must refuse force pushes; - the two-clone tests reach their bare remote through a test-only seam that a release build does not have",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mt",
+  "kind": "story",
+  "outcome": "The managed clone accepts only https and ssh remotes, runs no repo hooks, validates every path, refuses symlinks and confirms a new remote once per machine.\nCarries: D942699239902136111 D942699239902156390 D942700220165642522 D942700220165642523 N942699693368288622 N942699693368288623",
+  "size": "P3",
+  "title": "Part 5: Enforce trust rules on the managed clone",
+  "touches": "internal/planrepo/clone.go,internal/planrepo/trust.go",
+  "tracker_id": "IPT-59"
+}

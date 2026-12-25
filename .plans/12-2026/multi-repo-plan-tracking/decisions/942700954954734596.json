@@ -1,0 +1,8 @@
+{
+  "answer": "gueyp stays as its own line and channel. Whether it is ever removed is not decided, and it is not retired in this epic. The gueyp branch is never deleted, so that work is kept until a stable flow works on main. A gueyp build gets the channel switch so an install can move to main and back.",
+  "decided_by": "user",
+  "id": 942700954954734596,
+  "question": "What happens to gueyp after the merge?",
+  "topic": "convergence",
+  "why": "User answer on 2026-12-23. It replaces the earlier decisions to retire gueyp after part 3."
+}

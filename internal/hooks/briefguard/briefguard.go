@@ -36,7 +36,6 @@ import (
 	"syscall"
 	"unicode/utf8"
 
-	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/shellsplit"
 )
 
@@ -487,17 +486,17 @@ func resolveBriefPath(text string, cwd any, env Env) (string, bool) {
 // hiddenCheck denies a command that holds a shell comment or $'...' quoting and mentions a
 // clipboard tool or a brief (ACG-53). Neither the splitter nor its quote reading knows either
 // form, so a quote inside a comment (ls #'...) or an escaped quote in $'...' would hide the copy
-// that follows from copyCheck. The checks are planning-guard's (planningguard.HasAnsiQuote and
-// CommentPre, on the command as written and with line continuations joined); brief-guard runs
+// that follows from copyCheck. The checks are planning-guard's (hasAnsiQuote and
+// commentDetail, on the command as written and with line continuations joined); brief-guard runs
 // on every Bash call, so they deny only a command that could copy a brief: one that names a
 // clipboard tool or a brief, or holds an expansion, which can build either name.
 func hiddenCheck(command string) (string, bool) {
 	detail := ""
-	if planningguard.HasAnsiQuote(command) {
-		detail = planningguard.AnsiQuoteDetail
+	if hasAnsiQuote(command) {
+		detail = AnsiQuoteDetail
 	} else {
 		for _, text := range []string{command, joinContinuations(command)} {
-			if detail = planningguard.CommentPre(nil, text); detail != "" {
+			if detail = commentDetail(text); detail != "" {
 				break
 			}
 		}

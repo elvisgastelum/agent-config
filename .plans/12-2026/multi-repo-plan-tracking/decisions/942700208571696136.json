@@ -1,0 +1,8 @@
+{
+  "answer": "After the part 3 release: a gueyp build gets the channel switch, a gueyp install is moved to main and back in a test, and the feature checklist is ticked. gueyp is not retired in this epic.",
+  "decided_by": "user",
+  "id": 942700208571696136,
+  "question": "When is the gueyp work of part 3 done?",
+  "topic": "order",
+  "why": "The gueyp build needs the channel switch from part 3. The user decided on 2026-12-23 to keep gueyp as its own line, which replaces the earlier retirement after part 3."
+}

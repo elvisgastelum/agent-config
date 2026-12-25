@@ -1,0 +1,11 @@
+{
+  "detail": "Releasing losing claims after a fetch and refusing duplicate PRD ids both need the sync code, which only the secret scan story listed.",
+  "id": 942700983317109477,
+  "kind": "smell",
+  "lens": "final",
+  "recommendation": "Sync exposes before-commit and after-fetch steps that other files register.",
+  "resolution": "Added to the done-when of 1maj9wvcsyz1mv.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A hidden collision between stories of one wave."
+}

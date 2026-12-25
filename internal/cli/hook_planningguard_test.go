@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -97,6 +98,90 @@ func TestHookBinaryReplaysPlanningGuard(t *testing.T) {
 			if want := hookfixtures.Expand(h.Stdout, sandbox); code != h.ExitCode || out != want || errs != h.Stderr {
 				t.Errorf("%s: %s\ngot code %d stdout %q stderr %q\nwant code %d stdout %q stderr %q",
 					c.Src, c.Assert, code, out, errs, h.ExitCode, want, h.Stderr)
+			}
+		})
+	}
+}
+
+// agiGuardCases are Bash commands run through `agi hook planning-guard` in a planning session:
+// the agent-config CLI passes for query and the plan commands inside .plans/, and denies the rest,
+// whichever spelling and however chained. The rules themselves are planningguard.TestAgiCommands.
+var agiGuardCases = []struct {
+	command string
+	deny    bool
+}{
+	{`agi query "SELECT 1"`, false},
+	{`agent-config query "SELECT 1"`, false},
+	{`agi plan new feat x "req"`, false},
+	{`agent-config plan new feat x "req"`, false},
+	{`agi plan export --out .plans/x/e.sqlite`, false},
+	{`agent-config plan export --out .plans/x/e.sqlite`, false},
+	{`agi plan publish`, true},
+	{`agi --version plan publish`, true},
+	{`agent-config plan publish`, true},
+	{`agi plan export --out /tmp/x.sqlite`, true},
+	{`ls && agi plan publish`, true},
+	{`ls && agent-config plan publish`, true},
+	{`agi query x && agi plan progress`, false},
+}
+
+// agiGuardInput is a git repository with a .plans folder, a planning transcript, and the hook
+// input for command run in it.
+func agiGuardInput(t *testing.T, command string) (repo, stdin string) {
+	t.Helper()
+	repo = t.TempDir()
+	gitIn(t, repo, "init", "-q")
+	if err := os.MkdirAll(filepath.Join(repo, ".plans", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	transcript := filepath.Join(t.TempDir(), "transcript.jsonl")
+	line := `{"type":"user","message":{"content":"` + planningguard.PlanningCommandTag + `"}}` + "\n"
+	if err := os.WriteFile(transcript, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(map[string]any{"tool_name": "Bash", "cwd": repo,
+		"transcript_path": transcript, "tool_input": map[string]any{"command": command}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return repo, string(data)
+}
+
+func agiGuardWant(deny bool) string {
+	if !deny {
+		return ""
+	}
+	reason, _ := json.Marshal(planningguard.BlockMessage(planningguard.ShellWriteDetail))
+	return `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":` +
+		string(reason) + `}}`
+}
+
+// TestHookPlanningGuardAgiCommands runs the agi cases through the `hook planning-guard` command
+// in process, and checks the allow (no output) or deny decision.
+func TestHookPlanningGuardAgiCommands(t *testing.T) {
+	for _, c := range agiGuardCases {
+		t.Run(c.command, func(t *testing.T) {
+			repo, stdin := agiGuardInput(t, c.command)
+			t.Chdir(repo)
+			withStdin(t, stdin)
+			code, out, errs := run("hook", "planning-guard")
+			if want := agiGuardWant(c.deny); code != 0 || out != want || errs != "" {
+				t.Errorf("got code %d stdout %q stderr %q, want code 0 stdout %q", code, out, errs, want)
+			}
+		})
+	}
+}
+
+// TestHookBinaryPlanningGuardAgiCommands runs the same cases through the built agi binary.
+func TestHookBinaryPlanningGuardAgiCommands(t *testing.T) {
+	bin := builtAgi(t)
+	for _, c := range agiGuardCases {
+		t.Run(c.command, func(t *testing.T) {
+			repo, stdin := agiGuardInput(t, c.command)
+			env := []string{"PATH=" + paths.FromOS().Var("PATH"), "HOME=" + t.TempDir()}
+			code, out, errs := runAgiHook(t, bin, "planning-guard", stdin, repo, env)
+			if want := agiGuardWant(c.deny); code != 0 || out != want || errs != "" {
+				t.Errorf("got code %d stdout %q stderr %q, want code 0 stdout %q", code, out, errs, want)
 			}
 		})
 	}

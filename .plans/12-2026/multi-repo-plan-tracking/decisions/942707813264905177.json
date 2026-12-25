@@ -1,0 +1,8 @@
+{
+  "answer": "It infers it: an item has kept files when every record it still has was changed since install or its file is gone. For the model ladder still saved for other agents, only the records of the forgotten agents count.",
+  "decided_by": "recommendation",
+  "id": 942707813264905177,
+  "question": "How does the Catalog know that an uninstall kept edited files?",
+  "topic": "uninstall",
+  "why": "Nothing records that an uninstall ran, and a manifest marker would change the TypeScript format. An installed item whose every file was edited is offered Remove kept files too; the confirmation lists the files. Decided in IPT-7 on 2026-12-23."
+}

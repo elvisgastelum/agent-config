@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 )
 
@@ -31,11 +32,15 @@ func newCatalogCommand() *cobra.Command {
 			files := func(key string) int {
 				n := 0
 				for _, e := range entries {
-					if e.Record.Item != nil && *e.Record.Item == key {
+					if k, ok := app.RecordKey(e.Record); ok && k == key {
 						n++
 					}
 				}
 				return n
+			}
+			unknown, err := a.UnknownItems()
+			if err != nil {
+				return err
 			}
 			items := catalog.Items()
 			width := 0
@@ -71,7 +76,18 @@ func newCatalogCommand() *cobra.Command {
 					indent + "install: agent-config install " + it.ID + hint,
 				}, "\n"))
 			}
-			return writeOut(cmd.OutOrStdout(), asJSON, catalog.JSON(cfg, files), strings.Join(blocks, "\n\n"))
+			for _, u := range unknown {
+				runtimes := make([]string, len(u.Runtimes))
+				for i, r := range u.Runtimes {
+					runtimes[i] = string(r)
+				}
+				blocks = append(blocks, strings.Join([]string{
+					app.EntryLabel(u.Key, a.Tildify),
+					indent + "installed: " + catalog.ScopeLabel(u.Project) + " (" + strings.Join(runtimes, ", ") + ")",
+					indent + "uninstall: " + app.UninstallCommand(u.Item, u.Project),
+				}, "\n"))
+			}
+			return writeOut(cmd.OutOrStdout(), asJSON, withUnknownItems(catalog.JSON(cfg, files), unknown), strings.Join(blocks, "\n\n"))
 		},
 	}
 	useGlobalFlags(cmd)

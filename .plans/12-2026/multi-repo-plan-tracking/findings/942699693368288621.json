@@ -1,0 +1,11 @@
+{
+  "detail": "Loading the config drops catalog items the binary does not know (internal/config/config.go:501) and saving writes only known fields (internal/config/config.go:591).",
+  "id": 942699693368288621,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": "Preserve unknown entries and keys on load and save, list unknown items from the saved records as not in this version, and ship that before any channel switch exists.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Switching binaries silently loses settings, and unknown items are invisible in the Catalog so they cannot be removed there."
+}

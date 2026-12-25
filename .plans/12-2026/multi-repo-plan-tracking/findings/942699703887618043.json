@@ -1,0 +1,11 @@
+{
+  "detail": "The channel tab has no decided behavior for Homebrew or Scoop installs, missing Go or git, no published release, or being offline. An unsigned branch build then runs every hook.",
+  "id": 942699703887618043,
+  "kind": "gap",
+  "lens": "experience",
+  "recommendation": "Show unavailable choices with the reason and the exact next command. An unsigned build needs an explicit confirmation that shows the commit, doctor warns about it, and it is never selected from a committed setting.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Dead ends in the screen and a hidden loss of trust."
+}

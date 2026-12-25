@@ -1,0 +1,8 @@
+{
+  "answer": "v0.36.0. They work as aliases of the --design-* flags with one warning each in v0.34.0 and v0.35.0.",
+  "decided_by": "recommendation",
+  "id": 942724960480616821,
+  "question": "In which release do the deprecated --figma-* flags go away?",
+  "topic": "convergence",
+  "why": "gueyp warned about v0.32.0, which main has already passed. v0.34.0 is the release of the gueyp merge and the first where main users see the warning, so v0.35.0 gives them one more full release to change scripts. No ticket removes them yet."
+}

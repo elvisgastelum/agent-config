@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,6 +181,63 @@ func TestReapplyAfterUpgrade(t *testing.T) {
 	}
 	if after := tree(t, home); !reflect.DeepEqual(before, after) {
 		t.Error("second run changed the tree")
+	}
+}
+
+func TestReapplyKeepsUnknownItem(t *testing.T) {
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	// What a newer binary does not have: a saved entry, its file and its record.
+	extra := filepath.Join(home, "later.md")
+	if err := os.WriteFile(extra, []byte("later\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	file := old.Paths().StatePaths().Manifest
+	m, err := manifest.Load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, v := "later-item@user", "0.30.0"
+	m.Records = append(m.Records, &manifest.Record{Kind: manifest.KindFile, Runtime: "claude", Component: "catalog", Path: extra, Label: "l", Item: &item, Version: &v})
+	if err := manifest.Save(file, m); err != nil {
+		t.Fatal(err)
+	}
+	cfgFile := old.Paths().ConfigPath()
+	data, err := os.ReadFile(cfgFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := strings.Replace(string(data), `"catalog": [`, `"catalog": [{"item":"later-item","runtimes":["claude"],"settings":{}},`, 1)
+	if err := os.WriteFile(cfgFile, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agent := filepath.Join(home, ".claude", "agents", "ladder-read-fast.md")
+	if err := os.Remove(agent); err != nil {
+		t.Fatal(err)
+	}
+	a := at(old, "0.31.0")
+	if out := reapply(t, a); !strings.Contains(out, "re-applied") {
+		t.Errorf("stderr = %q", out)
+	}
+	if _, err := os.Stat(agent); err != nil {
+		t.Errorf("known item not updated: %v", err)
+	}
+	if got, err := os.ReadFile(extra); err != nil || string(got) != "later\n" {
+		t.Errorf("unknown item's file = %q, %v", got, err)
+	}
+	m, err = manifest.Load(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(m.Records, func(r *manifest.Record) bool { return r.Item != nil && *r.Item == item }) {
+		t.Error("record lost")
+	}
+	cfg, err := a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Unknown) != 1 || cfg.Unknown[0].Item != "later-item" {
+		t.Errorf("unknown = %+v", cfg.Unknown)
 	}
 }
 

@@ -32,8 +32,12 @@ type Plan struct {
 	Month  string
 	Slug   string
 	Format Format
-	Dir    string // plan directory: text -> <Root>/.plans/<id>; sqlite -> <MainCheckout>/.plans/<id>
-	DB     string // always <MainCheckout>/.plans/<id>/plan.sqlite; may not exist yet for a text plan
+	Dir    string // plan directory: text -> <Root>/.plans/<id>; sqlite -> where its plan.sqlite is
+	DB     string // <MainCheckout>/.plans/<id>/plan.sqlite, or a worktree's legacy store; may not exist yet for a text plan
+	// Engine is where the engine of the plan belongs once it is a JSON plan: set only for a
+	// legacy SQLite store found in a linked worktree's own .plans (DB) rather than the main
+	// checkout's, so ImportPlan moves it to <MainCheckout>/.plans/<id>/plan.sqlite.
+	Engine string
 }
 
 // ErrInvalidName means the --plan value is refused.
@@ -168,9 +172,10 @@ func planIDs(plans []Plan) []string {
 	return ids
 }
 
-// ListPlans lists every plan visible from info: JSON plans in the current checkout and
-// sqlite plans in the main checkout, newest month first, then by slug. A plan.sqlite marked
-// as a cache (IsCache) without a plan.json in the current checkout is not listed.
+// ListPlans lists every plan visible from info: JSON plans in the current checkout, sqlite plans
+// in the main checkout and legacy sqlite plans in the current worktree's own .plans, newest month
+// first, then by slug. A plan.sqlite marked as a cache (IsCache) without a plan.json in the
+// current checkout is not listed.
 func ListPlans(info gitroot.Info) ([]Plan, error) {
 	plans, _, err := listPlans(info)
 	return plans, err
@@ -187,33 +192,58 @@ func listPlans(info gitroot.Info) (plans []Plan, orphans []Plan, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	engine := func(month, slug string) string {
+		return filepath.Join(info.MainCheckout, content.PlansDir, month, slug, content.PlanDB)
+	}
 	byID := map[string]Plan{}
 	for _, id := range text {
-		byID[id[0]+"/"+id[1]] = Plan{Format: FormatText, Month: id[0], Slug: id[1]}
+		byID[id[0]+"/"+id[1]] = Plan{Format: FormatText, Month: id[0], Slug: id[1],
+			Dir: filepath.Join(info.Root, content.PlansDir, id[0], id[1]), DB: engine(id[0], id[1])}
 	}
 	for _, id := range stores {
 		key := id[0] + "/" + id[1]
 		if _, ok := byID[key]; ok {
 			continue
 		}
-		storePath := filepath.Join(info.MainCheckout, content.PlansDir, id[0], id[1], content.PlanDB)
+		storePath := engine(id[0], id[1])
 		// An unreadable, empty or corrupt plan.sqlite stays a sqlite plan.
 		if cache, err := IsCache(storePath); err == nil && cache {
 			orphans = append(orphans, Plan{ID: key, Month: id[0], Slug: id[1], Format: FormatText,
 				Dir: filepath.Join(info.Root, content.PlansDir, id[0], id[1]), DB: storePath})
 			continue
 		}
-		byID[key] = Plan{Format: FormatSQLite, Month: id[0], Slug: id[1]}
+		byID[key] = Plan{Format: FormatSQLite, Month: id[0], Slug: id[1],
+			Dir: filepath.Dir(storePath), DB: storePath}
+	}
+	// A legacy SQLite store written into a linked worktree's own .plans (planning run from the
+	// worktree before stores moved to the main checkout) is a sqlite plan too, unless the main
+	// checkout has a store or a cache for the same plan. A marked cache here is never a plan.
+	if info.Root != info.MainCheckout {
+		local, err := scan(info.Root, content.PlanDB)
+		if err != nil {
+			return nil, nil, err
+		}
+		taken := map[string]bool{}
+		for _, o := range orphans {
+			taken[o.ID] = true
+		}
+		for _, id := range local {
+			key := id[0] + "/" + id[1]
+			if _, ok := byID[key]; ok || taken[key] {
+				continue
+			}
+			dir := filepath.Join(info.Root, content.PlansDir, id[0], id[1])
+			storePath := filepath.Join(dir, content.PlanDB)
+			if cache, err := IsCache(storePath); err == nil && cache {
+				continue
+			}
+			byID[key] = Plan{Format: FormatSQLite, Month: id[0], Slug: id[1], Dir: dir, DB: storePath,
+				Engine: engine(id[0], id[1])}
+		}
 	}
 	plans = make([]Plan, 0, len(byID))
 	for key, p := range byID {
 		p.ID = key
-		base := info.MainCheckout
-		if p.Format == FormatText {
-			base = info.Root
-		}
-		p.Dir = filepath.Join(base, content.PlansDir, p.Month, p.Slug)
-		p.DB = filepath.Join(info.MainCheckout, content.PlansDir, p.Month, p.Slug, content.PlanDB)
 		plans = append(plans, p)
 	}
 	sort.Slice(plans, func(i, j int) bool { return planLess(plans[i], plans[j]) })

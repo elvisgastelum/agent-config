@@ -1,0 +1,11 @@
+{
+  "detail": "Self-update reads one page of 100 releases of the repository (internal/selfupdate/source.go) and both lines publish there. gueyp publishes a release on every push, so after about 100 of them the newest main-line release can fall off the page. Found in IPT-12.",
+  "id": 942724942048487704,
+  "kind": "risk",
+  "lens": "resilience",
+  "recommendation": "Read further pages until a release of the line and channel is found, with a limit, in a ticket of its own.",
+  "resolution": "IPT-24: self-update reads pages of 100 releases until one holds a release of exactly its line and channel, up to 10 pages.",
+  "status": "resolved",
+  "ticket_id": "1maj9vmwtv20jj",
+  "why": "A main build would then report that no stable release exists, or miss the newest one."
+}

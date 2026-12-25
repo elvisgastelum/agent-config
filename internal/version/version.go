@@ -31,7 +31,8 @@ func ReleaseLine() string {
 
 // IsLine reports whether s names a known release line.
 func IsLine(s string) bool {
-	return s == LineMain || s == LineGueyp
+	_, ok := lineByName(s)
+	return ok
 }
 
 // FirstGoVersion is the lowest version of the Go era; anything below it is

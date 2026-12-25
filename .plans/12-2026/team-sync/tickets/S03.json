@@ -1,0 +1,11 @@
+{
+  "done_when": "- Exported with --out into the PR worktree on origin/main; no untracked JSON is left in the main checkout.\n- .plans/12-2026/team-sync/ holds plan.json and one file per knowledge record, merged to main through a PR.\n- `agi plan import` of those files into a temporary store reproduces the store's knowledge rows; progress fields stay only in plan.sqlite.\n- plan.sqlite stays untracked.",
+  "epic_id": "E2",
+  "id": "S03",
+  "kind": "story",
+  "outcome": "The team-sync plan lives in git as JSON records, merged through a normal PR.",
+  "size": "P1",
+  "title": "Export team-sync as JSON and commit it through a PR",
+  "touches": ".plans/12-2026/team-sync/",
+  "tracker_id": "RIG-134"
+}

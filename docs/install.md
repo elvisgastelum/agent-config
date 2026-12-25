@@ -6,11 +6,11 @@ support Windows; on Windows use `install.ps1` (see
 [Windows (install.ps1)](#windows-installps1)), install with Scoop, or build from a clone (see the matrix and
 [windows.md](windows.md)).
 
-| Platform | `git clone` + `make install` | Homebrew cask | AUR | Scoop | `install.sh` / `install.ps1` |
-| --- | --- | --- | --- | --- | --- |
-| Linux | yes | no | not in 0.30.0 (the AUR package is not published yet) | no | yes |
-| macOS | yes | yes | no | no | yes |
-| Windows | yes, from Git Bash: `agi.exe` plus hard-linked `.exe` aliases, no hook launcher and no `PATH` change (RIG-62) | no | no | yes | yes, `install.ps1` (RIG-67) |
+| Platform | `git clone` + `make install` | Homebrew cask | Scoop | `install.sh` / `install.ps1` |
+| --- | --- | --- | --- | --- |
+| Linux | yes | no | no | yes |
+| macOS | yes | yes | no | yes |
+| Windows | yes, from Git Bash: `agi.exe` plus hard-linked `.exe` aliases, no hook launcher and no `PATH` change (RIG-62) | no | yes | yes, `install.ps1` (RIG-67) |
 
 Building from source needs Go (1.27+, from `go.mod`), `git` and `make`.
 
@@ -35,6 +35,9 @@ curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/ins
 
 Run `install.sh --help` for the options. To see what would happen without
 changing anything, add `--dry-run`.
+
+These commands install the main line. For the gueyp line, see
+[The gueyp line](#the-gueyp-line).
 
 ## Windows (install.ps1)
 
@@ -123,7 +126,7 @@ leaves it and says so. It keeps the directories and every other file. With
 
 ## From a git clone
 
-The stable `v0.30.0` is published, so the stable channel installs it: use
+Stable releases are published, so the stable channel installs the newest one: use
 `install.sh` (the default, see [Usage](#usage) above), the Homebrew cask or Scoop.
 `--channel development` above installs a development release instead. To build from source, use the clone
 below, which needs Go (the version in `go.mod`), `git` and `make`:
@@ -141,12 +144,12 @@ version is derived, are in [build.md](build.md#make).
 
 `make install` writes no receipt, so `agi` treats the binary as an unknown-channel
 install for self-update, unless an earlier `install.sh` install left a receipt in the
-same directory: `make install` and `make uninstall` leave that receipt as it is. To update, run `git pull && make install`. Once releases
-publish again, `install.sh` stays the path for installing from releases.
+same directory: `make install` and `make uninstall` leave that receipt as it is. To update, run `git pull && make install`. Use `install.sh` to
+install from releases instead.
 
 ## Scoop (Windows)
 
-Once a stable release is published, Scoop installs the Windows zip from the
+Scoop installs the Windows zip of the newest stable release from the
 `elvisgastelum/scoop-bucket` bucket:
 
 ```powershell
@@ -190,8 +193,9 @@ Production never sets it. See [release.md](release.md).
 
 ## Release selection
 
-Each script installs one release line, set by `AGI_LINE` in `install.sh` and
-`$script:AgiLine` in `install.ps1`. The scripts of the `gueyp` branch install
+Each script installs one release line, set by the `AGI_LINE` assignment in
+`install.sh` and the `$script:AgiLine` assignment in `install.ps1`; no
+command-line flag changes it. The scripts of the `gueyp` branch install
 the gueyp line; those of `main` and `next` install the main line. They list
 the releases of `elvisgastelum/agent-config` once and pick by the tag forms of
 their line, the same rule as `agi self-update` (`internal/selfupdate`). A tag counts only
@@ -204,12 +208,13 @@ TypeScript CLI and are never installed.
 | `development` (`--pre`) | `vX.Y.Z-dev.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.dev.N`, or a newer `vX.Y.Z-gueyp.N` |
 | `experimental` | `vX.Y.Z-exp.N`, or a newer `vX.Y.Z` | `vX.Y.Z-gueyp.exp.N`, or a newer `vX.Y.Z-gueyp.N` |
 
-The newest qualifying tag wins. On the main line `X.Y.Z` outranks every `X.Y.Z-dev.N` and
-`X.Y.Z-exp.N`, so a follower of a pre-release channel is not left behind once
-the stable ships. On the gueyp line `X.Y.Z-gueyp.dev.N` and
-`X.Y.Z-gueyp.exp.N` outrank `X.Y.Z-gueyp.M` of the same `X.Y.Z` (semver ranks
-a numeric identifier below a word), so there a newer stable needs a higher
-`X.Y.Z`. Development never takes an `-exp` tag and experimental never
+The newest qualifying tag wins, and a stable build outranks every development
+and experimental build of the same `X.Y.Z`: on the main line `X.Y.Z` outranks
+`X.Y.Z-dev.N` and `X.Y.Z-exp.N`, and on the gueyp line `X.Y.Z-gueyp.M`
+outranks `X.Y.Z-gueyp.dev.N` and `X.Y.Z-gueyp.exp.N`. A follower of a
+pre-release channel is therefore not left behind once the stable ships.
+
+Development never takes an `-exp` tag and experimental never
 takes a `-dev` tag. Every other form is picked by no channel: the other
 line's tags, `-alpha`, `-rc`, a marker without a counter, and build metadata.
 
@@ -229,10 +234,10 @@ or `--pre`; without one, a tag form of the script's line records its channel
 
 Which tags each line uses, which branch releases it and which installer
 carries it are in
-[release.md](release.md#channels-and-lines): Homebrew, AUR and Scoop get main
+[release.md](release.md#channels-and-lines): Homebrew and Scoop get main
 stable releases only.
 
-An install made by a `v0.30.0` binary with `--pre` (receipt `"channel": "pre"`
+An install made with `--pre` by a `v0.30.0` to `v0.33.0` binary (receipt `"channel": "pre"`
 without `channel_name`) cannot update itself onto a `-dev` or `-exp` release,
 which `release.yml` signs on `next`; reinstall with `--channel development`.
 After that the receipt carries `"channel_name": "development"` beside the legacy `"channel": "pre"`. See
@@ -241,6 +246,14 @@ After that the receipt carries `"channel_name": "development"` beside the legacy
 To roll back, pin an earlier version with `--version` (`-Version` for
 `install.ps1`); bad releases are fixed by a newer release, never deleted
 ([release.md](release.md#rollback)).
+
+### Release listing
+
+The install scripts and `agi self-update` read the release list the same way,
+because both lines publish in it: newest first, 100 releases at a time, until a
+page holds a release of exactly the wanted line and channel, up to the newest
+1000. They then pick among everything they read. A page that cannot be read is
+an error.
 
 The release listing comes from the GitHub API, which limits anonymous requests
 per IP address; shared CI runners often hit that limit (HTTP 403). When
@@ -272,10 +285,11 @@ Every download is checked in this order:
 
 The certificate identities and the OIDC issuer are the ones listed in
 [verify.md](verify.md) for the script's line: on the main line the
-`agent-config` `release.yml` workflow on branch `main` or `next`, on the gueyp
-line that workflow on branch `gueyp` only. The scripts pass them to cosign
-(`--certificate-identity-regexp`) and `gh` (`--cert-identity-regex`) as one
-anchored regular expression that matches exactly those identities, so a
+`agent-config` `release.yml` workflow on branch `main` for a stable release, and
+on `next` only for `-dev.N` and `-exp.N` releases; on the gueyp line that
+workflow on branch `gueyp` only. The scripts pass the identity to cosign
+(`--certificate-identity-regexp`) and `gh` (`--cert-identity-regex`) as an
+anchored regular expression that matches nothing else, so a
 gueyp-line script refuses a release signed on `main` or `next`.
 
 `--require-signature` turns the warning into a failure. A signature that fails
@@ -417,12 +431,13 @@ the aliases. The file looks like this:
 | `method` | `install.sh`, or `install.ps1` on Windows. `--uninstall` (`-Uninstall` for `install.ps1`) only removes a receipt written by its own script. `agi self-update` replaces only binaries whose receipt says `install.sh` or `install.ps1`. |
 | `channel` | `stable` or `pre`, the legacy channel field that older `agi` binaries and the install scripts read. `pre` stands for every channel but `stable`: `development` and `experimental` both write `pre`. |
 | `channel_name` | `stable`, `development` or `experimental`: the channel `agi self-update` follows. Absent in receipts written by older scripts and binaries. |
-| `line` | `main` or `gueyp`: the release line of the installed binary; the install scripts write `main`. Absent in older receipts. |
+| `line` | `main` or `gueyp`: the release line of the installed binary; each install script writes its own line, `gueyp` for the scripts of the `gueyp` branch. Absent in older receipts. |
 | `version` | The installed version, without a leading `v`. |
-| `repo` | The release repository the archive came from. |
-| `asset` | The archive name. |
-| `sha256` | The SHA-256 of the downloaded archive. |
-| `signature` | `cosign`, `gh` or `none`, for the check that ran; `sigstore` after `agi self-update`, which verifies the bundle natively (internal/verify). |
+| `branch`, `checkout`, `commit` | Only for a [branch build](#branch-builds): the branch, the local checkout it came from (absent for the managed clone), and the full hash of the commit. `channel`, `channel_name` and `line` then keep the release channel to go back to. |
+| `repo` | The release repository the archive came from. Empty for a build from a local checkout. |
+| `asset` | The archive name. Empty for a branch build. |
+| `sha256` | The SHA-256 of the downloaded archive, or of the binary of a branch build. |
+| `signature` | `cosign`, `gh` or `none`, for the check that ran; `sigstore` after `agi self-update`, which verifies the bundle natively (internal/verify); `unsigned` for a branch build. |
 | `installed_at` | The install time in UTC, as `YYYY-MM-DDTHH:MM:SSZ`. |
 
 The install scripts and `agi self-update` write `channel_name` and `line`
@@ -450,9 +465,203 @@ channel and rewrites the receipt; `--pre` is the same as
 `--channel development` and `--stable` the same as `--channel stable`. Only
 one of the three may be given. When the new channel has no newer release, the
 switch only rewrites the receipt. Switching to a lower channel keeps the
-installed items that the new channel hides. Every self-update that ends on a
-channel hiding installed items prints one warning for each, naming the command
-to switch back; it changes neither the config nor the files on disk.
+installed items that the new channel hides. A self-update from the command line
+that changes the version or the channel, and a switch in the Channel tab, print
+one warning for each installed item the channel hides, naming the command to
+switch back.
+
+`agi self-update --line main|gueyp` switches the release line, alone (the
+channel stays) or with a channel flag. Only this flag, or the [Channel tab](settings.md#channel-tab)
+of the app, switches to another line: every other update stays in the line of the installed binary, also when `config.json` names
+another one. `--restore` goes back to the line saved in the restore point.
+
+- A line switch installs the newest release of that line and channel, also when
+  its version is lower. In the same line, an older release needs `--force`:
+  `agi self-update --channel stable --force`.
+- The download must be signed by the target line's own release workflow
+  ([verify.md](verify.md)).
+- A switch to another line, and any downgrade, refuses a release older than the
+  first one of its line that keeps the items and settings it does not know:
+  an earlier one would drop them from `config.json`. That is v0.33.0 on the main
+  line and v0.35.0-gueyp.exp.1 on the gueyp line. The running build must know that
+  minimum: main v0.35.0 does not, and refuses the gueyp line
+  ([The gueyp line](#the-gueyp-line)).
+- A Homebrew, Scoop or `go install` copy has only stable main-line releases.
+  Asked for anything else, it exits 1 and names the commands that remove it and
+  install the wanted one. A line that is refused as above is refused here too.
+
+A run with a channel, line or branch flag saves the choice in the global `config.json`
+([settings.md](settings.md#release-channel)). Other updates leave the saved
+channel as it is.
+
+Every `agi self-update` that replaces the binary, a plain update, a switch, a
+downgrade or a reinstall with `--force`, from the command line or the app, then
+runs the new binary once as `agi install --yes` and waits for it. So the files,
+hook entries and status line of every saved item, at user scope and in each
+project whose folder still exists, match the new version before the command
+returns.
+
+- When that run fails, the new binary stays, a warning gives the reason and the
+  command to run (`agent-config install`), and the next start tries again. The
+  app also offers to try again at once.
+- Nothing runs, and nothing is warned about, when no item is installed or
+  `config.json` cannot be read, or on a TypeScript install not yet taken over.
+  The same holds when the new version knows none of the saved items.
+- `--dry-run`, a declined update and a run that only saves the channel start
+  nothing.
+- A package manager's upgrade cannot do this: the first `agi` command after it
+  re-applies the items, or run `agi install`.
+
+`agi self-update` reads the release list as the install scripts do
+([release listing](#release-listing)).
+
+### The gueyp line
+
+The gueyp line has only the `experimental` channel. A new release comes out with every
+merge into the `gueyp` branch. Install it with that branch's scripts:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.sh | sh -s -- --channel experimental
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/gueyp/install.ps1))) -Channel experimental
+```
+
+Without `--channel experimental` they look for a stable gueyp release, and there is none.
+`agi self-update` then stays on the gueyp line.
+
+To the main line, from v0.35.0-gueyp.exp.1 on:
+
+```sh
+agi self-update --line main --channel stable
+```
+
+An older gueyp build has no `--line`: update it first. The switch saves a
+[restore point](#restore-point), so `agi self-update --restore` goes back to the gueyp
+build it came from.
+
+From the main line to the gueyp line, with a main build that knows the gueyp minimum:
+
+```sh
+agi self-update --line gueyp --channel experimental
+```
+
+Main v0.35.0 does not know it yet, and says that the gueyp line has no release that keeps
+your settings. Use the gueyp branch's script above there. The Channel tab of the app
+offers the same switches.
+
+`prd` and `sprint` are `experimental` items on the gueyp line and `stable` ones on the main
+line ([Item maturity](release.md#item-maturity)). They stay installed in both directions.
+
+### Branch builds
+
+`agi self-update --branch <name>` builds `agi` from the head of a git branch on
+this machine and installs it over a copy that `install.sh` or `install.ps1` installed.
+Nobody signed such a build, and it runs with your rights in every hook, so use a
+branch you trust.
+
+```sh
+agi self-update --branch feat/x                          # from the official repository
+agi self-update --branch feat/x --checkout ~/src/agent-config   # from your own checkout
+```
+
+- **Needs** git and Go 1.21 or newer. When one is missing or Go is too old, the run stops and
+  says how to install it. Go may download modules and the Go version the branch asks for.
+- **Asks first:** the question shows the commit and says that the build is
+  unsigned. Outside a terminal it needs `--yes`. `--dry-run` only checks.
+- **What is built:** exactly the commit that was shown, never uncommitted files.
+  With `--checkout` it is the local branch of that name; the checkout is not
+  changed. Without it, `agi` keeps a clone of the official repository in
+  `source.git` in its data folder (`~/.local/share/agent-config/source.git`), which every check
+  refreshes. You may delete it.
+- **Updating:** while a branch build is installed, a plain `agi self-update`
+  builds the new head of the same branch, or says that it is up to date.
+- **The version** is the newest release in the history of the branch with the commit,
+  such as `0.34.0+branch.g0123456789ab`. The items shown are those of the experimental channel.
+- **Going back:** `agi self-update --channel stable` (or another channel) installs the newest release of that
+  channel, verified as always, also when its version is lower. On the gueyp line that is
+  `--channel experimental`, its only channel with releases. `--restore` brings
+  back what was there before the build.
+- **The branch `gueyp`** always builds a gueyp-line `agi`, also when a main-line install
+  builds it. That build then follows the gueyp line. Go back with `--restore`, or with
+  `agi self-update --line main --channel stable`.
+- **The same as for every update:** a restore point comes first, a build that
+  fails or does not run changes nothing, and the new binary re-applies the
+  installed items.
+- **Refused:** a branch without a release of the installed line in its history that keeps
+  saved settings (v0.33.0 or newer on the main line, v0.35.0-gueyp.exp.1 or newer on the gueyp line); a repository that is not agent-config; and `--branch`
+  together with `--channel`, `--line`, `--pre`, `--stable` or `--restore`.
+- **Only this command or the Channel tab of the Configuration screen starts one.** No file of a repository can, and neither can the saved
+  `channel` alone. `agi doctor` warns as long as a branch build is installed.
+
+With `--json`, `check` has `branch` with `name`, `checkout` when there is one,
+`commit` and `"signed": false`, and `channel` is `branch`.
+
+### Restore point
+
+Before it changes anything, `agi self-update` saves a restore point. It does so
+for every run that replaces the binary (a plain update, a switch, a downgrade or
+a reinstall) and for a channel switch that only rewrites the receipt. When the
+restore point cannot be saved, the run stops with nothing changed.
+
+`agi self-update --restore` brings that state back, without a download. In the
+app it is the entry "Restore the previous version", which shows once a restore
+point is saved and says so when that one cannot be used.
+
+- **What is saved:** the binary, the receipt, the global `config.json` and the
+  `migrations.json` beside it, the install records (`manifest.json`) and the
+  start-up marker, with a SHA-256 checksum of each in `point.json`. A file that did
+  not exist is saved as absent. `products.json` and `credentials.json` are not
+  saved or changed.
+- **Where:** `restore/current` in the state folder
+  (`~/.local/state/agent-config/restore/current`). `config.json` may hold private
+  values, so only you can read the folder: on Linux and macOS folders are `0700` and files
+  `0600`; on Windows the folder has an access list with your user alone, which
+  its files inherit. `agi` never prints the saved contents.
+- **How many:** one, the state before the last run. It takes the size of the
+  binary, about 26 MB, and twice that while a run replaces it. A run that fails keeps the
+  earlier one. It replaces the `agi.old` copy that earlier versions left beside
+  the binary, and the next update removes that copy. `backup` in the `--json` output of
+  an update is the binary in the restore point.
+- **What a restore does:** it checks every file against its checksum, runs the saved
+  binary once with `--version`, swaps it in, and writes the receipt and the
+  configuration back as they were. Changes made to `config.json` since then are undone
+  too. Then the restored binary re-applies its items, as after an update, and
+  what is left of the replaced version is removed. So hook entries and files that
+  only that version wrote are gone. The records are the ones the re-apply writes;
+  the saved records are used only when the current ones are missing or cannot be
+  read.
+- **Items installed since** the restore point was saved are removed, also ones
+  that only the replaced version knows, and items uninstalled since come back. A
+  file you edited stays, with a note.
+- **A second restore** undoes the first: the state a restore replaces becomes the
+  new restore point.
+- **Refused, with nothing changed:** a restore point that is missing, damaged, saved
+  by a newer format or taken from an `agi` in another folder. The minimum
+  version of a switch does not apply.
+- **When it fails**, the installed version and files come back. When it is stopped
+  half way, run it again to finish it; until then the next `agi` command
+  re-applies the items that are configured. A `config.json` that
+  changed in between is kept as `config.edited-1.json` in the restore point
+  until the next update or restore. When only the re-apply fails, the
+  restored version stays and the warning names the command to run.
+- `--restore` cannot be combined with `--channel`, `--line`, `--branch`,
+  `--checkout`, `--pre`, `--stable` or `--force`. `--dry-run` only checks the restore point. Outside a terminal it
+  needs `--yes`. A Homebrew, Scoop or `go install` copy has no restore point and
+  gets its package manager's command, as for an update.
+- A version from before this command (v0.34.0 and older) saves no restore point
+  and has no `--restore`. After a downgrade to one, run `agi self-update` to go forward again.
+  After an update from one there is nothing to restore yet:
+  [Going back from v0.35.0](upgrading.md#going-back-from-v0350) has the commands.
+- `agi uninstall` and the uninstall scripts leave the folder. Delete `restore` in the state folder to
+  remove the copy of your configuration.
+
+With `--json`, `--restore` prints `restore` (`restorable`, `method`,
+`executable`, `reason` or `upgrade_command` when there is one, `current`, and
+`saved` with `version`, `channel`, `line` and `saved_at`) and `restored`. After a
+restore it adds `version`, `channel`, `message` and, when items were re-applied,
+`reapplied`.
 
 ## JSON output
 
@@ -563,29 +772,31 @@ them: `install.sh --pre --version <v>` installs the GoReleaser snapshot
 `install.sh --version <v>` installs a rebuild of the same commit versioned
 `0.30.0+snapshot.<commit>`, served by a second release server started with
 `-stable`. Channel picking itself is covered by the harness's fixture release
-lists. The default `source=snapshot` runs all three
+lists (`TestChannelSelection`). The ranking of `agi self-update` is covered by
+`TestCompareRelease` and `TestResolveByLineAndChannel` in
+`internal/selfupdate/source_channel_test.go`. The default `source=snapshot` runs all three
 snapshot jobs. The `published-pre` source runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-pre`): it installs the newest
 development release (or a newer stable) on `ubuntu-latest` and `macos-latest` and checks the
 signature with `--require-signature`.
 
-All three snapshot jobs also install the tag forms of the installers' line
-with real signatures. `install.yml` stages the releases of the branch's line:
-the gueyp list below on `gueyp`. `TestStageSignedReleases` rebuilds agi into the host
+All three snapshot jobs also install the tag forms of the installers' line with real
+signatures: the gueyp list below on `gueyp`, the main list on `main`. `TestStageSignedReleases` rebuilds agi into the host
 snapshot archive as each version and signs it; a test cosign verifies them
 against a local trust root. `tests/install/tagforms.sh` (and
 `tests/install-windows/tagforms.ps1` on Windows, under PowerShell 7 and
 Windows PowerShell 5.1) reads the line from the installer and runs
 `--require-signature` installs:
 
-- Main line: `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0` signed
-  under the main identity. No channel installs `0.30.1`, `--channel
+- Main line: `0.30.1`, `0.31.0-dev.1`, `0.31.0-exp.1` and `0.30.0` are signed
+  under the main-line identities. No channel installs `0.30.1`, `--channel
   development` and `--pre` install `0.31.0-dev.1`, `--channel experimental`
   installs `0.31.0-exp.1`, and `--version 0.30.0` pins an earlier main tag
-  while `0.30.1` is newest. `0.31.0-dev.2`, signed for `refs/heads/gueyp`, is
-  refused and leaves nothing installed.
+  while `0.30.1` is newest. `0.31.0-dev.2`, signed for `refs/heads/gueyp`, and the
+  stable `0.30.2`, signed for `refs/heads/next`, are refused and leave nothing
+  installed.
 - Gueyp line: `0.30.1-gueyp.1`, `0.31.0-gueyp.dev.1`, `0.31.0-gueyp.exp.1`,
-  `0.30.0-gueyp.exp.1` and `0.30.0-gueyp.1` signed under the gueyp identity,
+  `0.30.0-gueyp.exp.1` and `0.30.0-gueyp.1` are signed under the gueyp identity and
   picked the same way; `--version 0.30.0-gueyp.1` pins an earlier gueyp tag.
   The rollback pin `--version 0.30.0-gueyp.exp.1` installs that tag, and
   `agi self-update --channel experimental --dry-run` on it then finds
@@ -596,6 +807,18 @@ Windows PowerShell 5.1) reads the line from the installer and runs
 Every verification line names the identity it checks against, for example
 `verifying the signature of checksums.txt with cosign (identity
 release.yml@refs/heads/gueyp)`; the tag-form scripts assert it.
+
+After the tag forms, all three jobs run `TestUpdateAndRestore` in `tests/install/`
+with a real `agi` in a temporary home. The install script installs `0.30.0`
+(`0.30.0-gueyp.1` on the gueyp line), that
+binary updates itself to `0.30.1` (`0.30.1-gueyp.1`) with `agi self-update`, and
+`agi self-update --restore` runs twice. After each step the test checks the version,
+the receipt and the installed items, on Windows also the version the hook launcher
+starts, and after a restore that `config.json` is back byte for byte. The staged
+binaries are built with the tag `agi_test_trust_root`: they trust the local root named
+by `AGI_TEST_TRUSTED_ROOT` and do not ask for a certificate timestamp (SCT), which the
+test signer cannot issue. No release is built with that tag, and
+`TestReleasesUseThePublicTrustRoot` in `tools/release` keeps it so.
 
 The `published-stable` source of `install.yml` runs only by hand
 (`gh workflow run install.yml --ref <branch> -f source=published-stable -f
@@ -622,8 +845,7 @@ version=<x.y.z>`). Its `homebrew-published` job runs
 `scoop-published` job runs `scoop bucket add elvisgastelum
 https://github.com/elvisgastelum/scoop-bucket` and then
 `scoop install elvisgastelum/agent-config` on `windows-latest`, then checks
-`agi --version`. AUR is not part of 0.30.0, so no AUR job
-publishes a package.
+`agi --version`.
 
 The `snapshot-windows` job tests `install.ps1` on GitHub-hosted `windows-latest`,
 when `install.yml` is dispatched with the default `source=snapshot`. It builds the snapshot and the stable rebuild the

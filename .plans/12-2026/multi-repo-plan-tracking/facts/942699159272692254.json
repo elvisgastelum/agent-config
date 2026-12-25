@@ -1,0 +1,6 @@
+{
+  "fact": "A plan is JSON under .plans/<MM-yyyy>/<slug>/ of the current checkout, one file per record. plan.sqlite is a gitignored engine that always lives in the main checkout and is shared by every worktree.",
+  "id": 942699159272692254,
+  "source": "docs/plans.md:3-9",
+  "topic": "plan-store"
+}

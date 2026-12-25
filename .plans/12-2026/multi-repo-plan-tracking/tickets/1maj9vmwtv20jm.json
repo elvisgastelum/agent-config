@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test builds a branch and the receipt shows unsigned and the commit; - missing git or Go gives the exact next command; - update rebuilds the branch head; - a committed setting never selects it and doctor warns",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20jm",
+  "kind": "story",
+  "outcome": "agi builds from a local checkout or a managed clone, records the build as unsigned with its commit, and updates it by rebuilding the branch head.\nCarries: D942699229080921882 D942700208571836193 F942699214418098577 F942699214418098579 N942699703887618043",
+  "size": "P5",
+  "title": "Part 3: Build from a branch as a new install kind",
+  "touches": "internal/selfupdate,internal/version,internal/app/doctor.go",
+  "tracker_id": "IPT-27"
+}

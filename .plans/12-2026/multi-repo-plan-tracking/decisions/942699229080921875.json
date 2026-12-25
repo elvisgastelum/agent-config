@@ -1,0 +1,8 @@
+{
+  "answer": "Yes. agi uninstall <item> and the TUI work from the saved records even when the running binary has no such catalog item.",
+  "decided_by": "recommendation",
+  "id": 942699229080921875,
+  "question": "Can an item the binary does not know be uninstalled?",
+  "topic": "uninstall",
+  "why": "After a channel switch a binary can meet items another line installed, and they must stay removable by name."
+}

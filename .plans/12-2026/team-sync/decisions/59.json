@@ -1,0 +1,8 @@
+{
+  "answer": "Every new record of every kind (facts, decisions, findings, epics, tickets, figma rows) gets a collision-free id built from time and randomness (short and sortable), so two branches never create the same file. Existing ids are kept as they are; import still refuses a duplicate id and names both files.",
+  "decided_by": "user",
+  "id": 59,
+  "question": "How are new record ids built so parallel branches never collide (decision 9)?",
+  "topic": "record-ids",
+  "why": "User choice (2026-12-15) over keeping sequential ids for epics and tickets. Keeping existing ids (no renumbering) is a recommendation so references in text, branches and Kaneo stay valid."
+}

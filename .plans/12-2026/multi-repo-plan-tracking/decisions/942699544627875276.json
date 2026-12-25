@@ -1,0 +1,8 @@
+{
+  "answer": "Yes. Plan records gain a body or description block in Markdown that describes the whole epic, which the JSON plans lack today.",
+  "decided_by": "user",
+  "id": 942699544627875276,
+  "question": "Do plans carry a description in Markdown?",
+  "topic": "tracking",
+  "why": "User requirement on 2026-12-23."
+}

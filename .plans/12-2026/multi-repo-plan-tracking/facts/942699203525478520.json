@@ -1,0 +1,6 @@
+{
+  "fact": "Stack: Go with cobra, bubbletea, modernc sqlite and sigstore-go. Tests run with make test (go vet and go test ./...). Goldens were recorded from TypeScript 0.26 with go run ./tools/golden record, and Go-only changes go in testdata/differences/*.yaml.",
+  "id": 942699203525478520,
+  "source": "planner-deep classification 2026-12-23; docs/golden.md",
+  "topic": "repo"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "It re-applies the installed items in the same step and saves a restore point of the binary, config and records.",
+  "decided_by": "recommendation",
+  "id": 942699229080921883,
+  "question": "What does every switch do besides swapping the binary?",
+  "topic": "channels",
+  "why": "An older build may not read a newer config, and installed texts must match the binary."
+}

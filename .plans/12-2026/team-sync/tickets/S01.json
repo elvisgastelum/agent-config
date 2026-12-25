@@ -1,0 +1,11 @@
+{
+  "done_when": "- go.mod uses modernc.org/sqlite and no cgo SQLite driver.\n- The schema comes from planning.PlanSchema() (internal/items/planning/planning.go:142) plus loop.StoreMigration, never by parsing the .md.tmpl.\n- `CGO_ENABLED=0 go build ./...` and the goreleaser snapshot build pass for every .goreleaser.yaml target; parity.yml (macOS) and ci.yml (Linux, Windows) build and test planstore with CGO_ENABLED=0.\n- A test applies the schema, rejects a ticket with a missing epic and reads the waves view.\n- TestHookMedianRunTime (internal/cli/hook_test.go:183) still passes.",
+  "epic_id": "E1",
+  "id": "S01",
+  "kind": "story",
+  "outcome": "internal/planstore opens a SQLite database with the plan schema from content/planning/plan-schema.md.tmpl, foreign keys on, without cgo.",
+  "size": "P2",
+  "title": "Add the pure-Go modernc.org/sqlite driver and the plan schema loader",
+  "touches": "go.mod, go.sum, internal/planstore/db.go, internal/planstore/db_test.go, .github/workflows/ci.yml, .github/workflows/parity.yml",
+  "tracker_id": "RIG-126"
+}

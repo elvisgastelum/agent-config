@@ -17,6 +17,13 @@ func TestClassify(t *testing.T) {
 		{"0.30.0-0.snapshot+abc", "", "", false},
 		{"1.2.3-rc.1", "", "", false},
 		{"1.2.3-dev.x", "", "", false},
+		{"1.2.3-gueyp", "", "", false},
+		{"1.2.3-gueyp.dev", "", "", false},
+		{"1.2.3-gueyp.gueyp.1", "", "", false},
+		{"1.2.3-gueyp.1.2", "", "", false},
+		{"1.2.3-GUEYP.1", "", "", false},
+		{"1.2.3-4", "", "", false},
+		{"1.2.3+abc", "", "", false},
 		{"v1.2.3", "", "", false},
 		{"nope", "", "", false},
 	} {

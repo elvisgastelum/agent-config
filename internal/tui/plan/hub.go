@@ -45,12 +45,14 @@ type hub struct {
 	width, height int
 	loaded        bool
 	err           error
+	migrated      []string // plan ids the last load imported from SQLite
 }
 
 // hubLoaded carries the result of loading the summaries.
 type hubLoaded struct {
-	sums []planstore.Summary
-	err  error
+	sums     []planstore.Summary
+	migrated []string
+	err      error
 }
 
 // NewHub opens the plan hub. standalone is true when the hub is the first screen of the app
@@ -66,7 +68,24 @@ func (h *hub) load() tea.Cmd {
 	deps := h.deps
 	return func() tea.Msg {
 		sums, err := deps.Summaries(deps.Ctx, deps.Info)
-		return hubLoaded{sums: sums, err: err}
+		if err != nil || !deps.AutoImport || deps.Import == nil {
+			return hubLoaded{sums: sums, err: err}
+		}
+		var migrated []string
+		for _, s := range sums {
+			if s.Err != nil || s.Import != planstore.ImportNeeded {
+				continue
+			}
+			// A failed import writes nothing; the plan stays SQLite-only for the import picker,
+			// which shows why.
+			if _, ierr := deps.Import(deps.Ctx, deps.Info.Root, s.Plan); ierr == nil {
+				migrated = append(migrated, s.ID)
+			}
+		}
+		if len(migrated) > 0 {
+			sums, err = deps.Summaries(deps.Ctx, deps.Info)
+		}
+		return hubLoaded{sums: sums, migrated: migrated, err: err}
 	}
 }
 
@@ -104,7 +123,7 @@ func (h *hub) Update(msg tea.Msg) (tuiapp.Flow, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		h.width, h.height = msg.Width, msg.Height
 	case hubLoaded:
-		h.loaded, h.err = true, msg.err
+		h.loaded, h.err, h.migrated = true, msg.err, msg.migrated
 		h.list.set(msg.sums)
 	case tea.KeyMsg:
 		return h.key(msg)
@@ -238,6 +257,9 @@ func (h *hub) View() string {
 	lines := []string{h.title(width)}
 	if f := h.list.filterLine(l.sep()); f != "" {
 		lines = append(lines, f)
+	}
+	if len(h.migrated) > 0 {
+		lines = append(lines, l.dim("Migrated from SQLite to JSON: "+strings.Join(h.migrated, ", ")))
 	}
 	acts := h.actionLines()
 	room := height - 4 - len(lines) - len(acts) // the shell's header, blanks and key line

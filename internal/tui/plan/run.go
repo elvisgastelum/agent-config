@@ -106,7 +106,7 @@ func runOne(deps Deps, kind runKind, s planstore.Summary) runResult {
 		default:
 			res.ok, res.text = true, fmt.Sprintf("imported  %d records, %d new events", rep.Records, rep.Events)
 			res.report = fmt.Sprintf("imported %s: %d records and %d new progress events to %s (%d written, %d removed); %s is its engine",
-				s.ID, rep.Records, rep.Events, rep.Dir, rep.Written, rep.Removed, s.DB)
+				s.ID, rep.Records, rep.Events, rep.Dir, rep.Written, rep.Removed, rep.Engine)
 		}
 		return res
 	}

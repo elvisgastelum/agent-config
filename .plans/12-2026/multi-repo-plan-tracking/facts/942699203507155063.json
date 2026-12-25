@@ -1,0 +1,6 @@
+{
+  "fact": "Event files hold table, key, field, value and time, with no actor, repo or session. The event reader refuses unknown keys, so a new key breaks older binaries.",
+  "id": 942699203507155063,
+  "source": "internal/planstore/events.go:96-108,132-137",
+  "topic": "plan-store"
+}

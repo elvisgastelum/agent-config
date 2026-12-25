@@ -34,7 +34,7 @@ func seedCatalog(mutate func(*config.Config)) func(testing.TB, *app.App) {
 }
 
 func TestMenuOrder(t *testing.T) {
-	base := []string{"Catalog", "Status", "Doctor", "Fix Claude Code Permissions (MacOS)", "Uninstall",
+	base := []string{"Catalog", "Status", "Doctor", "Configuration", "Fix Claude Code Permissions (MacOS)", "Uninstall",
 		"Update agent-config version", "Reset ladder choices", "Exit"}
 	withSaved := slices.Insert(slices.Clone(base), 1, "Re-apply installed items")
 	tests := []struct {
@@ -90,7 +90,7 @@ func TestNavigation(t *testing.T) {
 	}
 	t.Run("uninstall", func(t *testing.T) {
 		h := apptest.Start(t, apptest.Options{})
-		h.Press("down", "down", "down", "down", "enter")
+		h.Press("down", "down", "down", "down", "down", "enter")
 		h.WaitFor("Uninstall", "Not available yet")
 		h.Press("esc")
 		h.WaitFor("What do you want to do?")
@@ -194,7 +194,7 @@ func TestTooSmall(t *testing.T) {
 		h.Press("ctrl+c")
 		h.Finish()
 	}
-	h := apptest.Start(t, apptest.Options{Accessible: true, Width: 40, Height: 10})
+	h := apptest.Start(t, apptest.Options{Accessible: true, Width: 40, Height: 12})
 	h.WaitFor("Catalog")
 	if strings.Contains(h.Model.View(), "Terminal too small") {
 		t.Error("accessible mode shows the too-small notice")
@@ -284,6 +284,36 @@ func TestRunExit(t *testing.T) {
 	}
 	if buf.String() != "Done.\n" {
 		t.Errorf("stdout = %q", buf.String())
+	}
+}
+
+func TestRunPassesTheProjectToTheEnv(t *testing.T) {
+	_, a := apptest.NewApp(t)
+	dir := t.TempDir()
+	var got *tuiapp.Env
+	code, err := tuiapp.Run(tuiapp.Options{
+		App:     a,
+		Project: dir,
+		Getenv: func(k string) string {
+			if k == "TERM" {
+				return "dumb"
+			}
+			return ""
+		},
+		In:     strings.NewReader("\x03"),
+		Out:    io.Discard,
+		Stdout: io.Discard,
+		Start: func(env *tuiapp.Env) tuiapp.Flow {
+			got = env
+			return tuiapp.TextFlow{Title: "T", Lines: []string{"x"}}
+		},
+		ProgramOptions: []tea.ProgramOption{tea.WithoutSignals()},
+	})
+	if err != nil || code != tuiapp.ExitCancelled {
+		t.Fatalf("Run = %d, %v", code, err)
+	}
+	if got == nil || got.Project != dir {
+		t.Errorf("Env.Project = %v, want %q", got, dir)
 	}
 }
 

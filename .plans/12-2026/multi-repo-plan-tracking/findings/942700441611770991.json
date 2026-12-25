@@ -1,0 +1,11 @@
+{
+  "detail": "Story 1maj9txvg1zswc commits the plan that the loop needs in order to start, and the plan status is still interview.",
+  "id": 942700441611770991,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "Planning sets the status and creates the IPT tickets. Story 1 is run from the worktree that holds the plan folder and only publishes the plan to main.",
+  "resolution": "1maj9txvg1zswc only publishes the plan, run from the worktree that holds the plan folder; planning sets the status and creates the tickets.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A fresh worktree cannot read the plan."
+}

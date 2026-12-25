@@ -169,6 +169,9 @@ func (s *sandbox) snapshot() []snapEntry {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		if golden.GoOnlyFile(rel) {
+			return nil
+		}
 		info, err := os.Lstat(p)
 		if err != nil {
 			return err

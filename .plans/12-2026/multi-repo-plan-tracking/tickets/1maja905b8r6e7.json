@@ -1,0 +1,11 @@
+{
+  "done_when": "- the consistency test passes with an empty pending list; - a search finds no old command name in content, README.md or docs outside the old-to-new table; - the docs tell Homebrew and Scoop users to run agi install after updating; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maja905b8r6e7",
+  "kind": "story",
+  "outcome": "The ladder, commit, kaneo, t3, macfix, prd and sprint texts, the shared snippets, README and docs name only the new commands, and the pending list of the consistency test is empty. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601535 D942699239901601539 D942699544627875271 F942699221182043022 F942699221182043029 N942700441611770995",
+  "size": "P3",
+  "title": "Part 4: Update the remaining skill texts, README and docs to agi run",
+  "touches": "content/ladder, content/commit, content/kaneo, content/t3, content/macfixskill, content/prd, content/sprint, content/shared, internal/content, internal/items, README.md, docs, testdata/differences",
+  "tracker_id": "IPT-45"
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Two layers. Plan knowledge (plan, decisions, facts, findings, epics, tickets, blockers) is committed to git as text under .plans; SQLite binaries cannot be merged so they are never committed. Live progress lives in Kaneo when used, otherwise is derived from git branches and PRs (that second half is still open, see finding on progress). Each developer's SQLite is a gitignored cache.",
+  "decided_by": "user",
+  "id": 3,
+  "question": "Where does a team's shared plan live?",
+  "topic": "storage",
+  "why": "Carried over (decision 3): SQLite cannot resolve merge conflicts; text in git keeps git compatibility. Covers solo, team, team+Kaneo, multi-repo."
+}

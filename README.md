@@ -1,31 +1,73 @@
-# agent-config
+# Agent Config - proven workflows for your AI coding agents
 
-agent-config (`agi`) rewritten in Go, with strict parity to the TypeScript 0.26.x CLI.
+`agi` is a command-line tool that installs a catalog of tested, opinionated workflows into your AI coding agents: **Claude Code, OpenCode, Codex and Pi**. One command sets up the skills, sub-agents, slash commands, guard hooks and instructions that make an agent work the way you want, and one command takes them back out.
 
-It was developed in the temporary repository elvisgastelum/agent-config-binary and
-merged into elvisgastelum/agent-config at the cutover (RIG-76). The Go module path is
-`github.com/elvisgastelum/agent-config`.
+## What problem it solves
 
-Work is tracked in the Kaneo project RIG. Plan knowledge lives as text under `.plans`;
-SQLite files are never committed. To reach Kaneo from an agent in a clone, run
-`cp .mcp.json.example .mcp.json` (`.mcp.json` is ignored by git).
+A coding agent is only as good as the setup around it. Without one, every session burns the most expensive model on reading files, commit messages drift, tickets get half-planned, and each teammate configures their agent differently.
+
+Agent Config keeps that setup in one place:
+
+- **Opinionated, not blank.** Each catalog item is a workflow that has been tried and tuned, not a template to fill in.
+- **Instructions, not a framework.** There is no runtime or SDK to adopt. An item is plain text your agent already knows how to follow (skills, agent definitions, instruction blocks) plus small guard hooks that enforce the rules that must not be skipped.
+- **One setup, four runtimes.** The same item is rendered for each runtime you use.
+- **Reversible and inspectable.** `agi install --dry-run` shows the plan before it writes, `agi status` shows what changed since, and `agi uninstall` restores what it replaced.
+
+## The catalog
+
+| Item | What it gives your agent |
+| --- | --- |
+| `model-ladder` | Sends reads and edits to the cheapest capable model (fast → balanced → deep) so the expensive session keeps the reasoning. Ladder agents, a skill, instructions and a read guard. |
+| `kaneo` | Work tracking through Kaneo: a skill, always-on rules, the `kaneo` MCP server and a cheap agent that saves tickets. |
+| `commit` | Title-only commits with no AI attribution, drafted by a cheap agent, plus a commit guard. |
+| `planning` | `/planning` interviews you about a project, epic, feature or fix, finds gaps and red flags, and keeps the plan as JSON under `.plans`. |
+| `brief` | `/brief` checks what an epic or ticket is missing and writes a brief a fresh session can run. |
+| `continue` | `/continue` works the next ticket (or several in parallel worktrees) end to end, handing reads, edits and commit titles to cheap agents. |
+| `t3-code-integration` | Routes agents, background work, worktrees and questions through the T3 Code MCP tools when a session runs inside T3 Code. Does nothing outside it. |
+| `design-source-of-truth` | Makes your designs (Figma or FigCraft) the source of truth for planning, briefs and continues: every requirement traces to a design node. Designs are only read. |
+| `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the product's repository, with a guard that limits its writes and pushes. Ready PRDs feed `/planning`. |
+| `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, with a guard that limits its writes and pushes. |
+
+`agi catalog` lists them and where each one is installed. Items install for your user, or into one repository with `--project <dir>` so a team shares them.
+
+Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that are committed with the code, queried with `agi query`, tracked in a TUI with `agi plan`, and linked to Kaneo, git or local progress. See [Plans](docs/plans.md).
+
+For `/prd` and `/sprint`, `agi products` and `agi company` record where each product keeps its PRDs and where the company keeps its sprint pages. See [Products and company](docs/products.md).
+
+## Quick start
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
+agi                      # open the TUI and pick what to install
+agi install model-ladder # or install one item directly
+agi doctor               # check runtimes and prerequisites
+```
+
+On Windows, use `install.ps1` (below). Every command is listed in `agi --help`.
 
 ## Install
 
-`agi doctor` prints this install line and link:
+### Linux and macOS
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
 ```
 
+`agi doctor` prints this line and the link below. The script installs the newest stable release. `--channel development` (or `--pre`) follows the development releases and `--channel experimental` the experimental ones.
+
 https://github.com/elvisgastelum/agent-config#install
 
-Before the cutover (RIG-76) that line installed the TypeScript CLI, which needs Node.
+### Windows
 
-### From a git clone
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1)))
+```
 
-The Go `agi` is built and installed from a clone with `make install`. It needs Go (the
-version in `go.mod`), `git` and `make`:
+Pass `-Channel development` (or `-Pre`) or `-Channel experimental` to follow pre-releases.
+
+### Homebrew, Scoop and source
+
+Homebrew (macOS) and Scoop (Windows) get stable releases only. To build from source you need Go (the version in `go.mod`), `git` and `make`:
 
 ```sh
 git clone https://github.com/elvisgastelum/agent-config
@@ -34,36 +76,22 @@ git checkout <tag or main>
 make install
 ```
 
-The version comes from the git tag, so a clone needs its tags (`git fetch --tags`). See
-[Build](docs/build.md) for the details and [Release](docs/release.md) for the release flow.
-The stable `v0.30.0` is published. Install it with `install.sh` (the one-liner
-above, the default channel), the Homebrew cask or Scoop; see [Install](docs/install.md).
-`install.sh --pre` installs the newest pre-release instead, and `git clone` +
-`make install` builds from source.
+The version comes from the git tag, so a clone needs its tags (`git fetch --tags`). The [Install](docs/install.md) page has the platform matrix and every channel, [Build](docs/build.md) the build details, and [Release](docs/release.md) the release flow.
 
-| Platform | `git clone` + `make install` | Homebrew cask | `install.sh` |
-| --- | --- | --- | --- |
-| Linux | yes | no | yes |
-| macOS | yes | yes | yes |
-| Windows | yes, from Git Bash; `.exe` naming and PATH unverified (RIG-62) | no | no |
+## Updating
 
-Building from source needs Go (1.27+, from `go.mod`), `git` and `make`.
+```sh
+agi self-update             # newest release of your channel; re-applies the installed items
+agi self-update --restore   # undo the last update or switch, without a download
+```
+
+`--channel stable|development|experimental` switches the channel, `--line` the release line, and `--branch <name>` builds an unsigned `agi` from a git branch. The Channel tab of the app's Configuration screen does the same. With Homebrew or Scoop, upgrade with the package manager, then run `agi install`. See [Receipt](docs/install.md#receipt), [Restore point](docs/install.md#restore-point) and [Branch builds](docs/install.md#branch-builds).
+
+From v0.34.0 or older, update to v0.35.0 before any later release: see [Update through v0.35.0](docs/upgrading.md#update-through-v0350).
 
 ## Upgrading from the TypeScript CLI
 
-One manual command per machine. Linux and macOS:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
-```
-
-Windows:
-
-```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1)))
-```
-
-It installs `agi` and, when it finds a TypeScript 0.26 install, runs `agi finish-upgrade --yes` itself.
+This project began as a TypeScript CLI. `agi` is its Go rewrite and reads the same catalog. Run the install command above once per machine: it installs `agi` and, when it finds a TypeScript 0.26 install, runs `agi finish-upgrade --yes` itself.
 
 `agi` refuses a layout older than 0.26. Update TypeScript first, then run the Go installer:
 
@@ -72,15 +100,21 @@ curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/v0.26.0/
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
 ```
 
-Breaking change: every machine runs the upgrade once, and 0.26 cannot read the rewritten records. Teammates upgrade `agi` before re-applying a repo, because project hooks call `agi`. Homebrew, AUR and Scoop get stable releases only; opt in to pre-releases with `install.sh --pre` or `install.ps1 -Pre`. See [Upgrading](docs/upgrading.md).
+This is a breaking change: 0.26 cannot read the rewritten records, so teammates upgrade `agi` before re-applying a repository, because project hooks call `agi`. See [Upgrading](docs/upgrading.md).
 
 ## Docs
 
-- [Build](docs/build.md)
-- [CI](docs/ci.md)
-- [Golden recorder](docs/golden.md)
-- [Install](docs/install.md)
-- [Intentional differences](docs/intentional-differences.md)
-- [Products and company](docs/products.md)
-- [Release](docs/release.md)
-- [Upgrading](docs/upgrading.md)
+- [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
+- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan progress](docs/progress.md)
+- [Kaneo](docs/kaneo.md)
+- [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)
+- Guards: [planning](docs/planning-guard.md), [prd](docs/prd-guard.md), [sprint](docs/sprint-guard.md)
+- [Build](docs/build.md), [CI](docs/ci.md), [Release](docs/release.md), [Verifying a release](docs/verify.md)
+- [Golden recorder](docs/golden.md), [Intentional differences](docs/intentional-differences.md)
+- [Changelog](CHANGELOG.md)
+
+## Contributing
+
+The Go module path is `github.com/elvisgastelum/agent-config`. The TypeScript CLI is the reference for every port, and goldens recorded from it are the parity test. Work is tracked in the Kaneo project RIG: each ticket branch is `RIG-<n>/<short-kebab-description>` from `origin/main`, merged by PR into `main`, and commits are one title line. Plans live as JSON under `.plans`; SQLite files are never committed. To reach Kaneo from an agent in a clone, run `cp .mcp.json.example .mcp.json` (`.mcp.json` is ignored by git).
+
+The Go rewrite was developed in the temporary repository elvisgastelum/agent-config-binary and merged here at the cutover (RIG-76); that repository is archived.

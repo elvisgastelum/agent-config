@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test uninstalls items one by one in every order, the item that created CLAUDE.md, AGENTS.md or a skills folder first included, and no empty file or folder created by agi stays; - a test removes a composer after a file of an item it composes was edited: the edit is kept, or the backup is named in the CLI and the TUI; - parity goldens pass or their change is listed as an intentional difference; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1majb7ipt78gap",
+  "kind": "gap",
+  "outcome": "Uninstalling items in any order leaves no empty shared file or folder that agi created, and removing T3 or Figma never replaces an edited file of a composed item without saying so.\nCarries: N942707054878880688 N942707000337953507",
+  "size": "P3",
+  "title": "Part 1: Leave no empty shared files and never replace edited files silently on uninstall",
+  "touches": "internal/ops, internal/app/uninstall.go, internal/cli/uninstall.go, internal/tui, testdata/differences, docs/intentional-differences.md",
+  "tracker_id": "IPT-78"
+}

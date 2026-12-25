@@ -1,0 +1,11 @@
+{
+  "done_when": "- docs and CHANGELOG describe per-item uninstall and unknown items; - Linux CI is green on main; - go vet and go test pass on the Mac named personal from a bundled copy that is deleted afterwards; - the release run succeeds",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9txvhz774n",
+  "kind": "story",
+  "outcome": "Part 1 is documented, passes on Linux and macOS and is released from main. The loop starts the release itself once the Linux and macOS checks pass, as the next minor version with its own CHANGELOG section.\nCarries: D942699544627671416 D942699973240405153 D942700208571696135 F942699203525581621 F942699203525581622 N942699703887618045 N942699703887618046 D942700954954734598 D942700954954734599 N942700983317109475",
+  "size": "P3",
+  "title": "Part 1: Checkpoint with docs, Linux and macOS runs and release",
+  "touches": "docs,CHANGELOG.md",
+  "tracker_id": "IPT-8"
+}

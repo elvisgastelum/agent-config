@@ -25,9 +25,9 @@ Breaking change: every machine runs the upgrade once; the TypeScript manifest an
 
 ## Channels
 
-- Stable releases (`vX.Y.Z`, from `main`): Homebrew cask, AUR (`agent-config-bin`), Scoop, `install.sh` and `install.ps1`.
+- Stable releases (`vX.Y.Z`, from `main`): Homebrew cask, Scoop, `install.sh` and `install.ps1`.
 - Pre-releases (from `next`): `development` (`vX.Y.Z-dev.N`) with `install.sh --channel development` (`--pre`) or `install.ps1 -Channel development` (`-Pre`); `experimental` (`vX.Y.Z-exp.N`) with `--channel experimental`.
-- Old `--pre` installs: a `v0.30.0` binary installed with `--pre` cannot update itself onto `-dev` or `-exp` releases (signed on `next`); reinstall once with `install.sh --pre` (`install.ps1 -Pre`) to move it to `development`. See [docs/release.md](../docs/release.md#old-030x-binaries-on-the-pre-channel).
+- Old `--pre` installs: a `v0.30.0` to `v0.33.0` binary installed with `--pre` cannot update itself onto `-dev` or `-exp` releases (signed on `next`); reinstall once with `install.sh --pre` (`install.ps1 -Pre`) to move it to `development`. See [docs/release.md](../docs/release.md#old-030x-binaries-on-the-pre-channel).
 - Rollback: pin an earlier version with `install.sh --version <v>` (`install.ps1 -Version <v>`). See [docs/release.md](../docs/release.md#rollback).
 
 ## Known limits

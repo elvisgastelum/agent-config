@@ -189,13 +189,13 @@ func TestDelegateClimbs(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("code %d: %s", code, errs)
 	}
-	if got, want := strings.TrimSpace(out), "STATUS: done\nANSWER:\n- answered by claude-sonnet-5-5"; got != want {
+	if got, want := strings.TrimSpace(out), "STATUS: done\nANSWER:\n- answered by claude-sonnet-5-6"; got != want {
 		t.Errorf("stdout = %q", got)
 	}
 	for _, w := range []string{
 		"read fast (claude-haiku-5-5) running…",
 		"read fast (claude-haiku-5-5) → escalate",
-		"read balanced (claude-sonnet-5-5) → done",
+		"read balanced (claude-sonnet-5-6) → done",
 	} {
 		if !strings.Contains(errs, w) {
 			t.Errorf("stderr lacks %q: %q", w, errs)
@@ -262,7 +262,7 @@ func TestDelegateNoClimb(t *testing.T) {
 
 func TestDelegateCrashClimbs(t *testing.T) {
 	e := newDelegateEnv(t)
-	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=crash,claude-sonnet-5-5=crash,claude-opus-5-5=crash")
+	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=crash,claude-sonnet-5-6=crash,claude-opus-5-6=crash")
 	code, out, _ := e.run("", "delegate", "read", "--runtime", "claude", "--json", "q")
 	if code != 1 {
 		t.Errorf("code = %d", code)

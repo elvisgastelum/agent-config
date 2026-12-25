@@ -1,0 +1,11 @@
+{
+  "detail": "Guards and hooks are Claude only, and no delivery of updates is planned for OpenCode, Codex or Pi.",
+  "id": 942699703887618044,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Claude gets the hooks. The other runtimes get the MCP inbox tool and skill text that tells them to call it at the start and before closing a ticket.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Agents on those runtimes miss decisions and blockers."
+}

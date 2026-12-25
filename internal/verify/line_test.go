@@ -33,6 +33,44 @@ func TestIdentitiesFor(t *testing.T) {
 	}
 }
 
+func TestChannelIdentities(t *testing.T) {
+	both := []string{IdentityStable, IdentityNext}
+	gueyp := []string{IdentityGueyp}
+	for _, tc := range []struct {
+		line, channel string
+		want          []string
+	}{
+		{version.LineMain, version.ChannelStable, []string{IdentityStable}},
+		{version.LineMain, version.ChannelDevelopment, both},
+		{version.LineMain, version.ChannelExperimental, both},
+		{version.LineMain, "", nil},
+		{version.LineMain, "pre", nil},
+		{version.LineGueyp, version.ChannelStable, gueyp},
+		{version.LineGueyp, version.ChannelDevelopment, gueyp},
+		{version.LineGueyp, version.ChannelExperimental, gueyp},
+		{"", version.ChannelStable, nil},
+		{"next", version.ChannelDevelopment, nil},
+	} {
+		if got := ChannelIdentities(tc.line, tc.channel); !slices.Equal(got, tc.want) {
+			t.Errorf("ChannelIdentities(%q, %q) = %q, want %q", tc.line, tc.channel, got, tc.want)
+		}
+	}
+}
+
+// TestIdentityStrings pins the identities as whole strings: every published
+// release is signed with one of them, so they never change.
+func TestIdentityStrings(t *testing.T) {
+	for got, want := range map[string]string{
+		IdentityStable: "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/main",
+		IdentityNext:   "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/next",
+		IdentityGueyp:  "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/gueyp",
+	} {
+		if got != want {
+			t.Errorf("identity = %q, want %q", got, want)
+		}
+	}
+}
+
 func TestIdentitiesFollowReleaseLine(t *testing.T) {
 	for line, want := range map[string]string{
 		version.LineMain:  version.LineMain,
@@ -47,81 +85,112 @@ func TestIdentitiesFollowReleaseLine(t *testing.T) {
 	}
 }
 
-// TestLineIdentityMatrix verifies a release signed by each identity on a
-// build of each line: only the build line's own identities verify.
-func TestLineIdentityMatrix(t *testing.T) {
-	identities := []struct{ name, id string }{
-		{"main", IdentityStable},
-		{"next", IdentityNext},
-		{"gueyp", IdentityGueyp},
-		{"archived repo", archivedIdentity},
-		{"other branch", "https://github.com/elvisgastelum/agent-config/.github/workflows/release.yml@refs/heads/dev"},
+// TestTargetLineMatrix verifies a release signed by each identity as a release
+// of each target line, on a build of each line: only the target line's own
+// identities verify, and the running line changes nothing. It holds the case of
+// a main artifact verified while the running line is gueyp.
+func TestTargetLineMatrix(t *testing.T) {
+	identities := []struct {
+		name, id string
+		line     string // the one line that accepts it; empty means none
+	}{
+		{"main", IdentityStable, version.LineMain},
+		{"next", IdentityNext, version.LineMain},
+		{"gueyp", IdentityGueyp, version.LineGueyp},
+		{"archived repo", archivedIdentity, ""},
+		{"other branch", identityBase + "dev", ""},
+		{"longer branch", IdentityStable + "tenance", ""},
 	}
-	accepted := map[string][]string{
-		version.LineMain:  {"main", "next"},
-		version.LineGueyp: {"gueyp"},
-		"":                {"main", "next"}, // an unstamped build is main
-	}
-	for line, ok := range accepted {
-		for _, id := range identities {
-			t.Run(line+"/"+id.name, func(t *testing.T) {
-				setLine(t, line)
-				r := signedRelease(t, id.id)
-				c, err := VerifyChecksums(r.checksums, r.bundle, r.opts)
-				if !slices.Contains(ok, id.name) {
-					if !errors.Is(err, ErrSignature) {
-						t.Fatalf("err = %v, want ErrSignature", err)
+	for _, id := range identities {
+		r := signedRelease(t, id.id)
+		for _, running := range version.Lines() {
+			for _, target := range version.Lines() {
+				t.Run("running "+running+"/target "+target+"/signer "+id.name, func(t *testing.T) {
+					setLine(t, running)
+					c, err := VerifyChecksums(target, r.checksums, r.bundle, r.opts)
+					relErr := VerifyRelease(target, r.archivePath, r.asset, r.checksums, r.bundle, r.opts)
+					if id.line != target {
+						if !errors.Is(err, ErrSignature) || !errors.Is(relErr, ErrSignature) {
+							t.Fatalf("err = %v, VerifyRelease err = %v, want ErrSignature", err, relErr)
+						}
+						if c.Identity() != "" {
+							t.Fatalf("identity = %q on error", c.Identity())
+						}
+						return
 					}
-					if c.Identity() != "" {
-						t.Fatalf("identity = %q on error", c.Identity())
+					if err != nil || relErr != nil {
+						t.Fatalf("VerifyChecksums: %v, VerifyRelease: %v", err, relErr)
 					}
-					if err := VerifyRelease(r.archivePath, r.asset, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
-						t.Fatalf("VerifyRelease: err = %v, want ErrSignature", err)
+					if c.Identity() != id.id {
+						t.Fatalf("identity = %q, want %q", c.Identity(), id.id)
 					}
-					return
-				}
-				if err != nil {
-					t.Fatalf("VerifyChecksums: %v", err)
-				}
-				if c.Identity() != id.id {
-					t.Fatalf("identity = %q, want %q", c.Identity(), id.id)
-				}
-				if err := VerifyRelease(r.archivePath, r.asset, r.checksums, r.bundle, r.opts); err != nil {
-					t.Fatalf("VerifyRelease: %v", err)
-				}
-			})
+				})
+			}
 		}
 	}
 }
 
-func TestMainBuildRejectsGueypRelease(t *testing.T) {
-	setLine(t, version.LineMain)
-	r := gueypSignedRelease(t)
-	if _, err := VerifyChecksums(r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
-		t.Fatalf("err = %v, want ErrSignature", err)
-	}
-	// Naming the gueyp identity cannot widen a main build's trust.
-	o := r.opts
-	o.Identities = []string{IdentityGueyp}
-	if _, err := VerifyChecksums(r.checksums, r.bundle, o); !errors.Is(err, ErrIdentityNotAllowed) {
-		t.Fatalf("gueyp identity requested: err = %v, want ErrIdentityNotAllowed", err)
-	}
-	main := signedRelease(t, IdentityStable)
-	if err := VerifyRelease(main.archivePath, main.asset, main.checksums, main.bundle, main.opts); err != nil {
-		t.Fatalf("main release: %v", err)
+// TestIdentitiesCannotWidenTargetLine: Options.Identities narrows the target
+// line's identities and never adds another line's, the running line's included.
+func TestIdentitiesCannotWidenTargetLine(t *testing.T) {
+	for _, tc := range []struct{ running, target, id string }{
+		{version.LineMain, version.LineMain, IdentityGueyp},
+		{version.LineGueyp, version.LineMain, IdentityGueyp},
+		{version.LineGueyp, version.LineGueyp, IdentityStable},
+		{version.LineMain, version.LineGueyp, IdentityStable},
+		{version.LineMain, version.LineGueyp, IdentityNext},
+	} {
+		setLine(t, tc.running)
+		r := signedRelease(t, tc.id)
+		r.opts.Identities = []string{tc.id}
+		if _, err := VerifyChecksums(tc.target, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrIdentityNotAllowed) {
+			t.Errorf("running %s, target %s, identity %s: err = %v, want ErrIdentityNotAllowed", tc.running, tc.target, tc.id, err)
+		}
 	}
 }
 
-func TestGueypBuildRejectsMainRelease(t *testing.T) {
-	setLine(t, version.LineGueyp)
-	for _, id := range []string{IdentityStable, IdentityNext} {
-		r := signedRelease(t, id)
-		if _, err := VerifyChecksums(r.checksums, r.bundle, r.opts); !errors.Is(err, ErrSignature) {
-			t.Fatalf("%s: err = %v, want ErrSignature", id, err)
+// TestStableRefusesNextSigner: a main-line stable release narrowed to its
+// channel's identities is refused when it was signed on next, from any build.
+func TestStableRefusesNextSigner(t *testing.T) {
+	r := signedRelease(t, IdentityNext)
+	for _, running := range version.Lines() {
+		setLine(t, running)
+		o := r.opts
+		o.Identities = ChannelIdentities(version.LineMain, version.ChannelStable)
+		if _, err := VerifyChecksums(version.LineMain, r.checksums, r.bundle, o); !errors.Is(err, ErrSignature) {
+			t.Errorf("stable on a %s build: err = %v, want ErrSignature", running, err)
+		}
+		o.Identities = ChannelIdentities(version.LineMain, version.ChannelDevelopment)
+		if _, err := VerifyChecksums(version.LineMain, r.checksums, r.bundle, o); err != nil {
+			t.Errorf("development on a %s build: %v", running, err)
 		}
 	}
-	r := gueypSignedRelease(t)
-	if err := VerifyRelease(r.archivePath, r.asset, r.checksums, r.bundle, r.opts); err != nil {
-		t.Fatalf("gueyp release: %v", err)
+}
+
+// TestUnknownChannelTrustsNobody: the identities of an unknown channel, such as
+// the empty one of an unclassified version, refuse instead of accepting all.
+func TestUnknownChannelTrustsNobody(t *testing.T) {
+	r := signedRelease(t, IdentityNext)
+	for _, channel := range []string{"", "pre", "beta"} {
+		r.opts.Identities = ChannelIdentities(version.LineMain, channel)
+		if _, err := VerifyChecksums(version.LineMain, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrIdentityNotAllowed) {
+			t.Errorf("channel %q: err = %v, want ErrIdentityNotAllowed", channel, err)
+		}
+	}
+}
+
+func TestUnknownTargetLine(t *testing.T) {
+	r := signedRelease(t, IdentityStable)
+	for _, line := range []string{"", "next", "Main", "main ", "unknown"} {
+		for _, ids := range [][]string{nil, {IdentityStable}} {
+			o := r.opts
+			o.Identities = ids
+			if _, err := VerifyChecksums(line, r.checksums, r.bundle, o); !errors.Is(err, ErrUnknownLine) {
+				t.Errorf("line %q, identities %q: err = %v, want ErrUnknownLine", line, ids, err)
+			}
+		}
+		if err := VerifyRelease(line, r.archivePath, r.asset, r.checksums, r.bundle, r.opts); !errors.Is(err, ErrUnknownLine) {
+			t.Errorf("VerifyRelease line %q: err = %v, want ErrUnknownLine", line, err)
+		}
 	}
 }

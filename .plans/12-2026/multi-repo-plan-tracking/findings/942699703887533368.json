@@ -1,0 +1,11 @@
+{
+  "detail": "Secret scanning knows only listed token shapes (internal/planstore/publish.go:221) and pushes become automatic. Emails used as actors and moved PRDs persist in git history.",
+  "id": 942699703887533368,
+  "kind": "risk",
+  "lens": "risk",
+  "recommendation": "Scan every automatic commit before it is made and block on a match, stage only known paths, use handles and not emails as actors, and document how to remove and rotate a leaked secret.",
+  "resolution": "User accepted the recommended fix on 2026-12-23.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A secret or personal detail pushed once stays in history for the whole team."
+}

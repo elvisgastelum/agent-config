@@ -1,0 +1,8 @@
+{
+  "answer": "Three separate plans. This plan is piece 1, team sync of plans. Cross-repo Kaneo organization and design-tool providers (design-source-of-truth with Figma and FigCraft adapters) each get their own /planning run.",
+  "decided_by": "user",
+  "id": 1,
+  "question": "The original request held three pieces (team sync, cross-repo Kaneo, design tools beyond Figma). How to plan them?",
+  "topic": "scope",
+  "why": "Carried over from the agi-go-rewrite plan (decision 1): user choice, keeps each plan small."
+}

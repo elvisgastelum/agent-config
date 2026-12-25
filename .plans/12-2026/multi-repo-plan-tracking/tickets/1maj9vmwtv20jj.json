@@ -1,0 +1,11 @@
+{
+  "done_when": "- tests cover new-to-old and cross-line switches and the items match the new binary; - a target below the minimum is refused with the reason; - automatic updates never cross lines; - package-manager installs are refused with the next command",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20jj",
+  "kind": "story",
+  "outcome": "An explicit switch by flag may change line or go to an older version, re-applies installed items with the new binary, and refuses targets older than the first release that keeps unknown settings.\nCarries: D942699229080921880 D942699229080921883 D942700208571696137 D942700208571696138 F942699214418098577 F942699214418098580 N942699693368253337",
+  "size": "P5",
+  "title": "Part 3: Switch lines explicitly with a forced re-apply and a minimum target",
+  "touches": "internal/selfupdate,internal/startup,internal/cli/selfupdate.go",
+  "tracker_id": "IPT-24"
+}

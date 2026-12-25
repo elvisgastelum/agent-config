@@ -125,9 +125,9 @@ const (
 
 var storySizes = []string{gapSize, "P2", "P3", maxStorySize}
 
-// StorePathRule says the planning guard cannot follow a shell variable, so a store path held in
-// one is denied (planning.ts STORE_PATH_RULE).
-const StorePathRule = "Write the store path out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command."
+// StorePathRule says the planning guard cannot follow a shell variable, so a plan id held in one
+// is denied (planning.ts STORE_PATH_RULE).
+const StorePathRule = "Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command."
 
 // quoted returns each item as a single-quoted SQL literal, joined by ", ".
 func quoted(items []string) string {
@@ -139,7 +139,7 @@ func quoted(items []string) string {
 }
 
 type planSchemaData struct {
-	StoreWritePrefix, Kinds, Sizes, SessionsSchema string
+	Kinds, Sizes, SessionsSchema string
 }
 
 // PlanSchema returns the plan store's schema. Every statement is idempotent, so running it on
@@ -149,10 +149,9 @@ type planSchemaData struct {
 // (planning.ts PLAN_SCHEMA).
 func PlanSchema() string {
 	return content.MustRender("planning/plan-schema.md.tmpl", planSchemaData{
-		StoreWritePrefix: content.StoreWritePrefix,
-		Kinds:            quoted(kindNames()),
-		Sizes:            quoted(storySizes),
-		SessionsSchema:   loop.StoreMigration.Sessions,
+		Kinds:          quoted(kindNames()),
+		Sizes:          quoted(storySizes),
+		SessionsSchema: loop.StoreMigration.Sessions,
 	})
 }
 
@@ -235,16 +234,16 @@ func codes(items []string) string {
 }
 
 type plannerData struct {
-	Planning, PhasePlan, PhaseDraft, PhaseReview, StoreWritePrefix, StorePathRule string
-	MaxStorySize, StorySizes, WaveRule, TierNote                                  string
-	DraftDone, DraftEscalate, VerdictPass, VerdictRevise                          string
+	Planning, PhasePlan, PhaseDraft, PhaseReview, StorePathRule string
+	MaxStorySize, StorySizes, WaveRule, TierNote                string
+	DraftDone, DraftEscalate, VerdictPass, VerdictRevise        string
 }
 
 // PlannerBody returns a planner agent's prompt body (planning.ts plannerBody).
 func PlannerBody(tier tiers.Tier) string {
 	return content.MustRender("planning/planner.md.tmpl", plannerData{
 		Planning: Planning, PhasePlan: loop.Phase("plan"), PhaseDraft: loop.Phase(DraftPhase),
-		PhaseReview: loop.Phase("review"), StoreWritePrefix: content.StoreWritePrefix,
+		PhaseReview:   loop.Phase("review"),
 		StorePathRule: StorePathRule, MaxStorySize: maxStorySize, StorySizes: codes(storySizes),
 		WaveRule: content.WaveRule, TierNote: plannerTierNote[tier],
 		DraftDone: DraftStatusDone, DraftEscalate: DraftStatusEscalate,
@@ -259,9 +258,8 @@ type planningData struct {
 	RoundSize                                                                         int
 	Ask, Starts, Lenses, TouchesLine, DraftDone, DraftEscalate, VerdictPass           string
 	VerdictRevise, DraftLens, Cont, GapTitlePrefix, GapSize, GapLabel, GapLabelColor  string
-	EpicTitlePrefix, StopBoth, StopBrief, StopContinue, StopNone, PlanStorePath       string
-	PlanSchema, StoreWritePrefix, PythonFallback, StorePathRule                       string
-	Migration                                                                         loop.Migration
+	EpicTitlePrefix, StopBoth, StopBrief, StopContinue, StopNone                      string
+	PlanSchema, StorePathRule                                                         string
 }
 
 // PlanningMarkdown returns the action's text for a runtime, naming the models of the three
@@ -312,8 +310,7 @@ func planningMarkdown(runtime tiers.Runtime, models content.Models, hint string)
 		Cont: cont, GapTitlePrefix: GapTitlePrefix, GapSize: gapSize, GapLabel: GapLabel,
 		GapLabelColor: gapLabelColor, EpicTitlePrefix: content.EpicTitlePrefix,
 		StopBoth: s.Both, StopBrief: s.Brief, StopContinue: s.Continue, StopNone: s.None,
-		PlanStorePath: PlanStorePath, PlanSchema: PlanSchema(), StoreWritePrefix: content.StoreWritePrefix,
-		PythonFallback: content.StorePythonFallback(), StorePathRule: StorePathRule, Migration: loop.StoreMigration,
+		PlanSchema: PlanSchema(), StorePathRule: StorePathRule,
 	}) + "\n"
 }
 

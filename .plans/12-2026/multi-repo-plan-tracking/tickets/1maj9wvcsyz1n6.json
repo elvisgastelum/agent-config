@@ -1,0 +1,11 @@
+{
+  "done_when": "- progress tests pass for GitHub and for plain git with no provider tool; - remotes compare without credentials; - sync uses no provider tool",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1n6",
+  "kind": "story",
+  "outcome": "Pull request state goes through one facade chosen per repo by the host to provider map, with GitHub and a plain-git fallback.\nCarries: D942699239902156390 F942699203525478517 F942699203525478518\nScope update 2026-12-23: Each provider registers from its own file, so IPT-54 and IPT-55 can run in parallel.",
+  "size": "P3",
+  "title": "Part 5: Add the pull request facade with GitHub and plain git",
+  "touches": "internal/provider,internal/progress",
+  "tracker_id": "IPT-52"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test with a token blocks the commit; - an unknown file is not staged; - the docs say how to remove and rotate a leaked secret",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9wvcsyz1mw",
+  "kind": "story",
+  "outcome": "Every automatic commit is scanned and blocked on a match, and only known paths are staged.\nCarries: D942700220165642523 D942700220165642524 F942699203507155062 N942699703887533368",
+  "size": "P3",
+  "title": "Part 5: Scan for secrets before every automatic commit",
+  "touches": "internal/planrepo/scan.go,internal/planrepo/sync.go,internal/planstore/publish.go",
+  "tracker_id": "IPT-63"
+}

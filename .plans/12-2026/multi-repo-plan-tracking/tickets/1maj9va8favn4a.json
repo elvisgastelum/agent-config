@@ -1,0 +1,11 @@
+{
+  "done_when": "- every main planning guard allow test passes on the merge branch; - prd-guard and sprint-guard tests pass; - /planning can run agi query and plan new under the merged guard",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9va8favn4a",
+  "kind": "story",
+  "outcome": "The merged guard uses the gueyp policy and still allows the plan and query commands that main allows. Branches from the merge branch IPT-<n>/merge-gueyp and opens its pull request into it, not into main.\nCarries: N942700441611538001 D942700208571836192 N942699693368288618 F942699221182043027 F942699221182043028 F942699221182043023",
+  "size": "P5",
+  "title": "Part 2: Merge the planning, prd and sprint guards keeping plan and query allowed",
+  "touches": "internal/hooks,internal/hookrun,internal/hookfixtures",
+  "tracker_id": "IPT-13"
+}

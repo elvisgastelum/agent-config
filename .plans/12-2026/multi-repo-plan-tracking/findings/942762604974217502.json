@@ -1,0 +1,11 @@
+{
+  "detail": "Once gueyp contains the tag v0.35.0, a main install accepts agi self-update --branch gueyp. line_gueyp.go overrides the stamped line, so the build runs as the gueyp line while its receipt says main; --channel experimental then installs a gueyp release. Only --line or the Channel tab should cross lines.",
+  "id": 942762604974217502,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "On main: compare the line the new binary reports with the line of the check before it is put in place, and refuse a build of another line. IPT-30 documents the case and the way back (--restore, or --line main --channel stable).",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9vmwtv20jr",
+  "why": "A main install changes its release line without being asked."
+}

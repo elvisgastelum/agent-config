@@ -1,0 +1,11 @@
+{
+  "detail": "Nothing filters waves by repo in 1maj9wvcsyz1n5 and 1maj9wvcsrv18b.",
+  "id": 942700441611771000,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Continue and the MCP next tool offer only the tickets of the current repo.",
+  "resolution": "1maj9wvcsrv18b, 1maj9wvcsyz1n1 and 1maj9wvcsyz1n5 offer only the tickets of the current repo.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A loop in one repo could pick a ticket that belongs to another repo."
+}

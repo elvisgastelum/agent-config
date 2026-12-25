@@ -1,0 +1,8 @@
+{
+  "answer": "Only an explicit switch in the TUI or by flag. The binary carries the signer of every known line and verifies the download against the target line signer. Automatic updates stay inside the chosen line.",
+  "decided_by": "user",
+  "id": 942699229080921880,
+  "question": "May a switch cross release lines?",
+  "topic": "channels",
+  "why": "User answer on 2026-12-23. It keeps the per-line trust rule while allowing deliberate moves."
+}

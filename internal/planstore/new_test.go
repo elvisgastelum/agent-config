@@ -1,0 +1,247 @@
+package planstore
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/content"
+)
+
+var newNow = time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+
+func newOpts() NewOptions {
+	return NewOptions{Kind: "feat", Name: "demo", Request: "build the demo", Tracker: "store", Now: newNow}
+}
+
+func TestNewPlanCreatesPlanJSON(t *testing.T) {
+	info := testInfo(t, false)
+	rep, err := NewPlan(context.Background(), info, newOpts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(info.Root, ".plans", "12-2026", "demo")
+	want := Plan{ID: "12-2026/demo", Month: "12-2026", Slug: "demo", Format: FormatText, Dir: dir,
+		DB: filepath.Join(info.MainCheckout, ".plans", "12-2026", "demo", content.PlanDB)}
+	if rep.Plan != want {
+		t.Fatalf("plan = %+v, want %+v", rep.Plan, want)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, PlanJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON := "{\n" +
+		"  \"created_at\": \"2026-12-17 10:00:00\",\n" +
+		"  \"kind\": \"feat\",\n" +
+		"  \"outcome\": null,\n" +
+		"  \"request\": \"build the demo\",\n" +
+		"  \"state\": \"active\",\n" +
+		"  \"status\": \"interview\",\n" +
+		"  \"title\": \"demo\",\n" +
+		"  \"tracker\": \"store\"\n" +
+		"}\n"
+	if string(got) != wantJSON {
+		t.Fatalf("plan.json = %q, want %q", got, wantJSON)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != PlanJSON {
+		t.Fatalf("plan dir entries = %v, want only %s", entries, PlanJSON)
+	}
+	plans, err := ListPlans(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(plans, []Plan{want}) {
+		t.Fatalf("ListPlans = %+v, want %+v", plans, want)
+	}
+}
+
+func TestNewPlanReadsBack(t *testing.T) {
+	info := testInfo(t, false)
+	o := newOpts()
+	o.Tracker = "kaneo"
+	rep, err := NewPlan(context.Background(), info, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(rep.Plan.Dir, PlanJSON))
+	if err != nil || !strings.Contains(string(b), `"tracker": "kaneo"`) {
+		t.Fatalf("plan.json = %q, %v", b, err)
+	}
+	res, err := Query(context.Background(), rep.Plan, "SELECT kind, tracker FROM plan", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(res.Rows, [][]any{{"feat", "kaneo"}}) {
+		t.Fatalf("rows = %v", res.Rows)
+	}
+}
+
+func TestNewPlanGitignore(t *testing.T) {
+	info := testInfo(t, false)
+	rep, err := NewPlan(context.Background(), info, newOpts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(info.Root, ".plans", ".gitignore")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Gitignore || string(b) != strings.Join(GitignoreLines, "\n")+"\n" {
+		t.Fatalf("gitignore = %v %q", rep.Gitignore, b)
+	}
+
+	info = testInfo(t, false)
+	pre := "# mine\n" + strings.Join(GitignoreLines, "\n") + "\n"
+	if err := os.MkdirAll(filepath.Join(info.Root, ".plans"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(info.Root, ".plans", ".gitignore")
+	if err := os.WriteFile(path, []byte(pre), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err = NewPlan(context.Background(), info, newOpts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(path)
+	if rep.Gitignore || string(b) != pre {
+		t.Fatalf("gitignore = %v %q, want untouched", rep.Gitignore, b)
+	}
+}
+
+func TestNewPlanRefusesExisting(t *testing.T) {
+	info := testInfo(t, false)
+	nov := newOpts()
+	nov.Now = time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
+	if _, err := NewPlan(context.Background(), info, nov); err != nil {
+		t.Fatal(err)
+	}
+	var ex *ExistsError
+	_, err := NewPlan(context.Background(), info, newOpts())
+	if !errors.As(err, &ex) || ex.ID != "11-2026/demo" || ex.Name != "demo" {
+		t.Fatalf("err = %v, want ExistsError for 11-2026/demo", err)
+	}
+	if _, statErr := os.Lstat(filepath.Join(info.Root, ".plans", "12-2026")); statErr == nil {
+		t.Fatal("a refused plan created its month directory")
+	}
+
+	info = testInfo(t, true)
+	if err := os.MkdirAll(filepath.Join(info.MainCheckout, ".plans", "12-2026", "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewPlan(context.Background(), info, newOpts())
+	if !errors.As(err, &ex) || ex.ID != "12-2026/demo" {
+		t.Fatalf("err = %v, want ExistsError for 12-2026/demo", err)
+	}
+	if err := os.MkdirAll(filepath.Join(info.Root, ".plans", "12-2026", "other"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	o := newOpts()
+	o.Name = "other"
+	_, err = NewPlan(context.Background(), info, o)
+	if !errors.As(err, &ex) || ex.ID != "12-2026/other" {
+		t.Fatalf("err = %v, want ExistsError for 12-2026/other", err)
+	}
+}
+
+func TestNewPlanCleansUpOnFailure(t *testing.T) {
+	// a directory at .plans/.gitignore makes EnsureGitignore fail after the plan is written
+	t.Run("made month dir", func(t *testing.T) {
+		info := testInfo(t, false)
+		plans := filepath.Join(info.Root, ".plans")
+		if err := os.MkdirAll(filepath.Join(plans, ".gitignore"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := NewPlan(context.Background(), info, newOpts()); err == nil {
+			t.Fatal("NewPlan succeeded with a directory at .plans/.gitignore")
+		}
+		if _, err := os.Lstat(filepath.Join(plans, "12-2026")); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("failed NewPlan left its month directory: %v", err)
+		}
+		if _, err := os.Lstat(plans); err != nil {
+			t.Fatalf(".plans that existed before NewPlan was removed: %v", err)
+		}
+	})
+
+	t.Run("kept month dir", func(t *testing.T) {
+		info := testInfo(t, false)
+		plans := filepath.Join(info.Root, ".plans")
+		if err := os.MkdirAll(filepath.Join(plans, ".gitignore"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		other := filepath.Join(plans, "12-2026", "other")
+		if err := os.MkdirAll(other, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(other, "keep.txt"), []byte("keep"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := NewPlan(context.Background(), info, newOpts()); err == nil {
+			t.Fatal("NewPlan succeeded with a directory at .plans/.gitignore")
+		}
+		if _, err := os.Lstat(filepath.Join(plans, "12-2026", "demo")); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("failed NewPlan left its plan directory: %v", err)
+		}
+		if _, err := os.Lstat(filepath.Join(other, "keep.txt")); err != nil {
+			t.Fatalf("NewPlan removed another plan's files: %v", err)
+		}
+	})
+}
+
+func TestNewPlanRefusesSQLitePlans(t *testing.T) {
+	info := testInfo(t, true)
+	// a plain legacy plan.sqlite in the main checkout
+	makeStore(t, filepath.Join(info.MainCheckout, ".plans", "11-2026", "demo", content.PlanDB), false)
+	var ex *ExistsError
+	_, err := NewPlan(context.Background(), info, newOpts())
+	if !errors.As(err, &ex) || ex.ID != "11-2026/demo" {
+		t.Fatalf("err = %v, want ExistsError for 11-2026/demo", err)
+	}
+
+	// a cache-marked plan.sqlite with no plan.json in the checkout is an orphan cache
+	info = testInfo(t, true)
+	makeStore(t, filepath.Join(info.MainCheckout, ".plans", "11-2026", "demo", content.PlanDB), true)
+	_, err = NewPlan(context.Background(), info, newOpts())
+	if !errors.As(err, &ex) || ex.ID != "11-2026/demo" {
+		t.Fatalf("err = %v, want ExistsError for orphan cache 11-2026/demo", err)
+	}
+}
+
+func TestNewPlanRefusesInvalid(t *testing.T) {
+	cases := map[string]func(*NewOptions){
+		"kind":          func(o *NewOptions) { o.Kind = "bug" },
+		"name space":    func(o *NewOptions) { o.Name = "Bad Name" },
+		"name slash":    func(o *NewOptions) { o.Name = "a/b" },
+		"name empty":    func(o *NewOptions) { o.Name = "" },
+		"name long":     func(o *NewOptions) { o.Name = strings.Repeat("a", 65) },
+		"request":       func(o *NewOptions) { o.Request = "  " },
+		"tracker":       func(o *NewOptions) { o.Tracker = "jira" },
+		"name trailer":  func(o *NewOptions) { o.Name = "demo-" },
+		"reserved con":  func(o *NewOptions) { o.Name = "con" },
+		"reserved lpt1": func(o *NewOptions) { o.Name = "lpt1" },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			info := testInfo(t, false)
+			o := newOpts()
+			mutate(&o)
+			if _, err := NewPlan(context.Background(), info, o); !errors.Is(err, ErrInvalidNew) {
+				t.Fatalf("err = %v, want ErrInvalidNew", err)
+			}
+			if _, err := os.Lstat(filepath.Join(info.Root, ".plans")); err == nil {
+				t.Fatal(".plans was created")
+			}
+		})
+	}
+}

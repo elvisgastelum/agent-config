@@ -1,0 +1,11 @@
+{
+  "done_when": "- TUI tests switch to each kind; - Homebrew or Scoop, missing Go or git, no published release and offline each show reason and command; - an unsigned build asks for a confirmation showing the commit",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9vmwtv20jn",
+  "kind": "story",
+  "outcome": "The Configuration screen switches between stable, development, experimental, a named line and a branch build, showing the reason and next command for every unavailable choice.\nCarries: D942699229080921879 D942699229080921880 D942700208571696137 D942700208571836193 F942699214418098578 N942699703887618043 D942700954954734597 D942700954954734596",
+  "size": "P5",
+  "title": "Part 3: Add the Channel tab to the Configuration screen",
+  "touches": "internal/tui/configscreen",
+  "tracker_id": "IPT-28"
+}

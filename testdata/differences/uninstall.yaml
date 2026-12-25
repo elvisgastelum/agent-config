@@ -1,0 +1,34 @@
+# IPT-4. TypeScript 0.26 refused to uninstall an id that is not in its catalog with "unknown
+# catalog item". Go removes such an item from the saved records and entry, and names the scopes it
+# is installed at when the given one has none. No recorded golden shows it, so there are no path
+# entries.
+#
+# IPT-78. In TypeScript only the record that created a shared file or folder removes it, so
+# uninstalling that item before the others left empty files and folders. Go hands what a record
+# proves over to the records that stay. The HOME/.claude/settings.json left with an empty hook event
+# is gone too; its entries in the other files cover it.
+differences:
+  - path: "combo-figma-on-off/11-uninstall-planning/HOME/.claude"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"
+  - path: "combo-figma-on-off/11-uninstall-planning/HOME/.claude/skills"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"
+  - path: "combo-shared-files-project/09-uninstall-planning/PROJECT/**"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"
+  - path: "combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"
+  - path: "combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/CLAUDE.md"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"
+  - path: "combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/agents"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"
+  - path: "combo-t3-composed-user-claude/13-uninstall-kaneo/HOME/.claude/skills"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"
+  - path: "removal-of-everything/2/tree/.claude/agents"
+    reason: "Uninstalling the item that created a shared file or folder before the others no longer leaves it empty: what the undone record proves agent-config created passes to the records that stay, and the last one removes it."
+    decision: "IPT-78: uninstall in any order leaves no empty shared file or folder"

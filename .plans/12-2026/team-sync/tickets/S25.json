@@ -1,0 +1,11 @@
+{
+  "done_when": "- content/figma/skill.md.tmpl (:101-107) and content/loop/model-routing.md.tmpl render agi query; the grep test covers content/figma.\n- New differences added to the testdata/differences/figma.yaml that S21 created citing decision 4; go test ./... passes.\n- testdata/golden/base untouched; testdata/golden/windows refreshed from the PR's golden-windows artifact per testdata/golden/windows/README.md \"Recording again\"; stale *-windows.yaml entries removed; TestReplayRealAgi and TestWindowsGoldensJustified pass.\n- Inserts omit ids and use the id agi returns (decision 59); a grep finds no hand-numbering instruction (content/figma/skill.md.tmpl:64,73).",
+  "epic_id": "E7",
+  "id": "S25",
+  "kind": "story",
+  "outcome": "The figma skill reads and writes its figma_* rows only through agi query.",
+  "size": "P3",
+  "title": "Figma skill content uses agi query",
+  "touches": "content/figma/skill.md.tmpl, content/loop/model-routing.md.tmpl, internal/items/figma/figma.go, internal/items/figma/figma_test.go, internal/items/figma/outputs_test.go, testdata/differences/figma.yaml, testdata/golden/windows/",
+  "tracker_id": "RIG-156"
+}

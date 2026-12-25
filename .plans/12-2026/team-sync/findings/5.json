@@ -1,0 +1,11 @@
+{
+  "detail": "Finding 21 question B: who gitignores .plans/settings.local.json (a .plans/.gitignore written by agi?).",
+  "id": 5,
+  "kind": "gap",
+  "lens": "risk",
+  "recommendation": "Ask in the interview.",
+  "resolution": "Decision 48 (agi writes .plans/.gitignore).",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A personal override that gets committed leaks local settings."
+}

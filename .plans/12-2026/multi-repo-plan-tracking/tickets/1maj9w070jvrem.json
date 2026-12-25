@@ -1,0 +1,11 @@
+{
+  "done_when": "- tests cover each of the four cases and the not-installed case; - a shared command is available when any declaring item is installed",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9w070jvrem",
+  "kind": "story",
+  "outcome": "An item counts as installed at user scope, in the current project, in the main checkout of the current worktree, or when the project carries its committed files. make test passes in this pull request, and its golden and differences changes are in a commit of their own.\nCarries: N942700441611770994 D942699239901601536 D942699239901601538 F942699221182043030",
+  "size": "P3",
+  "title": "Part 4: Decide when an item counts as installed",
+  "touches": "internal/app/installed.go,internal/app/installed_test.go,internal/gitroot",
+  "tracker_id": "IPT-33"
+}

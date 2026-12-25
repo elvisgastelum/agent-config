@@ -8,9 +8,11 @@
       "label": "continue action",
       "item": "continue@<PROJECT>",
       "createdDirs": [
-        "<PROJECT>\\.agents\\skills\\continue"
+        "<PROJECT>\\.agents\\skills\\continue",
+        "<PROJECT>\\.agents\\skills",
+        "<PROJECT>\\.agents"
       ],
-      "sha": "71b6f6e174b55d0564d6f5d15671aaffa04015e3723643048cb554c95fffe065",
+      "sha": "245eaccfeb357f30857bf33b535e1b70301a72b1f5e90cfe9a74150ac65b9703",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -38,7 +40,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\brief"
       ],
-      "sha": "08239f9498f1ae0685881adf978159b028138dff740866b59071bd8fc552d0e9",
+      "sha": "6668b0721ecc7d95594c8cc0c3e73127caca408f5f7b8fc2bde73830dc97a065",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -66,7 +68,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "83fbaac8c0dbd70b58e84af3a48b6d46ecac5c15988b8d792d7c66f553b6afcf",
+      "sha": "4ce8ef04baafb96e99d3c1347d4cc1269e202a1ea1340a35b87870b79d59b4cd",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -95,7 +97,7 @@
         "<PROJECT>\\.codex\\agents",
         "<PROJECT>\\.codex"
       ],
-      "sha": "ec065bb774d262526c8d7660dfb15dd8e611a087a71eb716ad8f3278d8f8fe0b",
+      "sha": "17b40ad665d49ff9625be58eb0685fe23f31a585fa2f84e12a6afbd24b7dfa43",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -107,7 +109,7 @@
       "label": "planning agent planner-balanced (session model, medium effort)",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "f8212110d334d1e98d9f2c7ea8efdfe480c46691cbd4f795e752d70962f6cdd5",
+      "sha": "6b105758238c756c9b07289951d286d851b5b409c1ac2625ab16e07a2f7d24f3",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -119,7 +121,7 @@
       "label": "planning agent planner-deep (session model, high effort)",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "e8910d8eaa77f74b07a84534211578d5a73333e331d2acaeaedc7ad4f0dace86",
+      "sha": "36fce0b6e7dd304ef22a134d9000279363395bea6fc8ef323bb7f61286ead936",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -131,7 +133,7 @@
       "label": "planning instructions block",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "createdFile": false,
+      "createdFile": true,
       "trailingNewline": true,
       "markers": [
         [
@@ -176,7 +178,7 @@
       "label": "kaneo instructions block",
       "item": "kaneo@<PROJECT>",
       "createdDirs": [],
-      "createdFile": false,
+      "createdFile": true,
       "trailingNewline": true,
       "markers": [
         [

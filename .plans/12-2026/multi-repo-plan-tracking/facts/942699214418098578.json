@@ -1,0 +1,6 @@
+{
+  "fact": "No channel or line is saved in config.json. The receipt beside the binary holds channel (on gueyp also channel_name and line). The TUI has only the entry Update agent-config version, which passes no channel.",
+  "id": 942699214418098578,
+  "source": "gueyp docs/install.md:418-420; internal/tui/app/entries.go:36; gueyp internal/tui/admin/update.go:21",
+  "topic": "channels"
+}

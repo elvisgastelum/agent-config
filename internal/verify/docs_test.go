@@ -73,7 +73,7 @@ func TestDocsMatchConstants(t *testing.T) {
 			continue
 		}
 		var line string
-		for _, l := range []string{version.LineMain, version.LineGueyp} {
+		for _, l := range version.Lines() {
 			if strings.Contains(label, l+" line") {
 				line = l
 			}
@@ -84,7 +84,7 @@ func TestDocsMatchConstants(t *testing.T) {
 		}
 		ids[line] = append(ids[line], v)
 	}
-	for _, line := range []string{version.LineMain, version.LineGueyp} {
+	for _, line := range version.Lines() {
 		got, want := slices.Clone(ids[line]), slices.Clone(IdentitiesFor(line))
 		slices.Sort(got)
 		slices.Sort(want)
@@ -92,8 +92,8 @@ func TestDocsMatchConstants(t *testing.T) {
 			t.Errorf("%s line: docs list %q, code has %q", line, got, want)
 		}
 	}
-	if len(ids) != 2 {
-		t.Errorf("docs list identities for %d lines, want 2", len(ids))
+	if want := len(version.Lines()); len(ids) != want {
+		t.Errorf("docs list identities for %d lines, want %d", len(ids), want)
 	}
 }
 

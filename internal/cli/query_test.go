@@ -68,10 +68,20 @@ func queryRepo(t *testing.T) string {
 	return dir
 }
 
-// sqliteHint is the stderr line agi query prints for the SQLite-only plan of queryRepo.
+// noAutoImport keeps agi query on the SQLite store of a SQLite-only plan for the test, so the
+// tests of that backend do not migrate the plan on their first query.
+func noAutoImport(t *testing.T) {
+	t.Helper()
+	autoImport = false
+	t.Cleanup(func() { autoImport = true })
+}
+
+// sqliteHint is the stderr line agi query prints for the SQLite-only plan of queryRepo when it is
+// not migrated.
 const sqliteHint = "hint: plan 12-2026/demo is stored only as SQLite; run \"agi plan import --plan 12-2026/demo\" to make it a JSON plan\n"
 
 func TestQueryOutput(t *testing.T) {
+	noAutoImport(t)
 	repo := queryRepo(t)
 	for _, tc := range []struct {
 		name string
@@ -100,6 +110,7 @@ func TestQueryOutput(t *testing.T) {
 }
 
 func TestQueryWrites(t *testing.T) {
+	noAutoImport(t)
 	repo := queryRepo(t)
 	insert := "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l', 'd', 'w')"
 	code, out, errs := run("query", "--project", repo, insert)
@@ -288,6 +299,9 @@ func changedNames(before, after map[string][32]byte) []string {
 func TestQueryWriteSafety(t *testing.T) {
 	for _, backend := range []string{"sqlite", "json"} {
 		t.Run(backend, func(t *testing.T) {
+			if backend == "sqlite" {
+				noAutoImport(t)
+			}
 			repo := queryRepo(t)
 			planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
 			if backend == "json" {
@@ -350,5 +364,66 @@ func TestQueryWriteSafety(t *testing.T) {
 				t.Errorf("changed files = %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+// The first agi query of a SQLite-only plan migrates it to a JSON plan and answers from it; later
+// queries run on the JSON plan without a note.
+func TestQueryMigratesSQLitePlan(t *testing.T) {
+	repo := queryRepo(t)
+	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
+	code, out, errs := run("query", "--project", repo, "SELECT id, status FROM tickets ORDER BY id")
+	if code != ExitOK || out != "id   status\n---  ------\nT1   done\nT22  todo\n" ||
+		!strings.HasPrefix(errs, "note: migrated plan 12-2026/demo from SQLite to a JSON plan in ") {
+		t.Fatalf("first query: code=%d out=%q err=%q", code, out, errs)
+	}
+	if _, err := os.Stat(filepath.Join(planDir, planstore.PlanJSON)); err != nil {
+		t.Fatalf("no plan.json after the first query: %v", err)
+	}
+	if ok, err := planstore.IsCache(filepath.Join(planDir, "plan.sqlite")); err != nil || !ok {
+		t.Fatalf("store is not the engine after the first query: %v, %v", ok, err)
+	}
+	code, out, errs = run("query", "--project", repo, "UPDATE tickets SET status = 'done' WHERE id = 'T22'")
+	if code != ExitOK || out != "changed 1 row\n" || errs != "" {
+		t.Fatalf("second query: code=%d out=%q err=%q", code, out, errs)
+	}
+	code, out, errs = run("plan", "import", "--project", repo)
+	if code != ExitOK || errs != "" || !strings.Contains(out, "nothing to import") {
+		t.Fatalf("import after migration: code=%d out=%q err=%q", code, out, errs)
+	}
+}
+
+// A legacy store that planning wrote into a linked worktree (none in the main checkout) is found
+// from that worktree and migrated there on its first query; its engine moves to the main checkout.
+func TestQueryMigratesWorktreeLegacyStore(t *testing.T) {
+	src := queryRepo(t)
+	repo := t.TempDir()
+	gitIn(t, repo, "init", "-q")
+	gitIn(t, repo, "commit", "-q", "--allow-empty", "-m", "init")
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitIn(t, repo, "worktree", "add", "-q", wt, "-b", "wt")
+	local := filepath.Join(wt, ".plans", "12-2026", "demo")
+	if err := os.MkdirAll(local, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(src, ".plans", "12-2026", "demo", "plan.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(local, "plan.sqlite"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errs := run("query", "--project", wt, "SELECT count(*) AS n FROM tickets")
+	if code != ExitOK || out != "n\n-\n2\n" || !strings.HasPrefix(errs, "note: migrated plan 12-2026/demo") {
+		t.Fatalf("query: code=%d out=%q err=%q", code, out, errs)
+	}
+	if _, err := os.Stat(filepath.Join(local, planstore.PlanJSON)); err != nil {
+		t.Fatalf("no plan.json in the worktree: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(local, "plan.sqlite")); !os.IsNotExist(err) {
+		t.Fatalf("legacy store left in the worktree: %v", err)
+	}
+	if ok, err := planstore.IsCache(filepath.Join(repo, ".plans", "12-2026", "demo", "plan.sqlite")); err != nil || !ok {
+		t.Fatalf("engine not in the main checkout: %v, %v", ok, err)
 	}
 }

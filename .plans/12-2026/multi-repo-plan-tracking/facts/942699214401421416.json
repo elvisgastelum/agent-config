@@ -1,0 +1,6 @@
+{
+  "fact": "App.UninstallSelection(Selection{Key, Runtimes}, force) already removes one entry, prunes the hook shim, forgets the saved entry and re-applies composed items. The TUI only has to call it.",
+  "id": 942699214401421416,
+  "source": "internal/app/uninstall.go:69-141",
+  "topic": "uninstall"
+}

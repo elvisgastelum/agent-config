@@ -128,6 +128,9 @@ func TestExternalConfigNormalisation(t *testing.T) {
 	if want := []string{"fake-user-only@user", "fake-item@/repo"}; !slices.Equal(keys, want) {
 		t.Errorf("catalog keys = %v, want %v", keys, want)
 	}
+	if len(cfg.Unknown) != 1 || cfg.Unknown[0].Item != "unknown-item" || !slices.Equal(cfg.Unknown[0].Runtimes, []tiers.Runtime{tiers.Claude}) {
+		t.Errorf("unknown = %+v", cfg.Unknown)
+	}
 	if got := catalog.ConfigOptions().Renames["kick-off"]; got != "brief" {
 		t.Errorf("Renames[kick-off] = %q", got)
 	}

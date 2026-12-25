@@ -38,6 +38,7 @@ func companyRemoteEnv(t *testing.T) (file, home string) {
 }
 
 // TestCompanySetWithoutRemoteUnchanged pins the output and file of company set without --remote.
+// An absolute path is stored as it was given, so on Windows it keeps its backslashes.
 func TestCompanySetWithoutRemoteUnchanged(t *testing.T) {
 	file, home := companyRemoteEnv(t)
 	moved := filepath.Join(home, "moved")
@@ -54,7 +55,7 @@ func TestCompanySetWithoutRemoteUnchanged(t *testing.T) {
     }
   ],
   "company": {
-    "path": "` + filepath.ToSlash(moved) + `",
+    "path": "` + jsonText(moved) + `",
     "url_template": "https://x.example/{slug}"
   }
 }

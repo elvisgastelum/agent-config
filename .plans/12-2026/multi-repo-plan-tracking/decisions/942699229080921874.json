@@ -1,0 +1,8 @@
+{
+  "answer": "An item picker as well as the agent picker, so it is no longer all-or-nothing per agent.",
+  "decided_by": "recommendation",
+  "id": 942699229080921874,
+  "question": "What does the Uninstall menu entry offer?",
+  "topic": "uninstall",
+  "why": "Testing different states needs single items removed from the TUI."
+}

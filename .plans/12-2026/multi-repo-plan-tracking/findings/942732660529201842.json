@@ -1,0 +1,11 @@
+{
+  "detail": "The rule that a stable main-line release is signed only on main now lives in the lines table (internal/version/lines.go, read through verify.ChannelIdentities), but identitiesFor in internal/selfupdate/selfupdate.go still writes it out by hand. IPT-23 was allowed to change only the verify call there. Found in IPT-23.",
+  "id": 942732660529201842,
+  "kind": "risk",
+  "lens": "maintainability",
+  "recommendation": "In IPT-24: return verify.ChannelIdentities(line, channel) from identitiesFor and pass the switch target line to verify.VerifyChecksums through the same line value.",
+  "resolution": "IPT-24: identitiesFor returns verify.ChannelIdentities(line, channel), and the switch passes its target line to it and to verify.VerifyChecksums.",
+  "status": "resolved",
+  "ticket_id": "1maj9vmwtv20jj",
+  "why": "Two copies of a signer rule can drift, and a new line with a branch for pre-releases only would need a second edit."
+}

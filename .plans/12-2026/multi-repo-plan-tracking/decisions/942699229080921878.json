@@ -1,0 +1,8 @@
+{
+  "answer": "The code that forces the gueyp line, the installers default to the gueyp line, and the release-on-push workflow.",
+  "decided_by": "recommendation",
+  "id": 942699229080921878,
+  "question": "What from gueyp is not merged?",
+  "topic": "convergence",
+  "why": "Those make every build a gueyp build and would turn main into the gueyp line."
+}

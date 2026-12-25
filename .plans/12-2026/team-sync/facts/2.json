@@ -1,0 +1,6 @@
+{
+  "fact": "Planning schema contract for JSON records: plan, facts, decisions, epics, tickets, blocks, findings, view waves. store-access.md.tmpl also reads the store.",
+  "id": 2,
+  "source": "content/planning/plan-schema.md.tmpl:2-67; content/loop/store-access.md.tmpl",
+  "topic": "schema"
+}

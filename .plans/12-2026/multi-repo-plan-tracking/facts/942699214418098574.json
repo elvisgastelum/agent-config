@@ -1,0 +1,6 @@
+{
+  "fact": "gueyp rules for PRD and sprint pages: push to origin only with no force or delete, on a rejected push stop with no retry, pull or rebase, guards allow no pull or fetch, and the docs say agent-config opens no network connection.",
+  "id": 942699214418098574,
+  "source": "gueyp docs/prd-guard.md:27; gueyp content/sprint/sprint.md.tmpl:71; gueyp docs/sprint-guard.md:81; gueyp docs/prd.md:3",
+  "topic": "prd-sprint"
+}

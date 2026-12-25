@@ -1,0 +1,11 @@
+{
+  "done_when": "- a TUI test uninstalls one item at a chosen scope and agi status no longer lists it while the others stay; - cancelling the confirm changes nothing; - edited files are kept unless the offer is accepted",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1maj9txvhz774j",
+  "kind": "story",
+  "outcome": "Choosing Uninstall on an installed item in the Catalog asks for the scope, confirms, removes only that item and then offers to remove files the user edited.\nCarries: D942699229080921873 F942699214401421413 F942699214401421416 N942699703887618046",
+  "size": "P3",
+  "title": "Part 1: Run the real uninstall from the Catalog screen",
+  "touches": "internal/tui/catalog",
+  "tracker_id": "IPT-6"
+}

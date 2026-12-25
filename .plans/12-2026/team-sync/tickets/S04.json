@@ -1,0 +1,11 @@
+{
+  "done_when": "- Works from a subdirectory and a linked worktree.\n- An ambiguous name lists the candidates; an unknown name lists the plans; outside a repo it names --project <dir>.\n- Table tests cover every case.\n- JSON records resolve in the current checkout's .plans; plan.sqlite (sqlite plans and the JSON-plan cache) always resolves in the main checkout; when both exist the plan is JSON and plan.sqlite is its cache.\n- A --plan with '..' or an absolute path is refused.",
+  "epic_id": "E1",
+  "id": "S04",
+  "kind": "story",
+  "outcome": "A plan name or id (<MM-yyyy>/<name>) resolves to one plan directory and its format (text when plan.json exists, else sqlite).",
+  "size": "P2",
+  "title": "Resolve --plan \"<name-or-id>\" from the git root",
+  "touches": "internal/planstore/resolve.go, internal/planstore/resolve_test.go",
+  "tracker_id": "RIG-127"
+}
