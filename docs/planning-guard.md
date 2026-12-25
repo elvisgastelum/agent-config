@@ -111,7 +111,7 @@ The planning skill creates its plan with `agi plan new` and reads and writes it 
 - For a folder inside `.plans/` (symlinks resolved, any letter case), it runs git in the folder that holds `.plans` instead. The status line then shows the branch of the project, and `agi plan` and `agi query` work on the project's plans. A repository below a `.plans` folder is never used, also not one you put there yourself. This does not depend on the git version.
 - It also passes `safe.bareRepository=explicit`, so a bare repository among the files of a project is not used either: inside one, the status line shows no branch. git before 2.38 ignores this setting; for those versions only the first rule holds.
 
-The status line, the guards, `agi plan`, `agi query`, the plan settings and `agi delegate` work this way. Two commands run git in a folder that no session chooses: `agi upgrade` in the TypeScript checkout that a wrapper on `PATH` names, and `agi self-update --branch` in its own clone or in the checkout you ask it to build.
+The status line, the guards, `agi plan`, `agi query`, the plan settings and `agi delegate` work this way. Two commands run git in a folder that no session chooses: `agi finish-upgrade` in the TypeScript checkout that a wrapper on `PATH` names, and `agi self-update --branch` in its own clone or in the checkout you ask it to build.
 
 ## The store
 

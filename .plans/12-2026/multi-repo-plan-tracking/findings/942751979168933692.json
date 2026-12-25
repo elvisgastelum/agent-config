@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "security",
   "recommendation": "Decide in a ticket of its own: refuse agi query and agi plan in a folder inside .plans/ (plansFree in agiWrites, internal/hooks/planningguard/agi.go), and pass safe.bareRepository=explicit in internal/progress and internal/gitroot.",
-  "resolution": null,
-  "status": "open",
-  "ticket_id": null,
+  "resolution": "Fixed in IPT-85: internal/gitroot and internal/progress start git, and gh, through internal/gitsafe, so a folder inside .plans/ resolves to the project that holds it; the planning guard refuses agi query and agi plan in such a folder.",
+  "status": "resolved",
+  "ticket_id": "1manbtk49rmjbg",
   "why": "A /planning session can run any program."
 }
