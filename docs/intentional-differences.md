@@ -68,6 +68,10 @@ While `/planning` runs, the guard lets Bash run only a fixed list of commands (A
 
 When a re-apply finds nothing to change, Go still writes its version on the manifest records it confirmed (IPT-86), so `agi doctor` stops warning about another version. This holds for `agi install`, the app, and the re-apply after an update or a restore. TypeScript 0.26 left the records alone, so its warning stayed until a file changed. Only the manifest in the user's state directory is written, never an installed file, so a project install committed to git does not change. The run still reports 0 changes, asks nothing, and gives no record to a file that agent-config did not install. A dry run writes nothing. The goldens record one version throughout, so none of them shows this.
 
+### Project files pulled from a newer install
+
+A teammate can re-apply a committed project install with a newer `agi`, and you pull the new files. Your next `agi install` then finds nothing to change, because the files already are what it would write. Go also brings the checksum or value in your manifest records up to date (IPT-87), so `agi status` and `agi doctor` report those files as ok, and `agi uninstall` removes them or puts back what was there before your install. TypeScript 0.26 kept the old checksum unless something else changed in the same run, so the files stayed `drifted` and an uninstall left them. In Go, a file that already has a record gets the same checksum or value whether or not something else changed. A pulled file without a record still gets one only when something else changes in the run. A file with any other content than this version writes is still reported as changed. When a pulled settings value differs from the recorded one, an uninstall removes the value but may leave its empty object or file: the record no longer proves that agent-config created them.
+
 ### JSON shapes
 
 `--json` output follows the documents in [json/](json/). Where they differ from TypeScript, they say so.

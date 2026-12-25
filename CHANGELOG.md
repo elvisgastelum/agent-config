@@ -9,6 +9,7 @@ the release workflow.
 ### Fixes
 
 - `agi install`, and the re-apply after an update or a restore, now record the running version when no file had to change, so `agi doctor` no longer keeps the "installed by another version" warning.
+- `agi install` now takes over the files of a committed project install that a teammate re-applied with a newer `agi` and you pulled, so `agi status` and `agi doctor` no longer report them as changed. A file you edited is still reported.
 
 ## v0.35.0
 

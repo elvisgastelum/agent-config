@@ -191,8 +191,8 @@ func Reapply(a *app.App, w io.Writer) error {
 		return err
 	}
 	if len(plan.Changes()) == 0 {
-		// Nothing to change: leave the configuration file alone and only record the version, on
-		// the installed records too.
+		// Nothing to change: leave the configuration file alone, record the version and bring the
+		// installed records up to date.
 		if err := a.Engine.ConfirmPlan(plan.Ops); err != nil {
 			return keepBaseline(p, baseline, err)
 		}

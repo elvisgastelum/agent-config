@@ -12,6 +12,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -422,6 +423,71 @@ func TestInstallZeroChangesClearsVersionWarning(t *testing.T) {
 	}
 	if _, out, _ := run("doctor"); !strings.Contains(out, "all at 0.35.0") {
 		t.Errorf("doctor after = %s", out)
+	}
+}
+
+// A teammate re-applied a committed project install with a newer version and this machine pulled it:
+// install takes the new content over, and a file the user edited is still reported.
+func TestInstallAfterPullOfNewerProjectInstall(t *testing.T) {
+	contentEnv(t)
+	project := t.TempDir()
+	runWant(t, 0, "install", "commit", "--runtime", "claude", "--project", project, "--yes")
+	manifestFile := paths.FromOS().StatePaths().Manifest
+	m, err := manifest.Load(manifestFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The record as an older version left it: the file it wrote had other content.
+	var skill string
+	for _, r := range m.Records {
+		if r.Kind == manifest.KindFile && strings.HasPrefix(r.Path, project) {
+			older := ops.Sha256("an older version's text\n")
+			r.Sha, skill = &older, r.Path
+		}
+	}
+	if skill == "" {
+		t.Fatal("no project file")
+	}
+	if err := manifest.Save(manifestFile, m); err != nil {
+		t.Fatal(err)
+	}
+	body := readFile(t, skill)
+	drifted := func() bool {
+		t.Helper()
+		out, _ := runWant(t, 0, "status", "--json")
+		// doctor can fail on the sandbox's missing tools, so only its output counts.
+		_, doc, _ := run("doctor")
+		inStatus, inDoctor := strings.Contains(out, `"drifted"`), strings.Contains(doc, "changed or missing")
+		if inStatus != inDoctor {
+			t.Errorf("status and doctor differ:\n%s\n%s", out, doc)
+		}
+		return inStatus
+	}
+	if !drifted() {
+		t.Fatal("the old record is not reported")
+	}
+	runWant(t, 0, "install", "--dry-run")
+	if !drifted() {
+		t.Error("a dry run wrote the record")
+	}
+	if out, _ := runWant(t, 0, "install"); !strings.HasSuffix(out, "0 change(s).\n") {
+		t.Errorf("stdout = %q", out)
+	}
+	if drifted() {
+		t.Error("still reported after install")
+	}
+	if readFile(t, skill) != body {
+		t.Error("install wrote the file")
+	}
+
+	if err := os.WriteFile(skill, []byte(body+"my line\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := runWant(t, 0, "install", "--dry-run"); !strings.Contains(out, "edited since install") {
+		t.Errorf("stdout = %q", out)
+	}
+	if !drifted() {
+		t.Error("an edited file is not reported")
 	}
 }
 

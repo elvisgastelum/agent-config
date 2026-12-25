@@ -689,6 +689,173 @@ func TestConfirmPlan(t *testing.T) {
 	}
 }
 
+// teammate applies ops as version 10.0.0 with its own home: what a git pull then brings in.
+func teammate(t *testing.T, ops ...manifest.Op) {
+	t.Helper()
+	other, _ := newEngine(t)
+	other.Version = "10.0.0"
+	apply(t, other, ops...)
+}
+
+// itemOps gives ops the same item, as one catalog entry installs them.
+func itemOps(ops ...manifest.Op) []manifest.Op {
+	for i := range ops {
+		ops[i].Item = "item@project"
+	}
+	return ops
+}
+
+// A teammate's newer version wrote the project files that a pull brought in. The records take over
+// what is there now, the same with and without another change in the plan, and an uninstall still
+// gives back what was there before the install.
+func TestConfirmPlanPulledContent(t *testing.T) {
+	e, _ := newEngine(t)
+	project := t.TempDir()
+	in := func(name string) string { return filepath.Join(project, name) }
+	put(t, in("replaced.md"), "user's own\n")
+	put(t, in("agent.md"), "---\nmodel: sonnet\n---\n")
+	put(t, in("CLAUDE.md"), "notes\n")
+	put(t, in("settings.json"), "{\n  \"model\": \"mine\"\n}\n")
+	item := func(v string) []manifest.Op {
+		return itemOps(
+			fileOp(in("skills/new.md"), "body "+v+"\n"),
+			fileOp(in("replaced.md"), "body "+v+"\n"),
+			fmOp(in("agent.md"), "model", "model-"+v),
+			blockOp(in("CLAUDE.md"), "block "+v+"\n"),
+			setOp(t, in("settings.json"), []string{"model"}, `"`+v+`"`),
+			setOp(t, in("settings.json"), []string{"env", "A"}, `"`+v+`"`),
+			hookOp(in("settings.json"), "Read", "guard"),
+			setOp(t, in("created/settings.json"), []string{"env", "A"}, `"`+v+`"`),
+		)
+	}
+	apply(t, e, item("old")...)
+	before := records(t, e)
+	teammate(t, item("new")...)
+	pulled := map[string]string{}
+	for _, r := range before {
+		pulled[r.Path] = read(t, r.Path)
+	}
+
+	e.Version = "10.0.0"
+	var plan []Planned
+	drifted := 0
+	for i, op := range item("new") {
+		if state, err := e.RecordState(before[i]); err != nil {
+			t.Fatal(err)
+		} else if state == StateDrifted {
+			drifted++
+		}
+		plan = append(plan, mustPlan(t, e, op, before[i]))
+		if plan[i].Action != ActionUnchanged {
+			t.Fatalf("plan = %+v", plan[i])
+		}
+	}
+	if drifted != 6 {
+		t.Fatalf("drifted before = %d", drifted)
+	}
+
+	file := e.Paths.StatePaths().Manifest
+	old := read(t, file)
+	if err := e.ConfirmPlan(plan); err != nil {
+		t.Fatal(err)
+	}
+	confirmed := read(t, file)
+	put(t, file, old)
+	if _, err := e.ApplyPlan(plan); err != nil {
+		t.Fatal(err)
+	}
+	if applied := read(t, file); applied != confirmed {
+		t.Errorf("ConfirmPlan saved\n%s\nApplyPlan saved\n%s", confirmed, applied)
+	}
+	put(t, file, confirmed)
+
+	for _, r := range records(t, e) {
+		if state, err := e.RecordState(r); err != nil || state != StateOK {
+			t.Errorf("%s %s = %s, %v", r.Kind, r.Path, state, err)
+		}
+	}
+	for path, text := range pulled {
+		if read(t, path) != text {
+			t.Errorf("%s was written", path)
+		}
+	}
+
+	for _, r := range uninstallAll(t, e, false) {
+		if r.Outcome == UndoKeptModified {
+			t.Errorf("kept %s %s", r.Record.Kind, r.Record.Path)
+		}
+	}
+	for name, want := range map[string]string{
+		"replaced.md": "user's own\n",
+		"agent.md":    "---\nmodel: sonnet\n---\n",
+		"CLAUDE.md":   "notes\n",
+		// A value someone else wrote does not prove that agent-config created the file or object
+		// around it here, so those stay, empty.
+		"settings.json":         "{\n  \"model\": \"mine\",\n  \"env\": {\n  }\n}\n",
+		"created/settings.json": "{\n  \"env\": {\n  }\n}\n",
+	} {
+		if got := read(t, in(name)); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	if _, err := os.Stat(in("skills")); !os.IsNotExist(err) {
+		t.Errorf("skills stayed: %v", err)
+	}
+}
+
+// Taking over pulled content must not hide or remove what the user edited, before or after.
+func TestConfirmPlanKeepsEditsVisible(t *testing.T) {
+	e, _ := newEngine(t)
+	project := t.TempDir()
+	pulled, edited, settings := filepath.Join(project, "pulled.md"), filepath.Join(project, "edited.md"), filepath.Join(project, "settings.json")
+	put(t, settings, "{}\n")
+	set := func(key, v string) manifest.Op { return setOp(t, settings, []string{key}, `"`+v+`"`) }
+	apply(t, e, fileOp(pulled, "old\n"), fileOp(edited, "old\n"), set("a", "old"), set("b", "old"))
+	before := records(t, e)
+	teammate(t, fileOp(pulled, "new\n"), set("a", "new"), set("b", "user's"))
+	put(t, edited, "user's\n")
+
+	plan := []Planned{
+		mustPlan(t, e, fileOp(pulled, "new\n"), before[0]),
+		mustPlan(t, e, fileOp(edited, "new\n"), before[1]),
+		mustPlan(t, e, set("a", "new"), before[2]),
+		mustPlan(t, e, set("b", "new"), before[3]),
+	}
+	if plan[1].Action != ActionUpdate || !strings.HasPrefix(plan[1].Reason, "edited since install") || plan[3].Action != ActionUpdate {
+		t.Fatalf("plan = %+v", plan)
+	}
+	if err := e.ConfirmPlan(plan); err != nil {
+		t.Fatal(err)
+	}
+	after := records(t, e)
+	if !reflect.DeepEqual(after[1], before[1]) || !reflect.DeepEqual(after[3], before[3]) {
+		t.Errorf("edited records changed: %+v %+v", after[1], after[3])
+	}
+	states := func() (out []RecordState) {
+		for _, r := range records(t, e) {
+			state, err := e.RecordState(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, state)
+		}
+		return out
+	}
+	if got := states(); !reflect.DeepEqual(got, []RecordState{StateOK, StateDrifted, StateOK, StateDrifted}) {
+		t.Errorf("states = %v", got)
+	}
+
+	// An edit made after the take-over counts as one too.
+	put(t, pulled, "user's\n")
+	if got := states(); got[0] != StateDrifted {
+		t.Errorf("edited after = %v", got)
+	}
+	uninstallAll(t, e, false)
+	if read(t, pulled) != "user's\n" || read(t, edited) != "user's\n" || !strings.Contains(read(t, settings), "user's") {
+		t.Error("an uninstall removed an edit")
+	}
+}
+
 func TestIsDangling(t *testing.T) {
 	_, home := newEngine(t)
 	loop := filepath.Join(home, "loop")
