@@ -1,0 +1,8 @@
+{
+  "answer": "They run in the folder that holds the outermost .plans folder instead of in the folder itself, and the planning guard refuses agi query and agi plan there. safe.bareRepository=explicit is passed as well, as a second defense for a bare repository elsewhere among the files of a project; git before 2.38 ignores it, and agi does not require a newer git for it. A repository a user keeps below a .plans folder is therefore not used by agi.",
+  "decided_by": "recommendation",
+  "id": 942754162308300462,
+  "question": "How do agi's own git calls stay safe in a folder inside .plans/, also with a git that does not know safe.bareRepository?",
+  "topic": "guards",
+  "why": "The setting covers only a bare repository that git finds by itself: tests show that a planted .git folder or .git file still runs its programs with it. Not running git there works for every shape and every git version. Running it in the parent instead of refusing keeps the status line, agi plan and agi query useful in the plan folders of a normal project."
+}

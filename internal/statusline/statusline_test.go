@@ -2,6 +2,7 @@ package statusline
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"os"
 	"os/exec"
@@ -10,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/gitsafe/planttest"
 )
 
 // record rewrites every testdata/cases/*.out from the TypeScript CLI's statusline.sh (needs
@@ -234,6 +237,27 @@ func TestJQNumbers(t *testing.T) {
 	} {
 		if got := canonicalNumber(in); got != want {
 			t.Errorf("canonicalNumber(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestPlantedRepository: in a folder under .plans/ the line shows the branch of the project, and no
+// program of a repository planted there runs.
+func TestPlantedRepository(t *testing.T) {
+	for _, kind := range planttest.Kinds {
+		repo := t.TempDir()
+		planttest.Git(t, repo, "init", "-q", "-b", "project-branch")
+		planted := filepath.Join(repo, ".plans", "x")
+		marker := planttest.Plant(t, planted, kind)
+		input, err := json.Marshal(map[string]string{"cwd": planted})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Render(input, repo); !strings.Contains(got, "project-branch") {
+			t.Errorf("%s: %q lacks the project's branch", kind, got)
+		}
+		if planttest.Ran(marker) {
+			t.Errorf("%s: the planted program ran", kind)
 		}
 	}
 }

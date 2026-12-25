@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "security",
   "recommendation": "Decide in a ticket of its own: pass -c safe.bareRepository=explicit in the status line, as topLevel in internal/hooks/planningguard does, with a test.",
-  "resolution": null,
-  "status": "open",
-  "ticket_id": null,
+  "resolution": "Fixed in IPT-85: the status line starts git through internal/gitsafe, which runs it in the folder that holds .plans when the current folder is inside it, and passes safe.bareRepository=explicit.",
+  "status": "resolved",
+  "ticket_id": "1manbtk49rmjbg",
   "why": "A guarded session can run any program through the status line, without a git call of its own."
 }

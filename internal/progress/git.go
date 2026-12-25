@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
@@ -23,11 +24,20 @@ type Runner interface {
 // ExecRunner is the Runner that starts real processes.
 type ExecRunner struct{}
 
-// Run runs name with args in dir. The environment cannot redirect git, messages are in
-// English, and nothing prompts.
+// Run runs name with args for dir, in the folder gitsafe allows: gh runs git too. The environment
+// cannot redirect git, messages are in English, and nothing prompts.
 func (ExecRunner) Run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+	folder, err := gitsafe.Folder(dir)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = dir
+	if name == "git" {
+		if cmd, err = gitsafe.Command(ctx, name, folder, args...); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	cmd.Dir = folder
 	var env []string
 	for _, kv := range paths.FromOS().Environ() {
 		switch strings.ToUpper(strings.SplitN(kv, "=", 2)[0]) {
