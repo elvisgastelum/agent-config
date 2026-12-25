@@ -1,0 +1,11 @@
+{
+  "detail": "After an update by a binary older than v0.35.0, agi install with 0 changes leaves the manifest records at the old version, so agi doctor keeps warning \"N installed by another version; run agent-config install\", which does not clear it. The files are right. The next self-update clears it. Same code on main.",
+  "id": 942762605000716353,
+  "kind": "smell",
+  "lens": "usability",
+  "recommendation": "On main: stamp unchanged records with the running version in agi install, as the re-apply after an update does.",
+  "resolution": "Fixed on main by IPT-86 (PR #210): agi install and the re-apply record the running version when no file changes.",
+  "status": "resolved",
+  "ticket_id": "1maj9vmwtv20jr",
+  "why": "The advice in the warning does not help."
+}
