@@ -543,8 +543,8 @@ func (g *Guard) Rel(dir, path, cwd string) (rel string, ok bool) {
 	return rel, true
 }
 
-// Git runs git with args for dir (gitsafe.Command), the way the guard runs it (stdin closed, GIT_* removed from
-// the environment), and returns its trimmed standard output.
+// Git runs git with args for dir (gitsafe.Command), the way the guard runs it (stdin closed, GIT_*
+// removed from the environment), and returns its trimmed standard output.
 func (g *Guard) Git(dir string, args ...string) (string, error) {
 	cmd, err := gitsafe.Command(context.Background(), "git", existingDir(dir), args...)
 	if err != nil {

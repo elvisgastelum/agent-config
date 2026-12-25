@@ -30,8 +30,8 @@ type GitRunner interface {
 // ExecGit is the GitRunner that starts real git processes.
 type ExecGit struct{}
 
-// Git runs git with args for dir (gitsafe.Command). The environment cannot redirect git, messages are in English
-// and nothing prompts; env is appended last.
+// Git runs git with args for dir (gitsafe.Command). The environment cannot redirect git, messages
+// are in English and nothing prompts; env is appended last.
 func (ExecGit) Git(ctx context.Context, dir string, env []string, stdin []byte, args ...string) ([]byte, error) {
 	cmd, err := gitsafe.Command(ctx, "git", dir, args...)
 	if err != nil {

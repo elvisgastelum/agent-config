@@ -24,8 +24,8 @@ type Runner interface {
 // ExecRunner is the Runner that starts real processes.
 type ExecRunner struct{}
 
-// Run runs name with args for dir, in the folder gitsafe allows: gh runs git too. The environment cannot redirect git, messages are in
-// English, and nothing prompts.
+// Run runs name with args for dir, in the folder gitsafe allows: gh runs git too. The environment
+// cannot redirect git, messages are in English, and nothing prompts.
 func (ExecRunner) Run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
 	folder, err := gitsafe.Folder(dir)
 	if err != nil {

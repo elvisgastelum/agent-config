@@ -19,8 +19,8 @@ import (
 const bareExplicit = "safe.bareRepository=explicit"
 
 // Folder is where git, or a program that runs git, may run for dir: dir without its symlinks or,
-// when it really lies in a .plans folder, the folder that holds the outermost .plans. Seen from there the
-// repository is the project the plans belong to. A dir that cannot be resolved is an error.
+// when it really lies in a .plans folder, the folder that holds the outermost .plans. Seen from
+// there the repository is the project the plans belong to. A dir that cannot be resolved is an error.
 func Folder(dir string) (string, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {

@@ -86,8 +86,8 @@ func Render(input []byte, pwd string) string {
 	return out
 }
 
-// git runs `git --no-optional-locks args...` for dir (gitsafe.Command) and returns its stdout as bash command
-// substitution captures it, and whether it exited 0.
+// git runs `git --no-optional-locks args...` for dir (gitsafe.Command) and returns its stdout as
+// bash command substitution captures it, and whether it exited 0.
 func git(dir string, args ...string) (string, bool) {
 	cmd, err := gitsafe.Command(context.Background(), "git", dir, append([]string{"--no-optional-locks"}, args...)...)
 	if err != nil {
