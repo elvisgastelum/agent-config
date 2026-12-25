@@ -1,11 +1,11 @@
 {
-  "done_when": "- a test shows that a /prd session cannot write the files of a bare repository through Write, Edit, MultiEdit, NotebookEdit or Bash; - the commands and writes the prd skill asks for still pass; - tests show that the sprint and planning guards do not have the same hole; - docs/prd-guard.md describes the rule; - make test passes",
+  "done_when": "- a test shows that a /prd session cannot write the files of a bare repository through Write, Edit, MultiEdit, NotebookEdit or Bash; - the three guards refuse git inside .plans/ (git -C, after a cd, a relative path, a symlink, another letter case) through one shared check, with tests and a recorded case for the prd and sprint guards; - the commands and writes the prd and sprint skills ask for still pass, also in a checkout outside the current repository; - docs/prd-guard.md and docs/sprint-guard.md describe the rules and a prd_path under .plans/; - make test passes",
   "epic_id": "1maj9prae2j4yr",
   "id": "1man7a5s3gnvzy",
   "kind": "gap",
-  "outcome": "A /prd session cannot make git run a program through files it wrote: the prd guard lets it write only .md files inside a prd_path, so it cannot build a bare repository there.",
-  "size": "P2",
+  "outcome": "The git calls of a /prd or /sprint session cannot run a program through files that it, or a /planning run before it in the same session, wrote: the prd guard lets it write only .md files inside a prd_path, and the prd and sprint guards refuse every git call inside .plans/ or in a folder they cannot tell, with the check the planning guard uses. The git calls that agi makes itself (agi statusline, agi plan progress) are not part of it: they have open findings of their own.",
+  "size": "P3",
   "title": "Part 2: Stop /prd from making a folder that git runs programs from",
-  "touches": "internal/hooks/prdguard, internal/hooks/planningguard, internal/hooks/sprintguard, testdata/hooks, docs/prd-guard.md, CHANGELOG.md",
+  "touches": "internal/hooks/prdguard, internal/hooks/planningguard, internal/hooks/sprintguard, testdata/hooks, docs/prd-guard.md, docs/sprint-guard.md, CHANGELOG.md",
   "tracker_id": "IPT-84"
 }

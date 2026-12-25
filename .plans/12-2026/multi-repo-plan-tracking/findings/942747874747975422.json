@@ -4,7 +4,7 @@
   "kind": "gap",
   "lens": "security",
   "recommendation": "Decide in a ticket of its own: let /prd write only .md files as /sprint does, or run git only at the root of a checkout the guard can name.",
-  "resolution": "IPT-84: the prd guard lets /prd write only .md files (dirs.allowed in internal/hooks/prdguard); TestNoBareRepository and TestMarkdownLinks cover it. The sprint and planning guards do not have the hole: TestNoBareRepository in sprintguard and TestKnownHoles in planningguard cover them.",
+  "resolution": "IPT-84: the prd guard lets /prd write only .md files (dirs.allowed in internal/hooks/prdguard) and refuses to copy or move a folder, whatever its name; TestNoBareRepository, TestNoFolderMoves and TestMarkdownLinks cover it. The git calls of a session under the sprint and planning guards do not have the hole: TestNoBareRepository in sprintguard and TestKnownHoles in planningguard cover them.",
   "status": "resolved",
   "ticket_id": "1man7a5s3gnvzy",
   "why": "A /prd session can run any program."

@@ -22,7 +22,7 @@ To do other work after `/prd`, start a fresh session (`/clear` or a new session)
 A product is a PRD folder when it is listed in `products.json` (`agent-config products list --json`), has a `prd_path`, and that folder is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). The checkout's own `origin` remote is the check that the folder is a real PRD repository; whether it may be pushed to is decided by the product's `prd_remote` (see the push rule below). A `products.json` that cannot be read gives no PRD folders, and everything is denied.
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to `.md` files (any letter case) strictly inside such a folder, in sub-folders too. The folder itself is never a write target, and neither is anything under a `.git` folder (any letter case): hooks and config there would run code or move git elsewhere.
-- Shell writes (redirects and known writing commands) to the same `.md` files. Every name a command writes must end in `.md`, so `cp a.md b.md` passes and `cp a.md docs`, `mkdir docs` and `rm -r docs` are denied. The Write tool makes the sub-folder of a new file by itself.
+- Shell writes (redirects and known writing commands) to the same `.md` files. Every name `cp`, `mv`, `rm`, `touch` and `mkdir` take must end in `.md` and may not be an existing folder, so `cp a.md b.md` passes and `cp a.md docs`, `mkdir docs`, `rm -r docs` and `cp -r old.md new.md` with a folder `old.md` are denied. The Write tool makes the sub-folder of a new file by itself.
 - `git add` and `git commit` run in such a checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path); `git push` too, under the push rule below.
 - `git push` only to `origin`: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; `origin` must be written as the first operand (a bare `git push` or `git push -u` is denied); refspecs may not start with `+` (force) or contain `:` (delete or rename).
 - Read-only `agent-config` (or `agi`) forms: `products list --json` and `prd id`, `prd find`, `prd check` and `prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
@@ -31,9 +31,13 @@ A product is a PRD folder when it is listed in `products.json` (`agent-config pr
 
 ### Why only .md files
 
-A PRD is one `.md` file, and `agi prd id` and `agi prd find` read only `.md` files, so a run needs no other name. Other names are dangerous: a folder that holds `HEAD`, `objects/` and `refs/` is a bare repository to git, and a `git status` or `git diff` in it runs the programs its `config` names, such as `core.fsmonitor`. With only `.md` names a run cannot make such a folder. For a symlink, both its own name and the file it leads to must end in `.md`.
+A PRD is one `.md` file, and `agi prd id` and `agi prd find` read only `.md` files, so a run needs no other name. Other names are dangerous: a folder that holds `HEAD`, `objects/` and `refs/` is a bare repository to git, and a `git status` or `git diff` in it runs the programs its `config` names, such as `core.fsmonitor`. With only `.md` names a run cannot make such a folder, and since it cannot copy or move a folder, not even one named `x.md`, it cannot bring one that is already there, for example under `.plans/`, to another place. For a symlink, both its own name and the file it leads to must end in `.md`.
 
-The sprint guard has the same limit, and the planning guard, which lets a run write other files under `.plans/`, refuses git there while it is active.
+The sprint guard has the same limit. The planning guard lets a run write other files under `.plans/`, so all three guards refuse git there (see [Git under .plans/](#git-under-plans)).
+
+### Git under .plans/
+
+Git runs nowhere inside a `.plans/` folder (any letter case, also through a symlink) and in no folder the guard cannot tell: `/planning` may write any file there, so an earlier planning run in the same session could have left a repository whose config runs commands. A `prd_path` that itself lies under a `.plans/` folder therefore takes file writes but no git call, so its PRDs can be neither committed nor pushed: keep the checkout outside `.plans/`.
 
 ### Push rule
 
@@ -79,6 +83,7 @@ Everything else the planning guard refuses, with a reason that names what was re
 - file and shell writes outside a PRD folder, inside a folder without an origin remote, or to a name that does not end in `.md`;
 - `git add`, `git commit` or `git push` in a Bash command that runs anything besides `cd` and `git` (for example `agent-config prd scan a.md && git commit ...`): the git write runs in a call of its own;
 - `git add`, `git commit` or `git push` anywhere else, with a global option other than the [plain ones](planning-guard.md#git), or any push other than the form above;
+- every git call in a folder inside `.plans/`, or in one the guard cannot tell;
 - every git subcommand not listed above (an allowlist): `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `notes`, `gc`, `remote add` or `set-url`, `config` writes such as `core.hooksPath`, and so on;
 - any `agent-config` command outside the read-only forms above (launchers such as `npx` and `pnpm`, and wrappers such as `env` and `xargs`, are not on the Bash allow-list);
 - a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);

@@ -413,15 +413,16 @@ func (g *Guard) realpath(path string) (string, error) {
 }
 
 // processPath reports whether path leads through the process that opens it, as /proc/self/cwd and
-// /dev/fd/3 do: the shell would reach another file than the guard.
+// /dev/fd/3 do: the shell would reach another file than the guard. /.vol/<device>/<inode> on macOS
+// counts too: it names any file by number, so its real place cannot be read from the path.
 func processPath(path string) bool {
 	path = filepath.ToSlash(filepath.Clean(path)) + "/"
-	return hasFoldedPrefix(path, "/proc/") || hasFoldedPrefix(path, "/dev/fd/")
+	return hasFoldedPrefix(path, "/proc/") || hasFoldedPrefix(path, "/dev/fd/") || hasFoldedPrefix(path, "/.vol/")
 }
 
 // realOf is the real location of path: the deepest existing ancestor is resolved through
 // symlinks and the missing tail is re-joined onto it. It is false when an entry exists but
-// cannot be resolved, and for a path that means another file to each process.
+// cannot be resolved, and for a processPath.
 func (g *Guard) realOf(path string) (string, bool) {
 	if processPath(path) {
 		return "", false

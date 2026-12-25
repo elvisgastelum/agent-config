@@ -1,8 +1,8 @@
 {
-  "answer": "It lets the session write only .md files (any letter case) strictly inside a prd_path, as the sprint guard does, through the file tools and Bash alike. For a symlink, its own name and the file it leads to must both end in .md. mkdir of a sub-folder and cp or mv into a folder are refused: the Write tool makes the folder of a new file. git reads stay allowed in every folder.",
+  "answer": "It lets the session write only .md files (any letter case) strictly inside a prd_path, as the sprint guard does, through the file tools and Bash alike. For a symlink, its own name and the file it leads to must both end in .md. An existing folder is refused as an operand of cp, mv, rm and mkdir, whatever its name, since cp -r and mv would bring along all it holds; so is mkdir of a name that does not end in .md: the Write tool makes the folder of a new file. The prd and sprint guards also refuse every git call inside .plans/ or in a folder they cannot tell, as the planning guard does; git reads stay allowed everywhere else.",
   "decided_by": "recommendation",
   "id": 942751681207236915,
   "question": "How does the prd guard keep a /prd session from building a bare repository that git runs programs from?",
   "topic": "guards",
-  "why": "The prd skill writes one <slug>.md file per PRD, and agi prd id and find read only .md files directly in prd_path, so nothing else is needed. A bare repository needs a file named HEAD, which a .md name cannot give. Running git only at the root of a named checkout would leave the files in place for a later git call outside /prd, and would refuse reads in sub-folders."
+  "why": "The prd skill writes one <slug>.md file per PRD, and agi prd id and find read only .md files directly in prd_path, so nothing else is needed. A bare repository needs a file named HEAD, which a .md name cannot give, and a folder that already holds one, such as one /planning wrote under .plans/, cannot be copied or moved. Running git only at the root of a named checkout would leave the files in place for a later git call outside /prd, and would refuse reads in sub-folders."
 }

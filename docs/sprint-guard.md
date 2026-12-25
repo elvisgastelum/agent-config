@@ -31,6 +31,10 @@ The guard reads `products.json` (`agent-config company show --json`, `agent-conf
 
 If `company.path` is nested in a `prd_path` (or the reverse), either rule may allow a write: a file that is a sprint page of the company folder or a `.md` file of a PRD folder passes.
 
+### Git under .plans/
+
+Git runs nowhere inside a `.plans/` folder (any letter case, also through a symlink) and in no folder the guard cannot tell: `/planning` may write any file there, so an earlier planning run in the same session could have left a repository whose config runs commands. A `company.path` or `prd_path` that itself lies under a `.plans/` folder therefore takes file writes but no git call, so its files can be neither committed nor pushed: keep the checkout outside `.plans/`.
+
 ### Push rule
 
 `git push` (always `git push origin ...` without force or delete, as above) is allowed only when:
@@ -80,6 +84,7 @@ Everything else the planning guard refuses, with a reason that names what was re
 - file and shell writes outside the files above, or inside a folder without an origin remote;
 - `git add`, `git commit` or `git push` in a Bash command that runs anything besides `cd` and `git`: the git write runs in a call of its own;
 - `git add`, `git commit` or `git push` anywhere else, with a global option other than the [plain ones](planning-guard.md#git), or any push other than the form above;
+- every git call in a folder inside `.plans/`, or in one the guard cannot tell;
 - every git subcommand not on the read list: `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `remote add` or `set-url`, `config` writes, and so on;
 - any `agent-config` command outside the read-only forms above;
 - a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);

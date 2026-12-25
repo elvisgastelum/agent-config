@@ -161,6 +161,33 @@ func TestNoBareRepository(t *testing.T) {
 	}
 }
 
+// TestNoFolderMoves: a folder named like a .md file cannot be copied or moved, whatever wrote it: it
+// may hold a bare repository.
+func TestNoFolderMoves(t *testing.T) {
+	prds := t.TempDir()
+	for _, dir := range []string{"x.md", ".plans/x.md"} {
+		for _, sub := range []string{"objects", "refs"} {
+			if err := os.MkdirAll(filepath.Join(prds, dir, sub), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, name := range []string{"HEAD", "config", "a.md"} {
+			if err := os.WriteFile(filepath.Join(prds, dir, name), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, command := range []string{"cp -r %s evil.md", "cp -a %s evil.md", "cp -R %s/ evil.md", "cp -r %s/. evil.md",
+			"mv %s evil.md", "mkdir evil.md && cp -r %s evil.md", "cp a.md %s", "rm -r %s"} {
+			if command = strings.Replace(command, "%s", dir, 1); !denied(prds, "Bash", map[string]any{"command": command}) {
+				t.Errorf("%s: allowed", command)
+			}
+		}
+		if command := "cp " + dir + "/a.md b.md"; denied(prds, "Bash", map[string]any{"command": command}) {
+			t.Errorf("%s: denied", command)
+		}
+	}
+}
+
 // TestMarkdownLinks: both the name of a symlink and the file it leads to must be .md files.
 func TestMarkdownLinks(t *testing.T) {
 	prds := t.TempDir()
@@ -178,5 +205,41 @@ func TestMarkdownLinks(t *testing.T) {
 		if !denied(prds, "Bash", map[string]any{"command": command}) {
 			t.Errorf("%s: allowed", command)
 		}
+	}
+}
+
+// TestGitUnderPlans: no git call runs inside .plans/, where /planning may have written a repository
+// whose config runs programs, or in a folder that cannot be known; it runs in a PRD checkout outside
+// the current repository.
+func TestGitUnderPlans(t *testing.T) {
+	repo, prds := t.TempDir(), t.TempDir()
+	for _, dir := range []string{filepath.Join(repo, ".plans", "x"), filepath.Join(repo, "docs"), filepath.Join(prds, "sub")} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commands := map[string]bool{
+		"git -C .plans/x status": true, "git -C .plans status": true, "cd .plans/x && git log": true,
+		"cd .plans && git -C x show": true, "git -C docs/../.plans/x status": true, "git -C .Plans/x status": true,
+		"git -C .plans/x add a.md": true, "git -C .plans/x commit -m x": true, "git -C .plans/x push origin": true,
+		"git status": false, "git -C docs log": false, "git -C .plans/.. status": false,
+		"git -C '" + prds + "' status": false, "cd '" + prds + "' && git -C sub log": false,
+	}
+	if err := os.Symlink(filepath.Join(repo, ".plans", "x"), filepath.Join(repo, "link")); err == nil {
+		commands["git -C link status"] = true
+		commands["cd link && git log"] = true
+	}
+	d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "alpha", Dir: prds}}}
+	host := Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return repo, nil }}
+	for command, want := range commands {
+		g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+		input := map[string]any{"cwd": repo, "tool_name": "Bash", "tool_input": map[string]any{"command": command}}
+		if got := planningguard.ShellWriteRule(g, input); (got == planningguard.GitPlansDetail) != want || !want && got != "" {
+			t.Errorf("%s: %q", command, got)
+		}
+	}
+	g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+	if got := d.git(g, []string{"status"}, ""); got != planningguard.GitPlansDetail {
+		t.Errorf("git status in an unknown folder: %q", got)
 	}
 }

@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// This file reads a git call for the three guards: where it runs, which subcommand it is and
-// whether that only reads.
+// This file reads a git call for the three guards: where it runs, whether git may run there, which
+// subcommand it is and whether that only reads.
 
 // gitPlain are the only git global options that pass, besides -C: they point git at no other state
 // and run nothing. Any other one is refused, since git has some that take the next word as their
@@ -50,9 +50,10 @@ var (
 // pushOptions are the only options git push may carry.
 var pushOptions = set("-u", "--set-upstream", "-q", "--quiet", "-v", "--verbose")
 
-// GitCall reads the words after git in dir: the folder git runs in, "" when it cannot be known, and
-// the subcommand with the words after it, "" when there is none. detail refuses a call with a global
-// option that is not plain.
+// GitCall reads the words after git in dir: the folder git runs in and the subcommand with the words
+// after it, "" when there is none. detail refuses a call with a global option that is not plain, and
+// a subcommand in a folder that is inside .plans/ or cannot be known: a repository that /planning
+// wrote there could carry a config that runs commands, also for a later /prd or /sprint.
 func (g *Guard) GitCall(args []string, dir string) (folder, sub string, rest []string, detail string) {
 	folder = dir
 	for i := 0; i < len(args); i++ {
@@ -64,6 +65,9 @@ func (g *Guard) GitCall(args []string, dir string) (folder, sub string, rest []s
 		case strings.HasPrefix(args[i], "-"):
 			return "", "", nil, GitConfigDetail
 		default:
+			if !g.plansFree(folder) {
+				return "", "", nil, GitPlansDetail
+			}
 			return folder, args[i], args[i+1:], ""
 		}
 	}
@@ -101,20 +105,13 @@ func GitReads(sub string, rest []string) string {
 	return ""
 }
 
-// planningGit checks a git call: read forms only, in a folder outside .plans/: a repository
-// written there could carry a config that runs commands.
+// planningGit checks a git call: read forms only, in a folder outside .plans/ (GitCall).
 func (g *Guard) planningGit(args []string, dir string) string {
-	folder, sub, rest, detail := g.GitCall(args, dir)
+	_, sub, rest, detail := g.GitCall(args, dir)
 	if detail != "" || sub == "" {
 		return detail
 	}
-	if detail := GitReads(sub, rest); detail != "" {
-		return detail
-	}
-	if !g.plansFree(folder) {
-		return GitPlansDetail
-	}
-	return ""
+	return GitReads(sub, rest)
 }
 
 // gitCreates reports whether args (after `git branch` / `git tag`) create, change or delete:
