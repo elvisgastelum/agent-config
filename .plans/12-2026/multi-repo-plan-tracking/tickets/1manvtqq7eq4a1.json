@@ -1,0 +1,11 @@
+{
+  "done_when": "- a test pulls a newer project install over an older record, runs agi install, and doctor and status report the files as ok; - a file the user really edited is still reported as changed and is not taken over silently; - a file without a record gets none on a run with 0 changes; - a run with 0 changes saves the same records as a run with changes; - make test passes",
+  "epic_id": "1maj9prae2j4yr",
+  "id": "1manvtqq7eq4a1",
+  "kind": "gap",
+  "outcome": "After a teammate re-applies a committed project install with a newer agi and you pull it, agi install records the checksum or value that is there now, so agi status and agi doctor report the files as ok and agi uninstall removes them or restores what they replaced. A file the user edited is still reported as changed.",
+  "size": "P2",
+  "title": "Update the saved checksum when a pulled project install already has the new files",
+  "touches": "internal/ops, internal/app, internal/cli, docs/intentional-differences.md, docs/json/install-uninstall.md, CHANGELOG.md",
+  "tracker_id": "IPT-87"
+}
