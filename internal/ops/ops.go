@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/version"
@@ -383,33 +384,85 @@ func (e *Engine) ApplyPlan(plan []Planned) (ApplyResult, error) {
 	return result, nil
 }
 
-// ConfirmPlan stamps this version on the installed records that plan leaves unchanged, for a plan
-// with nothing to apply: this version would write what is already there. It writes only the
-// manifest, and only when a version differs. As in ApplyPlan, a skipped op keeps the version that
-// wrote it. An unchanged op without a record gets none: the file is not agent-config's.
+// ConfirmPlan brings the installed records that plan leaves unchanged up to date, for a plan with
+// nothing to apply: this version would write what is already there. They get this version and, when
+// someone else wrote the new content (a teammate whose re-apply came in with a git pull), its
+// checksum or value, as ApplyPlan records them. It writes only the manifest, and only when a record
+// differs. As in ApplyPlan, a skipped op keeps the version that wrote it. An unchanged op without a
+// record gets none: the file is not agent-config's.
 func (e *Engine) ConfirmPlan(plan []Planned) error {
 	file := e.Paths.StatePaths().Manifest
 	m, err := manifest.Load(file)
 	if err != nil {
 		return err
 	}
-	unchanged := map[string]bool{}
+	unchanged := map[string]manifest.Op{}
 	for _, p := range plan {
 		if p.Action == ActionUnchanged {
-			unchanged[manifest.OpKey(p.Op)] = true
+			unchanged[manifest.OpKey(p.Op)] = p.Op
 		}
 	}
-	stamped := false
-	for _, r := range m.Records {
-		if unchanged[manifest.RecordKey(r)] && (r.Version == nil || *r.Version != e.version()) {
+	changed := false
+	var stale []int // the records of m that name other content than the file has
+	for i, r := range m.Records {
+		op, ok := unchanged[manifest.RecordKey(r)]
+		if !ok {
+			continue
+		}
+		if r.Version == nil || *r.Version != e.version() {
 			r.Version = strPtr(e.version())
-			stamped = true
+			changed = true
+		}
+		if otherContent(r, op) {
+			stale = append(stale, i)
 		}
 	}
-	if !stamped {
+	if len(stale) > 0 {
+		changed = true
+		confirmContent(m.Records, stale, unchanged)
+	}
+	if !changed {
 		return nil
 	}
 	return e.save(m.Records)
+}
+
+// otherContent reports whether r says agent-config wrote something else than op does. A block and a
+// hook record only name what they wrote, so they have nothing to compare.
+func otherContent(r *manifest.Record, op manifest.Op) bool {
+	switch r.Kind {
+	case manifest.KindFile:
+		return r.Sha == nil || *r.Sha != Sha256(op.Content)
+	case manifest.KindFrontmatter:
+		return !isString(r.Value, op.FrontmatterValue)
+	case manifest.KindJSONSet:
+		return r.Value == nil || !jsonc.DeepEqual(r.Value, op.Value)
+	}
+	return false
+}
+
+// confirmContent records the content of the unchanged ops in the stale records. What the records
+// say about before the install (backup, previous value) stays, so an uninstall still gives it back.
+func confirmContent(records []*manifest.Record, stale []int, unchanged map[string]manifest.Op) {
+	proof := readProofs(records)
+	for _, i := range stale {
+		r := records[i]
+		op := unchanged[manifest.RecordKey(r)]
+		switch r.Kind {
+		case manifest.KindFile:
+			r.Sha = strPtr(Sha256(op.Content))
+		case manifest.KindFrontmatter:
+			r.Value = jsonc.NewString(op.FrontmatterValue)
+		case manifest.KindJSONSet:
+			// As in settlePlan: another value may be in a file the user made again, so the record no
+			// longer proves that agent-config created that file or its folder.
+			proof.gone[r] = true
+			r = proof.settle(r)
+			r.CreatedFile = boolPtr(false)
+			r.Value = op.Value
+			records[i] = r
+		}
+	}
 }
 
 func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, result *ApplyResult) {
