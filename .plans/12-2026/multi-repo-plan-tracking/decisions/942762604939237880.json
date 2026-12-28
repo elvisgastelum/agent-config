@@ -1,0 +1,8 @@
+{
+  "answer": "0.35.0-gueyp.exp.1, on gueyp (IPT-30) and next on main. It is the tag the push of the IPT-30 merge gets while v0.35.0 is the highest stable tag. If that run fails after tagging and the fix becomes exp.2, or main releases a higher stable first, the value stays valid as a lower bound.",
+  "decided_by": "recommendation",
+  "id": 942762604939237880,
+  "question": "Which version is minSwitch of the gueyp line?",
+  "topic": "gueyp line",
+  "why": "tools/release/releasetag numbers a push to gueyp from the highest stable tag; run against the real tags it gives v0.35.0-gueyp.exp.1."
+}

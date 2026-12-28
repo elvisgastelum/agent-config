@@ -189,12 +189,17 @@ func followed(t *testing.T, s *session, in selfupdatetest.Install, want config.C
 	return rec
 }
 
+// mainInstall is an install of the main line, run by a build of that line.
+func mainInstall(t *testing.T, current, channel string) selfupdatetest.Install {
+	t.Helper()
+	selfupdatetest.UseLine(t, version.LineMain)
+	return selfupdatetest.NewInstall(t, current, channel)
+}
+
 // gueypInstall is an experimental install of the gueyp line, run by a build of that line.
 func gueypInstall(t *testing.T, current string) selfupdatetest.Install {
 	t.Helper()
-	old := version.Line
-	t.Cleanup(func() { version.Line = old })
-	version.Line = version.LineGueyp
+	selfupdatetest.UseLine(t, version.LineGueyp)
 	in := selfupdatetest.NewInstall(t, current, "pre")
 	data, err := os.ReadFile(in.Receipt)
 	if err != nil {
@@ -231,6 +236,10 @@ func TestChannelSwitches(t *testing.T) {
 			detail: "v0.34.0 -> v0.35.0-exp.1", latest: "0.35.0-exp.1", want: main(version.ChannelExperimental)},
 		{name: "another line", current: "0.34.0-gueyp.exp.1", stable: "0.35.0", gueyp: true, moves: []string{"down"},
 			detail: "switch to the main line", latest: "0.35.0", want: main(version.ChannelStable)},
+		{name: "from main to the gueyp line", receipt: "stable", current: "0.35.0", pre: "0.35.0-gueyp.exp.1", moves: []string{"up", "up"},
+			detail: "switch to the gueyp line", latest: "0.35.0-gueyp.exp.1", want: config.Channel{Name: version.ChannelExperimental, Line: version.LineGueyp}},
+		{name: "the gueyp line's own channel", current: "0.35.0-gueyp.exp.3", pre: "0.35.0-gueyp.exp.4", gueyp: true,
+			detail: "v0.35.0-gueyp.exp.3 -> v0.35.0-gueyp.exp.4", latest: "0.35.0-gueyp.exp.4", want: config.Channel{Name: version.ChannelExperimental, Line: version.LineGueyp}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			url := publish(t, tc.stable, tc.pre)
@@ -238,7 +247,7 @@ func TestChannelSwitches(t *testing.T) {
 			if tc.gueyp {
 				in = gueypInstall(t, tc.current)
 			} else {
-				in = selfupdatetest.NewInstall(t, tc.current, tc.receipt)
+				in = mainInstall(t, tc.current, tc.receipt)
 			}
 			useUpdate(t, in.Options(url, tc.current))
 			s := startWide(t)
@@ -263,7 +272,7 @@ func branchInstall(t *testing.T, managed bool) (selfupdatetest.Install, sourcete
 	// The real go command: a version manager's shim would set itself up again in the sandbox.
 	t.Setenv("PATH", filepath.Dir(sourcetest.GoBinary(t))+string(os.PathListSeparator)+paths.FromOS().Var("PATH"))
 	repo := sourcetest.New(t)
-	in := selfupdatetest.NewInstall(t, "0.34.0", "stable")
+	in := mainInstall(t, "0.34.0", "stable")
 	env := paths.New(sourcetest.Env(t, filepath.Join(in.Dir, "home")), paths.Current(), nil)
 	o := in.Options(noReleases(t), "0.34.0")
 	o.Env = &env
@@ -362,7 +371,7 @@ func TestChannelBranchSteps(t *testing.T) {
 
 func TestChannelReceiptOnlySwitch(t *testing.T) {
 	url := publish(t, "0.35.0", "")
-	in := selfupdatetest.NewInstall(t, "0.35.0", "stable")
+	in := mainInstall(t, "0.35.0", "stable")
 	useUpdate(t, in.Options(url, "0.35.0"))
 	s := startWide(t)
 	s.openChannel("down")
@@ -378,6 +387,7 @@ func TestChannelReceiptOnlySwitch(t *testing.T) {
 // managedExe is an executable under a package manager's folders, without a receipt.
 func managedExe(t *testing.T, folders ...string) selfupdatetest.Install {
 	t.Helper()
+	selfupdatetest.UseLine(t, version.LineMain)
 	dir := filepath.Join(append([]string{t.TempDir()}, folders...)...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -408,7 +418,7 @@ func noBuildTools(t *testing.T) []string {
 }
 
 func TestChannelUnavailable(t *testing.T) {
-	receipted := func(t *testing.T) selfupdatetest.Install { return selfupdatetest.NewInstall(t, "0.34.0", "stable") }
+	receipted := func(t *testing.T) selfupdatetest.Install { return mainInstall(t, "0.34.0", "stable") }
 	brew := func(t *testing.T) selfupdatetest.Install { return managedExe(t, "Caskroom", "agi") }
 	scoop := func(t *testing.T) selfupdatetest.Install { return managedExe(t, "scoop", "apps", "agent-config") }
 	const branchCommand = "`agent-config self-update --branch BRANCH`"
@@ -437,7 +447,7 @@ func TestChannelUnavailable(t *testing.T) {
 			want: []string{"no development agi release", "once there is one, run `agent-config self-update --channel development`"}},
 		{name: "offline", install: receipted, offline: true,
 			want: []string{"check the connection, then run `agent-config self-update --channel stable`"}},
-		{name: "gueyp line", install: receipted, moves: []string{"down", "down", "down"}, want: []string{"stay on v0.34.0"}},
+		{name: "gueyp line", install: receipted, moves: []string{"down", "down", "down"}, want: []string{"no stable agi release for the gueyp line", "once there is one, run `agent-config self-update --channel stable --line gueyp`"}},
 		{name: "no receipt", install: func(t *testing.T) selfupdatetest.Install { return managedExe(t, "elsewhere") },
 			want: []string{"reinstall with:"}},
 	} {
@@ -469,7 +479,7 @@ func TestChannelUnavailable(t *testing.T) {
 
 func TestChannelOfflineAfterTheCheck(t *testing.T) {
 	srv := front(t, publish(t, "", "0.35.0-dev.1"), nil)
-	in := selfupdatetest.NewInstall(t, "0.34.0", "stable")
+	in := mainInstall(t, "0.34.0", "stable")
 	useUpdate(t, in.Options(srv.URL, "0.34.0"))
 	s := startWide(t)
 	before := s.installState(in)
@@ -498,7 +508,7 @@ func TestChannelCancelDownload(t *testing.T) {
 				once.Do(func() { close(started) })
 				return true
 			})
-			in := selfupdatetest.NewInstall(t, "0.34.0", "stable")
+			in := mainInstall(t, "0.34.0", "stable")
 			useUpdate(t, in.Options(srv.URL, "0.34.0"))
 			s := startWide(t)
 			before := s.installState(in)

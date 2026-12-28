@@ -22,6 +22,10 @@ var files = map[string]string{
 	"internal/version/version.go": `package version
 
 var Version, Line = "unset", "unset"
+
+func ReleaseLine() string {
+	return Line
+}
 `,
 	"cmd/agi/main.go": `package main
 

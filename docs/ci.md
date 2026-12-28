@@ -93,7 +93,9 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   root and a test cosign) and run `tests/install/tagforms.sh` or
   `tests/install-windows/tagforms.ps1`: the tag forms `0.30.1`, `0.31.0-dev.1`
   and `0.31.0-exp.1` install with `--require-signature`, `--version 0.30.0` pins
-  an earlier main tag, and a gueyp-signed release is refused.
+  an earlier main tag, and a gueyp-signed release is refused. `TestUpdateAndRestore`
+  and `TestSwitchLinesAndRestore` then update a real `agi`, move one from the gueyp line to
+  the main line and back, and restore each step.
 - `packages.yml` (`gh workflow run packages.yml --ref <branch>`, which defaults to
   `source=snapshot`), job `homebrew`, the Homebrew cask install test. It builds an
   unsigned snapshot, serves it from the local release server, points the rendered
@@ -235,6 +237,19 @@ pct exec 116 -- su - runner -c "cd ~/$dir && ./config.sh --unattended \
 ```sh
 pct exec 116 -- bash -c "cd /home/runner/$dir && ./svc.sh install runner && ./svc.sh start"
 ```
+
+### PR runner upkeep
+
+On 2026-12-25 and 2026-12-28 job `test` died in `actions/setup-go` with
+`No space left on device`, before any test ran: it was restoring about 3 GB of
+Go cache over the module cache the runner already keeps. The jobs on this runner
+(`ci.yml` `test`, `install.yml` `snapshot-linux`) now set `cache: false`, but the
+module and build caches still grow on it.
+
+When a job fails that way, check the free space on `pve-3`
+(`pct exec 101 -- df -h /`). While no run is in progress, clean the caches as
+`runner` in container `101`, with the cleanup commands in
+[Release runner upkeep](#release-runner-upkeep), then rerun the job.
 
 ### Release runner upkeep
 

@@ -295,11 +295,30 @@ func onHomelab(job map[string]any) bool {
 	return slices.Equal(runsOnLabels(job), homelabLabels)
 }
 
-// assertHomelab fails unless the job runs on exactly the homelab runner labels.
+// assertHomelab fails unless the job runs on exactly the homelab runner labels
+// and leaves the Actions cache alone.
 func assertHomelab(t *testing.T, file, name string, job map[string]any) {
 	t.Helper()
 	if !onHomelab(job) {
 		t.Errorf("%s job %s runs-on must be exactly %v, got %v", file, name, homelabLabels, job["runs-on"])
+	}
+	assertNoSetupGoCache(t, file, name, job)
+}
+
+// assertNoSetupGoCache fails when a setup-go step of a job on a self-hosted
+// runner restores the Actions cache. Those runners are persistent: the restore
+// downloads gigabytes over the read-only module cache they already hold, and
+// can fill the disk.
+func assertNoSetupGoCache(t *testing.T, file, name string, job map[string]any) {
+	t.Helper()
+	steps, _ := job["steps"].([]any)
+	for i, s := range steps {
+		step, _ := s.(map[string]any)
+		uses, _ := step["uses"].(string)
+		with, _ := step["with"].(map[string]any)
+		if strings.HasPrefix(uses, "actions/setup-go@") && with["cache"] != false {
+			t.Errorf("%s job %s steps[%d] setup-go must set cache: false, got %v", file, name, i, with["cache"])
+		}
 	}
 }
 
@@ -1020,7 +1039,8 @@ func TestInstallWorkflowBothChannels(t *testing.T) {
 // releases (main, next and gueyp identities) and runs the tag-form script.
 func TestInstallWorkflowMainTagForms(t *testing.T) {
 	jobs := workflowJobs(t, "install.yml")
-	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp", "0.30.2=next"}
+	releases := []string{"0.30.1=main", "0.31.0-dev.1=next", "0.31.0-exp.1=next", "0.30.0=main", "0.31.0-dev.2=gueyp", "0.30.2=next",
+		"0.90.0=main", "0.90.0-gueyp.exp.1=gueyp"}
 	// stagedWith returns the step that runs TestStageSignedReleases, checking its env.
 	stagedWith := func(t *testing.T, name string, steps []any) {
 		t.Helper()
@@ -1083,8 +1103,8 @@ func TestInstallWorkflowMainTagForms(t *testing.T) {
 	}
 }
 
-// TestInstallWorkflowUpdateAndRestore keeps each snapshot job of install.yml running a real update
-// and restore between the staged releases, after they and the test cosign are built.
+// TestInstallWorkflowUpdateAndRestore keeps each snapshot job of install.yml running a real update,
+// switch between lines and restore with the staged releases, after they and the test cosign are built.
 func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
 	jobs := workflowJobs(t, "install.yml")
 	for _, name := range []string{"snapshot-linux", "snapshot-macos", "snapshot-windows"} {
@@ -1099,7 +1119,7 @@ func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
 				staged = i
 			case strings.Contains(run, "go build") && strings.Contains(run, "cmd/testcosign"):
 				cosign = i
-			case strings.Contains(run, "-run '^TestUpdateAndRestore$' ./tests/install/"):
+			case strings.Contains(run, "-run '^(TestUpdateAndRestore|TestSwitchLinesAndRestore)$' ./tests/install/"):
 				update = i
 				env, _ := step["env"].(map[string]any)
 				for _, key := range []string{"AGI_E2E_STAGED", "AGI_E2E_COSIGN_DIR"} {
@@ -1110,7 +1130,7 @@ func TestInstallWorkflowUpdateAndRestore(t *testing.T) {
 			}
 		}
 		if staged < 0 || cosign < staged || update < cosign {
-			t.Errorf("install.yml %s must stage the releases (%d), build the test cosign (%d) and run TestUpdateAndRestore (%d), in that order", name, staged, cosign, update)
+			t.Errorf("install.yml %s must stage the releases (%d), build the test cosign (%d) and run TestUpdateAndRestore and TestSwitchLinesAndRestore (%d), in that order", name, staged, cosign, update)
 		}
 	}
 }
@@ -1165,17 +1185,7 @@ func TestReleaseWorkflowSelfHosted(t *testing.T) {
 		if !isList || len(labels) != 1 || fmt.Sprint(labels[0]) != releaseLabel {
 			t.Errorf("release.yml job %s runs-on must be exactly [%s], got %v", name, releaseLabel, job["runs-on"])
 		}
-		// The runner is persistent: restoring the Actions cache over its
-		// read-only module cache fails.
-		steps, _ := job["steps"].([]any)
-		for i, s := range steps {
-			step, _ := s.(map[string]any)
-			uses, _ := step["uses"].(string)
-			with, _ := step["with"].(map[string]any)
-			if strings.HasPrefix(uses, "actions/setup-go@") && with["cache"] != false {
-				t.Errorf("release.yml job %s steps[%d] setup-go must set cache: false, got %v", name, i, with["cache"])
-			}
-		}
+		assertNoSetupGoCache(t, "release.yml", name, job)
 	}
 }
 

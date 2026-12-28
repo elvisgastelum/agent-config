@@ -64,6 +64,7 @@ func TestSelfUpdateToABranch(t *testing.T) {
 	home := sandbox(t)
 	t.Setenv("PATH", path)
 	vars["HOME"], vars["USERPROFILE"] = home, home
+	selfupdatetest.UseLine(t, "main")
 	in := selfupdatetest.NewInstall(t, "0.34.0", "stable")
 	env := paths.New(vars, paths.Current(), nil)
 	o := in.Options("", "0.34.0")

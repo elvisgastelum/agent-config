@@ -22,6 +22,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
+	"github.com/elvisgastelum/agent-config/internal/verify"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -185,6 +186,51 @@ func TestRestoreBringsBackTheStateBeforeASwitch(t *testing.T) {
 	entries, err := os.ReadDir(RestoreDir(w.env))
 	if err != nil || len(entries) != 2 {
 		t.Errorf("restore folder has %v, %v; want one restore point and the lock", entries, err)
+	}
+}
+
+// A restore after a switch to another line goes back to the line it came from, in both directions.
+func TestRestoreUndoesALineSwitch(t *testing.T) {
+	skipWindows(t)
+	type release struct{ line, version, channel, signer string }
+	main := release{version.LineMain, "0.35.0", ChannelStable, verify.IdentityStable}
+	gueyp := release{version.LineGueyp, "0.35.0-gueyp.exp.1", ChannelExperimental, verify.IdentityGueyp}
+	for _, tc := range []struct{ from, to release }{{gueyp, main}, {main, gueyp}} {
+		t.Run("to "+tc.to.line, func(t *testing.T) {
+			in := newInstall(t, tc.from.version, ChannelPre)
+			if err := os.WriteFile(in.exe, []byte(reapplyScript(tc.from.version, 0)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			in.rec.follow(tc.from.line, tc.from.channel)
+			if err := writeReceipt(in.receipt, in.rec); err != nil {
+				t.Fatal(err)
+			}
+			o := in.options(newWorld(t, &relSpec{version: tc.to.version, signer: tc.to.signer, script: reapplyScript(tc.to.version, 0)}, nil))
+			o.line, o.Line, o.Channel = tc.from.line, tc.to.line, tc.to.channel
+			seedInstalled(t, *o.Env, tc.from.version)
+			record(t, *o.Env, "some-item@user", "listed", tc.from.version)
+			records := o.Env.StatePaths().Manifest
+			saved, savedRecords := stateFiles(t, in, *o.Env), readFile(t, records)
+			if res := Run(context.Background(), CheckForUpdate(context.Background(), o), o); res.Err != nil || !res.Updated {
+				t.Fatalf("run = %+v", res)
+			}
+			if r, err := ReadReceipt(in.receipt); err != nil || r.Line != tc.to.line {
+				t.Fatalf("receipt after the switch = %+v, %v", r, err)
+			}
+			w := restoreWorld{in: in, env: *o.Env}
+			// The saved records count when the current ones are gone.
+			if err := os.Remove(records); err != nil {
+				t.Fatal(err)
+			}
+			res := w.restore(t, Options{Executable: in.exe, Current: tc.to.version, BaseURL: "http://127.0.0.1:1", Env: o.Env, line: tc.to.line})
+			if res.Err != nil || !res.Updated || res.Version != tc.from.version || res.Channel != tc.from.channel {
+				t.Fatalf("restore = %+v", res)
+			}
+			sameState(t, stateFiles(t, in, w.env), saved)
+			if got := readFile(t, records); got != savedRecords {
+				t.Errorf("record = %q, want %q", got, savedRecords)
+			}
+		})
 	}
 }
 

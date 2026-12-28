@@ -41,6 +41,7 @@ func openUpdate(h *apptest.Harness) {
 
 func release(t *testing.T, version string) (selfupdatetest.Install, string) {
 	t.Helper()
+	selfupdatetest.UseLine(t, "main")
 	inst := selfupdatetest.NewInstall(t, "0.30.0", "stable")
 	url := selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, version, "", false), "")
 	return inst, url
@@ -119,6 +120,7 @@ func seedItems(t *testing.T, env paths.Paths) {
 // leaves with code, over an install with one item.
 func reapplying(t *testing.T, code int) (selfupdatetest.Install, paths.Paths) {
 	t.Helper()
+	selfupdatetest.UseLine(t, "main")
 	inst := selfupdatetest.NewInstall(t, "0.30.0", "stable")
 	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 0.31.0; exit 0; fi\n" +
 		"echo \"$*\" >> \"$HOME/ran\"\necho 'agent-config: your copy was saved to a.bak' >&2\nexit " + strconv.Itoa(code) + "\n"

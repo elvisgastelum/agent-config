@@ -480,7 +480,9 @@ another one. `--restore` goes back to the line saved in the restore point.
 - A switch to another line, and any downgrade, refuses a release older than the
   first one of its line that keeps the items and settings it does not know:
   an earlier one would drop them from `config.json`. That is v0.33.0 on the main
-  line. The gueyp line has no such release yet, so a switch to it is refused.
+  line and v0.35.0-gueyp.exp.1 on the gueyp line. The running build must know that
+  minimum: main v0.35.0 does not, and refuses the gueyp line
+  ([The gueyp line](#the-gueyp-line)).
 - A Homebrew, Scoop or `go install` copy has only stable main-line releases.
   Asked for anything else, it exits 1 and names the commands that remove it and
   install the wanted one. A line that is refused as above is refused here too.
@@ -509,6 +511,30 @@ returns.
 
 `agi self-update` reads the release list as the install scripts do
 ([release listing](#release-listing)).
+
+### The gueyp line
+
+The gueyp line has only `experimental` releases, which come from the `gueyp` branch. From a main
+release after v0.35.0, switch to it with:
+
+```sh
+agi self-update --line gueyp --channel experimental
+```
+
+v0.35.0 refuses this: it says that no gueyp release keeps your settings, because it was
+released before the first one that does. Update it first, or use the install script of the
+`gueyp` branch.
+
+Back to the main line, from v0.35.0-gueyp.exp.1 on:
+
+```sh
+agi self-update --line main --channel stable
+```
+
+An older gueyp build has no `--line`: update it first. Each switch saves a
+[restore point](#restore-point), so `agi self-update --restore` also goes back. The
+Channel tab of the app offers the same switches. Installed items stay installed in
+both directions.
 
 ### Branch builds
 
@@ -541,8 +567,11 @@ agi self-update --branch feat/x --checkout ~/src/agent-config   # from your own 
 - **The same as for every update:** a restore point comes first, a build that
   fails or does not run changes nothing, and the new binary re-applies the
   installed items.
+- **Another line:** a branch build never changes the release line. A branch whose source sets
+  another line than the installed one, such as `gueyp` on a main install, is refused before
+  anything changes; the message names the `--line` command that switches first.
 - **Refused:** a branch without a release of the installed line in its history that keeps
-  saved settings (v0.33.0 or newer on the main line; the gueyp line has none yet); a repository that is not agent-config; and `--branch`
+  saved settings (v0.33.0 or newer on the main line, v0.35.0-gueyp.exp.1 or newer on the gueyp line); a repository that is not agent-config; and `--branch`
   together with `--channel`, `--line`, `--pre`, `--stable` or `--restore`.
 - **Only this command or the Channel tab of the Configuration screen starts one.** No file of a repository can, and neither can the saved
   `channel` alone. `agi doctor` warns as long as a branch build is installed.
@@ -756,7 +785,14 @@ with a real `agi` in a temporary home. The install script installs `0.30.0`, tha
 binary updates itself to `0.30.1` with `agi self-update`, and
 `agi self-update --restore` runs twice. After each step the test checks the version,
 the receipt and the installed items, on Windows also the version the hook launcher
-starts, and after a restore that `config.json` is back byte for byte. The staged
+starts, and after a restore that `config.json` is back byte for byte.
+`TestSwitchLinesAndRestore`, in the same step, installs `0.90.0-gueyp.exp.1` with a copy of the
+install script set to the gueyp line, switches to the main line's `0.90.0` with
+`agi self-update --line main --channel stable`, installs `sprint` there beside `prd`, and
+switches back with `--line gueyp --channel experimental`. Each release is signed only for its
+own line's branch, and a restore after each switch must bring back the binary, the receipt and
+`config.json`. Both are built from the same code with their line stamped in; the numbers are
+high so that they stay above the minimum of each line. The staged
 binaries are built with the tag `agi_test_trust_root`: they trust the local root named
 by `AGI_TEST_TRUSTED_ROOT` and do not ask for a certificate timestamp (SCT), which the
 test signer cannot issue. No release is built with that tag, and

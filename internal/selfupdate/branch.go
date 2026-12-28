@@ -369,6 +369,7 @@ func (o Options) buildBranch(ctx context.Context, c Check, tmp string, r *Receip
 	}
 	newBin := filepath.Join(tmp, binaryName(o.goos()))
 	const pkg = sourceModule + "/internal/version."
+	stamp := "-ldflags=-s -w -X " + pkg + "Version=" + c.Latest + " -X " + pkg + "Line=" + c.Line
 	build := command{
 		// Not in the source: a version manager's go shim would read the branch's tool files there.
 		bin: goBin, dir: tmp, timeout: buildTimeout,
@@ -378,8 +379,15 @@ func (o Options) buildBranch(ctx context.Context, c Check, tmp string, r *Receip
 			// A cancelled go leaves its work folder behind; here it goes away with tmp.
 			"GOTMPDIR="+tmp),
 	}
-	if _, err := build.run(ctx, "build", "-C", src, "-trimpath", "-buildvcs=false",
-		"-ldflags=-s -w -X "+pkg+"Version="+c.Latest+" -X "+pkg+"Line="+c.Line, "-o", newBin, "./cmd/agi"); err != nil {
+	// Before the long build, and before anything of the install changes.
+	line, err := sourceLine(ctx, build, src, stamp)
+	if err != nil {
+		return "", fmt.Errorf("could not read the release line of %s: %w", b, err)
+	}
+	if line != c.Line {
+		return "", otherLine(b, c.Line, line, c.Install.Method)
+	}
+	if _, err := build.run(ctx, "build", "-C", src, "-trimpath", "-buildvcs=false", stamp, "-o", newBin, "./cmd/agi"); err != nil {
 		return "", fmt.Errorf("could not build %s: %w", b, err)
 	}
 	sum, err := fileSHA256(newBin)
@@ -392,6 +400,66 @@ func (o Options) buildBranch(ctx context.Context, c Check, tmp string, r *Receip
 		r.Repo = Repo
 	}
 	return newBin, nil
+}
+
+// lineProbe prints the release line of the source it is compiled in.
+const lineProbe = `package main
+
+import (
+	"fmt"
+
+	"` + sourceModule + `/internal/version"
+)
+
+func main() { fmt.Println(version.ReleaseLine()) }
+`
+
+// sourceLine is the release line that the agi built from the exported source src with the flag stamp
+// reports. The source can set its own line, as the gueyp branch does, and then the stamped one does not
+// count. agi has no command that prints its line, so a small program of the same source does it. It
+// goes into src, which is a temporary copy.
+func sourceLine(ctx context.Context, build command, src, stamp string) (string, error) {
+	files, err := filepath.Glob(filepath.Join(src, "internal", "version", "*.go"))
+	if err != nil {
+		return "", err
+	}
+	hasLines := false
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return "", err
+		}
+		hasLines = hasLines || strings.Contains(string(data), "\nfunc ReleaseLine() string {")
+	}
+	if !hasLines {
+		// Source from before v0.34.0, the first version with release lines: it is all main.
+		return version.LineMain, nil
+	}
+	dir, err := os.MkdirTemp(filepath.Join(src, "internal"), "lineprobe")
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(lineProbe), 0o600); err != nil {
+		return "", err
+	}
+	out, err := build.run(ctx, "run", "-C", src, "-trimpath", "-buildvcs=false", stamp, "./internal/"+filepath.Base(dir))
+	return strings.TrimSpace(out), err
+}
+
+// otherLine refuses b, whose source is of the line built, for an install of the line installed: only
+// Options.Line and the Channel tab cross lines.
+func otherLine(b BranchBuild, installed, built string, method Method) error {
+	why := fmt.Sprintf("%s builds the %s line, and this install is on the %s line, which a branch build does not change", b, built, installed)
+	if !version.IsLine(built) {
+		return errors.New(why)
+	}
+	return fmt.Errorf("%s; %s", why, switchFirst(b, built, method))
+}
+
+// switchFirst is the advice to move to line and then build b.
+func switchFirst(b BranchBuild, line string, method Method) string {
+	return fmt.Sprintf("switch first with `%s`, then run `%s`",
+		Options{Line: line, Channel: version.InstallChannel(line)}.command(), followCommand(b.channel(), method))
 }
 
 // command is one program run without a shell, a terminal or input.
@@ -601,11 +669,20 @@ func (g gitRepo) base(ctx context.Context, b BranchBuild, line string, method Me
 	if err != nil {
 		return "", fmt.Errorf("could not read the release tags of %s: %w", b, err)
 	}
-	best := ""
+	best, other := "", ""
 	for tag := range strings.Lines(out) {
 		v, ok := strings.CutPrefix(strings.TrimSpace(tag), "v")
 		l, _, known := classifyTag(v)
-		if !ok || !known || l != line || compareRelease(v, oldest) < 0 {
+		if !ok || !known {
+			continue
+		}
+		if l != line {
+			if m := version.MinSwitchVersion(l); m != "" && compareRelease(v, m) >= 0 {
+				other = l
+			}
+			continue
+		}
+		if compareRelease(v, oldest) < 0 {
 			continue
 		}
 		if best == "" || compareRelease(v, best) > 0 {
@@ -616,14 +693,20 @@ func (g gitRepo) base(ctx context.Context, b BranchBuild, line string, method Me
 		return best, nil
 	}
 	why := fmt.Sprintf("%s has no release tag of the %s line from v%s on in its history, so the build could lose saved settings", b, line, oldest)
+	advice := fmt.Sprintf("merge the %s branch into it", line)
+	if other != "" {
+		// Such as main on a gueyp install: merging the lines is no way to build it. The tags do not
+		// tell it from a gueyp branch without the newest gueyp tag, because gueyp has main's releases too.
+		advice += fmt.Sprintf(" if it is code of the %s line; if it is code of the %s line, %s", line, other, switchFirst(b, other, method))
+	}
 	if b.Checkout == "" {
-		return "", errors.New(why + "; merge the main branch into it first")
+		return "", fmt.Errorf("%s; %s", why, advice)
 	}
 	fetch := "fetch --tags"
 	if shallow, err := g.git(ctx, "rev-parse", "--is-shallow-repository"); err == nil && strings.TrimSpace(shallow) == "true" {
 		fetch += " --unshallow"
 	}
-	return "", fmt.Errorf("%s; get the tags with `git -C %s %s %s`, or merge the main branch into it", why, quoteArg(b.Checkout, method), fetch, sourceURL)
+	return "", fmt.Errorf("%s; get the tags with `git -C %s %s %s`, or %s", why, quoteArg(b.Checkout, method), fetch, sourceURL, advice)
 }
 
 // export writes the files of commit to the new folder src. It leaves the repository and its index

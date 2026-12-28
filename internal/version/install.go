@@ -7,6 +7,12 @@ const installBase = "curl -fsSL https://raw.githubusercontent.com/elvisgastelum/
 // MainInstallCommand installs the main line's stable release (docs/install.md).
 const MainInstallCommand = installBase + LineMain + "/install.sh | sh"
 
+// InstallChannel is the channel that line's install one-liner asks for, or "" for an unknown line.
+func InstallChannel(line string) string {
+	l, _ := lineByName(line)
+	return l.installChannel
+}
+
 // InstallCommandFor is the install one-liner of line: the install.sh of that line's
 // branch, which trusts that line's signers (docs/release.md), with the channel the line
 // releases on. An unknown line gets the main line's.

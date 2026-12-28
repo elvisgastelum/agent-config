@@ -113,7 +113,7 @@ A choice that is not available says so. Under the list, the tab gives the reason
 - git or Go missing, or Go older than 1.21, for a branch build
 - no published release yet
 - no connection
-- a release older than v0.33.0, or a line whose releases could lose saved settings (gueyp today)
+- a release that could lose saved settings: older than v0.33.0 on the main line, or than v0.35.0-gueyp.exp.1 on the gueyp line
 
 Enter on such a row checks again.
 

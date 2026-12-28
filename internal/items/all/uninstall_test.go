@@ -294,7 +294,7 @@ func TestPRDAndSprintUninstallCleanly(t *testing.T) {
 	if os.PathSeparator != '/' {
 		t.Skip("posix paths")
 	}
-	t.Cleanup(catalog.SetChannel("stable"))
+	t.Cleanup(catalog.SetChannel("experimental"))
 	scopes := []string{"user", "project"}
 	sets := map[string][]tiers.Runtime{"all": tiers.Runtimes}
 	for _, rt := range tiers.Runtimes {

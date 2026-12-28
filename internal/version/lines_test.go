@@ -58,7 +58,7 @@ func TestLinesTable(t *testing.T) {
 }
 
 func TestMinSwitchVersion(t *testing.T) {
-	for line, want := range map[string]string{LineMain: "0.33.0", LineGueyp: "", "": "", "next": ""} {
+	for line, want := range map[string]string{LineMain: "0.33.0", LineGueyp: "0.35.0-gueyp.exp.1", "": "", "next": ""} {
 		if got := MinSwitchVersion(line); got != want {
 			t.Errorf("MinSwitchVersion(%q) = %q, want %q", line, got, want)
 		}

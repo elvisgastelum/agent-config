@@ -34,7 +34,7 @@ func TestUninstallInEveryOrder(t *testing.T) {
 	if os.PathSeparator != '/' {
 		t.Skip("posix paths")
 	}
-	t.Cleanup(catalog.SetChannel("stable"))
+	t.Cleanup(catalog.SetChannel("experimental"))
 	sets := map[string][]string{
 		"composed": {"planning", "kaneo", "brief", "t3-code-integration"},
 		"guards":   {"commit", "prd", "sprint", "design-source-of-truth"},
@@ -142,7 +142,7 @@ func TestUninstallComposerKeepsEditedHooks(t *testing.T) {
 	if os.PathSeparator != '/' {
 		t.Skip("posix paths")
 	}
-	t.Cleanup(catalog.SetChannel("stable"))
+	t.Cleanup(catalog.SetChannel("experimental"))
 	for _, scope := range []string{"user", "project"} {
 		for name, edit := range map[string]func(string) string{
 			"onFailure": func(s string) string {
@@ -184,7 +184,7 @@ func TestUninstallComposerKeepsEditsTwoLevelsDown(t *testing.T) {
 	if os.PathSeparator != '/' {
 		t.Skip("posix paths")
 	}
-	t.Cleanup(catalog.SetChannel("stable"))
+	t.Cleanup(catalog.SetChannel("experimental"))
 	e := newCLIEnv(t, "user", []tiers.Runtime{tiers.Claude})
 	e.install(t, "sprint")
 	e.install(t, "kaneo", "--url", "https://kaneo.example.com")
@@ -240,7 +240,7 @@ func TestUninstallComposerKeepsDeletedFiles(t *testing.T) {
 	if os.PathSeparator != '/' {
 		t.Skip("posix paths")
 	}
-	t.Cleanup(catalog.SetChannel("stable"))
+	t.Cleanup(catalog.SetChannel("experimental"))
 	e := newCLIEnv(t, "user", []tiers.Runtime{tiers.Claude})
 	e.install(t, "planning")
 	e.install(t, "t3-code-integration")
@@ -262,7 +262,7 @@ func TestPartialUninstallKeepsChangedSettings(t *testing.T) {
 	if os.PathSeparator != '/' {
 		t.Skip("posix paths")
 	}
-	t.Cleanup(catalog.SetChannel("stable"))
+	t.Cleanup(catalog.SetChannel("experimental"))
 	e := newCLIEnv(t, "user", tiers.Runtimes)
 	e.install(t, "commit")
 	e.install(t, "prd")
