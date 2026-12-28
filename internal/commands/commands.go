@@ -83,8 +83,8 @@ func Walk(visit func(path string, c Command)) {
 }
 
 // Find returns the command that the first words of args name, its full path and the words after
-// it. Item commands are found with and without the leading `run`, because both forms exist until
-// the old names go; core commands only without it. A `run` that no item command follows is the
+// it. Item commands are found with and without the leading `run`: the short form is how the cli
+// recognizes an old name; core commands only without it. A `run` that no item command follows is the
 // run command itself, with the other words left over. Args must start with the command: the caller
 // strips the options before it. An option between a command and its subcommand hides the
 // subcommand, and the parent answers. Aliases such as `agi i` are not found.

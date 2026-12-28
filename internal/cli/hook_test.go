@@ -192,7 +192,7 @@ const hookMedianLimit = 30 * time.Millisecond
 // runs `agi run hook read-guard` on the recorded deny case (a whole Read of a 350+ line file,
 // case 001: stdin JSON, file stat and line count, JSON decision on stdout) hookTimingRuns
 // times after three warm-up runs (the first doubles as the deny check), each timed from process start to exit, and the median
-// must stay under hookMedianLimit, under every name the command has. A Go binary starts in a few milliseconds, which leaves
+// must stay under hookMedianLimit. A Go binary starts in a few milliseconds, which leaves
 // generous headroom for slow CI runners. Skipped with -short.
 func TestHookMedianRunTime(t *testing.T) {
 	if testing.Short() {
@@ -204,27 +204,25 @@ func TestHookMedianRunTime(t *testing.T) {
 	sandbox := hookfixtures.Sandbox(t, dir, c.Tree)
 	h := c.Hook
 	stdin, cwd, env := hookfixtures.Expand(h.Stdin, sandbox), hookfixtures.Expand(h.Cwd, sandbox), hookfixtures.ExpandEnv(h.Env, sandbox)
-	for _, form := range commandForms("hook") {
-		args := append(form, "read-guard")
-		name := "agi " + strings.Join(args, " ")
-		if code, out, _ := runAgi(t, bin, args, stdin, cwd, env); code != 0 || !strings.Contains(out, `"permissionDecision":"deny"`) {
-			t.Fatalf("%s: timing case %s is not a deny: code %d stdout %q", name, c.Name, code, out)
-		}
-		for range 2 {
-			runAgi(t, bin, args, stdin, cwd, env)
-		}
-		times := make([]time.Duration, hookTimingRuns)
-		for i := range times {
-			start := time.Now()
-			runAgi(t, bin, args, stdin, cwd, env)
-			times[i] = time.Since(start)
-		}
-		slices.Sort(times)
-		median := times[len(times)/2]
-		t.Logf("%s: median %v, min %v, max %v over %d runs", name, median, times[0], times[len(times)-1], len(times))
-		if median >= hookMedianLimit {
-			t.Errorf("%s: median run %v, want under %v", name, median, hookMedianLimit)
-		}
+	args := []string{"run", "hook", "read-guard"}
+	name := "agi " + strings.Join(args, " ")
+	if code, out, _ := runAgi(t, bin, args, stdin, cwd, env); code != 0 || !strings.Contains(out, `"permissionDecision":"deny"`) {
+		t.Fatalf("%s: timing case %s is not a deny: code %d stdout %q", name, c.Name, code, out)
+	}
+	for range 2 {
+		runAgi(t, bin, args, stdin, cwd, env)
+	}
+	times := make([]time.Duration, hookTimingRuns)
+	for i := range times {
+		start := time.Now()
+		runAgi(t, bin, args, stdin, cwd, env)
+		times[i] = time.Since(start)
+	}
+	slices.Sort(times)
+	median := times[len(times)/2]
+	t.Logf("%s: median %v, min %v, max %v over %d runs", name, median, times[0], times[len(times)-1], len(times))
+	if median >= hookMedianLimit {
+		t.Errorf("%s: median run %v, want under %v", name, median, hookMedianLimit)
 	}
 }
 

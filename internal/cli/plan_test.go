@@ -89,19 +89,6 @@ func TestPlanOpensTUIOnlyInATerminalWithoutFlags(t *testing.T) {
 	}
 }
 
-// The old top-level names are gone: they are unknown commands that open nothing and change nothing.
-func TestPlanAndQueryRunOnlyUnderRun(t *testing.T) {
-	repo := newPlanEnv(t)
-	t.Chdir(repo)
-	opened := planSeams(t, true)
-	for _, args := range [][]string{{"plan"}, {"plan", "new", "feat", "demo", "build it"}, {"query", "SELECT 1"}} {
-		wantRun(t, ExitUsage, "", "error: unknown command \""+args[0]+"\""+runUsageTail, args...)
-	}
-	if _, err := os.Stat(filepath.Join(repo, ".plans")); len(*opened) != 0 || !os.IsNotExist(err) {
-		t.Errorf("an old name ran: opened %v, .plans: %v", *opened, err)
-	}
-}
-
 func TestPlanBareWithoutTerminalIsAUsageError(t *testing.T) {
 	inEmptyRepo(t)
 	planSeams(t, false)

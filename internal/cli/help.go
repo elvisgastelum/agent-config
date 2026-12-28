@@ -1,15 +1,14 @@
 package cli
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
-// helpIntro, coreUsage, coreFlags, exitCodesHelp and the parts that the item commands register
-// make up the usage text the TS CLI prints for every --help, after its version line.
+// helpIntro, coreUsage, runUsage, coreFlags and exitCodesHelp make up the root usage
+// text, after its version line.
 const helpIntro = `Configure Claude Code, OpenCode, Codex and Pi from a catalog of abilities, such as
 the model ladder (route reads and edits to the cheapest capable model: fast → balanced
 → deep), Kaneo work tracking, title-only commits, the /continue and /brief actions for
@@ -35,7 +34,8 @@ const coreUsage = `  agent-config                     open the TUI (in a termina
                                   --branch <name> builds that branch here, unsigned, with git
                                   and Go; --checkout <path> takes it from a local checkout
                                    --restore brings back the version, configuration and items
-                                   from before the last update or switch, without a download`
+                                   from before the last update or switch, without a download
+  agent-config finish-upgrade      take over a TypeScript agent-config 0.26 install`
 
 // coreFlags is the flag sections of the core commands.
 const coreFlags = `Flags:
@@ -104,20 +104,7 @@ func helpText() string {
 	var b strings.Builder
 	b.WriteString("agent-config " + version.Version + "\n" + helpIntro + "\n\nUsage:\n" + coreUsage + "\n")
 	writeUsage(&b, "", runUsage)
-	var sections []string
-	for _, c := range commands.All() {
-		r := registry[c.Name]
-		if c.Core() || !r.oldName {
-			continue
-		}
-		writeUsage(&b, "", r.usage)
-		if r.flags != "" && !slices.Contains(sections, r.flags) {
-			sections = append(sections, r.flags)
-		}
-	}
-	for _, section := range append([]string{coreFlags}, sections...) {
-		b.WriteString("\n" + section + "\n")
-	}
+	b.WriteString("\n" + coreFlags + "\n")
 	b.WriteString("\n" + exitCodesHelp)
 	return b.String()
 }

@@ -8,7 +8,6 @@ import (
 )
 
 func TestOtherCommandsRefuseTheProductsFlags(t *testing.T) {
-	withOldNames(t, "delegate", "fix-claude-code")
 	contentEnv(t)
 	saveInstalls(t, "", "sprint")
 	hint := "Run agent-config --help for usage.\n"
@@ -22,13 +21,13 @@ func TestOtherCommandsRefuseTheProductsFlags(t *testing.T) {
 		{[]string{"status", "--saas-default", "n/a"}, "error: --saas-default only applies to run products\n" + hint},
 		{[]string{"catalog", "--url-template", "x"}, "error: --url-template only applies to run products and run company\n" + hint},
 		{[]string{"self-update", "--path", "x"}, "error: --path only applies to run company\n" + hint},
-		{[]string{"fix-claude-code", "--name", "x"}, "error: --name only applies to run products\n" + hint},
+		{[]string{"run", "fix-claude-code", "--name", "x"}, "error: --name only applies to run products\n" + hint},
 		{[]string{"--name", "x"}, "error: --name only applies to run products\n" + hint},
-		{[]string{"delegate", "read", "--path", "x", "task"}, "error: --path does not apply to delegate\n" + hint},
-		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to delegate\n" + hint},
+		{[]string{"run", "delegate", "read", "--path", "x", "task"}, "error: --path does not apply to run delegate\n" + hint},
+		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + hint},
 		{[]string{"run", "products", "list", "--pre"}, "error: --pre only applies to self-update\n" + hint},
-		{[]string{"run", "products", "list", "--tier", "fast"}, "error: --tier only applies to delegate\n" + hint},
-		{[]string{"run", "company", "show", "--binary", "x"}, "error: --binary only applies to fix-claude-code\n" + hint},
+		{[]string{"run", "products", "list", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + hint},
+		{[]string{"run", "company", "show", "--binary", "x"}, "error: --binary only applies to run fix-claude-code\n" + hint},
 		{[]string{"run", "company", "show", "--runtime", "x"}, "error: --runtime does not apply to run company\n" + hint},
 		{[]string{"run", "products", "list", "--yes"}, "error: --yes does not apply to run products\n" + hint},
 	}
