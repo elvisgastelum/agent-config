@@ -34,6 +34,7 @@ const (
 	quotesOldName    = "the difference is what the old name does"
 	judgesOld        = "kept on purpose: shows how the guard judges an old name"
 	recorded         = "recorded from TypeScript 0.26"
+	recordedInput    = "given to TypeScript 0.26 to record the expected output"
 	namesReplaced    = "names the old entry being replaced"
 )
 
@@ -65,10 +66,10 @@ var oldNameExceptions = []oldNameException{
 	{"internal/items/loop/testdata/loop.json", "", recorded},
 	{"internal/items/t3/testdata/t3.json", "", recorded},
 	{"internal/manifest/testdata/keys.json", "", recorded},
-	{"internal/manifest/testdata/manifest-0.26.json", "", recorded},
+	{"internal/manifest/testdata/manifest-0.26.json", "", recordedInput},
 	{"internal/manifest/testdata/manifest-0.26.saved.json", "", recorded},
 	{"internal/migrate/testdata/expected.json", "", recorded},
-	{"internal/migrate/testdata/scenarios.json", "", recorded},
+	{"internal/migrate/testdata/scenarios.json", "", recordedInput},
 	{"testdata/hooks/_blobs/d80bf547e7f4d57524c56e99ab163d40110ddc32a197ffcfe902ddcb0cfe2d7b", "agent-config delegate explore|research", "a line of the brief skill that 0.26 installed"},
 	{"testdata/hooks/read-guard.json", `"test": "Read > guards the orchestrator subagent and points it at agent-config delegate"`, "the name of a TypeScript test"},
 
@@ -129,9 +130,41 @@ var (
 	unescape     = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\n`, "\n", `\t`, "\t")
 )
 
+// wrappedDetail marks a name that crosses a line break, which an exception on either line
+// excuses.
+const wrappedDetail = ", wrapped over two lines"
+
+// wrappedNames returns the old names that cross from one line of prose to the next, those that
+// neither line gives alone. prose holds, by line number, the text a name may wrap in.
+func wrappedNames(prose map[int]string) []mention {
+	var out []mention
+	for n, first := range prose {
+		second := prose[n+1]
+		if first == "" || second == "" {
+			continue
+		}
+		alone := append(scanCommands(first), scanCommands(second)...)
+		for _, m := range scanCommands(first + " " + second) {
+			if m.kind != oldName {
+				continue
+			}
+			// Joined, a name of the first line may read on into the second.
+			same := func(a mention) bool { return a.kind == oldName && strings.HasPrefix(m.written, a.written) }
+			if i := slices.IndexFunc(alone, same); i >= 0 {
+				alone = slices.Delete(alone, i, i+1)
+				continue
+			}
+			m.num, m.detail = n, m.detail+wrappedDetail
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // oldNames returns the old names in the text of file, numbered by the line of the file they are
 // on. Of a Go file it reads only the comments and the string literals, and data under testdata
-// one line at a time with its escapes undone.
+// one line at a time with its escapes undone. Comments and Markdown prose are also read two
+// lines at a time.
 func oldNames(file, text string) ([]mention, error) {
 	var out []mention
 	// scan reads part, which starts on the line of the file; a part of one line keeps it.
@@ -162,6 +195,7 @@ func oldNames(file, text string) ([]mention, error) {
 		scan(part, line, oneLine)
 		entries(part, line, oneLine)
 	}
+	prose := map[int]string{}
 	switch data := strings.Contains(file, "testdata/"); {
 	case !data && strings.HasSuffix(file, ".go"):
 		fset := token.NewFileSet()
@@ -171,7 +205,11 @@ func oldNames(file, text string) ([]mention, error) {
 		}
 		for _, group := range f.Comments {
 			for _, c := range group.List {
-				code(c.Text, fset.Position(c.Pos()).Line, false)
+				line := fset.Position(c.Pos()).Line
+				code(c.Text, line, false)
+				for i, l := range strings.Split(c.Text, "\n") {
+					prose[line+i] = strings.Trim(l, "/* \t")
+				}
 			}
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -186,12 +224,25 @@ func oldNames(file, text string) ([]mention, error) {
 	case data && !strings.HasSuffix(file, ".md"):
 		for n, line := range strings.Split(text, "\n") {
 			scan(unescape.Replace(line), n+1, true)
+			yaml := strings.HasSuffix(file, ".yaml")
+			if comment, ok := strings.CutPrefix(strings.TrimSpace(line), "#"); ok && yaml {
+				prose[n+1] = strings.TrimLeft(comment, "# \t")
+			}
 		}
 		entries(text, 1, false)
 	default:
 		scan(text, 1, false)
 		entries(text, 1, false)
+		fenced := false
+		for n, line := range strings.Split(text, "\n") {
+			if line = strings.TrimSpace(line); strings.HasPrefix(line, "```") {
+				fenced = !fenced
+			} else if !fenced {
+				prose[n+1] = line
+			}
+		}
 	}
+	out = append(out, wrappedNames(prose)...)
 	slices.SortStableFunc(out, func(a, b mention) int { return a.num - b.num })
 	return out, nil
 }
@@ -215,6 +266,9 @@ func oldNamesIn(file, text string, exceptions []oldNameException, used []bool) [
 			continue
 		}
 		line := lines[m.num-1]
+		if strings.HasSuffix(m.detail, wrappedDetail) {
+			line += "\n" + lines[m.num]
+		}
 		excused := false
 		for i, e := range exceptions {
 			if e.file == file && strings.Contains(line, e.text) {
@@ -228,7 +282,7 @@ func oldNamesIn(file, text string, exceptions []oldNameException, used []bool) [
 		if len(excerpt) > 160 {
 			excerpt = append(excerpt[:160], '…')
 		}
-		out = append(out, fmt.Sprintf("%s:%d: %s: %q%s\n\t%s", file, m.num, m.kind, m.written, m.detail, string(excerpt)))
+		out = append(out, fmt.Sprintf("%s:%d: %s: %q%s\n\t%s", file, m.num, m.kind, m.written, m.detail, strings.ReplaceAll(string(excerpt), "\n", "\n\t")))
 	}
 	return out
 }
@@ -354,6 +408,14 @@ func TestOldNamesInReports(t *testing.T) {
 		{"a/testdata/x.json", "{\"args\": [\n\"statusline\"]}", []string{"a/testdata/x.json:2"}},
 		{"a/x.go", "package a\n\n// args [\"hook\", \"brief-guard\"]", []string{"a/x.go:3"}},
 		{"a/testdata/x.json", `{"args":["run","hook","guard"],"items":["statusline","planning"]}`, nil},
+
+		{"a/x.go", "package a\n\n// Run `agi\n// plan new`.\nvar x = 1", []string{"a/x.go:3"}},
+		{"docs/y.md", "Text.\nThen run agent-config\n  delegate read.", []string{"docs/y.md:2"}},
+		{"a/testdata/x.yaml", "# Run agi\n# plan new.\nx: 1", []string{"a/testdata/x.yaml:1"}},
+		{"docs/y.md", "Run `agi run\nplan new`.", nil},
+		{"docs/y.md", "Run agi plan\nand then agi query now.", []string{"docs/y.md:1", "docs/y.md:2"}},
+		{"docs/y.md", "Run agi\n\nplan new.", nil},
+		{"docs/x.md", "Run agi\nplan, as 0.26 ran it.", nil},
 	} {
 		var got []string
 		for _, report := range oldNamesIn(c.file, c.text, exceptions, used) {

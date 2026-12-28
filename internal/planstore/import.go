@@ -264,8 +264,8 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		}
 	}
 
-	// Progress: the engine's values that its own events do not fold to were changed outside agi
-	// query; each becomes a new event, newer than every event so far. Then this checkout's event
+	// Progress: the engine's values that its own events do not fold to were changed outside `agi run
+	// query`; each becomes a new event, newer than every event so far. Then this checkout's event
 	// files join the engine's events, and the progress is folded again from all of them.
 	bodies, err := engineEventBodies(ctx, tx)
 	if err != nil {
