@@ -8,6 +8,10 @@ The Go `agi` follows the TypeScript 0.26.x CLI with strict parity. This page lis
 
 Hooks run as `agi hook <name>` in exec form (`command` plus `args`, no shell). There are no `.mjs` files and no `node`. See [windows.md](windows.md#hook-shell-entry-form-and-the-fixed-shim).
 
+### Item commands under agi run
+
+TypeScript 0.26 has no `run`. Go's `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. Under `agi run`, `--help` is per command: `agi run plan progress --help` shows only that command's help. Every other `--help` prints the root text.
+
 ### Status line
 
 The status line is `agi statusline`. Go writes no `statusline.sh` and needs no `jq`. Inside a `.plans` folder it shows the branch of the project, and inside a bare repository no branch, so that git runs no program a planted repository names. See [agi's own git calls](planning-guard.md#agis-own-git-calls).
@@ -120,6 +124,10 @@ A change to entries changes only the page of that file. The links change only wh
 - [loop.yaml](differences/loop.md)
 - [maturity.yaml](differences/maturity.md)
 - [planning.yaml](differences/planning.md)
+- [run-delegate.yaml](differences/run-delegate.md)
+- [run-hook.yaml](differences/run-hook.md)
+- [run-plan.yaml](differences/run-plan.md)
+- [run-products.yaml](differences/run-products.md)
 - [statusline.yaml](differences/statusline.md)
 - [t3.yaml](differences/t3.md)
 - [uninstall.yaml](differences/uninstall.md)

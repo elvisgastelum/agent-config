@@ -25,7 +25,32 @@ Usage:
                                   and Go; --checkout <path> takes it from a local checkout
                                    --restore brings back the version, configuration and items
                                    from before the last update or switch, without a download
-  agent-config fix-claude-code      in a terminal: pick the Mac (this one or an ssh host), then
+  agent-config run                 list the commands of your installed items
+  agent-config run <command>       run one of them, e.g. `agi run plan`; `agi run <command> --help`
+                                   shows its options
+  agent-config products list [--json]
+                                   list the products in products.json (PRD folder, PRD remote, URL template)
+  agent-config products add <id> --prd-path <dir> [--name <name>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
+  agent-config products set <id> [--name <name>] [--prd-path <dir>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
+  agent-config products remove <id>
+  agent-config company show [--json]
+                                   show the company location in products.json
+  agent-config company set [--path <dir>] [--url-template <tpl>] [--remote <url>]
+  agent-config prd id <product>    print the next free PRD id of a product (PRD-<PRODUCT>-NNN)
+  agent-config prd find <id|url>   print the local file of a PRD, found by its id or by its public
+                                   URL (never downloads)
+  agent-config prd check <file>    check a PRD against the ready gate: every live R# has an
+                                   Ejemplo line, saas_scope is set, out of scope is not empty and
+                                   no open question blocks a live R# (exit 0 ready, 1 not)
+  agent-config prd scan <path>...  block on secrets (private keys, AWS/GitHub/Slack tokens, .env
+                                   secrets) in PRD files
+  agent-config sprint next [--json]
+                                   print the next sprint page label (sprint-YYYY-NN) and where its
+                                   capacity comes from
+  agent-config sprint tally [--json]
+                                   read the tasks JSON on stdin and print the sprint points done
+                                   and in progress
+  agent-config fix-claude-code     in a terminal: pick the Mac (this one or an ssh host), then
                                    diagnose or fix, with the admin password typed hidden
   agent-config fix-claude-code diagnose|fix
                                    macOS: unblock a Claude Code binary that macOS refuses to launch
@@ -39,6 +64,36 @@ Usage:
                                    read | explore | research | design | ux | edit | review;
                                    for agents that cannot spawn subagents ("-" reads the task from
                                    stdin; put a task that starts with - after --)
+  agent-config plan                in a terminal: this checkout's plans with their progress,
+                                   their actions and the import and export pickers
+  agent-config plan new <kind> <name> "<request>"
+                                   start a JSON plan in .plans/<MM-yyyy>/<name>: plan.json with
+                                   the request, kind fix | ticket | feat | epic | project and
+                                   the tracker from the plan settings (--project <dir>;
+                                   put a request that starts with - after --)
+  agent-config plan import [--plan <name>]
+                                   bring a SQLite plan into .plans/<MM-yyyy>/<slug> as plan.json,
+                                   one JSON file per record and its progress as events; its
+                                   plan.sqlite becomes the plan's engine
+  agent-config plan export [--plan <name>] [--out <file>]
+                                   write a JSON plan as a standalone SQLite file (default:
+                                   export.sqlite in the plan; both take --project <dir>)
+  agent-config plan progress [--plan <name>]
+                                   show each ticket's status and owner, read once from Kaneo,
+                                   from origin's branches and GitHub pull requests, or from the
+                                   plan alone, by the plan's tracking (--project <dir>; display
+                                   only, never writes the plan)
+  agent-config plan publish [--plan <name>] [--to upstream|origin]
+                                   check a JSON plan (schema, foreign keys, no secrets, clean
+                                   tree outside the plan) and commit and push only its directory
+                                   to origin when the branch has no upstream; it asks (or takes
+                                   --to) when the upstream is elsewhere (--project <dir>; plain
+                                   git always works too)
+  agent-config query [--plan <name>] [--json] "<SQL>"
+                                   run one SQL statement on a plan: reads print a table (--json:
+                                   an array of objects); INSERT, UPDATE, DELETE and REPLACE commit
+                                   in one checked transaction and write the JSON plan (--project
+                                   <dir>; put SQL that starts with - after --)
 
 Flags:
   --runtime <id>                 claude | opencode | codex | pi (repeatable; default: saved, else detected)
@@ -56,14 +111,23 @@ Other flags:
   --project <dir>                catalog item: install into this repository instead of user scope
   --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
-  --figma-design-led <mode>      figma-source-of-truth: required | suggested | off per track
-  --figma-frontend <mode>        (defaults: design-led required, frontend and backend suggested,
-  --figma-backend <mode>         other off; default: saved, else these)
-  --figma-other <mode>
-  --figma-human-review <tracks>  design-led | design-led,frontend | none (default design-led)
+  --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
+  --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,
+  --design-backend <mode>        other off; default: saved, else these)
+  --design-other <mode>
+  --design-human-review <tracks> design-led | design-led,frontend | none (default design-led)
   --force                        uninstall files even if they changed since install
   --json                         print one JSON document to stdout
   -v, --version / -h, --help
+
+Products and company flags (`products add|set`, `company set`; see docs/products.md):
+  --name <name>                  products: display name (set: "" removes it)
+  --prd-path <dir>               products: folder where /prd keeps the PRDs (relative: resolved here; ~/ ok)
+  --prd-remote <url>             products: the PRD repository URL /prd may push to (set: "" removes it)
+  --url-template <tpl>           products, company: public URL of one page, with {slug} (products: {product})
+  --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
+  --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap
+  --remote <url>                 company: the company repository URL /sprint may push to (set: "" removes it)
 
 Fix flags (`fix-claude-code`):
   --binary <path>                target this claude binary instead of finding it
