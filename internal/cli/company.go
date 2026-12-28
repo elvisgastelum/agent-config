@@ -17,8 +17,9 @@ var companyFlagsFor = map[string][]string{
 
 func init() {
 	register("company", registration{
-		build:   newCompanyCommand,
-		oldName: true,
+		build:       newCompanyCommand,
+		oldName:     true,
+		refuseFlags: func(v flagValues) error { return refuseForProductsCommand(v, "company", companyFlags) },
 		usage: []usageLine{
 			{form: "company show [--json]", text: "show the company location in products.json"},
 			{form: "company set [--path <dir>] [--url-template <tpl>] [--remote <url>]", text: ""},

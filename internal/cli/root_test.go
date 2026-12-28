@@ -23,13 +23,18 @@ func TestHelpIsTheRootUsageEverywhere(t *testing.T) {
 	if !strings.HasPrefix(want, "agent-config "+version.Version+"\n") || !strings.Contains(want, "Exit codes: 0 ok") {
 		t.Fatalf("help text:\n%s", want)
 	}
-	for _, args := range [][]string{
+	calls := [][]string{
 		{"--help"}, {"-h"}, {"install", "--help"}, {"apply", "--help"}, {"i", "-h"},
 		{"uninstall", "--help"}, {"catalog", "--help"}, {"status", "--help"}, {"doctor", "--help"},
-		{"config", "--help"}, {"delegate", "--help"}, {"self-update", "--help"},
-		{"update", "--help"}, {"u", "--help"}, {"fix-claude-code", "--help"},
-		{"products", "--help"}, {"company", "--help"}, {"sprint", "--help"},
-	} {
+		{"config", "--help"}, {"self-update", "--help"},
+		{"update", "--help"}, {"u", "--help"},
+	}
+	for _, c := range itemCommands() {
+		if registry[c.Name].oldName {
+			calls = append(calls, []string{c.Name, "--help"})
+		}
+	}
+	for _, args := range calls {
 		code, out, errs := run(args...)
 		if code != ExitOK || out != want || errs != "" {
 			t.Errorf("%v: code=%d stderr=%q stdout differs=%v", args, code, errs, out != want)

@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -90,8 +91,9 @@ const fixFlags = `Fix flags (` + "`" + `fix-claude-code` + "`" + `):
 
 func init() {
 	register("fix-claude-code", registration{
-		build:   newFixClaudeCodeCommand,
-		oldName: true,
+		build:       newFixClaudeCodeCommand,
+		oldName:     true,
+		refuseFlags: refuseFixFlags,
 		usage: []usageLine{
 			{form: "fix-claude-code", text: "in a terminal: pick the Mac (this one or an ssh host), then\n" +
 				"diagnose or fix, with the admin password typed hidden"},
@@ -103,6 +105,19 @@ func init() {
 		},
 		flags: fixFlags,
 	})
+}
+
+// refuseFixFlags refuses the flags of other commands; --timeout is also a flag of delegate.
+func refuseFixFlags(v flagValues) error {
+	for _, g := range v.given {
+		if slices.Contains(delegateOnlyFlags, g) && g != "timeout" {
+			return onlyAppliesTo(g, "delegate")
+		}
+		if slices.Contains(updateOnlyFlags, g) {
+			return onlyAppliesTo(g, "self-update")
+		}
+	}
+	return refuseProductsFlags(v)
 }
 
 func newFixClaudeCodeCommand() *cobra.Command {

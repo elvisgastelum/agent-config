@@ -190,8 +190,9 @@ func TestMapDeprecatedFlagsSkipsStringOptionValue(t *testing.T) {
 
 func TestFigmaFlagsNotRewrittenForOwnArgsCommands(t *testing.T) {
 	sandbox(t)
-	for _, c := range ownArgsCommands {
-		out, errs, code := runCapture(c, "--figma-other", "x")
+	for _, form := range formsWith(t, func(r registration) bool { return r.ownArgs }) {
+		c := strings.Join(form, " ")
+		out, errs, code := runCapture(slices.Concat(form, []string{"--figma-other", "x"})...)
 		if strings.Contains(errs, "deprecated") {
 			t.Errorf("%s: warned:\n%s", c, errs)
 		}
@@ -199,7 +200,7 @@ func TestFigmaFlagsNotRewrittenForOwnArgsCommands(t *testing.T) {
 			t.Errorf("%s: args were rewritten:\n%s%s", c, out, errs)
 		}
 		// the command sees the args unchanged: same exit code as with an unrelated unknown flag
-		_, _, ctrl := runCapture(c, "--zzz-other", "x")
+		_, _, ctrl := runCapture(slices.Concat(form, []string{"--zzz-other", "x"})...)
 		if code != ctrl {
 			t.Errorf("%s: exit code %d with --figma-other, %d with --zzz-other", c, code, ctrl)
 		}

@@ -9,6 +9,7 @@ func init() {
 	register("statusline", registration{
 		build:        newStatuslineCommand,
 		oldName:      true,
+		ownArgs:      true,
 		fromSettings: true,
 	})
 }

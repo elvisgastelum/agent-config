@@ -34,8 +34,10 @@ const delegateFlags = `Delegate flags:
 
 func init() {
 	register("delegate", registration{
-		build:   newDelegateCommand,
-		oldName: true,
+		build:       newDelegateCommand,
+		oldName:     true,
+		skipReapply: true,
+		refuseFlags: refuseDelegateFlags,
 		usage: []usageLine{
 			{form: `delegate <role> [--tier t] [--runtime r] "<task>"`, text: "run a ladder agent headlessly and print only its reply; role is\n" +
 				"read | explore | research | design | ux | edit | review;\n" +
@@ -45,6 +47,16 @@ func init() {
 		},
 		flags: delegateFlags,
 	})
+}
+
+// refuseDelegateFlags refuses the flags delegate does not take (NOT_FOR_DELEGATE of cli.ts).
+func refuseDelegateFlags(v flagValues) error {
+	notForDelegate := slices.Concat(app.CatalogOnlyFlags(), fixOnlyFlags, ladderOnlyFlags, updateOnlyFlags,
+		productsFlags, companyFlags, []string{"yes", "dry-run", "force"})
+	if g, ok := v.firstGiven(notForDelegate...); ok {
+		return usageErrorf("--%s does not apply to %s", g, typedName("delegate"))
+	}
+	return nil
 }
 
 func newDelegateCommand() *cobra.Command {
