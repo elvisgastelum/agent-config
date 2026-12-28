@@ -47,6 +47,9 @@ func problems(list []Command) []string {
 			if len(c.ReadFlags) > 0 && !c.ReadOnly() {
 				bad("ReadFlags on a command that writes")
 			}
+			if c.NoOldName && (parent != nil || len(c.Owners) == 0) {
+				bad("NoOldName on what is no top-level item command")
+			}
 			if c.Access == WritesPlans && !c.InRepo {
 				bad("writes the .plans store without InRepo")
 			}
@@ -70,15 +73,16 @@ func TestTableIsMarked(t *testing.T) {
 
 func TestProblemsAreFound(t *testing.T) {
 	for want, list := range map[string][]Command{
-		"x: no read-only mark":                        {{Name: "x"}},
-		"x y: no read-only mark":                      {{Name: "x", Access: Writes, Subs: []Command{{Name: "y"}}}},
-		"x: listed twice":                             {{Name: "x", Access: Reads}, {Name: "x", Access: Reads}},
-		"x: a command with subcommands is not Writes": {{Name: "x", Access: Reads, Subs: []Command{{Name: "y", Access: Reads}}}},
-		"x: ReadFlags on a command that writes":       {{Name: "x", Access: Writes, ReadFlags: []string{"json"}}},
-		"x: writes the .plans store without InRepo":   {{Name: "x", Access: WritesPlans}},
-		"x y: owner b does not own its parent":        {{Name: "x", Owners: []string{"a"}, Access: Writes, Subs: []Command{{Name: "y", Owners: []string{"b"}, Access: Reads}}}},
-		"run: bad name":                               {{Name: Run, Owners: []string{"a"}, Access: Writes}},
-		"x run: bad name":                             {{Name: "x", Access: Writes, Subs: []Command{{Name: Run, Access: Reads}}}},
+		"x: no read-only mark":                              {{Name: "x"}},
+		"x y: no read-only mark":                            {{Name: "x", Access: Writes, Subs: []Command{{Name: "y"}}}},
+		"x: listed twice":                                   {{Name: "x", Access: Reads}, {Name: "x", Access: Reads}},
+		"x: a command with subcommands is not Writes":       {{Name: "x", Access: Reads, Subs: []Command{{Name: "y", Access: Reads}}}},
+		"x: ReadFlags on a command that writes":             {{Name: "x", Access: Writes, ReadFlags: []string{"json"}}},
+		"x: NoOldName on what is no top-level item command": {{Name: "x", Access: Writes, NoOldName: true}},
+		"x: writes the .plans store without InRepo":         {{Name: "x", Access: WritesPlans}},
+		"x y: owner b does not own its parent":              {{Name: "x", Owners: []string{"a"}, Access: Writes, Subs: []Command{{Name: "y", Owners: []string{"b"}, Access: Reads}}}},
+		"run: bad name":                                     {{Name: Run, Owners: []string{"a"}, Access: Writes}},
+		"x run: bad name":                                   {{Name: "x", Access: Writes, Subs: []Command{{Name: Run, Access: Reads}}}},
 	} {
 		if got := problems(list); !slices.Equal(got, []string{want}) {
 			t.Errorf("got %q, want %q", got, want)
@@ -138,6 +142,25 @@ func TestFind(t *testing.T) {
 	for _, args := range []string{"", "bogus", "--json catalog", "i"} {
 		if path, _, _, ok := Find(strings.Fields(args)); ok {
 			t.Errorf("%q: found %q", args, path)
+		}
+	}
+}
+
+// TestTrackingCommandsAreMarked: the marks and the owner the guards read for the team tracking.
+func TestTrackingCommandsAreMarked(t *testing.T) {
+	for path, want := range map[string]Access{
+		"claim":             Writes,
+		"inbox":             Reads,
+		"mcp":               Writes,
+		"plan compact":      Writes,
+		"plan move":         Writes,
+		"plan repo":         Writes,
+		"plan repo create":  Writes,
+		"plan repo connect": Writes,
+	} {
+		got, c, rest, ok := Find(strings.Fields(path))
+		if !ok || got != "run "+path || len(rest) > 0 || c.Access != want || !c.InRepo || !slices.Equal(c.Owners, []string{planning}) {
+			t.Errorf("%s: found %q (rest %q): %+v", path, got, rest, c)
 		}
 	}
 }

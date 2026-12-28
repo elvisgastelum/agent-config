@@ -20,6 +20,8 @@ const (
 // texts, hooks or settings run it.
 func All() []Command {
 	json := []string{"json"}
+	// The owner of the team tracking commands until they get an item of their own.
+	tracking := []string{planning}
 	return []Command{
 		{Name: "install", Access: Writes},
 		{Name: "catalog", Access: Reads, ReadFlags: json, NoReapply: true},
@@ -72,8 +74,22 @@ func All() []Command {
 			{Name: "progress", Access: Reads, ReadFlags: []string{"plan", "project"}, InRepo: true},
 			// It commits and pushes.
 			{Name: "publish", Access: Writes, InRepo: true},
+			// These three belong to the team tracking: they commit and push in the clone of the plan
+			// repo, or write the settings of the code repo.
+			{Name: "compact", Owners: tracking, Access: Writes, InRepo: true},
+			{Name: "move", Owners: tracking, Access: Writes, InRepo: true},
+			{Name: "repo", Owners: tracking, Access: Writes, InRepo: true, Subs: []Command{
+				{Name: "create", Access: Writes, InRepo: true},
+				{Name: "connect", Access: Writes, InRepo: true},
+			}},
 		}},
 		// Its SQL decides whether it writes, and the table cannot see it.
 		{Name: "query", Owners: []string{planning, continueID, brief, design}, Access: WritesPlans, InRepo: true, OwnArgs: true},
+		// It pushes the claim.
+		{Name: "claim", Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
+		{Name: "inbox", Owners: tracking, Access: Reads, InRepo: true, OwnArgs: true, NoOldName: true},
+		// Its stdin names the tools it runs, also those that write, and the table cannot see it. A
+		// runtime starts the server itself, so no guard has to let a shell call of it pass.
+		{Name: "mcp", Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
 	}
 }

@@ -60,7 +60,8 @@ func newPlanCommand() *cobra.Command {
 			return usageErrorf("agi run plan needs new, export, import, progress or publish")
 		},
 	}
-	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand(), newPlanProgressCommand(), newPlanPublishCommand())
+	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand(), newPlanProgressCommand(), newPlanPublishCommand(),
+		newPlanCompactCommand(), newPlanMoveCommand(), newPlanRepoCommand())
 	return cmd
 }
 

@@ -208,6 +208,7 @@ func TestAgiCommands(t *testing.T) {
 				`--version`, `--version --json`, `--help`, `-h`, `catalog`, `catalog --json`, `run --help`,
 				`--project . run plan progress`, `run --project . plan progress`, `run --json query x`, `run plan --plan x progress`,
 				`run plan progress --help`, `run plan new feat x "a -- b" --project=.`,
+				`run inbox`, `inbox`, `run inbox --help`, `run plan progress --plan x --project .`, `plan --plan run progress`,
 			},
 			// query and plan keep the write check's own detail.
 			ShellWriteDetail: {
@@ -223,7 +224,12 @@ func TestAgiCommands(t *testing.T) {
 				`run -- plan progress`, `-- run plan progress`, `run --project /tmp plan progress`, `run --project=.plans/x query x`,
 				`--project /tmp run query x`, `run --yes plan progress`, `run --version plan publish`, `run plan --plan new publish`,
 				`run plan run publish`, `run plan New feat x r`, `run "plan" "publish"`,
-				// progress only reads, and only with its own options.
+				`run claim IPT-1`, `claim IPT-1`, `run claim --help`, `run mcp`, `run mcp --help`,
+				`run plan compact`, `run plan move`, `run plan repo`, `run plan repo create`, `run plan repo connect`,
+				`run plan --plan x repo create`, `run plan repo --help`, `--project . run plan repo create`,
+				// inbox and progress only read, and only with their own options.
+				`run inbox --bogus`, `run inbox --project /tmp`, `--project /tmp run inbox`, `run inbox -- x`, `run -- inbox`,
+				`run inbox x`, `inbox x y`, `run inbox run`, `--json run inbox`, `run plan progress x`, `run plan --plan x progress y`,
 				`run plan progress --out .plans/x`, `run plan progress --bogus`, `run plan --json progress`, `run plan --json new publish`, `run plan -h new publish`, `run plan --help new publish`, `run plan progress -- x`,
 			},
 			CLIDetail: {

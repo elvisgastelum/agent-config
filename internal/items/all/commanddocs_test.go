@@ -365,7 +365,7 @@ func TestOldNamesTable(t *testing.T) {
 	}
 	var want []string
 	for _, c := range commands.All() {
-		if !c.Core() {
+		if !c.Core() && !c.NoOldName {
 			want = append(want, fmt.Sprintf("| `agi %s` | `agi run %s` | `%s` |", c.Name, c.Name, strings.Join(c.Owners, "`, `")))
 		}
 	}

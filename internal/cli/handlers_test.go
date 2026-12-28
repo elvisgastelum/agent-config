@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/commands"
 )
@@ -49,6 +51,25 @@ func TestCommandTableMatchesHandlers(t *testing.T) {
 			t.Errorf("%s: table lists subcommands %q, the handler has %q", c.Name, got, want)
 		}
 	}
+
+	var compare func(path string, list []commands.Command, handlers []*cobra.Command)
+	compare = func(path string, list []commands.Command, handlers []*cobra.Command) {
+		var have []string
+		for _, h := range handlers {
+			have = append(have, h.Name())
+		}
+		slices.Sort(have)
+		if got := names(list); !slices.Equal(got, have) {
+			t.Errorf("%s: table lists subcommands %q, the handler has %q", path, got, have)
+			return
+		}
+		for _, h := range handlers {
+			i := slices.IndexFunc(list, func(c commands.Command) bool { return c.Name == h.Name() })
+			compare(path+" "+h.Name(), list[i].Subs, h.Commands())
+		}
+	}
+	_, plan, _, _ := commands.Find([]string{"plan"})
+	compare("plan", plan.Subs, newPlanCommand().Commands())
 
 	for path, want := range map[string][]string{
 		"products list": productsFlagsFor["list"],

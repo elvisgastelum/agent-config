@@ -19,6 +19,9 @@ func refuseOldName(args []string) error {
 	if !ok || c.Core() {
 		return nil
 	}
+	if c.NoOldName {
+		return nil
+	}
 	msg := "`agi " + strings.TrimPrefix(path, commands.Run+" ") + "` is now `agi " + path + "`."
 	// The settings of an agent may still have the old name, written by an older agi.
 	if registry[words[0]].fromSettings {

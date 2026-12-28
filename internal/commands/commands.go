@@ -62,6 +62,9 @@ type Command struct {
 	// InRepo says the command runs git in the repository of the working folder or of --project,
 	// so a guard checks that folder also when the command Reads.
 	InRepo bool
+	// NoOldName says the top-level item command came after `agi run`, so it never had a name
+	// without `run` that the cli has to refuse with the new one.
+	NoOldName bool
 	// Subs are the subcommands, at any depth.
 	Subs []Command
 }

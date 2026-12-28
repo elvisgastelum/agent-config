@@ -17,12 +17,15 @@ type oldNameCall struct {
 	owners []string
 }
 
-// oldNameCalls is every item command and subcommand with its old name.
+// oldNameCalls is every item command and subcommand with its old name, for those that had one.
 func oldNameCalls() []oldNameCall {
 	var calls []oldNameCall
 	commands.Walk(func(path string, c commands.Command) {
 		if old, ok := strings.CutPrefix(path, commands.Run+" "); ok {
 			_, found, _, _ := commands.Find(strings.Fields(old))
+			if found.NoOldName {
+				return
+			}
 			calls = append(calls, oldNameCall{args: strings.Fields(old), path: path, owners: found.Owners})
 		}
 	})
@@ -125,6 +128,9 @@ func TestOldNameBeatsFlags(t *testing.T) {
 		{"status", "plan"},
 		{"run", "plan"},
 		{"frobnicate"},
+		{"claim", "IPT-1"},
+		{"inbox"},
+		{"mcp"},
 		{"--bogus", "plan"},
 	} {
 		if _, _, errs := run(args...); strings.Contains(errs, "is now `agi run") {
