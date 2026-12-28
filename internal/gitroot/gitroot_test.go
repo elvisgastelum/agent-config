@@ -235,3 +235,35 @@ func TestResolvePlanted(t *testing.T) {
 		}
 	}
 }
+
+// TestEnclosing: the root found without git is the one git reports.
+func TestEnclosing(t *testing.T) {
+	repo := real(t, newRepo(t))
+	wt := filepath.Join(real(t, t.TempDir()), "wt")
+	gitCmd(t, repo, "worktree", "add", "-b", "wt", wt)
+	separate := real(t, t.TempDir())
+	gitCmd(t, separate, "init", "--separate-git-dir", filepath.Join(t.TempDir(), "g"))
+	for _, tc := range []struct {
+		root   string
+		linked bool
+	}{{repo, false}, {wt, true}, {separate, true}} {
+		sub := filepath.Join(tc.root, "a", "b")
+		// Git passes over an empty .git folder.
+		if err := os.MkdirAll(filepath.Join(sub, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, dir := range []string{tc.root, sub} {
+			if root, linked := Enclosing(dir); root != tc.root || linked != tc.linked {
+				t.Errorf("Enclosing(%s) = %q, %v, want %q, %v", dir, root, linked, tc.root, tc.linked)
+			}
+			if info, err := Resolve(dir); err != nil || info.Root != tc.root {
+				t.Errorf("Resolve(%s) = %+v, %v, want root %q", dir, info, err, tc.root)
+			}
+		}
+	}
+	bare := real(t, t.TempDir())
+	gitCmd(t, bare, "init", "--bare")
+	if root, linked := Enclosing(bare); root != "" || linked {
+		t.Errorf("Enclosing(bare) = %q, %v", root, linked)
+	}
+}

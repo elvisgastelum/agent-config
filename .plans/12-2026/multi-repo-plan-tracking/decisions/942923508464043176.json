@@ -1,0 +1,8 @@
+{
+  "answer": "The saved catalog entries. The records of the manifest count only when config.json is missing or cannot be read, because a record without an entry is a file an uninstall kept. When nothing shows the item and a source could not be read, the check returns ErrInstalledUnknown, which names the source, and not a plain no.",
+  "decided_by": "recommendation",
+  "id": 942923508464043176,
+  "question": "What says that an item is installed on this machine, and what happens when it cannot be read?",
+  "topic": "agi-run",
+  "why": "A broken config must not hide an installed guard, and the caller must be able to tell not installed from not known."
+}
