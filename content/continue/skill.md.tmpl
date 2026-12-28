@@ -22,7 +22,7 @@ This session keeps the decisions (which ticket, the design, conflict resolution,
 - **Reads and edits**: follow the `model-ladder` skill. Map unfamiliar code with {{.ExploreCall}} and look up outside facts with {{.ResearchCall}}. Large or many files, logs, CI and test output go to {{.ReadCall}}; boilerplate, tests and mechanical edits to {{.EditFastCall}} ({{.EditBalancedCall}} for new logic). Climb a rung only when a reply is partial or fails verification.
 - **Reviews**: every change gets a ladder reviewer on the rung its risk calls for ({{.RoutedReview}}) before it ships, and you still run the checks yourself.
 - **Commit titles**: the `{{.CommitSkill}}` skill hands the staged diff to {{.CommitWriterCall}}, which replies with one title.
-- **Parallel workers** are `{{orchestrator}}` agents ({{.Models.Deep}}), started with {{.OrchestratorCall}}: one deep lead per worktree that plans, hands every read and write to the ladder agents above (through `agent-config delegate` when it cannot start agents), and reviews the result. When it is not installed, use a sub-agent on the balanced rung ({{.Models.Balanced}}) and give it these delegation rules.
+- **Parallel workers** are `{{orchestrator}}` agents ({{.Models.Deep}}), started with {{.OrchestratorCall}}: one deep lead per worktree that plans, hands every read and write to the ladder agents above (through `agi run delegate` when it cannot start agents), and reviews the result. When it is not installed, use a sub-agent on the balanced rung ({{.Models.Balanced}}) and give it these delegation rules.
 
 When one of these agents is not installed, do the step yourself with bounded reads (line ranges, `--stat`, `tail`).
 
@@ -78,7 +78,7 @@ Launch one `{{orchestrator}}` ({{.Models.Deep}}) per worktree with {{.Orchestrat
 
 - works only inside its own worktree path, and never touches another worktree or the main checkout;
 - implements its ticket, with tests and docs alongside the change, without doing the I/O itself: explorers map the code, researchers answer outside questions, designers extract exact design rules, user-experience agents analyze flows and their edge cases, edit agents write on the cheapest rung that works, and a reviewer on the rung the risk calls for checks the diff;
-- reaches those agents through `agent-config delegate <explore|research|design|ux|read|edit|review> --runtime {{.Runtime}} --cwd <worktree path> "<handoff>"` when it cannot start agents, and the scribe and commit-writer through the same rules when it can;
+- reaches those agents through `agi run delegate <explore|research|design|ux|read|edit|review> --runtime {{.Runtime}} --cwd <worktree path> "<handoff>"` when it cannot start agents, and the scribe and commit-writer through the same rules when it can;
 - reviews the final work itself (checks, `git diff --stat` against the criteria) before it reports;
 - runs the project's checks and leaves them passing;
 - commits with the `{{.CommitSkill}}` skill, pushes its branch, and opens the PR (body starts with the Kaneo ticket link, no AI attribution);

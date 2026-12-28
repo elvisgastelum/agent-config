@@ -115,7 +115,7 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 	t.Run("marks merged PRs done at pick, or prints the manual update without gh", func(t *testing.T) {
 		wantContains(t, sec, "each in_progress ticket with a `pr_url`: run `gh pr view <pr_url> --json state`; when its state is `MERGED`")
 		wantContains(t, sec, "`UPDATE tickets SET status = 'done' WHERE id = '<ID>';`")
-		wantContains(t, sec, "Without `gh`, print that `agi query` command for the user to run")
+		wantContains(t, sec, "Without `gh`, print that `agi run query` command for the user to run")
 	})
 
 	t.Run("leaves the ticket in progress after a single run and delivers through the PR rules", func(t *testing.T) {
@@ -124,8 +124,8 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 		wantNotContains(t, sec, ".timeout")
 	})
 
-	t.Run("reads and writes the plan only through agi query", func(t *testing.T) {
-		wantContains(t, sec, "Without `gh`, print that `agi query` command for the user to run")
+	t.Run("reads and writes the plan only through agi run query", func(t *testing.T) {
+		wantContains(t, sec, "Without `gh`, print that `agi run query` command for the user to run")
 		wantNotContains(t, text, "Bring it up to date")
 		for _, bad := range []string{"sqlite3", "PRAGMA", "python3 -m sqlite3"} {
 			wantNotContains(t, text, bad)
@@ -255,7 +255,7 @@ func TestContinueMarkdownClosesEpicBranchEpic(t *testing.T) {
 		wantContains(t, step2, "when its state is `MERGED`, report the epic `merged`, whatever the status of its tickets")
 		wantContains(t, step2, "and run `"+loop.SetEpicMerged()+"` so no later run lists it again")
 		wantContains(t, step2, "otherwise report it `"+loop.AwaitingHumanMerge+"`")
-		wantContains(t, step2, "Without `gh`, print that `agi query` command for the user to run instead.")
+		wantContains(t, step2, "Without `gh`, print that `agi run query` command for the user to run instead.")
 		wantContains(t, step2, "An epic without a PR URL, or one already marked merged, is not reported.")
 		wantContains(t, step2, loop.EpicMergeRule)
 		if n := strings.Count(text, "epics WHERE"); n != 1 {

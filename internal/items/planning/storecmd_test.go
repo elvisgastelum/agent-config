@@ -14,7 +14,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
-// TestPlanningAgiCommands runs what the planning skill tells an agent: agi plan new, then agi query
+// TestPlanningAgiCommands runs what the planning skill tells an agent: agi run plan new, then agi run query
 // with INSERT ... RETURNING id, a SELECT, and a foreign key that holds without any PRAGMA.
 func TestPlanningAgiCommands(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
@@ -75,7 +75,7 @@ func TestPlanningAgiCommands(t *testing.T) {
 }
 
 // TestLoopAgiCommands runs the plan writes the continue, brief and loop text tell an agent to make
-// through agi query: the status, session, PR and merged updates, with their trailing `;` and
+// through agi run query: the status, session, PR and merged updates, with their trailing `;` and
 // datetime('now'), and the epic PR query that /continue runs.
 func TestLoopAgiCommands(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {

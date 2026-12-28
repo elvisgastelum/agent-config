@@ -13,7 +13,7 @@ func PlanGlob() string { return content.PlansDir + "/*/*/plan.json" }
 
 // StoreQuery is the command that reads and writes a plan: agi resolves the plan in the main
 // checkout, sets its own pragmas and upgrades older plans (RIG-155).
-const StoreQuery = "agi query --project <main checkout root> --plan <plan id>"
+const StoreQuery = "agi run query --project <main checkout root> --plan <plan id>"
 
 // WrittenStatus is the plan status the planning action sets once a plan is written; only such
 // plans are worked (store.ts WRITTEN_STATUS).

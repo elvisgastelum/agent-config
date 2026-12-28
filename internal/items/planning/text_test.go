@@ -54,7 +54,7 @@ func TestPlanningMarkdownNamesPlanners(t *testing.T) {
 		mustContain(t, "skill", text, fmt.Sprintf("%s %d", k.Name, k.FanOut))
 	}
 	mustContain(t, "skill", text, "`.plans/<MM-yyyy>/<name>/`")
-	mustContain(t, "skill", text, "`agi plan new <kind> <name> \"<request>\"`")
+	mustContain(t, "skill", text, "`agi run plan new <kind> <name> \"<request>\"`")
 }
 
 func TestStorePathRuleInSkillAndPlanners(t *testing.T) {
@@ -75,8 +75,8 @@ func TestStorePathRuleInSkillAndPlanners(t *testing.T) {
 func TestPlanStoreUsesAgi(t *testing.T) {
 	text := pl.PlanningMarkdown(tiers.Claude, models)
 	mustContain(t, "skill", text, "a write waits while another session is writing the plan")
-	mustContain(t, "skill", text, "agi query --plan <plan id>")
-	mustContain(t, "skill", text, "agi plan new")
+	mustContain(t, "skill", text, "agi run query --plan <plan id>")
+	mustContain(t, "skill", text, "agi run plan new")
 	mustContain(t, "skill", text, "RETURNING id")
 	mustNotContain(t, "skill", text, "sqlite3")
 	mustNotContain(t, "skill", text, "PRAGMA")
@@ -113,7 +113,7 @@ func TestPlannerAgentsShareDraftRules(t *testing.T) {
 		body := pl.PlannerBody(tier)
 		bodies = append(bodies, body)
 		mustContain(t, "planner "+string(tier), body, content.WaveRule)
-		mustContain(t, "planner "+string(tier), body, "`agi query --plan <plan id> \"<SQL>\"`")
+		mustContain(t, "planner "+string(tier), body, "`agi run query --plan <plan id> \"<SQL>\"`")
 		mustContain(t, "planner "+string(tier), body, "`RETURNING id`")
 		mustContain(t, "planner "+string(tier), body, "`"+loop.PhasePrefix+" "+pl.DraftPhase+"`")
 		mustContain(t, "planner "+string(tier), body, pl.ReviewVerdictRevise)

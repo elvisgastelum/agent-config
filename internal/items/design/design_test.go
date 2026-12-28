@@ -156,14 +156,14 @@ func TestInstallWithNoSettingsTakesDefaultModes(t *testing.T) {
 		"4. For design-led work, show the frame list",
 		"CREATE TABLE IF NOT EXISTS design_requirements",
 		"Design gap report:",
-		"agi query --project <main checkout root> --plan <plan id>",
+		"agi run query --project <main checkout root> --plan <plan id>",
 		"During `/planning`, run `"+design.PlanningStoreQuery+" \"<SQL>\"` instead",
 		"RETURNING id",
 	)
 	notContains(t, "skill", text, "PRAGMA", "sqlite3", "python3")
 }
 
-// The action sections name agi query for every store access and never create tables.
+// The action sections name agi run query for every store access and never create tables.
 func TestSectionsUseAgiQueryAndNeverCreateTables(t *testing.T) {
 	modes := map[string]string{}
 	for _, track := range design.Tracks {
@@ -176,9 +176,9 @@ func TestSectionsUseAgiQueryAndNeverCreateTables(t *testing.T) {
 		"continue": design.ContinueSection(s),
 	}
 	for name, text := range sections {
-		want := "agi query --project <main checkout root> --plan <plan id>"
+		want := "agi run query --project <main checkout root> --plan <plan id>"
 		if name == "planning" {
-			want = "agi query --plan <plan id>"
+			want = "agi run query --plan <plan id>"
 			notContains(t, name, text, "--project")
 		}
 		contains(t, name, text, want, "RETURNING id")
@@ -511,7 +511,7 @@ func TestStoreRefusesRecordsTheRulesForbid(t *testing.T) {
 // ACG-67: the skill tells the agent where the per-machine design root is read and set.
 func TestSkillNamesTheDesignRoot(t *testing.T) {
 	text := design.SkillMarkdown(design.Settings(config.Settings{}))
-	contains(t, "skill", text, "`design_root`", "agent-config config --json",
+	contains(t, "skill", text, "`design_root`", "agi config --json",
 		`"design_root": "<folder that holds the .fig files>"`, "`figcraft:<path>#<node>`")
 	for _, abs := range []string{"/Users/", "/home/", `C:\`} {
 		if strings.Contains(text, abs) {
@@ -541,10 +541,10 @@ func TestSkillAdapters(t *testing.T) {
 			if figma < 0 || figma > figcraft {
 				t.Error("### Figma must come before ### FigCraft")
 			}
-			if n := strings.Count(text, "agent-config config --json"); n != 1 {
+			if n := strings.Count(text, "agi config --json"); n != 1 {
 				t.Errorf("design root text appears %d times, want 1", n)
 			}
-			if at := strings.Index(text, "agent-config config --json"); at < figcraft || at > gates {
+			if at := strings.Index(text, "agi config --json"); at < figcraft || at > gates {
 				t.Error("design root text is outside the FigCraft section")
 			}
 			if strings.Contains(text, "## Design root") {
