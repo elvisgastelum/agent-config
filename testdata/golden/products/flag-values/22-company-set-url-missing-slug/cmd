@@ -1,1 +1,1 @@
-agent-config company set --path ~/c --url-template https://x/roadmap
+agent-config run company set --path ~/c --url-template https://x/roadmap

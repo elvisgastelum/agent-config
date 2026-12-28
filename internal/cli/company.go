@@ -18,7 +18,6 @@ var companyFlagsFor = map[string][]string{
 func init() {
 	register("company", registration{
 		build:       newCompanyCommand,
-		oldName:     true,
 		refuseFlags: func(v flagValues) error { return refuseForProductsCommand(v, "company", companyFlags) },
 		usage: []usageLine{
 			{form: "company show [--json]", text: "show the company location in products.json"},
@@ -41,19 +40,19 @@ func newCompanyCommand() *cobra.Command {
 
 func runCompany(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
-		return usageErrorf("company needs a subcommand: show or set")
+		return usageErrorf("run company needs a subcommand: show or set")
 	}
 	sub, args := args[0], args[1:]
 	allowed, ok := companyFlagsFor[sub]
 	if !ok {
-		return usageErrorf("unknown company subcommand %q; expected show or set", sub)
+		return usageErrorf("unknown run company subcommand %q; expected show or set", sub)
 	}
 	v := newFlagValues(cmd)
 	if err := refuseSubcommandFlags(v, "company", sub, allowed); err != nil {
 		return err
 	}
 	if len(args) > 0 {
-		return usageErrorf("company %s takes no argument, got %q", sub, args[0])
+		return usageErrorf("run company %s takes no argument, got %q", sub, args[0])
 	}
 	if sub == "show" {
 		return companyShow(cmd, v)
@@ -74,7 +73,7 @@ func companyShow(cmd *cobra.Command, v flagValues) error {
 		}{path, f.Company})
 	}
 	if f.Company == nil {
-		_, err := fmt.Fprintln(out, "No company location. Set one with: agent-config company set --path <dir>")
+		_, err := fmt.Fprintln(out, "No company location. Set one with: agent-config run company set --path <dir>")
 		return err
 	}
 	tpl := f.Company.URLTemplate
@@ -94,7 +93,7 @@ func companyShow(cmd *cobra.Command, v flagValues) error {
 
 func companySet(cmd *cobra.Command, v flagValues) error {
 	if !v.has("path") && !v.has("url-template") && !v.has("remote") {
-		return usageErrorf("company set needs at least one of --path, --url-template, --remote")
+		return usageErrorf("run company set needs at least one of --path, --url-template, --remote")
 	}
 	var dir string
 	if v.has("path") {

@@ -1,2 +1,2 @@
-error: --json does not apply to products add
+error: --json does not apply to run products add
 Run agent-config --help for usage.

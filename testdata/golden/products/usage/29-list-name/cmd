@@ -1,1 +1,1 @@
-agent-config products list --name x
+agent-config run products list --name x

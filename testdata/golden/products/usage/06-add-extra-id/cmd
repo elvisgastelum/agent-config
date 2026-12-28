@@ -1,1 +1,1 @@
-agent-config products add a b
+agent-config run products add a b

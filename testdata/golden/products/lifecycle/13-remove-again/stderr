@@ -1,2 +1,2 @@
-error: product "amp" not found; see agent-config products list
+error: product "amp" not found; see agent-config run products list
 Run agent-config --help for usage.

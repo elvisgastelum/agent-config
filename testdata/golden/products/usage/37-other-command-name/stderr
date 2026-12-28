@@ -1,2 +1,2 @@
-error: --name only applies to products
+error: --name only applies to run products
 Run agent-config --help for usage.

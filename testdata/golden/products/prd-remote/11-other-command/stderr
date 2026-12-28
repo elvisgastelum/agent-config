@@ -1,2 +1,2 @@
-error: --prd-remote only applies to products
+error: --prd-remote only applies to run products
 Run agent-config --help for usage.

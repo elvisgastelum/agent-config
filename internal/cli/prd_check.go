@@ -12,7 +12,7 @@ import (
 // prdCheck runs the ready gate of docs/prd-check.md over one PRD file. It needs no products.json.
 func prdCheck(cmd *cobra.Command, args []string) error {
 	if len(args) != 1 {
-		return usageErrorf("prd check needs exactly one PRD file")
+		return usageErrorf("run prd check needs exactly one PRD file")
 	}
 	path := args[0]
 	data, err := os.ReadFile(path)

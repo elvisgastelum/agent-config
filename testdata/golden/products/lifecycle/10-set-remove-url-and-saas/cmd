@@ -1,1 +1,1 @@
-agent-config products set yoomi --url-template "" --saas-default ""
+agent-config run products set yoomi --url-template "" --saas-default ""

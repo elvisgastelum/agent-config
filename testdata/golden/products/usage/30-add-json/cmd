@@ -1,1 +1,1 @@
-agent-config products add yoomi --json
+agent-config run products add yoomi --json

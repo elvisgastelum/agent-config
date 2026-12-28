@@ -1,1 +1,1 @@
-agent-config products list --url-template https://x/{slug}
+agent-config run products list --url-template https://x/{slug}

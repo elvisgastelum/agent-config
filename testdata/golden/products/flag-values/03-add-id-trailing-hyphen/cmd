@@ -1,1 +1,1 @@
-agent-config products add abc- --prd-path ~/p
+agent-config run products add abc- --prd-path ~/p

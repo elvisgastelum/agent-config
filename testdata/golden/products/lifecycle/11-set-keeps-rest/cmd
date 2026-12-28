@@ -1,1 +1,1 @@
-agent-config products set boxha --url-template=https://docs.example.ts.net/boxha/{slug}
+agent-config run products set boxha --url-template=https://docs.example.ts.net/boxha/{slug}

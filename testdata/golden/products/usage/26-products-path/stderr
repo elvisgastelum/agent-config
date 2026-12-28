@@ -1,2 +1,2 @@
-error: --path does not apply to products
+error: --path does not apply to run products
 Run agent-config --help for usage.

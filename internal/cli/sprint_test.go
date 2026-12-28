@@ -15,6 +15,7 @@ func sprintEnv(t *testing.T, withCompany bool) string {
 	t.Helper()
 	home := contentEnv(t)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	saveInstalls(t, "", "sprint")
 	dir := t.TempDir()
 	cfg := filepath.Join(home, ".config", "agent-config")
 	if err := os.MkdirAll(cfg, 0o755); err != nil {
@@ -50,7 +51,7 @@ func runStdin(stdin string, args ...string) (int, string, string) {
 func TestSprintNextEstimate(t *testing.T) {
 	dir := sprintEnv(t, true)
 	writeSprintPage(t, dir, "sprint-2026-01", 13)
-	code, out, errs := run("sprint", "next")
+	code, out, errs := run("run", "sprint", "next")
 	want := "sprint-2026-02\ncapacity: estimate (1 of 3 sprint pages with velocity)\n"
 	if code != 0 || out != want || errs != "" {
 		t.Errorf("%d %q %q", code, out, errs)
@@ -62,7 +63,7 @@ func TestSprintNextMeanText(t *testing.T) {
 	writeSprintPage(t, dir, "sprint-2026-01", 13)
 	writeSprintPage(t, dir, "sprint-2026-02", 10)
 	writeSprintPage(t, dir, "sprint-2026-03", 12)
-	code, out, errs := run("sprint", "next")
+	code, out, errs := run("run", "sprint", "next")
 	want := "sprint-2026-04\ncapacity: mean of last 3: 11.7 points (sprint-2026-01: 13, sprint-2026-02: 10, sprint-2026-03: 12)\n"
 	if code != 0 || out != want || errs != "" {
 		t.Errorf("%d %q %q", code, out, errs)
@@ -74,7 +75,7 @@ func TestSprintNextJSON(t *testing.T) {
 	writeSprintPage(t, dir, "sprint-2026-01", 13)
 	writeSprintPage(t, dir, "sprint-2026-02", 10)
 	writeSprintPage(t, dir, "sprint-2026-03", 12)
-	code, out, errs := run("sprint", "next", "--json")
+	code, out, errs := run("run", "sprint", "next", "--json")
 	want := `{
   "label": "sprint-2026-04",
   "company_path": ` + jsonQuote(dir) + `,
@@ -105,7 +106,7 @@ func TestSprintNextJSON(t *testing.T) {
 
 func TestSprintNextJSONEstimate(t *testing.T) {
 	dir := sprintEnv(t, true)
-	code, out, errs := run("sprint", "next", "--json")
+	code, out, errs := run("run", "sprint", "next", "--json")
 	want := `{
   "label": "sprint-2026-01",
   "company_path": ` + jsonQuote(dir) + `,
@@ -123,8 +124,8 @@ func TestSprintNextJSONEstimate(t *testing.T) {
 
 func TestSprintNextNoCompany(t *testing.T) {
 	sprintEnv(t, false)
-	code, out, errs := run("sprint", "next")
-	want := "error: no company location; set one with: agent-config company set --path <dir>\n"
+	code, out, errs := run("run", "sprint", "next")
+	want := "error: no company location; set one with: agent-config run company set --path <dir>\n"
 	if code != 1 || out != "" || errs != want {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
@@ -135,14 +136,14 @@ func TestSprintNextBadVelocityAndLast(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "sprint-2026-01.md"), []byte("---\nvelocity_done: x\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs := run("sprint", "next")
+	code, out, errs := run("run", "sprint", "next")
 	want := "error: " + filepath.Join(dir, "sprint-2026-01.md") + ": velocity_done must be a whole number of points, got \"x\"\n"
 	if code != 1 || out != "" || errs != want {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
 	dir = sprintEnv(t, true)
 	writeSprintPage(t, dir, "sprint-2026-99", 1)
-	code, _, errs = run("sprint", "next")
+	code, _, errs = run("run", "sprint", "next")
 	if code != 1 || errs != "error: sprint-2026-99 is the last sprint number of 2026\n" {
 		t.Errorf("%d %q", code, errs)
 	}
@@ -151,8 +152,8 @@ func TestSprintNextBadVelocityAndLast(t *testing.T) {
 func TestSprintUsageErrors(t *testing.T) {
 	sprintEnv(t, true)
 	for _, args := range [][]string{
-		{"sprint"}, {"sprint", "bogus"}, {"sprint", "next", "extra"}, {"sprint", "tally", "extra"},
-		{"sprint", "next", "--runtime", "claude"}, {"sprint", "next", "--bogus"},
+		{"run", "sprint"}, {"run", "sprint", "bogus"}, {"run", "sprint", "next", "extra"}, {"run", "sprint", "tally", "extra"},
+		{"run", "sprint", "next", "--runtime", "claude"}, {"run", "sprint", "next", "--bogus"},
 	} {
 		code, out, errs := runStdin("{}", args...)
 		if code != 2 || out != "" || !strings.HasPrefix(errs, "error: ") {
@@ -170,7 +171,7 @@ const tallyDoc = `{"sprint":"sprint-2026-01","project":"ACG",
 
 func TestSprintTallyText(t *testing.T) {
 	sprintEnv(t, false) // tally needs no company
-	code, out, errs := runStdin(tallyDoc, "sprint", "tally")
+	code, out, errs := runStdin(tallyDoc, "run", "sprint", "tally")
 	want := `sprint-2026-01: 3 points done, 5 points in progress
 done         ACG-3    3  Add the thing
 in progress  ACG-5    5  Wire
@@ -184,7 +185,7 @@ flag: ACG-10 has no P label; counted at 0
 
 func TestSprintTallyJSON(t *testing.T) {
 	sprintEnv(t, false)
-	code, out, errs := runStdin(tallyDoc, "sprint", "tally", "--json")
+	code, out, errs := runStdin(tallyDoc, "run", "sprint", "tally", "--json")
 	if code != 0 || errs != "" || !strings.Contains(out, `"points": {`) || !strings.Contains(out, `"excluded": []`) {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
@@ -195,15 +196,15 @@ func TestSprintTallyTerminalStdin(t *testing.T) {
 	prev := sprintStdinIsTerminal
 	sprintStdinIsTerminal = func(any) bool { return true }
 	t.Cleanup(func() { sprintStdinIsTerminal = prev })
-	code, out, errs := runStdin(tallyDoc, "sprint", "tally")
-	if code != 2 || out != "" || !strings.HasPrefix(errs, "error: sprint tally reads its JSON from stdin; pipe it in") {
+	code, out, errs := runStdin(tallyDoc, "run", "sprint", "tally")
+	if code != 2 || out != "" || !strings.HasPrefix(errs, "error: run sprint tally reads its JSON from stdin; pipe it in") {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
 }
 
 func TestSprintFlagBeforeSubcommand(t *testing.T) {
 	sprintEnv(t, true)
-	code, out, errs := run("sprint", "--dry-run", "next")
+	code, out, errs := run("run", "sprint", "--dry-run", "next")
 	if code != 2 || out != "" || !strings.HasPrefix(errs, "error: ") {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
@@ -211,8 +212,8 @@ func TestSprintFlagBeforeSubcommand(t *testing.T) {
 
 func TestSprintTallyErrors(t *testing.T) {
 	sprintEnv(t, false)
-	code, out, errs := runStdin("{nope", "sprint", "tally")
-	if code != 1 || out != "" || !strings.HasPrefix(errs, "error: sprint tally: stdin is not valid JSON: ") {
+	code, out, errs := runStdin("{nope", "run", "sprint", "tally")
+	if code != 1 || out != "" || !strings.HasPrefix(errs, "error: run sprint tally: stdin is not valid JSON: ") {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
 }

@@ -35,7 +35,7 @@ func FindByID(list []products.Product, id string) (string, error) {
 		}
 	}
 	if best == nil {
-		return "", fmt.Errorf("no product has the id prefix of %q; see agent-config products list", id)
+		return "", fmt.Errorf("no product has the id prefix of %q; see agent-config run products list", id)
 	}
 	docs, err := Scan(best.PRDPath)
 	if err != nil {

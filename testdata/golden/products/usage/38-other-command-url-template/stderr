@@ -1,2 +1,2 @@
-error: --url-template only applies to products and company
+error: --url-template only applies to run products and run company
 Run agent-config --help for usage.

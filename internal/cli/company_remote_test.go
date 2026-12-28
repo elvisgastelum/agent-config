@@ -13,6 +13,7 @@ func companyRemoteEnv(t *testing.T) (file, home string) {
 	t.Helper()
 	home = contentEnv(t)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	saveInstalls(t, "", "sprint")
 	file = filepath.Join(home, ".config", "agent-config", "products.json")
 	seed := `{
   "version": 1,
@@ -42,7 +43,7 @@ func companyRemoteEnv(t *testing.T) (file, home string) {
 func TestCompanySetWithoutRemoteUnchanged(t *testing.T) {
 	file, home := companyRemoteEnv(t)
 	moved := filepath.Join(home, "moved")
-	code, out, errs := run("company", "set", "--path", moved, "--url-template", "https://x.example/{slug}")
+	code, out, errs := run("run", "company", "set", "--path", moved, "--url-template", "https://x.example/{slug}")
 	if code != 0 || out != "Updated company.\n" || errs != "" {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, out, errs)
 	}
@@ -67,19 +68,19 @@ func TestCompanySetWithoutRemoteUnchanged(t *testing.T) {
 
 func TestCompanySetRemote(t *testing.T) {
 	file, _ := companyRemoteEnv(t)
-	code, out, errs := run("company", "set", "--remote", "git@gitlab.com:gueyp/company.git")
+	code, out, errs := run("run", "company", "set", "--remote", "git@gitlab.com:gueyp/company.git")
 	if code != 0 || out != "Updated company.\n" || errs != "" {
 		t.Fatalf("set: code=%d stdout=%q stderr=%q", code, out, errs)
 	}
 	if got := readFile(t, file); !strings.Contains(got, `"remote": "git@gitlab.com:gueyp/company.git"`) {
 		t.Fatalf("products.json has no remote:\n%s", got)
 	}
-	code, out, errs = run("company", "show")
+	code, out, errs = run("run", "company", "show")
 	if code != 0 || !strings.Contains(out, "remote:        git@gitlab.com:gueyp/company.git\n") || errs != "" {
 		t.Errorf("show: code=%d stdout=%q stderr=%q", code, out, errs)
 	}
 	// An empty value removes the key.
-	code, out, errs = run("company", "set", "--remote", "")
+	code, out, errs = run("run", "company", "set", "--remote", "")
 	if code != 0 || out != "Updated company.\n" || errs != "" {
 		t.Fatalf("clear: code=%d stdout=%q stderr=%q", code, out, errs)
 	}
@@ -89,19 +90,19 @@ func TestCompanySetRemote(t *testing.T) {
 }
 
 func TestCompanySetRemoteRefused(t *testing.T) {
-	withOldNames(t, "delegate", "fix-claude-code", "products", "company")
+	withOldNames(t, "delegate", "fix-claude-code")
 	hint := "Run agent-config --help for usage.\n"
 	tests := []struct {
 		args []string
 		want string
 	}{
-		{[]string{"company", "set", "--remote", "nope"}, `error: --remote "nope" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path` + "\n" + hint},
-		{[]string{"company", "set", "--remote", "https://user:tok@gitlab.com/gueyp/company.git"}, `error: --remote "https://user:tok@gitlab.com/gueyp/company.git" must not carry credentials` + "\n" + hint},
-		{[]string{"company", "show", "--remote", "x"}, "error: --remote does not apply to company show\n" + hint},
-		{[]string{"status", "--remote", "x"}, "error: --remote only applies to company\n" + hint},
-		{[]string{"install", "--remote", "x"}, "error: --remote only applies to company\n" + hint},
-		{[]string{"fix-claude-code", "--remote", "x"}, "error: --remote only applies to company\n" + hint},
-		{[]string{"products", "list", "--remote", "x"}, "error: --remote does not apply to products\n" + hint},
+		{[]string{"run", "company", "set", "--remote", "nope"}, `error: --remote "nope" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path` + "\n" + hint},
+		{[]string{"run", "company", "set", "--remote", "https://user:tok@gitlab.com/gueyp/company.git"}, `error: --remote "https://user:tok@gitlab.com/gueyp/company.git" must not carry credentials` + "\n" + hint},
+		{[]string{"run", "company", "show", "--remote", "x"}, "error: --remote does not apply to run company show\n" + hint},
+		{[]string{"status", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
+		{[]string{"install", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
+		{[]string{"fix-claude-code", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
+		{[]string{"run", "products", "list", "--remote", "x"}, "error: --remote does not apply to run products\n" + hint},
 		{[]string{"delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to delegate\n" + hint},
 	}
 	for _, tt := range tests {
@@ -121,7 +122,8 @@ func TestCompanySetRemoteRefused(t *testing.T) {
 func TestCompanySetRemoteNeedsPath(t *testing.T) {
 	home := contentEnv(t)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	code, out, errs := run("company", "set", "--remote", "git@gitlab.com:gueyp/company.git")
+	saveInstalls(t, "", "sprint")
+	code, out, errs := run("run", "company", "set", "--remote", "git@gitlab.com:gueyp/company.git")
 	if code != ExitUsage || out != "" || errs != "error: --path is missing\nRun agent-config --help for usage.\n" {
 		t.Errorf("code=%d stdout=%q stderr=%q", code, out, errs)
 	}
@@ -130,7 +132,7 @@ func TestCompanySetRemoteNeedsPath(t *testing.T) {
 // TestProductsPRDRemoteUnchanged: products keeps --prd-remote; --remote is company's alone.
 func TestProductsPRDRemoteUnchanged(t *testing.T) {
 	file, _ := companyRemoteEnv(t)
-	code, out, errs := run("products", "set", "yoomi", "--prd-remote", "git@gitlab.com:gueyp/prds.git")
+	code, out, errs := run("run", "products", "set", "yoomi", "--prd-remote", "git@gitlab.com:gueyp/prds.git")
 	if code != 0 || errs != "" {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, out, errs)
 	}

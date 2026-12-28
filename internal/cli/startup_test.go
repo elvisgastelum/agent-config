@@ -115,6 +115,7 @@ func TestStartupReapplySkippedByExemptCommands(t *testing.T) {
 
 // TestStartupReapplyUnderRun: an item command without an exemption re-applies under every name.
 func TestStartupReapplyUnderRun(t *testing.T) {
+	withOldNames(t, "sprint")
 	for _, form := range commandForms("sprint") {
 		_, deleted := seedGoInstall(t)
 		if _, _, errs := run(form...); strings.Count(errs, "re-applied the configuration") != 1 {

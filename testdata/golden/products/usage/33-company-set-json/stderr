@@ -1,2 +1,2 @@
-error: --json does not apply to company set
+error: --json does not apply to run company set
 Run agent-config --help for usage.

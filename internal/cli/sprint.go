@@ -13,10 +13,10 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/sprint"
 )
 
-// sprintNow is the clock `sprint next` takes the year from; tests override it.
+// sprintNow is the clock `run sprint next` takes the year from; tests override it.
 var sprintNow = time.Now
 
-// sprintStdinIsTerminal tells whether `sprint tally` stdin is a terminal; tests override it.
+// sprintStdinIsTerminal tells whether `run sprint tally` stdin is a terminal; tests override it.
 var sprintStdinIsTerminal = isTerminal
 
 // sprintSubcommands maps each sprint subcommand to its runner.
@@ -27,8 +27,7 @@ var sprintSubcommands = map[string]func(cmd *cobra.Command, v flagValues) error{
 
 func init() {
 	register("sprint", registration{
-		build:   newSprintCommand,
-		oldName: true,
+		build: newSprintCommand,
 		usage: []usageLine{
 			{form: "sprint next [--json]", text: "print the next sprint page label (sprint-YYYY-NN) and where its\n" +
 				"capacity comes from"},
@@ -51,19 +50,19 @@ func newSprintCommand() *cobra.Command {
 
 func runSprint(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
-		return usageErrorf("sprint needs a subcommand: next or tally")
+		return usageErrorf("run sprint needs a subcommand: next or tally")
 	}
 	sub, args := args[0], args[1:]
 	run, ok := sprintSubcommands[sub]
 	if !ok {
-		return usageErrorf("unknown sprint subcommand %q; expected next or tally", sub)
+		return usageErrorf("unknown run sprint subcommand %q; expected next or tally", sub)
 	}
 	v := newFlagValues(cmd)
 	if err := refuseSubcommandFlags(v, "sprint", sub, []string{"json"}); err != nil {
 		return err
 	}
 	if len(args) > 0 {
-		return usageErrorf("sprint %s takes no argument, got %q", sub, args[0])
+		return usageErrorf("run sprint %s takes no argument, got %q", sub, args[0])
 	}
 	return run(cmd, v)
 }
@@ -74,7 +73,7 @@ func sprintNext(cmd *cobra.Command, v flagValues) error {
 		return err
 	}
 	if f.Company == nil {
-		return failure(errors.New("no company location; set one with: agent-config company set --path <dir>"))
+		return failure(errors.New("no company location; set one with: agent-config run company set --path <dir>"))
 	}
 	pages, err := sprint.ReadPages(f.Company.Path)
 	if err != nil {
@@ -109,7 +108,7 @@ func sprintNext(cmd *cobra.Command, v flagValues) error {
 func sprintTally(cmd *cobra.Command, v flagValues) error {
 	in := cmd.InOrStdin()
 	if sprintStdinIsTerminal(in) {
-		return usageErrorf("sprint tally reads its JSON from stdin; pipe it in")
+		return usageErrorf("run sprint tally reads its JSON from stdin; pipe it in")
 	}
 	data, err := io.ReadAll(in)
 	if err != nil {
