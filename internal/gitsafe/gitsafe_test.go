@@ -119,6 +119,7 @@ func TestBareOutsidePlans(t *testing.T) {
 var ownGit = map[string]string{
 	"internal/gitsafe/planttest/planttest.go":      "test helper",
 	"internal/hookfixtures/hookfixtures.go":        "test helper",
+	"internal/planrepotest/planrepotest.go":        "test helper",
 	"internal/selfupdate/sourcetest/sourcetest.go": "test helper",
 	"internal/publiccheck/publiccheck.go":          "only a test of this repository calls it",
 	"internal/handoff/upgrade/upgrade.go":          "runs in the TypeScript checkout that a wrapper on PATH names",
