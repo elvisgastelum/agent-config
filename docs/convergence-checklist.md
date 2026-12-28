@@ -947,6 +947,6 @@ A later merge of `main` into `gueyp` would delete these parts from `gueyp`, beca
 
 ## Stale Windows goldens
 
-Windows goldens that do not match the merged binary yet. IPT-19 refreshes them or lists each one here, and IPT-20 reads the list.
+Windows goldens that do not match the binary on `main` yet. A ticket that changes what `agi` prints or writes on Windows refreshes them or lists each one here.
 
-None. IPT-19 refreshed them all: the `golden-windows` artifact of the ci.yml run [51578632244](https://github.com/elvisgastelum/agent-config/actions/runs/51578632244) is byte for byte what `testdata/golden/windows` holds.
+None. IPT-46 compared all of `testdata/golden/windows` (`base`, `cli`, `handoff` and `seeded`) with the `golden-windows` artifact of the ci.yml run [52400675758](https://github.com/elvisgastelum/agent-config/actions/runs/52400675758), made from commit 6d4b0057 with every `agi run` rename in it: they are the same byte for byte. That includes the ones the renames updated by script (help, bad flags, hook entries, ladder and planning).
