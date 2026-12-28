@@ -254,7 +254,7 @@ func TestSudoInvocationKeepsPasswordOutOfArguments(t *testing.T) {
 
 func TestRemoteCommandLocatesLauncherWithoutMachineSpecificPath(t *testing.T) {
 	cmd := macfix.RemoteCommand(macfix.ModeFix, "", nil, true)
-	if !strings.HasPrefix(cmd, macfix.Launcher) || !strings.HasSuffix(cmd, " fix-claude-code fix --password-stdin") {
+	if !strings.HasPrefix(cmd, macfix.Launcher) || !strings.HasSuffix(cmd, " run fix-claude-code fix --password-stdin") {
 		t.Errorf("cmd = %q", cmd)
 	}
 	for _, want := range []string{"${AGENT_CONFIG_BIN_DIR:-$HOME/.local/bin}/agent-config", "/opt/homebrew/bin"} {
@@ -326,7 +326,7 @@ func TestSSHHostsFromListsConcreteAliasesOnce(t *testing.T) {
 	}
 }
 
-func TestRemoteVersionProblemNamesAnOldRemoteBeforeAnythingRuns(t *testing.T) {
+func TestRemoteVersionProblem(t *testing.T) {
 	zero, c127, c255 := 0, 127, 255
 	for _, v := range []string{"0.23.0\n", "0.30.1\n", "1.0.0", "0.26.0\n", "0.30.0-dev", "1.2.3+build.5"} {
 		if p := macfix.RemoteVersionProblem("mac", &zero, v); p != "" {
@@ -338,8 +338,6 @@ func TestRemoteVersionProblemNamesAnOldRemoteBeforeAnythingRuns(t *testing.T) {
 		out    string
 		want   []string
 	}{
-		{&zero, "0.22.0\n", []string{"older than 0.23.0", "self-update"}},
-		{&zero, "0.23.0-rc.1", []string{"older than 0.23.0"}},
 		{&c127, "", []string{"install it there first"}},
 		{&zero, "not a version", []string{"install it there first"}},
 		{nil, "0.30.0", []string{"install it there first"}},
@@ -349,34 +347,6 @@ func TestRemoteVersionProblemNamesAnOldRemoteBeforeAnythingRuns(t *testing.T) {
 		for _, w := range c.want {
 			if !strings.Contains(p, w) {
 				t.Errorf("%q: problem %q lacks %q", c.out, p, w)
-			}
-		}
-	}
-}
-
-func TestVersionAtLeastComparesEachPartAsANumber(t *testing.T) {
-	for _, c := range []struct {
-		a, b string
-		want bool
-	}{
-		{"0.9.0", "0.23.0", false}, {"0.23.0", "0.23.0", true}, {"0.100.0", "0.23.0", true},
-		{"0.23.0-rc.1", "0.23.0", false}, {"0.23.0", "0.23.0-rc.1", true}, {"0.23.0+b1", "0.23.0", true},
-	} {
-		if got := macfix.VersionAtLeast(c.a, c.b); got != c.want {
-			t.Errorf("VersionAtLeast(%s, %s) = %v", c.a, c.b, got)
-		}
-	}
-}
-
-func TestVersionAtLeastOrdersPreReleasesBySemver(t *testing.T) {
-	order := []string{
-		"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2",
-		"1.0.0-beta.11", "1.0.0-rc.1", "1.0.0",
-	}
-	for i, lo := range order {
-		for j, hi := range order {
-			if got, want := macfix.VersionAtLeast(hi, lo), j >= i; got != want {
-				t.Errorf("VersionAtLeast(%s, %s) = %v, want %v", hi, lo, got, want)
 			}
 		}
 	}

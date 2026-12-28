@@ -80,7 +80,7 @@ func exitWith(code int) error {
 }
 
 // fixFlags is the help section of the fix-claude-code flags.
-const fixFlags = `Fix flags (` + "`" + `fix-claude-code` + "`" + `):
+const fixFlags = `Fix flags (` + "`" + `run fix-claude-code` + "`" + `):
   --binary <path>                target this claude binary instead of finding it
   --timeout <seconds>            bound each launch test (default 20)
   --password-stdin               read the admin password from the first line of stdin
@@ -92,7 +92,6 @@ const fixFlags = `Fix flags (` + "`" + `fix-claude-code` + "`" + `):
 func init() {
 	register("fix-claude-code", registration{
 		build:       newFixClaudeCodeCommand,
-		oldName:     true,
 		refuseFlags: refuseFixFlags,
 		usage: []usageLine{
 			{form: "fix-claude-code", text: "in a terminal: pick the Mac (this one or an ssh host), then\n" +
@@ -101,7 +100,7 @@ func init() {
 				"(diagnose changes nothing; fix removes its quarantine flag and, if\n" +
 				"the launch still hangs, restarts syspolicyd with sudo)"},
 			{form: "fix-claude-code remote <host> [diagnose|fix]", text: "the same on another Mac over ssh (an ssh alias or user@host; that\n" +
-				"Mac needs agent-config installed)"},
+				"Mac needs agent-config and this item installed)"},
 		},
 		flags: fixFlags,
 	})
@@ -128,10 +127,10 @@ func newFixClaudeCodeCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
 			if v.flag("json") {
-				return usageErrorf("--json does not apply to fix-claude-code")
+				return usageErrorf("--json does not apply to %s", typedName("fix-claude-code"))
 			}
 			if g, ok := v.firstGiven("yes", "dry-run", "force", "runtime"); ok {
-				return usageErrorf("--%s does not apply to fix-claude-code", g)
+				return usageErrorf("--%s does not apply to %s", g, typedName("fix-claude-code"))
 			}
 			if v.flag("password-stdin") && v.str("password-file") != "" {
 				return usageErrorf("use either --password-stdin or --password-file, not both")
@@ -230,9 +229,9 @@ func newFixClaudeCodeCommand() *cobra.Command {
 				if fixTerminal(cmd) {
 					return runFixTUI(cmd)
 				}
-				return usageErrorf("no terminal for the picker; pass diagnose, fix or remote <host> to fix-claude-code")
+				return usageErrorf("no terminal for the picker; pass diagnose, fix or remote <host> to %s", typedName("fix-claude-code"))
 			}
-			return usageErrorf("fix-claude-code expects diagnose, fix or remote <host>")
+			return usageErrorf("%s expects diagnose, fix or remote <host>", typedName("fix-claude-code"))
 		},
 	}
 	useGlobalFlags(cmd)

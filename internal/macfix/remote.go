@@ -1,13 +1,15 @@
 package macfix
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/commands"
 )
 
 // RemoteOptions configures RunRemote.
@@ -50,10 +52,22 @@ const Launcher = `L="${AGENT_CONFIG_BIN_DIR:-$HOME/.local/bin}/agent-config"; ` 
 	`[ -x "$L" ] || L="$(PATH="${AGENT_CONFIG_BIN_DIR:-$HOME/.local/bin}:$PATH:/opt/homebrew/bin:/usr/local/bin"; ` +
 	`command -v agent-config || command -v agi)" || L=agent-config; "$L"`
 
-// RemoteCommand is the command run on the remote Mac. Its arguments are the ones the
-// TypeScript CLI sends, so either CLI can run it.
+// runFix is what follows the program name to run this tool.
+const runFix = commands.Run + " " + FixCommand
+
+// RemoteRunProbe asks the agent-config on the remote Mac which item commands it can run; see
+// RemoteRunProblem.
+const RemoteRunProbe = Launcher + " " + commands.Run + " 2>&1"
+
+// Exit codes a probe tells apart: ssh's own failure, and a command that agent-config does not know.
+const (
+	sshFailed      = 255
+	unknownCommand = 2
+)
+
+// RemoteCommand is the command run on the remote Mac.
 func RemoteCommand(mode Mode, binary string, launchTimeoutSec *float64, stdinPassword bool) string {
-	parts := []string{Launcher, FixCommand, string(mode)}
+	parts := []string{Launcher, runFix, string(mode)}
 	if binary != "" {
 		parts = append(parts, "--binary", ShellQuote(binary))
 	}
@@ -107,102 +121,60 @@ func SSHArgs(host, command string) []string {
 	return []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "--", host, command}
 }
 
-// MinRemoteVersion is the first agent-config version with fix-claude-code and its password flags.
-const MinRemoteVersion = "0.23.0"
-
 // remoteVersionRe accepts the bare version both CLIs print: x.y.z, with a pre-release such as
 // Go's 0.30.0-dev, and build metadata.
 var remoteVersionRe = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
 
-// VersionAtLeast reports whether version a is at least b, both as x.y.z with an optional
-// semver pre-release, which orders before its release (0.23.0-rc.1 < 0.23.0).
-func VersionAtLeast(a, b string) bool {
-	ca, pa := splitVersion(a)
-	cb, pb := splitVersion(b)
-	for i := range 3 {
-		x, y := part(ca, i), part(cb, i)
-		if x != y {
-			return x > y
-		}
-	}
-	return comparePrerelease(pa, pb) >= 0
-}
+// updateHint is how to update the agent-config of another Mac.
+const updateHint = "update it there (`agi self-update`, or re-run its install.sh), then retry"
 
-func splitVersion(v string) ([]string, string) {
-	v, _, _ = strings.Cut(v, "+")
-	core, pre, _ := strings.Cut(v, "-")
-	return strings.Split(core, "."), pre
-}
+// IncompleteList is in the warning `agi run` prints when it could not read which items are
+// installed. The list then proves nothing about an item it lacks.
+const IncompleteList = "this list may be incomplete"
 
-// part is the i-th numeric part, zero when missing or not a number, like a missing part in TS.
-func part(parts []string, i int) uint64 {
-	if i >= len(parts) {
-		return 0
-	}
-	n, _ := strconv.ParseUint(parts[i], 10, 64)
-	return n
-}
-
-// comparePrerelease orders pre-releases by semver 2.0 rule 11; no pre-release is the highest.
-func comparePrerelease(a, b string) int {
-	switch {
-	case a == b:
-		return 0
-	case a == "":
-		return 1
-	case b == "":
-		return -1
-	}
-	ia, ib := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < len(ia) && i < len(ib); i++ {
-		na, ea := strconv.ParseUint(ia[i], 10, 64)
-		nb, eb := strconv.ParseUint(ib[i], 10, 64)
-		switch {
-		case ea == nil && eb == nil:
-			if na != nb {
-				if na < nb {
-					return -1
-				}
-				return 1
-			}
-		case ea == nil:
-			return -1
-		case eb == nil:
-			return 1
-		default:
-			if c := strings.Compare(ia[i], ib[i]); c != 0 {
-				return c
-			}
-		}
-	}
-	switch {
-	case len(ia) < len(ib):
-		return -1
-	case len(ia) > len(ib):
-		return 1
-	}
-	return 0
-}
-
-// RemoteVersionProblem says what to tell the user when the agent-config on the other Mac cannot
-// run this command, or "" when it can. output is what its --version printed there.
+// RemoteVersionProblem says what to tell the user when there is no working agent-config on the
+// other Mac, or "" when there is one. output is what its --version printed there. Which commands
+// it has is for RemoteRunProblem to say.
 func RemoteVersionProblem(host string, status *int, output string) string {
-	const fix = "update it there (agent-config self-update, or re-run its install.sh), then retry"
-	if status != nil && *status == 255 {
+	if status != nil && *status == sshFailed {
 		return fmt.Sprintf("could not reach %s over ssh (key-based login is required)", host)
 	}
-	version := jsTrim(output)
-	if status == nil || *status != 0 || !remoteVersionRe.MatchString(version) {
+	if status == nil || *status != 0 || !remoteVersionRe.MatchString(jsTrim(output)) {
 		return fmt.Sprintf("agent-config does not run on %s: install it there first (its install.sh)", host)
-	}
-	if !VersionAtLeast(version, MinRemoteVersion) {
-		return fmt.Sprintf("agent-config %s on %s is older than %s, which added %s: %s", version, host, MinRemoteVersion, FixCommand, fix)
 	}
 	return ""
 }
 
+// RemoteRunProblem says what to tell the user when the agent-config on the other Mac cannot run
+// `agi run fix-claude-code`, or "" when nothing shows that it cannot. status and output are of a
+// bare `agi run` there, stderr included. Every version without `agi run` answers it as an unknown
+// command, with exit 2, and every version with it lists the commands of the installed items and
+// exits 0. The version number cannot tell them apart: a development or branch build carries the
+// number of an older release. Any other status is a failure that the command itself explains.
+func RemoteRunProblem(host, version string, status *int, output string) string {
+	switch {
+	case status == nil:
+		return ""
+	case *status == sshFailed:
+		return fmt.Sprintf("could not reach %s over ssh (key-based login is required)", host)
+	case *status == unknownCommand:
+		return fmt.Sprintf("agent-config %s on %s is too old: it has no `agi %s`; %s", version, host, runFix, updateHint)
+	case *status != 0 || strings.Contains(output, IncompleteList):
+		return ""
+	}
+	for _, line := range strings.Split(output, "\n") {
+		if f := strings.Fields(line); len(f) > 0 && f[0] == FixCommand {
+			return ""
+		}
+	}
+	_, c, _, _ := commands.Find([]string{FixCommand})
+	return fmt.Sprintf("`agi %s` needs the item %s, which is not installed on %s: run `agi install %s` there, then retry",
+		runFix, c.Owners[0], host, c.Owners[0])
+}
+
 // RunRemote runs the fix on another Mac over ssh and returns the remote exit code (255 when
-// ssh itself fails). The password, in fix mode only, goes over ssh's stdin.
+// ssh itself fails). The password, in fix mode only, goes over ssh's stdin, and only after both
+// probes found nothing wrong with the agent-config there.
 func RunRemote(ssh SSH, o RemoteOptions) (int, error) {
 	if !IsSafeHost(o.Host) {
 		return 0, fmt.Errorf("invalid host '%s'", o.Host)
@@ -212,7 +184,15 @@ func RunRemote(ssh SSH, o RemoteOptions) (int, error) {
 		return 0, err
 	}
 	if problem := RemoteVersionProblem(o.Host, probe.Status, probe.Stdout); problem != "" {
-		return 0, fmt.Errorf("%s", problem)
+		return 0, errors.New(problem)
+	}
+	version := jsTrim(probe.Stdout)
+	probe, err = ssh.Probe(SSHArgs(o.Host, RemoteRunProbe))
+	if err != nil {
+		return 0, err
+	}
+	if problem := RemoteRunProblem(o.Host, version, probe.Status, probe.Stdout); problem != "" {
+		return 0, errors.New(problem)
 	}
 	stdinPassword := o.Mode == ModeFix && o.Password != nil
 	var input *string
@@ -225,7 +205,7 @@ func RunRemote(ssh SSH, o RemoteOptions) (int, error) {
 		return 0, err
 	}
 	if r.Status == nil {
-		return 255, nil
+		return sshFailed, nil
 	}
 	return *r.Status, nil
 }
