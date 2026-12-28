@@ -169,7 +169,6 @@ func TestInstallRefusesWithoutYes(t *testing.T) {
 }
 
 func TestInstallUsageErrors(t *testing.T) {
-	withOldNames(t, "delegate", "fix-claude-code")
 	sandbox(t)
 	for _, args := range [][]string{
 		{"install", "--runtime", "vim"},
@@ -202,11 +201,11 @@ func TestInstallUsageErrors(t *testing.T) {
 		t.Errorf("stderr = %q", errs)
 	}
 	_, errs = runWant(t, 2, "install", "--binary", "x")
-	if !strings.HasPrefix(errs, "error: --binary only applies to fix-claude-code\n") {
+	if !strings.HasPrefix(errs, "error: --binary only applies to run fix-claude-code\n") {
 		t.Errorf("stderr = %q", errs)
 	}
 	_, errs = runWant(t, 2, "install", "--tier", "fast")
-	if !strings.HasPrefix(errs, "error: --tier only applies to delegate\n") {
+	if !strings.HasPrefix(errs, "error: --tier only applies to run delegate\n") {
 		t.Errorf("stderr = %q", errs)
 	}
 }

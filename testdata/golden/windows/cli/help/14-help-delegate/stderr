@@ -1,0 +1,2 @@
+error: `agi delegate` is now `agi run delegate`. It comes with the item model-ladder, continue, brief or t3-code-integration; if none is installed, run for example `agi install model-ladder`.
+Run agent-config --help for usage.

@@ -32,8 +32,9 @@
 #   directory is a usage error, exit 2); TS refused --project without an install or uninstall
 #   item. Every other command still refuses it. No recorded golden shows it.
 # - `agi run` is a Go-only command (TS 0.26 had no run). It lists the commands of the installed
-#   items and runs one; `agi run <command> --help` shows only that command's help. The old
-#   top-level names are unknown commands. Every other --help prints the root text.
+#   items and runs one; `agi run <command> --help` shows only that command's help. An old
+#   top-level name exits 2 and prints the new command and its item, also with --help or --version.
+#   Every other --help prints the root text.
 # - Node parseArgs messages are reproduced as Node 24 words them; a different Node version
 #   could word them differently in TS.
 # Root output that carries the binary's version (RIG-35). The goldens recorded the TS package
@@ -41,11 +42,11 @@
 # JSON "version" fields and "at <version>" text.
 differences:
   - path: "help/0[1-46-9]-*/stdout"
-    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner and in --version, where TS printed 0.26.0. Go's help also lists the Go-only plan, plan new, plan import, plan export, plan progress, plan publish and query commands, which TS 0.26 did not have. It also lists `run` and puts the item commands after the core commands."
+    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner and in --version, where TS printed 0.26.0. Go's help also lists `run` and `finish-upgrade`, and leaves the item commands to `agi run`."
     decision: parity
-  - path: "help/1[0-8]-*/stdout"
-    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner, where TS printed 0.26.0. Go's help also lists the Go-only plan, plan new, plan import, plan export, plan progress, plan publish and query commands, which TS 0.26 did not have. It also lists `run` and puts the item commands after the core commands."
+  - path: "help/1[0-35-7]-*/stdout"
+    reason: "Go prints its own build version (internal/version.Version, 0.30.0-replay in the replay) in the help banner, where TS printed 0.26.0. Go's help also lists `run` and `finish-upgrade`, and leaves the item commands to `agi run`."
     decision: parity
   - path: "bad-flags/06-no-args-no-tty/stderr"
-    reason: "The help banner printed before the no-TTY error carries Go's build version (0.30.0-replay in the replay) where TS printed 0.26.0. Go's help also lists the Go-only plan, plan new, plan import, plan export, plan progress, plan publish and query commands, which TS 0.26 did not have. It also lists `run` and puts the item commands after the core commands."
+    reason: "The help banner printed before the no-TTY error carries Go's build version (0.30.0-replay in the replay) where TS printed 0.26.0. Go's help also lists `run` and `finish-upgrade`, and leaves the item commands to `agi run`."
     decision: parity
