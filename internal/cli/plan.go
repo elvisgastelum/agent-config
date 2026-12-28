@@ -19,7 +19,6 @@ import (
 func init() {
 	register("plan", registration{
 		build:   newPlanCommand,
-		oldName: true,
 		ownArgs: true,
 		usage: []usageLine{
 			{form: "plan", text: "in a terminal: this checkout's plans with their progress,\n" +
@@ -46,9 +45,9 @@ func init() {
 	})
 }
 
-// newPlanCommand is `agi plan`: in a terminal the plan hub; `agi plan new` starts a JSON plan,
-// `agi plan import` brings SQLite plans into the checkout as JSON plans, `agi plan export`
-// writes a JSON plan as a standalone SQLite file, `agi plan progress` shows each ticket's status and owner and `agi plan publish` checks a JSON plan, then commits and pushes only its directory. It parses its own flags with no preflight (see NewRootCommand).
+// newPlanCommand is `agi run plan`: in a terminal the plan hub; `agi run plan new` starts a JSON plan,
+// `agi run plan import` brings SQLite plans into the checkout as JSON plans, `agi run plan export`
+// writes a JSON plan as a standalone SQLite file, `agi run plan progress` shows each ticket's status and owner and `agi run plan publish` checks a JSON plan, then commits and pushes only its directory. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "plan [new|import|export|progress|publish]",
@@ -58,21 +57,21 @@ func newPlanCommand() *cobra.Command {
 			if len(args) == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planHub)
 			}
-			return usageErrorf("agi plan needs new, export, import, progress or publish")
+			return usageErrorf("agi run plan needs new, export, import, progress or publish")
 		},
 	}
 	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand(), newPlanProgressCommand(), newPlanPublishCommand())
 	return cmd
 }
 
-// The screens `agi plan` opens in a terminal.
+// The screens `agi run plan` opens in a terminal.
 const (
 	planHub = iota
 	planImportPicker
 	planExportPicker
 )
 
-// planTerminal reports whether stdin and stdout are a terminal, so `agi plan` may open its TUI.
+// planTerminal reports whether stdin and stdout are a terminal, so `agi run plan` may open its TUI.
 // Agents, pipes and CI never get it.
 var planTerminal = func(cmd *cobra.Command) bool {
 	return isTerminal(cmd.InOrStdin()) && isTerminal(cmd.OutOrStdout())

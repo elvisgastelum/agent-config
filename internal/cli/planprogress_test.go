@@ -69,7 +69,7 @@ func progressPlan(t *testing.T, settings string) string {
 	if settings != "" {
 		writeSettings(t, repo, settings)
 	}
-	if code, _, errs := run("plan", "new", "feat", "demo", "build it", "--project", repo); code != ExitOK {
+	if code, _, errs := run("run", "plan", "new", "feat", "demo", "build it", "--project", repo); code != ExitOK {
 		t.Fatalf("plan new: %d %q", code, errs)
 	}
 	for _, q := range []string{
@@ -77,7 +77,7 @@ func progressPlan(t *testing.T, settings string) string {
 		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, status, tracker_id) VALUES ('T1', 'E1', 'First', 'o', 'd', 'P2', 'x', 'todo', 'RIG-1')",
 		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, status) VALUES ('T2', 'E1', 'Second', 'o', 'd', 'P2', 'x', 'in_progress')",
 	} {
-		if code, _, errs := run("query", "--project", repo, q); code != ExitOK {
+		if code, _, errs := run("run", "query", "--project", repo, q); code != ExitOK {
 			t.Fatalf("%s: %d %q", q, code, errs)
 		}
 	}
@@ -86,7 +86,7 @@ func progressPlan(t *testing.T, settings string) string {
 
 func TestPlanProgressLocal(t *testing.T) {
 	repo := progressPlan(t, "")
-	code, out, errs := run("plan", "progress", "--project", repo)
+	code, out, errs := run("run", "plan", "progress", "--project", repo)
 	if code != ExitOK || errs != "" {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
@@ -102,7 +102,7 @@ func TestPlanProgressLocal(t *testing.T) {
 
 func TestPlanProgressRejectsArguments(t *testing.T) {
 	repo := progressPlan(t, "")
-	if code, _, errs := run("plan", "progress", "extra", "--project", repo); code != ExitUsage || !strings.Contains(errs, "no arguments") {
+	if code, _, errs := run("run", "plan", "progress", "extra", "--project", repo); code != ExitUsage || !strings.Contains(errs, "no arguments") {
 		t.Errorf("code=%d err=%q", code, errs)
 	}
 }
@@ -113,7 +113,7 @@ func TestPlanProgressGit(t *testing.T) {
 		lsRemote: "abc\trefs/heads/RIG-1/x\n",
 		gh:       `[{"number":3,"title":"t","url":"u","state":"MERGED","headRefName":"RIG-1/x","body":"","author":{"login":"alice"}}]`,
 	})
-	code, out, errs := run("plan", "progress", "--project", repo)
+	code, out, errs := run("run", "plan", "progress", "--project", repo)
 	if code != ExitOK || errs != "" {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
@@ -130,7 +130,7 @@ func TestPlanProgressGit(t *testing.T) {
 func TestPlanProgressGitUnreachable(t *testing.T) {
 	repo := progressPlan(t, `{"tracking":"git"}`)
 	useProgressRunner(t, fakeProgressRunner{err: errors.New("gh: not logged in")})
-	code, out, errs := run("plan", "progress", "--project", repo)
+	code, out, errs := run("run", "plan", "progress", "--project", repo)
 	if code == ExitOK || out != "" || !strings.Contains(errs, "gh auth login") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -141,7 +141,7 @@ const kaneoSettings = `{"tracking":"kaneo","kaneo":{"url":"https://kaneo.example
 func TestPlanProgressKaneo(t *testing.T) {
 	repo := progressPlan(t, kaneoSettings)
 	useProgressKaneo(t, fakeProgressLister{tasks: []kaneo.Task{{ID: "k1", Identifier: "RIG-1", Status: "in_progress", AssigneeName: "Ann"}}})
-	code, out, errs := run("plan", "progress", "--project", repo)
+	code, out, errs := run("run", "plan", "progress", "--project", repo)
 	if code != ExitOK || errs != "" {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
@@ -160,7 +160,7 @@ func TestPlanProgressKaneoBadURL(t *testing.T) {
 	old := newProgressKaneo
 	newProgressKaneo = func(paths.Paths, string) (progress.TaskLister, error) { return nil, errors.New("bad url") }
 	t.Cleanup(func() { newProgressKaneo = old })
-	code, out, errs := run("plan", "progress", "--project", repo)
+	code, out, errs := run("run", "plan", "progress", "--project", repo)
 	if code != ExitFailure || out != "" || !strings.Contains(errs, "kaneo.url") || !strings.Contains(errs, "source unreachable") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -169,7 +169,7 @@ func TestPlanProgressKaneoBadURL(t *testing.T) {
 func TestPlanProgressKaneoNoToken(t *testing.T) {
 	repo := progressPlan(t, kaneoSettings)
 	useProgressKaneo(t, fakeProgressLister{err: fmt.Errorf("list: %w", kaneo.ErrNoToken)})
-	code, out, errs := run("plan", "progress", "--project", repo)
+	code, out, errs := run("run", "plan", "progress", "--project", repo)
 	if code == ExitOK || out != "" || !strings.Contains(errs, "Configuration screen") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -189,7 +189,7 @@ func TestPlanProgressWritesNothing(t *testing.T) {
 		return m
 	}
 	before := snap()
-	if code, _, errs := run("plan", "progress", "--project", repo); code != ExitOK {
+	if code, _, errs := run("run", "plan", "progress", "--project", repo); code != ExitOK {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
 	after := snap()
@@ -203,7 +203,7 @@ func TestPlanProgressWritesNothing(t *testing.T) {
 	}
 }
 
-// TestPlanProgressPlanted: agi plan progress in a repository under .plans/ that has a plan of its own
+// TestPlanProgressPlanted: agi run plan progress in a repository under .plans/ that has a plan of its own
 // reads the project's plan, and no program of that repository runs.
 func TestPlanProgressPlanted(t *testing.T) {
 	for _, kind := range planttest.Kinds {
@@ -216,13 +216,13 @@ func TestPlanProgressPlanted(t *testing.T) {
 			}
 			writeSettings(t, planted, `{"tracking":"git"}`)
 			t.Chdir(planted)
-			for _, args := range [][]string{{"plan", "progress"}, {"plan", "progress", "--project", planted}, {"query", "SELECT id FROM tickets"}} {
+			for _, args := range [][]string{{"run", "plan", "progress"}, {"run", "plan", "progress", "--project", planted}, {"run", "query", "SELECT id FROM tickets"}} {
 				// The project has no origin, so progress fails before it starts gh.
 				code, out, errs := run(args...)
-				if args[0] == "plan" && (code != ExitFailure || !strings.Contains(errs, "git ls-remote")) {
+				if args[1] == "plan" && (code != ExitFailure || !strings.Contains(errs, "git ls-remote")) {
 					t.Errorf("%v: code=%d out=%q err=%q", args, code, out, errs)
 				}
-				if args[0] == "query" && (code != ExitOK || !strings.Contains(out, "T1")) {
+				if args[1] == "query" && (code != ExitOK || !strings.Contains(out, "T1")) {
 					t.Errorf("%v: code=%d out=%q err=%q", args, code, out, errs)
 				}
 			}

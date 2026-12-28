@@ -178,7 +178,7 @@ func TestSummaryImportStateOfAnUnsyncedEngine(t *testing.T) {
 	t.Run("same records, default progress", func(t *testing.T) {
 		info, p := jsonPlanWithEngine(t)
 		cacheSQL(t, p, "DELETE FROM agi_cache WHERE key = 'knowledge'")
-		// agi query refuses an engine without hashes, so it needs an import, which stores them.
+		// agi run query refuses an engine without hashes, so it needs an import, which stores them.
 		if got := importState(t, info); got != ImportNewer {
 			t.Errorf("Import = %v, want ImportNewer", got)
 		}

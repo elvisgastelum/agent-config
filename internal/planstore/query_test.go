@@ -446,7 +446,7 @@ func noJournal(t *testing.T, dbPath string) {
 	}
 }
 
-// A failed agi query write changes no byte of the store. upgrade() persists the store migration
+// A failed agi run query write changes no byte of the store. upgrade() persists the store migration
 // (its own transaction) even when the statement then fails (RIG-128), so every case first runs a
 // SELECT 1 to bring the store current; only then are "bytes identical" claims meaningful. The
 // last subtest documents that limit. Nothing here may shell out, hence the empty PATH.

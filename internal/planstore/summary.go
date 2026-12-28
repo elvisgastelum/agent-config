@@ -25,10 +25,10 @@ const (
 	ImportInSync ImportState = iota
 	// ImportNeeded: the plan is stored only as SQLite; it was never imported.
 	ImportNeeded
-	// ImportNewer: the engine was changed outside agi query (for example by an agent with
+	// ImportNewer: the engine was changed outside agi run query (for example by an agent with
 	// sqlite3); importing again brings those changes into the JSON plan.
 	ImportNewer
-	// ImportConflict: the engine was changed outside agi query and the JSON records changed
+	// ImportConflict: the engine was changed outside agi run query and the JSON records changed
 	// since it was synced; import refuses until one side is dropped.
 	ImportConflict
 )
@@ -140,7 +140,7 @@ func Summaries(ctx context.Context, info gitroot.Info) ([]Summary, error) {
 	return out, nil
 }
 
-// LoadView reads a plan as agi query would see it, without writing anything: a JSON plan's
+// LoadView reads a plan as agi run query would see it, without writing anything: a JSON plan's
 // records with the progress its events fold to (this checkout's event files and the engine's), or
 // a SQLite plan's store. The view's Summary is filled even when an error is returned, as far as
 // the plan could be read.
@@ -323,7 +323,7 @@ func importState(ctx context.Context, p Plan, hasEngine bool, files map[string][
 		if !sameFiles(render, files) && !sameFiles(legacy, files) {
 			return ImportConflict, nil
 		}
-		// agi query refuses an engine without hashes until import stores them.
+		// agi run query refuses an engine without hashes until import stores them.
 		return ImportNewer, nil
 	}
 	kerr := checkKnowledge(ctx, tx, p, h)

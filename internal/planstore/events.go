@@ -34,7 +34,7 @@ import (
 const EventsDir = "progress/events"
 
 // eventsTable holds the engine's events: the exact bytes of each event file, by id. Like
-// cacheMetaTable it is never part of Schema() and agi query refuses writes to it.
+// cacheMetaTable it is never part of Schema() and agi run query refuses writes to it.
 const eventsTable = "agi_events"
 
 // rowField is the field of an event that creates (value: an object of the row's other columns)

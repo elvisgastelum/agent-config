@@ -373,7 +373,7 @@ func (f *editForm) View() string {
 	if f.err != nil {
 		lines = append(lines, l.red(l.cut("error: "+firstLine(f.err), width)))
 	}
-	lines = append(lines, "", l.dim(l.cut("Saved through the same checked transaction as agi query; only plan.json changes.", width)))
+	lines = append(lines, "", l.dim(l.cut("Saved in the same checked transaction as agi run query; only plan.json changes.", width)))
 	return strings.Join(lines, "\n")
 }
 
