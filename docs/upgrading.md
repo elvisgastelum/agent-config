@@ -5,22 +5,15 @@
 
 ## Update through v0.35.0
 
-Every machine on the main line must run v0.35.0 before it gets the release after it. That release renames commands that installed hooks call, so the hook entries must be rewritten in the same step as the update. v0.35.0 is the first version whose `agi self-update` has the new binary do that before it returns. v0.34.0 and older only replace the binary: the hooks keep the old command names until the next `agi` command you run yourself, because a hook never starts the re-apply. Until then guard hooks can block the agent's tool calls.
+Every machine on the main line must run v0.35.0 before it gets v0.36.0 or later. v0.36.0 renames commands that installed hooks call, so the hook entries must be rewritten in the same step as the update. v0.35.0 is the first version whose `agi self-update` has the new binary do that before it returns. v0.34.0 and older only replace the binary: the hooks keep the old command names until the next `agi` command you run yourself, because a hook never starts the re-apply. Until then guard hooks can block the agent's tool calls.
 
-`agi --version` prints the version you have. A version with `-gueyp` belongs to the gueyp line: do not run the install script commands of this section there. They move the install to the main line. A main release after v0.35.0 switches back with `agi self-update --line gueyp --channel experimental`; with v0.35.0 only the install scripts of the `gueyp` branch do. See [The gueyp line](install.md#the-gueyp-line).
+`agi --version` prints the version you have. A version with `-gueyp` belongs to the gueyp line: do not run the install script commands of this section there. They move the install to the main line. v0.36.0 and later switch back with `agi self-update --line gueyp --channel experimental`; with v0.35.0 only the install scripts of the `gueyp` branch do. See [The gueyp line](install.md#the-gueyp-line).
 
 The install scripts put `agi` in `~/.local/bin`. If yours is in another folder, add that folder to every script command below, `--bin-dir <folder>` or `-BinDir <folder>` on Windows. Otherwise you get a second copy and keep running the old one.
 
-**While v0.35.0 is the newest release**, on an install from `install.sh` or `install.ps1`:
+**From v0.35.0**, run `agi self-update`, then restart the running agent sessions. That is all.
 
-```sh
-agi self-update
-agi install
-```
-
-The second command is needed this one time, because the old version runs the update.
-
-**Once a newer release is out**, install v0.35.0 by number first. Linux and macOS:
+**From v0.34.0 or older**, install v0.35.0 by number first. Linux and macOS:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh -s -- --version 0.35.0
@@ -38,7 +31,7 @@ agi self-update
 
 The install now follows the stable channel. If you followed another one, end with `agi self-update --channel <name>` instead.
 
-**Homebrew and Scoop** install only their newest version and never re-apply the items, so v0.35.0 changes nothing there. Run `agi install` right after every upgrade, the next one included:
+**Homebrew and Scoop** install only their newest version and never re-apply the items, so v0.35.0 changes nothing there. Run `agi install` right after every upgrade:
 
 ```sh
 brew upgrade --cask elvisgastelum/tap/agent-config
@@ -70,7 +63,7 @@ This does not bring back an earlier `config.json`. v0.33.0 and v0.34.0 keep the 
 
 ## Commands under agi run
 
-The release after v0.35.0 moves the commands of catalog items under `agi run`, with no aliases. An old name exits 2 and prints the new command and the item to install. `agi run` lists the commands of your installed items. A command other than `hook` and `statusline`, which your agent's settings run, also needs one of its items installed.
+v0.36.0 moves the commands of catalog items under `agi run`, with no aliases. An old name exits 2 and prints the new command and the item to install. `agi run` lists the commands of your installed items. A command other than `hook` and `statusline`, which your agent's settings run, also needs one of its items installed.
 
 | Old command | New command | Comes with the item |
 | --- | --- | --- |
