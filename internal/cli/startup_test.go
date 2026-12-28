@@ -49,6 +49,7 @@ var exemptCalls = map[string]struct {
 	"statusline":         {ownArgs: true},
 	"plan":               {args: []string{"progress"}, ownArgs: true},
 	"query":              {args: []string{"SELECT 1"}, ownArgs: true},
+	"catalog":            {args: []string{"--json"}},
 	"delegate":           {},
 	finishUpgradeCommand: {},
 }

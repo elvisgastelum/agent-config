@@ -8,6 +8,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
 )
 
 func newCatalogCommand() *cobra.Command {
@@ -50,19 +51,8 @@ func newCatalogCommand() *cobra.Command {
 			indent := strings.Repeat(" ", width+1)
 			blocks := make([]string, 0, len(items))
 			for _, it := range items {
-				installed := []string{}
-				for _, e := range cfg.Catalog {
-					if e.Item != it.ID {
-						continue
-					}
-					runtimes := make([]string, 0, len(e.Runtimes))
-					for _, r := range e.Runtimes {
-						runtimes = append(runtimes, string(r))
-					}
-					installed = append(installed, catalog.ScopeLabel(e.Project)+" ("+strings.Join(runtimes, ", ")+")")
-				}
 				where := "no"
-				if len(installed) > 0 {
+				if installed := installedAt(cfg, it.ID); len(installed) > 0 {
 					where = strings.Join(installed, "; ")
 				}
 				hint := " [--project <dir>]"
@@ -75,6 +65,24 @@ func newCatalogCommand() *cobra.Command {
 					indent + "installed: " + where,
 					indent + "install: agent-config install " + it.ID + hint,
 				}, "\n"))
+			}
+			// The channel hides these, but they are installed.
+			for _, it := range catalog.All() {
+				installed := installedAt(cfg, it.ID)
+				if len(installed) == 0 || catalog.Visible(it.EffectiveMaturity(), catalog.Channel()) {
+					continue
+				}
+				lines := []string{
+					fmt.Sprintf("%-*s %s (%s, hidden on the %s channel)", width, it.ID, it.Title, it.EffectiveMaturity(), catalog.Channel()),
+					indent + it.Description,
+					indent + "installed: " + strings.Join(installed, "; "),
+				}
+				for _, e := range cfg.Catalog {
+					if e.Item == it.ID {
+						lines = append(lines, indent+"uninstall: "+app.UninstallCommand(e.Item, e.Project))
+					}
+				}
+				blocks = append(blocks, strings.Join(lines, "\n"))
 			}
 			for _, u := range unknown {
 				runtimes := make([]string, len(u.Runtimes))
@@ -92,4 +100,20 @@ func newCatalogCommand() *cobra.Command {
 	}
 	useGlobalFlags(cmd)
 	return cmd
+}
+
+// installedAt is where the saved configuration has the item, as "user (claude, codex)".
+func installedAt(cfg config.Config, item string) []string {
+	var out []string
+	for _, e := range cfg.Catalog {
+		if e.Item != item {
+			continue
+		}
+		runtimes := make([]string, len(e.Runtimes))
+		for i, r := range e.Runtimes {
+			runtimes[i] = string(r)
+		}
+		out = append(out, catalog.ScopeLabel(e.Project)+" ("+strings.Join(runtimes, ", ")+")")
+	}
+	return out
 }

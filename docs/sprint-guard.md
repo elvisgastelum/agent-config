@@ -25,7 +25,7 @@ The guard reads `products.json` (`agent-config company show --json`, `agent-conf
 - Shell writes (redirects and known writing commands) to the same files.
 - `git add` and `git commit` run in the company checkout or a PRD checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path); `git push` too, under the push rule below.
 - `git push` only to `origin`, with the same rules as prd-guard: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; `origin` must be written as the first operand (a bare `git push` or `git push -u` is denied); refspecs may not start with `+` (force) or contain `:` (delete or rename).
-- Read-only `agent-config` (or `agi`) forms: `products list [--json]`, `company show [--json]`, `sprint next [--json]`, `sprint tally [--json]` and `prd id`, `prd find`, `prd check` and `prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
+- Read-only `agent-config` (or `agi`) forms: `run products list [--json]`, `run company show [--json]`, `run sprint next [--json]`, `run sprint tally [--json]` and `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
 - Read forms of git, as in prd-guard (`status`, `diff`, `log`, `show`, ... , read-only `git config` and `git remote`).
 - Every tool the planning guard does not guard.
 
@@ -58,7 +58,7 @@ git push goes only to company.remote (<company.remote>), and origin pushes to <o
 An unset `prd_remote` denies a push from a PRD checkout:
 
 ```
-git push needs the prd_remote of product <id> in products.json, and it is not set: the user sets it with agent-config products set <id> --prd-remote <url> (see docs/products.md).
+git push needs the prd_remote of product <id> in products.json, and it is not set: the user sets it with agent-config run products set <id> --prd-remote <url> (see docs/products.md).
 ```
 
 A PRD checkout push URL that does not equal `prd_remote` is denied:

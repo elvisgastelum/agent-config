@@ -73,7 +73,7 @@ func TestSprintActive(t *testing.T) {
 }
 
 func TestBlockMessage(t *testing.T) {
-	want := "This session is running /sprint: x /sprint writes only the sprint page and roadmap in company.path (agent-config company show --json) and the PRD frontmatter in a product's prd_path (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+	want := "This session is running /sprint: x /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
 	if got := BlockMessage("x"); got != want {
 		t.Errorf("BlockMessage = %q", got)
 	}
@@ -103,11 +103,12 @@ func TestCompanyFile(t *testing.T) {
 // statusline and delegate do not, also with a --help the command would read as a value or operand.
 func TestAgentConfigForms(t *testing.T) {
 	for _, args := range [][]string{
+		{"run", "products", "list", "--json"}, {"run", "company", "show", "--json"}, {"run", "sprint", "next"},
 		{"products", "list", "--json"}, {"prd", "check", "a.md"}, {"prd", "find", "PRD-1"},
 		{"company", "show", "--json"}, {"sprint", "next"}, {"sprint", "tally", "--json"},
 		{"--help"}, {"-h"}, {"install", "--help"},
 	} {
-		if !planningguard.CLIReads(args, planningguard.SprintReads) {
+		if !planningguard.CLIReads(args, item) {
 			t.Errorf("%q: denied", args)
 		}
 	}
@@ -116,9 +117,11 @@ func TestAgentConfigForms(t *testing.T) {
 		{"plan", "new", "feat", "x", "--", "--help"}, {"plan", "export", "--out", "--help"},
 		{"query", "SELECT 1", "--project", "--help"}, {"--help", "plan", "publish"}, {"--version", "plan", "publish"},
 		{"hook", "x", "--help"}, {"delegate", "edit", "x", "--", "--help"}, {"delegate", "--help"},
+		{"run", "products", "add", "x"}, {"run", "query", "SELECT 1"}, {"run", "plan", "progress"},
+		{"catalog", "--json"}, {"status"}, {"run", "catalog"}, {"run", "--", "products", "list"},
 		{"install", "--", "--help"}, {"pla?", "export", "--out", "--help"},
 	} {
-		if planningguard.CLIReads(args, planningguard.SprintReads) {
+		if planningguard.CLIReads(args, item) {
 			t.Errorf("%q: allowed", args)
 		}
 	}

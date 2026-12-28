@@ -25,7 +25,7 @@ A product is a PRD folder when it is listed in `products.json` (`agent-config pr
 - Shell writes (redirects and known writing commands) to the same `.md` files. Every name `cp`, `mv`, `rm`, `touch` and `mkdir` take must end in `.md` and may not be an existing folder, so `cp a.md b.md` passes and `cp a.md docs`, `mkdir docs`, `rm -r docs` and `cp -r old.md new.md` with a folder `old.md` are denied. The Write tool makes the sub-folder of a new file by itself.
 - `git add` and `git commit` run in such a checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path); `git push` too, under the push rule below.
 - `git push` only to `origin`: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; `origin` must be written as the first operand (a bare `git push` or `git push -u` is denied); refspecs may not start with `+` (force) or contain `:` (delete or rename).
-- Read-only `agent-config` (or `agi`) forms: `products list --json` and `prd id`, `prd find`, `prd check` and `prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
+- Read-only `agent-config` (or `agi`) forms: `run products list --json` and `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
 - Read forms of git: `status`, `diff`, `log`, `show`, `rev-parse`, `ls-files`, `ls-tree`, `cat-file`, `blame`, `describe`, `shortlog`, `grep`, `rev-list`, `show-ref`, `check-ignore`, `version`, `var`, and the `branch`, `tag`, `stash` and `worktree` forms the planning checks allow. `git config` passes only with read options (`--get`, `--get-all`, `--get-regexp`, `--list`, `-l`, plus `--show-origin`, `--name-only`, `-z`, `--null`, `--local`); `git remote` only bare, with `-v`, `get-url <name>` or `show [name]`.
 - Every tool the planning guard does not guard.
 
@@ -49,7 +49,7 @@ Git runs nowhere inside a `.plans/` folder (any letter case, also through a syml
 An unset `prd_remote` denies the push and says how to set it:
 
 ```
-git push needs the prd_remote of product <id> in products.json, and it is not set: the user sets it with agent-config products set <id> --prd-remote <url> (see docs/products.md).
+git push needs the prd_remote of product <id> in products.json, and it is not set: the user sets it with agent-config run products set <id> --prd-remote <url> (see docs/products.md).
 ```
 
 A push URL that does not equal `prd_remote` denies it:

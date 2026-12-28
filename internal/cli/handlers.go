@@ -41,7 +41,6 @@ func register(name string, r registration) {
 func init() {
 	for name, build := range map[string]func() *cobra.Command{
 		"install":     newInstallCommand,
-		"catalog":     newCatalogCommand,
 		"status":      newStatusCommand,
 		"doctor":      newDoctorCommand,
 		"config":      newConfigCommand,
@@ -51,6 +50,8 @@ func init() {
 	} {
 		register(name, registration{build: build})
 	}
+	// The planning guard lets it pass as a read, so it may not write installed files on the way.
+	register("catalog", registration{build: newCatalogCommand, skipReapply: true})
 	// It does the take-over itself.
 	register(finishUpgradeCommand, registration{build: newFinishUpgradeCommand, skipReapply: true})
 }

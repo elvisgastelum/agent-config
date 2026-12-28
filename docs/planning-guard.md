@@ -79,7 +79,7 @@ Limits of the listed commands:
 | `printf` | no `-v` (it sets a variable), and the format may use only `%s`, `%b`, `%c`, `%q` and `%%`, with flags, digit widths, precisions and `n$` positions but no `*` and no octal, hex or unicode escape: zsh evaluates the argument of `%d`, `%f`, `%x` and the like, and of a `*` width, as arithmetic, recursively through variable names, so `printf '%d' 'HOME[$(touch F)]'` runs code. |
 | `test` | no `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge`, `-t` or `-v`, and no `$(`, backquote or `[` in any argument: the shell evaluates their operands as arithmetic, so `test 1 -eq 'x[$(touch F)]'` runs code. |
 | `git` | read forms only, see below. |
-| `agent-config`, `agi` | `query` and `plan new`, `plan import`, `plan export` and `plan progress`, see [below](#agi-query-and-agi-plan); the read-only forms `catalog ...`, `products list [--json]`, `prd id`, `prd find`, `prd check`, `prd scan`, `--version [--json]`, `version` and `help`; and a `--help` or `-h` before a `--` when every word is made of letters, digits, `_`, `.` and `-` and none is `delegate`, `hook` or `statusline`. In the read-only forms any argument starting with `-` other than `--json`, `--help` and `-h` (and a leading `--version`) before a `--` is denied (`agi catalog --json --yes`, `agi prd scan --dry-run`). `delegate` is denied: it starts a headless agent this guard does not see. `hook`, `statusline` and `-v` are denied too. Anything else gets `agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning`. |
+| `agent-config`, `agi` | `run query` and `run plan new`, `run plan import`, `run plan export` and `run plan progress`, see [below](#agi-run-query-and-agi-run-plan); the read-only commands `catalog`, `run products list`, `run prd id`, `run prd find`, `run prd check` and `run prd scan`; `--version [--json]`; and a `--help` or `-h` before a `--` when every word is made of letters, digits, `_`, `.` and `-` and none is `delegate`, `hook`, `statusline`, `plan` or `query`. The guard takes the commands from the command table in `internal/commands`: those that only read and belong to the `planning` or `prd` item, and the core commands that only read and start without the re-apply, which is `catalog`. `status`, `doctor` and `config` may re-apply the saved items when they start, so they are denied. A read-only command takes only its own options (`--json` for `catalog` and `run products list`), and words after it only where it reads them (`run prd ...`). An option between `run` and a read-only command, or a `--` after `run`, is denied. `run delegate` is denied: it starts a headless agent this guard does not see. `run hook`, `run statusline`, a bare `run` and `-v` are denied too. A name without its `run` is judged the same way; the CLI refuses it and names the new command. Anything else gets `agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning`. |
 | `sqlite3`, `python` | the store rules, see below. |
 
 ## git
@@ -91,18 +91,19 @@ Only read forms run, in a folder outside `.plans/`.
 - `--output` (any abbreviation), `git grep -O` (also inside a cluster such as `-nOless`) and `--open-files-in-pager` are denied: they write a file or run a command.
 - The folder git runs in (the working directory, a `cd`, or `-C <dir>` with a plain path) must be known and must not be inside `.plans/`: a repository written under `.plans/` could carry a config that runs commands. `git -C .plans/x log` and `cd .plans && git log` are denied. [agi's own git calls](#agis-own-git-calls) keep out of `.plans/` too.
 
-## agi query and agi plan
+## agi run query and agi run plan
 
-The planning skill creates its plan with `agi plan new` and reads and writes it with `agi query`. Both write only the `.plans/` store, so they pass (also as `agent-config`), with these limits:
+The planning skill creates its plan with `agi run plan new` and reads and writes it with `agi run query`. Both write only the `.plans/` store, so they pass (also as `agent-config`), with these limits:
 
-- `plan` runs only `new`, `import`, `export` and `progress`. `plan publish` commits and pushes, so it is denied, as are a bare `plan` and any other subcommand.
+- `plan` runs only `new`, `import`, `export` and `progress`. `plan publish` commits and pushes, so it is denied, as are a bare `plan` and any other subcommand. `plan progress` only reads, and takes only `--plan`, `--project` and `--help`.
 - `--out` must name a file under `.plans/`, outside any `.git` folder.
-- The folder the command runs in must be known and must not be inside `.plans/`, for the same reason as [git](#git): run `agi` from the project root or a worktree. The refusal is `agi query and agi plan may not run inside .plans/ or in a folder the guard cannot tell`.
-- `--project` must name the checkout of the folder the command runs in, and no folder inside `.plans/`: `agi query --project /other ...` is denied.
-- Before the command only `--json`, `--project <dir>`, `--version`, `-v`, `--help` and `-h` may stand, and no `--`. The limits hold after them too: `agi --version plan publish` is denied.
+- The folder the command runs in must be known and must not be inside `.plans/`, for the same reason as [git](#git): run `agi` from the project root or a worktree. The refusal is `agi run query and agi run plan may not run inside .plans/ or in a folder the guard cannot tell`.
+- `--project` must name the checkout of the folder the command runs in, and no folder inside `.plans/`: `agi run query --project /other ...` is denied.
+- Between `plan` and its subcommand only `--plan`, `--project`, `--out` and `--to` may stand, each with its value.
+- Before the command, on either side of `run`, only `--json`, `--project <dir>`, `--version`, `-v`, `--help` and `-h` may stand, and no `--`. The limits hold after them too: `agi --version run plan publish` is denied.
 - No `cd` may stand in the same Bash command, before or after the call: run `agi` from the checkout.
 
-`agi query` itself refuses SQL that leaves the plan, such as `ATTACH` and `VACUUM INTO`, so the guard does not read the SQL. A refused call gets `shell commands may write only under .plans/ at the repository root`. The rules of the allow-list still apply: `FOO=1 agi query ...`, `/usr/bin/agi query ...`, `env agi ...` and the old name `model-ladder` are denied.
+`agi run query` itself refuses SQL that leaves the plan, such as `ATTACH` and `VACUUM INTO`, so the guard does not read the SQL. A refused call gets `shell commands may write only under .plans/ at the repository root`. The rules of the allow-list still apply: `FOO=1 agi run query ...`, `/usr/bin/agi run query ...`, `env agi ...` and the old name `model-ladder` are denied.
 
 ## agi's own git calls
 
@@ -132,7 +133,7 @@ The guard is a text check of the command, not a sandbox. It narrows what a plann
 - The `Write` and `Edit` tools can still write any file under `.plans/` (except `.git`). The guard keeps planning inside `.plans/`, not inside the plan's own files.
 - The store text checks are heuristics on the command text. They close the known routes (dot-commands, file SQL, escapes) but the guard does not parse SQL, so a route they do not name could still reach a program through sqlite3.
 - The grammar covers how bash and zsh read a command without user settings. An alias, a function or an option set in the user's shell start-up files, or an exported `CDPATH`, can still change what a listed name does.
-- `agi catalog` and the other read-only forms run the CLI start-up, which re-applies the saved configuration once after a package-manager upgrade, so the first such call after an upgrade can write the installed files. `query` and `plan` skip that start-up.
+- `agi run products list` and the `agi run prd` commands run the CLI start-up, which re-applies the saved configuration once after a package-manager upgrade, so the first such call after an upgrade can write the installed files. `agi catalog`, `run query` and `run plan` skip it.
 - Build tools and scripts are not on the list, so they cannot run at all.
 - Unexpected hook input, or an error outside a rule, lets the call through: the guard never breaks a session and always exits 0.
 

@@ -17,6 +17,7 @@ the release workflow.
 - A repository can set `minAgiVersion` in its committed `.plans/settings.json`, and `agi doctor` warns when the running `agi` is older, with the command that updates it. See [Minimum agi version](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#minimum-agi-version).
 - **Update every machine before you commit `minAgiVersion`.** Binaries released before this version do not know the key: `agi plan new`, `agi plan progress` and the Repository tab fail with `minAgiVersion: unknown field` instead of naming the version to install.
 - `agi self-update --line gueyp --channel experimental`, and the Channel tab, now switch a main install to the gueyp line, from v0.35.0-gueyp.exp.1 on. v0.35.0 refuses that switch. The download must be signed by the gueyp line's own release workflow, and `agi self-update --restore` goes back. See [The gueyp line](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#the-gueyp-line).
+- The planning, `/prd` and `/sprint` guards allow the `agi run` names of the commands they allowed before, such as `agi run plan new` and `agi run query`, and their messages name them. `agi catalog` no longer re-applies your items on the first start after an upgrade, so it changes no file; its text also lists an installed item that your channel hides, with the command that uninstalls it.
 
 ### Fixes
 

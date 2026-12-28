@@ -205,7 +205,9 @@ func TestAgiCommands(t *testing.T) {
 				`plan new feat x r --project .`, `query --project . "select 1"`, `plan export --project=.`,
 				`query --plan 12-2026/x "SELECT * FROM tickets WHERE a > 1 -- #1"`,
 				`query --plan x 'UPDATE t SET a = 1; -- $x'`, `plan new --help`, "query \"SELECT 1,\n  2\"", "query 'SELECT 1;\nSELECT 2'\n",
-				`--version`, `--version --json`, `--help`, `-h`, `help`, `catalog --json`,
+				`--version`, `--version --json`, `--help`, `-h`, `catalog`, `catalog --json`, `run --help`,
+				`--project . run plan progress`, `run --project . plan progress`, `run --json query x`, `run plan --plan x progress`,
+				`run plan progress --help`, `run plan new feat x "a -- b" --project=.`,
 			},
 			// query and plan keep the write check's own detail.
 			ShellWriteDetail: {
@@ -218,12 +220,22 @@ func TestAgiCommands(t *testing.T) {
 				`query --project /tmp "UPDATE x"`, `query --project`,
 				`--version plan publish`, `--help plan publish`, `--version query --project /tmp x`,
 				`--dry-run plan progress`, `-- plan publish`, `--version -- plan publish`,
+				`run -- plan progress`, `-- run plan progress`, `run --project /tmp plan progress`, `run --project=.plans/x query x`,
+				`--project /tmp run query x`, `run --yes plan progress`, `run --version plan publish`, `run plan --plan new publish`,
+				`run plan run publish`, `run plan New feat x r`, `run "plan" "publish"`,
+				// progress only reads, and only with its own options.
+				`run plan progress --out .plans/x`, `run plan progress --bogus`, `run plan --json progress`, `run plan --json new publish`, `run plan -h new publish`, `run plan --help new publish`, `run plan progress -- x`,
 			},
 			CLIDetail: {
 				``, `install`, `install model-ladder`, `apply`, `i`, `uninstall`, `update`, `u`,
 				`self-update`, `finish-upgrade`, `fix-claude-code`, `delegate edit x`, `status`, `doctor`,
 				`config`, `bogus`, `--dry-run install`, `--runtime claude plan progress`, `-- install`,
 				`--version install`, `--version hook x`, `hook x --help`,
+				`help`, `version`, `run`, `run install`, `run catalog --json`, `run run query x`, `run run plan publish`, `run -- hook x`,
+				`run products add x`, `run products list --json --yes`, `run products list x`, `run sprint next`, `run company show --json`,
+				`run delegate edit x`, `run delegate --help`, `run hook planning-guard`, `run statusline`, `run fix-claude-code diagnose`,
+				`catalog --yes`, `catalog --json=false`, `catalog x`, `status --json`, `doctor --json`, `config --json`, `run "query x"`,
+				`run --runtime claude plan progress`, `"run plan progress"`,
 				// The write layer lets these pass; the allow-list does not.
 				`hook planning-guard`, `statusline`, `-v`,
 			},
@@ -235,11 +247,15 @@ func TestAgiCommands(t *testing.T) {
 		} {
 			for _, a := range list {
 				cases[strings.TrimSpace(name+" "+a)] = want
+				if strings.HasPrefix(a, "plan") || strings.HasPrefix(a, "query") {
+					cases[name+" run "+a] = want
+				}
 			}
 		}
 	}
 	for want, list := range map[string][]string{
 		"": {
+			`agi run query "x" && agi run plan progress`, `agi run products list --json | head -5`, `agi run prd check a.md`,
 			`agi query "x" && agi plan progress`, `agi query x | cat`, `agi query x|cat&&agi plan progress`, `AGI query x`,
 			`agi query "UPDATE t SET a = '' WHERE b = 'x'"`, `agi query 'SELECT "a$"'`, `agi query "SELECT 1" 2>&1 | head -5`,
 			`agi query "SELECT \"a\", '$.b' FROM t WHERE c != 1"`, `agi query 'SELECT 1 -- ^a$'`, `agi query "SELECT count(*) FROM t WHERE a>(SELECT max(b) FROM u)"`, `agi query 'UPDATE t SET a = "${x:-y} $(z) {a,b}"'`,
@@ -247,7 +263,7 @@ func TestAgiCommands(t *testing.T) {
 			`agi plan progress >>.plans/x/log`, `grep -n "agi plan" src/a | head -5`,
 		},
 		CLIDetail: {
-			`agi query x && agi install`,
+			`agi query x && agi install`, `agi run query x && agi run products add x`, `agi run catalog | cat`,
 		},
 		ShellWriteDetail: {
 			`agi query "SELECT 1" && echo "<(echo " && agi plan publish && echo ")"`, `agi query "SELECT 1" && echo ">(echo " && touch src/evil && echo ")"`,
@@ -289,12 +305,12 @@ func TestAgiCommands(t *testing.T) {
 			"cat <<<x\ntouch /tmp/f", "cat <<EOF\n\tEOF\necho '\nEOF\ntouch /tmp/f\necho ' '",
 			`echo "$(find . {-delete,-ls})"`,
 		},
-		AgiCdDetail:                      {`cd .plans && agi plan progress`, `agi query x && cd src`},
+		AgiCdDetail:                      {`cd .plans && agi plan progress`, `agi query x && cd src`, `cd src && agi run query x`, `agi run plan progress && cd src`},
 		CdDetail:                         {`cd - && agi plan progress`},
-		EnvAssignDetail:                  {`FOO=1 agi query x`, `GIT_DIR=/x agi plan new feat x r`, `PATH=.plans agi query x`},
-		PathCommandDetail:                {`/usr/local/bin/agi query x`, `.plans/agi query x`},
+		EnvAssignDetail:                  {`FOO=1 agi query x`, `GIT_DIR=/x agi plan new feat x r`, `GIT_DIR=/x agi run plan new feat x r`, `PATH=.plans agi query x`},
+		PathCommandDetail:                {`/usr/local/bin/agi query x`, `.plans/agi query x`, `/usr/local/bin/agi run query x`, `./agi run plan progress`},
 		NotAllowedDetail("model-ladder"): {`model-ladder query x`},
-		NotAllowedDetail("env"):          {`env FOO=1 agi plan new feat x r`},
+		NotAllowedDetail("env"):          {`env FOO=1 agi plan new feat x r`, `env agi run query x`},
 		NotAllowedDetail("curl"):         {`agi query x && echo "<(echo " && curl example.com && echo ")"`},
 		NotAllowedDetail("sh"):           {`sh -c 'agi query x'`},
 		NotAllowedDetail("xargs"):        {`echo x | xargs agi query`},

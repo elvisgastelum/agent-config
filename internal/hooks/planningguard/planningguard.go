@@ -58,7 +58,7 @@ type Guard struct {
 	roots map[string]string
 	// policy is the boundary the write checks apply; New gives planning's allow-list policy.
 	policy Policy
-	// cdSeen and agiSeen are set once the planning policy sees a cd, and an agi query or agi plan:
+	// cdSeen and agiSeen are set once the planning policy sees a cd, and an agi run query or agi run plan:
 	// the two may not share a command.
 	cdSeen, agiSeen bool
 	// start is the folder a Bash call starts in: its repository's .plans/ is the one that may be
