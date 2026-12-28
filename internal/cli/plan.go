@@ -16,6 +16,35 @@ import (
 	tuiplan "github.com/elvisgastelum/agent-config/internal/tui/plan"
 )
 
+func init() {
+	register("plan", registration{
+		build:   newPlanCommand,
+		oldName: true,
+		usage: []usageLine{
+			{form: "plan", text: "in a terminal: this checkout's plans with their progress,\n" +
+				"their actions and the import and export pickers"},
+			{form: `plan new <kind> <name> "<request>"`, text: "start a JSON plan in .plans/<MM-yyyy>/<name>: plan.json with\n" +
+				"the request, kind fix | ticket | feat | epic | project and\n" +
+				"the tracker from the plan settings (--project <dir>;\n" +
+				"put a request that starts with - after --)"},
+			{form: "plan import [--plan <name>]", text: "bring a SQLite plan into .plans/<MM-yyyy>/<slug> as plan.json,\n" +
+				"one JSON file per record and its progress as events; its\n" +
+				"plan.sqlite becomes the plan's engine"},
+			{form: "plan export [--plan <name>] [--out <file>]", text: "write a JSON plan as a standalone SQLite file (default:\n" +
+				"export.sqlite in the plan; both take --project <dir>)"},
+			{form: "plan progress [--plan <name>]", text: "show each ticket's status and owner, read once from Kaneo,\n" +
+				"from origin's branches and GitHub pull requests, or from the\n" +
+				"plan alone, by the plan's tracking (--project <dir>; display\n" +
+				"only, never writes the plan)"},
+			{form: "plan publish [--plan <name>] [--to upstream|origin]", text: "check a JSON plan (schema, foreign keys, no secrets, clean\n" +
+				"tree outside the plan) and commit and push only its directory\n" +
+				"to origin when the branch has no upstream; it asks (or takes\n" +
+				"--to) when the upstream is elsewhere (--project <dir>; plain\n" +
+				"git always works too)"},
+		},
+	})
+}
+
 // newPlanCommand is `agi plan`: in a terminal the plan hub; `agi plan new` starts a JSON plan,
 // `agi plan import` brings SQLite plans into the checkout as JSON plans, `agi plan export`
 // writes a JSON plan as a standalone SQLite file, `agi plan progress` shows each ticket's status and owner and `agi plan publish` checks a JSON plan, then commits and pushes only its directory. It parses its own flags with no preflight (see NewRootCommand).

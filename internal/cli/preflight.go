@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/spf13/cobra"
@@ -163,12 +164,13 @@ const helpStandIn = "no-help"
 // finish-upgrade (it does the take-over itself), a dry run (which promises no writes) and an
 // unknown command. `agi help` reaches the preflight as the root command (cmd.Name() "agi",
 // command "") with args ["help"], and the root answers any argument as an unknown command,
-// so a root with arguments is skipped; the help stand-in is skipped too.
+// so a root with arguments is skipped, and so is `agi run` with arguments, which is an unknown
+// command too; the help stand-in is skipped too.
 func skipsReapply(v flagValues, command string, args []string) bool {
 	switch command {
 	case "delegate", helpStandIn, finishUpgradeCommand:
 		return true
-	case "":
+	case "", commands.Run:
 		if len(args) > 0 {
 			return true
 		}

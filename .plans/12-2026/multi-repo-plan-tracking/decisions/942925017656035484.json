@@ -1,0 +1,8 @@
+{
+  "answer": "When a source cannot be read and nothing shows the item, agi run warns on stderr and runs the command. agi run hook and agi run statusline are never refused, installed or not: they are listed by agi run only when an item that declares them is installed. Every other item command that is not installed exits 2 and names the item to install.",
+  "decided_by": "recommendation",
+  "id": 942925017656035484,
+  "question": "What does agi run do when it cannot tell whether an item is installed, and does agi run hook check at all?",
+  "topic": "agi-run",
+  "why": "Exit 2 from a hook blocks the tool calls of the user, and a session may leave the project of a project install, where the check would say no. The settings entry that starts a hook or the status line was written by an installed item. The check is help for the user, not protection. Made in IPT-36; it narrows the user answer that agi run runs only commands of installed items."
+}

@@ -17,6 +17,19 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
+func init() {
+	register("query", registration{
+		build:   newQueryCommand,
+		oldName: true,
+		usage: []usageLine{
+			{form: `query [--plan <name>] [--json] "<SQL>"`, text: "run one SQL statement on a plan: reads print a table (--json:\n" +
+				"an array of objects); INSERT, UPDATE, DELETE and REPLACE commit\n" +
+				"in one checked transaction and write the JSON plan (--project\n" +
+				"<dir>; put SQL that starts with - after --)"},
+		},
+	})
+}
+
 // newQueryCommand is `agi query`: run one SQL statement on a plan: a JSON plan through its engine,
 // which writes the changes back to the JSON files, or a SQLite-only plan's store. It parses its
 // own flags with no preflight (see NewRootCommand).

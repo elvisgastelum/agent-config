@@ -1,0 +1,318 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/commands"
+	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/hookfixtures"
+	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
+)
+
+const (
+	runUsageTail = "\nRun agent-config --help for usage.\n"
+	nothingToRun = "No installed item has commands. `agi catalog` lists the items; add one with `agi install <item>`.\n"
+)
+
+// saveInstalls saves a configuration with the items installed in project, "" at user scope.
+func saveInstalls(t *testing.T, project string, items ...string) {
+	t.Helper()
+	cfg := config.Default()
+	for _, item := range items {
+		cfg.Catalog = append(cfg.Catalog, config.Entry{Item: item, Project: project, Runtimes: []tiers.Runtime{tiers.Claude}})
+	}
+	if err := app.New(paths.FromOS()).SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// breakConfig leaves a config.json that cannot be read.
+func breakConfig(t *testing.T) {
+	t.Helper()
+	path := paths.FromOS().ConfigPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func itemCommands() []commands.Command {
+	return slices.DeleteFunc(commands.All(), func(c commands.Command) bool { return c.Core() })
+}
+
+// listing is what bare `agi run` prints when the item is the only one installed.
+func listing(item string) (string, []string) {
+	var names []string
+	width := 8
+	for _, c := range itemCommands() {
+		if slices.Contains(c.Owners, item) {
+			names = append(names, c.Name)
+			width = max(width, len(c.Name))
+		}
+	}
+	out := "Commands of your installed items (`agi run <command> --help` shows the options of one):\n"
+	for _, name := range names {
+		out += fmt.Sprintf("  %-*s  %s\n", width, name, registry[name].build().Short)
+	}
+	return out, names
+}
+
+// wantRun runs args and checks the exit code and both streams exactly.
+func wantRun(t *testing.T, code int, out, errs string, args ...string) {
+	t.Helper()
+	if c, o, e := run(args...); c != code || o != out || e != errs {
+		t.Errorf("%q: code %d stdout %q stderr %q\nwant code %d stdout %q stderr %q", args, c, o, e, code, out, errs)
+	}
+}
+
+func TestRunListsInstalledCommands(t *testing.T) {
+	contentEnv(t)
+	wantRun(t, ExitOK, nothingToRun, "", "run")
+	for _, item := range []string{"sprint", "planning", "statusline"} {
+		saveInstalls(t, "", item)
+		want, names := listing(item)
+		if item == "sprint" && !slices.Equal(names, []string{"products", "company", "prd", "sprint", "hook"}) {
+			t.Errorf("sprint gives %q", names)
+		}
+		wantRun(t, ExitOK, want, "", "run")
+	}
+
+	project := t.TempDir()
+	sub := filepath.Join(project, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	saveInstalls(t, project, "sprint")
+	wantRun(t, ExitOK, nothingToRun, "", "run")
+	t.Chdir(sub)
+	want, _ := listing("sprint")
+	wantRun(t, ExitOK, want, "", "run")
+}
+
+func TestRunRefusesWhatIsNotInstalled(t *testing.T) {
+	contentEnv(t)
+	for _, c := range itemCommands() {
+		if c.Name == "hook" || c.Name == "statusline" {
+			continue
+		}
+		args := []string{"run", c.Name}
+		if c.Name == "query" {
+			args = append(args, "SELECT 1")
+		}
+		code, out, errs := run(args...)
+		if code != ExitUsage || out != "" || !strings.Contains(errs, "`agi run "+c.Name+"`") ||
+			!strings.Contains(errs, "`agi install "+c.Owners[0]+"`") {
+			t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
+		}
+	}
+	wantRun(t, ExitUsage, "", "error: `agi run sprint` needs the item sprint, which is not installed: run `agi install sprint`"+runUsageTail,
+		"run", "sprint")
+	wantRun(t, ExitUsage, "", "error: `agi run products list` needs the item prd or sprint, and none is installed: run for example `agi install prd`"+runUsageTail,
+		"run", "products", "list")
+	wantRun(t, ExitUsage, "", "error: `agi run plan new` needs the item planning, continue or brief, and none is installed: run for example `agi install planning`"+runUsageTail,
+		"run", "plan", "new", "ticket", "x", "y")
+	if _, err := os.Stat(".plans"); !os.IsNotExist(err) {
+		t.Errorf(".plans exists: %v", err)
+	}
+}
+
+func TestRunAcceptsAnyOwner(t *testing.T) {
+	for _, item := range []string{"prd", "sprint"} {
+		t.Run(item, func(t *testing.T) {
+			contentEnv(t)
+			saveInstalls(t, "", item)
+			if code, _, errs := run("run", "products", "list"); code != ExitOK || errs != "" {
+				t.Errorf("code %d stderr %q", code, errs)
+			}
+		})
+	}
+}
+
+func TestRunChecksTheProjectFlag(t *testing.T) {
+	contentEnv(t)
+	project := t.TempDir()
+	saveInstalls(t, project, "planning")
+	if code, _, errs := run("run", "query", "SELECT 1"); code != ExitUsage || !strings.Contains(errs, "none is installed") {
+		t.Fatalf("without --project: code %d stderr %q", code, errs)
+	}
+	// What the command then says is its own: the same as under the old name.
+	code, out, errs := run("query", "--project", project, "SELECT 1")
+	wantRun(t, code, out, errs, "run", "query", "--project", project, "SELECT 1")
+}
+
+func TestRunWarnsWhenItCannotTell(t *testing.T) {
+	contentEnv(t)
+	breakConfig(t)
+	for _, args := range [][]string{{"run", "products", "list"}, {"run", "plan", "progress"}} {
+		_, _, errs := run(args...)
+		if !strings.Contains(errs, "running the command anyway") || strings.Contains(errs, "is installed: run") {
+			t.Errorf("%q: stderr %q", args, errs)
+		}
+	}
+	code, out, errs := run("run")
+	if code != ExitOK || out != nothingToRun || !strings.HasPrefix(errs, "agent-config: warning: this list may be incomplete: ") {
+		t.Errorf("run: code %d stdout %q stderr %q", code, out, errs)
+	}
+}
+
+// The commands that a runtime's settings run are never refused.
+func TestRunNeverRefusesSettingsCommands(t *testing.T) {
+	dir, cases := readGuardFixtures(t)
+	c := cases[0]
+	contentEnv(t)
+	sandbox := hookfixtures.Sandbox(t, dir, c.Tree)
+	h := c.Hook
+	for _, k := range guardEnvVars {
+		t.Setenv(k, hookfixtures.Expand(h.Env[k], sandbox))
+	}
+	home := filepath.Join(sandbox, "home")
+	if v, ok := h.Env["HOME"]; ok {
+		home = hookfixtures.Expand(v, sandbox)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Chdir(hookfixtures.Expand(h.Cwd, sandbox))
+
+	check := func() {
+		t.Helper()
+		for stdin, args := range map[string][]string{
+			hookfixtures.Expand(h.Stdin, sandbox):      {"hook", "read-guard"},
+			`{"model":{"display_name":"Opus"}}` + "\n": {"statusline"},
+		} {
+			withStdin(t, stdin)
+			code, out, errs := run(args...)
+			if code != ExitOK || out == "" || (args[0] == "hook" && !strings.Contains(out, `"permissionDecision":"deny"`)) {
+				t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
+			}
+			withStdin(t, stdin)
+			wantRun(t, code, out, errs, append([]string{"run"}, args...)...)
+		}
+	}
+	check()
+	breakConfig(t)
+	check()
+}
+
+func TestRunMatchesTheOldName(t *testing.T) {
+	contentEnv(t)
+	saveInstalls(t, "", "prd", "continue")
+	for _, tc := range []struct {
+		code int
+		args []string
+	}{
+		{ExitOK, []string{"products", "list", "--json"}},
+		{ExitUsage, []string{"prd", "id"}},
+		{ExitUsage, []string{"query", "--bogus", "SELECT 1"}},
+		{ExitUsage, []string{"delegate", "bogus", "task"}},
+		{ExitOK, []string{"products", "--version"}},
+	} {
+		code, out, errs := run(tc.args...)
+		// delegate refuses to nest before it reads the role.
+		if code != tc.code && code != ExitNested {
+			t.Errorf("%q: code %d stderr %q, want %d", tc.args, code, errs, tc.code)
+		}
+		wantRun(t, code, out, errs, append([]string{"run"}, tc.args...)...)
+	}
+}
+
+func TestRunUsageErrors(t *testing.T) {
+	contentEnv(t)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"run", "bogus"}, `unknown command "run bogus"`},
+		{[]string{"run", "catalog"}, "`agi run` runs the commands of installed items; use `agi catalog`"},
+		{[]string{"run", "--json"}, "--json does not apply to run"},
+		{[]string{"run", "--", "products"}, "write the command before --: `agi run products`"},
+	} {
+		wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, tc.args...)
+	}
+}
+
+func TestRunHelp(t *testing.T) {
+	contentEnv(t)
+	wantRun(t, ExitOK, runHelpText("")+"\n", "", "run", "--help")
+	wantRun(t, ExitOK, runHelpText("plan")+"\n", "", "run", "plan", "new", "--help")
+	for _, c := range itemCommands() {
+		text := runHelpText(c.Name)
+		wantRun(t, ExitOK, text+"\n", "", "run", c.Name, "--help")
+		if !strings.Contains(text, "\nComes with the item "+orList(c.Owners)+".\n") {
+			t.Errorf("%s does not name its owners:\n%s", c.Name, text)
+		}
+		usage := 0
+		for line := range strings.SplitSeq(text, "\n") {
+			if !strings.HasPrefix(line, "  agent-config") {
+				continue
+			}
+			usage++
+			if !strings.HasPrefix(line, "  agent-config run "+c.Name) {
+				t.Errorf("%s: usage line %q", c.Name, line)
+			}
+		}
+		if usage == 0 {
+			t.Errorf("%s has no usage line:\n%s", c.Name, text)
+		}
+		if r := registry[c.Name]; r.oldName {
+			for _, l := range r.usage {
+				if !strings.Contains(helpText(), "  agent-config "+l.form) {
+					t.Errorf("the root help lacks %q", l.form)
+				}
+			}
+		}
+	}
+}
+
+// dropOldName takes the command's top-level name away for this test.
+func dropOldName(t *testing.T, name string) registration {
+	t.Helper()
+	saved, ok := registry[name]
+	if !ok || !saved.oldName {
+		t.Fatalf("%s is not registered with its old name", name)
+	}
+	t.Cleanup(func() { registry[name] = saved })
+	r := saved
+	r.oldName = false
+	registry[name] = r
+	return r
+}
+
+func TestRunHelpWithoutTheOldName(t *testing.T) {
+	contentEnv(t)
+	delegate := dropOldName(t, "delegate")
+	products := dropOldName(t, "products")
+	help := helpText()
+	for _, r := range []registration{delegate, products} {
+		for _, l := range r.usage {
+			if strings.Contains(help, "  agent-config "+l.form) {
+				t.Errorf("the root help still has %q", l.form)
+			}
+		}
+	}
+	if strings.Contains(help, delegate.flags) {
+		t.Error("the root help still has the delegate flags")
+	}
+	if !strings.Contains(help, products.flags) {
+		t.Error("the root help lost the flags that company still registers")
+	}
+	wantRun(t, ExitUsage, "", `error: unknown command "delegate"`+runUsageTail, "delegate")
+	wantRun(t, ExitOK, runHelpText("delegate")+"\n", "", "run", "delegate", "--help")
+}
+
+func TestRunRegisterTwicePanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("registering a name twice did not panic")
+		}
+	}()
+	register("delegate", registration{})
+}

@@ -9,7 +9,8 @@ import (
 	"strings"
 )
 
-// Run is the word item commands go under: `agi run plan progress`.
+// Run is the command that lists and runs item commands, and the word they go under:
+// `agi run plan progress`.
 const Run = "run"
 
 // Access is what running a command may change. It covers the command's own work, not the
@@ -83,10 +84,12 @@ func Walk(visit func(path string, c Command)) {
 
 // Find returns the command that the first words of args name, its full path and the words after
 // it. Item commands are found with and without the leading `run`, because both forms exist until
-// the old names go; core commands only without it. Args must start with the command: the caller
+// the old names go; core commands only without it. A `run` that no item command follows is the
+// run command itself, with the other words left over. Args must start with the command: the caller
 // strips the options before it. An option between a command and its subcommand hides the
 // subcommand, and the parent answers. Aliases such as `agi i` are not found.
 func Find(args []string) (path string, c Command, rest []string, ok bool) {
+	all := args
 	underRun := len(args) > 0 && args[0] == Run
 	if underRun {
 		args = args[1:]
@@ -100,7 +103,12 @@ func Find(args []string) (path string, c Command, rest []string, ok bool) {
 		c, ok = list[i], true
 		words, args = append(words, c.Name), args[1:]
 	}
-	if !ok || underRun && c.Core() {
+	if underRun && (!ok || c.Core()) {
+		list := All()
+		i := slices.IndexFunc(list, func(c Command) bool { return c.Name == Run })
+		return Run, list[i], all[1:], true
+	}
+	if !ok {
 		return "", Command{}, nil, false
 	}
 	if !c.Core() {

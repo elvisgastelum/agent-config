@@ -21,8 +21,8 @@ func TestCommandTableMatchesHandlers(t *testing.T) {
 		slices.Sort(out)
 		return out
 	}
-	if got, want := names(commands.All()), slices.Sorted(maps.Keys(handlers())); !slices.Equal(got, want) {
-		t.Errorf("table lists %q, handlers are %q", got, want)
+	if got, want := names(commands.All()), slices.Sorted(maps.Keys(registry)); !slices.Equal(got, want) {
+		t.Errorf("table lists %q, registered are %q", got, want)
 	}
 
 	subs := map[string][]string{
@@ -33,8 +33,8 @@ func TestCommandTableMatchesHandlers(t *testing.T) {
 		// Its handler switches on these words.
 		"fix-claude-code": {"diagnose", "fix", "remote"},
 	}
-	for name, build := range handlers() {
-		cmd := build()
+	for name, r := range registry {
+		cmd := r.build()
 		if cmd.Name() != name {
 			t.Errorf("%s is bound to the command %s", name, cmd.Name())
 		}

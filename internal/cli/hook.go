@@ -8,6 +8,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
+func init() {
+	register("hook", registration{
+		build:        newHookCommand,
+		oldName:      true,
+		fromSettings: true,
+	})
+}
+
 // newHookCommand is the entry point the installed hooks run: `agi hook <name>` reads the hook
 // JSON on stdin and writes the guard's decision, with no preflight (see NewRootCommand), so it
 // never prints notices, writes config or reaches the network. Names with no guard in this

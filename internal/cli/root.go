@@ -56,7 +56,8 @@ func NewRootCommand() *cobra.Command {
 	}
 	useGlobalFlags(noHelp)
 	root.SetHelpCommand(noHelp)
-	// Every --help prints the same root usage text, as in the TS CLI.
+	// Every --help prints the same root usage text, as in the TS CLI, except under `agi run`.
+	var run *cobra.Command
 	root.SetHelpFunc(func(cmd *cobra.Command, _ []string) {
 		// TS answers --version before --help.
 		if on, _ := cmd.Flags().GetBool("version"); on {
@@ -64,7 +65,13 @@ func NewRootCommand() *cobra.Command {
 			printVersion(cmd.OutOrStdout(), asJSON)
 			return
 		}
-		_, _ = fmt.Fprintln(cmd.OutOrStdout(), helpText())
+		text := helpText()
+		if top := topCommand(root, cmd); top == run {
+			text = runHelpText("")
+		} else if top.Parent() == run {
+			text = runHelpText(top.Name())
+		}
+		_, _ = fmt.Fprintln(cmd.OutOrStdout(), text)
 	})
 	useGlobalFlags(root)
 	// List each command's aliases on its line in the help output.
@@ -78,17 +85,28 @@ func NewRootCommand() *cobra.Command {
 		"{{rpad .Name .NamePadding }} {{.Short}}",
 		"{{rpad .Name .NamePadding }} {{.Short}}{{aliasSuffix .}}"))
 
-	bound := handlers()
+	var items []*cobra.Command
 	for _, c := range commands.All() {
-		newCommand, ok := bound[c.Name]
+		reg, ok := registry[c.Name]
 		if !ok {
 			panic("cli: no handler for the command " + c.Name)
 		}
-		root.AddCommand(newCommand())
+		if c.Core() || reg.oldName {
+			cmd := reg.build()
+			root.AddCommand(cmd)
+			if c.Name == commands.Run {
+				run = cmd
+			}
+		}
+		if !c.Core() {
+			items = append(items, reg.build())
+		}
 	}
+	run.AddCommand(items...)
+	all := append(slices.Clone(root.Commands()), run.Commands()...)
 
 	// These commands parse their own arguments: no preflight, no global flags.
-	for _, sub := range root.Commands() {
+	for _, sub := range all {
 		if !slices.Contains(ownArgsCommands, sub.Name()) {
 			continue
 		}
@@ -98,8 +116,22 @@ func NewRootCommand() *cobra.Command {
 		})
 	}
 
+	// Under `agi run` an item command also needs its item installed.
+	for _, sub := range run.Commands() {
+		before := sub.PersistentPreRunE
+		if before == nil {
+			before = preflight
+		}
+		sub.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+			if err := before(cmd, args); err != nil {
+				return err
+			}
+			return requireInstalled(cmd, args)
+		}
+	}
+
 	// Positional-argument validation failures are usage errors.
-	for _, sub := range root.Commands() {
+	for _, sub := range all {
 		if validate := sub.Args; validate != nil {
 			sub.Args = func(cmd *cobra.Command, args []string) error {
 				if err := validate(cmd, args); err != nil {
@@ -154,9 +186,14 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return ExitOK
 }
 
-// topCommand walks c up to the root's direct child, so a subcommand maps to its command.
+// topCommand walks c up to the root's direct child, or to run's direct child below `agi run`, so
+// a subcommand maps to its command.
 func topCommand(root, c *cobra.Command) *cobra.Command {
-	for c.HasParent() && c.Parent() != root {
+	underRun := func(c *cobra.Command) bool {
+		p := c.Parent()
+		return p.Name() == commands.Run && p.Parent() == root
+	}
+	for c.HasParent() && c.Parent() != root && !underRun(c) {
 		c = c.Parent()
 	}
 	return c
