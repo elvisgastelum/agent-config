@@ -4,7 +4,7 @@
 
 Part of the [intentional differences](../intentional-differences.md) from TypeScript 0.26.
 
-- Go installs no guard script; the guard is the `agi hook brief-guard` subcommand. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
+- Go installs no guard script; the guard is the `agi run hook brief-guard` subcommand. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
   - `brief-*-claude/0[12]-*/*/.claude/hooks/agent-config/brief-guard.mjs`
   - `unit/brief/ops/*/claude/missing/**/brief-guard.mjs`
 - The guard script's folder is not created because Go installs no guard script. (decision: docs/windows.md hook entry form (RIG-37): hook entries run agi in exec form)
