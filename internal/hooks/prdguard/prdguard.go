@@ -1,4 +1,4 @@
-// Package prdguard is the prd guard, a Claude Code PreToolUse hook run as `agi hook prd-guard`
+// Package prdguard is the prd guard, a Claude Code PreToolUse hook run as `agi run hook prd-guard`
 // (Go only: it has no TypeScript counterpart). It is modelled on the planning guard and reuses
 // its rules and shell checks with a different boundary: while /prd is the most recently invoked
 // action in the transcript, tool calls run through Rules and the first rule that objects denies
@@ -28,7 +28,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/products"
 )
 
-// Name is the hook name: `agi hook prd-guard`.
+// Name is the hook name: `agi run hook prd-guard`.
 const Name = "prd-guard"
 
 // Action is the slash command and skill that start a /prd run.

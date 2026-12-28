@@ -15,7 +15,7 @@ import (
 // PRD is the item's id and the action's name.
 const PRD = "prd"
 
-// PRDGuardName is the prd guard hook's name, run as `agi hook prd-guard`.
+// PRDGuardName is the prd guard hook's name, run as `agi run hook prd-guard`.
 const PRDGuardName = "prd-guard"
 
 // description is the action's summary.

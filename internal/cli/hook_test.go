@@ -44,7 +44,7 @@ func readGuardFixtures(t testing.TB) (string, []hookfixtures.Case) {
 	return dir, cases
 }
 
-// TestHookReplaysReadGuard runs every recorded read-guard hook run through `agi hook
+// TestHookReplaysReadGuard runs every recorded read-guard hook run through `agi run hook
 // read-guard` in process (the cobra command) and checks stdout, stderr and the exit code, and
 // that the run wrote nothing under HOME: no preflight, notice or config write.
 func TestHookReplaysReadGuard(t *testing.T) {
@@ -69,7 +69,7 @@ func TestHookReplaysReadGuard(t *testing.T) {
 			}
 			t.Chdir(hookfixtures.Expand(h.Cwd, sandbox))
 			withStdin(t, hookfixtures.Expand(h.Stdin, sandbox))
-			code, out, errs := run("hook", "read-guard")
+			code, out, errs := run("run", "hook", "read-guard")
 			if want := hookfixtures.Expand(h.Stdout, sandbox); code != h.ExitCode || out != want || errs != h.Stderr {
 				t.Errorf("%s: %s\ngot code %d stdout %q stderr %q\nwant code %d stdout %q stderr %q",
 					c.Src, c.Assert, code, out, errs, h.ExitCode, want, h.Stderr)
@@ -122,11 +122,11 @@ func builtAgi(t testing.TB) string {
 	return agiBin
 }
 
-// runAgiHook runs the built binary as Claude Code would: `agi hook <name>` with exactly env,
+// runAgiHook runs the built binary as Claude Code would: `agi run hook <name>` with exactly env,
 // in cwd, with stdin on its standard input.
 func runAgiHook(t testing.TB, bin, name, stdin, cwd string, env []string) (int, string, string) {
 	t.Helper()
-	return runAgi(t, bin, []string{"hook", name}, stdin, cwd, env)
+	return runAgi(t, bin, []string{"run", "hook", name}, stdin, cwd, env)
 }
 
 // runAgi runs the built binary with args and exactly env, in cwd, with stdin on its standard input.
@@ -185,11 +185,11 @@ func TestHookBinaryFailsClosed(t *testing.T) {
 // hookTimingRuns is how many timed runs TestHookMedianRunTime takes the median of.
 const hookTimingRuns = 31
 
-// hookMedianLimit is the ticket's bound on a median `agi hook read-guard` run (RIG-39).
+// hookMedianLimit is the ticket's bound on a median `agi run hook read-guard` run (RIG-39).
 const hookMedianLimit = 30 * time.Millisecond
 
 // TestHookMedianRunTime defines how the hook's run time is measured: the built agi binary
-// runs `agi hook read-guard` on the recorded deny case (a whole Read of a 350+ line file,
+// runs `agi run hook read-guard` on the recorded deny case (a whole Read of a 350+ line file,
 // case 001: stdin JSON, file stat and line count, JSON decision on stdout) hookTimingRuns
 // times after three warm-up runs (the first doubles as the deny check), each timed from process start to exit, and the median
 // must stay under hookMedianLimit, under every name the command has. A Go binary starts in a few milliseconds, which leaves
@@ -228,7 +228,7 @@ func TestHookMedianRunTime(t *testing.T) {
 	}
 }
 
-// BenchmarkHookBinary times one `agi hook read-guard` process on the recorded deny case.
+// BenchmarkHookBinary times one `agi run hook read-guard` process on the recorded deny case.
 func BenchmarkHookBinary(b *testing.B) {
 	bin := builtAgi(b)
 	dir, cases := readGuardFixtures(b)

@@ -16,7 +16,7 @@ import (
 
 // sprintGuardOps is Claude only: the guard that keeps a /sprint run to the sprint page and roadmap
 // in company.path and the PRD frontmatter in prd_path (and their commit and push). The hook runs
-// `agi hook sprint-guard`, so no script file is installed. Other runtimes keep the text rule in
+// `agi run hook sprint-guard`, so no script file is installed. Other runtimes keep the text rule in
 // the action.
 func sprintGuardOps(p paths.Paths, project string) []manifest.Op {
 	if !hookcmd.Implemented(SprintGuardName) {

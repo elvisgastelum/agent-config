@@ -391,7 +391,7 @@ func TestGoldenOps(t *testing.T) {
 					hookScope = hookcmd.ScopeProject
 				}
 				field("command", op.Command, hookcmd.Command(ctx.Paths, hookScope))
-				field("args", strings.Join(op.Args, " "), "hook "+PlanningGuardName)
+				field("args", strings.Join(op.Args, " "), "run hook "+PlanningGuardName)
 				field("onFailure", op.OnFailure, "block")
 			}
 		}

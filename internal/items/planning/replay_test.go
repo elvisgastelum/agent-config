@@ -295,7 +295,7 @@ func (s *sandbox) checkSettings(t *testing.T, step, key string, project bool) {
 		"matcher": planning.PlanningGuardMatcher,
 		"hooks": []any{map[string]any{
 			"type": "command", "command": command,
-			"args": []any{"hook", planning.PlanningGuardName}, "onFailure": "block",
+			"args": []any{"run", "hook", planning.PlanningGuardName}, "onFailure": "block",
 		}},
 	}}}}
 	var got map[string]any

@@ -4,13 +4,14 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/elvisgastelum/agent-config/internal/hookentry"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
-// StatusLineArg is the agi subcommand a status line runs.
-const StatusLineArg = "statusline"
+// StatusLineArg is the agi command a status line runs.
+const StatusLineArg = hookentry.StatusLine
 
 // StatusLinePointer is where the statusline item writes its entry in Claude Code settings.
 var StatusLinePointer = []string{"statusLine"}
@@ -18,20 +19,22 @@ var StatusLinePointer = []string{"statusLine"}
 // StatusLineCommand is the statusLine command for the shim at shim. statusLine has no exec
 // form: Claude Code runs it through sh on macOS and Linux, and on Windows through Git Bash when
 // it is installed, else PowerShell (https://code.claude.com/docs/en/statusline). On macOS and
-// Linux the shim path is double-quoted, then "statusline". The Windows form uses forward slashes
+// Linux the shim path is double-quoted, then StatusLineArg. The Windows form uses forward slashes
 // (the statusline doc's advice) and, when the path is a plain word, no quotes, so the same string
 // runs in Git Bash and PowerShell; otherwise it is single-quoted for Git Bash, the Windows shell
 // docs/windows.md requires. No single quoting is valid in both: a quoted first word is a
 // PowerShell parse error without "&", and a leading "&" is a bash syntax error.
-func StatusLineCommand(shim string) string {
+func StatusLineCommand(shim string) string { return statusLineCommand(shim, StatusLineArg) }
+
+func statusLineCommand(shim, arg string) string {
 	if goos != "windows" {
-		return `"` + shim + `" ` + StatusLineArg
+		return `"` + shim + `" ` + arg
 	}
 	p := strings.ReplaceAll(shim, `\`, "/")
 	if !plainShellWord(p) {
 		p = shQuote(p)
 	}
-	return p + " " + StatusLineArg
+	return p + " " + arg
 }
 
 // plainShellWord reports whether s is non-empty, made only of letters, digits and _ . / : - ~ +,
@@ -64,13 +67,15 @@ func StatusLineValue(p paths.Paths) *jsonc.Value {
 }
 
 // statusLineRunsShim reports whether a json-set of value at pointer is a statusLine entry
-// that runs the shim at shim.
+// that runs the shim at shim, by the old name of the command too: the record of an entry that is
+// still to be rewritten keeps its shim.
 func statusLineRunsShim(shim string, pointer []string, value *jsonc.Value) bool {
 	if !slices.Equal(pointer, StatusLinePointer) || value == nil {
 		return false
 	}
 	cmd, ok := value.Get("command")
-	return ok && cmd.Kind == jsonc.String && cmd.Str == StatusLineCommand(shim)
+	return ok && cmd.Kind == jsonc.String &&
+		(cmd.Str == StatusLineCommand(shim) || cmd.Str == statusLineCommand(shim, hookentry.OldStatusLine))
 }
 
 // opRunsShim reports whether op is a json-hook entry or a statusLine entry that runs the

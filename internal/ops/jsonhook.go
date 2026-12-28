@@ -1,6 +1,9 @@
 package ops
 
 import (
+	"fmt"
+
+	"github.com/elvisgastelum/agent-config/internal/hookentry"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 )
@@ -21,6 +24,11 @@ func (jsonHookHandler) plan(_ *Engine, op manifest.Op, current *string, _ *manif
 	has, err := hasHookStrict(root, op.Event, op.Matcher, op.Command, op.Args)
 	if err != nil {
 		return Planned{}, err
+	}
+	if name := hookentry.Name(op.Args); name != "" {
+		if _, _, _, _, old := findOldHook(root, name); old {
+			return Planned{Op: op, Action: ActionUpdate, Reason: "replaces the old `agi hook " + name + "`"}, nil
+		}
 	}
 	if has {
 		if op.Args != nil {
@@ -91,10 +99,11 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		var next string
 		var created manifest.HookCreated
 		var err error
-		swapping := w.existing != nil && w.existing.Command != nil && hookChanged(w.existing, op)
+		swapping := w.existing != nil && w.existing.Event != nil && w.existing.Command != nil && hookChanged(w.existing, op)
 		fixed := false
-		if op.Args != nil && w.current != nil && !swapping {
-			// The entry is there with another onFailure: fix it in place, add nothing.
+		if op.Args != nil && w.current != nil {
+			// The entry is there, with another onFailure or beside an old one: fix it in place, add
+			// nothing.
 			next, fixed, err = setHookOnFailure(text, op)
 			if err != nil {
 				return nil, err
@@ -102,6 +111,9 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		}
 		if fixed {
 			created = ""
+			if swapping {
+				next, err = removeHook(next, *w.existing.Event, *w.existing.Command, w.existing.Args, manifest.HookCreatedGroup)
+			}
 		} else if swapping && w.current != nil {
 			next, created, err = swapHook(text, op, w.existing)
 		} else {
@@ -110,10 +122,17 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := e.writeAtomic(op.Path, next, false); err != nil {
+		kept, err := dropOldHooks(next, hookentry.Name(op.Args), manifest.HookCreatedEvent)
+		if err != nil {
 			return nil, err
 		}
-		if !fixed && (hookCreated == nil || swapping) {
+		// The new entry took the place of one that no record explains, such as a teammate's, so
+		// nothing is known about its group: as for an entry that was already there.
+		joined := kept != next && created == manifest.HookCreatedEntry && hookCreated == nil
+		if err := e.writeAtomic(op.Path, kept, false); err != nil {
+			return nil, err
+		}
+		if !joined && !fixed && (hookCreated == nil || swapping) {
 			hookCreated = &created
 		}
 	}
@@ -144,6 +163,10 @@ func (jsonHookHandler) undo(e *Engine, r *manifest.Record, current string, _ boo
 	}
 	next, err := removeHook(current, event, command, r.Args, created)
 	if err != nil {
+		return UndoResult{}, err
+	}
+	// A checkout of an older commit may have brought the old entry back.
+	if next, err = dropOldHooks(next, hookentry.Name(r.Args), created); err != nil {
 		return UndoResult{}, err
 	}
 	if next == current {
@@ -183,4 +206,74 @@ func (jsonHookHandler) state(_ *Engine, r *manifest.Record, current string) (Rec
 		}
 	}
 	return StateMissing, nil
+}
+
+// findOldHook locates the first entry, under any event, that runs hook name by its old command name:
+// its event, group index and entry index, and the size of its group.
+func findOldHook(root *jsonc.Value, name string) (event string, gi, hi, size int, ok bool) {
+	hooks, found := root.Get("hooks")
+	if !found || hooks.Kind != jsonc.Object {
+		return "", -1, -1, 0, false
+	}
+	for _, m := range hooks.Members {
+		for gi, g := range hookGroups(root, m.Key) {
+			entries, _ := groupHooks(g)
+			for hi, h := range entries {
+				if OldHookName(h) == name {
+					return m.Key, gi, hi, len(entries), true
+				}
+			}
+		}
+	}
+	return "", -1, -1, 0, false
+}
+
+// OldHookName is the hook that the entry h of a settings file runs by its old command name, in exec
+// or shell form; "" for any other entry.
+func OldHookName(h *jsonc.Value) string {
+	command, ok := h.Get("command")
+	if !ok || command.Kind != jsonc.String {
+		return ""
+	}
+	list, ok := h.Get("args")
+	if !ok {
+		return hookentry.OldName(command.Str, nil)
+	}
+	if list.Kind != jsonc.Array {
+		return ""
+	}
+	args := make([]string, len(list.Items))
+	for i, a := range list.Items {
+		if a.Kind != jsonc.String {
+			return ""
+		}
+		args[i] = a.Str
+	}
+	return hookentry.OldName(command.Str, args)
+}
+
+// dropOldHooks removes every entry that runs hook name by its old command name. No record has to
+// explain them: a project's settings file may come from a teammate. An empty name removes nothing.
+func dropOldHooks(text, name string, created manifest.HookCreated) (string, error) {
+	if name == "" {
+		return text, nil
+	}
+	for {
+		root, err := jsonc.ParseJSON("settings", text)
+		if err != nil {
+			return "", err
+		}
+		event, gi, hi, size, ok := findOldHook(root, name)
+		if !ok {
+			return text, nil
+		}
+		next, err := removeHookAt(text, event, gi, hi, size, created)
+		if err != nil {
+			return "", err
+		}
+		if next == text {
+			return "", fmt.Errorf("could not remove the old `agi hook %s` entry", name)
+		}
+		text = next
+	}
 }

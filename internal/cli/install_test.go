@@ -511,18 +511,18 @@ func TestHookFailsClosed(t *testing.T) {
 		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard)\n",
 	} {
 		withStdin(t, "{}")
-		if _, errs := runWant(t, 2, "hook", name); errs != want {
+		if _, errs := runWant(t, 2, "run", "hook", name); errs != want {
 			t.Errorf("%s: stderr = %q", name, errs)
 		}
 	}
-	runWant(t, 2, "hook")
+	runWant(t, 2, "run", "hook")
 	// read-guard runs and fails open: no input, no decision, exit 0.
 	withStdin(t, "")
-	if out, errs := runWant(t, 0, "hook", "read-guard"); out != "" || errs != "" {
+	if out, errs := runWant(t, 0, "run", "hook", "read-guard"); out != "" || errs != "" {
 		t.Errorf("read-guard on empty stdin: stdout %q stderr %q", out, errs)
 	}
 	if entries, _ := os.ReadDir(home); len(entries) != 0 {
-		t.Errorf("agi hook wrote under HOME: %v", entries)
+		t.Errorf("agi run hook wrote under HOME: %v", entries)
 	}
 }
 

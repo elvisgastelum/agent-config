@@ -131,7 +131,7 @@ func TestDoctorCodexMultiAgent(t *testing.T) {
 func TestDoctorProjectHooks(t *testing.T) {
 	e := newEnv(t)
 	put(t, filepath.Join(e.proj, ".claude", "settings.json"),
-		`{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["hook","x"]}]}]}}`)
+		`{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["run","hook","x"]}]}]}}`)
 	got := find(doctor(t, e), "project hooks")
 	if len(got) != 1 || got[0].OK {
 		t.Fatalf("without agi: %+v", got)
@@ -147,7 +147,7 @@ func TestDoctorProjectHooks(t *testing.T) {
 func TestDoctorProjectHooksOnceForTwoSpellings(t *testing.T) {
 	e := newEnv(t)
 	put(t, filepath.Join(e.proj, ".claude", "settings.json"),
-		`{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["hook","x"]}]}]}}`)
+		`{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["run","hook","x"]}]}]}}`)
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(e.proj, link); err != nil {
 		t.Skipf("no symlinks: %v", err)

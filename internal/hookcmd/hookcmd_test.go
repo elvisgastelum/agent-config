@@ -99,7 +99,7 @@ func TestHookOp(t *testing.T) {
 			if op.Command != c.command || op.OnFailure != c.onFailure {
 				t.Errorf("command %q onFailure %q, want %q %q", op.Command, op.OnFailure, c.command, c.onFailure)
 			}
-			if !reflect.DeepEqual(op.Args, []string{"hook", c.hook.Name}) {
+			if !reflect.DeepEqual(op.Args, []string{"run", "hook", c.hook.Name}) {
 				t.Errorf("args = %v", op.Args)
 			}
 			if op.Item != c.hook.Item || op.Component != c.hook.Component || op.Runtime != c.hook.Runtime {
@@ -132,9 +132,9 @@ func TestAppliedShape(t *testing.T) {
 	}
 	shim := ShimPath(p)
 	want := map[string]any{"hooks": map[string]any{
-		"PreToolUse":        group("Read", map[string]any{"type": "command", "command": shim, "args": []any{"hook", "guard"}, "onFailure": "block"}),
-		"PostToolUse":       group("Read", map[string]any{"type": "command", "command": shim, "args": []any{"hook", "after"}}),
-		"PermissionRequest": group("Bash", map[string]any{"type": "command", "command": "agi", "args": []any{"hook", "perm"}, "onFailure": "block"}),
+		"PreToolUse":        group("Read", map[string]any{"type": "command", "command": shim, "args": []any{"run", "hook", "guard"}, "onFailure": "block"}),
+		"PostToolUse":       group("Read", map[string]any{"type": "command", "command": shim, "args": []any{"run", "hook", "after"}}),
+		"PermissionRequest": group("Bash", map[string]any{"type": "command", "command": "agi", "args": []any{"run", "hook", "perm"}, "onFailure": "block"}),
 	}}
 	var got map[string]any
 	if err := json.Unmarshal(data, &got); err != nil {

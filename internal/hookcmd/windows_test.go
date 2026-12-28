@@ -42,7 +42,7 @@ func TestProjectEntriesAreOneFormOnEveryOS(t *testing.T) {
 			if event == "PreToolUse" {
 				want = "block"
 			}
-			if op.Command != "agi" || strings.Join(op.Args, " ") != "hook pre-tool-guard" || op.OnFailure != want {
+			if op.Command != "agi" || strings.Join(op.Args, " ") != "run hook pre-tool-guard" || op.OnFailure != want {
 				t.Errorf("%s %s: op = %+v", event, os, op)
 			}
 		}
@@ -251,7 +251,7 @@ func TestExecFormSpawn(t *testing.T) {
 		cmd.Env = append(paths.FromOS().Environ(), "HOOKCMD_FAKE_AGI=1", "HOOKCMD_FAKE_AGI_EXIT="+strconv.Itoa(code))
 		cmd.Stdin = strings.NewReader("{}")
 		out, got := exitCode(t, cmd)
-		if strings.TrimSpace(out) != "hook pre-tool-guard" || got != code {
+		if strings.TrimSpace(out) != "run hook pre-tool-guard" || got != code {
 			t.Errorf("exit %d: stdout %q code %d", code, out, got)
 		}
 	}
@@ -282,9 +282,9 @@ func TestWindowsShellsRunAgiFromPath(t *testing.T) {
 	bin := fakeAgiBin(t)
 	shells := map[string][]string{}
 	if bash := gitBash(); bash != "" {
-		shells["git bash"] = []string{bash, "-c", "agi hook pre-tool-guard"}
+		shells["git bash"] = []string{bash, "-c", "agi run hook pre-tool-guard"}
 	}
-	shells["powershell"] = []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; agi hook pre-tool-guard; exit $LASTEXITCODE"}
+	shells["powershell"] = []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; agi run hook pre-tool-guard; exit $LASTEXITCODE"}
 	run := func(t *testing.T, argv []string, pathEnv string, exit int) (string, int) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -298,7 +298,7 @@ func TestWindowsShellsRunAgiFromPath(t *testing.T) {
 			withAgi := bin + string(os.PathListSeparator) + osPath()
 			for _, code := range []int{0, 2} {
 				out, got := run(t, argv, withAgi, code)
-				if !strings.Contains(out, "hook pre-tool-guard") || got != code {
+				if !strings.Contains(out, "run hook pre-tool-guard") || got != code {
 					t.Errorf("exit %d: stdout %q code %d", code, out, got)
 				}
 			}

@@ -1,4 +1,4 @@
-// Package hookrun dispatches `agi hook <name>`: it looks the name up in a registry of guard
+// Package hookrun dispatches `agi run hook <name>`: it looks the name up in a registry of guard
 // handlers and runs the one it finds with the hook's stdin, stdout, stderr and environment.
 //
 // Each guard lives in its own package under internal/hooks/<name> and is registered by its own
@@ -61,7 +61,7 @@ func Run(name string, req Request) int {
 		return h(req)
 	}
 	if slices.Contains(Known, name) {
-		_, _ = fmt.Fprintf(req.Stderr, "error: agi hook %s is not implemented in this build\n", name)
+		_, _ = fmt.Fprintf(req.Stderr, "error: agi run hook %s is not implemented in this build\n", name)
 	} else {
 		_, _ = fmt.Fprintf(req.Stderr, "error: unknown hook %q (known: %s)\n", name, strings.Join(Known, ", "))
 	}

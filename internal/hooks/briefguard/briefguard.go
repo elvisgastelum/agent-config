@@ -1,5 +1,5 @@
 // Package briefguard is the brief guard, a Claude Code PreToolUse hook (Agent, Task, Bash, Write
-// and T3 Code's delegate_task, t3_thread_launch and create_threads) run as `agi hook
+// and T3 Code's delegate_task, t3_thread_launch and create_threads) run as `agi run hook
 // brief-guard`. It is a port of assets/brief-guard.mjs from agent-config v0.26.0.
 //
 // It holds a /brief run to its structure:
@@ -39,7 +39,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/shellsplit"
 )
 
-// Name is the hook name: `agi hook brief-guard`.
+// Name is the hook name: `agi run hook brief-guard`.
 const Name = "brief-guard"
 
 // ---------------------------------------------------------------- handoffs

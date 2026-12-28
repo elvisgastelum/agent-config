@@ -74,7 +74,7 @@ func loadSprintGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	return suite.Cases, want
 }
 
-// TestHookReplaysSprintGuard replays testdata/hooks/sprint-guard.json through `agi hook sprint-guard`
+// TestHookReplaysSprintGuard replays testdata/hooks/sprint-guard.json through `agi run hook sprint-guard`
 // in process: each case builds a sandbox with git repositories (with or without an origin
 // remote), a products.json under HOME and a transcript, then checks stdout, stderr and the exit
 // code.
@@ -178,7 +178,7 @@ func TestHookReplaysSprintGuard(t *testing.T) {
 
 			t.Chdir(c.Cwd)
 			withStdin(t, string(stdin))
-			code, out, errs := run("hook", "sprint-guard")
+			code, out, errs := run("run", "hook", "sprint-guard")
 			want := ""
 			if c.Decision == "deny" {
 				// The hook writes < and > as they are, so the expected JSON does too.

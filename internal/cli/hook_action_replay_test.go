@@ -140,7 +140,7 @@ func planningWithPRD(t *testing.T, rt tiers.Runtime) string {
 	return action + agents
 }
 
-// replayCommand runs one Bash command through `agi hook <guard>` and reports whether it was denied.
+// replayCommand runs one Bash command through `agi run hook <guard>` and reports whether it was denied.
 func replayCommand(t *testing.T, guard, transcript, cwd, command string) bool {
 	t.Helper()
 	stdin, err := json.Marshal(map[string]any{
@@ -152,7 +152,7 @@ func replayCommand(t *testing.T, guard, transcript, cwd, command string) bool {
 	}
 	t.Chdir(cwd)
 	withStdin(t, string(stdin))
-	code, out, errs := run("hook", guard)
+	code, out, errs := run("run", "hook", guard)
 	if code != 0 || errs != "" {
 		t.Fatalf("hook %s on %q: code %d stderr %q", guard, command, code, errs)
 	}

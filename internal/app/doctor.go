@@ -237,6 +237,17 @@ func init() {
 	})
 	RegisterCheck("project hooks", OrderProjectHooks, func(env DoctorEnv) ([]Check, error) {
 		var out []Check
+		old := func(name, file, project string) {
+			detail, err := hookcmd.CheckOldEntries(file, project)
+			if err != nil {
+				detail = err.Error()
+			}
+			if detail != "" {
+				out = append(out, Check{Name: name, OK: false, Detail: detail})
+			}
+		}
+		user := filepath.Join(env.App.Paths().ClaudeDir(), "settings.json")
+		old("user hooks", user, "")
 		for _, dir := range env.ProjectDirs() {
 			w, err := hookcmd.CheckProjectHooks(dir, env.App.LookPath)
 			if err != nil {
@@ -246,7 +257,21 @@ func init() {
 			if w != nil {
 				out = append(out, Check{Name: "project hooks", OK: false, Detail: w.Message})
 			}
+			// In the home folder the project's file is the user's.
+			if file := filepath.Join(dir, ".claude", "settings.json"); !sameFile(file, user) {
+				old("project hooks", file, dir)
+			}
 		}
 		return out, nil
 	})
+}
+
+// sameFile reports whether both paths name one existing file.
+func sameFile(a, b string) bool {
+	x, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	y, err := os.Stat(b)
+	return err == nil && os.SameFile(x, y)
 }

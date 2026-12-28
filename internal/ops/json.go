@@ -310,8 +310,13 @@ func removeHook(text, event, command string, args []string, created manifest.Hoo
 	if gi < 0 {
 		return text, nil
 	}
+	return removeHookAt(text, event, gi, hi, len(hooks), created)
+}
+
+// removeHookAt removes entry hi of group gi, which has size entries, as removeHook does.
+func removeHookAt(text, event string, gi, hi, size int, created manifest.HookCreated) (string, error) {
 	out := jsonc.RemoveFromArray(text, []any{"hooks", event, gi, "hooks"}, hi)
-	if created != manifest.HookCreatedEntry && len(hooks) == 1 {
+	if created != manifest.HookCreatedEntry && size == 1 {
 		// A comment in the group is the user's, and so is the group then.
 		if whole := jsonc.RemoveFromArray(text, []any{"hooks", event}, gi); !jsonc.DropsComment(out, whole) {
 			out = whole

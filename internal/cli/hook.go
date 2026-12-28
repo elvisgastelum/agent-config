@@ -11,13 +11,12 @@ import (
 func init() {
 	register("hook", registration{
 		build:        newHookCommand,
-		oldName:      true,
 		ownArgs:      true,
 		fromSettings: true,
 	})
 }
 
-// newHookCommand is the entry point the installed hooks run: `agi hook <name>` reads the hook
+// newHookCommand is the entry point the installed hooks run: `agi run hook <name>` reads the hook
 // JSON on stdin and writes the guard's decision, with no preflight (see NewRootCommand), so it
 // never prints notices, writes config or reaches the network. Names with no guard in this
 // build fail closed: Claude Code treats exit 2 from a PreToolUse hook as a block.
@@ -28,7 +27,7 @@ func newHookCommand() *cobra.Command {
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return usageErrorf("agi hook needs a hook name, e.g. read-guard")
+				return usageErrorf("agi run hook needs a hook name, e.g. read-guard")
 			}
 			env := paths.FromOS()
 			code := hookrun.Run(args[0], hookrun.Request{

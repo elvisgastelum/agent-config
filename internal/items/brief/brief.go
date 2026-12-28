@@ -30,7 +30,7 @@ const Hint = "<kaneo-epic-or-ticket-url | ticket-code | .plans store ID>"
 // fast rung (brief.ts FAST_REVIEW_APPROVAL).
 const FastReviewApproval = "Fast review: approved by the user"
 
-// GuardHook is the `agi hook` name of the brief guard (brief.ts BRIEF_GUARD_FILE, which the
+// GuardHook is the `agi run hook` name of the brief guard (brief.ts BRIEF_GUARD_FILE, which the
 // TypeScript CLI installs as a script).
 const GuardHook = "brief-guard"
 
@@ -259,7 +259,7 @@ func actionOps(ctx catalog.Context, runtime tiers.Runtime, project, name, text, 
 }
 
 // Ops plans the brief's edits for one entry and runtime (catalog.ts briefOps). Claude also gets
-// the guard hook that keeps phase rungs and the brief structure honest; it runs `agi hook
+// the guard hook that keeps phase rungs and the brief structure honest; it runs `agi run hook
 // brief-guard`, so no script is installed.
 func Ops(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {
 	tm := ctx.Config.Tiers[runtime]

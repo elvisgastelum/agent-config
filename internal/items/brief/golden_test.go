@@ -161,7 +161,7 @@ func TestGoldenOps(t *testing.T) {
 		got := Ops(ctx, config.Entry{Item: content.Brief, Project: project, Runtimes: []tiers.Runtime{c.Runtime}}, c.Runtime)
 		var want []goldenOp
 		for _, w := range c.Ops {
-			// A listed op is one Go does not produce (the guard script: here it is `agi hook brief-guard`).
+			// A listed op is one Go does not produce (the guard script: here it is `agi run hook brief-guard`).
 			if listed.MatchKey(unit+"missing/"+strings.TrimPrefix(w.Path, "/")) != nil {
 				continue
 			}
@@ -203,7 +203,7 @@ func TestGoldenOps(t *testing.T) {
 				wantCmd = "agi"
 			}
 			field("command", op.Command, wantCmd)
-			if (strings.Join(op.Args, " ") != "hook brief-guard" || len(op.Args) != 2) && listed.MatchKey(fmt.Sprintf("%s%d/args", unit, i)) == nil {
+			if (strings.Join(op.Args, " ") != "run hook brief-guard" || len(op.Args) != 3) && listed.MatchKey(fmt.Sprintf("%s%d/args", unit, i)) == nil {
 				t.Errorf("%s: args = %q", label, op.Args)
 			}
 			field("onFailure", op.OnFailure, "block")

@@ -279,13 +279,13 @@ try {
     Confirm-That ((Get-UserPathCount $bin) -eq 1) 'second install duplicated the bin dir in the user PATH'
     Confirm-OutputText $r.Output 'is already on your user PATH' 'second install'
 
-    # 2a. reinstall while agi.exe runs: `agi hook read-guard` blocks in io.ReadAll(stdin)
+    # 2a. reinstall while agi.exe runs: `agi run hook read-guard` blocks in io.ReadAll(stdin)
     # until stdin closes, so the process holds <bin>\agi.exe for as long as we want.
     Write-Step '2a. reinstall while agi.exe runs'
     $agiExe = Join-Path $bin 'agi.exe'
     $holdInfo = New-Object System.Diagnostics.ProcessStartInfo
     $holdInfo.FileName = $agiExe
-    $holdInfo.Arguments = 'hook read-guard'
+    $holdInfo.Arguments = 'run hook read-guard'
     $holdInfo.UseShellExecute = $false
     $holdInfo.CreateNoWindow = $true
     $holdInfo.RedirectStandardInput = $true
@@ -295,7 +295,7 @@ try {
     $holder = [System.Diagnostics.Process]::Start($holdInfo)
     try {
         Start-Sleep -Milliseconds 500
-        Confirm-That (-not $holder.HasExited) "the agi hook process exited early (exit $($holder.ExitCode)); it must hold agi.exe"
+        Confirm-That (-not $holder.HasExited) "the agi run hook process exited early (exit $($holder.ExitCode)); it must hold agi.exe"
         $r = Invoke-Installer @('-Version', $WantPre, '-BinDir', $bin) $preUrl
         Confirm-That ($r.Code -eq 0) "reinstall while agi.exe runs exited $($r.Code)"
         $v = Invoke-Native $agiExe @('--version') @{}

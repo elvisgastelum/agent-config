@@ -24,7 +24,7 @@ func (e *RefusedError) Error() string {
 	return strings.TrimSuffix(e.Message, "\n")
 }
 
-// Check runs before every command except agi hook and agi statusline. It refuses an older
+// Check runs before every command except agi run hook and agi run statusline. It refuses an older
 // layout before anything touches the disk, then writes the TypeScript hand-off notice to w
 // when a TypeScript install is found. It changes nothing on disk.
 func Check(p paths.Paths, w io.Writer) error {

@@ -245,7 +245,7 @@ func TestHookEntryIsExecForm(t *testing.T) {
 				t.Errorf("command = %q, want %q", c.Str, want)
 			}
 			args := get(t, ent, "args")
-			if len(args.Items) != 2 || args.Items[0].Str != "hook" || args.Items[1].Str != "commit-guard" {
+			if len(args.Items) != 3 || args.Items[0].Str != "run" || args.Items[1].Str != "hook" || args.Items[2].Str != "commit-guard" {
 				t.Errorf("args = %s", jsonc.Marshal(args))
 			}
 			if f := get(t, ent, "onFailure"); f.Str != "block" {

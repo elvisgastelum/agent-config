@@ -1,5 +1,5 @@
 // Package readguard is the read guard, a Claude Code PreToolUse hook (Read|Bash) run as
-// `agi hook read-guard`. It is a port of assets/read-guard.mjs from agent-config v0.26.0.
+// `agi run hook read-guard`. It is a port of assets/read-guard.mjs from agent-config v0.26.0.
 //
 // It denies whole-file reads of large text files in the main session and tells Claude to
 // delegate the question to a ladder read agent, or to read only the range it will edit. The
@@ -27,7 +27,7 @@ import (
 	"strings"
 )
 
-// Name is the hook name: `agi hook read-guard`.
+// Name is the hook name: `agi run hook read-guard`.
 const Name = "read-guard"
 
 // DefaultMinLines is the line threshold when no setting gives one.

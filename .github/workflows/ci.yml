@@ -73,7 +73,7 @@ jobs:
       - name: Cross-build release targets
         run: make cross-build
 
-      # TestHookMedianRunTime bounds the median `agi hook read-guard` run at
+      # TestHookMedianRunTime bounds the median `agi run hook read-guard` run at
       # 30ms (RIG-39). Run beside every other test package, the runner's 4
       # cores are contended and the median drifts past the bound, so it is
       # measured on its own.

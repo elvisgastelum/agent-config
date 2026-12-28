@@ -159,7 +159,7 @@ func shimKeys(e *env) []string {
 }
 
 // guardKeys is the TypeScript brief guard script and its directories, which Go replaces with
-// `agi hook brief-guard`.
+// `agi run hook brief-guard`.
 func guardKeys(prefix string) []string {
 	return []string{
 		prefix + "/.claude/hooks/",
@@ -242,7 +242,7 @@ func checkClaudeSettings(t *testing.T, e *env, label, wantSha, file, command str
 	if runtime.GOOS == "windows" {
 		tsMatcher = strings.Replace(brief.GuardMatcher, "|Bash|PowerShell|", "|Bash|", 1)
 	}
-	exec := map[string]any{"type": "command", "command": command, "args": []any{"hook", brief.GuardHook}, "onFailure": "block"}
+	exec := map[string]any{"type": "command", "command": command, "args": []any{"run", "hook", brief.GuardHook}, "onFailure": "block"}
 	swapped := 0
 	groups, _ := want["hooks"].(map[string]any)["PreToolUse"].([]any)
 	for _, g := range groups {

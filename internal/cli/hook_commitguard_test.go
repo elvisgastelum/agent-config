@@ -46,7 +46,7 @@ func hookRequest(stdin, cwd string, env map[string]string, sandbox string) (hook
 }
 
 // TestHookReplaysCommitGuard runs every recorded commit-guard hook run through the dispatcher
-// and through `agi hook commit-guard` in process (the cobra command), and checks stdout,
+// and through `agi run hook commit-guard` in process (the cobra command), and checks stdout,
 // stderr and the exit code, and that the run wrote nothing under HOME.
 func TestHookReplaysCommitGuard(t *testing.T) {
 	dir, cases := commitGuardFixtures(t)
@@ -74,7 +74,7 @@ func TestHookReplaysCommitGuard(t *testing.T) {
 			}
 			t.Chdir(cwd)
 			withStdin(t, stdin)
-			code, stdout, stderr := run("hook", commitguard.Name)
+			code, stdout, stderr := run("run", "hook", commitguard.Name)
 			if code != h.ExitCode || stdout != want || stderr != h.Stderr {
 				t.Errorf("cobra %s: %s\ngot code %d stdout %q stderr %q\nwant code %d stdout %q stderr %q",
 					c.Src, c.Assert, code, stdout, stderr, h.ExitCode, want, h.Stderr)

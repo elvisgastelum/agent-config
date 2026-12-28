@@ -61,7 +61,7 @@ func statusLineRecord(t *testing.T, e *ops.Engine) *manifest.Record {
 
 func TestStatusLineCommand(t *testing.T) {
 	setGoos(t, "linux")
-	if got := StatusLineCommand("/x/agi"); got != `"/x/agi" statusline` {
+	if got := StatusLineCommand("/x/agi"); got != `"/x/agi" run statusline` {
 		t.Errorf("command = %q", got)
 	}
 	shim := "/x/agi"
@@ -274,14 +274,14 @@ func TestPruneShimWithStatusLine(t *testing.T) {
 func TestStatusLineCommandWindows(t *testing.T) {
 	setGoos(t, "windows")
 	cases := []struct{ name, shim, want string }{
-		{"plain drive path", `C:\Users\jane\.local\share\agent-config\bin\agi.exe`, `C:/Users/jane/.local/share/agent-config/bin/agi.exe statusline`},
-		{"short-name tilde", `C:\Users\RUNNER~1\x\agi.exe`, `C:/Users/RUNNER~1/x/agi.exe statusline`},
-		{"space", `C:\Users\Jane Doe\.local\bin\agi.exe`, `'C:/Users/Jane Doe/.local/bin/agi.exe' statusline`},
-		{"single quote", `C:\Users\O'Brien\agi.exe`, `'C:/Users/O'\''Brien/agi.exe' statusline`},
-		{"parentheses and space", `C:\Program Files (x86)\agi\agi.exe`, `'C:/Program Files (x86)/agi/agi.exe' statusline`},
-		{"parentheses", `C:\tools(x)\agi.exe`, `'C:/tools(x)/agi.exe' statusline`},
-		{"unc", `\\server\share\bin\agi.exe`, `//server/share/bin/agi.exe statusline`},
-		{"unc admin share", `\\localhost\C$\bin\agi.exe`, `'//localhost/C$/bin/agi.exe' statusline`},
+		{"plain drive path", `C:\Users\jane\.local\share\agent-config\bin\agi.exe`, `C:/Users/jane/.local/share/agent-config/bin/agi.exe run statusline`},
+		{"short-name tilde", `C:\Users\RUNNER~1\x\agi.exe`, `C:/Users/RUNNER~1/x/agi.exe run statusline`},
+		{"space", `C:\Users\Jane Doe\.local\bin\agi.exe`, `'C:/Users/Jane Doe/.local/bin/agi.exe' run statusline`},
+		{"single quote", `C:\Users\O'Brien\agi.exe`, `'C:/Users/O'\''Brien/agi.exe' run statusline`},
+		{"parentheses and space", `C:\Program Files (x86)\agi\agi.exe`, `'C:/Program Files (x86)/agi/agi.exe' run statusline`},
+		{"parentheses", `C:\tools(x)\agi.exe`, `'C:/tools(x)/agi.exe' run statusline`},
+		{"unc", `\\server\share\bin\agi.exe`, `//server/share/bin/agi.exe run statusline`},
+		{"unc admin share", `\\localhost\C$\bin\agi.exe`, `'//localhost/C$/bin/agi.exe' run statusline`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -304,7 +304,7 @@ func TestStatusLineCommandWindows(t *testing.T) {
 	for _, os := range []string{"linux", "darwin"} {
 		t.Run(os, func(t *testing.T) {
 			setGoos(t, os)
-			want := `"/home/Jane Doe/x/agi" statusline`
+			want := `"/home/Jane Doe/x/agi" run statusline`
 			if got := StatusLineCommand("/home/Jane Doe/x/agi"); got != want {
 				t.Errorf("StatusLineCommand = %q, want %q", got, want)
 			}
