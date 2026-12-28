@@ -79,7 +79,7 @@ func listing(item string) (string, []string) {
 	var names []string
 	width := 8
 	for _, c := range itemCommands() {
-		if slices.Contains(c.Owners, item) {
+		if slices.Contains(c.Owners, item) && !registry[c.Name].build().Hidden {
 			names = append(names, c.Name)
 			width = max(width, len(c.Name))
 		}

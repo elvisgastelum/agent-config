@@ -15,7 +15,7 @@ var (
 	sprintReads = append([]string{"run company show", "run sprint next", "run sprint tally"}, prdReads...)
 	// status, doctor and config also only read, but their start-up may re-apply the saved items.
 	// company show, sprint next and sprint tally belong to /sprint.
-	planningRuns = append([]string{"catalog", "run plan export", "run plan import", "run plan new", "run plan progress", "run query"}, prdReads...)
+	planningRuns = append([]string{"catalog", "run plan export", "run plan import", "run plan new", "run plan progress", "run query", "run inbox"}, prdReads...)
 )
 
 // TestGuardsFollowCommandTable: each guard lets exactly these commands of the whole table pass,

@@ -92,8 +92,8 @@ func asksCLIHelp(args []string) bool {
 	return help
 }
 
-// storeCommand returns the command of agent-config args that work on the .plans store, query or
-// plan, and its index. The command is the first word, after a leading `run`, that is neither an
+// storeCommand returns the command of agent-config args that work on the .plans store, such as
+// query or plan, and its index. The command is the first word, after a leading `run`, that is neither an
 // option nor the value of a top-level --project.
 func storeCommand(args []string) (at int, c commands.Command, ok bool) {
 	run := false
@@ -118,8 +118,8 @@ func planningStore(c commands.Command) bool {
 	return c.InRepo && (c.Access == commands.Reads || c.Access == commands.WritesPlans) && ownedBy(c, planningItems)
 }
 
-// planningAgentConfig checks an agent-config call. query and plan, which write only the .plans
-// store, have the rules of agiWrites: plan runs only new, import, export and progress, --out
+// planningAgentConfig checks an agent-config call. The store commands, such as query and plan,
+// have the rules of agiWrites: plan runs only new, import, export and progress, --out
 // stays under .plans/ and --project in the current checkout. Of the rest only the read-only
 // forms pass. `delegate` is not one of them: it starts a headless agent this guard does not see.
 func (g *Guard) planningAgentConfig(args []string, dir string) string {
@@ -175,13 +175,13 @@ func (g *Guard) agiWrites(args []string, at int, c commands.Command, dir string)
 	if len(c.Subs) > 0 {
 		return g.agiPlanWrites(args, at, dir)
 	}
-	if !planningStore(c) {
+	if !planningStore(c) || c.ReadOnly() && !storeReads(c, args, 1) {
 		return ShellWriteDetail
 	}
 	return g.agiQueryWrites(args[at+1:], dir)
 }
 
-// agiQueryWrites scans every word after `query`: --plan and --project take the next word as
+// agiQueryWrites scans every word after `query`, or another store command without subcommands: --plan and --project take the next word as
 // their value, and each --project must stay in the current checkout.
 func (g *Guard) agiQueryWrites(words []string, dir string) string {
 	for i := 0; i < len(words); i++ {
@@ -256,19 +256,27 @@ func (g *Guard) agiPlanWrites(args []string, at int, dir string) string {
 	// No subcommand opens the plan hub TUI, and publish commits and pushes; Find answers no
 	// subcommand and an unknown one with plan itself, which planningStore refuses.
 	_, c, _, _ := commands.Find([]string{args[at], sub})
-	return detailIf(!planningStore(c) || c.ReadOnly() && !planReadOptions(c, args))
+	return detailIf(!planningStore(c) || c.ReadOnly() && !storeReads(c, args, 2))
 }
 
-// planReadOptions reports whether c, a plan subcommand, still only reads with every option in args.
-func planReadOptions(c commands.Command, args []string) bool {
+// storeReads reports whether args, a call of c, a command on the .plans store that only reads,
+// still only read: every option is one of c's own, and no word follows the depth words that name
+// c after `run`, unless c takes operands.
+func storeReads(c commands.Command, args []string, depth int) bool {
+	words := 0
 	for i := 0; i < len(args); i++ {
 		name, _, _ := strings.Cut(args[i], "=")
-		if strings.HasPrefix(name, "-") && !readOption(c, name) {
-			return false
-		}
-		if agiPlanValueOptions[args[i]] {
-			i++
+		switch {
+		case strings.HasPrefix(name, "-"):
+			if !readOption(c, name) {
+				return false
+			}
+			if agiPlanValueOptions[args[i]] {
+				i++
+			}
+		case words > 0 || args[i] != commands.Run:
+			words++
 		}
 	}
-	return true
+	return words <= depth || c.Operands
 }

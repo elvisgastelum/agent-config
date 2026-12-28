@@ -44,7 +44,7 @@ func runRun(cmd *cobra.Command, args []string) error {
 	return listItemCommands(cmd)
 }
 
-// listItemCommands prints the item commands whose items are installed.
+// listItemCommands prints the item commands whose items are installed, without the hidden ones.
 func listItemCommands(cmd *cobra.Command) error {
 	installs := newApp(cmd).Installs("", nil)
 	var installed []string
@@ -59,7 +59,7 @@ func listItemCommands(cmd *cobra.Command) error {
 		if err != nil && firstErr == nil {
 			firstErr = err
 		}
-		if in.Scope != "" {
+		if in.Scope != "" && !registry[c.Name].build().Hidden {
 			installed = append(installed, c.Name)
 			width = max(width, len(c.Name))
 		}

@@ -123,6 +123,13 @@ var agiGuardCases = []struct {
 	{`ls && agi run plan publish`, true},
 	{`ls && agent-config run plan publish`, true},
 	{`agi run query x && agi run plan progress`, false},
+	{`agi run inbox`, false},
+	{`agi run claim IPT-1`, true},
+	{`printf '{}' | agi run mcp`, true},
+	{`agi run plan compact`, true},
+	{`agi run plan move`, true},
+	{`agi run plan repo create`, true},
+	{`agi run plan repo connect`, true},
 	// The old names, to show how one is judged: as the run form is.
 	{`agi query "SELECT 1"`, false},
 	{`agi plan publish`, true},

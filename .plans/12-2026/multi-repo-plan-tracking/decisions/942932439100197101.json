@@ -1,0 +1,8 @@
+{
+  "answer": "Writes, so the planning, prd and sprint guards deny it from the shell. A runtime starts the server itself, outside those guards, and the read tools stay usable during planning. inbox is marked Reads. The commands added after agi run have NoOldName, so agi claim is an unknown command and no list of old names has it.",
+  "decided_by": "recommendation",
+  "id": 942932439100197101,
+  "question": "Which mark does agi run mcp have in the command table?",
+  "topic": "tracking",
+  "why": "The server gets write tools in IPT-72, and what it runs is named on its stdin, which a shell guard does not judge: with the mark Reads, a pipe into agi run mcp would get around the denied write tools. Made in IPT-50."
+}
