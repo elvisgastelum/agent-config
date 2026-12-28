@@ -107,7 +107,7 @@ func NewRootCommand() *cobra.Command {
 
 	// These commands parse their own arguments: no preflight, no global flags.
 	for _, sub := range all {
-		if !slices.Contains(ownArgsCommands, sub.Name()) {
+		if _, reg := registrationOf(sub); !reg.ownArgs {
 			continue
 		}
 		sub.PersistentPreRunE = noPreflight
@@ -161,13 +161,13 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 // executeWith is Execute reading stdin from stdin, or os.Stdin when it is nil.
 func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	root := NewRootCommand()
-	if c, _, ferr := root.Find(args); ferr != nil || !slices.Contains(ownArgsCommands, topCommand(root, c).Name()) {
+	if !parsesOwnArgs(root, args) {
 		args = mapDeprecatedFlags(args, stderr)
 	}
-	// One parseArgs call covers every command in TS; hook and statusline parse their own.
+	// One parseArgs call covers every command in TS; a command with ownArgs parses its own.
 	positionals, err := checkParseArgs(args)
 	if err != nil {
-		if c, _, ferr := root.Find(args); ferr != nil || !slices.Contains(ownArgsCommands, topCommand(root, c).Name()) {
+		if !parsesOwnArgs(root, args) {
 			report(stderr, err)
 			return ExitCode(err)
 		}
@@ -184,6 +184,16 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return ExitCode(err)
 	}
 	return ExitOK
+}
+
+// parsesOwnArgs reports whether args name a command that registers ownArgs, also below `agi run`.
+func parsesOwnArgs(root *cobra.Command, args []string) bool {
+	c, _, err := root.Find(args)
+	if err != nil {
+		return false
+	}
+	_, reg := registrationOf(c)
+	return reg.ownArgs
 }
 
 // topCommand walks c up to the root's direct child, or to run's direct child below `agi run`, so

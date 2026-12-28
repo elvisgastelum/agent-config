@@ -33,7 +33,7 @@ var (
 	// agiPlanValueOptions are the plan options that take the next word as their value.
 	agiPlanValueOptions = set("--plan", "--project", "--out", "--to")
 	// ownArgsCommands are the agent-config commands that parse their own arguments and run no
-	// preflight (cli.ownArgsCommands): a --help after a value option such as --out is that
+	// preflight (ownArgs in their registration in internal/cli): a --help after a value option such as --out is that
 	// option's value, and the command runs.
 	ownArgsCommands = set("hook", "statusline", "plan", "query")
 	// plainWord is an argument that cannot hide an option or a command.

@@ -20,6 +20,7 @@ func init() {
 	register("plan", registration{
 		build:   newPlanCommand,
 		oldName: true,
+		ownArgs: true,
 		usage: []usageLine{
 			{form: "plan", text: "in a terminal: this checkout's plans with their progress,\n" +
 				"their actions and the import and export pickers"},

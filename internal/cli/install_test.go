@@ -169,6 +169,7 @@ func TestInstallRefusesWithoutYes(t *testing.T) {
 }
 
 func TestInstallUsageErrors(t *testing.T) {
+	withOldNames(t, "delegate", "fix-claude-code")
 	sandbox(t)
 	for _, args := range [][]string{
 		{"install", "--runtime", "vim"},

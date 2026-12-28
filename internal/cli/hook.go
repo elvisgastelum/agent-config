@@ -12,6 +12,7 @@ func init() {
 	register("hook", registration{
 		build:        newHookCommand,
 		oldName:      true,
+		ownArgs:      true,
 		fromSettings: true,
 	})
 }

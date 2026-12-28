@@ -12,9 +12,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
 
-// ownArgsCommands are the commands that parse their own arguments: no global flag table, no preflight.
-var ownArgsCommands = []string{"hook", "statusline", "plan", "query"}
-
 // figmaFlagsRemovedIn is the release that drops the --figma-<x> aliases: they first reach main
 // users in v0.34.0, and v0.35.0 still takes them.
 const figmaFlagsRemovedIn = "v0.36.0"

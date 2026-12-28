@@ -8,6 +8,7 @@ import (
 )
 
 func TestOtherCommandsRefuseTheProductsFlags(t *testing.T) {
+	withOldNames(t, "delegate", "fix-claude-code", "products", "company")
 	contentEnv(t)
 	hint := "Run agent-config --help for usage.\n"
 	tests := []struct {

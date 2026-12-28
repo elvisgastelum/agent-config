@@ -21,6 +21,7 @@ func init() {
 	register("query", registration{
 		build:   newQueryCommand,
 		oldName: true,
+		ownArgs: true,
 		usage: []usageLine{
 			{form: `query [--plan <name>] [--json] "<SQL>"`, text: "run one SQL statement on a plan: reads print a table (--json:\n" +
 				"an array of objects); INSERT, UPDATE, DELETE and REPLACE commit\n" +

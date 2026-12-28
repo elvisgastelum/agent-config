@@ -36,8 +36,9 @@ const productsCompanyFlags = `Products and company flags (` + "`" + `products ad
 
 func init() {
 	register("products", registration{
-		build:   newProductsCommand,
-		oldName: true,
+		build:       newProductsCommand,
+		oldName:     true,
+		refuseFlags: func(v flagValues) error { return refuseForProductsCommand(v, "products", productsFlags) },
 		usage: []usageLine{
 			{form: "products list [--json]", text: "list the products in products.json (PRD folder, PRD remote, URL template)"},
 			{form: "products add <id> --prd-path <dir> [--name <name>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]", text: ""},
@@ -57,6 +58,28 @@ func newProductsCommand() *cobra.Command {
 	}
 	useGlobalFlags(cmd)
 	return cmd
+}
+
+// refuseForProductsCommand is steps 1 and 2 of the flag rule of products and company (see
+// docs/products.md): a flag of delegate, self-update or fix-claude-code keeps its own message,
+// then any flag that is not --json or one of the command's own does not apply to it.
+func refuseForProductsCommand(v flagValues, command string, own []string) error {
+	for _, g := range v.given {
+		switch {
+		case slices.Contains(delegateOnlyFlags, g):
+			return onlyAppliesTo(g, "delegate")
+		case slices.Contains(fixOnlyFlags, g):
+			return onlyAppliesTo(g, "fix-claude-code")
+		case slices.Contains(updateOnlyFlags, g):
+			return onlyAppliesTo(g, "self-update")
+		}
+	}
+	for _, g := range v.given {
+		if g != "help" && g != "version" && g != "json" && !slices.Contains(own, g) {
+			return usageErrorf("--%s does not apply to %s", g, typedName(command))
+		}
+	}
+	return nil
 }
 
 // refuseSubcommandFlags is step 3 of the flag rule: a flag of the command that the subcommand

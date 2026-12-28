@@ -5,101 +5,54 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 
-	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/spf13/cobra"
 )
 
-// notForDelegateFlags are the flags delegate refuses (NOT_FOR_DELEGATE of cli.ts).
-func notForDelegateFlags() []string {
-	out := slices.Clone(app.CatalogOnlyFlags())
-	out = append(out, fixOnlyFlags...)
-	out = append(out, ladderOnlyFlags...)
-	out = append(out, updateOnlyFlags...)
-	out = append(out, productsFlags...)
-	out = append(out, companyFlags...)
-	return append(out, "yes", "dry-run", "force")
+// refuseOthersFlags refuses the flags that belong to another command, as main() of cli.ts does.
+// path is the full path of the command, empty for the root. A command with a rule of its own
+// registers it as refuseFlags.
+func refuseOthersFlags(v flagValues, path string) error {
+	if path != "self-update" {
+		if g, ok := v.firstGiven(updateOnlyFlags...); ok {
+			return onlyAppliesTo(g, "self-update")
+		}
+	}
+	if g, ok := v.firstGiven(slices.Concat(delegateOnlyFlags, fixOnlyFlags)...); ok {
+		if slices.Contains(fixOnlyFlags, g) {
+			return onlyAppliesTo(g, "fix-claude-code")
+		}
+		return onlyAppliesTo(g, "delegate")
+	}
+	return refuseProductsFlags(v)
 }
 
-// refuseMisplaced refuses flags that belong to another command, as main() of cli.ts does.
-// command is the canonical command name, empty for the root.
-func refuseMisplaced(v flagValues, command string) error {
-	switch command {
-	case "delegate":
-		if g, ok := v.firstGiven(notForDelegateFlags()...); ok {
-			return usageErrorf("--%s does not apply to delegate", g)
-		}
-	case "products", "company":
-		return refuseForProductsCommand(v, command)
-	case "fix-claude-code":
-		for _, g := range v.given {
-			if slices.Contains(delegateOnlyFlags, g) && g != "timeout" {
-				return usageErrorf("--%s only applies to delegate", g)
-			}
-			if slices.Contains(updateOnlyFlags, g) {
-				return usageErrorf("--%s only applies to self-update", g)
-			}
-		}
-		return refuseProductsFlags(v)
-	default:
-		if command != "self-update" {
-			if g, ok := v.firstGiven(updateOnlyFlags...); ok {
-				return usageErrorf("--%s only applies to self-update", g)
-			}
-		}
-		if g, ok := v.firstGiven(append(slices.Clone(delegateOnlyFlags), fixOnlyFlags...)...); ok {
-			if slices.Contains(fixOnlyFlags, g) {
-				return usageErrorf("--%s only applies to fix-claude-code", g)
-			}
-			return usageErrorf("--%s only applies to delegate", g)
-		}
-		return refuseProductsFlags(v)
+// onlyAppliesTo refuses a flag that belongs to the named commands.
+func onlyAppliesTo(flag string, names ...string) error {
+	typed := make([]string, len(names))
+	for i, name := range names {
+		typed[i] = typedName(name)
 	}
-	return nil
+	return usageErrorf("--%s only applies to %s", flag, strings.Join(typed, " and "))
 }
 
 // refuseProductsFlags refuses the flags of products and company on every other command.
 func refuseProductsFlags(v flagValues) error {
-	g, ok := v.firstGiven(append(slices.Clone(productsFlags), companyFlags...)...)
+	g, ok := v.firstGiven(slices.Concat(productsFlags, companyFlags)...)
 	if !ok {
 		return nil
 	}
 	switch g {
 	case "path", "remote":
-		return usageErrorf("--%s only applies to company", g)
+		return onlyAppliesTo(g, "company")
 	case "url-template":
-		return usageErrorf("--url-template only applies to products and company")
+		return onlyAppliesTo(g, "products", "company")
 	}
-	return usageErrorf("--%s only applies to products", g)
-}
-
-// refuseForProductsCommand is steps 1 and 2 of the flag rule of products and company (see
-// docs/products.md): a flag of delegate, self-update or fix-claude-code keeps its own message,
-// then any flag that is not the command's own does not apply to it.
-func refuseForProductsCommand(v flagValues, command string) error {
-	for _, g := range v.given {
-		switch {
-		case slices.Contains(delegateOnlyFlags, g):
-			return usageErrorf("--%s only applies to delegate", g)
-		case slices.Contains(fixOnlyFlags, g):
-			return usageErrorf("--%s only applies to fix-claude-code", g)
-		case slices.Contains(updateOnlyFlags, g):
-			return usageErrorf("--%s only applies to self-update", g)
-		}
-	}
-	own := append(slices.Clone(productsFlags), "json")
-	if command == "company" {
-		own = append(slices.Clone(companyFlags), "json")
-	}
-	for _, g := range v.given {
-		if g != "help" && g != "version" && !slices.Contains(own, g) {
-			return usageErrorf("--%s does not apply to %s", g, command)
-		}
-	}
-	return nil
+	return onlyAppliesTo(g, "products")
 }
 
 // preflight runs before every command that uses the global flags: the version answer, the
@@ -107,18 +60,14 @@ func refuseForProductsCommand(v flagValues, command string) error {
 // the legacy layout migration and the flag refusals, in the order of main() in cli.ts. The
 // start-up check runs before newApp so a refused layout is left untouched. Last, after the
 // flag refusals, it re-applies the saved configuration once after a package-manager upgrade
-// (startup.Reapply) unless the command is delegate, the help stand-in or finish-upgrade, or
-// --dry-run is given. A failed re-apply only warns on stderr; the command still runs.
+// (startup.Reapply) unless skipsReapply says otherwise. A failed re-apply only warns on stderr; the command still runs.
 func preflight(cmd *cobra.Command, args []string) error {
 	v := newFlagValues(cmd)
 	if v.flag("version") {
 		printVersion(cmd.OutOrStdout(), v.flag("json"))
 		return exitPrinted(ExitOK)
 	}
-	command := ""
-	if cmd.HasParent() {
-		command = cmd.Name()
-	}
+	command, reg := registrationOf(cmd)
 	// finish-upgrade is what the notice asks for, so it does not repeat it.
 	notice := cmd.ErrOrStderr()
 	if command == finishUpgradeCommand {
@@ -133,7 +82,10 @@ func preflight(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	withApp(cmd, newApp(cmd))
-	if err := refuseMisplaced(v, command); err != nil {
+	if reg.refuseFlags == nil {
+		reg.refuseFlags = func(v flagValues) error { return refuseOthersFlags(v, command) }
+	}
+	if err := reg.refuseFlags(v); err != nil {
 		return err
 	}
 	itemID := ""
@@ -148,7 +100,7 @@ func preflight(cmd *cobra.Command, args []string) error {
 	if err := refuseCatalogFlags(checked, itemID, command == "uninstall"); err != nil {
 		return err
 	}
-	if skipsReapply(v, command, args) {
+	if reg.skipReapply || skipsReapply(v, command, args) {
 		return nil
 	}
 	if err := startup.Reapply(newApp(cmd), cmd.ErrOrStderr()); err != nil {
@@ -160,15 +112,14 @@ func preflight(cmd *cobra.Command, args []string) error {
 // helpStandIn is the name of the hidden command that stands in for cobra's help command.
 const helpStandIn = "no-help"
 
-// skipsReapply reports whether the command runs without the start-up re-apply: delegate,
-// finish-upgrade (it does the take-over itself), a dry run (which promises no writes) and an
-// unknown command. `agi help` reaches the preflight as the root command (cmd.Name() "agi",
-// command "") with args ["help"], and the root answers any argument as an unknown command,
+// skipsReapply reports whether this call runs without the start-up re-apply, besides the commands
+// that register skipReapply: a dry run (which promises no writes) and an unknown command. path is
+// the full path of the command, empty for the root. `agi help` reaches the preflight as the root command (path "") with args ["help"], and the root answers any argument as an unknown command,
 // so a root with arguments is skipped, and so is `agi run` with arguments, which is an unknown
 // command too; the help stand-in is skipped too.
-func skipsReapply(v flagValues, command string, args []string) bool {
-	switch command {
-	case "delegate", helpStandIn, finishUpgradeCommand:
+func skipsReapply(v flagValues, path string, args []string) bool {
+	switch path {
+	case helpStandIn:
 		return true
 	case "", commands.Run:
 		if len(args) > 0 {
