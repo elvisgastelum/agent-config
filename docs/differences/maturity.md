@@ -1,0 +1,79 @@
+<!-- Generated from testdata/differences/maturity.yaml by TestIntentionalDifferencesDoc. Do not edit. -->
+
+# Listed differences: maturity.yaml
+
+Part of the [intentional differences](../intentional-differences.md) from TypeScript 0.26.
+
+- Every item carries a "maturity" member (stable, development or experimental; every current item is stable), and the list holds only the items the binary's channel shows (ACG-18). TypeScript 0.26 has no maturity; the item is also renamed design-source-of-truth (ACG-27). Go also lists the Go-only prd and sprint items (the /prd and /sprint actions, ACG-4 and ACG-8) after planning, which TypeScript 0.26 never had. (decision: Go-only: item maturity filtered by the binary channel (ACG-43, ACG-18))
+  - `brief-project-codex/07-catalog-json/stdout`
+  - `brief-project-opencode/07-catalog-json/stdout`
+  - `brief-project-pi/07-catalog-json/stdout`
+  - `brief-user-codex/07-catalog-json/stdout`
+  - `brief-user-opencode/07-catalog-json/stdout`
+  - `brief-user-pi/07-catalog-json/stdout`
+  - `bypass-permissions-user-claude/07-catalog-json/stdout`
+  - `bypass-permissions-user-codex/07-catalog-json/stdout`
+  - `commit-project-codex/07-catalog-json/stdout`
+  - `commit-project-opencode/07-catalog-json/stdout`
+  - `commit-project-pi/07-catalog-json/stdout`
+  - `commit-user-codex/07-catalog-json/stdout`
+  - `commit-user-opencode/07-catalog-json/stdout`
+  - `commit-user-pi/07-catalog-json/stdout`
+  - `content-empty/02-catalog-json/stdout`
+  - `continue-project-claude/07-catalog-json/stdout`
+  - `continue-project-codex/07-catalog-json/stdout`
+  - `continue-project-opencode/07-catalog-json/stdout`
+  - `continue-project-pi/07-catalog-json/stdout`
+  - `continue-user-claude/07-catalog-json/stdout`
+  - `continue-user-codex/07-catalog-json/stdout`
+  - `continue-user-opencode/07-catalog-json/stdout`
+  - `continue-user-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-project-pi/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude-custom/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-claude/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-codex/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-opencode/07-catalog-json/stdout`
+  - `figma-source-of-truth-user-pi/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-claude/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-codex/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-opencode/07-catalog-json/stdout`
+  - `fix-claude-code-permissions-user-pi/07-catalog-json/stdout`
+  - `kaneo-project-claude/07-catalog-json/stdout`
+  - `kaneo-project-codex/07-catalog-json/stdout`
+  - `kaneo-project-opencode/07-catalog-json/stdout`
+  - `kaneo-project-pi/07-catalog-json/stdout`
+  - `kaneo-user-claude-no-url/07-catalog-json/stdout`
+  - `kaneo-user-claude/07-catalog-json/stdout`
+  - `kaneo-user-codex/07-catalog-json/stdout`
+  - `kaneo-user-opencode/07-catalog-json/stdout`
+  - `kaneo-user-pi/07-catalog-json/stdout`
+  - `model-ladder-project-claude/07-catalog-json/stdout`
+  - `model-ladder-user-claude-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-components/07-catalog-json/stdout`
+  - `model-ladder-user-codex-custom/07-catalog-json/stdout`
+  - `model-ladder-user-codex/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-components/07-catalog-json/stdout`
+  - `model-ladder-user-opencode-custom/07-catalog-json/stdout`
+  - `model-ladder-user-opencode/07-catalog-json/stdout`
+  - `model-ladder-user-pi-components/07-catalog-json/stdout`
+  - `model-ladder-user-pi-custom/07-catalog-json/stdout`
+  - `model-ladder-user-pi/07-catalog-json/stdout`
+  - `planning-project-codex/07-catalog-json/stdout`
+  - `planning-project-opencode/07-catalog-json/stdout`
+  - `planning-project-pi/07-catalog-json/stdout`
+  - `planning-user-codex/07-catalog-json/stdout`
+  - `planning-user-opencode/07-catalog-json/stdout`
+  - `planning-user-pi/07-catalog-json/stdout`
+  - `statusline-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-claude/07-catalog-json/stdout`
+  - `t3-code-integration-project-codex/07-catalog-json/stdout`
+  - `t3-code-integration-project-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-project-pi/07-catalog-json/stdout`
+  - `t3-code-integration-user-claude/07-catalog-json/stdout`
+  - `t3-code-integration-user-codex/07-catalog-json/stdout`
+  - `t3-code-integration-user-opencode/07-catalog-json/stdout`
+  - `t3-code-integration-user-pi/07-catalog-json/stdout`

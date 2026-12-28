@@ -84,3 +84,15 @@ the Windows goldens differ from Go's output there to be listed. It reads the
   those files for path separators (`windows/paths-windows.yaml`).
 - In the cross-check, an entry is stale only when it matches no difference in any
   scenario.
+
+## Generated docs
+
+Each YAML file here has a generated page in `docs/differences`, linked from
+`docs/intentional-differences.md`. After a change, run
+`go test ./internal/golden -run TestIntentionalDifferencesDoc -update`; a test keeps pages
+and links in sync. On a merge conflict in a page or the links, resolve the YAML files, then
+run the command.
+
+Two branches that each add a file at the same place in the sorted list of links conflict
+there. To avoid it, add the files empty in an earlier PR: filling one changes only its own
+page.

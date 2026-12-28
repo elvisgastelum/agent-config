@@ -155,7 +155,7 @@ Scenarios that cannot replay yet are listed in `replaySkips` in `internal/golden
 
 A listed scenario whose replay stops because an edit step appends to a file that a stub never wrote (`golden.ErrEditTargetMissing`) also counts as skipped; any other replay error, such as a binary that does not start or a seed that fails, fails even a listed scenario.
 
-RIG-35 and RIG-36 shrink the list as commands land. When a ported scenario still differs from the TypeScript recording, list the difference in that item's `testdata/differences/<item>.yaml` instead of keeping the skip.
+RIG-35 and RIG-36 shrink the list as commands land. When a ported scenario still differs from the TypeScript recording, list the difference in that item's `testdata/differences/<item>.yaml` instead of keeping the skip. Then regenerate its page in `docs/differences` with `go test ./internal/golden -run TestIntentionalDifferencesDoc -update`.
 
 `TestReplayRecordedGroups` replays the same recordings through the playback fake, with the empty `testdata/differences/none`. It tests the replayer itself and does not involve a real binary.
 

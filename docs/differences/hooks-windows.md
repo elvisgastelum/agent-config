@@ -1,0 +1,73 @@
+<!-- Generated from testdata/differences/hooks-windows.yaml by TestIntentionalDifferencesDoc. Do not edit. -->
+
+# Listed differences: hooks-windows.yaml
+
+Part of the [intentional differences](../intentional-differences.md) from TypeScript 0.26.
+
+- Missing on Windows: agi writes no shim there; the user-scope shim is the launcher agi.exe shipped in the release zip (RIG-105), which runs the agi.exe named in agi.target beside it. (decision: docs/windows.md (RIG-60): Hook shell, entry form and the fixed shim)
+  - `commit-user-claude/*/HOME/.local/share/**`
+  - `brief-user-claude/*/HOME/.local/share/**`
+  - `planning-user-claude/*/HOME/.local/share/**`
+  - `model-ladder-user-claude/*/HOME/.local/share/**`
+  - `model-ladder-user-claude-custom/*/HOME/.local/share/**`
+  - `model-ladder-user-claude-existing/*/HOME/.local/share/**`
+  - `model-ladder-user-all/*/HOME/.local/share/**`
+  - `combo-figma-on-off/*/HOME/.local/share/**`
+  - `combo-shared-files-user/*/HOME/.local/share/**`
+  - `combo-t3-composed-user-claude/*/HOME/.local/share/**`
+  - `content-installed/*/HOME/.local/share/**`
+  - `handoff-project-full/*/HOME/.local/share/**`
+  - `handoff-user-full/*/HOME/.local/share/**`
+  - `seeded-broken-links/*/HOME/.local/share/**`
+  - `seeded-existing-backups/*/HOME/.local/share/**`
+  - `seeded-jsonc-claude-settings/*/HOME/.local/share/**`
+  - `seeded-symlinked-dotfiles/*/HOME/.local/share/**`
+  - `seeded-user-edited/*/HOME/.local/share/**`
+  - `uninstall-edited-exit-3/*/HOME/.local/share/**`
+  - `uninstall-runtime-exit-3/*/HOME/.local/share/**`
+  - `statusline-user-claude/*/HOME/.local/share/**`
+- User-scope hook and statusLine commands name the shim as <USERPROFILE>\.local\share\agent-config\bin\agi.exe (Windows path, .exe launcher) instead of the sh shim path. (decision: docs/windows.md (RIG-60): Hook shell, entry form and the fixed shim)
+  - `commit-user-claude/*/HOME/.claude/settings.json`
+  - `brief-user-claude/*/HOME/.claude/settings.json`
+  - `planning-user-claude/*/HOME/.claude/settings.json`
+  - `model-ladder-user-claude/*/HOME/.claude/settings.json`
+  - `model-ladder-user-claude-custom/*/HOME/.claude/settings.json`
+  - `model-ladder-user-claude-existing/*/HOME/.claude/settings.json`
+  - `model-ladder-user-all/*/HOME/.claude/settings.json`
+  - `combo-figma-on-off/*/HOME/.claude/settings.json`
+  - `combo-shared-files-user/*/HOME/.claude/settings.json`
+  - `combo-t3-composed-user-claude/*/HOME/.claude/settings.json`
+  - `content-installed/*/HOME/.claude/settings.json`
+  - `handoff-project-full/*/HOME/.claude/settings.json`
+  - `handoff-user-full/*/HOME/.claude/settings.json`
+  - `seeded-broken-links/*/HOME/.claude/settings.json`
+  - `seeded-existing-backups/*/HOME/.claude/settings.json`
+  - `seeded-jsonc-claude-settings/*/HOME/.claude/settings.json`
+  - `seeded-symlinked-dotfiles/*/HOME/.claude/settings.json`
+  - `seeded-user-edited/*/HOME/.claude/settings.json`
+  - `uninstall-edited-exit-3/*/HOME/.claude/settings.json`
+  - `uninstall-runtime-exit-3/*/HOME/.claude/settings.json`
+- The json-hook records carry the agi.exe launcher path as command and the manifest lists no shim file record (agi does not write the launcher). (decision: docs/windows.md (RIG-60): Hook shell, entry form and the fixed shim)
+  - `commit-user-claude/*/manifest.json`
+  - `brief-user-claude/*/manifest.json`
+  - `planning-user-claude/*/manifest.json`
+  - `model-ladder-user-claude/*/manifest.json`
+  - `model-ladder-user-claude-custom/*/manifest.json`
+  - `model-ladder-user-claude-existing/*/manifest.json`
+  - `model-ladder-user-all/*/manifest.json`
+  - `combo-figma-on-off/*/manifest.json`
+  - `combo-shared-files-user/*/manifest.json`
+  - `combo-t3-composed-user-claude/*/manifest.json`
+  - `content-installed/*/manifest.json`
+  - `handoff-project-full/*/manifest.json`
+  - `handoff-user-full/*/manifest.json`
+  - `seeded-broken-links/*/manifest.json`
+  - `seeded-existing-backups/*/manifest.json`
+  - `seeded-jsonc-claude-settings/*/manifest.json`
+  - `seeded-symlinked-dotfiles/*/manifest.json`
+  - `seeded-user-edited/*/manifest.json`
+  - `uninstall-edited-exit-3/*/manifest.json`
+  - `uninstall-runtime-exit-3/*/manifest.json`
+  - `statusline-user-claude/*/manifest.json`
+- statusLine.command names the shim as <USERPROFILE>/.local/share/agent-config/bin/agi.exe with forward slashes and no quotes when the path is a plain word (runs in Git Bash and PowerShell), else single-quoted for Git Bash, instead of the double-quoted sh shim path. The hook commands name the agi.exe launcher as on the other user-scope scenarios. (decision: docs/windows.md (RIG-60): Hook shell, entry form and the fixed shim; statusLine quoting RIG-106 (hookcmd.StatusLineCommand))
+  - `statusline-user-claude/*/HOME/.claude/settings.json`
