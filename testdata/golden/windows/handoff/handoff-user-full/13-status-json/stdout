@@ -306,6 +306,7 @@
       "event": "PreToolUse",
       "command": "<HOME>\\.local\\share\\agent-config\\bin\\agi.exe",
       "args": [
+        "run",
         "hook",
         "read-guard"
       ],
@@ -1569,6 +1570,7 @@
       "event": "PreToolUse",
       "command": "<HOME>\\.local\\share\\agent-config\\bin\\agi.exe",
       "args": [
+        "run",
         "hook",
         "commit-guard"
       ],
@@ -1881,6 +1883,7 @@
       "event": "PreToolUse",
       "command": "<HOME>\\.local\\share\\agent-config\\bin\\agi.exe",
       "args": [
+        "run",
         "hook",
         "brief-guard"
       ],
@@ -2021,6 +2024,7 @@
       "event": "PreToolUse",
       "command": "<HOME>\\.local\\share\\agent-config\\bin\\agi.exe",
       "args": [
+        "run",
         "hook",
         "planning-guard"
       ],
@@ -2447,7 +2451,7 @@
       ],
       "value": {
         "type": "command",
-        "command": "<HOME>/.local/share/agent-config/bin/agi.exe statusline"
+        "command": "<HOME>/.local/share/agent-config/bin/agi.exe run statusline"
       },
       "prev": {
         "present": false

@@ -23,7 +23,7 @@ HOME/.claude/agents/ladder-reviewer-fast.md	0644	314bb1b3fd97e427d50be460c2bf844
 HOME/.claude/agents/ladder-user-experience-balanced.md	0644	0e304ff075a732178b794c3b46ea34b92c5db5add1da407dfc40c0f120c25eb4
 HOME/.claude/agents/ladder-user-experience-deep.md	0644	2f128c8115cc8bde281beb891fe0f5784f8674805523bf73b186677fd659261b
 HOME/.claude/agents/ladder-user-experience-fast.md	0644	9b5dd02aa1ae02ab2028a09b4cc0bd927f0c3eab082cfc737216d965acab6ad4
-HOME/.claude/settings.json	0644	86a127deb6025ea75f91df258ab9cb1ea56054ebd3383605cd3f85683b36f56b
+HOME/.claude/settings.json	0644	4e85490d1df9d4d3dd914cfdbe8b874c4297e56bb2c78b3562750b934315f463
 HOME/.claude/skills/	dir
 HOME/.claude/skills/model-ladder/	dir
 HOME/.claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51d8002f2f94fec65d6211c999dcf1a7d
@@ -39,4 +39,4 @@ HOME/.local/state/agent-config/backups/<STAMP>/<HOME>/	dir
 HOME/.local/state/agent-config/backups/<STAMP>/<HOME>/.claude/	dir
 HOME/.local/state/agent-config/backups/<STAMP>/<HOME>/.claude/agents/	dir
 HOME/.local/state/agent-config/backups/<STAMP>/<HOME>/.claude/agents/ladder-read-fast.md	0644	1d6e613e60cd63c8928b14311c06b2df6663264e33e7f5baaab9c3da53d95bd8
-HOME/.local/state/agent-config/manifest.json	0644	29e0c8f30014c469917283ebdbdf0874407bf92d9a314a04f3dfcbe1bdd7f61e
+HOME/.local/state/agent-config/manifest.json	0644	81e953def4babf72f64701e08038d4aa02a0fd62461ad1a675c2afb898abeea2

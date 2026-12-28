@@ -64,6 +64,7 @@
       "event": "PreToolUse",
       "command": "agi",
       "args": [
+        "run",
         "hook",
         "commit-guard"
       ],

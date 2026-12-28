@@ -4,7 +4,7 @@ HOME/.config/agent-config/config.json	0644	2b2587df7e56fd747ef36a0c7849775621670
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	a77d00ccf7618f5b0b5c9b38e5c0beccb6ef508011a1e4a7f97fa1151d580001
+HOME/.local/state/agent-config/manifest.json	0644	34e1c879be95322ae48108fe48b7a19cf15ae4bacedaa57a565974ef4de77844
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/commit/	dir
@@ -24,7 +24,7 @@ PROJECT/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73
 PROJECT/.claude/agents/planner-balanced.md	0644	13f0c57e0ada8bb51b205f8bd739537b49250c9f7f3e76faf0fc57a641fdffec
 PROJECT/.claude/agents/planner-deep.md	0644	cf871c635218609b3a5f01645d7ede19922acfc358f66471079e64e34f10409d
 PROJECT/.claude/agents/planner-fast.md	0644	a55b92a65ec6812eccb8dd506b8eccbf70fb338941f2be1bbcd42ecea5f92690
-PROJECT/.claude/settings.json	0644	e3a18f8d8d6ef36b436ed92a5875fb27e12b78e29216a0194025e8dc865750fd
+PROJECT/.claude/settings.json	0644	631576e6c361afd2a3c109c1e2402a05402d4e1b28d0384177f0c4e9bce8fd47
 PROJECT/.claude/skills/	dir
 PROJECT/.claude/skills/commit/	dir
 PROJECT/.claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74ec280364ab10f200be234d4b59de

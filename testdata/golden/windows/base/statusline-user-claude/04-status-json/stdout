@@ -15,7 +15,7 @@
       ],
       "value": {
         "type": "command",
-        "command": "<HOME>/.local/share/agent-config/bin/agi.exe statusline"
+        "command": "<HOME>/.local/share/agent-config/bin/agi.exe run statusline"
       },
       "prev": {
         "present": false

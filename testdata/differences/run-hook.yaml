@@ -1,2 +1,5 @@
-# Differences of the hook and statusline commands under `agi run`. None is listed yet.
+# Differences of the hook and statusline commands under `agi run`. None is listed: the entries now run
+# `agi run hook <name>` and `agi run statusline`, in the settings files, records and plan lines that
+# differ from TypeScript already and are listed with their items (commit.yaml, brief.yaml,
+# planning.yaml, ladder.yaml, statusline.yaml). The recorded hook runs give the same answers.
 differences: []
