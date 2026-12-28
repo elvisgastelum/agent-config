@@ -1,6 +1,6 @@
 # Windows skill text and guard matchers (RIG-63, docs/windows.md "Skills calling sqlite3 or
 # python3" and "The shell splitter and PowerShell / cmd syntax"). Since RIG-154 and RIG-155 the
-# brief, continue and planning texts have no store fallback (they use agi query). On Windows the
+# brief, continue and planning texts have no store fallback (they use agi run query). On Windows the
 # brief and continue texts still name the briefs folder as the absolute Windows path (RIG-110), and
 # the planning-guard and brief-guard matchers add the PowerShell tool. Linux and macOS render the
 # TypeScript text. Hook entry and shim differences of RIG-62 are in hooks-windows.yaml.

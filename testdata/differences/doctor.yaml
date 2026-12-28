@@ -3,7 +3,7 @@
 # agi (see hooks.yaml), so it needs no Node and prints no node line or `node` check.
 #
 # The `project hooks` line (RIG-84). In the project-scope Claude scenarios whose items install
-# hooks (brief, commit, planning), PROJECT/.claude/settings.json runs `agi hook ...` in exec form
+# hooks (brief, commit, planning), PROJECT/.claude/settings.json runs `agi run hook ...` in exec form
 # (see hooks.yaml) and the replay sandbox has no agi on PATH, so agi's `project hooks` check
 # (docs/json/catalog-status-doctor-config.md) warns. TypeScript had no such check.
 #

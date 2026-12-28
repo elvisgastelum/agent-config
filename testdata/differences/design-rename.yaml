@@ -1,3 +1,6 @@
+# The old --figma-* flags, which TypeScript 0.26 takes, are unknown options from v0.36.0 on: exit 2,
+# and the message names the --design-* flag. The golden replay translates them
+# (internal/golden/tsrename), so no recorded golden shows it.
 differences:
   - path: figma-source-of-truth-*/*/**/skills/figma-source-of-truth/**
     reason: Go renamed the item figma-source-of-truth to design-source-of-truth and its --figma-* flags to --design-* (ACG-27); TypeScript 0.26 output names the old id; the golden skill folder figma-source-of-truth and its files are missing, Go writes design-source-of-truth.
