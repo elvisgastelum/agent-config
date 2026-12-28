@@ -517,8 +517,8 @@ returns.
 
 ### The gueyp line
 
-The gueyp line has only `experimental` releases, which come from the `gueyp` branch. From a main
-release after v0.35.0, switch to it with:
+The gueyp line has only `experimental` releases, which come from the `gueyp` branch. From main
+v0.36.0 or later, switch to it with:
 
 ```sh
 agi self-update --line gueyp --channel experimental

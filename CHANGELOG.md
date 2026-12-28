@@ -6,20 +6,46 @@ the release workflow.
 
 ## Unreleased
 
+## v0.36.0
+
+This release moves the commands that belong to catalog items under `agi run`, so `agi --help` lists only the commands that manage `agi` itself. The old names stop working, also in installed hooks and in the status line.
+
+**Update to v0.35.0 first, on every machine.** Its `agi self-update` has this version rewrite the hooks and the status line in the same step. An older version that jumps straight here leaves the old names in place, and Claude Code then blocks guarded tool calls until you run `agi install`. With Homebrew or Scoop, run `agi install` right after the upgrade. See the upgrade notes below.
+
+### Old and new names
+
+| Old command | New command |
+| --- | --- |
+| `agi plan` | `agi run plan` |
+| `agi query` | `agi run query` |
+| `agi products` | `agi run products` |
+| `agi company` | `agi run company` |
+| `agi prd` | `agi run prd` |
+| `agi sprint` | `agi run sprint` |
+| `agi delegate` | `agi run delegate` |
+| `agi fix-claude-code` | `agi run fix-claude-code` |
+| `agi hook` | `agi run hook` |
+| `agi statusline` | `agi run statusline` |
+
+There are no aliases. An old name exits 2 and prints the new command and the item to install.
+
 ### Changes
 
+Commands
+
+- `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. `agi run <command> --help` shows that command's help. `agi --help` lists `finish-upgrade` too.
+- A command under `agi run` needs one of its items installed, for you or in the project, and the refusal names the item. `agi run hook` and `agi run statusline`, which your agent's settings run, are never refused. The table in [Commands under agi run](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#commands-under-agi-run) lists the items.
+- Every message, skill and agent text names the new commands. The design skill also says how to find the design root during `/planning`, whose guard refuses `agi config`.
+- `agi doctor` reports a hook or status line entry with an old name and the command that rewrites it. The old `agi hook` and `agi statusline` also say to run `agi install`.
+- The planning, `/prd` and `/sprint` guards allow the `agi run` names of the commands they allowed before, such as `agi run plan new` and `agi run query`, and their messages name them. `agi catalog` no longer re-applies your items on the first start after an upgrade, so it changes no file; its text also lists an installed item that your channel hides, with the command that uninstalls it.
+- **To fix another Mac over ssh, update `agi` there first**: `agi run fix-claude-code remote <host>` stops and says so when that Mac has no `agi run`, or lacks the item `fix-claude-code-permissions`. A Mac with an older `agi`, or the TypeScript version, can no longer fix one with this version.
 - The `--figma-*` flags, deprecated since v0.34.0, are gone; use `--design-*`. The error for an old flag names the new one. A saved Figma item still becomes the design item.
-- `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. `agi run <command> --help` shows that command's help. The old top-level names, listed below, are gone.
-- `agi hook` and `agi statusline`, which Claude Code's settings run, are now only `agi run hook` and `agi run statusline`. `agi self-update` from v0.35.0 rewrites the entries in your user settings and in every saved project before it returns. **After an update with Homebrew or Scoop, run `agi install`: until then guarded tool calls are blocked.** Project hooks are committed, so update the whole team together. `agi doctor` reports an entry with an old name and the command that rewrites it.
-- `products`, `company`, `prd` and `sprint` now run only under `agi run`, such as `agi run products list`; their old top-level names are gone, so update your scripts. `agi run products` and `agi run prd` need the item `prd` or `sprint` installed, `agi run company` and `agi run sprint` need `sprint`.
-- The plan and query commands run only under `agi run`: `agi run plan`, `agi run plan new`, `agi run query` and so on. `agi plan` and `agi query` no longer run, and every message names the new form.
-- `delegate` and `fix-claude-code` run only as `agi run delegate` and `agi run fix-claude-code`. **To fix another Mac over ssh, update `agi` there first**: `agi run fix-claude-code remote <host>` stops and says so when that Mac has no `agi run`, or lacks the item `fix-claude-code-permissions`. A Mac with an older `agi`, or the TypeScript version, can no longer fix one with this version.
-- An old top-level name now exits 2 and prints the new command and the item to install; the old `agi hook` and `agi statusline` also say to run `agi install`. `agi --help` now lists `finish-upgrade`.
-- Every skill and agent text names the commands by their new names, such as `agi run query` and `agi run delegate`. The old-to-new table is in [Commands under agi run](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#commands-under-agi-run). The design skill also says how to find the design root during `/planning`, whose guard refuses `agi config`.
+
+Minimum version and lines
+
 - A repository can set `minAgiVersion` in its committed `.plans/settings.json`, and `agi doctor` warns when the running `agi` is older, with the command that updates it. See [Minimum agi version](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#minimum-agi-version).
 - **Update every machine before you commit `minAgiVersion`.** Binaries released before this version do not know the key: `agi plan new`, `agi plan progress` and the Repository tab fail with `minAgiVersion: unknown field` instead of naming the version to install.
 - `agi self-update --line gueyp --channel experimental`, and the Channel tab, now switch a main install to the gueyp line, from v0.35.0-gueyp.exp.1 on. v0.35.0 refuses that switch. The download must be signed by the gueyp line's own release workflow, and `agi self-update --restore` goes back. See [The gueyp line](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#the-gueyp-line).
-- The planning, `/prd` and `/sprint` guards allow the `agi run` names of the commands they allowed before, such as `agi run plan new` and `agi run query`, and their messages name them. `agi catalog` no longer re-applies your items on the first start after an upgrade, so it changes no file; its text also lists an installed item that your channel hides, with the command that uninstalls it.
 
 ### Fixes
 
@@ -27,6 +53,19 @@ the release workflow.
 - `agi install`, and the re-apply after an update or a restore, now record the running version when no file had to change, so `agi doctor` no longer keeps the "installed by another version" warning.
 - `agi install` now takes over the files of a committed project install that a teammate re-applied with a newer `agi` and you pulled, so `agi status` and `agi doctor` no longer report them as changed. A file you edited is still reported.
 - On a busy Windows machine, cancelling a branch build could leave its compilers running, which kept the build folder in use. `agi` now always ends them.
+
+### Upgrade notes
+
+- Check `agi --version` on every machine, then:
+  - v0.35.0: run `agi self-update`. It rewrites the hooks and the status line in your user settings and in every saved project before it returns. Restart the running agent sessions.
+  - v0.34.0 or older: install v0.35.0 by number (`install.sh --version 0.35.0`, or `install.ps1 -Version 0.35.0`), run `agi install`, and then `agi self-update`. Add `--bin-dir <folder>` (`-BinDir <folder>`) if `agi` is not in `~/.local/bin`.
+  - A version with `-gueyp`: stay on its line with `agi self-update`. The install scripts above would move it to the main line.
+  - Homebrew or Scoop: run `agi install` right after `brew upgrade` or `scoop update`. Until then guarded tool calls are blocked.
+  - Already here from an older version: run `agi install`.
+  - The full commands are in [Update through v0.35.0](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#update-through-v0350).
+- Project hooks are committed, so update the whole team together, then commit the rewritten `.claude/settings.json`. A teammate on an older `agi` cannot run the new entries.
+- Update your own scripts that call an old name.
+- `agi self-update --restore` goes back to v0.35.0 and its settings when `agi self-update` made the update.
 
 ## v0.35.0
 
