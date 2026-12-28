@@ -35,7 +35,7 @@ func TestSelfUpdateRestoreUsage(t *testing.T) {
 		{[]string{"self-update", "--restore", "--stable"}, "--restore and --stable cannot be used together"},
 		{[]string{"self-update", "--restore", "--force"}, "--restore and --force cannot be used together"},
 		{[]string{"install", "--restore"}, "--restore only applies to self-update"},
-		{[]string{"delegate", "read", "--restore", "task"}, "--restore does not apply to delegate"},
+		{[]string{"run", "delegate", "read", "--restore", "task"}, "--restore does not apply to run delegate"},
 	} {
 		t.Setenv("AGENT_CONFIG_DELEGATED", "")
 		if code, _, errs := run(tc.args...); code != ExitUsage || !strings.Contains(errs, tc.want) {

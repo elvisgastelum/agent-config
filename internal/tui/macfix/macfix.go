@@ -100,7 +100,7 @@ type flow struct {
 	height                int
 }
 
-// New opens the fix flow. A standalone flow (agi fix-claude-code in a terminal) quits the app
+// New opens the fix flow. A standalone flow (agi run fix-claude-code in a terminal) quits the app
 // when it ends and cancels with 130 on Esc at its first question; otherwise it returns to the
 // menu.
 func New(env *tuiapp.Env, deps Deps, standalone bool) tuiapp.Flow {
@@ -111,7 +111,7 @@ func New(env *tuiapp.Env, deps Deps, standalone bool) tuiapp.Flow {
 		}
 	}
 	machines = append(machines, option{value: otherHost, label: "Another Mac over ssh",
-		hint: "type an alias or user@host; agent-config must be installed there"})
+		hint: "type an alias or user@host; agent-config and this item must be installed there"})
 	return &flow{
 		env: env, deps: deps, standalone: standalone,
 		machine: choice{title: tuiapp.FixTitle + ": which Mac?", options: machines},

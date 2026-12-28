@@ -192,7 +192,7 @@ func TestInstallUsageErrors(t *testing.T) {
 	}
 	_, errs := runWant(t, 2, "install", "--bogus")
 	want := "error: Unknown option '--bogus'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--bogus\"\n" +
-		"A task that starts with - goes after --, e.g. agent-config delegate read -- \"- item\".\n" +
+		"A task that starts with - goes after --, e.g. agent-config run delegate read -- \"- item\".\n" +
 		"Run agent-config --help for usage.\n"
 	if errs != want {
 		t.Errorf("stderr = %q", errs)

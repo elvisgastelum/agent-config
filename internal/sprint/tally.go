@@ -40,7 +40,7 @@ type InputTask struct {
 	Activity []activity `json:"activity"`
 }
 
-// TallyInput is the JSON document `sprint tally` reads on stdin.
+// TallyInput is the JSON document `run sprint tally` reads on stdin.
 type TallyInput struct {
 	Sprint  string      `json:"sprint"`
 	Project string      `json:"project"`
@@ -54,29 +54,29 @@ type TallyInput struct {
 func ParseTallyInput(r io.Reader) (*TallyInput, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
-		return nil, fmt.Errorf("sprint tally: stdin is not valid JSON: %v", err)
+		return nil, fmt.Errorf("run sprint tally: stdin is not valid JSON: %v", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	var in TallyInput
 	if err := dec.Decode(&in); err != nil {
-		return nil, fmt.Errorf("sprint tally: stdin is not valid JSON: %v", err)
+		return nil, fmt.Errorf("run sprint tally: stdin is not valid JSON: %v", err)
 	}
 	var extra json.RawMessage
 	switch err := dec.Decode(&extra); {
 	case err == io.EOF:
 	case err == nil:
-		return nil, fmt.Errorf("sprint tally: stdin is not valid JSON: trailing data after the document")
+		return nil, fmt.Errorf("run sprint tally: stdin is not valid JSON: trailing data after the document")
 	default:
-		return nil, fmt.Errorf("sprint tally: stdin is not valid JSON: %v", err)
+		return nil, fmt.Errorf("run sprint tally: stdin is not valid JSON: %v", err)
 	}
 	var present struct {
 		Tasks json.RawMessage `json:"tasks"`
 	}
 	if err := json.Unmarshal(data, &present); err != nil {
-		return nil, fmt.Errorf("sprint tally: stdin is not valid JSON: %v", err)
+		return nil, fmt.Errorf("run sprint tally: stdin is not valid JSON: %v", err)
 	}
 	if len(present.Tasks) == 0 || string(present.Tasks) == "null" {
-		return nil, fmt.Errorf(`sprint tally: "tasks" is missing`)
+		return nil, fmt.Errorf(`run sprint tally: "tasks" is missing`)
 	}
 	return &in, nil
 }
@@ -124,16 +124,16 @@ var pLabel = regexp.MustCompile(`^P(\d+)$`)
 // Tally adds up the points of the sprint (docs/sprint.md, Rules).
 func Tally(in *TallyInput) (*Result, error) {
 	if in.Sprint == "" {
-		return nil, fmt.Errorf(`sprint tally: "sprint" is missing or empty`)
+		return nil, fmt.Errorf(`run sprint tally: "sprint" is missing or empty`)
 	}
 	if len(in.Columns) == 0 {
-		return nil, fmt.Errorf(`sprint tally: "columns" is empty`)
+		return nil, fmt.Errorf(`run sprint tally: "columns" is empty`)
 	}
 	var until time.Time
 	if in.Until != "" {
 		var err error
 		if until, err = time.Parse(time.RFC3339, in.Until); err != nil {
-			return nil, fmt.Errorf("sprint tally: until %q is not an RFC 3339 time", in.Until)
+			return nil, fmt.Errorf("run sprint tally: until %q is not an RFC 3339 time", in.Until)
 		}
 	}
 	tasks := append([]InputTask(nil), in.Tasks...)
@@ -195,7 +195,7 @@ func points(id string, t InputTask) (int, *Flag, error) {
 		if m := pLabel.FindStringSubmatch(l.Name); m != nil {
 			n, err := strconv.Atoi(m[1])
 			if err != nil {
-				return 0, nil, fmt.Errorf(`sprint tally: task %s: label "%s" is not a valid point count`, id, l.Name)
+				return 0, nil, fmt.Errorf(`run sprint tally: task %s: label "%s" is not a valid point count`, id, l.Name)
 			}
 			seen[l.Name] = n
 		}
@@ -236,7 +236,7 @@ func statusAt(id string, t InputTask, until time.Time, hasUntil bool) (string, e
 		}
 		at, err := time.Parse(time.RFC3339, a.CreatedAt)
 		if err != nil {
-			return "", fmt.Errorf("sprint tally: task %s: activity createdAt %q is not an RFC 3339 time", id, a.CreatedAt)
+			return "", fmt.Errorf("run sprint tally: task %s: activity createdAt %q is not an RFC 3339 time", id, a.CreatedAt)
 		}
 		events = append(events, event{at, a.EventData.OldStatus, a.EventData.NewStatus})
 	}
@@ -272,10 +272,10 @@ func stateOf(id, status string, cols []Column) (string, error) {
 		}
 		return "in_progress", nil
 	}
-	return "", fmt.Errorf("sprint tally: task %s: status %q is not a column", id, status)
+	return "", fmt.Errorf("run sprint tally: task %s: status %q is not a column", id, status)
 }
 
-// Text renders the result as the text output of `sprint tally`.
+// Text renders the result as the text output of `run sprint tally`.
 func (r *Result) Text() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: %d points done, %d points in progress\n", r.Sprint, r.Points.Done, r.Points.InProgress)

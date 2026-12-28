@@ -1,1 +1,1 @@
-agent-config products list --runtime x
+agent-config run products list --runtime x

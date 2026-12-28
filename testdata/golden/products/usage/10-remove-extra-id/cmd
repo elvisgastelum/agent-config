@@ -1,1 +1,1 @@
-agent-config products remove a b
+agent-config run products remove a b

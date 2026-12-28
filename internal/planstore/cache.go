@@ -33,7 +33,7 @@ const (
 )
 
 // cacheMetaTable is created only in a JSON plan's cache. It is never part of Schema(), holds the
-// record hashes (see ImportJSONPlan), and agi query refuses writes to it.
+// record hashes (see ImportJSONPlan), and agi run query refuses writes to it.
 const cacheMetaTable = "agi_cache"
 
 // OpenCache opens a JSON plan's cache like Open, and starts every transaction with BEGIN

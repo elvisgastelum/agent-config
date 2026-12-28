@@ -12,7 +12,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/progress"
 )
 
-// progressRunner runs git and gh for `agi plan progress`; tests replace it.
+// progressRunner runs git and gh for `agi run plan progress`; tests replace it.
 var progressRunner progress.Runner = progress.ExecRunner{}
 
 // newProgressKaneo opens the Kaneo client for a URL; tests replace it.
@@ -20,10 +20,10 @@ var newProgressKaneo = func(p paths.Paths, url string) (progress.TaskLister, err
 	return kaneo.New(p, kaneo.Instance{URL: url}, kaneo.Options{})
 }
 
-// newPlanProgressCommand is `agi plan progress [--plan <name>] [--project <dir>]`: it shows each
+// newPlanProgressCommand is `agi run plan progress [--plan <name>] [--project <dir>]`: it shows each
 // ticket's status and owner from Kaneo, git or the plan store. It is display-only: one snapshot
 // per call, no polling, no background process, and it never writes plan records or progress
-// events; like `agi query` it may refresh the plan's local, gitignored cache.
+// events; like `agi run query` it may refresh the plan's local, gitignored cache.
 func newPlanProgressCommand() *cobra.Command {
 	var plan, project string
 	cmd := &cobra.Command{
@@ -31,7 +31,7 @@ func newPlanProgressCommand() *cobra.Command {
 		Short: "show each ticket's status and owner from Kaneo, git or the plan",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 0 {
-				return usageErrorf("agi plan progress takes no arguments")
+				return usageErrorf("agi run plan progress takes no arguments")
 			}
 			return nil
 		},

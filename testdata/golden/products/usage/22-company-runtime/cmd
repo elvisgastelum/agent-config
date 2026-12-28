@@ -1,1 +1,1 @@
-agent-config company set --runtime x --path ~/c
+agent-config run company set --runtime x --path ~/c

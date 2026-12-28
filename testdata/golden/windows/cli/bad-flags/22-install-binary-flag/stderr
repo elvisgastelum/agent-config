@@ -1,2 +1,2 @@
-error: --binary only applies to fix-claude-code
+error: --binary only applies to run fix-claude-code
 Run agent-config --help for usage.

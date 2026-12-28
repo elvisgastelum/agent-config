@@ -28,7 +28,7 @@ type ImportReport struct {
 }
 
 // ImportConflictError means both sides changed: the JSON records of the checkout changed since
-// the engine was last synced, and the engine was changed outside agi query. Importing would
+// the engine was last synced, and the engine was changed outside agi run query. Importing would
 // overwrite the JSON changes, so ImportPlan writes nothing.
 type ImportConflictError struct {
 	Plan, Dir, Engine string
@@ -40,14 +40,14 @@ func (e *ImportConflictError) Error() string {
 	if e.Checkout != "" {
 		from = " with " + e.Checkout
 	}
-	return fmt.Sprintf("plan %s: the JSON records in %s changed since the engine %s was last synced%s (a pull, a branch switch or an edit), and the engine was changed outside agi query; importing would overwrite those JSON changes, so nothing was written. Run agi plan import from the checkout the engine was synced with, or delete the engine to keep the JSON plan and drop the engine's changes",
+	return fmt.Sprintf("plan %s: the JSON records in %s changed since the engine %s was last synced%s (a pull, a branch switch or an edit), and the engine was changed outside agi run query; importing would overwrite those JSON changes, so nothing was written. Run agi run plan import from the checkout the engine was synced with, or delete the engine to keep the JSON plan and drop the engine's changes",
 		e.Plan, e.Dir, e.Engine, from)
 }
 
 // ImportPlan brings a plan's SQLite store into the checkout at root as a JSON plan, in one step:
 // it writes plan.json and one file per record, writes every progress value the JSON plan does not
 // hold yet as a new event file, and marks the SQLite file as the plan's engine. Run again on a JSON
-// plan whose engine was changed outside agi query (for example by an agent with sqlite3), it
+// plan whose engine was changed outside agi run query (for example by an agent with sqlite3), it
 // brings those changes into the JSON plan. It never overwrites JSON records silently: when the
 // records changed since the engine was synced as well, or when a plan.json the engine never synced
 // with differs from the engine, it refuses and writes nothing. An engine from before progress
@@ -151,7 +151,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		if hasJSON {
-			rep.InSync = true // a JSON plan without an engine yet: agi query builds it
+			rep.InSync = true // a JSON plan without an engine yet: agi run query builds it
 			return rep, nil
 		}
 		return rep, fmt.Errorf("no %s for %s at %s", content.PlanDB, p.ID, p.DB)
@@ -240,7 +240,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 				switch {
 				case kerr == nil:
 					// The records changed and the engine did not: the engine is only behind, and
-					// agi query rebuilds it from the JSON plan. Nothing to bring in.
+					// agi run query rebuilds it from the JSON plan. Nothing to bring in.
 					rep.InSync = true
 					return rep, nil
 				case state.Reason != CacheLegacyProgress:

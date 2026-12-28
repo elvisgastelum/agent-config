@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"io"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -81,11 +80,17 @@ func (m *cliFakeMac) sudo() []fixCall {
 type cliFakeSSH struct {
 	probes, execs []fixCall
 	version       string
-	status        *int
+	// runStatus and runList answer a bare `agi run`, the second probe.
+	runStatus int
+	runList   string
+	status    *int
 }
 
 func (s *cliFakeSSH) Probe(args []string) (macfix.RunResult, error) {
 	s.probes = append(s.probes, fixCall{args: args})
+	if args[len(args)-1] == macfix.RemoteRunProbe {
+		return macfix.RunResult{Status: &s.runStatus, Stdout: s.runList}, nil
+	}
 	zero := 0
 	return macfix.RunResult{Status: &zero, Stdout: s.version}, nil
 }
@@ -120,8 +125,10 @@ func newFixEnv(t *testing.T, supported bool) *fixEnv {
 	for _, name := range paths.FromOS().LegacySettings() {
 		t.Setenv(name, "")
 	}
+	saveInstalls(t, "", "fix-claude-code-permissions")
+	list, _ := listing("fix-claude-code-permissions")
 	zero := 0
-	e := &fixEnv{mac: &cliFakeMac{}, ssh: &cliFakeSSH{version: "0.26.0\n", status: &zero}, reply: "hunter2"}
+	e := &fixEnv{mac: &cliFakeMac{}, ssh: &cliFakeSSH{version: "0.36.0\n", runList: list, status: &zero}, reply: "hunter2"}
 	oldSys, oldSup, oldSSH, oldPrompt := fixSystem, fixSupported, fixSSH, fixPrompt
 	t.Cleanup(func() { fixSystem, fixSupported, fixSSH, fixPrompt = oldSys, oldSup, oldSSH, oldPrompt })
 	fixSystem, fixSupported = func() macfix.System { return e.mac }, supported
@@ -157,7 +164,7 @@ func (e *fixEnv) noSecret(t *testing.T, secret, out, errs string) {
 
 func TestFixClaudeCodeUnsupportedSystem(t *testing.T) {
 	e := newFixEnv(t, false)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "fix", "--password-stdin")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "fix", "--password-stdin")
 	if code != ExitUsage {
 		t.Errorf("code = %d", code)
 	}
@@ -171,7 +178,7 @@ func TestFixClaudeCodeUnsupportedSystem(t *testing.T) {
 
 func TestFixClaudeCodeFixPasswordFromStdin(t *testing.T) {
 	e := newFixEnv(t, true)
-	code, out, errs := e.run(strings.NewReader("hunter2\nignored\n"), "fix-claude-code", "fix", "--password-stdin")
+	code, out, errs := e.run(strings.NewReader("hunter2\nignored\n"), "run", "fix-claude-code", "fix", "--password-stdin")
 	if code != ExitOK {
 		t.Fatalf("code = %d\n%s%s", code, out, errs)
 	}
@@ -188,7 +195,7 @@ func TestFixClaudeCodeFixPasswordFromFile(t *testing.T) {
 	e := newFixEnv(t, true)
 	file := t.TempDir() + "/pw"
 	writeFile(t, file, "hunter2\nignored\n")
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "fix", "--password-file", file)
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "fix", "--password-file", file)
 	if code != ExitOK {
 		t.Fatalf("code = %d\n%s%s", code, out, errs)
 	}
@@ -202,7 +209,7 @@ func TestFixClaudeCodeFixPasswordFromFile(t *testing.T) {
 
 func TestFixClaudeCodeDiagnoseNeverReadsStdin(t *testing.T) {
 	e := newFixEnv(t, true)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "diagnose", "--password-stdin")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "diagnose", "--password-stdin")
 	if code != ExitFailure {
 		t.Errorf("code = %d\n%s%s", code, out, errs)
 	}
@@ -213,7 +220,7 @@ func TestFixClaudeCodeDiagnoseNeverReadsStdin(t *testing.T) {
 
 func TestFixClaudeCodeFixWithoutPasswordRunsSudoNonInteractively(t *testing.T) {
 	e := newFixEnv(t, true)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "fix")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "fix")
 	if code != ExitFailure {
 		t.Errorf("code = %d\n%s%s", code, out, errs)
 	}
@@ -225,7 +232,7 @@ func TestFixClaudeCodeFixWithoutPasswordRunsSudoNonInteractively(t *testing.T) {
 
 func TestFixClaudeCodeTimeoutAndBinary(t *testing.T) {
 	e := newFixEnv(t, true)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "fix", "--timeout", "0x10", "--binary", cliFakeBinary)
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "fix", "--timeout", "0x10", "--binary", cliFakeBinary)
 	if code != ExitFailure {
 		t.Errorf("code = %d\n%s%s", code, out, errs)
 	}
@@ -245,7 +252,7 @@ func TestFixClaudeCodeTimeoutAndBinary(t *testing.T) {
 
 func TestFixClaudeCodeRemoteFixPromptsForThePassword(t *testing.T) {
 	e := newFixEnv(t, true)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "remote", "mac", "fix")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "remote", "mac", "fix")
 	if code != ExitOK {
 		t.Fatalf("code = %d\n%s%s", code, out, errs)
 	}
@@ -264,7 +271,7 @@ func TestFixClaudeCodeRemoteFixPromptsForThePassword(t *testing.T) {
 func TestFixClaudeCodeRemoteCancelledPrompt(t *testing.T) {
 	e := newFixEnv(t, true)
 	e.replyErr = macfix.ErrCancelled
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "remote", "mac", "fix")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "remote", "mac", "fix")
 	if code != ExitCancelled || errs != "" {
 		t.Errorf("code = %d, stderr = %q", code, errs)
 	}
@@ -276,7 +283,7 @@ func TestFixClaudeCodeRemoteCancelledPrompt(t *testing.T) {
 
 func TestFixClaudeCodeRemoteDiagnoseNeverPrompts(t *testing.T) {
 	e := newFixEnv(t, true)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "remote", "mac", "diagnose")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "remote", "mac", "diagnose")
 	if code != ExitOK {
 		t.Fatalf("code = %d\n%s%s", code, out, errs)
 	}
@@ -291,7 +298,7 @@ func TestFixClaudeCodeRemoteDiagnoseNeverPrompts(t *testing.T) {
 // Without the "--" the argument parser itself refuses -oProxyCommand=x as an unknown option.
 func TestFixClaudeCodeRemoteRejectsAnOptionLookingHost(t *testing.T) {
 	e := newFixEnv(t, true)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code", "remote", "--", "-oProxyCommand=x")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "remote", "--", "-oProxyCommand=x")
 	if code != ExitFailure || errs != "error: invalid host '-oProxyCommand=x'\n" {
 		t.Errorf("code = %d, stderr = %q, stdout = %q", code, errs, out)
 	}
@@ -300,16 +307,12 @@ func TestFixClaudeCodeRemoteRejectsAnOptionLookingHost(t *testing.T) {
 	}
 }
 
-// The command string TS 0.26 sends is
-//
-//	"${AGENT_CONFIG_BIN_DIR:-$HOME/.local/bin}/agent-config" fix-claude-code fix --binary 'it'\''s here/claude' --timeout 30 --password-stdin
-//
-// and the remote shell hands the words after the launcher to this CLI.
-func TestFixClaudeCodeTSMachineFixesAGoMachine(t *testing.T) {
+// The remote shell hands the words after the launcher of macfix.RemoteCommand to this CLI.
+func TestFixClaudeCodeRunsTheRemoteCommand(t *testing.T) {
 	e := newFixEnv(t, true)
 	e.mac.binary = "it's here/claude"
 	code, out, errs := e.run(strings.NewReader("pw\n"),
-		"fix-claude-code", "fix", "--binary", "it's here/claude", "--timeout", "30", "--password-stdin")
+		"run", "fix-claude-code", "fix", "--binary", "it's here/claude", "--timeout", "30", "--password-stdin")
 	if code != ExitOK {
 		t.Fatalf("code = %d\n%s%s", code, out, errs)
 	}
@@ -342,18 +345,44 @@ func TestFixClaudeCodeVersionSatisfiesTheRemoteProbe(t *testing.T) {
 	}
 }
 
-// A TS 0.26 machine probes with /^\d+\.\d+\.\d+$/ (src/macfix.ts:380), so only a release
-// build, whose version is set with -ldflags, can be fixed from TS; a -dev build cannot.
-func TestFixClaudeCodeReleaseVersionSatisfiesTheTSProbe(t *testing.T) {
-	old := version.Version
-	t.Cleanup(func() { version.Version = old })
-	tsProbe := regexp.MustCompile(`^\d+\.\d+\.\d+$`)
-	version.Version = "0.31.0"
-	if _, out, _ := run("--version"); !tsProbe.MatchString(strings.TrimSpace(out)) {
-		t.Errorf("release %q fails the TS probe", out)
+// An agi without `agi run` is refused before the password leaves this machine.
+func TestFixClaudeCodeRemoteOldAgi(t *testing.T) {
+	e := newFixEnv(t, true)
+	e.ssh.version, e.ssh.runStatus, e.ssh.runList = "0.35.0\n", ExitUsage, `error: unknown command "run"`+runUsageTail
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code", "remote", "mac", "fix")
+	want := "error: agent-config 0.35.0 on mac is too old: it has no `agi run fix-claude-code`; " +
+		"update it there (`agi self-update`, or re-run its install.sh), then retry\n"
+	if code != ExitFailure || out != "" || errs != want {
+		t.Errorf("code = %d, stdout = %q, stderr = %q", code, out, errs)
 	}
-	version.Version = "0.31.0-dev"
-	if _, out, _ := run("--version"); tsProbe.MatchString(strings.TrimSpace(out)) {
-		t.Errorf("dev %q unexpectedly passes the TS probe", out)
+	if len(e.ssh.execs) != 0 {
+		t.Errorf("execs = %v", e.ssh.execs)
+	}
+	e.noSecret(t, "hunter2", out, errs)
+}
+
+// What a real bare `agi run` answers is what RemoteRunProblem reads.
+func TestFixClaudeCodeRunListAnswersTheRemoteProbe(t *testing.T) {
+	probe := func() string {
+		code, out, errs := run("run")
+		return macfix.RemoteRunProblem("mac", version.Version, &code, out+errs)
+	}
+	contentEnv(t)
+	const missing = "`agi run fix-claude-code` needs the item fix-claude-code-permissions, which is not installed on mac: " +
+		"run `agi install fix-claude-code-permissions` there, then retry"
+	if p := probe(); p != missing {
+		t.Errorf("nothing installed: %q", p)
+	}
+	saveInstalls(t, "", "sprint")
+	if p := probe(); p != missing {
+		t.Errorf("another item installed: %q", p)
+	}
+	saveInstalls(t, "", "fix-claude-code-permissions")
+	if p := probe(); p != "" {
+		t.Errorf("installed: %q", p)
+	}
+	breakConfig(t)
+	if p := probe(); p != "" {
+		t.Errorf("unreadable configuration: %q", p)
 	}
 }

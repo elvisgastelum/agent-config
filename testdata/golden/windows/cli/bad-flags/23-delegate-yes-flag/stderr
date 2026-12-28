@@ -1,2 +1,2 @@
-error: --yes does not apply to delegate
+error: unknown command "delegate"
 Run agent-config --help for usage.

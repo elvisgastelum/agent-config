@@ -1,2 +1,2 @@
-error: --saas-default only applies to products
+error: --saas-default only applies to run products
 Run agent-config --help for usage.

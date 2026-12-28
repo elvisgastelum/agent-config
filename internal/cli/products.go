@@ -25,7 +25,7 @@ var productsFlagsFor = map[string][]string{
 }
 
 // productsCompanyFlags is the help section of the products and company flags.
-const productsCompanyFlags = `Products and company flags (` + "`" + `products add|set` + "`" + `, ` + "`" + `company set` + "`" + `; see docs/products.md):
+const productsCompanyFlags = `Products and company flags (` + "`" + `run products add|set` + "`" + `, ` + "`" + `run company set` + "`" + `; see docs/products.md):
   --name <name>                  products: display name (set: "" removes it)
   --prd-path <dir>               products: folder where /prd keeps the PRDs (relative: resolved here; ~/ ok)
   --prd-remote <url>             products: the PRD repository URL /prd may push to (set: "" removes it)
@@ -37,7 +37,6 @@ const productsCompanyFlags = `Products and company flags (` + "`" + `products ad
 func init() {
 	register("products", registration{
 		build:       newProductsCommand,
-		oldName:     true,
 		refuseFlags: func(v flagValues) error { return refuseForProductsCommand(v, "products", productsFlags) },
 		usage: []usageLine{
 			{form: "products list [--json]", text: "list the products in products.json (PRD folder, PRD remote, URL template)"},
@@ -89,7 +88,7 @@ func refuseSubcommandFlags(v flagValues, command, sub string, allowed []string) 
 		if g == "help" || g == "version" || slices.Contains(allowed, g) {
 			continue
 		}
-		return usageErrorf("--%s does not apply to %s %s", g, command, sub)
+		return usageErrorf("--%s does not apply to %s %s", g, typedName(command), sub)
 	}
 	return nil
 }
@@ -111,7 +110,7 @@ func loadProducts() (string, *products.File, error) {
 }
 
 // designRoot is this machine's design root from agent-config's config, the folder FigCraft
-// links resolve against, or empty when it is unset or the config cannot be read: products list
+// links resolve against, or empty when it is unset or the config cannot be read: run products list
 // never fails because of the config.
 func designRoot(cmd *cobra.Command) string {
 	cfg, err := newApp(cmd).LoadConfig()
@@ -175,12 +174,12 @@ func writeJSON(w io.Writer, doc any) error {
 
 func runProducts(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
-		return usageErrorf("products needs a subcommand: list, add, set or remove")
+		return usageErrorf("run products needs a subcommand: list, add, set or remove")
 	}
 	sub, args := args[0], args[1:]
 	allowed, ok := productsFlagsFor[sub]
 	if !ok {
-		return usageErrorf("unknown products subcommand %q; expected list, add, set or remove", sub)
+		return usageErrorf("unknown run products subcommand %q; expected list, add, set or remove", sub)
 	}
 	v := newFlagValues(cmd)
 	if err := refuseSubcommandFlags(v, "products", sub, allowed); err != nil {
@@ -188,12 +187,12 @@ func runProducts(cmd *cobra.Command, args []string) error {
 	}
 	if sub == "list" {
 		if len(args) > 0 {
-			return usageErrorf("products list takes no argument, got %q", args[0])
+			return usageErrorf("run products list takes no argument, got %q", args[0])
 		}
 		return productsList(cmd, v)
 	}
 	if len(args) != 1 {
-		return usageErrorf("products %s needs exactly one product id", sub)
+		return usageErrorf("run products %s needs exactly one product id", sub)
 	}
 	id := args[0]
 	if err := products.ValidateID("id", id); err != nil {
@@ -224,7 +223,7 @@ func productsList(cmd *cobra.Command, v flagValues) error {
 		}{path, append([]products.Product{}, sorted...), designRoot(cmd)})
 	}
 	if len(sorted) == 0 {
-		_, err := fmt.Fprintln(out, "No products. Add one with: agent-config products add <id> --prd-path <dir>")
+		_, err := fmt.Fprintln(out, "No products. Add one with: agent-config run products add <id> --prd-path <dir>")
 		return err
 	}
 	notSet := func(s string) string {
@@ -270,7 +269,7 @@ func optionalValue(v flagValues, flagName string, clearEmpty bool, validate func
 func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
 	set := sub == "set"
 	if set && !v.has("name") && !v.has("prd-path") && !v.has("prd-remote") && !v.has("url-template") && !v.has("saas-default") {
-		return usageErrorf("products set needs at least one of --name, --prd-path, --prd-remote, --url-template, --saas-default")
+		return usageErrorf("run products set needs at least one of --name, --prd-path, --prd-remote, --url-template, --saas-default")
 	}
 	var prd string
 	var prdGiven bool
@@ -321,12 +320,12 @@ func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
 	idx := slices.IndexFunc(f.Products, func(p products.Product) bool { return p.ID == id })
 	if !set {
 		if idx >= 0 {
-			return usageErrorf("product %q already exists; change it with agent-config products set %s", id, id)
+			return usageErrorf("product %q already exists; change it with agent-config run products set %s", id, id)
 		}
 		f.Products = append(f.Products, products.Product{ID: id, Name: name, PRDPath: prd, PRDRemote: remote, URLTemplate: tpl, SaaSDefault: saas})
 	} else {
 		if idx < 0 {
-			return usageErrorf("product %q not found; see agent-config products list", id)
+			return usageErrorf("product %q not found; see agent-config run products list", id)
 		}
 		p := f.Products[idx]
 		if nameGiven {
@@ -364,7 +363,7 @@ func productsRemove(cmd *cobra.Command, id string) error {
 	}
 	idx := slices.IndexFunc(f.Products, func(p products.Product) bool { return p.ID == id })
 	if idx < 0 {
-		return usageErrorf("product %q not found; see agent-config products list", id)
+		return usageErrorf("product %q not found; see agent-config run products list", id)
 	}
 	f.Products = slices.Delete(f.Products, idx, idx+1)
 	if err := saveProducts(path, f); err != nil {

@@ -1,1 +1,1 @@
-No company location. Set one with: agent-config company set --path <dir>
+No company location. Set one with: agent-config run company set --path <dir>

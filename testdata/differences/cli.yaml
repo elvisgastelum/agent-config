@@ -33,7 +33,7 @@
 #   item. Every other command still refuses it. No recorded golden shows it.
 # - `agi run` is a Go-only command (TS 0.26 had no run). It lists the commands of the installed
 #   items and runs one; `agi run <command> --help` shows only that command's help. The old
-#   top-level item names still work. Every other --help prints the root text.
+#   top-level names are unknown commands. Every other --help prints the root text.
 # - Node parseArgs messages are reproduced as Node 24 words them; a different Node version
 #   could word them differently in TS.
 # Root output that carries the binary's version (RIG-35). The goldens recorded the TS package

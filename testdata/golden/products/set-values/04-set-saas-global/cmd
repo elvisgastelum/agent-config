@@ -1,1 +1,1 @@
-agent-config products set yoomi --saas-default global
+agent-config run products set yoomi --saas-default global

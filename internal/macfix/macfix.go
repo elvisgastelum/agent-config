@@ -1,5 +1,5 @@
 // Package macfix is the fix-claude-code-permissions item's tool: it unblocks a Claude Code binary
-// that macOS refuses to launch (`agent-config fix-claude-code`), on this Mac or on another one
+// that macOS refuses to launch (`agi run fix-claude-code`), on this Mac or on another one
 // over ssh. It ports src/macfix.ts of the TypeScript CLI. Every side effect goes through System,
 // so the repair sequence is tested with a fake Mac. The admin password only ever travels through
 // stdin: never an argument, a log line, a file this tool writes or the saved configuration.
@@ -24,7 +24,7 @@ const DefaultLaunchTimeoutMs = 20_000
 
 const syspolicydRestartWait = 4 * time.Second
 
-// FixCommand is the command that runs this tool, as `agent-config fix-claude-code`.
+// FixCommand is the item command that runs this tool, as `agi run fix-claude-code`.
 const FixCommand = "fix-claude-code"
 
 // Mode is diagnose (changes nothing) or fix.
@@ -338,4 +338,4 @@ func FormatNumber(f float64) string {
 
 // UnsupportedMessage is what diagnose and fix report on a system other than macOS, which they
 // refuse with ExitRefused before running anything; remote <host> still works from there.
-const UnsupportedMessage = "fix-claude-code repairs macOS only: this system is not a Mac (use remote <host> to fix another Mac)"
+const UnsupportedMessage = "agi run fix-claude-code repairs macOS only: this system is not a Mac (use remote <host> to fix another Mac)"

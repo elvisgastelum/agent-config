@@ -41,7 +41,7 @@ func TestPageShowsProgress(t *testing.T) {
 		}
 	}
 	// To do: in progress first, then ready, then blocked.
-	before(t, s, "◐ S21  JSON plan backend for agi query", "○ S30")
+	before(t, s, "◐ S21  JSON plan backend for agi run query", "○ S30")
 	before(t, s, "○ S30", "○ S23")
 	before(t, s, "○ S23", "○ S24")
 	before(t, s, "○ S24", "○ S40")

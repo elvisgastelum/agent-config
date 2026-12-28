@@ -92,7 +92,7 @@ func TestFindByURLAmbiguous(t *testing.T) {
 func TestFindByIDErrors(t *testing.T) {
 	dir, list, _ := fixture(t)
 	_, err := Find(list, "PRD-NOPE-001")
-	if err == nil || err.Error() != `no product has the id prefix of "PRD-NOPE-001"; see agent-config products list` {
+	if err == nil || err.Error() != `no product has the id prefix of "PRD-NOPE-001"; see agent-config run products list` {
 		t.Errorf("got %v", err)
 	}
 	_, err = Find(list, "PRD-YOOMI-077")

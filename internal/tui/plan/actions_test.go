@@ -370,7 +370,7 @@ func TestTicketDetails(t *testing.T) {
 	before := countFiles(t, events)
 	h := openPage(t, deps, false, "team")
 	h.Press("enter")
-	s := waitFor(t, h, "S21  JSON plan backend for agi query", "Epic", "E2  Epic E2", "PR #53 · https://github.com/o/r/pull/53",
+	s := waitFor(t, h, "S21  JSON plan backend for agi run query", "Epic", "E2  Epic E2", "PR #53 · https://github.com/o/r/pull/53",
 		"Blockers", "S11", "Open blockers", "Status", "‹ in progress ›", "←/→: choose · enter: save · esc: back")
 	fits(t, s)
 	h.Press("enter") // unchanged: back with no event

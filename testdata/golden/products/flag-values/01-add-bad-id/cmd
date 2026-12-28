@@ -1,1 +1,1 @@
-agent-config products add Yoomi --prd-path ~/p
+agent-config run products add Yoomi --prd-path ~/p

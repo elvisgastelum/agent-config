@@ -20,7 +20,6 @@ import (
 func init() {
 	register("query", registration{
 		build:   newQueryCommand,
-		oldName: true,
 		ownArgs: true,
 		usage: []usageLine{
 			{form: `query [--plan <name>] [--json] "<SQL>"`, text: "run one SQL statement on a plan: reads print a table (--json:\n" +
@@ -31,7 +30,7 @@ func init() {
 	})
 }
 
-// newQueryCommand is `agi query`: run one SQL statement on a plan: a JSON plan through its engine,
+// newQueryCommand is `agi run query`: run one SQL statement on a plan: a JSON plan through its engine,
 // which writes the changes back to the JSON files, or a SQLite-only plan's store. It parses its
 // own flags with no preflight (see NewRootCommand).
 func newQueryCommand() *cobra.Command {
@@ -249,17 +248,17 @@ func renderJSON(w io.Writer, res planstore.Result) error {
 	return enc.Encode(out)
 }
 
-// autoImport turns on the migration of a SQLite-only plan on its first agi query. Tests that
+// autoImport turns on the migration of a SQLite-only plan on its first agi run query. Tests that
 // exercise the SQLite backend itself turn it off.
 var autoImport = true
 
-// migrateForQuery imports the SQLite-only plan p into the checkout as a JSON plan before agi query
+// migrateForQuery imports the SQLite-only plan p into the checkout as a JSON plan before agi run query
 // runs on it, and returns the plan to query: the JSON plan, or p when the import is off or fails.
 // A failed import changes nothing (ImportPlan writes all or nothing), so the query still runs on
 // the SQLite store, with a hint saying why it was not migrated.
 func migrateForQuery(cmd *cobra.Command, info gitroot.Info, p planstore.Plan) planstore.Plan {
 	errw := cmd.ErrOrStderr()
-	hint := fmt.Sprintf("run \"agi plan import --plan %s\" to make it a JSON plan", p.ID)
+	hint := fmt.Sprintf("run \"agi run plan import --plan %s\" to make it a JSON plan", p.ID)
 	if !autoImport {
 		_, _ = fmt.Fprintf(errw, "hint: plan %s is stored only as SQLite; %s\n", p.ID, hint)
 		return p

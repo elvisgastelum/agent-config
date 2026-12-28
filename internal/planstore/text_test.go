@@ -299,7 +299,7 @@ func dumpCache(t *testing.T, p Plan) cacheDump {
 	return d
 }
 
-// cacheSQL runs a statement directly on the plan's cache, outside agi query.
+// cacheSQL runs a statement directly on the plan's cache, outside agi run query.
 func cacheSQL(t *testing.T, p Plan, query string, args ...any) {
 	t.Helper()
 	db, err := OpenCache(p.DB)
@@ -399,8 +399,8 @@ func TestQueryTextDiverged(t *testing.T) {
 		if !errors.As(err, &cse) || cse.Reason != reason {
 			t.Fatalf("err = %v, want *CacheStateError with reason %v", err, reason)
 		}
-		if !strings.Contains(err.Error(), "agi plan import") {
-			t.Errorf("message does not name agi plan import: %v", err)
+		if !strings.Contains(err.Error(), "agi run plan import") {
+			t.Errorf("message does not name agi run plan import: %v", err)
 		}
 	}
 	t.Run("knowledge row changed", func(t *testing.T) {
@@ -881,8 +881,8 @@ func TestQueryTextMisnamedRecordFile(t *testing.T) {
 	files := snapshot(t, p.Dir)
 	rows := dumpCache(t, p)
 	_, err := Query(context.Background(), p, "UPDATE tickets SET title = 'x'", Options{})
-	if err == nil || !strings.Contains(err.Error(), "agi plan import") {
-		t.Fatalf("err = %v, want one naming agi plan import", err)
+	if err == nil || !strings.Contains(err.Error(), "agi run plan import") {
+		t.Fatalf("err = %v, want one naming agi run plan import", err)
 	}
 	if got := snapshot(t, p.Dir); !reflect.DeepEqual(got, files) {
 		t.Errorf("record files changed: %v", changedFiles(files, got))

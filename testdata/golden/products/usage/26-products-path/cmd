@@ -1,1 +1,1 @@
-agent-config products set yoomi --path ~/c
+agent-config run products set yoomi --path ~/c

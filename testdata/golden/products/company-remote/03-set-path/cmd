@@ -1,1 +1,1 @@
-agent-config company set --path ~/moved
+agent-config run company set --path ~/moved

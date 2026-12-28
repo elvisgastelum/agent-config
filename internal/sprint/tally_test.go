@@ -125,12 +125,12 @@ func TestTallyUntilReplay(t *testing.T) {
 
 func TestTallyErrors(t *testing.T) {
 	cases := []struct{ name, doc, want string }{
-		{"unknown status", doc("", task(3, "x", "weird", "sprint-2026-01", "P1")), `sprint tally: task ACG-3: status "weird" is not a column`},
-		{"missing sprint", `{"columns":` + baseColumns + `,"tasks":[]}`, "sprint tally: "},
-		{"empty sprint", `{"sprint":"","columns":` + baseColumns + `,"tasks":[]}`, "sprint tally: "},
-		{"no columns", `{"sprint":"s","columns":[],"tasks":[]}`, "sprint tally: "},
-		{"bad until", doc(`,"until":"yesterday"`), "sprint tally: "},
-		{"invalid json", `{nope`, "sprint tally: stdin is not valid JSON: "},
+		{"unknown status", doc("", task(3, "x", "weird", "sprint-2026-01", "P1")), `run sprint tally: task ACG-3: status "weird" is not a column`},
+		{"missing sprint", `{"columns":` + baseColumns + `,"tasks":[]}`, "run sprint tally: "},
+		{"empty sprint", `{"sprint":"","columns":` + baseColumns + `,"tasks":[]}`, "run sprint tally: "},
+		{"no columns", `{"sprint":"s","columns":[],"tasks":[]}`, "run sprint tally: "},
+		{"bad until", doc(`,"until":"yesterday"`), "run sprint tally: "},
+		{"invalid json", `{nope`, "run sprint tally: stdin is not valid JSON: "},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestTallyErrors(t *testing.T) {
 
 func TestTallyTrailingData(t *testing.T) {
 	_, err := ParseTallyInput(strings.NewReader(doc("") + " junk"))
-	if err == nil || !strings.HasPrefix(err.Error(), "sprint tally: stdin is not valid JSON: ") {
+	if err == nil || !strings.HasPrefix(err.Error(), "run sprint tally: stdin is not valid JSON: ") {
 		t.Errorf("err = %v", err)
 	}
 	if _, err := ParseTallyInput(strings.NewReader(doc("") + "\n  ")); err != nil {
@@ -157,7 +157,7 @@ func TestTallyTrailingData(t *testing.T) {
 
 func TestTallyHugePointLabel(t *testing.T) {
 	_, err := tally(t, doc("", task(3, "x", "done", "sprint-2026-01", "P99999999999999999999")))
-	want := `sprint tally: task ACG-3: label "P99999999999999999999" is not a valid point count`
+	want := `run sprint tally: task ACG-3: label "P99999999999999999999" is not a valid point count`
 	if err == nil || err.Error() != want {
 		t.Errorf("err = %v, want %q", err, want)
 	}
@@ -167,7 +167,7 @@ func TestTallyTasksMissing(t *testing.T) {
 	missing := `{"sprint":"sprint-2026-01","columns":` + baseColumns + `}`
 	null := `{"sprint":"sprint-2026-01","columns":` + baseColumns + `,"tasks":null}`
 	for _, d := range []string{missing, null} {
-		if _, err := tally(t, d); err == nil || err.Error() != `sprint tally: "tasks" is missing` {
+		if _, err := tally(t, d); err == nil || err.Error() != `run sprint tally: "tasks" is missing` {
 			t.Errorf("%s: err = %v", d, err)
 		}
 	}
