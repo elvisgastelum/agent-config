@@ -58,18 +58,32 @@ func refuseDelegateFlags(v flagValues) error {
 	return nil
 }
 
+// refuseNested refuses to run inside an agent that delegate started, like DELEGATED_ENV and
+// LEGACY_DELEGATED_ENV of delegate.ts; internal/paths reads the env.
+func refuseNested(cmd *cobra.Command) error {
+	p := paths.FromOS()
+	if p.Setting("DELEGATED") == "" && !slices.Contains(p.LegacySettings(), "MODEL_LADDER_DELEGATED") {
+		return nil
+	}
+	_, _ = cmd.ErrOrStderr().Write([]byte("error: agent-config run delegate cannot run inside an agent it started (no nested delegation).\n" +
+		"  fix: answer with what you have, or reply STATUS: escalate so the caller climbs a rung.\n"))
+	return exitPrinted(ExitNested)
+}
+
 func newDelegateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delegate <role> <task|->",
 		Short: "run a ladder agent headlessly and print only its reply",
 		Args:  cobra.ArbitraryArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			// Like DELEGATED_ENV and LEGACY_DELEGATED_ENV of delegate.ts; internal/paths reads the env.
-			if p := paths.FromOS(); p.Setting("DELEGATED") != "" || slices.Contains(p.LegacySettings(), "MODEL_LADDER_DELEGATED") {
-				_, _ = cmd.ErrOrStderr().Write([]byte("error: agent-config run delegate cannot run inside an agent it started (no nested delegation).\n" +
-					"  fix: answer with what you have, or reply STATUS: escalate so the caller climbs a rung.\n"))
-				return exitPrinted(ExitNested)
+		// Before the check that the item is installed: a nested agent may work in a folder where it is
+		// not, and must not be told to install it.
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if err := preflight(cmd, args); err != nil {
+				return err
 			}
+			return refuseNested(cmd)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
 			if len(args) == 0 || !tiers.IsRole(args[0]) {
 				roles := make([]string, len(tiers.Roles))

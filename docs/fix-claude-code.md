@@ -33,7 +33,7 @@ It only ever travels through stdin:
 `agi run fix-claude-code` with no target, in a terminal, opens the full-screen app straight on the
 fix flow without the main menu (TS `runFixTui`); the main menu entry "Fix Claude Code
 Permissions (MacOS)" opens the same flow (`internal/tui/macfix`). Without a terminal it exits
-with the 0.26 usage error `no terminal for the picker; pass diagnose, fix or remote <host> to run
+with the usage error `no terminal for the picker; pass diagnose, fix or remote <host> to run
 fix-claude-code`.
 
 The questions follow TS `fixFlow`: which Mac (This Mac, the hosts of `~/.ssh/config`, or another
@@ -64,7 +64,9 @@ before the command, and before the password leaves this machine:
    `agi` is too old, and the message gives the command to update it: `agi self-update`. The version
    number is not compared, because a development or branch build carries the number of an older
    release. When the list lacks the command, the message gives `agi install
-   fix-claude-code-permissions`. After any other failure the command runs and explains it itself.
+   fix-claude-code-permissions`. Any other failure stops
+   too, with its exit code and output. Only when that `agi` could not read which items are installed
+   does the command run anyway, as `agi run` itself does.
 
 A Mac with TypeScript 0.26, or an `agi` without `agi run`, calls the old top-level name, so it cannot
 fix a Mac with this version.

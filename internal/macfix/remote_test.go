@@ -87,6 +87,9 @@ func TestRunRemoteStopsAtTheRunProbe(t *testing.T) {
 		{"a newer number without agi run", "0.36.0-gueyp.exp.1\n", macfix.RunResult{Status: statusPtr(2), Stdout: unknown}, "is too old"},
 		{"the item is not installed", "0.36.0\n", macfix.RunResult{Status: statusPtr(0), Stdout: "No installed item has commands.\n"},
 			"which is not installed on mac: run `agi install fix-claude-code-permissions` there"},
+		{"another failure", "0.35.0\n", macfix.RunResult{Status: statusPtr(1), Stdout: "error: old layout\n  fix: \x1b[31mmove it\r\n"},
+			"`agi run` failed on mac (exit 1): error: old layout fix: [31mmove it"},
+		{"no exit code", "0.36.0\n", macfix.RunResult{}, "`agi run` did not finish on mac"},
 		{"ssh fails", "0.36.0\n", macfix.RunResult{Status: statusPtr(255)}, "could not reach mac over ssh"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -104,19 +107,12 @@ func TestRunRemoteStopsAtTheRunProbe(t *testing.T) {
 	}
 }
 
-// A probe that fails in another way does not blame the version: the command runs and says why.
-func TestRunRemoteOtherProbeFailuresRunTheCommand(t *testing.T) {
-	for _, run := range []macfix.RunResult{
-		{Status: statusPtr(1), Stdout: "error: broken\n"},
-		{},
-		{Status: statusPtr(0), Stdout: "agent-config: warning: " + macfix.IncompleteList + ": broken\n"},
-	} {
-		ssh := newFakeSSH("0.36.0\n")
-		ssh.run, ssh.exec = run, macfix.RunResult{Status: statusPtr(1)}
-		code, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeDiagnose})
-		if err != nil || code != 1 || len(ssh.execs) != 1 {
-			t.Errorf("%+v: code %d, err %v, execs %v", run, code, err, ssh.execs)
-		}
+// When the other Mac cannot read what is installed, `agi run` runs the command anyway, so this does.
+func TestRunRemoteIncompleteListRunsTheCommand(t *testing.T) {
+	ssh := newFakeSSH("0.36.0\n")
+	ssh.run.Stdout = "agent-config: warning: " + macfix.IncompleteList + ": broken\n"
+	if code, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeFix}); err != nil || code != 0 || len(ssh.execs) != 1 {
+		t.Errorf("code %d, err %v, execs %v", code, err, ssh.execs)
 	}
 }
 

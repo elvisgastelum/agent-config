@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/elvisgastelum/agent-config/internal/commands"
 )
@@ -146,20 +147,23 @@ func RemoteVersionProblem(host string, status *int, output string) string {
 }
 
 // RemoteRunProblem says what to tell the user when the agent-config on the other Mac cannot run
-// `agi run fix-claude-code`, or "" when nothing shows that it cannot. status and output are of a
-// bare `agi run` there, stderr included. Every version without `agi run` answers it as an unknown
-// command, with exit 2, and every version with it lists the commands of the installed items and
-// exits 0. The version number cannot tell them apart: a development or branch build carries the
-// number of an older release. Any other status is a failure that the command itself explains.
+// `agi run fix-claude-code`, or "" when it can, or when its list is incomplete and does not say.
+// status and output are of a bare `agi run` there,
+// stderr included. A version without `agi run` answers it as an unknown command, with exit 2, and a
+// version with it lists the commands of the installed items and exits 0. The version number cannot
+// tell them apart: a development or branch build carries the number of an older release. Any other
+// status is a failure of its own, such as a layout that agi refuses, so the message quotes it.
 func RemoteRunProblem(host, version string, status *int, output string) string {
 	switch {
 	case status == nil:
-		return ""
+		return fmt.Sprintf("`agi run` did not finish on %s", host)
 	case *status == sshFailed:
 		return fmt.Sprintf("could not reach %s over ssh (key-based login is required)", host)
 	case *status == unknownCommand:
 		return fmt.Sprintf("agent-config %s on %s is too old: it has no `agi %s`; %s", version, host, runFix, updateHint)
-	case *status != 0 || strings.Contains(output, IncompleteList):
+	case *status != 0:
+		return fmt.Sprintf("`agi run` failed on %s (exit %d): %s", host, *status, oneLine(output))
+	case strings.Contains(output, IncompleteList):
 		return ""
 	}
 	for _, line := range strings.Split(output, "\n") {
@@ -170,6 +174,17 @@ func RemoteRunProblem(host, version string, status *int, output string) string {
 	_, c, _, _ := commands.Find([]string{FixCommand})
 	return fmt.Sprintf("`agi %s` needs the item %s, which is not installed on %s: run `agi install %s` there, then retry",
 		runFix, c.Owners[0], host, c.Owners[0])
+}
+
+// oneLine is remote output as one line, without the control characters that could move the cursor.
+func oneLine(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // RunRemote runs the fix on another Mac over ssh and returns the remote exit code (255 when

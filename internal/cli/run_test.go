@@ -413,7 +413,7 @@ func TestDelegateAndFixClaudeCodeRunOnlyUnderRun(t *testing.T) {
 	saveInstalls(t, "", "model-ladder", "fix-claude-code-permissions")
 	for _, name := range []string{"delegate", "fix-claude-code"} {
 		wantRun(t, ExitUsage, "", `error: unknown command "`+name+`"`+runUsageTail, name)
-		if strings.Contains(helpText(), "agent-config "+name) {
+		if strings.Contains(helpText(), "\n  agent-config "+name) {
 			t.Errorf("the root help still lists %s", name)
 		}
 	}

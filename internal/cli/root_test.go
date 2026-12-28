@@ -167,10 +167,10 @@ func TestUsageErrorsExpand(t *testing.T) {
 	}
 }
 
+// The refusal also comes where the item is not installed.
 func TestDelegateNested(t *testing.T) {
 	for _, env := range []string{"AGENT_CONFIG_DELEGATED", "MODEL_LADDER_DELEGATED"} {
 		contentEnv(t)
-		saveInstalls(t, "", "model-ladder")
 		t.Setenv("AGENT_CONFIG_DELEGATED", "")
 		t.Setenv("MODEL_LADDER_DELEGATED", "")
 		t.Setenv(env, "1")
