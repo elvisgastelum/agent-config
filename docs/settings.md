@@ -146,7 +146,8 @@ unknown field in `config.json`.
 
 `agi doctor` checks the current repository and the saved projects. For each one whose minimum the
 running `agi` does not meet, it prints a `repo agi version` warning with the command that updates
-it. It only warns and blocks nothing. The Configuration screen keeps the key when it saves.
+it. For a pre-release minimum outside the channel you follow, it also names the way to that channel.
+It only warns and blocks nothing. The Configuration screen keeps the key when it saves.
 
 | Running build | How it compares |
 | --- | --- |

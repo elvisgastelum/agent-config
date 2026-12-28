@@ -67,45 +67,54 @@ func checkRepoMinimum(running, built, line, goos string, in Install, dirs []stri
 }
 
 // minimumFix is how to get an agi that meets min over the install in. built is the version of the
-// running build and line its release line.
+// running build and line its release line. A pre-release minimum is met by its channel now and by
+// the stable release later. Doctor does not look up which exist, so an install that does not follow
+// that channel gets its usual update first and the way to the channel second.
 func minimumFix(in Install, goos, built, line, min string) string {
 	if in.Receipt != nil {
 		line = in.Receipt.Line
 	}
-	// needs is the channel min asks for beyond stable, on this line.
+	// follows is the channel in takes its updates from, needs the one min is a pre-release of.
+	follows := version.InstallChannel(line)
+	switch {
+	case in.SelfManaged():
+		follows = in.Receipt.ChannelName
+	case in.Manager() != "":
+		follows = version.ChannelStable
+	}
 	needs := ""
-	if l, ch, ok := version.Classify(min); ok && l == line && ch != version.ChannelStable {
+	if l, ch, ok := version.Classify(min); ok && l == line && ch != version.ChannelStable && ch != follows {
 		needs = ch
 	}
+	// fix is what usual says, then what needed says of the channel min needs.
+	fix := func(usual string, needed func(channel string) string) string {
+		if needs == "" {
+			return usual
+		}
+		release, _, _ := strings.Cut(min, "-")
+		return fmt.Sprintf("%s; while the %s line has no stable %s release, %s", usual, line, release, needed(needs))
+	}
 	install := func(channel string) string {
-		return Options{GOOS: goos, Channel: channel, Line: line}.installCommand()
+		return "install with `" + Options{GOOS: goos, Channel: channel, Line: line}.installCommand() + "`"
 	}
 	if in.SelfManaged() {
-		ch := in.Receipt.ChannelName
-		if needs != "" {
-			ch = needs
+		if b, ok := in.Receipt.branchBuild(); ok {
+			back := func(channel string) string { return "run `" + switchCommand(channel) + "`" }
+			return fmt.Sprintf("to build the newest commit of branch %s from %s, run `%s`; to go back to a signed release, %s",
+				b.Branch, b.Source(), updateCommand, fix(back(follows), back))
 		}
-		b, branch := in.Receipt.branchBuild()
-		switch {
-		case branch:
-			return fmt.Sprintf("to build the newest commit of branch %s from %s, run `%s`; to go back to a signed release, run `%s`",
-				b.Branch, b.Source(), updateCommand, switchCommand(ch))
-		case !isReleaseVersion(built):
-			return fmt.Sprintf("to install a release, run `%s`", reinstallCommand(in, line, ch))
-		case ch != in.Receipt.ChannelName:
-			return fmt.Sprintf("to update, run `%s`", switchCommand(ch))
+		if !isReleaseVersion(built) {
+			reinstall := func(channel string) string { return "run `" + reinstallCommand(in, line, channel) + "`" }
+			return "to install a release, " + fix(reinstall(follows), reinstall)
 		}
-		return fmt.Sprintf("to update, run `%s`", updateCommand)
+		return fix("to update, run `"+updateCommand+"`", func(channel string) string {
+			return "run `" + switchCommand(channel) + "`"
+		})
 	}
-	switch {
-	case in.Manager() != "" && needs == "":
-		return fmt.Sprintf("to update, run `%s`", in.UpgradeCommand())
-	case in.Manager() != "":
-		return fmt.Sprintf("%s has only stable releases of the main line; remove it with `%s`, then install with `%s`",
-			in.Manager(), in.removeCommand(), install(needs))
+	if in.Manager() != "" {
+		return fix("to update, run `"+in.UpgradeCommand()+"`", func(channel string) string {
+			return "remove it with `" + in.removeCommand() + "`, then " + install(channel)
+		})
 	}
-	if needs == "" {
-		needs = version.InstallChannel(line)
-	}
-	return fmt.Sprintf("to update, install with `%s`", install(needs))
+	return "to update, " + fix(install(follows), install)
 }

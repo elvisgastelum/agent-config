@@ -97,8 +97,15 @@ func TestMinimumFix(t *testing.T) {
 		{"receipt stable", stable, "linux", "0.35.0", "0.36.0", []string{"to update, run `agent-config self-update`"}},
 		{"receipt gueyp experimental", receipt(Receipt{ChannelName: ChannelExperimental, Line: version.LineGueyp}), "linux",
 			"0.35.0-gueyp.exp.1", "0.36.0", []string{"to update, run `agent-config self-update`"}},
+		{"receipt gueyp stable, gueyp exp minimum", receipt(Receipt{ChannelName: ChannelStable, Line: version.LineGueyp}), "linux",
+			"0.36.0-gueyp.1", "0.37.0-gueyp.exp.1", []string{
+				"to update, run `agent-config self-update`; while the gueyp line has no stable 0.37.0 release, run `agent-config self-update --channel experimental`"}},
 		{"receipt stable, -exp minimum", stable, "linux", "0.35.0", "0.36.0-exp.1",
-			[]string{"to update, run `agent-config self-update --channel experimental`"}},
+			[]string{"to update, run `agent-config self-update`; while the main line has no stable 0.36.0 release, run `agent-config self-update --channel experimental`"}},
+		{"receipt experimental, -exp minimum", receipt(Receipt{ChannelName: ChannelExperimental, Line: version.LineMain}), "linux",
+			"0.35.0", "0.36.0-exp.1", []string{"to update, run `agent-config self-update`"}},
+		{"receipt gueyp experimental, gueyp minimum", receipt(Receipt{ChannelName: ChannelExperimental, Line: version.LineGueyp}), "linux",
+			"0.35.0-gueyp.exp.1", "0.35.0-gueyp.exp.2", []string{"to update, run `agent-config self-update`"}},
 		{"receipt, source build", stable, "linux", "0.30.0-dev", "0.36.0",
 			[]string{"to install a release, run `curl ", "--channel stable --bin-dir 'opt'`"}},
 		{"branch build", receipt(Receipt{ChannelName: ChannelStable, Line: version.LineMain, Branch: "feat/x", Commit: strings.Repeat("ab", 20)}),
@@ -107,8 +114,10 @@ func TestMinimumFix(t *testing.T) {
 				"to go back to a signed release, run `agent-config self-update --channel stable`"}},
 		{"Homebrew", brew, "darwin", "0.35.0", "0.36.0", []string{"to update, run `brew upgrade --cask " + homebrewCask + "`"}},
 		{"Homebrew, -exp minimum", brew, "darwin", "0.35.0", "0.36.0-exp.1", []string{
-			"Homebrew has only stable releases of the main line; remove it with `brew uninstall --cask " + homebrewCask + "`",
-			"then install with `curl ", "--channel experimental`"}},
+			"to update, run `brew upgrade --cask " + homebrewCask + "`; while the main line has no stable 0.36.0 release, remove it with `brew uninstall --cask " + homebrewCask + "`, then install with `curl ",
+			"--channel experimental`"}},
+		{"unknown, -exp minimum", Install{Method: MethodUnknown}, "linux", "0.35.0", "0.36.0-exp.1", []string{
+			"to update, install with `curl ", "--channel stable`; while the main line has no stable 0.36.0 release, install with `curl ", "--channel experimental`"}},
 		{"Scoop", Install{Method: MethodScoop}, "windows", "0.35.0", "0.36.0", []string{"to update, run `scoop update " + scoopApp + "`"}},
 		{"go install", Install{Method: MethodGoInstall}, "linux", "0.30.0-dev", "0.36.0",
 			[]string{"to update, run `go install " + modulePath + "@latest`"}},
@@ -123,6 +132,9 @@ func TestMinimumFix(t *testing.T) {
 				if !strings.Contains(got, w) {
 					t.Errorf("fix lacks %q:\n%s", w, got)
 				}
+			}
+			if fallback := strings.Contains(strings.Join(tc.want, ""), "while"); strings.Contains(got, "while") != fallback {
+				t.Errorf("fallback = %v, want %v:\n%s", !fallback, fallback, got)
 			}
 		})
 	}
