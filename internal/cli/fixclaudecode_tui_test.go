@@ -25,7 +25,7 @@ func fixTUI(t *testing.T, terminal bool, result error) *int {
 func TestFixClaudeCodeOpensTUIInTerminal(t *testing.T) {
 	e := newFixEnv(t, true)
 	opened := fixTUI(t, true, nil)
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code")
 	if code != ExitOK || *opened != 1 || out != "" || errs != "" {
 		t.Errorf("code %d, opened %d, out %q, err %q", code, *opened, out, errs)
 	}
@@ -37,7 +37,7 @@ func TestFixClaudeCodeOpensTUIInTerminal(t *testing.T) {
 func TestFixClaudeCodeTUICancelExits130(t *testing.T) {
 	e := newFixEnv(t, true)
 	opened := fixTUI(t, true, exitPrinted(ExitCancelled))
-	code, out, errs := e.run(failingReader{t}, "fix-claude-code")
+	code, out, errs := e.run(failingReader{t}, "run", "fix-claude-code")
 	if code != ExitCancelled || *opened != 1 || out != "" || errs != "" {
 		t.Errorf("code %d, opened %d, out %q, err %q", code, *opened, out, errs)
 	}
@@ -46,7 +46,7 @@ func TestFixClaudeCodeTUICancelExits130(t *testing.T) {
 func TestFixClaudeCodeWithoutTerminalIsUsageError(t *testing.T) {
 	e := newFixEnv(t, true)
 	opened := fixTUI(t, false, nil)
-	code, _, errs := e.run(failingReader{t}, "fix-claude-code")
+	code, _, errs := e.run(failingReader{t}, "run", "fix-claude-code")
 	if code != ExitUsage || *opened != 0 || !strings.Contains(errs, "no terminal for the picker") {
 		t.Errorf("code %d, opened %d, err %q", code, *opened, errs)
 	}
@@ -55,7 +55,7 @@ func TestFixClaudeCodeWithoutTerminalIsUsageError(t *testing.T) {
 func TestFixClaudeCodeFlagWithoutTargetSkipsTUI(t *testing.T) {
 	e := newFixEnv(t, true)
 	opened := fixTUI(t, true, nil)
-	code, _, errs := e.run(failingReader{t}, "fix-claude-code", "--binary", "x")
+	code, _, errs := e.run(failingReader{t}, "run", "fix-claude-code", "--binary", "x")
 	if code != ExitUsage || *opened != 0 || !strings.Contains(errs, "expects diagnose, fix or remote") {
 		t.Errorf("code %d, opened %d, err %q", code, *opened, errs)
 	}

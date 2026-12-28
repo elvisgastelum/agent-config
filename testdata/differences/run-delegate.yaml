@@ -1,2 +1,19 @@
-# Differences of the delegate and fix-claude-code commands under `agi run`. None is listed yet.
-differences: []
+# Differences of the delegate and fix-claude-code commands under `agi run` (IPT-38). Both run only
+# there: the old top-level names are unknown commands (exit 2), and every message names the new ones.
+# - `agi run fix-claude-code remote <host>` calls `agi run fix-claude-code` on the other Mac. It asks
+#   that Mac with a bare `agi run` whether it can, and says to update agi or install the item there
+#   when it cannot. 0.26 compared the version with 0.23.0. A TypeScript 0.26 machine and a Go machine
+#   can no longer fix each other. No recorded golden shows it.
+differences:
+  - path: "bad-flags/20-install-unknown-flag/stderr"
+    reason: "The hint of every argument parsing error names `agent-config run delegate`, where 0.26 named `agent-config delegate`."
+    decision: "D942699239901601535: item commands run only under agi run, with no aliases (IPT-38)"
+  - path: "bad-flags/21-status-tier-flag/stderr"
+    reason: "The refusal says that --tier only applies to `run delegate`, the new name of the command."
+    decision: "D942699239901601535: item commands run only under agi run, with no aliases (IPT-38)"
+  - path: "bad-flags/22-install-binary-flag/stderr"
+    reason: "The refusal says that --binary only applies to `run fix-claude-code`, the new name of the command."
+    decision: "D942699239901601535: item commands run only under agi run, with no aliases (IPT-38)"
+  - path: "bad-flags/23-delegate-yes-flag/stderr"
+    reason: "The old name `agent-config delegate` is an unknown command, still exit 2. `agent-config run delegate read --yes task` refuses --yes."
+    decision: "D942699239901601535: item commands run only under agi run, with no aliases (IPT-38)"

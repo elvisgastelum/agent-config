@@ -3,7 +3,7 @@
 //
 // It denies whole-file reads of large text files in the main session and tells Claude to
 // delegate the question to a ladder read agent, or to read only the range it will edit. The
-// ladder-orchestrator subagent is guarded the same way, pointed at `agent-config delegate`
+// ladder-orchestrator subagent is guarded the same way, pointed at `agent-config run delegate`
 // since a subagent cannot start agents. Other subagents (input carries agent_id) and ranged
 // reads (offset/limit) always pass.
 //
@@ -142,7 +142,7 @@ func Decide(input any, env Env, getwd func() (string, error)) (string, bool) {
 		if CountLines(path, minLines) >= minLines {
 			via := `Agent tool, subagent_type "ladder-read-fast"`
 			if isOrchestrator {
-				via = "`agent-config delegate read --runtime claude \"<question>\"`, or `delegate explore` to map unfamiliar code"
+				via = "`agent-config run delegate read --runtime claude \"<question>\"`, or `agent-config run delegate explore` to map unfamiliar code"
 			}
 			n := formatNumber(minLines)
 			return fmt.Sprintf("agent-config: %s has %s+ lines; reading it whole fills the main context. "+
