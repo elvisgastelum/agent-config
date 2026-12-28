@@ -64,7 +64,7 @@ Record each in `design_tracks` with its reason. Putting work in `other` while an
 - **Reading**: `open_file` on the linked file, then `get_node` for structure, only on the referenced nodes and never on a whole page or file (`inspect_document` only with the node as its scope); `design_context` only on the nodes of the ticket being built; `screenshot` only for the design check and the human review; `design_context` for tokens.
 - **Read only**: never call `create_node`, `set_properties`, `batch`, `run_command`, `save_file`, `type_text`, `key`, `pointer`, `undo`, `redo`, `sync_mappings`.
 - **Needs**: the FigCraft MCP server installed for this agent, allowed to read the design root, and the design root set.
-- **Design root**: the `design_root` key of agent-config's user config, set once per machine and never written into a repository, a brief or a template. Read it with `agent-config config --json`: it is `config.design_root`, and `path` is the config file. When `design_root` is missing, do not guess a folder and do not skip the link: stop that step and tell the user to add `"design_root": "<folder that holds the .fig files>"` to the config file at the printed `path`, then run the step again.
+- **Design root**: the `design_root` key of agent-config's user config, set once per machine and never written into a repository, a brief or a template. Read it with `agi config --json`: it is `config.design_root`, and `path` is the config file. When a session guard refuses that command, as during `/planning`, read the key from the config file itself with the file-reading tool: `agent-config/config.json` under `$XDG_CONFIG_HOME`, by default the `.config` folder of the home directory. When `design_root` is missing, do not guess a folder and do not skip the link: stop that step and tell the user to add `"design_root": "<folder that holds the .fig files>"` to the config file at the printed `path`, then run the step again.
 
 ## Gates
 
@@ -133,7 +133,7 @@ The design wins by default. When the design and the code (or a constraint) disag
 
 ## Plan store tables
 
-agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. During `/planning`, run `agi query --plan <plan id> "<SQL>"` instead, from the checkout the planning runs in, as the planning action does: its guard refuses a `--project` that names another checkout. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `design_designs`, `design_elements`, `design_requirements`, `design_gates` or `design_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `design_tracks`, `design_states` and `design_trace` are keyed by the rows they join. Run `SELECT * FROM design_coverage;` the same way.
+agi adds these tables to every plan, so never create, alter or drop one; the schema below shows their columns. Read and write them only with `agi run query --project <main checkout root> --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON), using the main checkout's root and the plan id the run works on. During `/planning`, run `agi run query --plan <plan id> "<SQL>"` instead, from the checkout the planning runs in, as the planning action does: its guard refuses a `--project` that names another checkout. agi turns on the checks between tables, so it refuses a row that points to one that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert into `design_designs`, `design_elements`, `design_requirements`, `design_gates` or `design_gaps` and end the insert with `RETURNING id` to read the id agi gave the row; `design_tracks`, `design_states` and `design_trace` are keyed by the rows they join. Run `SELECT * FROM design_coverage;` the same way.
 
 ```sql
 CREATE TABLE IF NOT EXISTS design_tracks (
@@ -244,11 +244,11 @@ CREATE VIEW IF NOT EXISTS figma_gaps AS SELECT * FROM design_gaps;
 CREATE VIEW IF NOT EXISTS figma_coverage AS SELECT * FROM design_coverage;
 ```
 
-A store made before the rename held these tables under `figma_*` names. `agi query` moves them on its first run, after a backup to `<store>.before-design`, and keeps the old names as read-only views, so never migrate a store by hand.
+A store made before the rename held these tables under `figma_*` names. `agi run query` moves them on its first run, after a backup to `<store>.before-design`, and keeps the old names as read-only views, so never migrate a store by hand.
 
 A Kaneo epic without a plan store keeps its references and its trace in the brief's `## Design` section, and each of its tickets in a gated track gets a `Design: <node links>` line (Figma URLs or FigCraft links).
 
-**Older names.** These labels used to name Figma, and the old names stay accepted: read `Figma gate:` as `Design gate:`, a ticket's `Figma:` line as its `Design:` line, `figma=required` as `design=required` and the origin `not_in_figma` as `not_in_design`. Write only the new names: `agi query` rebuilds a `design_requirements` table that predates `not_in_design` on its first run, after the same backup.
+**Older names.** These labels used to name Figma, and the old names stay accepted: read `Figma gate:` as `Design gate:`, a ticket's `Figma:` line as its `Design:` line, `figma=required` as `design=required` and the origin `not_in_figma` as `not_in_design`. Write only the new names: `agi run query` rebuilds a `design_requirements` table that predates `not_in_design` on its first run, after the same backup.
 
 ## The brief's Design section
 

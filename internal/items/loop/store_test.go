@@ -13,7 +13,7 @@ func TestStoreAccess(t *testing.T) {
 		contains(t, text, want)
 	}
 
-	// discovers written plans at the main checkout's absolute root, through agi query
+	// discovers written plans at the main checkout's absolute root, through agi run query
 	if got := StoreGlob(); got != ".plans/*/*/plan.sqlite" {
 		t.Errorf("StoreGlob = %q", got)
 	}
@@ -23,7 +23,7 @@ func TestStoreAccess(t *testing.T) {
 	has("`" + PlanGlob() + "`")
 	has("Resolve the main checkout's root to an absolute path")
 	has("`" + StoreQuery + " \"SELECT status, state FROM plan\"` gives `status = 'written'` and `state = 'active'`")
-	has("run `agi plan import --project <main checkout root> --plan <plan id>` once")
+	has("run `agi run plan import --project <main checkout root> --plan <plan id>` once")
 
 	// orders month folders by year then month, newest first, never as plain text
 	if MonthOrderExample != "01-2027, 10-2026, 02-2026" {
@@ -34,7 +34,7 @@ func TestStoreAccess(t *testing.T) {
 	// takes one match silently and asks among several
 	has("One match is taken silently. Several matches ask the user which plan")
 
-	// reads and writes only through agi query, with no sqlite3, PRAGMA or migration text
+	// reads and writes only through agi run query, with no sqlite3, PRAGMA or migration text
 	has("Read and write a plan only with `" + StoreQuery + " \"<SQL>\"`")
 	has("so never create, alter or drop a table")
 	for _, bad := range []string{"sqlite3", "PRAGMA", "python3 -m sqlite3", "ALTER TABLE", "Migration", ".timeout"} {

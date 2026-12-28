@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\.opencode\\commands\\planning.md",
+      "label": "planning action",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.opencode\\commands",
+        "<PROJECT>\\.opencode"
+      ],
+      "sha": "c6682233391308b19003b4e68d779def1edd38b21f477625b0b54438391eee28",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\.opencode\\agents\\planner-fast.md",
+      "label": "planning agent planner-fast (anthropic/claude-haiku-5-5)",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.opencode\\agents"
+      ],
+      "sha": "ea44ea0afbf780c9a5a3daff089fa1a02117f3c19ba31951cc7571f75f883583",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\.opencode\\agents\\planner-balanced.md",
+      "label": "planning agent planner-balanced (anthropic/claude-sonnet-5-5)",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [],
+      "sha": "8e385265b662a302996366b3826ae09261faf3c17faa0f4be17c3c6cf551ec42",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\.opencode\\agents\\planner-deep.md",
+      "label": "planning agent planner-deep (anthropic/claude-opus-5-5)",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [],
+      "sha": "28ec46ada961b54dd5caf28e0af00aba212a83945bc47fba894d7e632f3fbb24",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<PROJECT>\\AGENTS.md",
+      "label": "planning instructions block",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:planning: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:planning -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    }
+  ]
+}

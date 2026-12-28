@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "87120991436a154c4073447ac153e7cae80e7a5d7fa5d9d87f7c5a858368eaf4",
+      "sha": "aeac9e8c566bac6eabd82d133109c8972fa6077e783d437e45bcc3a85d19a75f",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "b7c1e9103983b9e065a901b878f1f8317b57a6717035eba70b1841afb97d7948",
+      "sha": "bebba14e18bc1c0d39676bcc9f4f1182fc80e0d30772e29dce0e8de38d48a9de",
       "version": "<VERSION>"
     },
     {
@@ -58,7 +58,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "dc18948faf65589be3610f1396000841a90498c5e41dc5a6bbfee9e950b5df98",
+      "sha": "98694cd74fe5837be9d36e5d0f4d43ada34fbc3ba7bcf12c0283d4c89e793183",
       "version": "<VERSION>"
     },
     {
@@ -71,7 +71,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\agents"
       ],
-      "sha": "a55b92a65ec6812eccb8dd506b8eccbf70fb338941f2be1bbcd42ecea5f92690",
+      "sha": "93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a",
       "version": "<VERSION>"
     },
     {
@@ -82,7 +82,7 @@
       "label": "planning agent planner-balanced (claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "13f0c57e0ada8bb51b205f8bd739537b49250c9f7f3e76faf0fc57a641fdffec",
+      "sha": "f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d",
       "version": "<VERSION>"
     },
     {
@@ -93,7 +93,7 @@
       "label": "planning agent planner-deep (claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "cf871c635218609b3a5f01645d7ede19922acfc358f66471079e64e34f10409d",
+      "sha": "4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230",
       "version": "<VERSION>"
     },
     {
@@ -143,7 +143,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "77f757986bab641128b0fe2595af9376f27467a74c4b5a9f9217215c1d7544d2",
+      "sha": "9956684464c8d362f39bd95613b1d0b578e690dcbde2bb935f57587e0f38ff1c",
       "version": "<VERSION>"
     }
   ]

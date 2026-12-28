@@ -84,7 +84,7 @@ func TestStoreMode(t *testing.T) {
 	t.Run("treats a store ticket with no epic as its own root", func(t *testing.T) {
 		contains(t, p.section, "A ticket whose `epic_id` is NULL is its own root: the brief's `## Epic` section describes the ticket itself.")
 	})
-	t.Run("inserts missing stories into the same plan through agi query", func(t *testing.T) {
+	t.Run("inserts missing stories into the same plan through agi run query", func(t *testing.T) {
 		contains(t, p.section, "insert them into the same plan's `tickets` and `blocks` with `"+loop.StoreQuery+"`, one statement per call")
 		contains(t, p.section, "end it with `RETURNING id` to read the id agi gave it, then use that id in its `blocks`; each has a non-empty `touches`, its outcome, `done_when` from the diagnosis findings, and a size")
 		contains(t, p.section, "`SELECT * FROM waves ORDER BY wave` must then list every open ticket: one missing sits in a dependency cycle, so fix its blocks")

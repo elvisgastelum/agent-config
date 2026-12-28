@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "6eb4cd333dd6a1a25dea97265b8e04bca8516ea061e7633e16fd1f3847399711",
+      "sha": "fd480c7014fc1f8c990b5a33c9a9e73af13a766073b27d73e0bcf41f1ec7f1f9",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "e22918a5e8426c98cf017d5caf2bcd012b9a4b70506349ee427369102860e5d0",
+      "sha": "c3f90c5dce7b1c9c44b2b30fb8a268cd7f0fcff1ca5bf76b4da33dd79db81020",
       "version": "<VERSION>"
     },
     {
@@ -58,7 +58,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "113aaaba8f0d8da687e754a4c0606859c8a951c4bf597af2e97941000abe77e4",
+      "sha": "b93aa5c48d69836db88f0ba52d629b75c623ee1ee02e3506822bc966002e2d00",
       "version": "<VERSION>"
     },
     {
@@ -71,7 +71,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\agents"
       ],
-      "sha": "a55b92a65ec6812eccb8dd506b8eccbf70fb338941f2be1bbcd42ecea5f92690",
+      "sha": "93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a",
       "version": "<VERSION>"
     },
     {
@@ -82,7 +82,7 @@
       "label": "planning agent planner-balanced (claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "13f0c57e0ada8bb51b205f8bd739537b49250c9f7f3e76faf0fc57a641fdffec",
+      "sha": "f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d",
       "version": "<VERSION>"
     },
     {
@@ -93,7 +93,7 @@
       "label": "planning agent planner-deep (claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "cf871c635218609b3a5f01645d7ede19922acfc358f66471079e64e34f10409d",
+      "sha": "4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230",
       "version": "<VERSION>"
     },
     {
@@ -143,7 +143,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\design-source-of-truth"
       ],
-      "sha": "cfa43c141ee816674abad111c7cd8ded3f4a773031ba2a7f78ec312380e3b05f",
+      "sha": "37221462ee85c1fc2af24cd3defc22bc69ae6ee2b1b045e3c136aad9f5656cd6",
       "version": "<VERSION>"
     }
   ]

@@ -228,7 +228,7 @@ func TestActionTemplateCommandsPassGuards(t *testing.T) {
 					t.Fatalf("%s %s: no command spans found", a.name, rt)
 				}
 				if a.name == "planning" {
-					for _, want := range []string{"agi query ", "agi plan new "} {
+					for _, want := range []string{"agi run query ", "agi run plan new ", "agi catalog "} {
 						if !slices.ContainsFunc(spans, func(s actionSpan) bool { return strings.HasPrefix(s.raw, want) }) {
 							t.Errorf("planning %s: no %q span found", rt, want)
 						}

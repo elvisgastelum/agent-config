@@ -121,7 +121,7 @@ const LegacyCoverageView = "figma_coverage"
 const CoverageQuery = "SELECT * FROM " + CoverageView + ";"
 
 // PlanningStoreQuery is the store command the /planning section names: the planning skill's own form (content/planning/planning.md.tmpl), which the planning guard allows from a worktree too.
-const PlanningStoreQuery = "agi query --plan <plan id>"
+const PlanningStoreQuery = "agi run query --plan <plan id>"
 
 // WriteTools are the Figma tools that change a file; the item never calls them (figma.ts
 // FIGMA_WRITE_TOOLS).

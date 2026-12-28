@@ -1,7 +1,7 @@
 HOME/.codex/	dir
 HOME/.codex/skills/	dir
 HOME/.codex/skills/continue/	dir
-HOME/.codex/skills/continue/SKILL.md	0644	9f3633a632be4b4f06649ee8b0420434a71667d70031b33c59113abc9a1b84bf
+HOME/.codex/skills/continue/SKILL.md	0644	5372ecce21a90cebcfaab9a9554de26f09811614593509eee8bb04d9d9d6de44
 HOME/.codex/skills/continue/agents/	dir
 HOME/.codex/skills/continue/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 HOME/.config/	dir
@@ -10,4 +10,4 @@ HOME/.config/agent-config/config.json	0644	50a80ecf74482e5527d09df7a4ae206394fff
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	85fdf394ed2ffa8bf189c38aa8601ca5cf4cce9b512a598ddaed2646d6004417
+HOME/.local/state/agent-config/manifest.json	0644	eb98b47e8d5ef068df9ed93c1e1884675c98b3b40db4bc80b4cbb5872a89da67

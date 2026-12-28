@@ -31,7 +31,7 @@ func lineWith(t *testing.T, text, part string) string {
 func TestModelRouting(t *testing.T) {
 	table := ModelRouting(tiers.Claude, testModels, RoutedReview)
 	contains(t, table, "| Store reads and writes | the session or orchestrator working the ticket, with `"+StoreQuery+"` and the root and plan id it was given |")
-	if StoreQuery != "agi query --project <main checkout root> --plan <plan id>" {
+	if StoreQuery != "agi run query --project <main checkout root> --plan <plan id>" {
 		t.Errorf("StoreQuery is %q", StoreQuery)
 	}
 	if strings.Contains(table, ".timeout") {

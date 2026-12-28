@@ -30,7 +30,7 @@ When one of these agents is not installed, do the step yourself with bounded rea
 
 ## 1. Know what is installed
 
-1. Run `agent-config catalog --json`. An item counts when it has an entry at user scope or for this repository's path. When the command is missing, count only the skills and tools this session shows.
+1. Run `agi catalog --json`. An item counts when it has an entry at user scope or for this repository's path. When the command is missing, count only the skills and tools this session shows.
 2. When `kaneo` is installed, have the scribe call the Kaneo MCP `whoami`. A reply means the tickets go to Kaneo; anything else means they stay in the store, and the report says why.
 3. Shape the plan by what is there:
 
@@ -45,7 +45,7 @@ A missing item costs nothing: say in one line what it would add, then go on.
 
 ## 2. Classify the request
 
-1. Create the plan with `agi plan new <kind> <name> "<request>"` (see "Plan store" below): a short kebab-case name, the request as given, and your best guess at the kind; step 2 settles the kind (`UPDATE plan SET kind = '<kind>'`).
+1. Create the plan with `agi run plan new <kind> <name> "<request>"` (see "Plan store" below): a short kebab-case name, the request as given, and your best guess at the kind; step 2 settles the kind (`UPDATE plan SET kind = '<kind>'`).
 2. Hand the request to `planner-deep`:
 
    ```
@@ -89,7 +89,7 @@ The interview is done when the frontier is empty: every branch visited, nothing 
    ```
    Phase: review
    Task: find gaps, red flags and code smells in a plan
-   Store: <plan id> (query it with `agi query --plan <plan id>`; change nothing)
+   Store: <plan id> (query it with `agi run query --plan <plan id>`; change nothing)
    Lenses: <lenses>
    Scope: this repository
    Answer shape: one line per finding: kind (gap / red_flag / smell / risk), lens, what, why it matters in plain words, recommended fix. Only findings tied to the plan or to code (path:line).
@@ -143,7 +143,7 @@ End the report with exactly the matching stop line, in a line of its own, and wr
 
 ## Plan store
 
-The plan lives in `.plans/<MM-yyyy>/<name>/` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`); its id is `<MM-yyyy>/<name>`. Create it with `agi plan new <kind> <name> "<request>"`, which prints the id. agi builds and upgrades its tables from this schema, so never create, alter or drop one:
+The plan lives in `.plans/<MM-yyyy>/<name>/` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`); its id is `<MM-yyyy>/<name>`. Create it with `agi run plan new <kind> <name> "<request>"`, which prints the id. agi builds and upgrades its tables from this schema, so never create, alter or drop one:
 
 ```sql
 CREATE TABLE IF NOT EXISTS plan (
@@ -248,7 +248,7 @@ FROM layer JOIN tickets t ON t.id = layer.ticket_id
 GROUP BY layer.ticket_id;
 ```
 
-Read and write it with `agi query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert and end the insert with `RETURNING id` to read the id agi gave the row. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
+Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert and end the insert with `RETURNING id` to read the id agi gave the row. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
 
 ## Design system standard
 
