@@ -1,1 +1,1 @@
-agent-config products list --binary x
+agent-config run products list --binary x

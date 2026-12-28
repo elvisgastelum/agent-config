@@ -1,1 +1,1 @@
-agent-config company set --path ~/other
+agent-config run company set --path ~/other

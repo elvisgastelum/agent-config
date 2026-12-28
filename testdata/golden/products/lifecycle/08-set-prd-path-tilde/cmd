@@ -1,1 +1,1 @@
-agent-config products set yoomi --prd-path ~/yoomi-prds
+agent-config run products set yoomi --prd-path ~/yoomi-prds

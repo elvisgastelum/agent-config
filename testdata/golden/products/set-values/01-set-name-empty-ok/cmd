@@ -1,1 +1,1 @@
-agent-config products set yoomi --name ""
+agent-config run products set yoomi --name ""

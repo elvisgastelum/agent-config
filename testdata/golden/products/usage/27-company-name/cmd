@@ -1,1 +1,1 @@
-agent-config company set --name x
+agent-config run company set --name x

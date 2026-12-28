@@ -1,2 +1,2 @@
-error: --path only applies to company
+error: --path only applies to run company
 Run agent-config --help for usage.

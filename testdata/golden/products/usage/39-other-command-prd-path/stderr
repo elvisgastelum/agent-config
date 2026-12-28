@@ -1,2 +1,2 @@
-error: --prd-path only applies to products
+error: --prd-path only applies to run products
 Run agent-config --help for usage.

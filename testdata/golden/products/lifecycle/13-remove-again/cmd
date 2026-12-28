@@ -1,1 +1,1 @@
-agent-config products remove amp
+agent-config run products remove amp

@@ -1,1 +1,1 @@
-agent-config products set boxha --name ""
+agent-config run products set boxha --name ""

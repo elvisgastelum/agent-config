@@ -1,2 +1,2 @@
-error: company needs a subcommand: show or set
+error: run company needs a subcommand: show or set
 Run agent-config --help for usage.

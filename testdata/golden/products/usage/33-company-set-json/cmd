@@ -1,1 +1,1 @@
-agent-config company set --json
+agent-config run company set --json

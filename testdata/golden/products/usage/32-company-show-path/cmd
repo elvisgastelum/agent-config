@@ -1,1 +1,1 @@
-agent-config company show --path ~/c
+agent-config run company show --path ~/c

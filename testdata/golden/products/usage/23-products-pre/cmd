@@ -1,1 +1,1 @@
-agent-config products list --pre
+agent-config run products list --pre

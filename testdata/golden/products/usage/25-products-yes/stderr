@@ -1,2 +1,2 @@
-error: --yes does not apply to products
+error: --yes does not apply to run products
 Run agent-config --help for usage.

@@ -1,2 +1,2 @@
-error: products add needs exactly one product id
+error: run products add needs exactly one product id
 Run agent-config --help for usage.

@@ -1,1 +1,1 @@
-agent-config company show --tier fast
+agent-config run company show --tier fast

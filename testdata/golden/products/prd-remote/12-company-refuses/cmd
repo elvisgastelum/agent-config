@@ -1,1 +1,1 @@
-agent-config company set --prd-remote https://gitlab.com/a/b
+agent-config run company set --prd-remote https://gitlab.com/a/b
