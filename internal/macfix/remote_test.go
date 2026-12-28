@@ -17,14 +17,19 @@ type sshCall struct {
 	input *string
 }
 
-// fakeSSH records every Probe and Exec; probe and exec are the results it returns.
+// fakeSSH records every Probe and Exec. probe answers the version probe, run the `agi run` probe
+// and exec the command.
 type fakeSSH struct {
 	probes, execs []sshCall
-	probe, exec   macfix.RunResult
+	probe, run    macfix.RunResult
+	exec          macfix.RunResult
 }
 
 func (f *fakeSSH) Probe(args []string) (macfix.RunResult, error) {
 	f.probes = append(f.probes, sshCall{args: args})
+	if args[len(args)-1] == macfix.RemoteRunProbe {
+		return f.run, nil
+	}
 	return f.probe, nil
 }
 
@@ -33,15 +38,20 @@ func (f *fakeSSH) Exec(args []string, input *string) (macfix.RunResult, error) {
 	return f.exec, nil
 }
 
+// runList is what a bare `agi run` prints on a Mac with the item installed.
+const runList = "Commands of your installed items (`agi run <command> --help` shows the options of one):\n" +
+	"  fix-claude-code  diagnose and repair a Claude Code binary that macOS blocks\n"
+
 func newFakeSSH(version string) *fakeSSH {
 	return &fakeSSH{
 		probe: macfix.RunResult{Status: statusPtr(0), Stdout: version},
+		run:   macfix.RunResult{Status: statusPtr(0), Stdout: runList},
 		exec:  macfix.RunResult{Status: statusPtr(0)},
 	}
 }
 
 func TestRunRemoteRejectsAnInvalidHostWithoutCallingSSH(t *testing.T) {
-	ssh := newFakeSSH("0.26.0\n")
+	ssh := newFakeSSH("0.36.0\n")
 	_, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "-oProxyCommand=evil", Mode: macfix.ModeDiagnose})
 	if err == nil || !strings.Contains(err.Error(), "invalid host") {
 		t.Errorf("err = %v", err)
@@ -63,19 +73,51 @@ func TestRunRemoteUnreachableHost(t *testing.T) {
 	}
 }
 
-func TestRunRemoteOldVersionNeverExecs(t *testing.T) {
-	ssh := newFakeSSH("0.22.0\n")
-	_, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeFix})
-	if err == nil || !strings.Contains(err.Error(), "older than 0.23.0") {
-		t.Errorf("err = %v", err)
+// Nothing after a probe that found a problem: no command, and so no password.
+func TestRunRemoteStopsAtTheRunProbe(t *testing.T) {
+	const unknown = "error: unknown command \"run\"\nRun agent-config --help for usage.\n"
+	for _, c := range []struct {
+		name, version string
+		run           macfix.RunResult
+		want          string
+	}{
+		{"the last release without agi run", "0.35.0\n", macfix.RunResult{Status: statusPtr(2), Stdout: unknown},
+			"agent-config 0.35.0 on mac is too old: it has no `agi run fix-claude-code`; update it there (`agi self-update`, or re-run its install.sh), then retry"},
+		{"TypeScript", "0.26.0\n", macfix.RunResult{Status: statusPtr(2), Stdout: unknown}, "agent-config 0.26.0 on mac is too old"},
+		{"a newer number without agi run", "0.36.0-gueyp.exp.1\n", macfix.RunResult{Status: statusPtr(2), Stdout: unknown}, "is too old"},
+		{"the item is not installed", "0.36.0\n", macfix.RunResult{Status: statusPtr(0), Stdout: "No installed item has commands.\n"},
+			"which is not installed on mac: run `agi install fix-claude-code-permissions` there"},
+		{"another failure", "0.35.0\n", macfix.RunResult{Status: statusPtr(1), Stdout: "error: old layout\n  fix: \x1b[31mmove it\r\n"},
+			"`agi run` failed on mac (exit 1): error: old layout fix: [31mmove it"},
+		{"no exit code", "0.36.0\n", macfix.RunResult{}, "`agi run` did not finish on mac"},
+		{"ssh fails", "0.36.0\n", macfix.RunResult{Status: statusPtr(255)}, "could not reach mac over ssh"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ssh := newFakeSSH(c.version)
+			ssh.run = c.run
+			pw := "s3cret"
+			_, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeFix, Password: &pw})
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("err = %v, want %q", err, c.want)
+			}
+			if len(ssh.execs) != 0 {
+				t.Errorf("Exec called: %v", ssh.execs)
+			}
+		})
 	}
-	if len(ssh.execs) != 0 {
-		t.Errorf("Exec called")
+}
+
+// When the other Mac cannot read what is installed, `agi run` runs the command anyway, so this does.
+func TestRunRemoteIncompleteListRunsTheCommand(t *testing.T) {
+	ssh := newFakeSSH("0.36.0\n")
+	ssh.run.Stdout = "agent-config: warning: " + macfix.IncompleteList + ": broken\n"
+	if code, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeFix}); err != nil || code != 0 || len(ssh.execs) != 1 {
+		t.Errorf("code %d, err %v, execs %v", code, err, ssh.execs)
 	}
 }
 
 func TestRunRemoteFixSendsPasswordOnStdinOnly(t *testing.T) {
-	ssh := newFakeSSH("0.26.0\n")
+	ssh := newFakeSSH("0.36.0\n")
 	pw := "hunter2"
 	code, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeFix, Password: &pw})
 	if err != nil || code != 0 {
@@ -84,7 +126,7 @@ func TestRunRemoteFixSendsPasswordOnStdinOnly(t *testing.T) {
 	if len(ssh.execs) != 1 || ssh.execs[0].input == nil || *ssh.execs[0].input != "hunter2\n" {
 		t.Fatalf("execs = %v", ssh.execs)
 	}
-	if last := ssh.execs[0].args[len(ssh.execs[0].args)-1]; !strings.HasSuffix(last, " fix-claude-code fix --password-stdin") {
+	if last := ssh.execs[0].args[len(ssh.execs[0].args)-1]; !strings.HasSuffix(last, " run fix-claude-code fix --password-stdin") {
 		t.Errorf("command = %q", last)
 	}
 	for _, c := range append(append([]sshCall{}, ssh.probes...), ssh.execs...) {
@@ -102,7 +144,7 @@ func TestRunRemoteFixSendsPasswordOnStdinOnly(t *testing.T) {
 }
 
 func TestRunRemoteDiagnoseNeverSendsAPassword(t *testing.T) {
-	ssh := newFakeSSH("0.26.0\n")
+	ssh := newFakeSSH("0.36.0\n")
 	pw := "hunter2"
 	if _, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeDiagnose, Password: &pw}); err != nil {
 		t.Fatal(err)
@@ -118,7 +160,7 @@ func TestRunRemoteDiagnoseNeverSendsAPassword(t *testing.T) {
 }
 
 func TestRunRemoteExitCodes(t *testing.T) {
-	ssh := newFakeSSH("0.26.0\n")
+	ssh := newFakeSSH("0.36.0\n")
 	ssh.exec = macfix.RunResult{}
 	if code, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeDiagnose}); err != nil || code != 255 {
 		t.Errorf("nil status: %d, %v", code, err)
@@ -130,7 +172,7 @@ func TestRunRemoteExitCodes(t *testing.T) {
 }
 
 func TestRunRemoteForwardsBinaryAndTimeout(t *testing.T) {
-	ssh := newFakeSSH("0.26.0\n")
+	ssh := newFakeSSH("0.36.0\n")
 	sec := 30.0
 	_, err := macfix.RunRemote(ssh, macfix.RemoteOptions{Host: "mac", Mode: macfix.ModeDiagnose, Binary: "b/claude", LaunchTimeoutSec: &sec})
 	if err != nil {
@@ -142,10 +184,14 @@ func TestRunRemoteForwardsBinaryAndTimeout(t *testing.T) {
 	if want := macfix.SSHArgs("mac", macfix.Launcher+" --version"); !reflect.DeepEqual(ssh.probes[0].args, want) {
 		t.Errorf("probe args = %q", ssh.probes[0].args)
 	}
+	if want := macfix.SSHArgs("mac", macfix.Launcher+" run 2>&1"); !reflect.DeepEqual(ssh.probes[1].args, want) {
+		t.Errorf("run probe args = %q", ssh.probes[1].args)
+	}
 }
 
 // installScript writes an executable shell script at dir/name that prints version for
-// --version and otherwise records its arguments, one per line, and its stdin.
+// --version, lists the fix command for a bare run (on stderr, which the probe must capture too),
+// and otherwise records its arguments, one per line, and its stdin.
 func installScript(t *testing.T, dir, name, version, argsFile, stdinFile string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -153,6 +199,7 @@ func installScript(t *testing.T, dir, name, version, argsFile, stdinFile string)
 	}
 	script := "#!/bin/sh\n" +
 		"if [ \"$1\" = \"--version\" ]; then echo '" + version + "'; exit 0; fi\n" +
+		"if [ \"$*\" = run ]; then echo '  fix-claude-code  x' >&2; exit 0; fi\n" +
 		"for a in \"$@\"; do printf '%s\\n' \"$a\"; done > '" + argsFile + "'\n" +
 		"cat > '" + stdinFile + "'\n" +
 		"exit 0\n"
@@ -191,13 +238,17 @@ func crossMachine(t *testing.T, home string, pathDirs []string, binDir, wantVers
 	if strings.TrimSpace(out) != wantVersion {
 		t.Fatalf("version = %q", out)
 	}
+	list := shRun(t, home, pathDirs, binDir, macfix.RemoteRunProbe)
+	if p := macfix.RemoteRunProblem("mac", wantVersion, statusPtr(0), list); p != "" {
+		t.Fatalf("list %q: %s", list, p)
+	}
 	sec := 30.0
 	shRun(t, home, pathDirs, binDir, macfix.RemoteCommand(macfix.ModeFix, "it's here/claude", &sec, true))
 	args, err := os.ReadFile(argsFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "fix-claude-code\nfix\n--binary\nit's here/claude\n--timeout\n30\n--password-stdin\n"; string(args) != want {
+	if want := "run\nfix-claude-code\nfix\n--binary\nit's here/claude\n--timeout\n30\n--password-stdin\n"; string(args) != want {
 		t.Errorf("args = %q", args)
 	}
 	if in, _ := os.ReadFile(stdinFile); string(in) != "pw\n" {
@@ -215,12 +266,12 @@ func skipWithoutSh(t *testing.T) {
 	}
 }
 
-func TestGoFixesATSMachine(t *testing.T) {
+func TestGoFixesAMachineInstalledInLocalBin(t *testing.T) {
 	skipWithoutSh(t)
 	home, scratch := t.TempDir(), t.TempDir()
 	argsFile, stdinFile := filepath.Join(scratch, "args"), filepath.Join(scratch, "stdin")
-	installScript(t, filepath.Join(home, ".local", "bin"), "agent-config", "0.26.0", argsFile, stdinFile)
-	crossMachine(t, home, nil, "", "0.26.0", argsFile, stdinFile)
+	installScript(t, filepath.Join(home, ".local", "bin"), "agent-config", "0.36.0", argsFile, stdinFile)
+	crossMachine(t, home, nil, "", "0.36.0", argsFile, stdinFile)
 }
 
 func TestGoFixesAGoMachineInstalledOffLocalBin(t *testing.T) {
@@ -240,17 +291,5 @@ func TestAgentConfigBinDirWinsOverPath(t *testing.T) {
 	crossMachine(t, home, []string{other}, binDir, "0.27.0", argsFile, stdinFile)
 	if _, err := os.Stat(filepath.Join(scratch, "other-args")); err == nil {
 		t.Error("the PATH install ran")
-	}
-}
-
-func TestRemoteVersionProblemAcceptsGoAndTSVersions(t *testing.T) {
-	zero := 0
-	for _, v := range []string{"0.26.0\n", "0.30.0-dev", "1.2.3+build.5"} {
-		if p := macfix.RemoteVersionProblem("mac", &zero, v); p != "" {
-			t.Errorf("%q: %s", v, p)
-		}
-	}
-	if p := macfix.RemoteVersionProblem("mac", &zero, "0.23.0-rc.1"); !strings.Contains(p, "older than") {
-		t.Errorf("rc: %q", p)
 	}
 }

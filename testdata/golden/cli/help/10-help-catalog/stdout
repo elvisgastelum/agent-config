@@ -50,20 +50,6 @@ Usage:
   agent-config sprint tally [--json]
                                    read the tasks JSON on stdin and print the sprint points done
                                    and in progress
-  agent-config fix-claude-code     in a terminal: pick the Mac (this one or an ssh host), then
-                                   diagnose or fix, with the admin password typed hidden
-  agent-config fix-claude-code diagnose|fix
-                                   macOS: unblock a Claude Code binary that macOS refuses to launch
-                                   (diagnose changes nothing; fix removes its quarantine flag and, if
-                                   the launch still hangs, restarts syspolicyd with sudo)
-  agent-config fix-claude-code remote <host> [diagnose|fix]
-                                   the same on another Mac over ssh (an ssh alias or user@host; that
-                                   Mac needs agent-config installed)
-  agent-config delegate <role> [--tier t] [--runtime r] "<task>"
-                                   run a ladder agent headlessly and print only its reply; role is
-                                   read | explore | research | design | ux | edit | review;
-                                   for agents that cannot spawn subagents ("-" reads the task from
-                                   stdin; put a task that starts with - after --)
   agent-config plan                in a terminal: this checkout's plans with their progress,
                                    their actions and the import and export pickers
   agent-config plan new <kind> <name> "<request>"
@@ -128,24 +114,6 @@ Products and company flags (`products add|set`, `company set`; see docs/products
   --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
   --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap
   --remote <url>                 company: the company repository URL /sprint may push to (set: "" removes it)
-
-Fix flags (`fix-claude-code`):
-  --binary <path>                target this claude binary instead of finding it
-  --timeout <seconds>            bound each launch test (default 20)
-  --password-stdin               read the admin password from the first line of stdin
-  --password-file <path>         read the admin password from the first line of a file
-  Without either flag, `remote <host> fix` prompts for the password without echo; a local `fix`
-  runs sudo non-interactively (the TUI's "Fix Claude Code permissions" asks hidden for both). The
-  password goes through stdin only, never as an argument, and is never saved.
-
-Delegate flags:
-  --tier <fast|balanced|deep>    first rung (default: fast)
-  --no-climb                     do not climb to the next rung on partial/escalate/failure
-  --cwd <dir>                    working directory for the agent (default: current)
-  --timeout <seconds>            limit for one rung (default 600)
-  --max-time <seconds>           limit for all rungs together (default 1200)
-  --verify "<command>"           edit only: the one shell command the agent may run to check
-                                 its change (without it, Claude and Pi edit agents get no shell)
 
 Exit codes: 0 ok, 1 a step failed, 2 usage error or refusal,
 3 uninstall kept files you edited (re-run with --force) / delegate ended partial or escalate,

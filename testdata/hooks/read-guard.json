@@ -192,7 +192,7 @@
         },
         {}
       ],
-      "result": "agent-config: {sandbox}/tmp/model-ladder-guard-000001/big.ts has 350+ lines; reading it whole fills the main context. To understand it, delegate the question to the ladder-read-fast agent (`agent-config delegate read --runtime claude \"<question>\"`, or `delegate explore` to map unfamiliar code) and keep only its answer. To edit it, find the lines with Grep (-n) and Read just that range with offset/limit. (Threshold: AGENT_CONFIG_MIN_LINES=350; AGENT_CONFIG_GUARD=off disables this guard.)",
+      "result": "agent-config: {sandbox}/tmp/model-ladder-guard-000001/big.ts has 350+ lines; reading it whole fills the main context. To understand it, delegate the question to the ladder-read-fast agent (`agent-config run delegate read --runtime claude \"<question>\"`, or `agent-config run delegate explore` to map unfamiliar code) and keep only its answer. To edit it, find the lines with Grep (-n) and Read just that range with offset/limit. (Threshold: AGENT_CONFIG_MIN_LINES=350; AGENT_CONFIG_GUARD=off disables this guard.)",
       "cwd": "{sandbox}/project",
       "env": {
         "HOME": "{sandbox}/home",
@@ -206,7 +206,7 @@
         "stdin": "{\"tool_name\":\"Read\",\"cwd\":\"{sandbox}/tmp/model-ladder-guard-000001\",\"tool_input\":{\"file_path\":\"{sandbox}/tmp/model-ladder-guard-000001/big.ts\"},\"agent_id\":\"a1\",\"agent_type\":\"ladder-orchestrator\"}",
         "env": {},
         "cwd": "{sandbox}/project",
-        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"agent-config: {sandbox}/tmp/model-ladder-guard-000001/big.ts has 350+ lines; reading it whole fills the main context. To understand it, delegate the question to the ladder-read-fast agent (`agent-config delegate read --runtime claude \\\"<question>\\\"`, or `delegate explore` to map unfamiliar code) and keep only its answer. To edit it, find the lines with Grep (-n) and Read just that range with offset/limit. (Threshold: AGENT_CONFIG_MIN_LINES=350; AGENT_CONFIG_GUARD=off disables this guard.)\"}}",
+        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"agent-config: {sandbox}/tmp/model-ladder-guard-000001/big.ts has 350+ lines; reading it whole fills the main context. To understand it, delegate the question to the ladder-read-fast agent (`agent-config run delegate read --runtime claude \\\"<question>\\\"`, or `agent-config run delegate explore` to map unfamiliar code) and keep only its answer. To edit it, find the lines with Grep (-n) and Read just that range with offset/limit. (Threshold: AGENT_CONFIG_MIN_LINES=350; AGENT_CONFIG_GUARD=off disables this guard.)\"}}",
         "stderr": "",
         "exit_code": 0
       }

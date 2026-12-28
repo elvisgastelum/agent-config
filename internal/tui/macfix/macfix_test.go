@@ -141,7 +141,10 @@ func (v sshView) Probe(args []string) (macfix.RunResult, error) {
 	defer v.s.mu.Unlock()
 	v.s.probes = append(v.s.probes, call{args: args})
 	zero := 0
-	return macfix.RunResult{Status: &zero, Stdout: "0.26.0\n"}, nil
+	if args[len(args)-1] == macfix.RemoteRunProbe {
+		return macfix.RunResult{Status: &zero, Stdout: "  fix-claude-code  x\n"}, nil
+	}
+	return macfix.RunResult{Status: &zero, Stdout: "0.36.0\n"}, nil
 }
 
 func (v sshView) Exec(args []string, input *string) (macfix.RunResult, error) {
@@ -431,7 +434,7 @@ func TestRemoteFixListedHostTypedPassword(t *testing.T) {
 	r.press("enter")
 	m, after := r.finish()
 	probes, execs := r.ssh.snapshot()
-	if len(probes) != 1 || !contains(probes[0].args, "mini") {
+	if len(probes) != 2 || !contains(probes[0].args, "mini") || !contains(probes[1].args, "mini") {
 		t.Errorf("probes = %+v", probes)
 	}
 	if len(execs) != 1 || execs[0].input == nil || *execs[0].input != password+"\n" || !contains(execs[0].args, "mini") {
@@ -460,7 +463,7 @@ func TestAnotherMacRejectsInvalidHost(t *testing.T) {
 	r.press("enter")
 	_, after := r.finish()
 	probes, execs := r.ssh.snapshot()
-	if len(probes) != 1 || !contains(probes[0].args, "user@box") || contains(probes[0].args, "bad host;rm") {
+	if len(probes) != 2 || !contains(probes[0].args, "user@box") || !contains(probes[1].args, "user@box") || contains(probes[0].args, "bad host;rm") {
 		t.Errorf("probes = %+v", probes)
 	}
 	if len(execs) != 1 || execs[0].input != nil || !contains(execs[0].args, "user@box") {

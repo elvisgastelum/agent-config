@@ -35,7 +35,6 @@ const delegateFlags = `Delegate flags:
 func init() {
 	register("delegate", registration{
 		build:       newDelegateCommand,
-		oldName:     true,
 		skipReapply: true,
 		refuseFlags: refuseDelegateFlags,
 		usage: []usageLine{
@@ -59,25 +58,39 @@ func refuseDelegateFlags(v flagValues) error {
 	return nil
 }
 
+// refuseNested refuses to run inside an agent that delegate started, like DELEGATED_ENV and
+// LEGACY_DELEGATED_ENV of delegate.ts; internal/paths reads the env.
+func refuseNested(cmd *cobra.Command) error {
+	p := paths.FromOS()
+	if p.Setting("DELEGATED") == "" && !slices.Contains(p.LegacySettings(), "MODEL_LADDER_DELEGATED") {
+		return nil
+	}
+	_, _ = cmd.ErrOrStderr().Write([]byte("error: agent-config run delegate cannot run inside an agent it started (no nested delegation).\n" +
+		"  fix: answer with what you have, or reply STATUS: escalate so the caller climbs a rung.\n"))
+	return exitPrinted(ExitNested)
+}
+
 func newDelegateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delegate <role> <task|->",
 		Short: "run a ladder agent headlessly and print only its reply",
 		Args:  cobra.ArbitraryArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			// Like DELEGATED_ENV and LEGACY_DELEGATED_ENV of delegate.ts; internal/paths reads the env.
-			if p := paths.FromOS(); p.Setting("DELEGATED") != "" || slices.Contains(p.LegacySettings(), "MODEL_LADDER_DELEGATED") {
-				_, _ = cmd.ErrOrStderr().Write([]byte("error: agent-config delegate cannot run inside an agent it started (no nested delegation).\n" +
-					"  fix: answer with what you have, or reply STATUS: escalate so the caller climbs a rung.\n"))
-				return exitPrinted(ExitNested)
+		// Before the check that the item is installed: a nested agent may work in a folder where it is
+		// not, and must not be told to install it.
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if err := preflight(cmd, args); err != nil {
+				return err
 			}
+			return refuseNested(cmd)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
 			if len(args) == 0 || !tiers.IsRole(args[0]) {
 				roles := make([]string, len(tiers.Roles))
 				for i, r := range tiers.Roles {
 					roles[i] = string(r)
 				}
-				return usageErrorf("delegate expects one of %s", strings.Join(roles, ", "))
+				return usageErrorf("%s expects one of %s", typedName("delegate"), strings.Join(roles, ", "))
 			}
 			role := args[0]
 			tier := "fast"
@@ -91,7 +104,7 @@ func newDelegateCommand() *cobra.Command {
 			if v.has("verify") {
 				verify = strings.Trim(v.str("verify"), jsSpace)
 				if role != string(tiers.RoleEdit) {
-					return usageErrorf("--verify only applies to delegate edit")
+					return usageErrorf("--verify only applies to %s edit", typedName("delegate"))
 				}
 				if verify == "" || strings.ContainsAny(verify, "\r\n") {
 					return usageErrorf("--verify expects one single-line command")
@@ -194,7 +207,7 @@ func runDelegate(cmd *cobra.Command, v flagValues, args []string, role, tier, ve
 		prompt = strings.Trim(string(data), jsSpace)
 	}
 	if prompt == "" {
-		return usageErrorf(`delegate needs a task: pass it as an argument, or "-" to read stdin`)
+		return usageErrorf(`%s needs a task: pass it as an argument, or "-" to read stdin`, typedName("delegate"))
 	}
 	timeout, err := delegateSeconds(v, "timeout", 600)
 	if err != nil {

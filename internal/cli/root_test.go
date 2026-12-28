@@ -130,32 +130,33 @@ func TestUsageErrorsExpand(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to delegate\n" + usageTail},
-		{[]string{"install", "--binary", "x"}, "error: --binary only applies to fix-claude-code\n" + usageTail},
-		{[]string{"delegate", "read", "--yes", "task"}, "error: --yes does not apply to delegate\n" + usageTail},
-		{[]string{"frobnicate", "--tier", "x"}, "error: --tier only applies to delegate\n" + usageTail},
+		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + usageTail},
+		{[]string{"install", "--binary", "x"}, "error: --binary only applies to run fix-claude-code\n" + usageTail},
+		{[]string{"run", "delegate", "read", "--yes", "task"}, "error: --yes does not apply to run delegate\n" + usageTail},
+		{[]string{"frobnicate", "--tier", "x"}, "error: --tier only applies to run delegate\n" + usageTail},
 		{[]string{"frobnicate"}, "error: unknown command \"frobnicate\"\n" + usageTail},
 		{[]string{"help"}, "error: unknown command \"help\"\n" + usageTail},
 		{[]string{"status", "--model", "-x"}, ambiguous},
 		{[]string{"catalog", "--json=1"}, "error: Option '--json' does not take an argument\n" + parseArgsHint + "\n" + usageTail},
-		{[]string{"delegate"}, "error: delegate expects one of read, explore, research, design, ux, edit, review\n" + usageTail},
-		{[]string{"delegate", "read", "--tier", "x", "t"}, "error: unknown tier \"x\"\n" + usageTail},
-		{[]string{"delegate", "read", "--verify", "ls", "t"}, "error: --verify only applies to delegate edit\n" + usageTail},
-		{[]string{"delegate", "edit", "--verify", " ", "t"}, "error: --verify expects one single-line command\n" + usageTail},
-		{[]string{"fix-claude-code", "--json"}, "error: --json does not apply to fix-claude-code\n" + usageTail},
-		{[]string{"fix-claude-code", "--yes"}, "error: --yes does not apply to fix-claude-code\n" + usageTail},
-		{[]string{"fix-claude-code", "remote"}, "error: remote needs a host (an ssh alias or user@host)\n" + usageTail},
-		{[]string{"fix-claude-code", "remote", "h", "bogus"}, "error: remote <host> takes diagnose or fix\n" + usageTail},
-		{[]string{"fix-claude-code", "bogus"}, "error: fix-claude-code expects diagnose, fix or remote <host>\n" + usageTail},
-		{[]string{"fix-claude-code", "diagnose", "x"}, "error: unexpected argument \"x\"\n" + usageTail},
-		{[]string{"fix-claude-code", "--tier", "x"}, "error: --tier only applies to delegate\n" + usageTail},
-		{[]string{"fix-claude-code", "--timeout", "0", "diagnose"}, "error: --timeout expects a positive number of seconds\n" + usageTail},
-		{[]string{"fix-claude-code", "--password-stdin", "--password-file", "f"}, "error: use either --password-stdin or --password-file, not both\n" + usageTail},
-		{[]string{"fix-claude-code"}, "error: no terminal for the picker; pass diagnose, fix or remote <host> to fix-claude-code\n" + usageTail},
+		{[]string{"run", "delegate"}, "error: run delegate expects one of read, explore, research, design, ux, edit, review\n" + usageTail},
+		{[]string{"run", "delegate", "read", "--tier", "x", "t"}, "error: unknown tier \"x\"\n" + usageTail},
+		{[]string{"run", "delegate", "read", "--verify", "ls", "t"}, "error: --verify only applies to run delegate edit\n" + usageTail},
+		{[]string{"run", "delegate", "edit", "--verify", " ", "t"}, "error: --verify expects one single-line command\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "--json"}, "error: --json does not apply to run fix-claude-code\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "--yes"}, "error: --yes does not apply to run fix-claude-code\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "remote"}, "error: remote needs a host (an ssh alias or user@host)\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "remote", "h", "bogus"}, "error: remote <host> takes diagnose or fix\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "bogus"}, "error: run fix-claude-code expects diagnose, fix or remote <host>\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "diagnose", "x"}, "error: unexpected argument \"x\"\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "--tier", "x"}, "error: --tier only applies to run delegate\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "--timeout", "0", "diagnose"}, "error: --timeout expects a positive number of seconds\n" + usageTail},
+		{[]string{"run", "fix-claude-code", "--password-stdin", "--password-file", "f"}, "error: use either --password-stdin or --password-file, not both\n" + usageTail},
+		{[]string{"run", "fix-claude-code"}, "error: no terminal for the picker; pass diagnose, fix or remote <host> to run fix-claude-code\n" + usageTail},
 		{[]string{"uninstall", "--url", "x"}, "error: --url only applies to install (or apply) <item>\n" + usageTail},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			contentEnv(t)
+			saveInstalls(t, "", "model-ladder", "fix-claude-code-permissions")
 			t.Setenv("AGENT_CONFIG_DELEGATED", "")
 			t.Setenv("MODEL_LADDER_DELEGATED", "")
 			code, out, errs := run(c.args...)
@@ -166,14 +167,15 @@ func TestUsageErrorsExpand(t *testing.T) {
 	}
 }
 
+// The refusal also comes where the item is not installed.
 func TestDelegateNested(t *testing.T) {
 	for _, env := range []string{"AGENT_CONFIG_DELEGATED", "MODEL_LADDER_DELEGATED"} {
 		contentEnv(t)
 		t.Setenv("AGENT_CONFIG_DELEGATED", "")
 		t.Setenv("MODEL_LADDER_DELEGATED", "")
 		t.Setenv(env, "1")
-		code, out, errs := run("delegate", "read", "task")
-		want := "error: agent-config delegate cannot run inside an agent it started (no nested delegation).\n" +
+		code, out, errs := run("run", "delegate", "read", "task")
+		want := "error: agent-config run delegate cannot run inside an agent it started (no nested delegation).\n" +
 			"  fix: answer with what you have, or reply STATUS: escalate so the caller climbs a rung.\n"
 		if code != ExitNested || out != "" || errs != want {
 			t.Errorf("%s: code=%d stdout=%q stderr=%q", env, code, out, errs)
@@ -214,8 +216,6 @@ func TestUnknownCommandExits2(t *testing.T) {
 
 func TestCommandAfterDoubleDash(t *testing.T) {
 	contentEnv(t)
-	t.Setenv("AGENT_CONFIG_DELEGATED", "")
-	t.Setenv("MODEL_LADDER_DELEGATED", "")
 	if code, _, errs := run("--", "status"); code != ExitOK {
 		t.Errorf("-- status: code=%d stderr=%q", code, errs)
 	}
@@ -223,10 +223,6 @@ func TestCommandAfterDoubleDash(t *testing.T) {
 	var doc map[string]any
 	if code == ExitUsage || json.Unmarshal([]byte(out), &doc) != nil || doc["checks"] == nil {
 		t.Errorf("--json -- doctor: code=%d stdout=%q stderr=%q", code, out, errs)
-	}
-	code, _, errs = run("--", "delegate")
-	if want := "error: delegate expects one of read, explore, research, design, ux, edit, review\n" + usageTail; code != ExitUsage || errs != want {
-		t.Errorf("-- delegate: code=%d stderr=%q", code, errs)
 	}
 	code, _, errs = run("--", "frobnicate")
 	if want := "error: unknown command \"frobnicate\"\n" + usageTail; code != ExitUsage || errs != want {
@@ -251,7 +247,7 @@ func TestHelpStandInIsAnUnknownCommand(t *testing.T) {
 		}
 	}
 	code, _, errs := run("no-help", "--tier", "x")
-	if code != ExitUsage || !strings.HasPrefix(errs, "error: --tier only applies to delegate\n") {
+	if code != ExitUsage || !strings.HasPrefix(errs, "error: --tier only applies to run delegate\n") {
 		t.Errorf("no-help --tier: code=%d stderr=%q", code, errs)
 	}
 }
