@@ -1,2 +1,2 @@
-error: --tier only applies to delegate
+error: --tier only applies to run delegate
 Run agent-config --help for usage.
