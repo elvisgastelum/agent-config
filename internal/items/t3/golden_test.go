@@ -71,7 +71,7 @@ func firstDiff(got, want string) string {
 
 func eq(t *testing.T, name, got, want string) {
 	t.Helper()
-	got = goldens.ModelIDs(got)
+	got = goldens.Recorded(got)
 	if got != want {
 		t.Errorf("%s: %s", name, firstDiff(got, want))
 	}

@@ -4,7 +4,7 @@ A plan is JSON: `plan.json` plus one file per record, in `.plans/<MM-yyyy>/<slug
 so it can be committed. Progress is committed too, as events (see [Progress](#progress)).
 
 `plan.sqlite` in the main checkout is the plan's engine. It is gitignored (`.plans/.gitignore`
-holds `settings.local.json` and `*.sqlite*`), `agi query` builds it from the JSON, and every
+holds `settings.local.json` and `*.sqlite*`), `agi run query` builds it from the JSON, and every
 worktree shares it. Deleting it loses nothing committed. See
 [Querying a plan](plan-query.md#json-plans).
 
@@ -33,7 +33,7 @@ record: `design_tracks/<scope>`, `design_designs/<id>`, `design_elements/<id>`,
 A plan written before the rename holds the same records in `figma_*` directories. It is read as
 is, and the next export or write rewrites it as `design_*` directories and removes the `figma_*`
 JSON files. A record held under both names must have identical contents, or the import fails and
-names both files. `agi query` also migrates an existing `plan.sqlite` that still has `figma_*`
+names both files. `agi run query` also migrates an existing `plan.sqlite` that still has `figma_*`
 tables: it first copies the store to `plan.sqlite.before-design` (ignored by git through
 `*.sqlite*`), then moves the rows to the `design_*` tables.
 
@@ -53,7 +53,7 @@ Characters outside `A-Z a-z 0-9 . _ -` in an id are written as `%XX` in the file
 are a committed event log. Decision 56 (progress only in plan.sqlite) is replaced: progress is now
 committed as events.
 
-Each progress change made through `agi query` writes one new file, `progress/events/<id>.json`, and
+Each progress change made through `agi run query` writes one new file, `progress/events/<id>.json`, and
 rewrites nothing in `progress/`:
 
 ```json
@@ -84,9 +84,9 @@ rewrites nothing in `progress/`:
   once, and a rebuild from one checkout's records keeps the events of the others.
 - Compaction is not done.
 
-## `agi plan`
+## `agi run plan`
 
-In a terminal, `agi plan` opens the hub: the checkout's plans, each with a `[JSON]`, `[SQLite]` or
+In a terminal, `agi run plan` opens the hub: the checkout's plans, each with a `[JSON]`, `[SQLite]` or
 `[JSON + SQLite]` badge, its state, a progress bar with a percentage, and when it was updated.
 
 - `s` sorts, `r` reverses, `/` filters and `f` filters by state. Archived plans are hidden by
@@ -98,9 +98,9 @@ In a terminal, `agi plan` opens the hub: the checkout's plans, each with a `[JSO
   engine and its `plan.sqlite.before-design` backups go too and do not come back. On a `[SQLite]`
   plan, "Import as JSON" comes first.
 
-Without a terminal, bare `agi plan` is a usage error (exit 2).
+Without a terminal, bare `agi run plan` is a usage error (exit 2).
 
-## `agi plan new <kind> <name> "<request>" [--project <dir>]`
+## `agi run plan new <kind> <name> "<request>" [--project <dir>]`
 
 Starts a JSON plan in `.plans/<MM-yyyy>/<name>/` of the checkout (`MM-yyyy` is the current month).
 It writes only `plan.json`: the title is `<name>`, the kind, the request, status `interview` and
@@ -112,21 +112,21 @@ state `active`.
 - `tracker` is `kaneo` when the tracking resolves to kaneo in the plan settings (global, then repo,
   then personal; see [settings](settings.md)), otherwise `store`.
 - It adds the lines `settings.local.json` and `*.sqlite*` to `.plans/.gitignore` when they are
-  missing. It creates no `plan.sqlite`: the first `agi query` builds the engine.
+  missing. It creates no `plan.sqlite`: the first `agi run query` builds the engine.
 - An invalid kind, name or empty request is a usage error (exit 2). A duplicate name exits 1.
 - Put a request that starts with `-` after `--`.
 
 ```
-$ agi plan new feat import-csv "Import CSV exports from the billing page"
+$ agi run plan new feat import-csv "Import CSV exports from the billing page"
 created 12-2026/import-csv in /work/app/.plans/12-2026/import-csv (tracker kaneo)
 ```
 
-## `agi plan import [--plan <name>] [--project <dir>]`
+## `agi run plan import [--plan <name>] [--project <dir>]`
 
 One step from a legacy SQLite plan to a JSON plan in the current checkout: it writes the records,
 writes every progress value as events, and marks the SQLite file as the engine.
 
-Run again on a JSON plan whose engine was changed outside `agi query` (for example by an SQLite tool),
+Run again on a JSON plan whose engine was changed outside `agi run query` (for example by an SQLite tool),
 it brings those changes into the JSON plan: record files are rewritten, and progress
 becomes new events, newer than the existing ones.
 
@@ -163,14 +163,14 @@ checkout, where it is the engine every worktree shares, with its `plan.sqlite.be
 backups. It stays in place if the main checkout already has a `plan.sqlite` for the plan or the move
 fails.
 
-`agi plan` (the hub) and the first `agi query` of a SQLite-only plan run this import on their own;
+`agi run plan` (the hub) and the first `agi run query` of a SQLite-only plan run this import on their own;
 a plan whose import is refused stays SQLite-only and keeps working.
 
 In a terminal with no flags it opens the import picker. A plan's status there is `not imported`,
 `imported · in sync`, `imported · SQLite has newer changes` or `imported · JSON and SQLite both
 changed`.
 
-## `agi plan export [--plan <name>] [--project <dir>] [--out <file>]`
+## `agi run plan export [--plan <name>] [--project <dir>] [--out <file>]`
 
 Writes a JSON plan as a standalone SQLite file, by default
 `.plans/<MM-yyyy>/<slug>/export.sqlite` (gitignored). It holds the records and the progress its
@@ -199,26 +199,26 @@ In a terminal with no flags it opens the export picker.
 
 Any flag, or no terminal, gives the scripted behavior. Agents never get a TUI.
 
-## `agi plan publish [--plan <name>] [--project <dir>] [--to upstream|origin]`
+## `agi run plan publish [--plan <name>] [--project <dir>] [--to upstream|origin]`
 
 Plain git always works. Plan text is JSON under `.plans/<MM-yyyy>/<slug>/`, so commit and push it
 like code: `git add .plans/<MM-yyyy>/<slug> && git commit && git push`. `*.sqlite*` and
 `settings.local.json` stay ignored.
 
-`agi plan publish` is optional. It runs the checks below, then makes one commit holding only the
+`agi run plan publish` is optional. It runs the checks below, then makes one commit holding only the
 plan directory and pushes it.
 
 The checks run in order. Each refusal names the file and its kind, never prints a secret, and
 leaves HEAD, the index and the working tree as they were:
 
-1. Plan: the plan must be JSON. A SQLite-only plan needs `agi plan import`.
+1. Plan: the plan must be JSON. A SQLite-only plan needs `agi run plan import`.
 2. Branch: be on a branch, not a detached HEAD, with no merge, rebase, cherry-pick or revert in
    progress. A push target must exist.
 3. Clean tree: no changes, staged or untracked, outside the plan directory. The one exception is
    `.plans/.gitignore`, untracked or modified: it is included in the same commit and still
    secret-scanned. It must be a regular file; a symlink, another special file or a deletion
    refuses.
-4. Schema: the record and event files load into a fresh plan store, as `agi plan export` does,
+4. Schema: the record and event files load into a fresh plan store, as `agi run plan export` does,
    including its foreign key check.
 5. Foreign keys: when the plan has a SQLite working copy, `PRAGMA foreign_key_check` runs on it.
 6. Files: no `*.sqlite*` or `settings.local.json` in the plan directory's committed files.
@@ -277,13 +277,13 @@ message that says the plan was committed as `<short sha>`, whether it was pushed
 If the push failed too, the message also gives the `git push <remote> HEAD:<ref>` retry, with
 `--set-upstream` when the branch had no upstream.
 
-## Writes and `agi query`
+## Writes and `agi run query`
 
-`agi query` on a JSON plan writes the record files and the progress events itself. The `/planning`,
-`/brief` and `/continue` actions and their agents read and write a plan only through `agi query` (and
-`agi plan`), never the engine (since epic RIG-149). Anything else that writes the engine directly
-(for example a person running an SQLite tool on `plan.sqlite`) is divergence: `agi query` then stops
-until `agi plan import` brings it into the JSON plan, or the engine is deleted. After pulling someone else's records or events, `agi query` rebuilds the engine
+`agi run query` on a JSON plan writes the record files and the progress events itself. The `/planning`,
+`/brief` and `/continue` actions and their agents read and write a plan only through `agi run query` (and
+`agi run plan`), never the engine (since epic RIG-149). Anything else that writes the engine directly
+(for example a person running an SQLite tool on `plan.sqlite`) is divergence: `agi run query` then stops
+until `agi run plan import` brings it into the JSON plan, or the engine is deleted. After pulling someone else's records or events, `agi run query` rebuilds the engine
 by itself.
 
 ## Exit codes

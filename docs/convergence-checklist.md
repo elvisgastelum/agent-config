@@ -88,7 +88,7 @@ After the merge it may print only these, each with its reason on this page:
 
 ### products and company commands
 
-- [x] **PC-1** `agi products list|add|set|remove` and `agi company show|set` print, write and fail as documented.
+- [x] **PC-1** `agi run products list|add|set|remove` and `agi run company show|set` print, write and fail as documented.
   - Evidence: `docs/products.md`, Commands; `testdata/golden/products`
   - Proof: `go test ./internal/cli -run '^TestProductsGolden$'`
   - Story: IPT-10
@@ -96,22 +96,22 @@ After the merge it may print only these, each with its reason on this page:
   - Evidence: `internal/cli/preflight.go`
   - Proof: `go test ./internal/cli -run '^TestOtherCommandsRefuseTheProductsFlags$'`
   - Story: IPT-10
-- [x] **PC-3** `agi company set --remote` saves the company remote.
-  - Evidence: `docs/products.md`, agi company set
+- [x] **PC-3** `agi run company set --remote` saves the company remote.
+  - Evidence: `docs/products.md`, agi run company set
   - Proof: `go test ./internal/cli -run '^TestCompanySetRemote$'`
   - Story: IPT-10
-- [x] **PC-4** `--remote` is refused on every other command, `fix-claude-code` included.
+- [x] **PC-4** `--remote` is refused on every other command, `agi run fix-claude-code` included.
   - Evidence: `internal/cli/company_remote_test.go`
   - Proof: `go test ./internal/cli -run '^TestCompanySetRemoteRefused$'`
   - Story: IPT-10
-- [x] **PC-5** `agi products list --json` prints this machine's `design_root` when it is set.
-  - Evidence: `docs/products.md`, agi products list
+- [x] **PC-5** `agi run products list --json` prints this machine's `design_root` when it is set.
+  - Evidence: `docs/products.md`, agi run products list
   - Proof: `go test ./internal/cli -run '^TestProductsListJSONDesignRoot$'`
   - Story: IPT-10
 
 ### prd
 
-`/prd` interviews the user and writes PRDs; `agi prd` is its mechanical half. Docs: `docs/prd.md`, `docs/prd-check.md`, `docs/prd-scan.md`, `docs/prd-template.md` on `gueyp`.
+`/prd` interviews the user and writes PRDs; `agi run prd` is its mechanical half. Docs: `docs/prd.md`, `docs/prd-check.md`, `docs/prd-scan.md`, `docs/prd-template.md` on `gueyp`.
 
 - [x] **PRD-1** The prd item installs its action and its guard for the user.
   - Evidence: `internal/items/prd`
@@ -129,31 +129,31 @@ After the merge it may print only these, each with its reason on this page:
   - Evidence: done-when of IPT-18
   - Proof: `go test ./internal/items/all -run '^TestPRDAndSprintUninstallCleanly$'`
   - Story: IPT-18
-- [x] **PRD-5** `agi prd id <product>` prints the next free PRD id.
-  - Evidence: `docs/prd.md`, agi prd id
+- [x] **PRD-5** `agi run prd id <product>` prints the next free PRD id.
+  - Evidence: `docs/prd.md`, agi run prd id
   - Proof: `go test ./internal/cli -run '^TestPrdID$'`
   - Story: IPT-18
 - [x] **PRD-6** A gap in the numbering is never filled, so an id is never reused.
-  - Evidence: `docs/prd.md`, agi prd id
+  - Evidence: `docs/prd.md`, agi run prd id
   - Proof: `go test ./internal/prd -run '^TestNextIDGapNotFilled$'`
   - Story: IPT-18
 - [x] **PRD-7** Two PRDs with one id are an error that names both files.
-  - Evidence: `docs/prd.md`, agi prd id
+  - Evidence: `docs/prd.md`, agi run prd id
   - Proof: `go test ./internal/cli -run '^TestPrdIDDuplicate$'`
   - Story: IPT-18
 - [x] **PRD-8** A product whose id starts with another product's id keeps its own numbering.
   - Evidence: `internal/prd/id.go`
   - Proof: `go test ./internal/prd -run '^TestNextIDSkipsLongerPrefixProduct$'`
   - Story: IPT-18
-- [x] **PRD-9** `agi prd find <id|url>` prints the local file of a PRD.
-  - Evidence: `docs/prd.md`, agi prd find
+- [x] **PRD-9** `agi run prd find <id|url>` prints the local file of a PRD.
+  - Evidence: `docs/prd.md`, agi run prd find
   - Proof: `go test ./internal/cli -run '^TestPrdFind$'`
   - Story: IPT-18
 - [x] **PRD-10** A public PRD URL, trailing slash included, resolves to its file.
-  - Evidence: `docs/prd.md`, agi prd find
+  - Evidence: `docs/prd.md`, agi run prd find
   - Proof: `go test ./internal/prd -run '^TestFindByURL$'`
   - Story: IPT-18
-- [x] **PRD-11** `prd find` finds the file of a URL without the network: a host that does not exist still works.
+- [x] **PRD-11** `agi run prd find` finds the file of a URL without the network: a host that does not exist still works.
   - Evidence: `docs/prd.md`
   - Proof: `go test ./internal/prd -run '^TestFindByURLProductPlaceholderNoNetwork$'`
   - Story: IPT-18
@@ -161,38 +161,38 @@ After the merge it may print only these, each with its reason on this page:
   - Evidence: `internal/prd/frontmatter.go`
   - Proof: `go test ./internal/prd -run '^TestParseFrontmatterCRLF$'`
   - Story: IPT-18
-- [x] **PRD-13** `agi prd check <file>` passes a ready PRD.
+- [x] **PRD-13** `agi run prd check <file>` passes a ready PRD.
   - Evidence: `docs/prd-check.md`
   - Proof: `go test ./internal/cli -run '^TestPrdCheckReady$'`
   - Story: IPT-18
-- [x] **PRD-14** `prd check` names file and line of every reason a PRD is not ready.
+- [x] **PRD-14** `agi run prd check` names file and line of every reason a PRD is not ready.
   - Evidence: `docs/prd-check.md`, The checks
   - Proof: `go test ./internal/cli -run '^TestPrdCheckFailures$'`
   - Story: IPT-18
-- [x] **PRD-15** Text left over from the template counts as empty in `prd check`.
+- [x] **PRD-15** Text left over from the template counts as empty in `agi run prd check`.
   - Evidence: `docs/prd-check.md`, Sections
   - Proof: `go test ./internal/prd -run '^TestCheckFixtures$/^out-of-scope-guide'`
   - Story: IPT-18
-- [x] **PRD-16** `agi prd scan` finds each kind of secret and exits 1.
+- [x] **PRD-16** `agi run prd scan` finds each kind of secret and exits 1.
   - Evidence: `docs/prd-scan.md`, Patterns
   - Proof: `go test ./internal/cli -run '^TestPrdScanKinds$'`
   - Story: IPT-18
-- [x] **PRD-17** `prd scan` never prints the secret it found.
+- [x] **PRD-17** `agi run prd scan` never prints the secret it found.
   - Evidence: `docs/prd-scan.md`
   - Proof: `go test ./internal/prd -run '^TestScanNeverIncludesSecret$'`
   - Story: IPT-18
-- [x] **PRD-18** Placeholder values such as `<your key>` pass `prd scan`.
+- [x] **PRD-18** Placeholder values such as `<your key>` pass `agi run prd scan`.
   - Evidence: `docs/prd-scan.md`, Placeholder exemption
   - Proof: `go test ./internal/prd -run '^TestScanPlaceholders$'`
   - Story: IPT-18
-- [x] **PRD-19** A wrong `agi prd` call fails with a usage message and exit code 2.
+- [x] **PRD-19** A wrong `agi run prd` call fails with a usage message and exit code 2.
   - Evidence: `internal/cli/prd.go`
   - Proof: `go test ./internal/cli -run '^TestPrdUsageErrors$'`
   - Story: IPT-18
 
 ### sprint
 
-`/sprint` plans, reports and closes a sprint; `agi sprint` is its mechanical half. Docs: `docs/sprint.md` on `gueyp`.
+`/sprint` plans, reports and closes a sprint; `agi run sprint` is its mechanical half. Docs: `docs/sprint.md` on `gueyp`.
 
 - [x] **SP-1** The sprint item installs its action for the user.
   - Evidence: `internal/items/sprint`
@@ -202,28 +202,28 @@ After the merge it may print only these, each with its reason on this page:
   - Evidence: `internal/items/sprint`
   - Proof: `go test ./internal/items/sprint -run '^TestInstallProject$'`
   - Story: IPT-18
-- [x] **SP-3** `agi sprint next` prints the next sprint label and the mean of the last three velocities.
-  - Evidence: `docs/sprint.md`, sprint next
+- [x] **SP-3** `agi run sprint next` prints the next sprint label and the mean of the last three velocities.
+  - Evidence: `docs/sprint.md`, agi run sprint next
   - Proof: `go test ./internal/cli -run '^TestSprintNextMeanText$'`
   - Story: IPT-18
-- [x] **SP-4** With fewer than three closed sprints, `sprint next` asks for an estimate.
-  - Evidence: `docs/sprint.md`, sprint next
+- [x] **SP-4** With fewer than three closed sprints, `agi run sprint next` asks for an estimate.
+  - Evidence: `docs/sprint.md`, agi run sprint next
   - Proof: `go test ./internal/cli -run '^TestSprintNextEstimate$'`
   - Story: IPT-18
 - [x] **SP-5** Numbering restarts at 01 each year.
-  - Evidence: `docs/sprint.md`, sprint next
+  - Evidence: `docs/sprint.md`, agi run sprint next
   - Proof: `go test ./internal/sprint -run '^TestNext$'`
   - Story: IPT-18
 - [x] **SP-6** Only pages before the new label count for capacity.
-  - Evidence: `docs/sprint.md`, sprint next
+  - Evidence: `docs/sprint.md`, agi run sprint next
   - Proof: `go test ./internal/sprint -run '^TestNextOnlyEarlierPagesCount$'`
   - Story: IPT-18
-- [x] **SP-7** `sprint next` without a company says how to set one.
-  - Evidence: `docs/sprint.md`, sprint next
+- [x] **SP-7** `agi run sprint next` without a company says how to set one.
+  - Evidence: `docs/sprint.md`, agi run sprint next
   - Proof: `go test ./internal/cli -run '^TestSprintNextNoCompany$'`
   - Story: IPT-18
-- [x] **SP-8** `agi sprint tally --json` adds up the points of a sprint from tracker data.
-  - Evidence: `docs/sprint.md`, sprint tally
+- [x] **SP-8** `agi run sprint tally --json` adds up the points of a sprint from tracker data.
+  - Evidence: `docs/sprint.md`, agi run sprint tally
   - Proof: `go test ./internal/cli -run '^TestSprintTallyGolden$'`
   - Story: IPT-18
 - [x] **SP-9** Epics are left out, and a task with two point labels or none is flagged.
@@ -246,8 +246,8 @@ After the merge it may print only these, each with its reason on this page:
   - Evidence: `docs/sprint.md`, Output
   - Proof: `go test ./internal/sprint -run '^TestTallyTasksMissing$'`
   - Story: IPT-18
-- [x] **SP-14** `sprint tally` refuses to wait on a terminal.
-  - Evidence: `docs/sprint.md`, sprint tally
+- [x] **SP-14** `agi run sprint tally` refuses to wait on a terminal.
+  - Evidence: `docs/sprint.md`, agi run sprint tally
   - Proof: `go test ./internal/cli -run '^TestSprintTallyTerminalStdin$'`
   - Story: IPT-18
 - [x] **SP-15** A sprint page written from the template reads back with its velocity.
@@ -257,7 +257,7 @@ After the merge it may print only these, each with its reason on this page:
 
 ### prd-guard and sprint-guard
 
-Claude Code hooks that hold a `/prd` or `/sprint` run to its own files. Docs: `docs/prd-guard.md`, `docs/sprint-guard.md` on `gueyp`. The replay tests run every case of `testdata/hooks/prd-guard.json` and `testdata/hooks/sprint-guard.json` through `agi hook`.
+Claude Code hooks that hold a `/prd` or `/sprint` run to its own files. Docs: `docs/prd-guard.md`, `docs/sprint-guard.md` on `gueyp`. The replay tests run every case of `testdata/hooks/prd-guard.json` and `testdata/hooks/sprint-guard.json` through `agi run hook`.
 
 - [x] **PG-1** `/prd` can write only inside a PRD checkout that has an `origin`; every other write, every command off its allow-list and every sub-agent that can write is denied with the reason.
   - Evidence: `docs/prd-guard.md`, What it allows
@@ -344,11 +344,11 @@ While `/planning` runs, Bash is held to an allow-list instead of a block-list. D
   - Evidence: `docs/planning-guard.md`, Bash allow-list
   - Proof: `go test ./internal/hooks/planningguard -run '^TestAllowListProbes$'`
   - Story: IPT-13
-- [x] **GP-2** **Kept from `main`:** `/planning` can still run `agi query`, `agi plan new`, `plan import`, `plan export` and `plan progress`, in the plain form of `docs/planning-guard.md`. `plan publish`, an `--out` outside `.plans/` and a `--project` of another checkout stay denied, also after `--version`.
+- [x] **GP-2** **Kept from `main`:** `/planning` can still run `agi run query`, `agi run plan new`, `agi run plan import`, `agi run plan export` and `agi run plan progress`, in the plain form of `docs/planning-guard.md`. `agi run plan publish`, an `--out` outside `.plans/` and a `--project` of another checkout stay denied, also after `--version`.
   - Evidence: `internal/hooks/planningguard` on `main`
   - Proof: `go test ./internal/hooks/planningguard -run '^(TestAgiCommands|TestGrammarMatchesShell)$'`
   - Story: IPT-13
-- [x] **GP-3** **Kept from `main`:** `agi query`, `plan new`, `plan export` and `plan progress` pass through `agi hook planning-guard`; GP-2 alone covers `plan import`.
+- [x] **GP-3** **Kept from `main`:** `agi run query`, `agi run plan new`, `agi run plan export` and `agi run plan progress` pass through `agi run hook planning-guard`; GP-2 alone covers `agi run plan import`.
   - Evidence: `internal/cli/hook_planningguard_test.go` on `main`
   - Proof: `go test ./internal/cli -run '^TestHookPlanningGuardAgiCommands$'`
   - Story: IPT-13
@@ -716,11 +716,11 @@ Each item is stable, development or experimental, and a build shows the items at
   - Evidence: `internal/items/design/migrate.go`
   - Proof: `go test ./internal/items/design -run '^TestMigrateRebuildsOldOrigins$'`
   - Story: IPT-15
-- [x] **DE-16** `agi query` on an old text plan writes its records under the new names.
+- [x] **DE-16** `agi run query` on an old text plan writes its records under the new names.
   - Evidence: `internal/planstore`
   - Proof: `go test ./internal/planstore -run '^TestQueryTextWriteOnLegacyPlanMovesRecords$'`
   - Story: IPT-10
-- [x] **DE-17** `agi query` on an old SQLite plan migrates it.
+- [x] **DE-17** `agi run query` on an old SQLite plan migrates it.
   - Evidence: `internal/planstore/query.go`
   - Proof: `go test ./internal/planstore -run '^TestQuerySQLiteMigratesLegacyTables$'`
   - Story: IPT-10
@@ -737,7 +737,7 @@ Each item is stable, development or experimental, and a build shows the items at
 
 What the agents read. Texts that `gueyp` did not change (brief, continue, loop, ladder, t3, commit, macfix) have no line: `main` keeps its own version of them. Of `/planning`, `gueyp` changed only the argument hint and the sections other items add.
 
-- [x] **ST-1** `/prd` text: the review and `prd check` come before the status moves to ready.
+- [x] **ST-1** `/prd` text: the review and `agi run prd check` come before the status moves to ready.
   - Evidence: `content/prd/prd.md.tmpl`
   - Proof: `go test ./internal/items/prd -run '^TestActionText$'`
   - Story: IPT-18
@@ -837,7 +837,7 @@ What the agents read. Texts that `gueyp` did not change (brief, continue, loop, 
   - Evidence: `internal/catalog/composer.go`
   - Proof: `go test ./internal/items/design -run '^TestComposerAddsToSkillOnlyAtSameScope$'`
   - Story: IPT-15
-- [x] **ST-26** **Kept from `main`:** design texts use `agi query` and never create tables. No text asks for a manual `sqlite3` migration any more: `TestNoManualMigration` and `TestMigrationTexts` check that.
+- [x] **ST-26** **Kept from `main`:** design texts use `agi run query` and never create tables. No text asks for a manual `sqlite3` migration any more: `TestNoManualMigration` and `TestMigrationTexts` check that.
   - Evidence: `content/design`
   - Proof: `go test ./internal/items/design -run '^TestSectionsUseAgiQueryAndNeverCreateTables$'`
   - Story: IPT-15

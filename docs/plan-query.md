@@ -1,10 +1,10 @@
 # Querying a plan
 
-`agi query` runs one SQL statement on a plan: on the engine (`plan.sqlite`) of a JSON plan, or on
+`agi run query` runs one SQL statement on a plan: on the engine (`plan.sqlite`) of a JSON plan, or on
 the `plan.sqlite` of a plan stored only as SQLite.
 
 ```
-agi query [--plan <name>] [--project <dir>] [--json] "<SQL>"
+agi run query [--plan <name>] [--project <dir>] [--json] "<SQL>"
 ```
 
 - `--plan <name>` is `<slug>` or `<month>/<slug>`; without it the only plan of the checkout is used.
@@ -12,7 +12,7 @@ agi query [--plan <name>] [--project <dir>] [--json] "<SQL>"
 - `--json` prints rows as JSON instead of a table.
 
 The SQL is exactly one argument; zero or more than one is a usage error. SQL that starts with
-`-` (such as a `--` comment) goes after `--`: `agi query -- "-- note
+`-` (such as a `--` comment) goes after `--`: `agi run query -- "-- note
 SELECT 1"`.
 
 ## What runs
@@ -46,7 +46,7 @@ This works for `VALUES` and `SELECT` sources, a leading `WITH`, an `INSERT` with
 `DEFAULT VALUES`, upserts and `INSERT OR ...`/`REPLACE`. `RETURNING id` prints the id the row got:
 
 ```
-$ agi query "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user') RETURNING id"
+$ agi run query "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user') RETURNING id"
 id
 ------------------
 942389067899233545
@@ -54,7 +54,7 @@ changed 1 row
 ```
 
 Ids above 2^53 are exact everywhere: in `--json` output, in the record files and through
-`agi plan export`, `agi plan import` and an engine rebuild.
+`agi run plan export`, `agi run plan import` and an engine rebuild.
 
 Older stores are upgraded first with the `loop.StoreMigration` columns and tables (`pr_url`,
 `merged_at`, `ticket_sessions`) and the plan's `state` column. The upgrade only adds, so it stays
@@ -64,7 +64,7 @@ A SQLite-format store that still has the pre-rename `figma_*` tables is migrated
 tables on the first query, after a backup at `<store>.before-design`. When the store file or its
 folder is not writable, the query skips the migration and runs against the tables as they are: the
 `figma_*` names read fine, and a `design_*` name fails with a message saying the store is in a
-read-only location. Copy it somewhere writable, or run `agi query` where it can be written.
+read-only location. Copy it somewhere writable, or run `agi run query` where it can be written.
 
 ## What is refused
 
@@ -80,18 +80,18 @@ from its records (see JSON plans).
 
 ## SQLite-only plans
 
-The first `agi query` of a plan stored only as SQLite migrates it: it runs `agi plan import` on the
+The first `agi run query` of a plan stored only as SQLite migrates it: it runs `agi run plan import` on the
 plan, answers from the new JSON plan and prints one note on stderr:
 
 ```
 note: migrated plan <id> from SQLite to a JSON plan in <dir> (<n> records); <plan.sqlite> is its engine
 ```
 
-If the import refuses (see `agi plan import`), nothing is written and the query runs on the SQLite
+If the import refuses (see `agi run plan import`), nothing is written and the query runs on the SQLite
 store with a hint that says why:
 
 ```
-hint: plan <id> is stored only as SQLite and could not be migrated (<reason>); run "agi plan import --plan <id>" to make it a JSON plan
+hint: plan <id> is stored only as SQLite and could not be migrated (<reason>); run "agi run plan import --plan <id>" to make it a JSON plan
 ```
 
 Legacy stores are found in the main checkout's `.plans` and, from a linked worktree, in that
@@ -105,7 +105,7 @@ in the current checkout's `.plans/<MM-yyyy>/<slug>/`. Its `plan.sqlite` is the p
 code and some messages call it the cache; engine and cache are the same file. It always lives in the
 main checkout, so every worktree shares it. It is gitignored and marked as an engine.
 
-Every `agi query` on a JSON plan takes the engine's write lock first (`BEGIN IMMEDIATE`, waiting up
+Every `agi run query` on a JSON plan takes the engine's write lock first (`BEGIN IMMEDIATE`, waiting up
 to 5 seconds), so one writer runs at a time across checkouts.
 
 The engine's `agi_cache` table stores the hash of the record files it was built from (records), the
@@ -117,12 +117,12 @@ it was synced with.
   diverge, the engine is rebuilt silently from the records. Its progress is kept, because every
   event it has seen stays in its `agi_events` table and the events in git join them.
 - The knowledge hash covers the record rows and the progress. An engine whose rows or progress no
-  longer match it was changed outside agi query (it diverged). A progress change made outside
-  `agi query` is divergence too. An engine with no stored hash is never rebuilt either. In both
-  cases `agi query` stops. Run `agi plan import --plan <name>` to bring the engine's changes into
+  longer match it was changed outside agi run query (it diverged). A progress change made outside
+  `agi run query` is divergence too. An engine with no stored hash is never rebuilt either. In both
+  cases `agi run query` stops. Run `agi run plan import --plan <name>` to bring the engine's changes into
   the JSON plan, or delete the engine to rebuild it from the JSON plan without them.
 - An engine made before progress events that holds progress stops with a message to run
-  `agi plan import --plan <name>`, which writes that progress as events.
+  `agi run plan import --plan <name>`, which writes that progress as events.
 
 Writes run with the same refusals, transaction and foreign key check as on a SQLite plan. Then only
 the record files whose rows changed, were added or were deleted are written, each through a temp
@@ -133,14 +133,14 @@ change writes one new event file in `progress/events/` and the event also goes i
 If anything fails (the statement, the foreign key check, a temp write, a rename, the hash update or
 the commit), no record or event file changes and the engine stays as it was: a failed write leaves
 `progress/` and the engine as they were. A write is refused when a record file's name does not match
-its id; `agi plan import` renames them.
+its id; `agi run plan import` renames them.
 
 Schema belongs to agi on a JSON plan. `CREATE TABLE IF NOT EXISTS` and `CREATE VIEW IF NOT EXISTS`
 equal to a table or view of the plan or design schema are accepted and change nothing. Every other
 `CREATE`, `ALTER` or `DROP` is refused.
 
-`agi plan import` takes the same write lock and does its work in one transaction, so a concurrent
-`agi query` cannot interleave. `agi plan export` only reads the JSON plan and the engine's events.
+`agi run plan import` takes the same write lock and does its work in one transaction, so a concurrent
+`agi run query` cannot interleave. `agi run plan export` only reads the JSON plan and the engine's events.
 
 Recovery: if the process crashes between the file renames and the engine commit, some record files
 can be new and others old. The next query sees the changed records and rebuilds the engine from
@@ -160,7 +160,7 @@ text print as `\n`, `\r` and `\t`, other control characters as `\xNN`. A write p
 `changed N rows` (`changed 1 row`), after the table when it has `RETURNING`.
 
 ```
-$ agi query "SELECT id, status, pr_url FROM tickets"
+$ agi run query "SELECT id, status, pr_url FROM tickets"
 id   status  pr_url
 ---  ------  --------
 T1   done    http://t

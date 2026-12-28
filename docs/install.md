@@ -157,8 +157,11 @@ scoop install elvisgastelum/agent-config
 It shims `agi.exe` and `agi-hook-shim.exe` and sets up the same hook launcher
 as `install.ps1`: `<data dir>\bin\agi.exe` and `agi.target` beside it, here naming
 `...\scoop\apps\agent-config\current\agi.exe` ([windows.md](windows.md#scoop)).
-The last channel to install owns `agi.target`. Update with `scoop update agent-config`;
-`agi self-update` detects Scoop and prints that command. The `agent-config` and
+The last channel to install owns `agi.target`. Update with `scoop update agent-config`,
+then run `agi install`: Scoop never re-applies the items, and until then the hooks may
+call an old command name and block the agent's tool calls (see
+[Commands under agi run](upgrading.md#commands-under-agi-run)).
+`agi self-update` detects Scoop and prints the update command. The `agent-config` and
 `model-ladder` aliases are not shimmed. See [release.md](release.md#scoop).
 
 To uninstall, run `agi uninstall` first, then `scoop uninstall agent-config`.

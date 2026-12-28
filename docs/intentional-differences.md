@@ -6,15 +6,15 @@ The Go `agi` follows the TypeScript 0.26.x CLI with strict parity. This page lis
 
 ### Hooks are agi subcommands
 
-Hooks run as `agi hook <name>` in exec form (`command` plus `args`, no shell). There are no `.mjs` files and no `node`. See [windows.md](windows.md#hook-shell-entry-form-and-the-fixed-shim).
+Hooks run as `agi run hook <name>` in exec form (`command` plus `args`, no shell). There are no `.mjs` files and no `node`. See [windows.md](windows.md#hook-shell-entry-form-and-the-fixed-shim).
 
 ### Item commands under agi run
 
-TypeScript 0.26 has no `run`. Go's `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. Under `agi run`, `--help` is per command: `agi run plan progress --help` shows only that command's help. Every other `--help` prints the root text.
+TypeScript 0.26 has no `run`. Go's `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. Under `agi run`, `--help` is per command: `agi run plan progress --help` shows only that command's help. Every other `--help` prints the root text. The item texts name these commands as `agi run <command>`, where 0.26 wrote `agent-config <command>`.
 
 ### Status line
 
-The status line is `agi statusline`. Go writes no `statusline.sh` and needs no `jq`. Inside a `.plans` folder it shows the branch of the project, and inside a bare repository no branch, so that git runs no program a planted repository names. See [agi's own git calls](planning-guard.md#agis-own-git-calls).
+The status line is `agi run statusline`. Go writes no `statusline.sh` and needs no `jq`. Inside a `.plans` folder it shows the branch of the project, and inside a bare repository no branch, so that git runs no program a planted repository names. See [agi's own git calls](planning-guard.md#agis-own-git-calls).
 
 ### The fixed hook shim
 
@@ -42,11 +42,11 @@ Installing an item above the channel exits 2 and names the command that switches
 
 ### prd and sprint are Go-only
 
-The catalog has two more items, `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. The commands behind them are `agi prd` and `agi sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+The catalog has two more items, `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. The commands behind them are `agi run prd` and `agi run sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
 
 ### products and company are Go-only
 
-`agi products` and `agi company` manage `products.json`, the PRD and sprint locations that the `/prd`, `/sprint` and `/planning` actions read. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
+`agi run products` and `agi run company` manage `products.json`, the PRD and sprint locations that the `/prd`, `/sprint` and `/planning` actions read. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
 
 ### Design source of truth rename
 
@@ -54,7 +54,7 @@ Go renamed the item `figma-source-of-truth` to `design-source-of-truth` and its 
 
 The design skill's labels are tool-neutral too (ACG-76): the brief's `Design gate:` line (was `Figma gate:`), a ticket's `Design:` line (was `Figma:`), the run argument `design=required` (was `figma=required`) and the requirement origin `not_in_design` (was `not_in_figma`). Writers use the new names; the old ones stay accepted as aliases with no removal date, because `/continue` and existing briefs, tickets and plan stores use them.
 
-The plan store's `figma_*` tables are now `design_*`; read-only views keep the old names. agi moves them when it opens a store or a plan's cache, after a backup to `<store>.before-design`, and rebuilds a `design_requirements` table whose CHECK accepts only `not_in_figma`. The design texts read and write these tables only through `agi query`, where TypeScript's ran `sqlite3`.
+The plan store's `figma_*` tables are now `design_*`; read-only views keep the old names. agi moves them when it opens a store or a plan's cache, after a backup to `<store>.before-design`, and rebuilds a `design_requirements` table whose CHECK accepts only `not_in_figma`. The design texts read and write these tables only through `agi run query`, where TypeScript's ran `sqlite3`.
 
 ### kaneo-scribe reads task activity
 
@@ -62,7 +62,7 @@ The Go `kaneo-scribe` agent may also call `list_task_activity`, so `/sprint` can
 
 ### The planning guard is an allow-list
 
-While `/planning` runs, the guard lets Bash run only a fixed list of commands (ACG-51); TypeScript's denied the writes it knew. `agi query` and `agi plan` are on the list, and a command that names one may hold no `cd`. The guard reads only a few [simple command forms](planning-guard.md#allowed-command-forms) that every shell reads alike and refuses the rest, with the plain way to write the command (IPT-83). `testdata/hooks/planning-guard-overrides.json` lists each recorded TypeScript case whose result changed: 17 were allowed and are now denied (`sed -n`, `chmod` and `ln` under `.plans/`, `env`, `xargs`, variables, heredocs...), and 67 were denied already and now carry another detail. See [planning-guard.md](planning-guard.md).
+While `/planning` runs, the guard lets Bash run only a fixed list of commands (ACG-51); TypeScript's denied the writes it knew. `agi run query` and `agi run plan` are on the list, and a command that names one may hold no `cd`. The guard reads only a few [simple command forms](planning-guard.md#allowed-command-forms) that every shell reads alike and refuses the rest, with the plain way to write the command (IPT-83). `testdata/hooks/planning-guard-overrides.json` lists each recorded TypeScript case whose result changed: 17 were allowed and are now denied (`sed -n`, `chmod` and `ln` under `.plans/`, `env`, `xargs`, variables, heredocs...), and 67 were denied already and now carry another detail. See [planning-guard.md](planning-guard.md).
 
 ### Self-update
 

@@ -238,7 +238,7 @@ func TestIntentionalDifferencesDoc(t *testing.T) {
 		t.Fatalf("%s lacks the %q and %q lines", docPath, docBegin, docEnd)
 	}
 	hand := strings.ToLower(doc[:start] + doc[end+len(docEnd):])
-	for _, want := range []string{"agi hook", "statusline", "shim", "fail-closed", "install.sh", "self-update", "--json", "finish-upgrade"} {
+	for _, want := range []string{"agi run hook", "statusline", "shim", "fail-closed", "install.sh", "self-update", "--json", "finish-upgrade"} {
 		if !strings.Contains(hand, want) {
 			t.Errorf("the hand-written part of %s must mention %q", docPath, want)
 		}

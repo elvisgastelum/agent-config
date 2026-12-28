@@ -183,7 +183,7 @@ func TestCatalogTextMatchesGolden(t *testing.T) {
 	home := contentEnv(t)
 	out := runOK(t, "catalog")
 	want, wantIDs := textBlocks(t, catalogText(expand(readGolden(t, "content-empty/01-catalog/stdout"), home)))
-	got, gotIDs := textBlocks(t, out)
+	got, gotIDs := textBlocks(t, golden.Recorded(out))
 	checkCatalogBlocks(t, got, gotIDs, want, wantIDs)
 }
 
@@ -223,7 +223,7 @@ func checkCatalogBlocks(t *testing.T, got map[string]string, gotIDs []string, wa
 func TestCatalogJSONMatchesGolden(t *testing.T) {
 	home := contentEnv(t)
 	out := runOK(t, "catalog", "--json")
-	got, gotIDs := parseItems(t, out)
+	got, gotIDs := parseItems(t, golden.Recorded(out))
 	want, _ := parseItems(t, expand(readGolden(t, "content-empty/02-catalog-json/stdout"), home))
 	if len(gotIDs) == 0 {
 		t.Fatal("no items")

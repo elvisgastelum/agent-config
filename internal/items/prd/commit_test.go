@@ -28,7 +28,7 @@ func section7(t *testing.T, text string) string {
 func TestCommitOrder(t *testing.T) {
 	for rt := range goldenFiles {
 		sec := section7(t, PRDMarkdown(rt))
-		scan := strings.Index(sec, "agent-config prd scan")
+		scan := strings.Index(sec, "agi run prd scan")
 		commit := strings.Index(sec, "Commit only the PRD file")
 		push := strings.Index(sec, "git push")
 		if scan < 0 || commit < 0 || push < 0 || scan >= commit || commit >= push {

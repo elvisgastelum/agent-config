@@ -1,5 +1,5 @@
 // Package macfixskill is the fix-claude-code-permissions catalog item: its ID, title and the
-// skill that tells an agent how to run `agent-config fix-claude-code` without ever seeing the
+// skill that tells an agent how to run `agi run fix-claude-code` without ever seeing the
 // admin password (macfix-skill.ts, catalog.ts fixClaudeCodePermissions). The skill renders from
 // content/macfixskill.
 package macfixskill
@@ -25,7 +25,7 @@ const (
 // Title is the item's title (MACFIX_TITLE).
 const Title = "Fix Claude Code Permissions (MacOS)"
 
-// FixCommand is the agent-config subcommand the skill runs (macfix.ts FIX_COMMAND).
+// FixCommand is the agi run command the skill runs (macfix.ts FIX_COMMAND).
 const FixCommand = "fix-claude-code"
 
 type skillData struct {
@@ -36,7 +36,7 @@ type skillData struct {
 // password out of the chat (macfixSkillMarkdown).
 func SkillMarkdown() string {
 	return content.MustRender("macfixskill/skill.md.tmpl", skillData{
-		Skill: Skill, Title: Title, Cmd: "agent-config " + FixCommand,
+		Skill: Skill, Title: Title, Cmd: "agi run " + FixCommand,
 		T3SectionHeading: content.T3SectionHeading, T3Gate: content.T3Gate, T3Server: content.T3Server,
 	})
 }
@@ -45,7 +45,7 @@ func SkillMarkdown() string {
 var Item = catalog.Item{
 	ID:          ID,
 	Title:       Title,
-	Description: "skill that unblocks a Claude Code binary macOS refuses to launch, on this Mac or another over ssh, with `agent-config fix-claude-code`; the admin password is typed hidden in the TUI or comes from a password file, and inside T3 Code through `request_secret`, never in chat",
+	Description: "skill that unblocks a Claude Code binary macOS refuses to launch, on this Mac or another over ssh, with `agi run fix-claude-code`; the admin password is typed hidden in the TUI or comes from a password file, and inside T3 Code through `request_secret`, never in chat",
 	UserOnly:    true,
 	Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 	Ops: func(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {

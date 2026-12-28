@@ -1,12 +1,12 @@
 # Plan progress
 
-`agi plan progress [--plan <name>] [--project <dir>]` resolves the plan like `agi query` and prints a table: ticket, tracker, title, status, owner, source.
+`agi run plan progress [--plan <name>] [--project <dir>]` resolves the plan like `agi run query` and prints a table: ticket, tracker, title, status, owner, source.
 
-Each call is one snapshot. It does not poll and starts no background process. It is display only: it never writes plan records or progress events (like `agi query`, it may refresh the plan's local, gitignored cache), so progress appears once a teammate pushes or Kaneo is updated.
+Each call is one snapshot. It does not poll and starts no background process. It is display only: it never writes plan records or progress events (like `agi run query`, it may refresh the plan's local, gitignored cache), so progress appears once a teammate pushes or Kaneo is updated.
 
 ## Which source
 
-- The plan's tracker is `kaneo` (set by `agi plan new` when the plan settings tracking is `kaneo`): read Kaneo.
+- The plan's tracker is `kaneo` (set by `agi run plan new` when the plan settings tracking is `kaneo`): read Kaneo.
 - Otherwise, when the plan settings tracking is `git`: read git.
 - Otherwise: read the local plan.
 

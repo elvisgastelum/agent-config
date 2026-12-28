@@ -94,7 +94,7 @@ Kind-specific keys:
 | `file` | `sha` (digest of the written content). |
 | `block` | `createdFile`, `trailingNewline`, `markers` (optional, pairs of begin and end lines). |
 | `json-set` | `pointer` (path into the JSON file), `value`, `prev` (the value before install), `existingDepth`, `createdFile`. |
-| `json-hook` | `event`, `command`, `createdFile`, `hookCreated`. Go records may also have `args`, an array for exec-form hooks such as `["hook", "<name>"]`. |
+| `json-hook` | `event`, `command`, `createdFile`, `hookCreated`. Go records may also have `args`, an array for exec-form hooks such as `["run", "hook", "<name>"]`. |
 
 `state` is `ok` when the target still holds what was installed, `drifted` when it was changed since, and `missing` when the target file is gone.
 
@@ -171,7 +171,7 @@ Example, with one record of each common kind:
 }
 ```
 
-The `json-hook` record above is the TypeScript shape. A Go record uses exec form instead of the node command: `"args": ["hook", "<name>"]`, with `"command"` set to the fixed hook shim path at user scope and to `"agi"` at project scope (see `testdata/differences/hooks.yaml` and `docs/windows.md`).
+The `json-hook` record above is the TypeScript shape. A Go record uses exec form instead of the node command: `"args": ["run", "hook", "<name>"]`, with `"command"` set to the fixed hook shim path at user scope and to `"agi"` at project scope (see `testdata/differences/hooks.yaml` and `docs/windows.md`).
 
 The plain form prints one line per record: `<state> <runtime> <label>  <path>`, with the path shown relative to HOME as `~/...`.
 

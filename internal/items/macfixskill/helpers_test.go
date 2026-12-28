@@ -198,7 +198,7 @@ func checkTree(t *testing.T, e *env, scenario, step string, rewrite func(rel, te
 		if rewrite != nil {
 			text = rewrite(g.rel, text)
 		}
-		if read(t, filepath.Join(e.home, filepath.FromSlash(g.rel))) != text {
+		if golden.Recorded(read(t, filepath.Join(e.home, filepath.FromSlash(g.rel)))) != text {
 			t.Errorf("%s %s: %s differs from the golden blob", scenario, step, g.rel)
 		}
 		if runtime.GOOS != "windows" && mode.String() != goldenMode(t, g.mode) {

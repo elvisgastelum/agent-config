@@ -7,6 +7,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/items/macfixskill"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -31,7 +32,7 @@ func TestGoldenApplyReapplyUninstall(t *testing.T) {
 }
 
 func TestSkillMarkdownMatchesGolden(t *testing.T) {
-	if got, want := macfixskill.SkillMarkdown(), blob(t, skillSHA, ""); got != want {
+	if got, want := golden.Recorded(macfixskill.SkillMarkdown()), blob(t, skillSHA, ""); got != want {
 		t.Errorf("SkillMarkdown differs from the golden blob %s", skillSHA)
 	}
 }
@@ -49,7 +50,7 @@ func TestInstallEveryRuntimeThenUninstall(t *testing.T) {
 	install(t, e, cfgFor(macfixskill.ID, tiers.Runtimes...))
 	for rt, p := range skillPaths(e) {
 		text := read(t, p)
-		for _, want := range []string{"name: " + macfixskill.ID, "agent-config fix-claude-code diagnose"} {
+		for _, want := range []string{"name: " + macfixskill.ID, "agi run fix-claude-code diagnose"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s skill lacks %q", rt, want)
 			}

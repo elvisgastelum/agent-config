@@ -44,8 +44,8 @@ func TestDesignGoldenPRD(t *testing.T) {
 		got := designText(t, cfg, rt)
 		for _, want := range []string{
 			"## PRD rules",
-			"agent-config prd find",
-			"agent-config products list --json",
+			"agi run prd find",
+			"agi run products list --json",
 			"design_root",
 			"prd:<id>#rN",
 			"`" + gueypactionCmd(rt) + "`",

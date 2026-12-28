@@ -1,19 +1,19 @@
 # The prd command group
 
-`agi prd` numbers new PRDs and finds existing ones. It reads `products.json` (see [products.md](products.md)): `prd_path` says where a product keeps its PRDs and `url_template` says where they are published. agent-config knows only paths and URL templates; it never downloads anything and never opens a network connection.
+`agi run prd` numbers new PRDs and finds existing ones. It reads `products.json` (see [products.md](products.md)): `prd_path` says where a product keeps its PRDs and `url_template` says where they are published. agent-config knows only paths and URL templates; it never downloads anything and never opens a network connection.
 
 ```
-agi prd id <product>
-agi prd find <id|url>
-agi prd check <file>
-agi prd scan <path>...
+agi run prd id <product>
+agi run prd find <id|url>
+agi run prd check <file>
+agi run prd scan <path>...
 ```
 
-Installed at the same scope as `planning` or `design-source-of-truth`, the prd catalog item adds a section to each: `/planning` takes a ready PRD as its input, and the design skill gets **PRD rules**, which reads the PRD's status with `agi prd find` at run time, traces its rules in the design gates, keeps the backend track at least suggested while the PRD is ready and resolves the PRD's `figcraft:` links against the `design_root` that `agi products list --json` prints. At another scope it adds nothing.
+Installed at the same scope as `planning` or `design-source-of-truth`, the prd catalog item adds a section to each: `/planning` takes a ready PRD as its input, and the design skill gets **PRD rules**, which reads the PRD's status with `agi run prd find` at run time, traces its rules in the design gates, keeps the backend track at least suggested while the PRD is ready and resolves the PRD's `figcraft:` links against the `design_root` that `agi run products list --json` prints. At another scope it adds nothing.
 
-The prd catalog item is stable: `agi catalog` lists it on every channel, and `agi install prd` and `agi uninstall prd` add and remove it like any other item. `/planning` and the design skill get their PRD sections only where prd is installed. The `agi prd` commands need no installed item. Uninstalling prd keeps `products.json` and every PRD: they are your data, and `/sprint` and the `agi` commands read them too.
+The prd catalog item is stable: `agi catalog` lists it on every channel, and `agi install prd` and `agi uninstall prd` add and remove it like any other item. `/planning` and the design skill get their PRD sections only where prd is installed. The `agi run prd` commands need the prd or the sprint item installed. Uninstalling prd keeps `products.json` and every PRD: they are your data, and `/sprint` and the `agi` commands read them too.
 
-`agi prd check` is the mechanical ready gate of one PRD file and needs no `products.json`; see [prd-check.md](prd-check.md).
+`agi run prd check` is the mechanical ready gate of one PRD file and needs no `products.json`; see [prd-check.md](prd-check.md).
 
 The subcommands take no flag. Any flag fails with `--<flag> does not apply to prd <sub>` (exit 2). Only `*.md` regular files directly in `prd_path` count: subfolders such as `templates/` are skipped. A file counts as a PRD when it has frontmatter (a block between a first line `---` and the next `---`) with a non-empty `id`. `id` and `find` read every `*.md` file directly in `prd_path` and refuse (exit 1), naming the file, when any of them has invalid frontmatter or a duplicate id.
 
@@ -24,7 +24,7 @@ prd needs a subcommand: id, find, check or scan
 unknown prd subcommand "<name>"; expected id, find, check or scan
 ```
 
-## agi prd id
+## agi run prd id
 
 Prints the next free PRD id of a product and exits 0.
 
@@ -37,9 +37,9 @@ Prints the next free PRD id of a product and exits 0.
 - An id with the product prefix whose rest starts with a digit but is not all digits fails with `<path>: id "<id>" does not end in a number after <prefix>`.
 - A frontmatter that is not valid YAML or is not closed fails with `<path>: <reason>`.
 
-It needs exactly one argument, a valid product id: `prd id needs exactly one product id`. An id missing from `products.json` fails with `product "<id>" not found; see agent-config products list`.
+It needs exactly one argument, a valid product id: `run prd id needs exactly one product id`. An id missing from `products.json` fails with `product "<id>" not found; see agent-config run products list`.
 
-## agi prd find
+## agi run prd find
 
 Prints the local file of a PRD, found by its id or by its public URL, and exits 0.
 
@@ -51,8 +51,8 @@ Errors, all exit 1 unless noted:
 
 | case | message |
 | --- | --- |
-| No argument or more than one (exit 2). | `prd find needs exactly one PRD id or URL` |
-| No product has the id prefix. | `no product has the id prefix of "<id>"; see agent-config products list` |
+| No argument or more than one (exit 2). | `run prd find needs exactly one PRD id or URL` |
+| No product has the id prefix. | `no product has the id prefix of "<id>"; see agent-config run products list` |
 | The product has no PRD with that id. | `no PRD with id "<id>" in <prd_path>` |
 | No template matches the URL. | `no product url_template matches "<url>"` |
 | Several products match the URL. | `url "<url>" matches the url_template of more than one product: a, b` |

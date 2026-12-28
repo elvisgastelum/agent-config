@@ -9,7 +9,7 @@ The Claude Code binary is fine (Anthropic Developer ID, Team `Q6L2SF6YDW`, notar
 
 ## Steps
 
-1. Diagnose first. It changes nothing: `{{.Cmd}} diagnose`, or `{{.Cmd}} remote <host> diagnose` for another Mac (`<host>` is an ssh alias or `user@host`; the Mac needs agent-config installed and key-based ssh).
+1. Diagnose first. It changes nothing: `{{.Cmd}} diagnose`, or `{{.Cmd}} remote <host> diagnose` for another Mac (`<host>` is an ssh alias or `user@host`; that Mac needs an `agi` with `agi run`, this item installed, and key-based ssh).
 2. Exit codes: 0 launches fine (stop), 1 still failing, 2 refused (not Anthropic-signed and notarized, or no binary found: `--binary PATH`), 130 cancelled.
 3. Only when the user asks for the repair, run `fix`. It removes `com.apple.quarantine` from that one binary, and only if the launch still hangs runs `sudo killall syspolicyd` (launchd respawns it). It stops as soon as `claude --version` works, never reboots and never touches other binaries.
 4. If `fix` still fails: approve the binary on the machine (System Settings > Privacy & Security > Open Anyway) or reboot it. Check that remote login survives a reboot first (FileVault pre-boot login blocks ssh).
@@ -21,7 +21,7 @@ Options: `--binary PATH`, `--timeout SECONDS` (each launch test, default 20), `-
 The password is needed only for the `sudo killall syspolicyd` step, and only the user may provide it.
 
 - Never ask for it in chat, never read it, and never put it in a command, an argument, an environment variable or a file you write. Never echo or log it.
-- The user can type it hidden in the agent-config picker: they run `{{.Cmd}}` with no arguments in a terminal (or `agent-config`, then "{{.Title}}"), pick the Mac from their ssh hosts, and type the password. It goes to `sudo -S` and over ssh through stdin only, and is not saved.
+- The user can type it hidden in the agi picker: they run `{{.Cmd}}` with no arguments in a terminal (or `agi`, then "{{.Title}}"), pick the Mac from their ssh hosts, and type the password. It goes to `sudo -S` and over ssh through stdin only, and is not saved.
 - Or in a terminal: `{{.Cmd}} remote <host> fix` prompts without echo. On this Mac, a file from `--password-file` or a pipe into `--password-stdin` is the user's to create; do not create one for them.
 - With passwordless sudo, `fix` needs no password at all.
 

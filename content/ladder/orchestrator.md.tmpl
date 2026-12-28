@@ -28,15 +28,15 @@ Rungs: fast {{.Models.Fast}}, balanced {{.Models.Balanced}}, deep {{.Models.Deep
 
 Call the agent by name with {{template "how-to-call" .}} when you have such a tool. When you do not (a sub-agent usually cannot start agents), use the shell, from your worktree:
 
-- explore: `agent-config delegate explore --runtime {{.Runtime}} --cwd <your worktree> "<handoff>"`
-- research: `agent-config delegate research --runtime {{.Runtime}} --cwd <your worktree> "<handoff>"`
-- design: `agent-config delegate design --runtime {{.Runtime}} --cwd <your worktree> --tier balanced "<handoff>"`
-- user experience: `agent-config delegate ux --runtime {{.Runtime}} --cwd <your worktree> --tier balanced "<handoff>"`
-- read: `agent-config delegate read --runtime {{.Runtime}} --cwd <your worktree> "<handoff>"`
-- edit: `agent-config delegate edit --runtime {{.Runtime}} --cwd <your worktree> --tier <fast|balanced> --verify "<verify command>" "<handoff>"`
-- review: `agent-config delegate review --runtime {{.Runtime}} --cwd <your worktree> --tier <rung for the risk> "<handoff>"`
+- explore: `agi run delegate explore --runtime {{.Runtime}} --cwd <your worktree> "<handoff>"`
+- research: `agi run delegate research --runtime {{.Runtime}} --cwd <your worktree> "<handoff>"`
+- design: `agi run delegate design --runtime {{.Runtime}} --cwd <your worktree> --tier balanced "<handoff>"`
+- user experience: `agi run delegate ux --runtime {{.Runtime}} --cwd <your worktree> --tier balanced "<handoff>"`
+- read: `agi run delegate read --runtime {{.Runtime}} --cwd <your worktree> "<handoff>"`
+- edit: `agi run delegate edit --runtime {{.Runtime}} --cwd <your worktree> --tier <fast|balanced> --verify "<verify command>" "<handoff>"`
+- review: `agi run delegate review --runtime {{.Runtime}} --cwd <your worktree> --tier <rung for the risk> "<handoff>"`
 
-`agent-config delegate` runs the agent headlessly, climbs fast → balanced → deep by itself (`--no-climb` keeps one rung), and prints only the final reply; `-` reads a long handoff from stdin. Exit code 4 means you are already inside a delegated agent: then do the step yourself. When neither works, say so in your report and do the work with bounded reads (line ranges, `--stat`, `tail`).
+`agi run delegate` runs the agent headlessly, climbs fast → balanced → deep by itself (`--no-climb` keeps one rung), and prints only the final reply; `-` reads a long handoff from stdin. Exit code 4 means you are already inside a delegated agent: then do the step yourself. When neither works, say so in your report and do the work with bounded reads (line ranges, `--stat`, `tail`).
 
 ## Handoffs
 

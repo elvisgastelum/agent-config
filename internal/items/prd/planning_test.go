@@ -55,7 +55,7 @@ func TestPlanningGoldenPRD(t *testing.T) {
 		got := planningText(t, cfg, rt)
 		for _, want := range []string{
 			"## PRD input",
-			"agent-config prd find <PRD id|url>",
+			"agi run prd find <PRD id|url>",
 			"`ready` or `building`",
 			"When it is `draft`, stop",
 			"When it is `shipped`, stop",

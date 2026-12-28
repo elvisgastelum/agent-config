@@ -1,6 +1,6 @@
 # TypeScript hand-off detection
 
-`internal/handoff/detect` finds what an older agent-config leaves on a machine, and `internal/startup` acts on it before every command except `agi hook` and `agi statusline` (plan decisions hand-off and legacy; findings 23, 33 and 34). Every check only reads.
+`internal/handoff/detect` finds what an older agent-config leaves on a machine, and `internal/startup` acts on it before every command except `agi run hook` and `agi run statusline` (plan decisions hand-off and legacy; findings 23, 33 and 34). Every check only reads.
 
 ## Layout older than 0.26
 

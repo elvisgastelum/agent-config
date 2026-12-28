@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/golden"
 	"github.com/elvisgastelum/agent-config/internal/textedit"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -188,7 +189,7 @@ func TestGoldenLadder(t *testing.T) {
 				}
 			}
 			t.Run(scenario+"/"+strings.TrimPrefix(e.path, "HOME/"), func(t *testing.T) {
-				if got != want {
+				if got := golden.Recorded(got); got != want {
 					t.Error(firstDiff(got, want))
 				}
 			})

@@ -16,13 +16,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
-// pendingCommandTexts are the items whose texts still name item commands without `run`; IPT-45
-// updates them. Remove an id when its texts are done, and delete the list when it is empty. Only
-// old names are excused: an unknown or foreign command always fails.
-var pendingCommandTexts = []string{
-	"model-ladder", "kaneo", "prd", "sprint", "t3-code-integration", "fix-claude-code-permissions",
-}
-
 // The kinds of problem a command in a text can have.
 const (
 	unknownCommand = "unknown"
@@ -37,6 +30,7 @@ type mention struct {
 	written      string
 	owners       []string // nil for core commands, which every item may name
 	line         string
+	num          int // the number of the line in the text, from 1
 }
 
 // problem is what is wrong with the mention in a text of the owners, with its kind; both are ""
@@ -75,7 +69,7 @@ var (
 func scanCommands(text string) []mention {
 	var out []mention
 	fenced := false
-	for _, line := range strings.Split(text, "\n") {
+	for n, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "```") {
 			fenced = !fenced
 			continue
@@ -96,7 +90,7 @@ func scanCommands(text string) []mention {
 				found = append(found, judgeBare(commandWords(strings.TrimSpace(part)))...)
 			}
 			for _, m := range found {
-				m.line = line
+				m.line, m.num = line, n+1
 				out = append(out, m)
 			}
 		}
@@ -449,21 +443,8 @@ func commandTexts(t *testing.T, items []catalog.Item) []commandFailure {
 
 func TestCommandTexts(t *testing.T) {
 	t.Cleanup(catalog.SetChannel("experimental"))
-	items := catalog.All()
-	old := map[string]bool{}
-	for _, f := range commandTexts(t, items) {
-		if f.kind == oldName && slices.Contains(pendingCommandTexts, f.item) {
-			old[f.item] = true
-			continue
-		}
+	for _, f := range commandTexts(t, catalog.All()) {
 		t.Error(f.message)
-	}
-	for _, id := range pendingCommandTexts {
-		if !slices.ContainsFunc(items, func(i catalog.Item) bool { return i.ID == id }) {
-			t.Errorf("pending entry %q is not in the catalog", id)
-		} else if !old[id] {
-			t.Errorf("stale pending entry %q, remove it", id)
-		}
 	}
 }
 

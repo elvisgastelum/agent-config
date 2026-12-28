@@ -17,13 +17,13 @@ Argument: `$ARGUMENTS`. It is empty, a product id, a PRD id or a PRD file. With 
 
 ## 1. Pick the product
 
-1. Run `agent-config products list --json`. Each product has `id`, `name`, `prd_path` (the absolute local checkout directory) and an optional `url_template`.
+1. Run `agi run products list --json`. Each product has `id`, `name`, `prd_path` (the absolute local checkout directory) and an optional `url_template`.
 2. Use the product the argument names. When it is unclear which product the PRD belongs to, ask.
 3. For a PRD id or file, find the file under the product's `prd_path` and read it first.
 
 ## 2. Name the PRD
 
-For a new PRD, run `agent-config prd id <product>` for the next id. The file is `<slug>.md` in the product's `prd_path`, where the slug is the title in lowercase kebab-case.
+For a new PRD, run `agi run prd id <product>` for the next id. The file is `<slug>.md` in the product's `prd_path`, where the slug is the title in lowercase kebab-case.
 
 ## 3. Interview
 
@@ -61,7 +61,7 @@ Before the status becomes ready, in this order:
 2. The SaaS scope is set.
 3. The out-of-scope section is listed.
 4. No open question blocks an R#.
-5. Run `agent-config prd check <file>` and fix the file until it passes.
+5. Run `agi run prd check <file>` and fix the file until it passes.
 6. One gap and contradiction review by the `planner-deep` agent, started with the subagent tool with the `planner-deep` agent. Hand it the file path and ask for gaps, contradictions and rules nobody can check, as short findings. When that agent is not installed, do the same review yourself. Fix what it finds.
 
 Only then set the status to ready.
@@ -70,7 +70,7 @@ Only then set the status to ready.
 
 After every write, in this order:
 
-1. Run `agent-config prd scan <file>`. When it exits non-zero, stop: do not commit; show the user each `file:line` it reports and remove the secret before trying again.
+1. Run `agi run prd scan <file>`. When it exits non-zero, stop: do not commit; show the user each `file:line` it reports and remove the secret before trying again.
 2. Commit only the PRD file with a single title-line message (no body, no trailers).
 3. Push with `git push origin <branch>` to the PRD repository's current default branch, every time (also while draft) (a bare `git push` is refused).
 4. When the push is rejected or fails, stop: report the rejection to the user with git's message and leave the commit in place. Do not retry, pull, rebase, or force the push.
