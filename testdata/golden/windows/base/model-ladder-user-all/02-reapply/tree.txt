@@ -23,7 +23,7 @@ HOME/.claude/agents/ladder-reviewer-fast.md	0644	314bb1b3fd97e427d50be460c2bf844
 HOME/.claude/agents/ladder-user-experience-balanced.md	0644	0e304ff075a732178b794c3b46ea34b92c5db5add1da407dfc40c0f120c25eb4
 HOME/.claude/agents/ladder-user-experience-deep.md	0644	2f128c8115cc8bde281beb891fe0f5784f8674805523bf73b186677fd659261b
 HOME/.claude/agents/ladder-user-experience-fast.md	0644	9b5dd02aa1ae02ab2028a09b4cc0bd927f0c3eab082cfc737216d965acab6ad4
-HOME/.claude/settings.json	0644	bbbe45cc9db10204cab101403abc4b91b3ff23873a3503a65d15319d9606d9d1
+HOME/.claude/settings.json	0644	0d6f66f6be56424d7fcfba03e649c1c671d5230f8ad7bbc3bae776b783cbd69f
 HOME/.claude/skills/	dir
 HOME/.claude/skills/model-ladder/	dir
 HOME/.claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51d8002f2f94fec65d6211c999dcf1a7d
@@ -89,7 +89,7 @@ HOME/.config/opencode/skills/model-ladder/SKILL.md	0644	998a9ef7d68a4adf2256b6b6
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	56c39291d2ad75f5ea4de7708e042e233dd58f96037f9c90cfe6fe304bcd9f3b
+HOME/.local/state/agent-config/manifest.json	0644	89c2540f6cfd14dd2c9a99a5d9a0571dc3e9b7a9673dc276e2d1a18c2015c7e7
 HOME/.pi/	dir
 HOME/.pi/agent/	dir
 HOME/.pi/agent/AGENTS.md	0644	645c7a4c024b2b017db816728f227b0b8b136076c58352833a401bc545ddf96d

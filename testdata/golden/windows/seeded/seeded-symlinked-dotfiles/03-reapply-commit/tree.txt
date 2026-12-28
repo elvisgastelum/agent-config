@@ -32,11 +32,11 @@ HOME/.config/agent-config/config.json	0644	70be8e8c8541ff31645eea36fcaaf04831355
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	c8652231fea7c7b67ce969c647285c9d32ab9476607d9a72869b8ba287c5953b
+HOME/.local/state/agent-config/manifest.json	0644	0423645cf9230223fbad22617333a2eb4b8f921e13dca71a560c2ac96fd77047
 HOME/dotfiles/	dir
 HOME/dotfiles/claude/	dir
 HOME/dotfiles/claude/CLAUDE.md	0644	6faef9bcf95dcd8488aa03c4d8efdcfb7c79abf7cf9203fe0fb54b5df938a14b
-HOME/dotfiles/claude/settings.json	0644	9f7e087fa7507413474c6e664e926c76d4f6a902a02794c05bd26651ae574b01
+HOME/dotfiles/claude/settings.json	0644	465cd71a963d8f724a058a22a5ad07f33244c2d1d18f7ebd97070e7b214dbcc8
 HOME/dotfiles/claude/skills/	dir
 HOME/dotfiles/claude/skills/commit/	dir
 HOME/dotfiles/claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74ec280364ab10f200be234d4b59de

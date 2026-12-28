@@ -64,7 +64,7 @@ func skipBriefGuardGap(t *testing.T, name string) {
 	}
 }
 
-// TestHookReplaysBriefGuard runs every recorded brief-guard hook run through `agi hook
+// TestHookReplaysBriefGuard runs every recorded brief-guard hook run through `agi run hook
 // brief-guard` in process (the cobra command) and checks stdout, stderr and the exit code, and
 // that the run changed nothing in the sandbox: no preflight, notice or config write.
 func TestHookReplaysBriefGuard(t *testing.T) {
@@ -83,7 +83,7 @@ func TestHookReplaysBriefGuard(t *testing.T) {
 			t.Chdir(hookfixtures.Expand(h.Cwd, sandbox))
 			before := treeOf(t, sandbox)
 			withStdin(t, hookfixtures.Expand(h.Stdin, sandbox))
-			code, out, errs := run("hook", "brief-guard")
+			code, out, errs := run("run", "hook", "brief-guard")
 			if want := hookfixtures.Expand(h.Stdout, sandbox); code != h.ExitCode || out != want || errs != h.Stderr {
 				t.Errorf("%s: %s\ngot code %d stdout %q stderr %q\nwant code %d stdout %q stderr %q",
 					c.Src, c.Assert, code, out, errs, h.ExitCode, want, h.Stderr)

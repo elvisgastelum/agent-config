@@ -14,7 +14,7 @@ import (
 )
 
 // prdGuardOps is Claude only: the guard that keeps a /prd run to the PRD files of a product's
-// prd_path (and their commit and push). The hook runs `agi hook prd-guard`, so no script file is
+// prd_path (and their commit and push). The hook runs `agi run hook prd-guard`, so no script file is
 // installed. Other runtimes keep the text rule in the action.
 func prdGuardOps(p paths.Paths, project string) []manifest.Op {
 	if !hookcmd.Implemented(PRDGuardName) {

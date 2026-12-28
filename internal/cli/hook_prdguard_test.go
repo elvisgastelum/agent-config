@@ -78,7 +78,7 @@ func gitSetup(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// TestHookReplaysPRDGuard replays testdata/hooks/prd-guard.json through `agi hook prd-guard`
+// TestHookReplaysPRDGuard replays testdata/hooks/prd-guard.json through `agi run hook prd-guard`
 // in process: each case builds a sandbox with git repositories (with or without an origin
 // remote), a products.json under HOME and a transcript, then checks stdout, stderr and the exit
 // code.
@@ -163,7 +163,7 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 
 			t.Chdir(c.Cwd)
 			withStdin(t, string(stdin))
-			code, out, errs := run("hook", "prd-guard")
+			code, out, errs := run("run", "hook", "prd-guard")
 			want := ""
 			if c.Decision == "deny" {
 				// The hook writes < and > as they are, so the expected JSON does too.

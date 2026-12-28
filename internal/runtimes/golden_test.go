@@ -360,8 +360,8 @@ func (s *sandbox) checkClaudeHook(p paths.Paths, cfg config.Config) {
 	if h.Type != "command" {
 		s.t.Errorf("hook type = %q, want command", h.Type)
 	}
-	if !slices.Equal(h.Args, []string{"hook", "read-guard"}) {
-		s.t.Errorf("hook args = %q, want [hook read-guard]", h.Args)
+	if !slices.Equal(h.Args, []string{"run", "hook", "read-guard"}) {
+		s.t.Errorf("hook args = %q, want [run hook read-guard]", h.Args)
 	}
 	if h.OnFail != "block" {
 		s.t.Errorf("hook onFailure = %q, want block", h.OnFail)

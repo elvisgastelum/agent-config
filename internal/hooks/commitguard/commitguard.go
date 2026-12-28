@@ -1,5 +1,5 @@
 // Package commitguard is the commit guard, a Claude Code PreToolUse hook (Bash) run as
-// `agi hook commit-guard`. It is a port of assets/commit-guard.mjs from agent-config v0.26.0.
+// `agi run hook commit-guard`. It is a port of assets/commit-guard.mjs from agent-config v0.26.0.
 //
 // It denies `git commit` commands whose message is not a single title line: attribution
 // trailers, heredocs, -F/--file, a second -m, or a multi-line command. It matches the command
@@ -17,7 +17,7 @@ import (
 	"strings"
 )
 
-// Name is the hook name: `agi hook commit-guard`.
+// Name is the hook name: `agi run hook commit-guard`.
 const Name = "commit-guard"
 
 // space is the JavaScript \s class; Go's \s is ASCII only.

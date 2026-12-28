@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,51 +53,6 @@ func TestSelfUpdateRestoreUsage(t *testing.T) {
 	}
 }
 
-// withoutContinue is a build overlay for an agi that lacks the continue item.
-func withoutContinue(t *testing.T) string {
-	t.Helper()
-	files, err := filepath.Glob("../items/all/*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	replace := map[string]string{}
-	for _, f := range files {
-		var kept []string
-		cut := false
-		for _, line := range strings.Split(readFile(t, f), "\n") {
-			if strings.Contains(line, `internal/items/continue"`) {
-				cut = true
-				continue
-			}
-			kept = append(kept, line)
-		}
-		if !cut {
-			continue
-		}
-		src, err := filepath.Abs(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		replace[src] = filepath.Join(dir, filepath.Base(f))
-		if err := os.WriteFile(replace[src], []byte(strings.Join(kept, "\n")), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if len(replace) != 1 {
-		t.Fatalf("%d files import the continue item", len(replace))
-	}
-	overlay, err := json.Marshal(map[string]any{"Replace": replace})
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(dir, "overlay.json")
-	if err := os.WriteFile(file, overlay, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return file
-}
-
 func parsed(t *testing.T, text string) any {
 	t.Helper()
 	var v any
@@ -139,13 +95,11 @@ func TestSwitchThenRestore(t *testing.T) {
 	version.Line = version.LineMain
 	t.Cleanup(func() { version.Line = oldLine })
 	const current, target = "0.34.0", "0.35.0"
-	old := filepath.Join(t.TempDir(), "agi")
-	const pkg = "github.com/elvisgastelum/agent-config/internal/version."
-	// The old version does not know the continue item yet.
-	if out, err := exec.Command("go", "build", "-overlay", withoutContinue(t), "-ldflags", "-s -w -X "+pkg+"Version="+current+" -X "+pkg+"Line=main", "-o", old, "../../cmd/agi").CombinedOutput(); err != nil {
-		t.Fatalf("build agi: %v\n%s", err, out)
-	}
-	renamed := buildRenamedAgi(t, target)
+	// The old version has the old names of hook and statusline, and does not know the continue item yet.
+	edits := maps.Clone(oldNames)
+	edits["../items/all/all.go"] = [2]string{"\t_ \"github.com/elvisgastelum/agent-config/internal/items/continue\"\n", ""}
+	old := buildAgi(t, current, edits)
+	next := buildAgi(t, target, nil)
 	home := sandbox(t)
 	project := t.TempDir()
 	env := paths.FromOS()
@@ -172,7 +126,7 @@ func TestSwitchThenRestore(t *testing.T) {
 	}
 	records := recordsText(t, env.StatePaths().Manifest)
 
-	o := in.Options(selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, target, readFile(t, renamed), false), ""), current)
+	o := in.Options(selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, target, readFile(t, next), false), ""), current)
 	o.Env, o.Channel = &env, "stable"
 	var out, errb bytes.Buffer
 	r := &runner{in: bufio.NewReader(strings.NewReader("")), out: &out, err: &errb}
@@ -184,7 +138,7 @@ func TestSwitchThenRestore(t *testing.T) {
 		t.Fatalf("%v\nstdout: %s\nstderr: %s", err, out.String(), errb.String())
 	}
 	for _, s := range settings {
-		if got := hookArgs(t, s); got != "renamed hook commit-guard" {
+		if got := hookArgs(t, s); got != "run hook commit-guard" {
 			t.Fatalf("%s after the switch: %q", s, got)
 		}
 	}
@@ -256,7 +210,7 @@ func TestSwitchThenRestore(t *testing.T) {
 
 	// The items come and go with the state, also when everything was uninstalled in between.
 	agi("uninstall", "--yes")
-	for i, want := range []string{"renamed hook commit-guard", "", "renamed hook commit-guard"} {
+	for i, want := range []string{"run hook commit-guard", "", "run hook commit-guard"} {
 		agi("self-update", "--restore", "--yes")
 		if exists(later) != (want != "") {
 			t.Errorf("%s after restore %d: %v", later, i+2, exists(later))

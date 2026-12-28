@@ -1,5 +1,5 @@
 // Package planningguard is the planning guard, a Claude Code PreToolUse hook (Write, Edit,
-// MultiEdit, NotebookEdit, Bash, Agent, Task and the T3 Code launch tools) run as `agi hook
+// MultiEdit, NotebookEdit, Bash, Agent, Task and the T3 Code launch tools) run as `agi run hook
 // planning-guard`. It is a port of assets/planning-guard.mjs from agent-config v0.26.0 and must
 // keep its behaviour: the recorded fixtures under testdata/hooks are the parity test.
 //
@@ -40,7 +40,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 )
 
-// Name is the hook name: `agi hook planning-guard`.
+// Name is the hook name: `agi run hook planning-guard`.
 const Name = "planning-guard"
 
 // Host is what a run reads from its process.

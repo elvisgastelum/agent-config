@@ -1,5 +1,5 @@
 // Package sprintguard is the sprint guard, a Claude Code PreToolUse hook run as
-// `agi hook sprint-guard` (Go only: it has no TypeScript counterpart). It is a copy of the prd
+// `agi run hook sprint-guard` (Go only: it has no TypeScript counterpart). It is a copy of the prd
 // guard (internal/hooks/prdguard) with a different boundary: while /sprint is the most recently
 // invoked action in the transcript, tool calls run through Rules and the first rule that objects
 // denies the call.
@@ -27,7 +27,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/products"
 )
 
-// Name is the hook name: `agi hook sprint-guard`.
+// Name is the hook name: `agi run hook sprint-guard`.
 const Name = "sprint-guard"
 
 // Action is the slash command and skill that start a /sprint run.

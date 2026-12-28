@@ -35,7 +35,7 @@ func TestStatuslinePrintsTheLine(t *testing.T) {
 	home := contentEnv(t)
 	withStdin(t, `{"workspace":{"current_dir":"/nowhere/my-project"},"model":{"display_name":"Opus"},`+
 		`"context_window":{"used_percentage":37.4},"rate_limits":{"seven_day":{"used_percentage":40.5}}}`)
-	code, out, errs := run("statusline")
+	code, out, errs := run("run", "statusline")
 	if code != ExitOK || errs != "" {
 		t.Fatalf("code=%d stderr=%q", code, errs)
 	}
@@ -62,7 +62,7 @@ func TestStatuslineEmptyInputNamesTheWorkingDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs := run("statusline")
+	code, out, errs := run("run", "statusline")
 	if code != ExitOK || errs != "" {
 		t.Fatalf("code=%d stderr=%q", code, errs)
 	}
@@ -74,7 +74,7 @@ func TestStatuslineEmptyInputNamesTheWorkingDirectory(t *testing.T) {
 func TestStatuslineRejectsArguments(t *testing.T) {
 	contentEnv(t)
 	withStdin(t, "{}")
-	if code, _, _ := run("statusline", "extra"); code != ExitUsage {
+	if code, _, _ := run("run", "statusline", "extra"); code != ExitUsage {
 		t.Errorf("code = %d, want %d", code, ExitUsage)
 	}
 }

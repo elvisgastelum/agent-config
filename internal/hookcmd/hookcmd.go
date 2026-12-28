@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"runtime"
 
+	"github.com/elvisgastelum/agent-config/internal/hookentry"
 	"github.com/elvisgastelum/agent-config/internal/hookrun"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -87,8 +88,8 @@ var implemented = hookrun.Implemented
 // TestMain; the real-agi golden replay does not, so it checks what this build installs.
 func AssumeImplemented() { implemented = func(string) bool { return true } }
 
-// Args is the hook entry's argument vector: ["hook", name].
-func Args(name string) []string { return []string{"hook", name} }
+// Args is the hook entry's argument vector: ["run", "hook", name].
+func Args(name string) []string { return hookentry.Args(name) }
 
 // OnFailure is "block" for guard events, so a failing guard blocks the tool call, and ""
 // (unset) for every other event.
@@ -108,7 +109,7 @@ type Hook struct {
 	Settings string
 	// Event and Matcher place the entry in the settings file.
 	Event, Matcher string
-	// Name is the hook run by `agi hook <name>`.
+	// Name is the hook run by `agi run hook <name>`.
 	Name  string
 	Scope Scope
 }

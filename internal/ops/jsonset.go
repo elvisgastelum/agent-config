@@ -1,6 +1,9 @@
 package ops
 
 import (
+	"slices"
+
+	"github.com/elvisgastelum/agent-config/internal/hookentry"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 )
@@ -63,6 +66,8 @@ func (jsonSetHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		prev = w.existing.Prev
 	} else {
 		got, present := jsonc.GetAt(root, op.Pointer)
+		// An old status line of agi itself is nothing to give back: its command is gone.
+		present = present && !isOldStatusLine(op.Pointer, got)
 		prev = &manifest.Prev{Present: present}
 		if present {
 			prev.Value = got
@@ -99,10 +104,10 @@ func (jsonSetHandler) undo(e *Engine, r *manifest.Record, current string, force 
 		return UndoResult{}, err
 	}
 	got, present := jsonc.GetAt(root, r.Pointer)
-	if (!present || !jsonc.DeepEqual(got, r.Value)) && !force {
+	if (!present || !jsonc.DeepEqual(got, r.Value) && !isOldStatusLine(r.Pointer, got)) && !force {
 		return UndoResult{Record: r, Outcome: UndoKeptModified, Note: "value changed since install; left as is"}, nil
 	}
-	restored := r.Prev != nil && r.Prev.Present
+	restored := r.Prev != nil && r.Prev.Present && !isOldStatusLine(r.Pointer, r.Prev.Value)
 	var back *jsonc.Value
 	if restored {
 		back = r.Prev.Value // a nil value removes the key, as undefined does in TypeScript
@@ -148,4 +153,14 @@ func (jsonSetHandler) state(_ *Engine, r *manifest.Record, current string) (Reco
 		return StateOK, nil
 	}
 	return StateDrifted, nil
+}
+
+// isOldStatusLine reports whether v, at pointer in a settings file, is a status line that runs agi by
+// the old name of the command.
+func isOldStatusLine(pointer []string, v *jsonc.Value) bool {
+	if v == nil || !slices.Equal(pointer, []string{"statusLine"}) {
+		return false
+	}
+	command, ok := v.Get("command")
+	return ok && command.Kind == jsonc.String && hookentry.IsOldStatusLine(command.Str)
 }

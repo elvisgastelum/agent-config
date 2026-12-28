@@ -162,7 +162,7 @@ func settingsChecker(t *testing.T, wantCommand string) func(want, got string) {
 		if len(entries.Items) != 1 {
 			t.Fatalf("hooks = %s", jsonc.Marshal(entries))
 		}
-		wantEntry := `{"type":"command","command":` + strconv.Quote(wantCommand) + `,"args":["hook","commit-guard"],"onFailure":"block"}`
+		wantEntry := `{"type":"command","command":` + strconv.Quote(wantCommand) + `,"args":["run","hook","commit-guard"],"onFailure":"block"}`
 		if got := jsonc.Marshal(entries.Items[0]); got != wantEntry {
 			t.Errorf("hook entry = %s, want %s", got, wantEntry)
 		}

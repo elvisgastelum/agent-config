@@ -113,7 +113,7 @@ var (
 )
 
 // planningGuardOps is Claude only: the guard that keeps a /planning run to planning (no writes
-// outside .plans/). The hook runs `agi hook planning-guard`, so no script file is installed
+// outside .plans/). The hook runs `agi run hook planning-guard`, so no script file is installed
 // (catalog.ts planningGuardOps).
 func planningGuardOps(p paths.Paths, project string) []manifest.Op {
 	if !hookcmd.Implemented(PlanningGuardName) {

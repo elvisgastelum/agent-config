@@ -41,6 +41,7 @@
       "event": "PreToolUse",
       "command": "<HOME>\\.local\\share\\agent-config\\bin\\agi.exe",
       "args": [
+        "run",
         "hook",
         "brief-guard"
       ],
@@ -131,6 +132,7 @@
       "event": "PreToolUse",
       "command": "<HOME>\\.local\\share\\agent-config\\bin\\agi.exe",
       "args": [
+        "run",
         "hook",
         "planning-guard"
       ],

@@ -2,7 +2,7 @@ HOME/.claude/	dir
 HOME/.claude/CLAUDE.md	0644	b7e3cd6bf94a8e11c08262887a23f29862148f474704ccc47354d85b2f81d73a
 HOME/.claude/agents/	dir
 HOME/.claude/agents/commit-writer.md	0644	1238df4ad9f762beb62ab1353ecd4986555137b815eb656d51078941c4bbb6b3
-HOME/.claude/settings.json	0644	f9b952e08641b2e4de37c538118e748cbe81f60c6120291f66f930cfe9ea4a9a
+HOME/.claude/settings.json	0644	f50d567011bd0ca0ab93fcdbc645326431ce75d3d2420535628852751c502d3b
 HOME/.claude/skills/	dir
 HOME/.claude/skills/commit/	dir
 HOME/.claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74ec280364ab10f200be234d4b59de
@@ -32,4 +32,4 @@ HOME/.local/state/agent-config/backups/<STAMP-3>/<HOME>/.claude/skills/commit/SK
 HOME/.local/state/agent-config/backups/<STAMP>/	dir
 HOME/.local/state/agent-config/backups/<STAMP>/old/	dir
 HOME/.local/state/agent-config/backups/<STAMP>/old/file.txt	0644	68c656755a2986a69189feaa015799fa1eb8bba7fddde88d536c39e64a0978b6
-HOME/.local/state/agent-config/manifest.json	0644	467b3b6355172ee9bd670ae2b3984172b2aab940bba01325b9859c6565194137
+HOME/.local/state/agent-config/manifest.json	0644	63c563d3cacf59da58c78606c50c3b412a7225f65720afeacc1ab0d2bdbf8bb5

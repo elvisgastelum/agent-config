@@ -1,4 +1,4 @@
-// Package statusline renders the Claude Code status line `agi statusline` prints: the line
+// Package statusline renders the Claude Code status line `agi run statusline` prints: the line
 // the TypeScript CLI's statusline.sh printed for the same status line JSON, without jq.
 package statusline
 

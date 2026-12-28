@@ -51,7 +51,7 @@ func planningGuardFixtures(t testing.TB) (string, []hookfixtures.Case) {
 	return dir, cases
 }
 
-// TestHookReplaysPlanningGuard runs every recorded planning-guard hook run through `agi hook
+// TestHookReplaysPlanningGuard runs every recorded planning-guard hook run through `agi run hook
 // planning-guard` in process (the cobra command) with the recorded environment and working
 // directory, and checks stdout, stderr and the exit code, and that the run wrote nothing under
 // HOME: no preflight, notice or config write.
@@ -69,7 +69,7 @@ func TestHookReplaysPlanningGuard(t *testing.T) {
 			}
 			t.Chdir(hookfixtures.Expand(h.Cwd, sandbox))
 			withStdin(t, hookfixtures.Expand(h.Stdin, sandbox))
-			code, out, errs := run("hook", "planning-guard")
+			code, out, errs := run("run", "hook", "planning-guard")
 			if want := hookfixtures.Expand(h.Stdout, sandbox); code != h.ExitCode || out != want || errs != h.Stderr {
 				t.Errorf("%s: %s\ngot code %d stdout %q stderr %q\nwant code %d stdout %q stderr %q",
 					c.Src, c.Assert, code, out, errs, h.ExitCode, want, h.Stderr)
@@ -103,7 +103,7 @@ func TestHookBinaryReplaysPlanningGuard(t *testing.T) {
 	}
 }
 
-// agiGuardCases are Bash commands run through `agi hook planning-guard` in a planning session:
+// agiGuardCases are Bash commands run through `agi run hook planning-guard` in a planning session:
 // the agent-config CLI passes for query and the plan commands inside .plans/, and denies the rest,
 // whichever spelling and however chained. The rules themselves are planningguard.TestAgiCommands.
 var agiGuardCases = []struct {
@@ -164,7 +164,7 @@ func TestHookPlanningGuardAgiCommands(t *testing.T) {
 			repo, stdin := agiGuardInput(t, c.command)
 			t.Chdir(repo)
 			withStdin(t, stdin)
-			code, out, errs := run("hook", "planning-guard")
+			code, out, errs := run("run", "hook", "planning-guard")
 			if want := agiGuardWant(c.deny); code != 0 || out != want || errs != "" {
 				t.Errorf("got code %d stdout %q stderr %q, want code 0 stdout %q", code, out, errs, want)
 			}

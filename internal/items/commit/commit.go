@@ -2,7 +2,7 @@
 // attribution rules, the cheap commit-writer agent that drafts the title, and, for Claude, the
 // commit guard hook and the settings that drop commit and PR attribution. It ports src/catalog.ts
 // (the commit item) and src/commit.ts of the 0.26.0 CLI; the multi-line texts render from
-// content/commit. The guard runs as `agi hook commit-guard`, so no .mjs file is written.
+// content/commit. The guard runs as `agi run hook commit-guard`, so no .mjs file is written.
 package commit
 
 import (
@@ -21,7 +21,7 @@ import (
 // ID is the item's id (catalog.ts commit).
 const ID = "commit"
 
-// GuardHook is the hook that `agi hook` runs for the commit guard (commit.ts COMMIT_GUARD_FILE,
+// GuardHook is the hook that `agi run hook` runs for the commit guard (commit.ts COMMIT_GUARD_FILE,
 // without the .mjs file).
 const GuardHook = "commit-guard"
 

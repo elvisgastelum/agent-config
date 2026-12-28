@@ -31,11 +31,11 @@ HOME/.config/agent-config/config.json	0644	9d87d5eb0a1064a9ed489f1a284ee757094d3
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	f3dbfa81ed53bb142788c86181ee45d63395d5375167d34e78424dbc4f7b717c
+HOME/.local/state/agent-config/manifest.json	0644	794dbcdd81735c70e69d581570472cfeccb8432295b4287411e9afc7e401c0ab
 HOME/dotfiles/	dir
 HOME/dotfiles/claude/	dir
 HOME/dotfiles/claude/CLAUDE.md	0644	02b03e22f544276d6d2c3990a7c1c1359209984aac12f4cb0df359c6b0b0a9aa
-HOME/dotfiles/claude/settings.json	0644	86a127deb6025ea75f91df258ab9cb1ea56054ebd3383605cd3f85683b36f56b
+HOME/dotfiles/claude/settings.json	0644	4e85490d1df9d4d3dd914cfdbe8b874c4297e56bb2c78b3562750b934315f463
 HOME/dotfiles/claude/skills/	dir
 HOME/dotfiles/claude/skills/model-ladder/	dir
 HOME/dotfiles/claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51d8002f2f94fec65d6211c999dcf1a7d

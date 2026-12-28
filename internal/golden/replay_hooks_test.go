@@ -56,7 +56,7 @@ type settingsHook struct {
 	Shell          *string  `json:"shell"`
 }
 
-// readSettings returns the agi hook entries (args ["hook", <name>]) of a settings file by name,
+// readSettings returns the agi hook entries (args ["run", "hook", <name>]) of a settings file by name,
 // and its statusLine command ("" when unset).
 func readSettings(t *testing.T, file string) (map[string]settingsHook, string) {
 	t.Helper()
@@ -81,14 +81,14 @@ func readSettings(t *testing.T, file string) (map[string]settingsHook, string) {
 	for event, groups := range doc.Hooks {
 		for _, g := range groups {
 			for _, h := range g.Hooks {
-				if len(h.Args) != 2 || h.Args[0] != "hook" {
+				if len(h.Args) != 3 || h.Args[0] != "run" || h.Args[1] != "hook" {
 					continue
 				}
-				if _, dup := out[h.Args[1]]; dup {
-					t.Errorf("%s: hook %s installed twice", file, h.Args[1])
+				if _, dup := out[h.Args[2]]; dup {
+					t.Errorf("%s: hook %s installed twice", file, h.Args[2])
 				}
 				h.Event, h.Matcher = event, g.Matcher
-				out[h.Args[1]] = h
+				out[h.Args[2]] = h
 			}
 		}
 	}
@@ -246,7 +246,7 @@ func TestReplayRealAgiInstalledHooks(t *testing.T) {
 	if fi, err := os.Stat(shim); err != nil || fi.Mode()&0o111 == 0 {
 		t.Fatalf("shim %s is not an executable file: %v", shim, err)
 	}
-	if want := `"` + shim + `" statusline`; statusCmd != want {
+	if want := `"` + shim + `" run statusline`; statusCmd != want {
 		t.Fatalf("statusLine command %q, want %q", statusCmd, want)
 	}
 

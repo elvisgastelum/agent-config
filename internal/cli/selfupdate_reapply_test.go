@@ -17,6 +17,8 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	"github.com/elvisgastelum/agent-config/internal/hookfixtures"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
@@ -25,26 +27,36 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
-// buildRenamedAgi builds a real agi at ver whose hook entries run `agi renamed hook <name>`, by
-// overlaying the one function that names their arguments.
-func buildRenamedAgi(t *testing.T, ver string) string {
+// oldNames are the edits that give the hook and statusline commands their names of before `agi run`
+// back: in the entries that install writes, and in the CLI.
+var oldNames = map[string][2]string{
+	"../hookentry/hookentry.go": {`return []string{"run", "hook", name}`, `return []string{"hook", name}`},
+	"../hookcmd/statusline.go":  {"const StatusLineArg = hookentry.StatusLine", "const StatusLineArg = hookentry.OldStatusLine"},
+	"hook.go":                   {"fromSettings: true,", "fromSettings: true, oldName: true,"},
+	"statusline.go":             {"fromSettings: true,", "fromSettings: true, oldName: true,"},
+}
+
+// buildAgi builds a real agi at ver, of these sources with edits: for each file the text to replace and
+// its replacement.
+func buildAgi(t *testing.T, ver string, edits map[string][2]string) string {
 	t.Helper()
-	src, err := filepath.Abs("../hookcmd/hookcmd.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	const decl = "func Args(name string) []string {"
-	code := readFile(t, src)
-	if strings.Count(code, decl) != 1 {
-		t.Fatalf("%s has no %q", src, decl)
-	}
 	dir := t.TempDir()
-	changed := filepath.Join(dir, "hookcmd.go")
-	code = strings.Replace(code, decl, "func Args(name string) []string { return append([]string{\"renamed\"}, oldArgs(name)...) }\n\nfunc oldArgs(name string) []string {", 1)
-	if err := os.WriteFile(changed, []byte(code), 0o644); err != nil {
-		t.Fatal(err)
+	replace := map[string]string{}
+	for file, edit := range edits {
+		src, err := filepath.Abs(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code := readFile(t, src)
+		if strings.Count(code, edit[0]) != 1 {
+			t.Fatalf("%s does not have %q once", src, edit[0])
+		}
+		replace[src] = filepath.Join(dir, fmt.Sprintf("%d.go", len(replace)))
+		if err := os.WriteFile(replace[src], []byte(strings.Replace(code, edit[0], edit[1], 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	overlay, err := json.Marshal(map[string]any{"Replace": map[string]string{src: changed}})
+	overlay, err := json.Marshal(map[string]any{"Replace": replace})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,11 +65,69 @@ func buildRenamedAgi(t *testing.T, ver string) string {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(dir, "agi")
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
 	const pkg = "github.com/elvisgastelum/agent-config/internal/version."
 	if out, err := exec.Command("go", "build", "-overlay", overlayFile, "-ldflags", "-s -w -X "+pkg+"Version="+ver+" -X "+pkg+"Line=main", "-o", bin, "../../cmd/agi").CombinedOutput(); err != nil {
 		t.Fatalf("build agi: %v\n%s", err, out)
 	}
 	return bin
+}
+
+// statusCommand is the command of the status line in a Claude settings file.
+func statusCommand(t *testing.T, settings string) string {
+	t.Helper()
+	var doc struct{ StatusLine struct{ Command string } }
+	if err := json.Unmarshal([]byte(readFile(t, settings)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc.StatusLine.Command
+}
+
+// guardedCalls runs the commit guard entry of a Claude settings file on recorded tool calls, one it
+// lets pass and one it denies, as Claude Code does, with the agi in dir installed. The guard has to
+// answer both: a command that agi does not know exits 2, which blocks every call.
+func guardedCalls(t *testing.T, settings, dir string) {
+	t.Helper()
+	var doc struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string
+				Args    []string
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(readFile(t, settings)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	entry := doc.Hooks["PreToolUse"][0].Hooks[0]
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+paths.FromOS().Var("PATH"))
+	fixtures, err := hookfixtures.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	suite, err := hookfixtures.Load(fixtures, "commit-guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[bool]bool{}
+	for _, c := range suite.Cases {
+		if c.Hook == nil || c.Hook.ExitCode != 0 || seen[c.Hook.Stdout == ""] {
+			continue
+		}
+		seen[c.Hook.Stdout == ""] = true
+		cmd := exec.Command(entry.Command, entry.Args...)
+		cmd.Stdin = strings.NewReader(c.Hook.Stdin)
+		var out, errb bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &errb
+		if err := cmd.Run(); err != nil || out.String() != c.Hook.Stdout || errb.Len() > 0 {
+			t.Errorf("%s: %q %q on %s: %v\nstdout: %s\nstderr: %s", settings, entry.Command, entry.Args, c.Name, err, out.String(), errb.String())
+		}
+	}
+	if len(seen) != 2 {
+		t.Fatal("no recorded call that passes, or none that is denied")
+	}
 }
 
 // hookArgs is the joined arguments of every hook entry in a Claude settings file.
@@ -82,9 +152,10 @@ func hookArgs(t *testing.T, settings string) string {
 	return strings.Join(out, "\n")
 }
 
-// A plain update to a real agi that writes another hook entry leaves that entry, and not the old
-// one, in the user settings and in a project's when self-update returns. The re-apply starts no
-// update, and the next start of the new binary changes nothing.
+// A plain update from a real agi with the old names of hook and statusline to a real one that has them
+// under `agi run`: when self-update returns, the user settings, a project's and the status line have
+// the new names and not the old ones, and the guards answer. The re-apply starts no update, and the
+// next start of the new binary changes nothing.
 func TestUpdateRewritesTheHookEntries(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fixture releases are tar.gz archives")
@@ -92,25 +163,21 @@ func TestUpdateRewritesTheHookEntries(t *testing.T) {
 	oldLine := version.Line
 	version.Line = version.LineMain
 	t.Cleanup(func() { version.Line = oldLine })
-	const current, target = "0.34.0", "0.35.0"
-	bin := buildRenamedAgi(t, target)
+	const current, target = "0.35.0", "0.36.0"
+	old := buildAgi(t, current, oldNames)
+	bin := buildAgi(t, target, nil)
 	home := sandbox(t)
 	project := t.TempDir()
 	env := paths.FromOS()
+	shim := hookcmd.ShimPath(env)
 
-	a := app.New(env)
-	a.Engine.Version = current
-	for _, p := range []*string{nil, &project} {
-		cfg, err := a.LoadConfig()
-		if err != nil {
-			t.Fatal(err)
-		}
-		plan, err := a.PlanInstall(&cfg, "commit", app.InstallOptions{Runtimes: []string{"claude"}, Project: p})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if res, err := a.Apply(cfg, plan); err != nil || len(res.Errors) > 0 {
-			t.Fatalf("apply: %v %v", err, res.Errors)
+	for _, args := range [][]string{
+		{"install", "commit", "--runtime", "claude", "--yes"},
+		{"install", "statusline", "--yes"},
+		{"install", "commit", "--runtime", "claude", "--yes", "--project", project},
+	} {
+		if out, err := exec.Command(old, args...).CombinedOutput(); err != nil {
+			t.Fatalf("agi %v: %v\n%s", args, err, out)
 		}
 	}
 	settings := []string{filepath.Join(home, ".claude", "settings.json"), filepath.Join(project, ".claude", "settings.json")}
@@ -118,6 +185,10 @@ func TestUpdateRewritesTheHookEntries(t *testing.T) {
 		if got := hookArgs(t, s); got != "hook commit-guard" {
 			t.Fatalf("%s before the update: %q", s, got)
 		}
+		guardedCalls(t, s, filepath.Dir(old))
+	}
+	if got := statusCommand(t, settings[0]); got != `"`+shim+`" statusline` {
+		t.Fatalf("status line before the update: %q", got)
 	}
 
 	// A file the user edited is replaced, and self-update passes on where the copy is.
@@ -154,9 +225,18 @@ func TestUpdateRewritesTheHookEntries(t *testing.T) {
 		t.Errorf("no note about the edited file:\n%s", errb.String())
 	}
 	for _, s := range settings {
-		if got := hookArgs(t, s); got != "renamed hook commit-guard" {
+		if got := hookArgs(t, s); got != "run hook commit-guard" {
 			t.Errorf("%s after the update: %q", s, got)
 		}
+		guardedCalls(t, s, filepath.Dir(in.Exe))
+	}
+	if got := statusCommand(t, settings[0]); got != `"`+shim+`" run statusline` {
+		t.Errorf("status line after the update: %q", got)
+	}
+	status := exec.Command("/bin/sh", "-c", statusCommand(t, settings[0]))
+	status.Stdin = strings.NewReader(`{"model":{"display_name":"Opus"}}`)
+	if out, err := status.CombinedOutput(); err != nil || !strings.Contains(string(out), "Opus") {
+		t.Errorf("status line: %v\n%s", err, out)
 	}
 	if m, _, err := startup.ReadMarker(env); err != nil || m.Version != target {
 		t.Errorf("marker = %+v, %v", m, err)
@@ -174,6 +254,83 @@ func TestUpdateRewritesTheHookEntries(t *testing.T) {
 	}
 }
 
+// After an update that agi did not make itself (Homebrew, Scoop), agi install rewrites the entries of
+// the version before, and so does the first other command. No entry is doubled, and uninstall leaves
+// none.
+func TestInstallRewritesOldEntries(t *testing.T) {
+	old := buildAgi(t, "0.35.0", oldNames)
+	oldVersion := version.Version
+	version.Version = "0.36.0"
+	t.Cleanup(func() { version.Version = oldVersion })
+	for name, args := range map[string][]string{"install": {"install", "--yes"}, "another command": {"catalog"}} {
+		t.Run(name, func(t *testing.T) {
+			home := sandbox(t)
+			project := t.TempDir()
+			for _, args := range [][]string{
+				{"install", "commit", "--runtime", "claude", "--yes"},
+				{"install", "statusline", "--yes"},
+				{"install", "commit", "--runtime", "claude", "--yes", "--project", project},
+			} {
+				if out, err := exec.Command(old, args...).CombinedOutput(); err != nil {
+					t.Fatalf("agi %v: %v\n%s", args, err, out)
+				}
+			}
+			user := filepath.Join(home, ".claude", "settings.json")
+			settings := []string{user, filepath.Join(project, ".claude", "settings.json")}
+			for _, s := range settings {
+				if got := hookArgs(t, s); got != "hook commit-guard" {
+					t.Fatalf("%s before: %q", s, got)
+				}
+			}
+			runWant(t, 0, args...)
+			for _, s := range settings {
+				if got := hookArgs(t, s); got != "run hook commit-guard" {
+					t.Errorf("%s = %q", s, got)
+				}
+			}
+			if got, want := statusCommand(t, user), hookcmd.StatusLineCommand(hookcmd.ShimPath(paths.FromOS())); got != want {
+				t.Errorf("status line %q, want %q", got, want)
+			}
+			runWant(t, 0, "uninstall", "--yes")
+			for _, s := range settings {
+				if exists(s) && strings.Contains(readFile(t, s), "agi") {
+					t.Errorf("%s after uninstall:\n%s", s, readFile(t, s))
+				}
+			}
+		})
+	}
+}
+
+// A project's settings file with the old names came from a teammate, so this machine has no record of
+// it: doctor names the command that rewrites the entry, and that command does.
+func TestInstallRewritesATeammatesEntry(t *testing.T) {
+	sandbox(t)
+	project := t.TempDir()
+	settings := filepath.Join(project, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"agi","args":["hook","commit-guard"],"onFailure":"block"}]}]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(project)
+	const problem = "runs commands that agi no longer has (agi hook commit-guard)"
+	if _, out, _ := run("doctor"); !strings.Contains(out, problem) || !strings.Contains(out, "agi install commit --project ") {
+		t.Errorf("doctor does not report the old entry:\n%s", out)
+	}
+	runWant(t, 0, "install", "commit", "--project", project, "--runtime", "claude", "--yes")
+	if got := hookArgs(t, settings); got != "run hook commit-guard" {
+		t.Errorf("entries = %q", got)
+	}
+	if _, out, _ := run("doctor"); strings.Contains(out, problem) {
+		t.Errorf("doctor still reports it:\n%s", out)
+	}
+	runWant(t, 0, "uninstall", "commit", "--project", project, "--yes")
+	if exists(settings) && strings.Contains(readFile(t, settings), "commit-guard") {
+		t.Errorf("after uninstall:\n%s", readFile(t, settings))
+	}
+}
+
 // A new version that knows none of the saved items has nothing to re-apply: a real agi says so
 // with the exit code and text that self-update knows, and nobody is warned.
 func TestUpdateWithoutKnownItemsIsClean(t *testing.T) {
@@ -184,7 +341,7 @@ func TestUpdateWithoutKnownItemsIsClean(t *testing.T) {
 	version.Line = version.LineMain
 	t.Cleanup(func() { version.Line = oldLine })
 	const current, target = "0.34.0", "0.35.0"
-	bin := buildRenamedAgi(t, target)
+	bin := buildAgi(t, target, nil)
 	sandbox(t)
 	env := paths.FromOS()
 	ver := current

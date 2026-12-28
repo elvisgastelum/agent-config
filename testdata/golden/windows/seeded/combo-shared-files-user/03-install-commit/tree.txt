@@ -26,7 +26,7 @@ HOME/.claude/agents/ladder-reviewer-fast.md	0644	314bb1b3fd97e427d50be460c2bf844
 HOME/.claude/agents/ladder-user-experience-balanced.md	0644	0e304ff075a732178b794c3b46ea34b92c5db5add1da407dfc40c0f120c25eb4
 HOME/.claude/agents/ladder-user-experience-deep.md	0644	2f128c8115cc8bde281beb891fe0f5784f8674805523bf73b186677fd659261b
 HOME/.claude/agents/ladder-user-experience-fast.md	0644	9b5dd02aa1ae02ab2028a09b4cc0bd927f0c3eab082cfc737216d965acab6ad4
-HOME/.claude/settings.json	0644	0e7d7514e383e984b54cc14379aab927b35ee18e5890e71c9217ae894fe15bd3
+HOME/.claude/settings.json	0644	b1110e7702028363991493844747c72dce144a3177ee9b4ba79096b44be2aaa1
 HOME/.claude/skills/	dir
 HOME/.claude/skills/commit/	dir
 HOME/.claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74ec280364ab10f200be234d4b59de
@@ -75,4 +75,4 @@ HOME/.config/agent-config/config.json	0644	c7c338d2c5e4c780ec13cd88f1f6fa56305f9
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	1943dafb7ca4f39e799c29469fa80a5b4997176e7d24d78e859e0c1ee4a57e81
+HOME/.local/state/agent-config/manifest.json	0644	1d79c1416f215c1b831eb95826f62694759938f8ac9d7019e551f3403e56c69b

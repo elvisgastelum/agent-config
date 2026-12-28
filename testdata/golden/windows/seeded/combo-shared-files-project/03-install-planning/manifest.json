@@ -302,6 +302,7 @@
       "event": "PreToolUse",
       "command": "agi",
       "args": [
+        "run",
         "hook",
         "commit-guard"
       ],
@@ -537,6 +538,7 @@
       "event": "PreToolUse",
       "command": "agi",
       "args": [
+        "run",
         "hook",
         "planning-guard"
       ],

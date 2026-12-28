@@ -154,7 +154,7 @@ func TestReadGuardUsesTheShimNotAScript(t *testing.T) {
 	if hook.Kind != manifest.KindJSONHook || hook.Event != "PreToolUse" || hook.Matcher != "Read|Bash" {
 		t.Errorf("hook = %+v", hook)
 	}
-	if hook.Command != hookcmd.ShimPath(ctx.Paths) || !slices.Equal(hook.Args, []string{"hook", "read-guard"}) || hook.OnFailure != "block" {
+	if hook.Command != hookcmd.ShimPath(ctx.Paths) || !slices.Equal(hook.Args, []string{"run", "hook", "read-guard"}) || hook.OnFailure != "block" {
 		t.Errorf("hook command = %q %v %q", hook.Command, hook.Args, hook.OnFailure)
 	}
 	env := guard[1]

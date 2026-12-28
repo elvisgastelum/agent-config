@@ -18,7 +18,7 @@ import (
 // Planning is the item's id and the action's name (planning.ts PLANNING).
 const Planning = "planning"
 
-// PlanningGuardName is the planning guard hook's name, run as `agi hook planning-guard` (the
+// PlanningGuardName is the planning guard hook's name, run as `agi run hook planning-guard` (the
 // guard's file name, planning.ts PLANNING_GUARD_FILE, becomes this name in the Go port).
 const PlanningGuardName = "planning-guard"
 

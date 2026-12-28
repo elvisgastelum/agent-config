@@ -8,7 +8,8 @@ the release workflow.
 
 ### Changes
 
-- `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. `agi run <command> --help` shows that command's help. The old top-level names still work, except those listed below.
+- `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. `agi run <command> --help` shows that command's help. The old top-level names, listed below, are gone.
+- `agi hook` and `agi statusline`, which Claude Code's settings run, are now only `agi run hook` and `agi run statusline`. `agi self-update` from v0.35.0 rewrites the entries in your user settings and in every saved project before it returns. **After an update with Homebrew or Scoop, run `agi install`: until then guarded tool calls are blocked.** Project hooks are committed, so update the whole team together. `agi doctor` reports an entry with an old name and the command that rewrites it.
 - `products`, `company`, `prd` and `sprint` now run only under `agi run`, such as `agi run products list`; their old top-level names are gone, so update your scripts. `agi run products` and `agi run prd` need the item `prd` or `sprint` installed, `agi run company` and `agi run sprint` need `sprint`.
 - The plan and query commands run only under `agi run`: `agi run plan`, `agi run plan new`, `agi run query` and so on. `agi plan` and `agi query` are unknown commands now, and every message names the new form.
 - `delegate` and `fix-claude-code` run only as `agi run delegate` and `agi run fix-claude-code`. **To fix another Mac over ssh, update `agi` there first**: `agi run fix-claude-code remote <host>` stops and says so when that Mac has no `agi run`, or lacks the item `fix-claude-code-permissions`. A Mac with an older `agi`, or the TypeScript version, can no longer fix one with this version.
