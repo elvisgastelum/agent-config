@@ -162,7 +162,7 @@ number of the newest main release, so the comparison holds only when `main` was 
 before that release.
 
 Binaries released before this key, such as v0.35.0 and v0.35.0-gueyp.exp.1, do not know it. They name
-no version: `agi plan new`, `agi plan progress` and the Repository tab fail with
+no version: `agi run plan new`, `agi run plan progress` and the Repository tab fail with
 `minAgiVersion: unknown field`, and `agi doctor` says nothing. Update every machine before you commit
 the key.
 

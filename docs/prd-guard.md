@@ -1,6 +1,6 @@
 # prd-guard
 
-`agent-config hook prd-guard` (`agi hook prd-guard`) is a Claude Code PreToolUse hook that holds a `/prd` run to writing PRD files. It is modelled on planning-guard and reuses its file, shell, sub-agent and T3 Code checks with a different boundary. It is Go only: there is no TypeScript counterpart.
+`agi run hook prd-guard` is a Claude Code PreToolUse hook that holds a `/prd` run to writing PRD files. It is modelled on planning-guard and reuses its file, shell, sub-agent and T3 Code checks with a different boundary. It is Go only: there is no TypeScript counterpart.
 
 Claude only. Other runtimes (OpenCode, Codex, Pi) keep the text rule in the `/prd` action; no hook is installed for them.
 
@@ -19,7 +19,7 @@ To do other work after `/prd`, start a fresh session (`/clear` or a new session)
 
 ## What it allows
 
-A product is a PRD folder when it is listed in `products.json` (`agent-config products list --json`), has a `prd_path`, and that folder is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). The checkout's own `origin` remote is the check that the folder is a real PRD repository; whether it may be pushed to is decided by the product's `prd_remote` (see the push rule below). A `products.json` that cannot be read gives no PRD folders, and everything is denied.
+A product is a PRD folder when it is listed in `products.json` (`agi run products list --json`), has a `prd_path`, and that folder is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). The checkout's own `origin` remote is the check that the folder is a real PRD repository; whether it may be pushed to is decided by the product's `prd_remote` (see the push rule below). A `products.json` that cannot be read gives no PRD folders, and everything is denied.
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to `.md` files (any letter case) strictly inside such a folder, in sub-folders too. The folder itself is never a write target, and neither is anything under a `.git` folder (any letter case): hooks and config there would run code or move git elsewhere.
 - Shell writes (redirects and known writing commands) to the same `.md` files. Every name `cp`, `mv`, `rm`, `touch` and `mkdir` take must end in `.md` and may not be an existing folder, so `cp a.md b.md` passes and `cp a.md docs`, `mkdir docs`, `rm -r docs` and `cp -r old.md new.md` with a folder `old.md` are denied. The Write tool makes the sub-folder of a new file by itself.
@@ -31,7 +31,7 @@ A product is a PRD folder when it is listed in `products.json` (`agent-config pr
 
 ### Why only .md files
 
-A PRD is one `.md` file, and `agi prd id` and `agi prd find` read only `.md` files, so a run needs no other name. Other names are dangerous: a folder that holds `HEAD`, `objects/` and `refs/` is a bare repository to git, and a `git status` or `git diff` in it runs the programs its `config` names, such as `core.fsmonitor`. With only `.md` names a run cannot make such a folder, and since it cannot copy or move a folder, not even one named `x.md`, it cannot bring one that is already there, for example under `.plans/`, to another place. For a symlink, both its own name and the file it leads to must end in `.md`.
+A PRD is one `.md` file, and `agi run prd id` and `agi run prd find` read only `.md` files, so a run needs no other name. Other names are dangerous: a folder that holds `HEAD`, `objects/` and `refs/` is a bare repository to git, and a `git status` or `git diff` in it runs the programs its `config` names, such as `core.fsmonitor`. With only `.md` names a run cannot make such a folder, and since it cannot copy or move a folder, not even one named `x.md`, it cannot bring one that is already there, for example under `.plans/`, to another place. For a symlink, both its own name and the file it leads to must end in `.md`.
 
 The sprint guard has the same limit. The planning guard lets a run write other files under `.plans/`, so all three guards refuse git there (see [Git under .plans/](#git-under-plans)).
 
@@ -81,7 +81,7 @@ Everything else is denied with `the command <name> is not on the /prd allow-list
 Everything else the planning guard refuses, with a reason that names what was refused:
 
 - file and shell writes outside a PRD folder, inside a folder without an origin remote, or to a name that does not end in `.md`;
-- `git add`, `git commit` or `git push` in a Bash command that runs anything besides `cd` and `git` (for example `agent-config prd scan a.md && git commit ...`): the git write runs in a call of its own;
+- `git add`, `git commit` or `git push` in a Bash command that runs anything besides `cd` and `git` (for example `agi run prd scan a.md && git commit ...`): the git write runs in a call of its own;
 - `git add`, `git commit` or `git push` anywhere else, with a global option other than the [plain ones](planning-guard.md#git), or any push other than the form above;
 - every git call in a folder inside `.plans/`, or in one the guard cannot tell;
 - every git subcommand not listed above (an allowlist): `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `notes`, `gc`, `remote add` or `set-url`, `config` writes such as `core.hooksPath`, and so on;
@@ -99,4 +99,4 @@ Uninstall the `prd` item (`agent-config uninstall`, or remove it with `agent-con
 
 ## Tests
 
-`testdata/hooks/prd-guard.json` is a Go-only fixture suite replayed through `agi hook prd-guard` by `internal/cli/hook_prdguard_test.go`: each case builds sandbox repositories (with or without an origin remote), a `products.json` and a transcript, then checks the exact decision and reason.
+`testdata/hooks/prd-guard.json` is a Go-only fixture suite replayed through `agi run hook prd-guard` by `internal/cli/hook_prdguard_test.go`: each case builds sandbox repositories (with or without an origin remote), a `products.json` and a transcript, then checks the exact decision and reason.

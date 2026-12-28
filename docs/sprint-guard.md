@@ -1,6 +1,6 @@
 # sprint-guard
 
-`agent-config hook sprint-guard` (`agi hook sprint-guard`) is a Claude Code PreToolUse hook that holds a `/sprint` run to writing the sprint pages, the roadmap and the PRD frontmatter. It is a copy of [prd-guard.md](prd-guard.md) with a different boundary, and reuses planning-guard's file, shell, sub-agent and T3 Code checks. It is Go only: there is no TypeScript counterpart.
+`agi run hook sprint-guard` is a Claude Code PreToolUse hook that holds a `/sprint` run to writing the sprint pages, the roadmap and the PRD frontmatter. It is a copy of [prd-guard.md](prd-guard.md) with a different boundary, and reuses planning-guard's file, shell, sub-agent and T3 Code checks. It is Go only: there is no TypeScript counterpart.
 
 Claude only. The `sprint` item installs it; other runtimes (OpenCode, Codex, Pi) keep the text rule in the `/sprint` action, and no hook is installed for them.
 
@@ -19,7 +19,7 @@ To do other work after `/sprint`, start a fresh session (`/clear` or a new sessi
 
 ## What it allows
 
-The guard reads `products.json` (`agent-config company show --json`, `agent-config products list --json`). A folder qualifies when it is the `company.path` or a product's `prd_path` and is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). A `products.json` that cannot be read gives no folders, and everything is denied.
+The guard reads `products.json` (`agi run company show --json`, `agi run products list --json`). A folder qualifies when it is the `company.path` or a product's `prd_path` and is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). A `products.json` that cannot be read gives no folders, and everything is denied.
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to the sprint pages (`sprint-*.md`) and `roadmap.md` directly in `company.path`, in any letter case and not in sub-folders (`sprint-.md`, `sprint.md`, `notes.md` and `sub/sprint-2026-07.md` are denied), and to `.md` files strictly inside a product's `prd_path` (the PRD frontmatter). The folders themselves are never a write target, and neither is anything under a `.git` folder (any letter case).
 - Shell writes (redirects and known writing commands) to the same files.
@@ -100,4 +100,4 @@ Uninstall the `sprint` item (`agent-config uninstall`, or remove it with `agent-
 
 ## Tests
 
-`testdata/hooks/sprint-guard.json` is a Go-only fixture suite replayed through `agi hook sprint-guard` by `internal/cli/hook_sprintguard_test.go`: each case builds sandbox repositories (with or without an origin remote), a `products.json` and a transcript, then checks the exact decision and reason. Unit tests are in `internal/hooks/sprintguard/sprintguard_test.go`, and the hook entry the item installs is pinned by the golden `internal/items/sprint/testdata/claude/sprint-guard-hook.json`.
+`testdata/hooks/sprint-guard.json` is a Go-only fixture suite replayed through `agi run hook sprint-guard` by `internal/cli/hook_sprintguard_test.go`: each case builds sandbox repositories (with or without an origin remote), a `products.json` and a transcript, then checks the exact decision and reason. Unit tests are in `internal/hooks/sprintguard/sprintguard_test.go`, and the hook entry the item installs is pinned by the golden `internal/items/sprint/testdata/claude/sprint-guard-hook.json`.

@@ -14,7 +14,7 @@ Tool names here are bare; {{.Claude}} calls them `mcp__{{.Server}}__<tool>`.
 | Step | Outside T3 Code | Inside T3 Code |
 |---|---|---|
 | Sub-agent on this provider that finishes in this turn (ladder rungs, scribe, planners, reviewers) | the native agent tool | the same native agent tool |
-| Work on another provider's model, in its own checkout, or left running in the background | `agent-config delegate` or a native agent | `delegate_task` |
+| Work on another provider's model, in its own checkout, or left running in the background | `agi run delegate` or a native agent | `delegate_task` |
 | One ticket per worktree (parallel waves) | `git worktree add` plus one orchestrator each | `delegate_task` with `isolation:"worktree"`, one per ticket, launched together |
 | Long checks, suites and builds | the foreground shell | a background command, then `t3_background_wait` with its task ID ({{.Claude}} only) |
 | A question for the user | text | the question tool with selectable options |

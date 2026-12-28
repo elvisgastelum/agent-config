@@ -1,6 +1,6 @@
 # Upgrading
 
-- From an older `agi`: [Update through v0.35.0](#update-through-v0350) and [Later updates](#later-updates).
+- From an older `agi`: [Update through v0.35.0](#update-through-v0350), [Commands under agi run](#commands-under-agi-run) and [Later updates](#later-updates).
 - From the TypeScript CLI: [the one command](#the-one-command).
 
 ## Update through v0.35.0
@@ -68,6 +68,29 @@ agi install
 
 This does not bring back an earlier `config.json`. v0.33.0 and v0.34.0 keep the settings they do not know; an older version drops them. Every later `agi self-update` saves a [restore point](install.md#restore-point) first.
 
+## Commands under agi run
+
+The release after v0.35.0 moves the commands of catalog items under `agi run`, with no aliases. An old name exits 2 and prints the new command and the item to install. `agi run` lists the commands of your installed items. A command other than `hook` and `statusline`, which your agent's settings run, also needs one of its items installed.
+
+| Old command | New command | Comes with the item |
+| --- | --- | --- |
+| `agi products` | `agi run products` | `prd`, `sprint` |
+| `agi company` | `agi run company` | `sprint` |
+| `agi prd` | `agi run prd` | `prd`, `sprint` |
+| `agi sprint` | `agi run sprint` | `sprint` |
+| `agi fix-claude-code` | `agi run fix-claude-code` | `fix-claude-code-permissions` |
+| `agi delegate` | `agi run delegate` | `model-ladder`, `continue`, `brief`, `t3-code-integration` |
+| `agi hook` | `agi run hook` | `model-ladder`, `commit`, `brief`, `planning`, `prd`, `sprint` |
+| `agi statusline` | `agi run statusline` | `statusline` |
+| `agi plan` | `agi run plan` | `planning`, `continue`, `brief` |
+| `agi query` | `agi run query` | `planning`, `continue`, `brief`, `design-source-of-truth` |
+
+Update your own scripts. Installed skills, hooks and the status line are rewritten by the re-apply.
+
+**Homebrew and Scoop** never re-apply, so run `agi install` right after `brew upgrade` or `scoop update` (the commands are [above](#update-through-v0350)). Until then the hooks still call the old name and guarded tool calls are blocked.
+
+Project hooks are committed, so the whole team updates together (see [Teammates](#teammates)). `agi doctor` names the entries left.
+
 ## From the TypeScript CLI
 
 These sections, up to [Teammates](#teammates), are for a machine that has the TypeScript agent-config 0.26 installed. Run one command per machine, not per repo.
@@ -105,7 +128,7 @@ Every machine runs the upgrade once. The TypeScript manifest and hook records ar
 
 ## Teammates
 
-Project-scope hooks that `agi` writes call `agi` in exec form (`{"command":"agi","args":["hook","<name>"]}`, see [windows.md](windows.md#hook-shell-entry-form-and-the-fixed-shim)). Guard events carry `onFailure: "block"`, so on a machine without `agi` on `PATH` the hook fails to start and blocks the tool call (fail closed). `agi doctor` there warns `project hooks`.
+Project-scope hooks that `agi` writes call `agi` in exec form (`{"command":"agi","args":["run","hook","<name>"]}`, see [windows.md](windows.md#hook-shell-entry-form-and-the-fixed-shim)). Guard events carry `onFailure: "block"`, so on a machine without `agi` on `PATH` the hook fails to start and blocks the tool call (fail closed). `agi doctor` there warns `project hooks`.
 
 Every teammate must upgrade `agi` before re-applying a shared repo. Upgrade first, then run `agi apply` (or re-apply from the TUI).
 
@@ -113,7 +136,7 @@ Every teammate must upgrade `agi` before re-applying a shared repo. Upgrade firs
 
 From v0.35.0 on, `agi self-update` replaces the binary and has the new one re-apply the installed items, in your user settings and in every saved project, before it returns. There is no second command to run; restart running agent sessions to load the result. If the re-apply fails, the update stays and the warning names the command to run. See [install.md](install.md#receipt).
 
-After `brew upgrade` or `scoop update`, run `agi install`. Until then the first `agi` command, other than `agi catalog` or a plan command, re-applies the items, but hooks and the status line do not.
+After `brew upgrade` or `scoop update`, run `agi install`. Until then the first `agi` command, other than `agi catalog` or a plan command (`agi run plan`, `agi run query`), re-applies the items, but hooks and the status line do not.
 
 ## Package channels
 

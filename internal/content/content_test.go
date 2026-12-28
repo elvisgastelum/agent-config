@@ -43,7 +43,7 @@ func TestSkillListsRolesAndCommands(t *testing.T) {
 	mustContain(t, "skill", skill, "goes to `ladder-orchestrator` (d)")
 	mustContain(t, "skill", skill, "medium and high: `ladder-reviewer-deep`")
 	for _, role := range []string{"explore", "research", "design", "ux", "review"} {
-		mustContain(t, "skill", skill, "agent-config delegate "+role+" --runtime opencode")
+		mustContain(t, "skill", skill, "agi run delegate "+role+" --runtime opencode")
 	}
 }
 
@@ -59,9 +59,9 @@ func TestRolePromptsAndOrchestrator(t *testing.T) {
 	}
 	lead := OrchestratorBody(tiers.Pi, testModels)
 	mustContain(t, "orchestrator", lead, "Review with a reviewer whose intelligence matches the risk")
-	mustContain(t, "orchestrator", lead, `agent-config delegate review --runtime pi --cwd <your worktree> --tier <rung for the risk> "<handoff>"`)
+	mustContain(t, "orchestrator", lead, `agi run delegate review --runtime pi --cwd <your worktree> --tier <rung for the risk> "<handoff>"`)
 	mustContain(t, "orchestrator", lead, "You are the top-level reviewer")
-	mustContain(t, "block", InstructionsBlock(tiers.Codex, 350), "agent-config delegate read|explore|research|design|ux|edit|review --runtime codex")
+	mustContain(t, "block", InstructionsBlock(tiers.Codex, 350), "agi run delegate read|explore|research|design|ux|edit|review --runtime codex")
 	mustContain(t, "orchestrator", lead, "`ladder-designer-<rung>`")
 	mustContain(t, "orchestrator", lead, "`ladder-user-experience-<rung>`")
 }

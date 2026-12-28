@@ -34,6 +34,7 @@ func Rules() []Rule {
 		{"<NODE_VERSION>", "node --version string"},
 		{"<GIT_BASH_PATH>", "the Git Bash path the Windows doctor check found (RIG-107)"},
 		{"claude-{sonnet,opus}-5-5", "claude-sonnet-5-6 and claude-opus-5-6, bare or anthropic/-prefixed, written as their 5-5 ids so the 5-5 goldens stay valid (RIG-179)"},
+		{"agent-config {delegate,fix-claude-code}", "the exact phrases of the ladder, t3 and macfix texts that name agi run delegate and agi run fix-claude-code, written as TypeScript 0.26 recorded them (IPT-45)"},
 		{"<sha256>", "raw file digests replaced by digests of normalised content"},
 	}
 }
@@ -48,6 +49,35 @@ var (
 	// and the Go-recorded Windows goldens hold 5-5.
 	modelIDRe = regexp.MustCompile(`\bclaude-(sonnet|opus)-5-6\b`)
 )
+
+// commandPhrases maps the ladder, t3 and macfix texts' new command names back to what TypeScript
+// 0.26 recorded, since its goldens are frozen (D942699239901601535). The phrases are exact, not a
+// blanket "agi run delegate", because the loop, brief and continue texts and the CLI's messages say
+// that too and their goldens already hold it. The goldens therefore do not catch an old name in
+// these texts: TestCommandTexts in internal/items/all does (IPT-45).
+var commandPhrases = func() *strings.Replacer {
+	var pairs []string
+	for _, role := range []string{"read", "explore", "research", "design", "ux", "edit", "review"} {
+		pairs = append(pairs, "agi run delegate "+role+" --runtime", "agent-config delegate "+role+" --runtime")
+	}
+	pairs = append(pairs,
+		"`agi run delegate read|explore|", "`agent-config delegate read|explore|",
+		"`agi run delegate` runs the agent", "`agent-config delegate` runs the agent",
+		"no `agi run delegate`)", "no `agent-config delegate`)",
+		"`agi run delegate` or a native agent", "`agent-config delegate` or a native agent",
+		// The macfix skill and item description.
+		"with `agi run fix-claude-code`", "with `agent-config fix-claude-code`",
+		"`agi run fix-claude-code` repairs", "`agent-config fix-claude-code` repairs",
+		"`agi run fix-claude-code` with no arguments", "`agent-config fix-claude-code` with no arguments",
+		"`agi run fix-claude-code diagnose", "`agent-config fix-claude-code diagnose",
+		"`agi run fix-claude-code remote", "`agent-config fix-claude-code remote",
+		"`agi run fix-claude-code fix", "`agent-config fix-claude-code fix",
+		"that Mac needs an `agi` with `agi run`, this item installed, and key-based ssh", "the Mac needs agent-config installed and key-based ssh",
+		"hidden in the agi picker", "hidden in the agent-config picker",
+		"(or `agi`, then ", "(or `agent-config`, then ",
+	)
+	return strings.NewReplacer(pairs...)
+}()
 
 // Normalizer rewrites recorded text into environment-independent form.
 // It is built per scenario and accumulates the sha map as files are seen.
@@ -160,7 +190,19 @@ func ModelIDs(s string) string {
 	return modelIDRe.ReplaceAllString(s, "claude-$1-5-5")
 }
 
-// base applies rules 1-4 and the model-id rule.
+// CommandPhrases writes the command names of the ladder, t3 and macfix texts as TypeScript 0.26
+// recorded them (IPT-45).
+func CommandPhrases(s string) string {
+	return commandPhrases.Replace(s)
+}
+
+// Recorded applies the rules that turn Go's texts into the recorded ones: ModelIDs, then
+// CommandPhrases.
+func Recorded(s string) string {
+	return CommandPhrases(ModelIDs(s))
+}
+
+// base applies rules 1-4, the model-id rule and the command-name rule.
 func (n *Normalizer) base(s string) string {
 	s = n.paths.Replace(s)
 	s = stampRe.ReplaceAllStringFunc(s, n.stampToken)
@@ -173,7 +215,7 @@ func (n *Normalizer) base(s string) string {
 	if n.nodeVersion != "" {
 		s = strings.ReplaceAll(s, n.nodeVersion, "<NODE_VERSION>")
 	}
-	return ModelIDs(s)
+	return Recorded(s)
 }
 
 // nextStampToken returns <STAMP> for the first group of stamps and <STAMP-N> after it.

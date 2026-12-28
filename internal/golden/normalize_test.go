@@ -147,6 +147,38 @@ func TestNormalizerModelIDsLearnDigest(t *testing.T) {
 	}
 }
 
+func TestNormalizerCommandPhrases(t *testing.T) {
+	n, _ := newTestNormalizer(t)
+	for in, want := range map[string]string{
+		"agi run delegate read --runtime claude":                 "agent-config delegate read --runtime claude",
+		"agi run delegate review --runtime pi":                   "agent-config delegate review --runtime pi",
+		"use `agi run delegate read|explore|research`":           "use `agent-config delegate read|explore|research`",
+		"`agi run delegate` runs the agent headlessly":           "`agent-config delegate` runs the agent headlessly",
+		"(no subagents, no `agi run delegate`).":                 "(no subagents, no `agent-config delegate`).",
+		"| `agi run delegate` or a native agent |":               "| `agent-config delegate` or a native agent |",
+		"repairs with `agi run fix-claude-code`, taking":         "repairs with `agent-config fix-claude-code`, taking",
+		"`agi run fix-claude-code remote <host> diagnose`":       "`agent-config fix-claude-code remote <host> diagnose`",
+		"picker (or `agi`, then \"Fix\")":                        "picker (or `agent-config`, then \"Fix\")",
+		"`agi run delegate explore|research`":                    "`agi run delegate explore|research`",
+		"`agi fix-claude-code` is now `agi run fix-claude-code`": "`agi fix-claude-code` is now `agi run fix-claude-code`",
+		"through `agi run delegate` when it cannot":              "through `agi run delegate` when it cannot",
+	} {
+		if got := n.Text(in); got != want {
+			t.Errorf("Text(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestNormalizerCommandPhrasesLearnDigest(t *testing.T) {
+	n, _ := newTestNormalizer(t)
+	newRaw := []byte("agi run delegate edit --runtime codex\nmodel: claude-opus-5-6\n")
+	oldRaw := []byte("agent-config delegate edit --runtime codex\nmodel: claude-opus-5-5\n")
+	n.Learn(newRaw)
+	if got, want := n.Text(sha256Hex(newRaw)), sha256Hex(oldRaw); got != want {
+		t.Errorf("new-name digest mapped to %q, want %q", got, want)
+	}
+}
+
 func TestRulesTokens(t *testing.T) {
 	if len(Rules()) == 0 {
 		t.Fatal("no rules")

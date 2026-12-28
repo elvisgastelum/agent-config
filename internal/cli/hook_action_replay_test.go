@@ -36,14 +36,14 @@ type actionExemption struct {
 var actionExemptions = []actionExemption{
 	{
 		action:  "sprint",
-		command: "agent-config company set --path <dir>",
-		context: "tell the user to run `agent-config company set --path <dir>`",
+		command: "agi run company set --path <dir>",
+		context: "tell the user to run `agi run company set --path <dir>`",
 		why:     "the user runs it, the agent only tells them to",
 	},
 	{
 		action:  "sprint",
-		command: "agent-config company set --remote <url>",
-		context: "tell the user to run `agent-config company set --remote <url>`",
+		command: "agi run company set --remote <url>",
+		context: "tell the user to run `agi run company set --remote <url>`",
 		why:     "the user runs it, the agent only tells them to",
 	},
 	{

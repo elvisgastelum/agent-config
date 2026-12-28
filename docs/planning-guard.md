@@ -1,6 +1,6 @@
 # planning-guard
 
-`agent-config hook planning-guard` (`agi hook planning-guard`) is a Claude Code PreToolUse hook that holds a `/planning` session to planning: it may write the plan in `.plans/` and nothing else. It is a port of the TypeScript guard (`assets/planning-guard.mjs`, agent-config 0.26.x); the recorded fixtures in `testdata/hooks/planning-guard.json` are the parity test. Since ACG-51 its Bash check is an allow-list, like [prd-guard](prd-guard.md): the TypeScript block-list let interpreters and wrappers write outside `.plans/`, so the Go guard denies by default and lists what may run. The changes against the recorded behaviour are in `testdata/hooks/planning-guard-overrides.json`.
+`agi run hook planning-guard` is a Claude Code PreToolUse hook that holds a `/planning` session to planning: it may write the plan in `.plans/` and nothing else. It is a port of the TypeScript guard (`assets/planning-guard.mjs`, agent-config 0.26.x); the recorded fixtures in `testdata/hooks/planning-guard.json` are the parity test. Since ACG-51 its Bash check is an allow-list, like [prd-guard](prd-guard.md): the TypeScript block-list let interpreters and wrappers write outside `.plans/`, so the Go guard denies by default and lists what may run. The changes against the recorded behaviour are in `testdata/hooks/planning-guard-overrides.json`.
 
 Claude only. Other runtimes keep the text rule in the planning skill.
 
@@ -95,7 +95,7 @@ Only read forms run, in a folder outside `.plans/`.
 
 The planning skill creates its plan with `agi run plan new` and reads and writes it with `agi run query`. Both write only the `.plans/` store, so they pass (also as `agent-config`), with these limits:
 
-- `plan` runs only `new`, `import`, `export` and `progress`. `plan publish` commits and pushes, so it is denied, as are a bare `plan` and any other subcommand. `plan progress` only reads, and takes only `--plan`, `--project` and `--help`.
+- `plan` runs only `new`, `import`, `export` and `progress`. `agi run plan publish` commits and pushes, so it is denied, as are a bare `plan` and any other subcommand. `agi run plan progress` only reads, and takes only `--plan`, `--project` and `--help`.
 - `--out` must name a file under `.plans/`, outside any `.git` folder.
 - The folder the command runs in must be known and must not be inside `.plans/`, for the same reason as [git](#git): run `agi` from the project root or a worktree. The refusal is `agi run query and agi run plan may not run inside .plans/ or in a folder the guard cannot tell`.
 - `--project` must name the checkout of the folder the command runs in, and no folder inside `.plans/`: `agi run query --project /other ...` is denied.
@@ -107,16 +107,16 @@ The planning skill creates its plan with `agi run plan new` and reads and writes
 
 ## agi's own git calls
 
-`agi` runs git itself, also in read-only commands such as `agi statusline`, and git runs the programs that a repository's config names. So `agi` never runs git, or `gh`, inside a `.plans` folder, whoever starts it:
+`agi` runs git itself, also in read-only commands such as `agi run statusline`, and git runs the programs that a repository's config names. So `agi` never runs git, or `gh`, inside a `.plans` folder, whoever starts it:
 
-- For a folder inside `.plans/` (symlinks resolved, any letter case), it runs git in the folder that holds `.plans` instead. The status line then shows the branch of the project, and `agi plan` and `agi query` work on the project's plans. A repository below a `.plans` folder is never used, also not one you put there yourself. This does not depend on the git version.
+- For a folder inside `.plans/` (symlinks resolved, any letter case), it runs git in the folder that holds `.plans` instead. The status line then shows the branch of the project, and `agi run plan` and `agi run query` work on the project's plans. A repository below a `.plans` folder is never used, also not one you put there yourself. This does not depend on the git version.
 - It also passes `safe.bareRepository=explicit`, so a bare repository among the files of a project is not used either: inside one, the status line shows no branch. git before 2.38 ignores this setting; for those versions only the first rule holds.
 
-The status line, the guards, `agi plan`, `agi query`, the plan settings and `agi delegate` work this way. Two commands run git in a folder that no session chooses: `agi finish-upgrade` in the TypeScript checkout that a wrapper on `PATH` names, and `agi self-update --branch` in its own clone or in the checkout you ask it to build.
+The status line, the guards, `agi run plan`, `agi run query`, the plan settings and `agi run delegate` work this way. Two commands run git in a folder that no session chooses: `agi finish-upgrade` in the TypeScript checkout that a wrapper on `PATH` names, and `agi self-update --branch` in its own clone or in the checkout you ask it to build.
 
 ## The store
 
-This section is about direct access to a SQLite store file, not `agi query`.
+This section is about direct access to a SQLite store file, not `agi run query`.
 
 A SQLite store (`.plans/<name>/plan.sqlite`) can be read and written with `sqlite3`, or with `python3 -m sqlite3` when `sqlite3` is missing.
 

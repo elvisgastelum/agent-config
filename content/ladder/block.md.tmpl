@@ -7,4 +7,4 @@ Reads and edits go to the cheapest capable model; this session keeps the reasoni
 - Climb one rung (fast → balanced → deep) only when a reply is `partial` or `escalate` or fails verification; after deep fails, do it yourself.
 - Before editing, read the exact lines yourself with offset/limit. Keep debugging, design and security, data or concurrency changes in this session, and verify every delegated edit.
 - Route each `HANDOFF:` line in a ladder agent's reply to the agent it names.
-- Without an agent tool (for example as a parallel subagent), use `agent-config delegate read|explore|research|design|ux|edit|review --runtime {{.Runtime}} "<task>"` from the shell instead.
+- Without an agent tool (for example as a parallel subagent), use `agi run delegate read|explore|research|design|ux|edit|review --runtime {{.Runtime}} "<task>"` from the shell instead.

@@ -178,6 +178,7 @@ All text is rewritten into environment-independent form with these tokens:
 | `<NODE_VERSION>` | `node --version` string |
 | `<GIT_BASH_PATH>` | the Git Bash path the Windows doctor check found, in `found, <path>` (RIG-107) |
 | `claude-{sonnet,opus}-5-5` | `claude-sonnet-5-6` and `claude-opus-5-6`, bare or `anthropic/`-prefixed (RIG-179); an id with a further `-` suffix is mapped too; others, such as `claude-haiku-5-5` or `claude-sonnet-5-60`, are left alone |
+| `agent-config {delegate,fix-claude-code}` | the exact phrases of the ladder, t3 and macfix texts that say `agi run delegate` or `agi run fix-claude-code` (and the reworded bits of the macfix skill), written as TypeScript 0.26 recorded them (IPT-45); the same words elsewhere are left alone |
 | `<sha256>` | raw file digests replaced by digests of normalised content |
 
 Path needles are tried longest first. Each path is matched in its given form and its symlink-resolved form (on macOS this covers the `/private` prefix of temp directories), and also without the leading slash, the form backups use when mirroring an absolute path. A backup path therefore reads `backups/<STAMP><HOME>/...`: the HOME needle that keeps its leading slash matches first, and the slashless form only applies where no slash precedes it, such as tree directory names.
@@ -187,6 +188,8 @@ Stamp numbering: within one sandbox the same stamp always maps to the same token
 Sha rule: when a file's raw digest differs from the digest of its path-normalised content, the raw digest is rewritten to the normalised one wherever it appears, so manifests stay stable.
 
 Model-id rule (RIG-179): the default Claude sonnet and opus models moved from 5-5 to 5-6, but the frozen TypeScript goldens and the Go-recorded Windows goldens hold 5-5. The rule runs inside the base normalisation, so text and the sha map agree: a file holding 5-6 ids gets the same digest as the same file holding 5-5. `internal/ops/golden_jsonc_test.go` applies the same mapping (`golden.ModelIDs`) to the JSON it produces. No golden needs to be refreshed, the Windows goldens included.
+
+Command-name rule (IPT-45): the ladder, t3 and macfix texts now say `agi run delegate` and `agi run fix-claude-code`, but the frozen TypeScript goldens and the Go-recorded Windows goldens hold `agent-config delegate` and `agent-config fix-claude-code` (D942699239901601535). The rule (`golden.CommandPhrases`) maps exact phrases, because the loop, brief and continue texts and the CLI's own messages say `agi run delegate` too and their goldens already hold it. It runs inside the base normalisation with the model-id rule, and tests that compare texts apply both with `golden.Recorded`. The goldens therefore do not catch an old command name in these texts; `TestCommandTexts` in `internal/items/all` does. The Windows goldens keep the old text of these three items too and need no refresh.
 
 Backup-host-ancestor rule: directories inside `backups/<stamp>/` that mirror the host temp directories above the sandbox root (for example `tmp`) are omitted from `tree.txt`, because they differ per machine. See `hostBackupAncestor` in `tools/golden/record.go`. Their descendants are still recorded.
 

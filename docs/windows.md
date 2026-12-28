@@ -80,7 +80,7 @@ Env overrides keep POSIX semantics (empty means unset): `CLAUDE_CONFIG_DIR`, `XD
 
 Hook entries use exec form at both scopes on all OSes, never shell form. No entry uses `"shell": "bash"` or a polyglot command. This removes the Git Bash versus PowerShell difference and all quoting (see Quoting and backslashes).
 
-- User scope, guard events (PreToolUse, PermissionRequest): `{"type":"command","command":"<absolute fixed shim path>","args":["hook","<name>"],"onFailure":"block"}`. Other events use the same entry without `onFailure`: `{"type":"command","command":"<absolute fixed shim path>","args":["hook","<name>"]}`.
+- User scope, guard events (PreToolUse, PermissionRequest): `{"type":"command","command":"<absolute fixed shim path>","args":["run","hook","<name>"],"onFailure":"block"}`. Other events use the same entry without `onFailure`: `{"type":"command","command":"<absolute fixed shim path>","args":["run","hook","<name>"]}`.
   - Windows shim path: `%USERPROFILE%\.local\share\agent-config\bin\agi.exe`. `XDG_DATA_HOME` is honoured like the other XDG vars.
   - The shim is a real `.exe` launcher shipped in the release zip. It is not a copy of `agi.exe` and not a `.cmd`, `.bat` or `.ps1`.
   - It runs the `agi.exe` recorded in a target file beside it. It passes stdin, stdout, stderr and the exit code through.
@@ -89,7 +89,7 @@ Hook entries use exec form at both scopes on all OSes, never shell form. No entr
   - `install.ps1` and Scoop install the launcher: they copy `agi-hook-shim.exe` from the zip to `<data dir>\bin\agi.exe` and write `agi.target` beside it, one line naming the `agi.exe` they installed (see Install channels and Scoop below).
   - `install.ps1` and Scoop install no `agent-config` or `model-ladder` aliases (symlinks need Developer Mode or admin, and a copy would go stale on self-update; GoReleaser cannot emit Scoop aliases). Only `make install` from Git Bash adds them, as hard links.
   - On Linux and macOS the shim is `$XDG_DATA_HOME/agent-config/bin/agi` (default `~/.local/share/agent-config/bin/agi`), a POSIX sh script written by agi through a file Op. It runs the first `agi` found on PATH, then in the install.sh and Homebrew bin dirs, and exits 2 with an install line when none is found, so switching channels needs no re-apply.
-- Project scope (committed, used by any teammate), guard events: `{"type":"command","command":"agi","args":["hook","<name>"],"onFailure":"block"}`. Other events omit `onFailure`.
+- Project scope (committed, used by any teammate), guard events: `{"type":"command","command":"agi","args":["run","hook","<name>"],"onFailure":"block"}`. Other events omit `onFailure`.
   - A missing `agi` fails to start. With `onFailure: "block"` that blocks like exit 2. This is fail closed in every shell, Git Bash or not.
   - Limit against decision project-hooks: the blocking text is Claude Code's start-failure text, not our install link. The install link lives in `agi doctor` and the README. RIG-37 records the exact text Claude shows.
 - `onFailure: "block"` goes on guard events (PreToolUse, PermissionRequest) at both scopes. Other events leave it unset.
@@ -180,7 +180,7 @@ From a Claude hook, exec form resolves `agi` after `make install`. `TestInstallW
 
 `agi` never puts a path inside a shell-form command. Exec form passes argv without a shell, so backslashes and spaces in the shim path need no quoting. The JSON writer does the JSON escaping (`\\`).
 
-No `${CLAUDE_PROJECT_DIR}` appears in agi's entries. `agi hook` takes the project dir from the `CLAUDE_PROJECT_DIR` environment variable Claude exports to hooks (plan fact 27: "${CLAUDE_PROJECT_DIR} is exported"), not from a path in the command.
+No `${CLAUDE_PROJECT_DIR}` appears in agi's entries. `agi run hook` takes the project dir from the `CLAUDE_PROJECT_DIR` environment variable Claude exports to hooks (plan fact 27: "${CLAUDE_PROJECT_DIR} is exported"), not from a path in the command.
 
 Paths inside hook input (`tool_input.file_path` and similar) may use backslashes or drive letters. Guards normalise them with `filepath` on Windows (RIG-62).
 
@@ -196,8 +196,8 @@ Windows when it is installed, else PowerShell (https://code.claude.com/docs/en/s
 `hookcmd.StatusLineCommand` (`internal/hookcmd/statusline.go`) builds the command from the
 user shim path (RIG-106):
 
-- macOS and Linux: the shim path double-quoted, then `statusline` (TS parity).
-- Windows: the launcher path with forward slashes, then `statusline`. When the path is a
+- macOS and Linux: the shim path double-quoted, then `run statusline` (the quoting is TS parity).
+- Windows: the launcher path with forward slashes, then `run statusline`. When the path is a
   plain word (only letters, digits and `_ . / : - ~ +`, not starting with `-` or `~`) it
   is unquoted, so the same string runs in Git Bash and in PowerShell. Otherwise (a space
   in the profile path, as in `C:/Users/Jane Doe/...`) it is POSIX single-quoted, which
@@ -303,13 +303,13 @@ History. Up to RIG-154, RIG-155 and RIG-156 (epic RIG-149) the skills told agent
 
 **Now**
 
-Since those tickets every skill reads and writes the plan store through `agi query`, so Windows needs no sqlite3 CLI and no Python. RIG-177 deleted the leftover constants (`content.PythonFallback`, `PythonFallbackWindows`), which no skill rendered any more, and the `TestStoreCommands` CI step.
+Since those tickets every skill reads and writes the plan store through `agi run query`, so Windows needs no sqlite3 CLI and no Python. RIG-177 deleted the leftover constants (`content.PythonFallback`, `PythonFallbackWindows`), which no skill rendered any more, and the `TestStoreCommands` CI step.
 
 A project-scope difference remains: the planning-guard and brief-guard hook matchers read `Bash|PowerShell` on Windows only (`content.WindowsShellTools`), so a project-scope `.claude/settings.json` applied on Windows differs from one applied on Linux or macOS. It is listed in `testdata/differences/content-windows.yaml`.
 
 planning-guard on Windows still accepts `sqlite3` and `sqlite3.exe`, and `python`, `python3`, `python3.x` (with `.exe`) and `py -3[.x]` only as `-m sqlite3 <store>`, as Bash tool input (Git Bash; see the shell splitter topic). It treats `.plans\` and drive-letter paths under the repo's `.plans` as inside (RIG-63). The same commands sent through the PowerShell tool are denied, not accepted. That recognition is kept so a store write outside `.plans` stays denied.
 
-Since RIG-157 `agi doctor` no longer checks for sqlite3 or Python, because the skills reach the plan store through `agi query`, so Windows needs neither.
+Since RIG-157 `agi doctor` no longer checks for sqlite3 or Python, because the skills reach the plan store through `agi run query`, so Windows needs neither.
 
 **Windows test (RIG-63)**
 

@@ -1,8 +1,8 @@
 # The sprint commands
 
-`agi sprint next` and `agi sprint tally` are the mechanical half of the `/sprint` action: `next` names the next sprint page and says where its capacity comes from, `tally` adds up the points of a sprint from the tracker's data. The `/sprint` action does the rest (asking, writing the page, publishing).
+`agi run sprint next` and `agi run sprint tally` are the mechanical half of the `/sprint` action: `next` names the next sprint page and says where its capacity comes from, `tally` adds up the points of a sprint from the tracker's data. The `/sprint` action does the rest (asking, writing the page, publishing).
 
-The sprint catalog item (the `/sprint` action) is stable: `agi catalog` lists it on every channel, and `agi install sprint` and `agi uninstall sprint` add and remove it like any other item. The `agi sprint` commands need no installed item. Uninstalling sprint keeps `products.json`, the sprint pages and the roadmap: they are your data.
+The sprint catalog item (the `/sprint` action) is stable: `agi catalog` lists it on every channel, and `agi install sprint` and `agi uninstall sprint` add and remove it like any other item. The `agi run sprint` commands need the sprint item installed. Uninstalling sprint keeps `products.json`, the sprint pages and the roadmap: they are your data.
 
 These commands are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded from it covers them; their goldens are Go's own output, reviewed by hand (see [Goldens](#goldens)).
 
@@ -23,11 +23,11 @@ Only a file whose name matches `sprint-YYYY-NN.md` exactly is a numbered page. A
 
 ### Velocity frontmatter
 
-A sprint page records its velocity in its YAML frontmatter, the block between a first line `---` and the next line `---`. agent-config reads two keys, written by `/sprint` when it closes a sprint from the output of `sprint tally`:
+A sprint page records its velocity in its YAML frontmatter, the block between a first line `---` and the next line `---`. agent-config reads two keys, written by `/sprint` when it closes a sprint from the output of `agi run sprint tally`:
 
 | key | value | meaning |
 | --- | --- | --- |
-| `velocity_done` | whole number ≥ 0 | Points done when the sprint closed (`points.done` of `sprint tally --json`). |
+| `velocity_done` | whole number ≥ 0 | Points done when the sprint closed (`points.done` of `agi run sprint tally --json`). |
 | `velocity_in_progress` | whole number ≥ 0 | Points still in progress when the sprint closed (`points.in_progress`). Informational; `next` does not use it. |
 
 ```markdown
@@ -37,16 +37,16 @@ velocity_in_progress: 5
 ---
 ```
 
-A page *has velocity* when `velocity_done` is present. Other frontmatter keys are ignored. A page without frontmatter, or whose first `---` is never closed, has no velocity; a leading UTF-8 byte order mark is ignored. A `velocity_done` or `velocity_in_progress` that is not a whole number ≥ 0 is an error (see [sprint next](#sprint-next)).
+A page *has velocity* when `velocity_done` is present. Other frontmatter keys are ignored. A page without frontmatter, or whose first `---` is never closed, has no velocity; a leading UTF-8 byte order mark is ignored. A `velocity_done` or `velocity_in_progress` that is not a whole number ≥ 0 is an error (see [agi run sprint next](#agi-run-sprint-next)).
 
 ## Without company.remote
 
-This rule belongs to the `/sprint` action, not to these commands. Its step 1.2 runs `agent-config company show --json`. When `company.remote` is not set, `plan` and `close` cannot push the company pages, so the action stops them and tells the user to run `agent-config company set --remote <url>`; `status` still runs, since it writes nothing. On Claude the sprint guard denies the push too: see [Push rule](sprint-guard.md#push-rule).
+This rule belongs to the `/sprint` action, not to these commands. Its step 1.2 runs `agi run company show --json`. When `company.remote` is not set, `plan` and `close` cannot push the company pages, so the action stops them and tells the user to run `agi run company set --remote <url>`; `status` still runs, since it writes nothing. On Claude the sprint guard denies the push too: see [Push rule](sprint-guard.md#push-rule).
 
-## sprint next
+## agi run sprint next
 
 ```
-agent-config sprint next [--json]
+agi run sprint next [--json]
 ```
 
 Prints the label of the next sprint page and the source of its capacity.
@@ -93,18 +93,18 @@ With `estimate`, `points` is `null` and `pages` lists every page with velocity (
 Errors, exit 1:
 
 - `products.json` cannot be read or is invalid (the message of [products.md](products.md#validation));
-- no `company` block: `error: no company location; set one with: agent-config company set --path <dir>`;
+- no `company` block: `error: no company location; set one with: agent-config run company set --path <dir>`;
 - `company.path` cannot be read: `error: <the read error>`;
 - a bad velocity value: `error: <file>: velocity_done must be a whole number of points, got "<value>"` (or `velocity_in_progress`);
 - the current year already has `sprint-YYYY-99`: `error: sprint-YYYY-99 is the last sprint number of YYYY`.
 
-## sprint tally
+## agi run sprint tally
 
 ```
-agent-config sprint tally [--json] < tally.json
+agi run sprint tally [--json] < tally.json
 ```
 
-Reads one JSON document on stdin and prints the points done and in progress of one sprint. It refuses to run with a terminal on stdin (exit 2): `error: sprint tally reads its JSON from stdin; pipe it in`.
+Reads one JSON document on stdin and prints the points done and in progress of one sprint. It refuses to run with a terminal on stdin (exit 2): `error: run sprint tally reads its JSON from stdin; pipe it in`.
 
 ### Input
 
@@ -187,13 +187,13 @@ excluded: ACG-1 is an epic
 
 Errors, exit 1, with nothing on stdout:
 
-- stdin is not valid JSON, or holds anything after the document: `error: sprint tally: stdin is not valid JSON: <detail>`;
-- `sprint` is missing or empty: `error: sprint tally: "sprint" is missing or empty`;
-- `columns` is empty: `error: sprint tally: "columns" is empty`;
-- `tasks` is missing or `null` (an empty array is valid): `error: sprint tally: "tasks" is missing`;
-- a `P<n>` label whose number is too large: `error: sprint tally: task <id>: label "<name>" is not a valid point count`;
-- `until` is not an RFC 3339 time: `error: sprint tally: until "<value>" is not an RFC 3339 time` (with `until` set, a `status_changed` event whose `createdAt` is not one is an error too);
-- a task's status is not a column: `error: sprint tally: task <id>: status "<slug>" is not a column`.
+- stdin is not valid JSON, or holds anything after the document: `error: run sprint tally: stdin is not valid JSON: <detail>`;
+- `sprint` is missing or empty: `error: run sprint tally: "sprint" is missing or empty`;
+- `columns` is empty: `error: run sprint tally: "columns" is empty`;
+- `tasks` is missing or `null` (an empty array is valid): `error: run sprint tally: "tasks" is missing`;
+- a `P<n>` label whose number is too large: `error: run sprint tally: task <id>: label "<name>" is not a valid point count`;
+- `until` is not an RFC 3339 time: `error: run sprint tally: until "<value>" is not an RFC 3339 time` (with `until` set, a `status_changed` event whose `createdAt` is not one is an error too);
+- a task's status is not a column: `error: run sprint tally: task <id>: status "<slug>" is not a column`.
 
 ## Exit codes
 
@@ -205,4 +205,4 @@ Errors, exit 1, with nothing on stdout:
 
 ## Goldens
 
-`testdata/golden/sprint/tally/` holds `input.json` and the expected `stdout` of `agent-config sprint tally --json` on it. `TestSprintTallyGolden` in `internal/cli` compares them; `go test ./internal/cli -run TestSprintTallyGolden -update` rewrites `stdout`, and the reviewer reads the rewritten file.
+`testdata/golden/sprint/tally/` holds `input.json` and the expected `stdout` of `agi run sprint tally --json` on it. `TestSprintTallyGolden` in `internal/cli` compares them; `go test ./internal/cli -run TestSprintTallyGolden -update` rewrites `stdout`, and the reviewer reads the rewritten file.

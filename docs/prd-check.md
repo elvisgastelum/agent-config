@@ -1,9 +1,9 @@
-# agi prd check
+# agi run prd check
 
-`agi prd check` is the mechanical ready gate of a PRD: it reads one file and prints one line per reason the PRD cannot be marked ready. It does not read `products.json`, never changes the file and never opens a network connection. It checks the form of the PRD (see [prd-template.md](prd-template.md)), not whether the rules are good.
+`agi run prd check` is the mechanical ready gate of a PRD: it reads one file and prints one line per reason the PRD cannot be marked ready. It does not read `products.json`, never changes the file and never opens a network connection. It checks the form of the PRD (see [prd-template.md](prd-template.md)), not whether the rules are good.
 
 ```
-agi prd check <file>
+agi run prd check <file>
 ```
 
 It takes exactly one file and no flag. Without a failure it prints `<file>: ready` and exits 0.
@@ -65,4 +65,4 @@ An H2 heading is a section; its number prefix (`7. `) and its case are ignored. 
 | --- | --- |
 | 0 | The PRD is ready-eligible. |
 | 1 | At least one check failed (the lines are on stdout), or the file cannot be read (`error: ...` on stderr). |
-| 2 | Usage: a flag, or no file or more than one: `prd check needs exactly one PRD file`. |
+| 2 | Usage: a flag, or no file or more than one: `run prd check needs exactly one PRD file`. |
