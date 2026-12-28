@@ -4,69 +4,84 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/commands"
 )
 
-// The agent-config CLI (agi, agent-config) under the planning, prd and sprint guards. Which of its
-// commands a guard lets pass is written only here.
+// The agent-config CLI (agi, agent-config) under the planning, prd and sprint guards. The command
+// table (internal/commands) says what each command does and which items own it; a guard lets the
+// read-only commands of its items pass. A command counts with and without the leading `run`: the
+// CLI answers the name without it as unknown, so the guards need not tell the two apart.
 
-// readForms are the agent-config commands that only read, by their one or two command words; true
-// means only --json may follow them.
-var readForms = map[string]bool{
-	"catalog": false, "version": false, "help": false,
-	"products list": true, "company show": true, "sprint next": true, "sprint tally": true,
-	"prd id": false, "prd find": false, "prd check": false, "prd scan": false,
-}
-
-// The commands of readForms each guard lets pass.
-var (
-	PRDReads      = []string{"products list", "prd id", "prd find", "prd check", "prd scan"}
-	SprintReads   = append([]string{"company show", "sprint next", "sprint tally"}, PRDReads...)
-	planningReads = append([]string{"catalog", "version", "help"}, PRDReads...)
-)
+// planningItems are the items whose commands a /planning session may run: its own, and prd,
+// whose PRDs a plan starts from. A core command passes when it only reads and starts without the
+// re-apply, which leaves out status, doctor and config.
+var planningItems = []string{"planning", "prd"}
 
 var (
-	// agiPlanAllowed are the plan subcommands that write only the .plans store of the current
-	// checkout (export once its --out is checked; plan new and progress may also run the one-time
-	// legacy layout migration in newApp, as every agi command does); publish commits and pushes,
-	// so it and any other subcommand deny.
-	agiPlanAllowed = set("new", "import", "export", "progress")
 	// agiPlanValueOptions are the plan options that take the next word as their value.
 	agiPlanValueOptions = set("--plan", "--project", "--out", "--to")
-	// ownArgsCommands are the agent-config commands that parse their own arguments and run no
-	// preflight (ownArgs in their registration in internal/cli): a --help after a value option such as --out is that
-	// option's value, and the command runs.
-	ownArgsCommands = set("hook", "statusline", "plan", "query")
 	// plainWord is an argument that cannot hide an option or a command.
 	plainWord = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+	// noHelpCall are the commands whose --help does not count as a help call: those that parse
+	// their own arguments, and delegate, which starts a headless agent these guards do not see.
+	noHelpCall = func() map[string]bool {
+		names := set("delegate")
+		for _, c := range commands.All() {
+			names[c.Name] = names[c.Name] || c.OwnArgs
+		}
+		return names
+	}()
 )
 
-// CLIReads reports whether agent-config args only print: a help call, or one of the named commands
-// of readForms with the words it may have.
-func CLIReads(args, commands []string) bool {
-	if asksCLIHelp(args) {
-		return true
+// CLIReads reports whether agent-config args only print: a help call, or a command of one of the
+// items that the command table marks as read-only, with the words and options it may have.
+func CLIReads(args []string, items ...string) bool {
+	return asksCLIHelp(args) || readCall(args, func(c commands.Command) bool { return ownedBy(c, items) })
+}
+
+// ownedBy reports whether one of the items owns c; a core command has no owner.
+func ownedBy(c commands.Command, items []string) bool {
+	return slices.ContainsFunc(c.Owners, func(o string) bool { return slices.Contains(items, o) })
+}
+
+// readCall reports whether args are a call of a read-only command that may accepts. A command
+// that runs git in the working folder is none: its caller has to check that folder.
+func readCall(args []string, may func(commands.Command) bool) bool {
+	_, c, rest, ok := commands.Find(args)
+	if !ok || !c.ReadOnly() || c.InRepo || !may(c) {
+		return false
 	}
-	for words := 1; words <= 2 && words <= len(args); words++ {
-		command := strings.Join(args[:words], " ")
-		onlyJSON, reads := readForms[command]
-		if !reads || !slices.Contains(commands, command) {
-			continue
+	options := true
+	for _, a := range rest {
+		switch {
+		case options && a == "--":
+			options = false
+		case options && strings.HasPrefix(a, "-"):
+			if !readOption(c, a) {
+				return false
+			}
+		case !c.Operands:
+			return false
 		}
-		rest := args[words:]
-		return !onlyJSON || len(rest) == 0 || len(rest) == 1 && rest[0] == "--json"
 	}
-	return false
+	return true
+}
+
+// readOption reports whether c still only reads with the option.
+func readOption(c commands.Command, option string) bool {
+	return option == "--help" || option == "-h" ||
+		strings.HasPrefix(option, "--") && slices.Contains(c.ReadFlags, option[2:])
 }
 
 // asksCLIHelp reports whether agent-config args only print help: --help or -h stands before a --
 // end-of-options marker, every word is plain, and none names a command that could run in spite
-// of it. delegate starts a headless agent these guards do not see, so it never counts as a help
-// call.
+// of it (noHelpCall).
 func asksCLIHelp(args []string) bool {
 	help, ended := false, false
 	for _, a := range args {
 		switch {
-		case !plainWord.MatchString(a) || a == "delegate" || ownArgsCommands[a]:
+		case !plainWord.MatchString(a) || noHelpCall[a]:
 			return false
 		case a == "--":
 			ended = true
@@ -77,18 +92,30 @@ func asksCLIHelp(args []string) bool {
 	return help
 }
 
-// storeCall reports whether agent-config args run query or plan: the first word that is neither
-// an option nor the value of a top-level --project.
-func storeCall(args []string) bool {
-	for i := 0; i < len(args); i++ {
-		switch a := args[i]; {
+// storeCommand returns the command of agent-config args that work on the .plans store, query or
+// plan, and its index. The command is the first word, after a leading `run`, that is neither an
+// option nor the value of a top-level --project.
+func storeCommand(args []string) (at int, c commands.Command, ok bool) {
+	run := false
+	for at = 0; at < len(args); at++ {
+		switch a := args[at]; {
 		case a == "--project":
-			i++
-		case !strings.HasPrefix(a, "-"):
-			return a == "query" || a == "plan"
+			at++
+		case strings.HasPrefix(a, "-"):
+		case a == commands.Run && !run:
+			run = true
+		default:
+			_, c, _, ok = commands.Find(args[at : at+1])
+			return at, c, ok && c.InRepo
 		}
 	}
-	return false
+	return 0, commands.Command{}, false
+}
+
+// planningStore reports whether /planning may run c, a command that works on the .plans store of
+// a folder the guard has checked.
+func planningStore(c commands.Command) bool {
+	return c.InRepo && (c.Access == commands.Reads || c.Access == commands.WritesPlans) && ownedBy(c, planningItems)
 }
 
 // planningAgentConfig checks an agent-config call. query and plan, which write only the .plans
@@ -96,12 +123,12 @@ func storeCall(args []string) bool {
 // stays under .plans/ and --project in the current checkout. Of the rest only the read-only
 // forms pass. `delegate` is not one of them: it starts a headless agent this guard does not see.
 func (g *Guard) planningAgentConfig(args []string, dir string) string {
-	if storeCall(args) {
+	if at, c, ok := storeCommand(args); ok {
 		g.agiSeen = true
 		if g.cdSeen {
 			return AgiCdDetail
 		}
-		return g.agiWrites(args, dir)
+		return g.agiWrites(args, at, c, dir)
 	}
 	// Any option other than --json, --help and -h (and --version first) may change what the
 	// command does: only the options named here pass, before a -- end-of-options marker.
@@ -115,41 +142,43 @@ func (g *Guard) planningAgentConfig(args []string, dir string) string {
 	}
 	// A command after --version is not a version call, so only --json may follow.
 	if slices.Equal(args, []string{"--version"}) || slices.Equal(args, []string{"--version", "--json"}) ||
-		CLIReads(args, planningReads) {
+		CLIReads(args, planningItems...) ||
+		readCall(args, func(c commands.Command) bool { return c.Core() && c.NoReapply }) {
 		return ""
 	}
 	return CLIDetail
 }
 
-// agiWrites checks a call for which storeCall is true. Anything it cannot read denies.
-func (g *Guard) agiWrites(args []string, dir string) string {
-	for i := 0; i < len(args); i++ {
+// agiWrites checks a call of the store command c at args[at]. Anything it cannot read denies.
+func (g *Guard) agiWrites(args []string, at int, c commands.Command, dir string) string {
+	for i := 0; i < at; i++ {
 		switch arg := args[i]; {
 		case strings.HasPrefix(arg, "--project="):
 			if g.agiProjectOutside(strings.TrimPrefix(arg, "--project="), dir) {
 				return ShellWriteDetail
 			}
 		case arg == "--project":
-			if i+1 >= len(args) || g.agiProjectOutside(args[i+1], dir) {
+			i++ // storeCommand skipped its value, so it is there
+			if g.agiProjectOutside(args[i], dir) {
 				return ShellWriteDetail
 			}
-			i++
-		case arg == "--json", arg == "-h", arg == "--help", arg == "-v", arg == "--version":
-		case arg == "plan" || arg == "query":
-			// The CLI runs git for its working folder and writes the .plans of the repo it is in,
-			// so a folder inside .plans/, where a repo may be planted, or an unknown one denies.
-			if !g.plansFree(dir) {
-				return AgiPlansDetail
-			}
-			if arg == "plan" {
-				return g.agiPlanWrites(args[i+1:], dir)
-			}
-			return g.agiQueryWrites(args[i+1:], dir)
+		case arg == commands.Run, arg == "--json", arg == "-h", arg == "--help", arg == "-v", arg == "--version":
 		default: // also --, after which the CLI hoists a command
 			return ShellWriteDetail
 		}
 	}
-	return ShellWriteDetail
+	// The CLI runs git for its working folder and writes the .plans of the repo it is in,
+	// so a folder inside .plans/, where a repo may be planted, or an unknown one denies.
+	if !g.plansFree(dir) {
+		return AgiPlansDetail
+	}
+	if len(c.Subs) > 0 {
+		return g.agiPlanWrites(args, at, dir)
+	}
+	if !planningStore(c) {
+		return ShellWriteDetail
+	}
+	return g.agiQueryWrites(args[at+1:], dir)
 }
 
 // agiQueryWrites scans every word after `query`: --plan and --project take the next word as
@@ -192,10 +221,11 @@ func (g *Guard) agiProjectOutside(value, dir string) bool {
 	return !okTarget || !okRoot || target != root
 }
 
-// agiPlanWrites checks the words after `agi plan`. Before the subcommand every option must be
-// known; after it only the --out and --project values are scanned.
-func (g *Guard) agiPlanWrites(words []string, dir string) string {
-	sub := ""
+// agiPlanWrites checks the words after `plan`, which is args[at]. Before the subcommand every
+// option must be known; after it only the --out and --project values are scanned, and a
+// subcommand that only reads takes no option but its own.
+func (g *Guard) agiPlanWrites(args []string, at int, dir string) string {
+	words, sub := args[at+1:], ""
 	outside := func(option, value string) bool {
 		return option == "--out" && g.outsidePlans(value, dir) || option == "--project" && g.agiProjectOutside(value, dir)
 	}
@@ -215,13 +245,30 @@ func (g *Guard) agiPlanWrites(words []string, dir string) string {
 				return ShellWriteDetail
 			}
 		case sub != "":
-		case w == "--json" || w == "-h" || w == "--help":
 		case strings.HasPrefix(w, "-"):
+			// The CLI takes the word after an option it does not know here, also --json and -h, as
+			// its value, so the subcommand would be the word after that.
 			return ShellWriteDetail
 		default:
 			sub = w
 		}
 	}
-	// No subcommand opens the plan hub TUI.
-	return detailIf(!agiPlanAllowed[sub])
+	// No subcommand opens the plan hub TUI, and publish commits and pushes; Find answers no
+	// subcommand and an unknown one with plan itself, which planningStore refuses.
+	_, c, _, _ := commands.Find([]string{args[at], sub})
+	return detailIf(!planningStore(c) || c.ReadOnly() && !planReadOptions(c, args))
+}
+
+// planReadOptions reports whether c, a plan subcommand, still only reads with every option in args.
+func planReadOptions(c commands.Command, args []string) bool {
+	for i := 0; i < len(args); i++ {
+		name, _, _ := strings.Cut(args[i], "=")
+		if strings.HasPrefix(name, "-") && !readOption(c, name) {
+			return false
+		}
+		if agiPlanValueOptions[args[i]] {
+			i++
+		}
+	}
+	return true
 }

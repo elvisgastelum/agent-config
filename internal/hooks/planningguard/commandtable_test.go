@@ -1,7 +1,6 @@
 package planningguard
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -9,100 +8,105 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/commands"
 )
 
-// Why today's lists and the command table differ. The table marks what a command does; the lists
-// also say what each action needs.
-const (
-	notACommand = "not a command: the CLI answers it as an unknown one"
-	reapplies   = "its preflight may re-apply the saved items, which the mark leaves out"
-	otherAction = "it only reads, but the action does not use it"
-	checksRepo  = "the guard lets it pass by its own rule, which checks the repository first (InRepo)"
+// The read-only commands each guard lets pass. The guards take them from the command table, so a
+// new mark, owner or command shows up here: extend a list only when the action may run it.
+var (
+	prdReads    = []string{"run prd check", "run prd find", "run prd id", "run prd scan", "run products list"}
+	sprintReads = append([]string{"run company show", "run sprint next", "run sprint tally"}, prdReads...)
+	// status, doctor and config also only read, but their start-up may re-apply the saved items.
+	// company show, sprint next and sprint tally belong to /sprint.
+	planningRuns = append([]string{"catalog", "run plan export", "run plan import", "run plan new", "run plan progress", "run query"}, prdReads...)
 )
 
-// TestListsMatchCommandTable compares the hand-written lists of the three guards with the
-// read-only marks of the command table. A difference that is not explained here fails, and so
-// does an explanation that no longer applies.
-func TestListsMatchCommandTable(t *testing.T) {
-	core := map[string]string{"status": reapplies, "doctor": reapplies, "config": reapplies}
-	with := func(more map[string]string) map[string]string {
-		out := maps.Clone(core)
-		maps.Copy(out, more)
-		return out
+// TestGuardsFollowCommandTable: each guard lets exactly these commands of the whole table pass,
+// with and without `run`, and none of them with an option that is not its own.
+func TestGuardsFollowCommandTable(t *testing.T) {
+	root := gitRepo(t)
+	planning := func(args []string) bool {
+		return New(testHost(root, nil)).planningAgentConfig(args, root) == ""
 	}
 	for _, tt := range []struct {
-		guard string
-		list  []string
-		// listOnly are in the list and not marked; tableOnly are marked and not in the list.
-		listOnly, tableOnly map[string]string
+		guard  string
+		passes func(args []string) bool
+		want   []string
 	}{
-		{"planning", planningReads, map[string]string{"version": notACommand, "help": notACommand}, with(map[string]string{
-			"plan progress": checksRepo, "company show": otherAction, "sprint next": otherAction, "sprint tally": otherAction,
-		})},
-		{"prd", PRDReads, nil, with(map[string]string{
-			"plan progress": otherAction, "company show": otherAction, "sprint next": otherAction, "sprint tally": otherAction,
-			"catalog": otherAction,
-		})},
-		{"sprint", SprintReads, nil, with(map[string]string{"plan progress": otherAction, "catalog": otherAction})},
+		{"planning", planning, planningRuns},
+		{"prd", func(args []string) bool { return CLIReads(args, "prd") }, prdReads},
+		{"sprint", func(args []string) bool { return CLIReads(args, "sprint") }, sprintReads},
 	} {
-		compare(t, tt.guard, tt.list, marked(commands.Command.ReadOnly), tt.listOnly, tt.tableOnly)
-	}
-
-	// The plan subcommands the planning guard lets write the .plans store.
-	var allowed []string
-	for sub := range agiPlanAllowed {
-		allowed = append(allowed, "plan "+sub)
-	}
-	compare(t, "planning store", allowed, marked(func(c commands.Command) bool { return c.Access == commands.WritesPlans }),
-		map[string]string{"plan progress": "it only reads"},
-		map[string]string{"query": "it is not a plan subcommand; storeCall names it"})
-}
-
-// TestReadFormsMatchReadFlags: a form that only --json may follow has that one ReadFlag.
-func TestReadFormsMatchReadFlags(t *testing.T) {
-	for form, onlyJSON := range readForms {
-		_, c, _, ok := commands.Find(strings.Fields(form))
-		if ok && onlyJSON && !slices.Equal(c.ReadFlags, []string{"json"}) {
-			t.Errorf("%s: ReadFlags %q, want only json", form, c.ReadFlags)
+		var got []string
+		commands.Walk(func(path string, c commands.Command) {
+			words := strings.Fields(path)
+			passes := tt.passes(words)
+			if passes {
+				got = append(got, path)
+			}
+			if words[0] == commands.Run && len(words) > 1 && tt.passes(words[1:]) != passes {
+				t.Errorf("%s guard: %q is judged otherwise without run", tt.guard, path)
+			}
+			for _, option := range []string{"--bogus", "--yes", "--project=/", "--out=/x"} {
+				// A query takes any words: the guard does not read its options but --project.
+				if !strings.HasSuffix(path, "query") && c.Access == commands.Reads && tt.passes(append(words, option)) {
+					t.Errorf("%s guard: %s passes with %s", tt.guard, path, option)
+				}
+			}
+			if core := append([]string{commands.Run}, words...); tt.passes(core) {
+				t.Errorf("%s guard: %q passes", tt.guard, core)
+			}
+		})
+		slices.Sort(got)
+		if want := slices.Sorted(slices.Values(tt.want)); !slices.Equal(got, want) {
+			t.Errorf("%s guard lets pass %q, want %q", tt.guard, got, want)
 		}
 	}
 }
 
-// TestStoreCommandsAreInRepo: the commands of storeCall are the ones the table marks InRepo.
+// TestCLIDetailNamesCommands: the sentence a refused call gets names every command that passes.
+func TestCLIDetailNamesCommands(t *testing.T) {
+	for _, path := range planningRuns {
+		words := strings.Fields(path)
+		if !strings.Contains(CLIDetail, words[len(words)-1]) {
+			t.Errorf("CLIDetail does not name %s", path)
+		}
+	}
+}
+
+// TestCLIReads: the read-only commands of an item pass only as they are, with their own options
+// and words.
+func TestCLIReads(t *testing.T) {
+	for _, line := range []string{
+		"run products list", "run products list --json", "run products list --", "run prd check a.md",
+		"run prd check -- -a.md", "run prd scan a.md b.md", "run company show --json", "run sprint next --json",
+		"run --help", "run sprint --help", "run products add x --help", "install -h",
+	} {
+		if !CLIReads(strings.Fields(line), "sprint") {
+			t.Errorf("%q: refused", line)
+		}
+	}
+	for _, line := range []string{
+		"", "run", "run run products list", "run -- products list", "-- run products list", "run --json products list",
+		"--project x run products list", "run products", "run products --json list", "run products -- list",
+		"run products add x", "run products list x", "run products list -- x", "run products list --json=false",
+		"run products list -json", "run prd check --json a.md", "run prd check -x", "run prd", "run prd bogus",
+		"run sprint next --year 2026", "run catalog", "catalog", "status", "doctor --json", "config", "run Products list",
+		"run plan progress", "run plan progress --help", "run query x", "run query x --help", "run hook x --help",
+		"run statusline --help", "run delegate --help", "run delegate edit x -- --help", "run bogus",
+	} {
+		if CLIReads(strings.Fields(line), "sprint") {
+			t.Errorf("%q: passes", line)
+		}
+	}
+}
+
+// TestStoreCommandsAreInRepo: storeCommand finds the commands the table marks InRepo, whatever
+// options and `run` stand before them.
 func TestStoreCommandsAreInRepo(t *testing.T) {
 	commands.Walk(func(path string, c commands.Command) {
-		words := strings.Fields(strings.TrimPrefix(path, commands.Run+" "))
-		if got := storeCall(words); got != c.InRepo {
-			t.Errorf("%s: storeCall %v, InRepo %v", path, got, c.InRepo)
-		}
-	})
-}
-
-// marked returns the commands of the table that pass keep, by their words without `run`.
-func marked(keep func(commands.Command) bool) []string {
-	var out []string
-	commands.Walk(func(path string, c commands.Command) {
-		if keep(c) {
-			out = append(out, strings.TrimPrefix(path, commands.Run+" "))
-		}
-	})
-	return out
-}
-
-func compare(t *testing.T, guard string, list, table []string, listOnly, tableOnly map[string]string) {
-	t.Helper()
-	missing := func(from, in []string) []string {
-		var out []string
-		for _, c := range from {
-			if !slices.Contains(in, c) {
-				out = append(out, c)
+		for _, before := range []string{"", "--json ", "--project run ", "--project=x "} {
+			words := strings.Fields(before + path)
+			if _, _, got := storeCommand(words); got != c.InRepo {
+				t.Errorf("%q: store command %v, InRepo %v", words, got, c.InRepo)
 			}
 		}
-		slices.Sort(out)
-		return out
-	}
-	if got, want := missing(list, table), slices.Sorted(maps.Keys(listOnly)); !slices.Equal(got, want) {
-		t.Errorf("%s guard: allowed but not marked in the table: %q, explained: %q", guard, got, want)
-	}
-	if got, want := missing(table, list), slices.Sorted(maps.Keys(tableOnly)); !slices.Equal(got, want) {
-		t.Errorf("%s guard: marked in the table but not allowed: %q, explained: %q", guard, got, want)
-	}
+	})
 }

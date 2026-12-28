@@ -506,8 +506,8 @@ returns.
   The same holds when the new version knows none of the saved items.
 - `--dry-run`, a declined update and a run that only saves the channel start
   nothing.
-- A package manager's upgrade cannot do this: the first `agi` command after it
-  re-applies the items, or run `agi install`.
+- A package manager's upgrade cannot do this: the first `agi` command after it,
+  other than `agi catalog` or a plan command, re-applies the items, or run `agi install`.
 
 `agi self-update` reads the release list as the install scripts do
 ([release listing](#release-listing)).

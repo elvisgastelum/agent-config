@@ -262,7 +262,7 @@ func TestInstallRewritesOldEntries(t *testing.T) {
 	oldVersion := version.Version
 	version.Version = "0.36.0"
 	t.Cleanup(func() { version.Version = oldVersion })
-	for name, args := range map[string][]string{"install": {"install", "--yes"}, "another command": {"catalog"}} {
+	for name, args := range map[string][]string{"install": {"install", "--yes"}, "another command": {"status"}} {
 		t.Run(name, func(t *testing.T) {
 			home := sandbox(t)
 			project := t.TempDir()

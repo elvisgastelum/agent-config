@@ -22,7 +22,7 @@ func All() []Command {
 	json := []string{"json"}
 	return []Command{
 		{Name: "install", Access: Writes},
-		{Name: "catalog", Access: Reads, ReadFlags: json},
+		{Name: "catalog", Access: Reads, ReadFlags: json, NoReapply: true},
 		{Name: "status", Access: Reads, ReadFlags: json},
 		{Name: "doctor", Access: Reads, ReadFlags: json},
 		{Name: "config", Access: Reads, ReadFlags: json},
@@ -38,17 +38,17 @@ func All() []Command {
 		}},
 		// /sprint runs prd check on the PRDs of a sprint.
 		{Name: "prd", Owners: []string{prd, sprint}, Access: Writes, Subs: []Command{
-			{Name: "id", Access: Reads},
-			{Name: "find", Access: Reads},
-			{Name: "check", Access: Reads},
-			{Name: "scan", Access: Reads},
+			{Name: "id", Access: Reads, Operands: true},
+			{Name: "find", Access: Reads, Operands: true},
+			{Name: "check", Access: Reads, Operands: true},
+			{Name: "scan", Access: Reads, Operands: true},
 		}},
 		{Name: "sprint", Owners: []string{sprint}, Access: Writes, Subs: []Command{
 			{Name: "next", Access: Reads, ReadFlags: json},
 			{Name: "tally", Access: Reads, ReadFlags: json},
 		}},
 		{Name: "uninstall", Access: Writes},
-		{Name: "finish-upgrade", Access: Writes},
+		{Name: "finish-upgrade", Access: Writes, NoReapply: true},
 		{Name: "self-update", Access: Writes},
 		// Bare it lists, but the mark answers for a call naming a command the table does not know.
 		{Name: Run, Access: Writes},
@@ -59,13 +59,13 @@ func All() []Command {
 			{Name: "remote", Access: Writes},
 		}},
 		// It starts a headless agent.
-		{Name: "delegate", Owners: []string{modelLadder, continueID, brief, t3}, Access: Writes},
+		{Name: "delegate", Owners: []string{modelLadder, continueID, brief, t3}, Access: Writes, NoReapply: true},
 		// A guard hook runs git in the folder its stdin names, which no guard can check.
-		{Name: "hook", Owners: []string{modelLadder, commit, brief, planning, prd, sprint}, Access: Writes},
+		{Name: "hook", Owners: []string{modelLadder, commit, brief, planning, prd, sprint}, Access: Writes, OwnArgs: true},
 		// It runs git the same way.
-		{Name: "statusline", Owners: []string{statusline}, Access: Writes},
+		{Name: "statusline", Owners: []string{statusline}, Access: Writes, OwnArgs: true},
 		// Without a subcommand it opens the plan hub.
-		{Name: "plan", Owners: []string{planning, continueID, brief}, Access: Writes, InRepo: true, Subs: []Command{
+		{Name: "plan", Owners: []string{planning, continueID, brief}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
 			{Name: "new", Access: WritesPlans, InRepo: true},
 			{Name: "import", Access: WritesPlans, InRepo: true},
 			{Name: "export", Access: WritesPlans, InRepo: true},
@@ -74,6 +74,6 @@ func All() []Command {
 			{Name: "publish", Access: Writes, InRepo: true},
 		}},
 		// Its SQL decides whether it writes, and the table cannot see it.
-		{Name: "query", Owners: []string{planning, continueID, brief, design}, Access: WritesPlans, InRepo: true},
+		{Name: "query", Owners: []string{planning, continueID, brief, design}, Access: WritesPlans, InRepo: true, OwnArgs: true},
 	}
 }

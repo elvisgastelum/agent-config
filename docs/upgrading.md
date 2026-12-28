@@ -113,7 +113,7 @@ Every teammate must upgrade `agi` before re-applying a shared repo. Upgrade firs
 
 From v0.35.0 on, `agi self-update` replaces the binary and has the new one re-apply the installed items, in your user settings and in every saved project, before it returns. There is no second command to run; restart running agent sessions to load the result. If the re-apply fails, the update stays and the warning names the command to run. See [install.md](install.md#receipt).
 
-After `brew upgrade` or `scoop update`, run `agi install`. Until then the first `agi` command re-applies the items, but hooks and the status line do not.
+After `brew upgrade` or `scoop update`, run `agi install`. Until then the first `agi` command, other than `agi catalog` or a plan command, re-applies the items, but hooks and the status line do not.
 
 ## Package channels
 

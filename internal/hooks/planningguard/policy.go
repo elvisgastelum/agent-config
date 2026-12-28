@@ -35,8 +35,8 @@ const (
 	MovedDetail = "mv may not be part of a pipe, and only commands that read may follow it, git not among them: put the next command in a Bash call of its own."
 	// CopyLinkDetail is the detail a cp -r from or to a folder that holds a symlink is denied with.
 	CopyLinkDetail = "cp -r may not read or write a folder that holds a symlink: a copy could land where the link leads. Copy the files by name."
-	// AgiCdDetail is the detail an agi query or agi plan beside a cd is denied with.
-	AgiCdDetail = "agi query and agi plan may not run beside a cd: run agi from the checkout, in a Bash call of its own."
+	// AgiCdDetail is the detail an agi run query or agi run plan beside a cd is denied with.
+	AgiCdDetail = "agi run query and agi run plan may not run beside a cd: run agi from the checkout, in a Bash call of its own."
 	// CdDetail is the detail a cd whose folder the guard cannot follow is denied with.
 	CdDetail = "cd takes one folder, may not be part of a pipe, and is spelled cd: name the folder (cd .plans/x && ls), not -, ~, +1 or -1. Write ./+x for a name that starts with one of them."
 	// ArithSubscriptDetail is the detail a test argument holding a substitution or a
@@ -46,13 +46,13 @@ const (
 	// denied with.
 	PrintfFormatDetail = "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
 	// CLIDetail is the detail an agent-config call outside its allowed forms is denied with.
-	CLIDetail = "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+	CLIDetail = "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
 	// GitConfigDetail is the detail a git call with a global option that points it at other
 	// state is denied with.
 	GitConfigDetail = "git takes only -C <dir>, --no-pager and --no-optional-locks before its subcommand: other options such as -c or --git-dir can point git at other state or run commands."
-	// AgiPlansDetail is the detail an agi query or agi plan that runs inside .plans/, or names a
+	// AgiPlansDetail is the detail an agi run query or agi run plan that runs inside .plans/, or names a
 	// project there, is denied with.
-	AgiPlansDetail = "agi query and agi plan may not run inside .plans/ or in a folder the guard cannot tell: run agi from the checkout."
+	AgiPlansDetail = "agi run query and agi run plan may not run inside .plans/ or in a folder the guard cannot tell: run agi from the checkout."
 	// GitPlansDetail is the detail a git call that runs inside .plans/, or in a folder the guard
 	// cannot tell, is denied with.
 	GitPlansDetail = "git may not run inside .plans/ or in a folder the guard cannot tell: a repository written there could run commands."

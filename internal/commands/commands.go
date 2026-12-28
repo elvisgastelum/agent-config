@@ -50,6 +50,15 @@ type Command struct {
 	// ReadFlags are the long options, without dashes, that keep a command that Reads read-only.
 	// A guard refuses any other option except --help.
 	ReadFlags []string
+	// Operands says that a command that Reads takes words after it, such as a file or an id, and
+	// only reads them. A guard refuses any word after a command that Reads without it.
+	Operands bool
+	// NoReapply says the command starts without the start-up re-apply, so a command that Reads
+	// with it writes no installed file. It matches skipReapply in the cli package.
+	NoReapply bool
+	// OwnArgs says the command parses its own arguments: a --help after one of its options may be
+	// that option's value, and then the command runs. It matches ownArgs in the cli package.
+	OwnArgs bool
 	// InRepo says the command runs git in the repository of the working folder or of --project,
 	// so a guard checks that folder also when the command Reads.
 	InRepo bool

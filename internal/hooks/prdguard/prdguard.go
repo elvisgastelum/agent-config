@@ -7,8 +7,8 @@
 // A /prd run may write only the .md files inside the prd_path of a product in products.json whose
 // checkout has an origin remote, commit there, push there only when every push URL of origin names the
 // product's prd_remote (products.RemoteKey decides; an unset prd_remote denies every push),
-// and run the read-only forms of agent-config: `products list --json` and
-// `prd id|find|check|scan`. Everything else the planning rules refuse is refused
+// and run the read-only commands of agent-config that the prd item owns (internal/commands):
+// `run products list --json` and `run prd id|find|check|scan`. Everything else the planning rules refuse is refused
 // here too: writes elsewhere, writer sub-agents, T3 Code launch tools and history-changing git.
 //
 // Like the planning guard, unexpected hook input or an error outside a rule lets the call
@@ -34,6 +34,9 @@ const Name = "prd-guard"
 // Action is the slash command and skill that start a /prd run.
 const Action = "prd"
 
+// item is the catalog item whose read-only commands a run may use.
+const item = "prd"
+
 // Host is what a run reads from its process.
 type Host = planningguard.Host
 
@@ -48,7 +51,7 @@ const (
 	// denied with.
 	GitHistoryDetail = "git may not change other history, branches or the checked-out tree; read forms such as git status, git diff and git log pass."
 	// CLIDetail is the detail an agent-config call outside its read-only forms is denied with.
-	CLIDetail = "agent-config runs only its read-only forms: products list --json and prd id, find, check and scan."
+	CLIDetail = "agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan."
 	// GitAloneDetail is the detail a git add, commit or push that shares its command with
 	// anything but cd and git is denied with.
 	GitAloneDetail = "git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call."
@@ -63,7 +66,7 @@ var allowList = planningguard.NewAllowList(allowedNames...)
 // PRDRemoteUnsetDetail is the detail a git push is denied with when the product that owns the
 // checkout has no prd_remote in products.json.
 func PRDRemoteUnsetDetail(id string) string {
-	return "git push needs the prd_remote of product " + id + " in products.json, and it is not set: the user sets it with agent-config products set " + id + " --prd-remote <url> (see docs/products.md)."
+	return "git push needs the prd_remote of product " + id + " in products.json, and it is not set: the user sets it with agent-config run products set " + id + " --prd-remote <url> (see docs/products.md)."
 }
 
 // PRDRemoteMismatchDetail is the detail a git push is denied with when a push URL of origin
@@ -86,7 +89,7 @@ func NotAllowedDetail(name string) string {
 // BlockMessage is the deny message every rule shares; detail is one sentence saying what was
 // refused.
 func BlockMessage(detail string) string {
-	return "This session is running /prd: " + detail + " /prd writes only the PRD files in a product's prd_path from products.json (agent-config products list --json). To do other work, start a fresh session (/clear or a new session)."
+	return "This session is running /prd: " + detail + " /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
 }
 
 // ---------------------------------------------------------------- activation
@@ -206,7 +209,7 @@ func (d *dirs) command(g *planningguard.Guard, c planningguard.Call) string {
 	case "git":
 		return d.git(g, args, c.Dir)
 	case "agent-config", "agi":
-		if !planningguard.CLIReads(args, planningguard.PRDReads) {
+		if !planningguard.CLIReads(args, item) {
 			return CLIDetail
 		}
 	case "find":
