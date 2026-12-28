@@ -59,6 +59,7 @@ Minimum version and lines
 - Check `agi --version` on every machine, then:
   - v0.35.0: run `agi self-update`. It rewrites the hooks and the status line in your user settings and in every saved project before it returns. Restart the running agent sessions.
   - v0.34.0 or older: install v0.35.0 by number (`install.sh --version 0.35.0`, or `install.ps1 -Version 0.35.0`), run `agi install`, and then `agi self-update`. Add `--bin-dir <folder>` (`-BinDir <folder>`) if `agi` is not in `~/.local/bin`.
+  - A version with `-gueyp`: stay on its line with `agi self-update`. The install scripts above would move it to the main line.
   - Homebrew or Scoop: run `agi install` right after `brew upgrade` or `scoop update`. Until then guarded tool calls are blocked.
   - Already here from an older version: run `agi install`.
   - The full commands are in [Update through v0.35.0](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#update-through-v0350).
