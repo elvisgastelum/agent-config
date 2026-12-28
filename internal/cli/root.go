@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/commands"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -77,24 +78,14 @@ func NewRootCommand() *cobra.Command {
 		"{{rpad .Name .NamePadding }} {{.Short}}",
 		"{{rpad .Name .NamePadding }} {{.Short}}{{aliasSuffix .}}"))
 
-	root.AddCommand(newInstallCommand())
-	root.AddCommand(newCatalogCommand())
-	root.AddCommand(newStatusCommand())
-	root.AddCommand(newDoctorCommand())
-	root.AddCommand(newConfigCommand())
-	root.AddCommand(newProductsCommand())
-	root.AddCommand(newCompanyCommand())
-	root.AddCommand(newPrdCommand())
-	root.AddCommand(newSprintCommand())
-	root.AddCommand(newUninstallCommand())
-	root.AddCommand(newFinishUpgradeCommand())
-	root.AddCommand(newSelfUpdateCommand())
-	root.AddCommand(newFixClaudeCodeCommand())
-	root.AddCommand(newDelegateCommand())
-	root.AddCommand(newHookCommand())
-	root.AddCommand(newStatuslineCommand())
-	root.AddCommand(newPlanCommand())
-	root.AddCommand(newQueryCommand())
+	bound := handlers()
+	for _, c := range commands.All() {
+		newCommand, ok := bound[c.Name]
+		if !ok {
+			panic("cli: no handler for the command " + c.Name)
+		}
+		root.AddCommand(newCommand())
+	}
 
 	// These commands parse their own arguments: no preflight, no global flags.
 	for _, sub := range root.Commands() {

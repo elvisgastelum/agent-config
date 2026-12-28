@@ -1,0 +1,76 @@
+package commands
+
+// The catalog item ids of the owners. This package cannot import the items; a test of the cli
+// package checks each id against the catalog.
+const (
+	modelLadder = "model-ladder"
+	commit      = "commit"
+	continueID  = "continue"
+	brief       = "brief"
+	planning    = "planning"
+	prd         = "prd"
+	sprint      = "sprint"
+	t3          = "t3-code-integration"
+	design      = "design-source-of-truth"
+	statusline  = "statusline"
+	macfix      = "fix-claude-code-permissions"
+)
+
+// All returns the top-level commands, a fresh copy on each call. An item owns a command when its
+// texts, hooks or settings run it.
+func All() []Command {
+	json := []string{"json"}
+	return []Command{
+		{Name: "install", Access: Writes},
+		{Name: "catalog", Access: Reads, ReadFlags: json},
+		{Name: "status", Access: Reads, ReadFlags: json},
+		{Name: "doctor", Access: Reads, ReadFlags: json},
+		{Name: "config", Access: Reads, ReadFlags: json},
+		{Name: "products", Owners: []string{prd, sprint}, Access: Writes, Subs: []Command{
+			{Name: "list", Access: Reads, ReadFlags: json},
+			{Name: "add", Access: Writes},
+			{Name: "set", Access: Writes},
+			{Name: "remove", Access: Writes},
+		}},
+		{Name: "company", Owners: []string{sprint}, Access: Writes, Subs: []Command{
+			{Name: "show", Access: Reads, ReadFlags: json},
+			{Name: "set", Access: Writes},
+		}},
+		// /sprint runs prd check on the PRDs of a sprint.
+		{Name: "prd", Owners: []string{prd, sprint}, Access: Writes, Subs: []Command{
+			{Name: "id", Access: Reads},
+			{Name: "find", Access: Reads},
+			{Name: "check", Access: Reads},
+			{Name: "scan", Access: Reads},
+		}},
+		{Name: "sprint", Owners: []string{sprint}, Access: Writes, Subs: []Command{
+			{Name: "next", Access: Reads, ReadFlags: json},
+			{Name: "tally", Access: Reads, ReadFlags: json},
+		}},
+		{Name: "uninstall", Access: Writes},
+		{Name: "finish-upgrade", Access: Writes},
+		{Name: "self-update", Access: Writes},
+		// Even diagnose starts a program: the binary that --binary names.
+		{Name: "fix-claude-code", Owners: []string{macfix}, Access: Writes, Subs: []Command{
+			{Name: "diagnose", Access: Writes},
+			{Name: "fix", Access: Writes},
+			{Name: "remote", Access: Writes},
+		}},
+		// It starts a headless agent.
+		{Name: "delegate", Owners: []string{modelLadder, continueID, brief, t3}, Access: Writes},
+		// A guard hook runs git in the folder its stdin names, which no guard can check.
+		{Name: "hook", Owners: []string{modelLadder, commit, brief, planning, prd, sprint}, Access: Writes},
+		{Name: "statusline", Owners: []string{statusline}, Access: Reads},
+		// Without a subcommand it opens the plan hub.
+		{Name: "plan", Owners: []string{planning, continueID, brief}, Access: Writes, InRepo: true, Subs: []Command{
+			{Name: "new", Access: WritesPlans, InRepo: true},
+			{Name: "import", Access: WritesPlans, InRepo: true},
+			{Name: "export", Access: WritesPlans, InRepo: true},
+			{Name: "progress", Access: Reads, ReadFlags: []string{"plan", "project"}, InRepo: true},
+			// It commits and pushes.
+			{Name: "publish", Access: Writes, InRepo: true},
+		}},
+		// Its SQL decides whether it writes, and the table cannot see it.
+		{Name: "query", Owners: []string{planning, continueID, brief, design}, Access: WritesPlans, InRepo: true},
+	}
+}
