@@ -12,7 +12,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "113aaaba8f0d8da687e754a4c0606859c8a951c4bf597af2e97941000abe77e4",
+      "sha": "b93aa5c48d69836db88f0ba52d629b75c623ee1ee02e3506822bc966002e2d00",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\agents"
       ],
-      "sha": "a55b92a65ec6812eccb8dd506b8eccbf70fb338941f2be1bbcd42ecea5f92690",
+      "sha": "93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -38,7 +38,7 @@
       "label": "planning agent planner-balanced (claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "13f0c57e0ada8bb51b205f8bd739537b49250c9f7f3e76faf0fc57a641fdffec",
+      "sha": "f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -50,7 +50,7 @@
       "label": "planning agent planner-deep (claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "cf871c635218609b3a5f01645d7ede19922acfc358f66471079e64e34f10409d",
+      "sha": "4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230",
       "version": "<VERSION>",
       "state": "ok"
     },

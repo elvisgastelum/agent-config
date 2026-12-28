@@ -4,12 +4,12 @@ HOME/.config/agent-config/config.json	0644	ef3599ffd38b8e093e164ab8572913391fd3f
 HOME/.config/opencode/	dir
 HOME/.config/opencode/AGENTS.md	0644	c44169505cece6fdd10abf7b045e2fb496c817f3ec15aa6e20bcb5c666c6face
 HOME/.config/opencode/agents/	dir
-HOME/.config/opencode/agents/planner-balanced.md	0644	221a7aa09ef29cb41cf534e38acba01007ed59ac772ddc4f6cfc003211e46625
-HOME/.config/opencode/agents/planner-deep.md	0644	81685c89e9a9cd43a7b3f486f2a486eb2d5c773449ffa6da039f07eef1376b89
-HOME/.config/opencode/agents/planner-fast.md	0644	6b4f2e016371ce8aec8d9a1ccfad957ab03f139bc4ef003062d4b8e366bd705d
+HOME/.config/opencode/agents/planner-balanced.md	0644	8e385265b662a302996366b3826ae09261faf3c17faa0f4be17c3c6cf551ec42
+HOME/.config/opencode/agents/planner-deep.md	0644	28ec46ada961b54dd5caf28e0af00aba212a83945bc47fba894d7e632f3fbb24
+HOME/.config/opencode/agents/planner-fast.md	0644	ea44ea0afbf780c9a5a3daff089fa1a02117f3c19ba31951cc7571f75f883583
 HOME/.config/opencode/commands/	dir
-HOME/.config/opencode/commands/planning.md	0644	1fc8a0750c8ba583698cc5070208e7b5c22d43de0bc19d3d46ec03faa0b7c321
+HOME/.config/opencode/commands/planning.md	0644	c6682233391308b19003b4e68d779def1edd38b21f477625b0b54438391eee28
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	5d1165ff404028e296cdf492048f9d9d5f5f2b83d64aa0dc11084e6958246110
+HOME/.local/state/agent-config/manifest.json	0644	bc863623550f08e238e4f5e84faf670e2b8d20cada87c91da70feb084c1553c3
