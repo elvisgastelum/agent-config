@@ -295,11 +295,30 @@ func onHomelab(job map[string]any) bool {
 	return slices.Equal(runsOnLabels(job), homelabLabels)
 }
 
-// assertHomelab fails unless the job runs on exactly the homelab runner labels.
+// assertHomelab fails unless the job runs on exactly the homelab runner labels
+// and leaves the Actions cache alone.
 func assertHomelab(t *testing.T, file, name string, job map[string]any) {
 	t.Helper()
 	if !onHomelab(job) {
 		t.Errorf("%s job %s runs-on must be exactly %v, got %v", file, name, homelabLabels, job["runs-on"])
+	}
+	assertNoSetupGoCache(t, file, name, job)
+}
+
+// assertNoSetupGoCache fails when a setup-go step of a job on a self-hosted
+// runner restores the Actions cache. Those runners are persistent: the restore
+// downloads gigabytes over the read-only module cache they already hold, and
+// can fill the disk.
+func assertNoSetupGoCache(t *testing.T, file, name string, job map[string]any) {
+	t.Helper()
+	steps, _ := job["steps"].([]any)
+	for i, s := range steps {
+		step, _ := s.(map[string]any)
+		uses, _ := step["uses"].(string)
+		with, _ := step["with"].(map[string]any)
+		if strings.HasPrefix(uses, "actions/setup-go@") && with["cache"] != false {
+			t.Errorf("%s job %s steps[%d] setup-go must set cache: false, got %v", file, name, i, with["cache"])
+		}
 	}
 }
 
@@ -1166,17 +1185,7 @@ func TestReleaseWorkflowSelfHosted(t *testing.T) {
 		if !isList || len(labels) != 1 || fmt.Sprint(labels[0]) != releaseLabel {
 			t.Errorf("release.yml job %s runs-on must be exactly [%s], got %v", name, releaseLabel, job["runs-on"])
 		}
-		// The runner is persistent: restoring the Actions cache over its
-		// read-only module cache fails.
-		steps, _ := job["steps"].([]any)
-		for i, s := range steps {
-			step, _ := s.(map[string]any)
-			uses, _ := step["uses"].(string)
-			with, _ := step["with"].(map[string]any)
-			if strings.HasPrefix(uses, "actions/setup-go@") && with["cache"] != false {
-				t.Errorf("release.yml job %s steps[%d] setup-go must set cache: false, got %v", name, i, with["cache"])
-			}
-		}
+		assertNoSetupGoCache(t, "release.yml", name, job)
 	}
 }
 

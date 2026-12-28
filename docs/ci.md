@@ -238,6 +238,19 @@ pct exec 116 -- su - runner -c "cd ~/$dir && ./config.sh --unattended \
 pct exec 116 -- bash -c "cd /home/runner/$dir && ./svc.sh install runner && ./svc.sh start"
 ```
 
+### PR runner upkeep
+
+On 2026-12-25 and 2026-12-28 job `test` died in `actions/setup-go` with
+`No space left on device`, before any test ran: it was restoring about 3 GB of
+Go cache over the module cache the runner already keeps. The jobs on this runner
+(`ci.yml` `test`, `install.yml` `snapshot-linux`) now set `cache: false`, but the
+module and build caches still grow on it.
+
+When a job fails that way, check the free space on `pve-3`
+(`pct exec 101 -- df -h /`). While no run is in progress, clean the caches as
+`runner` in container `101`, with the cleanup commands in
+[Release runner upkeep](#release-runner-upkeep), then rerun the job.
+
 ### Release runner upkeep
 
 From 2026-12-19 00:37Z to about 18:48Z the release runner took no jobs, after a

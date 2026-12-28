@@ -52,6 +52,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # The runner is persistent and keeps its own Go caches; restoring the
+          # Actions cache (about 3 GB) over them can fill its disk.
+          cache: false
 
       # The merge gate, as make test runs it (go vet ./..., go test ./...),
       # except the hook timing test, which runs alone below.

@@ -65,6 +65,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          # The runner is persistent and keeps its own Go caches; restoring the
+          # Actions cache (about 3 GB) over them can fill its disk.
+          cache: false
 
       # Unsigned snapshot build: no tag, no publishing, no cosign.
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
