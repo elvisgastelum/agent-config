@@ -1,0 +1,16 @@
+<!-- Generated from testdata/differences/continue.yaml by TestIntentionalDifferencesDoc. Do not edit. -->
+
+# Listed differences: continue.yaml
+
+Part of the [intentional differences](../intentional-differences.md) from TypeScript 0.26.
+
+- The continue skill, command and prompt (continueMarkdown) read and write a plan through agi query --project <main checkout root> --plan <plan id> instead of sqlite3, the PRAGMA write prefix, the python3 fallback sentence and the migration paragraph; plan discovery finds .plans/*/*/plan.json and the PR line names the plan folder. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `unit/continue/texts/continueMarkdown/**`
+- The continue skill, command and prompt now read and write a plan only through agi query --project <main checkout root> --plan <plan id>: no sqlite3, no PRAGMA write prefix, no python3 fallback sentence and no migration paragraph, plan discovery finds .plans/*/*/plan.json, and the store PR line names the plan folder instead of plan.sqlite. (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `continue-*-c*/0[12]-*/*/**/skills/continue/SKILL.md`
+  - `continue-*-opencode/0[12]-*/*/**/commands/continue.md`
+  - `continue-*-pi/0[12]-*/*/**/prompts/continue.md`
+- The recorded sha256 of the continue skill, command or prompt follows its new text (agi query instead of sqlite3). (decision: RIG-155 (epic RIG-149): continue, brief and loop content use agi query)
+  - `continue-*/0[12]-*/manifest.json`
+  - `continue-*/0[12]-*/HOME/.local/state/agent-config/manifest.json`
+  - `continue-*/04-status-json/stdout`
