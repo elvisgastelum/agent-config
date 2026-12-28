@@ -183,7 +183,12 @@ func NewInstall(t testing.TB, version, channel string) Install {
 // Options are selfupdate options for this install against baseURL, with the
 // test verifier.
 func (i Install) Options(baseURL, current string) selfupdate.Options {
-	env := paths.New(map[string]string{"HOME": filepath.Join(i.Dir, "home")}, paths.Posix(), nil)
+	env := paths.New(map[string]string{
+		"HOME": filepath.Join(i.Dir, "home"),
+		// The go command counts its runs in the home folder, and one that still runs when the test ends
+		// stops the test from deleting it. Nothing can create a folder below a file, so go counts nothing.
+		"TEST_TELEMETRY_DIR": filepath.Join(os.Args[0], "none"),
+	}, paths.Posix(), nil)
 	return WithTestVerifier(selfupdate.Options{Executable: i.Exe, Current: current, BaseURL: baseURL, Env: &env})
 }
 

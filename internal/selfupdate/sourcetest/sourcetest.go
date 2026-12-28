@@ -152,6 +152,8 @@ func Env(t testing.TB, home string) map[string]string {
 	}
 	env["GOPROXY"], env["GOTOOLCHAIN"] = "off", "local"
 	env["HOME"], env["USERPROFILE"] = home, home
+	// As in selfupdatetest: go counts nothing in home, which the test deletes.
+	env["TEST_TELEMETRY_DIR"] = filepath.Join(os.Args[0], "none")
 	env["GIT_CONFIG_GLOBAL"], env["GIT_CONFIG_NOSYSTEM"] = os.DevNull, "1"
 	for _, who := range []string{"AUTHOR", "COMMITTER"} {
 		env["GIT_"+who+"_NAME"], env["GIT_"+who+"_EMAIL"] = "Test", "test@example.com"
