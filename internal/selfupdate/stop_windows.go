@@ -1,74 +1,78 @@
 package selfupdate
 
 import (
+	"errors"
+	"fmt"
 	"os/exec"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-// stop ends the started cmd and everything it started: Windows cannot delete a folder that a
-// compiler left behind by go still works in. It does so itself, because taskkill can take many
-// seconds on a busy machine.
-func stop(cmd *exec.Cmd) error {
-	tree := map[uint32]windows.Handle{}
-	defer func() {
-		for _, h := range tree {
-			_ = windows.CloseHandle(h)
-		}
-	}()
-	// An open handle keeps Windows from giving the process id to another process.
-	root := uint32(cmd.Process.Pid)
-	h, openErr := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, root)
-	if openErr == nil {
-		tree[root] = h
+// runTree runs cmd. When its context ends, so does everything cmd started: Windows cannot delete a
+// folder that a compiler left behind by go still works in. A job object holds these processes, also
+// one whose parent has ended. cmd starts suspended, so that it cannot start any before it is in the
+// job. Without a job, which Windows has no reason to refuse, only cmd itself ends.
+func runTree(cmd *exec.Cmd) error {
+	job, jobErr := windows.CreateJobObject(nil, nil)
+	if jobErr == nil {
+		// Closing it leaves what is still running after a success alone.
+		defer windows.CloseHandle(job)
 	}
-	// A parent ends before its children are listed, so it cannot start another one unseen.
-	if err := cmd.Process.Kill(); err != nil || openErr != nil {
+	cmd.Cancel = func() error {
+		ended := jobErr == nil && windows.TerminateJobObject(job, 1) == nil
+		// It may not be in the job yet, or not at all.
+		if err := cmd.Process.Kill(); err != nil && !ended {
+			return err
+		}
+		return nil
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
+	if err := cmd.Start(); err != nil {
 		return err
 	}
-	for endChildren(tree) {
+	pid := uint32(cmd.Process.Pid)
+	if jobErr == nil {
+		if h, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, pid); err == nil {
+			_ = windows.AssignProcessToJobObject(job, h)
+			_ = windows.CloseHandle(h)
+		}
 	}
-	return nil
+	if err := resume(pid); err != nil {
+		// It would stay suspended for good.
+		_ = cmd.Process.Kill()
+		return errors.Join(fmt.Errorf("start %s: %w", cmd.Path, err), cmd.Wait())
+	}
+	return cmd.Wait()
 }
 
-// endChildren ends the running processes that one in tree started and adds them to tree. It reports
-// whether it found any.
-func endChildren(tree map[uint32]windows.Handle) bool {
-	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+// resume lets a process that was started suspended run.
+func resume(pid uint32) error {
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPTHREAD, 0)
 	if err != nil {
-		return false
+		return err
 	}
 	defer windows.CloseHandle(snapshot)
-	found := false
-	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
-		parent, ok := tree[entry.ParentProcessID]
-		if _, seen := tree[entry.ProcessID]; !ok || seen {
+	resumed := false
+	entry := windows.ThreadEntry32{Size: uint32(unsafe.Sizeof(windows.ThreadEntry32{}))}
+	for err = windows.Thread32First(snapshot, &entry); err == nil; err = windows.Thread32Next(snapshot, &entry) {
+		if entry.OwnerProcessID != pid {
 			continue
 		}
-		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE, false, entry.ProcessID)
+		thread, err := windows.OpenThread(windows.THREAD_SUSPEND_RESUME, false, entry.ThreadID)
 		if err != nil {
-			continue // it ended already
+			return err
 		}
-		// Windows keeps the parent id of a process whose parent ended, and may have given that id to
-		// a process of the tree since: a child is never older than its parent.
-		if started(h) < started(parent) {
-			_ = windows.CloseHandle(h)
-			continue
+		_, err = windows.ResumeThread(thread)
+		_ = windows.CloseHandle(thread)
+		if err != nil {
+			return err
 		}
-		_ = windows.TerminateProcess(h, 1)
-		tree[entry.ProcessID] = h
-		found = true
+		resumed = true
 	}
-	return found
-}
-
-// started is when the process started, or 0 when Windows does not say.
-func started(h windows.Handle) int64 {
-	var created, exited, kernel, user windows.Filetime
-	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
-		return 0
+	if !resumed {
+		return fmt.Errorf("list its threads: %w", err)
 	}
-	return created.Nanoseconds()
+	return nil
 }

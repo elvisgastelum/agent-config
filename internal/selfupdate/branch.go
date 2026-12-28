@@ -477,10 +477,9 @@ func (c command) run(ctx context.Context, args ...string) (string, error) {
 	cmd.Dir, cmd.Env = c.dir, c.env
 	// A grandchild that keeps the output open does not hold up the end.
 	cmd.WaitDelay = 5 * time.Second
-	cmd.Cancel = func() error { return stop(cmd) }
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
-	err := cmd.Run()
+	err := runTree(cmd)
 	if err == nil || errors.Is(err, exec.ErrWaitDelay) {
 		// ErrWaitDelay means that it succeeded, but such a grandchild was cut off.
 		return out.String(), nil
