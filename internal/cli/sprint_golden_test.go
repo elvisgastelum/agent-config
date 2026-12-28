@@ -21,7 +21,7 @@ func TestSprintTallyGolden(t *testing.T) {
 	}
 	sprintEnv(t, false)
 	var out, errb bytes.Buffer
-	if code := executeWith([]string{"sprint", "tally", "--json"}, strings.NewReader(string(input)), &out, &errb); code != 0 || errb.Len() != 0 {
+	if code := executeWith([]string{"run", "sprint", "tally", "--json"}, strings.NewReader(string(input)), &out, &errb); code != 0 || errb.Len() != 0 {
 		t.Fatalf("code %d stderr %q", code, errb.String())
 	}
 	golden := filepath.Join(dir, "stdout")

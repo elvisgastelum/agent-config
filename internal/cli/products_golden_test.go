@@ -99,6 +99,7 @@ func TestProductsGolden(t *testing.T) {
 func runProductsFlow(t *testing.T, dir string) {
 	home := contentEnv(t)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	saveInstalls(t, "", "sprint")
 	cwd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)

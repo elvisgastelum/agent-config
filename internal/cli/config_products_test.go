@@ -30,10 +30,11 @@ func TestConfigAndProductsSideBySide(t *testing.T) {
 	dir := filepath.Join(home, ".config/agent-config")
 	configFile, productsFile := filepath.Join(dir, "config.json"), filepath.Join(dir, "products.json")
 	writeFile(t, configFile, `{"laterKey": 1, "design_root": "/designs", "plans": {"tracking": "git"},
-		"catalog": [{"item": "later-item", "runtimes": ["claude"], "settings": {}}]}`)
+		"catalog": [{"item": "later-item", "runtimes": ["claude"], "settings": {}},
+			{"item": "sprint", "runtimes": ["claude"], "settings": {}}]}`)
 
 	before := readFile(t, configFile)
-	runWant(t, 0, "products", "add", "shop", "--prd-path", t.TempDir())
+	runWant(t, 0, "run", "products", "add", "shop", "--prd-path", t.TempDir())
 	if got := readFile(t, configFile); got != before {
 		t.Errorf("products add changed config.json:\n%s", got)
 	}
@@ -53,7 +54,7 @@ func TestConfigAndProductsSideBySide(t *testing.T) {
 	if err := os.WriteFile(productsFile, []byte(strings.Replace(products, "{", `{"laterKey": 1,`, 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, errs := run("products", "list"); code == 0 || !strings.Contains(errs, "laterKey") {
+	if code, _, errs := run("run", "products", "list"); code == 0 || !strings.Contains(errs, "laterKey") {
 		t.Errorf("unknown products.json key: code = %d, stderr = %q", code, errs)
 	}
 }

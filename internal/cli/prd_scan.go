@@ -10,7 +10,7 @@ import (
 
 func prdScan(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
-		return usageErrorf("prd scan needs at least one file or folder")
+		return usageErrorf("run prd scan needs at least one file or folder")
 	}
 	findings, err := prd.ScanSecrets(args)
 	if err != nil {
@@ -22,7 +22,7 @@ func prdScan(cmd *cobra.Command, args []string) error {
 		}
 	}
 	if len(findings) > 0 {
-		return failure(fmt.Errorf("prd scan found %d secret(s); remove them before committing", len(findings)))
+		return failure(fmt.Errorf("run prd scan found %d secret(s); remove them before committing", len(findings)))
 	}
 	return nil
 }

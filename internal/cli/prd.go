@@ -20,8 +20,7 @@ var prdSubcommands = map[string]func(cmd *cobra.Command, args []string) error{
 
 func init() {
 	register("prd", registration{
-		build:   newPrdCommand,
-		oldName: true,
+		build: newPrdCommand,
 		usage: []usageLine{
 			{form: "prd id <product>", text: "print the next free PRD id of a product (PRD-<PRODUCT>-NNN)"},
 			{form: "prd find <id|url>", text: "print the local file of a PRD, found by its id or by its public\n" +
@@ -55,12 +54,12 @@ func prdSubNames() string { return orList(prdSubOrder) }
 
 func runPrd(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
-		return usageErrorf("prd needs a subcommand: %s", prdSubNames())
+		return usageErrorf("run prd needs a subcommand: %s", prdSubNames())
 	}
 	sub, args := args[0], args[1:]
 	run, ok := prdSubcommands[sub]
 	if !ok {
-		return usageErrorf("unknown prd subcommand %q; expected %s", sub, prdSubNames())
+		return usageErrorf("unknown run prd subcommand %q; expected %s", sub, prdSubNames())
 	}
 	if err := refuseSubcommandFlags(newFlagValues(cmd), "prd", sub, nil); err != nil {
 		return err
@@ -70,7 +69,7 @@ func runPrd(cmd *cobra.Command, args []string) error {
 
 func prdID(cmd *cobra.Command, args []string) error {
 	if len(args) != 1 {
-		return usageErrorf("prd id needs exactly one product id")
+		return usageErrorf("run prd id needs exactly one product id")
 	}
 	id := args[0]
 	if err := products.ValidateID("id", id); err != nil {
@@ -82,7 +81,7 @@ func prdID(cmd *cobra.Command, args []string) error {
 	}
 	idx := slices.IndexFunc(f.Products, func(p products.Product) bool { return p.ID == id })
 	if idx < 0 {
-		return usageErrorf("product %q not found; see agent-config products list", id)
+		return usageErrorf("product %q not found; see agent-config run products list", id)
 	}
 	p := f.Products[idx]
 	next, err := prd.NextID(p.PRDPath, p.ID)
@@ -95,7 +94,7 @@ func prdID(cmd *cobra.Command, args []string) error {
 
 func prdFind(cmd *cobra.Command, args []string) error {
 	if len(args) != 1 {
-		return usageErrorf("prd find needs exactly one PRD id or URL")
+		return usageErrorf("run prd find needs exactly one PRD id or URL")
 	}
 	_, f, err := loadProducts()
 	if err != nil {

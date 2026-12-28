@@ -9,6 +9,7 @@ import (
 
 func TestPrdScanKinds(t *testing.T) {
 	contentEnv(t)
+	saveInstalls(t, "", "sprint")
 	for _, c := range []struct{ line, kind string }{
 		{"-----BEGIN " + "RSA PRIVATE KEY-----", "private key"},
 		{"AKIA" + strings.Repeat("X", 16), "AWS access key"},
@@ -22,9 +23,9 @@ func TestPrdScanKinds(t *testing.T) {
 		if err := os.WriteFile(p, []byte("intro\n"+c.line+"\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		code, out, errs := run("prd", "scan", p)
+		code, out, errs := run("run", "prd", "scan", p)
 		wantOut := p + ":2: " + c.kind + "\n"
-		wantErr := "error: prd scan found 1 secret(s); remove them before committing\n"
+		wantErr := "error: run prd scan found 1 secret(s); remove them before committing\n"
 		if code != 1 || out != wantOut || errs != wantErr {
 			t.Errorf("%s: %d %q %q", c.kind, code, out, errs)
 		}
@@ -37,7 +38,8 @@ func TestPrdScanClean(t *testing.T) {
 		t.Fatal(err)
 	}
 	contentEnv(t)
-	code, out, errs := run("prd", "scan", clean)
+	saveInstalls(t, "", "sprint")
+	code, out, errs := run("run", "prd", "scan", clean)
 	if code != 0 || out != "" || errs != "" {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
@@ -45,8 +47,9 @@ func TestPrdScanClean(t *testing.T) {
 
 func TestPrdScanMissingPath(t *testing.T) {
 	contentEnv(t)
+	saveInstalls(t, "", "sprint")
 	p := filepath.Join(t.TempDir(), "nope")
-	code, out, errs := run("prd", "scan", p)
+	code, out, errs := run("run", "prd", "scan", p)
 	if code != 1 || out != "" || !strings.HasPrefix(errs, "error: ") || !strings.Contains(errs, p) {
 		t.Errorf("%d %q %q", code, out, errs)
 	}
@@ -54,8 +57,9 @@ func TestPrdScanMissingPath(t *testing.T) {
 
 func TestPrdScanNoArgs(t *testing.T) {
 	contentEnv(t)
-	code, out, errs := run("prd", "scan")
-	want := "error: prd scan needs at least one file or folder\n" + prdHint
+	saveInstalls(t, "", "sprint")
+	code, out, errs := run("run", "prd", "scan")
+	want := "error: run prd scan needs at least one file or folder\n" + prdHint
 	if code != 2 || out != "" || errs != want {
 		t.Errorf("%d %q %q", code, out, errs)
 	}

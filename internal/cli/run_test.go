@@ -179,14 +179,59 @@ func TestRunRefusesWhatIsNotInstalled(t *testing.T) {
 }
 
 func TestRunAcceptsAnyOwner(t *testing.T) {
-	for _, item := range []string{"prd", "sprint"} {
-		t.Run(item, func(t *testing.T) {
+	ready := filepath.Join(checkFixtureDir, "ready.md")
+	list, check := []string{"run", "products", "list"}, []string{"run", "prd", "check", ready}
+	show, next := []string{"run", "company", "show"}, []string{"run", "sprint", "next"}
+	for _, tc := range []struct {
+		item              string
+		accepted, refused [][]string
+		why               string
+	}{
+		{"prd", [][]string{list, check}, [][]string{show, next}, "needs the item sprint"},
+		{"sprint", [][]string{list, check}, nil, ""},
+		{"planning", nil, [][]string{list, check, show, next}, "needs the item "},
+	} {
+		t.Run(tc.item, func(t *testing.T) {
 			contentEnv(t)
-			saveInstalls(t, "", item)
-			if code, _, errs := run("run", "products", "list"); code != ExitOK || errs != "" {
-				t.Errorf("code %d stderr %q", code, errs)
+			saveInstalls(t, "", tc.item)
+			for _, args := range tc.accepted {
+				if code, _, errs := run(args...); code != ExitOK || errs != "" {
+					t.Errorf("%q: code %d stderr %q", args, code, errs)
+				}
+			}
+			for _, args := range tc.refused {
+				if code, out, errs := run(args...); code != ExitUsage || out != "" || !strings.Contains(errs, tc.why) {
+					t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
+				}
 			}
 		})
+	}
+}
+
+// The commands that moved under `agi run` are unknown at the top level and write nothing.
+func TestOldTopLevelNamesAreUnknown(t *testing.T) {
+	contentEnv(t)
+	saveInstalls(t, "", "sprint")
+	file := filepath.Join(filepath.Dir(paths.FromOS().ConfigPath()), "products.json")
+	dir := t.TempDir()
+	// A flag of products or company is refused before the unknown command is.
+	unknown := func(name string) string { return fmt.Sprintf("unknown command %q", name) }
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"products", "add", "x", "--prd-path", dir}, "--prd-path only applies to run products"},
+		{[]string{"company", "set", "--path", dir}, "--path only applies to run company"},
+		{[]string{"products", "add", "x"}, unknown("products")},
+		{[]string{"company", "set"}, unknown("company")},
+		{[]string{"prd", "id", "x"}, unknown("prd")},
+		{[]string{"sprint", "next"}, unknown("sprint")},
+	} {
+		args := tc.args
+		wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, args...)
+		if _, err := os.Stat(file); !os.IsNotExist(err) {
+			t.Errorf("%q: products.json exists: %v", args, err)
+		}
 	}
 }
 

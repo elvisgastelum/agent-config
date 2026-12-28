@@ -1,4 +1,4 @@
-// Package sprint holds the logic of `agent-config sprint next` and `sprint tally`: the sprint
+// Package sprint holds the logic of `agent-config run sprint next` and `run sprint tally`: the sprint
 // pages of the company folder and the points of a sprint (docs/sprint.md).
 package sprint
 
