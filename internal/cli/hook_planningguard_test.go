@@ -110,19 +110,22 @@ var agiGuardCases = []struct {
 	command string
 	deny    bool
 }{
+	{`agi run query "SELECT 1"`, false},
+	{`agent-config run query "SELECT 1"`, false},
+	{`agi run plan new feat x "req"`, false},
+	{`agent-config run plan new feat x "req"`, false},
+	{`agi run plan export --out .plans/x/e.sqlite`, false},
+	{`agent-config run plan export --out .plans/x/e.sqlite`, false},
+	{`agi run plan publish`, true},
+	{`agi --version run plan publish`, true},
+	{`agent-config run plan publish`, true},
+	{`agi run plan export --out /tmp/x.sqlite`, true},
+	{`ls && agi run plan publish`, true},
+	{`ls && agent-config run plan publish`, true},
+	{`agi run query x && agi run plan progress`, false},
+	// The old names, to show how one is judged: as the run form is.
 	{`agi query "SELECT 1"`, false},
-	{`agent-config query "SELECT 1"`, false},
-	{`agi plan new feat x "req"`, false},
-	{`agent-config plan new feat x "req"`, false},
-	{`agi plan export --out .plans/x/e.sqlite`, false},
-	{`agent-config plan export --out .plans/x/e.sqlite`, false},
 	{`agi plan publish`, true},
-	{`agi --version plan publish`, true},
-	{`agent-config plan publish`, true},
-	{`agi plan export --out /tmp/x.sqlite`, true},
-	{`ls && agi plan publish`, true},
-	{`ls && agent-config plan publish`, true},
-	{`agi query x && agi plan progress`, false},
 }
 
 // agiGuardInput is a git repository with a .plans folder, a planning transcript, and the hook
@@ -156,7 +159,7 @@ func agiGuardWant(deny bool) string {
 		string(reason) + `}}`
 }
 
-// TestHookPlanningGuardAgiCommands runs the agi cases through the `hook planning-guard` command
+// TestHookPlanningGuardAgiCommands runs the agi cases through the `run hook planning-guard` command
 // in process, and checks the allow (no output) or deny decision.
 func TestHookPlanningGuardAgiCommands(t *testing.T) {
 	for _, c := range agiGuardCases {

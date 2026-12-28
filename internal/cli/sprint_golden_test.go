@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestSprintTallyGolden compares `sprint tally --json` on testdata/golden/sprint/tally/input.json
+// TestSprintTallyGolden compares `run sprint tally --json` on testdata/golden/sprint/tally/input.json
 // with the stdout file next to it; -update rewrites it.
 func TestSprintTallyGolden(t *testing.T) {
 	dir, err := filepath.Abs("../../testdata/golden/sprint/tally")

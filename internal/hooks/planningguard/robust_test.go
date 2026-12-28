@@ -314,8 +314,8 @@ func TestRepoRootOfBareFolder(t *testing.T) {
 	}
 }
 
-// TestAgiUnderPlans: agi query and agi plan, which run git for their folder, do not run inside
-// .plans/, but do at the root of a checkout, in a sub-folder and in a linked worktree.
+// TestAgiUnderPlans: agi run query and agi run plan, which run git for their folder, do not run
+// inside .plans/, but do at the root of a checkout, in a sub-folder and in a linked worktree.
 func TestAgiUnderPlans(t *testing.T) {
 	root := gitRepo(t)
 	planttest.Git(t, root, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
@@ -336,15 +336,15 @@ func TestAgiUnderPlans(t *testing.T) {
 		want[filepath.Join(root, "link")] = AgiPlansDetail
 	}
 	for dir, detail := range want {
-		for _, command := range []string{`agi query "SELECT 1"`, `agi plan progress`, `agi plan new feat x "y"`, `agi --json plan export`} {
+		for _, command := range []string{`agi run query "SELECT 1"`, `agi run plan progress`, `agi run plan new feat x "y"`, `agi --json run plan export`} {
 			if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, command)); got != detail {
 				t.Errorf("%s in %s: %q, want %q", command, dir, got, detail)
 			}
 		}
 	}
 	for command, detail := range map[string]string{
-		`agi query --project . "SELECT 1"`: "", `agi query --project .plans/x "SELECT 1"`: ShellWriteDetail,
-		`agi --project=.plans plan progress`: ShellWriteDetail, `agi plan progress --project .plans/x`: ShellWriteDetail,
+		`agi run query --project . "SELECT 1"`: "", `agi run query --project .plans/x "SELECT 1"`: ShellWriteDetail,
+		`agi --project=.plans run plan progress`: ShellWriteDetail, `agi run plan progress --project .plans/x`: ShellWriteDetail,
 	} {
 		if got := ShellWriteRule(New(testHost(root, nil)), bashInput(root, command)); got != detail {
 			t.Errorf("%s: %q, want %q", command, got, detail)

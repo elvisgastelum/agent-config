@@ -95,12 +95,12 @@ func TestEverydayCommands(t *testing.T) {
 	root := gitRepo(t)
 	for _, c := range []string{
 		`agent-config catalog --json`,
-		`agi plan new feat guard-forms "Let the guard allow only simple forms; refuse the rest"`,
-		`agi query --plan 12-2026/x "SELECT * FROM design_coverage;"`,
-		`agi query --json --plan 12-2026/x "SELECT id, title FROM tickets WHERE status = 'todo' ORDER BY id LIMIT 5"`,
-		"agi query --plan 12-2026/x \"UPDATE plan SET kind = 'feat'\n  WHERE json_extract(meta, '$.kind') IS NULL\"",
-		`agi plan export --plan 12-2026/x --out .plans/12-2026/x/plan.sqlite`,
-		`agent-config prd find PRD-ALPHA-1`, `agent-config products list --json`,
+		`agi run plan new feat guard-forms "Let the guard allow only simple forms; refuse the rest"`,
+		`agi run query --plan 12-2026/x "SELECT * FROM design_coverage;"`,
+		`agi run query --json --plan 12-2026/x "SELECT id, title FROM tickets WHERE status = 'todo' ORDER BY id LIMIT 5"`,
+		"agi run query --plan 12-2026/x \"UPDATE plan SET kind = 'feat'\n  WHERE json_extract(meta, '$.kind') IS NULL\"",
+		`agi run plan export --plan 12-2026/x --out .plans/12-2026/x/plan.sqlite`,
+		`agent-config run prd find PRD-ALPHA-1`, `agent-config run products list --json`,
 
 		`git status --short`, `git log --oneline -n 10`, `git log -1 --format=%B`, `git diff --stat origin/main...HEAD`,
 		`git log '--format=%h %s' --since=2.weeks`, `git show HEAD:docs/a.md`, `git show 'HEAD~2' --stat`, `git branch --list`,

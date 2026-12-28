@@ -20,7 +20,7 @@ type ProjectHooksWarning struct {
 	Message  string
 }
 
-// CheckProjectHooks looks for project-scope agi hook entries (command ProjectCommand, args Args,
+// CheckProjectHooks looks for project-scope `agi run hook` entries (command ProjectCommand, args Args,
 // or the old form of either) in <projectDir>/.claude/settings.json. When there are any and lookPath("agi")
 // fails it returns a warning naming the file and giving the install command and link; a
 // missing file or a resolvable agi gives nil. A nil lookPath is exec.LookPath. RIG-25 wires
