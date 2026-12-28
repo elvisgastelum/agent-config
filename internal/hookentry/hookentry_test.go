@@ -63,21 +63,21 @@ func TestOldName(t *testing.T) {
 
 func TestIsOldStatusLine(t *testing.T) {
 	for command, want := range map[string]bool{
-		"agi statusline":                        true,
-		"agent-config statusline":               true,
-		"model-ladder statusline":               true,
-		`"/h/a b/bin/agi" statusline`:           true,
-		"C:/Users/u/bin/agi.exe statusline":     true,
+		"agi statusline":                           true,
+		"agent-config statusline":                  true,
+		"model-ladder statusline":                  true,
+		`"/h/a b/bin/agi" statusline`:              true,
+		"C:/Users/u/bin/agi.exe statusline":        true,
 		`'C:/Users/me/a b/bin/agi.exe' statusline`: true,
-		`"/h/bin/agi" run statusline`:           false,
-		"agi run statusline":                    false,
-		"statusline":                            false,
-		"agi":                                   false,
-		`bash "/h/.claude/statusline.sh"`:       false,
-		"echo hi | agi statusline":              false,
-		"/h/agi/statusline":                     false,
-		"other statusline":                      false,
-		"":                                      false,
+		`"/h/bin/agi" run statusline`:              false,
+		"agi run statusline":                       false,
+		"statusline":                               false,
+		"agi":                                      false,
+		`bash "/h/.claude/statusline.sh"`:          false,
+		"echo hi | agi statusline":                 false,
+		"/h/agi/statusline":                        false,
+		"other statusline":                         false,
+		"":                                         false,
 	} {
 		if got := IsOldStatusLine(command); got != want {
 			t.Errorf("IsOldStatusLine(%q) = %v, want %v", command, got, want)
