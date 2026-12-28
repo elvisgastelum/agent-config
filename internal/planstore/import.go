@@ -24,7 +24,9 @@ type ImportReport struct {
 	Removed int    // record files removed
 	Events  int    // new progress event files
 	InSync  bool   // the JSON plan already held everything: nothing was written
-	Engine  string // where the plan's engine is now: p.DB, or p.Engine once a legacy store moved there
+	// SetAside lists the dangling references the plan was read without; their files stay.
+	SetAside []SetAside
+	Engine   string // where the plan's engine is now: p.DB, or p.Engine once a legacy store moved there
 }
 
 // ImportConflictError means both sides changed: the JSON records of the checkout changed since
@@ -241,7 +243,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 				case kerr == nil:
 					// The records changed and the engine did not: the engine is only behind, and
 					// agi run query rebuilds it from the JSON plan. Nothing to bring in.
-					rep.InSync = true
+					rep.InSync, rep.SetAside = true, h.SetAside
 					return rep, nil
 				case state.Reason != CacheLegacyProgress:
 					return rep, &ImportConflictError{Plan: p.ID, Dir: dir, Engine: p.DB, Checkout: h.Checkout}
@@ -249,6 +251,18 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 				// CacheLegacyProgress: the engine's records still match the files it last synced
 				// with (checkKnowledge compared them first), so only its progress is its own.
 				stale = true
+			}
+			if kerr == nil && !h.Folded {
+				// An older release loaded the engine by its own rules: load it by this one's before
+				// comparing, or the difference would look like a change.
+				res, err := loadFiles(ctx, tx, disk)
+				if err != nil {
+					return rep, err
+				}
+				h.SetAside, h.Folded = res.SetAside, true
+				if render, rep.Records, err = renderRecords(ctx, tx); err != nil {
+					return rep, err
+				}
 			}
 			// The files are the ones the engine was synced with, so writing what the engine
 			// renders loses nothing: it brings in the engine's changes, if any, and renames
@@ -264,9 +278,10 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		}
 	}
 
-	// Progress: the engine's values that its own events do not fold to were changed outside `agi run
-	// query`; each becomes a new event, newer than every event so far. Then this checkout's event
-	// files join the engine's events, and the progress is folded again from all of them.
+	// The engine's values that the records and its own events do not fold to were changed outside
+	// `agi run query`; each change that is an event becomes a new one, newer than every event so far.
+	// Then this checkout's event files join the engine's events, and the engine is loaded again from
+	// the records and all of them.
 	bodies, err := engineEventBodies(ctx, tx)
 	if err != nil {
 		return rep, err
@@ -275,9 +290,46 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	if err != nil {
 		return rep, err
 	}
-	changes, err := progressChanges(ctx, tx, known)
+	// next is the record files after the import. A stale engine only adds its progress, so its
+	// changes are worked out over its own records.
+	next, base := disk, render
+	var written []string
+	if !stale {
+		if _, next, err = nextFiles(disk, nil, render, fold(known), h.SetAside, p.FieldEvents); err != nil {
+			return rep, err
+		}
+		base = next
+		written, _ = fileChanges(disk, next)
+	}
+	recs, err := parseRecords(base)
 	if err != nil {
 		return rep, err
+	}
+	if !h.Folded {
+		// Such an engine holds no progress of the record files, so progress is compared with the
+		// column defaults, as the release that made it does.
+		for i, r := range recs {
+			recs[i] = r.without(record{}, r.kind.Progress...)
+		}
+	}
+	changes, err := storeChanges(ctx, tx, recs, known, h.SetAside, written, p.FieldEvents)
+	if err != nil {
+		return rep, err
+	}
+	if hasJSON && !stale && !p.FieldEvents && len(fileEvents) > 0 {
+		pulled, err := decodeEvents(fileEvents, fileWhere)
+		if err != nil {
+			return rep, err
+		}
+		was, err := parseRecords(disk)
+		if err != nil {
+			return rep, err
+		}
+		is, err := parseRecords(render)
+		if err != nil {
+			return rep, err
+		}
+		changes = append(changes, pulledChanges(was, is, fold(known), fold(pulled), h.SetAside)...)
 	}
 	if err := stampEvents(changes, eventClock(), newestEventID(bodies, fileEvents)); err != nil {
 		return rep, err
@@ -286,49 +338,30 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	if err != nil {
 		return rep, err
 	}
-	if stale {
-		// The engine's progress is in its events now; the newer JSON records replace its rows,
-		// and the progress is folded again over them.
-		recs, err := parseRecords(disk)
-		if err != nil {
-			return rep, err
-		}
-		if _, err := importRecords(ctx, tx, recs); err != nil {
-			return rep, err
-		}
-		if _, err := ensureDesign(ctx, tx); err != nil {
-			return rep, err
-		}
-		if err := refold(ctx, tx); err != nil {
-			return rep, err
-		}
-		if render, rep.Records, err = renderRecords(ctx, tx); err != nil {
-			return rep, err
-		}
+	if _, err := unionEvents(ctx, tx, fileEvents); err != nil {
+		return rep, err
 	}
-	added, err := unionEvents(ctx, tx, fileEvents)
+	loaded, err := loadFiles(ctx, tx, next)
 	if err != nil {
 		return rep, err
 	}
-	if added {
-		if err := refold(ctx, tx); err != nil {
+	rep.SetAside = loaded.SetAside
+	if render, rep.Records, err = renderRecords(ctx, tx); err != nil {
+		return rep, err
+	}
+	if stale {
+		if bodies, err = engineEventBodies(ctx, tx); err != nil {
+			return rep, err
+		}
+		if known, err = decodeEvents(bodies, engineWhere); err != nil {
+			return rep, err
+		}
+		if _, next, err = nextFiles(disk, nil, render, fold(known), rep.SetAside, p.FieldEvents); err != nil {
 			return rep, err
 		}
 	}
 
-	var write, del []string
-	for rel, data := range render {
-		if old, ok := disk[rel]; !ok || !bytes.Equal(old, data) {
-			write = append(write, rel)
-		}
-	}
-	for rel := range disk {
-		if _, ok := render[rel]; !ok {
-			del = append(del, rel)
-		}
-	}
-	sort.Strings(write)
-	sort.Strings(del)
+	write, del := fileChanges(disk, next)
 	if err := caseOnlyRenames(write, del); err != nil {
 		return rep, err
 	}
@@ -339,13 +372,13 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	if err != nil {
 		return rep, err
 	}
-	if err := writeHashes(ctx, tx, cacheHashes{Records: hashFiles(render), Knowledge: knowledge, Checkout: root}); err != nil {
+	if err := writeHashes(ctx, tx, cacheHashes{Records: hashFiles(next), Knowledge: knowledge, Checkout: root, SetAside: rep.SetAside}); err != nil {
 		return rep, err
 	}
 
 	files := make(map[string][]byte, len(write)+len(newEvents))
 	for _, rel := range write {
-		files[rel] = render[rel]
+		files[rel] = next[rel]
 	}
 	eventRels := make([]string, 0, len(newEvents))
 	for rel, data := range newEvents {
@@ -355,7 +388,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	sort.Strings(eventRels)
 	// Legacy figma_ files move to their design_ names: they are not "existing" files under the
 	// design_ path, and a successful import removes them.
-	onDisk, write, del := moveLegacy(dir, disk, legacyFiles, render, files, write, del)
+	onDisk, write, del := moveLegacy(dir, disk, legacyFiles, next, files, write, del)
 	rep.Written, rep.Removed = len(write), len(del)
 	commit := func() error {
 		cerr := tx.Commit()

@@ -219,7 +219,7 @@ func TestQueryTextRefusesCacheMetaWrites(t *testing.T) {
 		}
 	}
 	res, err := Query(ctx, p, "SELECT count(*) FROM agi_cache", Options{})
-	if err != nil || res.Rows[0][0] != int64(4) {
+	if err != nil || res.Rows[0][0] != int64(5) {
 		t.Errorf("reading agi_cache: %v, %v", res.Rows, err)
 	}
 }

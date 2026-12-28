@@ -38,6 +38,11 @@ type Plan struct {
 	// legacy SQLite store found in a linked worktree's own .plans (DB) rather than the main
 	// checkout's, so ImportPlan moves it to <MainCheckout>/.plans/<id>/plan.sqlite.
 	Engine string
+	// FieldEvents makes every change of a JSON plan an event: a changed field (Kind.Mutable) and a
+	// deleted record (a tombstone) each write an event file, and no record file is changed or
+	// removed once it exists. Reading never needs it. agi v0.36.0 and older cannot read such
+	// events, so nothing sets it but a plan repo, whose settings name a minimum version.
+	FieldEvents bool
 }
 
 // ErrInvalidName means the --plan value is refused.

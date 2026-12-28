@@ -3,7 +3,6 @@ package planstore
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,7 +23,12 @@ import (
 // progress/events/<id>.json into the plan directory, and nothing in that directory is ever
 // rewritten or removed. Two branches that each add events add files with different names, so git
 // never conflicts on them. A field's current value is its newest event, in id order (ids sort by
-// the time they were made). A field without an event holds its column default.
+// the time they were made). A field without an event holds the value of its record file, and
+// without one there its column default.
+//
+// Reading accepts an event for every field of Kind.Mutable and a tombstone for every record but the
+// plan itself (see fold.go). Plan.FieldEvents decides whether agi writes those too; without it only
+// progress is written as events, and other changes rewrite or remove the record file.
 //
 // The engine (the plan's plan.sqlite in the main checkout) keeps every event it has seen in
 // eventsTable, the union of the event files of every checkout that used it, so all worktrees see
@@ -37,36 +41,31 @@ const EventsDir = "progress/events"
 // cacheMetaTable it is never part of Schema() and agi run query refuses writes to it.
 const eventsTable = "agi_events"
 
-// rowField is the field of an event that creates (value: an object of the row's other columns)
-// or deletes (value: null) a ProgressTables row.
+// rowField is the field of an event on a whole row. In a ProgressTables row it creates it (value:
+// an object of the row's other columns) or deletes it (value: null). For a record, null is its
+// tombstone and an empty object restores it.
 const rowField = "*"
 
 // sessionKey is the key of the ticket_sessions rows.
 var sessionKey = []string{"ticket_id", "session_id"}
 
-// Event is one progress change.
+// Event is one change of a plan.
 type Event struct {
 	ID    string         // the file name without .json; sorts by the time it was made
-	Table string         // tickets, epics or ticket_sessions
+	Table string         // the table of a Kind, or ticket_sessions
 	Key   map[string]any // the row's key columns
-	Field string         // a progress column, or rowField for a whole ProgressTables row
+	Field string         // a column of Kind.Mutable, or rowField for the whole row
 	Value any            // nil, string, int64 or float64; for rowField nil or map[string]any
 	Time  string         // when it was made, UTC RFC 3339 with milliseconds
 }
 
-// eventKeyColumns returns the key columns of a table whose progress is logged, or nil when the
-// table has none.
+// eventKeyColumns returns the key columns of a table that events change, or nil when none do.
 func eventKeyColumns(table string) []string {
-	if slices.Contains(ProgressTables, table) {
-		if table == "ticket_sessions" {
-			return sessionKey
-		}
-		return nil
+	if table == "ticket_sessions" {
+		return sessionKey
 	}
-	for _, k := range Kinds() {
-		if k.Table == table && len(k.Progress) > 0 {
-			return k.Key
-		}
+	if k, ok := kindOf(table); ok {
+		return k.Key
 	}
 	return nil
 }
@@ -108,8 +107,8 @@ func encodeEvent(e Event) ([]byte, error) {
 }
 
 // decodeEvent reads and checks one event: exactly the keys table, key, field, value and time;
-// a known table and field; the table's key columns with string or integer values; scalar values
-// (an object of scalars or null for rowField).
+// a known table and a field that may change; the table's key columns with string or integer values;
+// scalar values (for rowField an object of scalars, empty for a record, or null).
 func decodeEvent(id, where string, data []byte) (Event, error) {
 	bad := func(format string, args ...any) (Event, error) {
 		return Event{}, fmt.Errorf("planstore: event %s: %s", where, fmt.Sprintf(format, args...))
@@ -143,7 +142,7 @@ func decodeEvent(id, where string, data []byte) (Event, error) {
 	}
 	keyCols := eventKeyColumns(e.Table)
 	if keyCols == nil {
-		return bad("the table %q has no progress", e.Table)
+		return bad("the plan has no table %q", e.Table)
 	}
 	if e.Field, ok = raw["field"].(string); !ok {
 		return bad("field must be a string")
@@ -199,14 +198,22 @@ func decodeEvent(id, where string, data []byte) (Event, error) {
 			return bad("the field %q cannot change", e.Field)
 		}
 	} else {
-		var kind Kind
-		for _, k := range progressKinds() {
-			if k.Table == e.Table {
-				kind = k
+		kind, _ := kindOf(e.Table)
+		if e.Field == rowField {
+			if kind.File != "" {
+				return bad("the %s record cannot be deleted", e.Table)
 			}
+			if value == nil {
+				return e, nil
+			}
+			if obj, ok := value.(map[string]any); !ok || len(obj) > 0 {
+				return bad("the value of a %s event of %s must be null (deleted) or {} (restored)", rowField, e.Table)
+			}
+			e.Value = map[string]any{}
+			return e, nil
 		}
-		if !slices.Contains(kind.Progress, e.Field) {
-			return bad("%s is not a progress column of %s", e.Field, e.Table)
+		if !slices.Contains(kind.Mutable, e.Field) {
+			return bad("%s is not a field of %s that can change", e.Field, e.Table)
 		}
 	}
 	v, err := scalar(value)
@@ -369,26 +376,32 @@ func mergedEvents(engine, files map[string][]byte) ([]Event, error) {
 	})
 }
 
-// keyText is a comparable text for a row key: its values in key column order, typed.
+// keyText is a comparable text for a row key: its values in key column order. An integer and its
+// decimal text are the same key, as they are the same file name.
 func keyText(cols []string, key map[string]any) string {
 	vals := make([]any, len(cols))
 	for i, c := range cols {
 		vals[i] = key[c]
+		if s, err := keyString(key[c]); err == nil {
+			vals[i] = s
+		}
 	}
 	b, _ := json.Marshal(vals)
 	return string(b)
 }
 
-// folded is what a list of events comes to: the newest value of every progress field, and the
-// rows of the ProgressTables.
+// folded is what a list of events comes to: the newest value of every field with an event, the
+// deleted records, and the rows of the ProgressTables.
 type folded struct {
 	fields   map[string]map[string]foldedField // table -> key text -> field values
+	deleted  map[string]map[string]bool        // table -> key text -> its newest row event is a tombstone
 	sessions map[string]foldedRow              // key text -> row (absent when deleted or never made)
 }
 
 type foldedField struct {
 	key    map[string]any
-	values map[string]any // field -> value
+	values map[string]any    // field -> value
+	ids    map[string]string // field -> id of the event that set it
 }
 
 type foldedRow struct {
@@ -398,9 +411,9 @@ type foldedRow struct {
 
 // fold applies the events in order (they must be sorted by id): a field takes the value of its
 // newest event; a session row is made or removed by a rowField event and changed by a field
-// event while it exists.
+// event while it exists; a record is deleted when its newest rowField event is a tombstone.
 func fold(events []Event) folded {
-	f := folded{fields: map[string]map[string]foldedField{}, sessions: map[string]foldedRow{}}
+	f := folded{fields: map[string]map[string]foldedField{}, deleted: map[string]map[string]bool{}, sessions: map[string]foldedRow{}}
 	for _, e := range events {
 		kt := keyText(eventKeyColumns(e.Table), e.Key)
 		if e.Table == "ticket_sessions" {
@@ -421,6 +434,13 @@ func fold(events []Event) folded {
 			}
 			continue
 		}
+		if e.Field == rowField {
+			if f.deleted[e.Table] == nil {
+				f.deleted[e.Table] = map[string]bool{}
+			}
+			f.deleted[e.Table][kt] = e.Value == nil
+			continue
+		}
 		byKey := f.fields[e.Table]
 		if byKey == nil {
 			byKey = map[string]foldedField{}
@@ -428,57 +448,12 @@ func fold(events []Event) folded {
 		}
 		ff, ok := byKey[kt]
 		if !ok {
-			ff = foldedField{key: e.Key, values: map[string]any{}}
+			ff = foldedField{key: e.Key, values: map[string]any{}, ids: map[string]string{}}
 			byKey[kt] = ff
 		}
-		ff.values[e.Field] = e.Value
+		ff.values[e.Field], ff.ids[e.Field] = e.Value, e.ID
 	}
 	return f
-}
-
-// progressDefaults returns the default of every progress column the store has, by table: the
-// value a row imported from its record (which leaves progress out) starts with.
-func progressDefaults(ctx context.Context, q querier) (map[string]map[string]any, error) {
-	out := map[string]map[string]any{}
-	for _, k := range progressKinds() {
-		rows, err := q.QueryContext(ctx, "SELECT name, dflt_value FROM pragma_table_info(?)", k.Table)
-		if err != nil {
-			return nil, fmt.Errorf("planstore: progress defaults of %s: %w", k.Table, err)
-		}
-		dflt := map[string]sql.NullString{}
-		for rows.Next() {
-			var name string
-			var d sql.NullString
-			if err := rows.Scan(&name, &d); err != nil {
-				rows.Close()
-				return nil, fmt.Errorf("planstore: progress defaults of %s: %w", k.Table, err)
-			}
-			dflt[name] = d
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("planstore: progress defaults of %s: %w", k.Table, err)
-		}
-		vals := map[string]any{}
-		for _, c := range k.Progress {
-			d, ok := dflt[c]
-			if !ok {
-				continue // the store has no such column
-			}
-			if !d.Valid {
-				vals[c] = nil
-				continue
-			}
-			var v any
-			// The default is the schema's own constant expression.
-			if err := q.QueryRowContext(ctx, "SELECT "+d.String).Scan(&v); err != nil {
-				return nil, fmt.Errorf("planstore: progress default of %s.%s: %w", k.Table, c, err)
-			}
-			vals[c] = normalizeValue(v)
-		}
-		out[k.Table] = vals
-	}
-	return out, nil
 }
 
 // normalizeValue makes a scanned value comparable with a decoded one: bytes become a string.
@@ -507,66 +482,10 @@ func sameValue(a, b any) bool {
 	return false
 }
 
-// applyFold sets the store's progress to what events fold to: every progress column back to its
-// default, then each field with an event to its newest value; the ProgressTables rows are
-// replaced by the folded rows whose ticket exists. Events of rows the store does not have are
-// skipped. An event naming a column the store does not have is refused.
-func applyFold(ctx context.Context, q querier, events []Event) error {
-	f := fold(events)
-	defaults, err := progressDefaults(ctx, q)
-	if err != nil {
-		return err
-	}
-	for _, k := range progressKinds() {
-		vals := defaults[k.Table]
-		if len(vals) == 0 {
-			continue
-		}
-		cols := make([]string, 0, len(vals))
-		for c := range vals {
-			cols = append(cols, c)
-		}
-		sort.Strings(cols)
-		sets := make([]string, len(cols))
-		args := make([]any, len(cols))
-		for i, c := range cols {
-			sets[i] = quote(c) + " = ?"
-			args[i] = vals[c]
-		}
-		if _, err := q.ExecContext(ctx, "UPDATE "+quote(k.Table)+" SET "+strings.Join(sets, ", "), args...); err != nil {
-			return fmt.Errorf("planstore: reset progress of %s: %w", k.Table, err)
-		}
-		wheres := make([]string, len(k.Key))
-		for i, c := range k.Key {
-			wheres[i] = quote(c) + " = ?"
-		}
-		byKey := f.fields[k.Table]
-		keys := make([]string, 0, len(byKey))
-		for kt := range byKey {
-			keys = append(keys, kt)
-		}
-		sort.Strings(keys)
-		for _, kt := range keys {
-			ff := byKey[kt]
-			fields := make([]string, 0, len(ff.values))
-			for c := range ff.values {
-				fields = append(fields, c)
-			}
-			sort.Strings(fields)
-			for _, c := range fields {
-				if _, ok := vals[c]; !ok {
-					return fmt.Errorf("planstore: a progress event sets %s.%s, which the store does not have", k.Table, c)
-				}
-				args := []any{ff.values[c]}
-				for _, kc := range k.Key {
-					args = append(args, ff.key[kc])
-				}
-				if _, err := q.ExecContext(ctx, "UPDATE "+quote(k.Table)+" SET "+quote(c)+" = ? WHERE "+strings.Join(wheres, " AND "), args...); err != nil {
-					return fmt.Errorf("planstore: apply progress of %s: %w", k.Table, err)
-				}
-			}
-		}
-	}
+// applySessions replaces the ProgressTables rows with the folded ones whose ticket exists; the
+// others wait in the events for their ticket. An event naming a column the store does not have is
+// refused.
+func applySessions(ctx context.Context, q querier, f folded) error {
 	for _, t := range ProgressTables {
 		cols, err := tableColumns(ctx, q, t)
 		if err != nil {
@@ -620,50 +539,9 @@ func applyFold(ctx context.Context, q querier, events []Event) error {
 	return nil
 }
 
-// progressChanges compares the store's progress with what events fold to and returns one new
-// event for every difference, in a stable order, without an id or time (see stampEvents): a progress column whose
-// value differs from its newest event (or from its default, with no event); a ProgressTables row
-// that is new (rowField with its columns), gone while its ticket still exists (rowField, null),
-// or has a changed column. Rows whose ticket is gone (a deleted ticket takes its sessions) get no
-// event, so another branch that still has the ticket keeps them.
-func progressChanges(ctx context.Context, q querier, events []Event) ([]Event, error) {
-	f := fold(events)
-	defaults, err := progressDefaults(ctx, q)
-	if err != nil {
-		return nil, err
-	}
+// sessionChanges is the ProgressTables part of storeChanges.
+func sessionChanges(ctx context.Context, q querier, f folded) ([]Event, error) {
 	var out []Event
-	for _, k := range progressKinds() {
-		vals := defaults[k.Table]
-		if len(vals) == 0 {
-			continue
-		}
-		cols := make([]string, 0, len(vals))
-		for c := range vals {
-			cols = append(cols, c)
-		}
-		sort.Strings(cols)
-		rows, err := readAll(ctx, q, k.Table, k.Key, cols)
-		if err != nil {
-			return nil, err
-		}
-		sort.Slice(rows, func(i, j int) bool {
-			return keyText(k.Key, rowKey(k.Key, rows[i].key)) < keyText(k.Key, rowKey(k.Key, rows[j].key))
-		})
-		for _, r := range rows {
-			key := rowKey(k.Key, r.key)
-			ff, hasEvents := f.fields[k.Table][keyText(k.Key, key)]
-			for i, c := range cols {
-				want, ok := ff.values[c]
-				if !hasEvents || !ok {
-					want = vals[c]
-				}
-				if got := normalizeValue(r.vals[i]); !sameValue(got, want) {
-					out = append(out, Event{Table: k.Table, Key: key, Field: c, Value: got})
-				}
-			}
-		}
-	}
 	for _, t := range ProgressTables {
 		cols, err := tableColumns(ctx, q, t)
 		if err != nil {
@@ -888,9 +766,13 @@ func normalizeAll(vals []any) []any {
 }
 
 // progressIsDefault reports whether the store holds no progress: every progress column at its
-// default and no ProgressTables row.
-func progressIsDefault(ctx context.Context, q querier) (bool, error) {
-	changes, err := progressChanges(ctx, q, nil)
+// default and no ProgressTables row. render is what its records render to.
+func progressIsDefault(ctx context.Context, q querier, render map[string][]byte) (bool, error) {
+	recs, err := parseRecords(render)
+	if err != nil {
+		return false, err
+	}
+	changes, err := storeChanges(ctx, q, recs, nil, nil, nil, false)
 	if err != nil {
 		return false, err
 	}

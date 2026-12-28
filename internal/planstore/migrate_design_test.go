@@ -443,7 +443,7 @@ func TestLoadSQLiteReadsLegacyTablesWithoutMigrating(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer mem.Close()
-	if err := loadSQLite(ctx, mem, path); err != nil {
+	if _, err := loadSQLite(ctx, mem, path); err != nil {
 		t.Fatalf("loadSQLite on a legacy store: %v", err)
 	}
 	if got := count(t, mem, "SELECT count(*) FROM design_tracks"); got != counts["figma_tracks"] {

@@ -344,12 +344,12 @@ func TestQueryBuildsEngineWithHashes(t *testing.T) {
 		t.Fatalf("readCacheHashes = (%+v, %v, %v)", got, ok, err)
 	}
 	checkout := filepath.Dir(filepath.Dir(filepath.Dir(p.Dir)))
-	want := cacheHashes{Records: hashFiles(files), Knowledge: knowledge, Format: "2", Checkout: checkout}
-	if got != want {
+	want := cacheHashes{Records: hashFiles(files), Knowledge: knowledge, Format: "2", Checkout: checkout, Folded: true}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
-	if n := count(t, db, "SELECT count(*) FROM agi_cache"); n != 4 {
-		t.Errorf("agi_cache holds %d rows, want 4", n)
+	if n := count(t, db, "SELECT count(*) FROM agi_cache"); n != 5 {
+		t.Errorf("agi_cache holds %d rows, want 5", n)
 	}
 	// Hashes are absent on a store that never had them.
 	mustExec(t, db, "DELETE FROM agi_cache WHERE key = 'knowledge'")

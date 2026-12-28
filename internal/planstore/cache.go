@@ -82,7 +82,30 @@ func markCache(ctx context.Context, ex interface {
 // knowledgeHash); Format, how Knowledge was made (knowledgeFormat, or "" for a cache made before
 // progress events, whose Knowledge covers the record rows only); and Checkout, the root of the
 // checkout whose records it was last synced with.
-type cacheHashes struct{ Records, Knowledge, Format, Checkout string }
+type cacheHashes struct {
+	Records, Knowledge, Format, Checkout string
+	// SetAside is what the engine was loaded without. Folded is set by readCacheHashes: this
+	// release (or a later one) made the rows, from the record files Records covers. An engine that
+	// v0.36.0 or older loaded or changed since is not Folded: its rows are right only for that
+	// release's rules, so it is loaded again.
+	SetAside []SetAside
+	Folded   bool
+}
+
+// foldKey is the cacheMetaTable row that holds SetAside with the Records and Knowledge hashes it
+// goes with, as JSON. Older releases leave the row alone, so the hashes tell when it is out of date.
+const foldKey = "fold"
+
+type foldMark struct {
+	Records   string          `json:"records"`
+	Knowledge string          `json:"knowledge"`
+	SetAside  json.RawMessage `json:"set_aside"`
+}
+
+// asidePrefix starts the stored Records hash of an engine that was loaded without something. It
+// matches no files for v0.36.0 and older, which would otherwise take the engine as complete and
+// drop what was set aside from the record files; they load the files again and refuse them.
+const asidePrefix = "set-aside:"
 
 // knowledgeFormat is the Format of a Knowledge hash that covers the record rows and the progress.
 const knowledgeFormat = "2"
@@ -98,12 +121,13 @@ func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) 
 	if len(cols) == 0 {
 		return h, false, nil
 	}
-	rows, err := q.QueryContext(ctx, "SELECT key, value FROM "+cacheMetaTable+" WHERE key IN ('records', 'knowledge', 'format', 'checkout')")
+	rows, err := q.QueryContext(ctx, "SELECT key, value FROM "+cacheMetaTable+" WHERE key IN ('records', 'knowledge', 'format', 'checkout', '"+foldKey+"')")
 	if err != nil {
 		return h, false, fmt.Errorf("planstore: read cache hashes: %w", err)
 	}
 	defer rows.Close()
 	var hasRecords, hasKnowledge bool
+	var mark foldMark
 	for rows.Next() {
 		var k, v string
 		if err := rows.Scan(&k, &v); err != nil {
@@ -111,28 +135,50 @@ func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) 
 		}
 		switch k {
 		case "records":
-			h.Records, hasRecords = v, true
+			h.Records, hasRecords = strings.TrimPrefix(v, asidePrefix), true
 		case "knowledge":
 			h.Knowledge, hasKnowledge = v, true
 		case "format":
 			h.Format = v
 		case "checkout":
 			h.Checkout = v
+		case foldKey:
+			if err := json.Unmarshal([]byte(v), &mark); err != nil {
+				return h, false, fmt.Errorf("planstore: read cache hashes: %s: %w", foldKey, err)
+			}
+			if h.SetAside, err = decodeSetAside(mark.SetAside); err != nil {
+				return h, false, fmt.Errorf("planstore: read cache hashes: %s: %w", foldKey, err)
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return h, false, fmt.Errorf("planstore: read cache hashes: %w", err)
 	}
+	if h.Folded = hasRecords && hasKnowledge && mark.Records == h.Records && mark.Knowledge == h.Knowledge; !h.Folded {
+		h.SetAside = nil
+	}
 	return h, hasRecords && hasKnowledge, nil
 }
 
 // writeCacheHashes creates cacheMetaTable when missing and stores Records and Knowledge with the
-// current knowledgeFormat, and Checkout when it is set.
+// current knowledgeFormat, SetAside, and Checkout when it is set.
 func writeCacheHashes(ctx context.Context, q querier, h cacheHashes) error {
 	if _, err := q.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS "+cacheMetaTable+" (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); err != nil {
 		return fmt.Errorf("planstore: write cache hashes: %w", err)
 	}
-	kvs := [][2]string{{"records", h.Records}, {"knowledge", h.Knowledge}, {"format", knowledgeFormat}}
+	aside, err := json.Marshal(h.SetAside)
+	if err != nil {
+		return fmt.Errorf("planstore: write cache hashes: %w", err)
+	}
+	mark, err := json.Marshal(foldMark{Records: h.Records, Knowledge: h.Knowledge, SetAside: aside})
+	if err != nil {
+		return fmt.Errorf("planstore: write cache hashes: %w", err)
+	}
+	records := h.Records
+	if len(h.SetAside) > 0 {
+		records = asidePrefix + records
+	}
+	kvs := [][2]string{{"records", records}, {"knowledge", h.Knowledge}, {"format", knowledgeFormat}, {foldKey, string(mark)}}
 	if h.Checkout != "" {
 		kvs = append(kvs, [2]string{"checkout", h.Checkout})
 	}
@@ -246,7 +292,7 @@ func checkKnowledgeLegacy(ctx context.Context, q querier, p Plan, h cacheHashes)
 	if !matched {
 		return false, &CacheStateError{Plan: p.ID, Cache: p.DB, Reason: CacheDiverged}
 	}
-	none, err := progressIsDefault(ctx, q)
+	none, err := progressIsDefault(ctx, q, render)
 	if err != nil {
 		return false, err
 	}

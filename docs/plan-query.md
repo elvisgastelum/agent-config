@@ -110,7 +110,8 @@ to 5 seconds), so one writer runs at a time across checkouts.
 
 The engine's `agi_cache` table stores the hash of the record files it was built from (records), the
 hash of what its rows and progress render to (knowledge), the format of that hash, and the checkout
-it was synced with.
+it was synced with. It also lists the [dangling references](plans.md#dangling-references) that were
+set aside.
 
 - A missing engine is built from the records and events, marked and hashed.
 - When the record files changed (a pull, a branch switch, an edit by hand) and the engine did not
@@ -144,8 +145,9 @@ equal to a table or view of the plan or design schema are accepted and change no
 
 Recovery: if the process crashes between the file renames and the engine commit, some record files
 can be new and others old. The next query sees the changed records and rebuilds the engine from
-that set. If the set breaks a foreign key, the query fails on the import until the files are fixed
-(or `git checkout` restores them). Leftover `.*.agi-tmp-*` files in the plan directory, its table
+that set. A reference in that set to a record that is not there is
+[set aside](plans.md#dangling-references) until the files are fixed (or `git checkout` restores
+them). Leftover `.*.agi-tmp-*` files in the plan directory, its table
 directories and `progress/events` are removed by the next query.
 
 Limitation: if a commit reports a failure after it actually committed, the record and event files

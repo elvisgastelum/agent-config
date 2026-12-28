@@ -31,7 +31,9 @@ const exportMetaTable = "agi_export"
 type ExportReport struct {
 	Path    string
 	Records int // records written
-	Events  int // progress events folded into it
+	Events  int // events folded into it
+	// SetAside lists the dangling references the export was made without.
+	SetAside []SetAside
 }
 
 // ExportPlan writes a JSON plan as a standalone SQLite file at out (default
@@ -115,11 +117,11 @@ func ExportPlan(ctx context.Context, p Plan, out string) (ExportReport, error) {
 			_ = os.Remove(tmp + "-journal")
 		}
 	}()
-	n, err := buildExport(ctx, tmp, p.ID, recs, evs, planSource(files, bodies))
+	res, err := buildExport(ctx, tmp, p.ID, recs, evs, planSource(files, bodies))
 	if err != nil {
 		return rep, err
 	}
-	rep.Records = n
+	rep.Records, rep.SetAside = res.Records, res.SetAside
 	if err := os.Rename(tmp, out); err != nil {
 		return rep, fmt.Errorf("planstore: export: %w", err)
 	}
@@ -133,32 +135,29 @@ func ExportPlan(ctx context.Context, p Plan, out string) (ExportReport, error) {
 }
 
 // buildExport fills the empty sqlite file at path and closes it.
-func buildExport(ctx context.Context, path, id string, recs []record, evs []Event, source string) (int, error) {
+func buildExport(ctx context.Context, path, id string, recs []record, evs []Event, source string) (ImportResult, error) {
 	db, err := Open(path)
 	if err != nil {
-		return 0, err
+		return ImportResult{}, err
 	}
 	defer func() { _ = db.Close() }()
 	if err := Apply(ctx, db); err != nil {
-		return 0, err
+		return ImportResult{}, err
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("planstore: export: begin: %w", err)
+		return ImportResult{}, fmt.Errorf("planstore: export: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	res, err := importRecords(ctx, tx, recs)
+	res, err := loadRecords(ctx, tx, recs, evs)
 	if err != nil {
-		return 0, err
-	}
-	if err := applyFold(ctx, tx, evs); err != nil {
-		return 0, err
+		return ImportResult{}, err
 	}
 	if _, err := tx.ExecContext(ctx, "PRAGMA application_id = "+strconv.FormatInt(int64(int32(ExportApplicationID)), 10)); err != nil {
-		return 0, fmt.Errorf("planstore: export: mark: %w", err)
+		return ImportResult{}, fmt.Errorf("planstore: export: mark: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, "CREATE TABLE "+exportMetaTable+" (key TEXT PRIMARY KEY, value TEXT NOT NULL)"); err != nil {
-		return 0, fmt.Errorf("planstore: export: %w", err)
+		return ImportResult{}, fmt.Errorf("planstore: export: %w", err)
 	}
 	for _, kv := range [][2]string{
 		{"plan", id},
@@ -166,16 +165,16 @@ func buildExport(ctx context.Context, path, id string, recs []record, evs []Even
 		{"source", source},
 	} {
 		if _, err := tx.ExecContext(ctx, "INSERT INTO "+exportMetaTable+" (key, value) VALUES (?, ?)", kv[0], kv[1]); err != nil {
-			return 0, fmt.Errorf("planstore: export: %w", err)
+			return ImportResult{}, fmt.Errorf("planstore: export: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("planstore: export: commit: %w", err)
+		return ImportResult{}, fmt.Errorf("planstore: export: commit: %w", err)
 	}
 	if err := db.Close(); err != nil {
-		return 0, fmt.Errorf("planstore: export: close: %w", err)
+		return ImportResult{}, fmt.Errorf("planstore: export: close: %w", err)
 	}
-	return res.Records, nil
+	return res, nil
 }
 
 // readEngineEvents returns the events of the engine at path, read without the write lock; none

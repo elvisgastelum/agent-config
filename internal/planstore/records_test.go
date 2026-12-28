@@ -447,7 +447,7 @@ func TestImportRefusesUnknownKey(t *testing.T) {
 	}
 }
 
-func TestImportRefusesDanglingReference(t *testing.T) {
+func TestImportSetsDanglingReferenceAside(t *testing.T) {
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -464,15 +464,19 @@ func TestImportRefusesDanglingReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := storeCounts(t, db)
-	_, err := LoadRecordDir(ctx, dir, db)
-	if err == nil || !strings.Contains(err.Error(), "dangling") {
-		t.Fatalf("err = %v", err)
+	res, err := LoadRecordDir(ctx, dir, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []SetAside{{Table: "tickets", Key: map[string]any{"id": "T1"}, Field: "epic_id", Value: "NOPE", Parent: "epics"}}
+	if !reflect.DeepEqual(res.SetAside, want) {
+		t.Errorf("set aside = %+v, want %+v", res.SetAside, want)
 	}
 	if after := storeCounts(t, db); !reflect.DeepEqual(before, after) {
-		t.Errorf("store changed: %v -> %v", before, after)
+		t.Errorf("rows changed: %v -> %v", before, after)
 	}
-	if count(t, db, "SELECT count(*) FROM tickets WHERE status = 'done'") != 2 {
-		t.Error("progress changed")
+	if count(t, db, "SELECT count(*) FROM tickets WHERE id = 'T1' AND epic_id IS NULL AND status = 'done'") != 1 {
+		t.Error("T1 is not there without its epic and with its progress")
 	}
 }
 

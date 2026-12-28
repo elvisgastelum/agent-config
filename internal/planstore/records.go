@@ -26,7 +26,8 @@ type Kind struct {
 	Table    string   // SQLite table; also the directory name under the plan dir
 	Legacy   string   // directory a plan written before the design_ rename holds the records in (figma_*); empty for the core tables
 	Key      []string // columns that name a row's file, joined by "--": tickets/T1.json, blocks/<blocker>--<blocked>.json
-	Progress []string // progress columns: kept out of the record files and written as progress events (see events.go)
+	Mutable  []string // every column that may change after the record is made; an event can set each (see fold.go)
+	Progress []string // progress columns, all of them Mutable: kept out of the record files and written as progress events (see events.go)
 	File     string   // set only for the singleton plan row: "plan.json" (PlanJSON) at the plan dir root; its key column id is left out of the JSON and is always 1 on import
 	Optional bool     // table may be absent from a store (design_*)
 }
@@ -35,19 +36,26 @@ type Kind struct {
 // progress events (see events.go).
 var ProgressTables = []string{"ticket_sessions"}
 
-// Kinds lists the exported tables: the core tables, then the design item's tables (Optional).
+// Kinds lists the exported tables: the core tables, then the design item's tables (Optional). A
+// column that is neither in Key nor in Mutable never changes: when the plan was made, and every
+// column of a decision, which a new decision replaces instead.
 func Kinds() []Kind {
 	kinds := []Kind{
-		{Table: "plan", Key: []string{"id"}, File: PlanJSON},
-		{Table: "facts", Key: []string{"id"}},
+		{Table: "plan", Key: []string{"id"}, File: PlanJSON,
+			Mutable: []string{"title", "kind", "request", "outcome", "status", "tracker", "state"}},
+		{Table: "facts", Key: []string{"id"}, Mutable: []string{"topic", "fact", "source"}},
 		{Table: "decisions", Key: []string{"id"}},
-		{Table: "epics", Key: []string{"id"}, Progress: []string{"pr_url", "merged_at"}},
-		{Table: "tickets", Key: []string{"id"}, Progress: []string{"status", "pr_url"}},
+		{Table: "epics", Key: []string{"id"}, Progress: []string{"pr_url", "merged_at"},
+			Mutable: []string{"title", "goal", "done_when", "position", "tracker_id", "pr_url", "merged_at"}},
+		{Table: "tickets", Key: []string{"id"}, Progress: []string{"status", "pr_url"},
+			Mutable: []string{"epic_id", "kind", "title", "outcome", "done_when", "size", "touches", "status", "tracker_id", "pr_url"}},
 		{Table: "blocks", Key: []string{"blocker", "blocked"}},
-		{Table: "findings", Key: []string{"id"}},
+		{Table: "findings", Key: []string{"id"},
+			Mutable: []string{"kind", "lens", "detail", "why", "recommendation", "status", "resolution", "ticket_id"}},
 	}
 	for _, t := range design.Tables() {
-		kinds = append(kinds, Kind{Table: t.Name, Legacy: t.Legacy, Key: t.Key, Optional: true})
+		mutable := slices.DeleteFunc(slices.Clone(t.Columns), func(c string) bool { return slices.Contains(t.Key, c) })
+		kinds = append(kinds, Kind{Table: t.Name, Legacy: t.Legacy, Key: t.Key, Mutable: mutable, Optional: true})
 	}
 	return kinds
 }
@@ -399,14 +407,9 @@ func exportKind(ctx context.Context, tx querier, k Kind, src string, cols []stri
 			return 0, fmt.Errorf("planstore: export: %s ids %s and %s differ only in letter case, so their files collide on Windows and macOS", k.Table, other, id)
 		}
 		folded[strings.ToLower(name)] = id
-		var buf bytes.Buffer
-		enc := json.NewEncoder(&buf)
-		enc.SetEscapeHTML(false)
-		enc.SetIndent("", "  ")
-		if err := enc.Encode(obj); err != nil {
+		if files[name], err = encodeRecord(obj); err != nil {
 			return 0, fmt.Errorf("planstore: export %s: %w", name, err)
 		}
-		files[name] = buf.Bytes()
 		n++
 	}
 	if err := rows.Err(); err != nil {
@@ -493,8 +496,11 @@ func prune(dir, table string, keep map[string][]byte) (int, error) {
 	return removed, nil
 }
 
-// ImportResult counts the rows LoadRecordDir wrote.
-type ImportResult struct{ Records int }
+// ImportResult counts the rows LoadRecordDir wrote and lists the dangling references it left out.
+type ImportResult struct {
+	Records  int
+	SetAside []SetAside
+}
 
 type record struct {
 	kind Kind
@@ -505,8 +511,8 @@ type record struct {
 // LoadRecordDir replaces the store's plan rows with the record files in dir, all or nothing. Every file is
 // read and checked first; then one transaction deletes the rows of every Kind table and of
 // ProgressTables, inserts the files' rows and puts back the progress of the rows that
-// still exist (and the ProgressTables rows whose ticket still exists). A dangling reference
-// rolls the whole import back.
+// still exist (and the ProgressTables rows whose ticket still exists). A dangling reference is set
+// aside and reported in the result. Events are not read.
 func LoadRecordDir(ctx context.Context, dir string, db *sql.DB) (ImportResult, error) {
 	var res ImportResult
 	recs, err := readRecords(dir)
@@ -518,8 +524,21 @@ func LoadRecordDir(ctx context.Context, dir string, db *sql.DB) (ImportResult, e
 		return res, fmt.Errorf("planstore: import: begin: %w", err)
 	}
 	defer tx.Rollback()
-	res, err = importRecords(ctx, tx, recs)
+	columns := map[string][]string{}
+	for _, k := range progressKinds() {
+		if columns[k.Table], err = tableColumns(ctx, tx, k.Table); err != nil {
+			return res, fmt.Errorf("planstore: import %s: %w", k.Table, err)
+		}
+	}
+	snap, err := snapshotProgress(ctx, tx, columns)
 	if err != nil {
+		return res, err
+	}
+	res, err = importRecords(ctx, tx, recs, fold(nil))
+	if err != nil {
+		return res, err
+	}
+	if err := restoreProgress(ctx, tx, snap); err != nil {
 		return res, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -587,9 +606,6 @@ func parseRecords(files map[string][]byte) ([]record, error) {
 				}
 				seen[id] = p
 			}
-			for _, c := range k.Progress {
-				delete(vals, c)
-			}
 			recs = append(recs, record{k, p, vals})
 		}
 	}
@@ -597,9 +613,11 @@ func parseRecords(files map[string][]byte) ([]record, error) {
 	return recs, nil
 }
 
-// importRecords replaces the store's rows with recs inside the caller's transaction, which it
-// neither begins nor commits, and leaves PRAGMA defer_foreign_keys off again.
-func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult, error) {
+// importRecords replaces the store's rows with recs and the fields and deletions of f over them,
+// inside the caller's transaction, which it neither begins nor commits, and leaves PRAGMA
+// defer_foreign_keys off again. The ProgressTables rows are cleared; f.sessions is not applied
+// (see loadRecords).
+func importRecords(ctx context.Context, tx querier, recs []record, f folded) (ImportResult, error) {
 	var res ImportResult
 	if _, err := tx.ExecContext(ctx, "PRAGMA defer_foreign_keys = ON"); err != nil {
 		return res, fmt.Errorf("planstore: import: %w", err)
@@ -638,10 +656,6 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 		}
 	}
 
-	snap, err := snapshotProgress(ctx, tx, columns)
-	if err != nil {
-		return res, err
-	}
 	for _, k := range Kinds() {
 		if len(columns[k.Table]) == 0 {
 			continue
@@ -651,7 +665,11 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 		}
 	}
 	for _, t := range ProgressTables {
-		if len(snap.tables[t].cols) == 0 {
+		cols, err := tableColumns(ctx, tx, t)
+		if err != nil {
+			return res, fmt.Errorf("planstore: import: read %s: %w", t, err)
+		}
+		if len(cols) == 0 {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+quote(t)); err != nil {
@@ -659,31 +677,24 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 		}
 	}
 
+	recs, held, err := foldRecords(ctx, tx, recs, f)
+	if err != nil {
+		return res, err
+	}
+	recs, aside, err := setAsideDangling(ctx, tx, recs, f)
+	if err != nil {
+		return res, err
+	}
+	res.SetAside = append(held, aside...)
+	sort.SliceStable(res.SetAside, func(i, j int) bool { return res.SetAside[i].String() < res.SetAside[j].String() })
 	for _, r := range recs {
-		names := make([]string, 0, len(r.vals))
-		for c := range r.vals {
-			names = append(names, c)
-		}
-		sort.Strings(names)
-		args := make([]any, len(names))
-		marks := make([]string, len(names))
-		for i, c := range names {
-			args[i] = r.vals[c]
-			marks[i] = "?"
-		}
-		query := "INSERT INTO " + quote(r.kind.Table) + " (" + strings.Join(quoteAll(names), ", ") + ") VALUES (" + strings.Join(marks, ", ") + ")"
-		if len(names) == 0 {
-			query = "INSERT INTO " + quote(r.kind.Table) + " DEFAULT VALUES"
-		}
-		if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-			return res, fmt.Errorf("planstore: import %s: %w", r.path, err)
+		if err := insertRecord(ctx, tx, r); err != nil {
+			return res, err
 		}
 		res.Records++
 	}
 
-	if err := restoreProgress(ctx, tx, snap); err != nil {
-		return res, err
-	}
+	// Every dangling reference was set aside, so this only guards against a mistake there.
 	if err := checkForeignKeys(ctx, tx); err != nil {
 		return res, err
 	}
@@ -691,6 +702,29 @@ func importRecords(ctx context.Context, tx querier, recs []record) (ImportResult
 		return res, fmt.Errorf("planstore: import: %w", err)
 	}
 	return res, nil
+}
+
+// insertRecord adds one record to its table.
+func insertRecord(ctx context.Context, tx querier, r record) error {
+	names := make([]string, 0, len(r.vals))
+	for c := range r.vals {
+		names = append(names, c)
+	}
+	sort.Strings(names)
+	args := make([]any, len(names))
+	marks := make([]string, len(names))
+	for i, c := range names {
+		args[i] = r.vals[c]
+		marks[i] = "?"
+	}
+	query := "INSERT INTO " + quote(r.kind.Table) + " (" + strings.Join(quoteAll(names), ", ") + ") VALUES (" + strings.Join(marks, ", ") + ")"
+	if len(names) == 0 {
+		query = "INSERT INTO " + quote(r.kind.Table) + " DEFAULT VALUES"
+	}
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return fmt.Errorf("planstore: import %s: %w", r.path, err)
+	}
+	return nil
 }
 
 // recordFiles returns the raw bytes of exactly the files LoadRecordDir reads: plan.json at the root (a
