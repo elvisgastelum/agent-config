@@ -43,9 +43,6 @@ func commandWords(args []string) []string {
 			return args[i+1:]
 		case strings.HasPrefix(arg, "--"):
 			name, _, inline := strings.Cut(arg[2:], "=")
-			if repl, ok := deprecatedFlagAliases[name]; ok {
-				name = repl
-			}
 			o := findLong(name)
 			if o == nil {
 				return nil

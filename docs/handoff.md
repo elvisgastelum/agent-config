@@ -18,7 +18,7 @@ then run the Go installer (`version.MainInstallCommand`).
 
 ## One-way alias and minimum version
 
-The item `figma-source-of-truth` is `design-source-of-truth` from v0.34.0 on. Its flags are renamed too. The old `--figma-*` flags still work as deprecated aliases: each prints one warning naming its replacement. `main` ships the rename and the aliases in v0.34.0 and removes the aliases in v0.36.0:
+The item `figma-source-of-truth` is `design-source-of-truth` from v0.34.0 on. Its flags are renamed too. The old `--figma-*` flags worked as deprecated aliases from v0.34.0 to v0.35.0 and were removed in v0.36.0. Each is now an unknown option, exit 2, and the message names the new flag:
 
 - `--figma-design-led` becomes `--design-design-led`;
 - `--figma-frontend` becomes `--design-frontend`;

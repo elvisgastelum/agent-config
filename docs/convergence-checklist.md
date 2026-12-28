@@ -676,13 +676,13 @@ Each item is stable, development or experimental, and a build shows the items at
   - Evidence: `internal/items/all`
   - Proof: `go test ./internal/items/all -run '^TestCatalogOrder$'`
   - Story: IPT-15
-- [x] **DE-6** The old `--figma-other` flag works as `--design-other` and prints one warning. The warning says they go away in v0.36.0.
+- [x] **DE-6** The old `--figma-*` flags are removed in v0.36.0: each is an unknown option, exit 2, and the message names its `--design-*` flag.
   - Evidence: `internal/cli/parseargs.go`
-  - Proof: `go test ./internal/cli -run '^TestDeprecatedFigmaFlagWarnsAndApplies$'`
+  - Proof: `go test ./internal/cli -run '^TestFigmaFlagsAreUnknown$'`
   - Story: IPT-15
-- [x] **DE-7** Every old `--figma-*` flag maps to its `--design-*` flag, with a warning.
+- [x] **DE-7** A command that parses its own arguments treats an old `--figma-*` flag like any unknown flag.
   - Evidence: `internal/cli/parseargs.go`
-  - Proof: `go test ./internal/cli -run '^TestMapDeprecatedFlagsCoversEveryDesignFlag$'`
+  - Proof: `go test ./internal/cli -run '^TestFigmaFlagsAreUnknownToOwnArgsCommands$'`
   - Story: IPT-15
 - [x] **DE-8** `agi --help` names only the `--design-*` flags.
   - Evidence: `internal/cli/help.go`
