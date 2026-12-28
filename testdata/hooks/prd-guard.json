@@ -1,6 +1,6 @@
 {
  "name": "prd-guard",
- "note": "Go-only suite for agent-config hook prd-guard (no TypeScript counterpart); own schema, replayed by internal/cli/hook_prdguard_test.go. {sandbox} is the per-case sandbox folder.",
+ "note": "Go-only suite for agent-config run hook prd-guard (no TypeScript counterpart); own schema, replayed by internal/cli/hook_prdguard_test.go. {sandbox} is the per-case sandbox folder.",
  "cases": [
   {
    "name": "write inside prd dir",
@@ -634,7 +634,48 @@
    "reason": "This session is running /prd: commands may not set variables such as PATH that change which program runs: run allow-listed commands without assignments. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "agent-config products list",
+   "name": "agent-config run products list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config run products list --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "old name: agent-config products list",
    "transcript": [
     {
      "type": "user",
@@ -675,7 +716,7 @@
    "decision": "allow"
   },
   {
-   "name": "agent-config prd check",
+   "name": "agent-config run prd check",
    "transcript": [
     {
      "type": "user",
@@ -711,12 +752,54 @@
    "cwd": "{sandbox}/prds",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config prd check {sandbox}/prds/a.md"
+    "command": "agent-config run prd check {sandbox}/prds/a.md"
    },
    "decision": "allow"
   },
   {
-   "name": "agent-config products add",
+   "name": "agent-config run products add",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config run products add x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "old name: agent-config products add",
    "transcript": [
     {
      "type": "user",
@@ -1564,13 +1647,13 @@
    "cwd": "{sandbox}/prds",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "a=agi; $a products add x"
+    "command": "a=agi; $a run products add x"
    },
    "decision": "deny",
    "reason": "This session is running /prd: this form of command is not one the guard reads. Join commands with && or a single |, or run each one in a Bash call of its own; loops and if are not read. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "npx agent-config products add",
+   "name": "npx agent-config run products add",
    "transcript": [
     {
      "type": "user",
@@ -1606,13 +1689,13 @@
    "cwd": "{sandbox}/prds",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "npx agent-config products add x"
+    "command": "npx agent-config run products add x"
    },
    "decision": "deny",
    "reason": "This session is running /prd: the command npx is not on the /prd allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, mkdir, mv, cp, rm, touch, echo, printf and test. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "pnpm dlx agent-config products set",
+   "name": "pnpm dlx agent-config run products set",
    "transcript": [
     {
      "type": "user",
@@ -1648,13 +1731,13 @@
    "cwd": "{sandbox}/prds",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "pnpm dlx agent-config@latest products set x"
+    "command": "pnpm dlx agent-config@latest run products set x"
    },
    "decision": "deny",
    "reason": "This session is running /prd: the command pnpm is not on the /prd allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, mkdir, mv, cp, rm, touch, echo, printf and test. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "npx agent-config products list",
+   "name": "npx agent-config run products list",
    "transcript": [
     {
      "type": "user",
@@ -1690,7 +1773,7 @@
    "cwd": "{sandbox}/prds",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "npx agent-config products list --json"
+    "command": "npx agent-config run products list --json"
    },
    "decision": "deny",
    "reason": "This session is running /prd: the command npx is not on the /prd allow-list: Bash may run only cd, git, agent-config, agi, pwd, ls, cat, head, tail, wc, grep, find, mkdir, mv, cp, rm, touch, echo, printf and test. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
@@ -2445,7 +2528,7 @@
    "cwd": "{sandbox}/prds",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config prd scan a.md && git add a.md && git commit -m x"
+    "command": "agent-config run prd scan a.md && git add a.md && git commit -m x"
    },
    "decision": "deny",
    "reason": "This session is running /prd: git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
@@ -5888,7 +5971,7 @@
    "reason": "This session is running /prd: this form of command is not one the guard reads. Leave control characters other than newlines and tabs out. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "deny agi plan after a quoted process substitution",
+   "name": "deny agi run plan after a quoted process substitution",
    "transcript": [
     {
      "type": "user",
@@ -5924,7 +6007,7 @@
    "cwd": "{sandbox}/prds",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "echo \"<(echo \" && agi plan publish && echo \")\""
+    "command": "echo \"<(echo \" && agi run plan publish && echo \")\""
    },
    "decision": "deny",
    "reason": "This session is running /prd: agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
@@ -7058,7 +7141,7 @@
    "cwd": "{sandbox}/other",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config prd find PRD-012"
+    "command": "agent-config run prd find PRD-012"
    },
    "decision": "allow"
   },
@@ -7100,7 +7183,7 @@
    "cwd": "{sandbox}/other",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config prd id yoomi"
+    "command": "agent-config run prd id yoomi"
    },
    "decision": "allow"
   },
