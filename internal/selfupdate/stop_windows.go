@@ -21,12 +21,12 @@ func runTree(cmd *exec.Cmd) error {
 		defer windows.CloseHandle(job)
 	}
 	cmd.Cancel = func() error {
-		ended := jobErr == nil && windows.TerminateJobObject(job, 1) == nil
-		// It may not be in the job yet, or not at all.
-		if err := cmd.Process.Kill(); err != nil && !ended {
-			return err
+		// cmd first: it may not be in the job yet, and could start another process once it is.
+		err := cmd.Process.Kill()
+		if jobErr == nil && windows.TerminateJobObject(job, 1) == nil {
+			return nil
 		}
-		return nil
+		return err
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
 	if err := cmd.Start(); err != nil {
