@@ -11,7 +11,7 @@ import (
 // The agent-config CLI (agi, agent-config) under the planning, prd and sprint guards. The command
 // table (internal/commands) says what each command does and which items own it; a guard lets the
 // read-only commands of its items pass. A command counts with and without the leading `run`: the
-// CLI answers the name without it as unknown, so the guards need not tell the two apart.
+// CLI refuses the name without it, so the guards need not tell the two apart.
 
 // planningItems are the items whose commands a /planning session may run: its own, and prd,
 // whose PRDs a plan starts from. A core command passes when it only reads and starts without the
