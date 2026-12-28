@@ -67,9 +67,12 @@ func Resolve(l Layers) (Settings, error) {
 	if err := apply(&s, l, l.Global.Plans, l.ConfigPath, "plans.kaneo.instance"); err != nil {
 		return Settings{}, err
 	}
-	layers := []struct{ dir, file string }{
-		{l.RepoRoot, RepoFile},
-		{l.MainCheckout, PersonalFile},
+	layers := []struct {
+		scope     Scope
+		dir, file string
+	}{
+		{ScopeTeam, l.RepoRoot, RepoFile},
+		{ScopePersonal, l.MainCheckout, PersonalFile},
 	}
 	for _, f := range layers {
 		if f.dir == "" {
@@ -83,7 +86,7 @@ func Resolve(l Layers) (Settings, error) {
 		if err != nil {
 			return Settings{}, fmt.Errorf("%s: %w", path, err)
 		}
-		ps, err := config.ParsePlanSettings(data)
+		ps, err := ParseLayer(f.scope, data)
 		if err != nil {
 			return Settings{}, fmt.Errorf("%s: %w", path, err)
 		}
@@ -95,6 +98,35 @@ func Resolve(l Layers) (Settings, error) {
 		s.Tracking = TrackingLocal
 	}
 	return s, nil
+}
+
+// ParseLayer is config.ParsePlanSettings for the layer file of scope: only the team file may set
+// a minimum agi version. Its errors never name the file: callers prefix it.
+func ParseLayer(scope Scope, data []byte) (config.PlanSettings, error) {
+	ps, err := config.ParsePlanSettings(data)
+	if err == nil && scope == ScopePersonal && ps.MinAgiVersion != "" {
+		err = fmt.Errorf("%s: set it in the committed %s/%s only", config.MinAgiVersionKey, Dir, RepoFile)
+	}
+	return ps, err
+}
+
+// RepoMinimum reads the minimum agi version of the repository at root from its committed layer
+// file, whose path it returns. A missing file sets none. An unreadable or invalid file is an
+// error that names it, returned with the minimum when that could still be read.
+func RepoMinimum(root string) (min, path string, err error) {
+	path = filepath.Join(root, Dir, RepoFile)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", path, nil
+	}
+	if err != nil {
+		return "", path, fmt.Errorf("%s: %w", path, err)
+	}
+	ps, err := ParseLayer(ScopeTeam, data)
+	if err != nil {
+		err = fmt.Errorf("%s: %w", path, err)
+	}
+	return ps.MinAgiVersion, path, err
 }
 
 // apply lays one layer over s. file names the layer's file and instancePath the field path

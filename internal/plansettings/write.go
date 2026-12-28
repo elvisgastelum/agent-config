@@ -31,15 +31,16 @@ type fileKaneo struct {
 
 // fileLayout is the key order of a layer file.
 type fileLayout struct {
-	Tracking string     `json:"tracking,omitempty"`
-	Kaneo    *fileKaneo `json:"kaneo,omitempty"`
+	MinAgiVersion string     `json:"minAgiVersion,omitempty"`
+	Tracking      string     `json:"tracking,omitempty"`
+	Kaneo         *fileKaneo `json:"kaneo,omitempty"`
 }
 
 // Marshal renders ps as a layer file: two-space indented JSON with a trailing newline, keys
-// in the order tracking, kaneo.instance, kaneo.url, kaneo.project, empty fields omitted. Zero
+// in the order minAgiVersion, tracking, kaneo.instance, kaneo.url, kaneo.project, empty fields omitted. Zero
 // settings render as an empty object.
 func Marshal(ps config.PlanSettings) []byte {
-	l := fileLayout{Tracking: ps.Tracking}
+	l := fileLayout{MinAgiVersion: ps.MinAgiVersion, Tracking: ps.Tracking}
 	if k := (fileKaneo{Instance: ps.KaneoInstance, URL: ps.KaneoURL, Project: ps.KaneoProject}); k != (fileKaneo{}) {
 		l.Kaneo = &k
 	}
@@ -79,7 +80,7 @@ func SaveTo(info gitroot.Info, scope Scope, ps config.PlanSettings) (string, err
 		return "", err
 	}
 	data := Marshal(ps)
-	if _, err := config.ParsePlanSettings(data); err != nil {
+	if _, err := ParseLayer(scope, data); err != nil {
 		return "", fmt.Errorf("%s: %w", path, err)
 	}
 	dir := filepath.Dir(path)

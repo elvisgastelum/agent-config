@@ -354,6 +354,9 @@ func TestParsePlanSettings(t *testing.T) {
 		{"both", `{"kaneo":{"instance":"a","url":"https://x.io"}}`, PlanSettings{KaneoInstance: "a", KaneoURL: "https://x.io"}, "kaneo: set instance or url, not both"},
 		{"wrong type", `{"tracking":3}`, PlanSettings{}, "tracking: must be a string"},
 		{"empty", `{"kaneo":{"project":""}}`, PlanSettings{}, "kaneo.project: must not be empty"},
+		{"minimum", `{"minAgiVersion":"0.36.0"}`, PlanSettings{MinAgiVersion: "0.36.0"}, ""},
+		{"malformed minimum", `{"minAgiVersion":"v1"}`, PlanSettings{}, `minAgiVersion: "v1" must be an agi release version`},
+		{"minimum of the wrong type", `{"minAgiVersion":36}`, PlanSettings{}, "minAgiVersion: must be a string"},
 		{"null", `null`, PlanSettings{}, "must be a JSON object"},
 		{"invalid json", `{`, PlanSettings{}, "invalid JSON: "},
 	}
@@ -370,6 +373,33 @@ func TestParsePlanSettings(t *testing.T) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.errHas)
 			}
 		})
+	}
+}
+
+func TestMinAgiVersionBesideAnUnknownField(t *testing.T) {
+	got, err := ParsePlanSettings([]byte(`{"foo":1,"minAgiVersion":"0.36.0"}`))
+	if err == nil || !strings.Contains(err.Error(), "foo: unknown field") || got.MinAgiVersion != "0.36.0" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestGlobalMinAgiVersionIsUnknownAndKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"plans":{"minAgiVersion":"0.36.0"}}`), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil || cfg.PlansErr.Error() != "plans.minAgiVersion: unknown field" || cfg.Plans.MinAgiVersion != "" {
+		t.Fatalf("PlansErr = %v, Plans = %+v", cfg.PlansErr, cfg.Plans)
+	}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if saved, _ := os.ReadFile(path); !strings.Contains(string(saved), `"minAgiVersion": "0.36.0"`) {
+		t.Errorf("saved:\n%s", saved)
 	}
 }
 

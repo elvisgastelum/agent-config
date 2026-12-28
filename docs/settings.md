@@ -23,6 +23,8 @@ The personal file lives in the main checkout, so every linked worktree of the re
 - `kaneo.instance`: name of an entry in the global `kaneoInstances` list. Set `url` or `instance`,
   not both. Either one sets the instance URL.
 - `kaneo.project`: the Kaneo project.
+- `minAgiVersion`: the oldest `agi` that may work in the repository, in the committed
+  `.plans/settings.json` only. See [Minimum agi version](#minimum-agi-version).
 
 Example repo file:
 
@@ -83,7 +85,7 @@ that directory, or the current directory when none is given. It has two sections
 
 Each section lists `inherit` and the four presets. Enter on a row saves it to that section's file
 and changes only `tracking`. `inherit` clears `tracking`, so the layer below decides: Team inherits
-the global setting and Personal inherits the Team setting. Kaneo fields already in the file are kept.
+the global setting and Personal inherits the Team setting. Kaneo fields and a `minAgiVersion` already in the file are kept.
 When the section's tracking is `kaneo`, both Kaneo presets are marked (current), as on the Global tab.
 
 Precedence is unchanged: global < team < personal.
@@ -126,6 +128,43 @@ Esc cancels a check, a download or a build. Once the new version is being put in
 The choice is saved as `channel` only after the switch succeeded. "Restore the previous version" in the main menu undoes it.
 
 See [Branch builds](install.md#branch-builds), [Restore point](install.md#restore-point) and the [Release channel](#release-channel) section.
+
+## Minimum agi version
+
+A repository can say which `agi` it needs:
+
+```json
+{
+  "minAgiVersion": "0.36.0",
+  "tracking": "git"
+}
+```
+
+The value is a release version without a leading `v`, such as `0.36.0` or `0.36.0-exp.1`. Only the
+committed `.plans/settings.json` may set it: it is an error in `.plans/settings.local.json` and an
+unknown field in `config.json`.
+
+`agi doctor` checks the current repository and the saved projects. For each one whose minimum the
+running `agi` does not meet, it prints a `repo agi version` warning with the command that updates
+it. For a pre-release minimum outside the channel you follow, it also names the way to that channel.
+It only warns and blocks nothing. The Configuration screen keeps the key when it saves.
+
+| Running build | How it compares |
+| --- | --- |
+| A release `X.Y.Z` | As `X.Y.Z` |
+| A `-dev.N` or `-exp.N` release | Before its `X.Y.Z` |
+| A gueyp release `X.Y.Z-gueyp.*` | Against a main minimum, as main `X.Y.Z`: its number says which main release it follows. Against a gueyp minimum, in gueyp release order |
+| A branch build or a `make install` build | As the release it starts from |
+| An untagged `0.30.0-dev` build or a snapshot | It cannot be compared, so doctor warns |
+
+A gueyp minimum counts as its main `X.Y.Z` for a build of the main line. A gueyp release takes the
+number of the newest main release, so the comparison holds only when `main` was merged into `gueyp`
+before that release.
+
+Binaries released before this key, such as v0.35.0 and v0.35.0-gueyp.exp.1, do not know it. They name
+no version: `agi plan new`, `agi plan progress` and the Repository tab fail with
+`minAgiVersion: unknown field`, and `agi doctor` says nothing. Update every machine before you commit
+the key.
 
 ## Validation
 

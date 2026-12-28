@@ -103,51 +103,8 @@ func pick(vs []string, line, channel string) string {
 	return best
 }
 
-// compareRelease orders two release versions (no leading "v"): negative when a
-// is older than b, zero when equal or when either does not parse (an
-// unparseable version is never newer, as in version.IsNewer), positive when a
-// is newer.
-//
-// On the main line this is plain semver. On the gueyp line a stable tag
-// carries a pre-release part (X.Y.Z-gueyp.N), so plain semver would rank
-// X.Y.Z-gueyp.dev.N and X.Y.Z-gueyp.exp.N above X.Y.Z-gueyp.N (the identifier
-// "dev" sorts above the number); two classified tags of the same line
-// therefore compare X.Y.Z first and, at equal X.Y.Z, rank the stable tag above
-// every dev and exp tag. Any other pair (unclassified, or on different lines)
-// compares as plain semver.
-func compareRelease(a, b string) int {
-	sa, errA := version.Parse(a)
-	sb, errB := version.Parse(b)
-	if errA != nil || errB != nil {
-		return 0
-	}
-	la, ca, okA := classifyTag(a)
-	lb, cb, okB := classifyTag(b)
-	if okA && okB && la == lb {
-		if c := cmpCore(sa, sb); c != 0 {
-			return c
-		}
-		if sx, sy := ca == ChannelStable, cb == ChannelStable; sx != sy {
-			if sx {
-				return 1
-			}
-			return -1
-		}
-	}
-	return version.Compare(sa, sb)
-}
-
-func cmpCore(a, b version.Semver) int {
-	for _, p := range [][2]uint64{{a.Major, b.Major}, {a.Minor, b.Minor}, {a.Patch, b.Patch}} {
-		if p[0] != p[1] {
-			if p[0] < p[1] {
-				return -1
-			}
-			return 1
-		}
-	}
-	return 0
-}
+// compareRelease orders two release versions; see version.CompareRelease.
+func compareRelease(a, b string) int { return version.CompareRelease(a, b) }
 
 // errNoRelease marks a line and channel that have published nothing yet.
 var errNoRelease = errors.New("no release")

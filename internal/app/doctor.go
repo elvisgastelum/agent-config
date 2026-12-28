@@ -54,6 +54,8 @@ const (
 	OrderManagedFiles = 700
 	// OrderInstalledVersion is the installed version line.
 	OrderInstalledVersion = 800
+	// OrderRepoMinimum is the repo agi version lines, registered by internal/selfupdate, which knows the update command.
+	OrderRepoMinimum = 850
 	// OrderProjectHooks is the project hooks lines.
 	OrderProjectHooks = 900
 	// OrderHandoff is the TypeScript install line; it runs last.
@@ -112,6 +114,36 @@ func (a *App) Doctor() ([]Check, error) {
 		out = append(out, lines...)
 	}
 	return out, nil
+}
+
+// ProjectDirs is the current directory and then the saved projects, each once.
+func (env DoctorEnv) ProjectDirs() []string {
+	// One project reached by two spellings (macOS temp dirs are /var/... and
+	// /private/var/...) is checked once, under the first spelling.
+	var dirs, seen []string
+	add := func(dir string) {
+		real := dir
+		if r, err := filepath.EvalSymlinks(dir); err == nil {
+			real = r
+		}
+		if !slices.Contains(seen, real) {
+			seen = append(seen, real)
+			dirs = append(dirs, dir)
+		}
+	}
+	cwd := env.App.Cwd
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	if cwd != "" {
+		add(cwd)
+	}
+	for _, e := range env.Config.Catalog {
+		if e.Project != "" {
+			add(e.Project)
+		}
+	}
+	return dirs
 }
 
 var multiAgentRe = regexp.MustCompile(`(?m)^\s*multi_agent\s*=\s*true`)
@@ -204,33 +236,8 @@ func init() {
 		return []Check{manifest.InstalledVersionCheck(env.Records, env.App.Version())}, nil
 	})
 	RegisterCheck("project hooks", OrderProjectHooks, func(env DoctorEnv) ([]Check, error) {
-		// One project reached by two spellings (macOS temp dirs are /var/... and
-		// /private/var/...) is checked once, under the first spelling.
-		var dirs, seen []string
-		add := func(dir string) {
-			real := dir
-			if r, err := filepath.EvalSymlinks(dir); err == nil {
-				real = r
-			}
-			if !slices.Contains(seen, real) {
-				seen = append(seen, real)
-				dirs = append(dirs, dir)
-			}
-		}
-		cwd := env.App.Cwd
-		if cwd == "" {
-			cwd, _ = os.Getwd()
-		}
-		if cwd != "" {
-			add(cwd)
-		}
-		for _, e := range env.Config.Catalog {
-			if e.Project != "" {
-				add(e.Project)
-			}
-		}
 		var out []Check
-		for _, dir := range dirs {
+		for _, dir := range env.ProjectDirs() {
 			w, err := hookcmd.CheckProjectHooks(dir, env.App.LookPath)
 			if err != nil {
 				out = append(out, Check{Name: "project hooks", OK: false, Detail: err.Error()})

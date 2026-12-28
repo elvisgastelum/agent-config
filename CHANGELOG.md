@@ -8,6 +8,8 @@ the release workflow.
 
 ### Changes
 
+- A repository can set `minAgiVersion` in its committed `.plans/settings.json`, and `agi doctor` warns when the running `agi` is older, with the command that updates it. See [Minimum agi version](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#minimum-agi-version).
+- **Update every machine before you commit `minAgiVersion`.** Binaries released before this version do not know the key: `agi plan new`, `agi plan progress` and the Repository tab fail with `minAgiVersion: unknown field` instead of naming the version to install.
 - `agi self-update --line gueyp --channel experimental`, and the Channel tab, now switch a main install to the gueyp line, from v0.35.0-gueyp.exp.1 on. v0.35.0 refuses that switch. The download must be signed by the gueyp line's own release workflow, and `agi self-update --restore` goes back. See [The gueyp line](https://github.com/elvisgastelum/agent-config/blob/main/docs/install.md#the-gueyp-line).
 
 ### Fixes
@@ -15,6 +17,7 @@ the release workflow.
 - `agi self-update --branch` no longer changes the release line silently: a branch that builds another line than the installed one, such as `gueyp` on a main install, is refused before anything changes, and the message names the command that switches lines.
 - `agi install`, and the re-apply after an update or a restore, now record the running version when no file had to change, so `agi doctor` no longer keeps the "installed by another version" warning.
 - `agi install` now takes over the files of a committed project install that a teammate re-applied with a newer `agi` and you pulled, so `agi status` and `agi doctor` no longer report them as changed. A file you edited is still reported.
+- On a busy Windows machine, cancelling a branch build could leave its compilers running, which kept the build folder in use. `agi` now always ends them.
 
 ## v0.35.0
 

@@ -1,0 +1,8 @@
+{
+  "answer": "The key is minAgiVersion, a release version without a leading v. Versions of one line compare in release order, so a -dev or -exp build is older than its X.Y.Z. Across lines a gueyp X.Y.Z-gueyp.* counts as main X.Y.Z. Branch and make install builds count as the release they start from. An untagged build or a snapshot cannot be compared, and MeetsMinimum says so with known = false. version.MeetsMinimum and version.CheckMinimum hold the rule for every settings file, the plan repo included.",
+  "decided_by": "recommendation",
+  "id": 942923687672743779,
+  "question": "How does a running agi compare with the minimum version a settings file states?",
+  "topic": "agi-run",
+  "why": "Plain semver ranks every gueyp build below the main release it is numbered after, so a gueyp install could never meet that minimum. The number is taken from the newest main tag, so the rule holds only when main was merged into gueyp before the release."
+}
