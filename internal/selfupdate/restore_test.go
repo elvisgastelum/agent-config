@@ -420,7 +420,8 @@ func TestRestoreAfterACrash(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			skipWindows(t)
 			flag := filepath.Join(t.TempDir(), "kill")
-			script := "#!/bin/sh\ncase \"$0\" in *.agi-update-*) ;; *) if " + tc.when + " && [ -e '" + flag + "' ]; then rm '" + flag + "'; kill -9 $PPID; fi;; esac\n" +
+			// The script outlives the killed process, which would otherwise see it end just before its own end.
+			script := "#!/bin/sh\ncase \"$0\" in *.agi-update-*) ;; *) if " + tc.when + " && [ -e '" + flag + "' ]; then rm '" + flag + "'; kill -9 $PPID; while kill -0 $PPID 2>/dev/null; do sleep 0.1; done; fi;; esac\n" +
 				"[ \"$1\" = --version ] && echo 0.35.0-dev.3\nexit 0\n"
 			w := switched(t, script)
 			if err := os.WriteFile(flag, nil, 0o600); err != nil {
