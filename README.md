@@ -32,6 +32,8 @@ Agent Config keeps that setup in one place:
 
 Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that are committed with the code, queried with `agi query`, tracked in a TUI with `agi plan`, and linked to Kaneo, git or local progress. See [Plans](docs/plans.md).
 
+`agi run` lists the commands of your installed items, and `agi run <command>` runs one.
+
 For `/prd` and `/sprint`, `agi products` and `agi company` record where each product keeps its PRDs and where the company keeps its sprint pages. See [Products and company](docs/products.md).
 
 ## Quick start

@@ -29,7 +29,9 @@ func problems(list []Command) []string {
 		for _, c := range list {
 			path := prefix + c.Name
 			bad := func(what string) { out = append(out, path+": "+what) }
-			if c.Name == "" || c.Name == Run || strings.HasPrefix(c.Name, "-") || strings.ContainsAny(c.Name, " \t") {
+			// Only the run command itself is named run.
+			isRun := c.Name == Run && (parent != nil || len(c.Owners) > 0 || len(c.Subs) > 0)
+			if c.Name == "" || isRun || strings.HasPrefix(c.Name, "-") || strings.ContainsAny(c.Name, " \t") {
 				bad("bad name")
 			}
 			if seen[c.Name] {
@@ -75,7 +77,8 @@ func TestProblemsAreFound(t *testing.T) {
 		"x: ReadFlags on a command that writes":       {{Name: "x", Access: Writes, ReadFlags: []string{"json"}}},
 		"x: writes the .plans store without InRepo":   {{Name: "x", Access: WritesPlans}},
 		"x y: owner b does not own its parent":        {{Name: "x", Owners: []string{"a"}, Access: Writes, Subs: []Command{{Name: "y", Owners: []string{"b"}, Access: Reads}}}},
-		"run: bad name":                               {{Name: Run, Access: Writes}},
+		"run: bad name":                               {{Name: Run, Owners: []string{"a"}, Access: Writes}},
+		"x run: bad name":                             {{Name: "x", Access: Writes, Subs: []Command{{Name: Run, Access: Reads}}}},
 	} {
 		if got := problems(list); !slices.Equal(got, []string{want}) {
 			t.Errorf("got %q, want %q", got, want)
@@ -88,6 +91,7 @@ func TestWalkGivesFullPathsAndOwners(t *testing.T) {
 	Walk(func(path string, c Command) { owners[path] = strings.Join(c.Owners, " ") })
 	for path, want := range map[string]string{
 		"catalog":           "",
+		"run":               "",
 		"run products":      "prd sprint",
 		"run products list": "prd sprint",
 		"run plan progress": "planning continue brief",
@@ -118,6 +122,10 @@ func TestFind(t *testing.T) {
 		{"prd --json check", "run prd", "--json check", false},
 		{"query SELECT", "run query", "SELECT", false},
 		{"install catalog", "install", "catalog", false},
+		{"run", "run", "", false},
+		{"run bogus", "run", "bogus", false},
+		{"run catalog", "run", "catalog", false},
+		{"run run plan", "run", "run plan", false},
 	} {
 		path, c, rest, ok := Find(strings.Fields(tt.args))
 		if !ok || path != tt.path || strings.Join(rest, " ") != tt.rest || c.ReadOnly() != tt.readOnly {
@@ -127,7 +135,7 @@ func TestFind(t *testing.T) {
 	if _, c, _, _ := Find([]string{"plan", "progress"}); len(c.Owners) == 0 {
 		t.Error("plan progress has no owners")
 	}
-	for _, args := range []string{"", "run", "bogus", "run bogus", "run catalog", "run run plan", "--json catalog", "i"} {
+	for _, args := range []string{"", "bogus", "--json catalog", "i"} {
 		if path, _, _, ok := Find(strings.Fields(args)); ok {
 			t.Errorf("%q: found %q", args, path)
 		}

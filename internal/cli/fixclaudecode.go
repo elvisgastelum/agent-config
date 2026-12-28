@@ -78,6 +78,33 @@ func exitWith(code int) error {
 	return exitPrinted(code)
 }
 
+// fixFlags is the help section of the fix-claude-code flags.
+const fixFlags = `Fix flags (` + "`" + `fix-claude-code` + "`" + `):
+  --binary <path>                target this claude binary instead of finding it
+  --timeout <seconds>            bound each launch test (default 20)
+  --password-stdin               read the admin password from the first line of stdin
+  --password-file <path>         read the admin password from the first line of a file
+  Without either flag, ` + "`" + `remote <host> fix` + "`" + ` prompts for the password without echo; a local ` + "`" + `fix` + "`" + `
+  runs sudo non-interactively (the TUI's "Fix Claude Code permissions" asks hidden for both). The
+  password goes through stdin only, never as an argument, and is never saved.`
+
+func init() {
+	register("fix-claude-code", registration{
+		build:   newFixClaudeCodeCommand,
+		oldName: true,
+		usage: []usageLine{
+			{form: "fix-claude-code", text: "in a terminal: pick the Mac (this one or an ssh host), then\n" +
+				"diagnose or fix, with the admin password typed hidden"},
+			{form: "fix-claude-code diagnose|fix", text: "macOS: unblock a Claude Code binary that macOS refuses to launch\n" +
+				"(diagnose changes nothing; fix removes its quarantine flag and, if\n" +
+				"the launch still hangs, restarts syspolicyd with sudo)"},
+			{form: "fix-claude-code remote <host> [diagnose|fix]", text: "the same on another Mac over ssh (an ssh alias or user@host; that\n" +
+				"Mac needs agent-config installed)"},
+		},
+		flags: fixFlags,
+	})
+}
+
 func newFixClaudeCodeCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "fix-claude-code",

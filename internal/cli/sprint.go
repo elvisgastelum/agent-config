@@ -25,6 +25,19 @@ var sprintSubcommands = map[string]func(cmd *cobra.Command, v flagValues) error{
 	"tally": sprintTally,
 }
 
+func init() {
+	register("sprint", registration{
+		build:   newSprintCommand,
+		oldName: true,
+		usage: []usageLine{
+			{form: "sprint next [--json]", text: "print the next sprint page label (sprint-YYYY-NN) and where its\n" +
+				"capacity comes from"},
+			{form: "sprint tally [--json]", text: "read the tasks JSON on stdin and print the sprint points done\n" +
+				"and in progress"},
+		},
+	})
+}
+
 func newSprintCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "sprint",

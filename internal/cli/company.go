@@ -15,6 +15,18 @@ var companyFlagsFor = map[string][]string{
 	"set":  {"path", "url-template", "remote"},
 }
 
+func init() {
+	register("company", registration{
+		build:   newCompanyCommand,
+		oldName: true,
+		usage: []usageLine{
+			{form: "company show [--json]", text: "show the company location in products.json"},
+			{form: "company set [--path <dir>] [--url-template <tpl>] [--remote <url>]", text: ""},
+		},
+		flags: productsCompanyFlags,
+	})
+}
+
 func newCompanyCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "company",

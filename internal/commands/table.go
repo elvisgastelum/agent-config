@@ -50,6 +50,8 @@ func All() []Command {
 		{Name: "uninstall", Access: Writes},
 		{Name: "finish-upgrade", Access: Writes},
 		{Name: "self-update", Access: Writes},
+		// Bare it lists, but the mark answers for a call naming a command the table does not know.
+		{Name: Run, Access: Writes},
 		// Even diagnose starts a program: the binary that --binary names.
 		{Name: "fix-claude-code", Owners: []string{macfix}, Access: Writes, Subs: []Command{
 			{Name: "diagnose", Access: Writes},

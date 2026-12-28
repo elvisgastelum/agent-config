@@ -22,6 +22,31 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
+// delegateFlags is the help section of the delegate flags.
+const delegateFlags = `Delegate flags:
+  --tier <fast|balanced|deep>    first rung (default: fast)
+  --no-climb                     do not climb to the next rung on partial/escalate/failure
+  --cwd <dir>                    working directory for the agent (default: current)
+  --timeout <seconds>            limit for one rung (default 600)
+  --max-time <seconds>           limit for all rungs together (default 1200)
+  --verify "<command>"           edit only: the one shell command the agent may run to check
+                                 its change (without it, Claude and Pi edit agents get no shell)`
+
+func init() {
+	register("delegate", registration{
+		build:   newDelegateCommand,
+		oldName: true,
+		usage: []usageLine{
+			{form: `delegate <role> [--tier t] [--runtime r] "<task>"`, text: "run a ladder agent headlessly and print only its reply; role is\n" +
+				"read | explore | research | design | ux | edit | review;\n" +
+				`for agents that cannot spawn subagents ("-" reads the task from
+` +
+				"stdin; put a task that starts with - after --)"},
+		},
+		flags: delegateFlags,
+	})
+}
+
 func newDelegateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delegate <role> <task|->",

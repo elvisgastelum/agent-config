@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -17,6 +16,23 @@ var prdSubcommands = map[string]func(cmd *cobra.Command, args []string) error{
 	"find":  prdFind,
 	"check": prdCheck,
 	"scan":  prdScan,
+}
+
+func init() {
+	register("prd", registration{
+		build:   newPrdCommand,
+		oldName: true,
+		usage: []usageLine{
+			{form: "prd id <product>", text: "print the next free PRD id of a product (PRD-<PRODUCT>-NNN)"},
+			{form: "prd find <id|url>", text: "print the local file of a PRD, found by its id or by its public\n" +
+				"URL (never downloads)"},
+			{form: "prd check <file>", text: "check a PRD against the ready gate: every live R# has an\n" +
+				"Ejemplo line, saas_scope is set, out of scope is not empty and\n" +
+				"no open question blocks a live R# (exit 0 ready, 1 not)"},
+			{form: "prd scan <path>...", text: "block on secrets (private keys, AWS/GitHub/Slack tokens, .env\n" +
+				"secrets) in PRD files"},
+		},
+	})
 }
 
 func newPrdCommand() *cobra.Command {
@@ -35,13 +51,7 @@ func newPrdCommand() *cobra.Command {
 var prdSubOrder = []string{"id", "find", "check", "scan"}
 
 // prdSubNames is the subcommand names as "a, b or c".
-func prdSubNames() string {
-	names := prdSubOrder
-	if len(names) == 1 {
-		return names[0]
-	}
-	return strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
-}
+func prdSubNames() string { return orList(prdSubOrder) }
 
 func runPrd(cmd *cobra.Command, args []string) error {
 	if len(args) == 0 {
