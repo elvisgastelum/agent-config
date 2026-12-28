@@ -8,7 +8,7 @@ the release workflow.
 
 ### Changes
 
-- `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. `agi run <command> --help` shows that command's help. The old top-level names, such as `agi plan`, still work in this version.
+- `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. `agi run <command> --help` shows that command's help. The other old top-level names, such as `agi plan`, still work in this version.
 - `delegate` and `fix-claude-code` run only as `agi run delegate` and `agi run fix-claude-code`. **To fix another Mac over ssh, update `agi` there first**: `agi run fix-claude-code remote <host>` stops and says so when that Mac has no `agi run`, or lacks the item `fix-claude-code-permissions`. A Mac with an older `agi`, or the TypeScript version, can no longer fix one with this version.
 - A repository can set `minAgiVersion` in its committed `.plans/settings.json`, and `agi doctor` warns when the running `agi` is older, with the command that updates it. See [Minimum agi version](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#minimum-agi-version).
 - **Update every machine before you commit `minAgiVersion`.** Binaries released before this version do not know the key: `agi plan new`, `agi plan progress` and the Repository tab fail with `minAgiVersion: unknown field` instead of naming the version to install.

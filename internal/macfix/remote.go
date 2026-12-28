@@ -148,11 +148,11 @@ func RemoteVersionProblem(host string, status *int, output string) string {
 
 // RemoteRunProblem says what to tell the user when the agent-config on the other Mac cannot run
 // `agi run fix-claude-code`, or "" when it can, or when its list is incomplete and does not say.
-// status and output are of a bare `agi run` there,
-// stderr included. A version without `agi run` answers it as an unknown command, with exit 2, and a
-// version with it lists the commands of the installed items and exits 0. The version number cannot
-// tell them apart: a development or branch build carries the number of an older release. Any other
-// status is a failure of its own, such as a layout that agi refuses, so the message quotes it.
+// status and output are of a bare `agi run` there, stderr included. A version without `agi run`
+// answers it as an unknown command, with exit 2, and a version with it lists the commands of the
+// installed items and exits 0. The version number cannot tell them apart: a development or branch
+// build carries the number of an older release. Any other status is a failure of its own, such as a
+// layout that agi refuses, so the message quotes it.
 func RemoteRunProblem(host, version string, status *int, output string) string {
 	switch {
 	case status == nil:
