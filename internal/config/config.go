@@ -17,6 +17,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/credentials"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // DefaultMinLines is the default line count above which reads go to the ladder.
@@ -155,7 +156,11 @@ type PlanSettings struct {
 	KaneoInstance string // JSON kaneo.instance: a name from Config.KaneoInstances
 	KaneoURL      string // JSON kaneo.url: http(s) URL of a Kaneo instance
 	KaneoProject  string // JSON kaneo.project
+	MinAgiVersion string // JSON minAgiVersion: the oldest agi that may work in the repo; .plans/settings.json only
 }
+
+// MinAgiVersionKey is the settings key of PlanSettings.MinAgiVersion.
+const MinAgiVersionKey = "minAgiVersion"
 
 // IsZero reports whether no setting is set.
 func (p PlanSettings) IsZero() bool { return p == PlanSettings{} }
@@ -441,6 +446,21 @@ func parsePlans(v value, prefix string) (PlanSettings, error) {
 			if ps.KaneoInstance != "" && ps.KaneoURL != "" {
 				fail(fmt.Errorf("%s: set instance or url, not both", path))
 			}
+		case MinAgiVersionKey:
+			// The global config has no minimum: there the key is unknown, and kept when saving.
+			if prefix != "" {
+				fail(fmt.Errorf("%s: unknown field", path))
+				continue
+			}
+			if !m.isString() {
+				fail(fmt.Errorf("%s: must be a string", path))
+				continue
+			}
+			if err := version.CheckMinimum(m.str); err != nil {
+				fail(fmt.Errorf("%s: %w", path, err))
+				continue
+			}
+			ps.MinAgiVersion = m.str
 		default:
 			if !strings.Contains(strings.ToLower(k), "token") {
 				fail(fmt.Errorf("%s: unknown field", path))

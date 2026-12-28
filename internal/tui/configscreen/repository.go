@@ -118,7 +118,7 @@ func readLayer(info gitroot.Info, scope plansettings.Scope) (config.PlanSettings
 	if err != nil {
 		return config.PlanSettings{}, err
 	}
-	ps, err := config.ParsePlanSettings(data)
+	ps, err := plansettings.ParseLayer(scope, data)
 	if err != nil {
 		return config.PlanSettings{}, fmt.Errorf("%s: %w", p, err)
 	}

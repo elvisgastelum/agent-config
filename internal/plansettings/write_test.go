@@ -83,6 +83,11 @@ func TestMarshal(t *testing.T) {
 			"{\n  \"kaneo\": {\n    \"instance\": \"work\",\n    \"project\": \"RIG\"\n  }\n}\n",
 		},
 		{
+			"minimum comes first",
+			config.PlanSettings{Tracking: "git", MinAgiVersion: "0.36.0"},
+			"{\n  \"minAgiVersion\": \"0.36.0\",\n  \"tracking\": \"git\"\n}\n",
+		},
+		{
 			"url is not html-escaped",
 			config.PlanSettings{KaneoURL: "https://k.example/?a=1&b=2"},
 			"{\n  \"kaneo\": {\n    \"url\": \"https://k.example/?a=1&b=2\"\n  }\n}\n",

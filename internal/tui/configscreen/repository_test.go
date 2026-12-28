@@ -335,6 +335,24 @@ func TestRepositoryKaneoFieldsKept(t *testing.T) {
 	}
 }
 
+func TestRepositoryKeepsMinAgiVersion(t *testing.T) {
+	root := gitEnv(t)
+	repo := mkRepo(t, root, "repo")
+	file := filepath.Join(repo, ".plans", "settings.json")
+	writeFile(t, file, `{"minAgiVersion":"0.36.0","tracking":"git"}`)
+	s := startIn(t, repo, nil)
+	s.openRepository("team (current)")
+	s.Press("up", "enter") // solo
+	s.wait("Saved solo to")
+	s.Press("esc")
+	s.Finish()
+
+	got := layerFile(t, file)
+	if got.MinAgiVersion != "0.36.0" || got.Tracking != "local" {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestRepositoryInheritClearsTrackingOnly(t *testing.T) {
 	root := gitEnv(t)
 	repo := mkRepo(t, root, "repo")
