@@ -1,0 +1,8 @@
+{
+  "answer": "For one runtime, the main file of the item (the first file it plans) is at its project path and, for an item with a managed block, the instructions file has the block with the id of the item, in a folder from the current one up to the root of its checkout. Contents and git tracking are not checked. It only makes commands available that the binary already has: nothing from the repository is run or parsed, and it must never be a reason to trust the repository or to write. User-only items never count this way.",
+  "decided_by": "recommendation",
+  "id": 942923508464043175,
+  "question": "What proves that a project carries the committed files of an item, and what may a repository enable that way?",
+  "topic": "agi-run",
+  "why": "Another version, model or OS writes other text, asking git costs a process, and the author of a repository controls both anyway."
+}

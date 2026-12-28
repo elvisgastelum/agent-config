@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -97,6 +98,31 @@ func ResolveWith(run Runner, dir string) (Info, error) {
 		return Info{Root: root, MainCheckout: norm(abs, p)}, nil
 	}
 	return Info{}, fmt.Errorf("git worktree list: no main worktree found for %s", dir)
+}
+
+// Enclosing is the root of the checkout that holds folder, found by its .git entry without starting
+// git; "" when there is none. linked is whether .git is a file, as in a linked worktree and in a
+// submodule: only Resolve tells them apart and finds the main checkout. folder is what
+// gitsafe.Folder returned. It is for callers that a git process would slow down and that give the
+// folder no trust: it does not check that git accepts the repository.
+func Enclosing(folder string) (root string, linked bool) {
+	for dir := folder; ; {
+		entry := filepath.Join(dir, ".git")
+		if info, err := os.Stat(entry); err == nil {
+			if info.Mode().IsRegular() {
+				return dir, true
+			}
+			// Git passes over a .git folder that is no repository, such as an empty one.
+			if _, err := os.Lstat(filepath.Join(entry, "HEAD")); err == nil {
+				return dir, false
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
+		}
+		dir = parent
+	}
 }
 
 // norm turns a path from git into a clean absolute path with symlinks resolved.
