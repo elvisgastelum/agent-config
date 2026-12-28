@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/credentials"
+	"github.com/elvisgastelum/agent-config/internal/products"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -157,10 +158,17 @@ type PlanSettings struct {
 	KaneoURL      string // JSON kaneo.url: http(s) URL of a Kaneo instance
 	KaneoProject  string // JSON kaneo.project
 	MinAgiVersion string // JSON minAgiVersion: the oldest agi that may work in the repo; .plans/settings.json only
+	// PlanRepoRemote and PlanRepoProduct are JSON planRepo.remote and planRepo.product: the git
+	// remote of the team's plan repo and this repo's product in it. Both or neither are set, in
+	// .plans/settings.json only.
+	PlanRepoRemote, PlanRepoProduct string
 }
 
 // MinAgiVersionKey is the settings key of PlanSettings.MinAgiVersion.
 const MinAgiVersionKey = "minAgiVersion"
+
+// PlanRepoKey is the settings key of PlanSettings.PlanRepoRemote and PlanRepoProduct.
+const PlanRepoKey = "planRepo"
 
 // IsZero reports whether no setting is set.
 func (p PlanSettings) IsZero() bool { return p == PlanSettings{} }
@@ -461,6 +469,15 @@ func parsePlans(v value, prefix string) (PlanSettings, error) {
 				continue
 			}
 			ps.MinAgiVersion = m.str
+		case PlanRepoKey:
+			// As for the minimum: the global config has no plan repo.
+			if prefix != "" {
+				fail(fmt.Errorf("%s: unknown field", path))
+				continue
+			}
+			var err error
+			ps.PlanRepoRemote, ps.PlanRepoProduct, err = parsePlanRepo(m, path)
+			fail(err)
 		default:
 			if !strings.Contains(strings.ToLower(k), "token") {
 				fail(fmt.Errorf("%s: unknown field", path))
@@ -468,6 +485,32 @@ func parsePlans(v value, prefix string) (PlanSettings, error) {
 		}
 	}
 	return ps, first
+}
+
+// parsePlanRepo validates the "planRepo" object at path. It returns no value when one is invalid.
+func parsePlanRepo(v value, path string) (remote, product string, err error) {
+	if v.kind != kindObject {
+		return "", "", fmt.Errorf("%s: must be an object", path)
+	}
+	for _, k := range v.keys {
+		if k != "remote" && k != "product" {
+			return "", "", fmt.Errorf("%s: %q: unknown field", path, k)
+		}
+		if !v.obj[k].isString() {
+			return "", "", fmt.Errorf("%s.%s: must be a string", path, k)
+		}
+	}
+	remote, product = v.obj["remote"].str, v.obj["product"].str
+	if remote == "" || product == "" {
+		return "", "", fmt.Errorf("%s: needs remote and product", path)
+	}
+	if err := products.ValidatePlanRemote(remote); err != nil {
+		return "", "", fmt.Errorf("%s.remote: %w", path, err)
+	}
+	if err := products.ValidateFolderID(path+".product:", product); err != nil {
+		return "", "", err
+	}
+	return remote, product, nil
 }
 
 // parseInstances validates "kaneoInstances", keeping every instance whose name and url are

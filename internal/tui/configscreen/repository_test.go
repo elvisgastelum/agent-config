@@ -335,11 +335,11 @@ func TestRepositoryKaneoFieldsKept(t *testing.T) {
 	}
 }
 
-func TestRepositoryKeepsMinAgiVersion(t *testing.T) {
+func TestRepositoryKeepsTeamOnlyKeys(t *testing.T) {
 	root := gitEnv(t)
 	repo := mkRepo(t, root, "repo")
 	file := filepath.Join(repo, ".plans", "settings.json")
-	writeFile(t, file, `{"minAgiVersion":"0.36.0","tracking":"git"}`)
+	writeFile(t, file, `{"minAgiVersion":"0.36.0","tracking":"git","planRepo":{"remote":"git@github.com:team/plans.git","product":"yoomi"}}`)
 	s := startIn(t, repo, nil)
 	s.openRepository("team (current)")
 	s.Press("up", "enter") // solo
@@ -348,7 +348,8 @@ func TestRepositoryKeepsMinAgiVersion(t *testing.T) {
 	s.Finish()
 
 	got := layerFile(t, file)
-	if got.MinAgiVersion != "0.36.0" || got.Tracking != "local" {
+	if got.MinAgiVersion != "0.36.0" || got.Tracking != "local" ||
+		got.PlanRepoRemote != "git@github.com:team/plans.git" || got.PlanRepoProduct != "yoomi" {
 		t.Errorf("got %+v", got)
 	}
 }

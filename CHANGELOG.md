@@ -6,6 +6,8 @@ the release workflow.
 
 ## Unreleased
 
+- A repository can name its team's plan repo and its product there with `planRepo` in the committed `.plans/settings.json`, and a plan repo has its own settings file, `plan-repo.json`. No command uses them yet. `agi` v0.36.0 and older do not know the key: `agi run plan new`, `agi run plan progress` and the Repository tab fail there with `planRepo: unknown field`, and `agi doctor` of v0.36.0 warns with the same text. Update every machine before you commit it. See [Plan repo](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#plan-repo).
+
 ## v0.36.0
 
 This release moves the commands that belong to catalog items under `agi run`, so `agi --help` lists only the commands that manage `agi` itself. The old names stop working, also in installed hooks and in the status line.

@@ -357,6 +357,18 @@ func TestParsePlanSettings(t *testing.T) {
 		{"minimum", `{"minAgiVersion":"0.36.0"}`, PlanSettings{MinAgiVersion: "0.36.0"}, ""},
 		{"malformed minimum", `{"minAgiVersion":"v1"}`, PlanSettings{}, `minAgiVersion: "v1" must be an agi release version`},
 		{"minimum of the wrong type", `{"minAgiVersion":36}`, PlanSettings{}, "minAgiVersion: must be a string"},
+		{"plan repo", `{"planRepo":{"remote":"git@github.com:team/plans.git","product":"yoomi"}}`,
+			PlanSettings{PlanRepoRemote: "git@github.com:team/plans.git", PlanRepoProduct: "yoomi"}, ""},
+		{"plan repo of the wrong type", `{"planRepo":"git@github.com:team/plans.git"}`, PlanSettings{}, "planRepo: must be an object"},
+		{"plan repo without a product", `{"planRepo":{"remote":"git@github.com:team/plans.git"}}`, PlanSettings{}, "planRepo: needs remote and product"},
+		{"plan repo without a remote", `{"planRepo":{"product":"yoomi"}}`, PlanSettings{}, "planRepo: needs remote and product"},
+		{"plan repo unknown key", `{"planRepo":{"remote":"git@github.com:team/plans.git","product":"yoomi","path":"/x"}}`, PlanSettings{}, `planRepo: "path": unknown field`},
+		{"plan repo token", `{"planRepo":{"token":"x"}}`, PlanSettings{}, `planRepo: "token": unknown field`},
+		{"plan repo key with an escape", `{"planRepo":{"\u001b[2J":1}}`, PlanSettings{}, `planRepo: "\x1b[2J": unknown field`},
+		{"plan repo remote type", `{"planRepo":{"remote":1,"product":"yoomi"}}`, PlanSettings{}, "planRepo.remote: must be a string"},
+		{"plan repo file remote", `{"planRepo":{"remote":"file:///srv/plans","product":"yoomi"}}`, PlanSettings{}, "planRepo.remote: is not a git remote URL"},
+		{"plan repo credentials", `{"planRepo":{"remote":"https://s3cret@github.com/team/plans","product":"yoomi"}}`, PlanSettings{}, "planRepo.remote: must not carry credentials"},
+		{"plan repo product", `{"planRepo":{"remote":"git@github.com:team/plans.git","product":"../x"}}`, PlanSettings{}, `planRepo.product: "../x" is not a valid product id`},
 		{"null", `null`, PlanSettings{}, "must be a JSON object"},
 		{"invalid json", `{`, PlanSettings{}, "invalid JSON: "},
 	}
@@ -399,6 +411,26 @@ func TestGlobalMinAgiVersionIsUnknownAndKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	if saved, _ := os.ReadFile(path); !strings.Contains(string(saved), `"minAgiVersion": "0.36.0"`) {
+		t.Errorf("saved:\n%s", saved)
+	}
+}
+
+func TestGlobalPlanRepoIsUnknownAndKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"plans":{"planRepo":{"remote":"git@github.com:team/plans.git","product":"yoomi"}}}`), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PlansErr == nil || cfg.PlansErr.Error() != "plans.planRepo: unknown field" || !cfg.Plans.IsZero() {
+		t.Fatalf("PlansErr = %v, Plans = %+v", cfg.PlansErr, cfg.Plans)
+	}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if saved, _ := os.ReadFile(path); !strings.Contains(string(saved), `"product": "yoomi"`) {
 		t.Errorf("saved:\n%s", saved)
 	}
 }
