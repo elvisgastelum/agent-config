@@ -182,7 +182,7 @@ func TestWindowsDevicesAndJunctions(t *testing.T) {
 	}
 }
 
-// TestAgiBelowJunction: agi query runs in a project below a junction, and not where a junction leads
+// TestAgiBelowJunction: agi run query runs in a project below a junction, and not where a junction leads
 // into .plans.
 func TestAgiBelowJunction(t *testing.T) {
 	if runtime.GOOS != "windows" {
@@ -212,7 +212,7 @@ func TestAgiBelowJunction(t *testing.T) {
 		filepath.Join(links, "planted"): AgiPlansDetail, filepath.Join(links, "planted", "new"): AgiPlansDetail,
 		filepath.Join(project, ".plans", "new"): AgiPlansDetail, filepath.Join(project, "new"): "",
 	} {
-		if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, `agi query "SELECT 1"`)); got != want {
+		if got := ShellWriteRule(New(testHost(dir, nil)), bashInput(dir, `agi run query "SELECT 1"`)); got != want {
 			t.Errorf("%s: %q, want %q", dir, got, want)
 		}
 		wantGit := ""

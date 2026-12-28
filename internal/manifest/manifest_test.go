@@ -397,10 +397,10 @@ func TestRecordArgsRoundTrip(t *testing.T) {
 	cmd, item := "agi", LadderItem
 	r := &Record{
 		Kind: KindJSONHook, Runtime: tiers.Claude, Component: "c", Path: "/p", Label: "l",
-		Item: &item, Command: &cmd, Args: []string{"hook", "guard"},
+		Item: &item, Command: &cmd, Args: []string{"run", "hook", "guard"},
 	}
 	got := Encode(&Manifest{Records: []*Record{r}})
-	if !strings.Contains(got, "\"command\": \"agi\",\n      \"args\": [\n        \"hook\",\n        \"guard\"\n      ]") {
+	if !strings.Contains(got, "\"command\": \"agi\",\n      \"args\": [\n        \"run\",\n        \"hook\",\n        \"guard\"\n      ]") {
 		t.Fatalf("args not written after command:\n%s", got)
 	}
 	out := filepath.Join(t.TempDir(), "manifest.json")
@@ -411,7 +411,7 @@ func TestRecordArgsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a := again.Records[0].Args; len(a) != 2 || a[0] != "hook" || a[1] != "guard" {
+	if a := again.Records[0].Args; len(a) != 3 || a[0] != "run" || a[1] != "hook" || a[2] != "guard" {
 		t.Fatalf("args = %v", a)
 	}
 	if Encode(again) != got {

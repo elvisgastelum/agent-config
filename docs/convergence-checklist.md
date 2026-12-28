@@ -676,13 +676,13 @@ Each item is stable, development or experimental, and a build shows the items at
   - Evidence: `internal/items/all`
   - Proof: `go test ./internal/items/all -run '^TestCatalogOrder$'`
   - Story: IPT-15
-- [x] **DE-6** The old `--figma-other` flag works as `--design-other` and prints one warning. The warning says they go away in v0.36.0.
+- [x] **DE-6** The old `--figma-*` flags are removed in v0.36.0: each is an unknown option, exit 2, and the message names its `--design-*` flag.
   - Evidence: `internal/cli/parseargs.go`
-  - Proof: `go test ./internal/cli -run '^TestDeprecatedFigmaFlagWarnsAndApplies$'`
+  - Proof: `go test ./internal/cli -run '^TestFigmaFlagsAreUnknown$'`
   - Story: IPT-15
-- [x] **DE-7** Every old `--figma-*` flag maps to its `--design-*` flag, with a warning.
+- [x] **DE-7** A command that parses its own arguments treats an old `--figma-*` flag like any unknown flag.
   - Evidence: `internal/cli/parseargs.go`
-  - Proof: `go test ./internal/cli -run '^TestMapDeprecatedFlagsCoversEveryDesignFlag$'`
+  - Proof: `go test ./internal/cli -run '^TestFigmaFlagsAreUnknownToOwnArgsCommands$'`
   - Story: IPT-15
 - [x] **DE-8** `agi --help` names only the `--design-*` flags.
   - Evidence: `internal/cli/help.go`
@@ -947,6 +947,6 @@ A later merge of `main` into `gueyp` would delete these parts from `gueyp`, beca
 
 ## Stale Windows goldens
 
-Windows goldens that do not match the merged binary yet. IPT-19 refreshes them or lists each one here, and IPT-20 reads the list.
+Windows goldens that do not match the binary on `main` yet. A ticket that changes what `agi` prints or writes on Windows refreshes them or lists each one here.
 
-None. IPT-19 refreshed them all: the `golden-windows` artifact of the ci.yml run [51578632244](https://github.com/elvisgastelum/agent-config/actions/runs/51578632244) is byte for byte what `testdata/golden/windows` holds.
+None. IPT-46 compared all of `testdata/golden/windows` (`base`, `cli`, `handoff` and `seeded`) with the `golden-windows` artifact of the ci.yml run [52400675758](https://github.com/elvisgastelum/agent-config/actions/runs/52400675758), made from commit 6d4b0057 with every `agi run` rename in it: they are the same byte for byte. That includes the ones the renames updated by script (help, bad flags, hook entries, ladder and planning).

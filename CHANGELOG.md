@@ -8,6 +8,7 @@ the release workflow.
 
 ### Changes
 
+- The `--figma-*` flags, deprecated since v0.34.0, are gone; use `--design-*`. The error for an old flag names the new one. A saved Figma item still becomes the design item.
 - `agi run` lists the commands of the installed items and runs one, such as `agi run plan progress`. `agi run <command> --help` shows that command's help. The old top-level names, listed below, are gone.
 - `agi hook` and `agi statusline`, which Claude Code's settings run, are now only `agi run hook` and `agi run statusline`. `agi self-update` from v0.35.0 rewrites the entries in your user settings and in every saved project before it returns. **After an update with Homebrew or Scoop, run `agi install`: until then guarded tool calls are blocked.** Project hooks are committed, so update the whole team together. `agi doctor` reports an entry with an old name and the command that rewrites it.
 - `products`, `company`, `prd` and `sprint` now run only under `agi run`, such as `agi run products list`; their old top-level names are gone, so update your scripts. `agi run products` and `agi run prd` need the item `prd` or `sprint` installed, `agi run company` and `agi run sprint` need `sprint`.

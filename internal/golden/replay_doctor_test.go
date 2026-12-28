@@ -15,7 +15,7 @@ import (
 )
 
 // projectHooksScenarios are the project-scope Claude scenarios that install exec-form
-// `agi hook` entries in PROJECT/.claude/settings.json. The replay sandbox has no agi on PATH,
+// `agi run hook` entries in PROJECT/.claude/settings.json. The replay sandbox has no agi on PATH,
 // so agi's doctor adds a `project hooks` warning (testdata/differences/doctor.yaml). Each maps
 // to its guard: until the guard is ported, agi installs no entry for it, so no warning.
 var projectHooksScenarios = map[string]string{

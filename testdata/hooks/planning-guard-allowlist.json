@@ -704,19 +704,19 @@
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
-   "name": "agent-config delegate",
-   "command": "agent-config delegate edit x",
+   "name": "agent-config run delegate",
+   "command": "agent-config run delegate edit x",
    "decision": "deny",
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
-   "name": "agi prd check",
-   "command": "agi prd check",
+   "name": "agi run prd check",
+   "command": "agi run prd check",
    "decision": "allow"
   },
   {
-   "name": "agent-config products list",
-   "command": "agent-config products list --json",
+   "name": "agent-config run products list",
+   "command": "agent-config run products list --json",
    "decision": "allow"
   },
   {
@@ -725,14 +725,14 @@
    "decision": "allow"
   },
   {
-   "name": "agent-config delegate --help",
-   "command": "agent-config delegate --help",
+   "name": "agent-config run delegate --help",
+   "command": "agent-config run delegate --help",
    "decision": "deny",
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
-   "name": "agent-config prd unknown arg",
-   "command": "agent-config prd check $X",
+   "name": "agent-config run prd unknown arg",
+   "command": "agent-config run prd check $X",
    "decision": "deny",
    "detail": "this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them."
   },
@@ -1505,14 +1505,14 @@
    "detail": "store commands may not run dot-commands or SQL that open, write or run other files (.shell, .system, .output, .read, ATTACH, VACUUM INTO, writefile, load_extension...), nor read SQL written with escapes."
   },
   {
-   "name": "agi delegate --help",
-   "command": "agi delegate edit --help",
+   "name": "agi run delegate --help",
+   "command": "agi run delegate edit --help",
    "decision": "deny",
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
-   "name": "agi delegate -- --help",
-   "command": "agi delegate edit -- --help",
+   "name": "agi run delegate -- --help",
+   "command": "agi run delegate edit -- --help",
    "decision": "deny",
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
@@ -1760,7 +1760,7 @@
   },
   {
    "name": "cli prd scan dry-run",
-   "command": "agi prd scan --dry-run",
+   "command": "agi run prd scan --dry-run",
    "decision": "deny",
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
@@ -1777,12 +1777,12 @@
   },
   {
    "name": "cli products list json",
-   "command": "agi products list --json",
+   "command": "agi run products list --json",
    "decision": "allow"
   },
   {
    "name": "cli prd check",
-   "command": "agi prd check x",
+   "command": "agi run prd check x",
    "decision": "allow"
   },
   {
@@ -2742,57 +2742,68 @@
    "detail": "this form of command is not one the guard reads. Quote a pattern (find . -name '*.md') or name the files, and use test in place of [. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them."
   },
   {
-   "name": "agi query",
+   "name": "agi run query",
+   "command": "agi run query --plan 12-2026/x \"SELECT 1\"",
+   "decision": "allow"
+  },
+  {
+   "name": "old name: agi query",
    "command": "agi query --plan 12-2026/x \"SELECT 1\"",
    "decision": "allow"
   },
   {
-   "name": "agi plan new",
-   "command": "agi plan new feat x \"request\"",
+   "name": "agi run plan new",
+   "command": "agi run plan new feat x \"request\"",
    "decision": "allow"
   },
   {
-   "name": "agi plan import",
-   "command": "agi plan import",
+   "name": "agi run plan import",
+   "command": "agi run plan import",
    "decision": "allow"
   },
   {
-   "name": "agi plan export",
-   "command": "agi plan export --out .plans/x/e.sqlite",
+   "name": "agi run plan export",
+   "command": "agi run plan export --out .plans/x/e.sqlite",
    "decision": "allow"
   },
   {
-   "name": "agi plan progress",
-   "command": "agi plan progress",
+   "name": "agi run plan progress",
+   "command": "agi run plan progress",
    "decision": "allow"
   },
   {
-   "name": "agi plan publish",
+   "name": "agi run plan publish",
+   "command": "agi run plan publish",
+   "decision": "deny",
+   "detail": "shell commands may write only under .plans/ at the repository root."
+  },
+  {
+   "name": "old name: agi plan publish",
    "command": "agi plan publish",
    "decision": "deny",
    "detail": "shell commands may write only under .plans/ at the repository root."
   },
   {
-   "name": "agi plan export outside",
-   "command": "agi plan export --out {outside}/e.sqlite",
+   "name": "agi run plan export outside",
+   "command": "agi run plan export --out {outside}/e.sqlite",
    "decision": "deny",
    "detail": "shell commands may write only under .plans/ at the repository root."
   },
   {
-   "name": "agi query other project",
-   "command": "agi query --project {outside} \"UPDATE plan SET kind = 1\"",
+   "name": "agi run query other project",
+   "command": "agi run query --project {outside} \"UPDATE plan SET kind = 1\"",
    "decision": "deny",
    "detail": "shell commands may write only under .plans/ at the repository root."
   },
   {
    "name": "agi version then plan publish",
-   "command": "agi --version plan publish",
+   "command": "agi --version run plan publish",
    "decision": "deny",
    "detail": "shell commands may write only under .plans/ at the repository root."
   },
   {
-   "name": "agi hook",
-   "command": "agi hook planning-guard",
+   "name": "agi run hook",
+   "command": "agi run hook planning-guard",
    "decision": "deny",
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
@@ -2810,13 +2821,13 @@
   },
   {
    "name": "agi empty plan name",
-   "command": "agi plan export --plan '' --out {outside}/x",
+   "command": "agi run plan export --plan '' --out {outside}/x",
    "decision": "deny",
    "detail": "this form of command is not one the guard reads. Leave empty words ('' or \"\") out. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them."
   },
   {
    "name": "agi quoted number before a redirect",
-   "command": "agi plan export --plan \"2\">.plans/f --out {outside}/x",
+   "command": "agi run plan export --plan \"2\">.plans/f --out {outside}/x",
    "decision": "deny",
    "detail": "this form of command is not one the guard reads. Write a redirect as > file, >> file, 2> file or 2>&1 with a space before it: > file 2>&1 for &> file, and > /dev/stderr for >&2. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them."
   },
@@ -2852,13 +2863,13 @@
   },
   {
    "name": "agi number before a heredoc",
-   "command": "agi plan export --plan 2<<'EOF' --plan --out {outside}/x --plan x\nEOF",
+   "command": "agi run plan export --plan 2<<'EOF' --plan --out {outside}/x --plan x\nEOF",
    "decision": "deny",
    "detail": "this form of command is not one the guard reads. Heredocs, here-strings and input redirects are not read: name the file as an argument, quote the text as one argument, pipe it from echo, or write a file with the Write tool. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them."
   },
   {
    "name": "agi in a quoted substitution",
-   "command": "echo \"$(cd .plans/nope; agi plan export --plan x --out e.sqlite)\"",
+   "command": "echo \"$(cd .plans/nope; agi run plan export --plan x --out e.sqlite)\"",
    "decision": "deny",
    "detail": "this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them."
   },

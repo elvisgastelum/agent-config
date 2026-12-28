@@ -56,7 +56,7 @@ type settingsHook struct {
 	Shell          *string  `json:"shell"`
 }
 
-// readSettings returns the agi hook entries (args ["run", "hook", <name>]) of a settings file by name,
+// readSettings returns the `agi run hook` entries (args ["run", "hook", <name>]) of a settings file by name,
 // and its statusLine command ("" when unset).
 func readSettings(t *testing.T, file string) (map[string]settingsHook, string) {
 	t.Helper()

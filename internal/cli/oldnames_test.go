@@ -110,7 +110,7 @@ func TestOldNameBeatsFlags(t *testing.T) {
 		{"run plan", "planning", []string{"plan", "--help"}},
 		{"run delegate", "model-ladder", []string{"delegate", "--version"}},
 		{"run hook", "", []string{"hook", "read-guard", "--bogus"}},
-		{"run plan", "planning", []string{"--figma-frontend", "required", "plan"}},
+		{"run plan", "planning", []string{"--design-frontend", "required", "plan"}},
 	} {
 		owner := tc.owner
 		if owner == "" {

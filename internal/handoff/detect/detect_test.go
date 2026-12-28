@@ -84,9 +84,9 @@ func TestNodeHooks(t *testing.T) {
 		{"node var", hook(`node "$CLAUDE_PROJECT_DIR/.claude/hooks/agent-config/commit-guard.mjs"`), 1},
 		{"abs node", hook(`/usr/bin/node x.js`), 1},
 		{"statusline", status(`node /x/statusline.mjs`), 1},
-		{"agi hook", hook(`agi hook read-guard`), 0},
-		{"shim", hook(`"/h/.local/share/agent-config/bin/agi" hook read-guard`), 0},
-		{"shim statusline", status(`"/h/.local/share/agent-config/bin/agi" statusline`), 0},
+		{"agi run hook", hook(`agi run hook read-guard`), 0},
+		{"shim", hook(`"/h/.local/share/agent-config/bin/agi" run hook read-guard`), 0},
+		{"shim statusline", status(`"/h/.local/share/agent-config/bin/agi" run statusline`), 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

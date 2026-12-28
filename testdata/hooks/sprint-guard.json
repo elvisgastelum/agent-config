@@ -1,6 +1,6 @@
 {
  "name": "sprint-guard",
- "note": "Go-only suite for agent-config hook sprint-guard (no TypeScript counterpart); own schema, replayed by internal/cli/hook_sprintguard_test.go. {sandbox} is the per-case sandbox folder.",
+ "note": "Go-only suite for agent-config run hook sprint-guard (no TypeScript counterpart); own schema, replayed by internal/cli/hook_sprintguard_test.go. {sandbox} is the per-case sandbox folder.",
  "cases": [
   {
    "name": "allow write sprint page",
@@ -413,7 +413,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config products list --json"
+    "command": "agent-config run products list --json"
    },
    "decision": "allow"
   },
@@ -454,7 +454,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config company show --json"
+    "command": "agent-config run company show --json"
    },
    "decision": "allow"
   },
@@ -495,12 +495,53 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config sprint next"
+    "command": "agent-config run sprint next"
    },
    "decision": "allow"
   },
   {
    "name": "allow sprint tally",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config run sprint tally --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "old name: allow sprint tally",
    "transcript": [
     {
      "type": "user",
@@ -577,7 +618,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config prd check a.md"
+    "command": "agent-config run prd check a.md"
    },
    "decision": "allow"
   },
@@ -618,7 +659,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "echo '{}' | agent-config sprint tally --json"
+    "command": "echo '{}' | agent-config run sprint tally --json"
    },
    "decision": "allow"
   },
@@ -1949,7 +1990,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config sprint tally --json && git commit -m x"
+    "command": "agent-config run sprint tally --json && git commit -m x"
    },
    "decision": "deny",
    "reason": "This session is running /sprint: git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
@@ -2669,7 +2710,49 @@
    "reason": "This session is running /sprint: this form of command is not one the guard reads. Write values out instead of using variables or substitutions: run the inner command on its own first. Put a literal $ or backquote in single quotes. The guard reads only plain words and wholly quoted words, joined by && or |, with > file, >> file, 2> file or 2>&1 after them. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "deny agent-config products add",
+   "name": "deny agent-config run products add",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/company": {
+     "origin": true
+    },
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    }
+   },
+   "company": {
+    "path": "{sandbox}/company",
+    "remote": "https://example.invalid/company.git"
+   },
+   "products": [
+    {
+     "id": "boxha",
+     "name": "Boxha",
+     "prd_path": "{sandbox}/prds",
+     "prd_remote": "https://example.invalid/prds.git"
+    }
+   ],
+   "cwd": "{sandbox}/company",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agent-config run products add x"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only its read-only forms: run products list --json, run company show --json, run sprint next, run sprint tally --json and run prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "old name: agent-config products add",
    "transcript": [
     {
      "type": "user",
@@ -2711,7 +2794,7 @@
    "reason": "This session is running /sprint: agent-config runs only its read-only forms: run products list --json, run company show --json, run sprint next, run sprint tally --json and run prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "deny agent-config company set",
+   "name": "deny agent-config run company set",
    "transcript": [
     {
      "type": "user",
@@ -2747,13 +2830,13 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config company set --path x"
+    "command": "agent-config run company set --path x"
    },
    "decision": "deny",
    "reason": "This session is running /sprint: agent-config runs only its read-only forms: run products list --json, run company show --json, run sprint next, run sprint tally --json and run prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "deny agent-config sprint next with option",
+   "name": "deny agent-config run sprint next with option",
    "transcript": [
     {
      "type": "user",
@@ -2789,7 +2872,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config sprint next --year 2026"
+    "command": "agent-config run sprint next --year 2026"
    },
    "decision": "deny",
    "reason": "This session is running /sprint: agent-config runs only its read-only forms: run products list --json, run company show --json, run sprint next, run sprint tally --json and run prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
@@ -3407,7 +3490,7 @@
    "reason": "This session is running /sprint: file writes are allowed only to the sprint pages (sprint-*.md) and roadmap.md directly in company.path, and to the .md files in a product's prd_path, in checkouts that have an origin remote. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
-   "name": "deny agi plan after a quoted process substitution",
+   "name": "deny agi run plan after a quoted process substitution",
    "transcript": [
     {
      "type": "user",
@@ -3443,7 +3526,7 @@
    "cwd": "{sandbox}/company",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "echo \"<(echo \" && agi plan publish && echo \")\""
+    "command": "echo \"<(echo \" && agi run plan publish && echo \")\""
    },
    "decision": "deny",
    "reason": "This session is running /sprint: agent-config runs only its read-only forms: run products list --json, run company show --json, run sprint next, run sprint tally --json and run prd id, find, check and scan. /sprint writes only the sprint page and roadmap in company.path (agent-config run company show --json) and the PRD frontmatter in a product's prd_path (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
@@ -4533,7 +4616,7 @@
    "cwd": "{sandbox}/other",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "agent-config prd find PRD-012"
+    "command": "agent-config run prd find PRD-012"
    },
    "decision": "allow"
   },
@@ -4574,7 +4657,7 @@
    "cwd": "{sandbox}/other",
    "tool_name": "Bash",
    "tool_input": {
-    "command": "echo '{\"stories\": [{\"id\": \"A-1\", \"points\": 3}],\n \"note\": \"it costs $5\"}' | agent-config sprint tally --json"
+    "command": "echo '{\"stories\": [{\"id\": \"A-1\", \"points\": 3}],\n \"note\": \"it costs $5\"}' | agent-config run sprint tally --json"
    },
    "decision": "allow"
   },

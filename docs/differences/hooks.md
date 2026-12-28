@@ -4,14 +4,14 @@
 
 Part of the [intentional differences](../intentional-differences.md) from TypeScript 0.26.
 
-- The json-hook records carry the shim path as command and args ["hook", <name>] instead of the node command, and the manifest lists the shim file record. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The json-hook records carry the shim path as command and args ["run", "hook", <name>] instead of the node command, and the manifest lists the shim file record. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `commit-user-claude/*/manifest.json`
   - `planning-user-claude/*/manifest.json`
   - `model-ladder-user-claude/*/manifest.json`
   - `model-ladder-user-claude-custom/*/manifest.json`
   - `model-ladder-user-claude-existing/*/manifest.json`
   - `model-ladder-user-all/*/manifest.json`
-- Hook entries call the fixed shim in exec form with args ["hook", <name>] and onFailure block on guard events, instead of `node "<HOME>/.claude/hooks/agent-config/<name>.mjs"`. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- Hook entries call the fixed shim in exec form with args ["run", "hook", <name>] and onFailure block on guard events, instead of `node "<HOME>/.claude/hooks/agent-config/<name>.mjs"`. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `commit-user-claude/*/HOME/.claude/settings.json`
   - `planning-user-claude/*/HOME/.claude/settings.json`
   - `model-ladder-user-claude/*/HOME/.claude/settings.json`
@@ -63,7 +63,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `seeded-user-edited/*/HOME/.claude/hooks/**`
   - `uninstall-edited-exit-3/*/HOME/.claude/hooks/**`
   - `uninstall-runtime-exit-3/*/HOME/.claude/hooks/**`
-- The json-hook records use command "agi" with args ["hook", <name>] instead of the node command. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The json-hook records use command "agi" with args ["run", "hook", <name>] instead of the node command. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `commit-project-claude/*/manifest.json`
   - `planning-project-claude/*/manifest.json`
 - Hook entries use command "agi" in exec form; a missing agi fails to start, which onFailure block turns into a block, so the hook fails closed. TypeScript ran node $CLAUDE_PROJECT_DIR/... and its install-line block is replaced: the install command and link live in agi doctor and the README, not the hook output. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
@@ -71,7 +71,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `planning-project-claude/*/PROJECT/.claude/settings.json`
 - The refused plan printed on stderr has the hook shim line in place of the "read-guard hook script" line (Go writes no .mjs). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `bad-flags/01-install-no-yes/stderr`
-- Hook entries call agi in exec form (user scope: the fixed shim; project scope: agi on PATH) with args ["hook", <name>] and onFailure block on guard events, instead of `node "<...>/.claude/hooks/agent-config/<name>.mjs"`. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- Hook entries call agi in exec form (user scope: the fixed shim; project scope: agi on PATH) with args ["run", "hook", <name>] and onFailure block on guard events, instead of `node "<...>/.claude/hooks/agent-config/<name>.mjs"`. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `combo-figma-on-off/*/HOME/.claude/settings.json`
   - `combo-shared-files-project/*/PROJECT/.claude/settings.json`
   - `combo-shared-files-user/*/HOME/.claude/settings.json`
@@ -92,7 +92,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `combo-figma-on-off/*/HOME/.local/state/agent-config/manifest.json`
   - `handoff-project-full/*/HOME/.local/state/agent-config/manifest.json`
   - `handoff-user-full/*/HOME/.local/state/agent-config/manifest.json`
-- The json-hook records carry the shim path or agi as command and args ["hook", <name>] instead of the node command, and the manifest lists the shim file record; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The json-hook records carry the shim path or agi as command and args ["run", "hook", <name>] instead of the node command, and the manifest lists the shim file record; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `combo-figma-on-off/*/manifest.json`
   - `handoff-project-full/*/manifest.json`
   - `handoff-user-full/*/manifest.json`
@@ -186,7 +186,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `commit-user-claude/*/HOME/.local/state/agent-config/manifest.json`
   - `planning-project-claude/*/HOME/.local/state/agent-config/manifest.json`
   - `planning-user-claude/*/HOME/.local/state/agent-config/manifest.json`
-- The json-hook records carry the shim path or agi as command and args ["hook", <name>] instead of the node command, and the manifest lists the shim file record. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The json-hook records carry the shim path or agi as command and args ["run", "hook", <name>] instead of the node command, and the manifest lists the shim file record. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `combo-shared-files-project/*/manifest.json`
   - `combo-shared-files-user/*/manifest.json`
   - `combo-t3-composed-user-claude/*/manifest.json`
@@ -212,7 +212,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `planning-project-claude/07-catalog-json/stdout`
   - `planning-user-claude/07-catalog-json/stdout`
   - `statusline-user-claude/07-catalog-json/stdout`
-- The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["run", "hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command. (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `combo-shared-files-user/09-status-json/stdout`
   - `combo-t3-composed-user-claude/07-status-json/stdout`
   - `content-installed/06-status-json/stdout`
@@ -230,7 +230,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `model-ladder-user-claude-custom/03-status/stdout`
   - `model-ladder-user-claude-existing/03-status/stdout`
   - `seeded-user-edited/03-status/stdout`
-- The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
+- The records list the hook shim file and exec-form json-hook records (command: the shim or agi, args ["run", "hook", <name>]) in place of the <name>-guard hook script (or status line script) record and the node command; the item is also renamed design-source-of-truth (ACG-27). (decision: user decision 2026-12-04 (RIG-37): follow docs/windows.md, exec-form hook entries)
   - `handoff-project-full/10-status-json/stdout`
   - `handoff-user-full/13-status-json/stdout`
 - The planning guard reads only the forms of its grammar (docs/planning-guard.md) and refuses this recorded command, which TypeScript allowed or denied with another detail; testdata/hooks/planning-guard-overrides.json gives each case its detail and reason. (decision: user decision 2026-12-24 (IPT-83, epic IPT-1): the guards allow a small set of simple command forms and refuse the rest)

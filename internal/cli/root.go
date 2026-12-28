@@ -167,9 +167,6 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return ExitCode(err)
 	}
 	root := NewRootCommand()
-	if !parsesOwnArgs(root, args) {
-		args = mapDeprecatedFlags(args, stderr)
-	}
 	// One parseArgs call covers every command in TS; a command with ownArgs parses its own.
 	positionals, err := checkParseArgs(args)
 	if err != nil {

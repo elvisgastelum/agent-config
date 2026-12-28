@@ -474,7 +474,7 @@ func TestScoopInstallsSnapshotManifest(t *testing.T) {
 	if err := os.Remove(targetFile); err != nil {
 		t.Fatal(err)
 	}
-	if out, code := run(launcher, "hook", "pre-tool-use"); code != 2 {
+	if out, code := run(launcher, "run", "hook", "pre-tool-use"); code != 2 {
 		t.Errorf("launcher without agi.target exited %d (output %q), want 2", code, strings.TrimSpace(out))
 	}
 }

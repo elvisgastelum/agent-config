@@ -9,10 +9,10 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 )
 
-// execHook is an exec-form hook op: command "agi" with args [hook <name>].
+// execHook is an exec-form hook op: command "agi" with args [run hook <name>].
 func execHook(path, matcher, name string) manifest.Op {
 	op := itemHook(path, matcher, "agi")
-	op.Args = []string{"hook", name}
+	op.Args = []string{"run", "hook", name}
 	return op
 }
 
@@ -23,7 +23,7 @@ func TestExecFormHookWritten(t *testing.T) {
 	op.OnFailure = "block"
 	apply(t, e, op)
 	got := strings.Join(strings.Fields(read(t, path)), "")
-	want := `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["hook","guard"],"onFailure":"block"}]}]}}`
+	want := `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["run","hook","guard"],"onFailure":"block"}]}]}}`
 	if got != want {
 		t.Errorf("settings = %s", got)
 	}
@@ -48,14 +48,14 @@ func TestExecFormHooksCoexist(t *testing.T) {
 	}
 	var recA *manifest.Record
 	for _, r := range records(t, e) {
-		if len(r.Args) == 2 && r.Args[1] == "a" {
+		if len(r.Args) == 3 && r.Args[2] == "a" {
 			recA = r
 		}
 	}
 	if recA == nil {
 		t.Fatal("no record for a")
 	}
-	if _, err := e.Uninstall(func(r *manifest.Record) bool { return r == nil || (len(r.Args) == 2 && r.Args[1] == "a") }, false); err != nil {
+	if _, err := e.Uninstall(func(r *manifest.Record) bool { return r == nil || (len(r.Args) == 3 && r.Args[2] == "a") }, false); err != nil {
 		t.Fatal(err)
 	}
 	text = read(t, path)
@@ -82,7 +82,7 @@ func TestSwapShellFormToExecForm(t *testing.T) {
 		t.Errorf("settings = %s", got)
 	}
 	recs := records(t, e)
-	if len(recs) != 1 || len(recs[0].Args) != 2 {
+	if len(recs) != 1 || len(recs[0].Args) != 3 {
 		t.Fatalf("records = %+v", recs)
 	}
 }
@@ -96,14 +96,14 @@ func TestExecFormRecordCarriesArgs(t *testing.T) {
 		t.Fatalf("records = %d", len(recs))
 	}
 	for _, r := range recs {
-		if len(r.Args) != 2 || r.Args[0] != "hook" {
+		if len(r.Args) != 3 || r.Args[1] != "hook" {
 			t.Errorf("args = %v", r.Args)
 		}
 	}
 	if manifest.RecordKey(recs[0]) == manifest.RecordKey(recs[1]) {
 		t.Error("RecordKey does not tell the entries apart")
 	}
-	if !strings.Contains(manifest.RecordKey(recs[0]), "agi\x1fhook\x1f") {
+	if !strings.Contains(manifest.RecordKey(recs[0]), "agi\x1frun\x1fhook\x1f") {
 		t.Errorf("RecordKey = %q", manifest.RecordKey(recs[0]))
 	}
 }
@@ -122,8 +122,8 @@ func TestNilArgsMatchesByCommandOnly(t *testing.T) {
 
 func TestExecFormOnFailureUpgraded(t *testing.T) {
 	for name, start := range map[string]string{
-		"missing":  `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["hook","guard"]}]}]}}`,
-		"continue": `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["hook","guard"],"onFailure":"continue"}]}]}}`,
+		"missing":  `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["run","hook","guard"]}]}]}}`,
+		"continue": `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["run","hook","guard"],"onFailure":"continue"}]}]}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, home := newEngine(t)
@@ -136,7 +136,7 @@ func TestExecFormOnFailureUpgraded(t *testing.T) {
 			}
 			apply(t, e, op)
 			got := strings.Join(strings.Fields(read(t, path)), "")
-			want := `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["hook","guard"],"onFailure":"block"}]}]}}`
+			want := `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["run","hook","guard"],"onFailure":"block"}]}]}}`
 			if got != want {
 				t.Errorf("settings = %s", got)
 			}
@@ -150,7 +150,7 @@ func TestExecFormOnFailureUpgraded(t *testing.T) {
 func TestExecFormOnFailureRemoved(t *testing.T) {
 	e, home := newEngine(t)
 	path := filepath.Join(home, ".claude", "settings.json")
-	writeFile(t, path, `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["hook","guard"],"onFailure":"block"}]}]}}`)
+	writeFile(t, path, `{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"agi","args":["run","hook","guard"],"onFailure":"block"}]}]}}`)
 	op := execHook(path, "Read", "guard")
 	apply(t, e, op)
 	if strings.Contains(read(t, path), "onFailure") || strings.Count(read(t, path), `"agi"`) != 1 {

@@ -3,16 +3,18 @@
 # - Colour: TS paints install/uninstall output with picocolors when stdout is a terminal (and
 #   honours NO_COLOR/FORCE_COLOR); Go output is always plain. The goldens are colourless, and
 #   reading those variables would need internal/paths to expose them. Decision: kept plain.
-# - `agi hook <name>` and `agi statusline` are Go-only commands (TS 0.26 shipped .mjs scripts and
-#   answered `unknown command "hook"`). They parse their own arguments: the global flag table,
-#   the --version answer and the misplaced-flag refusals do not apply to them.
-# - `agi plan`, `agi plan new`, `agi plan export`, `agi plan import`, `agi plan progress`, `agi plan publish` and `agi query` are Go-only commands
-#   (RIG-133, RIG-128, RIG-162, RIG-163, RIG-136, RIG-151) that parse their own arguments like hook and statusline;
-#   Go's help lists them, TS 0.26 had no plan or query command. Bare `agi plan` opens the plan
-#   hub in a terminal and keeps its usage error (exit 2) without one.
-# - delegate runs its agents like 0.26 (RIG-49); the pre-rename MODEL_LADDER_RUNTIME is not a
-#   fallback for AGENT_CONFIG_RUNTIME, because any MODEL_LADDER_* variable makes the preflight
-#   refuse an older layout.
+# - `agi run hook <name>` and `agi run statusline` are Go-only commands (TS 0.26 shipped .mjs
+#   scripts and answered `unknown command "hook"`). They parse their own arguments: the global flag
+#   table, the --version answer and the misplaced-flag refusals do not apply to them.
+# - `agi run plan`, `agi run plan new`, `agi run plan export`, `agi run plan import`,
+#   `agi run plan progress`, `agi run plan publish` and `agi run query` are Go-only commands
+#   (RIG-133, RIG-128, RIG-162, RIG-163, RIG-136, RIG-151) that parse their own arguments like hook
+#   and statusline; the root help does not list them (`agi run` does, when their item is
+#   installed), TS 0.26 had no plan or query command. Bare `agi run plan` opens the plan hub in a
+#   terminal and keeps its usage error (exit 2) without one.
+# - `agi run delegate` runs its agents like 0.26 (RIG-49); the pre-rename MODEL_LADDER_RUNTIME is
+#   not a fallback for AGENT_CONFIG_RUNTIME, because any MODEL_LADDER_* variable makes the
+#   preflight refuse an older layout.
 # - `self-update` (RIG-51) replaces a verified release binary instead of pulling a git checkout:
 #   the summary lines, --dry-run, --yes, the no-TTY refusal (exit 2) and --json's check/updated
 #   keys follow 0.26, but the check fields differ (no commits). A Homebrew, Scoop or go
@@ -21,13 +23,14 @@
 #   --restore are Go-only flags;
 #   every other command refuses them ("--pre only applies to self-update") where 0.26 said
 #   "Unknown option".
-# - `fix-claude-code` diagnose, fix and remote <host> run like 0.26 (RIG-50, docs/fix-claude-code.md)
-#   with three decided differences: on a system other than macOS diagnose and fix print one
-#   FAIL line and exit 2 before running anything (0.26 ran codesign and refused the binary);
-#   the remote launcher falls back to agent-config or agi on PATH plus /opt/homebrew/bin and
-#   /usr/local/bin when ~/.local/bin/agent-config is missing; the remote version probe accepts
-#   a semver pre-release such as 0.30.0-dev and orders it before its release. With no
-#   arguments in a terminal it still fails with "not implemented yet": the picker is RIG-48.
+# - `agi run fix-claude-code` diagnose, fix and remote <host> run like 0.26 (RIG-50,
+#   docs/fix-claude-code.md) with three decided differences: on a system other than macOS diagnose
+#   and fix print one FAIL line and exit 2 before running anything (0.26 ran codesign and refused
+#   the binary); the remote launcher falls back to agent-config or agi on PATH plus
+#   /opt/homebrew/bin and /usr/local/bin when ~/.local/bin/agent-config is missing; the remote
+#   checks require a bare semver from --version and a bare `agi run` that offers the command,
+#   instead of comparing the version with a minimum (see run-delegate.yaml). With no arguments in a
+#   terminal it opens the full-screen fix flow (RIG-48).
 # - Bare `agi --project <dir>` opens the TUI on that directory (a --project that is not a
 #   directory is a usage error, exit 2); TS refused --project without an install or uninstall
 #   item. Every other command still refuses it. No recorded golden shows it.

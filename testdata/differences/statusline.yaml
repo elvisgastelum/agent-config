@@ -1,7 +1,7 @@
-# The statusline item runs `agi statusline` through the fixed user shim (plan decision
+# The statusline item runs `agi run statusline` through the fixed user shim (plan decision
 # statusline, RIG-34; shim contract in docs/windows.md "Hook shell, entry form and the fixed
 # shim"). TypeScript 0.26 wrote ~/.claude/statusline.sh (which needs jq) and set statusLine to
-# `bash "<HOME>/.claude/statusline.sh"`; Go sets statusLine to `"<shim>" statusline` and lets
+# `bash "<HOME>/.claude/statusline.sh"`; Go sets statusLine to `"<shim>" run statusline` and lets
 # hookcmd.ReconcilePlan install the shim (and PruneShim remove it) while a statusLine entry
 # runs it. statusLine has no exec form, so the command is a shell string with the shim path
 # double-quoted.

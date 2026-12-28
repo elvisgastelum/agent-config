@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -11,65 +10,6 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/items/design"
 )
-
-// figmaFlagsRemovedIn is the release that drops the --figma-<x> aliases: they first reach main
-// users in v0.34.0, and v0.35.0 still takes them.
-const figmaFlagsRemovedIn = "v0.36.0"
-
-// deprecatedFigmaFlagPrefix is the old prefix of the design flags, before the ACG-27 rename.
-const deprecatedFigmaFlagPrefix = "figma-"
-
-// deprecatedFlagAliases maps each old --figma-<x> flag name to its --design-<x> replacement.
-var deprecatedFlagAliases = buildDeprecatedFlagAliases()
-
-func buildDeprecatedFlagAliases() map[string]string {
-	m := map[string]string{}
-	for _, f := range design.Flags() {
-		m[deprecatedFigmaFlagPrefix+strings.TrimPrefix(f, design.FlagPrefix)] = f
-	}
-	return m
-}
-
-// mapDeprecatedFlags rewrites the deprecated --figma-<x> aliases from the ACG-27 rename to
-// --design-<x>, removed in figmaFlagsRemovedIn. It warns once per distinct old flag, in order of first
-// appearance, leaves arguments after "--" and unknown flags alone, and returns a copy.
-func mapDeprecatedFlags(args []string, stderr io.Writer) []string {
-	out := slices.Clone(args)
-	warned := map[string]bool{}
-	skip := false
-	for i, arg := range out {
-		if arg == "--" {
-			break
-		}
-		if skip {
-			skip = false // the value of a preceding string option given without "="
-			continue
-		}
-		if !strings.HasPrefix(arg, "--") {
-			continue
-		}
-		name, rest := arg[2:], ""
-		if idx := strings.Index(name, "="); idx >= 0 {
-			name, rest = name[:idx], name[idx:]
-		}
-		repl, ok := deprecatedFlagAliases[name]
-		if !ok {
-			if o := findLong(name); o != nil && o.str && rest == "" {
-				skip = true
-			}
-			continue
-		}
-		if o := findLong(repl); o != nil && o.str && rest == "" {
-			skip = true
-		}
-		if !warned[name] {
-			warned[name] = true
-			_, _ = fmt.Fprintf(stderr, "warning: --%s is deprecated and will be removed in %s; use --%s\n", name, figmaFlagsRemovedIn, repl)
-		}
-		out[i] = "--" + repl + rest
-	}
-	return out
-}
 
 // globalOption is one entry of the options table the TS CLI hands to util.parseArgs.
 type globalOption struct {
@@ -167,6 +107,13 @@ func findShort(c string) *globalOption {
 	return nil
 }
 
+// renamedDesignFlag is the --design-<x> flag that the removed --figma-<x> spelling raw now is.
+func renamedDesignFlag(raw string) (string, bool) {
+	rest, ok := strings.CutPrefix(raw, "--figma-")
+	name := design.FlagPrefix + rest
+	return "--" + name, ok && findLong(name) != nil
+}
+
 // checkParseArgs reproduces the strict-mode errors of Node's util.parseArgs with
 // allowPositionals, and returns the positionals when the arguments are valid.
 func checkParseArgs(args []string) (positionals []string, err error) {
@@ -240,6 +187,9 @@ func checkParseArgs(args []string) (positionals []string, err error) {
 	for _, t := range tokens {
 		switch {
 		case t.opt == nil:
+			if repl, ok := renamedDesignFlag(t.raw); ok {
+				return nil, fail(fmt.Sprintf("Unknown option '%s': it is now '%s'.", t.raw, repl))
+			}
 			return nil, fail(fmt.Sprintf(`Unknown option '%s'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "%s"`, t.raw, t.raw))
 		case t.opt.str && !t.hasVal:
 			return nil, fail(fmt.Sprintf("Option '%s <value>' argument missing", t.raw))

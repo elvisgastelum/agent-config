@@ -100,7 +100,7 @@ func OnFailure(event string) string {
 	return ""
 }
 
-// Hook describes one agi hook entry in a Claude Code settings file.
+// Hook describes one `agi run hook` entry in a Claude Code settings file.
 type Hook struct {
 	Runtime tiers.Runtime
 	// Component and Item are copied to the op.

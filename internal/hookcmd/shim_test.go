@@ -86,9 +86,9 @@ func run(t *testing.T, pathEnv string, stdin string, argv ...string) result {
 func invocations(t *testing.T, shim string) map[string][]string {
 	t.Helper()
 	return map[string][]string{
-		"sh":     {shell(t, "sh"), shim, "hook", "x"},
-		"bash":   {shell(t, "bash"), shim, "hook", "x"},
-		"direct": {shim, "hook", "x"},
+		"sh":     {shell(t, "sh"), shim, "run", "hook", "x"},
+		"bash":   {shell(t, "bash"), shim, "run", "hook", "x"},
+		"direct": {shim, "run", "hook", "x"},
 	}
 }
 
@@ -103,7 +103,7 @@ func TestShimChannelSwitch(t *testing.T) {
 			check := func(channel string) {
 				t.Helper()
 				r := run(t, "/nonexistent", "hello\n", argv...)
-				want := channel + " hook x\nstdin=hello\n"
+				want := channel + " run hook x\nstdin=hello\n"
 				if r.stdout != want || r.code != 3 {
 					t.Errorf("%s: stdout %q code %d, want %q 3", channel, r.stdout, r.code, want)
 				}
@@ -147,7 +147,7 @@ func TestShimPathBeatsBinDirs(t *testing.T) {
 	pathEnv := ":" + filepath.Join(root, "nope") + ":" + onPath
 	for name, argv := range invocations(t, shim) {
 		t.Run(name, func(t *testing.T) {
-			if r := run(t, pathEnv, "x\n", argv...); r.stdout != "path hook x\nstdin=x\n" || r.code != 3 {
+			if r := run(t, pathEnv, "x\n", argv...); r.stdout != "path run hook x\nstdin=x\n" || r.code != 3 {
 				t.Errorf("%+v", r)
 			}
 		})
@@ -173,7 +173,7 @@ func TestShimSkipsItself(t *testing.T) {
 					t.Errorf("remove fake agi: %v", err)
 				}
 			}()
-			if r := run(t, pathEnv, "s\n", argv...); r.stdout != "bin hook x\nstdin=s\n" || r.code != 3 {
+			if r := run(t, pathEnv, "s\n", argv...); r.stdout != "bin run hook x\nstdin=s\n" || r.code != 3 {
 				t.Errorf("with agi: %+v", r)
 			}
 		})
@@ -213,7 +213,7 @@ func TestShimSelfSpellings(t *testing.T) {
 					t.Errorf("no agi: %+v", r)
 				}
 				writeExec(t, filepath.Join(bin, "agi"), fakeAgi("bin"))
-				if r := run(t, pathEnv, "s\n", argv...); r.stdout != "bin hook x\nstdin=s\n" || r.code != 3 {
+				if r := run(t, pathEnv, "s\n", argv...); r.stdout != "bin run hook x\nstdin=s\n" || r.code != 3 {
 					t.Errorf("with agi: %+v", r)
 				}
 			})
@@ -246,7 +246,7 @@ func TestShimQuotesPath(t *testing.T) {
 	writeExec(t, filepath.Join(bin, "agi"), fakeAgi("quoted"))
 	for name, argv := range invocations(t, shim) {
 		t.Run(name, func(t *testing.T) {
-			if r := run(t, dir, "q\n", argv...); r.stdout != "quoted hook x\nstdin=q\n" || r.code != 3 {
+			if r := run(t, dir, "q\n", argv...); r.stdout != "quoted run hook x\nstdin=q\n" || r.code != 3 {
 				t.Errorf("%+v", r)
 			}
 		})
@@ -308,9 +308,9 @@ func TestProjectFailsClosed(t *testing.T) {
 		argv []string
 	}
 	launches := []launch{
-		{"sh", []string{sh, "-c", script, guard.Command, "hook", "x"}},
-		{"bash", []string{bash, "-c", script, guard.Command, "hook", "x"}},
-		{"direct", []string{guard.Command, "hook", "x"}},
+		{"sh", []string{sh, "-c", script, guard.Command, "run", "hook", "x"}},
+		{"bash", []string{bash, "-c", script, guard.Command, "run", "hook", "x"}},
+		{"direct", []string{guard.Command, "run", "hook", "x"}},
 	}
 	// start runs the launch with PATH set to pathEnv and reports a start error or exit code.
 	start := func(l launch, pathEnv string) (bool, int) {

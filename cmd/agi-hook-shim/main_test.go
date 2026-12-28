@@ -71,11 +71,11 @@ func TestPresent(t *testing.T) {
 			t.Setenv("AGI_HOOK_SHIM_TEST_CHILD", "1")
 			t.Setenv("AGI_HOOK_SHIM_TEST_EXIT", strconv.Itoa(want))
 			exe := launcherDir(t, []byte(fakeAgi(t)+"\n"))
-			code, out, errs := runShim(exe, []string{"hook", "pre tool", `a"b`, ""}, "payload\n")
+			code, out, errs := runShim(exe, []string{"run", "hook", "pre tool", `a"b`, ""}, "payload\n")
 			if code != want {
 				t.Errorf("code = %d, want %d", code, want)
 			}
-			wantOut := "arg:hook\narg:pre tool\narg:a\"b\narg:\nenv:1\npayload\n"
+			wantOut := "arg:run\narg:hook\narg:pre tool\narg:a\"b\narg:\nenv:1\npayload\n"
 			if out != wantOut {
 				t.Errorf("stdout = %q, want %q", out, wantOut)
 			}
@@ -120,7 +120,7 @@ func TestNotFound(t *testing.T) {
 	}
 	check := func(t *testing.T, exe string) {
 		t.Helper()
-		code, out, errs := runShim(exe, []string{"hook"}, "")
+		code, out, errs := runShim(exe, []string{"run", "hook"}, "")
 		if code != 2 || out != "" || errs != notFound+"\n" {
 			t.Errorf("code=%d out=%q err=%q", code, out, errs)
 		}
@@ -210,7 +210,7 @@ func TestBuiltLauncher(t *testing.T) {
 		t.Fatal(err)
 	}
 	runBin := func() (int, string, string) {
-		cmd := exec.Command(bin, "hook", "x")
+		cmd := exec.Command(bin, "run", "hook", "x")
 		cmd.Env = append(os.Environ(), "AGI_HOOK_SHIM_TEST_CHILD=1", "AGI_HOOK_SHIM_TEST_EXIT=3")
 		cmd.Stdin = strings.NewReader("in")
 		var out, errb bytes.Buffer
@@ -226,7 +226,7 @@ func TestBuiltLauncher(t *testing.T) {
 		return code, out.String(), errb.String()
 	}
 	code, out, errs := runBin()
-	if code != 3 || !strings.Contains(out, "arg:hook") || !strings.Contains(out, "in") || errs != "child-stderr\n" {
+	if code != 3 || !strings.Contains(out, "arg:run\narg:hook") || !strings.Contains(out, "in") || errs != "child-stderr\n" {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
 	}
 	if err := os.Remove(filepath.Join(dir, targetName)); err != nil {
