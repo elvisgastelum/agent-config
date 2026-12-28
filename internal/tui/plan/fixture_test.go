@@ -108,7 +108,7 @@ func teamSyncTickets() ([]epic, []ticket) {
 		{id: "S11", epic: "E1", title: "Query command", status: "done"},
 		{id: "S12", epic: "E1", title: "Export command", status: "done"},
 		{id: "S20", epic: "E2", title: "Import command", status: "done", blockedBy: []string{"S10"}},
-		{id: "S21", epic: "E2", title: "JSON plan backend for agi query", status: "in_progress", pr: "https://github.com/o/r/pull/53", blockedBy: []string{"S11"}},
+		{id: "S21", epic: "E2", title: "JSON plan backend for agi run query", status: "in_progress", pr: "https://github.com/o/r/pull/53", blockedBy: []string{"S11"}},
 		{id: "S22", epic: "E2", title: "Hub screen", status: "done", blockedBy: []string{"S12"}},
 		{id: "S23", epic: "E2", title: "Collision-free ids for new records", status: "todo", blockedBy: []string{"S21"}},
 		{id: "S24", epic: "E2", title: "Plan page", status: "todo", blockedBy: []string{"S21"}},

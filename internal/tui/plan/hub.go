@@ -56,7 +56,7 @@ type hubLoaded struct {
 }
 
 // NewHub opens the plan hub. standalone is true when the hub is the first screen of the app
-// (agi plan), so esc quits; otherwise esc goes back to the menu.
+// (agi run plan), so esc quits; otherwise esc goes back to the menu.
 func NewHub(env *tuiapp.Env, deps Deps, standalone bool) tuiapp.Flow {
 	return &hub{env: env, deps: deps, look: look{env: env}, standalone: standalone, list: newList(true, actions)}
 }

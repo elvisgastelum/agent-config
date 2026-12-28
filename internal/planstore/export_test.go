@@ -158,7 +158,7 @@ func TestExportTempIsNotAQueryLeftover(t *testing.T) {
 
 	mustQuery(t, p, "UPDATE tickets SET title = 'x' WHERE id = 'T1'")
 	if _, err := os.Stat(planted); err != nil {
-		t.Fatalf("agi query removed the export temp file: %v", err)
+		t.Fatalf("agi run query removed the export temp file: %v", err)
 	}
 	if _, err := ExportPlan(ctx, p, ""); err != nil {
 		t.Fatal(err)

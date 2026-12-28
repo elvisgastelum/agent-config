@@ -19,7 +19,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 )
 
-// CacheStateReason says why agi query will not use a JSON plan's cache as it is.
+// CacheStateReason says why agi run query will not use a JSON plan's cache as it is.
 type CacheStateReason int
 
 const (
@@ -33,7 +33,7 @@ const (
 )
 
 // CacheStateError means the engine (cache) of a JSON plan was changed outside agi, never built by
-// it, or holds progress from before progress events. agi query does not rebuild such an engine
+// it, or holds progress from before progress events. agi run query does not rebuild such an engine
 // from the JSON plan, because that would drop what only the engine holds.
 type CacheStateError struct {
 	Plan, Cache string
@@ -43,13 +43,13 @@ type CacheStateError struct {
 func (e *CacheStateError) Error() string {
 	switch e.Reason {
 	case CacheNoHash:
-		return fmt.Sprintf("plan %s: the engine %s holds rows that agi did not build, so agi query will not use it; run \"agi plan import --plan %s\" to bring them into the JSON plan, or delete it to rebuild it from the JSON plan",
+		return fmt.Sprintf("plan %s: the engine %s holds rows that agi did not build, so agi run query will not use it; run \"agi run plan import --plan %s\" to bring them into the JSON plan, or delete it to rebuild it from the JSON plan",
 			e.Plan, e.Cache, e.Plan)
 	case CacheLegacyProgress:
-		return fmt.Sprintf("plan %s: the engine %s holds ticket progress from before progress events, which the JSON plan does not have yet, so agi query will not use it; run \"agi plan import --plan %s\" to write that progress to the JSON plan as events",
+		return fmt.Sprintf("plan %s: the engine %s holds ticket progress from before progress events, which the JSON plan does not have yet, so agi run query will not use it; run \"agi run plan import --plan %s\" to write that progress to the JSON plan as events",
 			e.Plan, e.Cache, e.Plan)
 	}
-	return fmt.Sprintf("plan %s: the engine %s was changed outside agi query (its rows or progress no longer match the JSON plan), so agi query will not use it; run \"agi plan import --plan %s\" to bring those changes into the JSON plan, or delete it to rebuild it from the JSON plan without them",
+	return fmt.Sprintf("plan %s: the engine %s was changed outside agi run query (its rows or progress no longer match the JSON plan), so agi run query will not use it; run \"agi run plan import --plan %s\" to bring those changes into the JSON plan, or delete it to rebuild it from the JSON plan without them",
 		e.Plan, e.Cache, e.Plan)
 }
 
@@ -497,7 +497,7 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 			if len(diff) > 5 {
 				diff = diff[:5]
 			}
-			return fmt.Errorf("record files of %s do not match their ids (%s); run \"agi plan import --plan %s\" to rename them", b.plan.ID, strings.Join(diff, ", "), b.plan.ID)
+			return fmt.Errorf("record files of %s do not match their ids (%s); run \"agi run plan import --plan %s\" to rename them", b.plan.ID, strings.Join(diff, ", "), b.plan.ID)
 		}
 	}
 	// The engine's events include this checkout's files, which prepare added.

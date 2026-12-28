@@ -207,7 +207,7 @@ func TestHubNotStandaloneKeys(t *testing.T) {
 	h.Finish()
 }
 
-// TestHubOnTheHarness runs the hub through the real program loop, as agi plan starts it.
+// TestHubOnTheHarness runs the hub through the real program loop, as agi run plan starts it.
 func TestHubOnTheHarness(t *testing.T) {
 	_, deps := fixture(t)
 	h := apptest.Start(t, apptest.Options{

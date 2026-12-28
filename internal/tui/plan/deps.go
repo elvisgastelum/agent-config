@@ -1,4 +1,4 @@
-// Package plan is the agi plan TUI: the hub (every plan with its storage badge, state and
+// Package plan is the agi run plan TUI: the hub (every plan with its storage badge, state and
 // progress), a plan's progress page and actions, and the import and export pickers.
 package plan
 

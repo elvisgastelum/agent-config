@@ -39,7 +39,7 @@ func publishRepo(t *testing.T) (repo, remote string) {
 	gitIn(t, remote, "init", "-q", "--bare", "-b", "main")
 	gitIn(t, repo, "symbolic-ref", "HEAD", "refs/heads/main")
 	gitIn(t, repo, "remote", "add", "origin", remote)
-	if code, _, errs := run("plan", "new", "feat", "demo", "build it", "--project", repo); code != ExitOK {
+	if code, _, errs := run("run", "plan", "new", "feat", "demo", "build it", "--project", repo); code != ExitOK {
 		t.Fatalf("plan new: %d %q", code, errs)
 	}
 	gitIn(t, repo, "add", ".plans/.gitignore")
@@ -61,7 +61,7 @@ func publishOut(t *testing.T, dir string, a ...string) string {
 func TestPlanPublishCommitsOnlyThePlan(t *testing.T) {
 	repo, remote := publishRepo(t)
 	usePublishTokens(t, func() ([]string, error) { return nil, nil })
-	code, out, errs := run("plan", "publish", "--project", repo)
+	code, out, errs := run("run", "plan", "publish", "--project", repo)
 	if code != ExitOK || errs != "" || !strings.Contains(out, "published plan") {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -75,7 +75,7 @@ func TestPlanPublishCommitsOnlyThePlan(t *testing.T) {
 	if st := publishOut(t, repo, "status", "--porcelain"); st != "" {
 		t.Errorf("status not clean: %q", st)
 	}
-	code, out, errs = run("plan", "publish", "--project", repo)
+	code, out, errs = run("run", "plan", "publish", "--project", repo)
 	if code != ExitOK || errs != "" || !strings.Contains(out, "no changes to publish") {
 		t.Errorf("second run code=%d out=%q err=%q", code, out, errs)
 	}
@@ -88,7 +88,7 @@ func TestPlanPublishRefusesAnUntrackedFileOutsidePlans(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := publishOut(t, repo, "rev-parse", "HEAD")
-	code, out, errs := run("plan", "publish", "--project", repo)
+	code, out, errs := run("run", "plan", "publish", "--project", repo)
 	if code != ExitFailure || out != "" || !strings.Contains(errs, "clean tree") || !strings.Contains(errs, "scratch.txt") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -106,7 +106,7 @@ func TestPlanPublishRefusesAStoredTokenAndNeverPrintsIt(t *testing.T) {
 		"INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 't', 'g', 'd', 1)",
 		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, status) VALUES ('T1', 'E1', 'First', 'leaks " + tok + "', 'd', 'P2', 'x', 'todo')",
 	} {
-		if code, _, errs := run("query", "--project", repo, q); code != ExitOK {
+		if code, _, errs := run("run", "query", "--project", repo, q); code != ExitOK {
 			t.Fatalf("%s: %d %q", q, code, errs)
 		}
 	}
@@ -114,7 +114,7 @@ func TestPlanPublishRefusesAStoredTokenAndNeverPrintsIt(t *testing.T) {
 	if _, err := os.Stat(record); err != nil {
 		t.Fatalf("ticket record: %v", err)
 	}
-	code, out, errs := run("plan", "publish", "--project", repo)
+	code, out, errs := run("run", "plan", "publish", "--project", repo)
 	if code != ExitFailure || !strings.Contains(errs, "secrets") || !strings.Contains(errs, ".plans/12-2026/demo/tickets/T1.json") {
 		t.Errorf("code=%d err=%q", code, errs)
 	}
@@ -166,7 +166,7 @@ func TestPlanPublishFirstRunCommitsTheGitignore(t *testing.T) {
 	repo, remote := publishFirstRun(t)
 	usePublishTokens(t, func() ([]string, error) { return nil, nil })
 	before := publishOut(t, repo, "rev-parse", "HEAD")
-	code, out, errs := run("plan", "publish", "--project", repo)
+	code, out, errs := run("run", "plan", "publish", "--project", repo)
 	if code != ExitOK || errs != "" || !strings.Contains(out, "published plan") {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -193,7 +193,7 @@ func TestPlanPublishFirstRunCommitsTheGitignore(t *testing.T) {
 func TestPlanPublishRejectsAnUnknownTarget(t *testing.T) {
 	repo, _ := publishRepo(t)
 	usePublishTokens(t, func() ([]string, error) { return nil, nil })
-	if code, _, _ := run("plan", "publish", "--project", repo, "--to", "bogus"); code != ExitUsage {
+	if code, _, _ := run("run", "plan", "publish", "--project", repo, "--to", "bogus"); code != ExitUsage {
 		t.Errorf("code = %d, want %d", code, ExitUsage)
 	}
 }
@@ -202,7 +202,7 @@ func TestPlanPublishForkWithoutATerminalOrFlagFails(t *testing.T) {
 	repo, _, _ := publishFork(t)
 	planSeams(t, false)
 	before := publishOut(t, repo, "rev-parse", "HEAD")
-	code, out, errs := run("plan", "publish", "--project", repo)
+	code, out, errs := run("run", "plan", "publish", "--project", repo)
 	if code != ExitFailure || out != "" || !strings.Contains(errs, "push target") || !strings.Contains(errs, "--to") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -214,11 +214,11 @@ func TestPlanPublishForkWithoutATerminalOrFlagFails(t *testing.T) {
 func TestPlanPublishForkWithNothingToPublishSucceedsWithoutATerminal(t *testing.T) {
 	repo, _, _ := publishFork(t)
 	planSeams(t, false)
-	if code, _, errs := run("plan", "publish", "--project", repo, "--to", "upstream"); code != ExitOK {
+	if code, _, errs := run("run", "plan", "publish", "--project", repo, "--to", "upstream"); code != ExitOK {
 		t.Fatalf("first publish: code=%d err=%q", code, errs)
 	}
 	before := publishOut(t, repo, "rev-parse", "HEAD")
-	code, out, errs := run("plan", "publish", "--project", repo)
+	code, out, errs := run("run", "plan", "publish", "--project", repo)
 	if code != ExitOK || errs != "" || !strings.Contains(out, "no changes to publish") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
 	}
@@ -232,7 +232,7 @@ func TestPlanPublishToPicksTheRemote(t *testing.T) {
 		repo, origin, fork := publishFork(t)
 		planSeams(t, false)
 		forkBefore := publishOut(t, fork, "rev-parse", "main")
-		code, _, errs := run("plan", "publish", "--project", repo, "--to", "origin")
+		code, _, errs := run("run", "plan", "publish", "--project", repo, "--to", "origin")
 		if code != ExitOK {
 			t.Fatalf("code=%d err=%q", code, errs)
 		}
@@ -247,7 +247,7 @@ func TestPlanPublishToPicksTheRemote(t *testing.T) {
 	t.Run("upstream", func(t *testing.T) {
 		repo, _, fork := publishFork(t)
 		planSeams(t, false)
-		code, _, errs := run("plan", "publish", "--project", repo, "--to", "upstream")
+		code, _, errs := run("run", "plan", "publish", "--project", repo, "--to", "upstream")
 		if code != ExitOK {
 			t.Fatalf("code=%d err=%q", code, errs)
 		}
@@ -263,7 +263,7 @@ func TestPlanPublishToUpstreamWithoutOneFails(t *testing.T) {
 	planSeams(t, false)
 	gitIn(t, repo, "branch", "--unset-upstream")
 	before := publishOut(t, repo, "rev-parse", "HEAD")
-	code, _, errs := run("plan", "publish", "--project", repo, "--to", "upstream")
+	code, _, errs := run("run", "plan", "publish", "--project", repo, "--to", "upstream")
 	if code != ExitFailure || !strings.Contains(errs, "push target") {
 		t.Errorf("code=%d err=%q", code, errs)
 	}
@@ -277,7 +277,7 @@ func TestPlanPublishAsksInATerminal(t *testing.T) {
 		repo, origin, fork := publishFork(t)
 		planSeams(t, true)
 		forkBefore := publishOut(t, fork, "rev-parse", "main")
-		code, out, errs := runIn("2\n", "plan", "publish", "--project", repo)
+		code, out, errs := runIn("2\n", "run", "plan", "publish", "--project", repo)
 		if code != ExitOK {
 			t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 		}
@@ -295,7 +295,7 @@ func TestPlanPublishAsksInATerminal(t *testing.T) {
 		repo, _, _ := publishFork(t)
 		planSeams(t, true)
 		before := publishOut(t, repo, "rev-parse", "HEAD")
-		code, out, errs := runIn("3\n", "plan", "publish", "--project", repo)
+		code, out, errs := runIn("3\n", "run", "plan", "publish", "--project", repo)
 		if code != ExitOK || !strings.Contains(out, "cancelled") {
 			t.Errorf("code=%d out=%q err=%q", code, out, errs)
 		}
@@ -306,7 +306,7 @@ func TestPlanPublishAsksInATerminal(t *testing.T) {
 	t.Run("asks again then upstream", func(t *testing.T) {
 		repo, _, fork := publishFork(t)
 		planSeams(t, true)
-		code, out, errs := runIn("x\n1\n", "plan", "publish", "--project", repo)
+		code, out, errs := runIn("x\n1\n", "run", "plan", "publish", "--project", repo)
 		if code != ExitOK || !strings.Contains(out, "Enter 1, 2 or 3") {
 			t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 		}

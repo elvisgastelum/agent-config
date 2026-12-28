@@ -394,8 +394,8 @@ func TestLegacyCacheUpgrade(t *testing.T) {
 		if !errors.As(err, &cse) || cse.Reason != CacheLegacyProgress {
 			t.Fatalf("err = %v, want CacheLegacyProgress", err)
 		}
-		if !strings.Contains(err.Error(), "agi plan import") {
-			t.Errorf("message does not name agi plan import: %v", err)
+		if !strings.Contains(err.Error(), "agi run plan import") {
+			t.Errorf("message does not name agi run plan import: %v", err)
 		}
 		if got := changedFiles(before, snapshot(t, p.Dir)); len(got) != 0 {
 			t.Errorf("the refused query changed %v", got)

@@ -13,7 +13,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
-// publishGit runs git for `agi plan publish`; tests replace it.
+// publishGit runs git for `agi run plan publish`; tests replace it.
 var publishGit planstore.GitRunner = planstore.ExecGit{}
 
 // publishTokens lists the stored credential tokens that publish must not commit; tests replace it.
@@ -21,7 +21,7 @@ var publishTokens = func(p paths.Paths) func() ([]string, error) {
 	return credentials.ForPaths(p).Tokens
 }
 
-// newPlanPublishCommand is `agi plan publish [--plan <name>] [--project <dir>] [--to upstream|origin]`: it checks a JSON
+// newPlanPublishCommand is `agi run plan publish [--plan <name>] [--project <dir>] [--to upstream|origin]`: it checks a JSON
 // plan, then commits and pushes only its directory. It is optional; plain git always works, and
 // see docs/plans.md for what the checks refuse.
 func newPlanPublishCommand() *cobra.Command {
