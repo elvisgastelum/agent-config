@@ -13,9 +13,12 @@ import (
 const Run = "run"
 
 // Access is what running a command may change. It covers the command's own work, not the
-// one-time upkeep agi may do on the way: the start-up re-apply (startup.Reapply), the move of a
-// legacy configuration layout (migrate.LegacyLayout) and the upgrade of a plan.sqlite that an
-// older agi wrote, which any command that opens the plan does, plan progress included.
+// one-time upkeep agi may do on the way:
+//   - the start-up re-apply (startup.Reapply);
+//   - the move of a legacy configuration layout (migrate.LegacyLayout);
+//   - what a query of a plan does first (planstore.Query), also for plan progress: it upgrades a
+//     plan.sqlite that an older agi wrote, and adds the lines .plans/.gitignore lacks when it
+//     builds the cache of a JSON plan.
 type Access int
 
 const (
