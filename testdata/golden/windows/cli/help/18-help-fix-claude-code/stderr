@@ -1,0 +1,2 @@
+error: `agi fix-claude-code` is now `agi run fix-claude-code`. It comes with the item fix-claude-code-permissions; if it is not installed, run `agi install fix-claude-code-permissions`.
+Run agent-config --help for usage.
