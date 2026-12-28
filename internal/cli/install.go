@@ -31,7 +31,7 @@ var errPrinted = errors.New("already printed")
 func exitPrinted(code int) error { return &ExitError{Code: code, Err: errPrinted} }
 
 // parseArgsHint is what the TS CLI adds to every argument parsing error.
-const parseArgsHint = `A task that starts with - goes after --, e.g. agent-config delegate read -- "- item".`
+const parseArgsHint = `A task that starts with - goes after --, e.g. agent-config run delegate read -- "- item".`
 
 // Flag groups of cli.ts: flags that belong to one command are refused elsewhere.
 var (

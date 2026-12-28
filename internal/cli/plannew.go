@@ -13,13 +13,13 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
-// planNow is the clock `agi plan new` reads; tests replace it.
+// planNow is the clock `agi run plan new` reads; tests replace it.
 var planNow = time.Now
 
-// newPlanNewCommand is `agi plan new <kind> <name> "<request>"`: it starts a JSON plan in the
+// newPlanNewCommand is `agi run plan new <kind> <name> "<request>"`: it starts a JSON plan in the
 // current checkout (or --project). Plans are JSON-only (decision 2026-12-17, RIG-124): it writes
 // .plans/<MM-yyyy>/<name>/plan.json and nothing else, and the SQLite engine is built by the first
-// agi query. The tracker is "kaneo" when the plan settings track in Kaneo, else "store". It never
+// agi run query. The tracker is "kaneo" when the plan settings track in Kaneo, else "store". It never
 // opens the TUI.
 func newPlanNewCommand() *cobra.Command {
 	var project string
@@ -28,7 +28,7 @@ func newPlanNewCommand() *cobra.Command {
 		Short: "start a JSON plan",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 3 {
-				return usageErrorf("agi plan new needs <kind> <name> \"<request>\"")
+				return usageErrorf("agi run plan new needs <kind> <name> \"<request>\"")
 			}
 			return nil
 		},

@@ -9,7 +9,7 @@ import (
 // registration is what a command's file tells the CLI about it.
 type registration struct {
 	build func() *cobra.Command
-	// oldName keeps an item command also at the top level, as `agi plan`, until it moves under `agi run` only.
+	// oldName keeps an item command also at the top level, as `agi products`, until it moves under `agi run` only.
 	oldName bool
 	// fromSettings marks a command that a runtime's settings run, not a person: see requireInstalled.
 	fromSettings bool

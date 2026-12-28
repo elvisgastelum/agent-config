@@ -378,7 +378,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 
 	// 1. plan
 	if p.Format != FormatText {
-		return rep, refuse("plan", fmt.Sprintf("run \"agi plan import --plan %s\" to make it a JSON plan first", p.ID),
+		return rep, refuse("plan", fmt.Sprintf("run \"agi run plan import --plan %s\" to make it a JSON plan first", p.ID),
 			"the plan is stored only as SQLite")
 	}
 	rel, ok := relInside(root, p.Dir)
@@ -532,7 +532,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 		err = checkExport(ctx, p.ID, recs, evs)
 	}
 	if err != nil {
-		return rep, refuse("schema", "fix the record file the problem names, or run \"agi plan import\" if the engine holds the right data",
+		return rep, refuse("schema", "fix the record file the problem names, or run \"agi run plan import\" if the engine holds the right data",
 			redact(err.Error(), tokens))
 	}
 
@@ -540,7 +540,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 	if fi, err := os.Lstat(p.DB); err == nil && fi.Mode().IsRegular() {
 		if err := checkWorkingCopy(ctx, p.DB); err != nil {
 			return rep, refuse("foreign keys",
-				fmt.Sprintf("the SQLite working copy %s has dangling references; repair it with agi query, or delete it (it is gitignored; agi query rebuilds it from the JSON)", p.DB),
+				fmt.Sprintf("the SQLite working copy %s has dangling references; repair it with agi run query, or delete it (it is gitignored; agi run query rebuilds it from the JSON)", p.DB),
 				redact(err.Error(), tokens))
 		}
 	}

@@ -34,12 +34,12 @@ func sqlText(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + 
 // requireJSON refuses a plan that is not a JSON plan: its actions wait until it is imported.
 func requireJSON(p Plan) error {
 	if p.Format != FormatText {
-		return fmt.Errorf("plan %s is stored only as SQLite; import it as a JSON plan first (agi plan import --plan %s)", p.ID, p.ID)
+		return fmt.Errorf("plan %s is stored only as SQLite; import it as a JSON plan first (agi run plan import --plan %s)", p.ID, p.ID)
 	}
 	return nil
 }
 
-// EditPlan saves the fields the edit changed through agi query's checked transaction, so only
+// EditPlan saves the fields the edit changed through agi run query's checked transaction, so only
 // plan.json changes. An edit that changes nothing writes nothing.
 func EditPlan(ctx context.Context, p Plan, e PlanEdit) error {
 	if err := requireJSON(p); err != nil {
@@ -71,7 +71,7 @@ func EditPlan(ctx context.Context, p Plan, e PlanEdit) error {
 	return err
 }
 
-// SetPlanState sets plan.state (active, cancelled or archived) through agi query.
+// SetPlanState sets plan.state (active, cancelled or archived) through agi run query.
 func SetPlanState(ctx context.Context, p Plan, state string) error {
 	if err := requireJSON(p); err != nil {
 		return err
@@ -83,7 +83,7 @@ func SetPlanState(ctx context.Context, p Plan, state string) error {
 	return err
 }
 
-// SetTicketStatus sets a ticket's status through agi query, which writes one progress event.
+// SetTicketStatus sets a ticket's status through agi run query, which writes one progress event.
 func SetTicketStatus(ctx context.Context, p Plan, ticket, status string) error {
 	if err := requireJSON(p); err != nil {
 		return err
@@ -111,7 +111,7 @@ type DeleteReport struct {
 // records, progress/ and an export) and its engine, with the engine's pre-migration backups, in
 // the main checkout. typed must be the plan's slug, as the user typed it to confirm. Nothing outside those paths is touched; the
 // engine's folder and the month folders go only when they end up empty. It waits for the
-// engine's write lock first, so no agi query is mid-write. Committed files come back from git.
+// engine's write lock first, so no agi run query is mid-write. Committed files come back from git.
 func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteReport, error) {
 	var rep DeleteReport
 	if err := requireJSON(p); err != nil {
@@ -143,7 +143,7 @@ func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteR
 	if err != nil {
 		return rep, err
 	}
-	// Hold the engine's write lock while the plan's files go, so an agi query that starts meanwhile
+	// Hold the engine's write lock while the plan's files go, so an agi run query that starts meanwhile
 	// waits and then finds no plan instead of writing record files into a half-deleted folder. The
 	// engine files themselves go after the lock is released: Windows cannot delete a file this
 	// connection still has open.
@@ -222,7 +222,7 @@ func isRealDir(path string) bool {
 // deleteLocked runs after the plan's files are gone and before the engine lock is released (tests).
 var deleteLocked = func() {}
 
-// engineRemoveWait is how long removeEngineFile keeps retrying on Windows: an agi query that was
+// engineRemoveWait is how long removeEngineFile keeps retrying on Windows: an agi run query that was
 // waiting on the lock holds the file open until it finds plan.json gone, within the busy timeout.
 var engineRemoveWait = 5 * time.Second
 

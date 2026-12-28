@@ -185,7 +185,7 @@ func need(t *testing.T, calls []fakeCall, n int) bool {
 func TestDelegateClimbs(t *testing.T) {
 	e := newDelegateEnv(t)
 	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=escalate")
-	code, out, errs := e.run("", "delegate", "read", "--runtime", "claude", "Where is X?")
+	code, out, errs := e.run("", "run", "delegate", "read", "--runtime", "claude", "Where is X?")
 	if code != 0 {
 		t.Fatalf("code %d: %s", code, errs)
 	}
@@ -214,8 +214,8 @@ func TestDelegateClimbs(t *testing.T) {
 
 func TestDelegateClaudeEditShell(t *testing.T) {
 	e := newDelegateEnv(t)
-	e.run("", "delegate", "edit", "--runtime", "claude", "write it")
-	e.run("", "delegate", "edit", "--runtime", "claude", "--verify", "npm test", "write it")
+	e.run("", "run", "delegate", "edit", "--runtime", "claude", "write it")
+	e.run("", "run", "delegate", "edit", "--runtime", "claude", "--verify", "npm test", "write it")
 	calls := e.calls()
 	need(t, calls, 2)
 	plain, verified := calls[0], calls[1]
@@ -236,7 +236,7 @@ func TestDelegateRefusesNested(t *testing.T) {
 	e := newDelegateEnv(t)
 	for _, marker := range []string{"AGENT_CONFIG_DELEGATED", "MODEL_LADDER_DELEGATED"} {
 		t.Setenv(marker, "1")
-		code, _, errs := e.run("", "delegate", "read", "--runtime", "claude", "x")
+		code, _, errs := e.run("", "run", "delegate", "read", "--runtime", "claude", "x")
 		if code != 4 || !strings.Contains(errs, "no nested delegation") {
 			t.Errorf("%s: code %d stderr %q", marker, code, errs)
 		}
@@ -250,7 +250,7 @@ func TestDelegateRefusesNested(t *testing.T) {
 func TestDelegateNoClimb(t *testing.T) {
 	e := newDelegateEnv(t)
 	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=partial")
-	code, out, _ := e.run("", "delegate", "read", "--runtime", "claude", "--no-climb", "--json", "q")
+	code, out, _ := e.run("", "run", "delegate", "read", "--runtime", "claude", "--no-climb", "--json", "q")
 	if code != 3 {
 		t.Errorf("code = %d", code)
 	}
@@ -263,7 +263,7 @@ func TestDelegateNoClimb(t *testing.T) {
 func TestDelegateCrashClimbs(t *testing.T) {
 	e := newDelegateEnv(t)
 	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=crash,claude-sonnet-5-6=crash,claude-opus-5-6=crash")
-	code, out, _ := e.run("", "delegate", "read", "--runtime", "claude", "--json", "q")
+	code, out, _ := e.run("", "run", "delegate", "read", "--runtime", "claude", "--json", "q")
 	if code != 1 {
 		t.Errorf("code = %d", code)
 	}
@@ -283,7 +283,7 @@ func TestDelegateCrashClimbs(t *testing.T) {
 func TestDelegateTimeout(t *testing.T) {
 	e := newDelegateEnv(t)
 	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=sleep")
-	code, out, _ := e.run("", "delegate", "read", "--runtime", "claude", "--timeout", "1", "--max-time", "1", "--json", "q")
+	code, out, _ := e.run("", "run", "delegate", "read", "--runtime", "claude", "--timeout", "1", "--max-time", "1", "--json", "q")
 	if code != 1 {
 		t.Errorf("code = %d", code)
 	}
@@ -295,7 +295,7 @@ func TestDelegateTimeout(t *testing.T) {
 
 func TestDelegateCodex(t *testing.T) {
 	e := newDelegateEnv(t)
-	code, out, errs := e.run("Summarize the logs", "delegate", "read", "--runtime", "codex", "--tier", "deep", "-")
+	code, out, errs := e.run("Summarize the logs", "run", "delegate", "read", "--runtime", "codex", "--tier", "deep", "-")
 	if code != 0 {
 		t.Fatalf("code %d: %s", code, errs)
 	}
@@ -312,7 +312,7 @@ func TestDelegateCodex(t *testing.T) {
 
 func TestDelegateOpenCodeLeadingDash(t *testing.T) {
 	e := newDelegateEnv(t)
-	code, _, errs := e.run("", "delegate", "read", "--runtime", "opencode", "--", "- list the callers")
+	code, _, errs := e.run("", "run", "delegate", "read", "--runtime", "opencode", "--", "- list the callers")
 	if code != 0 {
 		t.Fatalf("code %d: %s", code, errs)
 	}
@@ -337,7 +337,7 @@ func TestDelegateOpenCodeRefusesEditingReader(t *testing.T) {
 	if err := os.WriteFile(agent, []byte(strings.Replace(string(b), "  edit: deny\n", "", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, _ := e.run("", "delegate", "read", "--runtime", "opencode", "--json", "q")
+	code, out, _ := e.run("", "run", "delegate", "read", "--runtime", "opencode", "--json", "q")
 	if code != 1 {
 		t.Errorf("code = %d", code)
 	}
@@ -352,9 +352,9 @@ func TestDelegateOpenCodeRefusesEditingReader(t *testing.T) {
 
 func TestDelegatePiTools(t *testing.T) {
 	e := newDelegateEnv(t)
-	e.run("", "delegate", "read", "--runtime", "pi", "q")
-	e.run("", "delegate", "edit", "--runtime", "pi", "q")
-	e.run("", "delegate", "edit", "--runtime", "pi", "--verify", "make test", "q")
+	e.run("", "run", "delegate", "read", "--runtime", "pi", "q")
+	e.run("", "run", "delegate", "edit", "--runtime", "pi", "q")
+	e.run("", "run", "delegate", "edit", "--runtime", "pi", "--verify", "make test", "q")
 	calls := e.calls()
 	need(t, calls, 3)
 	hasAll(t, "read", calls[0].Args, "-p", "--no-session", "--tools", "read,grep,find,ls", "--thinking", "low", "--append-system-prompt")
@@ -364,15 +364,15 @@ func TestDelegatePiTools(t *testing.T) {
 
 func TestDelegateReadOnlyRoles(t *testing.T) {
 	e := newDelegateEnv(t)
-	if code, _, errs := e.run("", "delegate", "explore", "--runtime", "claude", "map it"); code != 0 {
+	if code, _, errs := e.run("", "run", "delegate", "explore", "--runtime", "claude", "map it"); code != 0 {
 		t.Fatalf("code %d: %s", code, errs)
 	}
-	e.run("", "delegate", "research", "--runtime", "claude", "find it")
-	e.run("", "delegate", "review", "--runtime", "claude", "--tier", "deep", "review it")
-	e.run("", "delegate", "research", "--runtime", "codex", "find it")
-	e.run("", "delegate", "review", "--runtime", "codex", "review it")
-	e.run("", "delegate", "explore", "--runtime", "pi", "map it")
-	e.run("", "delegate", "review", "--runtime", "pi", "review it")
+	e.run("", "run", "delegate", "research", "--runtime", "claude", "find it")
+	e.run("", "run", "delegate", "review", "--runtime", "claude", "--tier", "deep", "review it")
+	e.run("", "run", "delegate", "research", "--runtime", "codex", "find it")
+	e.run("", "run", "delegate", "review", "--runtime", "codex", "review it")
+	e.run("", "run", "delegate", "explore", "--runtime", "pi", "map it")
+	e.run("", "run", "delegate", "review", "--runtime", "pi", "review it")
 	calls := e.calls()
 	need(t, calls, 7)
 	explore, research, review := calls[0], calls[1], calls[2]
@@ -399,11 +399,11 @@ func TestDelegateReadOnlyRoles(t *testing.T) {
 
 func TestDelegateDesignAndUX(t *testing.T) {
 	e := newDelegateEnv(t)
-	if code, _, errs := e.run("", "delegate", "design", "--runtime", "claude", "--tier", "balanced", "rules"); code != 0 {
+	if code, _, errs := e.run("", "run", "delegate", "design", "--runtime", "claude", "--tier", "balanced", "rules"); code != 0 {
 		t.Fatalf("code %d: %s", code, errs)
 	}
-	e.run("", "delegate", "ux", "--runtime", "codex", "flow")
-	e.run("", "delegate", "ux", "--runtime", "pi", "flow")
+	e.run("", "run", "delegate", "ux", "--runtime", "codex", "flow")
+	e.run("", "run", "delegate", "ux", "--runtime", "pi", "flow")
 	calls := e.calls()
 	need(t, calls, 3)
 	design, codexUx, piUx := calls[0], calls[1], calls[2]
@@ -431,7 +431,7 @@ func TestDelegateOpenCodeRefusesOpenReviewer(t *testing.T) {
 	if err := os.WriteFile(agent, []byte(strings.Replace(string(b), "    \"*\": deny\n", "", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, _ := e.run("", "delegate", "review", "--runtime", "opencode", "--no-climb", "--json", "q")
+	code, out, _ := e.run("", "run", "delegate", "review", "--runtime", "opencode", "--no-climb", "--json", "q")
 	if code != 1 {
 		t.Errorf("code = %d", code)
 	}
@@ -472,7 +472,7 @@ func TestDelegateEditTellsNextRungAboutChangedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=partial")
-	e.run("", "delegate", "edit", "--runtime", "claude", "--cwd", work, "fix retry")
+	e.run("", "run", "delegate", "edit", "--runtime", "claude", "--cwd", work, "fix retry")
 	calls := e.calls()
 	need(t, calls, 2)
 	second := last(calls[1].Args)
@@ -493,7 +493,7 @@ func TestDelegateMissingRuntimeOrAgentFailsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.setPath(noPi)
-	code, out, _ := e.run("", "delegate", "read", "--runtime", "pi", "--json", "q")
+	code, out, _ := e.run("", "run", "delegate", "read", "--runtime", "pi", "--json", "q")
 	if code != 1 {
 		t.Errorf("code = %d", code)
 	}
@@ -505,7 +505,7 @@ func TestDelegateMissingRuntimeOrAgentFailsOnce(t *testing.T) {
 	if err := os.Remove(filepath.Join(e.home, ".claude/agents/ladder-read-fast.md")); err != nil {
 		t.Fatal(err)
 	}
-	_, out, _ = e.run("", "delegate", "read", "--runtime", "claude", "--json", "q")
+	_, out, _ = e.run("", "run", "delegate", "read", "--runtime", "claude", "--json", "q")
 	missing := parseDelegateJSON(t, out)
 	if len(missing.Attempts) != 1 || !strings.Contains(missing.Attempts[0].Error, "ladder-read-fast is not installed for claude") {
 		t.Errorf("attempts = %+v", missing.Attempts)
@@ -516,11 +516,11 @@ func TestDelegatePicksRuntime(t *testing.T) {
 	e := newDelegateEnv(t)
 	t.Setenv("AGENT_CONFIG_RUNTIME", "codex")
 	t.Setenv("CLAUDECODE", "1")
-	e.run("", "delegate", "read", "q")
+	e.run("", "run", "delegate", "read", "q")
 	t.Setenv("AGENT_CONFIG_RUNTIME", "")
-	e.run("", "delegate", "read", "q")
+	e.run("", "run", "delegate", "read", "q")
 	t.Setenv("CLAUDECODE", "")
-	e.run("", "delegate", "read", "q")
+	e.run("", "run", "delegate", "read", "q")
 	var bins []string
 	for _, c := range e.calls() {
 		bins = append(bins, c.Bin)
@@ -534,11 +534,11 @@ func TestDelegatePicksRuntime(t *testing.T) {
 func TestDelegateUsageErrors(t *testing.T) {
 	e := newDelegateEnv(t)
 	for _, args := range [][]string{
-		{"delegate", "write", "--runtime", "claude", "q"},
-		{"delegate", "read", "--runtime", "claude", "--tier", "huge", "q"},
-		{"delegate", "read", "--runtime", "claude", "-"},
-		{"delegate", "read", "--runtime", "claude", "--verify", "x", "q"},
-		{"delegate", "review", "--runtime", "claude", "--verify", "x", "q"},
+		{"run", "delegate", "write", "--runtime", "claude", "q"},
+		{"run", "delegate", "read", "--runtime", "claude", "--tier", "huge", "q"},
+		{"run", "delegate", "read", "--runtime", "claude", "-"},
+		{"run", "delegate", "read", "--runtime", "claude", "--verify", "x", "q"},
+		{"run", "delegate", "review", "--runtime", "claude", "--verify", "x", "q"},
 	} {
 		if code, _, _ := e.run("", args...); code != 2 {
 			t.Errorf("%q: code = %d", args, code)
@@ -548,10 +548,10 @@ func TestDelegateUsageErrors(t *testing.T) {
 		want string
 		args []string
 	}{
-		{"read, explore, research, design, ux, edit, review", []string{"delegate", "write", "--runtime", "claude", "q"}},
-		{"is not a directory", []string{"delegate", "read", "--runtime", "claude", "--cwd", filepath.Join(e.home, "nope"), "q"}},
-		{"--yes does not apply to delegate", []string{"delegate", "read", "--runtime", "claude", "--yes", "q"}},
-		{"--tier only applies to delegate", []string{"install", "--tier", "deep", "--yes"}},
+		{"read, explore, research, design, ux, edit, review", []string{"run", "delegate", "write", "--runtime", "claude", "q"}},
+		{"is not a directory", []string{"run", "delegate", "read", "--runtime", "claude", "--cwd", filepath.Join(e.home, "nope"), "q"}},
+		{"--yes does not apply to run delegate", []string{"run", "delegate", "read", "--runtime", "claude", "--yes", "q"}},
+		{"--tier only applies to run delegate", []string{"install", "--tier", "deep", "--yes"}},
 	} {
 		if _, _, errs := e.run("", c.args...); !strings.Contains(errs, c.want) {
 			t.Errorf("%q: stderr %q lacks %q", c.args, errs, c.want)
@@ -564,7 +564,7 @@ func TestDelegateUsageErrors(t *testing.T) {
 
 func TestDelegateNeverReadsStdinUnlessAsked(t *testing.T) {
 	e := newDelegateEnv(t)
-	code, _, errs := e.run("this would be the task", "delegate", "read", "--runtime", "claude")
+	code, _, errs := e.run("this would be the task", "run", "delegate", "read", "--runtime", "claude")
 	if code != 2 || !strings.Contains(errs, `"-" to read stdin`) {
 		t.Errorf("code %d stderr %q", code, errs)
 	}
@@ -581,7 +581,7 @@ func TestDelegateTimeoutSendsSIGTERM(t *testing.T) {
 	termLog := filepath.Join(e.home, "term.log")
 	t.Setenv("FAKE_TERM_LOG", termLog)
 	t.Setenv("FAKE_PLAN", "claude-haiku-5-5=trap")
-	code, out, _ := e.run("", "delegate", "read", "--runtime", "claude", "--timeout", "1", "--max-time", "1", "--json", "q")
+	code, out, _ := e.run("", "run", "delegate", "read", "--runtime", "claude", "--timeout", "1", "--max-time", "1", "--json", "q")
 	if code != 1 {
 		t.Errorf("code = %d", code)
 	}
@@ -596,7 +596,7 @@ func TestDelegateTimeoutSendsSIGTERM(t *testing.T) {
 
 func TestDelegateHugeMaxTime(t *testing.T) {
 	e := newDelegateEnv(t)
-	code, out, errs := e.run("", "delegate", "read", "--runtime", "claude", "--max-time", "1e300", "--json", "q")
+	code, out, errs := e.run("", "run", "delegate", "read", "--runtime", "claude", "--max-time", "1e300", "--json", "q")
 	if code != 0 {
 		t.Fatalf("code %d: %s", code, errs)
 	}

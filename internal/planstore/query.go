@@ -32,7 +32,7 @@ type Result struct {
 	Changes int64 // rows the write changed, as SQLite's changes() counts them
 }
 
-// RefusedError means agi query refuses the statement before or while compiling it: it is not
+// RefusedError means agi run query refuses the statement before or while compiling it: it is not
 // one allowed statement, or it would reach outside the plan or weaken its checks.
 type RefusedError struct{ Reason string }
 
@@ -82,7 +82,7 @@ func querySQLite(ctx context.Context, p Plan, sqlText string) (Result, error) {
 	if !storeWritable(p.DB) {
 		res, err := runStatement(ctx, db, st, nil)
 		if err != nil && strings.Contains(err.Error(), "no such table: design_") {
-			return Result{}, fmt.Errorf("%s still has the pre-rename figma_* tables and is in a read-only location, so it was not migrated: copy it somewhere writable or run `agi query` where it can be written, which backs it up to %s%s and migrates it; the figma_* names still work for reads: %w", p.DB, p.DB, design.BackupSuffix, err)
+			return Result{}, fmt.Errorf("%s still has the pre-rename figma_* tables and is in a read-only location, so it was not migrated: copy it somewhere writable or run `agi run query` where it can be written, which backs it up to %s%s and migrates it; the figma_* names still work for reads: %w", p.DB, p.DB, design.BackupSuffix, err)
 		}
 		return res, err
 	}
@@ -202,7 +202,7 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 		// SQLite itself rejects writes to sqlite_master and sqlite_schema before the
 		// authorizer sees them; they are refusals all the same.
 		if schemaWrite.MatchString(err.Error()) {
-			return Result{}, &RefusedError{Reason: err.Error() + ": agi query reads and changes only the plan's own rows"}
+			return Result{}, &RefusedError{Reason: err.Error() + ": agi run query reads and changes only the plan's own rows"}
 		}
 		return Result{}, err
 	}
@@ -322,7 +322,7 @@ func normalize(col string, v any) (any, error) {
 		}
 		return int64(0), nil
 	case []byte:
-		return nil, &RefusedError{Reason: fmt.Sprintf("column %q is a BLOB; agi query prints only text, numbers and NULL (select hex(...) instead)", col)}
+		return nil, &RefusedError{Reason: fmt.Sprintf("column %q is a BLOB; agi run query prints only text, numbers and NULL (select hex(...) instead)", col)}
 	case time.Time:
 		return v.Format("2006-01-02 15:04:05.999999999-07:00"), nil
 	}
@@ -373,7 +373,7 @@ func (g *guard) reason() string {
 }
 
 func (g *guard) deny(what string) sqlite.AuthorizerReturnCode {
-	g.denied.CompareAndSwap(nil, what+" is refused: agi query reads and changes only the plan's own rows")
+	g.denied.CompareAndSwap(nil, what+" is refused: agi run query reads and changes only the plan's own rows")
 	return sqlite.AuthorizerDeny
 }
 
@@ -469,7 +469,7 @@ type statement struct {
 	explain bool
 }
 
-// allowedVerbs are the statements agi query runs; the authorizer still checks what they touch.
+// allowedVerbs are the statements agi run query runs; the authorizer still checks what they touch.
 var allowedVerbs = map[string]bool{
 	"SELECT": true, "WITH": true, "VALUES": true, "PRAGMA": true,
 	"INSERT": true, "UPDATE": true, "DELETE": true, "REPLACE": true,
@@ -498,11 +498,11 @@ func parseStatement(text string) (statement, error) {
 		}
 	}
 	if i >= len(toks) || !toks[i].word {
-		return statement{}, &RefusedError{Reason: "agi query runs SELECT, WITH, VALUES, EXPLAIN, PRAGMA, INSERT, UPDATE, DELETE or REPLACE statements only"}
+		return statement{}, &RefusedError{Reason: "agi run query runs SELECT, WITH, VALUES, EXPLAIN, PRAGMA, INSERT, UPDATE, DELETE or REPLACE statements only"}
 	}
 	st.verb = strings.ToUpper(toks[i].text)
 	if !allowedVerbs[st.verb] {
-		return statement{}, &RefusedError{Reason: st.verb + " is refused: agi query runs SELECT, WITH, VALUES, EXPLAIN, PRAGMA, INSERT, UPDATE, DELETE or REPLACE statements only"}
+		return statement{}, &RefusedError{Reason: st.verb + " is refused: agi run query runs SELECT, WITH, VALUES, EXPLAIN, PRAGMA, INSERT, UPDATE, DELETE or REPLACE statements only"}
 	}
 	if st.verb == "PRAGMA" {
 		if err := checkPragma(toks[i+1:]); err != nil {
@@ -521,7 +521,7 @@ func checkPragma(toks []token) error {
 	rest := toks[1:]
 	if len(rest) >= 2 && rest[0].text == "." && rest[1].word {
 		if !strings.EqualFold(name, "main") {
-			return &RefusedError{Reason: "PRAGMA " + name + "." + rest[1].text + " is refused: agi query reads and changes only the plan's own rows"}
+			return &RefusedError{Reason: "PRAGMA " + name + "." + rest[1].text + " is refused: agi run query reads and changes only the plan's own rows"}
 		}
 		name, rest = rest[1].text, rest[2:]
 	}
@@ -534,7 +534,7 @@ func checkPragma(toks []token) error {
 	case readPragmas[lower]:
 		return &RefusedError{Reason: "PRAGMA " + lower + " may be read but not set"}
 	}
-	return &RefusedError{Reason: "PRAGMA " + lower + " is refused: agi query reads only the schema pragmas (table_info, foreign_key_list, foreign_key_check, ...) and a few settings"}
+	return &RefusedError{Reason: "PRAGMA " + lower + " is refused: agi run query reads only the schema pragmas (table_info, foreign_key_list, foreign_key_check, ...) and a few settings"}
 }
 
 // token is one SQL token: a bare word (keyword or identifier) or any other token.
@@ -572,7 +572,7 @@ func tokenize(s string) ([]token, int, error) {
 			i++
 		default:
 			if end >= 0 {
-				return nil, 0, &RefusedError{Reason: "agi query runs one statement per call; remove everything after the first ;"}
+				return nil, 0, &RefusedError{Reason: "agi run query runs one statement per call; remove everything after the first ;"}
 			}
 			n, word := scanToken(s[i:])
 			toks = append(toks, token{text: s[i : i+n], word: word, pos: i})

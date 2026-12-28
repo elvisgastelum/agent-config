@@ -23,9 +23,7 @@ func queryRepo(t *testing.T) string {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
+	planHome(t)
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	dir := t.TempDir()
@@ -68,7 +66,7 @@ func queryRepo(t *testing.T) string {
 	return dir
 }
 
-// noAutoImport keeps agi query on the SQLite store of a SQLite-only plan for the test, so the
+// noAutoImport keeps agi run query on the SQLite store of a SQLite-only plan for the test, so the
 // tests of that backend do not migrate the plan on their first query.
 func noAutoImport(t *testing.T) {
 	t.Helper()
@@ -76,9 +74,9 @@ func noAutoImport(t *testing.T) {
 	t.Cleanup(func() { autoImport = true })
 }
 
-// sqliteHint is the stderr line agi query prints for the SQLite-only plan of queryRepo when it is
+// sqliteHint is the stderr line agi run query prints for the SQLite-only plan of queryRepo when it is
 // not migrated.
-const sqliteHint = "hint: plan 12-2026/demo is stored only as SQLite; run \"agi plan import --plan 12-2026/demo\" to make it a JSON plan\n"
+const sqliteHint = "hint: plan 12-2026/demo is stored only as SQLite; run \"agi run plan import --plan 12-2026/demo\" to make it a JSON plan\n"
 
 func TestQueryOutput(t *testing.T) {
 	noAutoImport(t)
@@ -101,7 +99,7 @@ func TestQueryOutput(t *testing.T) {
 		{"table empty", []string{"SELECT id FROM tickets WHERE id = 'none'"}, "id\n--\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, out, errs := run(append([]string{"query", "--project", repo}, tc.args...)...)
+			code, out, errs := run(append([]string{"run", "query", "--project", repo}, tc.args...)...)
 			if code != ExitOK || out != tc.want || errs != sqliteHint {
 				t.Errorf("code=%d stderr=%q stdout:\n%q\nwant:\n%q", code, errs, out, tc.want)
 			}
@@ -113,25 +111,25 @@ func TestQueryWrites(t *testing.T) {
 	noAutoImport(t)
 	repo := queryRepo(t)
 	insert := "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l', 'd', 'w')"
-	code, out, errs := run("query", "--project", repo, insert)
+	code, out, errs := run("run", "query", "--project", repo, insert)
 	if code != ExitOK || out != "changed 1 row\n" || errs != sqliteHint {
 		t.Fatalf("insert: code=%d out=%q err=%q", code, out, errs)
 	}
-	code, out, _ = run("query", "--project", repo, "SELECT count(*) AS n FROM findings")
+	code, out, _ = run("run", "query", "--project", repo, "SELECT count(*) AS n FROM findings")
 	if code != ExitOK || out != "n\n-\n1\n" {
 		t.Fatalf("count: code=%d out=%q", code, out)
 	}
-	code, out, _ = run("query", "--project", repo, "--json", insert)
+	code, out, _ = run("run", "query", "--project", repo, "--json", insert)
 	if code != ExitOK || out != "{\n  \"changes\": 1\n}\n" {
 		t.Fatalf("json write: code=%d out=%q", code, out)
 	}
 	// A new row gets a time+random id above 2^53, printed exactly.
-	code, out, _ = run("query", "--project", repo, "--json", insert+" RETURNING id")
+	code, out, _ = run("run", "query", "--project", repo, "--json", insert+" RETURNING id")
 	id := strings.TrimSuffix(strings.TrimPrefix(out, "[\n  {\n    \"id\": "), "\n  }\n]\n")
 	if n, err := strconv.ParseInt(id, 10, 64); code != ExitOK || err != nil || n <= 1<<53 {
 		t.Fatalf("returning json: code=%d out=%q", code, out)
 	}
-	code, out, _ = run("query", "--project", repo, "DELETE FROM findings RETURNING id")
+	code, out, _ = run("run", "query", "--project", repo, "DELETE FROM findings RETURNING id")
 	lines := strings.Split(out, "\n")
 	if code != ExitOK || len(lines) != 7 || lines[0] != "id" || lines[4] != id || lines[5] != "changed 3 rows" {
 		t.Fatalf("returning table: code=%d out=%q", code, out)
@@ -163,14 +161,14 @@ func TestQueryFailures(t *testing.T) {
 		{"unknown plan", []string{"--plan", "ghost", "SELECT 1"}, ExitUsage, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			code, out, errs := run(append([]string{"query", "--project", repo}, tc.args...)...)
+			code, out, errs := run(append([]string{"run", "query", "--project", repo}, tc.args...)...)
 			if code != tc.code || out != "" || errs == "" || !strings.Contains(errs, tc.msg) {
 				t.Errorf("code=%d (want %d) stdout=%q stderr=%q", code, tc.code, out, errs)
 			}
 		})
 	}
 	// the failed insert left nothing behind.
-	if code, out, _ := run("query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM tickets"); code != ExitOK || out != "n\n-\n2\n" {
+	if code, out, _ := run("run", "query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM tickets"); code != ExitOK || out != "n\n-\n2\n" {
 		t.Errorf("after failure: code=%d out=%q", code, out)
 	}
 }
@@ -226,7 +224,7 @@ func TestQueryJSONPlan(t *testing.T) {
 	planDir := toJSONPlan(t, repo)
 	before := hashTree(t, planDir)
 
-	code, out, errs := run("query", "--project", repo, "--plan", "demo", "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap','l','d','w')")
+	code, out, errs := run("run", "query", "--project", repo, "--plan", "demo", "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap','l','d','w')")
 	if code != ExitOK || out != "changed 1 row\n" || errs != "" {
 		t.Fatalf("insert: code=%d out=%q err=%q", code, out, errs)
 	}
@@ -249,7 +247,7 @@ func TestQueryJSONPlan(t *testing.T) {
 	if len(added) != 1 || !strings.HasPrefix(added[0], "findings/") {
 		t.Errorf("new files = %v, want exactly one under findings/", added)
 	}
-	if code, out, _ = run("query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM findings"); code != ExitOK || out != "n\n-\n1\n" {
+	if code, out, _ = run("run", "query", "--project", repo, "--plan", "demo", "SELECT count(*) AS n FROM findings"); code != ExitOK || out != "n\n-\n1\n" {
 		t.Errorf("count: code=%d out=%q", code, out)
 	}
 }
@@ -325,7 +323,7 @@ func TestQueryWriteSafety(t *testing.T) {
 				t.Fatal("sqlite3 is still on PATH")
 			}
 			query := func(sql string) (int, string, string) {
-				return run("query", "--project", repo, "--plan", "demo", sql)
+				return run("run", "query", "--project", repo, "--plan", "demo", sql)
 			}
 			// Warm-up: builds the JSON cache, or runs the store migration of the sqlite plan, so
 			// the failing writes below are measured against a current store.
@@ -367,12 +365,12 @@ func TestQueryWriteSafety(t *testing.T) {
 	}
 }
 
-// The first agi query of a SQLite-only plan migrates it to a JSON plan and answers from it; later
+// The first agi run query of a SQLite-only plan migrates it to a JSON plan and answers from it; later
 // queries run on the JSON plan without a note.
 func TestQueryMigratesSQLitePlan(t *testing.T) {
 	repo := queryRepo(t)
 	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
-	code, out, errs := run("query", "--project", repo, "SELECT id, status FROM tickets ORDER BY id")
+	code, out, errs := run("run", "query", "--project", repo, "SELECT id, status FROM tickets ORDER BY id")
 	if code != ExitOK || out != "id   status\n---  ------\nT1   done\nT22  todo\n" ||
 		!strings.HasPrefix(errs, "note: migrated plan 12-2026/demo from SQLite to a JSON plan in ") {
 		t.Fatalf("first query: code=%d out=%q err=%q", code, out, errs)
@@ -383,11 +381,11 @@ func TestQueryMigratesSQLitePlan(t *testing.T) {
 	if ok, err := planstore.IsCache(filepath.Join(planDir, "plan.sqlite")); err != nil || !ok {
 		t.Fatalf("store is not the engine after the first query: %v, %v", ok, err)
 	}
-	code, out, errs = run("query", "--project", repo, "UPDATE tickets SET status = 'done' WHERE id = 'T22'")
+	code, out, errs = run("run", "query", "--project", repo, "UPDATE tickets SET status = 'done' WHERE id = 'T22'")
 	if code != ExitOK || out != "changed 1 row\n" || errs != "" {
 		t.Fatalf("second query: code=%d out=%q err=%q", code, out, errs)
 	}
-	code, out, errs = run("plan", "import", "--project", repo)
+	code, out, errs = run("run", "plan", "import", "--project", repo)
 	if code != ExitOK || errs != "" || !strings.Contains(out, "nothing to import") {
 		t.Fatalf("import after migration: code=%d out=%q err=%q", code, out, errs)
 	}
@@ -413,7 +411,7 @@ func TestQueryMigratesWorktreeLegacyStore(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(local, "plan.sqlite"), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs := run("query", "--project", wt, "SELECT count(*) AS n FROM tickets")
+	code, out, errs := run("run", "query", "--project", wt, "SELECT count(*) AS n FROM tickets")
 	if code != ExitOK || out != "n\n-\n2\n" || !strings.HasPrefix(errs, "note: migrated plan 12-2026/demo") {
 		t.Fatalf("query: code=%d out=%q err=%q", code, out, errs)
 	}

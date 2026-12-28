@@ -44,7 +44,7 @@ type ExportReport struct {
 func ExportPlan(ctx context.Context, p Plan, out string) (ExportReport, error) {
 	rep := ExportReport{}
 	if p.Format != FormatText {
-		return rep, fmt.Errorf("plan %s is stored only as SQLite; run \"agi plan import --plan %s\" to make it a JSON plan first", p.ID, p.ID)
+		return rep, fmt.Errorf("plan %s is stored only as SQLite; run \"agi run plan import --plan %s\" to make it a JSON plan first", p.ID, p.ID)
 	}
 	if out == "" {
 		out = filepath.Join(p.Dir, ExportFile)
@@ -100,7 +100,7 @@ func ExportPlan(ctx context.Context, p Plan, out string) (ExportReport, error) {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return rep, fmt.Errorf("planstore: create %s: %w", filepath.Dir(out), err)
 	}
-	// Not ".agi-tmp-": agi query removes those leftovers from the plan directory under the
+	// Not ".agi-tmp-": agi run query removes those leftovers from the plan directory under the
 	// engine's lock, which an export does not take.
 	tmpFile, err := os.CreateTemp(filepath.Dir(out), "."+filepath.Base(out)+".agi-export-*")
 	if err != nil {
