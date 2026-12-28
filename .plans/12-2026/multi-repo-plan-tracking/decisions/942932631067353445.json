@@ -1,0 +1,8 @@
+{
+  "answer": "Only when Plan.FieldEvents is set, which only the plan repo resolver may do (IPT-58); reading them always works. A reference that may be NULL reads as NULL, otherwise the whole record is left out. Query, import, export and the plan view return the list as SetAside; publish refuses only references to a record that no file holds. In a plan with FieldEvents, a change to a field outside Kind.Mutable, such as any field of a decision, is refused.",
+  "decided_by": "recommendation",
+  "id": 942932631067353445,
+  "question": "When does agi write field events and tombstones, and how is a dangling reference set aside? (IPT-51)",
+  "topic": "tracking",
+  "why": "agi 0.36.0 cannot read such events, so plans in a code repo must not get them. Blanking a reference keeps its ticket or finding visible."
+}
