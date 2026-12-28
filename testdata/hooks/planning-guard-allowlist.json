@@ -701,13 +701,13 @@
    "name": "agent-config install",
    "command": "agent-config install",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "agent-config delegate",
    "command": "agent-config delegate edit x",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "agi prd check",
@@ -728,7 +728,7 @@
    "name": "agent-config delegate --help",
    "command": "agent-config delegate --help",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "agent-config prd unknown arg",
@@ -1508,13 +1508,13 @@
    "name": "agi delegate --help",
    "command": "agi delegate edit --help",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "agi delegate -- --help",
    "command": "agi delegate edit -- --help",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "agi --help",
@@ -1756,19 +1756,19 @@
    "name": "cli unknown flag after json",
    "command": "agi catalog --json --yes",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "cli prd scan dry-run",
    "command": "agi prd scan --dry-run",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "cli catalog project",
    "command": "agi catalog --project /tmp",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "cli catalog json",
@@ -2794,7 +2794,7 @@
    "name": "agi hook",
    "command": "agi hook planning-guard",
    "decision": "deny",
-   "detail": "agent-config runs only query, plan new, import, export and progress, and its read-only forms while planning: catalog, products list, prd id, find, check and scan, version and help."
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run products list, run prd id, find, check and scan, --version and --help."
   },
   {
    "name": "locale quoted find delete",
