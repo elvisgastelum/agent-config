@@ -94,6 +94,14 @@ func setOldName(t *testing.T, name string, on bool) registration {
 	return r
 }
 
+// withOldNames gives the commands their top-level names for this test.
+func withOldNames(t *testing.T, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		setOldName(t, name, true)
+	}
+}
+
 // listing is what bare `agi run` prints when the item is the only one installed.
 func listing(item string) (string, []string) {
 	var names []string

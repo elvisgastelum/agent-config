@@ -89,6 +89,7 @@ func TestCompanySetRemote(t *testing.T) {
 }
 
 func TestCompanySetRemoteRefused(t *testing.T) {
+	withOldNames(t, "delegate", "fix-claude-code", "products", "company")
 	hint := "Run agent-config --help for usage.\n"
 	tests := []struct {
 		args []string
