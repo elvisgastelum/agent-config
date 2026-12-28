@@ -22,7 +22,7 @@ const (
 // read-only marks of the command table. A difference that is not explained here fails, and so
 // does an explanation that no longer applies.
 func TestListsMatchCommandTable(t *testing.T) {
-	core := map[string]string{"status": reapplies, "doctor": reapplies, "config": reapplies, "statusline": otherAction}
+	core := map[string]string{"status": reapplies, "doctor": reapplies, "config": reapplies}
 	with := func(more map[string]string) map[string]string {
 		out := maps.Clone(core)
 		maps.Copy(out, more)

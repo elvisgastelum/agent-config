@@ -12,15 +12,17 @@ import (
 // Run is the word item commands go under: `agi run plan progress`.
 const Run = "run"
 
-// Access is what running a command may change. It covers the command's own work, not the start-up
-// re-apply (startup.Reapply) that agi may do before any command with a preflight.
+// Access is what running a command may change. It covers the command's own work, not the
+// one-time upkeep agi may do on the way: the start-up re-apply (startup.Reapply), the move of a
+// legacy configuration layout (migrate.LegacyLayout) and the upgrade of a plan.sqlite that an
+// older agi wrote, which any command that opens the plan does, plan progress included.
 type Access int
 
 const (
 	// Unmarked is the zero value: a command that nobody marked. It is never read-only, and a
 	// test fails for it.
 	Unmarked Access = iota
-	// Reads changes nothing but local caches git ignores.
+	// Reads changes nothing but the local plan cache, which git ignores.
 	Reads
 	// WritesPlans writes only the .plans store, once a guard has checked the folder (see InRepo)
 	// and the --out of plan export.

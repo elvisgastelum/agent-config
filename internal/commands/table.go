@@ -60,7 +60,8 @@ func All() []Command {
 		{Name: "delegate", Owners: []string{modelLadder, continueID, brief, t3}, Access: Writes},
 		// A guard hook runs git in the folder its stdin names, which no guard can check.
 		{Name: "hook", Owners: []string{modelLadder, commit, brief, planning, prd, sprint}, Access: Writes},
-		{Name: "statusline", Owners: []string{statusline}, Access: Reads},
+		// It runs git the same way.
+		{Name: "statusline", Owners: []string{statusline}, Access: Writes},
 		// Without a subcommand it opens the plan hub.
 		{Name: "plan", Owners: []string{planning, continueID, brief}, Access: Writes, InRepo: true, Subs: []Command{
 			{Name: "new", Access: WritesPlans, InRepo: true},
