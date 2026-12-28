@@ -1,0 +1,8 @@
+{
+  "answer": "The file is plan-repo.json at the root of the plan repo, with the keys format, minAgiVersion, products (id, name, urlTemplate), hosts, sprintDays and eventRetentionDays. A code repo has planRepo.remote and planRepo.product in its committed .plans/settings.json only, both or neither.",
+  "decided_by": "recommendation",
+  "id": 942932366798135264,
+  "question": "What are the names of the plan repo settings file and of the pointer to it?",
+  "topic": "tracking",
+  "why": "A name of its own keeps the file apart from the .plans/settings.json of a code repo, whose keys differ. Keys are camelCase as in the other settings files."
+}

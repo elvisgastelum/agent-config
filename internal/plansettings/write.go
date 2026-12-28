@@ -29,20 +29,31 @@ type fileKaneo struct {
 	Project  string `json:"project,omitempty"`
 }
 
+// filePlanRepo is the "planRepo" object of a layer file.
+type filePlanRepo struct {
+	Remote  string `json:"remote,omitempty"`
+	Product string `json:"product,omitempty"`
+}
+
 // fileLayout is the key order of a layer file.
 type fileLayout struct {
-	MinAgiVersion string     `json:"minAgiVersion,omitempty"`
-	Tracking      string     `json:"tracking,omitempty"`
-	Kaneo         *fileKaneo `json:"kaneo,omitempty"`
+	MinAgiVersion string        `json:"minAgiVersion,omitempty"`
+	Tracking      string        `json:"tracking,omitempty"`
+	Kaneo         *fileKaneo    `json:"kaneo,omitempty"`
+	PlanRepo      *filePlanRepo `json:"planRepo,omitempty"`
 }
 
 // Marshal renders ps as a layer file: two-space indented JSON with a trailing newline, keys
-// in the order minAgiVersion, tracking, kaneo.instance, kaneo.url, kaneo.project, empty fields omitted. Zero
-// settings render as an empty object.
+// in the order minAgiVersion, tracking, kaneo.instance, kaneo.url, kaneo.project,
+// planRepo.remote, planRepo.product, empty fields omitted. Zero settings render as an empty
+// object.
 func Marshal(ps config.PlanSettings) []byte {
 	l := fileLayout{MinAgiVersion: ps.MinAgiVersion, Tracking: ps.Tracking}
 	if k := (fileKaneo{Instance: ps.KaneoInstance, URL: ps.KaneoURL, Project: ps.KaneoProject}); k != (fileKaneo{}) {
 		l.Kaneo = &k
+	}
+	if p := (filePlanRepo{Remote: ps.PlanRepoRemote, Product: ps.PlanRepoProduct}); p != (filePlanRepo{}) {
+		l.PlanRepo = &p
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

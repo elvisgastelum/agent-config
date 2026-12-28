@@ -107,7 +107,7 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 ## Docs
 
 - [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
-- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan progress](docs/progress.md)
+- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan repo](docs/plan-repo.md), [Plan progress](docs/progress.md)
 - [Kaneo](docs/kaneo.md)
 - [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)
 - Guards: [planning](docs/planning-guard.md), [prd](docs/prd-guard.md), [sprint](docs/sprint-guard.md)

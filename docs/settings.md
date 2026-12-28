@@ -25,6 +25,8 @@ The personal file lives in the main checkout, so every linked worktree of the re
 - `kaneo.project`: the Kaneo project.
 - `minAgiVersion`: the oldest `agi` that may work in the repository, in the committed
   `.plans/settings.json` only. See [Minimum agi version](#minimum-agi-version).
+- `planRepo.remote` and `planRepo.product`: the team's plan repo and this repository's product in
+  it, in the committed `.plans/settings.json` only. See [Plan repo](#plan-repo).
 
 Example repo file:
 
@@ -85,7 +87,7 @@ that directory, or the current directory when none is given. It has two sections
 
 Each section lists `inherit` and the four presets. Enter on a row saves it to that section's file
 and changes only `tracking`. `inherit` clears `tracking`, so the layer below decides: Team inherits
-the global setting and Personal inherits the Team setting. Kaneo fields and a `minAgiVersion` already in the file are kept.
+the global setting and Personal inherits the Team setting. Kaneo fields, a `minAgiVersion` and a `planRepo` already in the file are kept.
 When the section's tracking is `kaneo`, both Kaneo presets are marked (current), as on the Global tab.
 
 Precedence is unchanged: global < team < personal.
@@ -165,6 +167,24 @@ Binaries released before this key, such as v0.35.0 and v0.35.0-gueyp.exp.1, do n
 no version: `agi run plan new`, `agi run plan progress` and the Repository tab fail with
 `minAgiVersion: unknown field`, and `agi doctor` says nothing. Update every machine before you commit
 the key.
+
+## Plan repo
+
+A code repository can name the [plan repo](plan-repo.md) of its team and its own product there:
+
+```json
+{
+  "planRepo": { "remote": "git@github.com:team/plans.git", "product": "yoomi" }
+}
+```
+
+Set both keys. `remote` is an `https://host/path`, `ssh://user@host/path` or `user@host:path` URL
+without credentials, and `product` is the `id` of a product in the plan repo. Only the committed
+`.plans/settings.json` may set them: they are an error in `.plans/settings.local.json` and an
+unknown field in `config.json`.
+
+No command uses the plan repo yet. Binaries released before this key, up to v0.36.0, fail with
+`planRepo: unknown field`, so update every machine before you commit it.
 
 ## Validation
 

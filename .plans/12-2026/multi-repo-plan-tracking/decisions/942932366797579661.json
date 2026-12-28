@@ -1,0 +1,8 @@
+{
+  "answer": "It lets the build read and write when it knows the format number, and planrepo.Load returns a notice that the caller must show: the build was not checked against the minimum. A format newer than the build knows is refused for every build.",
+  "decided_by": "recommendation",
+  "id": 942932366797579661,
+  "question": "What does a plan repo do with an agi build that has no release version to compare with its minimum?",
+  "topic": "tracking",
+  "why": "Only a plain go build or a snapshot has no version; make install stamps one. A refusal would lock developers of agi out, and silence would pretend that a check ran. Every change an older build would misread raises the format, so the format still protects the data."
+}

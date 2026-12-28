@@ -88,6 +88,11 @@ func TestMarshal(t *testing.T) {
 			"{\n  \"minAgiVersion\": \"0.36.0\",\n  \"tracking\": \"git\"\n}\n",
 		},
 		{
+			"plan repo comes last",
+			config.PlanSettings{Tracking: "git", PlanRepoRemote: "git@github.com:team/plans.git", PlanRepoProduct: "yoomi"},
+			"{\n  \"tracking\": \"git\",\n  \"planRepo\": {\n    \"remote\": \"git@github.com:team/plans.git\",\n    \"product\": \"yoomi\"\n  }\n}\n",
+		},
+		{
 			"url is not html-escaped",
 			config.PlanSettings{KaneoURL: "https://k.example/?a=1&b=2"},
 			"{\n  \"kaneo\": {\n    \"url\": \"https://k.example/?a=1&b=2\"\n  }\n}\n",
