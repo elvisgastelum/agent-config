@@ -91,7 +91,7 @@ func NewRootCommand() *cobra.Command {
 		if !ok {
 			panic("cli: no handler for the command " + c.Name)
 		}
-		if c.Core() || reg.oldName {
+		if c.Core() {
 			cmd := reg.build()
 			root.AddCommand(cmd)
 			if c.Name == commands.Run {
@@ -160,6 +160,12 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 
 // executeWith is Execute reading stdin from stdin, or os.Stdin when it is nil.
 func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	// An old name is refused before anything else, so it beats every flag error, --help and
+	// --version, prints no notice, writes nothing and leaves stdin unread.
+	if err := refuseOldName(args); err != nil {
+		report(stderr, err)
+		return ExitCode(err)
+	}
 	root := NewRootCommand()
 	if !parsesOwnArgs(root, args) {
 		args = mapDeprecatedFlags(args, stderr)

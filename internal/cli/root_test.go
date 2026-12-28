@@ -29,11 +29,6 @@ func TestHelpIsTheRootUsageEverywhere(t *testing.T) {
 		{"config", "--help"}, {"self-update", "--help"},
 		{"update", "--help"}, {"u", "--help"},
 	}
-	for _, c := range itemCommands() {
-		if registry[c.Name].oldName {
-			calls = append(calls, []string{c.Name, "--help"})
-		}
-	}
 	for _, args := range calls {
 		code, out, errs := run(args...)
 		if code != ExitOK || out != want || errs != "" {

@@ -25,6 +25,7 @@ Usage:
                                   and Go; --checkout <path> takes it from a local checkout
                                    --restore brings back the version, configuration and items
                                    from before the last update or switch, without a download
+  agent-config finish-upgrade      take over a TypeScript agent-config 0.26 install
   agent-config run                 list the commands of your installed items
   agent-config run <command>       run one of them, e.g. `agi run plan`; `agi run <command> --help`
                                    shows its options

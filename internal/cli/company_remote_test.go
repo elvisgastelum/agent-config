@@ -90,7 +90,6 @@ func TestCompanySetRemote(t *testing.T) {
 }
 
 func TestCompanySetRemoteRefused(t *testing.T) {
-	withOldNames(t, "delegate", "fix-claude-code")
 	hint := "Run agent-config --help for usage.\n"
 	tests := []struct {
 		args []string
@@ -101,9 +100,9 @@ func TestCompanySetRemoteRefused(t *testing.T) {
 		{[]string{"run", "company", "show", "--remote", "x"}, "error: --remote does not apply to run company show\n" + hint},
 		{[]string{"status", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
 		{[]string{"install", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
-		{[]string{"fix-claude-code", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
+		{[]string{"run", "fix-claude-code", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
 		{[]string{"run", "products", "list", "--remote", "x"}, "error: --remote does not apply to run products\n" + hint},
-		{[]string{"delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to delegate\n" + hint},
+		{[]string{"run", "delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to run delegate\n" + hint},
 	}
 	for _, tt := range tests {
 		file, _ := companyRemoteEnv(t)

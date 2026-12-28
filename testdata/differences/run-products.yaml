@@ -1,5 +1,5 @@
 # Differences of the products, company, prd and sprint commands under `agi run`.
-# They are Go-only commands that run only under `agi run`: their old top-level names are unknown
-# commands, as they were in TS 0.26, and the root help does not list them. No recorded golden
+# They are Go-only commands that run only under `agi run`: their old top-level names exit 2
+# with the new command (IPT-43), and the root help does not list them. No recorded golden
 # differs. Their own goldens are in testdata/golden/products and testdata/golden/sprint.
 differences: []

@@ -32,8 +32,8 @@ import (
 var oldNames = map[string][2]string{
 	"../hookentry/hookentry.go": {`return []string{"run", "hook", name}`, `return []string{"hook", name}`},
 	"../hookcmd/statusline.go":  {"const StatusLineArg = hookentry.StatusLine", "const StatusLineArg = hookentry.OldStatusLine"},
-	"hook.go":                   {"fromSettings: true,", "fromSettings: true, oldName: true,"},
-	"statusline.go":             {"fromSettings: true,", "fromSettings: true, oldName: true,"},
+	"root.go":                   {"if c.Core() {", "if c.Core() || reg.fromSettings {"},
+	"oldnames.go":               {"if !ok || c.Core() {", "if !ok || c.Core() || registry[words[0]].fromSettings {"},
 }
 
 // buildAgi builds a real agi at ver, of these sources with edits: for each file the text to replace and

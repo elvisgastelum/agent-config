@@ -1,5 +1,5 @@
 # The plan and query commands run only as `agi run plan` and `agi run query` (IPT-40): the old
-# top-level names are unknown commands (exit 2) and the root --help does not list them. TS 0.26 had
+# top-level names exit 2 with the new command (IPT-43) and the root --help does not list them. TS 0.26 had
 # neither command, so this brings the root help closer to its goldens. What still differs there is
 # listed in cli.yaml: the first matching entry wins, so an entry here for the same files would be stale.
 differences: []

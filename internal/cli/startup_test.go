@@ -69,62 +69,57 @@ func TestNoNoticeOnOwnArgsCommands(t *testing.T) {
 		if !call.ownArgs {
 			continue
 		}
-		for _, form := range commandForms(name) {
-			home := contentEnv(t)
-			seedTSManifest(t, home)
-			before := treeState(t, home)
-			withStdin(t, `{}`)
-			if _, _, errs := run(append(form, call.args...)...); strings.Contains(errs, "notice:") {
-				t.Errorf("%q: stderr = %q", form, errs)
-			}
-			if after := treeState(t, home); !reflect.DeepEqual(before, after) {
-				t.Errorf("%q changed the home folder", form)
-			}
+		form := commandForm(name)
+		home := contentEnv(t)
+		seedTSManifest(t, home)
+		before := treeState(t, home)
+		withStdin(t, `{}`)
+		if _, _, errs := run(slices.Concat(form, call.args)...); strings.Contains(errs, "notice:") {
+			t.Errorf("%q: stderr = %q", form, errs)
+		}
+		if after := treeState(t, home); !reflect.DeepEqual(before, after) {
+			t.Errorf("%q changed the home folder", form)
 		}
 	}
 }
 
-// TestStartupReapplySkippedByExemptCommands: under every name it has, an exempt command leaves the
+// TestStartupReapplySkippedByExemptCommands: an exempt command leaves the
 // saved configuration alone, also when the call is a usage error.
 func TestStartupReapplySkippedByExemptCommands(t *testing.T) {
 	for name, call := range exemptCalls {
-		for _, form := range commandForms(name) {
-			t.Run(strings.Join(form, " "), func(t *testing.T) {
-				home, _ := seedGoInstall(t)
-				before := treeState(t, home)
-				check := func(args []string) int {
-					t.Helper()
-					withStdin(t, "{}")
-					code, _, errs := run(args...)
-					if strings.Contains(errs, "re-applied") || strings.Contains(errs, "start-up re-apply") {
-						t.Errorf("%q: stderr = %q", args, errs)
-					}
-					if after := treeState(t, home); !reflect.DeepEqual(before, after) {
-						t.Errorf("%q changed the home folder", args)
-					}
-					return code
+		form := commandForm(name)
+		t.Run(strings.Join(form, " "), func(t *testing.T) {
+			home, _ := seedGoInstall(t)
+			before := treeState(t, home)
+			check := func(args []string) int {
+				t.Helper()
+				withStdin(t, "{}")
+				code, _, errs := run(args...)
+				if strings.Contains(errs, "re-applied") || strings.Contains(errs, "start-up re-apply") {
+					t.Errorf("%q: stderr = %q", args, errs)
 				}
-				check(slices.Concat(form, call.args))
-				bad := slices.Concat(form, call.args, []string{"--bogus"})
-				if code := check(bad); code != ExitUsage {
-					t.Errorf("%q: code = %d, want %d", bad, code, ExitUsage)
+				if after := treeState(t, home); !reflect.DeepEqual(before, after) {
+					t.Errorf("%q changed the home folder", args)
 				}
-			})
-		}
+				return code
+			}
+			check(slices.Concat(form, call.args))
+			bad := slices.Concat(form, call.args, []string{"--bogus"})
+			if code := check(bad); code != ExitUsage {
+				t.Errorf("%q: code = %d, want %d", bad, code, ExitUsage)
+			}
+		})
 	}
 }
 
-// TestStartupReapplyUnderRun: an item command without an exemption re-applies under every name.
+// TestStartupReapplyUnderRun: an item command without an exemption re-applies.
 func TestStartupReapplyUnderRun(t *testing.T) {
-	withOldNames(t, "sprint")
-	for _, form := range commandForms("sprint") {
-		_, deleted := seedGoInstall(t)
-		if _, _, errs := run(form...); strings.Count(errs, "re-applied the configuration") != 1 {
-			t.Errorf("%q: stderr = %q", form, errs)
-		}
-		if _, err := os.Stat(deleted); err != nil {
-			t.Errorf("%q: file not restored: %v", form, err)
-		}
+	_, deleted := seedGoInstall(t)
+	if _, _, errs := run("run", "sprint"); strings.Count(errs, "re-applied the configuration") != 1 {
+		t.Errorf("stderr = %q", errs)
+	}
+	if _, err := os.Stat(deleted); err != nil {
+		t.Errorf("file not restored: %v", err)
 	}
 }
 

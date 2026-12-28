@@ -50,56 +50,28 @@ func itemCommands() []commands.Command {
 	return slices.DeleteFunc(commands.All(), func(c commands.Command) bool { return c.Core() })
 }
 
-// commandForms is the ways to call a registered command: a core command by its name, an item
-// command under run and, while it has it, by its old name.
-func commandForms(name string) [][]string {
-	_, c, _, _ := commands.Find([]string{name})
-	var forms [][]string
-	if !c.Core() {
-		forms = append(forms, []string{commands.Run, name})
+// commandForm is how a registered command is called: a core command by its name, an item command
+// under run.
+func commandForm(name string) []string {
+	if _, c, _, _ := commands.Find([]string{name}); !c.Core() {
+		return []string{commands.Run, name}
 	}
-	if c.Core() || registry[name].oldName {
-		forms = append(forms, []string{name})
-	}
-	return forms
+	return []string{name}
 }
 
-// formsWith is the forms of every command whose registration passes keep.
+// formsWith is the form of every command whose registration passes keep.
 func formsWith(t *testing.T, keep func(registration) bool) [][]string {
 	t.Helper()
 	var forms [][]string
 	for _, name := range slices.Sorted(maps.Keys(registry)) {
 		if keep(registry[name]) {
-			forms = append(forms, commandForms(name)...)
+			forms = append(forms, commandForm(name))
 		}
 	}
 	if len(forms) == 0 {
 		t.Fatal("no command matches")
 	}
 	return forms
-}
-
-// setOldName gives the command its top-level name, or takes it away, for this test, so that a
-// test of both names does not depend on which commands moved under run only.
-func setOldName(t *testing.T, name string, on bool) registration {
-	t.Helper()
-	saved, ok := registry[name]
-	if !ok {
-		t.Fatalf("%s is not registered", name)
-	}
-	t.Cleanup(func() { registry[name] = saved })
-	r := saved
-	r.oldName = on
-	registry[name] = r
-	return r
-}
-
-// withOldNames gives the commands their top-level names for this test.
-func withOldNames(t *testing.T, names ...string) {
-	t.Helper()
-	for _, name := range names {
-		setOldName(t, name, true)
-	}
 }
 
 // listing is what bare `agi run` prints when the item is the only one installed.
@@ -208,33 +180,6 @@ func TestRunAcceptsAnyOwner(t *testing.T) {
 	}
 }
 
-// The commands that moved under `agi run` are unknown at the top level and write nothing.
-func TestOldTopLevelNamesAreUnknown(t *testing.T) {
-	contentEnv(t)
-	saveInstalls(t, "", "sprint")
-	file := filepath.Join(filepath.Dir(paths.FromOS().ConfigPath()), "products.json")
-	dir := t.TempDir()
-	// A flag of products or company is refused before the unknown command is.
-	unknown := func(name string) string { return fmt.Sprintf("unknown command %q", name) }
-	for _, tc := range []struct {
-		args []string
-		want string
-	}{
-		{[]string{"products", "add", "x", "--prd-path", dir}, "--prd-path only applies to run products"},
-		{[]string{"company", "set", "--path", dir}, "--path only applies to run company"},
-		{[]string{"products", "add", "x"}, unknown("products")},
-		{[]string{"company", "set"}, unknown("company")},
-		{[]string{"prd", "id", "x"}, unknown("prd")},
-		{[]string{"sprint", "next"}, unknown("sprint")},
-	} {
-		args := tc.args
-		wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, args...)
-		if _, err := os.Stat(file); !os.IsNotExist(err) {
-			t.Errorf("%q: products.json exists: %v", args, err)
-		}
-	}
-}
-
 func TestRunChecksTheProjectFlag(t *testing.T) {
 	contentEnv(t)
 	project := t.TempDir()
@@ -242,10 +187,10 @@ func TestRunChecksTheProjectFlag(t *testing.T) {
 	if code, _, errs := run("run", "query", "SELECT 1"); code != ExitUsage || !strings.Contains(errs, "none is installed") {
 		t.Fatalf("without --project: code %d stderr %q", code, errs)
 	}
-	// What the command then says is its own: the same as under the old name.
-	setOldName(t, "query", true)
-	code, out, errs := run("query", "--project", project, "SELECT 1")
-	wantRun(t, code, out, errs, "run", "query", "--project", project, "SELECT 1")
+	// What the command then says is its own.
+	if _, _, errs := run("run", "query", "--project", project, "SELECT 1"); strings.Contains(errs, "none is installed") {
+		t.Errorf("with --project: stderr %q", errs)
+	}
 }
 
 func TestRunWarnsWhenItCannotTell(t *testing.T) {
@@ -281,21 +226,17 @@ func TestRunNeverRefusesSettingsCommands(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	t.Chdir(hookfixtures.Expand(h.Cwd, sandbox))
 
-	setOldName(t, "hook", true)
-	setOldName(t, "statusline", true)
 	check := func() {
 		t.Helper()
 		for stdin, args := range map[string][]string{
-			hookfixtures.Expand(h.Stdin, sandbox):      {"hook", "read-guard"},
-			`{"model":{"display_name":"Opus"}}` + "\n": {"statusline"},
+			hookfixtures.Expand(h.Stdin, sandbox):      {"run", "hook", "read-guard"},
+			`{"model":{"display_name":"Opus"}}` + "\n": {"run", "statusline"},
 		} {
 			withStdin(t, stdin)
 			code, out, errs := run(args...)
-			if code != ExitOK || out == "" || (args[0] == "hook" && !strings.Contains(out, `"permissionDecision":"deny"`)) {
+			if code != ExitOK || out == "" || (args[1] == "hook" && !strings.Contains(out, `"permissionDecision":"deny"`)) {
 				t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
 			}
-			withStdin(t, stdin)
-			wantRun(t, code, out, errs, append([]string{"run"}, args...)...)
 		}
 	}
 	check()
@@ -303,26 +244,23 @@ func TestRunNeverRefusesSettingsCommands(t *testing.T) {
 	check()
 }
 
-func TestRunMatchesTheOldName(t *testing.T) {
+func TestRunExitCodes(t *testing.T) {
 	contentEnv(t)
 	saveInstalls(t, "", "prd", "continue")
 	for _, tc := range []struct {
 		code int
 		args []string
 	}{
-		{ExitOK, []string{"products", "list", "--json"}},
-		{ExitUsage, []string{"prd", "id"}},
-		{ExitUsage, []string{"query", "--bogus", "SELECT 1"}},
-		{ExitUsage, []string{"delegate", "bogus", "task"}},
-		{ExitOK, []string{"products", "--version"}},
+		{ExitOK, []string{"run", "products", "list", "--json"}},
+		{ExitUsage, []string{"run", "prd", "id"}},
+		{ExitUsage, []string{"run", "query", "--bogus", "SELECT 1"}},
+		{ExitUsage, []string{"run", "delegate", "bogus", "task"}},
+		{ExitOK, []string{"run", "products", "--version"}},
 	} {
-		setOldName(t, tc.args[0], true)
-		code, out, errs := run(tc.args...)
 		// delegate refuses to nest before it reads the role.
-		if code != tc.code && code != ExitNested {
+		if code, _, errs := run(tc.args...); code != tc.code && code != ExitNested {
 			t.Errorf("%q: code %d stderr %q, want %d", tc.args, code, errs, tc.code)
 		}
-		wantRun(t, code, out, errs, append([]string{"run"}, tc.args...)...)
 	}
 }
 
@@ -364,72 +302,32 @@ func TestRunHelp(t *testing.T) {
 		if usage == 0 {
 			t.Errorf("%s has no usage line:\n%s", c.Name, text)
 		}
-		if r := registry[c.Name]; r.oldName {
-			for _, l := range r.usage {
-				if !strings.Contains(helpText(), "  agent-config "+l.form) {
-					t.Errorf("the root help lacks %q", l.form)
-				}
-			}
-		}
 	}
-}
-
-func TestRunHelpWithoutTheOldName(t *testing.T) {
-	contentEnv(t)
-	setOldName(t, "company", true)
-	delegate := setOldName(t, "delegate", false)
-	products := setOldName(t, "products", false)
-	help := helpText()
-	for _, r := range []registration{delegate, products} {
-		for _, l := range r.usage {
-			if strings.Contains(help, "  agent-config "+l.form) {
-				t.Errorf("the root help still has %q", l.form)
-			}
-		}
-	}
-	if strings.Contains(help, delegate.flags) {
-		t.Error("the root help still has the delegate flags")
-	}
-	if !strings.Contains(help, products.flags) {
-		t.Error("the root help lost the flags that company still registers")
-	}
-	wantRun(t, ExitUsage, "", `error: unknown command "delegate"`+runUsageTail, "delegate")
-	wantRun(t, ExitOK, runHelpText("delegate")+"\n", "", "run", "delegate", "--help")
 }
 
 // The refusal of a misplaced flag names a command the way a person types it.
 func TestMisplacedFlagsNameTheTypedCommand(t *testing.T) {
 	contentEnv(t)
 	saveInstalls(t, "", "prd")
-	check := func(prefix string) {
-		t.Helper()
-		for _, tc := range []struct {
-			args []string
-			want string
-		}{
-			{[]string{"status", "--tier", "fast"}, "--tier only applies to " + prefix + "delegate"},
-			{[]string{"status", "--binary", "x"}, "--binary only applies to " + prefix + "fix-claude-code"},
-			{[]string{"status", "--url-template", "x"}, "--url-template only applies to " + prefix + "products and " + prefix + "company"},
-			{[]string{"run", "delegate", "--yes"}, "--yes does not apply to " + prefix + "delegate"},
-			{[]string{"run", "products", "--yes"}, "--yes does not apply to " + prefix + "products"},
-			{[]string{"run", "company", "--name", "x"}, "--name does not apply to " + prefix + "company"},
-			{[]string{"run", "fix-claude-code", "--pre"}, "--pre only applies to self-update"},
-		} {
-			wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, tc.args...)
-		}
-	}
-	for prefix, old := range map[string]bool{"": true, "run ": false} {
-		for _, name := range []string{"delegate", "fix-claude-code", "products", "company"} {
-			setOldName(t, name, old)
-		}
-		check(prefix)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"status", "--tier", "fast"}, "--tier only applies to run delegate"},
+		{[]string{"status", "--binary", "x"}, "--binary only applies to run fix-claude-code"},
+		{[]string{"status", "--url-template", "x"}, "--url-template only applies to run products and run company"},
+		{[]string{"run", "delegate", "--yes"}, "--yes does not apply to run delegate"},
+		{[]string{"run", "products", "--yes"}, "--yes does not apply to run products"},
+		{[]string{"run", "company", "--name", "x"}, "--name does not apply to run company"},
+		{[]string{"run", "fix-claude-code", "--pre"}, "--pre only applies to self-update"},
+	} {
+		wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, tc.args...)
 	}
 }
 
 // A subcommand has the registration and the path of its command, not those of a command that
 // happens to have its name.
 func TestRegistrationOfSubcommands(t *testing.T) {
-	setOldName(t, "plan", true)
 	root := NewRootCommand()
 	for _, tc := range []struct {
 		args    []string
@@ -439,7 +337,6 @@ func TestRegistrationOfSubcommands(t *testing.T) {
 		{nil, "", false},
 		{[]string{"status"}, "status", false},
 		{[]string{"run"}, "run", false},
-		{[]string{"plan", "new"}, "plan", true},
 		{[]string{"run", "plan", "new"}, "run plan", true},
 		{[]string{"--json", "run", "--project", "x", "query"}, "run query", true},
 	} {
@@ -449,17 +346,6 @@ func TestRegistrationOfSubcommands(t *testing.T) {
 		}
 		if path, r := registrationOf(c); path != tc.path || r.ownArgs != tc.ownArgs {
 			t.Errorf("%q: path %q ownArgs %v, want %q %v", tc.args, path, r.ownArgs, tc.path, tc.ownArgs)
-		}
-	}
-}
-
-func TestDelegateAndFixClaudeCodeRunOnlyUnderRun(t *testing.T) {
-	contentEnv(t)
-	saveInstalls(t, "", "model-ladder", "fix-claude-code-permissions")
-	for _, name := range []string{"delegate", "fix-claude-code"} {
-		wantRun(t, ExitUsage, "", `error: unknown command "`+name+`"`+runUsageTail, name)
-		if strings.Contains(helpText(), "\n  agent-config "+name) {
-			t.Errorf("the root help still lists %s", name)
 		}
 	}
 }

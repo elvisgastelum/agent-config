@@ -9,8 +9,6 @@ import (
 // registration is what a command's file tells the CLI about it.
 type registration struct {
 	build func() *cobra.Command
-	// oldName keeps an item command also at the top level, as `agi products`, until it moves under `agi run` only.
-	oldName bool
 	// fromSettings marks a command that a runtime's settings run, not a person: see requireInstalled.
 	fromSettings bool
 	// ownArgs marks a command that parses its own arguments: no global flag table and no
@@ -23,7 +21,7 @@ type registration struct {
 	refuseFlags func(v flagValues) error
 	// usage is its lines in the help text; none for a command people do not type.
 	usage []usageLine
-	// flags is its section of the help text, "" for none. Commands may share one; it is printed once.
+	// flags is its section of the help of `agi run <command>`, "" for none. Commands may share one.
 	flags string
 }
 
@@ -74,10 +72,10 @@ func registrationOf(cmd *cobra.Command) (path string, r registration) {
 	return path, registry[top.Name()]
 }
 
-// typedName is how a person types a registered command after `agi`: an item command without its
-// old name goes under `agi run`.
+// typedName is how a person types a registered command after `agi`: an item command goes under
+// `agi run`.
 func typedName(name string) string {
-	if _, c, _, ok := commands.Find([]string{name}); ok && !c.Core() && !registry[name].oldName {
+	if _, c, _, ok := commands.Find([]string{name}); ok && !c.Core() {
 		return commands.Run + " " + name
 	}
 	return name

@@ -83,7 +83,6 @@ func normalizeProducts(s string, home, cwd string) string {
 }
 
 func TestProductsGolden(t *testing.T) {
-	withOldNames(t, "delegate", "fix-claude-code")
 	flows, err := os.ReadDir(productsGoldenDir)
 	if err != nil {
 		t.Fatal(err)
