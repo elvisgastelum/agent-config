@@ -29,7 +29,7 @@ func TestCancelStopsTheProcessTree(t *testing.T) {
 		}
 	}()
 	c := command{bin: "cmd.exe", dir: dir, env: paths.FromOS().Environ(), timeout: time.Minute}
-	if _, err := c.run(ctx, "/c", "type nul > started & ping -n 60 127.0.0.1 > nul"); !errors.Is(err, context.Canceled) {
+	if _, err := c.run(ctx, "/c", "type nul > started & cmd.exe /c ping -n 60 127.0.0.1 > nul"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("run = %v", err)
 	}
 	var err error
