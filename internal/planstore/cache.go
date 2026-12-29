@@ -104,7 +104,11 @@ type foldMark struct {
 
 // asidePrefix starts the stored Records hash of an engine that was loaded without something. It
 // matches no files for v0.36.0 and older, which would otherwise take the engine as complete and
-// drop what was set aside from the record files; they load the files again and refuse them.
+// drop what was set aside from the record files; they load the files again and refuse them. It also
+// starts the hash of an engine with extra columns (see extra.go): their "agi run plan import" would
+// write each of those columns as null to the file of every row, and refuses such an engine instead.
+// The Knowledge hash of that engine starts with it too: when every row has a value in every extra
+// column, nothing else tells them that the engine is not theirs.
 const asidePrefix = "set-aside:"
 
 // knowledgeFormat is the Format of a Knowledge hash that covers the record rows and the progress.
@@ -137,7 +141,7 @@ func readCacheHashes(ctx context.Context, q querier) (cacheHashes, bool, error) 
 		case "records":
 			h.Records, hasRecords = strings.TrimPrefix(v, asidePrefix), true
 		case "knowledge":
-			h.Knowledge, hasKnowledge = v, true
+			h.Knowledge, hasKnowledge = strings.TrimPrefix(v, asidePrefix), true
 		case "format":
 			h.Format = v
 		case "checkout":
@@ -174,11 +178,18 @@ func writeCacheHashes(ctx context.Context, q querier, h cacheHashes) error {
 	if err != nil {
 		return fmt.Errorf("planstore: write cache hashes: %w", err)
 	}
-	records := h.Records
-	if len(h.SetAside) > 0 {
+	records, knowledge := h.Records, h.Knowledge
+	extra, err := hasExtra(ctx, q)
+	if err != nil {
+		return err
+	}
+	if len(h.SetAside) > 0 || extra {
 		records = asidePrefix + records
 	}
-	kvs := [][2]string{{"records", records}, {"knowledge", h.Knowledge}, {"format", knowledgeFormat}, {foldKey, string(mark)}}
+	if extra {
+		knowledge = asidePrefix + knowledge
+	}
+	kvs := [][2]string{{"records", records}, {"knowledge", knowledge}, {"format", knowledgeFormat}, {foldKey, string(mark)}}
 	if h.Checkout != "" {
 		kvs = append(kvs, [2]string{"checkout", h.Checkout})
 	}

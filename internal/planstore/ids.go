@@ -121,6 +121,20 @@ func (g *idGen) int() int64 {
 	return v
 }
 
+// after makes the next ids from int greater than floor, an id made by a clock up to a day ahead of
+// this one: a decision can only supersede one with a smaller id. They start at random in the
+// millisecond after the floor's, so two checkouts past the same floor still differ. A floor further
+// ahead was typed by hand and is ignored, or every later id would carry its time.
+func (g *idGen) after(floor int64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	ms, now := uint64(floor)>>intRandBits, g.millis()
+	if floor <= g.lastInt || ms < now || ms > now+uint64(24*time.Hour/time.Millisecond) {
+		return
+	}
+	g.lastInt = int64((ms+1)<<intRandBits | g.random()&(1<<intRandBits-1))
+}
+
 // text returns a new id of 14 lowercase base32 digits: 9 of time in milliseconds, 5 random.
 func (g *idGen) text() string {
 	g.mu.Lock()
@@ -263,6 +277,13 @@ func withNewIDs(ctx context.Context, q querier, text string) (string, error) {
 	shape, ok := newIDTables[strings.ToLower(table)]
 	if !ok {
 		return text, nil
+	}
+	if strings.EqualFold(table, "decisions") {
+		var newest int64
+		if err := q.QueryRowContext(ctx, "SELECT coalesce(max(id), 0) FROM decisions").Scan(&newest); err != nil {
+			return "", fmt.Errorf("planstore: newest decision: %w", err)
+		}
+		ids.after(newest)
 	}
 	if i < n && isWord(toks[i], "AS") {
 		i += 2

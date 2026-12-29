@@ -1,0 +1,8 @@
+{
+  "answer": "Not in a plan repo (Plan.FieldEvents): the write is refused and the message says to add a decision with supersedes. In a plan of a code repo it may. supersedes names an older decision of the same plan (a smaller id), so there are no cycles; two decisions may supersede the same one and all stay.",
+  "decided_by": "recommendation",
+  "id": 942935740939392397,
+  "question": "May a decision still be edited?",
+  "topic": "tracking",
+  "why": "Planning rewords decisions while it drafts a plan in a code repo, and its text does not use supersedes."
+}

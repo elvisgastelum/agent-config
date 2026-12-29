@@ -82,6 +82,7 @@ func querySQLite(ctx context.Context, p Plan, sqlText string) (Result, error) {
 	// in a read-only place is read as it is: the migration would need to write the backup and
 	// the store.
 	if !storeWritable(p.DB) {
+		st.readOnly = true
 		res, err := runStatement(ctx, db, st, nil)
 		if err != nil && strings.Contains(err.Error(), "no such table: design_") {
 			return Result{}, fmt.Errorf("%s still has the pre-rename figma_* tables and is in a read-only location, so it was not migrated: copy it somewhere writable or run `agi run query` where it can be written, which backs it up to %s%s and migrates it; the figma_* names still work for reads: %w", p.DB, p.DB, design.BackupSuffix, err)
@@ -188,6 +189,14 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	}
 
 	text := st.text
+	toks, _, err := tokenize(text)
+	if err != nil {
+		return Result{}, err
+	}
+	extra, err := ensureExtra(ctx, tx, func(k Kind) bool { return !st.readOnly && namesExtra(k, toks) })
+	if err != nil {
+		return Result{}, err
+	}
 	if !st.explain && (st.verb == "INSERT" || st.verb == "REPLACE" || st.verb == "WITH") {
 		// New rows get collision-free ids here, so both backends assign them alike.
 		if text, err = withNewIDs(ctx, tx, text); err != nil {
@@ -212,6 +221,11 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	// the backend's prepare changed the store.
 	if !g.wrote.Load() || st.explain {
 		if dirty {
+			if extra {
+				if err := dropUnusedExtra(ctx, tx); err != nil {
+					return Result{}, err
+				}
+			}
 			if err := commit(); err != nil {
 				return Result{}, err
 			}
@@ -228,8 +242,13 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 		if err := hooks.finish(ctx, tx, commit); err != nil {
 			return Result{}, err
 		}
-	} else if err := commit(); err != nil {
-		return Result{}, err
+	} else {
+		if err := dropUnusedExtra(ctx, tx); err != nil {
+			return Result{}, err
+		}
+		if err := commit(); err != nil {
+			return Result{}, err
+		}
 	}
 	res.Write = true
 	return res, nil
@@ -469,6 +488,8 @@ type statement struct {
 	text    string // the statement without its trailing ; and anything after it
 	verb    string // its first keyword after EXPLAIN [QUERY PLAN], upper case
 	explain bool
+	// readOnly: the store cannot be written, so it does not get the extra columns that st names.
+	readOnly bool
 }
 
 // allowedVerbs are the statements agi run query runs; the authorizer still checks what they touch.
