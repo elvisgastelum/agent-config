@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/commands"
+	"github.com/elvisgastelum/agent-config/internal/commandtext"
 )
 
 // The one table of old names, which TestOldNamesTable checks against the command table.
@@ -51,6 +52,8 @@ var oldNameExceptions = []oldNameException{
 
 	// Files whose job is the old names.
 	{"internal/cli/oldnames_test.go", "", "tests the refusal of the old names"},
+	{"internal/commandtext/commandtext_test.go", "", "made-up cases of the command scanner"},
+	{"internal/guide/card/card_test.go", "", "made-up cases of the card check"},
 	{"internal/hookentry/hookentry.go", "", "recognizes the settings entries that have an old name"},
 	{"internal/hookentry/hookentry_test.go", "", "tests the recognition of old settings entries"},
 	{"internal/golden/normalize.go", "", "maps the new names back to 0.26's"},
@@ -136,25 +139,27 @@ const wrappedDetail = ", wrapped over two lines"
 
 // wrappedNames returns the old names that cross from one line of prose to the next, those that
 // neither line gives alone. prose holds, by line number, the text a name may wrap in.
-func wrappedNames(prose map[int]string) []mention {
-	var out []mention
+func wrappedNames(prose map[int]string) []commandtext.Mention {
+	var out []commandtext.Mention
 	for n, first := range prose {
 		second := prose[n+1]
 		if first == "" || second == "" {
 			continue
 		}
-		alone := append(scanCommands(first), scanCommands(second)...)
-		for _, m := range scanCommands(first + " " + second) {
-			if m.kind != oldName {
+		alone := append(commandtext.Scan(first), commandtext.Scan(second)...)
+		for _, m := range commandtext.Scan(first + " " + second) {
+			if m.Kind != commandtext.OldName {
 				continue
 			}
 			// Joined, a name of the first line may read on into the second.
-			same := func(a mention) bool { return a.kind == oldName && strings.HasPrefix(m.written, a.written) }
+			same := func(a commandtext.Mention) bool {
+				return a.Kind == commandtext.OldName && strings.HasPrefix(m.Written, a.Written)
+			}
 			if i := slices.IndexFunc(alone, same); i >= 0 {
 				alone = slices.Delete(alone, i, i+1)
 				continue
 			}
-			m.num, m.detail = n, m.detail+wrappedDetail
+			m.Num, m.Detail = n, m.Detail+wrappedDetail
 			out = append(out, m)
 		}
 	}
@@ -165,18 +170,18 @@ func wrappedNames(prose map[int]string) []mention {
 // on. Of a Go file it reads only the comments and the string literals, and data under testdata
 // one line at a time with its escapes undone. Comments and Markdown prose are also read two
 // lines at a time.
-func oldNames(file, text string) ([]mention, error) {
-	var out []mention
+func oldNames(file, text string) ([]commandtext.Mention, error) {
+	var out []commandtext.Mention
 	// scan reads part, which starts on the line of the file; a part of one line keeps it.
 	scan := func(part string, line int, oneLine bool) {
-		for _, m := range scanCommands(part) {
-			if m.kind != oldName {
+		for _, m := range commandtext.Scan(part) {
+			if m.Kind != commandtext.OldName {
 				continue
 			}
 			if oneLine {
-				m.num = 1
+				m.Num = 1
 			}
-			m.num += line - 1
+			m.Num += line - 1
 			out = append(out, m)
 		}
 	}
@@ -188,7 +193,7 @@ func oldNames(file, text string) ([]mention, error) {
 			if !oneLine {
 				num += strings.Count(part[:at[2]], "\n")
 			}
-			out = append(out, mention{kind: oldName, detail: ", an entry without `run`", written: part[at[2]:at[3]], num: num})
+			out = append(out, commandtext.Mention{Kind: commandtext.OldName, Detail: ", an entry without `run`", Written: part[at[2]:at[3]], Num: num})
 		}
 	}
 	code := func(part string, line int, oneLine bool) {
@@ -243,7 +248,7 @@ func oldNames(file, text string) ([]mention, error) {
 		}
 	}
 	out = append(out, wrappedNames(prose)...)
-	slices.SortStableFunc(out, func(a, b mention) int { return a.num - b.num })
+	slices.SortStableFunc(out, func(a, b commandtext.Mention) int { return a.Num - b.Num })
 	return out, nil
 }
 
@@ -262,12 +267,12 @@ func oldNamesIn(file, text string, exceptions []oldNameException, used []bool) [
 	lines := strings.Split(text, "\n")
 	var out []string
 	for _, m := range found {
-		if rows[m.num] != "" {
+		if rows[m.Num] != "" {
 			continue
 		}
-		line := lines[m.num-1]
-		if strings.HasSuffix(m.detail, wrappedDetail) {
-			line += "\n" + lines[m.num]
+		line := lines[m.Num-1]
+		if strings.HasSuffix(m.Detail, wrappedDetail) {
+			line += "\n" + lines[m.Num]
 		}
 		excused := false
 		for i, e := range exceptions {
@@ -282,12 +287,13 @@ func oldNamesIn(file, text string, exceptions []oldNameException, used []bool) [
 		if len(excerpt) > 160 {
 			excerpt = append(excerpt[:160], '…')
 		}
-		out = append(out, fmt.Sprintf("%s:%d: %s: %q%s\n\t%s", file, m.num, m.kind, m.written, m.detail, strings.ReplaceAll(string(excerpt), "\n", "\n\t")))
+		out = append(out, fmt.Sprintf("%s:%d: %s: %q%s\n\t%s", file, m.Num, m.Kind, m.Written, m.Detail, strings.ReplaceAll(string(excerpt), "\n", "\n\t")))
 	}
 	return out
 }
 
-// scannedFiles lists the files under root that must name no old command. The CHANGELOG and .plans
+// scannedFiles lists the files under root that must name no old command: under internal the Go
+// files, the Markdown ones and the test data. The CHANGELOG and .plans
 // are history, and testdata/golden holds recorded output, most of it of TypeScript 0.26, and the
 // `cmd` files that ran it, so none of them is listed.
 func scannedFiles(t *testing.T, root string) []string {
@@ -298,7 +304,9 @@ func scannedFiles(t *testing.T, root string) []string {
 	}{
 		{"docs", func(f string) bool { return strings.HasSuffix(f, ".md") }},
 		{"content", func(f string) bool { return strings.HasSuffix(f, ".tmpl") }},
-		{"internal", func(f string) bool { return strings.HasSuffix(f, ".go") || strings.Contains(f, "/testdata/") }},
+		{"internal", func(f string) bool {
+			return strings.HasSuffix(f, ".go") || strings.HasSuffix(f, ".md") || strings.Contains(f, "/testdata/")
+		}},
 		{"cmd", func(f string) bool { return strings.HasSuffix(f, ".go") }},
 		{"tools", func(f string) bool { return strings.HasSuffix(f, ".go") }},
 		{"tests", func(f string) bool { return strings.HasSuffix(f, ".go") }},
@@ -324,6 +332,26 @@ func scannedFiles(t *testing.T, root string) []string {
 		}
 	}
 	return files
+}
+
+func TestScannedFiles(t *testing.T) {
+	root := t.TempDir()
+	want := []string{
+		"README.md", "docs/x.md", "content/x.tmpl", "internal/guide/cards/x.md", "internal/x.go", "cmd/x.go",
+		"tools/x.go", "tests/x.go", "testdata/differences/x.yaml", "testdata/hooks/x.json",
+	}
+	for _, file := range append(slices.Clone(want[1:]), "internal/x.txt") {
+		path := filepath.Join(root, filepath.FromSlash(file))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := scannedFiles(t, root); !slices.Equal(got, want) {
+		t.Errorf("scannedFiles = %q, want %q", got, want)
+	}
 }
 
 // TestNoOldCommandName keeps old command names out of the docs, the item texts, the Go comments

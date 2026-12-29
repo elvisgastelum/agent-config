@@ -31,6 +31,7 @@ var Item = catalog.Item{
 	ID:          ID,
 	Title:       "Status line",
 	Description: "compact Claude Code status line: directory, git branch and dirty mark, model, context and rate-limit usage",
+	WhenToUse:   "you want branch, model and context use in view in Claude Code",
 	UserOnly:    true,
 	Runtimes:    []tiers.Runtime{tiers.Claude},
 	Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
