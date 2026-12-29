@@ -413,7 +413,8 @@ func (f *uninstall) run(jobs []job, force bool) (keptIn []job) {
 	var left []ops.UndoResult
 	var restore []ops.OpError
 	var notes []string
-	for _, j := range jobs {
+	for i, j := range jobs {
+		j.sel.Followed = i < len(jobs)-1
 		out, err := f.env.App.UninstallSelection(j.sel, force)
 		if err != nil {
 			failed = true

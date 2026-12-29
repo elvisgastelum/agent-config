@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -581,6 +582,60 @@ func TestDesignRootIgnoresNonStringAndBlank(t *testing.T) {
 		cfg, err := Parse([]byte(doc), DefaultOptions())
 		if err != nil || cfg.DesignRoot != "" {
 			t.Errorf("%s: DesignRoot = %q, %v; want empty", doc, cfg.DesignRoot, err)
+		}
+	}
+}
+
+func TestEntryAutomatic(t *testing.T) {
+	const head = `{"catalog":[{"item":"design-source-of-truth","runtimes":["claude"],"settings":{}`
+	plain, err := Parse([]byte(head+`}]}`), DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, member string
+		want         bool
+		saved        string // the member as written after settings; empty means not written
+	}{
+		{"true", `,"automatic":true`, true, `"automatic": true`},
+		{"false", `,"automatic":false`, false, ""},
+		{"absent", "", false, ""},
+		{"not a boolean", `,"automatic":"yes"`, false, `"automatic": "yes"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg, err := Parse([]byte(head+c.member+`}]}`), DefaultOptions())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(cfg.Catalog) != 1 || cfg.Catalog[0].Automatic != c.want {
+				t.Fatalf("catalog = %+v, want Automatic %v", cfg.Catalog, c.want)
+			}
+			saved := string(cfg.Marshal())
+			if c.saved == "" {
+				if saved != string(plain.Marshal()) {
+					t.Errorf("saved:\n%s", saved)
+				}
+				return
+			}
+			at, settings := strings.Index(saved, c.saved), strings.Index(saved, `"settings"`)
+			if at < 0 || at < settings {
+				t.Errorf("saved lacks %s after settings:\n%s", c.saved, saved)
+			}
+		})
+	}
+}
+
+func TestRenamedEntryMergeKeepsAutomaticOfBoth(t *testing.T) {
+	for _, c := range []struct {
+		old, cur, want bool
+	}{{true, true, true}, {true, false, false}, {false, true, false}} {
+		doc := fmt.Sprintf(`{"catalog":[{"item":"figma-source-of-truth","automatic":%v},{"item":"design-source-of-truth","automatic":%v}]}`, c.old, c.cur)
+		cfg, err := Parse([]byte(doc), DefaultOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cfg.Catalog) != 1 || cfg.Catalog[0].Automatic != c.want {
+			t.Errorf("old=%v current=%v: catalog = %+v", c.old, c.cur, cfg.Catalog)
 		}
 	}
 }

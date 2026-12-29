@@ -404,18 +404,28 @@ func (r *runner) applyAndReport(plan app.Plan, cfg config.Config, v flagValues, 
 	shown := visiblePlan(plan.Ops)
 	dry := v.flag("dry-run")
 	if dry || len(changes) == 0 {
+		var notes []string
 		if len(changes) == 0 && !dry {
-			if _, err := r.app.Apply(cfg, plan); err != nil {
+			res, err := r.app.Apply(cfg, plan)
+			if err != nil {
 				return err
 			}
+			notes = res.Notes
 		}
 		suffix := ""
 		if dry {
 			suffix = " (dry run)"
 		}
-		r.output(asJSON,
-			jsonc.NewObject(member("plan", planJSON(shown)), member("applied", jsonc.NewBool(false))),
-			fmt.Sprintf("%s\n\n%d change(s)%s.", r.formatPlan(shown), len(changes), suffix))
+		members := []jsonc.Member{member("plan", planJSON(shown)), member("applied", jsonc.NewBool(false))}
+		if len(notes) > 0 {
+			members = append(members, member("notes", jsonStrings(notes)))
+		}
+		lines := []string{r.formatPlan(shown), ""}
+		for _, n := range notes {
+			lines = append(lines, r.yellow("note")+" "+n)
+		}
+		lines = append(lines, fmt.Sprintf("%d change(s)%s.", len(changes), suffix))
+		r.output(asJSON, jsonc.NewObject(members...), strings.Join(lines, "\n"))
 		return nil
 	}
 	if !v.flag("yes") {
