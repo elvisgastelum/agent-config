@@ -37,8 +37,7 @@ func newQueryCommand() *cobra.Command {
 	var plan, project string
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:   "query [--plan <name>] [--json] \"<SQL>\"",
-		Short: "run one SQL statement on a plan",
+		Use: "query [--plan <name>] [--json] \"<SQL>\"",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 				return &ExitError{Code: ExitUsage, Err: err}

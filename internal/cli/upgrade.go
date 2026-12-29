@@ -11,11 +11,22 @@ import (
 // finishUpgradeCommand is the command name detect.FinishCommand tells users to run.
 const finishUpgradeCommand = "finish-upgrade"
 
+func init() {
+	register(finishUpgradeCommand, registration{
+		build: newFinishUpgradeCommand,
+		// It does the take-over itself.
+		skipReapply: true,
+		usage: []usageLine{
+			{form: "finish-upgrade", text: "take over a TypeScript agent-config 0.26 install"},
+		},
+		flags: flagSection(flagYes, flagDryRun, flagsGlobal),
+	})
+}
+
 func newFinishUpgradeCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   finishUpgradeCommand,
-		Short: "take over a TypeScript agent-config 0.26 install",
-		Args:  cobra.NoArgs,
+		Use:  finishUpgradeCommand,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			r := newRunner(cmd)
 			v := newFlagValues(cmd)

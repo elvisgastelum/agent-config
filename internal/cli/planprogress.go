@@ -28,8 +28,7 @@ var newProgressKaneo = func(p paths.Paths, url string) (progress.TaskLister, err
 func newPlanProgressCommand() *cobra.Command {
 	var plan, project string
 	cmd := &cobra.Command{
-		Use:   "progress",
-		Short: "show each ticket's status and owner from Kaneo, git or the plan",
+		Use: "progress",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 0 {
 				return usageErrorf("agi run plan progress takes no arguments")

@@ -15,11 +15,30 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
+// flagForceUpdate is the --force of self-update. The root help has only that of uninstall.
+const flagForceUpdate = `  --force                        reinstall the same version, or install an older one`
+
+func init() {
+	register("self-update", registration{
+		build: newSelfUpdateCommand,
+		usage: []usageLine{
+			{form: "self-update", text: "update agent-config itself (--dry-run only checks);\n" +
+				"`agent-config update` and `agi u` are the same command\n" +
+				"--channel stable|development|experimental switches the channel\n" +
+				"--line main|gueyp switches the release line\n" +
+				"--branch <name> builds that branch here, unsigned, with git\n" +
+				"and Go; --checkout <path> takes it from a local checkout\n" +
+				"--restore brings back the version, configuration and items\n" +
+				"from before the last update or switch, without a download"},
+		},
+		flags: flagSection(flagYes, flagDryRun, flagForceUpdate, flagJSON, flagsGlobal),
+	})
+}
+
 func newSelfUpdateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "self-update",
 		Aliases: []string{"update", "u"},
-		Short:   "update agent-config itself",
 		Args:    cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)

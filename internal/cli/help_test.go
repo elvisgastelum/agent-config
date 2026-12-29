@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/commands"
 )
 
 // The root help and the root command have the core commands only.
@@ -44,6 +46,47 @@ func TestRootHelpListsTheCoreCommands(t *testing.T) {
 	for _, c := range itemCommands() {
 		if flags := registry[c.Name].flags; flags != "" && strings.Contains(out, flags) {
 			t.Errorf("the root help has the flags of %s", c.Name)
+		}
+	}
+}
+
+// TestCoreCommandsHaveUsageAndFlags: what a core command registers, the root help shows,
+// but for the --force of self-update.
+func TestCoreCommandsHaveUsageAndFlags(t *testing.T) {
+	help := helpText()
+	for _, c := range commands.All() {
+		r := registry[c.Name]
+		if !c.Core() || r.build().Hidden {
+			continue
+		}
+		if len(r.usage) == 0 {
+			t.Errorf("%s has no usage line", c.Name)
+		}
+		for _, l := range r.usage {
+			if !strings.HasPrefix(l.form, c.Name) {
+				t.Errorf("%s: the usage form %q does not start with its name", c.Name, l.form)
+			}
+		}
+		if r.flags == "" {
+			t.Errorf("%s has no flags", c.Name)
+		}
+		if !slices.Contains(helpOrder, c.Name) {
+			t.Errorf("%s is not in helpOrder", c.Name)
+		}
+		for line := range strings.SplitSeq(r.flags, "\n") {
+			// The headings are the lines without an indent.
+			if strings.HasPrefix(line, " ") && line != flagForceUpdate && !strings.Contains(help, line+"\n") {
+				t.Errorf("%s: the root help lacks the flag line %q", c.Name, line)
+			}
+		}
+	}
+}
+
+// TestRootHelpKeepsItsIndent: two lines of self-update stay one column left of the others.
+func TestRootHelpKeepsItsIndent(t *testing.T) {
+	for _, start := range []string{"--branch <name> ", "and Go;"} {
+		if !strings.Contains(helpText(), "\n"+strings.Repeat(" ", 34)+start) {
+			t.Errorf("the root help has no line %q after 34 spaces", start)
 		}
 	}
 }

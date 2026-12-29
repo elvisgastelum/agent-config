@@ -11,11 +11,22 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 )
 
+func init() {
+	register("catalog", registration{
+		build: newCatalogCommand,
+		// The planning guard lets it pass as a read, so it may not write installed files on the way.
+		skipReapply: true,
+		usage: []usageLine{
+			{form: "catalog", text: "list catalog items and where they are installed"},
+		},
+		flags: flagSection(flagJSON, flagsGlobal),
+	})
+}
+
 func newCatalogCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "catalog",
-		Short: "list catalog items and where they are installed",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "catalog",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			asJSON, err := jsonFlag(cmd)
 			if err != nil {

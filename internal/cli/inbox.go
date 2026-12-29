@@ -8,5 +8,5 @@ func init() {
 
 // newInboxCommand is `agi run inbox`.
 func newInboxCommand() *cobra.Command {
-	return unavailableCommand("inbox", "show what changed for this session", "run inbox")
+	return unavailableCommand("inbox", "run inbox")
 }
