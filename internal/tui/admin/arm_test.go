@@ -4,11 +4,15 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/app"
 )
 
 // TestMain shortens the arming delay; tests call Settle after a confirmation shows, and the
-// double-key tests that need a long delay set their own.
+// double-key tests that need a long delay set their own. TestMain keeps these tests
+// independent of the default item this build ships.
 func TestMain(m *testing.M) {
+	app.DefaultItem = ""
 	armDelay = 30 * time.Millisecond
 	os.Exit(m.Run())
 }
