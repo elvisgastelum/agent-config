@@ -32,7 +32,7 @@ Keep judgment in the session: root causes, design, and anything touching auth, d
 - Edits: `ladder-edit-fast` for pattern work, `ladder-edit-balanced` for new logic in one module.
 - Reviews: `ladder-reviewer-balanced` for none and low risk, `ladder-reviewer-deep` for medium and high.
 
-Climb a rung only on `partial`, `escalate` or a failed check. Without an agent tool, use `agi run delegate <read|explore|research|design|ux|edit|review> [--tier <rung>] "<task>"`.
+Climb a rung only on `partial`, `escalate` or a failed check. Without an agent tool, use `agi run delegate <read|explore|research|design|ux|edit|review> [--tier <rung>] "<task>"`: it starts on fast, so name the tier for new logic and reviews.
 
 ## Ask and read small
 

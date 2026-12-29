@@ -25,7 +25,7 @@ Generated files clash too. Lockfiles, snapshots and route lists count as shared 
 
 - Give each ticket one worktree, one branch and one PR. Name the branch `<ID>/<short-description>`.
 - No worker touches another worktree or the main checkout.
-- Every PR leaves main working on its own.
+- Every PR leaves main working on its own. When the run names another integration branch, such as an epic branch, read it for main on this page.
 - The user starts the build: `/continue parallel <n>` for up to n tickets, or `/continue parallel-wave` for the next wave of an epic (on Codex `$continue`). Never start it yourself.
 
 A worker that finds it must change a path outside its touches stops and says so. Add the path to the ticket and check the wave again before it goes on.

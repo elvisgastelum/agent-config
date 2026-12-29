@@ -36,13 +36,13 @@ Send out the gathering if you like, but keep the judgment.
 - Edit on deep only after balanced failed. After deep fails, do it yourself.
 - Agents reply `STATUS: done | partial | escalate`.
 
-If you cannot start a ladder agent, use `agi run delegate <read|explore|research|design|ux|edit|review> "<task>"`. It prints only the reply and climbs by itself unless you pass `--no-climb`. For edits, add `--verify "<command>"`. Add `--cwd <dir>` to work elsewhere. It refuses to run inside an agent it started.
+If you cannot start a ladder agent, use `agi run delegate <read|explore|research|design|ux|edit|review> [--tier <rung>] "<task>"`. It starts on fast, so pass `--tier balanced` for new logic, and `--tier balanced` or `--tier deep` for a review, as the risk says. It prints only the reply and climbs by itself unless you pass `--no-climb`. For edits, add `--verify "<command>"`. Add `--cwd <dir>` to work elsewhere. It refuses to run inside an agent it started.
 
 When you climb, say what failed: the check, its first error and what the last attempt changed. The next agent then avoids the same path.
 
 ## Verify and review
 
-- Run `git diff --stat`: only the allowed files changed.
+- Run `git diff --stat`, and `git status --short` for new files: only the allowed files changed.
 - Run the check yourself. A reply of done is not proof.
 - Send the diff to a reviewer on the rung the risk calls for: none and low risk `ladder-reviewer-balanced`, medium and high `ladder-reviewer-deep`. Use a fast reviewer only when the user approved it.
 
