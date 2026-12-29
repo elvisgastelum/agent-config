@@ -1256,3 +1256,49 @@ func TestSyncOfABinaryFileThatBothChanged(t *testing.T) {
 	a.quiet(nil)
 	contains(t, b.command(false, nil), "logo.png was changed on this machine and in the plan repo", "git rebase")
 }
+
+// TestSyncNamesADroppedTextOnceItsFileIsGone: it was in the file when agi looked, but agi could not commit it.
+func TestSyncNamesADroppedTextOnceItsFileIsGone(t *testing.T) {
+	refuse := func(t *testing.T, a *machine) string {
+		planrepo.OnlySteps(t)
+		planrepo.BeforeCommit(1, "no", func(context.Context, *planrepo.Clone, []planrepo.CommitFile) error { return errors.New("refused") })
+		said := a.command(false, nil)
+		contains(t, said, "refused")
+		planrepo.OnlySteps(t)
+		return said
+	}
+	for name, stop := range map[string]func(t *testing.T, a *machine) string{
+		"refused": refuse,
+		"killed":  func(_ *testing.T, a *machine) string { a.killed("named"); return "" },
+		"a record is gone": func(t *testing.T, a *machine) string {
+			_ = os.Remove(a.path(plan + "plan.json"))
+			return refuse(t, a)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, _ := machines(t)
+			_ = a.command(true, func() { a.write(body, lines+"precious\n") })
+			a.git("reset", "-q", "HEAD~1")
+			said := stop(t, a)
+			_ = os.Remove(a.path(body))
+			contains(t, said+a.command(false, nil), body+" has a text that was never shared")
+		})
+	}
+	t.Run("committed again", func(t *testing.T) {
+		_, a, b := machines(t)
+		_ = a.command(true, func() { a.write(body, lines+"precious\n") })
+		a.git("reset", "-q", "HEAD~1")
+		a.quiet(nil)
+		arrived(t, a, b, lines+"precious\n")
+	})
+}
+
+// TestSyncOfAConflictThatIsSettledAndChanged: the second commit of one command forgot the conflict once more.
+func TestSyncOfAConflictThatIsSettledAndChanged(t *testing.T) {
+	_, a, b := machines(t)
+	both(a, b, body, "yours\n", "mine\n")
+	contains(t, b.command(false, nil), body)
+	b.write(body, "settled\n")
+	b.quiet(func() { b.write(body, lines) })
+	arrived(t, b, a, lines)
+}

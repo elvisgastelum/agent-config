@@ -104,6 +104,9 @@ func (w *world) say(format string, args ...any) { w.log = append(w.log, fmt.Spri
 // git runs git as the person does. A command that has nothing to do may fail.
 func (w *world) git(i int, args ...string) string {
 	w.m[i].m.Use()
+	if args[0] == "log" || args[0] == "diff" || args[0] == "grep" { // also what has a zero byte
+		args = slices.Insert(slices.Clone(args), 1, "--text")
+	}
 	var out string
 	var err error
 	if w.beside {
@@ -301,6 +304,7 @@ func (w *world) step(i int) {
 	}
 	n := w.rnd.IntN(38)
 	w.say("machine %d, step %d", i, n)
+	w.lonely(i)
 	switch n {
 	case 0, 1, 2:
 		if text == "" {
@@ -396,7 +400,7 @@ func (w *world) step(i int) {
 		commit()
 		w.git(i, "checkout", "-f", "HEAD", "--", name)
 	case 16, 17:
-		point := w.pick("gone", "committed", "merge", "next", "removed", "file", "index", "branch")
+		point := w.pick("named", "gone", "committed", "merge", "next", "removed", "file", "index", "branch")
 		after := w.rnd.IntN(3)
 		planrepo.SetAt(w.T, func(at, _ string) error {
 			if at != point {
@@ -487,6 +491,12 @@ func (w *world) step(i int) {
 				w.git(i, "checkout", "HEAD~1", "--", ".")
 			}
 			w.git(i, "commit", "-q", "-a", "--amend", "--allow-empty", "-m", "amended")
+			// A file that the first commit had deleted and that is there again is an edit now.
+			for _, line := range strings.Split(w.git(i, "diff", "--diff-filter=M", "HEAD~1", "HEAD"), "\n") {
+				if strings.HasPrefix(line, "-") {
+					w.settledWords(line)
+				}
+			}
 		})
 	case 24: // work set aside, and brought back over what came since
 		w.drops(i, func() {
@@ -519,8 +529,12 @@ func (w *world) step(i int) {
 
 // unread is an agi command whose messages nobody follows. They do name texts, once.
 func (w *world) unread(i int) {
-	w.refuse = w.rnd.IntN(4) == 0
-	w.named(i, w.m[i].command(w.rnd.IntN(3) == 0, nil))
+	w.refuse = w.rnd.IntN(3) == 0
+	w.named(i, w.m[i].command(w.rnd.IntN(3) == 0, func() {
+		if w.rnd.IntN(3) == 0 {
+			w.edit(i, w.pick(append(w.files(i, isText), body)...)) // the command itself writes too
+		}
+	}))
 	w.refuse = false
 }
 
@@ -645,15 +659,20 @@ func (w *world) settledWords(text string) {
 	}
 }
 
-// sync runs agi until it has nothing to ask of the person, who does what it says. Then it checks the rules.
-func (w *world) sync(i int, noPush bool) {
-	m := w.m[i]
+// lonely takes note of the bodies that a person has committed without their record.
+func (w *world) lonely(i int) {
 	files := strings.Fields(strings.ToLower(w.git(i, "ls-tree", "-r", "--name-only", "HEAD")))
 	for _, name := range files {
 		if isText(name) && !slices.Contains(files, strings.TrimSuffix(name, ".md")+".json") {
-			w.alone[name] = true // a person may commit it so
+			w.alone[name] = true
 		}
 	}
+}
+
+// sync runs agi until it has nothing to ask of the person, who does what it says. Then it checks the rules.
+func (w *world) sync(i int, noPush bool) {
+	m := w.m[i]
+	w.lonely(i)
 	for try := 0; ; try++ {
 		said := m.command(noPush, nil)
 		w.named(i, said)

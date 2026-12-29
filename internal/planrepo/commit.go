@@ -63,6 +63,9 @@ func (s *Sync) commitAndRestore(ctx context.Context) (again bool, err error) {
 	if err := s.nameDropped(ctx, r); err != nil {
 		return false, err
 	}
+	if err := at("named", ""); err != nil {
+		return false, err
+	}
 	if err := s.commitOnce(ctx); err != nil {
 		return false, err
 	}
@@ -192,6 +195,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		s.onDisk = nil // now they are in the commit
 		if err := s.moveBranch(ctx, r, commit, "commit", settled.String()); err != nil {
 			return err
 		}

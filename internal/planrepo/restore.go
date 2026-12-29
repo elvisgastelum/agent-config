@@ -56,13 +56,13 @@ func openPrefix(name string) string {
 // conflict, a git reset or checkout only took it away. A new text did, but only once it is committed: agi may refuse
 // to share it, and then s.typed has its refs. Then, with last, once restore has brought back what is gone.
 func (s *Sync) dropOpen(ctx context.Context, r refs, last bool) error {
+	if !last {
+		s.typed = map[string]string{}
+	}
 	if len(r.open) == 0 {
 		return nil
 	}
 	c := s.c
-	if !last {
-		s.typed = map[string]string{}
-	}
 	names := map[string]string{}
 	for _, commit := range []string{r.local, r.remote, r.last} {
 		if commit == "" {
@@ -917,8 +917,12 @@ func hasMarkers(text []byte) bool { return HasConflictMarkers(string(text)) }
 
 // nameDropped names the texts of commits that agi used and that the branch no longer has, as after a git reset or
 // commit --amend. They do not come back: that is how a person undoes a commit that agi refused.
+//
+// Of a text that is still in its file s.onDisk has the note. It is not shown when agi commits the file, but until
+// then lastRef stays: a step may refuse the commit.
 func (s *Sync) nameDropped(ctx context.Context, r refs) error {
 	c := s.c
+	s.onDisk = nil
 	if r.last == r.local {
 		return nil
 	}
@@ -935,6 +939,9 @@ func (s *Sync) nameDropped(ctx context.Context, r refs) error {
 				return err
 			}
 		}
+	}
+	if len(s.onDisk) > 0 {
+		return nil
 	}
 	if r.local == "" {
 		_, err := c.Git(ctx, "update-ref", "-d", lastRef)
@@ -989,17 +996,13 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 			return nil
 		}
 		have[blob] = true // once is enough
+		onDisk := false
 		large, err := c.tooLarge(ctx, blob)
 		if err != nil {
 			return err
 		}
 		if !large {
 			var known [][]byte // where a line may be still
-			if keeps, err := s.keepsFile(ctx, r, name, r.local == "" || used[0].files[used[0].key(name)].name == ""); err != nil {
-				return err
-			} else if data, _, err := c.readFile(name); err == nil && keeps {
-				known = append(known, data)
-			}
 			ids := []string{blob}
 			for _, l := range used {
 				if f := l.files[l.key(name)]; f.blob != "" && !f.link {
@@ -1024,9 +1027,21 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 			if !moreLines(text, known...) {
 				return nil
 			}
+			if data, _, err := c.readFile(name); err == nil && !moreLines(text, append(known, data)...) {
+				keeps, open, err := s.keepsFile(ctx, r, name, r.local == "" || used[0].files[used[0].key(name)].name == "")
+				if err != nil || open {
+					return err
+				}
+				onDisk = keeps
+			}
 		}
-		p.note("%s has a text that was never shared, in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
+		note := fmt.Sprintf("%s has a text that was never shared, in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
 			plainPath(name), commit, c.Root, commit, plainPath(name))
+		if onDisk {
+			s.onDisk = append(s.onDisk, note)
+		} else {
+			p.note("%s", note)
+		}
 		return nil
 	}
 	for _, ch := range changes {
@@ -1053,23 +1068,22 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 	return s.keep(s.said(p))
 }
 
-// keepsFile reports whether agi commits what the file name holds now, or knows it as a conflict. Else the text is
-// gone when somebody deletes the file. fresh means that the branch does not have the file.
-func (s *Sync) keepsFile(ctx context.Context, r refs, name string, fresh bool) (bool, error) {
+// keepsFile reports whether agi is going to commit what the file name holds now, and whether it knows it as an open
+// conflict. When neither, the text is gone once somebody deletes the file. fresh means that the branch does not
+// have the file.
+func (s *Sync) keepsFile(ctx context.Context, r refs, name string, fresh bool) (keeps, open bool, err error) {
 	staged, err := s.c.Git(ctx, "ls-files", "--", ":(literal)"+name)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	_, held, err := s.load(ctx, r, name, staged == "", fresh, false)
 	if held == nil || held.lost || err != nil {
-		return err == nil, err
+		return err == nil, false, err
 	}
 	for ref := range r.open {
-		if held.conflict && strings.HasPrefix(ref, openPrefix(name)) {
-			return true, nil
-		}
+		open = open || held.conflict && strings.HasPrefix(ref, openPrefix(name))
 	}
-	return false, nil
+	return false, open, nil
 }
 
 // keep adds notes, and writes all of them down until Notes shows them.
