@@ -76,6 +76,7 @@ func one(t *testing.T, p Plan, query string) any {
 // TestEveryColumnIsListed fails when a column is added to the schema without deciding whether it
 // can change: it is a key, in Kind.Mutable, or one of the fixed columns here.
 func TestEveryColumnIsListed(t *testing.T) {
+	t.Parallel()
 	fixed := map[string][]string{
 		"plan":      {"created_at"},
 		"decisions": {"topic", "question", "answer", "why", "decided_by", "actor", "repo", "session", "scope", "supersedes"},
@@ -88,6 +89,9 @@ func TestEveryColumnIsListed(t *testing.T) {
 		}
 		var listed []string
 		listed = append(append(append(listed, k.Key...), k.Mutable...), fixed[k.Table]...)
+		if k.Body {
+			listed = append(listed, bodyColumn)
+		}
 		sort.Strings(cols)
 		sort.Strings(listed)
 		if !reflect.DeepEqual(cols, listed) {
@@ -107,6 +111,7 @@ func TestEveryColumnIsListed(t *testing.T) {
 }
 
 func TestEventsFoldOverTheRecord(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	addEvent(t, p, "0000000000000b", "tickets", `{"id":"T1"}`, "title", `"older"`)
 	addEvent(t, p, "0000000000000c", "tickets", `{"id":"T1"}`, "title", `"newer"`)
@@ -132,6 +137,7 @@ func TestEventsFoldOverTheRecord(t *testing.T) {
 // TestRecordProgressIsTheBase: a progress field a record file does hold is the base, and rewriting
 // the file keeps it.
 func TestRecordProgressIsTheBase(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	path := filepath.Join(p.Dir, "tickets", "T1.json")
 	writeFile(t, path, strings.Replace(readFile(t, path), "{", `{"status": "done",`, 1))
@@ -151,6 +157,7 @@ func TestRecordProgressIsTheBase(t *testing.T) {
 // TestFieldEventsOff: without FieldEvents a plan writes what v0.36.0 writes: record files for
 // record changes, no file for a deleted record, and events for progress only.
 func TestFieldEventsOff(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	for _, q := range []string{
 		"UPDATE tickets SET title = 'new', epic_id = NULL WHERE id = 'T1'",
@@ -175,6 +182,7 @@ func TestFieldEventsOff(t *testing.T) {
 }
 
 func TestFieldEventsWrite(t *testing.T) {
+	t.Parallel()
 	p := eventPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	ageFiles(t, p.Dir)
@@ -220,6 +228,7 @@ func TestFieldEventsWrite(t *testing.T) {
 }
 
 func TestFieldEventsRefuseFixedFields(t *testing.T) {
+	t.Parallel()
 	p := eventPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	before := snapshot(t, p.Dir)
@@ -241,6 +250,7 @@ func TestFieldEventsRefuseFixedFields(t *testing.T) {
 // TestDeleteBesideNewBlock is the race that used to make the plan unreadable: one branch deletes a
 // ticket while another adds a block and a finding that name it.
 func TestDeleteBesideNewBlock(t *testing.T) {
+	t.Parallel()
 	for _, tombstone := range []bool{true, false} {
 		t.Run(fmt.Sprintf("tombstone=%v", tombstone), func(t *testing.T) {
 			repo := t.TempDir()
@@ -310,6 +320,7 @@ func TestDeleteBesideNewBlock(t *testing.T) {
 
 // TestSetAsideCascades: leaving out a record leaves out the records that need it.
 func TestSetAsideCascades(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	writeFile(t, filepath.Join(p.Dir, "design_elements", "D1.json"), `{"id":"D1","design_id":"GONE","node_id":"n","kind":"screen","label":"l"}`)
 	writeFile(t, filepath.Join(p.Dir, "design_states", "D1--empty.json"), `{"screen_id":"D1","state":"empty","source":"node"}`)
@@ -328,6 +339,7 @@ func TestSetAsideCascades(t *testing.T) {
 
 // TestTombstoneBeatsLaterEdit: a change to a deleted record does not bring it back.
 func TestTombstoneBeatsLaterEdit(t *testing.T) {
+	t.Parallel()
 	p := eventPlan(t)
 	mustQuery(t, p, "DELETE FROM findings")
 	mustQuery(t, p, "SELECT 1")
@@ -347,6 +359,7 @@ func TestTombstoneBeatsLaterEdit(t *testing.T) {
 // TestEngineOfAnOlderRelease: v0.36.0 leaves the fold row alone when it writes, so the row no
 // longer goes with the records and the engine is loaded again.
 func TestEngineOfAnOlderRelease(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	mustQuery(t, p, "SELECT 1")
@@ -362,6 +375,7 @@ func TestEngineOfAnOlderRelease(t *testing.T) {
 // TestImportPlanFieldEvents: changes made to the engine outside agi run query come in as events and
 // tombstones, and importing again changes nothing.
 func TestImportPlanFieldEvents(t *testing.T) {
+	t.Parallel()
 	info, p := jsonPlanWithEngine(t)
 	p.FieldEvents, p.Origin = true, testOrigin
 	before := snapshot(t, p.Dir)
@@ -394,6 +408,7 @@ func TestImportPlanFieldEvents(t *testing.T) {
 // TestRandomWritesSurviveARebuild runs random writes, switching FieldEvents, and checks that the
 // files alone always hold what the engine shows.
 func TestRandomWritesSurviveARebuild(t *testing.T) {
+	t.Parallel()
 	const seed = 51
 	r := rand.New(rand.NewSource(seed))
 	p := textPlan(t)
@@ -459,6 +474,7 @@ func olderRelease(t *testing.T, p Plan, stmts ...string) {
 // TestOlderReleaseKeepsTheRecordBase: a record holds a progress value, which v0.36.0 ignores and
 // resets in the engine. No event may turn that reset into the plan's value.
 func TestOlderReleaseKeepsTheRecordBase(t *testing.T) {
+	t.Parallel()
 	info, p := jsonPlanWithEngine(t)
 	path := filepath.Join(p.Dir, "tickets", "T1.json")
 	writeFile(t, path, strings.Replace(readFile(t, path), "{", `{"status": "done",`, 1))
@@ -499,6 +515,7 @@ func TestOlderReleaseKeepsTheRecordBase(t *testing.T) {
 // TestSetAsideHidesTheEngineFromOlderReleases: v0.36.0 compares the stored records hash with the
 // files; a match would let it write an engine without the set aside records back to them.
 func TestSetAsideHidesTheEngineFromOlderReleases(t *testing.T) {
+	t.Parallel()
 	info, p := jsonPlanWithEngine(t)
 	if err := os.Remove(filepath.Join(p.Dir, "epics", "E1.json")); err != nil {
 		t.Fatal(err)
@@ -524,6 +541,7 @@ func TestSetAsideHidesTheEngineFromOlderReleases(t *testing.T) {
 }
 
 func TestNewRowCannotReplaceASetAsideRecord(t *testing.T) {
+	t.Parallel()
 	for _, fieldEvents := range []bool{true, false} {
 		p := textPlan(t)
 		p.FieldEvents = fieldEvents
@@ -543,6 +561,7 @@ func TestNewRowCannotReplaceASetAsideRecord(t *testing.T) {
 
 // TestEventsThatBreakARuleTogether: one branch defers an element and another clears its reason.
 func TestEventsThatBreakARuleTogether(t *testing.T) {
+	t.Parallel()
 	p := eventPlan(t)
 	writeFile(t, filepath.Join(p.Dir, "design_designs", "D1.json"), `{"id":"D1","url":"u","file_key":"f","scope_kind":"page","name":"n","checked_at":"2026-01-01"}`)
 	writeFile(t, filepath.Join(p.Dir, "design_elements", "L1.json"), `{"id":"L1","design_id":"D1","node_id":"n","kind":"screen","label":"l","reason":"why"}`)
@@ -575,6 +594,7 @@ func TestEventsThatBreakARuleTogether(t *testing.T) {
 // TestWriteSettlesAHeldEvent: whatever a write changes in a record with a held event, and however
 // the change is stored, the record stays as the write left it.
 func TestWriteSettlesAHeldEvent(t *testing.T) {
+	t.Parallel()
 	const state = "SELECT status || ' ' || coalesce(decided_by, 'NULL') || ' ' || scope FROM design_gates"
 	for _, fieldEvents := range []bool{true, false} {
 		for set, want := range map[string]string{
@@ -604,6 +624,7 @@ func TestWriteSettlesAHeldEvent(t *testing.T) {
 // TestComputedDefaultIsKept: a record file without checked_at reads the time it was loaded; a write
 // keeps the value the engine shows.
 func TestComputedDefaultIsKept(t *testing.T) {
+	t.Parallel()
 	p := eventPlan(t)
 	writeFile(t, filepath.Join(p.Dir, "design_designs", "D1.json"), `{"id":"D1","url":"u","file_key":"f","scope_kind":"page","name":"n"}`)
 	mustQuery(t, p, "UPDATE design_designs SET checked_at = '2020-01-01'")
@@ -615,6 +636,7 @@ func TestComputedDefaultIsKept(t *testing.T) {
 
 // TestImportOfNothingNewWritesNothing: a finding with both a set aside reference and an event.
 func TestImportOfNothingNewWritesNothing(t *testing.T) {
+	t.Parallel()
 	info, p := jsonPlanWithEngine(t)
 	writeFile(t, filepath.Join(p.Dir, "findings", "9.json"), `{"id":9,"kind":"gap","lens":"l","detail":"d","why":"w","recommendation":null,"status":"open","resolution":null,"ticket_id":"GONE"}`)
 	addEvent(t, p, "0000000000000b", "findings", `{"id":9}`, "detail", `"pulled"`)
@@ -631,6 +653,7 @@ func TestImportOfNothingNewWritesNothing(t *testing.T) {
 // TestImportBeatsAPulledEvent: a change made to the engine outside agi run query wins over an event
 // that was pulled meanwhile, also in a plan whose changes rewrite the record files.
 func TestImportBeatsAPulledEvent(t *testing.T) {
+	t.Parallel()
 	info, p := jsonPlanWithEngine(t)
 	// A record file without the column, as a plan made before the column was added.
 	path := filepath.Join(p.Dir, "findings", "1.json")
@@ -654,6 +677,7 @@ func TestImportBeatsAPulledEvent(t *testing.T) {
 }
 
 func TestFilesThatDifferOnlyInCaseAreRefused(t *testing.T) {
+	t.Parallel()
 	p := eventPlan(t)
 	mustQuery(t, p, "DELETE FROM blocks")
 	mustQuery(t, p, "DELETE FROM tickets WHERE id = 'T1'")
@@ -666,6 +690,7 @@ func TestFilesThatDifferOnlyInCaseAreRefused(t *testing.T) {
 // TestImportNeverBeatsAPulledValueNobodyWrote: import adds events that only keep what the engine
 // reads; a pulled event on the same column wins over those.
 func TestImportNeverBeatsAPulledValueNobodyWrote(t *testing.T) {
+	t.Parallel()
 	const gate = "SELECT status || ' ' || decided_by || ' ' || scope FROM design_gates"
 	for _, fieldEvents := range []bool{true, false} {
 		for _, outside := range []bool{true, false} {

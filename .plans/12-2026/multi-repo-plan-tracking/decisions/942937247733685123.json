@@ -1,0 +1,8 @@
+{
+  "answer": "As the file plan.md, epics/<id>.md or tickets/<id>.md and as the column body of the engine, which agi adds only while a plan uses it. The files are covered by the same hashes, staging and rollback as the record files. In a plan repo a body changes in its file and never through an event. The bytes stay as they are, up to 1 MiB of UTF-8 text. An agent writes the file directly or sets the column.",
+  "decided_by": "recommendation",
+  "id": 942937247733685123,
+  "question": "How does agi hold and write a Markdown body? (IPT-57)",
+  "topic": "tracking",
+  "why": "Git merges a file line by line, and an event would hide that. The shared hashes find a body that changed on disk and in the engine at once. v0.36.0 ignores the files and refuses a shared engine that holds a body, without a write."
+}

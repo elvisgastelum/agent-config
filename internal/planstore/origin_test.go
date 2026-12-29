@@ -30,6 +30,7 @@ func originIn(obj map[string]any) [3]any {
 }
 
 func TestEventOriginRoundTrip(t *testing.T) {
+	t.Parallel()
 	for _, o := range []Origin{testOrigin, {Actor: "ada"}, {}} {
 		e := Event{ID: "0000000000000b", Table: "tickets", Key: map[string]any{"id": "T1"}, Field: "status", Value: "done", Time: "x", Origin: o}
 		data, err := encodeEvent(e)
@@ -48,6 +49,7 @@ func TestEventOriginRoundTrip(t *testing.T) {
 
 // TestEventForeignKeys: keys of a newer agi, and origins agi would not write, never fail a plan.
 func TestEventForeignKeys(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	path := filepath.Join(p.Dir, "progress", "events", "0000000000000b.json")
 	body := `{"actor":"ada@example.com","repo":["x"],"session":"/home/jane/s","newer":{"a":[1]},` +
@@ -67,6 +69,7 @@ func TestEventForeignKeys(t *testing.T) {
 }
 
 func TestWritesRecordTheirOrigin(t *testing.T) {
+	t.Parallel()
 	want := [3]any{testOrigin.Actor, testOrigin.Repo, testOrigin.Session}
 	p := eventPlan(t)
 	mustQuery(t, p, "UPDATE tickets SET title = 'new', status = 'done' WHERE id = 'T1'")
@@ -138,6 +141,7 @@ func TestWritesRecordTheirOrigin(t *testing.T) {
 // TestOriginOff: a plan of a code repo gets exactly what agi v0.36.0 reads, in its files and in the
 // engine that v0.36.0 may share.
 func TestOriginOff(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t) // has an Origin, but no FieldEvents
 	mustQuery(t, p, "UPDATE tickets SET status = 'done' WHERE id = 'T1'")
 	mustQuery(t, p, addDecision)
@@ -155,6 +159,7 @@ func TestOriginOff(t *testing.T) {
 }
 
 func TestWriteWithoutAnActor(t *testing.T) {
+	t.Parallel()
 	for _, actor := range []string{"", "ada@example.com", "Ada Lovelace"} {
 		p := eventPlan(t)
 		p.Origin.Actor = actor
@@ -177,6 +182,7 @@ func TestWriteWithoutAnActor(t *testing.T) {
 }
 
 func TestImportRecordsItsOrigin(t *testing.T) {
+	t.Parallel()
 	info, p := jsonPlanWithEngine(t)
 	p.FieldEvents = true
 	cacheSQL(t, p, addDecision)

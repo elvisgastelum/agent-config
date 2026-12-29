@@ -29,6 +29,7 @@ type Kind struct {
 	Mutable  []string // every column that may change after the record is made; an event can set each (see fold.go)
 	Progress []string // progress columns, all of them Mutable: kept out of the record files and written as progress events (see events.go)
 	Extra    []string // columns the schema does not have: added to the table on demand, and left out of the file when NULL (see extra.go)
+	Body     bool     // a record can have a body in Markdown: the column body of Extra, in a file of its own (see body.go)
 	Origin   []string // columns that record who made the row, all of them Extra (see Origin)
 	File     string   // set only for the singleton plan row: "plan.json" (PlanJSON) at the plan dir root; its key column id is left out of the JSON and is always 1 on import
 	Optional bool     // table may be absent from a store (design_*)
@@ -39,21 +40,21 @@ type Kind struct {
 var ProgressTables = []string{"ticket_sessions"}
 
 // Kinds lists the exported tables: the core tables, then the design item's tables (Optional). A
-// column that is neither in Key nor in Mutable never changes: when the plan was made, and every
+// column that is neither in Key nor in Mutable, nor a body, never changes: when the plan was made, and every
 // column of a decision, which a new decision replaces instead.
 func Kinds() []Kind {
 	kinds := []Kind{
-		{Table: "plan", Key: []string{"id"}, File: PlanJSON,
+		{Table: "plan", Key: []string{"id"}, File: PlanJSON, Body: true, Extra: []string{bodyColumn},
 			Mutable: []string{"title", "kind", "request", "outcome", "status", "tracker", "state"}},
 		{Table: "facts", Key: []string{"id"}, Mutable: []string{"topic", "fact", "source"}},
 		{Table: "decisions", Key: []string{"id"}, Origin: originFields[:],
 			Extra: append(slices.Clone(originFields[:]), "scope", "supersedes")},
-		{Table: "epics", Key: []string{"id"}, Progress: []string{"pr_url", "merged_at"},
+		{Table: "epics", Key: []string{"id"}, Body: true, Extra: []string{bodyColumn}, Progress: []string{"pr_url", "merged_at"},
 			Mutable: []string{"title", "goal", "done_when", "position", "tracker_id", "pr_url", "merged_at"}},
-		{Table: "tickets", Key: []string{"id"}, Progress: []string{"status", "pr_url"},
+		{Table: "tickets", Key: []string{"id"}, Body: true, Progress: []string{"status", "pr_url"},
 			Mutable: []string{"epic_id", "kind", "title", "outcome", "done_when", "size", "touches", "status", "tracker_id", "pr_url",
 				"repo", "assignee", "points", "due_date", "sprint"},
-			Extra: []string{"repo", "assignee", "points", "due_date", "sprint"}},
+			Extra: []string{"repo", "assignee", "points", "due_date", "sprint", bodyColumn}},
 		{Table: "blocks", Key: []string{"blocker", "blocked"}},
 		{Table: "findings", Key: []string{"id"},
 			Mutable: []string{"kind", "lens", "detail", "why", "recommendation", "status", "resolution", "ticket_id"}},
@@ -207,8 +208,8 @@ func sourceTable(ctx context.Context, q querier, k Kind) (string, []string, erro
 // ExportResult counts what WriteRecordDir did: rows read, files written (changed or new) and files pruned.
 type ExportResult struct{ Records, Written, Removed int }
 
-// WriteRecordDir writes every plan row of the store as a record file in dir, one file per row, and
-// removes the *.json files of the Kind directories that the store no longer produces. The store is
+// WriteRecordDir writes every plan row of the store as a record file in dir, one file per row with
+// its body file, and removes the *.json files of the Kind directories that the store no longer produces. The store is
 // read in one transaction; a file whose bytes are already right is left alone. Progress columns and
 // ProgressTables are left out: progress travels as event files in progress/events. It refuses a
 // store that holds rows in a table it does not know, and writes nothing then.
@@ -271,8 +272,8 @@ func writeRecordFiles(dir string, files map[string][]byte) (written, removed int
 }
 
 // renderRecords is the in-memory part of WriteRecordDir: it refuses a store that holds rows in unknown
-// tables, then encodes every row of every Kind into files keyed by relative path (forward
-// slashes). It returns the files and the record count.
+// tables, then encodes every row of every Kind, and its body, into files keyed by relative path
+// (forward slashes). It returns the files and the record count.
 func renderRecords(ctx context.Context, q querier) (map[string][]byte, int, error) {
 	if err := refuseUnknown(ctx, q); err != nil {
 		return nil, 0, err
@@ -383,6 +384,9 @@ func exportKind(ctx context.Context, tx querier, k Kind, src string, cols []stri
 		byName := map[string]any{}
 		for i, c := range cols {
 			byName[c] = vals[i]
+			if k.Body && c == bodyColumn {
+				continue
+			}
 			if slices.Contains(k.Progress, c) || (k.File != "" && slices.Contains(k.Key, c)) ||
 				(vals[i] == nil && slices.Contains(k.Extra, c)) {
 				continue
@@ -415,6 +419,17 @@ func exportKind(ctx context.Context, tx querier, k Kind, src string, cols []stri
 		folded[strings.ToLower(name)] = id
 		if files[name], err = encodeRecord(obj); err != nil {
 			return 0, fmt.Errorf("planstore: export %s: %w", name, err)
+		}
+		if k.Body {
+			switch text := byName[bodyColumn].(type) {
+			case nil:
+			case string:
+				files[bodyFile(name)] = []byte(text)
+			case []byte:
+				files[bodyFile(name)] = text
+			default:
+				files[bodyFile(name)] = []byte(fmt.Sprint(text))
+			}
 		}
 		n++
 	}
@@ -512,6 +527,10 @@ type record struct {
 	kind Kind
 	path string // relative, forward slashes
 	vals map[string]any
+	body *string // the text of its body file; nil without one
+	// asideBodies: its body file when that cannot be a body, and on the plan's own record also every
+	// body file that has no record.
+	asideBodies []SetAside
 }
 
 // LoadRecordDir replaces the store's plan rows with the record files in dir, all or nothing. Every file is
@@ -563,7 +582,7 @@ func readRecords(dir string) ([]record, error) {
 }
 
 // parseRecords decodes and checks record files keyed by relative path (plan.json and the *.json
-// files of each Kind's directory), in Kind order and then by path.
+// files of each Kind's directory), in Kind order and then by path, and gives them their bodies.
 func parseRecords(files map[string][]byte) ([]record, error) {
 	var recs []record
 	for _, k := range Kinds() {
@@ -575,7 +594,7 @@ func parseRecords(files map[string][]byte) ([]record, error) {
 			paths = []string{k.File}
 		} else {
 			for p := range files {
-				if strings.HasPrefix(p, k.Table+"/") && !strings.Contains(p[len(k.Table)+1:], "/") {
+				if strings.HasPrefix(p, k.Table+"/") && !isBody(p) && !strings.Contains(p[len(k.Table)+1:], "/") {
 					paths = append(paths, p)
 				}
 			}
@@ -586,6 +605,9 @@ func parseRecords(files map[string][]byte) ([]record, error) {
 			vals, err := decodeRecord(files[p], p)
 			if err != nil {
 				return nil, err
+			}
+			if _, ok := vals[bodyColumn]; ok && k.Body {
+				return nil, fmt.Errorf("planstore: import %s: the body of a record goes in %s, not in its JSON file", p, bodyFile(p))
 			}
 			var texts []string
 			for _, c := range k.Key {
@@ -612,10 +634,10 @@ func parseRecords(files map[string][]byte) ([]record, error) {
 				}
 				seen[id] = p
 			}
-			recs = append(recs, record{k, p, vals})
+			recs = append(recs, record{kind: k, path: p, vals: vals})
 		}
 	}
-
+	attachBodies(recs, files)
 	return recs, nil
 }
 
@@ -691,6 +713,10 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 		}
 	}
 
+	var bodies []SetAside
+	for _, r := range recs {
+		bodies = append(bodies, r.asideBodies...)
+	}
 	recs, held, err := foldRecords(ctx, tx, recs, f)
 	if err != nil {
 		return res, err
@@ -699,7 +725,7 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 	if err != nil {
 		return res, err
 	}
-	res.SetAside = append(held, aside...)
+	res.SetAside = slices.Concat(held, aside, bodies)
 	raw := func(v any) string { return fmt.Sprint(v) } // String cuts long values, which could tie
 	sort.SliceStable(res.SetAside, func(i, j int) bool { return res.SetAside[i].text(raw) < res.SetAside[j].text(raw) })
 	for _, r := range recs {
@@ -736,6 +762,9 @@ func insertRecord(ctx context.Context, tx querier, r record) error {
 		args[i] = r.vals[c]
 		marks[i] = "?"
 	}
+	if r.body != nil {
+		names, args, marks = append(names, bodyColumn), append(args, *r.body), append(marks, "?")
+	}
 	query := "INSERT INTO " + quote(r.kind.Table) + " (" + strings.Join(quoteAll(names), ", ") + ") VALUES (" + strings.Join(marks, ", ") + ")"
 	if len(names) == 0 {
 		query = "INSERT INTO " + quote(r.kind.Table) + " DEFAULT VALUES"
@@ -747,8 +776,9 @@ func insertRecord(ctx context.Context, tx querier, r record) error {
 }
 
 // recordFiles returns the raw bytes of exactly the files LoadRecordDir reads: plan.json at the root (a
-// missing one is an error) and the *.json files of every other Kind's directory (a missing
-// directory holds none), keyed by relative path with forward slashes.
+// missing one is an error), the *.json files of every other Kind's directory (a missing
+// directory holds none) and the body files, keyed by relative path with forward slashes. For a body
+// file that is not read it holds the reason instead (bodyUnmerged and the like).
 func recordFiles(dir string) (map[string][]byte, error) { return recordFilesIn(dir, true) }
 
 // recordFilesIn is recordFiles; with requirePlan false a missing plan.json is left out instead.
@@ -823,6 +853,9 @@ func recordFilesLegacy(dir string, requirePlan bool) (files, legacy map[string][
 			}
 			files[target] = data
 		}
+	}
+	if err := addBodyFiles(dir, files); err != nil {
+		return nil, nil, err
 	}
 	return files, legacy, nil
 }

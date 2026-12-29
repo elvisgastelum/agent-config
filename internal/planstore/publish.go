@@ -739,7 +739,7 @@ func relInside(root, dir string) (string, bool) {
 
 // checkExport builds the records and events into a throwaway export, which runs the import and
 // export validation. A reference to a record no file holds is an error; one to a record that a
-// tombstone deleted is not, because nothing is left to add.
+// tombstone deleted is not, because nothing is left to add. A body file that is left out is one too.
 func checkExport(ctx context.Context, id string, recs []record, evs []Event) error {
 	dir, err := os.MkdirTemp("", "agi-publish-*")
 	if err != nil {
@@ -752,6 +752,9 @@ func checkExport(ctx context.Context, id string, recs []record, evs []Event) err
 	}
 	var bad []string
 	for _, s := range res.SetAside {
+		if s.File != "" {
+			return fmt.Errorf("planstore: publish: %s", s)
+		}
 		if s.Parent != "" && !s.Deleted {
 			bad = append(bad, s.String())
 		}

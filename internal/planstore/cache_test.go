@@ -46,6 +46,7 @@ func isCache(t *testing.T, path string) bool {
 }
 
 func TestMarkCache(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	marked := filepath.Join(dir, "marked.sqlite")
 	plain := filepath.Join(dir, "plain.sqlite")
@@ -102,6 +103,7 @@ func TestMarkCache(t *testing.T) {
 }
 
 func TestIsCacheNotSqlite(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cases := []struct {
 		name string
@@ -145,6 +147,7 @@ func planIDsOf(t *testing.T, info gitroot.Info) map[string]Format {
 }
 
 func TestListPlansCache(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	info := gitroot.Info{Root: root, MainCheckout: root}
 	sqlite := func(id string) string { return filepath.Join(root, ".plans", filepath.FromSlash(id), "plan.sqlite") }
@@ -167,6 +170,7 @@ func TestListPlansCache(t *testing.T) {
 }
 
 func TestListPlansUnreadableStore(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("mode 0 files stay readable here")
 	}
@@ -184,6 +188,7 @@ func TestListPlansUnreadableStore(t *testing.T) {
 }
 
 func TestResolveCacheWithoutPlan(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	makeStore(t, filepath.Join(repo, ".plans", "12-2026", "x", "plan.sqlite"), true)
 	root := real(t, repo)
@@ -214,6 +219,7 @@ func TestResolveCacheWithoutPlan(t *testing.T) {
 }
 
 func TestResolveCacheFromWorktree(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitCmd(t, repo, "worktree", "add", "-b", "wt", wt)
@@ -234,6 +240,7 @@ func TestResolveCacheFromWorktree(t *testing.T) {
 }
 
 func TestOpenCacheBeginsImmediate(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		open func(string) (*sql.DB, error)
@@ -292,6 +299,7 @@ func TestOpenCacheBeginsImmediate(t *testing.T) {
 }
 
 func TestHashFiles(t *testing.T) {
+	t.Parallel()
 	base := map[string][]byte{"plan.json": []byte("{}"), "tickets/T1.json": []byte("a")}
 	same := map[string][]byte{"tickets/T1.json": []byte("a"), "plan.json": []byte("{}")}
 	if hashFiles(base) != hashFiles(same) {
@@ -316,6 +324,7 @@ func TestHashFiles(t *testing.T) {
 }
 
 func TestQueryBuildsEngineWithHashes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
@@ -372,6 +381,7 @@ func importLayout(t *testing.T, p Plan) (string, Plan) {
 }
 
 func TestImportPlanHoldsTheLock(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
@@ -409,6 +419,7 @@ func TestImportPlanHoldsTheLock(t *testing.T) {
 }
 
 func TestRecordFiles(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	write := func(rel, body string) {
 		t.Helper()

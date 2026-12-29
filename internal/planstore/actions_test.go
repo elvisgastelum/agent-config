@@ -24,6 +24,7 @@ func readPlanJSON(t *testing.T, p Plan) map[string]any {
 }
 
 func TestEditPlan(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -85,6 +86,7 @@ func TestEditPlan(t *testing.T) {
 }
 
 func TestSetPlanState(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -108,6 +110,7 @@ func TestSetPlanState(t *testing.T) {
 }
 
 func TestPlanStateMigration(t *testing.T) {
+	t.Parallel()
 	db := openStore(t)
 	mustExec(t, db, Schema())
 	if n := count(t, db, "SELECT count(*) FROM pragma_table_info('plan') WHERE name = 'state'"); n != 0 {
@@ -126,6 +129,7 @@ func TestPlanStateMigration(t *testing.T) {
 }
 
 func TestSetTicketStatus(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -153,6 +157,7 @@ func TestSetTicketStatus(t *testing.T) {
 }
 
 func TestDeletePlan(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, worktree := range []bool{false, true} {
 		name := "same checkout"

@@ -435,6 +435,7 @@ func pubSecrets() map[string]string {
 }
 
 func TestScanSecretsKinds(t *testing.T) {
+	t.Parallel()
 	for kind, secret := range pubSecrets() {
 		got := ScanSecrets("f.json", []byte("{\n  \"a\": \"x "+secret+"\"\n}\n"), nil)
 		found := false
@@ -450,6 +451,7 @@ func TestScanSecretsKinds(t *testing.T) {
 }
 
 func TestScanSecretsNegatives(t *testing.T) {
+	t.Parallel()
 	for _, s := range []string{
 		"Bearer tokens are sent",
 		"risk-assessment-for-the-whole-plan",
@@ -463,6 +465,7 @@ func TestScanSecretsNegatives(t *testing.T) {
 }
 
 func TestScanSecretsJSONEscape(t *testing.T) {
+	t.Parallel()
 	gh := pubSecrets()["GitHub token"]
 	data := []byte("{\n\"note\": \"ok\\n" + gh + "\\t" + gh + "\"\n}\n")
 	got := ScanSecrets("f", data, nil)
@@ -476,6 +479,7 @@ func TestScanSecretsJSONEscape(t *testing.T) {
 }
 
 func TestScanSecretsTokens(t *testing.T) {
+	t.Parallel()
 	token := "tok\"en" + strings.Repeat("q", 12)
 	data := []byte("a\nb\n{\"x\": \"tok\\\"en" + strings.Repeat("q", 12) + "\", \"y\": \"" + token + "\"}\n")
 	got := ScanSecrets("f", data, []string{"", token})
@@ -485,6 +489,7 @@ func TestScanSecretsTokens(t *testing.T) {
 }
 
 func TestRedact(t *testing.T) {
+	t.Parallel()
 	token := "agi_" + "Zq9x" + strings.Repeat("k7", 8)
 	gh := pubSecrets()["GitHub token"]
 	in := "fatal: unable to access 'https://user:pw@example.com/x': " + token + " " + gh + " ok"
@@ -500,6 +505,7 @@ func TestRedact(t *testing.T) {
 }
 
 func TestPublishRefusedErrorLimit(t *testing.T) {
+	t.Parallel()
 	var problems []string
 	for i := 0; i < 23; i++ {
 		problems = append(problems, "p")
@@ -625,6 +631,7 @@ func TestPublishRemoteURLNeverPrinted(t *testing.T) {
 }
 
 func TestRemoteIsURLOrPath(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		remote string
 		want   bool

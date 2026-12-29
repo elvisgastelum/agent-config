@@ -100,8 +100,8 @@ main checkout once it is imported; the main checkout's store wins when both hold
 
 ## JSON plans
 
-A plan stored as JSON has its records (`plan.json` and one file per record) and its progress events
-in the current checkout's `.plans/<MM-yyyy>/<slug>/`. Its `plan.sqlite` is the plan's engine. The
+A plan stored as JSON has its records (`plan.json` and one file per record, with the
+[body](plans.md#bodies) beside it) and its progress events in the current checkout's `.plans/<MM-yyyy>/<slug>/`. Its `plan.sqlite` is the plan's engine. The
 code and some messages call it the cache; engine and cache are the same file. It always lives in the
 main checkout, so every worktree shares it. It is gitignored and marked as an engine.
 
@@ -181,11 +181,13 @@ exact (9007199254740993 stays 9007199254740993). A write without `RETURNING` pri
 ### Set-aside warnings
 
 When a JSON plan has a [dangling reference](plans.md#dangling-references), or changes from two branches
-that break a rule of the table together, the statement still runs and stderr names what was left out:
+that break a rule of the table together, or a [body file](plans.md#bodies) that cannot be used, the
+statement still runs and stderr names what was left out:
 
 ```
 warning: plan 12-2026/demo: blocks T3, T22: blocker names the deleted tickets T3; the record is left out
 warning: plan 12-2026/demo: tickets T1: epic_id names the missing epics E9; the field reads empty
+warning: plan 12-2026/demo: the body file tickets/T3.md is left out: git has a merge conflict on it; resolve it and run git add on it
 ```
 
 Stdout, also with `--json`, and the exit code stay the same. After five lines the rest is only counted

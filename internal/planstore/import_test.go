@@ -134,6 +134,7 @@ var progressQueries = []string{
 }
 
 func TestImportPlanLegacy(t *testing.T) {
+	t.Parallel()
 	for _, worktree := range []bool{false, true} {
 		name := "same checkout"
 		if worktree {
@@ -229,6 +230,7 @@ func TestImportPlanLegacy(t *testing.T) {
 }
 
 func TestImportPlanBringsEngineChanges(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -274,6 +276,7 @@ func TestImportPlanBringsEngineChanges(t *testing.T) {
 }
 
 func TestImportPlanRefusesConflict(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -310,6 +313,7 @@ func TestImportPlanRefusesConflict(t *testing.T) {
 }
 
 func TestImportPlanRefusesForeignPlanJSON(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	legacy := legacyPlan(t, info.MainCheckout, "alpha")
@@ -431,6 +435,7 @@ func downgradeEngine(t *testing.T, p Plan) {
 }
 
 func TestImportPlanLegacyEngineAfterPull(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info, p := jsonPlanWithEngine(t)
 	downgradeEngine(t, p)
@@ -482,6 +487,7 @@ func TestImportPlanLegacyEngineAfterPull(t *testing.T) {
 }
 
 func TestImportPlanRefusesEngineOfAPlanThisCheckoutLacks(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := t.TempDir()
 	gitCmd(t, a, "init", "-b", "main")
@@ -525,6 +531,7 @@ func TestImportPlanRefusesEngineOfAPlanThisCheckoutLacks(t *testing.T) {
 // An engine from before progress events keeps its own progress: each value becomes a new event,
 // newer than the event files pulled into the checkout, which stay in the log, so no value is lost.
 func TestImportPlanLegacyEngineProgressBecomesNewestEvents(t *testing.T) {
+	t.Parallel()
 	for _, stale := range []bool{false, true} {
 		name := "records unchanged"
 		if stale {
@@ -595,6 +602,7 @@ func TestImportPlanLegacyEngineProgressBecomesNewestEvents(t *testing.T) {
 // A legacy store that planning wrote into a linked worktree's own .plans (the main checkout has
 // none) is listed from that worktree, imports there, and its engine moves to the main checkout.
 func TestImportWorktreeLegacyStore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	legacyPlan(t, info.Root, "wt-legacy")
@@ -645,6 +653,7 @@ func TestImportWorktreeLegacyStore(t *testing.T) {
 // The main checkout's store wins over a worktree store of the same plan, and a marked cache in the
 // worktree is never listed as a plan.
 func TestListPlansWorktreeLegacyStorePrecedence(t *testing.T) {
+	t.Parallel()
 	info := testInfo(t, true)
 	legacyPlan(t, info.MainCheckout, "both")
 	legacyPlan(t, info.Root, "both")

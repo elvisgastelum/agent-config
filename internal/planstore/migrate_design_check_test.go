@@ -12,6 +12,7 @@ import (
 // ACG-76: a plan.sqlite whose design_requirements CHECK predates not_in_design is rebuilt by the
 // public Query path with its rows and trace kept, and then takes both origin values.
 func TestQuerySQLiteRebuildsOldOriginCheck(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "plan.sqlite")
 	db, err := Open(path)
 	if err != nil {

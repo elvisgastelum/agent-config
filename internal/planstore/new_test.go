@@ -21,6 +21,7 @@ func newOpts() NewOptions {
 }
 
 func TestNewPlanCreatesPlanJSON(t *testing.T) {
+	t.Parallel()
 	info := testInfo(t, false)
 	rep, err := NewPlan(context.Background(), info, newOpts())
 	if err != nil {
@@ -66,6 +67,7 @@ func TestNewPlanCreatesPlanJSON(t *testing.T) {
 }
 
 func TestNewPlanReadsBack(t *testing.T) {
+	t.Parallel()
 	info := testInfo(t, false)
 	o := newOpts()
 	o.Tracker = "kaneo"
@@ -87,6 +89,7 @@ func TestNewPlanReadsBack(t *testing.T) {
 }
 
 func TestNewPlanGitignore(t *testing.T) {
+	t.Parallel()
 	info := testInfo(t, false)
 	rep, err := NewPlan(context.Background(), info, newOpts())
 	if err != nil {
@@ -121,6 +124,7 @@ func TestNewPlanGitignore(t *testing.T) {
 }
 
 func TestNewPlanRefusesExisting(t *testing.T) {
+	t.Parallel()
 	info := testInfo(t, false)
 	nov := newOpts()
 	nov.Now = time.Date(2026, 11, 3, 9, 0, 0, 0, time.UTC)
@@ -156,6 +160,7 @@ func TestNewPlanRefusesExisting(t *testing.T) {
 }
 
 func TestNewPlanCleansUpOnFailure(t *testing.T) {
+	t.Parallel()
 	// a directory at .plans/.gitignore makes EnsureGitignore fail after the plan is written
 	t.Run("made month dir", func(t *testing.T) {
 		info := testInfo(t, false)
@@ -200,6 +205,7 @@ func TestNewPlanCleansUpOnFailure(t *testing.T) {
 }
 
 func TestNewPlanRefusesSQLitePlans(t *testing.T) {
+	t.Parallel()
 	info := testInfo(t, true)
 	// a plain legacy plan.sqlite in the main checkout
 	makeStore(t, filepath.Join(info.MainCheckout, ".plans", "11-2026", "demo", content.PlanDB), false)
@@ -219,6 +225,7 @@ func TestNewPlanRefusesSQLitePlans(t *testing.T) {
 }
 
 func TestNewPlanRefusesInvalid(t *testing.T) {
+	t.Parallel()
 	cases := map[string]func(*NewOptions){
 		"kind":          func(o *NewOptions) { o.Kind = "bug" },
 		"name space":    func(o *NewOptions) { o.Name = "Bad Name" },
