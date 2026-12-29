@@ -45,10 +45,12 @@ The pull requests are read with the tool of the server that `origin` is on:
 | Kind | Tool | What runs |
 | --- | --- | --- |
 | `github` | `gh` | `gh pr list --state all --limit 1000`, so at most the newest 1000 pull requests |
+| `gitea` | `tea` 0.12.0 or newer | `tea logins list`, then `tea api` for the pull requests in every state, at most the newest 1000. When the server refuses, `tea api user` tells whether you are signed in |
 | `git` | none | nothing: plain git has no pull requests |
 
 - The kind comes from the `hosts` map of the [plan repo](plan-repo.md). No command finds a plan repo yet, so for now every host counts as not listed.
 - A host that is not listed is read with `gh`, which refuses a host it has no account for. So github.com, a GitHub Enterprise host you signed in to and an ssh alias of either need no entry. As before, `gh` picks the repository from all remotes of the checkout.
+- For `gitea`, `agi` names the `tea` login to use: the one whose URL or SSH host is the host of `origin`, and the default one when you have several accounts there. For an ssh alias, set `ssh_host` of the login to the alias (`tea login edit`). When logins for different servers match, such as two ports of one host, `agi` uses none of them. With only one login on a host, `agi` uses it even when `origin` has another port: set such a host to `git`. A login that `tea` takes only from the environment (`GITEA_INSTANCE_URL`) is not used, and the login needs a token, because `tea api` does not sign in with an ssh key.
 - The host is compared without user, password and port, so an http, https and ssh remote of one repository are the same.
 
 When the tool is not installed, not signed in or does not know the host, and for the kind `git`, the status comes from the branches alone. `agi` says so in a `warning:` line on stderr and exits 0. A ticket is then `in_progress` while its branch is on origin and `todo` otherwise, never `done`, and it has no owner. Any other failure of the tool, such as no network, is an error: see below.
