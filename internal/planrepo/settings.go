@@ -329,7 +329,7 @@ func object(raw []byte) (map[string]json.RawMessage, error) {
 	return obj, nil
 }
 
-func sortedKeys(obj map[string]json.RawMessage) []string {
+func sortedKeys[V any](obj map[string]V) []string {
 	keys := make([]string, 0, len(obj))
 	for k := range obj {
 		keys = append(keys, k)

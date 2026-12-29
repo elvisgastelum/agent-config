@@ -30,6 +30,8 @@ const (
 	cloneDir   = "clone"
 	enginesDir = "engines"
 	lockFile   = "lock"
+	// networkFile is the lock under which agi reaches the remote (see lockNetwork).
+	networkFile = "network.lock"
 )
 
 // repoSettings is the committed settings file of a code repo.
@@ -49,6 +51,8 @@ type Clone struct {
 	Root    string // the git clone
 	Plans   string // the folder of Root with the plans
 	Engines string // the folder with the plan.sqlite engines, outside Root so git never sees them
+
+	facts *facts // what a Sync knows about commits, nil outside of one
 }
 
 // NoCloneError means that this machine has no clone of the plan repo that a code repo names.

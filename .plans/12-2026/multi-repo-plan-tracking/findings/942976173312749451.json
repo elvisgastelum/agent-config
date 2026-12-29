@@ -1,0 +1,11 @@
+{
+  "detail": "NORMAL USE. agi has no command that removes or renames a page in prds/ or sprints/. Steps: delete sprints/roadmap.md in the managed clone, run any agi command. The page is deleted for the whole team; the warning names the file and the git command that shows its text, but there is no agi command to point to.",
+  "id": 942976173312749451,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Decide in the PRD and sprint stories which command removes a page, and name it in insteadOf (internal/planrepo/byhand.go) and in docs/plan-repo.md.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "Nothing is lost, the text stays in git. The rule 'remove things through agi' has no answer for pages, and one deletion by mistake reaches everyone."
+}

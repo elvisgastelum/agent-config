@@ -1,6 +1,7 @@
 package planrepo
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -21,3 +22,14 @@ func SetGitWait(t *testing.T, d time.Duration) {
 
 // Locate is locate.
 var Locate = locate
+
+// QuietEnv is quietEnv.
+func (c *Clone) QuietEnv(ctx context.Context, environ []string) ([]string, error) {
+	return c.quietEnv(ctx, environ)
+}
+
+// InsteadOf is insteadOf.
+var InsteadOf = insteadOf
+
+// ReadRefs is readRefs.
+func (c *Clone) ReadRefs() (map[string]string, bool) { return c.readRefs() }

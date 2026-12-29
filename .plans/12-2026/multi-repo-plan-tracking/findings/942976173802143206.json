@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND. Steps: somebody pushes a damaged body with git, for example one that is not UTF-8 text; agi says to repair or delete the file; the user deletes it in the clone and runs agi. The file is deleted for everyone. The warning after that names the git command that shows the text.",
+  "id": 942976173802143206,
+  "kind": "gap",
+  "lens": "data-loss",
+  "recommendation": "Say in that message that deleting the file deletes it for everyone, or advise only to repair it.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "The team loses the damaged text from its files; it stays in the history."
+}

@@ -3,7 +3,7 @@
 A plan repo is one git repository in which a team keeps the plans, PRDs and sprint pages of all its
 code repos. A code repo is connected to it by [`planRepo`](settings.md#plan-repo) in its settings, and each
 machine has one clone of it, which agi manages. The command that connects a repository and makes the
-clone, and the sync with the remote, are not available yet.
+clone is not available yet.
 
 ## Layout
 
@@ -30,19 +30,104 @@ under `plan-repos/<name>/`, which only you can open:
 | --- | --- |
 | `clone/` | the git clone |
 | `engines/<MM-yyyy>/<slug>/` | the `plan.sqlite` engine of a plan, and an `export.sqlite` made without `--out` |
-| `lock` | the lock of the clone |
+| `lock`, `network.lock` | the lock of the clone, and the one under which agi reaches the remote |
+| `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
+| `sync-*` | temporary files of a running [sync](#sync) |
 | `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
 
 `<name>` is the end of `host/path` of the remote, then a hash of all of it. Nothing in
 `.plans/settings.json` can lead agi to another folder. Two spellings of a path that differ in case
 count as two plan repos. The engines are outside the clone, so git never sees them.
 
-Do not delete `plan-repos`: plans that were not pushed yet are only there. Do not edit the clone yourself, except the [bodies](plans.md#bodies) of its records.
+> **Do not delete, move or rename files in the managed clone, and do not run git in it.** Remove things
+> through agi: only then does the removal reach the other machines. The one thing to edit there by hand is the text of
+> [bodies](plans.md#bodies) and pages. The one use of git is `git add` for a new page, or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
+
+| To remove | Run |
+|---|---|
+| a ticket, an epic, a fact, a decision, a finding | `agi run query --plan <plan> "DELETE FROM tickets WHERE id = 'T1'"`, or the same with `epics`, `facts`, `decisions` or `findings` |
+| a block | `agi run query --plan <plan> "DELETE FROM blocks WHERE blocker = 'T1' AND blocked = 'T2'"` |
+| a body | `agi run query --plan <plan> "UPDATE tickets SET body = NULL WHERE id = 'T1'"`, or the same with `epics`; `UPDATE plan SET body = NULL` for the plan |
+| a whole plan | `agi run query --plan <plan> "UPDATE plan SET state = 'archived'"`, or `'cancelled'` |
+
+The files of a deleted record stay in the plan repo beside an event that says it is gone. agi has no command that
+removes a page in `prds/` or `sprints/` yet.
 
 **The lock.** One lock covers the whole clone. Every agi command that reads or writes a plan there
 holds it, so commands take turns, also in different terminals. A command waits up to 30 seconds, then
 stops with a message and changes nothing. The system releases the lock when a command ends or
-crashes, so a leftover `lock` file blocks nobody.
+crashes, so a leftover `lock` file blocks nobody. agi does not hold it while it waits for the remote.
+
+## Sync
+
+Nobody pulls or pushes a plan repo by hand. Every `agi` command that runs in a connected repository
+syncs the clone, whatever it does:
+
+1. **Before the command** agi commits what is left in the clone, such as a body that an editor wrote. Then it fetches, and puts your unpushed changes on top of the newest commit.
+2. **After the command** agi commits what the command changed, and pushes it when there is something to push. When another machine was faster, agi fetches, merges and tries again, up to 5 times.
+
+Nothing runs in the background. A command in a repository without a plan repo, or on a machine without
+the clone, does nothing of this. Neither do `agi run hook`, `agi run statusline`, `--help`, `--version`,
+`agi run` without a command, and a `--dry-run`. The plan screens sync when they open and when you leave them.
+
+A sync that fails prints a `warning:` line on stderr. The command still runs, on the plans that this
+machine has, and its output and exit code stay the same. Only Ctrl-C during the first half ends the command.
+
+**When it does not push:**
+
+- **Offline, or the server refuses:** your changes are committed in the clone, and a later command pushes them.
+- **In a [planning session](planning-guard.md) of Claude Code:** agi commits and fetches, and never pushes. The next command after planning does. agi reads the transcript of the session as the guard does. When it cannot find the transcript, it does not push and says so. The other runtimes have no planning guard, so there agi pushes as always.
+- **Something needs a person:** see below.
+
+**Time.** Each half waits at most 15 seconds for the remote and for other `agi` processes. Set
+`AGENT_CONFIG_SYNC_SECONDS` (1 to 600) for a slow connection. After a remote did not answer in time, agi leaves it alone
+for a minute, so the next commands do not wait too. A sync never asks for anything: load an ssh key that has
+a passphrase into `ssh-agent`, and connect to a new ssh host once yourself. Your own ssh command, askpass
+program and credential helper stay in use.
+
+Commits that wait for their push become one commit, also those made by hand in the clone.
+
+**What it commits.** Records and events (`.json`), [bodies](plans.md#bodies), and the pages in `prds/` and
+`sprints/` that git already knows. Everything else stays on this machine and is named in a `warning:` line,
+except files whose name starts with a dot or ends with `~`: unknown files, a new page that was not added to git,
+`plan-repo.json`, JSON or text that is damaged, and a new body whose record is missing or not shared. agi never deletes a record: one that is missing on this
+machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so and names the command to use. The text is
+the last one that git had on this machine, also when it was never pushed or only staged. A version that agi could not share,
+such as one that is not valid JSON, does not come back; agi takes the one before it. A body
+that you delete while its record stays, and a page that you delete, are deleted for everyone. A `warning:` line names the
+file, how to see its text, and the command to use instead. Whenever a deleted text was never shared and does not come back, a `warning:` line names the git command that
+shows it. The same goes for a text that agi had committed and that you dropped with `git reset` or an amended
+commit. It also goes for your side of a conflict, when the file has a version of the plan repo again. A folder or file name that agi knows, such as `tickets`, gets its lower case back when a commit changed it.
+
+An ignore file on this machine, such as `.gitignore` or `.git/info/exclude`, does not keep these files from being
+shared. It only silences the warning about files that agi does not share anyway.
+The author is the `user.name` and `user.email` of your git, as for any commit. Without them agi commits
+nothing and says how to set them.
+
+### Conflicts
+
+Records and events never conflict. Bodies merge line by line, as in git. Two cases need a person:
+
+- both sides changed **the same lines of one body**;
+- both sides changed **the same page**, also in different lines.
+
+agi then writes both versions into that file, between `<<<<<<< this machine 3f2a9c1d` and `>>>>>>> plan repo 3f2a9c1d`, and names it
+after every command. The number tells these lines from an example, so agi never shares a file that has them, also when
+they are inside a code block or you committed them. No text is lost, and the version in the plan repo stays as it is. To settle it, edit the
+file: keep the right text and remove the marker lines. The next command shares it. Until then a body reads as
+empty (`NULL`), the file stays on this machine, and everything else is synced. Only when the same file changes in the plan repo again, agi stops
+taking in changes until you settle it.
+
+When one side deleted a file and the other changed it, agi keeps the changed file and says so. With a changed body it
+keeps the record too.
+
+agi stops without a change, and says what to do, when a record changed on both sides after all, when somebody
+started a rebase or merge in the clone by hand, when the history of the plan repo was rewritten or its branch
+deleted, when the newest commit holds [a path it refuses](#files), and when its `plan-repo.json` needs a newer `agi`. Your plans stay readable, and your
+changes stay committed on this machine.
+
+agi never runs `git rebase` in the clone. It works out the result first and then replaces each file in one step, so a crash
+leaves whole files, and the next command finishes the work.
 
 ## Set up the plan branch
 

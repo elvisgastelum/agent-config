@@ -10,6 +10,7 @@ func init() {
 		build:        newStatuslineCommand,
 		ownArgs:      true,
 		fromSettings: true,
+		noSync:       true,
 	})
 }
 

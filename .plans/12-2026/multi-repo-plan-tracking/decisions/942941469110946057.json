@@ -1,0 +1,8 @@
+{
+  "answer": "Fetch and Push run git in a session without a terminal, with BatchMode for ssh and without askpass windows, unless the person set an ssh command or askpass program of their own. They hold network.lock and not the lock of the clone, so commands use the files while agi waits. Whoever needs both locks takes network.lock first.",
+  "decided_by": "recommendation",
+  "id": 942941469110946057,
+  "question": "What keeps an unasked sync from prompting or blocking? (IPT-60)",
+  "topic": "security",
+  "why": "ssh opens the terminal itself, whatever its input is, and would take it from the plan screens."
+}

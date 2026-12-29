@@ -24,23 +24,14 @@ type Code struct {
 
 // Connect makes a code repo on machine c, which it puts in use, and the managed clone of the plan repo.
 // The first call commits and pushes the settings file of the plan repo. agi reaches the remote until the
-// test ends.
+// test ends. In a Repo of Prepared, whose prepare called it already, it changes no file.
 func (c *Clone) Connect(r *Repo) *Code {
 	c.t.Helper()
 	c.Use()
-	c.Git("pull", "-q", "--ff-only")
-	if _, err := os.Stat(c.path(planrepo.SettingsFile)); err != nil {
-		c.Write(planrepo.SettingsFile, Settings)
-		c.Commit("settings")
-		c.Git("push", "-q")
-	}
 	code := &Code{Dir: filepath.Join(filepath.Dir(c.Dir), "code"), DataDir: paths.FromOS().DataDir()}
-	c.Git("init", "-q", code.Dir)
-	settings := filepath.Join(code.Dir, ".plans", "settings.json")
-	c.must(os.MkdirAll(filepath.Dir(settings), 0o755))
-	c.must(os.WriteFile(settings, []byte(`{"planRepo": {"remote": "`+PlanRemote+`", "product": "app"}}`+"\n"), 0o644))
-	c.Git("-C", code.Dir, "add", ".")
-	c.Git("-C", code.Dir, "commit", "-q", "-m", "connect")
+	if _, err := os.Stat(code.Dir); err != nil {
+		c.makeCode(code.Dir)
+	}
 	clone, err := planrepo.Find(code.DataDir, code.Dir)
 	c.must(err)
 	planrepo.AllowFileRemotes(c.t)
@@ -48,6 +39,22 @@ func (c *Clone) Connect(r *Repo) *Code {
 	code.Clone = clone
 	c.t.Chdir(code.Dir)
 	return code
+}
+
+func (c *Clone) makeCode(dir string) {
+	c.t.Helper()
+	c.Git("pull", "-q", "--ff-only")
+	if _, err := os.Stat(c.path(planrepo.SettingsFile)); err != nil {
+		c.Write(planrepo.SettingsFile, Settings)
+		c.Commit("settings")
+		c.Git("push", "-q")
+	}
+	c.Git("init", "-q", dir)
+	settings := filepath.Join(dir, ".plans", "settings.json")
+	c.must(os.MkdirAll(filepath.Dir(settings), 0o755))
+	c.must(os.WriteFile(settings, []byte(`{"planRepo": {"remote": "`+PlanRemote+`", "product": "app"}}`+"\n"), 0o644))
+	c.Git("-C", dir, "add", ".")
+	c.Git("-C", dir, "commit", "-q", "-m", "connect")
 }
 
 // Yes is a planrepo.Ask of a person who agrees to everything.

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/items/design"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 func seedPlan(t *testing.T, db *sql.DB) {
@@ -528,5 +529,27 @@ func TestImportKeepsProgressForNewAndRemovedTickets(t *testing.T) {
 	}
 	if count(t, db, "SELECT count(*) FROM tickets WHERE id = 'T2'") != 0 || count(t, db, "SELECT count(*) FROM ticket_sessions WHERE ticket_id = 'T2'") != 0 {
 		t.Error("T2 or its session survived")
+	}
+}
+
+// TestSyncKnowsEveryTable: the sync of a plan repo commits files in the folders of the tables only.
+func TestSyncKnowsEveryTable(t *testing.T) {
+	want := map[string]bool{EventsDir: true}
+	for _, k := range Kinds() {
+		if k.File == "" {
+			want[k.Table] = true
+		}
+		if k.Legacy != "" {
+			want[k.Legacy] = true
+		}
+	}
+	for _, dir := range planrepo.RecordDirs {
+		if !want[dir] {
+			t.Errorf("%s holds no table", dir)
+		}
+		delete(want, dir)
+	}
+	if len(want) > 0 {
+		t.Errorf("planrepo.RecordDirs lacks %v", want)
 	}
 }

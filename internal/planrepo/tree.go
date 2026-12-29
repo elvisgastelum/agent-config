@@ -47,6 +47,9 @@ func (e *TreeError) Error() string {
 // checkTree refuses commit unless every path in it can be checked out safely, and as the same files, on
 // Linux, macOS and Windows. It reads git's list of the commit and writes no file.
 func (c *Clone) checkTree(ctx context.Context, commit string) error {
+	if c.facts.passed(commit) {
+		return nil
+	}
 	caller := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // ends git when a problem stops the reading
@@ -100,6 +103,7 @@ func (c *Clone) checkTree(ctx context.Context, commit string) error {
 	} else if problem != "" {
 		return refuse(path, problem)
 	}
+	c.facts.setPassed(commit)
 	return nil
 }
 
@@ -184,7 +188,7 @@ func (t *treeCheck) add(meta []string, path string) string {
 		return problem
 	}
 	// A disk may ignore case and the form in which an accent is written.
-	key := norm.NFD.String(t.fold.String(norm.NFD.String(path)))
+	key := foldPath(t.fold, path)
 	// Each folder above was an entry, and checked, before. Else one name holds a slash, such as "../x".
 	if i := strings.LastIndexByte(key, '/'); i >= 0 {
 		if _, listed := t.seen[key[:i]]; !listed {
@@ -209,6 +213,11 @@ func (t *treeCheck) add(meta []string, path string) string {
 		t.files = append(t.files, treeFile{meta[2], path})
 	}
 	return ""
+}
+
+// foldPath is the same for two paths that can be one file.
+func foldPath(fold cases.Caser, path string) string {
+	return norm.NFD.String(fold.String(norm.NFD.String(path)))
 }
 
 var (

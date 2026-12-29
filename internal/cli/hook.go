@@ -13,6 +13,7 @@ func init() {
 		build:        newHookCommand,
 		ownArgs:      true,
 		fromSettings: true,
+		noSync:       true,
 	})
 }
 

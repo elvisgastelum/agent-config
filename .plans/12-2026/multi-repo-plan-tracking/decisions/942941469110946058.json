@@ -1,0 +1,8 @@
+{
+  "answer": "Only files it knows by their path: records and events that are valid JSON, bodies that are text and have a record, and pages that git already tracks. Others are named and stay. A record is never deleted for the team, also not by a commit made by hand. Steps registered with planrepo.BeforeCommit see the exact bytes and can block the commit; those of planrepo.AfterFetch run after each fetch and before each push, may write records, and block the push when they fail. Their order is a number in internal/planrepo/steps.go. A deletion, also an uncommitted one, first becomes a commit of this machine; restore in restore.go then brings such records and their bodies back from the newest version in the commits that are not pushed that agi could commit itself, before these are merged or squashed. The rules are at the top of that file, and TestSyncRandom checks them. A note names every deleted text that was never shared and does not come back. Compaction must add its own exception in restore. The refs refs/agi/open/ keep the text of each conflict until it is settled. refs/agi/last is the last commit of the plan branch that agi used, so a note can also name the texts that a git reset or an amended commit dropped. An ignore file on one machine keeps no known file from being shared.",
+  "decided_by": "recommendation",
+  "id": 942941469110946058,
+  "question": "What does the sync commit? (IPT-60)",
+  "topic": "tracking",
+  "why": "A slip in the clone must not reach the team, and the secret scan, the claims and the PRD ids need fixed places in the sync."
+}
