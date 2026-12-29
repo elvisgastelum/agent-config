@@ -72,6 +72,13 @@ Removing T3 or Design writes the items they include again, without their lines. 
 
 The next `agi install` or Re-apply writes the items as agi has them again.
 
+## Removing the guide
+
+`agi uninstall guide` restores a `skills/agi/SKILL.md` it replaced and leaves other files in that
+folder alone. agi remembers the runtimes it was removed from. `agi install guide` brings it back;
+to bring it back to one runtime while others still have it, name them all. See
+[Removing it](guide.md#removing-it).
+
 ## Known limits
 
 - Version 0.34.0 and older forgot who created a shared file or folder when the item that created it was
