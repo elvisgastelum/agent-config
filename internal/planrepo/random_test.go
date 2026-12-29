@@ -83,6 +83,7 @@ type world struct {
 	bodies  map[string]bool    // every body that it ever had
 	gone    map[string]bool    // the bodies that somebody deleted, and perhaps not their records
 	alone   map[string]bool    // the bodies whose record somebody deleted for everyone, or never committed
+	moved   bool               // somebody moved a plan. agi brings only records back, with their bodies
 	log     []string
 }
 
@@ -152,6 +153,9 @@ func (w *world) remove(i int, name string, how int) {
 		}
 	}
 	for _, file := range w.files(i, below) {
+		if isRecord(file) && !json.Valid([]byte(w.git(i, "show", "HEAD:"+file))) {
+			w.alone[strings.ToLower(strings.TrimSuffix(file, ".json")+".md")] = true // no version of it comes back
+		}
 		w.gone[strings.ToLower(file)] = w.gone[strings.ToLower(file)] || file == name || how == 0 || w.alone[strings.ToLower(file)] // perhaps it alone, so it stays so
 		for _, word := range wordRE.FindAllString(m.read(file), -1) {
 			gone[word] = true
@@ -380,9 +384,7 @@ func (w *world) step(i int) {
 		to := w.pick("plans/12-2026/Shop", "plans/12-2026/store", "plans/01-2027/shop")
 		if _, err := os.Lstat(m.path(to)); err != nil {
 			_ = os.MkdirAll(filepath.Dir(m.path(to)), 0o755)
-			for name := range w.alone {
-				w.gone[name] = true // agi brings only records back, with their bodies
-			}
+			w.moved = true
 			w.say("  %d$ mv shop %s: %v", i, to, os.Rename(m.path("plans/12-2026/shop"), m.path(to)))
 		}
 	case 21: // something is only half there
@@ -397,6 +399,7 @@ func (w *world) step(i int) {
 				_ = os.Remove(m.path(name))
 				return
 			}
+			w.settledWords(m.read(name))
 			m.write(name, data)
 		}
 	case 22, 23: // a commit goes away
@@ -714,7 +717,7 @@ func (w *world) check(i int) {
 		}
 	}
 	for name := range w.bodies {
-		if !have[name] && w.gone[name] {
+		if !have[name] && (w.gone[name] || w.moved && w.alone[name]) {
 			continue
 		} else if !have[name] {
 			w.Errorf("the body %s was deleted for everyone", name)
