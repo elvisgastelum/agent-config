@@ -13,6 +13,13 @@ import (
 // `agi run plan progress`.
 const Run = "run"
 
+// MaxSummary and MaxWhen are the most bytes of a command's Summary and When. Each is one line, so
+// a help list or a menu stays short.
+const (
+	MaxSummary = 60
+	MaxWhen    = 50
+)
+
 // Access is what running a command may change. It covers the command's own work, not the
 // one-time upkeep agi may do on the way:
 //   - the start-up re-apply (startup.Reapply);
@@ -39,6 +46,11 @@ const (
 type Command struct {
 	// Name is the command's own word, such as "progress".
 	Name string
+	// Summary says what the command does, in one line of at most MaxSummary bytes.
+	Summary string
+	// When says when to use the command, in one line of at most MaxWhen bytes. It reads after
+	// "Use it ".
+	When string
 	// Owners are the ids of the catalog items that declare the command: it is available when any
 	// of them is installed. Empty on a top-level command means a core command, which is always
 	// available and stays outside `agi run`; empty on a subcommand means its parent's owners,
@@ -65,6 +77,15 @@ type Command struct {
 	// NoOldName says the top-level item command came after `agi run`, so it never had a name
 	// without `run` that the cli has to refuse with the new one.
 	NoOldName bool
+	// DryRun says the command honors --dry-run: it shows its plan and changes no file. The other
+	// core commands but run accept the flag and do not act on it.
+	DryRun bool
+	// RuntimeRun says only an agent runtime runs the command, from a hook, a setting or an MCP
+	// entry; an agent or a person does not.
+	RuntimeRun bool
+	// Unavailable says the command only answers that it is not available yet. A command with Subs
+	// is marked when all its subcommands are.
+	Unavailable bool
 	// Subs are the subcommands, at any depth.
 	Subs []Command
 }
