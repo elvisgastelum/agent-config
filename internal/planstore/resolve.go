@@ -43,6 +43,9 @@ type Plan struct {
 	// removed once it exists. Reading never needs it. agi v0.36.0 and older cannot read such
 	// events, so nothing sets it but a plan repo, whose settings name a minimum version.
 	FieldEvents bool
+	// Origin is who writes to the plan and from where. With FieldEvents every new event and decision
+	// records it, and a write without a valid Origin.Actor is refused. See OriginOf.
+	Origin Origin
 }
 
 // ErrInvalidName means the --plan value is refused.

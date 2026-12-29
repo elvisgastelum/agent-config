@@ -1,0 +1,8 @@
+{
+  "answer": "From git config agi.actor, else git user.name when it is a handle (letters, digits, - _ and .). user.email is never read. Without a handle the write is refused with the command that sets one; reading needs none. repo is host/path of the remote origin, session the first of T3CODE_THREAD_ID, CLAUDE_CODE_SESSION_ID and CODEX_THREAD_ID; both are left out when unknown or unsafe. The person who runs an import is the actor of what it brings in.",
+  "decided_by": "recommendation",
+  "id": 942934459537605110,
+  "question": "Where does the actor of an event or decision come from, and what if only an email is known? (IPT-53)",
+  "topic": "security",
+  "why": "It needs no provider tool and works on every git host. Guessing a handle from an email would store part of it without saying so. The actor is who wrote into the plan repo, so it can be compared with the commit author."
+}

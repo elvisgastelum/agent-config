@@ -39,6 +39,12 @@ func planRows(t *testing.T, p Plan) map[string]string {
 		res := mustQuery(t, p, "SELECT * FROM "+table)
 		rows := make([]string, len(res.Rows))
 		for i, r := range res.Rows {
+			r = slices.Clone(r)
+			for c := len(r) - 1; c >= 0; c-- {
+				if r[c] == nil && slices.Contains(originFields[:], res.Columns[c]) {
+					r = slices.Delete(r, c, c+1) // the engine has these columns only when it needs them
+				}
+			}
 			rows[i] = fmt.Sprintf("%#v", r)
 		}
 		sort.Strings(rows)
@@ -237,7 +243,7 @@ func TestDeleteBesideNewBlock(t *testing.T) {
 	for _, tombstone := range []bool{true, false} {
 		t.Run(fmt.Sprintf("tombstone=%v", tombstone), func(t *testing.T) {
 			repo := t.TempDir()
-			p := Plan{ID: "12-2026/text", Month: "12-2026", Slug: "text", Format: FormatText, FieldEvents: tombstone,
+			p := Plan{ID: "12-2026/text", Month: "12-2026", Slug: "text", Format: FormatText, FieldEvents: tombstone, Origin: testOrigin,
 				Dir: filepath.Join(repo, ".plans", "12-2026", "text"), DB: filepath.Join(t.TempDir(), "plan.sqlite")}
 			db := applied(t)
 			seedPlan(t, db)
@@ -356,7 +362,7 @@ func TestEngineOfAnOlderRelease(t *testing.T) {
 // tombstones, and importing again changes nothing.
 func TestImportPlanFieldEvents(t *testing.T) {
 	info, p := jsonPlanWithEngine(t)
-	p.FieldEvents = true
+	p.FieldEvents, p.Origin = true, testOrigin
 	before := snapshot(t, p.Dir)
 	cacheSQL(t, p, "UPDATE tickets SET title = 'outside' WHERE id = 'T1'")
 	cacheSQL(t, p, "DELETE FROM blocks")
@@ -394,7 +400,7 @@ func TestRandomWritesSurviveARebuild(t *testing.T) {
 	for i := range 40 {
 		p.FieldEvents = r.Intn(3) > 0
 		var q string
-		switch r.Intn(7) {
+		switch r.Intn(9) {
 		case 0:
 			q = "DELETE FROM tickets WHERE id = " + ticket()
 		case 1:
@@ -409,6 +415,10 @@ func TestRandomWritesSurviveARebuild(t *testing.T) {
 			q = fmt.Sprintf("UPDATE findings SET detail = 'd%d', ticket_id = (SELECT min(id) FROM tickets)", i)
 		case 6:
 			q = fmt.Sprintf("INSERT OR IGNORE INTO findings (id, kind, lens, detail, why) VALUES (1, 'gap', 'l', 'n%d', 'w')", i)
+		case 7:
+			q = "DELETE FROM decisions WHERE id = 2"
+		case 8:
+			q = "INSERT OR IGNORE INTO decisions (id, topic, question, answer, decided_by) VALUES (2, 't', 'q', 'a', 'user')"
 		}
 		if _, err := Query(context.Background(), p, q, Options{}); err != nil && !strings.Contains(err.Error(), "constraint") && !strings.Contains(err.Error(), "foreign key") {
 			t.Fatalf("seed %d, step %d, %s: %v", seed, i, q, err)
@@ -660,7 +670,7 @@ func TestImportNeverBeatsAPulledValueNobodyWrote(t *testing.T) {
 		for _, outside := range []bool{true, false} {
 			t.Run(fmt.Sprintf("FieldEvents %v, outside change %v", fieldEvents, outside), func(t *testing.T) {
 				info, p := jsonPlanWithEngine(t)
-				p.FieldEvents = fieldEvents
+				p.FieldEvents, p.Origin = fieldEvents, testOrigin
 				writeFile(t, filepath.Join(p.Dir, "design_designs", "D1.json"), `{"id":"D1","url":"u","file_key":"f","scope_kind":"page","name":"n"}`)
 				writeFile(t, filepath.Join(p.Dir, "design_gates", "1.json"), `{"id":1,"gate":"`+design.GateIDs[0]+`","scope":"s","status":"passed","decided_by":"user","at":"2026-01-01"}`)
 				addEvent(t, p, "0000000000000b", "design_gates", `{"id":1}`, "decided_by", `"check"`)

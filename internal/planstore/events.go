@@ -51,12 +51,13 @@ var sessionKey = []string{"ticket_id", "session_id"}
 
 // Event is one change of a plan.
 type Event struct {
-	ID    string         // the file name without .json; sorts by the time it was made
-	Table string         // the table of a Kind, or ticket_sessions
-	Key   map[string]any // the row's key columns
-	Field string         // a column of Kind.Mutable, or rowField for the whole row
-	Value any            // nil, string, int64 or float64; for rowField nil or map[string]any
-	Time  string         // when it was made, UTC RFC 3339 with milliseconds
+	ID     string         // the file name without .json; sorts by the time it was made
+	Table  string         // the table of a Kind, or ticket_sessions
+	Key    map[string]any // the row's key columns
+	Field  string         // a column of Kind.Mutable, or rowField for the whole row
+	Value  any            // nil, string, int64 or float64; for rowField nil or map[string]any
+	Time   string         // when it was made, UTC RFC 3339 with milliseconds
+	Origin                // who made it and from where; empty for what the event does not say
 }
 
 // eventKeyColumns returns the key columns of a table that events change, or nil when none do.
@@ -96,6 +97,11 @@ func eventRel(id string) string { return EventsDir + "/" + id + ".json" }
 // final newline.
 func encodeEvent(e Event) ([]byte, error) {
 	obj := map[string]any{"table": e.Table, "key": e.Key, "field": e.Field, "value": e.Value, "time": e.Time}
+	for i, v := range e.Origin.values() {
+		if v != "" {
+			obj[originFields[i]] = v
+		}
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -106,9 +112,12 @@ func encodeEvent(e Event) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// decodeEvent reads and checks one event: exactly the keys table, key, field, value and time;
-// a known table and a field that may change; the table's key columns with string or integer values;
-// scalar values (for rowField an object of scalars, empty for a record, or null).
+// decodeEvent reads and checks one event: the keys table, key, field, value and time; a known table
+// and a field that may change; the table's key columns with string or integer values; scalar values
+// (for rowField an object of scalars, empty for a record, or null). The keys of originFields may be
+// missing, as in every event of a plan without Plan.FieldEvents. Any other key is one of a newer agi
+// and is ignored: a change that would make this build misread an event raises the format of the plan
+// repo instead.
 func decodeEvent(id, where string, data []byte) (Event, error) {
 	bad := func(format string, args ...any) (Event, error) {
 		return Event{}, fmt.Errorf("planstore: event %s: %s", where, fmt.Sprintf(format, args...))
@@ -128,14 +137,7 @@ func decodeEvent(id, where string, data []byte) (Event, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return bad("more than one JSON value")
 	}
-	for k := range raw {
-		switch k {
-		case "table", "key", "field", "value", "time":
-		default:
-			return bad("unknown key %q", k)
-		}
-	}
-	e := Event{ID: id}
+	e := Event{ID: id, Origin: decodeOrigin(raw)}
 	var ok bool
 	if e.Table, ok = raw["table"].(string); !ok {
 		return bad("table must be a string")

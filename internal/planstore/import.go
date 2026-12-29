@@ -323,6 +323,14 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	if err != nil {
 		return rep, err
 	}
+	if !unchanged && !stale && p.FieldEvents {
+		if err := signRows(ctx, tx, p, disk, fold(known)); err != nil {
+			return rep, err
+		}
+		if render, _, err = renderRecords(ctx, tx); err != nil {
+			return rep, err
+		}
+	}
 	// next is the record files after the import. A stale engine only adds its progress, so its
 	// changes are worked out over its own records.
 	next, base := disk, render
@@ -375,6 +383,11 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 				return rep, err
 			}
 			changes = append(changes, more...)
+		}
+	}
+	if len(changes) > 0 || len(written) > 0 {
+		if err := signEvents(p, changes); err != nil {
+			return rep, err
 		}
 	}
 	if err := stampEvents(changes, eventClock(), newestEventID(bodies, fileEvents)); err != nil {

@@ -325,6 +325,13 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if p.FieldEvents {
+		added, err := ensureOriginTables(ctx, tx)
+		if err != nil {
+			return false, err
+		}
+		made = made || added
+	}
 	render, _, err := renderRecords(ctx, tx)
 	if err != nil {
 		return false, err
@@ -440,15 +447,18 @@ const (
 // events. It stores the new hashes, renames the staged files into place and commits last; any
 // failure puts every file back.
 func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() error) error {
-	after, _, err := renderRecords(ctx, tx)
-	if err != nil {
-		return err
-	}
 	bodies, err := engineEventBodies(ctx, tx)
 	if err != nil {
 		return err
 	}
 	known, err := decodeEvents(bodies, engineWhere)
+	if err != nil {
+		return err
+	}
+	if err := signRows(ctx, tx, b.plan, b.disk, fold(known)); err != nil {
+		return err
+	}
+	after, _, err := renderRecords(ctx, tx)
 	if err != nil {
 		return err
 	}
@@ -467,6 +477,9 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 	}
 	if len(write) == 0 && len(del) == 0 && len(changes) == 0 {
 		return commit()
+	}
+	if err := signEvents(b.plan, changes); err != nil {
+		return err
 	}
 	if len(write) > 0 || len(del) > 0 {
 		if err := caseOnlyRenames(write, del); err != nil {

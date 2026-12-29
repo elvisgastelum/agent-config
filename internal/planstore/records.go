@@ -28,6 +28,7 @@ type Kind struct {
 	Key      []string // columns that name a row's file, joined by "--": tickets/T1.json, blocks/<blocker>--<blocked>.json
 	Mutable  []string // every column that may change after the record is made; an event can set each (see fold.go)
 	Progress []string // progress columns, all of them Mutable: kept out of the record files and written as progress events (see events.go)
+	Origin   []string // columns that record who made the row (see Origin): added to the table on demand, and left out of the file when NULL
 	File     string   // set only for the singleton plan row: "plan.json" (PlanJSON) at the plan dir root; its key column id is left out of the JSON and is always 1 on import
 	Optional bool     // table may be absent from a store (design_*)
 }
@@ -44,7 +45,7 @@ func Kinds() []Kind {
 		{Table: "plan", Key: []string{"id"}, File: PlanJSON,
 			Mutable: []string{"title", "kind", "request", "outcome", "status", "tracker", "state"}},
 		{Table: "facts", Key: []string{"id"}, Mutable: []string{"topic", "fact", "source"}},
-		{Table: "decisions", Key: []string{"id"}},
+		{Table: "decisions", Key: []string{"id"}, Origin: originFields[:]},
 		{Table: "epics", Key: []string{"id"}, Progress: []string{"pr_url", "merged_at"},
 			Mutable: []string{"title", "goal", "done_when", "position", "tracker_id", "pr_url", "merged_at"}},
 		{Table: "tickets", Key: []string{"id"}, Progress: []string{"status", "pr_url"},
@@ -378,7 +379,8 @@ func exportKind(ctx context.Context, tx querier, k Kind, src string, cols []stri
 		byName := map[string]any{}
 		for i, c := range cols {
 			byName[c] = vals[i]
-			if slices.Contains(k.Progress, c) || (k.File != "" && slices.Contains(k.Key, c)) {
+			if slices.Contains(k.Progress, c) || (k.File != "" && slices.Contains(k.Key, c)) ||
+				(vals[i] == nil && slices.Contains(k.Origin, c)) {
 				continue
 			}
 			v, err := jsonValue(vals[i])
@@ -645,6 +647,14 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 		}
 		if len(cols) == 0 && !k.Optional {
 			return res, fmt.Errorf("planstore: import: the store has no %s table", k.Table)
+		}
+		if holdsOrigin(recs, k) {
+			if _, err := ensureOriginColumns(ctx, tx, k); err != nil {
+				return res, err
+			}
+			if cols, err = tableColumns(ctx, tx, k.Table); err != nil {
+				return res, fmt.Errorf("planstore: import %s: %w", k.Table, err)
+			}
 		}
 		columns[k.Table] = cols
 	}

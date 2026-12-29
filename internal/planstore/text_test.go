@@ -26,7 +26,7 @@ func textPlan(t *testing.T) Plan {
 	if _, err := WriteRecordDir(context.Background(), db, dir); err != nil {
 		t.Fatal(err)
 	}
-	return Plan{ID: "12-2026/text", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
+	return Plan{ID: "12-2026/text", Format: FormatText, Origin: testOrigin, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
 }
 
 type fileState struct {

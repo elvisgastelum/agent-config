@@ -1,0 +1,8 @@
+{
+  "answer": "Only plans with Plan.FieldEvents. Their decisions get three columns, added to the engine on demand and left out of the file when NULL. Unknown keys of an event are ignored; an unknown column of a record is still refused.",
+  "decided_by": "recommendation",
+  "id": 942934459537605111,
+  "question": "Which plans get the keys actor, repo and session? (IPT-53)",
+  "topic": "tracking",
+  "why": "agi 0.36.0 refuses unknown keys in events and in decision files, and shares the engine of a plan in a code repo, so it would even export the empty columns. A change that an older build would misread must raise the plan repo format."
+}
