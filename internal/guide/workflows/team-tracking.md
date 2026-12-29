@@ -11,7 +11,7 @@ Items: `planning` keeps plans and tickets, `kaneo` tracks tickets on the team bo
 ## Take a ticket
 
 - In a worktree, add `--project <main checkout>` to every plan command on this page, so all agents on this machine read and write one copy of the plan.
-- Pull, then run `agi run plan progress --plan <id>`. It only reads.
+- Pull in the checkout that holds the plan (the main checkout when you work in a worktree), then run `agi run plan progress --plan <id>`. It only reads.
 - It shows each ticket's status and owner. Its first line names the source: kaneo, git (branches and pull requests on origin) or local (the plan in this checkout, no owner).
 - Do not take a ticket someone else has in progress. Ask the user when unsure.
 - Take one ticket and move it to in progress before the first edit. In Kaneo, do it through the `kaneo-scribe` agent. Plan statuses are todo, in_progress and done. In a plan, run `agi run query --plan <id> "UPDATE tickets SET status = 'in_progress' WHERE id = '<ID>'"`.
@@ -43,9 +43,9 @@ These commands print that they are not available and change nothing. Use the ste
 
 ## Example
 
-Plan `12-2026/booking-export` lives in git and has one ticket, `1mb1ejq2v5m89c`.
+You work in the main checkout. Plan `12-2026/booking-export` lives in git and has one ticket, `1mb1ejq2v5m89c`.
 
-1. Pull, then run `agi run plan progress --plan 12-2026/booking-export`. The ticket is todo with no owner.
+1. Pull there, then run `agi run plan progress --plan 12-2026/booking-export`. The ticket is todo with no owner.
 2. Take it:
 
 ```sh
