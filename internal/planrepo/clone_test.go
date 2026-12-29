@@ -279,6 +279,7 @@ func TestRefusedCommits(t *testing.T) {
 		".GIT below":       {plans(".GIT", file("config")), `"plans/.GIT"`, ".git folder"},
 		"short name":       {tree(t, r.B, [2]string{"40000 git~1", file("config")}), `"git~1"`, ".git folder"},
 		"hidden .git":      {tree(t, r.B, [2]string{"40000 .g\u200cit", file("config")}), `".g\u200cit"`, "invisible"},
+		"ignore file":      {plans("x", file(".gitignore")), `"plans/x/.gitignore"`, "can hide plans"},
 		"device":           {file("nul.md"), `"nul.md"`, "device"},
 		"folder as a file": {tree(t, r.B, [2]string{"100644 a.md", file("x")}), `"a.md"`, "is listed as a file and is none"},
 		"unsorted":         {tree(t, r.B, [2]string{"100644 b.md", blob}, [2]string{"100644 a.md", blob}), `"a.md"`, "order of the folder"},
@@ -379,6 +380,25 @@ func TestStoppedGit(t *testing.T) {
 	mustGit(t, c, "add", "a.md")
 }
 
+// TestSSHCommandThatLivesOn: the ssh command of the person is used, also when it leaves a program behind.
+func TestSSHCommandThatLivesOn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the ssh command is a shell script")
+	}
+	r := planrepotest.New(t)
+	planrepo.SetGitWait(t, 200*time.Millisecond)
+	ssh := filepath.Join(t.TempDir(), "ssh")
+	// It gets options, the host and the command: git-upload-pack 'team/plans.git'.
+	writeText(t, ssh, "#!/bin/sh\nsleep 3 >/dev/null &\nexec git-upload-pack '"+r.Remote+"'\n", 0o755)
+	t.Setenv("GIT_SSH_COMMAND", "'"+ssh+"'")
+	t.Setenv("GIT_SSH_VARIANT", "simple")
+	t.Setenv("GIT_ALLOW_PROTOCOL", "ssh")
+	c := locate(t, t.TempDir(), "git@git.example.com:team/plans.git")
+	if err := c.Make(t.Context(), planrepotest.Yes); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func mustGit(t *testing.T, c *planrepo.Clone, args ...string) string {
 	t.Helper()
 	out, err := c.Git(t.Context(), args...)
@@ -424,12 +444,17 @@ func TestNoProgramRuns(t *testing.T) {
 	set("core.editor", program("editor"))
 	set("sequence.editor", program("editor"))
 	set("gpg.program", filepath.Join(global, "pre-commit"))
-	set("diff.external", program("external")) // these three are settings that a clone must also survive
+	set("diff.external", program("external")) // these are settings that a clone must also survive
 	set("core.sharedRepository", "group")
+	ignore := filepath.Join(t.TempDir(), "ignore")
+	writeText(t, ignore, "plans/\n", 0o644)
+	set("core.excludesFile", ignore)
 	set("init.defaultSubmodulePathConfig", "true")
 	set("hook.planted.command", program("config-hook"))
-	for _, hook := range hooks {
-		set("hook.planted.event", hook)
+	if !strings.HasPrefix(r.A.Git("version"), "git version 2.54.") { // it has no switch for them, see hookEvents
+		for _, hook := range hooks {
+			set("hook.planted.event", hook)
+		}
 	}
 
 	r.B.Use()
@@ -483,12 +508,16 @@ func TestNoProgramRuns(t *testing.T) {
 		t.Errorf("the bytes changed: %q", got)
 	}
 	writeText(t, a, "$Id$\none\ntwo\nTHREE\n", 0o644)
+	writeText(t, filepath.Join(c.Root, "plans", "new.md"), "new", 0o644)
 	mustGit(t, c, "status", "--porcelain")
 	if diff := mustGit(t, c, "diff"); !strings.Contains(diff, "+THREE") {
 		t.Errorf("diff = %q", diff)
 	}
 	mustGit(t, c, "add", "-A")
 	mustGit(t, c, "commit", "-q", "-m", "mine")
+	if mustGit(t, c, "ls-files", "plans/new.md") == "" {
+		t.Error("a file that the person ignores elsewhere is not in the commit")
+	}
 
 	r.B.Git("pull", "-q")
 	r.B.Write("plans/a.md", "$Id$\nONE\ntwo\nthree\n")

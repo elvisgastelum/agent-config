@@ -1,5 +1,5 @@
 {
-  "answer": "Only through Clone.Make, Fetch, Push and Git in internal/planrepo/clone.go. The config of the clone may hold only the keys and values agi writes; any other line stops agi. Each call sets what could start a program (hooks also from config, fsmonitor, signing, editor, pager), .git/info/attributes switches every committed attribute off, and GIT_ALLOW_PROTOCOL allows https and ssh for Make, Fetch and Push and nothing for Git. Redirects are not followed. git 2.34 or newer is needed.",
+  "answer": "Only through Clone.Make, Fetch, Push and Git in internal/planrepo/clone.go. The config of the clone may hold only the keys and values agi writes; any other line stops agi. Each call sets what could start a program (hooks also from config, fsmonitor, signing, editor, pager), .git/info/attributes switches every committed attribute off, and GIT_ALLOW_PROTOCOL allows https and ssh for Make, Fetch and Push and nothing for Git. Redirects are not followed. git 2.34 or newer is needed. With git 2.54 hooks in the own git config of the person still run: the switch per event came in 2.55.",
   "decided_by": "recommendation",
   "id": 942939873038755593,
   "question": "How does agi run git in the managed clone of a plan repo? (IPT-59)",

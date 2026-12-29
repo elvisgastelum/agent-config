@@ -88,7 +88,7 @@ func (c *Clone) checkTree(ctx context.Context, commit string) error {
 			return stop(refuse(path, problem)) // so is a path that does not fit into the buffer
 		}
 	}
-	if err := cmd.Wait(); err != nil {
+	if err := finished(ctx, cmd.Wait()); err != nil {
 		return gitError("ls-tree", err, stderr.Bytes())
 	}
 	if path, problem, err := c.checkTypes(ctx, tree.files); err != nil {
@@ -114,7 +114,7 @@ func (c *Clone) checkTypes(ctx context.Context, files []treeFile) (path, problem
 		ids.WriteString(f.id + "\n")
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = &ids, &stdout, &stderr
-	if err := cmd.Run(); err != nil {
+	if err := finished(ctx, cmd.Run()); err != nil {
 		return "", "", gitError("cat-file", err, stderr.Bytes())
 	}
 	types := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
@@ -234,6 +234,9 @@ func nameProblem(name string) string {
 		return "ends with a dot or a space, which Windows drops"
 	case strings.EqualFold(name, ".git") || shortGitName.MatchString(name):
 		return "can name the .git folder"
+	// git would leave the plans it matches out of a commit, and overwrite them, without a word.
+	case strings.EqualFold(name, ".gitignore"):
+		return "can hide plans from git, and a plan repo needs no ignored files"
 	case deviceName.MatchString(name):
 		return "is the name of a device on Windows"
 	}

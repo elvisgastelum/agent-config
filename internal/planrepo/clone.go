@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -40,7 +41,8 @@ const (
 )
 
 // gitWait is how long a git that was asked to stop may take, with the programs it started, until it is killed.
-const gitWait = 5 * time.Second
+// Tests change it.
+var gitWait = 5 * time.Second
 
 // Make makes the managed clone and does nothing when there is one. It asks for the remote first when
 // this machine has not confirmed it (see Confirm). A clone that fails half-way leaves nothing behind.
@@ -345,13 +347,22 @@ func (c *Clone) run(ctx context.Context, r reach, args ...string) (string, error
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			err = ctx.Err()
-		}
+	if err := finished(ctx, cmd.Run()); err != nil {
 		return "", gitError(args[0], err, stderr.Bytes())
 	}
 	return stdout.String(), nil
+}
+
+// finished is the error of a git command that ran. A program that git started, such as the ssh command of
+// the person, may live on and keep the output open: git itself has succeeded then.
+func finished(ctx context.Context, err error) error {
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, exec.ErrWaitDelay) {
+		return nil
+	}
+	return err
 }
 
 // gitError is the failure of a git command with what it printed, which may come from the server: control
@@ -388,9 +399,10 @@ func (c *Clone) command(ctx context.Context, r reach, args ...string) (*exec.Cmd
 		return nil, err
 	}
 	cmd.Env = c.gitEnv(paths.FromOS().Environ(), r)
-	// Asked to end, git removes its lock files; killed, it leaves them. Windows can only kill.
+	// Asked to end, git removes its lock files; killed, it leaves them. Windows can only kill. An interrupt
+	// would not do: git ignores it when agi was started in the background of a script.
 	cmd.Cancel = func() error {
-		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+		if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 			return cmd.Process.Kill()
 		}
 		return nil
@@ -400,7 +412,8 @@ func (c *Clone) command(ctx context.Context, r reach, args ...string) (*exec.Cmd
 }
 
 // hookEvents are the hooks that git runs on the side of a clone. core.hooksPath does not cover the hooks
-// that git 2.54 and newer read from the config.
+// that git 2.54 and newer read from the config. The switch per event came in 2.55, so with 2.54 the hooks
+// in the person's own config run; origin refuses any in the config of the clone.
 var hookEvents = []string{
 	"applypatch-msg", "pre-applypatch", "post-applypatch", "pre-commit", "pre-merge-commit", "prepare-commit-msg",
 	"commit-msg", "post-commit", "pre-rebase", "post-checkout", "post-merge", "pre-push", "post-rewrite",
@@ -414,7 +427,8 @@ func (c *Clone) fixedConfig() []string {
 	kv := []string{
 		"core.hooksPath=" + nowhere,
 		"core.attributesFile=" + nowhere,
-		"core.fsmonitor=", // before git 2.36 the value is a program
+		"core.excludesFile=" + nowhere, // it could keep a record out of a commit without a word
+		"core.fsmonitor=",              // before git 2.36 the value is a program
 		"core.symlinks=false", "core.protectHFS=true", "core.protectNTFS=true", "core.sparseCheckout=false",
 		"core.autocrlf=false",
 		"core.longpaths=true", // Windows limits a path to 260 characters without it

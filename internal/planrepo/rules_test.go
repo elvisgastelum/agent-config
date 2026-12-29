@@ -12,7 +12,7 @@ import (
 
 func TestNameProblem(t *testing.T) {
 	for _, name := range []string{
-		"plan-repo.json", "T1.md", ".gitattributes", ".gitignore", ".github", "git", "git~", "console.md", "com.md", "COM10",
+		"plan-repo.json", "T1.md", ".gitattributes", ".github", "git", "git~", "console.md", "com.md", "COM10",
 		"nul-1.md", "équipe", "計画.md", " leading", "a b.md", "auxiliary", ".hidden",
 	} {
 		if problem := nameProblem(name); problem != "" {
@@ -20,7 +20,7 @@ func TestNameProblem(t *testing.T) {
 		}
 	}
 	for _, name := range []string{
-		"", ".", "..", ".git", ".GIT", ".gIt", "git~1", "GIT~2", ".git ", ".git.", ".g\u200cit", "\ufeff.git", ".git::$INDEX_ALLOCATION",
+		"", ".", "..", ".git", ".GIT", ".gIt", "git~1", "GIT~2", ".gitignore", ".GitIgnore", ".git ", ".git.", ".g\u200cit", "\ufeff.git", ".git::$INDEX_ALLOCATION",
 		"a:b", `a\b`, `..\x`, "C:", "a*", "a?", "a|b", "a<b", "a>b", `a"b`, "a\nb", "a\x1b[31m", "a\x7f", "a\u202eb", "a\u2028b",
 		"con", "CON", "Nul.md", "aux.tar.gz", "com1", "LPT9.txt", "com¹", "prn .md", "CONIN$", "conout$.md", "trailing.", "trailing ", "\xff",
 		strings.Repeat("a", 256),

@@ -78,7 +78,7 @@ mistakes and surprises, not a hostile agent.
 - Only `https` and `ssh` URLs without a password are used. git applies this rule after its own rewriting (`url.<base>.insteadOf`). `GIT_ALLOW_PROTOCOL` can only narrow it.
 - Redirects are not followed. When the plan repo was moved or renamed, name its new URL; some servers also redirect a URL without `.git` at the end.
 - Your own git config counts, with its credential helper, ssh command and proxy. The config in the clone may hold only what agi writes there. Any other line stops agi with its line number.
-- No hook runs in the clone, also none of your own, and no filter such as Git LFS, merge driver, editor, pager or signing program. Attributes in a `.gitattributes` have no effect. Submodules are never fetched. Commits there are not signed.
+- No hook runs in the clone, also none of your own (except with git 2.54, where hooks defined in your own git config still run), and no filter such as Git LFS, merge driver, editor, pager or signing program. Attributes in a `.gitattributes` have no effect. Submodules are never fetched. Commits there are not signed.
 
 ### Files
 
@@ -87,6 +87,7 @@ It refuses the whole commit when one path
 
 - is a symbolic link or a submodule;
 - could name the `.git` folder on any system, leaves its folder, or holds an invisible character;
+- is a `.gitignore`: git would silently leave out the plans that it matches;
 - cannot exist on Windows: a device name such as `con` or `nul.md`, a dot or a space at the end, or one of `< > : " \ | ? *`;
 - differs from another path only in case or in the way an accent is written;
 - is damaged: not in the order of its folder, or listed as a file and none;
