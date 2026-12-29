@@ -387,8 +387,16 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 			return config.Entry{}, err
 		}
 	}
-	catalog.UpsertEntry(cfg, entry)
+	saveNamed(cfg, entry)
 	return entry, nil
+}
+
+// saveNamed saves an entry the user named: installing the guide forgets that they removed it.
+func saveNamed(cfg *config.Config, entry config.Entry) {
+	catalog.UpsertEntry(cfg, entry)
+	if entry.Item == config.GuideItem && entry.Project == "" {
+		cfg.KeepGuide(entry.Runtimes)
+	}
 }
 
 // entryFor is the catalog entry to install: options first, then what was saved, detected, or
