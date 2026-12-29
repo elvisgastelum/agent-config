@@ -3,6 +3,7 @@ package planrepo
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -219,7 +220,7 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		default:
 			data, conflict, err := s.mergeFile(ctx, r.branch, name, old, our, their)
 			if err != nil {
-				return err
+				return cmp.Or(s.blocksRebase(ours, theirs), err)
 			}
 			both = &CommitFile{Path: name, Data: data}
 			if conflict {
@@ -227,14 +228,14 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 				both = nil
 			}
 		}
-		// A new text is no use without its record, which somebody else has deleted.
-		if of := recordOf(name); of != "" && our != "" && our != old {
+		// A new text is no use without its record, which somebody else has deleted, and the other way round.
+		if of := cmp.Or(recordOf(name), bodyOf(name)); of != "" && our != "" && our != old {
 			key := ours.key(of)
 			if f := ours.files[key]; f.name != "" && theirs.files[key].name == "" && was.files[key].name != "" {
 				of = spell(key, was, ours, theirs)
 				touched[of] = true
 				lines.WriteString(indexLines(of, f.blob))
-				s.note(plainPath(of) + " was deleted in the plan repo, and this machine changed its text " + path.Base(name) + "; agi kept both")
+				s.note(plainPath(of) + " was deleted in the plan repo, and this machine changed " + path.Base(name) + "; agi kept both")
 			}
 		}
 		if there != "" && (id == "" || there != name) {
@@ -302,6 +303,19 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		return err
 	}
 	return s.change(ctx, r, to, files)
+}
+
+// blocksRebase is the error for a file that no commit of this machine has and the plan repo does. The rebase that
+// mergeFile asks for does not start while it is there.
+func (s *Sync) blocksRebase(ours, theirs listing) error {
+	for _, name := range sortedKeys(s.held) {
+		key := ours.key(name)
+		if _, err := os.Lstat(s.c.file(name)); err == nil && ours.files[key].name == "" && theirs.files[key].name != "" {
+			return &StopError{Key: s.c.Key, Path: name, Problem: "is in the plan repo, and the version on this machine cannot be shared: it " + s.held[name].why,
+				Next: "Move " + s.c.file(name) + " out of the clone, then run the command again"}
+		}
+	}
+	return nil
 }
 
 // listing is what a commit has, by folded path: two names that differ only in case are one file, because they

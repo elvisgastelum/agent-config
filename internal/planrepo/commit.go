@@ -52,6 +52,17 @@ func (s *Sync) commit(ctx context.Context) error {
 }
 
 func (s *Sync) commitAndRestore(ctx context.Context) (again bool, err error) {
+	r, err := s.c.refs(ctx)
+	if err != nil {
+		return false, err
+	}
+	// First, because the commits of agi move lastRef too.
+	if err := s.dropOpen(ctx, r, false); err != nil {
+		return false, err
+	}
+	if err := s.nameDropped(ctx, r); err != nil {
+		return false, err
+	}
 	if err := s.commitOnce(ctx); err != nil {
 		return false, err
 	}
@@ -60,17 +71,13 @@ func (s *Sync) commitAndRestore(ctx context.Context) (again bool, err error) {
 			return false, nil // this agi may not write here; settle says why
 		}
 	}
-	r, err := s.c.refs(ctx)
-	if err != nil {
-		return false, err
-	}
-	if err := s.nameDropped(ctx, r); err != nil {
+	if r, err = s.c.refs(ctx); err != nil {
 		return false, err
 	}
 	if again, err := s.restore(ctx, r); err != nil || again {
 		return again, err
 	}
-	return false, s.dropOpen(ctx, r)
+	return false, s.dropOpen(ctx, r, true)
 }
 
 func (s *Sync) commitOnce(ctx context.Context) error {
@@ -177,7 +184,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if _, err := c.Git(ctx, "update-ref", "-m", "agi: commit", "refs/heads/"+r.branch, commit, orZero(r.local)); err != nil {
+		if err := s.moveBranch(ctx, r, commit, "commit"); err != nil {
 			return err
 		}
 	}

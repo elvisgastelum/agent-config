@@ -222,11 +222,11 @@ func (w *world) edit(i int, name string) {
 	if record := strings.TrimSuffix(name, ".md") + ".json"; text == "" && (!strings.HasPrefix(name, "plans/") || m.read(record) != "") {
 		w.settledWords(w.git(i, "show", "HEAD:"+name)) // it replaces that one
 	}
-	if text == "" { // and the conflict that was in the file
+	if w.git(i, "rev-list", "-1", "refs/agi/last", "^HEAD") == "" { // and the conflict that is not in the file any more
 		known := w.git(i, "log", "-p", "-m", "HEAD")
 		for _, ref := range strings.Fields(w.git(i, "for-each-ref", "--format=%(objectname)", "refs/agi/open")) {
 			for _, word := range wordRE.FindAllString(w.git(i, "cat-file", "-p", ref), -1) {
-				if !strings.Contains(known, word) {
+				if !strings.Contains(known, word) && !strings.Contains(text, word) {
 					w.settledWords(word)
 				}
 			}
@@ -267,8 +267,9 @@ func (w *world) step(i int) {
 			w.edit(i, name+".md")
 		}
 	case 5:
-		w.edit(i, fmt.Sprintf("sprints/%d.md", w.rnd.IntN(3)))
-		w.git(i, "add", "sprints")
+		page := fmt.Sprintf("sprints/%d.md", w.rnd.IntN(3))
+		w.edit(i, page)
+		w.git(i, "add", page) // only this one, or git forgets those that are staged and gone
 	case 6:
 		w.add(i)
 	case 7, 8:
@@ -356,7 +357,7 @@ func (w *world) step(i int) {
 			return nil
 		})
 		m.m.Use()
-		s := m.c.NewSync(w.rnd.IntN(2) == 0, 20*time.Second)
+		s := m.c.NewSync(w.rnd.IntN(2) == 0, testLimit)
 		err := s.Before(w.Context())
 		if err == nil || !strings.Contains(err.Error(), "killed") {
 			err = errors.Join(err, s.After(w.Context()))
@@ -462,8 +463,9 @@ func (w *world) drops(i int, do func()) {
 		return known
 	}
 	before := all() + w.git(i, "grep", "--cached", "-h", "word")
+	own := w.git(i, "log", "-p", "-m", "--grep=^agi: ", "HEAD") // it knows these, also when it was killed after them
 	do()
-	after := all()
+	after := own + all()
 	for _, word := range wordRE.FindAllString(before, -1) {
 		if !strings.Contains(after, word) {
 			w.settledWords(word)

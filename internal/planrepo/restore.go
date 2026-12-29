@@ -50,24 +50,21 @@ func openPrefix(name string) string {
 	return openRefs + hex.EncodeToString(h[:]) + "-"
 }
 
-// dropOpen forgets the texts of the conflicts that are settled, which is every one that commit does not hold.
-func (s *Sync) dropOpen(ctx context.Context, r refs) error {
+// dropOpen forgets the texts of the conflicts that are over, and names one whose lines are gone when nobody chose so.
+//
+// It runs first before agi commits, on the files that are there: a text that git knows already did not settle the
+// conflict, a git reset or checkout only took it away. Then, with last, once restore has brought back what is gone.
+func (s *Sync) dropOpen(ctx context.Context, r refs, last bool) error {
 	if len(r.open) == 0 {
 		return nil
 	}
-	held, texts := map[string]bool{}, map[string]bool{}
-	for name := range s.held {
-		held[openPrefix(name)] = true
-		if data, there, err := s.c.readFile(name); err == nil && there {
-			texts[blobID(data)] = true // perhaps under another name than before
-		}
-	}
+	c := s.c
 	names := map[string]string{}
-	for _, commit := range []string{r.local, r.remote} {
+	for _, commit := range []string{r.local, r.remote, r.last} {
 		if commit == "" {
 			continue
 		}
-		files, err := s.c.list(ctx, commit)
+		files, err := c.list(ctx, commit)
 		if err != nil {
 			return err
 		}
@@ -75,21 +72,53 @@ func (s *Sync) dropOpen(ctx context.Context, r refs) error {
 			names[openPrefix(f.name)] = f.name
 		}
 	}
+	kept := r.last == ""
+	if !last && !kept && r.local != "" {
+		var err error
+		if kept, err = c.isAncestor(ctx, r.last, r.local); err != nil {
+			return err
+		}
+	}
+	texts := map[string]bool{} // of the conflicts that are there, perhaps under another name than before
+	for name := range s.held {
+		names[openPrefix(name)] = name
+		if data, there, err := c.readFile(name); err == nil && there {
+			texts[blobID(data)] = true
+		}
+	}
 	var lines strings.Builder
 	var notes []string
 	for _, ref := range sortedKeys(r.open) {
-		prefix := ref[:strings.LastIndex(ref, "-")+1]
-		if held[prefix] {
+		name := names[ref[:strings.LastIndex(ref, "-")+1]]
+		var data []byte
+		there := false
+		if name != "" {
+			var err error
+			if data, there, err = c.readFile(name); err != nil && !errors.Is(err, errTooLarge) {
+				return err
+			} else if err != nil || hasMarkers(data) || there && blobID(data) == r.open[ref] {
+				continue
+			}
+		}
+		if !there && !last {
 			continue
 		}
-		fmt.Fprintf(&lines, "delete %s %s\n", ref, r.open[ref])
-		name := names[prefix]
-		if settled, err := s.isNew(ctx, r, name); err != nil {
-			return err
-		} else if !settled && !texts[r.open[ref]] {
-			notes = append(notes, fmt.Sprintf("%s had a conflict, and the text of this machine was never shared and is not in it now. git -C %s cat-file -p %s shows both versions",
-				cmp.Or(plainPath(name), "a file that is gone"), s.c.Root, r.open[ref]))
+		gone := !texts[r.open[ref]]
+		if there {
+			if err := c.blobs(ctx, []string{r.open[ref]}, func(_ int, text []byte) error { gone = gone && moreLines(text, data); return nil }); err != nil {
+				return err
+			}
 		}
+		if there && gone && !last && kept { // else the commit with the conflict is gone too, whatever came after that
+			var err error
+			if gone, err = s.wasCommitted(ctx, r, name, data); err != nil {
+				return err
+			}
+		}
+		if gone {
+			notes = append(notes, s.goneConflict(name, r.open[ref]))
+		}
+		fmt.Fprintf(&lines, "delete %s %s\n", ref, r.open[ref])
 	}
 	if lines.Len() == 0 {
 		return nil
@@ -97,25 +126,45 @@ func (s *Sync) dropOpen(ctx context.Context, r refs) error {
 	if err := s.keep(notes); err != nil {
 		return err
 	}
-	_, err := s.c.runWith(ctx, local, nil, strings.NewReader(lines.String()), "update-ref", "--stdin")
+	_, err := c.runWith(ctx, local, nil, strings.NewReader(lines.String()), "update-ref", "--stdin")
 	return err
 }
 
-// isNew reports whether the file name is there with a text that the plan repo never had. So a person wrote it, and
-// did not only take the conflict away.
-func (s *Sync) isNew(ctx context.Context, r refs, name string) (bool, error) {
-	if name == "" {
-		return false, nil
-	}
-	data, there, err := s.c.readFile(name)
-	if err != nil || !there {
-		return errors.Is(err, errTooLarge), nil
-	}
-	if files, err := s.c.blobIDs(ctx, r.remote, []string{name}); err != nil || files[name] == blobID(data) {
+// wasCommitted reports whether the file name had the text data in a commit that agi has seen.
+func (s *Sync) wasCommitted(ctx context.Context, r refs, name string, data []byte) (bool, error) {
+	id, err := s.c.storeText(ctx, data) // git log refuses to look for what it does not have
+	if err != nil {
 		return false, err
 	}
-	out, err := s.c.Git(ctx, "log", "-1", "--root", "-m", "--full-history", "--format=%H", "--find-object="+blobID(data), r.remote, "--", ":(literal)"+name)
-	return out == "", err
+	args := []string{"log", "-1", "--root", "-m", "--full-history", "--format=%H", "--find-object=" + id}
+	for _, commit := range []string{r.remote, r.last} {
+		if commit != "" {
+			args = append(args, commit)
+		}
+	}
+	out, err := s.c.Git(ctx, append(args, "--", ":(literal)"+name)...)
+	return out != "", err
+}
+
+func (s *Sync) goneConflict(name, text string) string {
+	return fmt.Sprintf("%s had a conflict, and the text of this machine was never shared and is not in it now. git -C %s cat-file -p %s shows both versions",
+		cmp.Or(plainPath(name), "a file that is gone"), s.c.Root, text)
+}
+
+// moreLines reports whether text has a line that none of the others has. Empty lines and markers do not count.
+func moreLines(text []byte, others ...[]byte) bool {
+	known := map[string]bool{"": true, "=======": true}
+	for _, other := range others {
+		for line := range bytes.Lines(other) {
+			known[string(bytes.TrimSpace(line))] = true
+		}
+	}
+	for line := range bytes.Lines(text) {
+		if line := bytes.TrimSpace(line); !known[string(line)] && !ourMarker.Match(line) {
+			return true
+		}
+	}
+	return false
 }
 
 // commitGone commits that the files names are gone, see rule 1. The commit before it keeps what git had staged of
@@ -162,7 +211,7 @@ func (s *Sync) commitGone(ctx context.Context, r refs, names []string, committed
 			return err
 		}
 	}
-	if _, err := c.Git(ctx, "update-ref", "-m", "agi: commit", "refs/heads/"+r.branch, from, orZero(r.local)); err != nil {
+	if err := s.moveBranch(ctx, r, from, "commit"); err != nil {
 		return err
 	}
 	if err := at("gone", ""); err != nil {
@@ -631,7 +680,7 @@ func (s *Sync) last(ctx context.Context, p *past, name string) (v old, err error
 			return v, err
 		}
 		if why := s.unfit(name, text); why != "" || kindOf(name) != bodyText && hasMarkers(text) {
-			return v, &StopError{Key: c.Key, Path: v.name, Problem: "is gone on this machine and had two olds before, which agi cannot merge",
+			return v, &StopError{Key: c.Key, Path: v.name, Problem: "is gone on this machine and had two versions before, which agi cannot merge",
 				Next: fmt.Sprintf("Bring back the right one with git -C %s checkout %.12s -- %s, or %.12s instead, and run the command again", c.Root, last[0].before, v.name, o.before)}
 		}
 		if v.blob, err = c.storeText(ctx, text); err != nil {
@@ -667,7 +716,7 @@ func (c *Clone) tooLarge(ctx context.Context, id string) (bool, error) {
 	return size > maxFileSize, err
 }
 
-// mergeBlobs merges two olds of a text. "" is the empty text.
+// mergeBlobs merges two versions of a text. "" is the empty text.
 func (s *Sync) mergeBlobs(ctx context.Context, ours, base, theirs string) ([]byte, error) {
 	texts := map[string][]byte{}
 	var ids []string
@@ -860,14 +909,9 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 			return err
 		}
 		if !large {
-			known := map[string]bool{"": true} // the lines that are not new, or are still there
-			add := func(text []byte) {
-				for line := range bytes.Lines(text) {
-					known[string(bytes.TrimSpace(line))] = true
-				}
-			}
+			var known [][]byte // where a line may be still
 			if data, _, err := c.readFile(name); err == nil {
-				add(data)
+				known = append(known, data)
 			}
 			ids := []string{blob}
 			for _, l := range used {
@@ -884,17 +928,13 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 				if i == 0 {
 					text = bytes.Clone(data)
 				} else {
-					add(data)
+					known = append(known, bytes.Clone(data))
 				}
 				return nil
 			}); err != nil {
 				return err
 			}
-			lost := false
-			for line := range bytes.Lines(text) {
-				lost = lost || !known[string(bytes.TrimSpace(line))]
-			}
-			if !lost {
+			if !moreLines(text, known...) {
 				return nil
 			}
 		}

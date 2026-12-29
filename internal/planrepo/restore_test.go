@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
@@ -645,7 +644,7 @@ func TestSyncAfterACommitInAHalfRestore(t *testing.T) {
 				return nil
 			})
 			a.m.Use()
-			_ = a.c.NewSync(false, 20*time.Second).Before(t.Context())
+			_ = a.c.NewSync(false, testLimit).Before(t.Context())
 			planrepo.SetAt(t, func(string, string) error { return nil })
 			a.git("add", ".")
 			a.git("commit", "-q", "--allow-empty", "-m", "by hand")
@@ -801,10 +800,125 @@ func TestSyncNamesTheDeletedTextOfADroppedCommit(t *testing.T) {
 		return nil
 	})
 	a.m.Use()
-	_ = a.c.NewSync(false, 20*time.Second).Before(t.Context())
+	_ = a.c.NewSync(false, testLimit).Before(t.Context())
 	planrepo.SetAt(t, func(string, string) error { return nil })
 	a.git("reset", "-q", "--hard", "HEAD~2")
 	contains(t, a.command(false, nil), body+" has a text that was never shared")
+	arrived(t, a, b, lines)
+}
+
+// killed runs the first half of a command that is killed at a point, before it can say anything.
+func (m *machine) killed(point string) {
+	planrepo.SetAt(m.T, func(at, _ string) error {
+		if at == point {
+			return errors.New("killed")
+		}
+		return nil
+	})
+	m.m.Use()
+	if err := m.c.NewSync(false, testLimit).Before(m.Context()); err == nil || !strings.Contains(err.Error(), "killed") {
+		m.Errorf("not killed at %s: %v", point, err)
+	}
+	planrepo.SetAt(m.T, func(string, string) error { return nil })
+}
+
+// TestSyncNamesTheTextOfAKilledCommit: agi committed it and was killed, and the person dropped the commit.
+func TestSyncNamesTheTextOfAKilledCommit(t *testing.T) {
+	t.Run("committed", func(t *testing.T) {
+		_, a, _ := machines(t)
+		a.write(body, lines+"only here\n")
+		a.killed("committed")
+		a.git("reset", "-q", "--hard", "HEAD~1")
+		contains(t, a.command(false, nil), body+" has a text that was never shared")
+	})
+	t.Run("gone", func(t *testing.T) {
+		_, a, b := machines(t)
+		a.write(body, lines+"only here\n")
+		a.git("add", ".")
+		_ = os.RemoveAll(a.path(plan))
+		a.killed("gone")
+		a.git("reset", "-q", "--hard", "HEAD~2")
+		contains(t, a.command(false, nil), body+" has a text that was never shared")
+		arrived(t, a, b, lines)
+	})
+}
+
+// TestSyncKeepsWhatIsStaged: agi does not commit these files, and a change of somebody else comes in.
+func TestSyncKeepsWhatIsStaged(t *testing.T) {
+	_, a, b := machines(t)
+	const page = "sprints/new.md"
+	a.write("notes.txt", "a note\n")
+	a.write(plan+"tickets/T9.md", "no record\n")
+	a.write(page, "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n")
+	a.git("add", ".")
+	b.quiet(func() { b.write(body, lines+"more\n") })
+	a.command(false, nil)
+	if got := a.git("diff", "--cached", "--name-only"); a.read(body) != lines+"more\n" || got != "notes.txt\n"+plan+"tickets/T9.md\n"+page {
+		t.Fatalf("staged: %q", got)
+	}
+	_ = os.Remove(a.path("notes.txt"))
+	_ = os.Remove(a.path(plan + "tickets/T9.md"))
+	a.write(page, "settled\n")
+	contains(t, a.command(false, nil), "notes.txt was deleted on this machine", "tickets/T9.md was deleted on this machine")
+	a.quiet(nil)
+	b.quiet(nil)
+	a.clean()
+	if b.read(page) != "settled\n" {
+		t.Errorf("the page is %q", b.read(page))
+	}
+}
+
+// TestSyncOfALargeFileInTheWay: it came after agi was killed, so agi notices it only when it writes.
+func TestSyncOfALargeFileInTheWay(t *testing.T) {
+	_, a, b := machines(t)
+	b.quiet(func() { b.write(body, lines+"more\n") })
+	a.killed("next")
+	a.write(body, strings.Repeat("a long line\n", 1_000_000))
+	contains(t, a.command(false, nil), a.path(body)+" is larger than 10 MiB", "move it out of the clone")
+	_ = os.Remove(a.path(body))
+	a.quiet(nil)
+	arrived(t, a, b, lines+"more\n")
+}
+
+// TestSyncKeepsTheNotesOfAnother: a second agi wrote down what it had to say, and was killed.
+func TestSyncKeepsTheNotesOfAnother(t *testing.T) {
+	_, a, _ := machines(t)
+	a.m.Use()
+	first := a.c.NewSync(false, testLimit)
+	if err := first.Before(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	a.write(body, lines+"only here\n")
+	a.killed("committed")
+	a.git("reset", "-q", "--hard", "HEAD~1")
+	a.killed("merge")
+	said := strings.Join(first.Notes(), "\n") + a.command(false, nil)
+	contains(t, said, body+" has a text that was never shared")
+	a.quiet(nil)
+}
+
+// TestSyncRestoresAConflictOfGit: it came back once with the markers of git, which are not in the commit.
+func TestSyncRestoresAConflictOfGit(t *testing.T) {
+	_, a, _ := machines(t)
+	a.write(body, "mine\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n")
+	a.git("add", ".")
+	a.byHand()
+	for range 2 {
+		a.git("rm", "-r", "-q", "-f", plan)
+		contains(t, a.command(false, nil), back)
+		contains(t, a.command(false, nil), "Edit "+a.path(body))
+		contains(t, a.read(body), "mine", "<<<<<<< HEAD")
+		a.write(body, a.read(body)+"more\n") // not settled yet
+		contains(t, a.command(false, nil), "Edit "+a.path(body))
+	}
+}
+
+// TestSyncKeepsTheBodyOfAKeptRecord: somebody deleted the ticket for everyone while its record changed here.
+func TestSyncKeepsTheBodyOfAKeptRecord(t *testing.T) {
+	r, a, b := machines(t)
+	deleteForEveryone(r, plan+"tickets/T1.json", body)
+	a.write(plan+"tickets/T1.json", `{"state": "done"}`)
+	contains(t, a.command(false, nil), body+" was deleted in the plan repo", "agi kept both")
 	arrived(t, a, b, lines)
 }
 
@@ -847,14 +961,18 @@ func TestSyncKeepsTheRecordOfAConflict(t *testing.T) {
 // TestSyncNamesADroppedConflict: the text of this machine was only in the file with the markers.
 func TestSyncNamesADroppedConflict(t *testing.T) {
 	for name, do := range map[string]func(b *machine){
-		"reset":            func(b *machine) { b.git("reset", "-q", "--hard") },
-		"reset to before":  func(b *machine) { b.git("reset", "-q", "--hard", "HEAD~1") },
+		"reset":           func(b *machine) { b.git("reset", "-q", "--hard") },
+		"reset to before": func(b *machine) { b.git("reset", "-q", "--hard", "HEAD~1") },
+		"reset and edit": func(b *machine) {
+			b.git("reset", "-q", "--hard", "HEAD~1")
+			b.write(body, b.read(body)+"more\n")
+		},
 		"checkout":         func(b *machine) { b.git("checkout", "-q", "HEAD", "--", body) },
 		"the body deleted": func(b *machine) { _ = os.Remove(b.path(body)) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, a, b := machines(t)
-			both(a, b, body, "yours\n", "mine\n")
+			both(a, b, body, strings.Replace(lines, "two", "yours", 1), strings.Replace(lines, "two", "mine", 1))
 			contains(t, b.command(false, nil), body)
 			do(b)
 			said := b.command(false, nil)
@@ -906,5 +1024,23 @@ func TestSyncAfterAResetToBeforeTheSettings(t *testing.T) {
 	arrived(t, a, b, lines+"mine\n")
 	if b.read(plan+"tickets/T2.json") == "" {
 		t.Error("the new ticket did not arrive")
+	}
+}
+
+// TestSyncNamesAFileInTheWayOfARebase: agi asks for a rebase, which git does not start while a file is in its way.
+func TestSyncNamesAFileInTheWayOfARebase(t *testing.T) {
+	_, a, b := machines(t)
+	a.quiet(func() { a.write(plan+"plan.json", `{"title": "theirs"}`) })
+	b.write("README.md", "read me\n")
+	a.write("README.md", "read me\n")
+	a.git("add", "README.md")
+	a.byHand()
+	a.quiet(nil)
+	b.write(plan+"plan.json", `{"title": "ours"}`)
+	contains(t, b.command(false, nil), "Move "+b.path("README.md")+" out of the clone")
+	_ = os.Remove(b.path("README.md"))
+	contains(t, b.command(false, nil), "git rebase --autostash origin/main")
+	if _, err := b.c.Git(t.Context(), "rebase", "--autostash", "origin/main"); err == nil || strings.Contains(err.Error(), "untracked") {
+		t.Errorf("the rebase did not come to the conflict: %v", err)
 	}
 }

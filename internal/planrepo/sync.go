@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -114,8 +115,37 @@ func (s *Sync) Notes() []string {
 	if left > 0 {
 		out = append(out, fmt.Sprintf("plan repo %s: %d more %s not shared; git -C %s status names them", s.c.Key, left, plural(left, "file")+map[bool]string{true: " is", false: " are"}[left == 1], s.c.Root))
 	}
-	_ = os.Remove(filepath.Join(s.c.Home, notesFile))
+	s.forget()
 	return append(out, s.notes...)
+}
+
+// forget removes the notes that are about to be shown from notesFile. Another agi may have added some, and while
+// one works they stay, so that they are rather shown twice than never.
+func (s *Sync) forget() {
+	file := filepath.Join(s.c.Home, notesFile)
+	if _, err := os.Lstat(file); err != nil {
+		return
+	}
+	_, unlock, err := s.c.take(context.Background(), lockFile, time.Second)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	kept, err := readSmall(file)
+	if err != nil {
+		return
+	}
+	var left []string
+	for _, note := range strings.Split(string(kept), "\n") {
+		if !slices.Contains(s.notes, note) {
+			left = append(left, note)
+		}
+	}
+	if len(left) == 0 {
+		_ = os.Remove(file)
+		return
+	}
+	_ = writeWhole(file, []byte(strings.Join(left, "\n")))
 }
 
 // plainPath is path as it may go to a terminal.
@@ -503,10 +533,11 @@ func (s *Sync) push(ctx, net context.Context) error {
 	}
 }
 
-// moveBranch replaces the commits of this machine by one with the same files.
-func (s *Sync) moveBranch(ctx context.Context, r refs, to string) error {
-	lines := fmt.Sprintf("update refs/heads/%s %s %s\nupdate %s %s\n", r.branch, to, r.local, lastRef, to)
-	_, err := s.c.runWith(ctx, local, nil, strings.NewReader(lines), "update-ref", "-m", "agi: one commit to push", "--stdin")
+// moveBranch makes the plan branch the commit to, which agi made. A person may drop it before the next command, so
+// lastRef knows it at once.
+func (s *Sync) moveBranch(ctx context.Context, r refs, to, why string) error {
+	lines := fmt.Sprintf("update refs/heads/%s %s %s\nupdate %s %s\n", r.branch, to, orZero(r.local), lastRef, to)
+	_, err := s.c.runWith(ctx, local, nil, strings.NewReader(lines), "update-ref", "-m", "agi: "+why, "--stdin")
 	return err
 }
 
@@ -562,7 +593,7 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 		}
 	}
 	if len(files) == 0 && r.remote != "" { // such as a deletion and its return
-		return "", "", s.moveBranch(ctx, r, r.remote)
+		return "", "", s.moveBranch(ctx, r, r.remote, "nothing to push")
 	}
 	if len(files) > 0 {
 		if err := c.runBeforeCommit(ctx, files); err != nil {
@@ -582,7 +613,7 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 		if err != nil {
 			return "", "", err
 		}
-		if err := s.moveBranch(ctx, r, commit); err != nil {
+		if err := s.moveBranch(ctx, r, commit, "one commit to push"); err != nil {
 			return "", "", err
 		}
 		r.local = commit

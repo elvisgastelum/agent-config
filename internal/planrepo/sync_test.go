@@ -28,6 +28,9 @@ type machine struct {
 	c *planrepo.Clone
 }
 
+// testLimit is long, so that a busy machine does not end the syncs of tests that are not about the limit.
+const testLimit = 5 * time.Minute
+
 // machines gives two machines whose managed clones hold one plan with a ticket and its body.
 func machines(t *testing.T) (r *planrepotest.Repo, a, b *machine) {
 	r = planrepotest.New(t)
@@ -48,7 +51,7 @@ func (m *machine) read(name string) string { m.Helper(); return readText(m.T, m.
 func (m *machine) command(noPush bool, work func()) string {
 	m.Helper()
 	m.m.Use()
-	s := m.c.NewSync(noPush, 20*time.Second)
+	s := m.c.NewSync(noPush, testLimit)
 	said := []string{}
 	note := func(err error) {
 		if err != nil {
@@ -116,7 +119,7 @@ func TestSyncSharesChanges(t *testing.T) {
 	})
 	// b changes something else and has not fetched since: its push is rejected and tried again.
 	b.m.Use()
-	s := b.c.NewSync(false, 20*time.Second)
+	s := b.c.NewSync(false, testLimit)
 	if err := s.Before(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -356,7 +359,7 @@ func TestSyncAfterACrash(t *testing.T) {
 				return crash
 			})
 			b.m.Use()
-			if err := b.c.NewSync(false, 20*time.Second).Before(t.Context()); !errors.Is(err, crash) {
+			if err := b.c.NewSync(false, testLimit).Before(t.Context()); !errors.Is(err, crash) {
 				t.Fatalf("no crash: %v", err)
 			}
 			text := b.read(body) // whole, and either old or new
@@ -952,7 +955,7 @@ func TestSyncThingsInTheWay(t *testing.T) {
 				}
 				return nil
 			})
-			if err := b.c.NewSync(false, 20*time.Second).Before(t.Context()); !errors.Is(err, crash) {
+			if err := b.c.NewSync(false, testLimit).Before(t.Context()); !errors.Is(err, crash) {
 				t.Fatalf("%d: %v", i, err)
 			}
 			planrepo.SetAt(t, func(string, string) error { return nil })

@@ -1,6 +1,7 @@
 package planrepo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -245,7 +246,7 @@ func (s *Sync) finish(ctx context.Context) error {
 	if err := at("index", ""); err != nil {
 		return err
 	}
-	if err := s.resetIndex(ctx, to); err != nil {
+	if err := s.resetIndex(ctx, from, to, changes); err != nil {
 		return err
 	}
 	if err := at("branch", ""); err != nil {
@@ -272,6 +273,9 @@ func (s *Sync) replace(ctx context.Context, ch fileChange, data []byte) (both []
 	c := s.c
 	for range 3 {
 		now, there, err := c.readFile(ch.name)
+		if errors.Is(err, errTooLarge) {
+			return nil, fmt.Errorf("plan repo %s: %s is larger than %d MiB, and the plan repo has a new version of it; move it out of the clone and run the command again", c.Key, c.file(ch.name), maxFileSize>>20)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -341,9 +345,10 @@ func (c *Clone) removeFile(name string) error {
 	return nil
 }
 
-// resetIndex makes the index hold commit, in one step. What git holds as unmerged stays so: a person has to
-// settle it, for example after a git stash pop.
-func (s *Sync) resetIndex(ctx context.Context, commit string) error {
+// resetIndex makes the index hold the commit to instead of from, in one step. What git holds as unmerged stays so:
+// a person has to settle it, for example after a git stash pop. And so does what a person has staged and agi does
+// not commit, unless it is among the changes.
+func (s *Sync) resetIndex(ctx context.Context, from, to string, changes []fileChange) error {
 	c := s.c
 	marked, err := c.Git(ctx, "ls-files", "-u", "-z")
 	if err != nil {
@@ -358,6 +363,20 @@ func (s *Sync) resetIndex(ctx context.Context, commit string) error {
 			}
 			last = name
 			lines.WriteString(entry + "\x00")
+		}
+	}
+	staged, err := c.Git(ctx, "diff-index", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev", "--diff-filter=AM", cmp.Or(from, emptyTree))
+	if err != nil {
+		return err
+	}
+	changed := map[string]bool{}
+	for _, ch := range changes {
+		changed[ch.name] = true
+	}
+	parts := strings.Split(strings.TrimSuffix(staged, "\x00"), "\x00")
+	for i := 0; i+1 < len(parts); i += 2 {
+		if meta := strings.Fields(parts[i]); len(meta) == 5 && meta[3] != zeroID && !changed[parts[i+1]] {
+			lines.WriteString(meta[1] + " " + meta[3] + "\t" + parts[i+1] + "\x00")
 		}
 	}
 	// A copy, so that git keeps what it knows about the files that stay the same.
@@ -378,7 +397,7 @@ func (s *Sync) resetIndex(ctx context.Context, commit string) error {
 		return err
 	}
 	env := []string{"GIT_INDEX_FILE=" + tmp}
-	if _, err := c.runWith(ctx, local, env, nil, "read-tree", "--reset", commit); err != nil {
+	if _, err := c.runWith(ctx, local, env, nil, "read-tree", "--reset", to); err != nil {
 		return err
 	}
 	if lines.Len() > 0 {
