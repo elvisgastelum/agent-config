@@ -1,0 +1,8 @@
+{
+  "answer": "repo is host/path as products.RemoteKey, assignee a handle, points 0 to 100, due_date YYYY-MM-DD, sprint sprint-YYYY-NN (the sprint page name). scope is repo:<host/path>, epic:<id> or ticket:<id>, and empty for the whole plan; agi does not check that the epic or ticket exists. The rules are SQLite CHECKs, so an event that breaks one is set aside like any other.",
+  "decided_by": "recommendation",
+  "id": 942935740939392398,
+  "question": "Which values do the new fields take?",
+  "topic": "tracking",
+  "why": "The inbox picks in-scope decisions by fixed rules, which needs a scope a program can compare."
+}

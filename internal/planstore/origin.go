@@ -179,54 +179,6 @@ func gitLine(ctx context.Context, dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// holdsOrigin reports whether a record of the Kind has one of its Kind.Origin columns.
-func holdsOrigin(recs []record, k Kind) bool {
-	return slices.ContainsFunc(recs, func(r record) bool {
-		return r.kind.Table == k.Table && slices.ContainsFunc(k.Origin, func(c string) bool {
-			_, ok := r.vals[c]
-			return ok
-		})
-	})
-}
-
-// ensureOriginTables adds the missing Kind.Origin columns to every table and reports whether it added
-// any. Only a plan with FieldEvents, or one whose records hold them, gets the columns: agi v0.36.0
-// shares the engine of a plan in a code repo and would write them into its decision files, which no
-// v0.36.0 can read.
-func ensureOriginTables(ctx context.Context, q querier) (added bool, err error) {
-	for _, k := range Kinds() {
-		did, err := ensureOriginColumns(ctx, q, k)
-		if err != nil {
-			return false, err
-		}
-		added = added || did
-	}
-	return added, nil
-}
-
-func ensureOriginColumns(ctx context.Context, q querier, k Kind) (added bool, err error) {
-	if len(k.Origin) == 0 {
-		return false, nil
-	}
-	cols, err := tableColumns(ctx, q, k.Table)
-	if err != nil {
-		return false, fmt.Errorf("planstore: read %s: %w", k.Table, err)
-	}
-	if len(cols) == 0 {
-		return false, nil
-	}
-	for _, c := range k.Origin {
-		if slices.Contains(cols, c) {
-			continue
-		}
-		if _, err := q.ExecContext(ctx, "ALTER TABLE "+quote(k.Table)+" ADD COLUMN "+quote(c)+" TEXT"); err != nil {
-			return false, fmt.Errorf("planstore: add %s.%s: %w", k.Table, c, err)
-		}
-		added = true
-	}
-	return added, nil
-}
-
 // signRows sets the Kind.Origin columns of the rows a write to p added, whatever the write gave them:
 // p.Origin for a row without a record file, and what its file holds for one that a tombstone had
 // deleted (the event that restores it records who did that) or that INSERT OR REPLACE left without
@@ -236,7 +188,7 @@ func signRows(ctx context.Context, q querier, p Plan, disk map[string][]byte, f 
 	if !p.FieldEvents {
 		return nil
 	}
-	if _, err := ensureOriginTables(ctx, q); err != nil {
+	if _, err := ensureExtra(ctx, q, everyKind); err != nil {
 		return err
 	}
 	var recs []record

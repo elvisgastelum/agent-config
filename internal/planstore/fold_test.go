@@ -37,11 +37,12 @@ func planRows(t *testing.T, p Plan) map[string]string {
 	out := map[string]string{}
 	for _, table := range KnownTables() {
 		res := mustQuery(t, p, "SELECT * FROM "+table)
+		k, _ := kindOf(table)
 		rows := make([]string, len(res.Rows))
 		for i, r := range res.Rows {
 			r = slices.Clone(r)
 			for c := len(r) - 1; c >= 0; c-- {
-				if r[c] == nil && slices.Contains(originFields[:], res.Columns[c]) {
+				if r[c] == nil && slices.Contains(k.Extra, res.Columns[c]) {
 					r = slices.Delete(r, c, c+1) // the engine has these columns only when it needs them
 				}
 			}
@@ -77,9 +78,9 @@ func one(t *testing.T, p Plan, query string) any {
 func TestEveryColumnIsListed(t *testing.T) {
 	fixed := map[string][]string{
 		"plan":      {"created_at"},
-		"decisions": {"topic", "question", "answer", "why", "decided_by"},
+		"decisions": {"topic", "question", "answer", "why", "decided_by", "actor", "repo", "session", "scope", "supersedes"},
 	}
-	p := textPlan(t)
+	p := eventPlan(t) // it has the extra columns
 	for _, k := range Kinds() {
 		var cols []string
 		for _, r := range mustQuery(t, p, "SELECT name FROM pragma_table_info('"+k.Table+"')").Rows {

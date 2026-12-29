@@ -13,6 +13,7 @@ the release workflow.
 - The errors of `agi run plan progress` no longer show the user, password or token of a remote URL.
 - `agi` reads plan events for every field that can change and for deleted records. It does not write them yet.
 - `agi` reads who made a plan event or a decision, from which repo and in which agent session, and ignores event keys it does not know instead of refusing the plan. It does not write them yet. See [Who made a change](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#who-made-a-change).
+- A ticket of a plan can have a repo, an assignee, points, a due date and a sprint, and a decision a scope and the older decision it supersedes. Set them with `agi run query`. A plan that uses none of them stays as it was. `agi` v0.36.0 and older refuse a plan that uses one: update every machine first. See [Optional fields](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#optional-fields).
 - `agi` can read merge requests from GitLab with `glab`. No command finds the `hosts` map of the plan repo yet, so no command uses it yet. See [Which provider](https://github.com/elvisgastelum/agent-config/blob/main/docs/progress.md#which-provider).
 
 ## v0.36.0

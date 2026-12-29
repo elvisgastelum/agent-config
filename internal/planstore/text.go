@@ -326,7 +326,7 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 		return false, err
 	}
 	if p.FieldEvents {
-		added, err := ensureOriginTables(ctx, tx)
+		added, err := ensureExtra(ctx, tx, everyKind)
 		if err != nil {
 			return false, err
 		}
@@ -474,6 +474,12 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 	changes, err := storeChanges(ctx, tx, recs, known, b.aside, write, folded{}, b.plan.FieldEvents)
 	if err != nil {
 		return err
+	}
+	// Not before storeChanges, which compares a cleared field with the event that set it.
+	if !b.plan.FieldEvents {
+		if err := dropUnusedExtra(ctx, tx); err != nil {
+			return err
+		}
 	}
 	if len(write) == 0 && len(del) == 0 && len(changes) == 0 {
 		return commit()

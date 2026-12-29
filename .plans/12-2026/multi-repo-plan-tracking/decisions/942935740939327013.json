@@ -1,0 +1,8 @@
+{
+  "answer": "Every plan may use them. The columns are not in the plan schema: agi adds them when a statement names one or a record holds one, leaves an empty one out of the file, and drops them when no row has a value. A plan in a code repo that uses one is refused by v0.36.0 and older, without a write, until the last value is cleared.",
+  "decided_by": "recommendation",
+  "id": 942935740939327013,
+  "question": "Which plans have the new ticket and decision fields (repo, assignee, points, due_date, sprint, scope, supersedes)?",
+  "topic": "tracking",
+  "why": "v0.36.0 shares the engine of a plan in a code repo and refuses a record column it does not know, so a plan that uses none must keep its files and engine as they were."
+}

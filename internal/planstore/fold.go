@@ -511,6 +511,7 @@ func nextFiles(disk, before, after map[string][]byte, f folded, aside []SetAside
 			if err != nil {
 				return nil, nil, err
 			}
+			vals = r.kind.showExtra(vals)
 			if !matches(r, f.fields[r.kind.Table][kt], vals, x, at) {
 				return nil, nil, fmt.Errorf("planstore: %s is already a record of the plan that was set aside (%s); bring back what it names, or use another id; nothing was written", rel, s)
 			}
@@ -532,6 +533,7 @@ func nextFiles(disk, before, after map[string][]byte, f folded, aside []SetAside
 		if err != nil {
 			return nil, nil, err
 		}
+		vals = r.kind.showExtra(vals)
 		if before == nil && sameUnderEvents(r, f.fields[r.kind.Table][kt], vals, x, at) {
 			next[rel] = old
 			continue
@@ -552,7 +554,7 @@ func nextFiles(disk, before, after map[string][]byte, f folded, aside []SetAside
 			if r.kind.File != "" {
 				delete(vals, r.kind.Key[0])
 			}
-			if data, err = encodeRecord(vals); err != nil {
+			if data, err = encodeRecord(r.kind.hideExtra(vals)); err != nil {
 				return nil, nil, fmt.Errorf("planstore: export %s: %w", rel, err)
 			}
 		}
@@ -586,7 +588,7 @@ func matches(r record, ff foldedField, vals map[string]any, x asideIndex, at str
 		}
 		want, ok := ff.values[c]
 		if !ok {
-			if want, ok = r.vals[c]; !ok {
+			if want, ok = r.vals[c]; !ok && !slices.Contains(r.kind.Extra, c) {
 				return false
 			}
 		}
@@ -748,7 +750,11 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 					continue
 				}
 				if !mutable {
-					return nil, fmt.Errorf("planstore: %s.%s of %s: %w; nothing was written", k.Table, c, kt, ErrFixedField)
+					instead := ""
+					if k.Table == "decisions" {
+						instead = fmt.Sprintf("; add a new decision with supersedes = %v instead", key["id"])
+					}
+					return nil, fmt.Errorf("planstore: %s.%s of %s: %w; nothing was written%s", k.Table, c, kt, ErrFixedField, instead)
 				}
 				out = append(out, Event{Table: k.Table, Key: key, Field: c, Value: got})
 			}

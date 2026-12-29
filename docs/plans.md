@@ -123,6 +123,44 @@ Anyone who can push to a plan repo can write another name, so an actor is a clai
 event without these keys, or with a value agi would not write, reads as made by nobody known. agi
 ignores event keys it does not know, so a newer agi can add some.
 
+### Optional fields
+
+Tickets and decisions have fields that a plan holds only once it uses them:
+
+| Field | Value |
+| --- | --- |
+| `tickets.repo` | The code repo of the ticket, as `host/path` of its remote (`github.com/team/app`): no scheme, user, port or `.git`, the host in lower case. A ticket without one belongs to every repo |
+| `tickets.assignee` | A handle, as in `actor` above. Never an email address |
+| `tickets.points` | A whole number from 0 to 100 |
+| `tickets.due_date` | A date as `YYYY-MM-DD` |
+| `tickets.sprint` | `sprint-YYYY-NN`, the name of the [sprint page](sprint.md) without `.md` |
+| `decisions.scope` | What the decision is about: `repo:<host/path>`, `epic:<id>` or `ticket:<id>`. Empty covers the whole plan. agi does not check that the epic or ticket exists |
+| `decisions.supersedes` | The id of the older decision of the same plan that this one replaces |
+
+A value in another form is refused, and the message names the rule. A record file leaves out a field
+without a value.
+
+**Superseding a decision.** In a plan repo a decision never changes: an `UPDATE` of one is refused, and
+the message says to add a new decision with `supersedes` instead. Both stay in the plan, and when two
+decisions supersede the same one, all three do. A decision can only supersede one with a smaller id,
+so there are no cycles. In a plan of a code repo decisions can still be edited, because planning
+rewords them while it drafts.
+
+**Tickets of several repos.** `blocks` joins tickets of one plan whatever their repo. This lists the
+open tickets of a repo that nothing blocks, with those that have no repo; `w.wave = 2` lists the ones
+after them:
+
+```sql
+SELECT t.id, t.title, t.status, t.repo, t.assignee FROM waves w JOIN tickets t ON t.id = w.ticket_id
+WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.id;
+```
+
+**agi v0.36.0 and older do not know these fields.** A plan that uses none keeps the files they read, and
+naming the fields in a query changes nothing. Once one record of a plan in a code repo has a value in
+one, they refuse the whole plan (`"repo" is not a column of tickets`, or `was changed outside agi run
+query` on an engine they share) and write nothing. Update every machine before you use them. Clearing
+the last value makes the plan readable for them again.
+
 ### Dangling references
 
 A record can name one that is not there, for example when one branch deletes a ticket and another adds

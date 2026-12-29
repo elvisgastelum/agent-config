@@ -140,6 +140,11 @@ Schema belongs to agi on a JSON plan. `CREATE TABLE IF NOT EXISTS` and `CREATE V
 equal to a table or view of the plan or design schema are accepted and change nothing. Every other
 `CREATE`, `ALTER` or `DROP` is refused.
 
+A table has the columns of its [optional fields](plans.md#optional-fields) while a row holds a value in
+one, and for the time of a statement that names one. So `SELECT *` may or may not show them, and an
+`INSERT` should always name its columns. A SQLite store in a read-only location does not get them, so
+naming one there fails when the plan does not use it.
+
 `agi run plan import` takes the same write lock and does its work in one transaction, so a concurrent
 `agi run query` cannot interleave. `agi run plan export` only reads the JSON plan and the engine's events.
 

@@ -13,11 +13,11 @@ HOME/.claude/skills/continue/SKILL.md	0644	aeac9e8c566bac6eabd82d133109c8972fa60
 HOME/.claude/skills/design-source-of-truth/	dir
 HOME/.claude/skills/design-source-of-truth/SKILL.md	0644	9956684464c8d362f39bd95613b1d0b578e690dcbde2bb935f57587e0f38ff1c
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	98694cd74fe5837be9d36e5d0f4d43ada34fbc3ba7bcf12c0283d4c89e793183
+HOME/.claude/skills/planning/SKILL.md	0644	9d0c644f4f86d8dc253d257766d53627383947eb5288d22b9ae0e00b504233b9
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	7c7df4334287741510f8b38bb11fd3d93156a1146908502ad0cf6a52af86efcf
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	41951d22ab88d1b4f8ebab40eb90a2381677ca31caf849dc676773a3bc05087c
+HOME/.local/state/agent-config/manifest.json	0644	215c8e9802232c12b405c0ff92c455c9c8545c1c6a429b199f99a8f433e53d93
