@@ -52,6 +52,7 @@ var exemptCalls = map[string]struct {
 	"claim":              {args: []string{"IPT-1"}, ownArgs: true},
 	"inbox":              {ownArgs: true},
 	"mcp":                {ownArgs: true},
+	"guide":              {ownArgs: true},
 	"catalog":            {args: []string{"--json"}},
 	"delegate":           {},
 	finishUpgradeCommand: {},

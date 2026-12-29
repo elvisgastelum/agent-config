@@ -34,4 +34,4 @@ Exit 3 means the uninstall left files or settings that someone edited after the 
 them. That is not a failure. Show the user the list and ask what to do with the edits. Only when they
 say to delete them, run it again with `--force`, for example `agi uninstall commit --force --yes`.
 
-More: the pages scopes, updates and guards.
+More: `agi guide scopes`, `agi guide updates` and `agi guide guards`.

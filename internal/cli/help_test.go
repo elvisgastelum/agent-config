@@ -35,7 +35,7 @@ func TestRootHelpListsTheCoreCommands(t *testing.T) {
 	}
 	var names []string
 	for _, c := range NewRootCommand().Commands() {
-		if c.Name() != "no-help" {
+		if !c.Hidden {
 			names = append(names, c.Name())
 		}
 	}

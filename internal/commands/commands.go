@@ -13,6 +13,10 @@ import (
 // `agi run plan progress`.
 const Run = "run"
 
+// Guide is the command that prints the guide of agi. It only prints embedded texts, so every guard
+// lets it pass.
+const Guide = "guide"
+
 // MaxSummary and MaxWhen are the most bytes of a command's Summary and When. Each is one line, so
 // a help list or a menu stays short.
 const (

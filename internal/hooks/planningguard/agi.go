@@ -10,7 +10,7 @@ import (
 
 // The agent-config CLI (agi, agent-config) under the planning, prd and sprint guards. The command
 // table (internal/commands) says what each command does and which items own it; a guard lets the
-// read-only commands of its items pass. A command counts with and without the leading `run`: the
+// read-only commands of its items pass, and `agi guide`, which belongs to no item. A command counts with and without the leading `run`: the
 // CLI refuses the name without it, so the guards need not tell the two apart.
 
 // planningItems are the items whose commands a /planning session may run: its own, and prd,
@@ -34,11 +34,16 @@ var (
 	}()
 )
 
-// CLIReads reports whether agent-config args only print: a help call, or a command of one of the
-// items that the command table marks as read-only, with the words and options it may have.
+// CLIReads reports whether agent-config args only print: a help call, the guide, or a command of
+// one of the items that the command table marks as read-only, with the words and options it may
+// have.
 func CLIReads(args []string, items ...string) bool {
-	return asksCLIHelp(args) || readCall(args, func(c commands.Command) bool { return ownedBy(c, items) })
+	return asksCLIHelp(args) || readCall(args, func(c commands.Command) bool { return isGuide(c) || ownedBy(c, items) })
 }
+
+// isGuide reports whether c is the core command guide. It starts without the preflight and prints
+// embedded texts, whatever words follow it.
+func isGuide(c commands.Command) bool { return c.Core() && c.Name == commands.Guide }
 
 // ownedBy reports whether one of the items owns c; a core command has no owner.
 func ownedBy(c commands.Command, items []string) bool {

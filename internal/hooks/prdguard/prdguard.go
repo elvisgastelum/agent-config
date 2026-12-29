@@ -7,7 +7,7 @@
 // A /prd run may write only the .md files inside the prd_path of a product in products.json whose
 // checkout has an origin remote, commit there, push there only when every push URL of origin names the
 // product's prd_remote (products.RemoteKey decides; an unset prd_remote denies every push),
-// and run the read-only commands of agent-config that the prd item owns (internal/commands):
+// and run `guide` and the read-only commands of agent-config that the prd item owns (internal/commands):
 // `run products list --json` and `run prd id|find|check|scan`. Everything else the planning rules refuse is refused
 // here too: writes elsewhere, writer sub-agents, T3 Code launch tools and history-changing git.
 //
@@ -51,7 +51,7 @@ const (
 	// denied with.
 	GitHistoryDetail = "git may not change other history, branches or the checked-out tree; read forms such as git status, git diff and git log pass."
 	// CLIDetail is the detail an agent-config call outside its read-only forms is denied with.
-	CLIDetail = "agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan."
+	CLIDetail = "agent-config runs only its read-only forms: guide, run products list --json and run prd id, find, check and scan."
 	// GitAloneDetail is the detail a git add, commit or push that shares its command with
 	// anything but cd and git is denied with.
 	GitAloneDetail = "git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call."
