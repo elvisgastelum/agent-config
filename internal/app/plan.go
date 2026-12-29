@@ -40,7 +40,8 @@ func (p Plan) Changes() []ops.Planned {
 // "kaneo@user"), leaving the other entries alone. Planning a composer also plans the items
 // it composes into. Installed parts the configuration no longer produces plan as removals,
 // except those of a saved entry whose item this version does not have, and those of a runtime
-// this version does not have.
+// this version does not have. An op of the default item that agent-config added itself and
+// that cannot be planned is planned as a skip with the reason, and told in the notes.
 func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	if only != nil {
 		only = catalog.WithComposed(cfg, only)
@@ -128,9 +129,15 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 		}
 		out = append(out, ops.PlanRemoval(r))
 	}
+	var failed []ops.OpError
 	for _, op := range opsList {
 		p, err := a.Engine.PlanOp(op, records[manifest.OpKey(op)])
 		if err != nil {
+			if automaticDefault(cfg, op.Item) {
+				failed = append(failed, ops.OpError{Op: op, Err: err.Error()})
+				out = append(out, ops.Planned{Op: op, Action: ops.ActionSkip, Reason: "cannot be written: " + oneLine(err.Error())})
+				continue
+			}
 			return Plan{}, err
 		}
 		out = append(out, p)
@@ -141,7 +148,11 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	if err != nil && !errors.Is(err, hookcmd.ErrWindowsShim) {
 		return Plan{}, err
 	}
-	return Plan{Ops: out, Warnings: a.warnings(cfg, only)}, nil
+	plan := Plan{Ops: out, Warnings: a.warnings(cfg, only)}
+	if note := a.defaultFailedNote(failed); note != "" {
+		plan.Notes = []string{note}
+	}
+	return plan, nil
 }
 
 // warnings is the missing-project lines, for a full plan only.

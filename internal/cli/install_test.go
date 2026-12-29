@@ -779,3 +779,109 @@ func TestBareInstallKeepsBrokenConfigWithDefaultItem(t *testing.T) {
 		t.Error("something changed")
 	}
 }
+
+// seedPinnedProject is a sandbox with ~/.claude and only a project item, with the marker as the
+// self-update of 0.35 and 0.36 leaves it, then makes commit the default of a newer binary. It returns
+// HOME and the project item's skill file.
+func seedPinnedProject(t *testing.T) (home, skill string) {
+	t.Helper()
+	home = sandbox(t)
+	t.Chdir(t.TempDir())
+	project := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	withDefaultItem(t, "")
+	withVersion(t, "0.35.0")
+	runWant(t, 0, "install", "continue", "--runtime", "claude", "--yes", "--project", project)
+	writeFile(t, markerFile(home), `{"format":1,"version":"0.30.0-0"}`)
+	app.DefaultItem, version.Version = "commit", "0.36.0"
+	return home, filepath.Join(project, ".claude", "skills", "continue", "SKILL.md")
+}
+
+func TestInstallAfterOldSelfUpdateWaitsForDefaultItem(t *testing.T) {
+	t.Run("the first install --yes is the refresh", func(t *testing.T) {
+		home, _ := seedPinnedProject(t)
+		runWant(t, 0, "install", "--yes")
+		if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "continue" {
+			t.Errorf("catalog = %v", cat)
+		}
+		runWant(t, 0, "install", "--yes")
+		if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+			t.Errorf("catalog = %v", cat)
+		}
+	})
+	t.Run("an install with other flags is typed", func(t *testing.T) {
+		home, _ := seedPinnedProject(t)
+		runWant(t, 0, "install", "--yes", "--json")
+		if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+			t.Errorf("catalog = %v", cat)
+		}
+	})
+	t.Run("a failed re-apply is not the refresh twice", func(t *testing.T) {
+		home, skill := seedPinnedProject(t)
+		if err := os.Remove(skill); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(skill, "keep"), "x")
+		if code, out, errs := run("install", "--yes"); code == 0 {
+			t.Errorf("code = 0\n%s\n%s", out, errs)
+		}
+		if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "continue" {
+			t.Errorf("catalog = %v", cat)
+		}
+		if m, _, err := startup.ReadMarker(paths.FromOS()); err != nil || m.Version != version.FirstGoVersion {
+			t.Errorf("marker = %+v, %v", m, err)
+		}
+		if err := os.RemoveAll(skill); err != nil {
+			t.Fatal(err)
+		}
+		runWant(t, 0, "install", "--yes")
+		if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+			t.Errorf("catalog = %v", cat)
+		}
+		if !exists(skill) {
+			t.Errorf("%s was not re-applied", skill)
+		}
+	})
+}
+
+func TestInstallDefaultItemWriteFailureIsANote(t *testing.T) {
+	withDefaultItem(t, "commit")
+	blocked := func(t *testing.T) {
+		t.Helper()
+		home := sandbox(t)
+		t.Chdir(t.TempDir())
+		writeFile(t, filepath.Join(home, ".claude", "CLAUDE.md", "keep"), "x")
+	}
+	args := []string{"install", "continue", "--runtime", "claude", "--yes"}
+	wantNote := func(t *testing.T, text string) {
+		t.Helper()
+		if !strings.Contains(text, "~/.claude/CLAUDE.md") || !strings.Contains(text, "agi install commit") {
+			t.Errorf("note = %s", text)
+		}
+	}
+	t.Run("text", func(t *testing.T) {
+		blocked(t)
+		out, _ := runWant(t, 0, args...)
+		if !strings.Contains(out, "note ") {
+			t.Errorf("stdout = %s", out)
+		}
+		wantNote(t, out)
+	})
+	t.Run("json", func(t *testing.T) {
+		blocked(t)
+		out, _ := runWant(t, 0, append(args, "--json")...)
+		d := parsePlan(t, out)
+		if len(d.Errors) != 0 {
+			t.Errorf("errors = %v", d.Errors)
+		}
+		wantNote(t, strings.Join(d.Notes, "\n"))
+	})
+	t.Run("by name", func(t *testing.T) {
+		blocked(t)
+		if code, out, errs := run("install", "commit", "--runtime", "claude", "--yes"); code == 0 {
+			t.Errorf("code = 0\n%s\n%s", out, errs)
+		}
+	})
+}

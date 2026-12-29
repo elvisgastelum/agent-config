@@ -110,6 +110,7 @@ func (s *session) apply(plan app.Plan, cfg config.Config, plain []string) outcom
 		for _, e := range res.Errors {
 			lines = append(lines, fmt.Sprintf("%s (%s): %s", e.Op.Label, s.env.App.Tildify(e.Op.Path), e.Err))
 		}
+		lines = append(lines, res.Notes...)
 		return s.result(plain, lines...)
 	}
 	lines := append([]string{"Applied"}, res.Notes...)

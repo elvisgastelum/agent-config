@@ -459,7 +459,7 @@ func (r *runner) applyAndReport(plan app.Plan, cfg config.Config, v flagValues, 
 	if len(failed) > 0 {
 		lines = append(lines, strings.Join(failed, "\n"))
 	} else {
-		lines = append(lines, fmt.Sprintf("%s %d change(s). Restart running agent sessions to load them.", r.green("Applied"), len(changes)))
+		lines = append(lines, fmt.Sprintf("%s %d change(s). Restart running agent sessions to load them.", r.green("Applied"), len(res.Changes())))
 	}
 	r.output(asJSON,
 		jsonc.NewObject(
@@ -501,20 +501,22 @@ func newInstallCommand() *cobra.Command {
 			if len(args) > 0 {
 				itemID = args[0]
 			}
-			return r.install(itemID, v)
+			return r.install(itemID, v, isRefresh(cmd))
 		},
 	}
 	useGlobalFlags(cmd)
 	return cmd
 }
 
-func (r *runner) install(itemID string, v flagValues) error {
+func (r *runner) install(itemID string, v flagValues, refresh bool) error {
 	asJSON := v.flag("json")
 	cfg, err := r.loadConfig()
 	if err != nil {
 		return err
 	}
-	plan, err := r.app.PlanInstall(&cfg, itemID, r.installOptions(v))
+	o := r.installOptions(v)
+	o.Refresh = refresh
+	plan, err := r.app.PlanInstall(&cfg, itemID, o)
 	if err != nil {
 		return err
 	}

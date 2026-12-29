@@ -3,7 +3,9 @@ package app_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +13,9 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
+	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -31,6 +35,22 @@ func init() {
 				Path:      catalog.LayoutFor(ctx.Paths, rt, entry.Project).Skills + "/fake-other/SKILL.md",
 				Label:     "fake other",
 				Content:   "fake other body\n",
+			}}
+		},
+	})
+	// fake-json cannot be planned when settings.json is malformed.
+	catalog.Register(catalog.Item{
+		ID:       "fake-json",
+		Runtimes: []tiers.Runtime{tiers.Claude},
+		Ops: func(ctx catalog.Context, _ config.Entry, rt tiers.Runtime) []manifest.Op {
+			return []manifest.Op{{
+				Kind:      manifest.KindJSONSet,
+				Runtime:   rt,
+				Component: "catalog",
+				Path:      filepath.Join(ctx.Paths.RuntimeDir(rt), "settings.json"),
+				Pointer:   []string{"fake"},
+				Value:     jsonc.NewBool(true),
+				Label:     "fake json",
 			}}
 		},
 	})
@@ -386,6 +406,146 @@ func TestUninstallNotesDefaultStays(t *testing.T) {
 			}
 			if got := defaultEntry(t, e) != nil; got != c.stays || exists(skillPath(e, tiers.Claude, "")) != c.stays {
 				t.Errorf("entry = %v, file = %v, want %v", got, exists(skillPath(e, tiers.Claude, "")), c.stays)
+			}
+		})
+	}
+}
+
+func otherPath(e *env) string {
+	return catalog.LayoutFor(e.a.Paths(), tiers.Claude, "").Skills + "/fake-other/SKILL.md"
+}
+
+// applyInstall plans and applies an install, leaving failed ops to the caller.
+func applyInstall(t *testing.T, e *env, item string, o app.InstallOptions) (app.Plan, app.ApplyResult) {
+	t.Helper()
+	cfg, plan, err := planFor(e, item, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.a.Apply(cfg, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return plan, res
+}
+
+// failedNotes counts the notes that say the default item is not fully installed.
+func failedNotes(notes []string) int {
+	return strings.Count(strings.Join(notes, "\n"), "is not fully installed")
+}
+
+func hasPath(planned []ops.Planned, path string) bool {
+	return slices.ContainsFunc(planned, func(p ops.Planned) bool { return p.Op.Path == path })
+}
+
+func TestAutomaticDefaultWriteFailureIsANote(t *testing.T) {
+	e := defaultEnv(t)
+	bad := skillPath(e, tiers.Claude, "")
+	// A non-empty directory in the way makes the write fail on every OS.
+	put(t, filepath.Join(bad, "keep"), "x")
+	plan, res := applyInstall(t, e, "fake-other", on("claude"))
+	if len(res.Errors) != 0 || failedNotes(res.Notes) != 1 {
+		t.Fatalf("errors = %v, notes = %v", res.Errors, res.Notes)
+	}
+	note := res.Notes[slices.IndexFunc(res.Notes, func(n string) bool { return failedNotes([]string{n}) == 1 })]
+	if !strings.Contains(note, e.a.Tildify(bad)) || !strings.Contains(note, "agi install fake-skill") {
+		t.Errorf("note = %q", note)
+	}
+	if !exists(otherPath(e)) {
+		t.Error("fake-other not written")
+	}
+	if got := defaultEntry(t, e); got == nil || !got.Automatic {
+		t.Errorf("default entry = %+v", got)
+	}
+	if hasPath(res.Changes(), bad) || !hasPath(plan.Ops, bad) {
+		t.Errorf("result changes = %v, plan = %v", res.Changes(), plan.Ops)
+	}
+	if err := os.RemoveAll(bad); err != nil {
+		t.Fatal(err)
+	}
+	planInstall(t, e, "", app.InstallOptions{})
+	wantDefault(t, e, true, tiers.Claude)
+}
+
+func TestWriteFailuresThatStayErrors(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		item  string
+		bad   []func(*env) string
+		notes int
+	}{
+		{name: "other item with a failed default", item: "fake-other", notes: 1,
+			bad: []func(*env) string{otherPath, func(e *env) string { return skillPath(e, tiers.Claude, "") }}},
+		{name: "default installed by name", item: "fake-skill",
+			bad: []func(*env) string{func(e *env) string { return skillPath(e, tiers.Claude, "") }}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := defaultEnv(t)
+			for _, bad := range c.bad {
+				put(t, filepath.Join(bad(e), "keep"), "x")
+			}
+			_, res := applyInstall(t, e, c.item, on("claude"))
+			if len(res.Errors) != 1 || res.Errors[0].Op.Path != c.bad[0](e) || failedNotes(res.Notes) != c.notes {
+				t.Errorf("errors = %v, notes = %v", res.Errors, res.Notes)
+			}
+		})
+	}
+}
+
+func TestRefreshInstall(t *testing.T) {
+	refresh := app.InstallOptions{Refresh: true}
+	t.Run("only project entries", func(t *testing.T) {
+		e := defaultEnv(t, "claude")
+		if err := e.a.SaveConfig(cfgWith(entry("fake-other", e.proj, tiers.Claude))); err != nil {
+			t.Fatal(err)
+		}
+		plan, res := planInstall(t, e, "", refresh)
+		if opsOf(plan, defaultKey) != 0 || hints(res.Notes) != 0 || len(savedItems(t, e)) != 1 {
+			t.Errorf("plan = %+v, notes = %v", plan.Ops, res.Notes)
+		}
+		wantDefault(t, e, false)
+	})
+	t.Run("a user entry", func(t *testing.T) {
+		e := defaultEnv(t, "claude", "codex")
+		if err := e.a.SaveConfig(cfgWith(entry("fake-other", "", tiers.Claude))); err != nil {
+			t.Fatal(err)
+		}
+		_, res := planInstall(t, e, "", refresh)
+		if hints(res.Notes) != 1 {
+			t.Errorf("notes = %v", res.Notes)
+		}
+		wantDefault(t, e, true, tiers.Claude)
+	})
+	t.Run("nothing saved", func(t *testing.T) {
+		e := defaultEnv(t, "claude")
+		_, _, err := planFor(e, "", refresh)
+		wantUsage(t, err, "nothing to install yet")
+	})
+}
+
+func TestBuildPlanUnplannableDefault(t *testing.T) {
+	for _, automatic := range []bool{true, false} {
+		t.Run(fmt.Sprintf("automatic=%v", automatic), func(t *testing.T) {
+			setDefault(t, "fake-json")
+			e := newEnv(t)
+			put(t, filepath.Join(e.a.Paths().RuntimeDir(tiers.Claude), "settings.json"), "{broken")
+			def := entry("fake-json", "", tiers.Claude)
+			def.Automatic = automatic
+			plan, err := e.a.BuildPlan(cfgWith(entry("fake-other", "", tiers.Claude), def), nil)
+			switch {
+			case !automatic:
+				if err == nil {
+					t.Errorf("no error, notes = %v", plan.Notes)
+				}
+			case err != nil:
+				t.Fatal(err)
+			case len(plan.Notes) != 1 || failedNotes(plan.Notes) != 1 || !hasPath(plan.Ops, otherPath(e)):
+				t.Errorf("notes = %v, plan = %+v", plan.Notes, plan.Ops)
+			case !slices.ContainsFunc(plan.Ops, func(p ops.Planned) bool {
+				return p.Op.Item == "fake-json@user" && p.Action == ops.ActionSkip &&
+					strings.HasPrefix(p.Reason, "cannot be written: ") && !strings.Contains(p.Reason, "\n")
+			}):
+				t.Errorf("no skip op, plan = %+v", plan.Ops)
 			}
 		})
 	}

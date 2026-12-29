@@ -295,6 +295,7 @@ func (f *Flow) apply() {
 		for _, e := range res.Errors {
 			lines = append(lines, fmt.Sprintf("%s (%s): %s", e.Op.Label, f.env.App.Tildify(e.Op.Path), e.Err))
 		}
+		lines = append(lines, res.Notes...)
 		f.finish("Plan", nil, lines...)
 		return
 	}

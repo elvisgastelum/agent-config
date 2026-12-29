@@ -355,6 +355,9 @@ type InstallOptions struct {
 	Prompt func(catalog.Setting) (string, error)
 	// Warn shows a warning line, ending in a newline, as soon as it comes up; nil drops it.
 	Warn func(string)
+	// Refresh is the re-apply that self-update runs: it adds DefaultItem only beside something
+	// saved at user scope.
+	Refresh bool
 }
 
 func (o InstallOptions) warn(s string) {
@@ -469,8 +472,9 @@ func (a *App) entryFor(item catalog.Item, project string, cfg config.Config, o I
 // PlanInstall updates cfg for an install and plans it. With an item it saves that item's entry
 // in cfg and plans only it. Bare, it configures the model ladder first when o asks for ladder or
 // runtime changes, then plans every saved entry; it refuses an empty catalog. A user-scope
-// install also adds DefaultItem (see AddDefaultItem); with it set, a configuration file that
-// cannot be read is refused. cfg is not saved: Apply saves it with the plan.
+// install also adds DefaultItem (see AddDefaultItem); a bare one that is not a Refresh adds it
+// for the detected runtimes when nothing is saved at user scope. With DefaultItem set, a
+// configuration file that cannot be read is refused. cfg is not saved: Apply saves it with the plan.
 func (a *App) PlanInstall(cfg *config.Config, itemID string, o InstallOptions) (Plan, error) {
 	// A file that cannot be read loads as the defaults: saving the default item over it would
 	// drop the user's catalog and the remembered removal.
@@ -503,7 +507,7 @@ func (a *App) PlanInstall(cfg *config.Config, itemID string, o InstallOptions) (
 	}
 	var note string
 	if o.Project == nil {
-		_, note = a.AddDefaultItem(cfg, true)
+		_, note = a.AddDefaultItem(cfg, !o.Refresh)
 	}
 	if len(cfg.Catalog) == 0 {
 		return Plan{}, usageErrorf("nothing to install yet; add a catalog item, e.g. `agent-config install %s` (see `agent-config catalog`)", config.LadderItem)

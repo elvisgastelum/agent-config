@@ -315,7 +315,7 @@ func TestStartupReapplyFailureWarnsAndRetries(t *testing.T) {
 			t.Errorf("run %d: stderr = %q", i, errs)
 		}
 		// The failed re-apply pins the marker to the version it started from, so it retries.
-		if data, err := os.ReadFile(markerFile(home)); err != nil || string(data) != `{"format":1,"version":"0.30.0"}`+"\n" {
+		if data, err := os.ReadFile(markerFile(home)); err != nil || string(data) != `{"format":1,"version":"0.30.0","tried":true}`+"\n" {
 			t.Errorf("run %d: marker = %q, %v", i, data, err)
 		}
 	}
