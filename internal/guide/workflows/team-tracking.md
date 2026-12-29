@@ -10,6 +10,7 @@ Items: `planning` keeps plans and tickets, `kaneo` tracks tickets on the team bo
 
 ## Take a ticket
 
+- In a worktree, add `--project <main checkout>` to every plan command on this page, so all agents on this machine read and write one copy of the plan.
 - Pull, then run `agi run plan progress --plan <id>`. It only reads.
 - It shows each ticket's status and owner. Its first line names the source: kaneo, git (branches and pull requests on origin) or local (the plan in this checkout, no owner).
 - Do not take a ticket someone else has in progress. Ask the user when unsure.
@@ -26,8 +27,7 @@ Items: `planning` keeps plans and tickets, `kaneo` tracks tickets on the team bo
 ## Share the plan
 
 - A plan write stays on this machine until pushed, so the team does not see your status before that.
-- In a worktree, add `--project <main checkout>` to `agi run query`, so all agents on this machine write one copy of the plan.
-- `agi run plan publish --plan <id>` checks the plan, commits only its folder and pushes the branch.
+- `agi run plan publish --plan <id>` checks the plan, commits only its folder and pushes the branch checked out there. With `--project <main checkout>` that is the branch of the main checkout.
 - It refuses when other files have changes. Run it only when the user asks to share.
 
 ## Coming later
