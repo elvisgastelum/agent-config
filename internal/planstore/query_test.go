@@ -52,6 +52,7 @@ func isRefused(err error) bool {
 }
 
 func TestQuerySelect(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	mustExec(t, db, "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E2', 't', 'g', 'd', 2)")
@@ -82,6 +83,7 @@ func TestQuerySelect(t *testing.T) {
 }
 
 func TestQueryWrites(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	cases := []struct {
@@ -123,6 +125,7 @@ func TestQueryWrites(t *testing.T) {
 }
 
 func TestQueryRollback(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t.Run("foreign key", func(t *testing.T) {
 		db, path := queryStore(t)
@@ -174,6 +177,7 @@ func TestQueryRollback(t *testing.T) {
 }
 
 func TestQueryMigration(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	for _, s := range []string{
@@ -193,6 +197,7 @@ func TestQueryMigration(t *testing.T) {
 }
 
 func TestQueryRefusals(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, path := queryStore(t)
 	dir := t.TempDir()
@@ -272,6 +277,7 @@ func TestQueryRefusals(t *testing.T) {
 // Reads that touch no column of a table, or only its rowid alias, reach the authorizer with an
 // empty database name; they are allowed.
 func TestQueryRowidReads(t *testing.T) {
+	t.Parallel()
 	db, _ := queryStore(t)
 	for _, s := range []string{"SELECT count(*) FROM facts", "SELECT id FROM plan", `SELECT "id" FROM plan -- ; DROP TABLE plan`} {
 		t.Run(s, func(t *testing.T) {
@@ -283,6 +289,7 @@ func TestQueryRowidReads(t *testing.T) {
 }
 
 func TestQueryPragmas(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	for _, s := range []string{
@@ -310,6 +317,7 @@ func TestQueryPragmas(t *testing.T) {
 }
 
 func TestQueryExplainWrite(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	res, err := queryDB(ctx, db, "EXPLAIN INSERT INTO facts (id, topic, fact, source) VALUES (7, 't', 'f', 's')")
@@ -325,6 +333,7 @@ func TestQueryExplainWrite(t *testing.T) {
 }
 
 func TestQueryPlans(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := newRepo(t)
 	put(t, repo, "12-2026/json-plan", "plan.json", `{"kind":"feat","request":"r","title":"P"}`)
@@ -376,6 +385,7 @@ func TestQueryPlans(t *testing.T) {
 
 // An ordinary error that only quotes the schema-write wording is not a refusal.
 func TestQuerySchemaWriteWordingIsNotARefusal(t *testing.T) {
+	t.Parallel()
 	db, _ := queryStore(t)
 	for _, q := range []string{
 		"SELECT [may not be modified] FROM facts",

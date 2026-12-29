@@ -60,6 +60,7 @@ func wantColumns(t *testing.T, db *sql.DB, table string, columns ...string) {
 }
 
 func TestOpenPlainPath(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	sub := filepath.Join(dir, "a b#c%20d")
 	if err := os.Mkdir(sub, 0o755); err != nil {
@@ -82,6 +83,7 @@ func TestOpenPlainPath(t *testing.T) {
 }
 
 func TestApplySchema(t *testing.T) {
+	t.Parallel()
 	db := openStore(t)
 	for i := 0; i < 2; i++ {
 		if err := Apply(context.Background(), db); err != nil {
@@ -102,6 +104,7 @@ func TestApplySchema(t *testing.T) {
 }
 
 func TestApplyMigratesOldStore(t *testing.T) {
+	t.Parallel()
 	db := openStore(t)
 	mustExec(t, db, `CREATE TABLE epics (
   id TEXT PRIMARY KEY,
@@ -135,6 +138,7 @@ func TestApplyMigratesOldStore(t *testing.T) {
 }
 
 func TestTicketNeedsEpic(t *testing.T) {
+	t.Parallel()
 	db := applied(t)
 	const ticket = "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('T1', 'E1', 't', 'o', 'd', 'P2', 'x')"
 	if err := exec(t, db, ticket); err == nil {
@@ -171,6 +175,7 @@ func waves(t *testing.T, db *sql.DB) []wave {
 }
 
 func TestWavesView(t *testing.T) {
+	t.Parallel()
 	db := applied(t)
 	mustExec(t, db, "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 't', 'g', 'd', 1)")
 	for _, id := range []string{"A", "B", "C", "D", "X", "Y"} {

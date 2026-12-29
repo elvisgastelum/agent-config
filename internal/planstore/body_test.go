@@ -41,6 +41,7 @@ func asideFiles(t *testing.T, p Plan) []string {
 }
 
 func TestBodyRoundTrip(t *testing.T) {
+	t.Parallel()
 	texts := map[string]string{
 		"plain":            "# Title\n\nText.\n",
 		"no final newline": "# Title\n\nText.",
@@ -110,6 +111,7 @@ func TestBodyRoundTrip(t *testing.T) {
 
 // TestBodyFileIsPickedUp: a person or an agent writes the file itself.
 func TestBodyFileIsPickedUp(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	q := "SELECT body FROM tickets WHERE id = 'T1'"
@@ -131,6 +133,7 @@ func TestBodyFileIsPickedUp(t *testing.T) {
 }
 
 func TestBodyFollowsItsRecord(t *testing.T) {
+	t.Parallel()
 	exists := func(p Plan, rel string) bool {
 		_, err := os.Lstat(bodyPath(p, rel))
 		return err == nil
@@ -183,6 +186,7 @@ func TestBodyFollowsItsRecord(t *testing.T) {
 // TestBodySetAside: a file that cannot be a body is named, the rest of the plan works, and nothing
 // writes over the file or leaves it without its record.
 func TestBodySetAside(t *testing.T) {
+	t.Parallel()
 	file := func(text string) func(*testing.T, string) {
 		return func(t *testing.T, path string) { writeFile(t, path, text) }
 	}
@@ -263,6 +267,7 @@ func TestBodySetAside(t *testing.T) {
 // TestBodyDeleteOfAConflict: a ticket nothing refers to is not deleted either while its body is in
 // conflict.
 func TestBodyDeleteOfAConflict(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, addTicket("N1", "", ""))
 	writeFile(t, bodyPath(p, "tickets/N1.md"), conflicted)
@@ -278,6 +283,7 @@ func TestBodyDeleteOfAConflict(t *testing.T) {
 }
 
 func TestBodyWithoutRecord(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	writeFile(t, bodyPath(p, "tickets/N1.md"), "early\n")
 	writeFile(t, bodyPath(p, "epics/README.md"), "notes\n")
@@ -317,6 +323,7 @@ func TestBodyWithoutRecord(t *testing.T) {
 
 // TestBodyTextIsRefused: agi writes no body that it would then set aside.
 func TestBodyTextIsRefused(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	before := snapshot(t, p.Dir)
 	for name, value := range map[string]string{
@@ -338,6 +345,7 @@ func TestBodyTextIsRefused(t *testing.T) {
 }
 
 func TestHasConflictMarkers(t *testing.T) {
+	t.Parallel()
 	for text, want := range map[string]bool{
 		conflicted:                      true,
 		"<<<<<<< HEAD":                  true,
@@ -452,6 +460,7 @@ func TestBodyMergeConflict(t *testing.T) {
 }
 
 func TestImportBody(t *testing.T) {
+	t.Parallel()
 	for _, fieldEvents := range []bool{false, true} {
 		t.Run(fmt.Sprint(fieldEvents), func(t *testing.T) {
 			info, p := jsonPlanWithEngine(t)
@@ -516,6 +525,7 @@ func TestImportBody(t *testing.T) {
 
 // TestImportOverStrayBody: the first import of a SQLite plan finds body files in the folder already.
 func TestImportOverStrayBody(t *testing.T) {
+	t.Parallel()
 	info := testInfo(t, false)
 	p := legacyPlan(t, info.MainCheckout, "alpha", func(db *sql.DB) { mustExec(t, db, "SELECT 1") })
 	path := filepath.Join(info.Root, ".plans", "12-2026", "alpha", "tickets", "T1.md")

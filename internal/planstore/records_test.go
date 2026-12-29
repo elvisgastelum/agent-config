@@ -48,6 +48,7 @@ func readTree(t *testing.T, dir string) map[string]string {
 }
 
 func TestRecordsRoundTrip(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -110,6 +111,7 @@ func TestRecordsRoundTrip(t *testing.T) {
 }
 
 func TestExportRefusesUnknownTables(t *testing.T) {
+	t.Parallel()
 	db := applied(t)
 	seedPlan(t, db)
 	mustExec(t, db, "CREATE TABLE zeta (a)")
@@ -128,6 +130,7 @@ func TestExportRefusesUnknownTables(t *testing.T) {
 }
 
 func TestFileNameEscapes(t *testing.T) {
+	t.Parallel()
 	k := Kind{Table: "tickets", Key: []string{"id"}}
 	got, err := FileName(k, []any{"a/b\\c:d%"})
 	if err != nil || got != "tickets/a%2Fb%5Cc%3Ad%25.json" {
@@ -141,6 +144,7 @@ func TestFileNameEscapes(t *testing.T) {
 }
 
 func TestFileNameEscapesWindowsNames(t *testing.T) {
+	t.Parallel()
 	k := Kind{Table: "tickets", Key: []string{"id"}}
 	for in, want := range map[string]string{
 		"CON":   "tickets/%43ON.json",
@@ -157,6 +161,7 @@ func TestFileNameEscapesWindowsNames(t *testing.T) {
 }
 
 func TestExportRefusesCaseOnlyIDs(t *testing.T) {
+	t.Parallel()
 	db := applied(t)
 	seedPlan(t, db)
 	mustExec(t, db, "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('t1', 'E1', 't', 'o', 'd', 'P2', 'x')")
@@ -171,6 +176,7 @@ func TestExportRefusesCaseOnlyIDs(t *testing.T) {
 }
 
 func TestImportNamesBothDuplicateFiles(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -189,6 +195,7 @@ func TestImportNamesBothDuplicateFiles(t *testing.T) {
 }
 
 func TestEnsureGitignore(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, ".gitignore")
 	if wrote, err := EnsureGitignore(dir); err != nil || !wrote {
@@ -229,6 +236,7 @@ func seedFigma(t *testing.T, db *sql.DB) {
 }
 
 func TestFigmaRecordsRoundTrip(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -320,6 +328,7 @@ func dumpTable(t *testing.T, db *sql.DB, table string, skip []string) string {
 }
 
 func TestExportKnowledgeRowsIdentical(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -344,6 +353,7 @@ func TestExportKnowledgeRowsIdentical(t *testing.T) {
 }
 
 func TestLargeIntegerIDs(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -374,6 +384,7 @@ func TestLargeIntegerIDs(t *testing.T) {
 }
 
 func TestExportPrunesRemovedRecords(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -424,6 +435,7 @@ func storeCounts(t *testing.T, db *sql.DB) map[string]int {
 }
 
 func TestImportRefusesUnknownKey(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -448,6 +460,7 @@ func TestImportRefusesUnknownKey(t *testing.T) {
 }
 
 func TestImportSetsDanglingReferenceAside(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -481,6 +494,7 @@ func TestImportSetsDanglingReferenceAside(t *testing.T) {
 }
 
 func TestImportKeepsProgressForNewAndRemovedTickets(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)

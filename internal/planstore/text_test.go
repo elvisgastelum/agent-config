@@ -89,6 +89,7 @@ func stmtOf(t *testing.T, schema, prefix string) string {
 }
 
 func TestQueryTextBuildsCache(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	res, err := Query(ctx, p, "SELECT count(*) FROM tickets", Options{})
@@ -120,6 +121,7 @@ func TestQueryTextBuildsCache(t *testing.T) {
 }
 
 func TestQueryTextInsertWritesOneFile(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	ageFiles(t, p.Dir)
@@ -162,6 +164,7 @@ func TestQueryTextInsertWritesOneFile(t *testing.T) {
 }
 
 func TestQueryTextSchemaStatements(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	plan := stmtOf(t, Schema(), "CREATE TABLE IF NOT EXISTS plan ")
@@ -196,6 +199,7 @@ func TestQueryTextSchemaStatements(t *testing.T) {
 }
 
 func TestQueryTextRefusesCacheMetaWrites(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	for _, sql := range []string{
@@ -353,6 +357,7 @@ func writeFile(t *testing.T, path, data string) {
 }
 
 func TestQueryTextSilentRebuild(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "UPDATE tickets SET status = 'done', pr_url = 'http://pr' WHERE id = 'T1'")
 	mustQuery(t, p, "UPDATE epics SET merged_at = '2026-02-02'")
@@ -392,6 +397,7 @@ func TestQueryTextSilentRebuild(t *testing.T) {
 }
 
 func TestQueryTextDiverged(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	check := func(t *testing.T, err error, reason CacheStateReason) {
 		t.Helper()
@@ -471,6 +477,7 @@ func TestQueryTextDiverged(t *testing.T) {
 }
 
 func TestQueryTextNoStoredHash(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	db, err := OpenCache(p.DB)
@@ -518,6 +525,7 @@ func TestQueryTextNoStoredHash(t *testing.T) {
 }
 
 func TestQueryTextWritesTouchOnlyTheirFiles(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	for _, tc := range []struct {
@@ -552,6 +560,7 @@ func TestQueryTextWritesTouchOnlyTheirFiles(t *testing.T) {
 }
 
 func TestQueryTextFigmaRows(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := applied(t)
 	seedPlan(t, db)
@@ -656,6 +665,7 @@ func TestQueryTextFaults(t *testing.T) {
 }
 
 func TestQueryTextIgnoresLeftoverTempFiles(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	leftover := filepath.Join(p.Dir, "tickets", ".T1.json.agi-tmp-123")
 	writeFile(t, leftover, "{ not json")
@@ -750,6 +760,7 @@ func TestQueryTextRestoreFails(t *testing.T) {
 }
 
 func TestQueryTextConcurrentWrites(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	ageFiles(t, p.Dir)
@@ -779,6 +790,7 @@ func TestQueryTextConcurrentWrites(t *testing.T) {
 }
 
 func TestQueryTextWaitsForTheCacheLock(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
@@ -815,6 +827,7 @@ func TestQueryTextWaitsForTheCacheLock(t *testing.T) {
 }
 
 func TestQueryTextLinkedWorktree(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := newRepo(t)
 	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
@@ -870,6 +883,7 @@ func TestQueryTextLinkedWorktree(t *testing.T) {
 }
 
 func TestQueryTextMisnamedRecordFile(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	if err := os.Rename(filepath.Join(p.Dir, "tickets", "T1.json"), filepath.Join(p.Dir, "tickets", "odd.json")); err != nil {
 		t.Fatal(err)
@@ -907,6 +921,7 @@ func TestQueryTextMisnamedRecordFile(t *testing.T) {
 }
 
 func TestQueryTextBigIntegerID(t *testing.T) {
+	t.Parallel()
 	const big = "9007199254740993"
 	p := textPlan(t)
 	d56 := readFile(t, filepath.Join(p.Dir, "decisions", "56.json"))
@@ -936,6 +951,7 @@ func TestQueryTextBigIntegerID(t *testing.T) {
 }
 
 func TestQueryTextRefusesCaseOnlyIDRename(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	// A ticket nothing refers to, so the rename is not stopped by a foreign key first.
 	mustQuery(t, p, "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches) VALUES ('Z9', 'E1', 't', 'o', 'd', 'P2', 'x')")

@@ -22,6 +22,7 @@ func fakeGen(ms *int64, rnd *uint64) *idGen {
 }
 
 func TestIDGenShapes(t *testing.T) {
+	t.Parallel()
 	ms, rnd := int64(1_800_000_000_000), uint64(1000)
 	g := fakeGen(&ms, &rnd)
 
@@ -78,6 +79,7 @@ func TestIDGenShapes(t *testing.T) {
 }
 
 func TestQueryNewIDsEveryKind(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	seedFigma(t, db)
@@ -123,6 +125,7 @@ func TestQueryNewIDsEveryKind(t *testing.T) {
 }
 
 func TestQueryNewIDsKeepGivenIDs(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	q := func(s string) Result {
@@ -197,6 +200,7 @@ func TestQueryNewIDsKeepGivenIDs(t *testing.T) {
 }
 
 func TestQueryNewIDsReturning(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	res, err := queryDB(ctx, db, "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('r1', 'q', 'a', 'user'), ('r2', 'q', 'a', 'user'), ('r3', 'q', 'a', 'user') RETURNING id, topic")
@@ -235,6 +239,7 @@ func TestQueryNewIDsReturning(t *testing.T) {
 }
 
 func TestWithNewIDsLeavesOtherStatements(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, _ := queryStore(t)
 	seedFigma(t, db)
@@ -262,6 +267,7 @@ func TestWithNewIDsLeavesOtherStatements(t *testing.T) {
 }
 
 func TestNewIDAboveTwoTo53RoundTripsByteForByte(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := textPlan(t)
 	res := mustQuery(t, p, "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('big', 'q', 'a', 'user') RETURNING id")
@@ -338,6 +344,7 @@ func keys(m map[string]string) []string {
 }
 
 func TestNewIDsMergeTwoBranchesWithoutConflict(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	repo := t.TempDir()
 	planDir := filepath.Join(repo, ".plans", "12-2026", "demo")
@@ -410,6 +417,7 @@ func TestQueryNewIDsEdgeForms(t *testing.T) {
 }
 
 func TestTextAfter(t *testing.T) {
+	t.Parallel()
 	ms, n := int64(1_800_000_000_000), uint64(0)
 	g := &idGen{
 		now:    func() time.Time { return time.UnixMilli(ms) },

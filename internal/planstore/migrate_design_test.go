@@ -36,6 +36,7 @@ func legacyTree(t *testing.T) (dir string, want map[string]string) {
 }
 
 func TestLegacyDirsImportAndExport(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir, want := legacyTree(t)
 	notes := filepath.Join(dir, "figma_tracks", "notes.txt")
@@ -77,6 +78,7 @@ func TestLegacyDirsImportAndExport(t *testing.T) {
 }
 
 func TestLegacyDirsDuplicateRecords(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir, _ := legacyTree(t)
 	same := []byte(readFile(t, filepath.Join(dir, "figma_tracks", "plan.json")))
@@ -143,6 +145,7 @@ func legacyLayout(t *testing.T, db *sql.DB) map[string]int {
 }
 
 func TestQueryTextMigratesLegacyCache(t *testing.T) {
+	t.Parallel()
 	dir, _ := legacyTree(t)
 	p := Plan{ID: "12-2026/legacy", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
 	mustQuery(t, p, "SELECT 1")
@@ -208,6 +211,7 @@ func TestQueryTextMigratesLegacyCache(t *testing.T) {
 }
 
 func TestQuerySQLiteMigratesLegacyTables(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "plan.sqlite")
 	db, err := Open(path)
 	if err != nil {
@@ -240,6 +244,7 @@ func sqlString(t *testing.T, db *sql.DB, q string) string {
 }
 
 func TestQueryTextWriteOnLegacyPlanMovesRecords(t *testing.T) {
+	t.Parallel()
 	dir, want := legacyTree(t)
 	p := Plan{ID: "12-2026/legacy-write", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
 	mustQuery(t, p, "INSERT INTO design_designs (id, url, file_key, node_id, scope_kind, name) VALUES ('D2', 'http://f', 'fk', '1:9', 'page', 'n2')")
@@ -261,6 +266,7 @@ func TestQueryTextWriteOnLegacyPlanMovesRecords(t *testing.T) {
 }
 
 func TestQueryTextDeleteOnLegacyPlan(t *testing.T) {
+	t.Parallel()
 	dir, _ := legacyTree(t)
 	p := Plan{ID: "12-2026/legacy-delete", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
 	mustQuery(t, p, "DELETE FROM design_gaps")
@@ -292,6 +298,7 @@ func figmaKeyed(m map[string][]byte) map[string][]byte {
 // A cache the old binary wrote holds hashes over figma_ paths; the new binary accepts them and
 // rewrites them in the new form without discarding the cache.
 func TestQueryTextAcceptsLegacyCacheHashes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir, _ := legacyTree(t)
 	p := Plan{ID: "12-2026/legacy-hash", Format: FormatText, Dir: dir, DB: filepath.Join(t.TempDir(), "plan.sqlite")}
@@ -359,6 +366,7 @@ func legacyPlanRoot(t *testing.T, format Format, slug string) (string, Plan) {
 }
 
 func TestImportPlanMigratesLegacySQLiteStore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "plan.sqlite")
 	db, err := Open(path)
@@ -387,6 +395,7 @@ func TestImportPlanMigratesLegacySQLiteStore(t *testing.T) {
 }
 
 func TestImportPlanOverLegacyJSONPlan(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	root, p := legacyPlanRoot(t, FormatText, "legacy-import")
 	mustQuery(t, p, "SELECT 1")
@@ -425,6 +434,7 @@ func TestImportPlanOverLegacyJSONPlan(t *testing.T) {
 
 // A listing never writes: a legacy SQLite store is read through its figma_ tables.
 func TestLoadSQLiteReadsLegacyTablesWithoutMigrating(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "plan.sqlite")
 	db, err := Open(path)
@@ -465,6 +475,7 @@ func TestLoadSQLiteReadsLegacyTablesWithoutMigrating(t *testing.T) {
 // A legacy store in a read-only place is read as it is: no backup, no migration, and the design_
 // names fail with a message that says why.
 func TestQuerySQLiteReadOnlyLegacyStoreIsReadAsIs(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs permission bits that bind the current user")
 	}
@@ -519,6 +530,7 @@ func TestQuerySQLiteReadOnlyLegacyStoreIsReadAsIs(t *testing.T) {
 // The backup made while importing a worktree's legacy store goes to the main checkout with the
 // engine, beside one already there, and goes with the plan, so the name can be used again.
 func TestWorktreeLegacyStoreBackupFollowsTheEngine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	legacyPlan(t, info.Root, "wt-figma", func(db *sql.DB) {
@@ -577,6 +589,7 @@ func TestWorktreeLegacyStoreBackupFollowsTheEngine(t *testing.T) {
 }
 
 func TestDeletedMigratedPlanFreesItsName(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for name, engine := range map[string]bool{"with an engine": true, "engine deleted before": false} {
 		t.Run(name, func(t *testing.T) {
@@ -600,6 +613,7 @@ func TestDeletedMigratedPlanFreesItsName(t *testing.T) {
 }
 
 func TestDeletePlanLeavesASymlinkedMonthAlone(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks need a privilege on Windows")
 	}

@@ -70,6 +70,7 @@ func put(t *testing.T, base, id, file, body string) {
 }
 
 func TestValidateName(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"team-sync", "12-2026/team-sync"} {
 		if err := ValidateName(ok); err != nil {
 			t.Errorf("ValidateName(%q) = %v, want nil", ok, err)
@@ -84,6 +85,7 @@ func TestValidateName(t *testing.T) {
 }
 
 func TestResolveInvalidNameTouchesNothing(t *testing.T) {
+	t.Parallel()
 	run := func(dir string, args ...string) (string, error) {
 		t.Fatal("git ran for an invalid name")
 		return "", nil
@@ -94,6 +96,7 @@ func TestResolveInvalidNameTouchesNothing(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	put(t, repo, "12-2026/team-sync", "plan.sqlite", "")
 	put(t, repo, "11-2026/team-sync", "plan.sqlite", "")
@@ -169,6 +172,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestResolveWorktree(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitCmd(t, repo, "worktree", "add", "-b", "wt", wt)
@@ -244,6 +248,7 @@ func isUnknown(err error) bool {
 }
 
 func TestResolveEmptyRepo(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	_, err := Resolve(repo, "x")
 	var ue *UnknownError
@@ -311,6 +316,7 @@ func TestNotInRepoMessage(t *testing.T) {
 }
 
 func TestResolveSkipsUnreadableMonth(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("mode 0 directories do not block reads on Windows")
 	}
@@ -338,6 +344,7 @@ func TestResolveSkipsUnreadableMonth(t *testing.T) {
 }
 
 func TestResolveSkipsSymlinkedPlan(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	outside := filepath.Join(t.TempDir(), "plan.json")
 	if err := os.WriteFile(outside, []byte("{}"), 0o644); err != nil {
@@ -361,6 +368,7 @@ func TestResolveSkipsSymlinkedPlan(t *testing.T) {
 }
 
 func TestResolveSkipsSymlinkedPlansDirs(t *testing.T) {
+	t.Parallel()
 	// outsidePlan builds an outside directory holding 12-2026/p/plan.json.
 	outsidePlan := func(t *testing.T) string {
 		outside := t.TempDir()
@@ -405,6 +413,7 @@ func TestResolveSkipsSymlinkedPlansDirs(t *testing.T) {
 }
 
 func TestListPlansOrderIsStableForSameMonth(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	put(t, repo, "1-2026/x", "plan.json", "{}")
 	put(t, repo, "01-2026/x", "plan.json", "{}")

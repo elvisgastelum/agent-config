@@ -13,6 +13,7 @@ import (
 )
 
 func TestExportPlan(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -113,6 +114,7 @@ func TestExportPlan(t *testing.T) {
 }
 
 func TestExportPlanRefusals(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -150,6 +152,7 @@ func TestExportPlanRefusals(t *testing.T) {
 }
 
 func TestExportTempIsNotAQueryLeftover(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha")
@@ -230,6 +233,7 @@ func treeDiff(got, want map[string]string) []string {
 }
 
 func TestExportPlanRowForRow(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, false)
 	legacy := legacyPlan(t, info.MainCheckout, "alpha")

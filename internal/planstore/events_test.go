@@ -70,6 +70,7 @@ func onlyEvents(t *testing.T, p Plan, names []string) map[string]map[string]any 
 }
 
 func TestQueryTextProgressWritesOneEventPerChange(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	ageFiles(t, p.Dir)
@@ -131,6 +132,7 @@ func TestQueryTextProgressWritesOneEventPerChange(t *testing.T) {
 }
 
 func TestProgressNewestEventWins(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "UPDATE tickets SET status = 'in_progress' WHERE id = 'T1'")
 	mustQuery(t, p, "UPDATE tickets SET status = 'done' WHERE id = 'T1'")
@@ -164,6 +166,7 @@ func TestProgressNewestEventWins(t *testing.T) {
 }
 
 func TestProgressSessionEvents(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	const rows = "SELECT ticket_id, session_id, started_at, last_seen_at, ended_at FROM ticket_sessions ORDER BY 1, 2"
@@ -239,6 +242,7 @@ func copyPlan(t *testing.T, p Plan) Plan {
 }
 
 func TestEventsSharedAcrossCheckouts(t *testing.T) {
+	t.Parallel()
 	a := textPlan(t)
 	b := copyPlan(t, a)
 	status := "SELECT status FROM tickets WHERE id = 'T1'"
@@ -272,6 +276,7 @@ func TestEventsSharedAcrossCheckouts(t *testing.T) {
 }
 
 func TestEventMergeHasNoConflict(t *testing.T) {
+	t.Parallel()
 	repo := t.TempDir()
 	p := Plan{ID: "12-2026/text", Month: "12-2026", Slug: "text", Format: FormatText,
 		Dir: filepath.Join(repo, ".plans", "12-2026", "text"), DB: filepath.Join(t.TempDir(), "plan.sqlite")}
@@ -308,6 +313,7 @@ func TestEventMergeHasNoConflict(t *testing.T) {
 }
 
 func TestWavesFromEventStatus(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "UPDATE tickets SET status = 'done' WHERE id = 'T1'")
 	removeEngine(t, p)
@@ -318,6 +324,7 @@ func TestWavesFromEventStatus(t *testing.T) {
 }
 
 func TestEventFileRefusals(t *testing.T) {
+	t.Parallel()
 	const valid = `{"field":"status","key":{"id":"T1"},"table":"tickets","time":"2026-01-01T00:00:00.000Z","value":"done"}`
 	for _, tc := range []struct{ name, file, body string }{
 		{"invalid JSON", "0000000000000b.json", "{ nope"},
@@ -375,6 +382,7 @@ func legacyFixture(t *testing.T) (string, Plan) {
 }
 
 func TestLegacyCacheUpgrade(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t.Run("default progress", func(t *testing.T) {
 		_, p := legacyFixture(t)
@@ -424,6 +432,7 @@ func TestLegacyCacheUpgrade(t *testing.T) {
 }
 
 func TestNewEventSortsAfterAFutureEvent(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 

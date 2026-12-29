@@ -26,6 +26,7 @@ func addBlockedTodo(db *sql.DB) {
 }
 
 func TestSummaries(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	legacyPlan(t, info.MainCheckout, "a-sqlite", addBlockedTodo)
@@ -102,6 +103,7 @@ func TestSummaries(t *testing.T) {
 }
 
 func TestLoadViewWaves(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	info := testInfo(t, true)
 	p := importedPlan(t, info, "alpha", func(db *sql.DB) {
@@ -147,6 +149,7 @@ func TestLoadViewWaves(t *testing.T) {
 }
 
 func TestSummaryImportStateOfAnUnsyncedEngine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	importState := func(t *testing.T, info gitroot.Info) ImportState {
 		t.Helper()

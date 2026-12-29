@@ -50,6 +50,7 @@ func ticketValues(t *testing.T, p Plan, id string) []any {
 }
 
 func TestEveryExtraColumnIsDefined(t *testing.T) {
+	t.Parallel()
 	n := 0
 	for _, k := range Kinds() {
 		for _, c := range k.Extra {
@@ -67,6 +68,7 @@ func TestEveryExtraColumnIsDefined(t *testing.T) {
 // TestUnusedExtraLeavesNoTrace: a plan of a code repo that uses no extra column keeps the engine and
 // the files agi v0.36.0 reads, whatever a statement names.
 func TestUnusedExtraLeavesNoTrace(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, "SELECT 1")
 	before := snapshot(t, p.Dir)
@@ -104,6 +106,7 @@ func TestUnusedExtraLeavesNoTrace(t *testing.T) {
 // engine whose hash matches no files. It takes the engine as its own when the knowledge hash matches,
 // which must not happen either.
 func TestOldAgiRefusesUsedExtra(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	stored := func(key string) string {
 		db, err := Open(p.DB)
@@ -132,6 +135,7 @@ func TestOldAgiRefusesUsedExtra(t *testing.T) {
 }
 
 func TestTicketFields(t *testing.T) {
+	t.Parallel()
 	for _, fieldEvents := range []bool{false, true} {
 		t.Run(fmt.Sprint(fieldEvents), func(t *testing.T) {
 			p := textPlan(t)
@@ -197,6 +201,7 @@ func TestTicketFields(t *testing.T) {
 }
 
 func TestImportBringsExtraFields(t *testing.T) {
+	t.Parallel()
 	info, p := jsonPlanWithEngine(t)
 	mustQuery(t, p, "UPDATE tickets SET repo = 'github.com/team/app' WHERE id = 'T1'")
 	cacheSQL(t, p, "UPDATE tickets SET repo = NULL, sprint = 'sprint-2026-02' WHERE id = 'T1'") // outside agi
@@ -225,6 +230,7 @@ func TestImportBringsExtraFields(t *testing.T) {
 // TestExtraEventsFold: events set fields the record file does not have, and one that breaks a rule is
 // set aside like any other.
 func TestExtraEventsFold(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	addEvent(t, p, "0000000000000b", "tickets", `{"id":"T1"}`, "repo", `"github.com/team/app"`)
 	addEvent(t, p, "0000000000000c", "tickets", `{"id":"T1"}`, "assignee", `"ada@example.com"`)
@@ -237,6 +243,7 @@ func TestExtraEventsFold(t *testing.T) {
 // TestClearingAFieldFromAnEvent: the only value of any extra column, set by a pulled event, is cleared
 // in a plan of a code repo.
 func TestClearingAFieldFromAnEvent(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	addEvent(t, p, "0000000000000b", "tickets", `{"id":"T1"}`, "repo", `"github.com/team/app"`)
 	mustQuery(t, p, "UPDATE tickets SET repo = NULL WHERE id = 'T1'")
@@ -251,6 +258,7 @@ func TestClearingAFieldFromAnEvent(t *testing.T) {
 
 // TestReadOnlyStoreGetsNoColumns: an alias that is also an extra column does not need them.
 func TestReadOnlyStoreGetsNoColumns(t *testing.T) {
+	t.Parallel()
 	db := applied(t)
 	seedPlan(t, db)
 	if _, err := db.Exec("PRAGMA query_only = ON"); err != nil {
@@ -267,6 +275,7 @@ func TestReadOnlyStoreGetsNoColumns(t *testing.T) {
 }
 
 func TestExtraRules(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	repos := map[string]bool{
 		"github.com/team/app": true, "git.example.com/a/b/C.d": true, "gl.example.com/a/x:y": true,
@@ -312,6 +321,7 @@ func TestExtraRules(t *testing.T) {
 }
 
 func TestDecisionsSupersede(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	p := eventPlan(t)
 	mustQuery(t, p, addDecision)
@@ -349,6 +359,7 @@ func TestDecisionsSupersede(t *testing.T) {
 
 // TestCodeRepoDecisionsStayEditable: planning rewords decisions while it drafts a plan in a code repo.
 func TestCodeRepoDecisionsStayEditable(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	mustQuery(t, p, addDecision)
 	mustQuery(t, p, "INSERT INTO decisions (id, topic, question, answer, decided_by, supersedes) VALUES (8, 't', 'q', 'b', 'user', 7)")
@@ -372,6 +383,7 @@ func TestCodeRepoDecisionsStayEditable(t *testing.T) {
 
 // TestSupersedePastAFastClock: the newest decision was made by a clock an hour ahead.
 func TestSupersedePastAFastClock(t *testing.T) {
+	t.Parallel()
 	p := textPlan(t)
 	ahead := time.Now().Add(time.Hour).UnixMilli() << intRandBits
 	mustQuery(t, p, strings.Replace(addDecision, "(7,", fmt.Sprintf("(%d,", ahead), 1))
@@ -431,6 +443,7 @@ func TestTicketsOfARepo(t *testing.T) {
 
 // TestSQLitePlanTakesExtraFields covers a plan that is not JSON yet.
 func TestSQLitePlanTakesExtraFields(t *testing.T) {
+	t.Parallel()
 	db := applied(t)
 	seedPlan(t, db)
 	ctx := context.Background()
