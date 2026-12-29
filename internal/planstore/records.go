@@ -686,7 +686,8 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 		return res, err
 	}
 	res.SetAside = append(held, aside...)
-	sort.SliceStable(res.SetAside, func(i, j int) bool { return res.SetAside[i].String() < res.SetAside[j].String() })
+	raw := func(v any) string { return fmt.Sprint(v) } // String cuts long values, which could tie
+	sort.SliceStable(res.SetAside, func(i, j int) bool { return res.SetAside[i].text(raw) < res.SetAside[j].text(raw) })
 	for _, r := range recs {
 		if err := insertRecord(ctx, tx, r); err != nil {
 			return res, err

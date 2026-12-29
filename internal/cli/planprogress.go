@@ -53,6 +53,7 @@ func newPlanProgressCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			warnSetAside(cmd, p, res.SetAside)
 			tickets := make([]progress.StoreTicket, 0, len(res.Rows))
 			for _, r := range res.Rows {
 				var c [4]string

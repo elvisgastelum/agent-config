@@ -3,6 +3,8 @@ package plan_test
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -101,6 +103,25 @@ func TestPageSQLiteNewer(t *testing.T) {
 		h.Press("ctrl+c")
 		h.Finish()
 	}
+}
+
+func TestPageSetAside(t *testing.T) {
+	info, deps := fixture(t)
+	seed(t, info, "12-2026/aside", "Aside", []epic{{id: "E1"}}, []ticket{{id: "T1", epic: "E1", title: "t", status: "todo"}})
+	p := toJSON(t, info, "12-2026/aside")
+	h := openPage(t, deps, false, "aside")
+	if s := waitFor(t, h, "Overall"); strings.Contains(s, "Set aside") {
+		t.Errorf("a clean plan shows a set-aside line:\n%s", s)
+	}
+	h.Press("ctrl+c")
+	h.Finish()
+	if err := os.Remove(filepath.Join(p.Dir, "epics", "E1.json")); err != nil {
+		t.Fatal(err)
+	}
+	h = openPage(t, deps, false, "aside")
+	fits(t, waitFor(t, h, "Set aside: 1 (dangling references", "Overall"))
+	h.Press("ctrl+c")
+	h.Finish()
 }
 
 func TestPageLoadError(t *testing.T) {

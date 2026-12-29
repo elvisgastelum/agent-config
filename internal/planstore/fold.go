@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"modernc.org/sqlite"
 )
@@ -50,18 +52,25 @@ type SetAside struct {
 
 // String is the reference in one line, such as
 // "blocks T1, T2: blocker names the deleted tickets T1; the record is left out".
+// It is safe to print: the keys and values come from other people's records, so each one is
+// escaped and capped (see plainText).
 func (s SetAside) String() string {
+	return s.text(plainText)
+}
+
+// text is the line with every key and value written by str.
+func (s SetAside) text(str func(any) string) string {
 	var parts []string
 	for _, k := range Kinds() {
 		if k.Table != s.Table {
 			continue
 		}
 		for _, c := range k.Key {
-			parts = append(parts, fmt.Sprint(s.Key[c]))
+			parts = append(parts, str(s.Key[c]))
 		}
 	}
 	if s.Parent == "" {
-		return fmt.Sprintf("%s %s: %s = %v breaks a rule of the table together with the other fields; it reads %v", s.Table, strings.Join(parts, ", "), s.Field, show(s.Value), show(s.Reads))
+		return fmt.Sprintf("%s %s: %s = %s breaks a rule of the table together with the other fields; it reads %s", s.Table, strings.Join(parts, ", "), s.Field, str(show(s.Value)), str(show(s.Reads)))
 	}
 	state, effect := "missing", "the field reads empty"
 	if s.Deleted {
@@ -70,7 +79,7 @@ func (s SetAside) String() string {
 	if s.Row {
 		effect = "the record is left out"
 	}
-	return fmt.Sprintf("%s %s: %s names the %s %s %v; %s", s.Table, strings.Join(parts, ", "), s.Field, state, s.Parent, s.Value, effect)
+	return fmt.Sprintf("%s %s: %s names the %s %s %s; %s", s.Table, strings.Join(parts, ", "), s.Field, state, s.Parent, str(s.Value), effect)
 }
 
 func show(v any) any {
@@ -78,6 +87,28 @@ func show(v any) any {
 		return "NULL"
 	}
 	return v
+}
+
+// plainTextMax is how many characters plainText keeps of one value.
+const plainTextMax = 60
+
+// plainText is v on one line for a terminal: a character that does not print (a line break, an
+// escape sequence, a text direction mark) is written as its Go escape, such as \x1b, and a long
+// value is cut.
+func plainText(v any) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range fmt.Sprint(v) {
+		c := string(r)
+		if !unicode.IsPrint(r) {
+			c = strings.Trim(strconv.QuoteRune(r), "'")
+		}
+		if n += utf8.RuneCountInString(c); n > plainTextMax {
+			return b.String() + "..."
+		}
+		b.WriteString(c)
+	}
+	return b.String()
 }
 
 // decodeSetAside reads a JSON list of SetAside with exact integers.

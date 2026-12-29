@@ -61,6 +61,7 @@ func newQueryCommand() *cobra.Command {
 				}
 				return err
 			}
+			warnSetAside(cmd, p, res.SetAside)
 			if asJSON {
 				return renderJSON(cmd.OutOrStdout(), res)
 			}
@@ -70,6 +71,22 @@ func newQueryCommand() *cobra.Command {
 	addPlanFlags(cmd, &plan, &project)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print rows as an array of objects")
 	return cmd
+}
+
+// setAsideShown is how many entries warnSetAside prints one by one.
+const setAsideShown = 5
+
+// warnSetAside prints on stderr what the plan p was read without: one line per entry, and a count
+// for the entries after the first setAsideShown. Stdout and the exit code stay as they are.
+func warnSetAside(cmd *cobra.Command, p planstore.Plan, aside []planstore.SetAside) {
+	w := cmd.ErrOrStderr()
+	for i, s := range aside {
+		if i == setAsideShown {
+			_, _ = fmt.Fprintf(w, "warning: plan %s: and %d more\n", p.ID, len(aside)-i)
+			return
+		}
+		_, _ = fmt.Fprintf(w, "warning: plan %s: %s\n", p.ID, s)
+	}
 }
 
 // renderTable prints a result as left-aligned columns separated by two spaces, then the

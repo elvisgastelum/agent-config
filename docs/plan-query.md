@@ -173,6 +173,21 @@ JSON: an array of objects with the keys in column order, indented by two spaces.
 exact (9007199254740993 stays 9007199254740993). A write without `RETURNING` prints
 `{"changes": N}` in the same indented form. BLOB values are refused: select `hex(col)` instead.
 
+### Set-aside warnings
+
+When a JSON plan has a [dangling reference](plans.md#dangling-references), or changes from two branches
+that break a rule of the table together, the statement still runs and stderr names what was left out:
+
+```
+warning: plan 12-2026/demo: blocks T3, T22: blocker names the deleted tickets T3; the record is left out
+warning: plan 12-2026/demo: tickets T1: epic_id names the missing epics E9; the field reads empty
+```
+
+Stdout, also with `--json`, and the exit code stay the same. After five lines the rest is only counted
+(`and 3 more`). A key or value prints on one line: characters that do not print are escaped, such as
+`\x1b` and `\n`, and more than 60 characters are cut with `...`. `agi run plan import`,
+`agi run plan export` and `agi run plan progress` print the same lines.
+
 ## Exit codes
 
 - 0: ok.

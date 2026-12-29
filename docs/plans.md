@@ -109,7 +109,11 @@ a block on it. agi then reads the rest of the plan and sets the reference aside:
 
 The files are not changed, and the reference is back as soon as the record it names is. Setting such a
 field to NULL again changes nothing; set it to another record. A new record cannot take the id of one
-that is left out. `agi run plan publish` still refuses a
+that is left out.
+
+`agi run query`, `agi run plan import`, `agi run plan export` and `agi run plan progress` name each
+reference that is set aside in a [warning on stderr](plan-query.md#set-aside-warnings), and the plan
+page shows how many there are. `agi run plan publish` still refuses a
 reference to a record that no file holds.
 
 ## `agi run plan`
