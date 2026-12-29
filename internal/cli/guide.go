@@ -28,16 +28,15 @@ func init() {
 			{form: "guide list", text: "list every page"},
 			{form: "guide <name>", text: "print one page: a command, an item, a workflow or a concept"},
 		},
+		flags: flagSection(flagsGlobal),
 	})
 }
 
 // newGuideCommand is `agi guide`.
 func newGuideCommand() *cobra.Command {
 	return &cobra.Command{
-		Use: "guide [list | <name>]",
-		// Hidden until its catalog item ships.
-		Hidden: true,
-		Args:   cobra.ArbitraryArgs,
+		Use:  "guide [list | <name>]",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			text, ok, err := resolveGuide(args)
 			if err != nil {

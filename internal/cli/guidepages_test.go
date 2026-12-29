@@ -227,7 +227,7 @@ func TestGuidePageShared(t *testing.T) {
 		}
 	}
 	slices.Sort(both)
-	if want := []string{"prd", "sprint", "statusline"}; !slices.Equal(both, want) {
+	if want := []string{"guide", "prd", "sprint", "statusline"}; !slices.Equal(both, want) {
 		t.Errorf("both = %v, want %v", both, want)
 	}
 }

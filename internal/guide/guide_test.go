@@ -1,14 +1,15 @@
-package guide
+package guide_test
 
 import (
 	"fmt"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/guide"
 	"github.com/elvisgastelum/agent-config/internal/guide/workflows"
 )
 
 func TestText(t *testing.T) {
-	text := Text()
+	text := guide.Text()
 	lines := section(t, text, "Workflows")
 	if got := count(lines, "- `"); got != 7 {
 		t.Errorf("%d workflow lines, want 7", got)

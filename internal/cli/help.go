@@ -62,7 +62,7 @@ type usageLine struct{ form, text string }
 var bareUsage = usageLine{form: "", text: "open the TUI (in a terminal)"}
 
 // helpOrder is the core commands in the order the root help lists them.
-var helpOrder = []string{"install", "catalog", "status", "uninstall", "doctor", "config", "self-update", finishUpgradeCommand, commands.Run}
+var helpOrder = []string{"install", "catalog", "status", "uninstall", "doctor", "config", commands.Guide, "self-update", finishUpgradeCommand, commands.Run}
 
 // descriptionColumn is where the descriptions of the usage lines start.
 const descriptionColumn = 35

@@ -41,7 +41,8 @@ type Item struct {
 	UserOnly bool
 }
 
-// Items mirrors CATALOG ids/userOnly in src/catalog.ts until a catalog package owns them.
+// Items mirrors CATALOG ids/userOnly in src/catalog.ts until a catalog package owns them,
+// plus the Go-only guide.
 var Items = []Item{
 	{ID: "model-ladder", UserOnly: true},
 	{ID: "kaneo"},
@@ -54,6 +55,7 @@ var Items = []Item{
 	{ID: "statusline", UserOnly: true},
 	{ID: "bypass-permissions", UserOnly: true},
 	{ID: "fix-claude-code-permissions", UserOnly: true},
+	{ID: GuideItem, UserOnly: true},
 }
 
 // RenamedItems maps catalog items saved under their old id to the new one. Only the saved

@@ -29,8 +29,7 @@ func InstructionsBlock() string {
 	return content.MustRender("guide/block.md.tmpl", nil)
 }
 
-// Item returns the guide catalog item. It is not registered here or in internal/items/all
-// yet.
+// Item returns the guide catalog item. internal/items/all registers it.
 func Item() catalog.Item {
 	return catalog.Item{
 		ID:          ID,
