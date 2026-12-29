@@ -96,7 +96,7 @@ func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 // shim's failures, which are the default's.
 func (a *App) applyPlan(cfg config.Config, planned []ops.Planned) (ops.ApplyResult, []ops.Planned, []ops.OpError, error) {
 	at := slices.IndexFunc(planned, func(p ops.Planned) bool {
-		return p.Op.Item == hookcmd.ShimItem && (p.Action == ops.ActionCreate || p.Action == ops.ActionUpdate)
+		return p.Op.Item == hookcmd.ShimItem && p.Action != ops.ActionSkip && p.Action != ops.ActionRemove
 	})
 	needed := true
 	if at >= 0 {
