@@ -322,8 +322,12 @@ func TestEventFileRefusals(t *testing.T) {
 	for _, tc := range []struct{ name, file, body string }{
 		{"invalid JSON", "0000000000000b.json", "{ nope"},
 		{"unknown key", "0000000000000b.json", strings.Replace(valid, `"value"`, `"extra":1,"value"`, 1)},
-		{"record field", "0000000000000b.json", strings.Replace(valid, `"status"`, `"title"`, 1)},
-		{"table without progress", "0000000000000b.json", strings.Replace(valid, `"tickets"`, `"facts"`, 1)},
+		{"key field", "0000000000000b.json", strings.Replace(valid, `"status"`, `"id"`, 1)},
+		{"unknown table", "0000000000000b.json", strings.Replace(valid, `"tickets"`, `"agi_events"`, 1)},
+		{"field of a decision", "0000000000000b.json", `{"field":"answer","key":{"id":56},"table":"decisions","time":"x","value":"b"}`},
+		{"when the plan was made", "0000000000000b.json", `{"field":"created_at","key":{"id":1},"table":"plan","time":"x","value":"b"}`},
+		{"deleted plan", "0000000000000b.json", `{"field":"*","key":{"id":1},"table":"plan","time":"x","value":null}`},
+		{"restore with columns", "0000000000000b.json", `{"field":"*","key":{"id":"T1"},"table":"tickets","time":"x","value":{"title":"b"}}`},
 		{"bad file name", "Bad-Name.json", valid},
 		{"hand-made id", "fix1.json", valid},
 		{"letter agi never uses", "0000000000000i.json", valid},
@@ -381,8 +385,8 @@ func TestLegacyCacheUpgrade(t *testing.T) {
 		if res := mustQuery(t, p, "SELECT value FROM agi_cache WHERE key = 'format'"); len(res.Rows) != 1 || res.Rows[0][0] != "2" {
 			t.Errorf("format = %v, want 2", res.Rows)
 		}
-		if res := mustQuery(t, p, "SELECT count(*) FROM agi_cache"); res.Rows[0][0] != int64(4) {
-			t.Errorf("agi_cache rows = %v, want 4", res.Rows)
+		if res := mustQuery(t, p, "SELECT count(*) FROM agi_cache"); res.Rows[0][0] != int64(5) {
+			t.Errorf("agi_cache rows = %v, want 5", res.Rows)
 		}
 	})
 	t.Run("progress the plan lacks", func(t *testing.T) {

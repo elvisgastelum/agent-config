@@ -119,7 +119,12 @@ func queryText(ctx context.Context, p Plan, sqlText string) (Result, error) {
 			}
 		}
 	}
-	return runStatement(ctx, db, st, &textBackend{plan: p})
+	b := &textBackend{plan: p}
+	res, err := runStatement(ctx, db, st, b)
+	if err == nil {
+		res.SetAside = b.aside
+	}
+	return res, err
 }
 
 // schemaStatement handles CREATE, ALTER and DROP (also after EXPLAIN [QUERY PLAN]): the schema of
@@ -243,6 +248,7 @@ type textBackend struct {
 	disk   map[string][]byte // the record files as read under the lock (legacy ones under their design_ path)
 	legacy map[string][]byte // the files of legacy figma_ directories, which a write removes
 	before map[string][]byte // what the cache renders to once synced, before the statement
+	aside  []SetAside        // the dangling references the cache is loaded without
 }
 
 // checkout is the root of the checkout whose plan directory the backend reads.
@@ -298,22 +304,19 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 		if oldHash {
 			dirty = true
 		}
-		if !match {
+		b.aside = h.SetAside
+		reload := !match || !h.Folded
+		if !reload {
+			// A new event can change any row, so the records are loaded again under it.
+			if reload, err = unionEvents(ctx, tx, events); err != nil {
+				return false, err
+			}
+		}
+		if reload {
 			if err := b.rebuild(ctx, tx, events); err != nil {
 				return false, err
 			}
 			dirty = true
-		} else {
-			added, err := unionEvents(ctx, tx, events)
-			if err != nil {
-				return false, err
-			}
-			if added {
-				if err := refold(ctx, tx); err != nil {
-					return false, err
-				}
-				dirty = true
-			}
 		}
 	}
 	// The design tables are created on demand, so CREATE ... IF NOT EXISTS of one is a no-op and
@@ -331,25 +334,12 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if err := writeCacheHashes(ctx, tx, cacheHashes{Records: recordsHash, Knowledge: knowledge, Checkout: b.checkout()}); err != nil {
+		if err := writeCacheHashes(ctx, tx, cacheHashes{Records: recordsHash, Knowledge: knowledge, Checkout: b.checkout(), SetAside: b.aside}); err != nil {
 			return false, err
 		}
 	}
 	b.before = render
 	return dirty || made, nil
-}
-
-// refold sets the engine's progress to what all of its events fold to.
-func refold(ctx context.Context, q querier) error {
-	bodies, err := engineEventBodies(ctx, q)
-	if err != nil {
-		return err
-	}
-	evs, err := decodeEvents(bodies, engineWhere)
-	if err != nil {
-		return err
-	}
-	return applyFold(ctx, q, evs)
 }
 
 // removeTempFiles deletes the leftover ".*.agi-tmp-*" files (regular files only) directly in dir,
@@ -375,26 +365,18 @@ func removeTempFiles(dir string) {
 	}
 }
 
-// rebuild reads the records into the cache, marks it, adds this checkout's event files to the
-// engine's events and sets the progress to what all of them fold to. The caller stores the hashes.
+// rebuild adds this checkout's event files to the engine's events, sets the cache's rows to what the
+// records and all of those events fold to, and marks it. The caller stores the hashes.
 func (b *textBackend) rebuild(ctx context.Context, tx *sql.Tx, events map[string][]byte) error {
-	recs, err := readRecords(b.plan.Dir)
-	if err != nil {
-		return err
-	}
-	if _, err := importRecords(ctx, tx, recs); err != nil {
-		return err
-	}
-	if _, err := ensureDesign(ctx, tx); err != nil {
-		return err
-	}
-	if err := markCache(ctx, tx); err != nil {
-		return err
-	}
 	if _, err := unionEvents(ctx, tx, events); err != nil {
 		return err
 	}
-	return refold(ctx, tx)
+	res, err := loadFiles(ctx, tx, b.disk)
+	if err != nil {
+		return err
+	}
+	b.aside = res.SetAside
+	return markCache(ctx, tx)
 }
 
 // cacheIsEmpty reports whether every plan table (and progress table) that exists holds no row.
@@ -452,28 +434,16 @@ const (
 	opDeleted
 )
 
-// finish writes back what the statement changed: the record files whose rows changed, were added
-// or were deleted, and one new event file per progress change (see progressChanges), which also
-// goes into the engine's events. It stores the new hashes, renames the staged files into place and
-// commits last; any failure puts every file back.
+// finish writes back what the statement changed: the record files of the rows that changed, were
+// added or were deleted (with Plan.FieldEvents only those of new rows; see nextFiles), and one new
+// event file per change that is an event (see storeChanges), which also goes into the engine's
+// events. It stores the new hashes, renames the staged files into place and commits last; any
+// failure puts every file back.
 func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() error) error {
 	after, _, err := renderRecords(ctx, tx)
 	if err != nil {
 		return err
 	}
-	var write, del []string
-	for rel, data := range after {
-		if old, ok := b.before[rel]; !ok || !bytes.Equal(old, data) {
-			write = append(write, rel)
-		}
-	}
-	for rel := range b.before {
-		if _, ok := after[rel]; !ok {
-			del = append(del, rel)
-		}
-	}
-	sort.Strings(write)
-	sort.Strings(del)
 	bodies, err := engineEventBodies(ctx, tx)
 	if err != nil {
 		return err
@@ -482,7 +452,16 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 	if err != nil {
 		return err
 	}
-	changes, err := progressChanges(ctx, tx, known)
+	canon, next, err := nextFiles(b.disk, b.before, after, fold(known), b.aside, b.plan.FieldEvents)
+	if err != nil {
+		return err
+	}
+	write, del := fileChanges(canon, next)
+	recs, err := parseRecords(next)
+	if err != nil {
+		return err
+	}
+	changes, err := storeChanges(ctx, tx, recs, known, b.aside, write, folded{}, b.plan.FieldEvents)
 	if err != nil {
 		return err
 	}
@@ -493,7 +472,7 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 		if err := caseOnlyRenames(write, del); err != nil {
 			return err
 		}
-		if diff := keyDiff(b.disk, b.before); len(diff) > 0 {
+		if diff := keyDiff(b.disk, canon); len(diff) > 0 {
 			if len(diff) > 5 {
 				diff = diff[:5]
 			}
@@ -514,22 +493,33 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 		newDisk[rel] = data
 	}
 	for _, rel := range write {
-		newDisk[rel] = after[rel]
+		newDisk[rel] = next[rel]
 	}
 	for _, rel := range del {
 		delete(newDisk, rel)
+	}
+	if len(b.aside) > 0 {
+		// The write may have brought back a record that a set aside reference names.
+		res, err := loadFiles(ctx, tx, newDisk)
+		if err != nil {
+			return err
+		}
+		b.aside = res.SetAside
+		if after, _, err = renderRecords(ctx, tx); err != nil {
+			return err
+		}
 	}
 	knowledge, err := knowledgeHash(ctx, tx, after)
 	if err != nil {
 		return err
 	}
-	if err := writeHashes(ctx, tx, cacheHashes{Records: hashFiles(newDisk), Knowledge: knowledge, Checkout: b.checkout()}); err != nil {
+	if err := writeHashes(ctx, tx, cacheHashes{Records: hashFiles(newDisk), Knowledge: knowledge, Checkout: b.checkout(), SetAside: b.aside}); err != nil {
 		return err
 	}
 
 	files := make(map[string][]byte, len(write)+len(newEvents))
 	for _, rel := range write {
-		files[rel] = after[rel]
+		files[rel] = next[rel]
 	}
 	eventRels := make([]string, 0, len(newEvents))
 	for rel, data := range newEvents {
@@ -537,9 +527,26 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 		eventRels = append(eventRels, rel)
 	}
 	sort.Strings(eventRels)
-	onDisk, write, del := moveLegacy(b.plan.Dir, b.disk, b.legacy, after, files, write, del)
+	onDisk, write, del := moveLegacy(b.plan.Dir, b.disk, b.legacy, next, files, write, del)
 	ft := &fileTx{dir: b.plan.Dir, disk: onDisk}
 	return ft.apply(files, append(write, eventRels...), del, commit)
+}
+
+// fileChanges lists, sorted, the files to write and to remove to get from disk to next.
+func fileChanges(disk, next map[string][]byte) (write, del []string) {
+	for rel, data := range next {
+		if old, ok := disk[rel]; !ok || !bytes.Equal(old, data) {
+			write = append(write, rel)
+		}
+	}
+	for rel := range disk {
+		if _, ok := next[rel]; !ok {
+			del = append(del, rel)
+		}
+	}
+	sort.Strings(write)
+	sort.Strings(del)
+	return write, del
 }
 
 // moveLegacy plans the move of the legacy figma_ records of a plan directory in a write: each is

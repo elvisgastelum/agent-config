@@ -263,6 +263,9 @@ func (p *page) View() string {
 	case v.Import == planstore.ImportNewer || v.Import == planstore.ImportConflict:
 		head = append(head, l.cut("SQLite has newer changes than the JSON plan: import them first.", width))
 	}
+	if n := len(v.SetAside); n > 0 {
+		head = append(head, l.cut(fmt.Sprintf("Set aside: %d (dangling references or clashing changes; agi run query names them)", n), width))
+	}
 	head = append(head,
 		fmt.Sprintf("Overall  %s  %d%%   %d of %d done", l.bar(overallBarW, v.Done, v.TicketCount), v.Percent(), v.Done, v.TicketCount),
 		"         "+l.cut(p.counts(), width-9))

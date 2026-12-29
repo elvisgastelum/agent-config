@@ -7,6 +7,8 @@ the release workflow.
 ## Unreleased
 
 - A repository can name its team's plan repo and its product there with `planRepo` in the committed `.plans/settings.json`, and a plan repo has its own settings file, `plan-repo.json`. No command uses them yet. `agi` v0.36.0 and older do not know the key: `agi run plan new`, `agi run plan progress` and the Repository tab fail there with `planRepo: unknown field`, and `agi doctor` of v0.36.0 warns with the same text. Update every machine before you commit it. See [Plan repo](https://github.com/elvisgastelum/agent-config/blob/main/docs/settings.md#plan-repo).
+- A JSON plan no longer fails to load when a record names one that is not there, for example a block on a ticket that another branch deleted. The reference is left out until the record is back, and its file stays. `agi run query` and `agi run plan import`, `export` and `progress` name what is left out in a `warning:` line on stderr, and the plan page shows how many there are. See [Dangling references](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#dangling-references).
+- `agi` reads plan events for every field that can change and for deleted records. It does not write them yet.
 
 ## v0.36.0
 

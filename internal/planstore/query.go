@@ -30,6 +30,8 @@ type Result struct {
 	Rows    [][]any
 	Write   bool  // the statement inserted, updated or deleted rows of the plan (and was committed)
 	Changes int64 // rows the write changed, as SQLite's changes() counts them
+	// SetAside lists the dangling references the plan was read without (JSON plans only).
+	SetAside []SetAside
 }
 
 // RefusedError means agi run query refuses the statement before or while compiling it: it is not

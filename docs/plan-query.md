@@ -110,7 +110,8 @@ to 5 seconds), so one writer runs at a time across checkouts.
 
 The engine's `agi_cache` table stores the hash of the record files it was built from (records), the
 hash of what its rows and progress render to (knowledge), the format of that hash, and the checkout
-it was synced with.
+it was synced with. It also lists the [dangling references](plans.md#dangling-references) that were
+set aside.
 
 - A missing engine is built from the records and events, marked and hashed.
 - When the record files changed (a pull, a branch switch, an edit by hand) and the engine did not
@@ -144,8 +145,9 @@ equal to a table or view of the plan or design schema are accepted and change no
 
 Recovery: if the process crashes between the file renames and the engine commit, some record files
 can be new and others old. The next query sees the changed records and rebuilds the engine from
-that set. If the set breaks a foreign key, the query fails on the import until the files are fixed
-(or `git checkout` restores them). Leftover `.*.agi-tmp-*` files in the plan directory, its table
+that set. A reference in that set to a record that is not there is
+[set aside](plans.md#dangling-references) until the files are fixed (or `git checkout` restores
+them). Leftover `.*.agi-tmp-*` files in the plan directory, its table
 directories and `progress/events` are removed by the next query.
 
 Limitation: if a commit reports a failure after it actually committed, the record and event files
@@ -170,6 +172,21 @@ T22  todo    NULL
 JSON: an array of objects with the keys in column order, indented by two spaces. Integers are
 exact (9007199254740993 stays 9007199254740993). A write without `RETURNING` prints
 `{"changes": N}` in the same indented form. BLOB values are refused: select `hex(col)` instead.
+
+### Set-aside warnings
+
+When a JSON plan has a [dangling reference](plans.md#dangling-references), or changes from two branches
+that break a rule of the table together, the statement still runs and stderr names what was left out:
+
+```
+warning: plan 12-2026/demo: blocks T3, T22: blocker names the deleted tickets T3; the record is left out
+warning: plan 12-2026/demo: tickets T1: epic_id names the missing epics E9; the field reads empty
+```
+
+Stdout, also with `--json`, and the exit code stay the same. After five lines the rest is only counted
+(`and 3 more`). A key or value prints on one line: characters that do not print are escaped, such as
+`\x1b` and `\n`, and more than 60 characters are cut with `...`. `agi run plan import`,
+`agi run plan export` and `agi run plan progress` print the same lines.
 
 ## Exit codes
 

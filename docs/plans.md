@@ -72,8 +72,8 @@ rewrites nothing in `progress/`:
   order they were made: 14 digits and lowercase letters (no `i`, `l`, `o` or `u`). Other `.json`
   names under `progress/events/` are refused. A new event's id sorts after every event already
   known, even one pulled from a machine whose clock is ahead.
-- A field's current value is its newest event in id order. A field without events has its column
-  default.
+- A field's current value is its newest event in id order. A field without events has the value of its
+  record file, and its column default when the file does not hold it either.
 - `ticket_sessions` rows: field `*` with an object of the other columns creates a row, `*` with
   `null` deletes it, and a column name changes one column.
 - Deleting a ticket writes no session events, because another branch that still has the ticket keeps
@@ -83,6 +83,38 @@ rewrites nothing in `progress/`:
 - The engine keeps every event it has seen, from any worktree. So all worktrees see a change at
   once, and a rebuild from one checkout's records keeps the events of the others.
 - Compaction is not done.
+
+### Events on other fields
+
+agi reads an event for every field that can change, not only for progress: every field of a record
+except its key, `plan.created_at` and all fields of a decision. The record file is the base and the
+newest event wins, so a title keeps its text until an event sets it. An event with the field `*` and
+the value `null` is a tombstone: it deletes the record while its file stays. `*` with `{}` restores
+it. A deleted record stays deleted when a later event changes one of its fields.
+
+Fields merge one by one, so two valid changes can break a rule of the table together, such as a
+deferred design element without a reason. One of the fields then keeps the value of the record file
+until the next change to the record, which keeps the record as that change leaves it.
+
+`agi run query` does not write these events in the plans of a repository: a changed record rewrites its
+file and a deleted one removes it, as before. agi v0.36.0 and older refuse a plan that holds them.
+
+### Dangling references
+
+A record can name one that is not there, for example when one branch deletes a ticket and another adds
+a block on it. agi then reads the rest of the plan and sets the reference aside:
+
+- A field that may be empty (such as `tickets.epic_id` or `findings.ticket_id`) reads as NULL.
+- Otherwise (such as a block) the whole record is left out.
+
+The files are not changed, and the reference is back as soon as the record it names is. Setting such a
+field to NULL again changes nothing; set it to another record. A new record cannot take the id of one
+that is left out.
+
+`agi run query`, `agi run plan import`, `agi run plan export` and `agi run plan progress` name each
+reference that is set aside in a [warning on stderr](plan-query.md#set-aside-warnings), and the plan
+page shows how many there are. `agi run plan publish` still refuses a
+reference to a record that no file holds.
 
 ## `agi run plan`
 

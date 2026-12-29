@@ -110,6 +110,7 @@ type View struct {
 	Tickets          []TicketProgress // by epic position, then id
 	Waves            [][]string       // ticket ids of each wave (1 first), by dependency depth
 	Cycle            []string         // tickets in a dependency cycle, which no wave holds
+	SetAside         []SetAside       // the dangling references the plan was read without
 }
 
 // Ticket returns the ticket with id, if the view has it.
@@ -175,7 +176,7 @@ func LoadView(ctx context.Context, info gitroot.Info, p Plan) (View, error) {
 			return v, err
 		}
 		v.Records, v.Events = len(files)-1, len(fileEvents)
-		if err := loadJSON(ctx, mem, files, engine, fileEvents); err != nil {
+		if v.SetAside, err = loadJSON(ctx, mem, files, engine, fileEvents); err != nil {
 			return v, err
 		}
 		if v.Import, err = importState(ctx, p, v.HasEngine, files); err != nil {
@@ -194,7 +195,7 @@ func LoadView(ctx context.Context, info gitroot.Info, p Plan) (View, error) {
 		}
 	} else {
 		v.Import = ImportNeeded
-		if err := loadSQLite(ctx, mem, p.DB); err != nil {
+		if v.SetAside, err = loadSQLite(ctx, mem, p.DB); err != nil {
 			return v, err
 		}
 	}
@@ -218,71 +219,70 @@ func openMemory() (*sql.DB, error) {
 	return db, nil
 }
 
-func loadJSON(ctx context.Context, mem *sql.DB, files, engine, fileEvents map[string][]byte) error {
+func loadJSON(ctx context.Context, mem *sql.DB, files, engine, fileEvents map[string][]byte) ([]SetAside, error) {
 	recs, err := parseRecords(files)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	evs, err := mergedEvents(engine, fileEvents)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	tx, err := mem.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := importRecords(ctx, tx, recs); err != nil {
-		return err
+	res, err := loadRecords(ctx, tx, recs, evs)
+	if err != nil {
+		return nil, err
 	}
-	if err := applyFold(ctx, tx, evs); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return res.SetAside, tx.Commit()
 }
 
 // loadSQLite copies a SQLite plan's rows and progress into mem, reading the store only.
-func loadSQLite(ctx context.Context, mem *sql.DB, path string) error {
+func loadSQLite(ctx context.Context, mem *sql.DB, path string) ([]SetAside, error) {
 	src, err := Open(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = src.Close() }()
 	rtx, err := src.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = rtx.Rollback() }()
 	files, _, err := renderRecords(ctx, rtx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	recs, err := parseRecords(files)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	columns := map[string][]string{}
 	for _, k := range Kinds() {
 		if columns[k.Table], err = tableColumns(ctx, rtx, k.Table); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	snap, err := snapshotProgress(ctx, rtx, columns)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	tx, err := mem.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := importRecords(ctx, tx, recs); err != nil {
-		return err
+	res, err := importRecords(ctx, tx, recs, fold(nil))
+	if err != nil {
+		return nil, err
 	}
 	if err := restoreProgress(ctx, tx, snap); err != nil {
-		return err
+		return nil, err
 	}
-	return tx.Commit()
+	return res.SetAside, tx.Commit()
 }
 
 // importState compares the engine with the JSON plan without writing: see ImportState.

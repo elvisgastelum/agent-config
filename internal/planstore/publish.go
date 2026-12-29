@@ -738,15 +738,32 @@ func relInside(root, dir string) (string, bool) {
 }
 
 // checkExport builds the records and events into a throwaway export, which runs the import and
-// export validation, including the foreign key check.
+// export validation. A reference to a record no file holds is an error; one to a record that a
+// tombstone deleted is not, because nothing is left to add.
 func checkExport(ctx context.Context, id string, recs []record, evs []Event) error {
 	dir, err := os.MkdirTemp("", "agi-publish-*")
 	if err != nil {
 		return fmt.Errorf("planstore: publish: %w", err)
 	}
 	defer os.RemoveAll(dir)
-	_, err = buildExport(ctx, filepath.Join(dir, "check.sqlite"), id, recs, evs, "")
-	return err
+	res, err := buildExport(ctx, filepath.Join(dir, "check.sqlite"), id, recs, evs, "")
+	if err != nil {
+		return err
+	}
+	var bad []string
+	for _, s := range res.SetAside {
+		if s.Parent != "" && !s.Deleted {
+			bad = append(bad, s.String())
+		}
+	}
+	if len(bad) > 0 {
+		more := ""
+		if len(bad) > 5 {
+			bad, more = bad[:5], fmt.Sprintf(" (and %d more)", len(bad)-5)
+		}
+		return fmt.Errorf("planstore: publish: the files hold dangling references: %s%s", strings.Join(bad, "; "), more)
+	}
+	return nil
 }
 
 // checkWorkingCopy runs the foreign key check on the SQLite file at path.

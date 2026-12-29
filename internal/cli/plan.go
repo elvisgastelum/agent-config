@@ -138,6 +138,7 @@ func newPlanExportCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			warnSetAside(cmd, p, rep.SetAside)
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "exported %s: %d records and %d progress events to %s\n",
 				p.ID, rep.Records, rep.Events, rep.Path)
 			return nil
@@ -166,6 +167,7 @@ func newPlanImportCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			warnSetAside(cmd, p, rep.SetAside)
 			if rep.InSync {
 				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "imported %s: nothing to import, the JSON plan in %s is in sync\n", p.ID, rep.Dir)
 				return nil
