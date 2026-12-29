@@ -772,7 +772,7 @@ func progressIsDefault(ctx context.Context, q querier, render map[string][]byte)
 	if err != nil {
 		return false, err
 	}
-	changes, err := storeChanges(ctx, q, recs, nil, nil, nil, false)
+	changes, err := storeChanges(ctx, q, recs, nil, nil, nil, folded{}, false)
 	if err != nil {
 		return false, err
 	}

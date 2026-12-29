@@ -461,7 +461,7 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 	if err != nil {
 		return err
 	}
-	changes, err := storeChanges(ctx, tx, recs, known, b.aside, write, b.plan.FieldEvents)
+	changes, err := storeChanges(ctx, tx, recs, known, b.aside, write, folded{}, b.plan.FieldEvents)
 	if err != nil {
 		return err
 	}

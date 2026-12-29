@@ -638,13 +638,14 @@ var ErrFixedField = errors.New("the field never changes once its record is made"
 //
 // A write to a record with an event that breaks a rule settles it: the column gets an event with the
 // value it reads, so the record stays as the write left it. written names the record files the write
-// changes, for the changes that are not events.
+// changes, for the changes that are not events. pulled is what the events fold to that the store was
+// not loaded with yet: an event that only keeps a value, which nobody wrote, never beats one of them.
 //
 // A ProgressTables row gets an event when it is new (rowField with its columns), gone while its
 // ticket still exists (rowField, null), or has a changed column. Rows whose ticket is gone (a
 // deleted ticket takes its sessions) get no event, so another branch that still has the ticket
 // keeps them.
-func storeChanges(ctx context.Context, q querier, recs []record, events []Event, aside []SetAside, written []string, fieldEvents bool) ([]Event, error) {
+func storeChanges(ctx context.Context, q querier, recs []record, events []Event, aside []SetAside, written []string, pulled folded, fieldEvents bool) ([]Event, error) {
 	f := fold(events)
 	x := indexAside(aside)
 	var out []Event
@@ -700,7 +701,7 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 					if want, known = base[kt].vals[c]; !known {
 						if want, known = defaults[c]; !known {
 							// A default such as datetime('now') differs on every load: keep this one.
-							if mutable {
+							if _, ok := pulled.fields[k.Table][kt].values[c]; mutable && !ok {
 								out = append(out, Event{Table: k.Table, Key: key, Field: c, Value: got})
 							}
 							continue
@@ -719,7 +720,7 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 				continue
 			}
 			for _, c := range x.held[at] {
-				if x.unchanged(at, c, now[c]) {
+				if x.unchanged(at, c, now[c]) && pulled.fields[k.Table][kt].ids[c] < ff.ids[c] {
 					out = append(out, Event{Table: k.Table, Key: key, Field: c, Value: now[c]})
 				}
 			}
@@ -745,7 +746,7 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 // pulledChanges returns an event for each field that the engine changed in its rows (render) since it
 // was loaded from disk and that only a pulled event sets: the rewritten record file would lose to
 // that event. known is what the engine's own events fold to, pulled what the checkout's do.
-func pulledChanges(disk, render []record, known, pulled folded, aside []SetAside) []Event {
+func pulledChanges(ctx context.Context, q querier, disk, render []record, known, pulled folded, aside []SetAside) ([]Event, error) {
 	x := indexAside(aside)
 	rows := map[string]record{}
 	for _, r := range render {
@@ -767,12 +768,19 @@ func pulledChanges(disk, render []record, known, pulled folded, aside []SetAside
 				continue // storeChanges compares it
 			}
 			was, ok := r.vals[c]
+			if !ok {
+				defaults, err := columnDefaults(ctx, q, r.kind.Table)
+				if err != nil {
+					return nil, err
+				}
+				was, ok = defaults[c]
+			}
 			if ok && !sameStored(row.vals[c], was) && !x.unchanged(r.kind.Table+kt, c, row.vals[c]) {
 				out = append(out, Event{Table: r.kind.Table, Key: r.key(), Field: c, Value: row.vals[c]})
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // columnDefaults returns the constant default of each column of a table, nil for a column without

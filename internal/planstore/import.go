@@ -231,6 +231,8 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	// records, which changed since it synced; its records are replaced by the JSON ones below,
 	// after its progress became events.
 	stale := false
+	// unchanged: the engine is as agi left it, so it has nothing to bring in.
+	unchanged := false
 	if hasJSON {
 		if hashed {
 			kerr := checkKnowledge(ctx, tx, p, h)
@@ -252,7 +254,8 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 				// with (checkKnowledge compared them first), so only its progress is its own.
 				stale = true
 			}
-			if kerr == nil && !h.Folded {
+			unchanged = kerr == nil
+			if unchanged && !h.Folded {
 				// An older release loaded the engine by its own rules: load it by this one's before
 				// comparing, or the difference would look like a change.
 				res, err := loadFiles(ctx, tx, disk)
@@ -301,35 +304,48 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 		base = next
 		written, _ = fileChanges(disk, next)
 	}
-	recs, err := parseRecords(base)
-	if err != nil {
-		return rep, err
-	}
-	if !h.Folded {
-		// Such an engine holds no progress of the record files, so progress is compared with the
-		// column defaults, as the release that made it does.
-		for i, r := range recs {
-			recs[i] = r.without(record{}, r.kind.Progress...)
-		}
-	}
-	changes, err := storeChanges(ctx, tx, recs, known, h.SetAside, written, p.FieldEvents)
-	if err != nil {
-		return rep, err
-	}
-	if hasJSON && !stale && !p.FieldEvents && len(fileEvents) > 0 {
-		pulled, err := decodeEvents(fileEvents, fileWhere)
+	var changes []Event
+	if !unchanged {
+		recs, err := parseRecords(base)
 		if err != nil {
 			return rep, err
 		}
-		was, err := parseRecords(disk)
+		if !h.Folded {
+			// Such an engine holds no progress of the record files, so progress is compared with the
+			// column defaults, as the release that made it does.
+			for i, r := range recs {
+				recs[i] = r.without(record{}, r.kind.Progress...)
+			}
+		}
+		news := map[string][]byte{}
+		for id, body := range fileEvents {
+			if _, ok := bodies[id]; !ok {
+				news[id] = body
+			}
+		}
+		evs, err := decodeEvents(news, fileWhere)
 		if err != nil {
 			return rep, err
 		}
-		is, err := parseRecords(render)
-		if err != nil {
+		pulled := fold(evs)
+		if changes, err = storeChanges(ctx, tx, recs, known, h.SetAside, written, pulled, p.FieldEvents); err != nil {
 			return rep, err
 		}
-		changes = append(changes, pulledChanges(was, is, fold(known), fold(pulled), h.SetAside)...)
+		if hasJSON && !stale && !p.FieldEvents && len(evs) > 0 {
+			was, err := parseRecords(disk)
+			if err != nil {
+				return rep, err
+			}
+			is, err := parseRecords(render)
+			if err != nil {
+				return rep, err
+			}
+			more, err := pulledChanges(ctx, tx, was, is, fold(known), pulled, h.SetAside)
+			if err != nil {
+				return rep, err
+			}
+			changes = append(changes, more...)
+		}
 	}
 	if err := stampEvents(changes, eventClock(), newestEventID(bodies, fileEvents)); err != nil {
 		return rep, err

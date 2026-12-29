@@ -621,6 +621,12 @@ func TestImportOfNothingNewWritesNothing(t *testing.T) {
 // that was pulled meanwhile, also in a plan whose changes rewrite the record files.
 func TestImportBeatsAPulledEvent(t *testing.T) {
 	info, p := jsonPlanWithEngine(t)
+	// A record file without the column, as a plan made before the column was added.
+	path := filepath.Join(p.Dir, "findings", "1.json")
+	writeFile(t, path, strings.Replace(readFile(t, path), `  "resolution": null,`+"\n", "", 1))
+	mustQuery(t, p, "SELECT 1")
+	cacheSQL(t, p, "UPDATE findings SET resolution = 'outside'")
+	addEvent(t, p, "0000000000000d", "findings", `{"id":1}`, "resolution", `"pulled"`)
 	cacheSQL(t, p, "UPDATE tickets SET title = 'outside' WHERE id = 'T1'")
 	addEvent(t, p, "0000000000000b", "tickets", `{"id":"T1"}`, "title", `"pulled"`)
 	addEvent(t, p, "0000000000000c", "tickets", `{"id":"T2"}`, "title", `"pulled"`)
@@ -629,6 +635,9 @@ func TestImportBeatsAPulledEvent(t *testing.T) {
 	}
 	if got := one(t, p, "SELECT group_concat(title) FROM (SELECT title FROM tickets ORDER BY id)"); got != "outside,pulled" {
 		t.Errorf("titles = %v, want outside,pulled", got)
+	}
+	if got := one(t, p, "SELECT resolution FROM findings"); got != "outside" {
+		t.Errorf("resolution = %v, want outside", got)
 	}
 	sameAfterRebuild(t, p)
 }
@@ -640,5 +649,42 @@ func TestFilesThatDifferOnlyInCaseAreRefused(t *testing.T) {
 	_, err := Query(context.Background(), p, "INSERT INTO tickets (id, title, outcome, done_when, size, touches) VALUES ('t1', 'a', 'o', 'd', 'P1', 'x')", Options{})
 	if err == nil || !strings.Contains(err.Error(), "letter case") {
 		t.Errorf("err = %v, want a refusal: T1.json stays", err)
+	}
+}
+
+// TestImportNeverBeatsAPulledValueNobodyWrote: import adds events that only keep what the engine
+// reads; a pulled event on the same column wins over those.
+func TestImportNeverBeatsAPulledValueNobodyWrote(t *testing.T) {
+	const gate = "SELECT status || ' ' || decided_by || ' ' || scope FROM design_gates"
+	for _, fieldEvents := range []bool{true, false} {
+		for _, outside := range []bool{true, false} {
+			t.Run(fmt.Sprintf("FieldEvents %v, outside change %v", fieldEvents, outside), func(t *testing.T) {
+				info, p := jsonPlanWithEngine(t)
+				p.FieldEvents = fieldEvents
+				writeFile(t, filepath.Join(p.Dir, "design_designs", "D1.json"), `{"id":"D1","url":"u","file_key":"f","scope_kind":"page","name":"n"}`)
+				writeFile(t, filepath.Join(p.Dir, "design_gates", "1.json"), `{"id":1,"gate":"`+design.GateIDs[0]+`","scope":"s","status":"passed","decided_by":"user","at":"2026-01-01"}`)
+				addEvent(t, p, "0000000000000b", "design_gates", `{"id":1}`, "decided_by", `"check"`)
+				addEvent(t, p, "0000000000000c", "design_gates", `{"id":1}`, "status", `"waived"`)
+				want := "blocked check s"
+				if got := one(t, p, gate); got != "passed check s" {
+					t.Fatalf("gate = %v, want the waiver held back", got)
+				}
+				if outside {
+					cacheSQL(t, p, "UPDATE design_gates SET scope = 'outside'")
+					want = "blocked check outside"
+				}
+				addEvent(t, p, "0000000000000d", "design_gates", `{"id":1}`, "status", `"blocked"`)
+				addEvent(t, p, "0000000000000e", "design_designs", `{"id":"D1"}`, "checked_at", `"2026-05-05"`)
+				if _, err := ImportPlan(context.Background(), info.Root, p); err != nil {
+					t.Fatal(err)
+				}
+				if got := one(t, p, gate); got != want {
+					t.Errorf("gate = %v, want %v", got, want)
+				}
+				if got := one(t, p, "SELECT checked_at FROM design_designs"); got != "2026-05-05" {
+					t.Errorf("checked_at = %v, want the pulled value", got)
+				}
+			})
+		}
 	}
 }
