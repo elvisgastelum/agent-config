@@ -139,11 +139,11 @@ type errRunner struct{ err error }
 func (e errRunner) Run(context.Context, string, string, ...string) ([]byte, error) { return nil, e.err }
 
 func TestReadGitUnreachable(t *testing.T) {
-	_, err := ReadGit(context.Background(), errRunner{errors.New("boom")}, t.TempDir(), "12-2026/demo", nil)
+	_, _, err := ReadGit(context.Background(), errRunner{errors.New("boom")}, t.TempDir(), nil, "12-2026/demo", nil)
 	if !errors.Is(err, ErrSourceUnreachable) || !strings.Contains(err.Error(), "gh auth login") || !strings.Contains(err.Error(), "boom") {
 		t.Errorf("err = %v", err)
 	}
-	_, err = ReadGit(context.Background(), errRunner{fmt.Errorf("git: %w", exec.ErrNotFound)}, t.TempDir(), "p", nil)
+	_, _, err = ReadGit(context.Background(), errRunner{fmt.Errorf("git: %w", exec.ErrNotFound)}, t.TempDir(), nil, "p", nil)
 	if !errors.Is(err, ErrSourceUnreachable) || !strings.Contains(err.Error(), "on PATH") {
 		t.Errorf("not found err = %v", err)
 	}

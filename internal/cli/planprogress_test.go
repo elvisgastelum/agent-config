@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,14 +19,18 @@ import (
 type fakeProgressRunner struct {
 	lsRemote, gh string
 	err          error
+	ghErr        error
 }
 
-func (f fakeProgressRunner) Run(_ context.Context, _, name string, _ ...string) ([]byte, error) {
+func (f fakeProgressRunner) Run(_ context.Context, _, name string, args ...string) ([]byte, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
 	if name == "gh" {
-		return []byte(f.gh), nil
+		return []byte(f.gh), f.ghErr
+	}
+	if len(args) > 0 && args[0] == "remote" {
+		return []byte("https://github.com/o/r.git\n"), nil
 	}
 	return []byte(f.lsRemote), nil
 }
@@ -133,6 +138,21 @@ func TestPlanProgressGitUnreachable(t *testing.T) {
 	code, out, errs := run("run", "plan", "progress", "--project", repo)
 	if code == ExitOK || out != "" || !strings.Contains(errs, "gh auth login") {
 		t.Errorf("code=%d out=%q err=%q", code, out, errs)
+	}
+}
+
+func TestPlanProgressGitWithoutGh(t *testing.T) {
+	repo := progressPlan(t, `{"tracking":"git"}`)
+	useProgressRunner(t, fakeProgressRunner{
+		lsRemote: "abc\trefs/heads/RIG-1/x\n",
+		ghErr:    fmt.Errorf("gh: %w", exec.ErrNotFound),
+	})
+	code, out, errs := run("run", "plan", "progress", "--project", repo)
+	if code != ExitOK || !strings.Contains(out, "progress from git") || !strings.Contains(out, "in_progress") {
+		t.Errorf("code=%d out=%q", code, out)
+	}
+	if !strings.Contains(errs, "warning: pull request state is missing") || !strings.Contains(errs, "gh auth login") {
+		t.Errorf("err=%q", errs)
 	}
 }
 
