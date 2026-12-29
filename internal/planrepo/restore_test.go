@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -1148,10 +1147,10 @@ func TestSyncNamesAConflictThatAnotherReplaced(t *testing.T) {
 
 // TestSyncOfAPlanInTwoSpellings: agi gave only one of the files its known name, and its advice went in a circle.
 func TestSyncOfAPlanInTwoSpellings(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("the disk may ignore case")
-	}
 	_, a, b := machines(t)
+	if _, err := os.Lstat(a.path("PLANS")); err == nil {
+		t.Skip("this disk ignores case")
+	}
 	const other = "plans/12-2026/Shop/"
 	a.git("mv", plan+"tickets", plan+"Tickets")
 	a.git("mv", strings.TrimSuffix(plan, "/"), strings.TrimSuffix(other, "/"))
