@@ -420,3 +420,18 @@ func TestBareInstallDoesNotAddTheGuide(t *testing.T) {
 		t.Error("the home folder changed")
 	}
 }
+
+// TestScopesCardNamesTheUserOnlyItems: the card lists exactly the items a project cannot have.
+func TestScopesCardNamesTheUserOnlyItems(t *testing.T) {
+	contentEnv(t)
+	_, section, _ := strings.Cut(guideOutput(t, "scopes"), "\n## User only\n")
+	list, _, ok := strings.Cut(section, " exist")
+	if !ok {
+		t.Fatalf("no list of user-only items in %q", section)
+	}
+	for _, it := range catalog.All() {
+		if got := strings.Contains(list, "`"+it.ID+"`"); got != it.UserOnly {
+			t.Errorf("%s: listed = %v, user only = %v", it.ID, got, it.UserOnly)
+		}
+	}
+}

@@ -21,8 +21,8 @@ files in `~/.local/state/agent-config`. Never edit them by hand.
 
 ## User only
 
-`model-ladder`, `statusline`, `bypass-permissions` and `fix-claude-code-permissions` exist only at
-user scope. With `--project` their install is refused: run it again without, for example
+`model-ladder`, `statusline`, `bypass-permissions`, `fix-claude-code-permissions` and `guide` exist
+only at user scope. With `--project` their install is refused: run it again without, for example
 `agi install statusline`, if the user wants it for every repository.
 
 ## See and remove

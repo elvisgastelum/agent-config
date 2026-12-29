@@ -971,7 +971,7 @@ func TestSessionRemembersGuideRemoval(t *testing.T) {
 			if _, err := a.Apply(cfg, plan); err != nil {
 				t.Fatal(err)
 			}
-			// An installed commit, renamed to the guide: an item this version does not have.
+			// An installed commit, renamed to the guide in the saved files.
 			for path, names := range map[string][2]string{
 				a.Paths().ConfigPath():          {`"commit"`, `"guide"`},
 				a.Paths().StatePaths().Manifest: {`"commit@user"`, `"guide@user"`},
