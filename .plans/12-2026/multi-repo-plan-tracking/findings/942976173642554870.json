@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT AND DELETIONS BY HAND; the cause is not confirmed. Found by a long random run, seed 1701055 with 30 steps, on commit 1c932098, and not run again since. Steps in the managed clone: git stash apply brings an unshared text back into tickets/T1.md; git reset -q HEAD~1; git stash create, git reset --hard, an agi command, and a git stash apply that conflicts; rm -r plans; git reset -q --hard HEAD~1; an agi command. agi says nothing about the text. Repeat it on that commit with go test ./internal/planrepo -run TestSyncRandom/1701055 -random.seed 1701055 -random.seeds 1 -random.steps 30.",
+  "id": 942976173642554870,
+  "kind": "gap",
+  "lens": "data-loss",
+  "recommendation": "Find out whether the text was only in git's conflict stages when the person ran git reset --hard, which agi cannot see. If agi had seen it, name it.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "A text that was never shared is gone from the files, and no message names it. The stash object in git may still have it until git gc."
+}

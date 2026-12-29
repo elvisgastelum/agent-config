@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND; the cause is not confirmed. Found by a long random run, seed 1703031 with 30 steps, on commit 1c932098, and not run again since. Steps in the managed clone: git rm -rf plans and commit; write a new tickets/T1.md; an agi command commits it; later more git by hand, among it git commit --amend. A word of that text is then in no file, no commit that agi knows and no message. Repeat it on that commit with go test ./internal/planrepo -run TestSyncRandom/1703031 -random.seed 1703031 -random.seeds 1 -random.steps 30.",
+  "id": 942976173693893889,
+  "kind": "gap",
+  "lens": "data-loss",
+  "recommendation": "Repeat the seed, find the command after which the text is gone, and name it in nameDropped.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "A text that agi had committed but not pushed is gone from the files, and no message names it. git reflog in the clone may still show the commit."
+}

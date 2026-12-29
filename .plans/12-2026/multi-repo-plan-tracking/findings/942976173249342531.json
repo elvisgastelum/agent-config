@@ -1,0 +1,11 @@
+{
+  "detail": "NORMAL USE, very small window. agi replaces a file that came from the plan repo in one step. Steps: another machine changes tickets/T1.md; on this machine an agi command brings that in; an editor saves T1.md in the instant between agi's last look at the file and the rename. agi's file replaces the saved one without a message.",
+  "id": 942976173249342531,
+  "kind": "gap",
+  "lens": "data-loss",
+  "recommendation": "Move the old file aside in the rename step (RENAME_EXCHANGE on Linux, a link first elsewhere) and compare it afterwards.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "The user loses what the editor saved in that instant. The editor usually still has it in its buffer."
+}
