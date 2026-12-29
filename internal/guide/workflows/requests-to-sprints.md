@@ -22,7 +22,7 @@ Items: `prd` for the requests, `sprint` for the sprints, `planning` for the tick
 - The user starts `/planning <PRD id>` (on Codex `$planning`) to turn a ready PRD into tickets. It refuses a draft.
 - Each live rule needs a ticket whose done-when cites it, such as `(R3)`.
 - Ask the user about a gap in the PRD. Planning never edits the PRD.
-- The page `idea-to-tickets` tells how tickets are cut.
+- `agi guide idea-to-tickets` tells how tickets are cut.
 
 ## Fill the sprint
 

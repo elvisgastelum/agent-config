@@ -675,6 +675,130 @@
    "decision": "allow"
   },
   {
+   "name": "agi guide",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "agi guide run query",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide run query"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "agi guide --json",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "repos": {
+    "{sandbox}/prds": {
+     "origin": true
+    },
+    "{sandbox}/other": {
+     "origin": true
+    },
+    "{sandbox}/noorigin": {
+     "origin": false
+    }
+   },
+   "products": [
+    {
+     "id": "alpha",
+     "name": "Alpha",
+     "prd_path": "{sandbox}/prds"
+    },
+    {
+     "id": "beta",
+     "name": "Beta",
+     "prd_path": "{sandbox}/noorigin"
+    }
+   ],
+   "cwd": "{sandbox}/prds",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide --json"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: agent-config runs only its read-only forms: guide, run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
    "name": "old name: agent-config products list",
    "transcript": [
     {
@@ -796,7 +920,7 @@
     "command": "agent-config run products add x"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only its read-only forms: guide, run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "old name: agent-config products add",
@@ -838,7 +962,7 @@
     "command": "agent-config products add x"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only its read-only forms: guide, run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "inactive after prd then brief",
@@ -1902,7 +2026,7 @@
     "command": "AGI install"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only its read-only forms: guide, run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "node agi.js install",
@@ -6010,7 +6134,7 @@
     "command": "echo \"<(echo \" && agi run plan publish && echo \")\""
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only its read-only forms: run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only its read-only forms: guide, run products list --json and run prd id, find, check and scan. /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny redirect glued to a descriptor",

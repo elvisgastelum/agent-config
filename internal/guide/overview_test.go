@@ -248,10 +248,6 @@ func TestNoVersion(t *testing.T) {
 
 func TestCommandsExist(t *testing.T) {
 	for _, m := range commandtext.Scan(Overview(nil)) {
-		// `agi guide` is not in the table yet; only the command guide is let through.
-		if words := strings.Fields(m.Written); m.Kind == commandtext.UnknownCommand && len(words) > 1 && words[0] == "agi" && words[1] == "guide" {
-			continue
-		}
 		if m.Kind != "" {
 			_, problem := m.Problem(nil)
 			t.Errorf("line %d: %s", m.Num, problem)

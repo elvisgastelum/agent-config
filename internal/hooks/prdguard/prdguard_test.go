@@ -79,12 +79,20 @@ func TestBlockMessage(t *testing.T) {
 	}
 }
 
+// TestCLIDetailNamesGuide: the sentence a refused agent-config call gets names guide.
+func TestCLIDetailNamesGuide(t *testing.T) {
+	if !strings.Contains(CLIDetail, "guide") {
+		t.Errorf("CLIDetail does not name guide: %q", CLIDetail)
+	}
+}
+
 // TestAgentConfigForms: only the read-only forms and plain help calls pass. query, plan, hook,
 // statusline and delegate do not, also with a --help the command would read as a value or operand.
 func TestAgentConfigForms(t *testing.T) {
 	for _, args := range [][]string{
 		{"run", "products", "list", "--json"}, {"run", "prd", "check", "a.md"},
 		{"products", "list", "--json"}, {"prd", "check", "a.md"}, {"prd", "find", "PRD-1"},
+		{"guide"}, {"guide", "run", "query"},
 		{"--help"}, {"-h"}, {"install", "--help"},
 	} {
 		if !planningguard.CLIReads(args, item) {
@@ -99,6 +107,7 @@ func TestAgentConfigForms(t *testing.T) {
 		{"run", "products", "add", "x"}, {"run", "query", "SELECT 1"}, {"run", "plan", "progress"},
 		{"catalog", "--json"}, {"status"}, {"run", "catalog"}, {"run", "--", "products", "list"}, {"run", "company", "show"}, {"run", "sprint", "next"},
 		{"install", "--", "--help"}, {"pla?", "export", "--out", "--help"},
+		{"guide", "--json"}, {"run", "guide"},
 	} {
 		if planningguard.CLIReads(args, item) {
 			t.Errorf("%q: allowed", args)

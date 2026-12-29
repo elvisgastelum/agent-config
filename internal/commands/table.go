@@ -76,6 +76,9 @@ func All() []Command {
 			Access: Writes, NoReapply: true, DryRun: true},
 		{Name: "self-update", Summary: "update agent-config itself", When: "to get a new version or to switch the channel",
 			Access: Writes, DryRun: true},
+		// Its words name a page, also when they spell a command such as `run query`: it runs none.
+		{Name: Guide, Summary: "print how to use agi: the overview, or one page", When: "when no loaded skill tells how to do it with agi",
+			Access: Reads, Operands: true, NoReapply: true, OwnArgs: true},
 		// Bare it lists, but the mark answers for a call naming a command the table does not know.
 		{Name: Run, Summary: "list and run the commands of installed items", When: "to see or run what the installed items offer",
 			Access: Writes},
