@@ -21,6 +21,7 @@ var Item = catalog.Item{
 	ID:          ID,
 	Title:       "Bypass permissions by default",
 	Description: "starts every Claude Code session on this computer with bypass permissions on, so tools run without permission prompts; uninstall restores the previous mode",
+	WhenToUse:   "you trust Claude Code to run tools here without asking",
 	UserOnly:    true,
 	Runtimes:    []tiers.Runtime{tiers.Claude},
 	Discover:    func(paths.Paths) map[string]string { return map[string]string{} },

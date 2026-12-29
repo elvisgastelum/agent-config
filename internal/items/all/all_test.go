@@ -1,7 +1,9 @@
 package all_test
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
@@ -45,6 +47,44 @@ func TestPRDAndSprintAreStable(t *testing.T) {
 			if !slices.Contains(ids, id) {
 				t.Errorf("channel %s does not list %s", channel, id)
 			}
+		}
+	}
+}
+
+// maxWhenToUse is the longest line, in bytes, that says when to use an item.
+const maxWhenToUse = 70
+
+// whenToUseProblem says what is wrong with the item's line, "" when nothing is.
+func whenToUseProblem(item catalog.Item) string {
+	switch line := item.WhenToUse; {
+	case strings.TrimSpace(line) == "":
+		return item.ID + ": WhenToUse is blank"
+	case strings.ContainsAny(line, "\r\n"):
+		return item.ID + ": WhenToUse has a line break"
+	case len(line) > maxWhenToUse:
+		return fmt.Sprintf("%s: WhenToUse is %d bytes, over %d", item.ID, len(line), maxWhenToUse)
+	}
+	return ""
+}
+
+func TestWhenToUse(t *testing.T) {
+	for _, item := range catalog.All() {
+		if p := whenToUseProblem(item); p != "" {
+			t.Error(p)
+		}
+	}
+}
+
+func TestWhenToUseProblem(t *testing.T) {
+	for _, c := range []struct{ line, want string }{
+		{"", "x: WhenToUse is blank"},
+		{"  ", "x: WhenToUse is blank"},
+		{strings.Repeat("a", 70), ""},
+		{strings.Repeat("a", 71), "x: WhenToUse is 71 bytes, over 70"},
+		{"one\ntwo", "x: WhenToUse has a line break"},
+	} {
+		if got := whenToUseProblem(catalog.Item{ID: "x", WhenToUse: c.line}); got != c.want {
+			t.Errorf("whenToUseProblem(%q) = %q, want %q", c.line, got, c.want)
 		}
 	}
 }
