@@ -53,18 +53,22 @@ type Tool struct {
 	SignIn string   // the command that signs in, for messages
 	Env    []string // extra environment that keeps the program from prompting
 	// PullRequests lists the newest pull requests in every state. run starts the program in the
-	// checkout. What the program prints is untrusted. Wrap ErrUnavailable when the user is not
-	// signed in or the tool does not know the host; a program that is not installed is handled by
-	// the caller.
+	// checkout. What the program prints is untrusted. Return the error of run in an Unavailable
+	// when the user is not signed in or the tool does not know the host; a program that is not
+	// installed is handled by the caller.
 	PullRequests func(ctx context.Context, run Run, repo Repo) ([]PR, error)
 }
 
 // Run starts a Tool's program with args and returns its stdout.
 type Run func(args ...string) ([]byte, error)
 
-// ErrUnavailable means that a tool cannot be used for this repository until the user sets it up. Any
-// other error of a Tool is a failed read, which does not fall back to plain git.
-var ErrUnavailable = errors.New("not signed in, or the tool does not know the host")
+// Unavailable means that a tool cannot be used for this repository until the user sets it up. Any
+// other error of a Tool is a failed read, which does not fall back to plain git. The user sees Err,
+// because the program may name another cause than the sign-in.
+type Unavailable struct{ Err error }
+
+func (u Unavailable) Error() string { return u.Err.Error() }
+func (u Unavailable) Unwrap() error { return u.Err }
 
 var tools = map[planrepo.Provider]Tool{}
 
@@ -107,15 +111,17 @@ func PullRequests(ctx context.Context, r Runner, dir string, hosts map[string]pl
 	prs, err = tool.PullRequests(ctx, func(args ...string) ([]byte, error) {
 		return r.Run(ctx, dir, tool.Name, args...)
 	}, repo)
+	var unavailable Unavailable
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
 		return nil, fmt.Sprintf("%s is not installed; install it and sign in with `%s`", tool.Name, tool.SignIn), nil
-	case errors.Is(err, ErrUnavailable):
+	case errors.As(err, &unavailable):
 		host := repo.Host
 		if host == "" {
 			host = "the host of origin"
 		}
-		return nil, fmt.Sprintf("%s has no valid account for %s; if that is a %s server, sign in with `%s`", tool.Name, host, kind, tool.SignIn), nil
+		return nil, fmt.Sprintf("%s cannot read %s (%s); if that is a %s server, sign in with `%s`",
+			tool.Name, host, strings.TrimRight(unavailable.Error(), ". "), kind, tool.SignIn), nil
 	case err != nil:
 		return nil, "", err
 	}

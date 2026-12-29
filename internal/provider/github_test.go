@@ -42,6 +42,9 @@ func TestGitHubFailures(t *testing.T) {
 				if err != nil || !strings.Contains(missing, "gh auth login") {
 					t.Errorf("missing=%q err=%v", missing, err)
 				}
+				if !errors.Is(tc.err, exec.ErrNotFound) && !strings.Contains(missing, tc.err.Error()) {
+					t.Errorf("missing=%q lacks what gh said", missing)
+				}
 				return
 			}
 			if err == nil || missing != "" || tc.err != nil && !errors.Is(err, tc.err) {

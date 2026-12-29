@@ -26,7 +26,7 @@ func githubPRs(_ context.Context, run Run, _ Repo) ([]PR, error) {
 		"--json", "number,title,url,state,headRefName,body,author,isDraft")
 	if err != nil {
 		if githubUnavailable(err) {
-			err = fmt.Errorf("%w: %w", ErrUnavailable, err)
+			return nil, Unavailable{err}
 		}
 		return nil, fmt.Errorf("gh pr list: %w", err)
 	}
