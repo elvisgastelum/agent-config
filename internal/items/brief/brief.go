@@ -295,6 +295,7 @@ var Item = catalog.Item{
 	ID:          content.Brief,
 	Title:       "Brief a Kaneo epic or plan store ticket for a fresh session",
 	Description: "manual /brief action that diagnoses what a Kaneo epic, or a ticket ID from a .plans store, is missing on the deep rung, asks how to run it and copies a /continue brief that works the whole epic in a fresh session, with risk-routed reviews and a Claude guard hook",
+	WhenToUse:   "build a whole epic in a fresh session, from a checked brief",
 	Ops:         Ops,
 }
 

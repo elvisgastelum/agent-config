@@ -46,6 +46,7 @@ var Item = catalog.Item{
 	ID:          ID,
 	Title:       Title,
 	Description: "skill that unblocks a Claude Code binary macOS refuses to launch, on this Mac or another over ssh, with `agi run fix-claude-code`; the admin password is typed hidden in the TUI or comes from a password file, and inside T3 Code through `request_secret`, never in chat",
+	WhenToUse:   "Claude Code hangs or never starts on a Mac",
 	UserOnly:    true,
 	Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 	Ops: func(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {

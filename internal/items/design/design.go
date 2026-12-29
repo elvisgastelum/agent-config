@@ -638,6 +638,7 @@ func Item() catalog.Item {
 		ID:          DesignItem,
 		Title:       "Figma source of truth",
 		Description: "makes Figma the source of truth for /planning, /brief and /continue at the same scope: a design-source-of-truth skill and gates that ask for the designs, run the design questions, trace every requirement to a Figma node or mark it not in Figma, check nothing is missing, keep designs fresh and compare the result against Figma; required, suggested or off per track (design-led, frontend, backend, other); Figma is only read",
+		WhenToUse:   "the work has a Figma design that must decide how it looks",
 		Settings:    settings,
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         ops,
