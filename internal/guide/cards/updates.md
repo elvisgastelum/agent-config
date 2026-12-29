@@ -1,7 +1,8 @@
 # Updates: new versions, channels and going back
 
-Never update, switch the channel or restore on your own. Each one replaces the program and
-rewrites installed files. Tell the user which command fits and run it only when they say so.
+Never update, switch the channel or restore on your own. Each one can replace the program
+and rewrite installed files. Tell the user which command fits and run it only when they say so.
+Outside a terminal the real run needs `--yes`, as in `agi self-update --yes`.
 Checking changes nothing: `agi self-update --dry-run`.
 
 ## Two ways to update
@@ -13,10 +14,10 @@ Checking changes nothing: `agi self-update --dry-run`.
 
 ## Channels
 
-`stable` is the default. `development` and `experimental` get versions earlier, with items that
-are not in stable yet. Switch with `agi self-update --channel development`; later updates follow
-that channel. Homebrew and Scoop have stable only: a switch is refused there and the
-message says how to reinstall.
+`stable` is the default. `development` and `experimental` get versions earlier and may have
+items that are not in stable yet. Switch with `agi self-update --channel development`; later
+updates follow that channel. Homebrew and Scoop have stable only: a switch is refused there and
+the message says how to reinstall.
 
 ## What is re-applied
 
@@ -24,8 +25,8 @@ After an update the new version writes the installed items again, in the user co
 project where agi installed some.
 
 - `agi self-update` does it before it returns.
-- After a package manager upgrade, run `agi install --yes`. Otherwise the next `agi` command does
-  it, but not `agi catalog`, `agi run plan` or `agi run query`.
+- After a package manager upgrade, run `agi install --yes`. Otherwise a later command such as
+  `agi status` does it; `agi catalog`, `agi run plan`, `agi run query` and dry runs do not.
 
 Then ask the user to restart running agent sessions, which still hold the old texts and hooks.
 

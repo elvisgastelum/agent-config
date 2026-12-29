@@ -37,5 +37,6 @@ A change is on this machine only until it is committed and pushed.
 
 - `agi run plan progress --plan 12-2026/export-csv` shows the status and owner of each ticket and
   changes nothing. Look before you take a ticket.
-- `agi run plan publish --plan 12-2026/export-csv` checks the plan, then commits and pushes only
-  its folder. It refuses when other files have changes. Run it when the user asks to share the plan.
+- `agi run plan publish --plan 12-2026/export-csv` checks the plan, commits only its folder and
+  pushes the branch, with any earlier commits not pushed yet. It refuses when other files have
+  changes. Run it only when the user asks to share the plan.
