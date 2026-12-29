@@ -282,7 +282,14 @@ func (s *Sync) replace(ctx context.Context, ch fileChange, data []byte) (conflic
 	return false, s.moving()
 }
 
+// writeFile replaces a file of the working tree in one step. checkTree has refused every name that is not
+// safe; this looks once more because a mistake there would write anywhere on the disk.
 func (s *Sync) writeFile(name string, data []byte) error {
+	for _, part := range strings.Split(name, "/") {
+		if problem := nameProblem(part); problem != "" {
+			return fmt.Errorf("plan repo %s: %q %s", s.c.Key, name, problem)
+		}
+	}
 	file := s.c.file(name)
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err

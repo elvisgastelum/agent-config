@@ -510,7 +510,16 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	if err := c.blobs(ctx, ids, func(i int, data []byte) error { files[at[i]].Data = data; return nil }); err != nil {
 		return "", "", err
 	}
+	deleted := map[string]bool{}
 	for _, f := range files {
+		deleted[f.Path] = f.Deleted
+	}
+	for _, f := range files {
+		record, isBody := BodyRecord(strings.TrimPrefix(f.Path, PlansDir+"/"))
+		if f.Deleted && (kindOf(f.Path) == recordFile || isBody && deleted[PlansDir+"/"+record]) {
+			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "was deleted by a commit made by hand on this machine, and agi never deletes a record for the others",
+				Next: fmt.Sprintf("Bring it back with git -C %s checkout origin/%s -- %s", c.Root, r.branch, f.Path)}
+		}
 		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && HasConflictMarkers(string(f.Data)) {
 			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "holds the markers of a conflict", Next: "Settle it in " + c.file(f.Path)}
 		}

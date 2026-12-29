@@ -256,11 +256,10 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 		}
 	}()
 	tracking := "refs/remotes/origin/" + branch
-	have, err := c.run(ctx, local, "for-each-ref", "--format=%(objectname)", tracking)
+	have, err := c.refAt(ctx, tracking)
 	if err != nil {
 		return "", err
 	}
-	have = strings.TrimSpace(have)
 	// An empty --refmap keeps git from moving refs/remotes/origin/<branch> before the check.
 	if _, err := c.run(ctx, r, "fetch", "-q", "--no-tags", "--no-auto-gc", "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules",
 		"origin", "+refs/heads/"+branch+":"+incomingRef); err != nil {
@@ -275,7 +274,10 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 	}
 	commit = strings.TrimSpace(out)
 	if have == commit {
-		return commit, nil
+		// A git fetch by hand moves that ref too, without a check. What is checked out was checked.
+		if used, err := c.refAt(ctx, "refs/heads/"+branch); err != nil || used == commit {
+			return commit, err
+		}
 	}
 	if err := c.checkTree(ctx, commit); err != nil {
 		return "", err
@@ -292,6 +294,12 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 		return "", err
 	}
 	return commit, nil
+}
+
+// refAt is the commit of a ref, "" when there is no such ref.
+func (c *Clone) refAt(ctx context.Context, ref string) (string, error) {
+	out, err := c.run(ctx, local, "for-each-ref", "--format=%(objectname)", ref)
+	return strings.TrimSpace(out), err
 }
 
 // Push pushes the plan branch, never by force. It checks the commit as Fetch does, so agi never

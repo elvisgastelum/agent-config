@@ -73,10 +73,13 @@ for a minute, so the next commands do not wait too. A sync never asks for anythi
 a passphrase into `ssh-agent`, and connect to a new ssh host once yourself. Your own ssh command, askpass
 program and credential helper stay in use.
 
+Commits that wait for their push become one commit, also those made by hand in the clone.
+
 **What it commits.** Records and events (`.json`), [bodies](plans.md#bodies), and the pages in `prds/` and
 `sprints/` that git already knows. Everything else stays on this machine and is named in a `warning:` line,
 except files whose name starts with a dot or ends with `~`: unknown files, a new page that was not added to git,
-`plan-repo.json`, JSON or text that is damaged, and a body without its record. A record that is missing on this machine is not deleted for the others.
+`plan-repo.json`, JSON or text that is damaged, and a body without its record. agi never deletes a record for the others: neither one that is
+missing on this machine, nor one that a commit made by hand deleted.
 The author is the `user.name` and `user.email` of your git, as for any commit. Without them agi commits
 nothing and says how to set them.
 

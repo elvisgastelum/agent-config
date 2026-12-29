@@ -470,7 +470,7 @@ func TestSyncHoldsBack(t *testing.T) {
 	said := a.command(false, nil)
 	contains(t, said, "notes.txt is not a file that agi shares", plan+"other/T1.json is not", plan+"tickets/T5.json is not valid JSON",
 		plan+"tickets/T9.md describes no record", plan+"epics/E1.md is not UTF-8 text", "sprints/new.md is a new page",
-		"plan-repo.json is not a file that agi shares", plan+"tickets/T1.json is missing on this machine", "checkout -- "+plan+"tickets/T1.json")
+		"plan-repo.json is not a file that agi shares", plan+"tickets/T1.json is missing on this machine", "checkout HEAD -- "+plan+"tickets/T1.json")
 	if strings.Contains(said, "~") || strings.Contains(said, ".tmp") {
 		t.Errorf("a temporary file is named:\n%s", said)
 	}
@@ -832,7 +832,18 @@ func TestSyncOfARemovedPlan(t *testing.T) {
 	if b.read(body) != lines {
 		t.Error("the body is gone on the other machine")
 	}
-	a.git("checkout", "--", ".")
+	a.git("checkout", "HEAD", "--", ".")
+	// Also not when the deletion is a commit.
+	a.git("rm", "-q", "-r", plan)
+	a.git("commit", "-q", "-m", "by hand")
+	contains(t, a.command(false, nil), "was deleted by a commit made by hand", "checkout origin/main -- "+plan)
+	b.quiet(nil)
+	if b.read(body) != lines {
+		t.Error("the plan is gone on the other machine")
+	}
+	a.git("checkout", "origin/main", "--", plan)
+	a.quiet(nil)
+	a.clean()
 	for i := range 14 {
 		a.write("file"+string(rune('a'+i)), "x")
 	}
@@ -904,5 +915,35 @@ func TestSyncOfABrokenClone(t *testing.T) {
 	contains(t, b.command(false, nil), "plan-repo.json", "invalid JSON")
 	if b.read(body) != "b\n" {
 		t.Error("the body changed")
+	}
+}
+
+// TestSyncAfterAFetchByHand: git fetch in the clone moves refs/remotes/origin/main to a commit that nobody
+// checked. agi writes nothing of it, neither with a fetch of its own nor without.
+func TestSyncAfterAFetchByHand(t *testing.T) {
+	r, _, b := machines(t)
+	good := r.A.Git("rev-parse", "HEAD")
+	blob := object(t, r.A, "blob", []byte("x"))
+	up := tree(t, r.A, [2]string{"100644 escaped.txt", blob})
+	settings := r.A.Git("rev-parse", "HEAD:plan-repo.json")
+	bad := tree(t, r.A, [2]string{"40000 ..", up}, [2]string{"100644 plan-repo.json", settings})
+	commit := object(t, r.A, "commit", []byte("tree "+bad+"\nparent "+good+"\nauthor x <x@x> 1 +0000\ncommitter x <x@x> 1 +0000\n\nx\n"))
+	// During a command, which then does not fetch again before it pushes.
+	contains(t, b.command(false, func() {
+		r.A.Git("push", "-q", "origin", commit+":refs/heads/main")
+		r.B.Git("-C", b.c.Root, "fetch", "-q")
+		b.write(plan+"progress/events/E1.json", "{}\n")
+	}), "agi does not use commit", "leaves its folder")
+	if at := b.git("rev-parse", "refs/remotes/origin/main"); at != commit {
+		t.Fatalf("origin/main = %s", at)
+	}
+	for range 2 {
+		contains(t, b.command(false, nil), "agi does not use commit", "leaves its folder")
+	}
+	if _, err := os.Lstat(filepath.Join(b.c.Home, "escaped.txt")); err == nil {
+		t.Error("a file was written outside the clone")
+	}
+	if out := b.git("for-each-ref", "refs/agi"); out != "" || b.git("rev-parse", "HEAD") == commit {
+		t.Errorf("agi began to use the commit: %s", out)
 	}
 }

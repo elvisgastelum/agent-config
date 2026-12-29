@@ -202,7 +202,7 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 	}
 	if !there {
 		if kind == recordFile {
-			return hold("is missing on this machine. agi never deletes a record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout -- " + name)
+			return hold("is missing on this machine. agi never deletes a record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout HEAD -- " + name)
 		}
 		if kind == bodyText {
 			// Without its record it was not deleted as a body: somebody removed the plan or its folder.
@@ -210,7 +210,7 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 			if _, there, err := c.readFile(path.Join(PlansDir, record)); err != nil {
 				return nil, nil, err
 			} else if !there {
-				return hold("is missing on this machine together with its record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout -- " + name)
+				return hold("is missing on this machine together with its record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout HEAD -- " + name)
 			}
 		}
 		return nil, nil, nil
