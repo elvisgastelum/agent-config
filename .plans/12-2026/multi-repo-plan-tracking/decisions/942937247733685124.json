@@ -1,0 +1,8 @@
+{
+  "answer": "It sets the file aside: a warning names it, the body reads NULL, the rest of the plan works, publish refuses, and no write replaces it, deletes its record or changes its id. A conflict is an unmerged path in the git index, or a line that starts with <<<<<<< outside a closed code fence. The same holds for text that is not UTF-8 or too large, a link or folder, and a .md file without a record.",
+  "decided_by": "recommendation",
+  "id": 942937247733685124,
+  "question": "What does agi do with a body file in conflict or one it cannot use? (IPT-57)",
+  "topic": "tracking",
+  "why": "A line of ======= is a Markdown heading and a fenced example may show markers, so the text alone cannot tell; the index covers a conflict inside a fence."
+}
