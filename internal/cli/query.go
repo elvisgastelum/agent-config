@@ -79,13 +79,13 @@ const setAsideShown = 5
 // warnSetAside prints on stderr what the plan p was read without: one line per entry, and a count
 // for the entries after the first setAsideShown. Stdout and the exit code stay as they are.
 func warnSetAside(cmd *cobra.Command, p planstore.Plan, aside []planstore.SetAside) {
-	w := cmd.ErrOrStderr()
+	w, id := cmd.ErrOrStderr(), planstore.PlainText(p.ID, 0) // the ID is made of directory names
 	for i, s := range aside {
 		if i == setAsideShown {
-			_, _ = fmt.Fprintf(w, "warning: plan %s: and %d more\n", p.ID, len(aside)-i)
+			_, _ = fmt.Fprintf(w, "warning: plan %s: and %d more\n", id, len(aside)-i)
 			return
 		}
-		_, _ = fmt.Fprintf(w, "warning: plan %s: %s\n", p.ID, s)
+		_, _ = fmt.Fprintf(w, "warning: plan %s: %s\n", id, s)
 	}
 }
 

@@ -119,3 +119,62 @@ func TestSetAsideWarningsAreSafeToPrint(t *testing.T) {
 		t.Errorf("code %d, stderr:\n%q\nwant:\n%q", code, errs, want)
 	}
 }
+
+// TestImportWarnsAboutTheFilesOnDisk: an import with nothing to bring in does not load the plan, but
+// its warnings are about the files as they are now, also right after a pull.
+func TestImportWarnsAboutTheFilesOnDisk(t *testing.T) {
+	repo, planDir := asidePlan(t)
+	ticket := filepath.Join(planDir, "tickets", "T1.json")
+	good, err := os.ReadFile(ticket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	importing := func(when, want string) {
+		t.Helper()
+		code, out, errs := run("run", "plan", "import", "--project", repo, "--plan", "demo")
+		if code != ExitOK || errs != want || !strings.Contains(out, "nothing to import") {
+			t.Errorf("%s: code %d, stdout %q, stderr:\n%swant:\n%s", when, code, out, errs, want)
+		}
+	}
+	engine := filepath.Join(planDir, "plan.sqlite")
+	noEngine := func() {
+		t.Helper()
+		if _, err := os.Stat(engine); !os.IsNotExist(err) {
+			t.Errorf("the import made an engine: %v", err)
+		}
+	}
+	query := func() {
+		t.Helper()
+		if code, _, errs := run("run", "query", "--project", repo, "--plan", "demo", "SELECT 1"); code != ExitOK {
+			t.Fatalf("query: %d %s", code, errs)
+		}
+	}
+
+	setEpic(t, planDir, "T1", `"E9"`)
+	importing("no engine", missingEpic)
+	noEngine()
+
+	putFile(t, ticket, string(good))
+	query()
+	setEpic(t, planDir, "T1", `"E9"`)
+	importing("broken by a pull", missingEpic)
+
+	query()
+	putFile(t, ticket, string(good))
+	importing("fixed by a pull", "")
+
+	putFile(t, filepath.Join(planDir, "tickets", "T1.json"), "{")
+	importing("unreadable", "")
+}
+
+func TestSetAsideWarningEscapesThePlanID(t *testing.T) {
+	repo, planDir := asidePlan(t)
+	setEpic(t, planDir, "T1", `"E9"`)
+	if err := os.Rename(planDir, planDir+"\x1b[2J"); err != nil {
+		t.Skipf("the file system refuses the name: %v", err)
+	}
+	_, _, errs := run("run", "query", "--project", repo, "SELECT 1")
+	if want := strings.Replace(missingEpic, "demo", `demo\x1b[2J`, 1); errs != want {
+		t.Errorf("stderr = %q, want %q", errs, want)
+	}
+}

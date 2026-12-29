@@ -92,18 +92,23 @@ func show(v any) any {
 // plainTextMax is how many characters plainText keeps of one value.
 const plainTextMax = 60
 
-// plainText is v on one line for a terminal: a character that does not print (a line break, an
-// escape sequence, a text direction mark) is written as its Go escape, such as \x1b, and a long
-// value is cut.
+// plainText is one value of a record for a terminal: escaped, and cut when it is long.
 func plainText(v any) string {
+	return PlainText(fmt.Sprint(v), plainTextMax)
+}
+
+// PlainText is s on one line for a terminal: a character that does not print (a line break, an
+// escape sequence, a text direction mark) is written as its Go escape, such as \x1b. More than
+// limit characters are cut; 0 is no limit.
+func PlainText(s string, limit int) string {
 	var b strings.Builder
 	n := 0
-	for _, r := range fmt.Sprint(v) {
+	for _, r := range s {
 		c := string(r)
 		if !unicode.IsPrint(r) {
 			c = strings.Trim(strconv.QuoteRune(r), "'")
 		}
-		if n += utf8.RuneCountInString(c); n > plainTextMax {
+		if n += utf8.RuneCountInString(c); limit > 0 && n > limit {
 			return b.String() + "..."
 		}
 		b.WriteString(c)

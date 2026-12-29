@@ -142,6 +142,30 @@ func engineBackups(path string) []string {
 	return out
 }
 
+// asideOfFiles is what the JSON plan in dir is read without, for an import that has nothing to
+// bring in and so does not load the plan. engine holds the engine's events. A plan that cannot be
+// read gives none: the import has no need to read it, and the next query reports the error.
+func asideOfFiles(ctx context.Context, dir string, engine map[string][]byte) []SetAside {
+	files, err := recordFiles(dir)
+	if err != nil {
+		return nil
+	}
+	fileEvents, err := eventFiles(dir)
+	if err != nil {
+		return nil
+	}
+	mem, err := openMemory()
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = mem.Close() }()
+	aside, err := loadJSON(ctx, mem, files, engine, fileEvents)
+	if err != nil {
+		return nil
+	}
+	return aside
+}
+
 func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
 	dir := filepath.Join(root, content.PlansDir, filepath.FromSlash(p.ID))
 	rep := ImportReport{Dir: dir}
@@ -154,6 +178,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 	case errors.Is(err, fs.ErrNotExist):
 		if hasJSON {
 			rep.InSync = true // a JSON plan without an engine yet: agi run query builds it
+			rep.SetAside = asideOfFiles(ctx, dir, nil)
 			return rep, nil
 		}
 		return rep, fmt.Errorf("no %s for %s at %s", content.PlanDB, p.ID, p.DB)
@@ -218,7 +243,7 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 			return rep, err
 		}
 		if empty {
-			rep.InSync = true
+			rep.InSync, rep.SetAside = true, asideOfFiles(ctx, dir, nil)
 			return rep, nil
 		}
 	}
@@ -245,7 +270,12 @@ func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) 
 				case kerr == nil:
 					// The records changed and the engine did not: the engine is only behind, and
 					// agi run query rebuilds it from the JSON plan. Nothing to bring in.
-					rep.InSync, rep.SetAside = true, h.SetAside
+					// h.SetAside is about the records the engine was built from, not these.
+					bodies, err := engineEventBodies(ctx, tx)
+					if err != nil {
+						return rep, err
+					}
+					rep.InSync, rep.SetAside = true, asideOfFiles(ctx, dir, bodies)
 					return rep, nil
 				case state.Reason != CacheLegacyProgress:
 					return rep, &ImportConflictError{Plan: p.ID, Dir: dir, Engine: p.DB, Checkout: h.Checkout}
