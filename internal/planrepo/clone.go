@@ -270,6 +270,11 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 		}
 		return "", err
 	}
+	if same, err := c.refAt(ctx, incomingRef); err != nil {
+		return "", err
+	} else if have != "" && same == have {
+		return have, nil
+	}
 	out, err := c.run(ctx, local, "rev-parse", "--verify", incomingRef+"^{commit}")
 	if err != nil {
 		return "", err
@@ -297,8 +302,8 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 
 // refAt is the commit of a ref, "" when there is no such ref.
 func (c *Clone) refAt(ctx context.Context, ref string) (string, error) {
-	out, err := c.run(ctx, local, "for-each-ref", "--format=%(objectname)", ref)
-	return strings.TrimSpace(out), err
+	all, err := c.allRefs(ctx)
+	return all[ref], err
 }
 
 // Push pushes the plan branch, never by force. It checks the commit as Fetch does, so agi never
@@ -361,11 +366,15 @@ func (c *Clone) push(ctx context.Context, branch, commit string) error {
 
 // isAncestor reports whether the commit old is new or one before it.
 func (c *Clone) isAncestor(ctx context.Context, old, new string) (bool, error) {
-	_, err := c.run(ctx, local, "merge-base", "--is-ancestor", old, new)
-	if exitCode(err) == 1 {
-		return false, nil
+	if is, known := c.facts.ancestor(old, new); known {
+		return is, nil
 	}
-	return err == nil, err
+	_, err := c.run(ctx, local, "merge-base", "--is-ancestor", old, new)
+	if err != nil && exitCode(err) != 1 {
+		return false, err
+	}
+	c.facts.setAncestor(old, new, err == nil)
+	return err == nil, nil
 }
 
 // exitCode is the exit code of a git command that ended with err, 0 when it has none.

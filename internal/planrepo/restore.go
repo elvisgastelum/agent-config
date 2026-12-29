@@ -497,13 +497,18 @@ func (c *Clone) touches(ctx context.Context, r refs) (touched []oldAndNew, paren
 	if r.local == "" || r.local == r.remote {
 		return nil, parents, nil
 	}
-	list := []string{"rev-list", "--topo-order", "--parents", r.local}
-	if r.remote != "" {
-		list = append(list, "^"+r.remote)
+	if behind, _ := c.facts.ancestor(r.local, r.remote); behind {
+		return nil, parents, nil
 	}
-	out, err := c.Git(ctx, list...)
-	if err != nil {
-		return nil, nil, err
+	out := r.local + " " + r.remote
+	if !c.facts.only(r.local, r.remote) {
+		list := []string{"rev-list", "--topo-order", "--parents", r.local}
+		if r.remote != "" {
+			list = append(list, "^"+r.remote)
+		}
+		if out, err = c.Git(ctx, list...); err != nil {
+			return nil, nil, err
+		}
 	}
 	var pairs [][2]string // every commit with each of its parents
 	var in strings.Builder
@@ -554,7 +559,7 @@ func (c *Clone) touches(ctx context.Context, r refs) (touched []oldAndNew, paren
 // past reads the commits that are not pushed. It is nil when they deleted nothing.
 func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
 	c := s.c
-	if r.local == "" || r.local == r.remote {
+	if r.local == "" || r.local == r.remote || c.facts.deletedNothing(r.local, r.remote) {
 		return nil, nil
 	}
 	steps, parents, err := c.touches(ctx, r)
@@ -578,6 +583,7 @@ func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
 		}
 	}
 	if len(p.deleted) == 0 {
+		c.facts.setDeletedNothing(r.local, r.remote)
 		return nil, nil
 	}
 	list := []string{"rev-list", "--grep=^" + restoreSubject, r.local}

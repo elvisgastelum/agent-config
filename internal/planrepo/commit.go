@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -42,13 +43,21 @@ func (s *Sync) commit(ctx context.Context) error {
 	for range 6 { // files that come back take four of them
 		again, err := s.commitAndRestore(ctx)
 		if err == nil && !again {
-			return nil
+			s.rest, err = s.c.refs(ctx)
+			return err
 		}
 		if err != nil && !errors.Is(err, errMoved) {
 			return err
 		}
 	}
 	return s.moving()
+}
+
+// atRest reports whether the clone is where commit left it earlier in this sync: every ref is what it was. A file may
+// have changed since, but it can wait for the commit after the command, and merge looks at each file that it replaces.
+func (s *Sync) atRest(ctx context.Context) (bool, error) {
+	r, err := s.c.refs(ctx)
+	return err == nil && s.rest.branch != "" && reflect.DeepEqual(r, s.rest), err
 }
 
 func (s *Sync) commitAndRestore(ctx context.Context) (again bool, err error) {
@@ -567,5 +576,9 @@ func (c *Clone) commitTree(ctx context.Context, tree, message string, parents ..
 		}
 		return "", err
 	}
-	return strings.TrimSpace(out), nil
+	commit := strings.TrimSpace(out)
+	if len(parents) == 1 && parents[0] != "" {
+		c.facts.child(commit, parents[0])
+	}
+	return commit, nil
 }

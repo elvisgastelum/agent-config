@@ -47,6 +47,9 @@ func (e *TreeError) Error() string {
 // checkTree refuses commit unless every path in it can be checked out safely, and as the same files, on
 // Linux, macOS and Windows. It reads git's list of the commit and writes no file.
 func (c *Clone) checkTree(ctx context.Context, commit string) error {
+	if c.facts.passed(commit) {
+		return nil
+	}
 	caller := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // ends git when a problem stops the reading
@@ -100,6 +103,7 @@ func (c *Clone) checkTree(ctx context.Context, commit string) error {
 	} else if problem != "" {
 		return refuse(path, problem)
 	}
+	c.facts.setPassed(commit)
 	return nil
 }
 

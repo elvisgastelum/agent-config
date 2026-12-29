@@ -15,7 +15,10 @@ import (
 func syncMachines(t *testing.T) (r *planrepotest.Repo, a, b *planrepotest.Code, on func(c *planrepotest.Clone, code *planrepotest.Code)) {
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
-	r = planrepotest.New(t)
+	r = planrepotest.Prepared(t, "connected", func(r *planrepotest.Repo) {
+		r.A.Connect(r)
+		r.B.Connect(r)
+	})
 	a, b = r.A.Connect(r), r.B.Connect(r)
 	on = func(c *planrepotest.Clone, code *planrepotest.Code) {
 		t.Helper()

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,31 +21,11 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
-// readText returns the text of a file, "" when it is not there.
-func readText(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Fatal(err)
-	}
-	return string(data)
-}
-
-func writeText(t *testing.T, path, text string, mode os.FileMode) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(text), mode); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestMakeFetchPush(t *testing.T) {
 	r := planrepotest.New(t)
 	code := r.A.Connect(r)
 	c, ctx := code.Clone, t.Context()
-	if got := readText(t, filepath.Join(c.Root, planrepo.SettingsFile)); got != planrepotest.Settings {
+	if got := planrepotest.ReadText(t, filepath.Join(c.Root, planrepo.SettingsFile)); got != planrepotest.Settings {
 		t.Errorf("settings = %q", got)
 	}
 	if _, leave, err := c.Enter(ctx); err != nil {
@@ -87,7 +66,7 @@ func TestMakeFetchPush(t *testing.T) {
 	}
 	git("rebase", "-q", commit)
 
-	writeText(t, filepath.Join(c.Root, "plans", "a.md"), "a\n", 0o644)
+	planrepotest.WriteText(t, filepath.Join(c.Root, "plans", "a.md"), "a\n", 0o644)
 	git("add", "plans/a.md")
 	git("commit", "-q", "-m", "a")
 	if err := c.Push(ctx); err != nil {
@@ -135,7 +114,7 @@ func TestMakeOfAnEmptyRemote(t *testing.T) {
 	if err := c.Make(t.Context(), planrepotest.Yes); err != nil {
 		t.Fatal(err)
 	}
-	writeText(t, filepath.Join(c.Root, planrepo.SettingsFile), planrepotest.Settings, 0o644)
+	planrepotest.WriteText(t, filepath.Join(c.Root, planrepo.SettingsFile), planrepotest.Settings, 0o644)
 	for _, args := range [][]string{{"add", "."}, {"commit", "-q", "-m", "first"}} {
 		if _, err := c.Git(t.Context(), args...); err != nil {
 			t.Fatal(err)
@@ -153,11 +132,11 @@ func TestMakeKeepsWhatIsThere(t *testing.T) {
 	planrepotest.New(t)
 	c := unmade(t)
 	mine := filepath.Join(c.Root, "mine.md")
-	writeText(t, mine, "x", 0o644)
+	planrepotest.WriteText(t, mine, "x", 0o644)
 	if err := c.Make(t.Context(), planrepotest.Yes); err == nil || !strings.Contains(err.Error(), "move it away") {
 		t.Errorf("err = %v", err)
 	}
-	if readText(t, mine) != "x" {
+	if planrepotest.ReadText(t, mine) != "x" {
 		t.Error("the file is gone")
 	}
 }
@@ -224,7 +203,7 @@ func TestConfirm(t *testing.T) {
 	if err := c.Push(ctx); !errors.As(err, &unconfirmed) {
 		t.Errorf("Push without a record: %v", err)
 	}
-	writeText(t, record, "{", 0o600)
+	planrepotest.WriteText(t, record, "{", 0o600)
 	if _, err := c.Fetch(ctx); err == nil || !strings.Contains(err.Error(), "delete ") {
 		t.Errorf("a broken record: %v", err)
 	}
@@ -323,10 +302,10 @@ func TestRefusedCommits(t *testing.T) {
 	}
 
 	// agi does not publish what it would refuse.
-	if _, err := c.Git(ctx, "update-index", "--add", "--cacheinfo", "120000,"+strings.TrimSpace(mustGit(t, c, "hash-object", "-w", planrepo.SettingsFile))+",link"); err != nil {
+	if _, err := c.Git(ctx, "update-index", "--add", "--cacheinfo", "120000,"+strings.TrimSpace(planrepotest.MustGit(t, c, "hash-object", "-w", planrepo.SettingsFile))+",link"); err != nil {
 		t.Fatal(err)
 	}
-	mustGit(t, c, "commit", "-q", "-m", "link")
+	planrepotest.MustGit(t, c, "commit", "-q", "-m", "link")
 	var refused *planrepo.TreeError
 	if err := c.Push(ctx); !errors.As(err, &refused) || !strings.Contains(err.Error(), "in the clone on this machine") || strings.Contains(err.Error(), "refs/") {
 		t.Errorf("Push of a link: %v", err)
@@ -368,8 +347,8 @@ func TestStoppedGit(t *testing.T) {
 			t.Error("the lock file is left")
 		}
 	}
-	writeText(t, filepath.Join(c.Root, "a.md"), "a", 0o644)
-	writeText(t, lock, "", 0o644)
+	planrepotest.WriteText(t, filepath.Join(c.Root, "a.md"), "a", 0o644)
+	planrepotest.WriteText(t, lock, "", 0o644)
 	if _, err := c.Git(t.Context(), "add", "a.md"); err == nil {
 		t.Error("a fresh lock file, maybe of a person, was removed")
 	}
@@ -377,7 +356,7 @@ func TestStoppedGit(t *testing.T) {
 	if err := os.Chtimes(lock, old, old); err != nil {
 		t.Fatal(err)
 	}
-	mustGit(t, c, "add", "a.md")
+	planrepotest.MustGit(t, c, "add", "a.md")
 }
 
 // TestCancelledFetch: the commit that is not checked yet keeps no name.
@@ -413,7 +392,7 @@ func TestCancelledFetch(t *testing.T) {
 		if err := <-done; !errors.Is(err, context.Canceled) && !errors.As(err, &refused) {
 			t.Errorf("Fetch: %v", err)
 		}
-		if refs := mustGit(t, c, "for-each-ref", "--format=%(refname) %(objectname)"); strings.Contains(refs, "incoming") || strings.Count(refs, good) != 3 {
+		if refs := planrepotest.MustGit(t, c, "for-each-ref", "--format=%(refname) %(objectname)"); strings.Contains(refs, "incoming") || strings.Count(refs, good) != 3 {
 			t.Errorf("after %v, refs:\n%s", after, refs)
 		}
 	}
@@ -428,7 +407,7 @@ func TestSSHCommandThatLivesOn(t *testing.T) {
 	planrepo.SetGitWait(t, 200*time.Millisecond)
 	ssh := filepath.Join(t.TempDir(), "ssh")
 	// It gets options, the host and the command: git-upload-pack 'team/plans.git'.
-	writeText(t, ssh, "#!/bin/sh\nsleep 3 >/dev/null &\nexec git-upload-pack '"+r.Remote+"'\n", 0o755)
+	planrepotest.WriteText(t, ssh, "#!/bin/sh\nsleep 3 >/dev/null &\nexec git-upload-pack '"+r.Remote+"'\n", 0o755)
 	t.Setenv("GIT_SSH_COMMAND", "'"+ssh+"'")
 	t.Setenv("GIT_SSH_VARIANT", "simple")
 	t.Setenv("GIT_ALLOW_PROTOCOL", "ssh")
@@ -436,15 +415,6 @@ func TestSSHCommandThatLivesOn(t *testing.T) {
 	if err := c.Make(t.Context(), planrepotest.Yes); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func mustGit(t *testing.T, c *planrepo.Clone, args ...string) string {
-	t.Helper()
-	out, err := c.Git(t.Context(), args...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
 
 // TestNoProgramRuns: nothing that a commit, the clone or a template holds starts a program, also when the
@@ -467,7 +437,7 @@ func TestNoProgramRuns(t *testing.T) {
 	template, global := t.TempDir(), t.TempDir()
 	for _, dir := range []string{filepath.Join(template, "hooks"), global} {
 		for _, hook := range hooks {
-			writeText(t, filepath.Join(dir, hook), "#!/bin/sh\necho ran >> '"+filepath.Join(marks, "hook-"+hook)+"'\n", 0o755)
+			planrepotest.WriteText(t, filepath.Join(dir, hook), "#!/bin/sh\necho ran >> '"+filepath.Join(marks, "hook-"+hook)+"'\n", 0o755)
 		}
 	}
 	r.A.Use()
@@ -486,7 +456,7 @@ func TestNoProgramRuns(t *testing.T) {
 	set("diff.external", program("external")) // these are settings that a clone must also survive
 	set("core.sharedRepository", "group")
 	ignore := filepath.Join(t.TempDir(), "ignore")
-	writeText(t, ignore, "plans/\n", 0o644)
+	planrepotest.WriteText(t, ignore, "plans/\n", 0o644)
 	set("core.excludesFile", ignore)
 	set("status.showUntrackedFiles", "no")
 	set("init.defaultSubmodulePathConfig", "true")
@@ -537,27 +507,27 @@ func TestNoProgramRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, hook := range hooks {
-		writeText(t, filepath.Join(c.Root, ".git", "hooks", hook), "#!/bin/sh\necho ran >> '"+filepath.Join(marks, "own-"+hook)+"'\n", 0o755)
+		planrepotest.WriteText(t, filepath.Join(c.Root, ".git", "hooks", hook), "#!/bin/sh\necho ran >> '"+filepath.Join(marks, "own-"+hook)+"'\n", 0o755)
 	}
 	// The attributes are put back when somebody removed them.
 	if err := os.Remove(filepath.Join(c.Root, ".git", "info", "attributes")); err != nil {
 		t.Fatal(err)
 	}
 	a := filepath.Join(c.Root, "plans", "a.md")
-	if got := readText(t, a); got != "$Id$\none\ntwo\nthree\n" {
+	if got := planrepotest.ReadText(t, a); got != "$Id$\none\ntwo\nthree\n" {
 		t.Errorf("the bytes changed: %q", got)
 	}
-	writeText(t, a, "$Id$\none\ntwo\nTHREE\n", 0o644)
-	writeText(t, filepath.Join(c.Root, "plans", "new.md"), "new", 0o644)
-	if status := mustGit(t, c, "status", "--porcelain"); !strings.Contains(status, "plans/new.md") {
+	planrepotest.WriteText(t, a, "$Id$\none\ntwo\nTHREE\n", 0o644)
+	planrepotest.WriteText(t, filepath.Join(c.Root, "plans", "new.md"), "new", 0o644)
+	if status := planrepotest.MustGit(t, c, "status", "--porcelain"); !strings.Contains(status, "plans/new.md") {
 		t.Errorf("status = %q", status)
 	}
-	if diff := mustGit(t, c, "diff"); !strings.Contains(diff, "+THREE") {
+	if diff := planrepotest.MustGit(t, c, "diff"); !strings.Contains(diff, "+THREE") {
 		t.Errorf("diff = %q", diff)
 	}
-	mustGit(t, c, "add", "-A")
-	mustGit(t, c, "commit", "-q", "-m", "mine")
-	if mustGit(t, c, "ls-files", "plans/new.md") == "" {
+	planrepotest.MustGit(t, c, "add", "-A")
+	planrepotest.MustGit(t, c, "commit", "-q", "-m", "mine")
+	if planrepotest.MustGit(t, c, "ls-files", "plans/new.md") == "" {
 		t.Error("a file that the person ignores elsewhere is not in the commit")
 	}
 
@@ -569,12 +539,12 @@ func TestNoProgramRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustGit(t, c, "rebase", "-q", commit)
-	if got := readText(t, a); got != "$Id$\nONE\ntwo\nTHREE\n" {
+	planrepotest.MustGit(t, c, "rebase", "-q", commit)
+	if got := planrepotest.ReadText(t, a); got != "$Id$\nONE\ntwo\nTHREE\n" {
 		t.Errorf("merged = %q", got)
 	}
-	mustGit(t, c, "commit", "--amend", "-q") // would open an editor
-	mustGit(t, c, "gc", "--auto", "-q")
+	planrepotest.MustGit(t, c, "commit", "--amend", "-q") // would open an editor
+	planrepotest.MustGit(t, c, "gc", "--auto", "-q")
 	if err := c.Push(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -646,8 +616,10 @@ func TestReleaseBuildHasNoFileRemotes(t *testing.T) {
 	if !bytes.Contains(symbols, []byte("internal/planrepo.(*Clone).Check")) {
 		t.Fatal("go tool nm does not list the functions of planrepo")
 	}
-	if bytes.Contains(symbols, []byte("AllowFileRemotes")) {
-		t.Error("agi holds AllowFileRemotes")
+	for _, seam := range []string{"AllowFileRemotes", "SetAt", "OnlySteps", "OnlySSH"} {
+		if bytes.Contains(symbols, []byte("internal/planrepo."+seam)) {
+			t.Errorf("agi holds %s", seam)
+		}
 	}
 }
 

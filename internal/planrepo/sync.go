@@ -59,6 +59,7 @@ type Sync struct {
 	onDisk  map[string][]string // by file, the notes on dropped texts that only their files have, see nameDropped
 	typed   map[string]string   // by file, the lines that end its conflict once its new text is committed, see dropOpen
 	notes   []string
+	rest    refs   // the refs after the last commit, see atRest
 	before  bool   // the command has not begun, so what is gone from the files was not removed by it
 	tmp     string // a folder for files of one hold of the lock
 }
@@ -66,7 +67,9 @@ type Sync struct {
 // NewSync returns the Sync of one command. With noPush nothing leaves this machine: it commits and fetches,
 // and the push waits for a later command. limit bounds the waiting in Before and in After, each.
 func (c *Clone) NewSync(noPush bool, limit time.Duration) *Sync {
-	return &Sync{c: c, noPush: noPush, limit: limit}
+	own := *c
+	own.facts = newFacts()
+	return &Sync{c: &own, noPush: noPush, limit: limit}
 }
 
 // OfflineError means that the remote could not be used. The clone works without it.
@@ -285,12 +288,11 @@ func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 		return r, err
 	}
 	r.branch, r.open = o.branch, map[string]string{}
-	out, err := c.Git(ctx, "for-each-ref", "--format=%(refname) %(objectname)")
+	all, err := c.allRefs(ctx)
 	if err != nil {
 		return r, err
 	}
-	for _, line := range strings.Split(out, "\n") {
-		name, commit, _ := strings.Cut(line, " ")
+	for name, commit := range all {
 		switch name {
 		case "refs/heads/" + r.branch:
 			r.local = commit
@@ -433,16 +435,28 @@ func (s *Sync) settle(ctx context.Context) error {
 	if err := s.c.runAfterFetch(ctx, r.remote); err != nil {
 		return err
 	}
+	if len(afterFetch) == 0 {
+		if done, err := s.atRest(ctx); err != nil || done {
+			return err
+		}
+	}
 	return s.commit(ctx)
 }
 
 // integrate commits, then puts the commits of this machine on top of the fetched one. An edit in between
 // makes it start again.
 func (s *Sync) integrate(ctx context.Context) error {
+	done, err := s.atRest(ctx)
+	if err != nil {
+		return err
+	}
 	for range 3 {
-		if err := s.commit(ctx); err != nil {
-			return err
+		if !done {
+			if err := s.commit(ctx); err != nil {
+				return err
+			}
 		}
+		done = false
 		r, err := s.c.refs(ctx)
 		if err != nil {
 			return err
@@ -608,13 +622,15 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 			return "", "", err
 		}
 	}
-	list := []string{"rev-list", "--count", r.local}
-	if r.remote != "" {
-		list = append(list, "^"+r.remote)
-	}
-	count, err := c.Git(ctx, list...)
-	if err != nil {
-		return "", "", err
+	count := "1"
+	if !c.facts.only(r.local, r.remote) {
+		list := []string{"rev-list", "--count", r.local}
+		if r.remote != "" {
+			list = append(list, "^"+r.remote)
+		}
+		if count, err = c.Git(ctx, list...); err != nil {
+			return "", "", err
+		}
 	}
 	if strings.TrimSpace(count) != "1" {
 		commit, err := c.commitTree(ctx, r.local+"^{tree}", fmt.Sprintf("agi: update %d %s", len(files), plural(len(files), "file")), r.remote)
