@@ -72,9 +72,8 @@ func refuseNested(cmd *cobra.Command) error {
 
 func newDelegateCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "delegate <role> <task|->",
-		Short: "run a ladder agent headlessly and print only its reply",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "delegate <role> <task|->",
+		Args: cobra.ArbitraryArgs,
 		// Before the check that the item is installed: a nested agent may work in a folder where it is
 		// not, and must not be told to install it.
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {

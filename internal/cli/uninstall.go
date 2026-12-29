@@ -15,11 +15,21 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
+func init() {
+	register("uninstall", registration{
+		build: newUninstallCommand,
+		usage: []usageLine{
+			{form: "uninstall [flags]", text: "remove it and restore what it replaced"},
+			{form: "uninstall <item>", text: "remove only that catalog item (--project <dir> for its project copy)"},
+		},
+		flags: flagSection(flagRuntime, flagYes, flagDryRun, flagProject, flagForce, flagJSON, flagsGlobal),
+	})
+}
+
 func newUninstallCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "uninstall [item]",
-		Short: "remove an installed item and restore what it replaced",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "uninstall [item]",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			r := newRunner(cmd)
 			v := newFlagValues(cmd)

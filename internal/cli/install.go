@@ -475,11 +475,23 @@ func (r *runner) applyAndReport(plan app.Plan, cfg config.Config, v flagValues, 
 	return nil
 }
 
+func init() {
+	register("install", registration{
+		build: newInstallCommand,
+		usage: []usageLine{
+			{form: "install", text: "re-apply the saved catalog items (`agi i` for short)"},
+			{form: "install <item>", text: "add a catalog item, e.g. `agi install model-ladder` or\n" +
+				"`agi install kaneo` (--project <dir> for one repository\n" +
+				"instead of your user config; not model-ladder)"},
+		},
+		flags: installFlagSections(),
+	})
+}
+
 func newInstallCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "install [item]",
 		Aliases: []string{"apply", "i"},
-		Short:   "re-apply the saved catalog items",
 		Args:    cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			r := newRunner(cmd)

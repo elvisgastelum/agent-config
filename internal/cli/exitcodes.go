@@ -58,11 +58,10 @@ func notImplemented(name string) error {
 
 // unavailableCommand is a command that the command table already has and no code fills yet: it
 // takes any words, says so, changes nothing and exits 1. It is hidden, so `agi run` does not
-// list it. path is the command after `agi`.
-func unavailableCommand(use, short, path string) *cobra.Command {
+// list it. path is the command after `agi`. register adds its Short, with unavailableSuffix.
+func unavailableCommand(use, path string) *cobra.Command {
 	return &cobra.Command{
 		Use:    use,
-		Short:  short + " (not available yet)",
 		Hidden: true,
 		Args:   cobra.ArbitraryArgs,
 		RunE: func(*cobra.Command, []string) error {

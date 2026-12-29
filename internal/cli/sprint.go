@@ -39,10 +39,9 @@ func init() {
 
 func newSprintCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "sprint",
-		Short: "name the next sprint page and tally the points of a sprint",
-		Args:  cobra.ArbitraryArgs,
-		RunE:  runSprint,
+		Use:  "sprint",
+		Args: cobra.ArbitraryArgs,
+		RunE: runSprint,
 	}
 	useGlobalFlags(cmd)
 	return cmd

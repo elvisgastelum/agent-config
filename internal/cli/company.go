@@ -29,10 +29,9 @@ func init() {
 
 func newCompanyCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "company",
-		Short: "show or set the company location in products.json",
-		Args:  cobra.ArbitraryArgs,
-		RunE:  runCompany,
+		Use:  "company",
+		Args: cobra.ArbitraryArgs,
+		RunE: runCompany,
 	}
 	useGlobalFlags(cmd)
 	return cmd

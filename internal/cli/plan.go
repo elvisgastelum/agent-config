@@ -50,9 +50,8 @@ func init() {
 // writes a JSON plan as a standalone SQLite file, `agi run plan progress` shows each ticket's status and owner and `agi run plan publish` checks a JSON plan, then commits and pushes only its directory. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "plan [new|import|export|progress|publish]",
-		Short: "start, list, import and export plans",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "plan [new|import|export|progress|publish]",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planHub)
@@ -120,9 +119,8 @@ var runPlanTUI = func(cmd *cobra.Command, screen int) error {
 func newPlanExportCommand() *cobra.Command {
 	var plan, project, out string
 	cmd := &cobra.Command{
-		Use:   "export",
-		Short: "write a JSON plan as a standalone SQLite file",
-		Args:  noArgsUsage,
+		Use:  "export",
+		Args: noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planExportPicker)
@@ -154,9 +152,8 @@ func newPlanExportCommand() *cobra.Command {
 func newPlanImportCommand() *cobra.Command {
 	var plan, project string
 	cmd := &cobra.Command{
-		Use:   "import",
-		Short: "bring a SQLite plan into the checkout as a JSON plan",
-		Args:  noArgsUsage,
+		Use:  "import",
+		Args: noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planImportPicker)

@@ -50,10 +50,9 @@ func init() {
 
 func newProductsCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "products",
-		Short: "list, add, change or remove the products in products.json",
-		Args:  cobra.ArbitraryArgs,
-		RunE:  runProducts,
+		Use:  "products",
+		Args: cobra.ArbitraryArgs,
+		RunE: runProducts,
 	}
 	useGlobalFlags(cmd)
 	return cmd

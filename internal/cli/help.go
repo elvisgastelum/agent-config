@@ -7,61 +7,48 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
-// helpIntro, coreUsage, runUsage, coreFlags and exitCodesHelp make up the root usage
-// text, after its version line.
+// The root usage text is, after its version line, helpIntro, the usage lines of the core commands
+// from their registrations, the flag sections of install with --force, and exitCodesHelp.
 const helpIntro = `Configure Claude Code, OpenCode, Codex and Pi from a catalog of abilities, such as
 the model ladder (route reads and edits to the cheapest capable model: fast → balanced
 → deep), Kaneo work tracking, title-only commits, the /continue and /brief actions for
 Kaneo or .plans store tickets, T3 Code integration, and a Claude Code status line.
 Also installed as ` + "`" + `agi` + "`" + ` (short alias) and ` + "`" + `model-ladder` + "`" + ` (its name before 0.3.0).`
 
-// coreUsage is the usage lines of the core commands.
-const coreUsage = `  agent-config                     open the TUI (in a terminal)
-  agent-config install             re-apply the saved catalog items (` + "`" + `agi i` + "`" + ` for short)
-  agent-config install <item>      add a catalog item, e.g. ` + "`" + `agi install model-ladder` + "`" + ` or
-                                   ` + "`" + `agi install kaneo` + "`" + ` (--project <dir> for one repository
-                                   instead of your user config; not model-ladder)
-  agent-config catalog             list catalog items and where they are installed
-  agent-config status              list what agent-config installed and whether it changed
-  agent-config uninstall [flags]   remove it and restore what it replaced
-  agent-config uninstall <item>    remove only that catalog item (--project <dir> for its project copy)
-  agent-config doctor              check runtimes and prerequisites
-  agent-config config              print the saved configuration and its path
-  agent-config self-update         update agent-config itself (--dry-run only checks);
-                                   ` + "`" + `agent-config update` + "`" + ` and ` + "`" + `agi u` + "`" + ` are the same command
-                                   --channel stable|development|experimental switches the channel
-                                   --line main|gueyp switches the release line
-                                  --branch <name> builds that branch here, unsigned, with git
-                                  and Go; --checkout <path> takes it from a local checkout
-                                   --restore brings back the version, configuration and items
-                                   from before the last update or switch, without a download
-  agent-config finish-upgrade      take over a TypeScript agent-config 0.26 install`
-
-// coreFlags is the flag sections of the core commands.
-const coreFlags = `Flags:
-  --runtime <id>                 claude | opencode | codex | pi (repeatable; default: saved, else detected)
-
-Model ladder flags (` + "`" + `install model-ladder` + "`" + `; on a bare ` + "`" + `install` + "`" + ` they install the ladder too):
+// The lines of the flag sections of the core commands, each one or more whole lines.
+const (
+	flagRuntime       = `  --runtime <id>                 claude | opencode | codex | pi (repeatable; default: saved, else detected)`
+	ladderFlagSection = `Model ladder flags (` + "`" + `install model-ladder` + "`" + `; on a bare ` + "`" + `install` + "`" + ` they install the ladder too):
   --component <id>               agents | skill | instructions | read-guard | review-models (repeatable; default: saved, else all)
   --model <runtime>:<tier>=<id>  model for a rung, e.g. claude:fast=claude-haiku-5-5 (repeatable)
   --effort <runtime>:<tier>=<l>  low | medium | high, e.g. codex:deep=high (repeatable)
   --review <lens>=<tier>         rung for a Gentle AI review agent, e.g. review-risk=deep (repeatable)
-  --min-lines <n>                read guard threshold (default 350)
-
-Other flags:
-  --yes                          apply or uninstall without asking
-  --dry-run                      show the plan, write nothing
-  --project <dir>                catalog item: install into this repository instead of user scope
-  --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
+  --min-lines <n>                read guard threshold (default 350)`
+	flagYes       = `  --yes                          apply or uninstall without asking`
+	flagDryRun    = `  --dry-run                      show the plan, write nothing`
+	flagProject   = `  --project <dir>                catalog item: install into this repository instead of user scope`
+	itemFlagLines = `  --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
                                  saved, else an existing kaneo MCP entry, else asked)
   --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
   --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,
   --design-backend <mode>        other off; default: saved, else these)
   --design-other <mode>
-  --design-human-review <tracks> design-led | design-led,frontend | none (default design-led)
-  --force                        uninstall files even if they changed since install
-  --json                         print one JSON document to stdout
-  -v, --version / -h, --help`
+  --design-human-review <tracks> design-led | design-led,frontend | none (default design-led)`
+	flagForce   = `  --force                        uninstall files even if they changed since install`
+	flagJSON    = `  --json                         print one JSON document to stdout`
+	flagsGlobal = `  -v, --version / -h, --help`
+)
+
+// flagSection is the lines under a Flags: heading.
+func flagSection(lines ...string) string { return "Flags:\n" + strings.Join(lines, "\n") }
+
+// installFlagSections is the flag sections of install, with beforeJSON before --json: the root
+// help shows these, with the --force of uninstall.
+func installFlagSections(beforeJSON ...string) string {
+	other := append([]string{flagYes, flagDryRun, flagProject, itemFlagLines}, beforeJSON...)
+	other = append(other, flagJSON, flagsGlobal)
+	return flagSection(flagRuntime) + "\n\n" + ladderFlagSection + "\n\nOther flags:\n" + strings.Join(other, "\n")
+}
 
 const exitCodesHelp = `Exit codes: 0 ok, 1 a step failed, 2 usage error or refusal,
 3 uninstall kept files you edited (re-run with --force) / delegate ended partial or escalate,
@@ -71,12 +58,11 @@ const exitCodesHelp = `Exit codes: 0 ok, 1 a step failed, 2 usage error or refus
 // description, which may have several lines and may be empty.
 type usageLine struct{ form, text string }
 
-// runUsage is the usage lines of `agi run`.
-var runUsage = []usageLine{
-	{form: "run", text: "list the commands of your installed items"},
-	{form: "run <command>", text: "run one of them, e.g. `agi run plan`; `agi run <command> --help`\n" +
-		"shows its options"},
-}
+// bareUsage is the usage line of agi without a command.
+var bareUsage = usageLine{form: "", text: "open the TUI (in a terminal)"}
+
+// helpOrder is the core commands in the order the root help lists them.
+var helpOrder = []string{"install", "catalog", "status", "uninstall", "doctor", "config", "self-update", finishUpgradeCommand, commands.Run}
 
 // descriptionColumn is where the descriptions of the usage lines start.
 const descriptionColumn = 35
@@ -101,12 +87,20 @@ func writeUsage(b *strings.Builder, prefix string, lines []usageLine) {
 
 // helpText is the root usage text, headed by the program version.
 func helpText() string {
-	var b strings.Builder
-	b.WriteString("agent-config " + version.Version + "\n" + helpIntro + "\n\nUsage:\n" + coreUsage + "\n")
-	writeUsage(&b, "", runUsage)
-	b.WriteString("\n" + coreFlags + "\n")
-	b.WriteString("\n" + exitCodesHelp)
-	return b.String()
+	lines := []usageLine{bareUsage}
+	for _, name := range helpOrder {
+		lines = append(lines, registry[name].usage...)
+	}
+	var usage strings.Builder
+	writeUsage(&usage, "", lines)
+	// The root help keeps the indent it always had: these two lines are one column to the left.
+	indent := "\n" + strings.Repeat(" ", descriptionColumn)
+	old := strings.NewReplacer(
+		indent+"--branch <name>", indent[:len(indent)-1]+"--branch <name>",
+		indent+"and Go;", indent[:len(indent)-1]+"and Go;",
+	)
+	return "agent-config " + version.Version + "\n" + helpIntro + "\n\nUsage:\n" + old.Replace(usage.String()) +
+		"\n" + installFlagSections(flagForce) + "\n\n" + exitCodesHelp
 }
 
 // runHelpText is the usage text of `agi run`, with name "", and of the item command name under it.
@@ -114,7 +108,7 @@ func runHelpText(name string) string {
 	var b strings.Builder
 	b.WriteString("agent-config " + version.Version + "\nUsage:\n")
 	if name == "" {
-		writeUsage(&b, "", runUsage)
+		writeUsage(&b, "", registry[commands.Run].usage)
 	} else {
 		r := registry[name]
 		lines := r.usage

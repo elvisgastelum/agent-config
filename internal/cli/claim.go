@@ -8,5 +8,5 @@ func init() {
 
 // newClaimCommand is `agi run claim`.
 func newClaimCommand() *cobra.Command {
-	return unavailableCommand("claim", "claim a ticket for this session", "run claim")
+	return unavailableCommand("claim", "run claim")
 }

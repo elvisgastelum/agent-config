@@ -18,9 +18,8 @@ func init() {
 // it never prints notices, writes config or reaches the network.
 func newStatuslineCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "statusline",
-		Short: "print the agent status line",
-		Args:  cobra.NoArgs,
+		Use:  "statusline",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return statusline.Run(cmd.InOrStdin(), cmd.OutOrStdout())
 		},
