@@ -1,4 +1,4 @@
-package workflows
+package workflows_test
 
 import (
 	"slices"
@@ -8,6 +8,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/guide/card"
+	"github.com/elvisgastelum/agent-config/internal/guide/workflows"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 )
 
@@ -23,7 +24,7 @@ var headings = map[string][]string{
 }
 
 // faults compares an index with the cards and returns what does not match.
-func faults(index []Entry, cards []card.Card) []string {
+func faults(index []workflows.Entry, cards []card.Card) []string {
 	var out []string
 	summaries := map[string]string{}
 	for _, c := range cards {
@@ -53,7 +54,7 @@ func faults(index []Entry, cards []card.Card) []string {
 // load returns the embedded cards.
 func load(t *testing.T) []card.Card {
 	t.Helper()
-	cards, err := Cards()
+	cards, err := workflows.Cards()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,18 +64,18 @@ func load(t *testing.T) []card.Card {
 func TestFaults(t *testing.T) {
 	a := card.Card{Name: "a", Summary: "A"}
 	b := card.Card{Name: "b", Summary: "B"}
-	lineA := Entry{Page: "a", Summary: "A"}
+	lineA := workflows.Entry{Page: "a", Summary: "A"}
 	for _, c := range []struct {
 		name  string
-		index []Entry
+		index []workflows.Entry
 		cards []card.Card
 		want  []string
 	}{
-		{"good", []Entry{lineA}, []card.Card{a}, nil},
-		{"no line", []Entry{lineA}, []card.Card{a, b}, []string{"b: a card with no index line"}},
-		{"no card", []Entry{lineA, {Page: "b", Summary: "B"}}, []card.Card{a}, []string{"b: an index line with no card"}},
-		{"twice", []Entry{lineA, lineA}, []card.Card{a}, []string{"a: listed twice"}},
-		{"summary", []Entry{{Page: "a", Summary: "B"}}, []card.Card{a}, []string{"a: the summary differs from the card"}},
+		{"good", []workflows.Entry{lineA}, []card.Card{a}, nil},
+		{"no line", []workflows.Entry{lineA}, []card.Card{a, b}, []string{"b: a card with no index line"}},
+		{"no card", []workflows.Entry{lineA, {Page: "b", Summary: "B"}}, []card.Card{a}, []string{"b: an index line with no card"}},
+		{"twice", []workflows.Entry{lineA, lineA}, []card.Card{a}, []string{"a: listed twice"}},
+		{"summary", []workflows.Entry{{Page: "a", Summary: "B"}}, []card.Card{a}, []string{"a: the summary differs from the card"}},
 	} {
 		if got := faults(c.index, c.cards); !slices.Equal(got, c.want) {
 			t.Errorf("%s: faults = %q, want %q", c.name, got, c.want)
@@ -84,13 +85,13 @@ func TestFaults(t *testing.T) {
 
 func TestIndex(t *testing.T) {
 	cards := load(t)
-	for _, f := range faults(Index(), cards) {
+	for _, f := range faults(workflows.Index(), cards) {
 		t.Error(f)
 	}
-	if got := len(Index()); got != 7 {
+	if got := len(workflows.Index()); got != 7 {
 		t.Errorf("%d entries, want 7", got)
 	}
-	for _, e := range Index() {
+	for _, e := range workflows.Index() {
 		if _, ok := catalog.Lookup(e.Item); !ok {
 			t.Errorf("%s: no catalog item %q", e.Page, e.Item)
 		}

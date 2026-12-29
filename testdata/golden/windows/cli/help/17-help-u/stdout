@@ -17,6 +17,9 @@ Usage:
   agent-config uninstall <item>    remove only that catalog item (--project <dir> for its project copy)
   agent-config doctor              check runtimes and prerequisites
   agent-config config              print the saved configuration and its path
+  agent-config guide               print the overview
+  agent-config guide list          list every page
+  agent-config guide <name>        print one page: a command, an item, a workflow or a concept
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    `agent-config update` and `agi u` are the same command
                                    --channel stable|development|experimental switches the channel

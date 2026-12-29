@@ -121,7 +121,9 @@ func commandTexts(t *testing.T, items []catalog.Item) []commandFailure {
 			}
 			kind, p := m.Problem(owners)
 			key := item + "\x00" + p + "\x00" + m.Line
-			if p == "" || seen[key] {
+			// The guide's skill lists the commands of every item on purpose.
+			listing := item == config.GuideItem && kind == commandtext.ForeignCommand
+			if p == "" || seen[key] || listing {
 				continue
 			}
 			seen[key] = true
@@ -241,6 +243,28 @@ func TestCommandTextsReportsAnItem(t *testing.T) {
 		got = append(got, f.item+" "+f.kind)
 	}
 	want := []string{"commit " + commandtext.UnknownCommand, "planning " + commandtext.UnknownCommand, "planning " + commandtext.ForeignCommand, "brief " + commandtext.OldName}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestCommandTextsExemptsTheGuide: the guide may name the commands of other items, but no unknown
+// command or old name, and another item with the same foreign command is still reported.
+func TestCommandTextsExemptsTheGuide(t *testing.T) {
+	item := func(id, text string) catalog.Item {
+		return catalog.Item{ID: id, Ops: func(catalog.Context, config.Entry, tiers.Runtime) []manifest.Op {
+			return []manifest.Op{{Kind: manifest.KindFile, Path: id + ".md", Content: text}}
+		}}
+	}
+	items := []catalog.Item{
+		item(config.GuideItem, "Run `agi run nosuch`.\nRun `agi plan new`.\nRun `agi run sprint next`."),
+		item("commit", "Run `agi run sprint next`."),
+	}
+	var got []string
+	for _, f := range commandTexts(t, items) {
+		got = append(got, f.item+" "+f.kind)
+	}
+	want := []string{config.GuideItem + " " + commandtext.UnknownCommand, config.GuideItem + " " + commandtext.OldName, "commit " + commandtext.ForeignCommand}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

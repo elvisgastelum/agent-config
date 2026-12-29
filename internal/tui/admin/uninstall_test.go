@@ -998,7 +998,7 @@ func TestUninstallAccessibleFirstQuestion(t *testing.T) {
 const guideKey = "guide@user"
 
 // seedGuide installs brief for claude and codex and, with runtimes, commit, renamed to the guide
-// as an item this version does not have. earlier is a removal of the guide recorded before.
+// in the saved files. earlier is a removal of the guide recorded before.
 func seedGuide(t *testing.T, earlier []tiers.Runtime, runtimes ...string) *screen {
 	t.Helper()
 	s := newScreen(t)
@@ -1065,7 +1065,7 @@ func TestUninstallEverythingForgetsGuideRemoval(t *testing.T) {
 }
 
 // Removing one agent does not name the guide, whether it goes with the agent or some of it stays.
-// An item this version does not have stays whole; a known one loses only that agent's part.
+// The guide that stays loses only that agent's part.
 func TestUninstallAgentKeepsGuideRemoval(t *testing.T) {
 	for name, runtimes := range map[string][]string{
 		"guide goes":  {"codex"},
@@ -1088,10 +1088,6 @@ func TestUninstallAgentKeepsGuideRemoval(t *testing.T) {
 			case "guide goes":
 				s.gone(guideKey, guide)
 			case "guide stays":
-				if _, known := catalog.Lookup(conf.GuideItem); !known {
-					s.untouched(guideKey, guide, records)
-					break
-				}
 				claude := slices.DeleteFunc(slices.Clone(records), func(r manifest.Record) bool { return r.Runtime != "claude" })
 				claudeFiles := maps.Clone(guide)
 				for _, r := range records {

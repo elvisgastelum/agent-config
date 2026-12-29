@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -12,10 +13,13 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/commands"
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/guide"
 	"github.com/elvisgastelum/agent-config/internal/guide/card"
 	"github.com/elvisgastelum/agent-config/internal/guide/cards"
 	"github.com/elvisgastelum/agent-config/internal/guide/workflows"
+	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
 func TestGuideOverview(t *testing.T) {
@@ -287,5 +291,147 @@ func TestGuidePointersResolve(t *testing.T) {
 	}
 	if found == 0 {
 		t.Error("no pointer to a page")
+	}
+}
+
+func TestGuideItemInCatalog(t *testing.T) {
+	contentEnv(t)
+	row := regexp.MustCompile(`(?m)^guide +Guide to agi$`)
+	for _, channel := range []string{"stable", "development", "experimental"} {
+		t.Run(channel, func(t *testing.T) {
+			t.Cleanup(catalog.SetChannel(channel))
+			if out := runOK(t, "catalog"); !row.MatchString(out) {
+				t.Errorf("catalog does not list guide:\n%s", out)
+			}
+			if _, ids := parseItems(t, runOK(t, "catalog", "--json")); !slices.Contains(ids, config.GuideItem) {
+				t.Errorf("catalog --json lists %q, without guide", ids)
+			}
+		})
+	}
+}
+
+// guideSkill is the path of the skill the guide item installs for the runtime.
+func guideSkill(rt tiers.Runtime) string {
+	return filepath.Join(catalog.LayoutFor(paths.FromOS(), rt, "").Skills, "agi", "SKILL.md")
+}
+
+func TestGuideInstallWritesTheGuideText(t *testing.T) {
+	for _, rt := range tiers.Runtimes {
+		t.Run(string(rt), func(t *testing.T) {
+			contentEnv(t)
+			runWant(t, ExitOK, "install", "guide", "--runtime", string(rt), "--yes")
+			if got := readFile(t, guideSkill(rt)); got != guideOutput(t) {
+				t.Errorf("the skill differs from `agi guide`:\n%s", got)
+			}
+		})
+	}
+}
+
+func TestGuideInstallRefusesAProject(t *testing.T) {
+	home, project := contentEnv(t), t.TempDir()
+	beforeHome, beforeProject := treeState(t, home), treeState(t, project)
+	runWant(t, ExitUsage, "install", "guide", "--project", project, "--runtime", "claude", "--yes")
+	if !reflect.DeepEqual(beforeHome, treeState(t, home)) {
+		t.Error("the home folder changed")
+	}
+	if !reflect.DeepEqual(beforeProject, treeState(t, project)) {
+		t.Error("the project folder changed")
+	}
+}
+
+func TestGuideOfTheGuide(t *testing.T) {
+	contentEnv(t)
+	p := guideOutput(t, commands.Guide)
+	if n := strings.Count("\n"+p, "\n# "); n != 1 {
+		t.Errorf("%d top headings", n)
+	}
+	wants(t, commands.Guide, p, "\n## Command ", "\n## Item ")
+	if len(p) > 4096 {
+		t.Errorf("%d bytes, over 4096", len(p))
+	}
+}
+
+func TestGuideInstallDryRun(t *testing.T) {
+	home := contentEnv(t)
+	before := treeState(t, home)
+	runWant(t, ExitOK, "install", "guide", "--runtime", "claude", "--dry-run")
+	if !reflect.DeepEqual(before, treeState(t, home)) {
+		t.Error("the home folder changed")
+	}
+}
+
+// guideRemoval is the runtimes config.json records the guide as removed from.
+func guideRemoval(t *testing.T, home string) []string {
+	t.Helper()
+	var cfg map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(home, ".config", "agent-config", "config.json"))), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	if raw, ok := cfg[config.GuideRemovedKey]; ok {
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+func TestGuideUninstallRestoresAndRemembers(t *testing.T) {
+	home := contentEnv(t)
+	skill := guideSkill(tiers.Claude)
+	notes := filepath.Join(filepath.Dir(skill), "notes.md")
+	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := map[string]string{skill: "my own agi skill\n", notes: "my notes\n"}
+	for path, text := range mine {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	install := []string{"install", "guide", "--runtime", "claude", "--yes"}
+
+	runWant(t, ExitOK, install...)
+	runWant(t, ExitOK, "uninstall", "guide", "--yes")
+	for path, text := range mine {
+		if got := readFile(t, path); got != text {
+			t.Errorf("%s = %q, want %q", path, got, text)
+		}
+	}
+	if got := guideRemoval(t, home); !slices.Equal(got, []string{"claude"}) {
+		t.Errorf("removed from %q, want claude", got)
+	}
+
+	runWant(t, ExitOK, install...)
+	if got := readFile(t, skill); got != guideOutput(t) {
+		t.Errorf("the skill was not written again: %q", got)
+	}
+	if got := guideRemoval(t, home); len(got) != 0 {
+		t.Errorf("still removed from %q", got)
+	}
+}
+
+func TestBareInstallDoesNotAddTheGuide(t *testing.T) {
+	home := contentEnv(t)
+	before := treeState(t, home)
+	_, errs := runWant(t, ExitUsage, "install", "--yes")
+	wants(t, "install", errs, "nothing to install yet")
+	if !reflect.DeepEqual(before, treeState(t, home)) {
+		t.Error("the home folder changed")
+	}
+}
+
+// TestScopesCardNamesTheUserOnlyItems: the card lists exactly the items a project cannot have.
+func TestScopesCardNamesTheUserOnlyItems(t *testing.T) {
+	contentEnv(t)
+	_, section, _ := strings.Cut(guideOutput(t, "scopes"), "\n## User only\n")
+	list, _, ok := strings.Cut(section, " exist")
+	if !ok {
+		t.Fatalf("no list of user-only items in %q", section)
+	}
+	for _, it := range catalog.All() {
+		if got := strings.Contains(list, "`"+it.ID+"`"); got != it.UserOnly {
+			t.Errorf("%s: listed = %v, user only = %v", it.ID, got, it.UserOnly)
+		}
 	}
 }

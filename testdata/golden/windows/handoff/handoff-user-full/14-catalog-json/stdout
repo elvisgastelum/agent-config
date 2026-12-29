@@ -235,6 +235,13 @@
           "files": 4
         }
       ]
+    },
+    {
+      "id": "guide",
+      "title": "Guide to agi",
+      "description": "skill `agi` that teaches agents the agi commands, items and workflows, and a short always-on block that points to `agi guide`",
+      "maturity": "stable",
+      "entries": []
     }
   ]
 }

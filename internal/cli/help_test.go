@@ -12,7 +12,7 @@ import (
 // The root help and the root command have the core commands only.
 func TestRootHelpListsTheCoreCommands(t *testing.T) {
 	contentEnv(t)
-	want := []string{"catalog", "config", "doctor", "finish-upgrade", "install", "run", "self-update", "status", "uninstall"}
+	want := []string{"catalog", "config", "doctor", "finish-upgrade", "guide", "install", "run", "self-update", "status", "uninstall"}
 	code, out, errs := run("--help")
 	if code != ExitOK || errs != "" {
 		t.Fatalf("code %d stderr %q", code, errs)
@@ -47,6 +47,27 @@ func TestRootHelpListsTheCoreCommands(t *testing.T) {
 		if flags := registry[c.Name].flags; flags != "" && strings.Contains(out, flags) {
 			t.Errorf("the root help has the flags of %s", c.Name)
 		}
+	}
+}
+
+// TestRootHelpGuideLines: the three usage lines of guide are all it adds to the root help.
+func TestRootHelpGuideLines(t *testing.T) {
+	var guideLines, rest []string
+	for line := range strings.SplitSeq(helpText(), "\n") {
+		if strings.HasPrefix(line, "  agent-config "+commands.Guide) {
+			guideLines = append(guideLines, line)
+		} else {
+			rest = append(rest, line)
+		}
+	}
+	if len(guideLines) != 3 {
+		t.Errorf("guide lines = %q, want 3", guideLines)
+	}
+	old := helpOrder
+	t.Cleanup(func() { helpOrder = old })
+	helpOrder = slices.DeleteFunc(slices.Clone(old), func(name string) bool { return name == commands.Guide })
+	if got := strings.Join(rest, "\n"); got != helpText() {
+		t.Errorf("guide adds more than its usage lines:\n%s", got)
 	}
 }
 

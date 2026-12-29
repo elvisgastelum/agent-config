@@ -5,6 +5,7 @@ package all
 
 import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/items/guide"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
 	"github.com/elvisgastelum/agent-config/internal/items/prd"
 	"github.com/elvisgastelum/agent-config/internal/items/sprint"
@@ -22,9 +23,10 @@ import (
 	_ "github.com/elvisgastelum/agent-config/internal/runtimes"
 )
 
-// The planning package leaves its registration to the catalog wiring, so its own tests can
-// register it without a duplicate.
+// These packages leave their registration to the catalog wiring, so their own tests can
+// register them without a duplicate.
 func init() {
+	catalog.Register(guide.Item())
 	catalog.Register(planning.Item())
 	catalog.Register(prd.Item())
 	catalog.Register(sprint.Item())

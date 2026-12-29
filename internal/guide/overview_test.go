@@ -1,4 +1,4 @@
-package guide
+package guide_test
 
 import (
 	"fmt"
@@ -13,6 +13,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/commandtext"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/guide"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -71,7 +72,7 @@ func TestImports(t *testing.T) {
 }
 
 func TestFrontMatter(t *testing.T) {
-	text := Overview(nil)
+	text := guide.Overview(nil)
 	rest, ok := strings.CutPrefix(text, "---\nname: agi\ndescription: ")
 	if !ok {
 		t.Fatalf("front matter: %.80q", text)
@@ -94,7 +95,7 @@ func TestFrontMatter(t *testing.T) {
 }
 
 func TestSections(t *testing.T) {
-	text := Overview([]Workflow{{"first", "do one thing", "planning"}, {"second", "do another", "brief"}})
+	text := guide.Overview([]guide.Workflow{{Page: "first", Summary: "do one thing", Item: "planning"}, {Page: "second", Summary: "do another", Item: "brief"}})
 	w, c, i := strings.Index(text, "\n## Workflows\n"), strings.Index(text, "\n## Commands\n"), strings.Index(text, "\n## Items\n")
 	if w < 0 || c < w || i < c {
 		t.Errorf("sections at %d, %d, %d", w, c, i)
@@ -106,7 +107,7 @@ func TestSections(t *testing.T) {
 }
 
 func TestRealTables(t *testing.T) {
-	text := Overview(nil)
+	text := guide.Overview(nil)
 	cmds, items := section(t, text, "Commands"), section(t, text, "Items")
 	lines := 0
 	for _, c := range commands.All() {
@@ -161,7 +162,7 @@ func TestChannel(t *testing.T) {
 	t.Cleanup(catalog.SetChannel("stable"))
 	t.Cleanup(catalog.RegisterTemporary(catalog.Item{ID: "x-experimental", Maturity: catalog.MaturityExperimental,
 		Ops: func(catalog.Context, config.Entry, tiers.Runtime) []manifest.Op { return nil }}))
-	if strings.Contains(Overview(nil), "x-experimental") {
+	if strings.Contains(guide.Overview(nil), "x-experimental") {
 		t.Error("lists an item more experimental than the channel")
 	}
 }
@@ -190,7 +191,7 @@ func TestMarks(t *testing.T) {
 		if tt.want != "" {
 			want = "- `agi x`: s " + tt.want
 		}
-		_, got, _ := strings.Cut(overview(nil, []commands.Command{tt.c}, nil), "lists the commands installed here.\n\n")
+		_, got, _ := strings.Cut(guide.OverviewOf(nil, []commands.Command{tt.c}, nil), "lists the commands installed here.\n\n")
 		got, _, _ = strings.Cut(got, "\n## Items\n")
 		if got = strings.TrimRight(got, "\n"); got != want {
 			t.Errorf("%+v: %q, want %q", tt.c, got, want)
@@ -199,7 +200,7 @@ func TestMarks(t *testing.T) {
 }
 
 func TestRules(t *testing.T) {
-	text := Overview(nil)
+	text := guide.Overview(nil)
 	for _, rule := range []string{
 		"- [read-only]: run it freely.\n",
 		"- [writes]: run it only when the user asked for it, or a skill the user started says so. With [writes, --dry-run], run it with `--dry-run` first and show the plan.\n",
@@ -223,11 +224,11 @@ func TestSize(t *testing.T) {
 			longest = it.ID
 		}
 	}
-	var workflows []Workflow
+	var workflows []guide.Workflow
 	for n := range 7 {
-		workflows = append(workflows, Workflow{fmt.Sprintf("workflow-page-name-%d", n), strings.Repeat("s", 60), longest})
+		workflows = append(workflows, guide.Workflow{Page: fmt.Sprintf("workflow-page-name-%d", n), Summary: strings.Repeat("s", 60), Item: longest})
 	}
-	text := Overview(workflows)
+	text := guide.Overview(workflows)
 	t.Logf("%d bytes", len(text))
 	if limit := 6144 - 300; len(text) > limit {
 		at := []int{0, strings.Index(text, "# agi\n"), strings.Index(text, "## Workflows"),
@@ -240,14 +241,14 @@ func TestSize(t *testing.T) {
 }
 
 func TestNoVersion(t *testing.T) {
-	text := Overview(nil)
+	text := guide.Overview(nil)
 	if m := regexp.MustCompile(`\d+\.\d+`).FindString(text); m != "" || strings.Contains(text, version.Version) {
 		t.Errorf("shows a version: %q", m)
 	}
 }
 
 func TestCommandsExist(t *testing.T) {
-	for _, m := range commandtext.Scan(Overview(nil)) {
+	for _, m := range commandtext.Scan(guide.Overview(nil)) {
 		if m.Kind != "" {
 			_, problem := m.Problem(nil)
 			t.Errorf("line %d: %s", m.Num, problem)
