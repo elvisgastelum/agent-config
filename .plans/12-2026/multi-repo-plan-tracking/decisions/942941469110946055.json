@@ -1,5 +1,5 @@
 {
-  "answer": "The commit takes the version of the plan repo, and the file in the clone gets both texts between <<<<<<< this machine and >>>>>>> plan repo and is marked unmerged in the index. Sync names it after each command, never commits it while the markers are there, and shares everything else. When the same file changes in the plan repo again, sync stops until it is settled. Every difference of a page is a conflict. A file deleted on one side and changed on the other stays. A record in conflict stops the sync without a change.",
+  "answer": "The commit takes the version of the plan repo, and the file in the clone gets both texts between <<<<<<< this machine and >>>>>>> plan repo lines that carry an id. That id alone says it is a conflict of agi, also inside a code fence and after any git command. Sync names it after each command, never commits it while the markers are there, and shares everything else. When the same file changes in the plan repo again, sync stops until it is settled. Every difference of a page is a conflict. A file deleted on one side and changed on the other stays. A record in conflict stops the sync without a change.",
   "decided_by": "recommendation",
   "id": 942941469110946055,
   "question": "What happens to a body or page that needs a person? (IPT-60)",

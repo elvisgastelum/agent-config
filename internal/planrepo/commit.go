@@ -23,12 +23,6 @@ const maxBody = 1 << 20
 // emptyTree is the tree without files, which every git knows.
 const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
-// The lines around the two versions of a conflict in a body or a page.
-const (
-	labelOurs   = "this machine"
-	labelTheirs = "plan repo"
-)
-
 // heldFile is a file with changes that agi does not commit. silent ones are not worth a message.
 type heldFile struct {
 	why      string
@@ -69,6 +63,9 @@ func (s *Sync) commitAndRestore(ctx context.Context) (again bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	if err := s.nameDropped(ctx, r); err != nil {
+		return false, err
+	}
 	if again, err := s.restore(ctx, r); err != nil || again {
 		return again, err
 	}
@@ -91,6 +88,12 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 	r, err := c.refs(ctx)
 	if err != nil {
 		return err
+	}
+	if !usable {
+		// The branch may be from before the settings file, as after a git reset. The merge brings it.
+		if usable, err = s.sharedSettings(ctx, r); err != nil {
+			return err
+		}
 	}
 	var names []string
 	states := map[string]string{}
@@ -187,6 +190,22 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 	}
 	_, err = c.runWith(ctx, local, nil, strings.NewReader(index.String()), "update-index", "-z", "--index-info")
 	return err
+}
+
+// sharedSettings reports whether the plan repo has settings that this agi can use.
+func (s *Sync) sharedSettings(ctx context.Context, r refs) (ok bool, err error) {
+	if r.remote == "" {
+		return false, nil
+	}
+	ids, err := s.c.blobIDs(ctx, r.remote, []string{SettingsFile})
+	if err != nil || ids[SettingsFile] == "" {
+		return false, err
+	}
+	err = s.c.blobs(ctx, []string{ids[SettingsFile]}, func(_ int, data []byte) error {
+		ok = s.checkSettings(data) == nil
+		return nil
+	})
+	return ok, err
 }
 
 func (s *Sync) note(text string) { s.notes = appendNew(s.notes, "plan repo "+s.c.Key+": "+text) }
@@ -308,23 +327,11 @@ func (s *Sync) load(name string, untracked, fresh, unmerged bool) (data []byte, 
 			return hold("is a new page that nobody has added to git, so it is not shared")
 		}
 	}
-	if unmerged && hasOurMarkers(data) || HasConflictMarkers(string(data)) {
+	if HasConflictMarkers(string(data)) || unmerged && hasMarkerLine(string(data)) {
 		return nil, &heldFile{conflict: true, why: fmt.Sprintf("was changed on this machine and in the plan repo. Edit %s: keep the right text and remove the lines that start with <<<<<<<, ======= and >>>>>>>. "+
 			"The next command then shares it; until then it stays on this machine, and all other files are shared", c.file(name))}, nil
 	}
 	return data, nil, nil
-}
-
-// hasOurMarkers reports whether the conflict that agi wrote into the text is still there, also inside a code
-// fence.
-func hasOurMarkers(data []byte) bool {
-	for _, line := range bytes.Split(data, []byte("\n")) {
-		switch string(bytes.TrimSuffix(line, []byte("\r"))) {
-		case conflictStart + " " + labelOurs, conflictEnd + " " + labelTheirs:
-			return true
-		}
-	}
-	return false
 }
 
 func notText(data []byte) string {

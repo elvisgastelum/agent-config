@@ -182,7 +182,7 @@ func TestSyncRestoresFromAMerge(t *testing.T) {
 			if strings.Contains(name, "one line") {
 				contains(t, said, "was changed on this machine and in the plan repo")
 				got := a.read(body)
-				contains(t, got, "mine", "yours", "<<<<<<< this machine", ">>>>>>> plan repo")
+				contains(t, got, "mine", "yours", "<<<<<<< this machine ", ">>>>>>> plan repo ")
 				a.quiet(func() { a.write(body, lines+"settled\n") })
 				arrived(t, a, b, lines+"settled\n")
 				return
@@ -405,8 +405,7 @@ func TestSyncOfAMisplacedRecord(t *testing.T) {
 	}
 }
 
-// TestSyncRestoresAConflictInFence: nobody sees the markers of a conflict inside a code fence, so the index has to
-// know about it.
+// TestSyncRestoresAConflictInFence: the markers may be inside a code fence.
 func TestSyncRestoresAConflictInFence(t *testing.T) {
 	fenced := func(word string) string { return "text\n```\n" + word + "\n```\nmore\n" }
 	for name, remove := range map[string]func(a *machine){
@@ -470,5 +469,103 @@ func TestSyncNamesDeletedText(t *testing.T) {
 	b.quiet(nil)
 	if b.read(body) != "" {
 		t.Error("the body is still there")
+	}
+}
+
+// TestSyncNamesDroppedCommits: git keeps what a reset or an amend dropped only for itself, so a note names it.
+func TestSyncNamesDroppedCommits(t *testing.T) {
+	const dropped = "has a text that was never shared and is only in commit"
+	for name, c := range map[string]struct {
+		do   func(a *machine)
+		says bool
+	}{
+		"reset":          {func(a *machine) { a.git("reset", "-q", "--hard", "HEAD~1") }, true},
+		"reset and edit": {func(a *machine) { a.git("reset", "-q", "--hard", "HEAD~1"); a.write(body, lines+"other\n") }, true},
+		"amend without it": {func(a *machine) {
+			a.git("checkout", "HEAD~1", "--", body)
+			a.write(plan+"tickets/T2.json", "{}\n")
+			a.git("add", ".")
+			a.git("commit", "-q", "--amend", "-m", "by hand")
+		}, true},
+		"amend with more": {func(a *machine) {
+			a.write(body, lines+"only here\nmore\n")
+			a.git("commit", "-q", "-a", "--amend", "-m", "by hand")
+		}, false},
+		"soft reset": {func(a *machine) { a.git("reset", "-q", "--soft", "HEAD~1") }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, b := machines(t)
+			a.command(true, func() { a.write(body, lines+"only here\n") })
+			c.do(a)
+			said := a.command(false, nil)
+			if !c.says {
+				if said != "" {
+					t.Error(said)
+				}
+			} else {
+				contains(t, said, body+" "+dropped)
+				_, show, _ := strings.Cut(said, " show ")
+				show, _, _ = strings.Cut(show, " shows")
+				contains(t, a.git("show", show), "only here")
+			}
+			a.quiet(nil)
+			b.quiet(nil)
+			a.clean()
+		})
+	}
+	// What was shared is not lost.
+	_, a, b := machines(t)
+	a.quiet(func() { a.write(body, lines+"shared\n") })
+	b.quiet(func() { b.write(body, lines+"changed\n") })
+	a.quiet(nil)
+	a.git("reset", "-q", "--hard", "HEAD~2")
+	a.quiet(nil)
+	arrived(t, a, b, lines+"changed\n")
+}
+
+// TestSyncKeepsTheRecordOfAKeptBody: somebody deleted the ticket for everyone while its body changed here.
+func TestSyncKeepsTheRecordOfAKeptBody(t *testing.T) {
+	r, a, b := machines(t)
+	const ticket = plan + "tickets/T1"
+	r.A.Use()
+	r.A.Git("pull", "-q")
+	r.A.Git("rm", "-q", ticket+".json", body)
+	r.A.Git("commit", "-q", "-m", "by hand")
+	r.A.Git("push", "-q", "origin", "HEAD:main")
+	a.write(body, lines+"mine\n")
+	contains(t, a.command(false, nil), body)
+	if a.read(ticket+".json") == "" {
+		t.Error("the body has no record")
+	}
+	a.quiet(nil)
+	b.command(false, nil)
+	arrived(t, a, b, lines+"mine\n")
+}
+
+// TestSyncAfterAPullByHand: the deletions that came with it were not made here.
+func TestSyncAfterAPullByHand(t *testing.T) {
+	_, a, b := machines(t)
+	a.quiet(func() { _ = os.Remove(a.path(body)); _ = os.Remove(a.path("sprints/roadmap.md")) })
+	b.write(plan+"tickets/T2.json", "{}\n")
+	b.git("add", ".")
+	b.git("commit", "-q", "-m", "by hand")
+	b.online("fetch", "-q", "origin")
+	b.git("merge", "-q", "--no-edit", "refs/remotes/origin/main")
+	b.quiet(nil)
+}
+
+// TestSyncAfterAResetToBeforeTheSettings: the branch has no plan-repo.json, and files are there already.
+func TestSyncAfterAResetToBeforeTheSettings(t *testing.T) {
+	_, a, b := machines(t)
+	a.git("reset", "-q", "--hard", "HEAD~2")
+	a.write(plan+"tickets/T1.json", "{}\n")
+	a.write(body, lines+"mine\n")
+	a.write(plan+"tickets/T2.json", "{}\n")
+	contains(t, a.command(false, nil), body+" was changed on this machine and in the plan repo")
+	a.write(body, lines+"mine\n")
+	a.quiet(nil)
+	arrived(t, a, b, lines+"mine\n")
+	if b.read(plan+"tickets/T2.json") == "" {
+		t.Error("the new ticket did not arrive")
 	}
 }

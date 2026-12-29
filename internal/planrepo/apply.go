@@ -174,14 +174,9 @@ func (s *Sync) finish(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	before := map[string]string{}
-	for _, ch := range changes {
-		before[ch.name] = ch.from
-	}
-	mine := map[string]string{} // the files with a conflict, and their version on this machine
-	open := map[string]string{} // and their text with both versions
+	open := map[string]string{} // the texts with a conflict
 	for _, ch := range conflicts {
-		mine[ch.name], open[ch.name] = before[ch.name], ch.to
+		open[ch.name] = ch.to
 	}
 	// First what goes: on a disk that ignores case, a renamed file has the place of the new one, and so has a
 	// file that became a folder.
@@ -227,7 +222,6 @@ func (s *Sync) finish(ctx context.Context) error {
 		if err != nil || both == nil {
 			return err
 		}
-		mine[write[i].name] = write[i].from
 		open[write[i].name], err = c.storeText(ctx, both)
 		return err
 	}); err != nil {
@@ -236,12 +230,7 @@ func (s *Sync) finish(ctx context.Context) error {
 	if err := at("index", ""); err != nil {
 		return err
 	}
-	for name, id := range mine {
-		if id == "" { // the index must have some version of it, else it does not know the conflict
-			mine[name] = open[name]
-		}
-	}
-	if err := s.resetIndex(ctx, to, mine); err != nil {
+	if err := s.resetIndex(ctx, to); err != nil {
 		return err
 	}
 	if err := at("branch", ""); err != nil {
@@ -252,7 +241,7 @@ func (s *Sync) finish(ctx context.Context) error {
 		return err
 	}
 	var lines strings.Builder
-	fmt.Fprintf(&lines, "update refs/heads/%s %s %s\ndelete %s %s\n", r.branch, to, orZero(from), nextRef, r.next)
+	fmt.Fprintf(&lines, "update refs/heads/%s %s %s\nupdate %s %s\ndelete %s %s\n", r.branch, to, orZero(from), lastRef, to, nextRef, r.next)
 	for _, name := range sortedKeys(open) {
 		if open[name] != "" {
 			fmt.Fprintf(&lines, "update %s %s\n", openRef(name, theirs[name]), open[name])
@@ -337,38 +326,23 @@ func (c *Clone) removeFile(name string) error {
 	return nil
 }
 
-// resetIndex makes the index hold commit, in one step. The files in conflict, whose version of this machine is
-// given, are marked as such there: planstore then sets a body aside, also when its markers are inside a code
-// fence.
-func (s *Sync) resetIndex(ctx context.Context, commit string, conflict map[string]string) error {
+// resetIndex makes the index hold commit, in one step. What git holds as unmerged stays so: a person has to
+// settle it, for example after a git stash pop.
+func (s *Sync) resetIndex(ctx context.Context, commit string) error {
 	c := s.c
 	marked, err := c.Git(ctx, "ls-files", "-u", "-z")
 	if err != nil {
 		return err
 	}
-	theirs, err := c.blobIDs(ctx, commit, sortedKeys(conflict))
-	if err != nil {
-		return err
-	}
 	var lines strings.Builder
-	seen := map[string]bool{}
-	for _, entry := range strings.Split(marked, "\x00") { // conflicts from before that nobody has settled
+	last := ""
+	for _, entry := range strings.Split(marked, "\x00") {
 		if _, name, ok := strings.Cut(entry, "\t"); ok {
-			if _, again := conflict[name]; !again {
-				if !seen[name] {
-					lines.WriteString(indexLines(name, ""))
-				}
-				seen[name] = true
-				lines.WriteString(entry + "\x00")
+			if name != last {
+				lines.WriteString(indexLines(name, "")) // else the file is also there without a conflict
 			}
-		}
-	}
-	for _, name := range sortedKeys(conflict) {
-		lines.WriteString(indexLines(name, "")) // else the file is also there without a conflict
-		for stage, id := range map[int]string{2: conflict[name], 3: theirs[name]} {
-			if id != "" {
-				fmt.Fprintf(&lines, "100644 %s %d\t%s\x00", id, stage, name)
-			}
+			last = name
+			lines.WriteString(entry + "\x00")
 		}
 	}
 	// A copy, so that git keeps what it knows about the files that stay the same.

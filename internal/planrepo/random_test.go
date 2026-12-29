@@ -136,7 +136,18 @@ func isRecord(name string) bool {
 func (w *world) remove(i int, name string, how int) {
 	m := w.m[i]
 	gone := map[string]bool{}
-	for _, file := range w.files(i, func(f string) bool { return f == name || strings.HasPrefix(f, name+"/") || name == "." }) {
+	target, _ := os.Stat(m.path(name))
+	below := func(file string) bool { // the case of a name may not matter on this disk
+		for ; ; file = path.Dir(file) {
+			if st, err := os.Stat(m.path(file)); err == nil && os.SameFile(st, target) {
+				return true
+			}
+			if file == "." {
+				return false
+			}
+		}
+	}
+	for _, file := range w.files(i, below) {
 		for _, word := range wordRE.FindAllString(m.read(file), -1) {
 			gone[word] = true
 		}
@@ -219,7 +230,7 @@ func (w *world) step(i int) {
 	commit := func() {
 		w.git(i, "commit", "-q", "-m", "by hand")
 	}
-	n := w.rnd.IntN(26)
+	n := w.rnd.IntN(32)
 	w.say("machine %d, step %d", i, n)
 	switch n {
 	case 0, 1, 2:
@@ -282,6 +293,9 @@ func (w *world) step(i int) {
 		w.git(i, "merge", "-q", "--no-commit", "-s", "ours", "side")
 		w.remove(i, plan[:len(plan)-1], 1)
 		commit()
+		if w.git(i, "diff", "--name-only", "HEAD^1", "HEAD") == "" { // nothing was lost: the person chose one side
+			w.settledWords(w.git(i, "diff", "side", "HEAD"))
+		}
 		w.git(i, "branch", "-D", "side")
 	case 15: // a file that agi refuses, committed by hand
 		name, mode, data := plan+"tickets/T7.json", "100644", "{"
@@ -330,7 +344,7 @@ func (w *world) step(i int) {
 		}
 		planrepo.SetAt(w.T, func(string, string) error { return nil })
 	case 18: // what a person does who does not trust agi to fetch
-		w.git(i, "fetch", "-q", "origin")
+		m.online("fetch", "-q", "origin")
 		w.git(i, "merge", "-q", "--no-edit", "refs/remotes/origin/main")
 		w.git(i, "merge", "--abort")
 	case 19:
@@ -356,9 +370,80 @@ func (w *world) step(i int) {
 			}
 			m.write(name, data)
 		}
+	case 22, 23: // a commit goes away
+		if w.git(i, "rev-list", "-1", "--skip=1", "HEAD") == "" {
+			return // the first one
+		}
+		w.drops(i, func() {
+			if n == 22 {
+				w.git(i, "reset", "-q", "--hard", "HEAD~1")
+				return
+			}
+			if w.git(i, "rev-list", "-1", "--merges", "HEAD", "^HEAD~1") == "" && w.rnd.IntN(2) == 0 {
+				w.git(i, "checkout", "HEAD~1", "--", ".")
+			}
+			w.git(i, "commit", "-q", "-a", "--amend", "--allow-empty", "-m", "amended")
+		})
+	case 24: // work set aside, and brought back over what came since
+		w.drops(i, func() {
+			id := strings.TrimSpace(w.git(i, "stash", "create"))
+			if id == "" {
+				return
+			}
+			w.git(i, "reset", "-q", "--hard")
+			w.unread(i)
+			w.git(i, "stash", "apply", id)
+		})
+	case 25: // somebody deletes a ticket for everyone, without agi
+		w.deleteUpstream(plan + "tickets/T" + fmt.Sprint(1+w.rnd.IntN(3)))
+	case 26, 27: // nobody reads what agi says, so a conflict stays open
+		w.unread(i)
 	default:
 		w.sync(i, w.rnd.IntN(3) == 0)
 	}
+}
+
+// unread is an agi command whose messages nobody follows. They do name texts, once.
+func (w *world) unread(i int) { w.named(i, w.m[i].command(w.rnd.IntN(3) == 0, nil)) }
+
+// drops runs git commands that drop commits or files. agi knows what it committed or used itself. Any other text
+// is gone when no commit and no file has it.
+func (w *world) drops(i int, do func()) {
+	all := func() string {
+		known := w.git(i, "log", "-p", "-m", "HEAD") + w.git(i, "log", "-p", "-m", "refs/agi/last", "--")
+		for _, name := range w.files(i, func(string) bool { return true }) {
+			known += w.m[i].read(name)
+		}
+		return known
+	}
+	before := all() + w.git(i, "grep", "--cached", "-h", "word")
+	do()
+	after := all()
+	for _, word := range wordRE.FindAllString(before, -1) {
+		if !strings.Contains(after, word) {
+			w.settledWords(word)
+		}
+	}
+}
+
+func (w *world) deleteUpstream(ticket string) {
+	w.say("someone deletes %s upstream", ticket)
+	a := w.r.A
+	a.Use()
+	for _, args := range [][]string{{"fetch", "-q", "origin", "main"}, {"checkout", "-q", "-f", "--detach", "FETCH_HEAD"}} {
+		a.Git(args...)
+	}
+	text, _ := a.TryGit("show", "HEAD:"+ticket+".md")
+	if _, err := a.TryGit("rm", "-q", "--ignore-unmatch", ticket+".json", ticket+".md"); err != nil {
+		w.Fatal(err)
+	}
+	if out, err := a.TryGit("commit", "-q", "-m", "by hand"); err != nil {
+		w.say("  nothing to delete: %s", out)
+		return
+	}
+	a.Git("push", "-q", "origin", "HEAD:main")
+	w.settledWords(text)
+	delete(w.records, strings.ToLower(ticket)+".json")
 }
 
 var (

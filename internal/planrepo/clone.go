@@ -426,7 +426,7 @@ const staleAfter = time.Minute
 // The caller holds the lock of the clone.
 func (c *Clone) dropStaleLocks(branch string) {
 	for _, name := range []string{
-		"index", "HEAD", "config", "packed-refs", "ORIG_HEAD", incomingRef, acceptedRef, nextRef, "refs/heads/" + branch, "refs/remotes/origin/" + branch,
+		"index", "HEAD", "config", "packed-refs", "ORIG_HEAD", incomingRef, acceptedRef, nextRef, lastRef, "refs/heads/" + branch, "refs/remotes/origin/" + branch,
 	} {
 		file := filepath.Join(c.Root, ".git", filepath.FromSlash(name)+".lock")
 		if st, err := os.Lstat(file); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > staleAfter {

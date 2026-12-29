@@ -215,6 +215,14 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		case our == "" || their == "":
 			// A text is not lost because somebody deleted the file: git log shows who did.
 			id = our + their
+			// A body is no use without its record, which somebody else has deleted with it.
+			if of := recordOf(name); their == "" && of != "" {
+				key := ours.key(of)
+				if f := ours.files[key]; f.name != "" && theirs.files[key].name == "" {
+					touched[f.name] = true
+					lines.WriteString(indexLines(f.name, f.blob))
+				}
+			}
 			s.notes = appendNew(s.notes, fmt.Sprintf("plan repo %s: %s was deleted on one side and changed on the other; agi kept the changed file", c.Key, name))
 		default:
 			data, conflict, err := s.mergeFile(ctx, r.branch, name, old, our, their)
@@ -299,7 +307,10 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 type listing struct {
 	files map[string]listed
 	names map[string]string // of the files and of their folders
+	fold  cases.Caser
 }
+
+func (l listing) key(name string) string { return foldPath(l.fold, name) }
 
 type listed struct {
 	name, blob string
@@ -307,18 +318,17 @@ type listed struct {
 }
 
 func (c *Clone) list(ctx context.Context, commit string) (l listing, err error) {
-	l = listing{map[string]listed{}, map[string]string{}}
+	l = listing{map[string]listed{}, map[string]string{}, cases.Fold()}
 	out, err := c.Git(ctx, "ls-tree", "-r", "-z", commit)
 	if err != nil {
 		return l, err
 	}
-	fold := cases.Fold()
 	for _, entry := range strings.Split(out, "\x00") {
 		meta, name, ok := strings.Cut(entry, "\t")
 		if f := strings.Fields(meta); ok && len(f) == 3 {
-			l.files[foldPath(fold, name)] = listed{name, f[2], f[0] == "120000"}
-			for ; name != "." && l.names[foldPath(fold, name)] == ""; name = path.Dir(name) {
-				l.names[foldPath(fold, name)] = name
+			l.files[l.key(name)] = listed{name, f[2], !strings.HasPrefix(f[0], "100")}
+			for ; name != "." && l.names[l.key(name)] == ""; name = path.Dir(name) {
+				l.names[l.key(name)] = name
 			}
 		}
 	}
@@ -381,7 +391,8 @@ func (s *Sync) mergeFile(ctx context.Context, branch, name, base, ours, theirs s
 		return data, conflict, nil
 	case pageFile:
 		if !conflict { // one side is empty, and git takes the other
-			data = slices.Concat([]byte(conflictStart+" "+labelOurs+"\n"), endLine(texts[0]), []byte("=======\n"), endLine(texts[1]), []byte(conflictEnd+" "+labelTheirs+"\n"))
+			mine, other := conflictLabels(texts[0], texts[1])
+			data = slices.Concat([]byte(conflictStart+" "+mine+"\n"), endLine(texts[0]), []byte("=======\n"), endLine(texts[1]), []byte(conflictEnd+" "+other+"\n"))
 		}
 		return data, true, nil
 	}
@@ -403,10 +414,10 @@ func endLine(text []byte) []byte {
 	return append(slices.Clone(text), '\n')
 }
 
-// mergeText merges two versions of a text. With a conflict the text holds both, marked with labelOurs and
-// labelTheirs.
+// mergeText merges two versions of a text. With a conflict the text holds both, marked with conflictLabels.
 func (s *Sync) mergeText(ctx context.Context, ours, base, theirs []byte) (data []byte, conflict bool, err error) {
-	args := []string{"merge-file", "-p", "-q", "--marker-size=7", "-L", labelOurs, "-L", "before", "-L", labelTheirs}
+	mine, other := conflictLabels(ours, theirs)
+	args := []string{"merge-file", "-p", "-q", "--marker-size=7", "-L", mine, "-L", "before", "-L", other}
 	for i, text := range [][]byte{ours, base, theirs} {
 		file := filepath.Join(s.tmp, "merge-"+strconv.Itoa(i))
 		if err := os.WriteFile(file, text, 0o600); err != nil {

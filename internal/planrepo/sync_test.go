@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -76,13 +77,20 @@ func (m *machine) git(args ...string) string {
 	return strings.TrimSpace(mustGit(m.T, m.c, args...))
 }
 
+// online runs git as the person does, who may use every remote.
+func (m *machine) online(args ...string) string {
+	m.Helper()
+	m.m.Use()
+	return m.m.Git(append([]string{"-C", m.c.Root}, args...)...)
+}
+
 // clean checks that nothing waits on the machine and that no trace of a sync is left.
 func (m *machine) clean() {
 	m.Helper()
 	if out := m.git("status", "--porcelain"); out != "" {
 		m.Errorf("%s: git status:\n%s", m.m.Name, out)
 	}
-	if out := m.git("for-each-ref", "--format=%(refname)", "refs/agi"); out != "refs/agi/accepted" && out != "" {
+	if out := m.git("for-each-ref", "--format=%(refname)", "refs/agi"); out != "refs/agi/accepted\nrefs/agi/last" && out != "" {
 		m.Errorf("%s: refs are left: %s", m.m.Name, out)
 	}
 	if left, _ := filepath.Glob(filepath.Join(m.c.Home, "sync-*")); len(left) > 0 {
@@ -228,7 +236,7 @@ func TestSyncConflict(t *testing.T) {
 			event := func(id string) func() { return func() { b.write(plan+"progress/events/"+id+".json", "{}\n") } }
 			contains(t, b.command(false, event("E1")), name+" was changed on this machine and in the plan repo", b.path(name))
 			mixed := b.read(name)
-			contains(t, mixed, "<<<<<<< this machine\n", ">>>>>>> plan repo\n", "two a\n")
+			contains(t, mixed, "<<<<<<< this machine ", ">>>>>>> plan repo ", "two a\n")
 			if strings.Count(ours, " b\n") != strings.Count(mixed, " b\n") {
 				t.Errorf("the text of this machine is lost:\n%s", mixed)
 			}
@@ -262,26 +270,61 @@ func TestSyncConflict(t *testing.T) {
 	}
 }
 
-// TestSyncConflictInFence: planstore takes markers in a code fence for an example, so the index must name the file.
+// TestSyncConflictInFence: markers in a code fence may be an example, but those of agi never are, whatever a
+// person did to the file with git.
 func TestSyncConflictInFence(t *testing.T) {
-	_, a, b := machines(t)
 	text := "text\n```\ncode\n```\n"
-	a.quiet(func() { a.write(body, text) })
-	b.quiet(nil)
-	both(a, b, body, strings.Replace(text, "code", "code a", 1), strings.Replace(text, "code", "code b", 1))
-	for range 2 {
-		contains(t, b.command(false, nil), body)
-		contains(t, b.git("ls-files", "-u"), body)
+	for name, do := range map[string]func(b *machine){
+		"nothing":   func(*machine) {},
+		"add":       func(b *machine) { b.git("add", ".") },
+		"reset":     func(b *machine) { b.git("reset", "-q") },
+		"commit -a": func(b *machine) { b.git("commit", "-q", "-a", "--allow-empty", "-m", "by hand") },
+		"clone lost its refs": func(b *machine) {
+			for _, ref := range strings.Fields(b.git("for-each-ref", "--format=%(refname)", "refs/agi/open")) {
+				b.git("update-ref", "-d", ref)
+			}
+		},
+	} {
+		for _, file := range []string{body, "sprints/roadmap.md"} {
+			t.Run(name+" "+filepath.Base(file), func(t *testing.T) {
+				_, a, b := machines(t)
+				a.quiet(func() { a.write(file, text) })
+				b.quiet(nil)
+				theirs := strings.Replace(text, "code", "code a", 1)
+				both(a, b, file, theirs, strings.Replace(text, "code", "code b", 1))
+				for range 2 {
+					contains(t, b.command(false, nil), file)
+					do(b)
+				}
+				a.quiet(func() { a.write(plan+"tickets/T2.json", "{}\n") })
+				contains(t, b.command(false, nil), file) // also after a later merge
+				a.quiet(nil)
+				if a.read(file) != theirs {
+					t.Errorf("the other machine got %q", a.read(file))
+				}
+				b.write(file, strings.Replace(text, "code", "code c", 1))
+				b.quiet(nil)
+				b.clean()
+				// The same lines as an example, without a conflict.
+				b.quiet(func() { b.write(file, "```\n<<<<<<< this machine\na\n=======\nb\n>>>>>>> plan repo\n```\n") })
+				b.clean()
+			})
+		}
 	}
-	a.quiet(func() { a.write(plan+"tickets/T2.json", "{}\n") })
-	contains(t, b.command(false, nil), body) // a later merge keeps the mark
-	contains(t, b.git("ls-files", "-u"), body)
-	b.write(body, strings.Replace(text, "code", "code c", 1))
-	b.quiet(nil)
-	b.clean()
-	// The same lines as an example, without a conflict.
-	b.quiet(func() { b.write(body, "```\n<<<<<<< this machine\na\n=======\nb\n>>>>>>> plan repo\n```\n") })
-	b.clean()
+	// A conflict of git itself is one as long as git says so.
+	t.Run("merge of a person", func(t *testing.T) {
+		_, a, _ := machines(t)
+		a.quiet(func() { a.write(body, text) })
+		a.write(body, strings.Replace(text, "code", "code a", 1))
+		stash := a.git("stash", "create")
+		a.write(body, strings.Replace(text, "code", "code b", 1))
+		a.quiet(nil)
+		_, _ = a.c.Git(t.Context(), "stash", "apply", stash)
+		for range 2 {
+			contains(t, a.command(false, nil), body)
+			contains(t, a.git("ls-files", "-u"), body)
+		}
+	})
 }
 
 // TestSyncAfterACrash stops a sync at each point, as a kill would. Meanwhile a body is edited and the remote
@@ -447,6 +490,7 @@ func TestSyncStops(t *testing.T) {
 	b.write(plan+"plan.json", `{"a": 1, "b": 1}`)
 	b.git("add", "-A")
 	b.git("rebase", "--continue")
+	contains(t, b.command(false, nil), plan+"plan.json has a text that was never shared") // the one before
 	b.quiet(nil)
 	b.clean()
 }
@@ -785,21 +829,20 @@ func TestSyncOfHandMadeCommits(t *testing.T) {
 	a.clean()
 }
 
+// idRE is a marker line that agi wrote.
+var idRE = regexp.MustCompile(`(?m)^((?:<<<<<<< this machine|>>>>>>> plan repo)) [0-9a-f]{8}$`)
+
 // TestSyncOfAnEmptiedPage: one side deletes the text of a page and the other changes it.
 func TestSyncOfAnEmptiedPage(t *testing.T) {
 	_, a, b := machines(t)
 	const page = "sprints/roadmap.md"
 	both(a, b, page, "", swap("one", "one b"))
 	contains(t, b.command(false, nil), page+" was changed on this machine and in the plan repo")
-	if got, want := b.read(page), "<<<<<<< this machine\n"+swap("one", "one b")+"=======\n>>>>>>> plan repo\n"; got != want {
+	if got := idRE.ReplaceAllString(b.read(page), "$1"); got != "<<<<<<< this machine\n"+swap("one", "one b")+"=======\n>>>>>>> plan repo\n" {
 		t.Errorf("%q", got)
 	}
-	// A person may also settle it with git.
 	b.write(page, "settled\n")
 	b.git("add", page)
-	if out := b.git("ls-files", "-u"); out != "" {
-		t.Errorf("still unmerged: %s", out)
-	}
 	b.quiet(nil)
 	a.quiet(nil)
 	if a.read(page) != "settled\n" {

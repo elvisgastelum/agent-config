@@ -230,14 +230,19 @@ func (c *Clone) byHand(branch string) error {
 
 // refs are the commits that a sync works with, "" for one that is not there.
 type refs struct {
-	branch string
-	local  string            // the plan branch of the clone, whose files are in the working tree
-	remote string            // the last commit of the remote that agi fetched and checked, or pushed
-	next   string            // see apply.go
-	open   map[string]string // the refs in openRefs, see restore.go
+	branch  string
+	local   string            // the plan branch of the clone, whose files are in the working tree
+	remote  string            // the last commit of the remote that agi fetched and checked, or pushed
+	next    string            // see apply.go
+	open    map[string]string // the refs in openRefs, see restore.go
+	last    string            // what the plan branch was when agi used it last
+	fetched string            // the remote-tracking branch, which a git fetch by hand moves without a check
 }
 
-const nextRef = "refs/agi/next"
+const (
+	nextRef = "refs/agi/next"
+	lastRef = "refs/agi/last"
+)
 
 func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 	o, err := c.origin()
@@ -258,6 +263,10 @@ func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 			r.remote = commit
 		case nextRef:
 			r.next = commit
+		case lastRef:
+			r.last = commit
+		case "refs/remotes/origin/" + r.branch:
+			r.fetched = commit
 		default:
 			if strings.HasPrefix(name, openRefs) {
 				r.open[name] = commit
@@ -494,6 +503,13 @@ func (s *Sync) push(ctx, net context.Context) error {
 	}
 }
 
+// moveBranch replaces the commits of this machine by one with the same files.
+func (s *Sync) moveBranch(ctx context.Context, r refs, to string) error {
+	lines := fmt.Sprintf("update refs/heads/%s %s %s\nupdate %s %s\n", r.branch, to, r.local, lastRef, to)
+	_, err := s.c.runWith(ctx, local, nil, strings.NewReader(lines), "update-ref", "-m", "agi: one commit to push", "--stdin")
+	return err
+}
+
 // toPush returns the commit to push, "" when there is nothing. What waits becomes one commit, and the
 // before-commit steps see all of it: a person may have committed by hand in the clone, also something that a
 // later commit removed again. So nothing leaves this machine that the steps did not see. It returns
@@ -546,8 +562,7 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 		}
 	}
 	if len(files) == 0 && r.remote != "" { // such as a deletion and its return
-		_, err := c.Git(ctx, "update-ref", "-m", "agi: nothing to push", "refs/heads/"+r.branch, r.remote, r.local)
-		return "", "", err
+		return "", "", s.moveBranch(ctx, r, r.remote)
 	}
 	if len(files) > 0 {
 		if err := c.runBeforeCommit(ctx, files); err != nil {
@@ -567,7 +582,7 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 		if err != nil {
 			return "", "", err
 		}
-		if _, err := c.Git(ctx, "update-ref", "-m", "agi: one commit to push", "refs/heads/"+r.branch, commit, r.local); err != nil {
+		if err := s.moveBranch(ctx, r, commit); err != nil {
 			return "", "", err
 		}
 		r.local = commit

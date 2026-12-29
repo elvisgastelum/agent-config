@@ -1,17 +1,46 @@
 package planrepo
 
-import "strings"
+import (
+	"crypto/sha1"
+	"encoding/hex"
+	"regexp"
+	"strings"
+)
 
 const (
 	conflictStart = "<<<<<<<"
 	conflictEnd   = ">>>>>>>"
 )
 
+// ourMarker is a line that agi puts around the versions of a conflict. The id tells it from an example in a
+// text, so the text alone says that it is a conflict: wherever the lines are, and whatever somebody did to it
+// with git since.
+var ourMarker = regexp.MustCompile(`(?m)^(?:<<<<<<< this machine|>>>>>>> plan repo) [0-9a-f]{8}\r?$`)
+
+// conflictLabels are the words after the markers around the two versions.
+func conflictLabels(ours, theirs []byte) (string, string) {
+	id := sha1.Sum([]byte(blobID(ours) + blobID(theirs)))
+	return "this machine " + hex.EncodeToString(id[:4]), "plan repo " + hex.EncodeToString(id[:4])
+}
+
+// hasMarkerLine reports whether any line looks like one that git or agi puts around a version.
+func hasMarkerLine(text string) bool {
+	for line := range strings.Lines(text) {
+		if line = strings.TrimRight(line, "\r\n"); isMarker(line, conflictStart) || isMarker(line, conflictEnd) {
+			return true
+		}
+	}
+	return false
+}
+
 // HasConflictMarkers reports whether a line of text starts a git conflict. A line of ======= is also a
 // Markdown heading and >>>>>>> a quote, so only <<<<<<< counts. Inside a closed code fence it is an
 // example, unless its >>>>>>> is not in the same fence: then one side of a conflict holds the fence.
-// A real conflict that lies inside a fence is found by git's index (planstore reads it, and Sync writes it).
+// The lines that agi writes always count. Another conflict that lies inside a fence is found by git's index.
 func HasConflictMarkers(text string) bool {
+	if ourMarker.MatchString(text) {
+		return true
+	}
 	if !strings.Contains(text, conflictStart) {
 		return false
 	}

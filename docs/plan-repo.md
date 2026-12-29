@@ -84,7 +84,8 @@ the last one that git had on this machine, also when it was never pushed or only
 such as one that is not valid JSON, does not come back; agi takes the one before it. To put a plan away, set its state to
 `archived` or `cancelled`. A body that you delete while its record stays, and a page that you delete, are deleted for
 everyone. Whenever a deleted text was never shared and does not come back, a `warning:` line names the git command that
-shows it. A folder or file name that agi knows, such as `tickets`, gets its lower case back when a commit changed it.
+shows it. The same goes for a text that agi had committed and that you dropped with `git reset` or an amended
+commit. A folder or file name that agi knows, such as `tickets`, gets its lower case back when a commit changed it.
 
 An ignore file on this machine, such as `.gitignore` or `.git/info/exclude`, does not keep these files from being
 shared. It only silences the warning about files that agi does not share anyway.
@@ -98,8 +99,9 @@ Records and events never conflict. Bodies merge line by line, as in git. Two cas
 - both sides changed **the same lines of one body**;
 - both sides changed **the same page**, also in different lines.
 
-agi then writes both versions into that file, between `<<<<<<< this machine` and `>>>>>>> plan repo`, and names it
-after every command. No text is lost, and the version in the plan repo stays as it is. To settle it, edit the
+agi then writes both versions into that file, between `<<<<<<< this machine 3f2a9c1d` and `>>>>>>> plan repo 3f2a9c1d`, and names it
+after every command. The number tells these lines from an example, so agi never shares a file that has them, also when
+they are inside a code block or you committed them. No text is lost, and the version in the plan repo stays as it is. To settle it, edit the
 file: keep the right text and remove the marker lines. The next command shares it. Until then a body reads as
 empty (`NULL`), the file stays on this machine, and everything else is synced. Only when the same file changes in the plan repo again, agi stops
 taking in changes until you settle it.
