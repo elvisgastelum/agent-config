@@ -125,7 +125,8 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		return err
 	}
 	var files []CommitFile
-	var gone []string // records with their bodies, and whatever git has staged a text of
+	var stages []string // files that are gone and that git holds as unmerged
+	var gone []string   // records with their bodies, and whatever git has staged a text of
 	var index strings.Builder
 	for _, name := range names {
 		state := states[name]
@@ -137,6 +138,9 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		data, held, err := s.load(ctx, r, name, state == "??", committed[name] == "", unmerged)
 		if err != nil {
 			return err
+		}
+		if unmerged && (data == nil && held == nil || held != nil && held.lost) {
+			stages = append(stages, name)
 		}
 		if held != nil && held.lost {
 			gone = append(gone, name)
@@ -158,6 +162,9 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		}
 		index.WriteString(indexLines(name, file.id()))
 	}
+	if err := s.nameStages(ctx, r, stages); err != nil {
+		return err
+	}
 	if len(gone) > 0 {
 		return cmp.Or(s.commitGone(ctx, r, gone, committed), errMoved)
 	}
@@ -172,9 +179,10 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		if err := s.store(ctx, files); err != nil {
 			return err
 		}
-		var changed strings.Builder
+		var changed, settled strings.Builder
 		for _, f := range files {
 			changed.WriteString(indexLines(f.Path, f.id()))
+			settled.WriteString(s.typed[f.Path])
 		}
 		tree, err := s.tree(ctx, r.local, changed.String())
 		if err != nil {
@@ -184,7 +192,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if err := s.moveBranch(ctx, r, commit, "commit"); err != nil {
+		if err := s.moveBranch(ctx, r, commit, "commit", settled.String()); err != nil {
 			return err
 		}
 	}

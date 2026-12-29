@@ -437,8 +437,16 @@ func endLine(text []byte) []byte {
 	return append(slices.Clone(text), '\n')
 }
 
-// mergeText merges two versions of a text. With a conflict the text holds both, marked with conflictLabels.
+// mergeText merges two versions of a text. With a conflict the text holds both, marked with conflictLabels. git
+// does not merge what has a zero byte: then the two are a conflict, which data only puts side by side.
 func (s *Sync) mergeText(ctx context.Context, ours, base, theirs []byte) (data []byte, conflict bool, err error) {
+	binary := func(text []byte) bool { return bytes.IndexByte(text, 0) >= 0 }
+	if binary(ours) || binary(theirs) {
+		return slices.Concat(ours, theirs), true, nil
+	}
+	if binary(base) {
+		base = nil
+	}
 	mine, other := conflictLabels(ours, theirs)
 	args := []string{"merge-file", "-p", "-q", "--marker-size=7", "-L", mine, "-L", "before", "-L", other}
 	for i, text := range [][]byte{ours, base, theirs} {

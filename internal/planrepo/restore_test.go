@@ -1,6 +1,7 @@
 package planrepo_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -1181,4 +1182,78 @@ func TestSyncNamesAConflictThatAMergeReplaced(t *testing.T) {
 	b.online("fetch", "-q", "origin")
 	b.git("merge", "-q", "--ff-only", "origin/main")
 	contains(t, b.command(false, nil), body+" had a conflict", "cat-file -p")
+}
+
+// TestSyncKeepsAConflictUntilItsNewTextIsShared: agi forgot the text of this machine as soon as there was a new one.
+func TestSyncKeepsAConflictUntilItsNewTextIsShared(t *testing.T) {
+	open := func(t *testing.T) *machine {
+		_, a, b := machines(t)
+		both(a, b, body, "yours\n", "mine\n")
+		contains(t, b.command(false, nil), body)
+		return b
+	}
+	for name, text := range map[string]string{"large": strings.Repeat("a long line\n", 100_000), "binary": "\xff\x00"} {
+		t.Run(name, func(t *testing.T) {
+			b := open(t)
+			b.write(body, text)
+			contains(t, b.command(false, nil), body, "not shared")
+			_ = os.Remove(b.path(body))
+			contains(t, b.command(false, nil), body+" had a conflict", "cat-file -p")
+		})
+	}
+	t.Run("refused", func(t *testing.T) {
+		b := open(t)
+		planrepo.OnlySteps(t)
+		planrepo.BeforeCommit(1, "no", func(context.Context, *planrepo.Clone, []planrepo.CommitFile) error { return errors.New("refused") })
+		contains(t, b.command(false, func() { b.write(body, "new\n") }), "refused")
+		planrepo.OnlySteps(t)
+		b.git("checkout", "--", body)
+		contains(t, b.command(false, nil), body+" had a conflict", "cat-file -p")
+	})
+	for _, point := range []string{"committed", "merge"} {
+		t.Run("settled and killed at "+point, func(t *testing.T) {
+			b := open(t)
+			b.write(body, "new\n")
+			if point == "merge" {
+				b.git("add", body)
+				b.byHand()
+			}
+			b.killed(point)
+			b.quiet(nil)
+			if left := b.git("for-each-ref", "refs/agi/open"); left != "" {
+				t.Errorf("still open: %s", left)
+			}
+		})
+	}
+}
+
+// TestSyncNamesATextThatOnlyAConflictOfGitHas: git stash pop left it in the index, and the person deleted the file.
+func TestSyncNamesATextThatOnlyAConflictOfGitHas(t *testing.T) {
+	for _, gone := range []string{body, strings.TrimSuffix(plan, "/")} {
+		t.Run(gone, func(t *testing.T) {
+			_, a, _ := machines(t)
+			a.write(body, "stashed\n")
+			id := strings.TrimSpace(a.git("stash", "create"))
+			a.git("checkout", "--", body)
+			a.quiet(func() { a.write(body, "newer\n") })
+			if _, err := a.c.Git(t.Context(), "stash", "apply", id); err == nil {
+				t.Fatal("no conflict")
+			}
+			contains(t, a.command(false, nil), "Edit "+a.path(body))
+			_ = os.RemoveAll(a.path(gone))
+			contains(t, a.command(false, nil), body+" had a conflict of git", "cat-file -p")
+		})
+	}
+}
+
+// TestSyncOfABinaryFileThatBothChanged: git does not merge these, and agi showed only that it had failed.
+func TestSyncOfABinaryFileThatBothChanged(t *testing.T) {
+	_, a, b := machines(t)
+	for i, m := range []*machine{a, b} {
+		m.write("logo.png", fmt.Sprint("\x00", i))
+		m.git("add", "logo.png")
+		m.byHand()
+	}
+	a.quiet(nil)
+	contains(t, b.command(false, nil), "logo.png was changed on this machine and in the plan repo", "git rebase")
 }

@@ -301,6 +301,9 @@ func (s *Sync) replace(ctx context.Context, ch fileChange, data []byte) (both []
 			if text, conflict, err = s.mergeText(ctx, now, base, data); err != nil {
 				return nil, err
 			}
+			if notText(data) != "" {
+				return nil, fmt.Errorf("plan repo %s: %s changed while agi was about to replace it; move it out of the clone and run the command again", c.Key, c.file(ch.name))
+			}
 		}
 		// The last look: an editor that writes in the moment between this and the rename loses its text.
 		if again, still, err := c.readFile(ch.name); err != nil {

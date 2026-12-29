@@ -56,6 +56,7 @@ type Sync struct {
 	fetched time.Time // when the last fetch of this command began that ended well
 	failed  time.Time // when this command last failed to sync
 	held    map[string]heldFile
+	typed   map[string]string // by file, the lines that end its conflict once its new text is committed, see dropOpen
 	notes   []string
 	tmp     string // a folder for files of one hold of the lock
 }
@@ -534,9 +535,9 @@ func (s *Sync) push(ctx, net context.Context) error {
 }
 
 // moveBranch makes the plan branch the commit to, which agi made. A person may drop it before the next command, so
-// lastRef knows it at once.
-func (s *Sync) moveBranch(ctx context.Context, r refs, to, why string) error {
-	lines := fmt.Sprintf("update refs/heads/%s %s %s\nupdate %s %s\n", r.branch, to, orZero(r.local), lastRef, to)
+// lastRef knows it at once. with are lines of git update-ref that go with it.
+func (s *Sync) moveBranch(ctx context.Context, r refs, to, why string, with ...string) error {
+	lines := fmt.Sprintf("update refs/heads/%s %s %s\nupdate %s %s\n", r.branch, to, orZero(r.local), lastRef, to) + strings.Join(with, "")
 	_, err := s.c.runWith(ctx, local, nil, strings.NewReader(lines), "update-ref", "-m", "agi: "+why, "--stdin")
 	return err
 }

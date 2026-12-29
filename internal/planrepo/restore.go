@@ -53,12 +53,16 @@ func openPrefix(name string) string {
 // dropOpen forgets the texts of the conflicts that are over, and names one whose lines are gone when nobody chose so.
 //
 // It runs first before agi commits, on the files that are there: a text that git knows already did not settle the
-// conflict, a git reset or checkout only took it away. Then, with last, once restore has brought back what is gone.
+// conflict, a git reset or checkout only took it away. A new text did, but only once it is committed: agi may refuse
+// to share it, and then s.typed has its refs. Then, with last, once restore has brought back what is gone.
 func (s *Sync) dropOpen(ctx context.Context, r refs, last bool) error {
 	if len(r.open) == 0 {
 		return nil
 	}
 	c := s.c
+	if !last {
+		s.typed = map[string]string{}
+	}
 	names := map[string]string{}
 	for _, commit := range []string{r.local, r.remote, r.last} {
 		if commit == "" {
@@ -122,10 +126,23 @@ func (s *Sync) dropOpen(ctx context.Context, r refs, last bool) error {
 				return err
 			}
 		}
+		remove := fmt.Sprintf("delete %s %s\n", ref, r.open[ref])
+		if there && last && s.typed[name] != "" {
+			continue
+		}
 		if gone {
 			notes = append(notes, s.goneConflict(name, r.open[ref]))
+		} else if there && !last {
+			ids, err := c.blobIDs(ctx, r.local, []string{name})
+			if err != nil {
+				return err
+			}
+			if ids[name] != blobID(data) {
+				s.typed[name] += remove
+				continue
+			}
 		}
-		fmt.Fprintf(&lines, "delete %s %s\n", ref, r.open[ref])
+		lines.WriteString(remove)
 	}
 	if lines.Len() == 0 {
 		return nil
@@ -143,14 +160,45 @@ func (s *Sync) wasCommitted(ctx context.Context, r refs, name string, data []byt
 	if err != nil {
 		return false, err
 	}
+	return s.inCommits(ctx, []string{r.remote, r.last, r.fetched}, name, id) // the last, because a person may have merged it
+}
+
+// inCommits reports whether the file name had the blob id in one of the commits or before it.
+func (s *Sync) inCommits(ctx context.Context, commits []string, name, id string) (bool, error) {
 	args := []string{"log", "-1", "--root", "-m", "--full-history", "--format=%H", "--find-object=" + id}
-	for _, commit := range []string{r.remote, r.last, r.fetched} { // the last, because a person may have merged it
-		if commit != "" {
-			args = append(args, commit)
-		}
+	commits = slices.DeleteFunc(commits, func(commit string) bool { return commit == "" })
+	if len(commits) == 0 {
+		return false, nil // git log would take HEAD
 	}
+	args = append(args, commits...)
 	out, err := s.c.Git(ctx, append(args, "--", ":(literal)"+name)...)
 	return out != "", err
+}
+
+// nameStages names the texts that only git has, of files that have a conflict of git, as after git stash pop, and
+// that are gone. The commit ends that conflict.
+func (s *Sync) nameStages(ctx context.Context, r refs, gone []string) error {
+	if len(gone) == 0 {
+		return nil
+	}
+	out, err := s.c.Git(ctx, "ls-files", "-u", "-z")
+	if err != nil {
+		return err
+	}
+	var notes []string
+	for _, entry := range strings.Split(out, "\x00") {
+		meta, name, _ := strings.Cut(entry, "\t")
+		f := strings.Fields(meta)
+		if len(f) != 3 || f[2] == "1" || f[0] == "160000" || !slices.Contains(gone, name) {
+			continue
+		}
+		if known, err := s.inCommits(ctx, []string{r.local, r.remote, r.last}, name, f[1]); err != nil {
+			return err
+		} else if !known {
+			notes = append(notes, fmt.Sprintf("%s had a conflict of git and is gone, and one of the texts was never shared. git -C %s cat-file -p %s shows it", plainPath(name), s.c.Root, f[1]))
+		}
+	}
+	return s.keep(notes)
 }
 
 func (s *Sync) goneConflict(name, text string) string {
@@ -1008,17 +1056,20 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 // keepsFile reports whether agi commits what the file name holds now, or knows it as a conflict. Else the text is
 // gone when somebody deletes the file. fresh means that the branch does not have the file.
 func (s *Sync) keepsFile(ctx context.Context, r refs, name string, fresh bool) (bool, error) {
-	for ref := range r.open {
-		if strings.HasPrefix(ref, openPrefix(name)) {
-			return true, nil
-		}
-	}
 	staged, err := s.c.Git(ctx, "ls-files", "--", ":(literal)"+name)
 	if err != nil {
 		return false, err
 	}
 	_, held, err := s.load(ctx, r, name, staged == "", fresh, false)
-	return held == nil || held.lost, err
+	if held == nil || held.lost || err != nil {
+		return err == nil, err
+	}
+	for ref := range r.open {
+		if held.conflict && strings.HasPrefix(ref, openPrefix(name)) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // keep adds notes, and writes all of them down until Notes shows them.

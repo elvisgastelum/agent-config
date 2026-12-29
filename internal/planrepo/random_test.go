@@ -3,6 +3,7 @@ package planrepo_test
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -46,6 +47,13 @@ func TestSyncRandom(t *testing.T) {
 			r, a, b := machines(t)
 			w := &world{T: t, rnd: rand.New(rand.NewPCG(seed, 0)), r: r, owed: [2]map[string]bool{{}, {}}, seen: [2]map[string]bool{{}, {}}, records: map[string]bool{}, bodies: map[string]bool{}, gone: map[string]bool{}, alone: map[string]bool{}}
 			w.m = [2]*machine{a, b}
+			planrepo.OnlySteps(t)
+			planrepo.BeforeCommit(1, "check", func(context.Context, *planrepo.Clone, []planrepo.CommitFile) error {
+				if w.refuse {
+					return errors.New("refused")
+				}
+				return nil
+			})
 			if seed%3 == 0 { // nobody sees the markers of a conflict in here
 				a.quiet(func() { a.write(body, "```\n"+lines+"```\n") })
 				b.quiet(nil)
@@ -85,6 +93,7 @@ type world struct {
 	bodies  map[string]bool    // every body that it ever had
 	gone    map[string]bool    // the bodies that somebody deleted, and perhaps not their records
 	alone   map[string]bool    // the bodies whose record somebody deleted for everyone, or never committed
+	refuse  bool               // the step before a commit fails
 	beside  bool               // agi is at work and has the lock, for which a person's git does not ask
 	moved   bool               // somebody moved a plan. agi brings only records back, with their bodies
 	log     []string
@@ -175,7 +184,7 @@ func (w *world) remove(i int, name string, how int) {
 	m.m.Use()
 	index := ""
 	if how == 0 {
-		index = w.git(i, "grep", "--cached", "-h", "word") // git rm -f forgets the index too
+		index = w.staged(i, ".") // git rm -f forgets the index too
 	}
 	known := index + w.git(i, "log", "-p", "-m", "HEAD") + w.git(i, "show", "--stat=1", "HEAD")
 	for _, ref := range strings.Fields(w.git(i, "for-each-ref", "--format=%(objectname)", "refs/agi/open")) {
@@ -202,13 +211,23 @@ func (w *world) remove(i int, name string, how int) {
 	w.git(i, "rm", "-r", "-q", "-f", name)
 }
 
+// staged are the texts in the index below name, also those of a conflict.
+func (w *world) staged(i int, name string) (text string) {
+	for _, line := range strings.Split(w.git(i, "ls-files", "-u", "--", name), "\n") {
+		if f := strings.Fields(line); len(f) > 3 && f[2] != "1" {
+			text += w.git(i, "cat-file", "-p", f[1])
+		}
+	}
+	return text + w.git(i, "grep", "--cached", "-h", "word", "--", name)
+}
+
 // forget is for a git command that drops what is staged below name: a text that only the index had is gone then.
 func (w *world) forget(i int, name string) {
 	known := w.git(i, "log", "-p", "-m", "HEAD")
 	for _, file := range w.files(i, func(string) bool { return true }) {
 		known += w.m[i].read(file)
 	}
-	for _, word := range wordRE.FindAllString(w.git(i, "grep", "--cached", "-h", "word", "--", name), -1) {
+	for _, word := range wordRE.FindAllString(w.staged(i, name), -1) {
 		if !strings.Contains(known, word) {
 			w.settledWords(word)
 		}
@@ -230,6 +249,9 @@ func (w *world) edit(i int, name string) {
 	m := w.m[i]
 	word := w.word(i)
 	text := m.read(name)
+	if text == "" {
+		w.settledWords(w.staged(i, name)) // this text comes in the place of that one
+	}
 	if record := strings.TrimSuffix(name, ".md") + ".json"; text == "" && (!strings.HasPrefix(name, "plans/") || m.read(record) != "") {
 		w.settledWords(w.git(i, "show", "HEAD:"+name)) // it replaces that one
 	}
@@ -428,6 +450,17 @@ func (w *world) step(i int) {
 		}
 	case 21: // something is only half there
 		name, data := w.pick(record, planrepo.SettingsFile), "{"
+		if text != "" && w.rnd.IntN(3) == 0 {
+			var list []string // a conflict is settled, but agi cannot share it
+			for _, line := range strings.SplitAfter(m.read(text), "\n") {
+				if !strings.HasPrefix(line, "<<<<<<<") && !strings.HasPrefix(line, "=======") && !strings.HasPrefix(line, ">>>>>>>") {
+					list = append(list, line)
+				}
+			}
+			w.say("  %d$ write a zero byte to %s", i, text)
+			m.write(text, strings.Join(list, "")+"\x00")
+			return
+		}
 		if w.rnd.IntN(4) == 0 {
 			name, data = plan+"tickets/T6.md", strings.Repeat("a long line\n", 1_000_000)
 			m.write(plan+"tickets/T6.json", "{}\n")
@@ -485,7 +518,11 @@ func (w *world) step(i int) {
 }
 
 // unread is an agi command whose messages nobody follows. They do name texts, once.
-func (w *world) unread(i int) { w.named(i, w.m[i].command(w.rnd.IntN(3) == 0, nil)) }
+func (w *world) unread(i int) {
+	w.refuse = w.rnd.IntN(4) == 0
+	w.named(i, w.m[i].command(w.rnd.IntN(3) == 0, nil))
+	w.refuse = false
+}
 
 // drops runs git commands that drop commits or files. agi knows what it committed or used itself. Any other text
 // is gone when no commit and no file has it.
@@ -682,6 +719,7 @@ func (w *world) follow(i int, said string) bool {
 				w.settledWords(m.read(filepath.ToSlash(rel))) // the person has it
 			}
 			w.alone[strings.ToLower(strings.TrimSuffix(name, ".json")+".md")] = true
+			w.gone[strings.ToLower(name)] = true // it was damaged, and the person took the easy way
 			if err := os.RemoveAll(move); err != nil || move == "" {
 				w.Errorf("cannot do what it says: %s", line)
 			}
@@ -705,6 +743,8 @@ func (w *world) follow(i int, said string) bool {
 				w.git(i, "add", "-A")
 				w.git(i, "rebase", "--continue")
 			}
+		case strings.Contains(line, "is not UTF-8 text, so"):
+			m.write(name, strings.ReplaceAll(m.read(name), "\x00", ""))
 		case strings.Contains(line, "is a new page"):
 			w.git(i, "add", name)
 		case strings.Contains(line, "is not valid JSON, so it is not shared"), strings.Contains(line, "describes no record"),
@@ -750,7 +790,9 @@ func (w *world) check(i int) {
 		if knownRE.MatchString(head.Name) && !json.Valid(data) {
 			w.Errorf("the plan repo has %s, which is not JSON: %q", head.Name, data)
 		}
-		if bytes.Contains(data, []byte("<<<<<<<")) || bytes.Contains(data, []byte(">>>>>>>")) {
+		// Git's own markers are an example in a code fence, and in a file that agi does not share its author's.
+		shared := strings.HasPrefix(head.Name, "plans/") || strings.HasPrefix(head.Name, "sprints/")
+		if planrepo.HasConflictMarkers(string(data)) && shared || bytes.Contains(data, []byte("<<<<<<< this")) || bytes.Contains(data, []byte(">>>>>>> plan repo")) {
 			w.Errorf("the plan repo has a conflict in %s:\n%s", head.Name, data)
 		}
 		if name := strings.ToLower(head.Name); knownRE.MatchString(name) {
