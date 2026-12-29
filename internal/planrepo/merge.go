@@ -142,10 +142,6 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 			return err
 		}
 	}
-	// Fetch checked it, but somebody may have run git fetch in the clone since, which moves the same ref.
-	if err := c.checkTree(ctx, r.remote); err != nil {
-		return err
-	}
 	settings, err := c.blobIDs(ctx, r.remote, []string{SettingsFile})
 	if err != nil {
 		return err

@@ -136,14 +136,20 @@ func (s *Sync) Before(ctx context.Context) error {
 // After runs when the command has ended, also when it failed: it commits what the command wrote and pushes it.
 func (s *Sync) After(ctx context.Context) error {
 	s.until = time.Now().Add(s.limit)
-	if err := s.locked(ctx, s.commit); err != nil {
+	waiting := false
+	err := s.locked(ctx, func(ctx context.Context) error {
+		if err := s.commit(ctx); err != nil {
+			return err
+		}
+		r, err := s.c.refs(ctx)
+		waiting = r.local != "" && r.local != r.remote
+		return err
+	})
+	if err != nil {
 		return s.fail(err)
 	}
-	if s.noPush || !s.failed.IsZero() && time.Since(s.failed) < quietFor {
+	if !waiting || s.noPush || !s.failed.IsZero() && time.Since(s.failed) < quietFor {
 		return nil // what failed was said then, and the next command tries again
-	}
-	if waiting, err := s.waiting(ctx); err != nil || !waiting {
-		return s.fail(err)
 	}
 	return s.fail(s.reach(ctx, func(net context.Context) error { return s.push(ctx, net) }))
 }
@@ -239,19 +245,13 @@ func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 		switch name {
 		case "refs/heads/" + r.branch:
 			r.local = commit
-		case "refs/remotes/origin/" + r.branch:
+		case acceptedRef:
 			r.remote = commit
 		case nextRef:
 			r.next = commit
 		}
 	}
 	return r, nil
-}
-
-// waiting reports whether this machine has commits that the remote may not have.
-func (s *Sync) waiting(ctx context.Context) (bool, error) {
-	r, err := s.c.refs(ctx)
-	return r.local != "" && r.local != r.remote, err
 }
 
 // reach runs work with the network lock, within the time limit, and says what a failure of it means.
@@ -276,6 +276,10 @@ func (s *Sync) reach(ctx context.Context, work func(net context.Context) error) 
 	err = work(net)
 	if ctx.Err() != nil {
 		return ctx.Err() // the person stopped agi
+	}
+	var busy *BusyError
+	if errors.As(err, &busy) {
+		return err // it says nothing about the remote
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		if time.Since(began) < s.limit/2 { // the time went into waiting for other agi processes
@@ -444,8 +448,12 @@ func (s *Sync) push(ctx, net context.Context) error {
 					return err
 				}
 			}
-			branch, commit, err = s.toPush(ctx)
-			return err
+			for range 3 {
+				if branch, commit, err = s.toPush(ctx); !errors.Is(err, errMoved) {
+					return err
+				}
+			}
+			return s.moving()
 		})
 		if err != nil || commit == "" {
 			return err
@@ -475,7 +483,8 @@ func (s *Sync) push(ctx, net context.Context) error {
 
 // toPush returns the commit to push, "" when there is nothing. What waits becomes one commit, and the
 // before-commit steps see all of it: a person may have committed by hand in the clone, also something that a
-// later commit removed again. So nothing leaves this machine that the steps did not see.
+// later commit removed again. So nothing leaves this machine that the steps did not see. Records that such a
+// commit deleted come back first; it returns errMoved then, and runs again.
 func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	c := s.c
 	if ok, err := s.usable(); !ok {
@@ -510,6 +519,7 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	if err := c.blobs(ctx, ids, func(i int, data []byte) error { files[at[i]].Data = data; return nil }); err != nil {
 		return "", "", err
 	}
+	var lost []string
 	deleted := map[string]bool{}
 	for _, f := range files {
 		deleted[f.Path] = f.Deleted
@@ -517,12 +527,24 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	for _, f := range files {
 		record, isBody := BodyRecord(strings.TrimPrefix(f.Path, PlansDir+"/"))
 		if f.Deleted && (kindOf(f.Path) == recordFile || isBody && deleted[PlansDir+"/"+record]) {
-			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "was deleted by a commit made by hand on this machine, and agi never deletes a record for the others",
-				Next: fmt.Sprintf("Bring it back with git -C %s checkout origin/%s -- %s", c.Root, r.branch, f.Path)}
+			lost = append(lost, f.Path)
 		}
 		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && HasConflictMarkers(string(f.Data)) {
 			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "holds the markers of a conflict", Next: "Settle it in " + c.file(f.Path)}
 		}
+	}
+	if len(lost) > 0 {
+		before := map[string]string{}
+		for _, ch := range changes {
+			before[ch.name] = ch.from
+		}
+		if err := s.bringBack(ctx, lost, before); err != nil {
+			return "", "", err
+		}
+		if err := s.commit(ctx); err != nil {
+			return "", "", err
+		}
+		return "", "", errMoved
 	}
 	if len(files) > 0 {
 		if err := c.runBeforeCommit(ctx, files); err != nil {

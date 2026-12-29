@@ -34,6 +34,7 @@ type heldFile struct {
 	why      string
 	silent   bool
 	conflict bool
+	lost     bool // it is gone, and agi brings it back
 }
 
 // ErrNoIdentity means that git does not know who commits.
@@ -79,6 +80,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		return err
 	}
 	var files []CommitFile
+	var lost []string
 	var index strings.Builder
 	for _, name := range names {
 		state := states[name]
@@ -86,6 +88,13 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		data, held, err := s.load(name, state == "??", unmerged)
 		if err != nil {
 			return err
+		}
+		if held != nil && held.lost {
+			if committed[name] != "" {
+				lost = append(lost, name)
+				continue
+			}
+			held = nil // it was only in the index
 		}
 		if held != nil {
 			s.held[name] = *held
@@ -98,6 +107,12 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 			continue // only its time or its mode changed
 		}
 		index.WriteString(indexLines(name, file.id()))
+	}
+	if len(lost) > 0 {
+		if err := s.bringBack(ctx, lost, committed); err != nil {
+			return err
+		}
+		return errMoved
 	}
 	if len(files) > 0 {
 		if err := c.runBeforeCommit(ctx, files); err != nil {
@@ -132,6 +147,31 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 	}
 	_, err = c.runWith(ctx, local, nil, strings.NewReader(index.String()), "update-index", "-z", "--index-info")
 	return err
+}
+
+// bringBack writes the files names again, whose blobs are given. agi never deletes a record, so one that is gone
+// was removed by a slip, and with it the body it had. Both come back at once: a missing body beside its record
+// means that somebody deleted the body.
+func (s *Sync) bringBack(ctx context.Context, names []string, blobs map[string]string) error {
+	ids := make([]string, len(names))
+	for i, name := range names {
+		ids[i] = blobs[name]
+	}
+	if err := s.c.blobs(ctx, ids, func(i int, data []byte) error {
+		if _, there, err := s.c.readFile(names[i]); err != nil || there {
+			return err
+		}
+		return s.writeFile(names[i], data)
+	}); err != nil {
+		return err
+	}
+	more := ""
+	if n := len(names) - 1; n > 0 {
+		more = fmt.Sprintf(" and %d more", n)
+	}
+	s.notes = appendNew(s.notes, fmt.Sprintf("plan repo %s: %s%s had been deleted on this machine; agi never deletes a record and brought it back. "+
+		"To put a plan away, set its state to archived or cancelled", s.c.Key, plainPath(names[0]), more))
+	return nil
 }
 
 func appendNew(list []string, text string) []string {
@@ -202,7 +242,7 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 	}
 	if !there {
 		if kind == recordFile {
-			return hold("is missing on this machine. agi never deletes a record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout HEAD -- " + name)
+			return nil, &heldFile{lost: true}, nil
 		}
 		if kind == bodyText {
 			// Without its record it was not deleted as a body: somebody removed the plan or its folder.
@@ -210,7 +250,7 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 			if _, there, err := c.readFile(path.Join(PlansDir, record)); err != nil {
 				return nil, nil, err
 			} else if !there {
-				return hold("is missing on this machine together with its record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout HEAD -- " + name)
+				return nil, &heldFile{lost: true}, nil
 			}
 		}
 		return nil, nil, nil

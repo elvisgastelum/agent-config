@@ -21,7 +21,10 @@ var (
 type BusyError struct {
 	Key    string
 	Waited time.Duration
+	Err    error // the error of the context when its deadline ended the wait
 }
+
+func (e *BusyError) Unwrap() error { return e.Err }
 
 func (e *BusyError) Error() string {
 	return fmt.Sprintf("another agi has been working in the plan repo %s for %s; nothing was changed, so wait for it to end and run the command again", e.Key, e.Waited)
@@ -81,7 +84,7 @@ func (c *Clone) wait(ctx context.Context, file string, atMost time.Duration) (re
 	deadline := began.Add(atMost)
 	for {
 		if err := ctx.Err(); errors.Is(err, context.DeadlineExceeded) && time.Since(began) > lockPoll {
-			return nil, &BusyError{Key: c.Key, Waited: time.Since(began).Round(time.Second)} // it was this wait that took too long
+			return nil, &BusyError{Key: c.Key, Waited: time.Since(began).Round(100 * time.Millisecond), Err: err} // it was this wait that took too long
 		} else if err != nil {
 			return nil, err
 		}

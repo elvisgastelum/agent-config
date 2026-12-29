@@ -32,12 +32,14 @@ import (
 //     counts: it holds their credential helper, ssh command and proxy.
 //   - git talks https or ssh only, checked after its own URL rewriting, to a remote that a person
 //     confirmed on this machine, and follows no redirect.
-//   - A fetched commit gets a name (refs/remotes/origin/<branch>) only after checkTree. Until then nothing
-//     of it is in the working tree. Commits before it in the history are not checked.
+//   - A fetched commit gets a name (refs/agi/accepted, and refs/remotes/origin/<branch> for people) only after
+//     checkTree. Until then nothing of it is in the working tree. agi goes by the first name alone, because a
+//     git fetch by hand moves the other one without a check. Commits before it in the history are not checked.
 
 const (
 	stagingDir  = "new"               // in Clone.Home: a clone that is not complete yet
 	incomingRef = "refs/agi/incoming" // a fetched commit that is not checked yet
+	acceptedRef = "refs/agi/accepted" // the newest commit of the remote that Fetch returned or Push sent
 	firstBranch = "main"              // the plan branch of a remote without commits
 )
 
@@ -172,7 +174,7 @@ func (c *Clone) addConfig(text string) error {
 	return errors.Join(err, f.Close())
 }
 
-// Fetch gets the plan branch of the remote, checks the commit and makes it refs/remotes/origin/<branch>.
+// Fetch gets the plan branch of the remote, checks the commit and makes it refs/agi/accepted and refs/remotes/origin/<branch>.
 // It changes neither the plan branch of the clone nor its files. A commit that is refused (*TreeError,
 // *RewrittenError) leaves that ref as it was. Fetch and Push hold the network lock (see lockNetwork), and
 // not the lock of the clone.
@@ -256,7 +258,7 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 		}
 	}()
 	tracking := "refs/remotes/origin/" + branch
-	have, err := c.refAt(ctx, tracking)
+	have, err := c.refAt(ctx, acceptedRef)
 	if err != nil {
 		return "", err
 	}
@@ -274,10 +276,7 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 	}
 	commit = strings.TrimSpace(out)
 	if have == commit {
-		// A git fetch by hand moves that ref too, without a check. What is checked out was checked.
-		if used, err := c.refAt(ctx, "refs/heads/"+branch); err != nil || used == commit {
-			return commit, err
-		}
+		return commit, nil
 	}
 	if err := c.checkTree(ctx, commit); err != nil {
 		return "", err
@@ -290,7 +289,7 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 			return "", &RewrittenError{Key: c.Key, Branch: branch, Had: have, Has: commit, Root: c.Home}
 		}
 	}
-	if _, err := c.run(ctx, local, "update-ref", tracking, commit); err != nil {
+	if _, err := c.runWith(ctx, local, nil, strings.NewReader("update "+tracking+" "+commit+"\nupdate "+acceptedRef+" "+commit+"\n"), "update-ref", "--stdin"); err != nil {
 		return "", err
 	}
 	return commit, nil
@@ -339,6 +338,10 @@ func (c *Clone) push(ctx context.Context, branch, commit string) error {
 	if err != nil && wasRejected.MatchString(err.Error()) {
 		return &RejectedError{Key: c.Key, Err: err}
 	}
+	if err != nil {
+		return err
+	}
+	_, err = c.run(context.WithoutCancel(ctx), local, "update-ref", acceptedRef, commit)
 	return err
 }
 
@@ -409,7 +412,7 @@ const staleAfter = time.Minute
 // The caller holds the lock of the clone.
 func (c *Clone) dropStaleLocks(branch string) {
 	for _, name := range []string{
-		"index", "HEAD", "config", "packed-refs", "ORIG_HEAD", incomingRef, nextRef, "refs/heads/" + branch, "refs/remotes/origin/" + branch,
+		"index", "HEAD", "config", "packed-refs", "ORIG_HEAD", incomingRef, acceptedRef, nextRef, "refs/heads/" + branch, "refs/remotes/origin/" + branch,
 	} {
 		file := filepath.Join(c.Root, ".git", filepath.FromSlash(name)+".lock")
 		if st, err := os.Lstat(file); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > staleAfter {

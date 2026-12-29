@@ -82,7 +82,7 @@ func TestMakeFetchPush(t *testing.T) {
 	if git("rev-parse", "refs/remotes/origin/main") != commit || git("rev-parse", "HEAD") != head {
 		t.Error("Fetch moved the wrong ref")
 	}
-	if refs := git("for-each-ref", "--format=%(refname)"); refs != "refs/heads/main\nrefs/remotes/origin/main" {
+	if refs := git("for-each-ref", "--format=%(refname)"); refs != "refs/agi/accepted\nrefs/heads/main\nrefs/remotes/origin/main" {
 		t.Errorf("refs:\n%s", refs)
 	}
 	git("rebase", "-q", commit)
@@ -299,7 +299,7 @@ func TestRefusedCommits(t *testing.T) {
 				t.Fatalf("Fetch: %v", err)
 			}
 			refs, err := c.Git(ctx, "for-each-ref", "--format=%(objectname) %(refname)")
-			if want := good + " refs/heads/main\n" + good + " refs/remotes/origin/main\n"; err != nil || refs != want {
+			if want := good + " refs/agi/accepted\n" + good + " refs/heads/main\n" + good + " refs/remotes/origin/main\n"; err != nil || refs != want {
 				t.Errorf("refs = %s, %v", refs, err)
 			}
 			if _, leave, err := c.Enter(ctx); err != nil {
@@ -413,7 +413,7 @@ func TestCancelledFetch(t *testing.T) {
 		if err := <-done; !errors.Is(err, context.Canceled) && !errors.As(err, &refused) {
 			t.Errorf("Fetch: %v", err)
 		}
-		if refs := mustGit(t, c, "for-each-ref", "--format=%(refname) %(objectname)"); strings.Contains(refs, "refs/agi") || strings.Count(refs, good) != 2 {
+		if refs := mustGit(t, c, "for-each-ref", "--format=%(refname) %(objectname)"); strings.Contains(refs, "incoming") || strings.Count(refs, good) != 3 {
 			t.Errorf("after %v, refs:\n%s", after, refs)
 		}
 	}

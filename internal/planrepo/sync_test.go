@@ -82,7 +82,7 @@ func (m *machine) clean() {
 	if out := m.git("status", "--porcelain"); out != "" {
 		m.Errorf("%s: git status:\n%s", m.m.Name, out)
 	}
-	if out := m.git("for-each-ref", "--format=%(refname)", "refs/agi"); out != "" {
+	if out := m.git("for-each-ref", "--format=%(refname)", "refs/agi"); out != "refs/agi/accepted" && out != "" {
 		m.Errorf("%s: refs are left: %s", m.m.Name, out)
 	}
 	if left, _ := filepath.Glob(filepath.Join(m.c.Home, "sync-*")); len(left) > 0 {
@@ -470,7 +470,10 @@ func TestSyncHoldsBack(t *testing.T) {
 	said := a.command(false, nil)
 	contains(t, said, "notes.txt is not a file that agi shares", plan+"other/T1.json is not", plan+"tickets/T5.json is not valid JSON",
 		plan+"tickets/T9.md describes no record", plan+"epics/E1.md is not UTF-8 text", "sprints/new.md is a new page",
-		"plan-repo.json is not a file that agi shares", plan+"tickets/T1.json is missing on this machine", "checkout HEAD -- "+plan+"tickets/T1.json")
+		"plan-repo.json is not a file that agi shares", plan+"tickets/T1.json had been deleted on this machine")
+	if a.read(plan+"tickets/T1.json") == "" {
+		t.Error("the record is still gone")
+	}
 	if strings.Contains(said, "~") || strings.Contains(said, ".tmp") {
 		t.Errorf("a temporary file is named:\n%s", said)
 	}
@@ -827,23 +830,26 @@ func TestSyncOfARemovedPlan(t *testing.T) {
 	if err := os.RemoveAll(a.path(plan)); err != nil {
 		t.Fatal(err)
 	}
-	contains(t, a.command(false, nil), body+" is missing on this machine together with its record", plan+"plan.json is missing on this machine")
-	b.quiet(nil)
-	if b.read(body) != lines {
-		t.Error("the body is gone on the other machine")
+	contains(t, a.command(false, nil), plan+"plan.json and 2 more had been deleted on this machine")
+	arrived := func() {
+		t.Helper()
+		b.quiet(nil)
+		for _, m := range []*machine{a, b} {
+			if m.read(body) != lines || m.read(plan+"tickets/T1.json") == "" || m.read(plan+"plan.json") == "" {
+				t.Errorf("%s: the plan is gone", m.m.Name)
+			}
+			m.clean()
+		}
 	}
-	a.git("checkout", "HEAD", "--", ".")
-	// Also not when the deletion is a commit.
+	arrived()
+	// Also when the deletion is a commit, and beside another change.
 	a.git("rm", "-q", "-r", plan)
 	a.git("commit", "-q", "-m", "by hand")
-	contains(t, a.command(false, nil), "was deleted by a commit made by hand", "checkout origin/main -- "+plan)
-	b.quiet(nil)
-	if b.read(body) != lines {
-		t.Error("the plan is gone on the other machine")
+	contains(t, a.command(false, func() { a.write("sprints/roadmap.md", "new\n") }), "had been deleted on this machine")
+	arrived()
+	if b.read("sprints/roadmap.md") != "new\n" {
+		t.Error("the other change did not arrive")
 	}
-	a.git("checkout", "origin/main", "--", plan)
-	a.quiet(nil)
-	a.clean()
 	for i := range 14 {
 		a.write("file"+string(rune('a'+i)), "x")
 	}
@@ -861,7 +867,7 @@ func TestSyncThingsInTheWay(t *testing.T) {
 	a.quiet(nil)
 	event := func() { b.write(plan+"progress/events/E1.json", "{}\n") }
 	contains(t, b.command(false, event), "sprints/shop/one.md is new in the plan repo", b.path("sprints/shop"))
-	if b.read("sprints/shop") != "mine" || b.git("for-each-ref", "refs/agi") != "" || b.git("status", "--porcelain") != "?? sprints/shop" {
+	if b.read("sprints/shop") != "mine" || b.git("for-each-ref", "refs/agi/next") != "" || b.git("status", "--porcelain") != "?? sprints/shop" {
 		t.Error("agi began to write")
 	}
 	if err := os.Remove(b.path("sprints/shop")); err != nil {
@@ -943,7 +949,19 @@ func TestSyncAfterAFetchByHand(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(b.c.Home, "escaped.txt")); err == nil {
 		t.Error("a file was written outside the clone")
 	}
-	if out := b.git("for-each-ref", "refs/agi"); out != "" || b.git("rev-parse", "HEAD") == commit {
+	if out := b.git("for-each-ref", "refs/agi/next"); out != "" || b.git("rev-parse", "HEAD") == commit {
 		t.Errorf("agi began to use the commit: %s", out)
+	}
+
+	// The server is repaired by force, which is no rewritten history for whoever never used the commit.
+	r.A.Git("push", "-q", "-f", "origin", good+":refs/heads/main")
+	b.quiet(nil)
+	last := b.git("rev-parse", "HEAD")
+	// A fetch by hand does not hide a history that was rewritten either.
+	r.A.Git("push", "-q", "-f", "origin", good+":refs/heads/main")
+	r.B.Git("-C", b.c.Root, "fetch", "-q")
+	contains(t, b.command(false, nil), "was rewritten")
+	if at := r.A.Git("--git-dir="+r.Remote, "rev-parse", "main"); at != good || last == good {
+		t.Errorf("the remote has %s: something was pushed back", at)
 	}
 }
