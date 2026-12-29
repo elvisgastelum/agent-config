@@ -99,6 +99,30 @@ until the next change to the record, which keeps the record as that change leave
 `agi run query` does not write these events in the plans of a repository: a changed record rewrites its
 file and a deleted one removes it, as before. agi v0.36.0 and older refuse a plan that holds them.
 
+### Who made a change
+
+In a plan repo every event and every decision also says who made it and from where. Plans in a code
+repo do not get these keys, because agi v0.36.0 and older refuse them. No command writes them yet.
+
+| Key | Value |
+| --- | --- |
+| `actor` | The handle of the person: `git config agi.actor`, or git's `user.name` when that is a handle (letters, digits, `-`, `_` and `.`) and not a full name |
+| `repo` | The code repo the change was made from, as `host/path` of its remote `origin`, without credentials. Left out when there is none |
+| `session` | The id of the agent session (`T3CODE_THREAD_ID`, `CLAUDE_CODE_SESSION_ID` or `CODEX_THREAD_ID`, the first that is set). Left out outside a session |
+
+An email address is never recorded, nor the part before its `@`, and agi does not read git's
+`user.email`. When agi finds no handle it refuses the write and names the command that sets one:
+`git config --global agi.actor <handle>`.
+
+agi sets the three values of a new decision itself, whatever the SQL statement gives them, and they
+never change afterwards. They are columns of `decisions` there, so an `INSERT` has to name its
+columns. A deleted decision that comes back keeps them, and the event that restores it says who did
+that. After an import the actor is the person who ran it.
+
+Anyone who can push to a plan repo can write another name, so an actor is a claim and not a proof. An
+event without these keys, or with a value agi would not write, reads as made by nobody known. agi
+ignores event keys it does not know, so a newer agi can add some.
+
 ### Dangling references
 
 A record can name one that is not there, for example when one branch deletes a ticket and another adds

@@ -11,6 +11,7 @@ the release workflow.
 - `agi run plan progress` with git tracking no longer needs the GitHub CLI. When `gh` is not installed, not signed in or does not know the host of `origin`, it exits 0 instead of 1: the status comes from the branches on origin and a `warning:` line on stderr says that the pull request state is missing. A merged ticket does not show as `done` then. See [Which provider](https://github.com/elvisgastelum/agent-config/blob/main/docs/progress.md#which-provider).
 - The errors of `agi run plan progress` no longer show the user, password or token of a remote URL.
 - `agi` reads plan events for every field that can change and for deleted records. It does not write them yet.
+- `agi` reads who made a plan event or a decision, from which repo and in which agent session, and ignores event keys it does not know instead of refusing the plan. It does not write them yet. See [Who made a change](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#who-made-a-change).
 
 ## v0.36.0
 

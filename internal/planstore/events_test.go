@@ -321,7 +321,6 @@ func TestEventFileRefusals(t *testing.T) {
 	const valid = `{"field":"status","key":{"id":"T1"},"table":"tickets","time":"2026-01-01T00:00:00.000Z","value":"done"}`
 	for _, tc := range []struct{ name, file, body string }{
 		{"invalid JSON", "0000000000000b.json", "{ nope"},
-		{"unknown key", "0000000000000b.json", strings.Replace(valid, `"value"`, `"extra":1,"value"`, 1)},
 		{"key field", "0000000000000b.json", strings.Replace(valid, `"status"`, `"id"`, 1)},
 		{"unknown table", "0000000000000b.json", strings.Replace(valid, `"tickets"`, `"agi_events"`, 1)},
 		{"field of a decision", "0000000000000b.json", `{"field":"answer","key":{"id":56},"table":"decisions","time":"x","value":"b"}`},
