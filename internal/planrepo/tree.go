@@ -47,6 +47,7 @@ func (e *TreeError) Error() string {
 // checkTree refuses commit unless every path in it can be checked out safely, and as the same files, on
 // Linux, macOS and Windows. It reads git's list of the commit and writes no file.
 func (c *Clone) checkTree(ctx context.Context, commit string) error {
+	caller := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // ends git when a problem stops the reading
 	cmd, err := c.command(ctx, local, "ls-tree", "-r", "-t", "-l", "-z", "--full-tree", commit)
@@ -79,6 +80,9 @@ func (c *Clone) checkTree(ctx context.Context, commit string) error {
 		entry, err := entries.ReadSlice(0)
 		if err == io.EOF && len(entry) == 0 {
 			break
+		}
+		if caller.Err() != nil {
+			return stop(caller.Err())
 		}
 		if err != nil && !errors.Is(err, bufio.ErrBufferFull) {
 			return stop(fmt.Errorf("git ls-tree in the plan repo: %w", err))

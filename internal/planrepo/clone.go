@@ -186,7 +186,13 @@ func (c *Clone) Fetch(ctx context.Context) (commit string, err error) {
 	return c.fetch(ctx, remote, o.branch)
 }
 
-func (c *Clone) fetch(ctx context.Context, r reach, branch string) (string, error) {
+func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit string, err error) {
+	// Whatever happens, also when ctx is cancelled: nothing may find a commit that was not checked by a name.
+	defer func() {
+		if _, dropErr := c.run(context.WithoutCancel(ctx), local, "update-ref", "-d", incomingRef); dropErr != nil {
+			commit, err = "", errors.Join(err, dropErr)
+		}
+	}()
 	// An empty --refmap keeps git from moving refs/remotes/origin/<branch> before the check.
 	if _, err := c.run(ctx, r, "fetch", "-q", "--no-tags", "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules",
 		"origin", "+refs/heads/"+branch+":"+incomingRef); err != nil {
@@ -196,19 +202,19 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	commit, tracking := strings.TrimSpace(out), "refs/remotes/origin/"+branch
+	commit = strings.TrimSpace(out)
+	tracking := "refs/remotes/origin/" + branch
 	have, err := c.run(ctx, local, "for-each-ref", "--format=%(objectname)", tracking)
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(have) != commit {
-		if err = c.checkTree(ctx, commit); err == nil {
-			_, err = c.run(ctx, local, "update-ref", tracking, commit)
-		}
+	if strings.TrimSpace(have) == commit {
+		return commit, nil
 	}
-	// Also after a refusal: nothing may find the commit by a name.
-	_, dropErr := c.run(ctx, local, "update-ref", "-d", incomingRef)
-	if err = errors.Join(err, dropErr); err != nil {
+	if err := c.checkTree(ctx, commit); err != nil {
+		return "", err
+	}
+	if _, err := c.run(ctx, local, "update-ref", tracking, commit); err != nil {
 		return "", err
 	}
 	return commit, nil
@@ -439,7 +445,7 @@ func (c *Clone) fixedConfig() []string {
 		// git init writes what differs into the config of the clone, where origin accepts the default only.
 		"init.defaultObjectFormat=sha1", "init.defaultRefFormat=files", "init.defaultSubmodulePathConfig=false", "core.sharedRepository=false",
 		"gc.autoDetach=false", "maintenance.autoDetach=false", // nothing works on after the call
-		"color.ui=false",
+		"color.ui=false", "status.showUntrackedFiles=all",
 	}
 	for _, event := range hookEvents {
 		kv = append(kv, "hook."+event+".enabled=false")

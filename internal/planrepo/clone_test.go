@@ -380,6 +380,45 @@ func TestStoppedGit(t *testing.T) {
 	mustGit(t, c, "add", "a.md")
 }
 
+// TestCancelledFetch: the commit that is not checked yet keeps no name.
+func TestCancelledFetch(t *testing.T) {
+	r := planrepotest.New(t)
+	c := r.A.Connect(r).Clone
+	r.B.Git("pull", "-q")
+	good, blob := r.B.Git("rev-parse", "HEAD"), object(t, r.B, "blob", []byte("x"))
+	var entries [][2]string
+	for i := range 20_000 {
+		entries = append(entries, [2]string{fmt.Sprintf("100644 %06d", i), blob})
+	}
+	bad := tree(t, r.B, append(entries, [2]string{"120000 link", blob})...)
+	r.B.Git("push", "-q", "origin", object(t, r.B, "commit", []byte("tree "+bad+"\nparent "+good+"\nauthor x <x@x> 1 +0000\ncommitter x <x@x> 1 +0000\n\nx\n"))+":refs/heads/main")
+	incoming := filepath.Join(c.Root, ".git", "refs", "agi", "incoming")
+	// Right when the ref appears git fetch still runs; a little later agi checks the commit.
+	for _, after := range []time.Duration{0, 5 * time.Millisecond, 10 * time.Millisecond, 20 * time.Millisecond} {
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() {
+			_, err := c.Fetch(ctx)
+			done <- err
+		}()
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+			if _, err := os.Lstat(incoming); err == nil {
+				break
+			}
+		}
+		time.Sleep(after)
+		cancel()
+		// On a slow machine the check may end first.
+		var refused *planrepo.TreeError
+		if err := <-done; !errors.Is(err, context.Canceled) && !errors.As(err, &refused) {
+			t.Errorf("Fetch: %v", err)
+		}
+		if refs := mustGit(t, c, "for-each-ref", "--format=%(refname) %(objectname)"); strings.Contains(refs, "refs/agi") || strings.Count(refs, good) != 2 {
+			t.Errorf("after %v, refs:\n%s", after, refs)
+		}
+	}
+}
+
 // TestSSHCommandThatLivesOn: the ssh command of the person is used, also when it leaves a program behind.
 func TestSSHCommandThatLivesOn(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -449,6 +488,7 @@ func TestNoProgramRuns(t *testing.T) {
 	ignore := filepath.Join(t.TempDir(), "ignore")
 	writeText(t, ignore, "plans/\n", 0o644)
 	set("core.excludesFile", ignore)
+	set("status.showUntrackedFiles", "no")
 	set("init.defaultSubmodulePathConfig", "true")
 	set("hook.planted.command", program("config-hook"))
 	if !strings.HasPrefix(r.A.Git("version"), "git version 2.54.") { // it has no switch for them, see hookEvents
@@ -509,7 +549,9 @@ func TestNoProgramRuns(t *testing.T) {
 	}
 	writeText(t, a, "$Id$\none\ntwo\nTHREE\n", 0o644)
 	writeText(t, filepath.Join(c.Root, "plans", "new.md"), "new", 0o644)
-	mustGit(t, c, "status", "--porcelain")
+	if status := mustGit(t, c, "status", "--porcelain"); !strings.Contains(status, "plans/new.md") {
+		t.Errorf("status = %q", status)
+	}
 	if diff := mustGit(t, c, "diff"); !strings.Contains(diff, "+THREE") {
 		t.Errorf("diff = %q", diff)
 	}
