@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 )
@@ -43,7 +44,8 @@ func (r ApplyResult) Warnings() []string { return r.Plan.Warnings }
 //
 // A failed op of the default item that agent-config added itself (see automaticDefault) does
 // not count: it becomes a note, and it is left out of the result's errors and plan. An entry
-// the user installed by name fails like any other.
+// the user installed by name fails like any other. A hook shim that only that item needs
+// counts as part of it: see applyPlan.
 func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 	if len(plan.Changes()) == 0 {
 		if err := a.Engine.ConfirmPlan(plan.Ops); err != nil {
@@ -54,7 +56,7 @@ func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 		}
 		return ApplyResult{Plan: plan, Notes: slices.Clone(plan.Notes)}, nil
 	}
-	res, err := a.Engine.ApplyPlan(plan.Ops)
+	res, kept, optional, err := a.applyPlan(cfg, plan.Ops)
 	if err != nil {
 		return ApplyResult{}, err
 	}
@@ -62,15 +64,18 @@ func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 		return ApplyResult{}, err
 	}
 	notes := append(slices.Clone(res.Notes), plan.Notes...)
-	var errs, optional []ops.OpError
-	dropped := map[string]bool{}
+	plan.Ops = kept
+	var errs []ops.OpError
 	for _, e := range res.Errors {
 		if automaticDefault(cfg, e.Op.Item) {
 			optional = append(optional, e)
-			dropped[manifest.OpKey(e.Op)] = true
 		} else {
 			errs = append(errs, e)
 		}
+	}
+	dropped := map[string]bool{}
+	for _, e := range optional {
+		dropped[manifest.OpKey(e.Op)] = true
 	}
 	if len(optional) > 0 {
 		notes = append(notes, a.defaultFailedNote(optional))
@@ -83,4 +88,88 @@ func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 		plan.Ops = kept
 	}
 	return ApplyResult{Plan: plan, Applied: true, Notes: notes, Errors: errs}, nil
+}
+
+// applyPlan applies planned. A hook shim that only the automatic default needs is applied
+// first: when it cannot be written, the default's hook ops are left out, so no hook points at
+// a missing shim and no old one is lost. It returns the ops that stay in the plan and the
+// shim's failures, which are the default's.
+func (a *App) applyPlan(cfg config.Config, planned []ops.Planned) (ops.ApplyResult, []ops.Planned, []ops.OpError, error) {
+	at := slices.IndexFunc(planned, func(p ops.Planned) bool {
+		return p.Op.Item == hookcmd.ShimItem && (p.Action == ops.ActionCreate || p.Action == ops.ActionUpdate)
+	})
+	needed := true
+	if at >= 0 {
+		var err error
+		if needed, err = a.othersNeedShim(cfg, planned); err != nil {
+			return ops.ApplyResult{}, nil, nil, err
+		}
+	}
+	if needed {
+		res, err := a.Engine.ApplyPlan(planned)
+		return res, planned, nil, err
+	}
+	first, err := a.Engine.ApplyPlan(planned[at : at+1])
+	if err != nil {
+		return ops.ApplyResult{}, nil, nil, err
+	}
+	kept, rest := planned, slices.Delete(slices.Clone(planned), at, at+1)
+	if len(first.Errors) > 0 {
+		paths := a.Paths()
+		leftOut := func(p ops.Planned) bool {
+			// An old shim stays too: the hooks left in place may still run it.
+			if p.Action == ops.ActionRemove && p.Op.Item == hookcmd.ShimItem {
+				return true
+			}
+			if !automaticDefault(cfg, p.Op.Item) {
+				return false
+			}
+			switch p.Action {
+			case ops.ActionCreate, ops.ActionUpdate, ops.ActionUnchanged:
+				return p.Op.Kind == manifest.KindJSONHook || hookcmd.NeedsShim(paths, []manifest.Op{p.Op}, nil)
+			case ops.ActionRemove:
+				return p.Op.Kind == manifest.KindJSONHook ||
+					(p.Record != nil && hookcmd.NeedsShim(paths, nil, []*manifest.Record{p.Record}))
+			}
+			return false
+		}
+		kept = slices.DeleteFunc(slices.Clone(planned), leftOut)
+		rest = slices.DeleteFunc(rest, leftOut)
+	}
+	res, err := a.Engine.ApplyPlan(rest)
+	res.Notes = append(first.Notes, res.Notes...)
+	return res, kept, first.Errors, err
+}
+
+// othersNeedShim reports whether a hook other than the automatic default's needs the shim
+// once planned is applied, by the rule of hookcmd.ReconcilePlan.
+func (a *App) othersNeedShim(cfg config.Config, planned []ops.Planned) (bool, error) {
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		return false, err
+	}
+	removed := map[string]bool{}
+	superseded := map[string]bool{}
+	var others []manifest.Op
+	for _, p := range planned {
+		switch p.Action {
+		case ops.ActionRemove:
+			if p.Record != nil {
+				removed[manifest.RecordKey(p.Record)] = true
+			}
+		case ops.ActionCreate, ops.ActionUpdate, ops.ActionUnchanged:
+			if !automaticDefault(cfg, p.Op.Item) {
+				superseded[manifest.OpKey(p.Op)] = true
+				others = append(others, p.Op)
+			}
+		}
+	}
+	var records []*manifest.Record
+	for _, r := range m.Records {
+		key := manifest.RecordKey(r)
+		if !removed[key] && !superseded[key] && (r.Item == nil || !automaticDefault(cfg, *r.Item)) {
+			records = append(records, r)
+		}
+	}
+	return hookcmd.NeedsShim(a.Paths(), others, records), nil
 }

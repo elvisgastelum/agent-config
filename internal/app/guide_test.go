@@ -541,6 +541,11 @@ func TestBuildPlanUnplannableDefault(t *testing.T) {
 				t.Fatal(err)
 			case len(plan.Notes) != 1 || failedNotes(plan.Notes) != 1 || !hasPath(plan.Ops, otherPath(e)):
 				t.Errorf("notes = %v, plan = %+v", plan.Notes, plan.Ops)
+			case !slices.ContainsFunc(plan.Ops, func(p ops.Planned) bool {
+				return p.Op.Item == "fake-json@user" && p.Action == ops.ActionSkip &&
+					strings.HasPrefix(p.Reason, "cannot be written: ") && !strings.Contains(p.Reason, "\n")
+			}):
+				t.Errorf("no skip op, plan = %+v", plan.Ops)
 			}
 		})
 	}

@@ -91,12 +91,16 @@ func (a *App) defaultFailedNote(failed []ops.OpError) string {
 	}
 	var parts []string
 	for _, e := range failed {
-		msg := strings.ReplaceAll(strings.TrimRight(strings.ReplaceAll(e.Err, "\r\n", "\n"), "\n"), "\n", "; ")
-		if part := a.Tildify(e.Op.Path) + ": " + msg; !slices.Contains(parts, part) {
+		if part := a.Tildify(e.Op.Path) + ": " + oneLine(e.Err); !slices.Contains(parts, part) {
 			parts = append(parts, part)
 		}
 	}
 	return fmt.Sprintf("%s is not fully installed: %s. To retry, run `agi install %s`.", DefaultItem, strings.Join(parts, "; "), DefaultItem)
+}
+
+// oneLine joins the lines of an error message with "; ".
+func oneLine(msg string) string {
+	return strings.ReplaceAll(strings.TrimRight(strings.ReplaceAll(msg, "\r\n", "\n"), "\n"), "\n", "; ")
 }
 
 // isGuide reports whether the entry is the user's guide, whose removal by name is remembered.
