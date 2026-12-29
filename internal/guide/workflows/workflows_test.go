@@ -13,10 +13,13 @@ import (
 
 // headings are the headings each card must have, by page name.
 var headings = map[string][]string{
-	"idea-to-tickets": {"Facts and decisions", "Plan store", "Gaps before drafting", "Tickets", "Build later", "Example"},
-	"delegation":      {"Write the brief", "Keep it yourself", "Rungs", "Verify and review", "Example"},
-	"parallel-waves":  {"Cut the tickets", "Read the waves", "Work apart", "Merge one at a time", "Example"},
-	"saving-context":  {"What fills a session", "Send out or keep", "Who does what", "Ask and read small", "Hand off", "Example"},
+	"idea-to-tickets":     {"Facts and decisions", "Plan store", "Gaps before drafting", "Tickets", "Build later", "Example"},
+	"delegation":          {"Write the brief", "Keep it yourself", "Rungs", "Verify and review", "Example"},
+	"parallel-waves":      {"Cut the tickets", "Read the waves", "Work apart", "Merge one at a time", "Example"},
+	"saving-context":      {"What fills a session", "Send out or keep", "Who does what", "Ask and read small", "Hand off", "Example"},
+	"team-tracking":       {"One source of truth", "Take a ticket", "Finish it", "Share the plan", "Coming later", "Example"},
+	"requests-to-sprints": {"Write the PRD", "Ready or not", "Fill the sprint", "Make tickets", "Example"},
+	"design-first":        {"The design decides", "Get the exact links", "Ask what is missing", "Trace and compare", "Modes", "Example"},
 }
 
 // faults compares an index with the cards and returns what does not match.
@@ -83,6 +86,9 @@ func TestIndex(t *testing.T) {
 	cards := load(t)
 	for _, f := range faults(Index(), cards) {
 		t.Error(f)
+	}
+	if got := len(Index()); got != 7 {
+		t.Errorf("%d entries, want 7", got)
 	}
 	for _, e := range Index() {
 		if _, ok := catalog.Lookup(e.Item); !ok {
