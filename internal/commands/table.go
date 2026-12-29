@@ -72,7 +72,7 @@ func All() []Command {
 			}},
 		{Name: "uninstall", Summary: "remove an installed item and restore what it replaced", When: "to remove one item, or all of agent-config",
 			Access: Writes, DryRun: true},
-		{Name: "finish-upgrade", Summary: "take over a TypeScript agent-config 0.26 install", When: "when a TypeScript install is still on this machine",
+		{Name: "finish-upgrade", Summary: "take over an install of the TypeScript agent-config", When: "when a TypeScript install is still on this machine",
 			Access: Writes, NoReapply: true, DryRun: true},
 		{Name: "self-update", Summary: "update agent-config itself", When: "to get a new version or to switch the channel",
 			Access: Writes, DryRun: true},
