@@ -228,11 +228,8 @@ func TestBodySetAside(t *testing.T) {
 					}
 				}
 				before := snapshot(t, p.Dir)
-				refused := []string{"UPDATE tickets SET body = 'mine' WHERE id = 'T1'"}
-				if !fieldEvents {
-					refused = append(refused, "DELETE FROM tickets WHERE id = 'T1'", "UPDATE tickets SET id = 'T9' WHERE id = 'T1'")
-				}
-				for _, q := range refused {
+				for _, q := range []string{"UPDATE tickets SET body = 'mine' WHERE id = 'T1'",
+					"DELETE FROM tickets WHERE id = 'T1'", "UPDATE tickets SET id = 'T9' WHERE id = 'T1'"} {
 					_, err := Query(context.Background(), p, q, Options{})
 					if err == nil || (!strings.Contains(err.Error(), "T1.md") && !strings.Contains(err.Error(), "FOREIGN KEY")) {
 						t.Errorf("%s: %v, want a refusal that names the file", q, err)
@@ -269,17 +266,18 @@ func TestBodySetAside(t *testing.T) {
 // conflict.
 func TestBodyDeleteOfAConflict(t *testing.T) {
 	t.Parallel()
-	p := textPlan(t)
-	mustQuery(t, p, addTicket("N1", "", ""))
-	writeFile(t, bodyPath(p, "tickets/N1.md"), conflicted)
-	before := snapshot(t, p.Dir)
-	for _, q := range []string{"DELETE FROM tickets WHERE id = 'N1'", "UPDATE tickets SET id = 'N2' WHERE id = 'N1'"} {
-		if _, err := Query(context.Background(), p, q, Options{}); err == nil || !strings.Contains(err.Error(), "tickets/N1.md") {
-			t.Errorf("%s: %v, want a refusal that names the file", q, err)
+	for _, p := range []Plan{textPlan(t), eventPlan(t)} {
+		mustQuery(t, p, addTicket("N1", "", ""))
+		writeFile(t, bodyPath(p, "tickets/N1.md"), conflicted)
+		before := snapshot(t, p.Dir)
+		for _, q := range []string{"DELETE FROM tickets WHERE id = 'N1'", "UPDATE tickets SET id = 'N2' WHERE id = 'N1'"} {
+			if _, err := Query(context.Background(), p, q, Options{}); err == nil || !strings.Contains(err.Error(), "tickets/N1.md") {
+				t.Errorf("%s: %v, want a refusal that names the file", q, err)
+			}
 		}
-	}
-	if got := changedFiles(before, snapshot(t, p.Dir)); len(got) != 0 {
-		t.Errorf("changed files = %v", got)
+		if got := changedFiles(before, snapshot(t, p.Dir)); len(got) != 0 {
+			t.Errorf("changed files = %v", got)
+		}
 	}
 }
 

@@ -347,7 +347,7 @@ func nextBodies(disk, canon, after, next map[string][]byte, loaded map[string]bo
 			} else if !live && stays {
 				next[rel] = old // a tombstone deletes the record and keeps its files
 			}
-		case set, had && !stays, live && !loaded[owner]:
+		case set, live != loaded[owner]: // it would be replaced, lose its record, or get one that nobody chose
 			why := problem
 			switch {
 			case why != "":

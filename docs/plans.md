@@ -203,8 +203,8 @@ with a conflict and a person has to settle it. Until then agi leaves that file o
 
 - the body reads as NULL, and the rest of the plan works;
 - a `warning:` line names the file, as for a [dangling reference](#dangling-references);
-- a write to that body is refused, and so is one that would remove the file. Other fields of the record
-  can change;
+- a write to that body is refused, and so is one that deletes the record or gives it a new id. Its other
+  fields can change;
 - `agi run plan publish` refuses the plan.
 
 agi sees a conflict in git's index, until `git add` marks the file as resolved, and in a line that starts
