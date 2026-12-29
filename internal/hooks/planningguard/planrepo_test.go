@@ -45,6 +45,7 @@ func TestPlanRepoBodies(t *testing.T) {
 		filepath.Join(code.Clone.Root, ".git", "config"):              false,
 		filepath.Join(code.Clone.Root, ".git", "hooks", "post-merge"): false,
 		filepath.Join(code.Clone.Root, "README.md"):                   false,
+		filepath.Join(code.Clone.Home, "confirmed.json"):              false,
 		filepath.Join(code.Clone.Home, "lock"):                        false,
 		filepath.Join(code.Clone.Home, "engines", "x.md"):             false,
 		filepath.Join(code.DataDir, "x.md"):                           false,
@@ -61,6 +62,7 @@ func TestPlanRepoBodies(t *testing.T) {
 		`agi run query --plan slice "UPDATE tickets SET title = 'x'"`:                    true,
 		`agi run plan new epic other "why"`:                                              true,
 		"echo x > '" + filepath.ToSlash(body) + "'":                                      false,
+		"echo '{}' > '" + filepath.ToSlash(code.Clone.Home) + "/confirmed.json'":         false,
 		"agi run query --project '" + filepath.ToSlash(code.Clone.Root) + "' 'SELECT 1'": false,
 	} {
 		if got := bash(command); got != want {

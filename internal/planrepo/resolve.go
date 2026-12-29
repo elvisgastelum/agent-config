@@ -156,8 +156,9 @@ func (c *Clone) Prepare() error {
 	return os.Chmod(c.Home, 0o700)
 }
 
-// Check reports whether the managed clone is there and may be used. It starts no process and never
-// reaches the network, so a guard can call it on every tool call.
+// Check reports whether the managed clone is there and may be used: its folders are no links, and its git
+// config holds only what agi writes. It reads one small file, starts no process and never reaches the
+// network, so a guard can call it on every tool call.
 func (c *Clone) Check() error {
 	for _, dir := range []string{c.Home, c.Root, filepath.Join(c.Root, ".git")} {
 		switch err := realDir(dir); {
@@ -170,8 +171,7 @@ func (c *Clone) Check() error {
 	if err := realDir(c.Plans); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("plan repo %s: %w", c.Key, err)
 	}
-	// IPT-59: the other trust rules of the clone belong here.
-	return nil
+	return c.checkGitDir()
 }
 
 // realDir fails unless dir is a folder and not a link to one.
@@ -187,7 +187,7 @@ func realDir(dir string) error {
 }
 
 // Enter takes the lock of the clone, then checks that this agi may use the plan repo as it is now
-// (Check and Load). Every read and write of the plan repo runs between Enter and leave, with the
+// (Check, checkFiles and Load). Every read and write of the plan repo runs between Enter and leave, with the
 // context it returns. See Lock for calling it while the lock is held.
 func (c *Clone) Enter(ctx context.Context) (in context.Context, leave func(), err error) {
 	if err := c.Check(); err != nil {
@@ -199,7 +199,9 @@ func (c *Clone) Enter(ctx context.Context) (in context.Context, leave func(), er
 	}
 	// Again under the lock: another agi may have changed the clone while this one waited.
 	if err = c.Check(); err == nil {
-		_, _, err = Load(c.Root)
+		if err = c.checkFiles(); err == nil {
+			_, _, err = Load(c.Root)
+		}
 	}
 	if err != nil {
 		leave()

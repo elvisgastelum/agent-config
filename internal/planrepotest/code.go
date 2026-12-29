@@ -8,8 +8,8 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
-// PlanRemote is the remote that a code repo made by Connect names. The managed clone really comes from
-// the bare remote of the Repo, because settings accept no file URL.
+// PlanRemote is the remote that a code repo made by Connect names, and the origin of its managed clone.
+// The git config of the machines leads it to the bare remote of the Repo.
 const PlanRemote = "https://git.example.com/team/plans.git"
 
 // Settings is a plan-repo.json that every build accepts.
@@ -23,7 +23,8 @@ type Code struct {
 }
 
 // Connect makes a code repo on machine c, which it puts in use, and the managed clone of the plan repo.
-// The first call commits and pushes the settings file of the plan repo.
+// The first call commits and pushes the settings file of the plan repo. agi reaches the remote until the
+// test ends.
 func (c *Clone) Connect(r *Repo) *Code {
 	c.t.Helper()
 	c.Use()
@@ -42,12 +43,15 @@ func (c *Clone) Connect(r *Repo) *Code {
 	c.Git("-C", code.Dir, "commit", "-q", "-m", "connect")
 	clone, err := planrepo.Find(code.DataDir, code.Dir)
 	c.must(err)
-	c.must(clone.Prepare())
-	c.Git("clone", "-q", r.URL(), clone.Root)
+	planrepo.AllowFileRemotes(c.t)
+	c.must(clone.Make(c.t.Context(), Yes))
 	code.Clone = clone
 	c.t.Chdir(code.Dir)
 	return code
 }
+
+// Yes is a planrepo.Ask of a person who agrees to everything.
+func Yes(string) (bool, error) { return true, nil }
 
 func (c *Clone) must(err error) {
 	c.t.Helper()

@@ -115,7 +115,9 @@ The file tools may also write there, but only a [body](plans.md#bodies): `plan.m
 
 Planning cannot pick a plan repo. On a machine with the clone of any plan repo it may not write `.plans/settings.json`, in any repository. `agi run query`, `agi run plan` and the bodies are denied when the `planRepo` in that file is not the one in the last commit, or when the file is a link. A session that starts inside the clone may write nothing there.
 
-The guard reads the settings file, compares it with the committed one through git, and looks whether the clone is there. It never uses the network and never waits for the lock.
+Planning cannot [confirm a remote](plan-repo.md#confirming-a-remote) either: the file with the confirmed remotes is beside the clone, where no write passes.
+
+The guard reads the settings file, compares it with the committed one through git, looks whether the clone is there and checks its git config. It never uses the network and never waits for the lock.
 
 ## agi's own git calls
 
