@@ -70,7 +70,7 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 	if err != nil {
 		return err
 	}
-	sel := app.Selection{Key: key, Runtimes: selected}
+	sel := app.Selection{Key: key, Runtimes: selected, Remember: itemID != ""}
 	var entries []*manifest.Record
 	for _, rec := range m.Records {
 		if sel.Matches(rec) {
@@ -83,6 +83,10 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 		var out app.UninstallOutcome
 		if key != "" && !dry {
 			if out, err = r.app.UninstallSelection(sel, false); err != nil && len(out.Notes) == 0 {
+				return err
+			}
+		} else if key == "" && len(selected) == 0 && !dry {
+			if err := r.app.ForgetGuideRemoval(); err != nil {
 				return err
 			}
 		}

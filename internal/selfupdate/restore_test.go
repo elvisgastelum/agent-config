@@ -1,6 +1,7 @@
 package selfupdate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -76,6 +77,12 @@ func sameState(t *testing.T, got, want map[string]string) {
 // runs like reapplyScript.
 func switched(t *testing.T, oldScript string) restoreWorld {
 	t.Helper()
+	return switchedWith(t, oldScript, savedConfigText)
+}
+
+// switchedWith is switched with config as the saved config.json; empty means there is none.
+func switchedWith(t *testing.T, oldScript, config string) restoreWorld {
+	t.Helper()
 	skipWindows(t)
 	const old, target = "0.35.0-dev.3", "0.34.0"
 	if oldScript == "" {
@@ -89,11 +96,17 @@ func switched(t *testing.T, oldScript string) restoreWorld {
 	o.line, o.Channel, o.Force = version.LineMain, ChannelStable, true
 	w := restoreWorld{in: in, env: *o.Env, before: o}
 	seedInstalled(t, w.env, old)
-	if err := os.WriteFile(w.env.ConfigPath(), []byte(savedConfigText), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(w.env.ConfigPath(), 0o600); err != nil {
-		t.Fatal(err)
+	if config == "" {
+		if err := os.Remove(w.env.ConfigPath()); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		if err := os.WriteFile(w.env.ConfigPath(), []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(w.env.ConfigPath(), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := startup.WriteMarker(w.env, old); err != nil {
 		t.Fatal(err)
@@ -186,6 +199,66 @@ func TestRestoreBringsBackTheStateBeforeASwitch(t *testing.T) {
 	entries, err := os.ReadDir(RestoreDir(w.env))
 	if err != nil || len(entries) != 2 {
 		t.Errorf("restore folder has %v, %v; want one restore point and the lock", entries, err)
+	}
+}
+
+// A removal of the guide made after the switch stays in the restored config, also when the restore
+// was interrupted.
+func TestRestoreKeepsAGuideRemoval(t *testing.T) {
+	const saved = `{"catalog":[{"item":"guide","runtimes":["claude","codex"]},{"item":"some-item","runtimes":["claude"]}],"private":"` + secret + `"}`
+	const carried = `{"catalog":[{"item":"guide","runtimes":["claude"]},{"item":"some-item","runtimes":["claude"]}],"private":"` + secret + `","guideRemovedFrom":["codex"]}`
+	for _, tc := range []struct {
+		name, saved, want string
+		interrupted       bool
+		// mode is the saved file's, or the live one's when there was no saved file.
+		mode fs.FileMode
+	}{
+		{"restore", saved, carried, false, 0o600},
+		{"interrupted restore", saved, carried, true, 0o600},
+		{"no config at the restore point", "", `{"guideRemovedFrom":["codex"]}`, false, 0o644},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := switchedWith(t, "", tc.saved)
+			path := w.env.ConfigPath()
+			if err := os.WriteFile(path, []byte(`{"guideRemovedFrom":["codex"]}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(path, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.interrupted {
+				// Stopped after it saved the next point and wrote the config.
+				in := CheckRestore(w.after).Install
+				live, err := readState(w.env, in)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, state, err := loadPoint(currentPoint(RestoreDir(w.env)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				state[savedConfig].data = config.CarryGuideRemoval(live[savedConfig].data, state[savedConfig].data)
+				if _, err := w.after.saveNext(context.Background(), RestoreDir(w.env), in, live, state, ""); err != nil {
+					t.Fatal(err)
+				}
+				if err := writeFileState(path, state[savedConfig]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if res := w.restore(t, w.after); res.Err != nil || res.Warning != "" {
+				t.Fatalf("restore = %+v", res)
+			}
+			var got bytes.Buffer
+			if err := json.Compact(&got, []byte(readFile(t, path))); err != nil || got.String() != tc.want {
+				t.Errorf("config = %s, %v; want %s", got.String(), err, tc.want)
+			}
+			if st, err := os.Stat(path); err != nil || st.Mode().Perm() != tc.mode {
+				t.Errorf("mode = %v, %v; want %v", st.Mode(), err, tc.mode)
+			}
+			if copies, err := filepath.Glob(filepath.Join(RestoreDir(w.env), "*", editedConfigs)); err != nil || len(copies) != 0 {
+				t.Errorf("copies = %q, %v", copies, err)
+			}
+		})
 	}
 }
 

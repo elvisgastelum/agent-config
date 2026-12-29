@@ -16,6 +16,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
+	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
 	tuicatalog "github.com/elvisgastelum/agent-config/internal/tui/catalog"
 )
@@ -947,5 +948,63 @@ func TestUninstallRecordsUnderAnOldName(t *testing.T) {
 	assertGone(t, h.App, "brief@user", files)
 	if left := records(t, h.App, "kick-off@user"); len(left) != 0 {
 		t.Errorf("%d record(s) left under the old name", len(left))
+	}
+}
+
+// Removing the guide on its screen is remembered, with and without force.
+func TestSessionRemembersGuideRemoval(t *testing.T) {
+	const key = "guide@user"
+	for name, run := range map[string]func(env *tuiapp.Env){
+		"uninstall":   func(env *tuiapp.Env) { tuicatalog.SessionUninstall(env, key) },
+		"remove kept": func(env *tuiapp.Env) { tuicatalog.SessionRemoveKept(env, app.Selection{Key: key}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a := apptest.NewApp(t)
+			cfg, err := a.LoadConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan, err := a.PlanInstall(&cfg, "commit", app.InstallOptions{Runtimes: []string{"claude", "codex"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.Apply(cfg, plan); err != nil {
+				t.Fatal(err)
+			}
+			// An installed commit, renamed to the guide: an item this version does not have.
+			for path, names := range map[string][2]string{
+				a.Paths().ConfigPath():          {`"commit"`, `"guide"`},
+				a.Paths().StatePaths().Manifest: {`"commit@user"`, `"guide@user"`},
+			} {
+				b, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(strings.ReplaceAll(string(b), names[0], names[1])), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			env := &tuiapp.Env{App: a}
+			run(env)
+
+			cfg, err = a.LoadConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []tiers.Runtime{"claude", "codex"}; !slices.Equal(cfg.GuideRemoved, want) {
+				t.Errorf("guide removed from %v, want %v: %q", cfg.GuideRemoved, want, env.Results())
+			}
+			if len(cfg.Unknown) != 0 || len(cfg.Catalog) != 0 {
+				t.Errorf("still saved: %v %v", cfg.Catalog, cfg.Unknown)
+			}
+			m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if slices.ContainsFunc(m.Records, app.Selection{Key: key}.Matches) {
+				t.Errorf("records remain: %q", env.Results())
+			}
+		})
 	}
 }

@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1430,5 +1431,170 @@ func TestStatusTextUnknownItems(t *testing.T) {
 		if got := app.StatusText(c.entries, c.unknown, tildify); got != c.want {
 			t.Errorf("got %q, want %q", got, c.want)
 		}
+	}
+}
+
+// seedGuide installs fake-skill for runtimes and renames it to the guide in the saved
+// configuration and the manifest.
+func seedGuide(t *testing.T, e *env, runtimes ...tiers.Runtime) {
+	t.Helper()
+	cfg := cfgWith(entry("fake-skill", "", runtimes...))
+	install(t, e, cfg, nil)
+	if err := e.a.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	conf, state := e.a.Paths().ConfigPath(), e.a.Paths().StatePaths().Manifest
+	put(t, conf, strings.ReplaceAll(read(t, conf), `"fake-skill"`, `"guide"`))
+	put(t, state, strings.ReplaceAll(read(t, state), `"fake-skill@user"`, `"guide@user"`))
+}
+
+// rememberGuide records an earlier removal of the guide from runtimes.
+func rememberGuide(t *testing.T, e *env, runtimes ...tiers.Runtime) {
+	t.Helper()
+	cfg, err := e.a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.RemoveGuide(runtimes)
+	if err := e.a.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// savedGuide reads config.json itself, so it holds whether or not this binary has the guide: the
+// remembered removals and the runtimes of the saved guide entry.
+func savedGuide(t *testing.T, e *env) (removed, saved []tiers.Runtime) {
+	t.Helper()
+	var doc struct {
+		Removed []tiers.Runtime `json:"guideRemovedFrom"`
+		Catalog []struct {
+			Item     string
+			Runtimes []tiers.Runtime
+		}
+	}
+	if err := json.Unmarshal([]byte(read(t, e.a.Paths().ConfigPath())), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, en := range doc.Catalog {
+		if en.Item == config.GuideItem {
+			saved = en.Runtimes
+		}
+	}
+	return doc.Removed, saved
+}
+
+func TestUninstallRemembersGuideRemoval(t *testing.T) {
+	claude, codex, pi := tiers.Claude, tiers.Codex, tiers.Pi
+	both := []tiers.Runtime{claude, codex}
+	byName := app.Selection{Key: "guide@user", Remember: true}
+	for _, c := range []struct {
+		name        string
+		seed        []tiers.Runtime // runtimes the guide is installed for
+		dropEntry   bool
+		before      []tiers.Runtime // removals already remembered
+		sel         app.Selection
+		want, saved []tiers.Runtime
+		gone, kept  []tiers.Runtime // whose file is removed or stays
+	}{
+		{name: "one runtime", seed: both, sel: app.Selection{Key: "guide@user", Remember: true, Runtimes: []tiers.Runtime{codex}},
+			want: []tiers.Runtime{codex}, saved: []tiers.Runtime{claude}, gone: []tiers.Runtime{codex}, kept: []tiers.Runtime{claude}},
+		{name: "every runtime of the entry", seed: both, sel: byName, want: both, gone: both},
+		{name: "records without an entry", seed: both, dropEntry: true, sel: byName, want: both, gone: both},
+		{name: "nothing installed or saved", sel: byName, want: tiers.Runtimes},
+		{name: "without Remember", seed: both, sel: app.Selection{Key: "guide@user"}, gone: both},
+		{name: "another item", sel: app.Selection{Key: "fake-skill@user", Remember: true}},
+		{name: "full uninstall", seed: both, before: []tiers.Runtime{pi}, sel: app.Selection{}, gone: both},
+		{name: "everything", seed: both, before: []tiers.Runtime{pi}, gone: []tiers.Runtime{codex}, kept: []tiers.Runtime{claude},
+			sel:   app.Selection{Key: "guide@user", Remember: true, Everything: true, Runtimes: []tiers.Runtime{codex}},
+			saved: []tiers.Runtime{claude}},
+		{name: "runtimes only", seed: both, before: []tiers.Runtime{pi}, sel: app.Selection{Runtimes: []tiers.Runtime{codex}},
+			want: []tiers.Runtime{pi}, saved: []tiers.Runtime{claude}, gone: []tiers.Runtime{codex}, kept: []tiers.Runtime{claude}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			if c.seed != nil {
+				seedGuide(t, e, c.seed...)
+			}
+			if c.dropEntry {
+				put(t, e.a.Paths().ConfigPath(), `{"version": 1, "catalog": []}`)
+			}
+			if c.before != nil {
+				rememberGuide(t, e, c.before...)
+			}
+			if _, err := e.a.UninstallSelection(c.sel, false); err != nil {
+				t.Fatal(err)
+			}
+			removed, saved := savedGuide(t, e)
+			if !slices.Equal(removed, c.want) || !slices.Equal(saved, c.saved) {
+				t.Errorf("removed = %v, want %v; entry = %v, want %v", removed, c.want, saved, c.saved)
+			}
+			for _, rt := range c.gone {
+				if exists(skillPath(e, rt, "")) {
+					t.Errorf("%s file remains", rt)
+				}
+			}
+			for _, rt := range c.kept {
+				if !exists(skillPath(e, rt, "")) {
+					t.Errorf("%s file removed", rt)
+				}
+			}
+		})
+	}
+}
+
+func TestUninstallRemembersEditedGuide(t *testing.T) {
+	e := newEnv(t)
+	seedGuide(t, e, tiers.Claude)
+	skill := skillPath(e, tiers.Claude, "")
+	put(t, skill, "edited\n")
+	sel := app.Selection{Key: "guide@user", Remember: true}
+	for _, force := range []bool{false, true} {
+		if _, err := e.a.UninstallSelection(sel, force); err != nil {
+			t.Fatal(err)
+		}
+		removed, saved := savedGuide(t, e)
+		if !slices.Equal(removed, []tiers.Runtime{tiers.Claude}) || saved != nil {
+			t.Errorf("force=%v: removed = %v, entry = %v", force, removed, saved)
+		}
+		if exists(skill) == force || (len(records(t, e)) == 0) != force {
+			t.Errorf("force=%v: file = %v, records = %d", force, exists(skill), len(records(t, e)))
+		}
+	}
+}
+
+func TestGuideRemovalWithUnreadableConfig(t *testing.T) {
+	e := newEnv(t)
+	seedGuide(t, e, tiers.Claude)
+	conf, state := e.a.Paths().ConfigPath(), e.a.Paths().StatePaths().Manifest
+	put(t, conf, "{broken")
+	before := read(t, state)
+	if _, err := e.a.UninstallSelection(app.Selection{Key: "guide@user", Remember: true}, false); err == nil {
+		t.Error("UninstallSelection: no error")
+	}
+	if err := e.a.ForgetGuideRemoval(); err == nil {
+		t.Error("ForgetGuideRemoval: no error")
+	}
+	if read(t, conf) != "{broken" || read(t, state) != before || !exists(skillPath(e, tiers.Claude, "")) {
+		t.Error("something changed")
+	}
+}
+
+func TestForgetGuideRemoval(t *testing.T) {
+	e := newEnv(t)
+	conf := e.a.Paths().ConfigPath()
+	if err := e.a.ForgetGuideRemoval(); err != nil || exists(conf) {
+		t.Fatalf("err = %v, config exists = %v", err, exists(conf))
+	}
+	const none = `{"version":1}`
+	put(t, conf, none)
+	if err := e.a.ForgetGuideRemoval(); err != nil || read(t, conf) != none {
+		t.Fatalf("err = %v, config = %s", err, read(t, conf))
+	}
+	rememberGuide(t, e, tiers.Pi)
+	if err := e.a.ForgetGuideRemoval(); err != nil {
+		t.Fatal(err)
+	}
+	if removed, _ := savedGuide(t, e); removed != nil {
+		t.Errorf("removed = %v", removed)
 	}
 }

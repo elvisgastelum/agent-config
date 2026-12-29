@@ -481,3 +481,39 @@ func TestCatalogTargetRefusesItemAboveChannel(t *testing.T) {
 		t.Errorf("experimental channel refused: %v", err)
 	}
 }
+
+func TestSaveNamedKeepsGuide(t *testing.T) {
+	both := []tiers.Runtime{tiers.Claude, tiers.Codex}
+	for _, c := range []struct {
+		name  string
+		entry config.Entry
+		want  []tiers.Runtime
+	}{
+		{"guide", entry(config.GuideItem, "", tiers.Codex), []tiers.Runtime{tiers.Claude}},
+		{"another item", entry("fake-skill", "", tiers.Codex), both},
+		{"guide in a project", entry(config.GuideItem, "/p", tiers.Codex), both},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := config.Default()
+			cfg.RemoveGuide(both)
+			app.SaveNamed(&cfg, c.entry)
+			if !reflect.DeepEqual(cfg.GuideRemoved, c.want) {
+				t.Errorf("removed = %v, want %v", cfg.GuideRemoved, c.want)
+			}
+			if !reflect.DeepEqual(cfg.Catalog, []config.Entry{c.entry}) {
+				t.Errorf("catalog = %+v", cfg.Catalog)
+			}
+		})
+	}
+	t.Run("SaveEntry of another item", func(t *testing.T) {
+		e := newEnv(t)
+		cfg := config.Default()
+		cfg.RemoveGuide(both)
+		if _, err := e.a.SaveEntry(&cfg, "fake-skill", app.InstallOptions{Runtimes: []string{"codex"}}); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(cfg.GuideRemoved, both) {
+			t.Errorf("removed = %v", cfg.GuideRemoved)
+		}
+	})
+}
