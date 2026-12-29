@@ -3,9 +3,11 @@ package app
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -71,6 +73,30 @@ func (a *App) AddDefaultItem(cfg *config.Config, detect bool) (key, note string)
 		note = fmt.Sprintf("%s was added too: agent-config installs it with everything at user scope. To remove it, run `agi uninstall %s`.", item.ID, item.ID)
 	}
 	return catalog.EntryKey(item.ID, ""), note
+}
+
+// automaticDefault reports whether itemKey is the default item's entry and agent-config added
+// it, not the user.
+func automaticDefault(cfg config.Config, itemKey string) bool {
+	return DefaultItem != "" && itemKey == catalog.EntryKey(DefaultItem, "") &&
+		slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool {
+			return e.Item == DefaultItem && e.Project == "" && e.Automatic
+		})
+}
+
+// defaultFailedNote is the one-line note for the default item's ops that failed, "" for none.
+func (a *App) defaultFailedNote(failed []ops.OpError) string {
+	if len(failed) == 0 {
+		return ""
+	}
+	var parts []string
+	for _, e := range failed {
+		msg := strings.ReplaceAll(strings.TrimRight(strings.ReplaceAll(e.Err, "\r\n", "\n"), "\n"), "\n", "; ")
+		if part := a.Tildify(e.Op.Path) + ": " + msg; !slices.Contains(parts, part) {
+			parts = append(parts, part)
+		}
+	}
+	return fmt.Sprintf("%s is not fully installed: %s. To retry, run `agi install %s`.", DefaultItem, strings.Join(parts, "; "), DefaultItem)
 }
 
 // isGuide reports whether the entry is the user's guide, whose removal by name is remembered.

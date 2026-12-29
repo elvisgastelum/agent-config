@@ -447,3 +447,11 @@ func TestReapplyNotes(t *testing.T) {
 		t.Errorf("notes = %q, want %q", got, want)
 	}
 }
+
+// The start-up re-apply and install can say the same note.
+func TestReapplyNotesOnce(t *testing.T) {
+	want := []string{"X"}
+	if got := reapplyNotes("agent-config: X\nnote X\n"); !slices.Equal(got, want) {
+		t.Errorf("notes = %q, want %q", got, want)
+	}
+}

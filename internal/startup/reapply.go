@@ -41,6 +41,9 @@ import (
 //     suppresses the start-up re-apply.
 //   - A re-apply that fails writes the version it started from (the old baseline), so the
 //     running binary stays newer and the next start retries.
+//   - "tried":true, left out otherwise, says a start already tried to re-apply from that
+//     version. A marker at version.FirstGoVersion without it was pinned by self-update, and
+//     the first `install --yes` that sees it is self-update's re-apply (TakeRefresh).
 //   - A marker whose format is greater than MarkerFormat comes from a newer agi: it is left
 //     alone and never acted on.
 //   - A marker that cannot be read as JSON, or has no version, counts as absent and is
@@ -56,6 +59,8 @@ type Marker struct {
 	Format int `json:"format"`
 	// Version is the agi version whose start-up re-apply finished.
 	Version string `json:"version"`
+	// Tried says a start already tried to re-apply from Version.
+	Tried bool `json:"tried,omitempty"`
 }
 
 // MarkerPath is where the marker lives: in the state directory.
@@ -83,11 +88,17 @@ func ReadMarker(p paths.Paths) (m Marker, ok bool, err error) {
 // WriteMarker records that the start-up re-apply is done for version v. It creates the state
 // directory and replaces the file atomically.
 func WriteMarker(p paths.Paths, v string) error {
+	return writeMarker(p, Marker{Version: v})
+}
+
+// writeMarker is WriteMarker for a whole marker; the format is always MarkerFormat.
+func writeMarker(p paths.Paths, m Marker) error {
 	dir := p.StatePaths().Dir
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	data, err := json.Marshal(Marker{Format: MarkerFormat, Version: v})
+	m.Format = MarkerFormat
+	data, err := json.Marshal(m)
 	if err != nil {
 		return err
 	}
@@ -146,6 +157,9 @@ func goEra(m *manifest.Manifest) (highest string, ok bool) {
 // install as a removal). The baseline is the marker's version, else the highest version
 // stamped on the manifest records. An apply that failed returns an error and pins the marker
 // to that baseline, so the next start tries again.
+//
+// The re-apply also adds the default item beside what is saved at user scope (see
+// app.AddDefaultItem); the configuration is then saved even when no file changes.
 func Reapply(a *app.App, w io.Writer) error {
 	p := a.Paths()
 	bin := a.Version()
@@ -186,25 +200,28 @@ func Reapply(a *app.App, w io.Writer) error {
 	if len(cfg.Catalog) == 0 {
 		return nil
 	}
+	key, note := a.AddDefaultItem(&cfg, false)
 	plan, err := a.BuildPlan(cfg, nil)
 	if err != nil {
 		return err
 	}
-	if len(plan.Changes()) == 0 {
+	if note != "" {
+		plan.Notes = append(plan.Notes, note)
+	}
+	if key == "" && len(plan.Changes()) == 0 {
 		// Nothing to change: leave the configuration file alone, record the version and bring the
 		// installed records up to date.
 		if err := a.Engine.ConfirmPlan(plan.Ops); err != nil {
 			return keepBaseline(p, baseline, err)
 		}
+		printNotes(w, plan.Notes)
 		return WriteMarker(p, bin)
 	}
 	res, err := a.Apply(cfg, plan)
 	if err != nil {
 		return keepBaseline(p, baseline, err)
 	}
-	for _, n := range res.Notes {
-		_, _ = fmt.Fprintf(w, "agent-config: %s\n", n)
-	}
+	printNotes(w, res.Notes)
 	if len(res.Errors) > 0 {
 		var msgs []string
 		for _, e := range res.Errors {
@@ -239,12 +256,18 @@ func Reapply(a *app.App, w io.Writer) error {
 	return WriteMarker(p, bin)
 }
 
+func printNotes(w io.Writer, notes []string) {
+	for _, n := range notes {
+		_, _ = fmt.Fprintf(w, "agent-config: %s\n", n)
+	}
+}
+
 // keepBaseline returns err after pinning the marker to the baseline the failed re-apply started
 // from. A partial apply stamps the running version on the records it wrote, so without a
 // marker the next start would take that as its baseline and never retry; with the old baseline
 // pinned, the running binary stays newer and the next start re-applies again.
 func keepBaseline(p paths.Paths, baseline string, err error) error {
-	if werr := WriteMarker(p, baseline); werr != nil {
+	if werr := writeMarker(p, Marker{Version: baseline, Tried: true}); werr != nil {
 		return errors.Join(err, werr)
 	}
 	return err
@@ -280,6 +303,20 @@ func ForceReapply(p paths.Paths) (needed bool, err error) {
 		return false, nil
 	}
 	return true, writeUnlessNewer(p, version.FirstGoVersion)
+}
+
+// TakeRefresh reports whether self-update pinned the marker (ForceReapply, also of older
+// binaries) and no start has tried yet. It marks the marker as tried, so that an install typed
+// after a failed or killed re-apply is not taken for self-update's again.
+func TakeRefresh(p paths.Paths) bool {
+	m, found, err := ReadMarker(p)
+	if err != nil || !found || m.Format > MarkerFormat || m.Version != version.FirstGoVersion || m.Tried {
+		return false
+	}
+	m.Tried = true
+	// A failed write only means the next such install counts as the refresh too.
+	_ = writeMarker(p, m)
+	return true
 }
 
 // FinishReapply records that the binary at version v re-applied the configuration after a

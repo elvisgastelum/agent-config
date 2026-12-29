@@ -61,6 +61,8 @@ func refuseProductsFlags(v flagValues) error {
 // start-up check runs before newApp so a refused layout is left untouched. Last, after the
 // flag refusals, it re-applies the saved configuration once after a package-manager upgrade
 // (startup.Reapply) unless skipsReapply says otherwise. A failed re-apply only warns on stderr; the command still runs.
+// Before it, `install --yes` notes whether self-update is the caller (startup.TakeRefresh),
+// which the re-apply's marker write would hide.
 func preflight(cmd *cobra.Command, args []string) error {
 	v := newFlagValues(cmd)
 	if v.flag("version") {
@@ -102,6 +104,9 @@ func preflight(cmd *cobra.Command, args []string) error {
 	}
 	if reg.skipReapply || skipsReapply(v, command, args) {
 		return nil
+	}
+	if command == "install" && len(args) == 0 && slices.Equal(v.given, []string{"yes"}) && startup.TakeRefresh(newApp(cmd).Paths()) {
+		withRefresh(cmd)
 	}
 	if err := startup.Reapply(newApp(cmd), cmd.ErrOrStderr()); err != nil {
 		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "agent-config: warning: start-up re-apply failed: %v; it runs again on the next start\n", err)

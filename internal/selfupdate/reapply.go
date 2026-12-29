@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -96,7 +97,8 @@ func reapplyNotes(out string) []string {
 		if !ok {
 			note, ok = strings.CutPrefix(line, "note ")
 		}
-		if ok && !strings.HasPrefix(note, "warning: start-up re-apply failed") {
+		// The start-up re-apply and install can say the same note.
+		if ok && !strings.HasPrefix(note, "warning: start-up re-apply failed") && !slices.Contains(notes, note) {
 			notes = append(notes, note)
 		}
 	}
