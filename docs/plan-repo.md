@@ -78,14 +78,14 @@ Commits that wait for their push become one commit, also those made by hand in t
 **What it commits.** Records and events (`.json`), [bodies](plans.md#bodies), and the pages in `prds/` and
 `sprints/` that git already knows. Everything else stays on this machine and is named in a `warning:` line,
 except files whose name starts with a dot or ends with `~`: unknown files, a new page that was not added to git,
-`plan-repo.json`, JSON or text that is damaged, and a body without its record. agi never deletes a record: one that is missing on this
+`plan-repo.json`, JSON or text that is damaged, and a new body whose record is missing or not shared. agi never deletes a record: one that is missing on this
 machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so. The text is
 the last one that git had on this machine, also when it was never pushed or only staged. A version that agi could not share,
 such as one that is not valid JSON, does not come back; agi takes the one before it. To put a plan away, set its state to
 `archived` or `cancelled`. A body that you delete while its record stays, and a page that you delete, are deleted for
 everyone. Whenever a deleted text was never shared and does not come back, a `warning:` line names the git command that
 shows it. The same goes for a text that agi had committed and that you dropped with `git reset` or an amended
-commit. A folder or file name that agi knows, such as `tickets`, gets its lower case back when a commit changed it.
+commit. It also goes for your side of a conflict, when the file has a version of the plan repo again. A folder or file name that agi knows, such as `tickets`, gets its lower case back when a commit changed it.
 
 An ignore file on this machine, such as `.gitignore` or `.git/info/exclude`, does not keep these files from being
 shared. It only silences the warning about files that agi does not share anyway.
@@ -106,7 +106,8 @@ file: keep the right text and remove the marker lines. The next command shares i
 empty (`NULL`), the file stays on this machine, and everything else is synced. Only when the same file changes in the plan repo again, agi stops
 taking in changes until you settle it.
 
-When one side deleted a file and the other changed it, agi keeps the changed file and says so.
+When one side deleted a file and the other changed it, agi keeps the changed file and says so. With a changed body it
+keeps the record too.
 
 agi stops without a change, and says what to do, when a record changed on both sides after all, when somebody
 started a rebase or merge in the clone by hand, when the history of the plan repo was rewritten or its branch

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
+
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
@@ -523,23 +525,129 @@ func TestSyncNamesDroppedCommits(t *testing.T) {
 	arrived(t, a, b, lines+"changed\n")
 }
 
-// TestSyncKeepsTheRecordOfAKeptBody: somebody deleted the ticket for everyone while its body changed here.
-func TestSyncKeepsTheRecordOfAKeptBody(t *testing.T) {
-	r, a, b := machines(t)
-	const ticket = plan + "tickets/T1"
+// deleteForEveryone deletes files in the plan repo, without agi.
+func deleteForEveryone(r *planrepotest.Repo, names ...string) {
 	r.A.Use()
 	r.A.Git("pull", "-q")
-	r.A.Git("rm", "-q", ticket+".json", body)
+	r.A.Git(append([]string{"rm", "-q"}, names...)...)
 	r.A.Git("commit", "-q", "-m", "by hand")
 	r.A.Git("push", "-q", "origin", "HEAD:main")
-	a.write(body, lines+"mine\n")
-	contains(t, a.command(false, nil), body)
-	if a.read(ticket+".json") == "" {
-		t.Error("the body has no record")
+}
+
+// TestSyncKeepsTheRecordOfAKeptBody: somebody deleted the ticket for everyone while its body changed here.
+func TestSyncKeepsTheRecordOfAKeptBody(t *testing.T) {
+	const record = plan + "tickets/T1.json"
+	for name, c := range map[string]struct{ deleted []string }{
+		"both": {[]string{record, body}}, "the record": {[]string{record}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, a, b := machines(t)
+			deleteForEveryone(r, c.deleted...)
+			a.write(body, lines+"mine\n")
+			contains(t, a.command(false, nil), record+" was deleted in the plan repo")
+			a.quiet(nil)
+			arrived(t, a, b, lines+"mine\n")
+		})
 	}
-	a.quiet(nil)
-	b.command(false, nil)
-	arrived(t, a, b, lines+"mine\n")
+	t.Run("a new body", func(t *testing.T) {
+		r, a, b := machines(t)
+		a.quiet(func() { a.write(plan+"tickets/T2.json", "{}\n") })
+		b.quiet(nil)
+		deleteForEveryone(r, plan+"tickets/T2.json")
+		b.write(plan+"tickets/T2.md", "mine\n")
+		contains(t, b.command(false, nil), "tickets/T2.json was deleted in the plan repo")
+		a.quiet(nil)
+		if a.read(plan+"tickets/T2.json") == "" || a.read(plan+"tickets/T2.md") != "mine\n" {
+			t.Error("the ticket did not arrive with its body")
+		}
+	})
+}
+
+// TestSyncOfABodyWithoutARecord: an edit of it must not delete it.
+func TestSyncOfABodyWithoutARecord(t *testing.T) {
+	t.Run("shared", func(t *testing.T) {
+		r, a, b := machines(t)
+		deleteForEveryone(r, plan+"tickets/T1.json")
+		a.quiet(nil)
+		a.quiet(func() { a.write(body, lines+"mine\n") })
+		b.quiet(nil)
+		if a.read(body) != lines+"mine\n" || b.read(body) != lines+"mine\n" {
+			t.Errorf("%q and %q", a.read(body), b.read(body))
+		}
+	})
+	t.Run("another case", func(t *testing.T) {
+		_, a, b := machines(t)
+		a.git("mv", plan+"tickets/T1.json", plan+"tickets/moving")
+		a.git("mv", plan+"tickets/moving", plan+"tickets/t1.json")
+		a.byHand()
+		a.write(body, lines+"mine\n")
+		a.quiet(nil) // the person may name a record so
+		b.quiet(nil)
+		if b.read(body) != lines+"mine\n" || b.read(plan+"tickets/t1.json") == "" {
+			t.Errorf("the body is %q", b.read(body))
+		}
+	})
+	t.Run("not shared", func(t *testing.T) {
+		_, a, b := machines(t)
+		for _, half := range []string{"{", strings.Repeat(" ", 33<<20)} {
+			a.write(plan+"tickets/T8.json", half)
+			a.write(plan+"tickets/T8.md", "eight\n")
+			contains(t, a.command(false, nil), "tickets/T8.json", "tickets/T8.md describes T8.json, which is not shared yet")
+			b.quiet(nil)
+			if b.read(plan+"tickets/T8.md") != "" {
+				t.Fatal("the body arrived without its record")
+			}
+		}
+		a.quiet(func() { a.write(plan+"tickets/T8.json", "{}\n") })
+		b.quiet(nil)
+		if b.read(plan+"tickets/T8.md") != "eight\n" {
+			t.Error("the body did not arrive")
+		}
+		// The record is shared, and only its new version is damaged.
+		a.write(plan+"tickets/T8.json", "{")
+		contains(t, a.command(false, func() { a.write(plan+"tickets/T8.md", "8\n") }), "tickets/T8.json is not valid JSON")
+		b.quiet(nil)
+		if b.read(plan+"tickets/T8.md") != "8\n" {
+			t.Error("the new text did not arrive")
+		}
+	})
+}
+
+// TestSyncNamesADroppedConflict: the text of this machine was only in the file with the markers.
+func TestSyncNamesADroppedConflict(t *testing.T) {
+	for name, do := range map[string]func(b *machine){
+		"reset":            func(b *machine) { b.git("reset", "-q", "--hard") },
+		"reset to before":  func(b *machine) { b.git("reset", "-q", "--hard", "HEAD~1") },
+		"checkout":         func(b *machine) { b.git("checkout", "-q", "HEAD", "--", body) },
+		"the body deleted": func(b *machine) { _ = os.Remove(b.path(body)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, b := machines(t)
+			both(a, b, body, "yours\n", "mine\n")
+			contains(t, b.command(false, nil), body)
+			do(b)
+			said := b.command(false, nil)
+			contains(t, said, body+" had a conflict")
+			_, id, _ := strings.Cut(said, " cat-file -p ")
+			id, _, _ = strings.Cut(id, " ")
+			contains(t, b.git("cat-file", "-p", id), "mine", "yours")
+			b.quiet(nil)
+			b.clean()
+		})
+	}
+	t.Run("a new body", func(t *testing.T) {
+		_, a, b := machines(t)
+		const other = plan + "tickets/T2"
+		a.write(other+".json", "{}\n")
+		b.write(other+".json", "{}\n")
+		both(a, b, other+".md", "yours\n", "mine\n")
+		contains(t, b.command(false, nil), other+".md")
+		_ = os.RemoveAll(b.path(plan))
+		contains(t, b.command(false, nil), back)
+		_ = os.Remove(b.path(other + ".md"))
+		contains(t, b.command(false, nil), " had a conflict")
+		b.quiet(nil)
+	})
 }
 
 // TestSyncAfterAPullByHand: the deletions that came with it were not made here.

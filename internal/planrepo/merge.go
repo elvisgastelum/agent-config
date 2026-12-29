@@ -215,14 +215,6 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		case our == "" || their == "":
 			// A text is not lost because somebody deleted the file: git log shows who did.
 			id = our + their
-			// A body is no use without its record, which somebody else has deleted with it.
-			if of := recordOf(name); their == "" && of != "" {
-				key := ours.key(of)
-				if f := ours.files[key]; f.name != "" && theirs.files[key].name == "" {
-					touched[f.name] = true
-					lines.WriteString(indexLines(f.name, f.blob))
-				}
-			}
 			s.notes = appendNew(s.notes, fmt.Sprintf("plan repo %s: %s was deleted on one side and changed on the other; agi kept the changed file", c.Key, name))
 		default:
 			data, conflict, err := s.mergeFile(ctx, r.branch, name, old, our, their)
@@ -233,6 +225,16 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 			if conflict {
 				open = append(open, *both)
 				both = nil
+			}
+		}
+		// A new text is no use without its record, which somebody else has deleted.
+		if of := recordOf(name); of != "" && our != "" && our != old {
+			key := ours.key(of)
+			if f := ours.files[key]; f.name != "" && theirs.files[key].name == "" && was.files[key].name != "" {
+				of = spell(key, was, ours, theirs)
+				touched[of] = true
+				lines.WriteString(indexLines(of, f.blob))
+				s.note(plainPath(of) + " was deleted in the plan repo, and this machine changed its text " + path.Base(name) + "; agi kept both")
 			}
 		}
 		if there != "" && (id == "" || there != name) {

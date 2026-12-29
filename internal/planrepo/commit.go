@@ -11,10 +11,14 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"unicode/utf8"
+
+	"golang.org/x/text/cases"
 )
 
 // maxBody is the size limit of one body, as in planstore.
@@ -126,7 +130,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 			gone = append(gone, name) // only git has it, whatever it is
 			continue
 		}
-		data, held, err := s.load(name, state == "??", committed[name] == "", unmerged)
+		data, held, err := s.load(ctx, r, name, state == "??", committed[name] == "", unmerged)
 		if err != nil {
 			return err
 		}
@@ -262,7 +266,7 @@ func indexLines(name, id string) string {
 
 // load reads the file name of the working tree, nil when it is gone. held is set when agi must not commit it.
 // fresh means that no commit has it yet.
-func (s *Sync) load(name string, untracked, fresh, unmerged bool) (data []byte, held *heldFile, err error) {
+func (s *Sync) load(ctx context.Context, r refs, name string, untracked, fresh, unmerged bool) (data []byte, held *heldFile, err error) {
 	c := s.c
 	hold := func(why string) ([]byte, *heldFile, error) { return nil, &heldFile{why: why}, nil }
 	kind := kindOf(name)
@@ -311,13 +315,34 @@ func (s *Sync) load(name string, untracked, fresh, unmerged bool) (data []byte, 
 		return data, nil, nil
 	case bodyText:
 		record := strings.TrimSuffix(name, ".md") + ".json"
-		if _, there, err := c.readFile(record); err != nil {
+		of, there, err := c.readFile(record)
+		if err != nil && !errors.Is(err, errTooLarge) {
 			return nil, nil, err
-		} else if !there && fresh {
+		}
+		if err == nil && !there {
+			if there, err = c.misspelled(ctx, r.local, record); err != nil {
+				return nil, nil, err
+			} else if there {
+				of = []byte("{}") // a record in the commit is fit, or toPush says so
+			}
+		}
+		switch {
+		case err != nil || there && !json.Valid(of):
+			if ids, err := c.blobIDs(ctx, r.local, []string{record}); err != nil {
+				return nil, nil, err
+			} else if ids[record] == "" {
+				return hold("describes " + path.Base(record) + ", which is not shared yet, so it is not either")
+			}
+		case !there && fresh:
 			return hold("describes no record, so it is not shared")
-		} else if !there {
-			// It may be a new text in the place of one that went with the record. restore merges the two.
-			return nil, &heldFile{lost: true}, nil
+		case !there:
+			// It may be a new text in the place of one that went with the record. restore merges the two. A body
+			// whose record somebody deleted for everyone is a text like any other.
+			if had, err := s.had(ctx, r, record); err != nil {
+				return nil, nil, err
+			} else if had {
+				return nil, &heldFile{lost: true}, nil
+			}
 		}
 		if why := notText(data); why != "" {
 			return hold(why + ", so it is not shared")
@@ -332,6 +357,36 @@ func (s *Sync) load(name string, untracked, fresh, unmerged bool) (data []byte, 
 			"The next command then shares it; until then it stays on this machine, and all other files are shared", c.file(name))}, nil
 	}
 	return data, nil, nil
+}
+
+// misspelled reports whether the file name is there and in commit with another case, as after git mv.
+func (c *Clone) misspelled(ctx context.Context, commit, name string) (bool, error) {
+	if commit == "" {
+		return false, nil
+	}
+	files, err := c.list(ctx, commit)
+	if err != nil {
+		return false, err
+	}
+	is := files.files[files.key(name)].name
+	if is == "" || is == name {
+		return false, nil
+	}
+	_, there, err := c.readFile(is)
+	return there, err
+}
+
+// had reports whether this machine has the record in its commit, or had it in one that is not pushed.
+func (s *Sync) had(ctx context.Context, r refs, record string) (bool, error) {
+	ids, err := s.c.blobIDs(ctx, r.local, []string{record})
+	if err != nil || ids[record] != "" {
+		return ids[record] != "", err
+	}
+	touched, _, err := s.c.touches(ctx, r)
+	fold := cases.Fold()
+	return slices.ContainsFunc(touched, func(t oldAndNew) bool {
+		return foldPath(fold, knownName(t.name)) == foldPath(fold, record)
+	}), err
 }
 
 func notText(data []byte) string {

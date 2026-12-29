@@ -42,7 +42,7 @@ func TestSyncRandom(t *testing.T) {
 		}
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			r, a, b := machines(t)
-			w := &world{T: t, rnd: rand.New(rand.NewPCG(seed, 0)), r: r, owed: [2]map[string]bool{{}, {}}, records: map[string]bool{}}
+			w := &world{T: t, rnd: rand.New(rand.NewPCG(seed, 0)), r: r, owed: [2]map[string]bool{{}, {}}, records: map[string]bool{}, bodies: map[string]bool{}, gone: map[string]bool{}, alone: map[string]bool{}}
 			w.m = [2]*machine{a, b}
 			if seed%3 == 0 { // nobody sees the markers of a conflict in here
 				a.quiet(func() { a.write(body, "```\n"+lines+"```\n") })
@@ -79,6 +79,9 @@ type world struct {
 	words   int
 	owed    [2]map[string]bool // the words that a machine wrote and that must be somewhere
 	records map[string]bool    // every record that the plan repo ever had, in lower case
+	bodies  map[string]bool    // every body that it ever had
+	gone    map[string]bool    // the bodies that somebody deleted, and perhaps not their records
+	alone   map[string]bool    // the bodies whose record somebody deleted for everyone, or never committed
 	log     []string
 }
 
@@ -148,6 +151,7 @@ func (w *world) remove(i int, name string, how int) {
 		}
 	}
 	for _, file := range w.files(i, below) {
+		w.gone[strings.ToLower(file)] = w.gone[strings.ToLower(file)] || file == name || how == 0 // perhaps it alone, so it stays so
 		for _, word := range wordRE.FindAllString(m.read(file), -1) {
 			gone[word] = true
 		}
@@ -244,7 +248,9 @@ func (w *world) step(i int) {
 	case 4:
 		name := fmt.Sprintf("%stickets/T%d", plan, 2+w.rnd.IntN(4))
 		m.write(name+".json", "{}\n")
-		w.edit(i, name+".md")
+		if w.rnd.IntN(3) > 0 {
+			w.edit(i, name+".md")
+		}
 	case 5:
 		w.edit(i, fmt.Sprintf("sprints/%d.md", w.rnd.IntN(3)))
 		w.git(i, "add", "sprints")
@@ -345,8 +351,10 @@ func (w *world) step(i int) {
 		planrepo.SetAt(w.T, func(string, string) error { return nil })
 	case 18: // what a person does who does not trust agi to fetch
 		m.online("fetch", "-q", "origin")
-		w.git(i, "merge", "-q", "--no-edit", "refs/remotes/origin/main")
-		w.git(i, "merge", "--abort")
+		w.drops(i, func() {
+			w.git(i, "merge", "-q", "--no-edit", "refs/remotes/origin/main")
+			w.git(i, "merge", "--abort") // which may drop an edit that was not committed
+		})
 	case 19:
 		w.forget(i, ".")
 		w.git(i, "reset", "-q")
@@ -411,6 +419,9 @@ func (w *world) unread(i int) { w.named(i, w.m[i].command(w.rnd.IntN(3) == 0, ni
 func (w *world) drops(i int, do func()) {
 	all := func() string {
 		known := w.git(i, "log", "-p", "-m", "HEAD") + w.git(i, "log", "-p", "-m", "refs/agi/last", "--")
+		for _, ref := range strings.Fields(w.git(i, "for-each-ref", "--format=%(objectname)", "refs/agi/open")) {
+			known += w.git(i, "cat-file", "-p", ref)
+		}
 		for _, name := range w.files(i, func(string) bool { return true }) {
 			known += w.m[i].read(name)
 		}
@@ -433,8 +444,14 @@ func (w *world) deleteUpstream(ticket string) {
 	for _, args := range [][]string{{"fetch", "-q", "origin", "main"}, {"checkout", "-q", "-f", "--detach", "FETCH_HEAD"}} {
 		a.Git(args...)
 	}
-	text, _ := a.TryGit("show", "HEAD:"+ticket+".md")
-	if _, err := a.TryGit("rm", "-q", "--ignore-unmatch", ticket+".json", ticket+".md"); err != nil {
+	text := ""
+	files := []string{ticket + ".json"}
+	if w.rnd.IntN(2) == 0 {
+		text, _ = a.TryGit("show", "HEAD:"+ticket+".md")
+		files = append(files, ticket+".md")
+		w.gone[strings.ToLower(ticket)+".md"] = true
+	}
+	if _, err := a.TryGit(append([]string{"rm", "-q", "--ignore-unmatch"}, files...)...); err != nil {
 		w.Fatal(err)
 	}
 	if out, err := a.TryGit("commit", "-q", "-m", "by hand"); err != nil {
@@ -444,6 +461,7 @@ func (w *world) deleteUpstream(ticket string) {
 	a.Git("push", "-q", "origin", "HEAD:main")
 	w.settledWords(text)
 	delete(w.records, strings.ToLower(ticket)+".json")
+	w.alone[strings.ToLower(ticket)+".md"] = true
 }
 
 var (
@@ -476,6 +494,12 @@ func (w *world) settledWords(text string) {
 // sync runs agi until it has nothing to ask of the person, who does what it says. Then it checks the rules.
 func (w *world) sync(i int, noPush bool) {
 	m := w.m[i]
+	files := strings.Fields(strings.ToLower(w.git(i, "ls-tree", "-r", "--name-only", "HEAD")))
+	for _, name := range files {
+		if isText(name) && !slices.Contains(files, strings.TrimSuffix(name, ".md")+".json") {
+			w.alone[name] = true // a person may commit it so
+		}
+	}
 	for try := 0; ; try++ {
 		said := m.command(noPush, nil)
 		w.named(i, said)
@@ -540,6 +564,7 @@ func (w *world) follow(i int, said string) bool {
 			if rel, err := filepath.Rel(m.c.Root, move); err == nil && move != "" {
 				w.settledWords(m.read(filepath.ToSlash(rel))) // the person has it
 			}
+			w.alone[strings.ToLower(strings.TrimSuffix(name, ".json")+".md")] = true
 			if err := os.RemoveAll(move); err != nil || move == "" {
 				w.Errorf("cannot do what it says: %s", line)
 			}
@@ -549,6 +574,19 @@ func (w *world) follow(i int, said string) bool {
 				w.settledWords(w.git(i, "show", commit+":"+at[2]))
 			}
 			w.git(i, "checkout", at[1], "--", at[2])
+		case strings.Contains(line, "run git rebase"):
+			w.git(i, "rebase", "refs/remotes/origin/main")
+			for range 20 {
+				open := strings.Fields(w.git(i, "diff", "--name-only", "--diff-filter=U"))
+				if len(open) == 0 && m.git("rev-parse", "--verify", "-q", "HEAD") != "" && !strings.Contains(w.git(i, "status"), "rebase in progress") {
+					break
+				}
+				for _, file := range open {
+					w.git(i, "checkout", "--ours", "--", file)
+				}
+				w.git(i, "add", "-A")
+				w.git(i, "rebase", "--continue")
+			}
 		case strings.Contains(line, "is a new page"):
 			w.git(i, "add", name)
 		case strings.Contains(line, "is not valid JSON, so it is not shared"), strings.Contains(line, "describes no record"),
@@ -599,6 +637,18 @@ func (w *world) check(i int) {
 		}
 		if name := strings.ToLower(head.Name); knownRE.MatchString(name) {
 			w.records[name] = true
+		}
+		if strings.HasPrefix(head.Name, "plans/") && isText(head.Name) {
+			w.bodies[strings.ToLower(head.Name)] = true
+		}
+	}
+	for name := range w.bodies {
+		if !have[name] && (w.gone[name] || w.alone[name]) {
+			continue
+		} else if !have[name] {
+			w.Errorf("the body %s was deleted for everyone", name)
+		} else if !have[strings.TrimSuffix(name, ".md")+".json"] && !w.alone[name] {
+			w.Errorf("the body %s has no record", name)
 		}
 	}
 	for name := range w.records {

@@ -2,6 +2,7 @@ package planrepo
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
@@ -51,21 +52,67 @@ func openPrefix(name string) string {
 
 // dropOpen forgets the texts of the conflicts that are settled, which is every one that commit does not hold.
 func (s *Sync) dropOpen(ctx context.Context, r refs) error {
-	held := map[string]bool{}
+	if len(r.open) == 0 {
+		return nil
+	}
+	held, texts := map[string]bool{}, map[string]bool{}
 	for name := range s.held {
 		held[openPrefix(name)] = true
+		if data, there, err := s.c.readFile(name); err == nil && there {
+			texts[blobID(data)] = true // perhaps under another name than before
+		}
+	}
+	names := map[string]string{}
+	for _, commit := range []string{r.local, r.remote} {
+		if commit == "" {
+			continue
+		}
+		files, err := s.c.list(ctx, commit)
+		if err != nil {
+			return err
+		}
+		for _, f := range files.files {
+			names[openPrefix(f.name)] = f.name
+		}
 	}
 	var lines strings.Builder
+	var notes []string
 	for _, ref := range sortedKeys(r.open) {
-		if !held[ref[:strings.LastIndex(ref, "-")+1]] {
-			fmt.Fprintf(&lines, "delete %s %s\n", ref, r.open[ref])
+		prefix := ref[:strings.LastIndex(ref, "-")+1]
+		if held[prefix] {
+			continue
+		}
+		fmt.Fprintf(&lines, "delete %s %s\n", ref, r.open[ref])
+		name := names[prefix]
+		if settled, err := s.isNew(ctx, r, name); err != nil {
+			return err
+		} else if !settled && !texts[r.open[ref]] {
+			notes = append(notes, fmt.Sprintf("%s had a conflict, and the text of this machine was never shared and is not in it now. git -C %s cat-file -p %s shows both versions",
+				cmp.Or(plainPath(name), "a file that is gone"), s.c.Root, r.open[ref]))
 		}
 	}
 	if lines.Len() == 0 {
 		return nil
 	}
+	if err := s.keep(notes); err != nil {
+		return err
+	}
 	_, err := s.c.runWith(ctx, local, nil, strings.NewReader(lines.String()), "update-ref", "--stdin")
 	return err
+}
+
+// isNew reports whether the file name is there with a text that the plan repo never had. So a person wrote it, and
+// did not only take the conflict away.
+func (s *Sync) isNew(ctx context.Context, r refs, name string) (bool, error) {
+	if name == "" {
+		return false, nil
+	}
+	data, there, err := s.c.readFile(name)
+	if err != nil || !there {
+		return errors.Is(err, errTooLarge), nil
+	}
+	out, err := s.c.Git(ctx, "log", "-1", "--root", "--format=%H", "--find-object="+blobID(data), r.remote, "--", ":(literal)"+name)
+	return out == "", err
 }
 
 // commitGone commits that the files names are gone, see rule 1. The commit before it keeps what git had staged of
@@ -655,9 +702,6 @@ func (s *Sync) nameLeft(ctx context.Context, p *past) error {
 	for _, v := range p.deleted {
 		if slices.ContainsFunc(done, func(commit string) bool { return p.contains(commit, v.in) }) || s.held[v.name].conflict {
 			continue
-		}
-		if open := p.r.open[openRef(v.name, v.blob)]; open != "" && !p.used[open] {
-			p.note("%s was deleted with a conflict that nobody had settled. git -C %s cat-file -p %s shows both versions", plainPath(v.name), s.c.Root, open)
 		}
 		again := slices.ContainsFunc(p.added[v.blob], func(commit string) bool { return !p.contains(v.before, commit) })
 		if again || p.used[v.blob] || p.blobs[v.blob] || v.blob == p.shared[p.key(v.name)] {
