@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/private"
 	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -202,7 +203,7 @@ func openPoints(env paths.Paths) (dir string, release func(), err error) {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return "", nil, err
 	}
-	if err := mkdirPrivate(dir); err != nil && !errors.Is(err, fs.ErrExist) {
+	if err := private.Mkdir(dir); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", nil, err
 	}
 	st, err := os.Lstat(dir)
@@ -215,7 +216,10 @@ func openPoints(env paths.Paths) (dir string, release func(), err error) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return "", nil, err
 	}
-	release, err = lockFile(filepath.Join(dir, "lock"))
+	release, err = private.Lock(filepath.Join(dir, "lock"))
+	if errors.Is(err, private.ErrLocked) {
+		return "", nil, errUpdateRunning
+	}
 	if err != nil {
 		return "", nil, err
 	}
@@ -311,7 +315,7 @@ func (o Options) writePoint(ctx context.Context, dir, name string, in Install, s
 	if err := os.RemoveAll(tmp); err != nil {
 		return err
 	}
-	if err := mkdirPrivate(tmp); err != nil {
+	if err := private.Mkdir(tmp); err != nil {
 		return err
 	}
 	defer func() {
