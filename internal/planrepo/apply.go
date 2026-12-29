@@ -27,6 +27,11 @@ func (s *Sync) change(ctx context.Context, r refs, to, work string) error {
 	}
 	removed := removals(changes)
 	for _, ch := range changes {
+		if other, err := s.inTheWay(ch, removed); err != nil {
+			return err
+		} else if other != "" {
+			return &StopError{Key: c.Key, Path: ch.name, Problem: "is new in the plan repo, and " + c.file(other) + " is in its place on this machine", Next: "Move that away, then run the command again"}
+		}
 		if held, ok := s.held[ch.name]; ok {
 			return &StopError{Key: c.Key, Path: ch.name, Problem: "was changed in the plan repo, and the version on this machine cannot be shared: it " + held.why,
 				Next: "Settle that first, then run the command again"}
@@ -83,10 +88,45 @@ func removals(changes []fileChange) goneFiles {
 // makesRoom reports whether the new file name may have the place of one that goes.
 func (g goneFiles) makesRoom(name string) bool { return g.paths[foldPath(g.fold, name)] }
 
+// inTheWay returns what has the place of a file that a change writes and does not go with it: a file where
+// the new one needs a folder, or something in a folder where the new one is a file.
+func (s *Sync) inTheWay(ch fileChange, removed goneFiles) (string, error) {
+	if ch.to == "" {
+		return "", nil
+	}
+	for dir := path.Dir(ch.name); dir != "."; dir = path.Dir(dir) {
+		if st, err := os.Lstat(s.c.file(dir)); err == nil && !st.IsDir() && !removed.makesRoom(dir) {
+			return dir, nil
+		}
+	}
+	if st, err := os.Lstat(s.c.file(ch.name)); err != nil || !st.IsDir() {
+		return "", nil
+	}
+	other := ""
+	err := filepath.WalkDir(s.c.file(ch.name), func(file string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(s.c.Root, file)
+		if err != nil {
+			return err
+		}
+		if rel = filepath.ToSlash(rel); !removed.makesRoom(rel) {
+			other = rel
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return other, err
+}
+
 // settled reports whether a file of the working tree is already what it should become. It fails with errMoved
 // when the file is neither that nor what it was.
 func (s *Sync) settled(ch fileChange) (bool, error) {
 	if st, err := os.Lstat(s.c.file(ch.name)); err == nil && st.IsDir() {
+		if ch.to == "" {
+			return true, nil // the file is gone, and a folder has its place already
+		}
 		return false, fmt.Errorf("plan repo %s: %s is a folder, and the plan repo has a file there; move it away", s.c.Key, s.c.file(ch.name))
 	}
 	data, there, err := s.c.readFile(ch.name)

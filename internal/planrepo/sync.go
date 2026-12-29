@@ -31,6 +31,7 @@ import (
 // agi waits for the remote.
 
 const (
+	notesShown  = 10               // held files that are named one by one; a conflict always is
 	pushTries   = 5                // a push that loses the race against another machine this often gives up
 	freshFor    = time.Minute      // how long a fetch counts for a push of the same command
 	quietFor    = time.Minute      // how long agi leaves a remote alone that did not answer in time
@@ -48,6 +49,7 @@ type Sync struct {
 	noPush bool
 	limit  time.Duration
 
+	until   time.Time // when the waiting in this half ends
 	fetched time.Time // when the last fetch of this command began that ended well
 	failed  time.Time // when this command last failed to sync
 	held    map[string]heldFile
@@ -95,10 +97,20 @@ func (e *StopError) Error() string {
 // Notes are the messages for the user that are no failure of the sync, such as files that it holds back.
 func (s *Sync) Notes() []string {
 	var out []string
+	left := 0
 	for _, path := range sortedKeys(s.held) {
-		if h := s.held[path]; !h.silent {
-			out = append(out, fmt.Sprintf("plan repo %s: %s %s", s.c.Key, plainPath(path), h.why))
+		h := s.held[path]
+		if h.silent {
+			continue
 		}
+		if len(out) >= notesShown && !h.conflict {
+			left++
+			continue
+		}
+		out = append(out, fmt.Sprintf("plan repo %s: %s %s", s.c.Key, plainPath(path), h.why))
+	}
+	if left > 0 {
+		out = append(out, fmt.Sprintf("plan repo %s: %d more %s not shared; git -C %s status names them", s.c.Key, left, plural(left, "file")+map[bool]string{true: " is", false: " are"}[left == 1], s.c.Root))
 	}
 	return append(out, s.notes...)
 }
@@ -114,8 +126,8 @@ func plainPath(path string) string {
 // Before runs ahead of the command: it commits what was left, such as a body that an editor wrote, and brings
 // in what others pushed. It never pushes.
 func (s *Sync) Before(ctx context.Context) error {
-	err := s.locked(ctx, s.commit)
-	if err != nil {
+	s.until = time.Now().Add(s.limit)
+	if err := s.locked(ctx, s.commit); err != nil {
 		return s.fail(err)
 	}
 	return s.fail(s.reach(ctx, func(net context.Context) error { return s.fetch(ctx, net, true) }))
@@ -123,6 +135,7 @@ func (s *Sync) Before(ctx context.Context) error {
 
 // After runs when the command has ended, also when it failed: it commits what the command wrote and pushes it.
 func (s *Sync) After(ctx context.Context) error {
+	s.until = time.Now().Add(s.limit)
 	if err := s.locked(ctx, s.commit); err != nil {
 		return s.fail(err)
 	}
@@ -149,7 +162,8 @@ func (s *Sync) locked(ctx context.Context, work func(ctx context.Context) error)
 	if err := c.Check(); err != nil { // before the lock, whose folder may not exist
 		return err
 	}
-	in, unlock, err := c.take(ctx, lockFile, s.limit)
+	// A free lock is taken also when the time is up, so that what was fetched gets into the files.
+	in, unlock, err := c.take(ctx, lockFile, time.Until(s.until))
 	if err != nil {
 		return err
 	}
@@ -243,13 +257,13 @@ func (s *Sync) waiting(ctx context.Context) (bool, error) {
 // reach runs work with the network lock, within the time limit, and says what a failure of it means.
 func (s *Sync) reach(ctx context.Context, work func(net context.Context) error) error {
 	c := s.c
-	net, cancel := context.WithTimeout(ctx, s.limit)
+	net, cancel := context.WithDeadline(ctx, s.until)
 	defer cancel()
 	net, done, err := c.lockNetwork(net)
 	if err != nil {
 		var busy *BusyError
 		if ctx.Err() == nil && (errors.As(err, &busy) || errors.Is(err, context.DeadlineExceeded)) {
-			return fmt.Errorf("another agi has been waiting for the plan repo %s for %s, so this command did not sync; a later one does", c.Key, s.limit)
+			return s.busy()
 		}
 		return err
 	}
@@ -258,15 +272,23 @@ func (s *Sync) reach(ctx context.Context, work func(net context.Context) error) 
 	if since := age(silent); since < quietFor {
 		return fmt.Errorf("the plan repo %s did not answer a moment ago, so this command did not sync; agi tries again in %s", c.Key, (quietFor - since).Round(time.Second))
 	}
+	began := time.Now()
 	err = work(net)
 	if ctx.Err() != nil {
 		return ctx.Err() // the person stopped agi
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
+		if time.Since(began) < s.limit/2 { // the time went into waiting for other agi processes
+			return s.busy()
+		}
 		_ = touch(silent, time.Now()) // without it the next command waits as long again
 		return &OfflineError{Key: c.Key, Slow: s.limit, Err: err}
 	}
 	return err
+}
+
+func (s *Sync) busy() error {
+	return fmt.Errorf("other agi processes kept the plan repo %s busy for %s, so this command did not finish its sync; a later one does", s.c.Key, s.limit)
 }
 
 // age is how long ago file was written, and more than any limit when it was not or lies in the future.
@@ -292,10 +314,7 @@ func touch(file string, at time.Time) error {
 func (s *Sync) fetch(ctx, net context.Context, share bool) error {
 	c := s.c
 	began, last := time.Now(), filepath.Join(c.Home, fetchedFile)
-	asked := began
-	if at, ok := net.Deadline(); ok {
-		asked = at.Add(-s.limit)
-	}
+	asked := s.until.Add(-s.limit)
 	st, err := os.Lstat(last)
 	if !share || err != nil || st.ModTime().Before(asked) || st.ModTime().After(began) {
 		_, err := c.Fetch(net)
@@ -370,6 +389,9 @@ func (s *Sync) integrate(ctx context.Context) error {
 		if err := s.merge(ctx, r); !errors.Is(err, errMoved) {
 			return err
 		}
+	}
+	if ok, err := s.usable(); !ok && err != nil {
+		return err // then agi commits nothing, so a changed file stays one
 	}
 	return s.moving()
 }
@@ -469,6 +491,9 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 			return "", "", err
 		}
 	}
+	if err := c.checkOwnTree(ctx, r.local); err != nil {
+		return "", "", err
+	}
 	changes, err := c.diff(ctx, r.remote, r.local)
 	if err != nil {
 		return "", "", err
@@ -486,7 +511,7 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 		return "", "", err
 	}
 	for _, f := range files {
-		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && (hasOurMarkers(f.Data) || HasConflictMarkers(string(f.Data))) {
+		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && HasConflictMarkers(string(f.Data)) {
 			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "holds the markers of a conflict", Next: "Settle it in " + c.file(f.Path)}
 		}
 	}

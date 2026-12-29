@@ -308,17 +308,25 @@ func (c *Clone) Push(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return c.push(ctx, o.branch, strings.TrimSpace(out))
-}
-
-func (c *Clone) push(ctx context.Context, branch, commit string) error {
-	if err := c.checkTree(ctx, commit); err != nil {
-		var refused *TreeError
-		if errors.As(err, &refused) {
-			refused.Local = true
-		}
+	commit := strings.TrimSpace(out)
+	if err := c.checkOwnTree(ctx, commit); err != nil {
 		return err
 	}
+	return c.push(ctx, o.branch, commit)
+}
+
+// checkOwnTree is checkTree for a commit made on this machine.
+func (c *Clone) checkOwnTree(ctx context.Context, commit string) error {
+	err := c.checkTree(ctx, commit)
+	var refused *TreeError
+	if errors.As(err, &refused) {
+		refused.Local = true
+	}
+	return err
+}
+
+// push pushes a commit that checkOwnTree has checked.
+func (c *Clone) push(ctx context.Context, branch, commit string) error {
 	_, err := c.run(ctx, remote, "push", "-q", "--no-verify", "--no-follow-tags", "origin", commit+":refs/heads/"+branch)
 	if err != nil && wasRejected.MatchString(err.Error()) {
 		return &RejectedError{Key: c.Key, Err: err}

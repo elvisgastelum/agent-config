@@ -279,6 +279,9 @@ func TestSyncConflictInFence(t *testing.T) {
 	b.write(body, strings.Replace(text, "code", "code c", 1))
 	b.quiet(nil)
 	b.clean()
+	// The same lines as an example, without a conflict.
+	b.quiet(func() { b.write(body, "```\n<<<<<<< this machine\na\n=======\nb\n>>>>>>> plan repo\n```\n") })
+	b.clean()
 }
 
 // TestSyncAfterACrash stops a sync at each point, as a kill would. Meanwhile a body is edited and the remote
@@ -815,5 +818,91 @@ func TestSyncDropsStaleLocks(t *testing.T) {
 	b.quiet(nil)
 	if b.read(body) != "new\n" {
 		t.Error("the change did not arrive")
+	}
+}
+
+// TestSyncOfARemovedPlan: a folder that somebody deleted in the clone is not deleted for the others.
+func TestSyncOfARemovedPlan(t *testing.T) {
+	_, a, b := machines(t)
+	if err := os.RemoveAll(a.path(plan)); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, a.command(false, nil), body+" is missing on this machine together with its record", plan+"plan.json is missing on this machine")
+	b.quiet(nil)
+	if b.read(body) != lines {
+		t.Error("the body is gone on the other machine")
+	}
+	a.git("checkout", "--", ".")
+	for i := range 14 {
+		a.write("file"+string(rune('a'+i)), "x")
+	}
+	if said := a.command(false, nil); strings.Count(said, "\n") != 10 || !strings.Contains(said, "4 more files are not shared") {
+		t.Errorf("notes:\n%s", said)
+	}
+}
+
+// TestSyncThingsInTheWay: agi finds out before it starts to write, so it can go on with everything else later.
+func TestSyncThingsInTheWay(t *testing.T) {
+	_, a, b := machines(t)
+	b.write("sprints/shop", "mine")
+	a.write("sprints/shop/one.md", "one")
+	a.git("add", "sprints")
+	a.quiet(nil)
+	event := func() { b.write(plan+"progress/events/E1.json", "{}\n") }
+	contains(t, b.command(false, event), "sprints/shop/one.md is new in the plan repo", b.path("sprints/shop"))
+	if b.read("sprints/shop") != "mine" || b.git("for-each-ref", "refs/agi") != "" || b.git("status", "--porcelain") != "?? sprints/shop" {
+		t.Error("agi began to write")
+	}
+	if err := os.Remove(b.path("sprints/shop")); err != nil {
+		t.Fatal(err)
+	}
+	b.quiet(nil)
+	b.clean()
+
+	// A file becomes a folder and back, each time with a crash after the removal and before the branch moves.
+	crash := errors.New("crash")
+	for i, point := range []string{"removed", "branch"} {
+		for _, step := range []struct{ gone, new string }{{"sprints/shop/one.md", "sprints/shop"}, {"sprints/shop", "sprints/shop/one.md"}} {
+			a.git("rm", "-q", step.gone)
+			a.write(step.new, "text")
+			a.git("add", "sprints")
+			a.quiet(nil)
+			b.m.Use()
+			planrepo.SetAt(t, func(at, _ string) error {
+				if at == point {
+					return crash
+				}
+				return nil
+			})
+			if err := b.c.NewSync(false, 20*time.Second).Before(t.Context()); !errors.Is(err, crash) {
+				t.Fatalf("%d: %v", i, err)
+			}
+			planrepo.SetAt(t, func(string, string) error { return nil })
+			b.quiet(nil)
+			b.clean()
+			if b.read(step.new) != "text" {
+				t.Errorf("%s: %s did not arrive", point, step.new)
+			}
+		}
+	}
+	b.write("sprints/shop/draft.md", "mine")
+	a.git("rm", "-q", "sprints/shop/one.md")
+	a.write("sprints/shop", "text")
+	a.git("add", "sprints")
+	a.quiet(nil)
+	contains(t, b.command(false, nil), "sprints/shop is new in the plan repo", b.path("sprints/shop/draft.md"))
+	if b.read("sprints/shop/one.md") != "text" || b.read("sprints/shop/draft.md") != "mine" {
+		t.Error("a page is gone")
+	}
+}
+
+// TestSyncOfABrokenClone: the message names the cause.
+func TestSyncOfABrokenClone(t *testing.T) {
+	_, a, b := machines(t)
+	both(a, b, body, "a\n", "b\n")
+	b.write("plan-repo.json", "{")
+	contains(t, b.command(false, nil), "plan-repo.json", "invalid JSON")
+	if b.read(body) != "b\n" {
+		t.Error("the body changed")
 	}
 }

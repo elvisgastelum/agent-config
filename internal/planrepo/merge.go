@@ -247,11 +247,7 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		if to, err = c.commitTree(ctx, made, "agi: sync the changes of one machine", r.remote); err != nil {
 			return err
 		}
-		if err := c.checkTree(ctx, to); err != nil {
-			var refused *TreeError
-			if errors.As(err, &refused) {
-				refused.Local = true
-			}
+		if err := c.checkOwnTree(ctx, to); err != nil {
 			return err
 		}
 	}

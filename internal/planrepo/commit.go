@@ -31,8 +31,9 @@ const (
 
 // heldFile is a file with changes that agi does not commit. silent ones are not worth a message.
 type heldFile struct {
-	why    string
-	silent bool
+	why      string
+	silent   bool
+	conflict bool
 }
 
 // ErrNoIdentity means that git does not know who commits.
@@ -203,6 +204,15 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 		if kind == recordFile {
 			return hold("is missing on this machine. agi never deletes a record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout -- " + name)
 		}
+		if kind == bodyText {
+			// Without its record it was not deleted as a body: somebody removed the plan or its folder.
+			record, _ := BodyRecord(strings.TrimPrefix(name, PlansDir+"/"))
+			if _, there, err := c.readFile(path.Join(PlansDir, record)); err != nil {
+				return nil, nil, err
+			} else if !there {
+				return hold("is missing on this machine together with its record, so it is not deleted for the others. Bring it back with git -C " + c.Root + " checkout -- " + name)
+			}
+		}
 		return nil, nil, nil
 	}
 	if data == nil {
@@ -230,8 +240,8 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 		}
 	}
 	if unmerged && hasOurMarkers(data) || !unmerged && HasConflictMarkers(string(data)) {
-		return hold(fmt.Sprintf("was changed on this machine and in the plan repo. Edit %s: keep the right text and remove the lines that start with <<<<<<<, ======= and >>>>>>>. "+
-			"The next command then shares it; until then it stays on this machine, and all other files are shared", c.file(name)))
+		return nil, &heldFile{conflict: true, why: fmt.Sprintf("was changed on this machine and in the plan repo. Edit %s: keep the right text and remove the lines that start with <<<<<<<, ======= and >>>>>>>. "+
+			"The next command then shares it; until then it stays on this machine, and all other files are shared", c.file(name))}, nil
 	}
 	return data, nil, nil
 }
@@ -271,6 +281,9 @@ func (c *Clone) readFile(name string) (data []byte, there bool, err error) {
 	}
 	if err != nil {
 		return nil, false, err
+	}
+	if st.IsDir() {
+		return nil, false, nil // a folder that took the place of the file
 	}
 	if !st.Mode().IsRegular() {
 		return nil, false, fmt.Errorf("plan repo %s: %s is not a regular file", c.Key, file)
