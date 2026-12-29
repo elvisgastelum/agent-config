@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -201,4 +202,92 @@ func TestSyncLimit(t *testing.T) {
 			t.Errorf("%q: %v, %v", setting, got, err)
 		}
 	}
+}
+
+// TestRemovingThroughAgi: every way that docs/plan-repo.md names to remove something reaches the other machine,
+// and stays so.
+func TestRemovingThroughAgi(t *testing.T) {
+	r, a, b, on := syncMachines(t)
+	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
+	for _, sql := range []string{
+		"INSERT INTO facts (id, topic, fact, source) VALUES (1, 'x', 'x', 'x')",
+		"INSERT INTO decisions (id, topic, question, answer, why, decided_by) VALUES (1, 'x', 'x', 'x', 'x', 'user')",
+		"INSERT INTO epics (id, title, goal, done_when, position, body) VALUES ('E1', 'x', 'x', 'x', 1, 'epic text')",
+		"INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E2', 'x', 'x', 'x', 2)",
+		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, body) VALUES ('T1', 'E1', 'x', 'x', 'x', 'P1', 'x', 'ticket text')",
+		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, body) VALUES ('T2', 'E1', 'x', 'x', 'x', 'P1', 'x', 'more text')",
+		"INSERT INTO blocks (blocker, blocked) VALUES ('T1', 'T2')",
+		"INSERT INTO findings (id, kind, lens, detail, why) VALUES (1, 'gap', 'x', 'x', 'x')",
+		"UPDATE plan SET body = 'plan text'",
+	} {
+		mustRun(t, "run", "query", sql)
+	}
+	for _, c := range []struct{ remove, look, before, after string }{
+		{"DELETE FROM blocks WHERE blocker = 'T1' AND blocked = 'T2'", "SELECT count(*) AS n FROM blocks", "1", "0"},
+		{"DELETE FROM tickets WHERE id = 'T1'", "SELECT count(*) AS n FROM tickets WHERE id = 'T1'", "1", "0"},
+		{"DELETE FROM epics WHERE id = 'E2'", "SELECT count(*) AS n FROM epics WHERE id = 'E2'", "1", "0"},
+		{"DELETE FROM facts WHERE id = 1", "SELECT count(*) AS n FROM facts", "1", "0"},
+		{"DELETE FROM decisions WHERE id = 1", "SELECT count(*) AS n FROM decisions", "1", "0"},
+		{"DELETE FROM findings WHERE id = 1", "SELECT count(*) AS n FROM findings", "1", "0"},
+		{"UPDATE tickets SET body = NULL WHERE id = 'T2'", "SELECT count(body) AS n FROM tickets WHERE id = 'T2'", "1", "0"},
+		{"UPDATE epics SET body = NULL WHERE id = 'E1'", "SELECT count(body) AS n FROM epics WHERE id = 'E1'", "1", "0"},
+		{"UPDATE plan SET body = NULL", "SELECT count(body) AS n FROM plan", "1", "0"},
+		{"UPDATE plan SET state = 'archived'", "SELECT state AS n FROM plan", "active", "archived"},
+		{"UPDATE plan SET state = 'cancelled'", "SELECT state AS n FROM plan", "archived", "cancelled"},
+	} {
+		seen := func(want string) {
+			t.Helper()
+			out, errs := mustRun(t, "run", "query", "--plan", "demo", "--json", c.look)
+			if !strings.Contains(out, `"n": `+want) && !strings.Contains(out, `"n": "`+want+`"`) || errs != "" {
+				t.Errorf("%s: %s, want %s, err=%q", c.remove, out, want, errs)
+			}
+		}
+		on(r.B, b)
+		seen(c.before)
+		on(r.A, a)
+		if _, errs := mustRun(t, "run", "query", "--plan", "demo", c.remove); errs != "" {
+			t.Errorf("%s: %s", c.remove, errs)
+		}
+		for range 2 {
+			on(r.B, b)
+			seen(c.after)
+			on(r.A, a)
+			seen(c.after)
+		}
+	}
+}
+
+// TestWarningAboutFilesDeletedByHand: the command that the warning names does what the person wanted.
+func TestWarningAboutFilesDeletedByHand(t *testing.T) {
+	r, a, b, on := syncMachines(t)
+	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
+	mustRun(t, "run", "query", "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 'x', 'x', 'x', 1)")
+	mustRun(t, "run", "query", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, body) VALUES ('T1', 'E1', 'x', 'x', 'x', 'P1', 'x', 'text')")
+	files, _ := filepath.Glob(filepath.Join(a.Clone.Root, "plans", "*", "demo", "tickets", "T1.*"))
+	if len(files) != 2 {
+		t.Fatalf("the ticket has the files %q", files)
+	}
+	for _, file := range files {
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(want string) {
+		t.Helper()
+		if out, errs := mustRun(t, "run", "query", "--plan", "demo", "--json", "SELECT count(body) AS n FROM tickets"); !strings.Contains(out, `"n": `+want) || errs != "" {
+			t.Errorf("out=%s err=%q", out, errs)
+		}
+	}
+	_, errs := mustRun(t, "run", "query", "SELECT id FROM tickets")
+	named := regexp.MustCompile(`agi run query --plan (\S+) "(DELETE [^"]+)"`).FindStringSubmatch(errs)
+	if !strings.Contains(errs, "agi brought it back") || named == nil {
+		t.Fatalf("the warning is %q", errs)
+	}
+	on(r.B, b)
+	count("1")
+	on(r.A, a)
+	mustRun(t, "run", "query", "--plan", named[1], named[2])
+	count("0")
+	on(r.B, b)
+	count("0")
 }

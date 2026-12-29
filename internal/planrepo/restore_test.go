@@ -1302,3 +1302,59 @@ func TestSyncOfAConflictThatIsSettledAndChanged(t *testing.T) {
 	b.quiet(func() { b.write(body, lines) })
 	arrived(t, b, a, lines)
 }
+
+// TestSyncOfAFileThatLeftTheIndex: git names it twice then, as deleted and as untracked.
+func TestSyncOfAFileThatLeftTheIndex(t *testing.T) {
+	for _, conflict := range []bool{false, true} {
+		for _, args := range [][]string{{"rm", "-q", "-f"}, {"rm", "-q", "--cached"}} {
+			t.Run(fmt.Sprint(conflict, args), func(t *testing.T) {
+				_, a, b := machines(t)
+				if conflict {
+					both(a, b, body, "yours\n", "mine\n")
+					contains(t, b.command(false, nil), body)
+				}
+				b.git(append(args, body)...)
+				b.write(body, lines+"new\n")
+				b.quiet(nil)
+				arrived(t, b, a, lines+"new\n")
+			})
+		}
+	}
+}
+
+// TestSyncNamesADroppedTextWhenAnotherFileIsCommitted: agi holds its file back, and commits something else.
+func TestSyncNamesADroppedTextWhenAnotherFileIsCommitted(t *testing.T) {
+	t.Run("damaged meanwhile", func(t *testing.T) {
+		_, a, _ := machines(t)
+		_ = a.command(true, func() { a.write(body, lines+"precious\n") })
+		a.git("reset", "-q", "HEAD~1")
+		a.write(plan+"tickets/T5.json", "{}")
+		planrepo.SetAt(t, func(at, _ string) error {
+			if at == "named" {
+				a.write(body, lines+"precious\n\x00")
+			}
+			return nil
+		})
+		said := a.command(true, nil)
+		planrepo.SetAt(t, func(string, string) error { return nil })
+		_ = os.Remove(a.path(body))
+		contains(t, said+a.command(true, nil), body+" has a text that was never shared")
+	})
+	t.Run("cherry-pick", func(t *testing.T) {
+		_, a, _ := machines(t)
+		fence := func(line string) string { return "```\n" + line + "\n```\n" }
+		a.quiet(func() { a.write(body, fence("old")) })
+		_ = a.command(true, func() { a.write(body, fence("precious")) })
+		dropped := strings.TrimSpace(a.git("rev-parse", "HEAD"))
+		a.git("reset", "-q", "--hard", "HEAD~1")
+		a.write(body, fence("other"))
+		a.git("add", body)
+		a.byHand()
+		if _, err := a.c.Git(t.Context(), "cherry-pick", "-n", dropped); err == nil {
+			t.Fatal("no conflict")
+		}
+		said := a.command(true, func() { a.write(plan+"tickets/T5.json", "{}") })
+		a.git("reset", "-q", "--hard")
+		contains(t, said+a.command(true, nil), body+" has a text that was never shared")
+	})
+}

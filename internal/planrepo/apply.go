@@ -252,7 +252,7 @@ func (s *Sync) finish(ctx context.Context) error {
 	if err := at("branch", ""); err != nil {
 		return err
 	}
-	if err := s.keep(s.onDisk); err != nil { // as in moveBranch
+	if err := s.keepOnDisk(); err != nil {
 		return err
 	}
 	theirs, err := c.blobIDs(ctx, to, sortedKeys(open))

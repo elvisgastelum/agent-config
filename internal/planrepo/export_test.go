@@ -42,6 +42,9 @@ func (c *Clone) QuietEnv(ctx context.Context, environ []string) ([]string, error
 	return c.quietEnv(ctx, environ)
 }
 
+// InsteadOf is insteadOf.
+var InsteadOf = insteadOf
+
 // PushTries is pushTries.
 const PushTries = pushTries
 

@@ -39,7 +39,19 @@ under `plan-repos/<name>/`, which only you can open:
 `.plans/settings.json` can lead agi to another folder. Two spellings of a path that differ in case
 count as two plan repos. The engines are outside the clone, so git never sees them.
 
-Do not delete `plan-repos`: plans that were not pushed yet are only there. Do not edit the clone yourself, except the [bodies](plans.md#bodies) of its records.
+> **Do not delete, move or rename files in the managed clone, and do not run git in it.** Remove things
+> through agi: only then does the removal reach the other machines. The one thing to edit there by hand is the text of
+> [bodies](plans.md#bodies) and pages. The one use of git is `git add` for a new page, or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
+
+| To remove | Run |
+|---|---|
+| a ticket, an epic, a fact, a decision, a finding | `agi run query --plan <plan> "DELETE FROM tickets WHERE id = 'T1'"`, or the same with `epics`, `facts`, `decisions` or `findings` |
+| a block | `agi run query --plan <plan> "DELETE FROM blocks WHERE blocker = 'T1' AND blocked = 'T2'"` |
+| a body | `agi run query --plan <plan> "UPDATE tickets SET body = NULL WHERE id = 'T1'"`, or the same with `epics`; `UPDATE plan SET body = NULL` for the plan |
+| a whole plan | `agi run query --plan <plan> "UPDATE plan SET state = 'archived'"`, or `'cancelled'` |
+
+The files of a deleted record stay in the plan repo beside an event that says it is gone. agi has no command that
+removes a page in `prds/` or `sprints/` yet.
 
 **The lock.** One lock covers the whole clone. Every agi command that reads or writes a plan there
 holds it, so commands take turns, also in different terminals. A command waits up to 30 seconds, then
@@ -79,11 +91,11 @@ Commits that wait for their push become one commit, also those made by hand in t
 `sprints/` that git already knows. Everything else stays on this machine and is named in a `warning:` line,
 except files whose name starts with a dot or ends with `~`: unknown files, a new page that was not added to git,
 `plan-repo.json`, JSON or text that is damaged, and a new body whose record is missing or not shared. agi never deletes a record: one that is missing on this
-machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so. The text is
+machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so and names the command to use. The text is
 the last one that git had on this machine, also when it was never pushed or only staged. A version that agi could not share,
-such as one that is not valid JSON, does not come back; agi takes the one before it. To put a plan away, set its state to
-`archived` or `cancelled`. A body that you delete while its record stays, and a page that you delete, are deleted for
-everyone. Whenever a deleted text was never shared and does not come back, a `warning:` line names the git command that
+such as one that is not valid JSON, does not come back; agi takes the one before it. A body
+that you delete while its record stays, and a page that you delete, are deleted for everyone. A `warning:` line names the
+file, how to see its text, and the command to use instead. Whenever a deleted text was never shared and does not come back, a `warning:` line names the git command that
 shows it. The same goes for a text that agi had committed and that you dropped with `git reset` or an amended
 commit. It also goes for your side of a conflict, when the file has a version of the plan repo again. A folder or file name that agi knows, such as `tickets`, gets its lower case back when a commit changed it.
 

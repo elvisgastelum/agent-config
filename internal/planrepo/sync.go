@@ -56,9 +56,10 @@ type Sync struct {
 	fetched time.Time // when the last fetch of this command began that ended well
 	failed  time.Time // when this command last failed to sync
 	held    map[string]heldFile
-	onDisk  []string          // the notes on dropped texts that only their files have, see nameDropped
-	typed   map[string]string // by file, the lines that end its conflict once its new text is committed, see dropOpen
+	onDisk  map[string][]string // by file, the notes on dropped texts that only their files have, see nameDropped
+	typed   map[string]string   // by file, the lines that end its conflict once its new text is committed, see dropOpen
 	notes   []string
+	before  bool   // the command has not begun, so what is gone from the files was not removed by it
 	tmp     string // a folder for files of one hold of the lock
 }
 
@@ -162,6 +163,8 @@ func plainPath(path string) string {
 // in what others pushed. It never pushes.
 func (s *Sync) Before(ctx context.Context) error {
 	s.until = time.Now().Add(s.limit)
+	s.before = true
+	defer func() { s.before = false }()
 	if err := s.locked(ctx, s.commit); err != nil {
 		return s.fail(err)
 	}
@@ -538,7 +541,7 @@ func (s *Sync) push(ctx, net context.Context) error {
 // moveBranch makes the plan branch the commit to, which agi made. A person may drop it before the next command, so
 // lastRef knows it at once. with are lines of git update-ref that go with it.
 func (s *Sync) moveBranch(ctx context.Context, r refs, to, why string, with ...string) error {
-	if err := s.keep(s.onDisk); err != nil { // lastRef leaves their commit
+	if err := s.keepOnDisk(); err != nil {
 		return err
 	}
 	lines := fmt.Sprintf("update refs/heads/%s %s %s\nupdate %s %s\n", r.branch, to, orZero(r.local), lastRef, to) + strings.Join(with, "")

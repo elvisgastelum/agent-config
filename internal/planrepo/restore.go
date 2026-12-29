@@ -445,8 +445,8 @@ func (s *Sync) restore(ctx context.Context, r refs) (again bool, err error) {
 	}
 	notes := s.said(p)
 	if n := len(names) - renamed; n > 0 {
-		notes = append([]string{fmt.Sprintf("%s%s had been deleted on this machine; agi never deletes a record and brought it back. "+
-			"To put a plan away, set its state to archived or cancelled", plainPath(names[renamed]), more(n))}, notes...)
+		notes = append([]string{fmt.Sprintf("%s%s had been deleted on this machine, and agi brought it back. %s",
+			plainPath(names[renamed]), more(n), insteadOf(names[renamed:]))}, notes...)
 	}
 	if err := s.keep(notes); err != nil {
 		return false, err
@@ -922,7 +922,7 @@ func hasMarkers(text []byte) bool { return HasConflictMarkers(string(text)) }
 // then lastRef stays: a step may refuse the commit.
 func (s *Sync) nameDropped(ctx context.Context, r refs) error {
 	c := s.c
-	s.onDisk = nil
+	s.onDisk = map[string][]string{}
 	if r.last == r.local {
 		return nil
 	}
@@ -1038,7 +1038,7 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 		note := fmt.Sprintf("%s has a text that was never shared, in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
 			plainPath(name), commit, c.Root, commit, plainPath(name))
 		if onDisk {
-			s.onDisk = append(s.onDisk, note)
+			s.onDisk[name] = append(s.onDisk[name], note)
 		} else {
 			p.note("%s", note)
 		}
@@ -1072,11 +1072,11 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 // conflict. When neither, the text is gone once somebody deletes the file. fresh means that the branch does not
 // have the file.
 func (s *Sync) keepsFile(ctx context.Context, r refs, name string, fresh bool) (keeps, open bool, err error) {
-	staged, err := s.c.Git(ctx, "ls-files", "--", ":(literal)"+name)
+	staged, err := s.c.Git(ctx, "ls-files", "-s", "--", ":(literal)"+name)
 	if err != nil {
 		return false, false, err
 	}
-	_, held, err := s.load(ctx, r, name, staged == "", fresh, false)
+	_, held, err := s.load(ctx, r, name, staged == "", fresh, strings.Contains(staged, "\n") && !strings.Contains(staged, " 0\t"))
 	if held == nil || held.lost || err != nil {
 		return err == nil, false, err
 	}
@@ -1084,6 +1084,15 @@ func (s *Sync) keepsFile(ctx context.Context, r refs, name string, fresh bool) (
 		open = open || held.conflict && strings.HasPrefix(ref, openPrefix(name))
 	}
 	return false, open, nil
+}
+
+// keepOnDisk shows the notes of nameDropped after all, because lastRef leaves the commits with these texts.
+func (s *Sync) keepOnDisk() error {
+	var notes []string
+	for _, name := range sortedKeys(s.onDisk) {
+		notes = append(notes, s.onDisk[name]...)
+	}
+	return s.keep(notes)
 }
 
 // keep adds notes, and writes all of them down until Notes shows them.

@@ -220,7 +220,7 @@ func TestSyncMergesBodies(t *testing.T) {
 	if err := os.Remove(a.path(body)); err != nil {
 		t.Fatal(err)
 	}
-	a.quiet(nil)
+	contains(t, a.command(false, nil), body+" was deleted on this machine, and agi deletes it for everyone")
 	contains(t, b.command(false, nil), body, "agi kept the changed file")
 	a.quiet(nil)
 	contains(t, a.read(body), "one b")
@@ -947,7 +947,7 @@ func TestSyncThingsInTheWay(t *testing.T) {
 			a.git("rm", "-q", step.gone)
 			a.write(step.new, "text")
 			a.git("add", "sprints")
-			a.quiet(nil)
+			a.command(false, nil)
 			b.m.Use()
 			planrepo.SetAt(t, func(at, _ string) error {
 				if at == point {
@@ -970,7 +970,7 @@ func TestSyncThingsInTheWay(t *testing.T) {
 	a.git("rm", "-q", "sprints/shop/one.md")
 	a.write("sprints/shop", "text")
 	a.git("add", "sprints")
-	a.quiet(nil)
+	a.command(false, nil)
 	contains(t, b.command(false, nil), "sprints/shop is new in the plan repo", b.path("sprints/shop/draft.md"))
 	if b.read("sprints/shop/one.md") != "text" || b.read("sprints/shop/draft.md") != "mine" {
 		t.Error("a page is gone")

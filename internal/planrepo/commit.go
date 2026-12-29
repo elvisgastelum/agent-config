@@ -120,6 +120,9 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 				continue
 			}
 		}
+		if states[name] != "" {
+			continue // as after git rm --cached: gone from the index, and then untracked. It is a changed file
+		}
 		names = append(names, name)
 		states[name] = state
 	}
@@ -186,6 +189,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		for _, f := range files {
 			changed.WriteString(indexLines(f.Path, f.id()))
 			settled.WriteString(s.typed[f.Path])
+			delete(s.onDisk, f.Path) // now it is in the commit
 		}
 		tree, err := s.tree(ctx, r.local, changed.String())
 		if err != nil {
@@ -195,7 +199,9 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		s.onDisk = nil // now they are in the commit
+		if err := s.keep(s.removed(r, files)); err != nil {
+			return err
+		}
 		if err := s.moveBranch(ctx, r, commit, "commit", settled.String()); err != nil {
 			return err
 		}
