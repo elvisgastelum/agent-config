@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
+	"github.com/elvisgastelum/agent-config/internal/commands"
 )
 
 // Exit codes mirror the TypeScript CLI.
@@ -87,4 +89,31 @@ func ExitCode(err error) int {
 		return ExitUsage
 	}
 	return ExitFailure
+}
+
+// guideLine is the line after the help line of a usage error: the guide page of the command args
+// name, or the list when they name none. It is empty for guide itself and for a command only a
+// runtime runs, since no agent or person reads their errors for a way on.
+func guideLine(args []string) string {
+	words := commandWords(args)
+	if len(words) > 0 && strings.HasPrefix(words[0], "-") {
+		words = nil // after "--" it is a word, not an option that Find may skip
+	}
+	// Cobra resolves aliases and flags between words. A refused old name is not in its tree, so
+	// the words stay for the command table.
+	if c, _, err := NewRootCommand().Find(words); err == nil {
+		path, _ := registrationOf(c)
+		if _, _, _, ok := commands.Find(strings.Fields(path)); ok {
+			words = strings.Fields(path)
+		}
+	}
+	page := guideList
+	if path, _, _, ok := commands.Find(words); ok {
+		page = topName(path)
+		_, c, _, _ := commands.Find([]string{page})
+		if c.RuntimeRun || page == commands.Guide {
+			return ""
+		}
+	}
+	return "Read the guide: agi guide " + page + "\n"
 }

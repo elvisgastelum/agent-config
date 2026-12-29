@@ -202,6 +202,14 @@ func Recorded(s string) string {
 	return CommandPhrases(ModelIDs(s))
 }
 
+var usageGuideRe = regexp.MustCompile(`(Run agent-config --help for usage\.\n)Read the guide: agi guide [a-z][a-z-]*\n\z`)
+
+// UsageGuideLine removes the guide line that ends the stderr of a usage error, only right after the
+// help line. TypeScript never printed it, so the recorded goldens do not hold it.
+func UsageGuideLine(stderr string) string {
+	return usageGuideRe.ReplaceAllString(stderr, "$1")
+}
+
 // base applies rules 1-4, the model-id rule and the command-name rule.
 func (n *Normalizer) base(s string) string {
 	s = n.paths.Replace(s)

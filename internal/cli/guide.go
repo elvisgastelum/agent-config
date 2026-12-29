@@ -84,12 +84,17 @@ func resolveGuide(words []string) (string, bool, error) {
 	if !ok || len(rest) > 0 {
 		return "", false, nil
 	}
+	p, ok := guidePage(topName(path))
+	return p, ok, nil
+}
+
+// topName is the name of the top command of a command path: `run plan new` is plan.
+func topName(path string) string {
 	fields := strings.Fields(path)
 	if len(fields) > 1 && fields[0] == commands.Run {
 		fields = fields[1:]
 	}
-	p, ok := guidePage(fields[0])
-	return p, ok, nil
+	return fields[0]
 }
 
 func guideCards() (flows, concepts []card.Card, err error) {

@@ -139,11 +139,11 @@ func TestRunRefusesWhatIsNotInstalled(t *testing.T) {
 			t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
 		}
 	}
-	wantRun(t, ExitUsage, "", "error: `agi run sprint` needs the item sprint, which is not installed: run `agi install sprint`"+runUsageTail,
+	wantRun(t, ExitUsage, "", "error: `agi run sprint` needs the item sprint, which is not installed: run `agi install sprint`"+"\n"+usageTailFor("sprint"),
 		"run", "sprint")
-	wantRun(t, ExitUsage, "", "error: `agi run products list` needs the item prd or sprint, and none is installed: run for example `agi install prd`"+runUsageTail,
+	wantRun(t, ExitUsage, "", "error: `agi run products list` needs the item prd or sprint, and none is installed: run for example `agi install prd`"+"\n"+usageTailFor("products"),
 		"run", "products", "list")
-	wantRun(t, ExitUsage, "", "error: `agi run plan new` needs the item planning, continue or brief, and none is installed: run for example `agi install planning`"+runUsageTail,
+	wantRun(t, ExitUsage, "", "error: `agi run plan new` needs the item planning, continue or brief, and none is installed: run for example `agi install planning`"+"\n"+usageTailFor("plan"),
 		"run", "plan", "new", "ticket", "x", "y")
 	if _, err := os.Stat(".plans"); !os.IsNotExist(err) {
 		t.Errorf(".plans exists: %v", err)
@@ -269,13 +269,14 @@ func TestRunUsageErrors(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
+		page string
 	}{
-		{[]string{"run", "bogus"}, `unknown command "run bogus"`},
-		{[]string{"run", "catalog"}, "`agi run` runs the commands of installed items; use `agi catalog`"},
-		{[]string{"run", "--json"}, "--json does not apply to run"},
-		{[]string{"run", "--", "products"}, "write the command before --: `agi run products`"},
+		{[]string{"run", "bogus"}, `unknown command "run bogus"`, "run"},
+		{[]string{"run", "catalog"}, "`agi run` runs the commands of installed items; use `agi catalog`", "run"},
+		{[]string{"run", "--json"}, "--json does not apply to run", "run"},
+		{[]string{"run", "--", "products"}, "write the command before --: `agi run products`", "run"},
 	} {
-		wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, tc.args...)
+		wantRun(t, ExitUsage, "", "error: "+tc.want+"\n"+usageTailFor(tc.page), tc.args...)
 	}
 }
 
@@ -312,16 +313,17 @@ func TestMisplacedFlagsNameTheTypedCommand(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
+		page string
 	}{
-		{[]string{"status", "--tier", "fast"}, "--tier only applies to run delegate"},
-		{[]string{"status", "--binary", "x"}, "--binary only applies to run fix-claude-code"},
-		{[]string{"status", "--url-template", "x"}, "--url-template only applies to run products and run company"},
-		{[]string{"run", "delegate", "--yes"}, "--yes does not apply to run delegate"},
-		{[]string{"run", "products", "--yes"}, "--yes does not apply to run products"},
-		{[]string{"run", "company", "--name", "x"}, "--name does not apply to run company"},
-		{[]string{"run", "fix-claude-code", "--pre"}, "--pre only applies to self-update"},
+		{[]string{"status", "--tier", "fast"}, "--tier only applies to run delegate", "status"},
+		{[]string{"status", "--binary", "x"}, "--binary only applies to run fix-claude-code", "status"},
+		{[]string{"status", "--url-template", "x"}, "--url-template only applies to run products and run company", "status"},
+		{[]string{"run", "delegate", "--yes"}, "--yes does not apply to run delegate", "delegate"},
+		{[]string{"run", "products", "--yes"}, "--yes does not apply to run products", "products"},
+		{[]string{"run", "company", "--name", "x"}, "--name does not apply to run company", "company"},
+		{[]string{"run", "fix-claude-code", "--pre"}, "--pre only applies to self-update", "fix-claude-code"},
 	} {
-		wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, tc.args...)
+		wantRun(t, ExitUsage, "", "error: "+tc.want+"\n"+usageTailFor(tc.page), tc.args...)
 	}
 }
 

@@ -90,19 +90,18 @@ func TestCompanySetRemote(t *testing.T) {
 }
 
 func TestCompanySetRemoteRefused(t *testing.T) {
-	hint := "Run agent-config --help for usage.\n"
 	tests := []struct {
 		args []string
 		want string
 	}{
-		{[]string{"run", "company", "set", "--remote", "nope"}, `error: --remote "nope" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path` + "\n" + hint},
-		{[]string{"run", "company", "set", "--remote", "https://user:tok@gitlab.com/gueyp/company.git"}, `error: --remote "https://user:tok@gitlab.com/gueyp/company.git" must not carry credentials` + "\n" + hint},
-		{[]string{"run", "company", "show", "--remote", "x"}, "error: --remote does not apply to run company show\n" + hint},
-		{[]string{"status", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
-		{[]string{"install", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
-		{[]string{"run", "fix-claude-code", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
-		{[]string{"run", "products", "list", "--remote", "x"}, "error: --remote does not apply to run products\n" + hint},
-		{[]string{"run", "delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to run delegate\n" + hint},
+		{[]string{"run", "company", "set", "--remote", "nope"}, `error: --remote "nope" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path` + "\n" + usageTailFor("company")},
+		{[]string{"run", "company", "set", "--remote", "https://user:tok@gitlab.com/gueyp/company.git"}, `error: --remote "https://user:tok@gitlab.com/gueyp/company.git" must not carry credentials` + "\n" + usageTailFor("company")},
+		{[]string{"run", "company", "show", "--remote", "x"}, "error: --remote does not apply to run company show\n" + usageTailFor("company")},
+		{[]string{"status", "--remote", "x"}, "error: --remote only applies to run company\n" + usageTailFor("status")},
+		{[]string{"install", "--remote", "x"}, "error: --remote only applies to run company\n" + usageTailFor("install")},
+		{[]string{"run", "fix-claude-code", "--remote", "x"}, "error: --remote only applies to run company\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "products", "list", "--remote", "x"}, "error: --remote does not apply to run products\n" + usageTailFor("products")},
+		{[]string{"run", "delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to run delegate\n" + usageTailFor("delegate")},
 	}
 	for _, tt := range tests {
 		file, _ := companyRemoteEnv(t)
@@ -123,7 +122,7 @@ func TestCompanySetRemoteNeedsPath(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	saveInstalls(t, "", "sprint")
 	code, out, errs := run("run", "company", "set", "--remote", "git@gitlab.com:gueyp/company.git")
-	if code != ExitUsage || out != "" || errs != "error: --path is missing\nRun agent-config --help for usage.\n" {
+	if code != ExitUsage || out != "" || errs != "error: --path is missing\n"+usageTailFor("company") {
 		t.Errorf("code=%d stdout=%q stderr=%q", code, out, errs)
 	}
 }

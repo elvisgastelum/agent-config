@@ -635,7 +635,7 @@ func (r *replayer) replayStep(step string) ([]Difference, error) {
 	}
 	if hasCmd {
 		produced["stdout"] = item{kind: "text", text: r.norm.Text(res.Stdout)}
-		produced["stderr"] = item{kind: "text", text: r.norm.Text(res.Stderr)}
+		produced["stderr"] = item{kind: "text", text: r.norm.Text(UsageGuideLine(res.Stderr))}
 		produced["exit_code"] = item{kind: "text", text: fmt.Sprintf("%d\n", res.ExitCode)}
 		for _, name := range []string{"stdout", "stderr", "exit_code"} {
 			text, ok, err := readOptional(filepath.Join(stepDir, name))
