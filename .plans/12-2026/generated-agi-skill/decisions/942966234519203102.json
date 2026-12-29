@@ -1,0 +1,8 @@
+{
+  "answer": "A core command, marked Reads, that runs without the start-up checks and re-apply, so it always prints and guards let it pass. It takes at most one or more words naming a command or item; an unknown name exits 2 and lists the known ones. No --json.",
+  "decided_by": "recommendation",
+  "id": 942966234519203102,
+  "question": "What kind of command is agi guide?",
+  "topic": "command",
+  "why": "It must work on any machine state, also in planning mode."
+}

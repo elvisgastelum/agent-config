@@ -1,0 +1,6 @@
+{
+  "fact": "Uninstall only drops the entry from the saved catalog; nothing remembers that the user removed an item, so a default item would come back on the next install.",
+  "id": 942966098353859237,
+  "source": "internal/app/uninstall.go:226-268, internal/catalog/registry.go:324-349",
+  "topic": "uninstall"
+}

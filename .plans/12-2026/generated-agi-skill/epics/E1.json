@@ -1,0 +1,8 @@
+{
+  "done_when": "agi guide, agi guide list and agi guide <name> print from the binary, with seven workflow lines in the overview; a user-scope install or update adds the skill agi and the always-on block unless the user removed it, and never writes to the user config of someone with only --project items during a silent start-up re-apply or a self-update; agi uninstall guide is remembered; go test ./... passes on the CI matrix.",
+  "goal": "agi guide prints an always-current overview and pages from the binary, and the same overview is installed as the agi skill unless the user removed it.",
+  "id": "E1",
+  "position": 1,
+  "title": "Epic: agi explains itself to agents",
+  "tracker_id": null
+}

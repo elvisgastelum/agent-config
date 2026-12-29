@@ -1,0 +1,6 @@
+{
+  "fact": "Older binaries keep unknown config keys when they save, so a new opt-out key survives a downgrade.",
+  "id": 942966236507422448,
+  "source": "internal/config/config.go:147-149",
+  "topic": "config"
+}

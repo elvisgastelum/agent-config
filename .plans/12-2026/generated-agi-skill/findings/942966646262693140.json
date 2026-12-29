@@ -1,0 +1,11 @@
+{
+  "detail": "The new item and help line change about 103 Windows goldens, and recording them needs the hand-started Windows job.",
+  "id": 942966646262693140,
+  "kind": "risk",
+  "lens": "delivery",
+  "recommendation": null,
+  "resolution": "Catalog item and help line ship in one PR with one Windows recording.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Linux PR checks compare them too."
+}

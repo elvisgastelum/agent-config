@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehrxpbb1ye (9): one Windows run records but cannot verify.",
+  "id": 942967000979707492,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "gh workflow run ci.yml --ref <branch>, commit the golden-windows artifact, then a second green run.",
+  "resolution": "1mb1ehrxpbb1ye: ci.yml run by hand on the branch records, the golden-windows artifact is committed, and a second run must be green; both URLs in the PR body.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Wrong goldens could merge."
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Nothing covers agi uninstall guide --runtime codex, nor the TUI full removal that also sends guide@user.",
+  "id": 942966646262693130,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "A root config key lists the runtimes the guide was removed from, set only by an explicit flag of the uninstall selection; install guide clears it for its runtimes; a full uninstall clears it.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A removal could be forgotten or remembered by mistake."
+}

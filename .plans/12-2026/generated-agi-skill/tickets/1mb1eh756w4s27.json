@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) catalog.Item has a when-to-use field, filled for every item, one line of at most 70 bytes; go test ./internal/items/all/... fails naming an item whose line is empty or too long, and TestCommandTexts reads these lines too. (2) The command scanner of internal/items/all/commandtexts_test.go moves to the new package internal/commandtext; TestCommandTexts and TestNoOldCommandName use it with the same results, and TestNoOldCommandName also reads the .md files under internal. (3) The new package internal/guide/card loads cards from an embedded folder (one .md per card: the file name is the page name, the first line is # and a summary of at most 60 bytes) and has one check for tests: byte limit, required headings with at least 20 words under each, every shown command is in the command table and written under agi run when an item owns it, and the (not available yet) mark compared both ways against a function the caller passes, so this story does not wait for the marks of the table. (4) go test ./internal/commandtext/... ./internal/guide/card/... shows with made-up cards that each fault is reported: too long, missing heading, heading with almost no text, unknown command, old command name, unavailable command without the mark, mark on a command that works. (5) go test ./... passes with no golden changed.",
+  "epic_id": "E1",
+  "id": "1mb1eh756w4s27",
+  "kind": "story",
+  "outcome": "catalog.Item says when to use each item, and one shared package checks the commands and marks shown in any guide text.",
+  "size": "P3",
+  "title": "Give every catalog item a when-to-use line and share the checks of guide texts",
+  "touches": "internal/commandtext/ (new), internal/guide/card/ (new), internal/catalog/catalog.go, internal/runtimes/runtimes.go, internal/items/brief/brief.go, internal/items/bypass/bypass.go, internal/items/commit/commit.go, internal/items/continue/continue.go, internal/items/design/design.go, internal/items/kaneo/kaneo.go, internal/items/macfixskill/macfixskill.go, internal/items/planning/item.go, internal/items/prd/item.go, internal/items/sprint/item.go, internal/items/statusline/statusline.go, internal/items/t3/t3.go, internal/items/all/all_test.go, internal/items/all/commandtexts_test.go, internal/items/all/commanddocs_test.go",
+  "tracker_id": null
+}

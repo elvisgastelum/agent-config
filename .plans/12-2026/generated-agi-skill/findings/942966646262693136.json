@@ -1,0 +1,11 @@
+{
+  "detail": "prd, sprint, statusline and guide are both a command and an item.",
+  "id": 942966646262693136,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "One merged page per name; a test refuses a card named like a command, an item or list.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "One name, two pages."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Yes, and the output names agi uninstall guide. A full agi uninstall removes it.",
+  "decided_by": "user",
+  "id": 942966714148985543,
+  "question": "Does the automatic guide stay after the last other item is uninstalled?",
+  "topic": "last item",
+  "why": "Removing one item removes only that item."
+}

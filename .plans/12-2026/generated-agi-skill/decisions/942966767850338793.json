@@ -1,0 +1,8 @@
+{
+  "answer": "It names the item it needs. A card may name a command this binary answers with not available yet only on a line marked (not available yet). A test compares the marks with the command table both ways, so the card must be updated when the command ships.",
+  "decided_by": "user",
+  "id": 942966767850338793,
+  "question": "What does a workflow line say when its item is not installed, or its commands are not available yet?",
+  "topic": "workflows",
+  "why": "The user wants the team card to show what is coming; the mark keeps agents from trying it and the test keeps the mark true."
+}

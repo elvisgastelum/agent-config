@@ -1,0 +1,11 @@
+{
+  "detail": "The overview has no size limit; estimates run from 6 to 9 KB, against 2.2 KB for blood guide.",
+  "id": 942966639887908048,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Cap at 6 KB: one line per command and item, subcommands only on the pages.",
+  "resolution": "Decided by the user as recommended; see decisions empty setup, last item, agent rules and limits.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Its size is paid each time an agent opens the skill."
+}

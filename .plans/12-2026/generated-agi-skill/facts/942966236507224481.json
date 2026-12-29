@@ -1,0 +1,6 @@
+{
+  "fact": "Adding the item on agi install <item> changes nearly every base and seeded golden; bare install alone changes cli/bad-flags/01, cli/uninstall-edited-exit-3, cli/uninstall-runtime-exit-3 and their Windows copies.",
+  "id": 942966236507224481,
+  "source": "planner-deep classification; testdata/golden",
+  "topic": "tests"
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Someone whose items are all --project installs has no user-scope entry, so the automatic guide has no runtimes to follow and never arrives, although every bare install should add it.",
+  "id": 942966997476324836,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "A bare agi install uses the detected runtimes; the start-up re-apply adds nothing for them.",
+  "resolution": "Decided by the user: a bare install uses the detected runtimes, the start-up re-apply adds nothing.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "They never get the guide and do not know why."
+}

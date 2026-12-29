@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehe23yy3qd: item commands keep their own cobra Short.",
+  "id": 942967000979707495,
+  "kind": "smell",
+  "lens": "draft",
+  "recommendation": "Take every Short from the command table.",
+  "resolution": "1mb1ehe23yy3qd sets every Short, item and unavailable commands included, from the command table, with a test and a grep.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A second summary can drift."
+}

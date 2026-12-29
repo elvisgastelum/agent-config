@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehrxpbb1ye is too big.",
+  "id": 942967000979707490,
+  "kind": "smell",
+  "lens": "draft",
+  "recommendation": "Split: item package, unregistered (P3); then registration, help line and Windows goldens (P3). Exempt only the foreign check.",
+  "resolution": "Split: 1mb1gd9j0yt670 (the item package, not registered, P3), then 1mb1ehrxpbb1ye (registration, help lines, Windows goldens, P3), which exempts only the foreign-command check and only for this item.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Hard to review."
+}

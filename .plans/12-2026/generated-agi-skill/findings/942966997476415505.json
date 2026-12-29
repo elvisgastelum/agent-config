@@ -1,0 +1,11 @@
+{
+  "detail": "The Go-only goldens of the automatic add have no runner: replay uses the empty default and a new scenario fails TestWindowsGoldensComplete.",
+  "id": 942966997476415505,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Use internal/app/testdata/guide/ with a named test, and compare SKILL.md with the rendered overview, not stored bytes.",
+  "resolution": "1mb1ehysdc2jbn adds TestGuideGoldens with internal/app/testdata/guide/, outside testdata/golden, and compares SKILL.md with the rendered overview.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The criterion cannot be met."
+}

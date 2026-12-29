@@ -1,0 +1,6 @@
+{
+  "fact": "Text is mixed: hand-written cards plus parts generated from tables. Tests enforce the byte caps, compile the examples of the cards, and fail when SKILL.md differs from what the binary prints.",
+  "id": 942966399850461057,
+  "source": "github.com/anomalyco/blood compiler/drive/cli_guide_tests.blood, skill_drift_tests.blood, docs/guide/README.md",
+  "topic": "blood"
+}

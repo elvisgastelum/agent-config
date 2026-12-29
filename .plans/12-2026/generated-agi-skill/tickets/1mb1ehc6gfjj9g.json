@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) internal/app/defaultitem.go holds the build value DefaultItem that names the default item; it ships empty and no code reads it yet, so agi behaves as before. (2) The replay build in internal/golden/replay_agi_test.go and the binaries built by internal/cli/selfupdate_test.go and internal/cli/selfupdate_reapply_test.go set it empty with -X, so a later shipped default does not reach them. (3) The packages that install in process blank it in TestMain: internal/app, internal/cli, internal/startup, internal/selfupdate, internal/items/all, internal/tui/admin, internal/tui/app, internal/tui/catalog, internal/tui/ladder. (4) go test ./... and go test -ldflags=-X=github.com/elvisgastelum/agent-config/internal/app.DefaultItem=commit ./... pass with no golden changed. The test that the shipped value is guide belongs to 1mb1ehysdc2jbn.",
+  "epic_id": "E1",
+  "id": "1mb1ehc6gfjj9g",
+  "kind": "story",
+  "outcome": "The automatic install has one switch, off for now, and no recorded scenario or existing test depends on it.",
+  "size": "P2",
+  "title": "Add an empty build value for the default item and keep test suites independent of it",
+  "touches": "internal/app/defaultitem.go (new), internal/app/main_test.go (new), internal/cli/hook_test.go, internal/cli/selfupdate_test.go, internal/cli/selfupdate_reapply_test.go, internal/golden/replay_agi_test.go, internal/startup/main_test.go (new), internal/selfupdate/main_test.go (new), internal/items/all/main_test.go (new), internal/tui/admin/arm_test.go, internal/tui/app/main_test.go (new), internal/tui/catalog/main_test.go (new), internal/tui/ladder/main_test.go (new)",
+  "tracker_id": null
+}

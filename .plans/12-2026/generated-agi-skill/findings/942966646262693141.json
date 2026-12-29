@@ -1,0 +1,11 @@
+{
+  "detail": "self-update --restore brings back a config without a later removal.",
+  "id": 942966646262693141,
+  "kind": "risk",
+  "lens": "scope",
+  "recommendation": null,
+  "resolution": "Restore carries the removal key over.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The next update would add the guide again."
+}

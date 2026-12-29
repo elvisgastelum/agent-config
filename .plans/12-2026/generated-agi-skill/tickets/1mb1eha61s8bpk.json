@@ -1,0 +1,11 @@
+{
+  "done_when": "Go tests, which write a saved guide entry and its records in a temporary home instead of registering an item named guide (so they still hold once the item exists), show: (1) A selection with the explicit remove flag for guide@user and --runtime codex adds only codex to the key; with no runtime it adds every runtime of the entry, or all four when nothing of the guide is installed. (2) agi uninstall guide and the TUI catalog and admin removals of guide set the flag; a full agi uninstall and the TUI full removal clear the key and never set it. (3) Uninstalling the guide drops its saved entry even when a file was edited (the file is kept without --force). (4) Saving an install of guide by name clears the key for its runtimes. (5) self-update --restore keeps a removal recorded after the restore point. (6) The key is written only when it is not empty and survives a load and save by a parser that does not know it. (7) An unreadable config.json stops the uninstall before anything is removed. (8) A dry-run uninstall leaves the key unchanged. (9) go test ./... passes with no golden changed.",
+  "epic_id": "E1",
+  "id": "1mb1eha61s8bpk",
+  "kind": "story",
+  "outcome": "A root config key lists the runtimes the guide was removed from, so nothing adds it back.",
+  "size": "P5",
+  "title": "Remember when the user removed the guide",
+  "touches": "internal/config/config.go, internal/config/config_test.go, internal/app/uninstall.go, internal/app/install.go, internal/app/app_test.go, internal/app/install_test.go, internal/cli/uninstall.go, internal/cli/uninstall_test.go, internal/tui/catalog/uninstall.go, internal/tui/catalog/uninstall_test.go, internal/tui/admin/uninstall.go, internal/tui/admin/uninstall_test.go, internal/selfupdate/restore.go, internal/selfupdate/restore_test.go",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "A bare agi install with nothing saved is refused today; adding the guide there passes that check, and an unreadable config.json is read as empty, so saving would overwrite the user catalog.",
+  "id": 942966639887677819,
+  "kind": "red_flag",
+  "lens": "design",
+  "recommendation": "Install the guide alone, but refuse first when config.json exists and cannot be read (config.CheckFile).",
+  "resolution": "Decided by the user as recommended; see decisions empty setup, last item, agent rules and limits.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "A broken config file could lose the list of installed items."
+}

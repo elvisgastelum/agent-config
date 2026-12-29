@@ -1,0 +1,8 @@
+{
+  "answer": "Left out of the overview; agi guide list and their own page say a runtime runs them and an agent does not.",
+  "decided_by": "recommendation",
+  "id": 942966482105464693,
+  "question": "Are commands that only a runtime or a guard runs listed (hook, statusline, mcp)?",
+  "topic": "content",
+  "why": "Listing them invites agents to call them."
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehj0y6r29f and 1mb1ejq2v5m89c would both write the same check of shown commands; the scanner is private test code in internal/items/all/commandtexts_test.go:69 and the old-name scan skips .md under internal.",
+  "id": 942966997476415506,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "1mb1eh756w4s27 (now P3) extracts it to a shared package, covers cards and when-to-use lines, and blocks both.",
+  "resolution": "1mb1eh756w4s27 (P3) moves the scanner to internal/commandtext, adds one card loader and check in internal/guide/card, reads .md under internal for old names and checks the when-to-use lines; it blocks 1mb1ehj0y6r29f and 1mb1ejq2v5m89c.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Duplicate work and a hidden conflict."
+}

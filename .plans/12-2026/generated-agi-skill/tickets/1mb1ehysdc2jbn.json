@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) DefaultItem ships as guide, and a test in internal/app asserts the shipped value, read before TestMain blanks it. (2) TestGuideGoldens in internal/app runs the real items with the shipped value and compares plan, notes and file list with internal/app/testdata/guide/: a bare install with nothing saved; a bare install with only --project items (guide for the detected runtimes); install commit --runtime claude (nothing for Codex); install commit --project <dir> (no guide); an install after agi uninstall guide (stays away); uninstall of the last other item (guide stays, the output names agi uninstall guide); the start-up re-apply and a self-update with only --project items (add nothing). SKILL.md is compared with the rendered overview, not with stored bytes, so a text change does not touch these files. (3) The TypeScript replay, with the value empty, passes with nothing changed under testdata/golden. (4) tests/install/updaterestore_test.go expects the guide after install, update and restore. Before the merge, gh workflow run install.yml --ref <branch> -f source=snapshot, gh workflow run packages.yml --ref <branch> -f source=snapshot gh workflow run parity.yml --ref <branch> and gh workflow run ci.yml --ref <branch> (the only one that runs the Go tests on Windows) are green, with their URLs in the PR body. (5) docs/guide.md, docs/install.md and docs/intentional-differences.md say when the guide comes on its own and how to remove it. (6) git diff --stat shows internal/app/defaultitem.go as the only production file. (7) go test ./... passes.",
+  "epic_id": "E1",
+  "id": "1mb1ehysdc2jbn",
+  "kind": "story",
+  "outcome": "Every user-scope install and update brings the guide unless the user removed it; this PR holds only the switch, so it can be reverted alone.",
+  "size": "P2",
+  "title": "Switch the automatic guide on",
+  "touches": "internal/app/defaultitem.go, internal/app/main_test.go, internal/app/guide_golden_test.go (new), internal/app/testdata/guide/ (new), tests/install/updaterestore_test.go, docs/guide.md, docs/install.md, docs/intentional-differences.md",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "go test ./internal/items/guide/..., which registers the item only in its own tests as internal/items/sprint does, shows in a temporary home: (1) For each runtime it writes skills/agi/SKILL.md, byte for byte the text of internal/guide, and one block of at most 400 bytes in the user instructions file. The block says that agi is installed here and that, before using an agi command no loaded skill gives, the agent runs agi guide, or agi --help when guide is unknown. (2) The item has the id guide, is user only, has no maturity limit, no settings and a when-to-use line. (3) A skill folder agi the user already had is backed up and replaced, and uninstall puts it back. (4) Uninstall removes block and skill per runtime, keeps an edited file unless forced, and a later install writes both again. (5) internal/items/all does not register it: agi catalog is unchanged, and go test ./... passes with no golden changed.",
+  "epic_id": "E1",
+  "id": "1mb1gd9j0yt670",
+  "kind": "story",
+  "outcome": "The package of the guide item can install the skill agi and a short always-on block for each runtime; no user sees it yet.",
+  "size": "P3",
+  "title": "Build the guide item without registering it",
+  "touches": "internal/items/guide/ (new), content/guide/block.md.tmpl (new)",
+  "tracker_id": null
+}

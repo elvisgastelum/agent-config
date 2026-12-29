@@ -1,0 +1,11 @@
+{
+  "detail": "Uninstall keeps the saved entry when a file was edited, so the next install rewrites the guide.",
+  "id": 942966646262693131,
+  "kind": "red_flag",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "Uninstalling the guide always drops the entry, as the ladder does.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The removal would not hold."
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "Tests in a temporary home show: (1) agi catalog lists guide on every channel, without a maturity limit, user only and Go-only; agi install guide writes a SKILL.md equal byte for byte to the output of agi guide; agi install guide --project <dir> exits 2. (2) agi guide guide prints one merged page of at most 4096 bytes. (3) agi install guide --dry-run writes nothing; agi uninstall guide puts back a skill folder agi the user had and records the removal; agi install guide brings it back and clears the removal. (4) guide is no longer hidden, and agi --help differs only by its new lines (the command and a pointer to its pages). (5) TestCommandTexts exempts only this item, and only from the foreign-command check: an unknown command or an old name in its text still fails. (6) A bare agi install with nothing saved still exits 2 with nothing to install yet. (7) testdata/differences and docs/differences list the new help and catalog lines, and go test ./... passes. (8) gh workflow run ci.yml --ref <branch> records the Windows goldens; its golden-windows artifact is committed under testdata/golden/windows, and a second gh workflow run ci.yml --ref <branch> is green. Both run URLs are in the PR body.",
+  "epic_id": "E1",
+  "id": "1mb1ehrxpbb1ye",
+  "kind": "story",
+  "outcome": "agi install guide installs the skill agi and its always-on block, and agi --help points to agi guide; nothing is installed on its own yet.",
+  "size": "P3",
+  "title": "Ship the guide item: register it, show agi guide in the help and record the Windows goldens",
+  "touches": "internal/items/all/all.go, internal/items/all/all_test.go, internal/items/all/commandtexts_test.go, internal/catalog/registry.go, internal/catalog/catalog_test.go, internal/cli/guide.go, internal/cli/guide_test.go, internal/cli/help.go, internal/cli/help_test.go, testdata/golden/cli/, testdata/golden/windows/, testdata/differences/cli.yaml, testdata/differences/maturity.yaml, docs/differences/cli.md, docs/differences/maturity.md",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "The command table cannot say which commands take --dry-run, which a runtime runs, or which only answer not available yet (internal/cli/exitcodes.go:62).",
+  "id": 942966646262693134,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "The table gets those marks, a test checks them against the CLI, and the overview leaves out runtime-run and unavailable commands.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The guide would advertise commands that do not work."
+}

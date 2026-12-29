@@ -1,0 +1,11 @@
+{
+  "detail": "Near-empty cards would pass their criteria.",
+  "id": 942966997476415507,
+  "kind": "smell",
+  "lens": "draft",
+  "recommendation": "List the points each card must teach and test for those headings, above all delegation and parallel-waves.",
+  "resolution": "Each of the 12 cards lists the points it must teach in 1mb1ehj0y6r29f, 1mb1ejq2v5m89c and 1mb1emsfsk9p9e; the shared check needs the required headings with at least 20 words under each, and a second person ticks every point in the PR.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The cards are the part the user asked for most."
+}

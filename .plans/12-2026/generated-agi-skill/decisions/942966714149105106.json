@@ -1,0 +1,8 @@
+{
+  "answer": "No. Cards are short and self-contained; docs/ stays the long form for people, and a new docs/guide.md describes the command, the item and the removal memory.",
+  "decided_by": "recommendation",
+  "id": 942966714149105106,
+  "question": "Does the plans card repeat docs/plans.md?",
+  "topic": "cards",
+  "why": "One place per audience."
+}

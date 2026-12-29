@@ -1,0 +1,6 @@
+{
+  "fact": "install <item> saves and plans only that item. The TUI uses the same PlanInstall (catalog screen and ladder screen).",
+  "id": 942966098353823342,
+  "source": "internal/app/install.go:465-472, internal/tui/catalog/catalog.go:42,394, internal/tui/ladder/ladder.go:266",
+  "topic": "install"
+}

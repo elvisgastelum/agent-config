@@ -1,0 +1,6 @@
+{
+  "fact": "The preflight can refuse an old layout before the command runs, so a command that must always print has to skip it.",
+  "id": 942966236507429004,
+  "source": "internal/cli/preflight.go:76-80",
+  "topic": "command"
+}

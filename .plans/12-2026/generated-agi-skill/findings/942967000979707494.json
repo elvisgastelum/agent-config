@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehysdc2jbn (5): the older binary clause contradicts internal/selfupdate/reapply.go:67, where the new binary runs install --yes at once.",
+  "id": 942967000979707494,
+  "kind": "smell",
+  "lens": "draft",
+  "recommendation": "After finish-upgrade, the next install or update adds it; a self-update adds it in the same run.",
+  "resolution": "1mb1gdjvwhx1zs: a self-update adds the item in the same run through install --yes; finish-upgrade does not, the next install or update does. The older-binary clause is gone.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The criterion describes something that does not happen."
+}

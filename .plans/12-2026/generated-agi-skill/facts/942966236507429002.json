@@ -1,0 +1,6 @@
+{
+  "fact": "Install backs up a file it replaces; uninstall keeps an edited file unless --force.",
+  "id": 942966236507429002,
+  "source": "internal/ops/file.go:22,71",
+  "topic": "files"
+}

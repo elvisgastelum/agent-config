@@ -1,0 +1,11 @@
+{
+  "detail": "A pointer on usage errors touches many stderr goldens.",
+  "id": 942966646262693139,
+  "kind": "risk",
+  "lens": "delivery",
+  "recommendation": null,
+  "resolution": "One fixed line that the replay normaliser and the products test strip; a unit test checks the line itself.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Large noisy diffs."
+}

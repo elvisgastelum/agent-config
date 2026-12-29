@@ -1,0 +1,11 @@
+{
+  "done_when": "go test ./internal/cli/... -run GuidePage shows, over every command of the table and every catalog item: (1) A command page has what it does, when to use it, its usage lines and flags, each subcommand with its summary and read-only or writing mark, the items it comes with, and --dry-run where the table marks it. (2) An item page has what it is for, when to use it, its commands, scopes, runtimes and settings, and how to install and remove it. (3) prd, sprint and statusline, both a command and an item, give one merged page. (4) The pages of hook, statusline and mcp say a runtime runs them and an agent does not; the page of a command not available yet says so. (5) Every page is at most 4096 bytes, and none names an agi version or what is installed on this computer. (6) Nothing calls the renderer yet, so agi behaves as before, and go test ./... passes with no golden changed.",
+  "epic_id": "E1",
+  "id": "1mb1gd620sdz41",
+  "kind": "story",
+  "outcome": "The CLI can render one short, current page for any command or catalog item.",
+  "size": "P3",
+  "title": "Render the generated page of each command and item",
+  "touches": "internal/cli/guidepages.go (new), internal/cli/guidepages_test.go (new)",
+  "tracker_id": null
+}

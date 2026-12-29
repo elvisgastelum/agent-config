@@ -1,0 +1,6 @@
+{
+  "fact": "self-update runs the new binary as install --yes, so anything a bare install adds also arrives with an update. A package-manager upgrade instead re-applies through startup.Reapply, which plans the saved catalog and never calls PlanInstall.",
+  "id": 942966098353823343,
+  "source": "internal/selfupdate/reapply.go:62-86, internal/startup/reapply.go:149-240",
+  "topic": "update"
+}

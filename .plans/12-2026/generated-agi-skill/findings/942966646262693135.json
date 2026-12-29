@@ -1,0 +1,11 @@
+{
+  "detail": "Core usage and flags are one constant, so agi guide install has nothing to show.",
+  "id": 942966646262693135,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "Core usage and flags move into the registrations with the root help unchanged byte for byte; cobra Short comes from the summary.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Core pages would be empty."
+}

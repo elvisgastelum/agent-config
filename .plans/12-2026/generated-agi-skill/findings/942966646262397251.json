@@ -1,0 +1,11 @@
+{
+  "detail": "The automatic add changes 67 of 102 replayed TypeScript scenarios per OS.",
+  "id": 942966646262397251,
+  "kind": "red_flag",
+  "lens": "delivery",
+  "recommendation": null,
+  "resolution": "The default item is a build value that the replay build leaves empty (internal/golden/replay_agi_test.go:64); separate Go-only goldens and a test cover the shipped default.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The parity tests would stop showing real drift."
+}

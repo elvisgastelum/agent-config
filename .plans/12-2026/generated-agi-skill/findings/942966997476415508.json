@@ -1,0 +1,11 @@
+{
+  "detail": "No per-line text limit in wave 1.",
+  "id": 942966997476415508,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Summary 60 bytes, command when-to-use 50, item when-to-use 70, tested.",
+  "resolution": "Tested limits: command summary 60 and when-to-use 50 bytes (1mb1eh5qv1kq4d), item when-to-use 70 and card summary 60 (1mb1eh756w4s27); 1mb1ehgg86tck0 tests the overview with workflow lines at full length.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The overview could overflow later."
+}

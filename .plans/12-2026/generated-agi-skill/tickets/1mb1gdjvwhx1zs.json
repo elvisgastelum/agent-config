@@ -1,0 +1,11 @@
+{
+  "done_when": "Go tests set DefaultItem to a test item and show: (1) The start-up re-apply after a package manager upgrade calls the same app function and prints its note. With only --project items, or nothing saved, it adds nothing and writes nothing in the user folders of the runtimes. (2) agi self-update runs the new binary as install --yes. With a user-scope entry the same update adds the item and shows its note (selfupdate_reapply_test.go, with a new binary built with the value set). With only --project items, self-update and self-update --restore re-apply those items and add nothing, and the next typed agi install adds it: the preflight reads the marker that ForceReapply pinned before startup.Reapply overwrites it and tells PlanInstall that this is a refresh. A test also starts from a hand-written marker of version.FirstGoVersion, as the 0.35 and 0.36 binaries leave it. (3) agi finish-upgrade does not add it; the next install or update does. (4) When a write of the item fails, such as a read-only CLAUDE.md, a note names the file and agi install <item> to retry; the install exits 0, the re-apply counts as done and writes its marker, and the next start writes and prints nothing. A failed write of any other item still fails as today. (5) go test ./... passes with no golden changed, also with -ldflags=-X=github.com/elvisgastelum/agent-config/internal/app.DefaultItem=commit.",
+  "epic_id": "E1",
+  "id": "1mb1gdjvwhx1zs",
+  "kind": "story",
+  "outcome": "An update can bring the default item along, and a failed write of it never blocks an install or a start; the build value is still empty, so users see no change.",
+  "size": "P3",
+  "title": "Add or extend the default item on updates, and never fail because of it",
+  "touches": "internal/startup/reapply.go, internal/startup/reapply_test.go, internal/app/guide.go, internal/app/guide_test.go, internal/app/apply.go, internal/cli/selfupdate_reapply_test.go, internal/cli/upgrade_test.go, internal/cli/preflight.go, internal/cli/install.go, internal/app/install.go",
+  "tracker_id": null
+}
