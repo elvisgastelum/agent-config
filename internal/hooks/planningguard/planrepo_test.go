@@ -81,7 +81,7 @@ func TestPlanRepoBodies(t *testing.T) {
 		t.Error("a session in the clone may write its .plans")
 	}
 
-	// Planning may write the settings, but not choose another plan repo with them.
+	// Planning works on the committed plan repo and cannot choose another one.
 	settings := filepath.Join(code.Dir, ".plans", "settings.json")
 	committed, err := os.ReadFile(settings)
 	if err != nil {
@@ -113,11 +113,22 @@ func TestPlanRepoBodies(t *testing.T) {
 		"cp .plans/other.json .plans/settings.json && agi run query 'SELECT 1'": false,
 		"echo x > .plans/settings.json && agi run query 'SELECT 1'":             false,
 		"agi run query 'SELECT 1' | tee .plans/settings.json":                   false,
+		"echo x > .plans/settings.json":                                         false,
+		"rm .plans/settings.json":                                               false,
 		"echo x > .plans/notes.md && agi run query 'SELECT 1'":                  true,
 	} {
 		if got := bash(command); got != want {
 			t.Errorf("%s: %v, want %v", command, got, want)
 		}
+	}
+
+	if write(settings) {
+		t.Error("planning may write the settings that name the plan repo")
+	}
+	noClones := host
+	noClones.DataDir = t.TempDir
+	if !decide(noClones, "Write", map[string]any{"file_path": settings}, code.Dir) {
+		t.Error("planning may not write the settings on a machine without a plan repo")
 	}
 
 	outside := filepath.Join(t.TempDir(), "tickets")
@@ -135,5 +146,16 @@ func TestPlanRepoBodies(t *testing.T) {
 	}
 	if write(filepath.Join(link, "plan.md")) {
 		t.Error("a write through a body that links into .git passed")
+	}
+
+	// A link could lead agi to a file that planning may change.
+	if err := os.Rename(settings, filepath.Join(code.Dir, ".plans", "team.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("team.json", settings); err != nil {
+		t.Fatal(err)
+	}
+	if write(body) || bash("agi run query 'SELECT 1'") {
+		t.Error("allowed with settings that are a link")
 	}
 }

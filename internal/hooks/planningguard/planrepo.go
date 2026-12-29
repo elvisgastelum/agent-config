@@ -3,6 +3,7 @@ package planningguard
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
@@ -12,20 +13,21 @@ const PlanRepoWriteDetail = "in the clone of the plan repo, file writes are allo
 
 // PlanRepoSettingsDetail is the detail a call is denied with when the plan repo it would work on is not
 // the committed one.
-const PlanRepoSettingsDetail = "planRepo in .plans/settings.json is not the committed one, or the same command changes that file: planning works only on the plan repo that the last commit names."
+const PlanRepoSettingsDetail = ".plans/settings.json names the plan repo: planning may not change it on a machine that has a plan repo, and works only on the plan repo that the last commit names, in a file that is not a link."
 
 // connected is the managed clone of the repository of cwd, nil when it names no plan repo or its
-// settings cannot be used, which agi itself then reports. Planning may write .plans/settings.json, so
-// detail refuses a plan repo that the commit checked out does not name: else a session could connect
-// the repository to any plan repo with a clone on this machine.
+// settings cannot be used, which agi itself then reports. detail refuses a plan repo that the commit
+// checked out does not name: else a session could connect the repository to any plan repo with a clone
+// on this machine. agi reads the file after the guard did, so planningAllowed also refuses every write
+// of it, and a link, whose target planning could write, is refused here.
 func (g *Guard) connected(cwd string) (clone *planrepo.Clone, detail string) {
-	if g.host.DataDir == nil {
+	if !g.hasClones() {
 		return nil, ""
 	}
-	if g.settingsSeen {
+	root := g.RepoRoot(cwd)
+	if st, err := os.Lstat(filepath.Join(root, PlansDir, "settings.json")); err == nil && !st.Mode().IsRegular() && !st.IsDir() {
 		return nil, PlanRepoSettingsDetail
 	}
-	root := g.RepoRoot(cwd)
 	clone, err := planrepo.Find(g.host.DataDir(), root)
 	if err != nil || clone == nil {
 		return nil, ""
@@ -38,6 +40,15 @@ func (g *Guard) connected(cwd string) (clone *planrepo.Clone, detail string) {
 		return nil, PlanRepoSettingsDetail
 	}
 	return clone, ""
+}
+
+// hasClones reports whether agi keeps the clone of any plan repo on this machine.
+func (g *Guard) hasClones() bool {
+	if g.host.DataDir == nil {
+		return false
+	}
+	_, err := os.Lstat(planrepo.ReposDir(g.host.DataDir()))
+	return err == nil
 }
 
 // inManagedClone reports whether path lies in the folder of agi's clones of plan repos, whose own
@@ -61,6 +72,9 @@ func planRepoBody(g *Guard, path, cwd string) string {
 	here, ok := windowsPath(cwd)
 	if !ok {
 		return FileWriteDetail
+	}
+	if rel, ok := g.Rel(filepath.Join(g.RepoRoot(here), PlansDir), path, cwd); ok && strings.EqualFold(rel, "settings.json") {
+		return PlanRepoSettingsDetail
 	}
 	clone, detail := g.connected(here)
 	if detail != "" && g.inManagedClone(g.resolve(here, path)) {

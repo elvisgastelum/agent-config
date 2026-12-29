@@ -113,7 +113,7 @@ In a repository connected to a [plan repo](plan-repo.md), `agi run query` and `a
 
 The file tools may also write there, but only a [body](plans.md#bodies): `plan.md`, `epics/<id>.md` or `tickets/<id>.md` in the folder of a plan, beside a record that exists. Links are followed first, so a link that leaves the clone or leads into `.git` is denied. Every other file of the clone is denied to the file tools, and the whole clone to shell commands such as `cp`, `tee` and redirects.
 
-Planning may write `.plans/settings.json`, but not pick a plan repo with it: until the `planRepo` in the file is the one in the last commit, `agi run query`, `agi run plan` and the bodies are denied, and so is `agi` in a Bash command that also writes that file. A session that starts inside the clone may write nothing there.
+Planning cannot pick a plan repo. On a machine with the clone of any plan repo it may not write `.plans/settings.json`, in any repository. `agi run query`, `agi run plan` and the bodies are denied when the `planRepo` in that file is not the one in the last commit, or when the file is a link. A session that starts inside the clone may write nothing there.
 
 The guard reads the settings file, compares it with the committed one through git, and looks whether the clone is there. It never uses the network and never waits for the lock.
 

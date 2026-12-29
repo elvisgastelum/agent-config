@@ -146,13 +146,7 @@ func planningAllowed(g *Guard, path, cwd string) bool {
 	if err != nil || hasGitPart(rel) || g.inManagedClone(target) {
 		return false
 	}
-	if strings.EqualFold(rel, "settings.json") {
-		if g.agiSeen {
-			return false
-		}
-		g.settingsSeen = true
-	}
-	return true
+	return !strings.EqualFold(rel, "settings.json") || !g.hasClones()
 }
 
 // hasGitPart reports whether any component of path is .git, in any letter case.

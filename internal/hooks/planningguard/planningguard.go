@@ -19,9 +19,10 @@
 // breaks a session, so it always exits 0. Inside a rule, a malformed call it guards (no file
 // path, no subagent_type, no command) or any error fails closed and is denied.
 //
-// The guard prints no notice, writes no file and reaches no network. It runs one process:
-// `git rev-parse --show-toplevel` (GIT_* variables removed) to find the repository root, as
-// the TypeScript guard does.
+// The guard prints no notice, writes no file and reaches no network. It runs only git, with GIT_*
+// variables removed: `git rev-parse --show-toplevel` to find the repository root, as the TypeScript
+// guard does, and in a repository connected to a plan repo `git cat-file` to read the committed
+// settings (planrepo.go).
 package planningguard
 
 import (
@@ -67,8 +68,6 @@ type Guard struct {
 	// start is the folder a Bash call starts in: its repository's .plans/ is the one that may be
 	// written, wherever a cd goes.
 	start string
-	// settingsSeen is set once a Bash call writes .plans/settings.json, which can name another plan repo.
-	settingsSeen bool
 	// moved is set once a Bash call ran a mv: links and folders may then stand where the guard saw
 	// none, so only reads may follow.
 	moved bool
@@ -397,7 +396,7 @@ func (g *Guard) topLevel(cwd string) string {
 	if processPath(cwd) {
 		return ""
 	}
-	// The one process the guard starts: git, with stdin and stderr closed, as the TS guard runs it.
+	// The guard starts no process but git, with stdin and stderr closed, as the TS guard runs it.
 	// A repository written under .plans/ must not name the root in its config: see gitsafe.
 	root, err := g.Git(cwd, "rev-parse", "--show-toplevel")
 	if err != nil {
