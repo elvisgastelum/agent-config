@@ -1,0 +1,8 @@
+{
+  "answer": "It checks the whole list of files (git ls-tree) before the commit gets a name or a file is written, refuses the commit with the path and the problem, and keeps the last good commit usable. Refused: links, submodules, names of .git in any form, names Windows cannot hold, invisible characters, paths that differ only in case or accent form, over 10 MiB a file, 400 bytes a path, 100,000 names or 1 GiB in all. Push checks the same. Each Enter checks the config and that the clone holds only plain files and folders; Check, which the planning guard calls, reads only the config.",
+  "decided_by": "recommendation",
+  "id": 942939873038755594,
+  "question": "What does agi do with a fetched commit that holds a bad path? (IPT-59)",
+  "topic": "security",
+  "why": "A check after the checkout comes too late. On 10,000 files the commit check takes about 13 ms, Enter about 8 ms and Check 0.02 ms."
+}

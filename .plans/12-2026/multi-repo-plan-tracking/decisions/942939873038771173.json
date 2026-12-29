@@ -1,0 +1,8 @@
+{
+  "answer": "planrepotest calls planrepo.AllowFileRemotes, which allows the file protocol until the test ends; the clone keeps its https URL, which the git config of the test rewrites with insteadOf. A test builds agi and shows that the function is not linked in, and that a program built like a release refuses the file remote.",
+  "decided_by": "recommendation",
+  "id": 942939873038771173,
+  "question": "How do the two-clone tests reach a bare remote? (IPT-59)",
+  "topic": "security",
+  "why": "A build tag would break a plain go test ./..., and this way the tests run every other rule as users do."
+}
