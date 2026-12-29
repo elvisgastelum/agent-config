@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -475,7 +476,7 @@ func TestSyncNamesDeletedText(t *testing.T) {
 
 // TestSyncNamesDroppedCommits: git keeps what a reset or an amend dropped only for itself, so a note names it.
 func TestSyncNamesDroppedCommits(t *testing.T) {
-	const dropped = "has a text that was never shared and is only in commit"
+	const dropped = "has a text that was never shared, in commit"
 	for name, c := range map[string]struct {
 		do   func(a *machine)
 		says bool
@@ -1043,4 +1044,141 @@ func TestSyncNamesAFileInTheWayOfARebase(t *testing.T) {
 	if _, err := b.c.Git(t.Context(), "rebase", "--autostash", "origin/main"); err == nil || strings.Contains(err.Error(), "untracked") {
 		t.Errorf("the rebase did not come to the conflict: %v", err)
 	}
+}
+
+// TestSyncNamesWhatWasStagedMeanwhile: agi was killed while a new version came in, and the person went on.
+func TestSyncNamesWhatWasStagedMeanwhile(t *testing.T) {
+	for _, point := range []string{"next", "index", "branch"} {
+		for _, deleted := range []bool{false, true} {
+			t.Run(fmt.Sprint(point, deleted), func(t *testing.T) {
+				r, a, b := machines(t)
+				b.quiet(nil)
+				if deleted {
+					deleteForEveryone(r, body)
+				} else {
+					a.quiet(func() { a.write(body, lines+"theirs\n") })
+				}
+				b.killed(point)
+				b.write(body, "mine\n")
+				b.git("add", body)
+				_ = os.Remove(b.path(body))
+				contains(t, b.command(false, nil), body+" has a new version from the plan repo", "cat-file -p ")
+				b.quiet(nil)
+			})
+		}
+	}
+}
+
+// TestSyncLeavesADeletedBodyDeleted: the record stays, so the body was meant, also when the record changed here.
+func TestSyncLeavesADeletedBodyDeleted(t *testing.T) {
+	r, a, b := machines(t)
+	b.quiet(nil)
+	deleteForEveryone(r, body)
+	b.write(plan+"tickets/T1.json", `{"state": "done"}`)
+	b.quiet(nil)
+	a.quiet(nil)
+	for _, m := range []*machine{a, b} {
+		if got := m.read(body); got != "" {
+			t.Errorf("%s: the body is back: %q", m.m.Name, got)
+		}
+	}
+}
+
+// TestSyncNamesADroppedTextThatItDoesNotShare: it is still on the disk, but nothing would name it once it is gone.
+func TestSyncNamesADroppedTextThatItDoesNotShare(t *testing.T) {
+	const page, record = "sprints/new.md", plan + "tickets/T7"
+	t.Run("page", func(t *testing.T) {
+		_, a, _ := machines(t)
+		a.write(page, "a page\n")
+		a.git("add", page)
+		a.byHand()
+		_ = a.command(true, nil)
+		a.git("reset", "-q", "HEAD~1")
+		contains(t, a.command(true, nil), page+" has a text that was never shared", page+" is a new page")
+	})
+	t.Run("body", func(t *testing.T) {
+		_, a, _ := machines(t)
+		_ = a.command(true, func() { a.write(record+".json", "{}"); a.write(record+".md", "a body\n") })
+		a.git("reset", "-q", "HEAD~1")
+		_ = os.Remove(a.path(record + ".json"))
+		contains(t, a.command(true, nil), record+".md has a text that was never shared", record+".json has a text that was never shared")
+	})
+	t.Run("shared again", func(t *testing.T) {
+		_, a, _ := machines(t)
+		_ = a.command(true, func() { a.write(record+".json", "{}"); a.write(record+".md", "a body\n") })
+		a.git("reset", "-q", "HEAD~1")
+		if said := a.command(true, nil); strings.Contains(said, "never shared") {
+			t.Error(said)
+		}
+	})
+}
+
+// TestSyncSettlesAConflictThatNoCommitHas: agi said that the text of this machine was gone, after it was settled.
+func TestSyncSettlesAConflictThatNoCommitHas(t *testing.T) {
+	_, a, _ := machines(t)
+	const name = plan + "tickets/T7"
+	a.write(name+".json", "{}")
+	a.write(name+".md", "mine\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n")
+	a.git("add", ".")
+	a.byHand()
+	a.git("rm", "-r", "-q", "-f", plan)
+	contains(t, a.command(false, nil), back, "Edit "+a.path(name+".md"))
+	a.write(name+".md", "settled\n")
+	a.quiet(nil)
+}
+
+// TestSyncNamesAConflictThatAnotherReplaced: the person deleted the plan with an open conflict, and then a newer
+// text that has one too.
+func TestSyncNamesAConflictThatAnotherReplaced(t *testing.T) {
+	_, a, b := machines(t)
+	both(a, b, body, "yours\n", "mine\n")
+	contains(t, b.command(false, nil), body)
+	b.git("rm", "-r", "-q", "-f", plan)
+	b.byHand()
+	b.write(plan+"tickets/T1.json", "{}\n")
+	b.write(body, "another\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n")
+	b.git("add", ".")
+	b.byHand()
+	b.git("rm", "-r", "-q", "-f", plan)
+	b.byHand()
+	contains(t, b.command(false, nil), body+" had a conflict", "cat-file -p")
+	contains(t, b.read(body), "another")
+}
+
+// TestSyncOfAPlanInTwoSpellings: agi gave only one of the files its known name, and its advice went in a circle.
+func TestSyncOfAPlanInTwoSpellings(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the disk may ignore case")
+	}
+	_, a, b := machines(t)
+	const other = "plans/12-2026/Shop/"
+	a.git("mv", plan+"tickets", plan+"Tickets")
+	a.git("mv", strings.TrimSuffix(plan, "/"), strings.TrimSuffix(other, "/"))
+	a.byHand()
+	a.write(body, "a stray text\n")
+	a.git("add", ".")
+	a.byHand()
+	for range 3 { // as the message says
+		if at := becauRE.FindStringSubmatch(a.command(false, nil)); at != nil {
+			a.git("rm", "-r", "-q", "-f", at[1])
+			a.byHand()
+		}
+	}
+	a.quiet(nil)
+	b.quiet(nil)
+	if got := b.read(other + "tickets/T1.md"); got != lines {
+		t.Errorf("the body is %q", got)
+	}
+}
+
+// TestSyncNamesAConflictThatAMergeReplaced: the person merged by hand what agi had not taken in yet.
+func TestSyncNamesAConflictThatAMergeReplaced(t *testing.T) {
+	_, a, b := machines(t)
+	both(a, b, body, "yours\n", "mine\n")
+	contains(t, b.command(false, nil), body)
+	b.git("checkout", "HEAD", "--", body)
+	a.quiet(func() { a.write(body, "newer\n") })
+	b.online("fetch", "-q", "origin")
+	b.git("merge", "-q", "--ff-only", "origin/main")
+	contains(t, b.command(false, nil), body+" had a conflict", "cat-file -p")
 }

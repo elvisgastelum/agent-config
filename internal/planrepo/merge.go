@@ -229,7 +229,11 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 			}
 		}
 		// A new text is no use without its record, which somebody else has deleted, and the other way round.
-		if of := cmp.Or(recordOf(name), bodyOf(name)); of != "" && our != "" && our != old {
+		of := recordOf(name)
+		if there == "" {
+			of = cmp.Or(of, bodyOf(name))
+		}
+		if of != "" && our != "" && our != old {
 			key := ours.key(of)
 			if f := ours.files[key]; f.name != "" && theirs.files[key].name == "" && was.files[key].name != "" {
 				of = spell(key, was, ours, theirs)
@@ -321,6 +325,7 @@ func (s *Sync) blocksRebase(ours, theirs listing) error {
 // listing is what a commit has, by folded path: two names that differ only in case are one file, because they
 // cannot be side by side on every disk.
 type listing struct {
+	all   []listed
 	files map[string]listed
 	names map[string]string // of the files and of their folders
 	fold  cases.Caser
@@ -334,7 +339,7 @@ type listed struct {
 }
 
 func (c *Clone) list(ctx context.Context, commit string) (l listing, err error) {
-	l = listing{map[string]listed{}, map[string]string{}, cases.Fold()}
+	l = listing{nil, map[string]listed{}, map[string]string{}, cases.Fold()}
 	out, err := c.Git(ctx, "ls-tree", "-r", "-z", commit)
 	if err != nil {
 		return l, err
@@ -342,7 +347,9 @@ func (c *Clone) list(ctx context.Context, commit string) (l listing, err error) 
 	for _, entry := range strings.Split(out, "\x00") {
 		meta, name, ok := strings.Cut(entry, "\t")
 		if f := strings.Fields(meta); ok && len(f) == 3 {
-			l.files[l.key(name)] = listed{name, f[2], !strings.HasPrefix(f[0], "100")}
+			file := listed{name, f[2], !strings.HasPrefix(f[0], "100")}
+			l.all = append(l.all, file)
+			l.files[l.key(name)] = file
 			for ; name != "." && l.names[l.key(name)] == ""; name = path.Dir(name) {
 				l.names[l.key(name)] = name
 			}

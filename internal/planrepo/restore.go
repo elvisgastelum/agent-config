@@ -72,6 +72,13 @@ func (s *Sync) dropOpen(ctx context.Context, r refs, last bool) error {
 			names[openPrefix(f.name)] = f.name
 		}
 	}
+	files, err := c.Git(ctx, "ls-files", "-z", "--cached", "--others")
+	if err != nil {
+		return err
+	}
+	for _, name := range strings.Split(files, "\x00") {
+		names[openPrefix(name)] = name // perhaps no commit has it, because everything of it is in the conflict
+	}
 	kept := r.last == ""
 	if !last && !kept && r.local != "" {
 		var err error
@@ -126,18 +133,18 @@ func (s *Sync) dropOpen(ctx context.Context, r refs, last bool) error {
 	if err := s.keep(notes); err != nil {
 		return err
 	}
-	_, err := c.runWith(ctx, local, nil, strings.NewReader(lines.String()), "update-ref", "--stdin")
+	_, err = c.runWith(ctx, local, nil, strings.NewReader(lines.String()), "update-ref", "--stdin")
 	return err
 }
 
-// wasCommitted reports whether the file name had the text data in a commit that agi has seen.
+// wasCommitted reports whether the file name had the text data in a commit that agi has seen or that git fetched.
 func (s *Sync) wasCommitted(ctx context.Context, r refs, name string, data []byte) (bool, error) {
 	id, err := s.c.storeText(ctx, data) // git log refuses to look for what it does not have
 	if err != nil {
 		return false, err
 	}
 	args := []string{"log", "-1", "--root", "-m", "--full-history", "--format=%H", "--find-object=" + id}
-	for _, commit := range []string{r.remote, r.last} {
+	for _, commit := range []string{r.remote, r.last, r.fetched} { // the last, because a person may have merged it
 		if commit != "" {
 			args = append(args, commit)
 		}
@@ -149,6 +156,33 @@ func (s *Sync) wasCommitted(ctx context.Context, r refs, name string, data []byt
 func (s *Sync) goneConflict(name, text string) string {
 	return fmt.Sprintf("%s had a conflict, and the text of this machine was never shared and is not in it now. git -C %s cat-file -p %s shows both versions",
 		cmp.Or(plainPath(name), "a file that is gone"), s.c.Root, text)
+}
+
+// replaceOpen returns the lines for git update-ref that make a ref for the conflict text of the file name, whose
+// version in the commit is theirs. It takes the place of an earlier conflict, whose lines are named if they are
+// gone: a restore can bring back another conflict than the one that somebody deleted.
+func (s *Sync) replaceOpen(ctx context.Context, r refs, name, theirs, text string) (lines string, err error) {
+	ref := openRef(name, theirs)
+	for _, old := range sortedKeys(r.open) {
+		if !strings.HasPrefix(old, openPrefix(name)) {
+			continue
+		}
+		if r.open[old] != text {
+			var texts [2][]byte
+			if err := s.c.blobs(ctx, []string{r.open[old], text}, func(i int, data []byte) error { texts[i] = bytes.Clone(data); return nil }); err != nil {
+				return "", err
+			}
+			if moreLines(texts[0], texts[1]) {
+				if err := s.keep([]string{s.goneConflict(name, r.open[old])}); err != nil {
+					return "", err
+				}
+			}
+		}
+		if old != ref {
+			lines += fmt.Sprintf("delete %s %s\n", old, r.open[old])
+		}
+	}
+	return lines + fmt.Sprintf("update %s %s\n", ref, text), nil
 }
 
 // moreLines reports whether text has a line that none of the others has. Empty lines and markers do not count.
@@ -250,8 +284,7 @@ type past struct {
 	have     map[string]string // the names of all files in r.local
 	dirs     map[string]string // and of their folders too
 	blobs    map[string]bool   // the blobs in r.local
-	blobOf   map[string]string // the same, by file
-	fit      map[string]bool   // the files that are no links
+	all      []listed          // the files in r.local
 
 	deleted []old               // every version that a commit deleted
 	added   map[string][]string // by blob, the commits that added a file with it
@@ -316,19 +349,23 @@ func (s *Sync) restore(ctx context.Context, r refs) (again bool, err error) {
 		return nil
 	}
 	// A commit may also have changed the case of a name that agi knows, which hides the file on most machines.
-	for _, key := range sortedKeys(p.have) {
-		now := p.have[key]
-		if name := knownName(now); name != now && p.fit[key] {
-			if large, err := c.tooLarge(ctx, p.blobOf[key]); err != nil {
+	taken := map[string]bool{}
+	for _, f := range p.all {
+		taken[f.name] = true
+	}
+	for _, f := range p.all { // not by key, because one commit may have a file in both spellings
+		if name := knownName(f.name); name != f.name && !f.link && !taken[name] {
+			if large, err := c.tooLarge(ctx, f.blob); err != nil {
 				return false, err
 			} else if large {
 				continue // checkOwnTree refuses it
 			}
-			commit.WriteString(indexLines(now, "") + indexLines(name, p.blobOf[key]))
+			taken[name] = true
+			commit.WriteString(indexLines(f.name, "") + indexLines(name, f.blob))
 			for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
 				p.dirs[p.key(dir)] = dir
 			}
-			back[key] = true
+			back[p.key(name)] = true
 			names = append(names, name)
 		}
 	}
@@ -477,7 +514,7 @@ func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
 		return nil, err
 	}
 	p := &past{r: r, fold: cases.Fold(), parents: parents, versions: map[string][]old{}, shared: map[string]string{},
-		have: map[string]string{}, blobs: map[string]bool{}, blobOf: map[string]string{}, fit: map[string]bool{},
+		have: map[string]string{}, blobs: map[string]bool{},
 		added: map[string][]string{}, used: map[string]bool{}}
 	gone := map[string]bool{}
 	for _, st := range steps {
@@ -509,9 +546,9 @@ func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.dirs = have.names
+	p.all, p.dirs = have.all, have.names
 	for key, f := range have.files {
-		p.have[key], p.blobOf[key], p.blobs[f.blob], p.fit[key] = f.name, f.blob, true, !f.link
+		p.have[key], p.blobs[f.blob] = f.name, true
 	}
 	var names []string
 	for key, versions := range p.versions {
@@ -910,7 +947,9 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 		}
 		if !large {
 			var known [][]byte // where a line may be still
-			if data, _, err := c.readFile(name); err == nil {
+			if keeps, err := s.keepsFile(ctx, r, name, r.local == "" || used[0].files[used[0].key(name)].name == ""); err != nil {
+				return err
+			} else if data, _, err := c.readFile(name); err == nil && keeps {
 				known = append(known, data)
 			}
 			ids := []string{blob}
@@ -938,7 +977,7 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 				return nil
 			}
 		}
-		p.note("%s has a text that was never shared and is only in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
+		p.note("%s has a text that was never shared, in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
 			plainPath(name), commit, c.Root, commit, plainPath(name))
 		return nil
 	}
@@ -964,6 +1003,22 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 		}
 	}
 	return s.keep(s.said(p))
+}
+
+// keepsFile reports whether agi commits what the file name holds now, or knows it as a conflict. Else the text is
+// gone when somebody deletes the file. fresh means that the branch does not have the file.
+func (s *Sync) keepsFile(ctx context.Context, r refs, name string, fresh bool) (bool, error) {
+	for ref := range r.open {
+		if strings.HasPrefix(ref, openPrefix(name)) {
+			return true, nil
+		}
+	}
+	staged, err := s.c.Git(ctx, "ls-files", "--", ":(literal)"+name)
+	if err != nil {
+		return false, err
+	}
+	_, held, err := s.load(ctx, r, name, staged == "", fresh, false)
+	return held == nil || held.lost, err
 }
 
 // keep adds notes, and writes all of them down until Notes shows them.

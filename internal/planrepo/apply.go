@@ -260,7 +260,11 @@ func (s *Sync) finish(ctx context.Context) error {
 	fmt.Fprintf(&lines, "update refs/heads/%s %s %s\nupdate %s %s\ndelete %s %s\n", r.branch, to, orZero(from), lastRef, to, nextRef, r.next)
 	for _, name := range sortedKeys(open) {
 		if open[name] != "" {
-			fmt.Fprintf(&lines, "update %s %s\n", openRef(name, theirs[name]), open[name])
+			more, err := s.replaceOpen(ctx, r, name, theirs[name], open[name])
+			if err != nil {
+				return err
+			}
+			lines.WriteString(more)
 		}
 	}
 	_, err = c.runWith(ctx, local, nil, strings.NewReader(lines.String()), "update-ref", "-m", "agi: sync", "--stdin")
@@ -345,9 +349,22 @@ func (c *Clone) removeFile(name string) error {
 	return nil
 }
 
+// notInFile reports whether the text id has a line that the file name does not have.
+func (s *Sync) notInFile(ctx context.Context, name, id string) (more bool, err error) {
+	if large, err := s.c.tooLarge(ctx, id); err != nil || large {
+		return large, err
+	}
+	now, _, err := s.c.readFile(name)
+	if err != nil && !errors.Is(err, errTooLarge) {
+		return false, err
+	}
+	err = s.c.blobs(ctx, []string{id}, func(_ int, data []byte) error { more = moreLines(data, now); return nil })
+	return more, err
+}
+
 // resetIndex makes the index hold the commit to instead of from, in one step. What git holds as unmerged stays so:
 // a person has to settle it, for example after a git stash pop. And so does what a person has staged and agi does
-// not commit, unless it is among the changes.
+// not commit. Of a file that is among the changes, a note names the staged text.
 func (s *Sync) resetIndex(ctx context.Context, from, to string, changes []fileChange) error {
 	c := s.c
 	marked, err := c.Git(ctx, "ls-files", "-u", "-z")
@@ -369,15 +386,35 @@ func (s *Sync) resetIndex(ctx context.Context, from, to string, changes []fileCh
 	if err != nil {
 		return err
 	}
-	changed := map[string]bool{}
+	changed := map[string]string{}
 	for _, ch := range changes {
-		changed[ch.name] = true
+		changed[ch.name] = ch.to
 	}
+	new, err := c.blobIDs(ctx, to, sortedKeys(changed))
+	if err != nil {
+		return err
+	}
+	var notes []string
 	parts := strings.Split(strings.TrimSuffix(staged, "\x00"), "\x00")
 	for i := 0; i+1 < len(parts); i += 2 {
-		if meta := strings.Fields(parts[i]); len(meta) == 5 && meta[3] != zeroID && !changed[parts[i+1]] {
-			lines.WriteString(meta[1] + " " + meta[3] + "\t" + parts[i+1] + "\x00")
+		meta, name := strings.Fields(parts[i]), parts[i+1]
+		if len(meta) != 5 || meta[3] == zeroID {
+			continue
 		}
+		work, ok := changed[name]
+		if !ok {
+			lines.WriteString(meta[1] + " " + meta[3] + "\t" + name + "\x00")
+		} else if meta[3] != work && meta[3] != new[name] && meta[1] != "160000" {
+			// Staged since agi was killed in the middle of this. The index has room for one version only.
+			if more, err := s.notInFile(ctx, name, meta[3]); err != nil {
+				return err
+			} else if more {
+				notes = append(notes, fmt.Sprintf("%s has a new version from the plan repo, and what was staged of it on this machine was never shared. git -C %s cat-file -p %s shows it", plainPath(name), c.Root, meta[3]))
+			}
+		}
+	}
+	if err := s.keep(notes); err != nil {
+		return err
 	}
 	// A copy, so that git keeps what it knows about the files that stay the same.
 	tmp, index := filepath.Join(s.tmp, "next-index"), filepath.Join(c.Root, ".git", "index")

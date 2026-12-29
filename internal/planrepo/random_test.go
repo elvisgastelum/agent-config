@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"math/rand/v2"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -43,7 +44,7 @@ func TestSyncRandom(t *testing.T) {
 		}
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			r, a, b := machines(t)
-			w := &world{T: t, rnd: rand.New(rand.NewPCG(seed, 0)), r: r, owed: [2]map[string]bool{{}, {}}, records: map[string]bool{}, bodies: map[string]bool{}, gone: map[string]bool{}, alone: map[string]bool{}}
+			w := &world{T: t, rnd: rand.New(rand.NewPCG(seed, 0)), r: r, owed: [2]map[string]bool{{}, {}}, seen: [2]map[string]bool{{}, {}}, records: map[string]bool{}, bodies: map[string]bool{}, gone: map[string]bool{}, alone: map[string]bool{}}
 			w.m = [2]*machine{a, b}
 			if seed%3 == 0 { // nobody sees the markers of a conflict in here
 				a.quiet(func() { a.write(body, "```\n"+lines+"```\n") })
@@ -79,10 +80,12 @@ type world struct {
 	m       [2]*machine
 	words   int
 	owed    [2]map[string]bool // the words that a machine wrote and that must be somewhere
+	seen    [2]map[string]bool // the words that were in a commit that agi used, so agi has to name them
 	records map[string]bool    // every record that the plan repo ever had, in lower case
 	bodies  map[string]bool    // every body that it ever had
 	gone    map[string]bool    // the bodies that somebody deleted, and perhaps not their records
 	alone   map[string]bool    // the bodies whose record somebody deleted for everyone, or never committed
+	beside  bool               // agi is at work and has the lock, for which a person's git does not ask
 	moved   bool               // somebody moved a plan. agi brings only records back, with their bodies
 	log     []string
 }
@@ -92,7 +95,15 @@ func (w *world) say(format string, args ...any) { w.log = append(w.log, fmt.Spri
 // git runs git as the person does. A command that has nothing to do may fail.
 func (w *world) git(i int, args ...string) string {
 	w.m[i].m.Use()
-	out, err := w.m[i].c.Git(w.Context(), args...)
+	var out string
+	var err error
+	if w.beside {
+		var data []byte
+		data, err = exec.Command("git", append([]string{"-C", w.m[i].c.Root}, args...)...).Output()
+		out = string(data)
+	} else {
+		out, err = w.m[i].c.Git(w.Context(), args...)
+	}
 	w.say("  %d$ git %.150s: %v", i, strings.Join(args, " "), err)
 	return out
 }
@@ -171,7 +182,7 @@ func (w *world) remove(i int, name string, how int) {
 		known += w.git(i, "cat-file", "-p", ref)
 	}
 	for word := range gone {
-		if !strings.Contains(known, word) {
+		if !strings.Contains(known, word) && !w.seen[i][word] {
 			delete(w.owed[0], word)
 			delete(w.owed[1], word)
 		}
@@ -223,10 +234,9 @@ func (w *world) edit(i int, name string) {
 		w.settledWords(w.git(i, "show", "HEAD:"+name)) // it replaces that one
 	}
 	if w.git(i, "rev-list", "-1", "refs/agi/last", "^HEAD") == "" { // and the conflict that is not in the file any more
-		known := w.git(i, "log", "-p", "-m", "HEAD")
 		for _, ref := range strings.Fields(w.git(i, "for-each-ref", "--format=%(objectname)", "refs/agi/open")) {
 			for _, word := range wordRE.FindAllString(w.git(i, "cat-file", "-p", ref), -1) {
-				if !strings.Contains(known, word) && !strings.Contains(text, word) {
+				if !strings.Contains(text, word) {
 					w.settledWords(word)
 				}
 			}
@@ -236,6 +246,24 @@ func (w *world) edit(i int, name string) {
 	at := w.rnd.IntN(len(list))
 	w.say("  %d$ write %s to line %d of %s", i, word, at, name)
 	m.write(name, strings.Join(slices.Insert(list, at, word+"\n"), ""))
+}
+
+// meddle changes a file in the middle of the work of agi, or after agi was killed in it. Only then there is time
+// to delete it again too: what comes and goes while one command runs is not for agi to see.
+func (w *world) meddle(i int, killed bool) {
+	name := w.pick(append(w.files(i, isText), body)...)
+	w.say("  meanwhile")
+	w.beside = true
+	defer func() { w.beside = false }()
+	w.edit(i, name)
+	if w.rnd.IntN(3) == 0 {
+		return
+	}
+	w.forget(i, name)
+	w.git(i, "add", name)
+	if killed && w.rnd.IntN(2) == 0 {
+		w.remove(i, name, 0)
+	}
 }
 
 func (w *world) step(i int) {
@@ -349,10 +377,17 @@ func (w *world) step(i int) {
 		point := w.pick("gone", "committed", "merge", "next", "removed", "file", "index", "branch")
 		after := w.rnd.IntN(3)
 		planrepo.SetAt(w.T, func(at, _ string) error {
-			if at == point {
-				if after--; after < 0 {
-					return errors.New("killed at " + point)
-				}
+			if at != point {
+				return nil
+			}
+			if after--; after >= 0 {
+				return nil
+			}
+			if n == 16 {
+				return errors.New("killed at " + point)
+			}
+			if after == -1 {
+				w.meddle(i, false)
 			}
 			return nil
 		})
@@ -368,6 +403,9 @@ func (w *world) step(i int) {
 		}
 		if strings.Contains(said, "killed at") {
 			w.say("  %d$ agi was killed at %s", i, point) // and nobody saw what it had to say
+			if w.rnd.IntN(2) == 0 {
+				w.meddle(i, true)
+			}
 		} else {
 			w.named(i, said)
 		}
@@ -551,6 +589,9 @@ var (
 // named takes note of the texts that a message tells the person where to find.
 func (w *world) named(i int, said string) {
 	w.say("  %d$ agi: %s", i, strings.ReplaceAll(said, w.m[i].c.Root, "<clone>"))
+	for _, word := range wordRE.FindAllString(w.git(i, "log", "-p", "-m", "refs/agi/last", "--"), -1) {
+		w.seen[i][word] = true
+	}
 	for _, at := range showRE.FindAllStringSubmatch(said, -1) {
 		text := w.git(i, "show", at[1])
 		if text == "" && strings.Contains(at[1], ":") {
@@ -658,6 +699,7 @@ func (w *world) follow(i int, said string) bool {
 					break
 				}
 				for _, file := range open {
+					w.settledWords(m.read(file)) // the person has seen both
 					w.git(i, "checkout", "--ours", "--", file)
 				}
 				w.git(i, "add", "-A")
@@ -738,6 +780,7 @@ func (w *world) check(i int) {
 			known += w.m[j].read(name)
 		}
 	}
+	known += w.git(i, "grep", "--cached", "-h", "word") // what agi does not share stays staged
 	for word := range w.owed[i] {
 		if !strings.Contains(known, word) {
 			w.Errorf("%s is lost, which machine %d wrote", word, i)
