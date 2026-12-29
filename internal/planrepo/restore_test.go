@@ -675,6 +675,139 @@ func TestSyncDeletesARestoredConflict(t *testing.T) {
 	}
 }
 
+// upstream does work in a clone that agi does not know, and pushes it.
+func upstream(r *planrepotest.Repo, work func(git func(args ...string))) {
+	r.A.Use()
+	r.A.Git("pull", "-q")
+	work(func(args ...string) { r.A.Git(args...) })
+	r.A.Git("push", "-q", "origin", "HEAD:main")
+}
+
+// TestSyncAfterAResetThatKeepsTheFiles: git does not know the files then, but they are what the plan repo has.
+func TestSyncAfterAResetThatKeepsTheFiles(t *testing.T) {
+	r, a, b := machines(t)
+	change := func(text string) {
+		upstream(r, func(git func(args ...string)) {
+			r.A.Write("README.md", text)
+			r.A.Write("sprints/new.md", text)
+			git("add", ".")
+			git("commit", "-q", "-m", "by hand")
+		})
+	}
+	change("one\n")
+	a.quiet(nil)
+	a.git("reset", "-q", "HEAD~1")
+	a.command(false, func() { a.write(plan+"tickets/T2.json", "{}\n") })
+	a.quiet(nil)
+	b.quiet(nil)
+	if b.read(plan+"tickets/T2.json") == "" {
+		t.Fatal("the new ticket did not arrive")
+	}
+	_ = os.Remove(a.path("README.md"))
+	change("two\n")
+	a.command(false, nil)
+	if got := a.read("README.md"); got != "two\n" {
+		t.Errorf("README.md is %q", got)
+	}
+	a.write("README.md", "mine\n")
+	change("three\n")
+	contains(t, a.command(false, nil), "README.md was changed in the plan repo", "Move "+a.path("README.md")+" out of the clone")
+	_ = os.Remove(a.path("README.md"))
+	a.quiet(nil)
+	if a.read("README.md") != "three\n" || a.read("sprints/new.md") != "three\n" {
+		t.Errorf("%q and %q", a.read("README.md"), a.read("sprints/new.md"))
+	}
+}
+
+// TestSyncNamesAConflictDroppedForAMergedText: only a merge commit of the plan repo has the text.
+func TestSyncNamesAConflictDroppedForAMergedText(t *testing.T) {
+	r, _, b := machines(t)
+	upstream(r, func(git func(args ...string)) {
+		git("checkout", "-q", "-b", "side")
+		r.A.Write(body, strings.Replace(lines, "one", "one a", 1))
+		git("commit", "-q", "-a", "-m", "by hand")
+		git("checkout", "-q", "-")
+		r.A.Write(body, strings.Replace(lines, "seven", "seven a", 1))
+		git("commit", "-q", "-a", "-m", "by hand")
+		git("merge", "-q", "--no-edit", "side")
+	})
+	b.write(body, "mine\n")
+	contains(t, b.command(false, nil), body)
+	b.git("checkout", "HEAD", "--", body)
+	contains(t, b.command(false, nil), body+" had a conflict")
+	b.quiet(nil)
+}
+
+// TestSyncRestoresAMisspelledRecord: agi never saw it under the name that it finds.
+func TestSyncRestoresAMisspelledRecord(t *testing.T) {
+	_, a, b := machines(t)
+	const dir = "plans/01-2027/shop/"
+	a.write(dir+"Tickets/T9.json", "{}\n")
+	a.write(dir+"Tickets/T9.md", "nine\n")
+	a.git("add", ".")
+	a.byHand()
+	a.git("rm", "-q", dir+"Tickets/T9.json")
+	a.byHand()
+	contains(t, a.command(false, nil), back)
+	b.quiet(nil)
+	if b.read(dir+"tickets/T9.json") == "" || b.read(dir+"tickets/T9.md") != "nine\n" {
+		t.Error("the ticket did not arrive")
+	}
+}
+
+// TestSyncNamesTheTextOfADeletedBranch: the plan branch is gone, and with it every commit of this machine.
+func TestSyncNamesTheTextOfADeletedBranch(t *testing.T) {
+	_, a, _ := machines(t)
+	a.command(true, func() { a.write(body, lines+"only here\n") })
+	a.git("update-ref", "-d", "HEAD")
+	a.git("read-tree", "--empty")
+	_ = os.RemoveAll(a.path("plans"))
+	contains(t, a.command(false, nil), body+" has a text that was never shared")
+	a.quiet(nil)
+	if a.read(body) != lines {
+		t.Errorf("the body is %q", a.read(body))
+	}
+}
+
+// TestSyncOfALargeFileInAMisspelledFolder: agi refuses it as it is, and does not try to rename it.
+func TestSyncOfALargeFileInAMisspelledFolder(t *testing.T) {
+	_, a, _ := machines(t)
+	a.write(plan+"tickets/T7.json", strings.Repeat(" ", 12<<20)+"{}")
+	a.git("add", ".")
+	a.byHand()
+	a.git("mv", plan+"tickets", plan+"moving")
+	a.git("mv", plan+"moving", plan+"Tickets")
+	a.byHand()
+	contains(t, a.command(false, nil), "larger than 10 MiB")
+	a.git("rm", "-q", a.git("ls-files", ":(icase)"+plan+"tickets/T7.json"))
+	a.byHand()
+	contains(t, a.command(false, nil), "/T7.json was deleted on this machine")
+	a.quiet(nil)
+}
+
+// TestSyncNamesTheDeletedTextOfADroppedCommit: agi was killed before it could bring the plan back, and then the
+// commit that deleted it went away too.
+func TestSyncNamesTheDeletedTextOfADroppedCommit(t *testing.T) {
+	_, a, b := machines(t)
+	a.write(body, lines+"only here\n")
+	a.git("add", ".")
+	a.byHand()
+	a.git("rm", "-r", "-q", plan)
+	a.byHand()
+	planrepo.SetAt(t, func(at, _ string) error {
+		if at == "file" {
+			return errors.New("killed")
+		}
+		return nil
+	})
+	a.m.Use()
+	_ = a.c.NewSync(false, 20*time.Second).Before(t.Context())
+	planrepo.SetAt(t, func(string, string) error { return nil })
+	a.git("reset", "-q", "--hard", "HEAD~2")
+	contains(t, a.command(false, nil), body+" has a text that was never shared")
+	arrived(t, a, b, lines)
+}
+
 // TestSyncOfADroppedLargeFile: agi refused the commit, and the person undid it.
 func TestSyncOfADroppedLargeFile(t *testing.T) {
 	for name, undo := range map[string]func(a *machine){

@@ -32,20 +32,30 @@ func (s *Sync) change(ctx context.Context, r refs, to, work string) error {
 		} else if other != "" {
 			return &StopError{Key: c.Key, Path: ch.name, Problem: "is new in the plan repo, and " + c.file(other) + " is in its place on this machine", Next: "Move that away, then run the command again"}
 		}
-		if held, ok := s.held[ch.name]; ok {
-			return &StopError{Key: c.Key, Path: ch.name, Problem: "was changed in the plan repo, and the version on this machine cannot be shared: it " + held.why,
-				Next: "Settle that first, then run the command again"}
-		}
 		if held, ok := s.held[bodyOf(ch.name)]; ok && ch.to == "" && held.conflict {
 			// The merge keeps the record of a changed body, but only of one that is committed.
 			return &StopError{Key: c.Key, Path: ch.name, Problem: "was deleted in the plan repo, and its text on this machine has a conflict: " + plainPath(bodyOf(ch.name)) + " " + held.why,
 				Next: "Settle that first, then run the command again"}
 		}
+		done, moved := s.settled(ch)
+		if moved == nil && done {
+			continue
+		}
+		if held, ok := s.held[ch.name]; ok {
+			if _, err := os.Lstat(c.file(ch.name)); errors.Is(err, fs.ErrNotExist) {
+				continue // agi does not share that it is gone, so it comes back
+			}
+			next := "Settle that first, then run the command again"
+			if kindOf(ch.name) == unknownFile {
+				next = "Move " + c.file(ch.name) + " out of the clone, then run the command again"
+			}
+			return &StopError{Key: c.Key, Path: ch.name, Problem: "was changed in the plan repo, and the version on this machine cannot be shared: it " + held.why, Next: next}
+		}
 		if ch.from == "" && removed.makesRoom(ch.name) {
 			continue // what is there now is the file that goes
 		}
-		if _, err := s.settled(ch); err != nil {
-			return err
+		if moved != nil {
+			return moved
 		}
 	}
 	tree, err := c.Git(ctx, "rev-parse", "--verify", work+"^{tree}")

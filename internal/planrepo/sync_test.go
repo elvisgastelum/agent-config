@@ -478,7 +478,7 @@ func TestSyncStops(t *testing.T) {
 	both(a, b, plan+"plan.json", `{"a": 1}`, `{"b": 1}`)
 	before := b.read(plan + "plan.json")
 	said := b.command(false, nil)
-	contains(t, said, plan+"plan.json was changed on this machine and in the plan repo", "git rebase origin/main", "git rebase --continue")
+	contains(t, said, plan+"plan.json was changed on this machine and in the plan repo", "git rebase --autostash origin/main", "git rebase --continue")
 	if b.read(plan+"plan.json") != before {
 		t.Error("the record changed")
 	}

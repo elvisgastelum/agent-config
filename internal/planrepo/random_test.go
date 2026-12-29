@@ -28,6 +28,7 @@ const usualSeeds = 8
 var (
 	randomSeed  = flag.Uint64("random.seed", 1, "the first seed of TestSyncRandom")
 	randomSeeds = flag.Uint64("random.seeds", usualSeeds, "how many seeds TestSyncRandom runs")
+	randomSteps = flag.Int("random.steps", 14, "how many random things happen for each seed")
 )
 
 // TestSyncRandom does random things in two clones, by hand and with agi, and checks the rules of restore.go after
@@ -48,7 +49,7 @@ func TestSyncRandom(t *testing.T) {
 				a.quiet(func() { a.write(body, "```\n"+lines+"```\n") })
 				b.quiet(nil)
 			}
-			for range 14 {
+			for range *randomSteps {
 				w.step(w.rnd.IntN(2))
 				if t.Failed() {
 					break
@@ -217,6 +218,16 @@ func (w *world) edit(i int, name string) {
 	if record := strings.TrimSuffix(name, ".md") + ".json"; text == "" && (!strings.HasPrefix(name, "plans/") || m.read(record) != "") {
 		w.settledWords(w.git(i, "show", "HEAD:"+name)) // it replaces that one
 	}
+	if text == "" { // and the conflict that was in the file
+		known := w.git(i, "log", "-p", "-m", "HEAD")
+		for _, ref := range strings.Fields(w.git(i, "for-each-ref", "--format=%(objectname)", "refs/agi/open")) {
+			for _, word := range wordRE.FindAllString(w.git(i, "cat-file", "-p", ref), -1) {
+				if !strings.Contains(known, word) {
+					w.settledWords(word)
+				}
+			}
+		}
+	}
 	list := strings.SplitAfter(text, "\n")
 	at := w.rnd.IntN(len(list))
 	w.say("  %d$ write %s to line %d of %s", i, word, at, name)
@@ -234,7 +245,7 @@ func (w *world) step(i int) {
 	commit := func() {
 		w.git(i, "commit", "-q", "-m", "by hand")
 	}
-	n := w.rnd.IntN(32)
+	n := w.rnd.IntN(38)
 	w.say("machine %d, step %d", i, n)
 	switch n {
 	case 0, 1, 2:
@@ -416,6 +427,16 @@ func (w *world) step(i int) {
 		w.deleteUpstream(plan + "tickets/T" + fmt.Sprint(1+w.rnd.IntN(3)))
 	case 26, 27: // nobody reads what agi says, so a conflict stays open
 		w.unread(i)
+	case 28, 29: // somebody changes texts in the plan repo without agi
+		w.upstream()
+	case 30: // the files stay, but git forgets them
+		if w.git(i, "rev-list", "-1", "--skip=1", "HEAD") != "" {
+			w.drops(i, func() { w.git(i, "reset", "-q", "HEAD~1") })
+		}
+	case 31: // one file as it was in the last commit
+		if text != "" {
+			w.drops(i, func() { w.git(i, "checkout", "HEAD", "--", text) })
+		}
 	default:
 		w.sync(i, w.rnd.IntN(3) == 0)
 	}
@@ -445,6 +466,46 @@ func (w *world) drops(i int, do func()) {
 			w.settledWords(word)
 		}
 	}
+}
+
+// upstream edits files in a clone that agi does not know, on one line of history or on two that it merges. A file
+// that agi does not share is among them.
+func (w *world) upstream() {
+	w.say("someone edits upstream")
+	a := w.r.A
+	a.Use()
+	a.Git("fetch", "-q", "origin", "main")
+	a.Git("checkout", "-q", "-f", "--detach", "FETCH_HEAD")
+	edit := func(name string, at int) {
+		for _, now := range strings.Fields(a.Git("ls-tree", "-r", "--name-only", "HEAD")) {
+			if strings.EqualFold(now, name) {
+				name = now
+			}
+		}
+		old, _ := a.TryGit("show", "HEAD:"+name)
+		list := strings.SplitAfter(old, "\n")
+		w.words++
+		word := fmt.Sprintf("word%dx\n", w.words)
+		w.say("  upstream: write %s to %s", strings.TrimSpace(word), name)
+		a.Write(name, strings.Join(slices.Insert(list, min(at, len(list)-1), word), ""))
+		a.Git("add", name)
+		a.Git("commit", "-q", "-m", "by hand")
+	}
+	name := w.pick("sprints/roadmap.md", "README.md", body)
+	if _, err := a.TryGit("cat-file", "-e", "HEAD:"+plan+"tickets/T1.json"); err != nil {
+		name = "README.md"
+	}
+	start := strings.TrimSpace(a.Git("rev-parse", "HEAD"))
+	edit(name, 0)
+	if w.rnd.IntN(2) == 0 {
+		one := strings.TrimSpace(a.Git("rev-parse", "HEAD"))
+		a.Git("checkout", "-q", "-f", "--detach", start)
+		edit(name, 100)
+		if _, err := a.TryGit("merge", "-q", "--no-edit", one); err != nil {
+			a.Git("reset", "-q", "--hard")
+		}
+	}
+	a.Git("push", "-q", "origin", "HEAD:main")
 }
 
 func (w *world) deleteUpstream(ticket string) {
@@ -569,7 +630,7 @@ func (w *world) follow(i int, said string) bool {
 				}
 			}
 			m.write(name, strings.Join(keep, ""))
-		case strings.Contains(line, "Move that file out"), strings.Contains(line, "Move that away"), strings.Contains(line, "move it out of the clone"),
+		case strings.Contains(line, "Move that file out"), strings.Contains(line, "Move that away"), strings.Contains(line, "move it out of the clone"), strings.Contains(line, "out of the clone, then run"),
 			strings.Contains(line, "Repair or delete"):
 			if rel, err := filepath.Rel(m.c.Root, move); err == nil && move != "" {
 				w.settledWords(m.read(filepath.ToSlash(rel))) // the person has it
@@ -585,7 +646,7 @@ func (w *world) follow(i int, said string) bool {
 			}
 			w.git(i, "checkout", at[1], "--", at[2])
 		case strings.Contains(line, "run git rebase"):
-			w.git(i, "rebase", "refs/remotes/origin/main")
+			w.git(i, "rebase", "--autostash", "refs/remotes/origin/main")
 			for range 20 {
 				open := strings.Fields(w.git(i, "diff", "--name-only", "--diff-filter=U"))
 				if len(open) == 0 && m.git("rev-parse", "--verify", "-q", "HEAD") != "" && !strings.Contains(w.git(i, "status"), "rebase in progress") {

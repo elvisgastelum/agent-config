@@ -362,7 +362,7 @@ func (s *Sync) mergeFile(ctx context.Context, branch, name, base, ours, theirs s
 	c := s.c
 	stop := func(problem string) ([]byte, bool, error) {
 		return nil, false, &StopError{Key: c.Key, Path: name, Problem: problem,
-			Next: fmt.Sprintf("In %s run git rebase origin/%s, settle the file, then git add %s and git rebase --continue", c.Root, branch, name)}
+			Next: fmt.Sprintf("In %s run git rebase --autostash origin/%s, settle the file, then git add %s and git rebase --continue", c.Root, branch, name)}
 	}
 	ids := []string{ours, theirs}
 	if base != "" {

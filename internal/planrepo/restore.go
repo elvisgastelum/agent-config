@@ -111,7 +111,10 @@ func (s *Sync) isNew(ctx context.Context, r refs, name string) (bool, error) {
 	if err != nil || !there {
 		return errors.Is(err, errTooLarge), nil
 	}
-	out, err := s.c.Git(ctx, "log", "-1", "--root", "--format=%H", "--find-object="+blobID(data), r.remote, "--", ":(literal)"+name)
+	if files, err := s.c.blobIDs(ctx, r.remote, []string{name}); err != nil || files[name] == blobID(data) {
+		return false, err
+	}
+	out, err := s.c.Git(ctx, "log", "-1", "--root", "-m", "--full-history", "--format=%H", "--find-object="+blobID(data), r.remote, "--", ":(literal)"+name)
 	return out == "", err
 }
 
@@ -267,6 +270,11 @@ func (s *Sync) restore(ctx context.Context, r refs) (again bool, err error) {
 	for _, key := range sortedKeys(p.have) {
 		now := p.have[key]
 		if name := knownName(now); name != now && p.fit[key] {
+			if large, err := c.tooLarge(ctx, p.blobOf[key]); err != nil {
+				return false, err
+			} else if large {
+				continue // checkOwnTree refuses it
+			}
 			commit.WriteString(indexLines(now, "") + indexLines(name, p.blobOf[key]))
 			for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
 				p.dirs[p.key(dir)] = dir
@@ -484,8 +492,8 @@ func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
 // when it was neither.
 func (p *past) record(key string) string {
 	for _, v := range p.versions[key] { // the newest is first
-		if v.name == SettingsFile || kindOf(v.name) == recordFile {
-			return v.name
+		if name := knownName(v.name); name == SettingsFile || kindOf(name) == recordFile {
+			return name
 		}
 	}
 	return ""
@@ -777,17 +785,26 @@ func hasMarkers(text []byte) bool { return HasConflictMarkers(string(text)) }
 // commit --amend. They do not come back: that is how a person undoes a commit that agi refused.
 func (s *Sync) nameDropped(ctx context.Context, r refs) error {
 	c := s.c
-	if r.local == "" || r.last == r.local {
+	if r.last == r.local {
 		return nil
 	}
 	if r.last != "" {
-		if kept, err := c.isAncestor(ctx, r.last, r.local); err != nil {
-			return err
-		} else if !kept {
+		kept := false
+		if r.local != "" {
+			var err error
+			if kept, err = c.isAncestor(ctx, r.last, r.local); err != nil {
+				return err
+			}
+		}
+		if !kept {
 			if err := s.dropped(ctx, r); err != nil {
 				return err
 			}
 		}
+	}
+	if r.local == "" {
+		_, err := c.Git(ctx, "update-ref", "-d", lastRef)
+		return err
 	}
 	_, err := c.Git(ctx, "update-ref", lastRef, r.local)
 	return err
@@ -796,13 +813,18 @@ func (s *Sync) nameDropped(ctx context.Context, r refs) error {
 func (s *Sync) dropped(ctx context.Context, r refs) error {
 	c := s.c
 	// What is new in r.last: since the newest commit that is still used.
-	commits := []string{r.last, r.local}
-	if r.remote != "" {
-		commits = append(commits, r.remote)
+	commits := []string{r.last}
+	for _, commit := range []string{r.local, r.remote} {
+		if commit != "" {
+			commits = append(commits, commit)
+		}
 	}
-	base, err := c.mergeBase(ctx, commits...)
-	if err != nil {
-		return err
+	base := ""
+	if len(commits) > 1 {
+		var err error
+		if base, err = c.mergeBase(ctx, commits...); err != nil {
+			return err
+		}
 	}
 	if base != "" {
 		commits = append(commits, base)
@@ -827,54 +849,77 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 		}
 	}
 	p := &past{r: refs{local: r.last}}
-	for _, ch := range changes {
-		if have[ch.to] || was.files[was.key(ch.name)].link {
-			continue
+	// look names the version blob of the file name, which commit has, when some line of it is nowhere else.
+	look := func(name, blob, commit string) error {
+		if have[blob] {
+			return nil
 		}
-		name := func() {
-			p.note("%s has a text that was never shared and is only in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
-				plainPath(ch.name), r.last, c.Root, r.last, plainPath(ch.name))
-		}
-		if large, err := c.tooLarge(ctx, ch.to); err != nil {
+		have[blob] = true // once is enough
+		large, err := c.tooLarge(ctx, blob)
+		if err != nil {
 			return err
-		} else if large {
-			name()
-			continue
 		}
-		known := map[string]bool{"": true} // the lines that are not new, or are still there
-		add := func(text []byte) {
-			for line := range bytes.Lines(text) {
-				known[string(bytes.TrimSpace(line))] = true
-			}
-		}
-		if data, _, err := c.readFile(ch.name); err == nil {
-			add(data)
-		}
-		ids := []string{ch.to}
-		for _, l := range used {
-			if f := l.files[l.key(ch.name)]; f.blob != "" && !f.link {
-				if large, err := c.tooLarge(ctx, f.blob); err != nil {
-					return err
-				} else if !large {
-					ids = append(ids, f.blob)
+		if !large {
+			known := map[string]bool{"": true} // the lines that are not new, or are still there
+			add := func(text []byte) {
+				for line := range bytes.Lines(text) {
+					known[string(bytes.TrimSpace(line))] = true
 				}
 			}
-		}
-		var text []byte
-		if err := c.blobs(ctx, ids, func(i int, data []byte) error {
-			if i == 0 {
-				text = bytes.Clone(data)
-			} else {
+			if data, _, err := c.readFile(name); err == nil {
 				add(data)
 			}
-			return nil
-		}); err != nil {
-			return err
+			ids := []string{blob}
+			for _, l := range used {
+				if f := l.files[l.key(name)]; f.blob != "" && !f.link {
+					if large, err := c.tooLarge(ctx, f.blob); err != nil {
+						return err
+					} else if !large {
+						ids = append(ids, f.blob)
+					}
+				}
+			}
+			var text []byte
+			if err := c.blobs(ctx, ids, func(i int, data []byte) error {
+				if i == 0 {
+					text = bytes.Clone(data)
+				} else {
+					add(data)
+				}
+				return nil
+			}); err != nil {
+				return err
+			}
+			lost := false
+			for line := range bytes.Lines(text) {
+				lost = lost || !known[string(bytes.TrimSpace(line))]
+			}
+			if !lost {
+				return nil
+			}
 		}
-		for line := range bytes.Lines(text) {
-			if !known[string(bytes.TrimSpace(line))] {
-				name()
-				break
+		p.note("%s has a text that was never shared and is only in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
+			plainPath(name), commit, c.Root, commit, plainPath(name))
+		return nil
+	}
+	for _, ch := range changes {
+		if !was.files[was.key(ch.name)].link {
+			if err := look(ch.name, ch.to, r.last); err != nil {
+				return err
+			}
+		}
+	}
+	// What these commits had deleted, when agi was killed before it could bring it back or name it.
+	before, err := s.past(ctx, refs{local: r.last, remote: base})
+	if err != nil {
+		return err
+	}
+	if before != nil {
+		for _, v := range before.deleted {
+			if strings.HasPrefix(v.mode, "100") && !before.settled(v) {
+				if err := look(v.name, v.blob, v.before); err != nil {
+					return err
+				}
 			}
 		}
 	}
