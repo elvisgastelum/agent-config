@@ -203,6 +203,9 @@ func (r *runFlow) View() string {
 		dest := ".plans/" + s.ID + "/"
 		if r.kind == runExport {
 			dest += planstore.ExportFile
+			if s.Repo != nil {
+				dest = s.ExportPath()
+			}
 		}
 		lines = append(lines, l.cut("  "+l.fit(s.ID, idW)+"  "+l.to()+" "+dest, width))
 	}

@@ -46,12 +46,12 @@ func newQueryCommand() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			info, p, err := resolvePlan(project, plan)
+			store, p, err := resolvePlan(cmd, project, plan)
 			if err != nil {
 				return err
 			}
 			if p.Format == planstore.FormatSQLite {
-				p = migrateForQuery(cmd, info, p)
+				p = migrateForQuery(cmd, store.Info, p)
 			}
 			res, err := planstore.Query(cmd.Context(), p, args[0], planstore.Options{})
 			if err != nil {

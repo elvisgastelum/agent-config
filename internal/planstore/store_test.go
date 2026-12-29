@@ -1,0 +1,250 @@
+package planstore_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
+)
+
+var december = time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+
+func openStore(t *testing.T, code *planrepotest.Code, dir string) planstore.Store {
+	t.Helper()
+	s, err := planstore.OpenStore(context.Background(), code.DataDir, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func newPlan(t *testing.T, s planstore.Store, name string) planstore.Plan {
+	t.Helper()
+	rep, err := s.New(context.Background(), planstore.NewOptions{Kind: "epic", Name: name, Request: "why", Tracker: "store", Now: december})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rep.Plan
+}
+
+func run(t *testing.T, p planstore.Plan, sql string) planstore.Result {
+	t.Helper()
+	res, err := planstore.Query(context.Background(), p, sql, planstore.Options{})
+	if err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+	return res
+}
+
+const addEpic = "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 'One', 'goal', 'done', 1)"
+
+func TestStoreInPlanRepo(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	if s.Repo == nil || s.Repo.Root != code.Clone.Root || s.Settings.Hosts["git.example.com"] != planrepo.ProviderGit {
+		t.Fatalf("store = %+v", s)
+	}
+	p := newPlan(t, s, "slice")
+	if p.Dir != filepath.Join(code.Clone.Root, "plans", "12-2026", "slice") || !p.FieldEvents || p.Origin.Actor != "ana" {
+		t.Errorf("plan = %+v", p)
+	}
+	run(t, p, addEpic)
+	run(t, p, "UPDATE epics SET title = 'Two' WHERE id = 'E1'")
+	if text, err := os.ReadFile(filepath.Join(p.Dir, "epics", "E1.json")); err != nil || !strings.Contains(string(text), `"One"`) {
+		t.Errorf("a change did not become an event: %s, %v", text, err)
+	}
+
+	// A worktree sees the same plan, and what it writes shows in the main checkout.
+	tree := filepath.Join(filepath.Dir(code.Dir), "tree")
+	r.A.Git("-C", code.Dir, "worktree", "add", "-q", "-b", "work", tree)
+	q, _, err := openStore(t, code, tree).Find(ctx, "slice")
+	if err != nil || q.Dir != p.Dir || q.DB != p.DB {
+		t.Fatalf("from the worktree: %+v, %v", q, err)
+	}
+	run(t, q, "UPDATE epics SET goal = 'from the worktree' WHERE id = 'E1'")
+	if res := run(t, p, "SELECT title, goal FROM epics"); fmt.Sprint(res.Rows) != "[[Two from the worktree]]" {
+		t.Errorf("rows = %v", res.Rows)
+	}
+
+	// An export and the engine stay out of the clone, where only the files of the plan are new.
+	rep, err := planstore.ExportPlan(ctx, p, "")
+	if err != nil || filepath.Dir(rep.Path) != filepath.Dir(p.DB) {
+		t.Errorf("export: %+v, %v", rep, err)
+	}
+	if _, err := planstore.ExportPlan(ctx, p, filepath.Join(code.Clone.Root, ".git", "x.sqlite")); err == nil {
+		t.Error("an export went into the clone")
+	}
+	if _, err := planstore.ExportPlan(ctx, p, filepath.Join(code.Clone.Root, "x.sqlite")); err == nil {
+		t.Error("an export went into the root of the clone")
+	}
+	for _, file := range strings.Fields(r.A.Git("-C", code.Clone.Root, "ls-files", "--others")) {
+		if !strings.HasPrefix(file, "plans/12-2026/slice/") || !strings.HasSuffix(file, ".json") {
+			t.Errorf("%s is new in the clone", file)
+		}
+	}
+	if out := r.A.Git("-C", code.Dir, "status", "--porcelain", "--ignored"); out != "" {
+		t.Errorf("the code repo changed:\n%s", out)
+	}
+	sums, err := s.Summaries(ctx)
+	if err != nil || len(sums) != 1 || sums[0].Err != nil || sums[0].Export != planstore.ExportCurrent {
+		t.Errorf("summaries = %+v, %v", sums, err)
+	}
+	if rep, err := planstore.ImportPlan(ctx, code.Dir, p); err != nil || !rep.InSync || rep.Dir != p.Dir {
+		t.Errorf("import: %+v, %v", rep, err)
+	}
+	if _, err := planstore.DeletePlan(ctx, code.Dir, p, p.Slug); err == nil {
+		t.Error("a plan of the plan repo was deleted")
+	}
+	if _, err := planstore.Publish(ctx, code.Dir, p, planstore.PublishOptions{}); err == nil {
+		t.Error("a plan of the plan repo was published")
+	}
+	if _, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "slice", Request: "x", Tracker: "store", Now: december.AddDate(0, 1, 0)}); err == nil || !strings.Contains(err.Error(), "plan repo") {
+		t.Errorf("a second plan with the name: %v", err)
+	}
+}
+
+// TestStoreFromTheClone: the managed clone itself is not a repo with plans of its own.
+func TestStoreFromTheClone(t *testing.T) {
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	if _, err := planstore.OpenStore(context.Background(), code.DataDir, code.Clone.Root); err == nil || !strings.Contains(err.Error(), "that agi manages") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// TestStoreWithoutHandle: reading needs no handle, every write does.
+func TestStoreWithoutHandle(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	p := newPlan(t, openStore(t, code, code.Dir), "slice")
+	r.A.Git("config", "--global", "user.name", "Ana Lopez")
+	s := openStore(t, code, code.Dir)
+	p, _, err := s.Find(ctx, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, p, "SELECT * FROM plan")
+	if _, err := planstore.Query(ctx, p, addEpic, planstore.Options{}); !errors.Is(err, planstore.ErrNoActor) {
+		t.Errorf("a write: %v", err)
+	}
+	if _, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "other", Request: "x", Tracker: "store", Now: december}); !errors.Is(err, planstore.ErrNoActor) {
+		t.Errorf("a new plan: %v", err)
+	}
+}
+
+// TestStoreWithLocalPlans: the plans of a connected repo's own .plans stay in use, and one that the
+// plan repo has too gives way to it and is named.
+func TestStoreWithLocalPlans(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	local := func(name string) planstore.Plan {
+		t.Helper()
+		rep, err := planstore.NewPlan(ctx, s.Info, planstore.NewOptions{Kind: "epic", Name: name, Request: "local", Tracker: "store", Now: december})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep.Plan
+	}
+	shared := newPlan(t, s, "both")
+	both, own := local("both"), local("own")
+	plans, hidden, err := s.Plans(ctx)
+	if err != nil || len(plans) != 2 || plans[0].Dir != shared.Dir || plans[1].Dir != own.Dir || !slices.Equal(hidden, []string{both.ID}) {
+		t.Fatalf("plans = %+v, hidden %v, %v", plans, hidden, err)
+	}
+	p, _, err := s.Find(ctx, "own")
+	if err != nil || p.Repo != nil || p.FieldEvents {
+		t.Fatalf("own = %+v, %v", p, err)
+	}
+	run(t, p, addEpic)
+	if _, err := os.Stat(filepath.Join(own.Dir, "epics", "E1.json")); err != nil {
+		t.Error(err)
+	}
+	if _, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "own", Request: "x", Tracker: "store", Now: december}); err == nil {
+		t.Error("a plan took the name of a local one")
+	}
+	if _, _, err := s.Find(ctx, "none"); err == nil || !strings.Contains(err.Error(), "own") {
+		t.Errorf("an unknown plan: %v", err)
+	}
+	// Without the clone nothing may look as if the plan repo had no plans.
+	if err := os.RemoveAll(code.Clone.Root); err != nil {
+		t.Fatal(err)
+	}
+	var none *planrepo.NoCloneError
+	if _, err := planstore.OpenStore(ctx, code.DataDir, code.Dir); !errors.As(err, &none) {
+		t.Errorf("without the clone: %v", err)
+	}
+}
+
+// TestStoreOneLock: writers of two plans, each with its own engine, take turns on the lock of the
+// clone, and a command that holds it can still write.
+func TestStoreOneLock(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	plans := []planstore.Plan{newPlan(t, s, "one"), newPlan(t, s, "two")}
+
+	held, unlock, err := s.Repo.Lock(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := planstore.Query(held, plans[0], addEpic, planstore.Options{}); err != nil {
+		t.Errorf("a write of the holder: %v", err)
+	}
+	for _, p := range plans {
+		short, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		if _, err := planstore.Query(short, p, "SELECT 1", planstore.Options{}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("%s while the lock is held: %v", p.ID, err)
+		}
+		cancel()
+	}
+	unlock()
+
+	var wg sync.WaitGroup
+	for w := range 4 {
+		wg.Go(func() {
+			for i := range 3 {
+				sql := fmt.Sprintf("INSERT INTO facts (topic, fact, source) VALUES ('t', 'w%d-%d', 's')", w, i)
+				if _, err := planstore.Query(ctx, plans[w%2], sql, planstore.Options{}); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	for _, p := range plans {
+		if res := run(t, p, "SELECT count(*) FROM facts"); fmt.Sprint(res.Rows) != "[[6]]" {
+			t.Errorf("%s: %v facts", p.ID, res.Rows)
+		}
+	}
+}
+
+// TestBodyRecordMatchesKinds: the guard allows writes to exactly the body files the plans have.
+func TestBodyRecordMatchesKinds(t *testing.T) {
+	for _, k := range planstore.Kinds() {
+		rel := k.File
+		if rel == "" {
+			rel = k.Table + "/X.json"
+		}
+		rel = "12-2026/x/" + rel
+		record, ok := planrepo.BodyRecord(strings.TrimSuffix(rel, ".json") + ".md")
+		if ok != k.Body || ok && record != rel {
+			t.Errorf("%s: %q, %v", rel, record, ok)
+		}
+	}
+}

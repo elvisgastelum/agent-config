@@ -90,10 +90,10 @@ func isolate(t *testing.T, base string) {
 	t.Setenv("LANGUAGE", "")
 }
 
-// gitConfig is the global config of a machine. gc and maintenance are off: background work would
+// gitConfig is the global config of a machine. longpaths is for the deep temp folders of Windows. gc and maintenance are off: background work would
 // race the removal of the temp folder.
 const gitConfig = "[user]\n\tname = %s\n\temail = %s@example.com\n" +
-	"[core]\n\tautocrlf = false\n[init]\n\tdefaultBranch = main\n" +
+	"[core]\n\tautocrlf = false\n\tlongpaths = true\n[init]\n\tdefaultBranch = main\n" +
 	"[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n" +
 	"[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"
 

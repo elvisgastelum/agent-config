@@ -172,6 +172,9 @@ func (g *Guard) agiWrites(args []string, at int, c commands.Command, dir string)
 	if !g.plansFree(dir) {
 		return AgiPlansDetail
 	}
+	if _, detail := g.connected(dir); detail != "" {
+		return detail
+	}
 	if len(c.Subs) > 0 {
 		return g.agiPlanWrites(args, at, dir)
 	}

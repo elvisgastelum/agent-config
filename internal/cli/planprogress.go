@@ -37,7 +37,7 @@ func newPlanProgressCommand() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			info, p, err := resolvePlan(project, plan)
+			store, p, err := resolvePlan(cmd, project, plan)
 			if err != nil {
 				return err
 			}
@@ -67,7 +67,7 @@ func newPlanProgressCommand() *cobra.Command {
 			}
 			dir := project
 			if dir == "" {
-				dir = info.Root
+				dir = store.Info.Root
 			}
 			app := newApp(cmd)
 			s, err := plansettings.Load(app.Paths().ConfigPath(), dir)
@@ -78,9 +78,8 @@ func newPlanProgressCommand() *cobra.Command {
 			var rows []progress.Row
 			switch mode {
 			case progress.ModeGit:
-				// The host map is in the plan repo, which no command finds yet (IPT-58).
 				var missing string
-				rows, missing, err = progress.ReadGit(ctx, progressRunner, info.Root, nil, p.ID, tickets)
+				rows, missing, err = progress.ReadGit(ctx, progressRunner, store.Info.Root, store.Settings.Hosts, p.ID, tickets)
 				if missing != "" {
 					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: pull request state is missing: %s. "+
 						"The status comes from the branches alone, so a merged ticket does not show as done\n", missing)

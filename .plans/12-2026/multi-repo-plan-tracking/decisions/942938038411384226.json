@@ -1,0 +1,8 @@
+{
+  "answer": "Both. New plans start in the plan repo, the ones in .plans work as before, and when both have the same id the plan repo wins with a warning. Without a usable clone every plan command stops with an error. Each checkout reads planRepo from its own committed settings.",
+  "decided_by": "recommendation",
+  "id": 942938038411384226,
+  "question": "Which plans does a connected repo that also has plans in .plans show? (IPT-58)",
+  "topic": "tracking",
+  "why": "No plan disappears before IPT-66 moves it, and a missing clone never looks like an empty plan repo. The move leaves the sources in place, so the same id in both is the normal state after it."
+}

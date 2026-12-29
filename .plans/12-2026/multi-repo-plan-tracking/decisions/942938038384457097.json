@@ -1,0 +1,8 @@
+{
+  "answer": "Clone.Lock locks one file with flock or LockFileEx, waits up to 30 seconds and then fails with a message. The context it returns carries the lock, so a step inside takes it again without waiting. Clone.Enter adds the checks of the clone and planrepo.Load under the lock. Every read and write of a plan there goes through it, reads included.",
+  "decided_by": "recommendation",
+  "id": 942938038384457097,
+  "question": "How does the lock of the plan repo clone work? (IPT-58)",
+  "topic": "tracking",
+  "why": "A sync rewrites the files, so an unlocked read could see half of it and miss a raised minimum version. A context keeps goroutines apart, which a lock per process would not. The system drops the lock when a process dies."
+}

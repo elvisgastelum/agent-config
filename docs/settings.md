@@ -183,7 +183,8 @@ without credentials, and `product` is the `id` of a product in the plan repo. On
 `.plans/settings.json` may set them: they are an error in `.plans/settings.local.json` and an
 unknown field in `config.json`.
 
-No command uses the plan repo yet. Binaries released before this key, up to v0.36.0, fail with
+`agi run plan` and `agi run query` then use agi's clone of the plan repo, and stop when this machine
+has none; see [How agi finds the plans](plan-repo.md#how-agi-finds-the-plans). Binaries released before this key, up to v0.36.0, fail with
 `planRepo: unknown field`, so update every machine before you commit it.
 
 ## Validation

@@ -37,7 +37,7 @@ type ExportReport struct {
 }
 
 // ExportPlan writes a JSON plan as a standalone SQLite file at out (default
-// <plan dir>/export.sqlite) for other SQLite tools or to share without git: the plan schema, every
+// <plan dir>/export.sqlite, and beside the engine for a plan of a plan repo) for other SQLite tools or to share without git: the plan schema, every
 // record and the progress its events fold to (this checkout's event files and the engine's).
 // The file is built beside its target and renamed into place, marked as an export with the time
 // and the hash of the JSON plan, so a listing can tell when it is outdated. The plan stays JSON;
@@ -48,12 +48,22 @@ func ExportPlan(ctx context.Context, p Plan, out string) (ExportReport, error) {
 	if p.Format != FormatText {
 		return rep, fmt.Errorf("plan %s is stored only as SQLite; run \"agi run plan import --plan %s\" to make it a JSON plan first", p.ID, p.ID)
 	}
-	if out == "" {
-		out = filepath.Join(p.Dir, ExportFile)
-	}
-	out, err := filepath.Abs(out)
+	ctx, leave, err := p.enter(ctx)
 	if err != nil {
 		return rep, err
+	}
+	defer leave()
+	if out == "" {
+		out = p.ExportPath()
+	}
+	out, err = filepath.Abs(out)
+	if err != nil {
+		return rep, err
+	}
+	if p.Repo != nil {
+		if _, inside := relInside(p.Repo.Root, filepath.Dir(out)); inside || samePath(filepath.Dir(out), p.Repo.Root) {
+			return rep, p.errInRepo("an export cannot go into its clone; choose another --out")
+		}
 	}
 	rep.Path = out
 	if samePath(out, p.DB) || filepath.Base(out) == content.PlanDB {

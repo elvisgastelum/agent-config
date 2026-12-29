@@ -10,6 +10,7 @@ func init() {
 		return planningguard.Run(r.Stdin, r.Stdout, planningguard.Host{
 			Environ: paths.FromOS().Environ,
 			Getwd:   r.Getwd,
+			DataDir: func() string { return paths.FromOS().DataDir() },
 		})
 	})
 }

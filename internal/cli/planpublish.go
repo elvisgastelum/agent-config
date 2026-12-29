@@ -34,7 +34,7 @@ func newPlanPublishCommand() *cobra.Command {
 			if to != "" && to != "upstream" && to != "origin" {
 				return usageErrorf("--to expects upstream or origin")
 			}
-			info, p, err := resolvePlan(project, plan)
+			store, p, err := resolvePlan(cmd, project, plan)
 			if err != nil {
 				return err
 			}
@@ -47,7 +47,7 @@ func newPlanPublishCommand() *cobra.Command {
 					return askPushTarget(in, out, q)
 				}
 			}
-			rep, err := planstore.Publish(cmd.Context(), info.Root, p, planstore.PublishOptions{
+			rep, err := planstore.Publish(cmd.Context(), store.Info.Root, p, planstore.PublishOptions{
 				Git:    publishGit,
 				Tokens: publishTokens(app.Paths()),
 				Target: planstore.PushTarget(to),

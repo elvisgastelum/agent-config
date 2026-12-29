@@ -1,0 +1,8 @@
+{
+  "answer": "In plan-repos/<name>/ of the data folder of agi, made for its owner only: clone (the git clone), engines/<MM-yyyy>/<slug>/plan.sqlite and lock. <name> is the end of products.RemoteKey in a-z, 0-9 and hyphens plus a 128-bit hash of the whole key. In the plan repo: plan-repo.json, plans/<MM-yyyy>/<slug>/, prds/<product>/ and sprints/ (with the roadmap).",
+  "decided_by": "recommendation",
+  "id": 942938038356405785,
+  "question": "Where are the managed clone, its engines and its lock, and what is the layout of a plan repo? (IPT-58)",
+  "topic": "tracking",
+  "why": "https and ssh URLs share one clone, no value of a teammate names a folder, and keys that differ in case stay apart on every disk. Engines and lock outside the clone are never seen by git. plans instead of .plans keeps agi from treating a personal clone of the plan repo as a code repo and writing it without events."
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/handoff/detect"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 // maxPackageJSON bounds how much of package.json is read.
@@ -167,7 +168,7 @@ func verifyCheckout(p paths.Paths, c string) error {
 
 // keepPaths are the Go-owned paths a checkout removal must never touch.
 func keepPaths(p paths.Paths) []string {
-	keep := []string{filepath.Dir(hookcmd.ShimPath(p))}
+	keep := []string{filepath.Dir(hookcmd.ShimPath(p)), planrepo.ReposDir(p.DataDir())}
 	if exe, err := os.Executable(); err == nil {
 		keep = append(keep, filepath.Clean(exe))
 		if r, err := filepath.EvalSymlinks(exe); err == nil {

@@ -129,6 +129,29 @@ func TestDefaultLayout(t *testing.T) {
 	}
 }
 
+// TestPlanReposKept: a clone of a plan repo can hold plans that nobody has pushed yet.
+func TestPlanReposKept(t *testing.T) {
+	home := t.TempDir()
+	co := filepath.Join(home, ".local", "share", "agent-config")
+	bin := filepath.Join(home, ".local", "bin")
+	makeCheckout(t, co)
+	makeWrappers(t, co, bin)
+	plan := filepath.Join(co, "plan-repos", "x", "clone", "plans", "12-2026", "demo", "plan.json")
+	write(t, plan, "{}", 0o644)
+	p := newPaths(home, map[string]string{"PATH": bin})
+	pl, err := NewPlan(p, detect.FindTSInstall(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Kept also tells the upgrade which untracked files do not count as changes.
+	if want := []string{filepath.Join(co, "plan-repos")}; !reflect.DeepEqual(pl.Kept, want) {
+		t.Errorf("Kept = %v, want %v", pl.Kept, want)
+	}
+	if res := pl.Execute(); !res.OK() || !exists(plan) || exists(filepath.Join(co, "dist")) {
+		t.Errorf("result = %+v, plan there: %v", res, exists(plan))
+	}
+}
+
 func TestDryRunChangesNothing(t *testing.T) {
 	home := t.TempDir()
 	co := filepath.Join(home, ".local", "share", "agent-config")

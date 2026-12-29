@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
-	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	tuiplan "github.com/elvisgastelum/agent-config/internal/tui/plan"
@@ -84,15 +84,17 @@ var runPlanTUI = func(cmd *cobra.Command, screen int) error {
 	if err != nil {
 		return err
 	}
-	info, err := gitroot.Resolve(wd)
+	store, err := openPlanStore(cmd, wd)
 	if err != nil {
-		if errors.Is(err, gitroot.ErrNotInRepo) || errors.Is(err, gitroot.ErrNoWorkTree) {
-			err = &planstore.NotInRepoError{Dir: wd, Err: err}
-		}
 		return err
 	}
+	_, hidden, err := store.Plans(cmd.Context())
+	if err != nil {
+		return err
+	}
+	warnHidden(cmd, store, hidden...)
 	a := newApp(cmd)
-	deps := tuiplan.Default(cmd.Context(), info)
+	deps := tuiplan.ForStore(cmd.Context(), store)
 	code, err := tuiapp.Run(tuiapp.Options{
 		App:    a,
 		Getenv: a.Paths().Var,
@@ -125,7 +127,7 @@ func newPlanExportCommand() *cobra.Command {
 			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planExportPicker)
 			}
-			_, p, err := resolvePlan(project, plan)
+			_, p, err := resolvePlan(cmd, project, plan)
 			if err != nil {
 				return err
 			}
@@ -159,11 +161,11 @@ func newPlanImportCommand() *cobra.Command {
 			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planImportPicker)
 			}
-			info, p, err := resolvePlan(project, plan)
+			store, p, err := resolvePlan(cmd, project, plan)
 			if err != nil {
 				return err
 			}
-			rep, err := planstore.ImportPlan(cmd.Context(), info.Root, p)
+			rep, err := planstore.ImportPlan(cmd.Context(), store.Info.Root, p)
 			if err != nil {
 				return err
 			}
@@ -186,53 +188,86 @@ func addPlanFlags(cmd *cobra.Command, plan, project *string) {
 	cmd.Flags().StringVar(project, "project", "", "project directory (default: the current directory)")
 }
 
-// resolvePlan finds the checkout of project and the plan name in it; without a name the only
-// plan is used. Naming errors are usage errors.
-func resolvePlan(project, name string) (gitroot.Info, planstore.Plan, error) {
+// openPlanStore finds where the plans of the checkout of project are; an empty project is the current
+// folder. It shows the notice of the plan repo.
+func openPlanStore(cmd *cobra.Command, project string) (planstore.Store, error) {
 	if project == "" {
 		wd, err := os.Getwd()
 		if err != nil {
-			return gitroot.Info{}, planstore.Plan{}, err
+			return planstore.Store{}, err
 		}
 		project = wd
 	}
-	info, err := gitroot.Resolve(project)
-	if err != nil {
-		if errors.Is(err, gitroot.ErrNotInRepo) || errors.Is(err, gitroot.ErrNoWorkTree) {
-			err = &planstore.NotInRepoError{Dir: project, Err: err}
-		}
-		return info, planstore.Plan{}, err
+	store, err := planstore.OpenStore(cmd.Context(), newApp(cmd).Paths().DataDir(), project)
+	if err == nil && store.Notice != "" {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", store.Notice)
 	}
+	return store, err
+}
+
+// warnHidden says on stderr which plans of the repository's .plans are not used, because the plan
+// repo has them too.
+func warnHidden(cmd *cobra.Command, store planstore.Store, ids ...string) {
+	for _, id := range ids {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: plan %s is in the plan repo %s and in %s of this repository; agi uses the one in the plan repo\n",
+			planstore.PlainText(id, 0), store.Repo.Key, content.PlansDir)
+	}
+}
+
+// resolvePlan finds the plan store of the checkout of project and the plan name in it; without a name
+// the only plan is used. Naming errors are usage errors.
+func resolvePlan(cmd *cobra.Command, project, name string) (planstore.Store, planstore.Plan, error) {
+	store, err := openPlanStore(cmd, project)
+	if err != nil {
+		return store, planstore.Plan{}, err
+	}
+	var p planstore.Plan
+	var hidden []string
 	if name != "" {
-		p, err := planstore.Resolve(project, name)
-		return info, p, planUsageError(err)
+		if p, hidden, err = store.Find(cmd.Context(), name); err != nil {
+			return store, p, planUsageError(err)
+		}
+	} else if p, hidden, err = onlyPlan(cmd, store); err != nil {
+		return store, p, err
 	}
-	plans, err := planstore.ListPlans(info)
+	if slices.Contains(hidden, p.ID) {
+		warnHidden(cmd, store, p.ID)
+	}
+	return store, p, nil
+}
+
+// onlyPlan is the plan of a store that has just one.
+func onlyPlan(cmd *cobra.Command, store planstore.Store) (planstore.Plan, []string, error) {
+	plans, hidden, err := store.Plans(cmd.Context())
 	if err != nil {
-		return info, planstore.Plan{}, err
+		return planstore.Plan{}, nil, err
 	}
 	switch len(plans) {
 	case 0:
-		return info, planstore.Plan{}, orphanCacheError(info)
+		return planstore.Plan{}, nil, orphanCacheError(store)
 	case 1:
-		return info, plans[0], nil
+		return plans[0], hidden, nil
 	}
 	ids := make([]string, 0, len(plans))
 	for _, p := range plans {
 		ids = append(ids, p.ID)
 	}
-	return info, planstore.Plan{}, usageErrorf("pass --plan <name>; plans: %s", strings.Join(ids, ", "))
+	return planstore.Plan{}, nil, usageErrorf("pass --plan <name>; plans: %s", strings.Join(ids, ", "))
 }
 
 // orphanCacheError explains that a checkout with no plans may hold the caches of JSON plans whose
 // plan.json it lacks. With no caches it is the plain no-plans error.
-func orphanCacheError(info gitroot.Info) error {
+func orphanCacheError(store planstore.Store) error {
+	info := store.Info
 	orphans, err := planstore.OrphanCaches(info)
 	if err != nil {
 		return err
 	}
 	switch len(orphans) {
 	case 0:
+		if store.Repo != nil {
+			return usageErrorf("no plans in the plan repo %s or under %s", store.Repo.Key, content.PlansDir)
+		}
 		return usageErrorf("no plans under %s", content.PlansDir)
 	case 1:
 		p := orphans[0]

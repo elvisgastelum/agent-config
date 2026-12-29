@@ -19,9 +19,10 @@
 // breaks a session, so it always exits 0. Inside a rule, a malformed call it guards (no file
 // path, no subagent_type, no command) or any error fails closed and is denied.
 //
-// The guard prints no notice, writes no file and reaches no network. It runs one process:
-// `git rev-parse --show-toplevel` (GIT_* variables removed) to find the repository root, as
-// the TypeScript guard does.
+// The guard prints no notice, writes no file and reaches no network. It runs only git, with GIT_*
+// variables removed: `git rev-parse --show-toplevel` to find the repository root, as the TypeScript
+// guard does, and in a repository connected to a plan repo `git cat-file` to read the committed
+// settings (planrepo.go).
 package planningguard
 
 import (
@@ -49,6 +50,9 @@ type Host struct {
 	Environ func() []string
 	// Getwd returns the process working directory (process.cwd()).
 	Getwd func() (string, error)
+	// DataDir returns agi's data folder (paths.DataDir), which holds the managed clones of plan
+	// repos. Nil turns the exception for them off.
+	DataDir func() string
 }
 
 // Guard is one hook run: the host plus what the run has already worked out.
@@ -79,6 +83,9 @@ type Policy struct {
 	// the detail it is denied with. It must refuse the commands it does not know. Redirects and
 	// the form of a cd are judged by the guard.
 	Command func(g *Guard, c Call) (detail string)
+	// File judges a file tool's write that Allowed refused: "" passes, anything else is the detail
+	// it is denied with. Shell writes never reach it. Nil denies.
+	File func(g *Guard, path, cwd string) (detail string)
 }
 
 // New returns a guard for one hook run with planning's policy: Bash runs only the commands on
@@ -389,7 +396,7 @@ func (g *Guard) topLevel(cwd string) string {
 	if processPath(cwd) {
 		return ""
 	}
-	// The one process the guard starts: git, with stdin and stderr closed, as the TS guard runs it.
+	// The guard starts no process but git, with stdin and stderr closed, as the TS guard runs it.
 	// A repository written under .plans/ must not name the root in its config: see gitsafe.
 	root, err := g.Git(cwd, "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -568,10 +575,15 @@ func FileWriteRule(g *Guard, input any) string {
 			field = "notebook_path"
 		}
 		path, ok := get(get(input, "tool_input"), field).(string)
-		if !ok || path == "" || !g.allowed(path, cwd) {
+		switch {
+		case !ok || path == "":
 			return FileWriteDetail
+		case g.allowed(path, cwd):
+			return ""
+		case g.policy.File != nil:
+			return g.policy.File(g, path, cwd)
 		}
-		return ""
+		return FileWriteDetail
 	})
 }
 
