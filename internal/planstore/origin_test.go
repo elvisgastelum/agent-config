@@ -50,7 +50,7 @@ func TestEventOriginRoundTrip(t *testing.T) {
 func TestEventForeignKeys(t *testing.T) {
 	p := textPlan(t)
 	path := filepath.Join(p.Dir, "progress", "events", "0000000000000b.json")
-	body := `{"actor":"ada@example.com","repo":["x"],"session":"/home/ada/s","newer":{"a":[1]},` +
+	body := `{"actor":"ada@example.com","repo":["x"],"session":"/home/jane/s","newer":{"a":[1]},` +
 		`"field":"status","key":{"id":"T1"},"table":"tickets","time":"2026-01-01T00:00:00.000Z","value":"done"}`
 	writeFile(t, path, body)
 	if got := one(t, p, "SELECT status FROM tickets WHERE id = 'T1'"); got != "done" {
@@ -227,10 +227,10 @@ func TestOriginOf(t *testing.T) {
 		{name: "bad own key", config: "[user]\n\tname = ada\n[agi]\n\tactor = ada@example.com\n"},
 		{name: "token in the remote", remote: "https://oauth2:secret@Git.example.com:8443/team/app.git", want: Origin{Repo: "git.example.com/team/app"}},
 		{name: "token in an scp remote", remote: "oauth2:secret@git.example.com:team/app"},
-		{name: "local remote", remote: "/home/ada/app"},
+		{name: "local remote", remote: "/home/jane/app"},
 		{name: "shorthand", config: "[url \"https://git.example.com/\"]\n\tinsteadOf = gh:\n", remote: "gh:team/app", want: Origin{Repo: "git.example.com/team/app"}},
 		{name: "thread first", env: [3]string{"thread:a:mcp%3Ab", "claude", "codex"}, want: Origin{Session: "thread:a:mcp%3Ab"}},
-		{name: "a path is no session", env: [3]string{"/home/ada/s", `C:\Users\ada`, "codex"}, want: Origin{Session: "codex"}},
+		{name: "a path is no session", env: [3]string{"/home/jane/s", `C:\Users\jane`, "codex"}, want: Origin{Session: "codex"}},
 		{name: "an escaped path is no session", env: [3]string{"s%2Fhome%2fada", "ada%40example.com", ""}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
