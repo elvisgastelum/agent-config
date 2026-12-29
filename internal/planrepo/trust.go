@@ -46,7 +46,7 @@ func (e *UnconfirmedError) Error() string {
 }
 
 // agentVars are set in the shells of agent runtimes.
-var agentVars = []string{"T3CODE_THREAD_ID", "CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "OPENCODE"}
+var agentVars = []string{"T3CODE_THREAD_ID", "CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "OPENCODE", "PI_CODING_AGENT"}
 
 // AskInTerminal returns the Ask for a person at a terminal. It is nil, so that Confirm fails with the
 // next step, when in or out is no terminal or environ is that of an agent's shell: some runtimes give

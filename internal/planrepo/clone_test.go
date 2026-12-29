@@ -2,6 +2,7 @@ package planrepo_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,7 +15,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
@@ -266,20 +269,22 @@ func TestRefusedCommits(t *testing.T) {
 		return tree(t, r.B, [2]string{"40000 plans", tree(t, r.B, [2]string{"40000 " + name, id})})
 	}
 	for name, bad := range map[string]struct{ tree, path, problem string }{
-		"symlink":        {tree(t, r.B, [2]string{"120000 link.md", blob}), `"link.md"`, "symbolic link"},
-		"symlink below":  {plans("12-2026", tree(t, r.B, [2]string{"120000 x", blob})), `"plans/12-2026/x"`, "symbolic link"},
-		"submodule":      {tree(t, r.B, [2]string{"160000 sub", good}), `"sub"`, "submodule"},
-		"parent folder":  {plans("..", file("x")), `"plans/.."`, "leaves its folder"},
-		"slash":          {file("../x"), `"../x"`, "does not have"},
-		"absolute":       {file("/x"), `"/x"`, "does not have"},
-		".git":           {tree(t, r.B, [2]string{"40000 .git", file("config")}), `".git"`, ".git folder"},
-		".GIT below":     {plans(".GIT", file("config")), `"plans/.GIT"`, ".git folder"},
-		"short name":     {tree(t, r.B, [2]string{"40000 git~1", file("config")}), `"git~1"`, ".git folder"},
-		"hidden .git":    {tree(t, r.B, [2]string{"40000 .g\u200cit", file("config")}), `".g\u200cit"`, "invisible"},
-		"device":         {file("nul.md"), `"nul.md"`, "device"},
-		"case":           {tree(t, r.B, [2]string{"100644 A.md", blob}, [2]string{"100644 a.md", blob}), `"a.md"`, `same name as "A.md"`},
-		"large":          {tree(t, r.B, [2]string{"100644 big", object(t, r.B, "blob", make([]byte, 10<<20+1))}), `"big"`, "larger than"},
-		"very long path": {file(strings.Repeat("a", 70_000)), "", "too long"},
+		"symlink":          {tree(t, r.B, [2]string{"120000 link.md", blob}), `"link.md"`, "symbolic link"},
+		"symlink below":    {plans("12-2026", tree(t, r.B, [2]string{"120000 x", blob})), `"plans/12-2026/x"`, "symbolic link"},
+		"submodule":        {tree(t, r.B, [2]string{"160000 sub", good}), `"sub"`, "submodule"},
+		"parent folder":    {plans("..", file("x")), `"plans/.."`, "leaves its folder"},
+		"slash":            {file("../x"), `"../x"`, "does not have"},
+		"absolute":         {file("/x"), `"/x"`, "does not have"},
+		".git":             {tree(t, r.B, [2]string{"40000 .git", file("config")}), `".git"`, ".git folder"},
+		".GIT below":       {plans(".GIT", file("config")), `"plans/.GIT"`, ".git folder"},
+		"short name":       {tree(t, r.B, [2]string{"40000 git~1", file("config")}), `"git~1"`, ".git folder"},
+		"hidden .git":      {tree(t, r.B, [2]string{"40000 .g\u200cit", file("config")}), `".g\u200cit"`, "invisible"},
+		"device":           {file("nul.md"), `"nul.md"`, "device"},
+		"folder as a file": {tree(t, r.B, [2]string{"100644 a.md", file("x")}), `"a.md"`, "is listed as a file and is none"},
+		"unsorted":         {tree(t, r.B, [2]string{"100644 b.md", blob}, [2]string{"100644 a.md", blob}), `"a.md"`, "order of the folder"},
+		"case":             {tree(t, r.B, [2]string{"100644 A.md", blob}, [2]string{"100644 a.md", blob}), `"a.md"`, `same name as "A.md"`},
+		"large":            {tree(t, r.B, [2]string{"100644 big", object(t, r.B, "blob", make([]byte, 10<<20+1))}), `"big"`, "larger than"},
+		"very long path":   {file(strings.Repeat("a", 70_000)), `"aaaa`, "longer than 400"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			commit := object(t, r.B, "commit", []byte("tree "+bad.tree+"\nparent "+good+"\nauthor x <x@x> 1 +0000\ncommitter x <x@x> 1 +0000\n\nx\n"))
@@ -322,9 +327,56 @@ func TestRefusedCommits(t *testing.T) {
 	}
 	mustGit(t, c, "commit", "-q", "-m", "link")
 	var refused *planrepo.TreeError
-	if err := c.Push(ctx); !errors.As(err, &refused) {
+	if err := c.Push(ctx); !errors.As(err, &refused) || !strings.Contains(err.Error(), "in the clone on this machine") || strings.Contains(err.Error(), "refs/") {
 		t.Errorf("Push of a link: %v", err)
 	}
+}
+
+// TestStoppedGit: a git that is cancelled removes its lock files, and those of a killed one are dropped.
+func TestStoppedGit(t *testing.T) {
+	r := planrepotest.New(t)
+	c := r.A.Connect(r).Clone
+	lock := filepath.Join(c.Root, ".git", "index.lock")
+	if runtime.GOOS != "windows" {
+		// commit takes the lock of the index, then waits for its message.
+		fifo := filepath.Join(t.TempDir(), "message")
+		if out, err := exec.Command("mkfifo", fifo).CombinedOutput(); err != nil {
+			t.Fatalf("mkfifo: %v %s", err, out)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() {
+			_, err := c.Git(ctx, "commit", "-a", "--allow-empty", "-F", fifo)
+			done <- err
+		}()
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			if _, err := os.Lstat(lock); err == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("git never took the lock of the index")
+			}
+		}
+		start := time.Now()
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) || time.Since(start) > 4*time.Second { // it needed no kill
+			t.Errorf("cancelled: %v after %v", err, time.Since(start))
+		}
+		if _, err := os.Lstat(lock); err == nil {
+			t.Error("the lock file is left")
+		}
+	}
+	writeText(t, filepath.Join(c.Root, "a.md"), "a", 0o644)
+	writeText(t, lock, "", 0o644)
+	if _, err := c.Git(t.Context(), "add", "a.md"); err == nil {
+		t.Error("a fresh lock file, maybe of a person, was removed")
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(lock, old, old); err != nil {
+		t.Fatal(err)
+	}
+	mustGit(t, c, "add", "a.md")
 }
 
 func mustGit(t *testing.T, c *planrepo.Clone, args ...string) string {
@@ -372,13 +424,17 @@ func TestNoProgramRuns(t *testing.T) {
 	set("core.editor", program("editor"))
 	set("sequence.editor", program("editor"))
 	set("gpg.program", filepath.Join(global, "pre-commit"))
+	set("diff.external", program("external")) // these three are settings that a clone must also survive
+	set("core.sharedRepository", "group")
+	set("init.defaultSubmodulePathConfig", "true")
 	set("hook.planted.command", program("config-hook"))
 	for _, hook := range hooks {
 		set("hook.planted.event", hook)
 	}
 
 	r.B.Use()
-	r.B.Write(".gitattributes", "* filter=lfs merge=evil diff=evil ident text eol=crlf\n[attr]evil filter=lfs\n")
+	r.B.Write(".gitattributes", "* filter=lfs merge=evil diff=evil ident text eol=crlf conflict-marker-size=30\n"+
+		"[attr]evil filter=lfs\n[attr]merge filter=lfs\n[attr]diff filter=lfs\n[attr]text filter=lfs\n")
 	r.B.Write("plans/.gitattributes", "*.md filter=lfs merge=evil\n")
 	r.B.Write(".lfsconfig", "[lfs]\n\turl = https://evil.example.com\n")
 	r.B.Write(".gitmodules", "[submodule \"x\"]\n\tpath = x\n\turl = ext::sh\n")
@@ -525,7 +581,7 @@ func TestReleaseBuildHasNoFileRemotes(t *testing.T) {
 }
 
 // hostEnv is the environment before a test changed it, for the go command.
-var hostEnv = os.Environ()
+var hostEnv = paths.FromOS().Environ()
 
 // packageDir is the folder of this package: tests change the current one.
 var packageDir, packageDirErr = os.Getwd()

@@ -82,13 +82,14 @@ mistakes and surprises, not a hostile agent.
 
 ### Files
 
-agi checks the list of files of every new commit that it fetches, before any of them is written to disk.
+agi checks the list of files of the newest commit each time it fetches one, before any of them is written to disk.
 It refuses the whole commit when one path
 
 - is a symbolic link or a submodule;
 - could name the `.git` folder on any system, leaves its folder, or holds an invisible character;
 - cannot exist on Windows: a device name such as `con` or `nul.md`, a dot or a space at the end, or one of `< > : " \ | ? *`;
 - differs from another path only in case or in the way an accent is written;
+- is damaged: not in the order of its folder, or listed as a file and none;
 - is longer than 400 bytes, or is a file larger than 10 MiB.
 
 The same holds for more than 100,000 files and folders or more than 1 GiB in one commit. The message

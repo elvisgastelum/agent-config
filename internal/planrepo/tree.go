@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path/filepath"
 	"regexp"
@@ -29,16 +30,22 @@ const (
 )
 
 // TreeError refuses a commit of a plan repo because of one path in it.
-type TreeError struct{ Key, Commit, Path, Problem string }
+type TreeError struct {
+	Key, Commit, Path, Problem string
+	Local                      bool // the commit was made on this machine and is not pushed
+}
 
 func (e *TreeError) Error() string {
+	if e.Local {
+		return fmt.Sprintf("plan repo %s: agi does not push commit %.12s, because %q %s. Remove or rename that path in the clone on this machine, commit that, and run the command again",
+			e.Key, e.Commit, e.Path, e.Problem)
+	}
 	return fmt.Sprintf("plan repo %s: agi does not use commit %.12s, because %q %s. Nothing on this machine was changed. Somebody who can push to the plan repo must remove or rename that path there; then run the command again",
 		e.Key, e.Commit, e.Path, e.Problem)
 }
 
 // checkTree refuses commit unless every path in it can be checked out safely, and as the same files, on
-// Linux, macOS and Windows. It reads git's list of the commit and writes no file. commit is an object id
-// or a full ref name.
+// Linux, macOS and Windows. It reads git's list of the commit and writes no file.
 func (c *Clone) checkTree(ctx context.Context, commit string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel() // ends git when a problem stops the reading
@@ -55,56 +62,87 @@ func (c *Clone) checkTree(ctx context.Context, commit string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	refuse := func(path, problem string) error {
-		cancel()
-		_ = cmd.Wait()
-		return &TreeError{Key: c.Key, Commit: commit, Path: path, Problem: problem}
-	}
-	tree := newTreeCheck()
-	lines := bufio.NewScanner(out)
-	lines.Buffer(nil, 64<<10)
-	lines.Split(splitNUL)
-	for lines.Scan() {
-		meta, path, _ := strings.Cut(lines.Text(), "\t")
-		if problem := tree.add(strings.Fields(meta), path); problem != "" {
-			return refuse(path, problem)
-		}
-	}
-	if err := lines.Err(); err != nil {
-		if errors.Is(err, bufio.ErrTooLong) {
-			return refuse(tree.last, "is followed by a path that is too long")
-		}
+	stop := func(err error) error {
 		cancel()
 		_ = cmd.Wait()
 		return err
 	}
+	refuse := func(path, problem string) error {
+		if len(path) > maxPartLen {
+			path = strings.ToValidUTF8(path[:maxPartLen], "") + "..."
+		}
+		return &TreeError{Key: c.Key, Commit: commit, Path: path, Problem: problem}
+	}
+	tree := newTreeCheck()
+	entries := bufio.NewReaderSize(out, 64<<10)
+	for {
+		entry, err := entries.ReadSlice(0)
+		if err == io.EOF && len(entry) == 0 {
+			break
+		}
+		if err != nil && !errors.Is(err, bufio.ErrBufferFull) {
+			return stop(fmt.Errorf("git ls-tree in the plan repo: %w", err))
+		}
+		meta, path, _ := strings.Cut(strings.TrimSuffix(string(entry), "\x00"), "\t")
+		if problem := tree.add(strings.Fields(meta), path); problem != "" {
+			return stop(refuse(path, problem)) // so is a path that does not fit into the buffer
+		}
+	}
 	if err := cmd.Wait(); err != nil {
 		return gitError("ls-tree", err, stderr.Bytes())
+	}
+	if path, problem, err := c.checkTypes(ctx, tree.files); err != nil {
+		return err
+	} else if problem != "" {
+		return refuse(path, problem)
 	}
 	return nil
 }
 
-func splitNUL(data []byte, atEOF bool) (advance int, token []byte, err error) {
-	if i := bytes.IndexByte(data, 0); i >= 0 {
-		return i + 1, data[:i], nil
+// checkTypes returns the first path whose object is no file. git ls-tree takes the type from the mode of the
+// entry, but a commit can name a folder as a file, and git finds out in the middle of a checkout.
+func (c *Clone) checkTypes(ctx context.Context, files []treeFile) (path, problem string, err error) {
+	if len(files) == 0 {
+		return "", "", nil
 	}
-	if atEOF && len(data) > 0 {
-		return 0, nil, errors.New("git ended in the middle of a path")
+	cmd, err := c.command(ctx, local, "cat-file", "--batch-check=%(objecttype)", "--buffer")
+	if err != nil {
+		return "", "", err
 	}
-	return 0, nil, nil
+	var ids, stdout, stderr bytes.Buffer
+	for _, f := range files {
+		ids.WriteString(f.id + "\n")
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = &ids, &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return "", "", gitError("cat-file", err, stderr.Bytes())
+	}
+	types := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
+	if len(types) != len(files) {
+		return "", "", errors.New("git cat-file in the plan repo: an answer is missing")
+	}
+	for i, f := range files {
+		if types[i] != "blob" {
+			return f.path, "is listed as a file and is none", nil
+		}
+	}
+	return "", "", nil
 }
 
 // treeCheck checks the entries of one commit, in the order of git ls-tree -r -t: a folder comes before
 // what is in it.
 type treeCheck struct {
-	seen map[string]string // folded path to path
-	size int64
-	last string
-	fold cases.Caser
+	seen  map[string]string // folded path to path
+	last  map[string]string // folder to the last name in it, as git sorts it
+	files []treeFile
+	size  int64
+	fold  cases.Caser
 }
 
+type treeFile struct{ id, path string }
+
 func newTreeCheck() *treeCheck {
-	return &treeCheck{seen: map[string]string{}, fold: cases.Fold()}
+	return &treeCheck{seen: map[string]string{}, last: map[string]string{}, fold: cases.Fold()}
 }
 
 // add returns what is wrong with the entry, "" when nothing is. meta is mode, type, object and size.
@@ -136,7 +174,9 @@ func (t *treeCheck) add(meta []string, path string) string {
 	if len(path) > maxPathLen {
 		return fmt.Sprintf("is longer than %d bytes", maxPathLen)
 	}
-	if problem := nameProblem(path[strings.LastIndexByte(path, '/')+1:]); problem != "" {
+	cut := strings.LastIndexByte(path, '/') + 1
+	folder, name := path[:cut], path[cut:]
+	if problem := nameProblem(name); problem != "" {
 		return problem
 	}
 	// A disk may ignore case and the form in which an accent is written.
@@ -153,7 +193,17 @@ func (t *treeCheck) add(meta []string, path string) string {
 	if len(t.seen) >= maxTreeNames {
 		return fmt.Sprintf("takes the number of files and folders over %d", maxTreeNames)
 	}
-	t.seen[key], t.last = path, path
+	// git searches a folder by its order, so it would not find every name of an unsorted one.
+	if meta[0] == "040000" {
+		name += "/"
+	}
+	if name <= t.last[folder] {
+		return "is not in its place in the order of the folder"
+	}
+	t.seen[key], t.last[folder] = path, name
+	if meta[0] != "040000" {
+		t.files = append(t.files, treeFile{meta[2], path})
+	}
 	return ""
 }
 

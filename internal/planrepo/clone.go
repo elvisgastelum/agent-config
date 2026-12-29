@@ -31,7 +31,7 @@ import (
 //   - git talks https or ssh only, checked after its own URL rewriting, to a remote that a person
 //     confirmed on this machine, and follows no redirect.
 //   - A fetched commit gets a name (refs/remotes/origin/<branch>) only after checkTree. Until then nothing
-//     of it is in the working tree.
+//     of it is in the working tree. Commits before it in the history are not checked.
 
 const (
 	stagingDir  = "new"               // in Clone.Home: a clone that is not complete yet
@@ -39,7 +39,7 @@ const (
 	firstBranch = "main"              // the plan branch of a remote without commits
 )
 
-// gitWait is how long a git that was told to stop may take, with the programs it started.
+// gitWait is how long a git that was asked to stop may take, with the programs it started, until it is killed.
 const gitWait = 5 * time.Second
 
 // Make makes the managed clone and does nothing when there is one. It asks for the remote first when
@@ -224,15 +224,24 @@ func (c *Clone) Push(ctx context.Context) error {
 		return err
 	}
 	ref := "refs/heads/" + o.branch
-	if err := c.checkTree(ctx, ref); err != nil {
+	out, err := c.run(ctx, local, "rev-parse", "--verify", ref+"^{commit}")
+	if err != nil {
 		return err
 	}
-	_, err = c.run(ctx, remote, "push", "-q", "--no-verify", "--no-follow-tags", "origin", ref+":"+ref)
+	if err := c.checkTree(ctx, strings.TrimSpace(out)); err != nil {
+		var refused *TreeError
+		if errors.As(err, &refused) {
+			refused.Local = true
+		}
+		return err
+	}
+	_, err = c.run(ctx, remote, "push", "-q", "--no-verify", "--no-follow-tags", "origin", strings.TrimSpace(out)+":"+ref)
 	return err
 }
 
-// Git runs git in the clone, for work that stays on this machine: git refuses to reach any remote. The
-// commit it checks out, merges or rebases onto must be one of this clone or one that Fetch returned.
+// Git runs git in the clone, for work that stays on this machine: git refuses to reach any remote. What it
+// checks out, merges or rebases onto must be a commit that Fetch returned or one made on this machine.
+// Older commits of the remote are not safe: Fetch checks the one it returns, not those before it.
 // Like every method here it takes the lock unless ctx holds it.
 func (c *Clone) Git(ctx context.Context, args ...string) (string, error) {
 	ctx, _, leave, err := c.open(ctx)
@@ -240,6 +249,9 @@ func (c *Clone) Git(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 	defer leave()
+	if len(args) > 0 && args[0] == "diff" { // the diff program of the person writes for people
+		args = append([]string{"diff", "--no-ext-diff"}, args[1:]...)
+	}
 	return c.run(ctx, local, args...)
 }
 
@@ -257,6 +269,7 @@ func (c *Clone) open(ctx context.Context) (in context.Context, o origin, leave f
 	}
 	if err = c.Check(); err == nil {
 		if o, err = c.origin(); err == nil {
+			c.dropStaleLocks(o.branch)
 			err = c.writeAttributes()
 		}
 	}
@@ -265,6 +278,23 @@ func (c *Clone) open(ctx context.Context) (in context.Context, o origin, leave f
 		return nil, o, nil, err
 	}
 	return in, o, leave, nil
+}
+
+// staleAfter is the age at which a lock file of git is a leftover. agi runs git only under its own lock,
+// so the file is either from a git that was killed or from a person who runs git in the clone right now.
+const staleAfter = time.Minute
+
+// dropStaleLocks removes the lock files that a killed git left behind, which would stop every later one.
+// The caller holds the lock of the clone.
+func (c *Clone) dropStaleLocks(branch string) {
+	for _, name := range []string{
+		"index", "HEAD", "config", "packed-refs", "ORIG_HEAD", incomingRef, "refs/heads/" + branch, "refs/remotes/origin/" + branch,
+	} {
+		file := filepath.Join(c.Root, ".git", filepath.FromSlash(name)+".lock")
+		if st, err := os.Lstat(file); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > staleAfter {
+			_ = os.Remove(file) // git names the file when it is still in the way
+		}
+	}
 }
 
 func (c *Clone) needConfirmed(url string) error {
@@ -277,8 +307,10 @@ func (c *Clone) needConfirmed(url string) error {
 
 // attributes is .git/info/attributes, which wins over every .gitattributes. A committed attribute can name
 // a filter, a diff or a merge driver that the person's own git config defines, such as git-lfs, which
-// contacts the server that a committed file names; the others change the bytes of a file.
-const attributes = "* -text -eol -filter -ident -working-tree-encoding !diff merge\n"
+// contacts the server that a committed file names; the others change the bytes of a file or the markers of
+// a conflict. No attribute is set to true here: a commit can define a macro of that name ("[attr]merge
+// filter=lfs"), and git would then apply what the macro holds.
+const attributes = "* -text -eol -filter -ident -working-tree-encoding !diff !merge !conflict-marker-size\n"
 
 func (c *Clone) writeAttributes() error {
 	dir := filepath.Join(c.Root, ".git", "info")
@@ -356,6 +388,13 @@ func (c *Clone) command(ctx context.Context, r reach, args ...string) (*exec.Cmd
 		return nil, err
 	}
 	cmd.Env = c.gitEnv(paths.FromOS().Environ(), r)
+	// Asked to end, git removes its lock files; killed, it leaves them. Windows can only kill.
+	cmd.Cancel = func() error {
+		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			return cmd.Process.Kill()
+		}
+		return nil
+	}
 	cmd.WaitDelay = gitWait
 	return cmd, nil
 }
@@ -381,9 +420,10 @@ func (c *Clone) fixedConfig() []string {
 		"core.longpaths=true", // Windows limits a path to 260 characters without it
 		"submodule.recurse=false", "fetch.recurseSubmodules=false", "push.recurseSubmodules=no",
 		"commit.gpgSign=false", "tag.gpgSign=false", "push.gpgSign=false",
-		"merge.verifySignatures=false", "log.showSignature=false",
+		"merge.default=text", "merge.verifySignatures=false", "log.showSignature=false",
 		"http.followRedirects=false", "transfer.bundleURI=false",
-		"init.defaultObjectFormat=sha1", "init.defaultRefFormat=files", // the only formats that origin accepts
+		// git init writes what differs into the config of the clone, where origin accepts the default only.
+		"init.defaultObjectFormat=sha1", "init.defaultRefFormat=files", "init.defaultSubmodulePathConfig=false", "core.sharedRepository=false",
 		"gc.autoDetach=false", "maintenance.autoDetach=false", // nothing works on after the call
 		"color.ui=false",
 	}

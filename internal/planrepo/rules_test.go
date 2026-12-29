@@ -1,6 +1,7 @@
 package planrepo
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -74,7 +75,7 @@ func TestTreeCheck(t *testing.T) {
 	total, names := newTreeCheck(), newTreeCheck()
 	var totalProblem, namesProblem string
 	for i := range maxTreeNames + 1 {
-		path := strconv.Itoa(i)
+		path := fmt.Sprintf("%06d", i)
 		if totalProblem == "" {
 			totalProblem = total.add(file(maxFileSize), path)
 		}
