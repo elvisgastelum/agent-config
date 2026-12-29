@@ -4,7 +4,7 @@ HOME/.config/agent-config/config.json	0644	2b2587df7e56fd747ef36a0c7849775621670
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	8d95e7656ba16ad9e50e2a3e09dd42c23f9339b0845162341e20873a022224df
+HOME/.local/state/agent-config/manifest.json	0644	b0d007c6b8972b56636aea59368272bd508bd70d9de8cababea918cb211e3171
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/commit/	dir
@@ -12,7 +12,7 @@ PROJECT/.agents/skills/commit/SKILL.md	0644	4861be17e58fb8dbf41ebdd8f1a00738453f
 PROJECT/.agents/skills/kaneo-work-tracking/	dir
 PROJECT/.agents/skills/kaneo-work-tracking/SKILL.md	0644	f2914bf1044fe14fbcf5fa7e86b997037e982ffa1527951d21ecce6f538eca2f
 PROJECT/.agents/skills/planning/	dir
-PROJECT/.agents/skills/planning/SKILL.md	0644	ae173f740bf9a607939b656becdb8780ac9c144b98f474e47deb75b7076c57ee
+PROJECT/.agents/skills/planning/SKILL.md	0644	48d27cb9f8ecb82b915b516d3d782339f2a8229a35dc84a3a313f4df8fdb3915
 PROJECT/.agents/skills/planning/agents/	dir
 PROJECT/.agents/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.agents/skills/t3-code/	dir
@@ -31,7 +31,7 @@ PROJECT/.claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74
 PROJECT/.claude/skills/kaneo-work-tracking/	dir
 PROJECT/.claude/skills/kaneo-work-tracking/SKILL.md	0644	327049bb25be7588aede013cdfdc2f3b2ea323db94140e447270773e0dbf056c
 PROJECT/.claude/skills/planning/	dir
-PROJECT/.claude/skills/planning/SKILL.md	0644	809bf7a99dbb6565d216d08ff099065956e11a334858bc8c06ccc04088376403
+PROJECT/.claude/skills/planning/SKILL.md	0644	1d835e27f28b6c8b4f37e858aa5a7293383820e477b0044f257efa860cbfe5cc
 PROJECT/.claude/skills/t3-code/	dir
 PROJECT/.claude/skills/t3-code/SKILL.md	0644	ee00f3e5ed13f1ee720cf9ac8ae55454761bf9f9288c1dfe1d50dc7c4d82a4b3
 PROJECT/.codex/	dir
@@ -51,7 +51,7 @@ PROJECT/.opencode/agents/planner-balanced.md	0644	8e385265b662a302996366b3826ae0
 PROJECT/.opencode/agents/planner-deep.md	0644	28ec46ada961b54dd5caf28e0af00aba212a83945bc47fba894d7e632f3fbb24
 PROJECT/.opencode/agents/planner-fast.md	0644	ea44ea0afbf780c9a5a3daff089fa1a02117f3c19ba31951cc7571f75f883583
 PROJECT/.opencode/commands/	dir
-PROJECT/.opencode/commands/planning.md	0644	5fd5a4561191a1bf287cbeae11ad58bdfd9444417125c4cc318c4f5fe87f70b0
+PROJECT/.opencode/commands/planning.md	0644	3e0851d95a6ed1239710668e8c726910358ade7eb9f861c78258a3d21ef9d237
 PROJECT/.opencode/skills/	dir
 PROJECT/.opencode/skills/commit/	dir
 PROJECT/.opencode/skills/commit/SKILL.md	0644	83a9032088407134185be213ab30939689c48ea5d7cc49ffe6b9671f1ccddaf4
@@ -68,7 +68,7 @@ PROJECT/.pi/agents/planner-deep.md	0644	277f8a2499a7f758e46d6f9c31b1c2672a2b79ca
 PROJECT/.pi/agents/planner-fast.md	0644	3f9f823d1152d207fec734d885cd776e76b90fb6440ee1bb7549c2e5b77abd6d
 PROJECT/.pi/mcp.json	0644	7c375ac8c3bab24671968ac602b8e01212d860d1f67bccb194a3896079090f0e
 PROJECT/.pi/prompts/	dir
-PROJECT/.pi/prompts/planning.md	0644	22bf221ddf16902051821ff73b8b2a4e29548edda2a0b74264e9f62b0047e017
+PROJECT/.pi/prompts/planning.md	0644	381d8a806499a7cd33f51c9120b1f7a61fa1e15dc64434f0209f36ef8d319ffd
 PROJECT/.pi/skills/	dir
 PROJECT/.pi/skills/commit/	dir
 PROJECT/.pi/skills/commit/SKILL.md	0644	df3cee20a0193bc01c5434cae08415a913c3fe244977b02e7e168f869709065a

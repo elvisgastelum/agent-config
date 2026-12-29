@@ -7,11 +7,11 @@ HOME/.claude/agents/planner-fast.md	0644	93fec4819d8af4e7ddc8752b33333d092849caf
 HOME/.claude/settings.json	0644	feac8d1d12d482f1c7a2b65025d09e7bb4ee4b230eabbbba8c514e855c8c87b1
 HOME/.claude/skills/	dir
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	b93aa5c48d69836db88f0ba52d629b75c623ee1ee02e3506822bc966002e2d00
+HOME/.claude/skills/planning/SKILL.md	0644	e40477bf786d2f66a20893944133ec56664ab6c51bd3908def49bd13bc0419f8
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	4b9ae3dd8cd205ceb33feca9925fa2094e924fd2c3f1ae57ce7ff545e3bc7aa4
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	50625489875ee44ea5b5a0faf82ee3da29c16901b0c0dca9128f6510b08e1860
+HOME/.local/state/agent-config/manifest.json	0644	ebb09ac75179025cc3e45ce9260553108eac92020ee7c44970c27062608638e4

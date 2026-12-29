@@ -11,11 +11,11 @@ HOME/.claude/skills/	dir
 HOME/.claude/skills/kaneo-work-tracking/	dir
 HOME/.claude/skills/kaneo-work-tracking/SKILL.md	0644	acae953ba60d1078e9f2579fb15e2914c474ed1f64cf339e99876b89cb40ccc2
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	b93aa5c48d69836db88f0ba52d629b75c623ee1ee02e3506822bc966002e2d00
+HOME/.claude/skills/planning/SKILL.md	0644	e40477bf786d2f66a20893944133ec56664ab6c51bd3908def49bd13bc0419f8
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	d22d7c67180054628ee0dc4aafada9fb24f5ad19ef867f48b3ced3c8145e7497
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	ea2969a6018dda962d4182b21ea8c3e219f7015049445eaa6ae8243a6e7676ba
+HOME/.local/state/agent-config/manifest.json	0644	c2725b21e78be6bd51ff546293d2daa65c33cb943cb62e081e4533c5892a6b06

@@ -1954,7 +1954,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "e36e27fc441be2dfd012617c61569b79c41857294d98bce93dfc15dd7bb5f194",
+      "sha": "40240e31dab5470e827273619036e4fccde5c7b6c313f8aa452380a98492fe24",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2041,7 +2041,7 @@
       "label": "planning action",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "d813bc007ebd13826ad5637d46ad6889c4df9fa1f5e37f06586911b898e6c185",
+      "sha": "dd77d276ebe10ca911f7d132aa584087648cff622c24c8e020f86f6effc37e43",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2110,7 +2110,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\planning"
       ],
-      "sha": "51303ecbfef5fe8a6856e52079a107f2b1283b269b4e2a474725f2ff95d9e244",
+      "sha": "eaf7e74a508affa2e5b0c7f781b381ea4488c3da8dbc27e4a088a55d3fa230bd",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -2191,7 +2191,7 @@
       "label": "planning action",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "ea82c3f6b42fb2e476608380eddf2a6926f33e28de5779c7731b59f28daa491f",
+      "sha": "39427adf4a817d1dd8138e18fdf54f82bdadd5eb3a275960c01d003270e725c9",
       "version": "<VERSION>",
       "state": "ok"
     },

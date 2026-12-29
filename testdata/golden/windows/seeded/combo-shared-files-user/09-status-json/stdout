@@ -639,7 +639,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "809bf7a99dbb6565d216d08ff099065956e11a334858bc8c06ccc04088376403",
+      "sha": "1d835e27f28b6c8b4f37e858aa5a7293383820e477b0044f257efa860cbfe5cc",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -728,7 +728,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\planning"
       ],
-      "sha": "ae173f740bf9a607939b656becdb8780ac9c144b98f474e47deb75b7076c57ee",
+      "sha": "48d27cb9f8ecb82b915b516d3d782339f2a8229a35dc84a3a313f4df8fdb3915",
       "version": "<VERSION>",
       "state": "ok"
     },
