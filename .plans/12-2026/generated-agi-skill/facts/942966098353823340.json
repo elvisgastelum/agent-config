@@ -1,0 +1,6 @@
+{
+  "fact": "Item order is a fixed list; Go-only items are named in GoOnly so parity checks skip them (prd, sprint today). config.Items mirrors the ids.",
+  "id": 942966098353823340,
+  "source": "internal/catalog/registry.go:15-21, internal/config/config.go:44-57",
+  "topic": "catalog"
+}

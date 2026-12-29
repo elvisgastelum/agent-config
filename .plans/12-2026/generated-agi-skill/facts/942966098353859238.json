@@ -1,0 +1,6 @@
+{
+  "fact": "An item without a saved entry gets the ladder runtimes, else the detected ones.",
+  "id": 942966098353859238,
+  "source": "internal/catalog/registry.go:242-272",
+  "topic": "runtimes"
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "The CLI registry adds per command: cobra builder (Use, Short), usage lines and a flags section; item commands register these in their own file. Core command usage and flags are hand-written constants in the root help, not in the registry.",
+  "id": 942966098353529760,
+  "source": "internal/cli/handlers.go:10-57, internal/cli/help.go:12-134",
+  "topic": "commands"
+}

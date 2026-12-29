@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehysdc2jbn is larger than P5.",
+  "id": 942966997476415503,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "Split: a (P3) add or extend in PlanInstall; b (P3) startup.Reapply, updates and failed writes; c (P2) switch the default on with its goldens, the PR to revert alone. 1mb1ehc6gfjj9g ships the value empty and its default is guide test moves to c.",
+  "resolution": "Split in three: 1mb1gdeskeg7at (install, P5 because it also holds the automatic mark, the refusals and the uninstall note), 1mb1gdjvwhx1zs (updates and failed writes, P3) and 1mb1ehysdc2jbn (the switch with its goldens, P2, last and revertable alone). 1mb1ehc6gfjj9g ships the value empty; the test that it is guide sits in 1mb1ehysdc2jbn.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Too big for one PR, and the part to revert is not alone."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Yes: change things only when the user asked or a skill the user started says so. Never run agi uninstall or agi self-update on the agent initiative.",
+  "decided_by": "user",
+  "id": 942966714149098565,
+  "question": "Does an instruction of a skill count as the user asking?",
+  "topic": "agent rules",
+  "why": "Otherwise agents stop halfway through /continue."
+}

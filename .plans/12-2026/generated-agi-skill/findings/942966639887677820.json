@@ -1,0 +1,11 @@
+{
+  "detail": "After agi install kaneo and agi uninstall kaneo the guide stays, although nobody asked for it.",
+  "id": 942966639887677820,
+  "kind": "gap",
+  "lens": "scope",
+  "recommendation": "Keep it and print how to remove it.",
+  "resolution": "Decided by the user as recommended; see decisions empty setup, last item, agent rules and limits.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The user may think everything is gone."
+}

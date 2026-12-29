@@ -1,0 +1,8 @@
+{
+  "answer": "Back up and replace, like every other item, also on an automatic install; uninstall puts it back.",
+  "decided_by": "user",
+  "id": 942966482105153071,
+  "question": "What happens when the user already has a skill folder named agi?",
+  "topic": "name clash",
+  "why": "Same behavior as today, no special case."
+}

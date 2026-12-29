@@ -1,0 +1,11 @@
+{
+  "done_when": "Go tests set DefaultItem to a test item and show: (1) One app function adds or extends the item. PlanInstall calls it at user scope for a bare install, an item install and the TUI; BuildPlan never does. The item is planned only when it was added or extended. (2) Its runtimes are those of all user-scope entries plus this install, minus the removed ones, and later installs extend them; install commit --runtime claude writes nothing for Codex; an entry the user installed by name is not extended. (3) A bare install with nothing saved shows the plan and installs the item alone for the detected runtimes. (4) A bare install with only --project items shows the plan, re-applies them and adds the item for the detected runtimes; with no runtime detected it only re-applies them. (5) With nothing saved and no runtime detected, or the item removed by name, it exits 2 with nothing to install yet as today; with an unreadable config.json it refuses first and the file keeps its bytes. (6) install <item> --project <dir> never adds it and writes nothing in the user folders of the runtimes; --dry-run writes nothing. (7) The entry is saved as automatic, and only the first time a note names agi uninstall <item>; installing it by name drops the mark. (8) Uninstalling the last other item keeps it and the output names agi uninstall <item>; a full agi uninstall removes it. (9) A TUI test covers Re-apply installed items. (10) go test ./... passes with no golden changed, also with -ldflags=-X=github.com/elvisgastelum/agent-config/internal/app.DefaultItem=commit.",
+  "epic_id": "E1",
+  "id": "1mb1gdeskeg7at",
+  "kind": "story",
+  "outcome": "An install at user scope can bring the default item along; the build value is empty, so users see no change yet.",
+  "size": "P5",
+  "title": "Add or extend the default item on every user-scope install",
+  "touches": "internal/app/guide.go (new), internal/app/guide_test.go (new), internal/app/install.go, internal/app/install_test.go, internal/app/uninstall.go, internal/app/apply.go, internal/app/app_test.go, internal/config/config.go, internal/config/config_test.go, internal/tui/catalog/catalog_test.go",
+  "tracker_id": null
+}

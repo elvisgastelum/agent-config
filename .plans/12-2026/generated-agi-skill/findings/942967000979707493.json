@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehtw3hsch2: exact stderr is also asserted in root_test.go, run_test.go, oldnames_test.go, install_test.go, prd_test.go and company_remote_test.go.",
+  "id": 942967000979707493,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Add them to touches, make it P3, skip the line for guide itself and runtime-run commands.",
+  "resolution": "1mb1ehtw3hsch2 is P3, lists the seven test files in done-when and touches, and prints no line for guide itself or for hook, statusline and mcp.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The story is larger than it looks."
+}

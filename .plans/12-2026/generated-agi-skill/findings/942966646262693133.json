@@ -1,0 +1,11 @@
+{
+  "detail": "The planning, prd and sprint guards allow only item-owned commands, so they deny agi guide.",
+  "id": 942966646262693133,
+  "kind": "red_flag",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "All three guards allow agi guide, and it is marked Reads, NoReapply, OwnArgs, Operands.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The always-on line would ask for a command that is blocked."
+}

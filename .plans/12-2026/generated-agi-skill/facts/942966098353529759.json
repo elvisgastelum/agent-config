@@ -1,0 +1,6 @@
+{
+  "fact": "Every agi command is in one table with owners (catalog items), access mark (Reads/WritesPlans/Writes), read flags and subcommands; it has no description or when-to-use text, and the package may import nothing of agi.",
+  "id": 942966098353529759,
+  "source": "internal/commands/table.go:21-94, internal/commands/commands.go:1-5",
+  "topic": "commands"
+}

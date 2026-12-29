@@ -1,0 +1,8 @@
+{
+  "answer": "No word prints the overview; list prints the index; otherwise the words name one page as typed after agi, with or without run: query, run query, plan new, kaneo, scopes. A subcommand prints the page of its command. Every word must resolve, else exit 2 naming agi guide list.",
+  "decided_by": "recommendation",
+  "id": 942966714149105104,
+  "question": "Which words does agi guide take?",
+  "topic": "command",
+  "why": "Agents can paste what they were about to run."
+}

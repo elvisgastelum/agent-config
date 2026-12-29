@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1eh5qv1kq4d (2): every core command accepts --dry-run as a global flag, so comparing flags proves nothing.",
+  "id": 942967000979488528,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Run each marked command with --dry-run in a temporary home and assert nothing is written; expected install, uninstall, self-update, finish-upgrade.",
+  "resolution": "1mb1eh5qv1kq4d runs each marked command with --dry-run in a temporary home and asserts nothing changes; the set is exactly install, uninstall, self-update and finish-upgrade.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "The mark could be wrong and the test green."
+}

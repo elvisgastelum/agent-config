@@ -1,0 +1,8 @@
+{
+  "answer": "It installs the guide alone for the detected runtimes, after showing the plan. When config.json exists but cannot be read it refuses first and changes nothing. If the user removed the guide by name, or no runtime is found, the current nothing to install yet refusal stays.",
+  "decided_by": "user",
+  "id": 942966714148909135,
+  "question": "What does a bare agi install do with nothing saved?",
+  "topic": "empty setup",
+  "why": "The guide comes with agi install, and a broken file is never overwritten."
+}

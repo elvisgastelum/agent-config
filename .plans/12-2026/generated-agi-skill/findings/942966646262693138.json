@@ -1,0 +1,11 @@
+{
+  "detail": "Nobody would notice the automatic install during an update, and a bad rollout has no clean undo.",
+  "id": 942966646262693138,
+  "kind": "gap",
+  "lens": "risk",
+  "recommendation": null,
+  "resolution": "The entry is saved as automatic and a note names agi uninstall guide the first time; the automatic add ships as its own PR so it can be reverted alone.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "It goes to stable at once."
+}

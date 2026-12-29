@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) New docs/guide.md describes the command and its pages, the item (skill agi and the always-on block), the backup of an existing skill folder agi, the memory of a removal and agi install guide to bring it back. It describes the item as installed by name; the automatic part is added by 1mb1ehysdc2jbn. (2) README.md, docs/uninstall.md and docs/intentional-differences.md mention it. (3) docs/planning-guard.md, docs/prd-guard.md and docs/sprint-guard.md list agi guide among the commands that pass. (4) go test ./... passes, which includes the checks of old command names and of the differences pages. (5) A person runs each command the new page shows in a temporary home and gets what the page says; the PR body lists them.",
+  "epic_id": "E1",
+  "id": "1mb1ej0y5ccrvm",
+  "kind": "story",
+  "outcome": "People can read what the guide does, how to install and remove it, and that it works in planning mode.",
+  "size": "P2",
+  "title": "Document agi guide, its item and the guards that let it pass",
+  "touches": "docs/guide.md (new), README.md, docs/uninstall.md, docs/intentional-differences.md, docs/planning-guard.md, docs/prd-guard.md, docs/sprint-guard.md",
+  "tracker_id": null
+}

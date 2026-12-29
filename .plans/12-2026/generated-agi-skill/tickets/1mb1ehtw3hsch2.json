@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) A unit test checks the exact line after an exit 2 usage error: it names agi guide <command> when the command is known and agi guide list otherwise; no such line follows an error of agi guide itself or of a command only a runtime runs (hook, statusline, mcp). (2) The replay normaliser and the products golden test strip exactly that one line, docs/golden.md states the rule, and no golden is recorded again. (3) The tests that assert a whole stderr expect the line: root_test.go, run_test.go, oldnames_test.go, install_test.go, prd_test.go, products_test.go and company_remote_test.go in internal/cli. (4) Exit codes and the rest of stderr are unchanged, and the test that matches nothing to install yet for self-update still passes. (5) go test ./... passes.",
+  "epic_id": "E1",
+  "id": "1mb1ehtw3hsch2",
+  "kind": "story",
+  "outcome": "A usage error ends with one fixed line naming the guide page to read.",
+  "size": "P3",
+  "title": "Point usage errors to the guide page",
+  "touches": "internal/cli/root.go, internal/cli/exitcodes.go, internal/cli/root_test.go, internal/cli/run_test.go, internal/cli/oldnames_test.go, internal/cli/install_test.go, internal/cli/prd_test.go, internal/cli/products_test.go, internal/cli/products_golden_test.go, internal/cli/company_remote_test.go, internal/golden/normalize.go, internal/golden/normalize_test.go, docs/golden.md, docs/products.md",
+  "tracker_id": null
+}

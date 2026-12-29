@@ -1,0 +1,8 @@
+{
+  "answer": "Overview (the skill file) 6144 bytes with one line per command and item and no subcommands; a generated page 4096; a card 2048; the always-on block 400. Tests enforce them.",
+  "decided_by": "user",
+  "id": 942966714149098566,
+  "question": "How big may each text be?",
+  "topic": "limits",
+  "why": "The overview limit is the user choice; the others follow the review estimate."
+}

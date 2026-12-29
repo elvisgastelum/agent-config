@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) Every core command registration carries its usage lines and flags section, and the constants coreUsage and coreFlags are gone. (2) The Short of every core, item and unavailable command and of their subcommands is set from the command table: grep -rn Short: internal/cli shows a literal text only for the root command, and a test fails when a Short differs from the table. (3) agi --help is byte for byte unchanged: go test ./internal/cli/... -run Help and go test ./internal/golden/... pass with no golden changed. (4) A test fails when a visible core command has no usage line. (5) go test ./... passes.",
+  "epic_id": "E1",
+  "id": "1mb1ehe23yy3qd",
+  "kind": "story",
+  "outcome": "Core commands give the page renderer their usage lines and flags as item commands do, and no command has a second summary.",
+  "size": "P3",
+  "title": "Move core usage and flags into the registrations and take every Short from the command table",
+  "touches": "internal/cli/handlers.go, internal/cli/handlers_test.go, internal/cli/help.go, internal/cli/help_test.go, internal/cli/root.go, internal/cli/exitcodes.go, internal/cli/run.go, internal/cli/run_test.go, and the command files internal/cli/install.go, uninstall.go, catalog.go, status.go, doctor.go, config.go, selfupdate.go, upgrade.go, products.go, company.go, prd.go, sprint.go, fixclaudecode.go, delegate.go, hook.go, statusline.go, plan.go, plannew.go, planprogress.go, planpublish.go, planmove.go, plancompact.go, planrepo.go, query.go, claim.go, inbox.go, mcp.go",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "One failed write, such as a read-only CLAUDE.md, makes the start-up re-apply retry on every start.",
+  "id": 942966646262693137,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": null,
+  "resolution": "A failure of the automatic guide prints a note and does not fail the install or the re-apply.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "An item nobody asked for would nag forever."
+}

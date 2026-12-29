@@ -1,0 +1,6 @@
+{
+  "fact": "Items render skills from content templates to <skills>/<name>/SKILL.md per runtime through manifest ops, which gives hash tracking, drift status and restore on uninstall for free.",
+  "id": 942966098353859239,
+  "source": "internal/items/t3/t3.go:108-195",
+  "topic": "render"
+}

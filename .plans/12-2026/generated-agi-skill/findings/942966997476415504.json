@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ej0y5ccrvm: install.yml runs only after the automatic add merges; tests/install/updaterestore_test.go:54 installs with the real binary.",
+  "id": 942966997476415504,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "Run gh workflow run install.yml --ref <branch> -f source=snapshot and packages.yml green before merging split c.",
+  "resolution": "1mb1ehysdc2jbn updates tests/install/updaterestore_test.go and needs install.yml and packages.yml (source=snapshot) and parity.yml green on its branch before the merge, URLs in the PR body.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Release checks could break on main unseen."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Yes, about five short hand-written cards to start: scopes, plans, updates, guards, troubleshooting. Each has a byte limit, and a test checks every agi command a card shows against the command table.",
+  "decided_by": "user",
+  "id": 942966482105143885,
+  "question": "Does the guide have concept cards besides the generated pages?",
+  "topic": "topic cards",
+  "why": "Generated pages say what a command does; cards explain how pieces work together. Pattern taken from blood guide effects."
+}

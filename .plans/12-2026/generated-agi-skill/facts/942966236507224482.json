@@ -1,0 +1,6 @@
+{
+  "fact": "Tests that move: TestCommandOwnersAreCatalogItems, the catalog order test, planning-guard table tests; the foreign-command check on item texts needs an exemption because this skill names every item command.",
+  "id": 942966236507224482,
+  "source": "internal/items/all/commandtexts_test.go:42, internal/items/all/all_test.go:12",
+  "topic": "tests"
+}

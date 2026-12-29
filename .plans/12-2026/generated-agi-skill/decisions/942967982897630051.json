@@ -1,0 +1,8 @@
+{
+  "answer": "No. It re-applies their items and adds nothing; the next typed agi install adds it. With any user-scope item a self-update adds it as decided.",
+  "decided_by": "recommendation",
+  "id": 942967982897630051,
+  "question": "Does a self-update add the guide for someone with only --project items?",
+  "topic": "auto-install",
+  "why": "Self-update applies without asking, which the user ruled out for this group."
+}

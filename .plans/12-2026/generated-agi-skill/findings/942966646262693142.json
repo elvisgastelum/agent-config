@@ -1,0 +1,11 @@
+{
+  "detail": "Open IPT stories (IPT-60, 68, 69, 73, 74) touch preflight, config and items.",
+  "id": 942966646262693142,
+  "kind": "risk",
+  "lens": "delivery",
+  "recommendation": null,
+  "resolution": "Small PRs, rebased on main; the report names the overlap.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Merge conflicts."
+}

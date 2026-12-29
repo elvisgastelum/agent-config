@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1ehncataspe: TestRootHelpListsTheCoreCommands needs root commands and root help to match, while criterion 7 keeps help unchanged.",
+  "id": 942966997476415502,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "Register guide hidden, exempt hidden commands in both tests, add internal/cli/help_test.go to touches, unhide it in the item story.",
+  "resolution": "1mb1ehncataspe registers guide hidden and TestRootHelpListsTheCoreCommands skips hidden commands only (help_test.go and handlers_test.go in touches); 1mb1ehrxpbb1ye shows it with the help lines.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Main breaks when it merges."
+}

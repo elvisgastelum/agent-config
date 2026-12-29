@@ -1,0 +1,8 @@
+{
+  "answer": "A bare agi install adds the guide for the runtimes detected on the computer, after showing the plan. The start-up re-apply after a package-manager upgrade adds nothing for them.",
+  "decided_by": "user",
+  "id": 942967529174812571,
+  "question": "What about someone with only --project items?",
+  "topic": "auto-install",
+  "why": "They typed an install; a silent refresh should not write to a user config they never used."
+}

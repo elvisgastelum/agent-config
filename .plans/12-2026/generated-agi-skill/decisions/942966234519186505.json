@@ -1,0 +1,8 @@
+{
+  "answer": "Any user-scope install (bare agi install, agi install <item>, the TUI) and the re-apply after an update (self-update and package manager). An install with --project never writes to the user config.",
+  "decided_by": "user",
+  "id": 942966234519186505,
+  "question": "Which installs add the skill without the user naming it?",
+  "topic": "auto-install",
+  "why": "Reaches everyone, writes only where the user pointed it."
+}

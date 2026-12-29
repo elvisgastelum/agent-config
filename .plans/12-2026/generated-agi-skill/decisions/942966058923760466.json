@@ -1,0 +1,8 @@
+{
+  "answer": "agi guide",
+  "decided_by": "user",
+  "id": 942966058923760466,
+  "question": "Which command prints the generated guide to stdout?",
+  "topic": "command",
+  "why": "The user named it: \"We can use agi guide for it as command\"."
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "catalog.Item has ID, Title, Description, Maturity, Settings, UserOnly, Runtimes, Discover, Ops. No field says when to use the item, and no item is installed by default today.",
+  "id": 942966098353664159,
+  "source": "internal/catalog/catalog.go:88-104",
+  "topic": "catalog"
+}

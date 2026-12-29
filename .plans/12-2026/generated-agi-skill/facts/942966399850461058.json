@@ -1,0 +1,6 @@
+{
+  "fact": "Agents are pointed to the guide from AGENTS.md written by blood new, from the skill, and from --help, for example see blood guide perf.",
+  "id": 942966399850461058,
+  "source": "github.com/anomalyco/blood compiler/drive/cli/new.blood, cli_parse.blood",
+  "topic": "blood"
+}

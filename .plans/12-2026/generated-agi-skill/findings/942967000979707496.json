@@ -1,0 +1,11 @@
+{
+  "detail": "1mb1eha61s8bpk is P5, not P3; it, 1mb1ehncataspe, 1mb1ehrxpbb1ye and 1mb1ehysdc2jbn name no full test command; 1mb1ej0y5ccrvm should also update the three guard docs.",
+  "id": 942967000979707496,
+  "kind": "smell",
+  "lens": "draft",
+  "recommendation": "Fix size, add go test ./... to each, add docs/planning-guard.md, docs/prd-guard.md and docs/sprint-guard.md.",
+  "resolution": "1mb1eha61s8bpk is P5; every story names go test ./...; 1mb1ej0y5ccrvm updates docs/planning-guard.md, docs/prd-guard.md and docs/sprint-guard.md.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Wrong estimate and loose checks."
+}

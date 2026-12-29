@@ -1,0 +1,8 @@
+{
+  "answer": "Until agi install guide. agi uninstall guide saves the removal in the config and it survives installs and updates; installing it by name clears it. A full agi uninstall is a reset and does not set it.",
+  "decided_by": "user",
+  "id": 942966323516952336,
+  "question": "How long does agi remember that the user removed the guide?",
+  "topic": "uninstall",
+  "why": "Respects the removal without hiding the skill from someone who reinstalls later."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Read-only commands may run freely; commands that write run only when the user asked, after showing --dry-run where it exists. The mark comes from the Access field of the command table.",
+  "decided_by": "user",
+  "id": 942966323516999188,
+  "question": "What does the guide tell agents about commands that change things?",
+  "topic": "agent rules",
+  "why": "Keeps agents from running self-update or uninstall on their own."
+}

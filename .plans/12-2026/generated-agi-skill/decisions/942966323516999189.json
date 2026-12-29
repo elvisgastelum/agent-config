@@ -1,0 +1,8 @@
+{
+  "answer": "No, user config only (UserOnly).",
+  "decided_by": "user",
+  "id": 942966323516999189,
+  "question": "Can the skill be installed in one repository?",
+  "topic": "scope",
+  "why": "It describes the agi on this computer; a committed copy would flip between teammate versions."
+}

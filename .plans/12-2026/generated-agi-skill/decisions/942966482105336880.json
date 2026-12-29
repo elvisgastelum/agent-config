@@ -1,0 +1,8 @@
+{
+  "answer": "Tests fail when a visible command or item lacks its texts, when agi guide and the installed skill differ, and when the overview or a card passes its byte limit.",
+  "decided_by": "recommendation",
+  "id": 942966482105336880,
+  "question": "How is drift prevented?",
+  "topic": "drift",
+  "why": "The guide is only useful if it is always right."
+}

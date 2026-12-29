@@ -1,0 +1,8 @@
+{
+  "answer": "agi guide list (one line per page with its summary) and pointers to guide pages from agi --help and from usage errors. No --json output.",
+  "decided_by": "user",
+  "id": 942966482105153070,
+  "question": "Which other parts of blood guide are copied?",
+  "topic": "navigation",
+  "why": "Agents find the right page and find the guide when they get stuck."
+}

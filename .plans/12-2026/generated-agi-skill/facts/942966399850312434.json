@@ -1,0 +1,6 @@
+{
+  "fact": "blood guide <topic> prints one of 14 short concept cards (language, ownership, effects, traps, upgrading...), each with its own byte budget and links to related topics; blood guide list prints id and summary; --json works; an unknown topic exits 2 and points to the list. No nested topics.",
+  "id": 942966399850312434,
+  "source": "github.com/anomalyco/blood docs/guide/topics.tsv, docs/guide/effects.md",
+  "topic": "blood"
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "Item packages cannot import internal/cli (cli imports app, which imports catalog), so an item whose Ops render the guide cannot read the CLI registry: the shared texts must live lower or be injected.",
+  "id": 942966098353587340,
+  "source": "internal/cli/install.go:16-23, internal/catalog/catalog.go:88-104",
+  "topic": "layering"
+}

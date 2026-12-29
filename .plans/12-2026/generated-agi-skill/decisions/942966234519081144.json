@@ -1,0 +1,8 @@
+{
+  "answer": "agi guide prints a short overview; agi guide <name> prints the page of one command or one catalog item, generated from the command and catalog tables, or one hand-written topic or workflow card. The docs/ pages are not embedded.",
+  "decided_by": "user",
+  "id": 942966234519081144,
+  "question": "How much documentation does agi guide carry?",
+  "topic": "depth",
+  "why": "Agents read only what they need and the text cannot drift from the binary."
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Writes only when the user asked contradicts installed skills that run delegate and query, and bare agi run, all marked as writing.",
+  "id": 942966639887677821,
+  "kind": "red_flag",
+  "lens": "risk",
+  "recommendation": "An instruction of a skill the user started counts as asked; plan-only writes and the bare listing get their own wording.",
+  "resolution": "Decided by the user as recommended; see decisions empty setup, last item, agent rules and limits.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Agents may stop in the middle of /continue to ask."
+}

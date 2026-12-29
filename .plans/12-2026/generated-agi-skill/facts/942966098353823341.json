@@ -1,0 +1,6 @@
+{
+  "fact": "Bare install plans every saved entry and refuses an empty catalog with exit 2 and the text nothing to install yet, which published self-update binaries match as text.",
+  "id": 942966098353823341,
+  "source": "internal/app/install.go:461-484, internal/selfupdate/reapply.go:19-25",
+  "topic": "install"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "go test ./internal/guide/... shows: (1) The package imports the command and catalog tables, not internal/cli or internal/app. (2) The overview has skill front matter named agi, then a Workflows section built from the entries given to it (page to read, summary, item it needs), then one line per command and one per item of the release channel, no subcommands. (3) It is at most 6144 bytes with the real tables and seven fixture workflow lines at their full length (60-byte summary, longest item id); the test keeps 300 of those bytes free for the lines of the guide command and the guide item, which come in later stories; a failure prints the size per section. (4) Commands only a runtime runs and commands not available yet are left out. (5) Item commands say which item they need, and the text points to agi run and agi catalog for what is installed here. (6) Each command is marked read-only or writing from Access, and the rules say: read-only runs freely; writing only when the user asked or a skill the user started says so, with --dry-run first where the table marks it; plan-only writes and the bare agi run listing have their own wording; never run agi uninstall or agi self-update on your own. (7) No version number appears. (8) go test ./... passes with no golden changed.",
+  "epic_id": "E1",
+  "id": "1mb1ehgg86tck0",
+  "kind": "story",
+  "outcome": "A new low-level package renders the overview, front matter included, from both tables.",
+  "size": "P3",
+  "title": "Render the guide overview from the command and catalog tables",
+  "touches": "internal/guide/overview.go (new), internal/guide/overview_test.go (new)",
+  "tracker_id": null
+}

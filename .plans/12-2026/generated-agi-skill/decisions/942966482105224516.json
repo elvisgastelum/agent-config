@@ -1,0 +1,8 @@
+{
+  "answer": "The command table gains a one-line summary and a when-to-use line per command, catalog.Item gains a when-to-use line. A new low-level package renders the overview from both, used by the item Ops and by the CLI. The per-name pages render in the CLI, which also has the usage lines and flags.",
+  "decided_by": "recommendation",
+  "id": 942966482105224516,
+  "question": "Where do the texts come from?",
+  "topic": "architecture",
+  "why": "Items cannot import the CLI, and the overview needs only the two tables, so nothing has to be injected."
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "Bare blood guide prints a one-screen primer capped at 2200 bytes: sample, workflow, core laws, idioms, CLI, then the verb list built from the command table, ending with the pointer blood guide std|upgrading|list.",
+  "id": 942966399850246209,
+  "source": "github.com/anomalyco/blood dev branch, compiler/drive/cli_guide.blood, read 2026-12-29",
+  "topic": "blood"
+}

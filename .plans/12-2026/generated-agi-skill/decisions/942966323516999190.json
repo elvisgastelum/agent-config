@@ -1,0 +1,8 @@
+{
+  "answer": "Skill plus one short always-on block in the user instructions file of each runtime, saying to use agi guide before using agi.",
+  "decided_by": "user",
+  "id": 942966323516999190,
+  "question": "Skill only, or also an always-loaded line?",
+  "topic": "always-on",
+  "why": "More reliable when a model overlooks skills."
+}

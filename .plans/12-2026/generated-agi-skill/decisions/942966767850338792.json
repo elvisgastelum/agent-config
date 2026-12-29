@@ -1,0 +1,8 @@
+{
+  "answer": "4096 bytes; concept cards stay at 2048 and the overview stays at 6144 with the Workflows section inside it.",
+  "decided_by": "recommendation",
+  "id": 942966767850338792,
+  "question": "How big may a workflow card be?",
+  "topic": "limits",
+  "why": "A method needs more room than a concept; blood cards run from 4000 to 7200 bytes."
+}

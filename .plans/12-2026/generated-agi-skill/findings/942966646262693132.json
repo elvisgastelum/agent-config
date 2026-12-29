@@ -1,0 +1,11 @@
+{
+  "detail": "Six paths install or re-apply, and only some go through PlanInstall.",
+  "id": 942966646262693132,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "One app function adds or extends the guide, called by PlanInstall at user scope and by startup.Reapply, never by BuildPlan. It plans the guide only when added or extended. finish-upgrade does not add it: the next install or update does.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "They would behave differently."
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "Closest model for the item: macfixskill, one SKILL.md with the same text for every runtime.",
+  "id": 942966236507429003,
+  "source": "internal/items/macfixskill/macfixskill.go",
+  "topic": "render"
+}

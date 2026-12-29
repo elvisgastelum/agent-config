@@ -1,0 +1,11 @@
+{
+  "detail": "DefaultsFor falls back to the ladder or detected runtimes, so install commit --runtime claude could write to Codex.",
+  "id": 942966646262693129,
+  "kind": "red_flag",
+  "lens": "design",
+  "recommendation": null,
+  "resolution": "The automatic entry follows the runtimes of all user-scope entries plus this install, minus the removed ones, and extends on later installs. Detected runtimes only on a bare install with nothing saved.",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "It would edit a tool the user did not name."
+}

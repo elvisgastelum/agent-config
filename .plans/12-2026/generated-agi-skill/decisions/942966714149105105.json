@@ -1,0 +1,8 @@
+{
+  "answer": "One or two sentences: agi is installed here; before using an agi command that no loaded skill gives you, run agi guide, or agi --help when guide is unknown.",
+  "decided_by": "recommendation",
+  "id": 942966714149105105,
+  "question": "What does the always-on block say?",
+  "topic": "always-on",
+  "why": "Skills that already give exact commands do not cost an extra call, and an older agi still helps."
+}
