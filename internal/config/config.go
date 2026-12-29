@@ -104,6 +104,9 @@ type Entry struct {
 	Project  string
 	Runtimes []tiers.Runtime
 	Settings Settings
+	// Automatic marks an entry agent-config added on its own; installing the item by name
+	// clears it. Go-only.
+	Automatic bool
 	// extra and settingsExtra are the saved members of the entry, and of its settings, that
 	// are not read.
 	extra, settingsExtra extras
@@ -660,8 +663,12 @@ func parseEntry(raw value, opts Options) (Entry, bool) {
 		entry.Settings = settingsOf(s)
 		entry.settingsExtra = extrasOf(s, func(k string) bool { return k == "__proto__" || s.obj[k].isString() })
 	}
+	// Only a boolean "automatic" is read; anything else is kept as saved.
+	automatic, ok := raw.get("automatic")
+	isBool := ok && automatic.kind == kindBool
+	entry.Automatic = isBool && automatic.raw == "true"
 	entry.extra = extrasOf(raw, func(k string) bool {
-		return k == "item" || k == "project" || k == "runtimes" || k == "settings"
+		return k == "item" || k == "project" || k == "runtimes" || k == "settings" || (k == "automatic" && isBool)
 	})
 	return entry, true
 }
@@ -697,6 +704,7 @@ func addEntry(catalog []Entry, old []bool, e Entry, isOld bool) ([]Entry, []bool
 			}
 		}
 		current.Settings, current.Runtimes = orderKeys(settings), runtimes
+		current.Automatic = current.Automatic && outdated.Automatic
 		unknown := slices.Clone(current.unknownRuntimes)
 		for _, r := range outdated.unknownRuntimes {
 			if !slices.Contains(unknown, r) {
@@ -836,6 +844,9 @@ func (c Config) Marshal() []byte {
 		}
 		settings = e.settingsExtra.appendTo(settings)
 		m = append(m, member{"runtimes", outArray(rts)}, member{"settings", outObject(settings)})
+		if e.Automatic {
+			m = append(m, member{"automatic", outRaw("true")})
+		}
 		catalog = append(catalog, outObject(e.extra.appendTo(m)))
 	}
 	for _, u := range c.Unknown {

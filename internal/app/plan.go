@@ -20,6 +20,8 @@ type Plan struct {
 	// Warnings are lines to show with the plan: the skipped project entries of a full plan.
 	// A partial plan has none, as the TypeScript CLI prints them only before a bare install.
 	Warnings []string
+	// Notes is what to tell the user once the plan is applied.
+	Notes []string
 }
 
 // Changes is the planned ops that create, update or remove something.

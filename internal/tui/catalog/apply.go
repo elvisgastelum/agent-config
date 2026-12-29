@@ -62,13 +62,15 @@ func (s *session) confirmApply(plan app.Plan, cfg config.Config, warns []string)
 	changes := len(plan.Changes())
 	s.warns = warns
 	if changes == 0 {
-		if _, err := s.env.App.Apply(cfg, plan); err != nil {
+		res, err := s.env.App.Apply(cfg, plan)
+		if err != nil {
 			return s.fail(err)
 		}
 		const msg = "Everything is already up to date."
-		s.env.Report(append(append(slices.Clone(warns), plain...), "", msg)...)
+		said := append([]string{msg}, res.Notes...)
+		s.env.Report(append(append(append(slices.Clone(warns), plain...), ""), said...)...)
 		// The message leads: the shell clips a long plan at the bottom of the screen.
-		lines := append(slices.Clone(warns), msg, "", planText)
+		lines := append(append(slices.Clone(warns), said...), "", planText)
 		return done(tuiapp.TextFlow{Title: s.title, Lines: lines})
 	}
 	body := func(room int) []string {

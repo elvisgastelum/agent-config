@@ -2,12 +2,15 @@ package cli
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
@@ -665,5 +668,114 @@ func TestInstallExperimentalItemOnStableIsRefused(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, ".config/agent-config/config.json")); err == nil {
 		t.Error("a config was saved")
+	}
+}
+
+func withDefaultItem(t *testing.T, id string) {
+	t.Helper()
+	old := app.DefaultItem
+	app.DefaultItem = id
+	t.Cleanup(func() { app.DefaultItem = old })
+}
+
+// homeFiles is every path under home.
+func homeFiles(t *testing.T, home string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(home, func(path string, _ fs.DirEntry, err error) error {
+		out = append(out, path)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestInstallNotesDefaultItemOnce(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	args := []string{"install", "continue", "--runtime", "claude", "--yes"}
+	out, _ := runWant(t, 0, args...)
+	if !strings.Contains(out, "note ") || !strings.Contains(out, "agi uninstall commit") {
+		t.Errorf("stdout = %s", out)
+	}
+	if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+		t.Errorf("catalog = %v", cat)
+	}
+	out, _ = runWant(t, 0, args...)
+	if strings.Contains(out, "agi uninstall commit") {
+		t.Errorf("second run: %s", out)
+	}
+}
+
+func TestInstallDryRunWithDefaultItemWritesNothing(t *testing.T) {
+	withDefaultItem(t, "commit")
+	for _, args := range [][]string{
+		{"install", "--dry-run"},
+		{"install", "continue", "--runtime", "claude", "--dry-run"},
+	} {
+		home := sandbox(t)
+		if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		before := homeFiles(t, home)
+		out, _ := runWant(t, 0, args...)
+		if !strings.Contains(out, "skill commit") {
+			t.Errorf("%v: plan lacks the default item: %s", args, out)
+		}
+		if after := homeFiles(t, home); !slices.Equal(after, before) {
+			t.Errorf("%v: home = %v", args, after)
+		}
+	}
+}
+
+func TestInstallZeroChangesShowsDefaultNote(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	conf := filepath.Join(home, ".config/agent-config/config.json")
+	args := []string{"install", "continue", "--runtime", "claude", "--yes"}
+	runWant(t, 0, args...)
+	writeFile(t, conf, `{"version": 1}`)
+	out, _ := runWant(t, 0, args...)
+	if !strings.Contains(out, "note ") || !strings.Contains(out, "agi uninstall commit") || !strings.HasSuffix(out, "0 change(s).\n") {
+		t.Errorf("stdout = %s", out)
+	}
+	writeFile(t, conf, `{"version": 1}`)
+	out, _ = runWant(t, 0, append(args, "--json")...)
+	if d := parsePlan(t, out); d.Applied || !strings.Contains(strings.Join(d.Notes, "\n"), "agi uninstall commit") {
+		t.Errorf("json = %s", out)
+	}
+}
+
+func TestBareInstallAddsDefaultItem(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runWant(t, 0, "install", "--yes")
+	if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "commit" || cat[0]["automatic"] != true {
+		t.Errorf("catalog = %v", cat)
+	}
+	if !exists(filepath.Join(home, ".claude/skills/commit/SKILL.md")) {
+		t.Error("commit skill not installed")
+	}
+}
+
+func TestBareInstallKeepsBrokenConfigWithDefaultItem(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	conf := filepath.Join(home, ".config/agent-config/config.json")
+	writeFile(t, conf, "{broken")
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := homeFiles(t, home)
+	if code, out, errs := run("install", "--yes"); code == 0 {
+		t.Errorf("code = 0\n%s\n%s", out, errs)
+	}
+	if readFile(t, conf) != "{broken" || !slices.Equal(homeFiles(t, home), before) {
+		t.Error("something changed")
 	}
 }

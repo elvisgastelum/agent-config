@@ -1,0 +1,108 @@
+package app
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
+)
+
+// AddDefaultItem adds DefaultItem to cfg as an automatic entry at user scope, or extends that
+// automatic entry, for the runtimes of everything saved at user scope, leaving out those the
+// user removed the guide from. An item the user installed by name is left as it is. detect is
+// for a bare install, which has no runtimes to follow when nothing is saved at user scope: the
+// detected ones are used. key is the entry's key when it was added or extended, "" otherwise,
+// and note says what was added, only when the entry is new.
+func (a *App) AddDefaultItem(cfg *config.Config, detect bool) (key, note string) {
+	if DefaultItem == "" {
+		return "", ""
+	}
+	item, ok := catalog.Lookup(DefaultItem)
+	if !ok || !catalog.Visible(item.EffectiveMaturity(), catalog.Channel()) {
+		return "", ""
+	}
+	var saved *config.Entry
+	var wanted []tiers.Runtime
+	atUser := false
+	for _, e := range cfg.Catalog {
+		if e.Project != "" {
+			continue
+		}
+		atUser = true
+		wanted = append(wanted, e.Runtimes...)
+		if e.Item == item.ID {
+			saved = &e
+		}
+	}
+	if saved != nil && !saved.Automatic {
+		return "", ""
+	}
+	for _, u := range cfg.Unknown {
+		if u.Project == "" {
+			atUser = true
+			wanted = append(wanted, u.Runtimes...)
+		}
+	}
+	if !atUser && detect {
+		wanted = a.DetectedRuntimes()
+	}
+	entry := config.Entry{Item: item.ID, Settings: config.Settings{}}
+	if saved != nil {
+		entry = *saved
+	}
+	var runtimes []tiers.Runtime
+	added := false
+	for _, r := range tiers.Runtimes {
+		have := slices.Contains(entry.Runtimes, r)
+		add := !have && slices.Contains(wanted, r) && item.Supports(r) && !slices.Contains(cfg.GuideRemoved, r)
+		if have || add {
+			runtimes = append(runtimes, r)
+		}
+		added = added || add
+	}
+	if !added {
+		return "", ""
+	}
+	entry.Runtimes, entry.Automatic = runtimes, true
+	catalog.UpsertEntry(cfg, entry)
+	if saved == nil {
+		note = fmt.Sprintf("%s was added too: agent-config installs it with everything at user scope. To remove it, run `agi uninstall %s`.", item.ID, item.ID)
+	}
+	return catalog.EntryKey(item.ID, ""), note
+}
+
+// isGuide reports whether the entry is the user's guide, whose removal by name is remembered.
+// The build's default item counts as one too.
+func isGuide(item, project string) bool {
+	return project == "" && (item == config.GuideItem || (DefaultItem != "" && item == DefaultItem))
+}
+
+// onlyDefaultLeft is the note for an uninstall that leaves nothing but the automatic default
+// entry, "" otherwise.
+func onlyDefaultLeft(before, after config.Config) string {
+	if DefaultItem == "" {
+		return ""
+	}
+	isDefault := func(e config.Entry) bool { return e.Item == DefaultItem && e.Project == "" }
+	others := func(cfg config.Config) int {
+		n := 0
+		for _, e := range cfg.Catalog {
+			if !isDefault(e) {
+				n++
+			}
+		}
+		for _, u := range cfg.Unknown {
+			if !isDefault(u.Entry) {
+				n++
+			}
+		}
+		return n
+	}
+	stays := slices.ContainsFunc(after.Catalog, func(e config.Entry) bool { return isDefault(e) && e.Automatic })
+	if !stays || others(before) == 0 || others(after) > 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s stays installed. To remove it too, run `agi uninstall %s`.", DefaultItem, DefaultItem)
+}

@@ -117,8 +117,9 @@ type UninstallOutcome struct {
 	Results []ops.UndoResult
 	// RestoreErrors are shared files the remaining runtimes need that could not be put back.
 	RestoreErrors []ops.OpError
-	// Notes is what else the user should know: where the copy of an edited file went that writing
-	// the items of a removed composer again replaced.
+	// Notes is what else the user should know: that only the default item, added automatically,
+	// stays installed, and where the copy of an edited file went that writing the items of a
+	// removed composer again replaced.
 	Notes []string
 }
 
@@ -251,10 +252,12 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 	if err != nil {
 		return UninstallOutcome{}, err
 	}
+	// The configuration as loaded: forgetting entries replaces its lists, never changes them.
+	loaded := cfg
 	changed := a.changedWithout(cfg, sel)
 	// Read before anything is removed, while the records still name the runtimes.
 	var remembered []tiers.Runtime
-	if sel.Remember && !sel.Everything && sel.Key == catalog.EntryKey(config.GuideItem, "") {
+	if sel.Remember && !sel.Everything && isGuide(catalog.ParseEntryKey(sel.Key)) {
 		if remembered, err = a.guideRuntimes(cfg, sel); err != nil {
 			return UninstallOutcome{}, err
 		}
@@ -280,7 +283,7 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 	// guide is forgotten the same way.
 	catalog.ForgetCatalog(&cfg, func(e config.Entry) bool {
 		key := catalog.EntryKey(e.Item, e.Project)
-		always := e.Item == config.LadderItem || (e.Item == config.GuideItem && e.Project == "")
+		always := e.Item == config.LadderItem || isGuide(e.Item, e.Project)
 		return (sel.Key == "" || key == sel.Key) && (always || !kept[key])
 	}, sel.Runtimes)
 	if sel.Everything || (sel.Key == "" && len(sel.Runtimes) == 0) {
@@ -292,6 +295,11 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 		return a.stoppedPartway(cfg, sel, results, err)
 	}
 	out := UninstallOutcome{Results: results}
+	if !sel.Everything {
+		if note := onlyDefaultLeft(loaded, cfg); note != "" {
+			out.Notes = append(out.Notes, note)
+		}
+	}
 	// Only a partial uninstall can leave other runtimes needing a file it removed.
 	if len(sel.Runtimes) > 0 {
 		errs, err := a.RestoreShared(cfg, results)

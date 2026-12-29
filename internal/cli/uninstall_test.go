@@ -626,3 +626,31 @@ func TestUninstallGuideWithUnreadableConfig(t *testing.T) {
 		t.Error("something changed")
 	}
 }
+
+func TestUninstallLastOtherItemNotesDefaultStays(t *testing.T) {
+	withDefaultItem(t, "commit")
+	for _, asJSON := range []bool{false, true} {
+		t.Run(fmt.Sprintf("json=%v", asJSON), func(t *testing.T) {
+			home := sandbox(t)
+			runWant(t, 0, "install", "continue", "--runtime", "claude", "--yes")
+			args := []string{"uninstall", "continue", "--yes"}
+			if asJSON {
+				args = append(args, "--json")
+			}
+			out, _ := runWant(t, 0, args...)
+			if asJSON {
+				if d := parsePlan(t, out); !strings.Contains(strings.Join(d.Notes, "\n"), "agi uninstall commit") {
+					t.Errorf("json = %s", out)
+				}
+			} else if !strings.Contains(out, "note ") || !strings.Contains(out, "agi uninstall commit") {
+				t.Errorf("stdout = %s", out)
+			}
+			if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "commit" {
+				t.Errorf("catalog = %v", cat)
+			}
+			if !exists(filepath.Join(home, ".claude/skills/commit/SKILL.md")) {
+				t.Error("commit skill removed")
+			}
+		})
+	}
+}
