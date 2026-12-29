@@ -74,6 +74,8 @@ func TestUnusedExtraLeavesNoTrace(t *testing.T) {
 		"SELECT * FROM tickets WHERE repo IS NULL AND \"sprint\" IS NULL",
 		"EXPLAIN UPDATE tickets SET points = 1",
 		"UPDATE tickets SET repo = NULL",
+		"SELECT p.body, t.body FROM plan p, tickets t",
+		"UPDATE epics SET body = NULL",
 		"SELECT * FROM decisions WHERE [supersedes] IS NULL",
 	} {
 		mustQuery(t, p, q)

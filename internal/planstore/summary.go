@@ -175,7 +175,7 @@ func LoadView(ctx context.Context, info gitroot.Info, p Plan) (View, error) {
 		if err != nil {
 			return v, err
 		}
-		v.Records, v.Events = len(files)-1, len(fileEvents)
+		v.Records, v.Events = len(files)-len(bodyPaths(files))-1, len(fileEvents)
 		if v.SetAside, err = loadJSON(ctx, mem, files, engine, fileEvents); err != nil {
 			return v, err
 		}

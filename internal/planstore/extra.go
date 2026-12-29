@@ -29,6 +29,9 @@ func repoRule(expr string) string {
 // constraint is what SQLite reports when a value breaks it. An engine is shared with other releases,
 // so a rule may use only what SQLite itself has.
 var extraColumns = map[string]string{
+	"plan.body":         "TEXT",
+	"epics.body":        "TEXT",
+	"tickets.body":      "TEXT",
 	"decisions.actor":   "TEXT",
 	"decisions.repo":    "TEXT",
 	"decisions.session": "TEXT",
@@ -47,12 +50,12 @@ var extraColumns = map[string]string{
 }
 
 // needsExtra reports whether the records or the fields of f hold an extra column of the Kind, also as
-// NULL.
+// NULL, or a record has a body.
 func needsExtra(recs []record, f folded, k Kind) bool {
 	holds := func(vals map[string]any) bool {
 		return slices.ContainsFunc(k.Extra, func(c string) bool { _, ok := vals[c]; return ok })
 	}
-	return slices.ContainsFunc(recs, func(r record) bool { return r.kind.Table == k.Table && holds(r.vals) }) ||
+	return slices.ContainsFunc(recs, func(r record) bool { return r.kind.Table == k.Table && (r.body != nil || holds(r.vals)) }) ||
 		slices.ContainsFunc(slices.Collect(maps.Values(f.fields[k.Table])), func(ff foldedField) bool { return holds(ff.values) })
 }
 

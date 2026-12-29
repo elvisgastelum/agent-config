@@ -88,6 +88,9 @@ func TestEveryColumnIsListed(t *testing.T) {
 		}
 		var listed []string
 		listed = append(append(append(listed, k.Key...), k.Mutable...), fixed[k.Table]...)
+		if k.Body {
+			listed = append(listed, bodyColumn)
+		}
 		sort.Strings(cols)
 		sort.Strings(listed)
 		if !reflect.DeepEqual(cols, listed) {

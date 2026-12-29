@@ -674,6 +674,18 @@ func (t *fileTx) apply(files map[string][]byte, write, del []string, commit func
 		staged[rel] = tmp
 	}
 
+	// People edit body files by hand: one saved since it was read is not replaced.
+	for _, rel := range append(append([]string{}, write...), del...) {
+		old, ok := t.disk[rel]
+		if !ok || !isBody(rel) {
+			continue
+		}
+		if now, err := readBody(t.path(rel)); err != nil || !bytes.Equal(now, old) {
+			dropStaged()
+			return errors.Join(fmt.Errorf("planstore: %s changed while agi was writing; nothing was written, so run the command again", rel), err)
+		}
+	}
+
 	// A failed write must leave the modification times as it found them, not only the bytes.
 	t.mtimes = map[string]time.Time{}
 	for _, rel := range append(append([]string{}, write...), del...) {

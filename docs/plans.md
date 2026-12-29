@@ -1,7 +1,8 @@
 # Plans
 
 A plan is JSON: `plan.json` plus one file per record, in `.plans/<MM-yyyy>/<slug>/` of a checkout,
-so it can be committed. Progress is committed too, as events (see [Progress](#progress)).
+so it can be committed. The plan, an epic and a ticket can also have a description in Markdown, in a
+file of its own (see [Bodies](#bodies)). Progress is committed too, as events (see [Progress](#progress)).
 
 `plan.sqlite` in the main checkout is the plan's engine. It is gitignored (`.plans/.gitignore`
 holds `settings.local.json` and `*.sqlite*`), `agi run query` builds it from the JSON, and every
@@ -16,11 +17,14 @@ plan is hidden from the hub and the pickers.
 
 ```
 .plans/<MM-yyyy>/<slug>/plan.json          the plan row, without its id
+.plans/<MM-yyyy>/<slug>/plan.md            the body of the plan (optional)
 .plans/<MM-yyyy>/<slug>/decisions/<id>.json
 .plans/<MM-yyyy>/<slug>/facts/<id>.json
 .plans/<MM-yyyy>/<slug>/findings/<id>.json
 .plans/<MM-yyyy>/<slug>/epics/<id>.json
+.plans/<MM-yyyy>/<slug>/epics/<id>.md      the body of the epic (optional)
 .plans/<MM-yyyy>/<slug>/tickets/<id>.json
+.plans/<MM-yyyy>/<slug>/tickets/<id>.md    the body of the ticket (optional)
 .plans/<MM-yyyy>/<slug>/blocks/<blocker>--<blocked>.json
 .plans/<MM-yyyy>/<slug>/progress/events/<id>.json
 ```
@@ -161,6 +165,63 @@ one, they refuse the whole plan (`"repo" is not a column of tickets`, or `was ch
 query` on an engine they share) and write nothing. Update every machine before you use them. Clearing
 the last value makes the plan readable for them again.
 
+### Bodies
+
+A body is a description in Markdown of the plan, an epic or a ticket: the file beside its record with
+`.md` instead of `.json`. In a query it is the column `body` of `plan`, `epics` and `tickets`. No file
+reads as NULL, an empty file as `''`.
+
+**Writing one.** Write the file, with any editor or file tool, or set the column. Both give the same
+result, and the next `agi run query` picks up a changed file. For a long text the file is simpler: it
+needs no quoting, and `/planning` allows file writes under `.plans/`. Create the record first, because
+its id names the file. Characters outside `A-Z a-z 0-9 . _ -` in the id are written as `%XX`, as for the
+record.
+
+```sql
+UPDATE epics SET body = '# Goal
+
+One line for each paragraph''s sentence keeps merges small.
+' WHERE id = 'E1';
+```
+
+In SQL a single quote is doubled. Inside the double quotes of a shell, `$`, `` ` ``, `\` and `"` need a
+`\` before them, and the planning guard may refuse the command: write the file instead. To change a
+part of a body, edit the file or use `replace(body, 'old', 'new')`: an `UPDATE` with the whole text
+replaces what someone else saved since you read it. When the file changes while agi is writing it, the
+write is refused.
+
+**Reading one.** Read the file, or select `body`: a table shows a line break as `\n`, and `--json` gives
+the exact text. Name the columns you need, because `SELECT *` prints every body whole.
+
+**Bytes.** agi keeps a body as it is: CRLF line ends, a missing final newline and a byte order mark stay.
+A body is UTF-8 text of at most 1 MiB. Clearing it (`SET body = NULL`) removes the file, a new id renames
+it, and deleting the record deletes it too. In a plan repo a deleted record keeps its files, the body
+among them, and a body changes in its file and not through an event.
+
+**Merges.** Git merges two edits of one body line by line. When both changed the same line, git stops
+with a conflict and a person has to settle it. Until then agi leaves that file out:
+
+- the body reads as NULL, and the rest of the plan works;
+- a `warning:` line names the file, as for a [dangling reference](#dangling-references);
+- a write to that body is refused, and so is one that would remove the file. Other fields of the record
+  can change;
+- `agi run plan publish` refuses the plan.
+
+agi sees a conflict in git's index, until `git add` marks the file as resolved, and in a line that starts
+with `<<<<<<<`. A body may show such a line inside a fenced code block that is closed. A line of
+`=======` is an ordinary heading.
+
+The same happens to a file that is not UTF-8 text, is too large, or is a link or a folder, and to a `.md`
+file in `epics/` or `tickets/` that has the name of no record. agi never changes or deletes such a file.
+A new record cannot take its name, unless the file and the record come together with a pull.
+
+When a body changed both in its file and in an engine that was changed outside `agi run query`, `agi run
+plan import` refuses, as for any other record.
+
+**agi v0.36.0 and older do not know bodies.** They ignore the files: they neither show, change nor delete
+them, so a ticket they delete leaves its body behind. An engine that holds a body they refuse, with `was
+changed outside agi run query`, and write nothing. A plan without bodies stays as it was.
+
 ### Dangling references
 
 A record can name one that is not there, for example when one branch deletes a ticket and another adds
@@ -295,7 +356,7 @@ Any flag, or no terminal, gives the scripted behavior. Agents never get a TUI.
 
 ## `agi run plan publish [--plan <name>] [--project <dir>] [--to upstream|origin]`
 
-Plain git always works. Plan text is JSON under `.plans/<MM-yyyy>/<slug>/`, so commit and push it
+Plain git always works. Plan text is JSON and Markdown under `.plans/<MM-yyyy>/<slug>/`, so commit and push it
 like code: `git add .plans/<MM-yyyy>/<slug> && git commit && git push`. `*.sqlite*` and
 `settings.local.json` stay ignored.
 
@@ -313,7 +374,7 @@ leaves HEAD, the index and the working tree as they were:
    secret-scanned. It must be a regular file; a symlink, another special file or a deletion
    refuses.
 4. Schema: the record and event files load into a fresh plan store, as `agi run plan export` does,
-   including its foreign key check.
+   including its foreign key check. No [body](#bodies) is left out.
 5. Foreign keys: when the plan has a SQLite working copy, `PRAGMA foreign_key_check` runs on it.
 6. Files: no `*.sqlite*` or `settings.local.json` in the plan directory's committed files.
 7. Secrets: the files the commit adds or changes hold none of the tokens stored by `agi` and match

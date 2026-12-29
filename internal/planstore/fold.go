@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -31,8 +32,8 @@ import (
 // table together (a deferred element needs a reason). One of the fields then keeps the value of the
 // record file, and the event is set aside and reported the same way.
 
-// SetAside is one dangling reference, or one event that breaks a rule of its table, that was left
-// out of the plan while it was read. The record file and the event stay.
+// SetAside is one dangling reference, one event that breaks a rule of its table, or one body file that
+// cannot be a body, that was left out of the plan while it was read. The files stay.
 type SetAside struct {
 	Table  string         `json:"table"`
 	Key    map[string]any `json:"key"`    // the key of the record that holds the reference
@@ -48,6 +49,10 @@ type SetAside struct {
 	// Reads is what the column reads instead: NULL for a reference, the value of the record file
 	// for an event that breaks a rule.
 	Reads any `json:"reads,omitempty"`
+	// File is set only for a body file that is left out (see body.go), and Why says the reason. Of the
+	// fields above only Table and Field can be set then: the record of the file, if there is one.
+	File string `json:"file,omitempty"`
+	Why  string `json:"why,omitempty"`
 }
 
 // String is the reference in one line, such as
@@ -60,6 +65,9 @@ func (s SetAside) String() string {
 
 // text is the line with every key and value written by str.
 func (s SetAside) text(str func(any) string) string {
+	if s.File != "" {
+		return fmt.Sprintf("the body file %s is left out: %s", PlainText(s.File, 0), s.Why)
+	}
 	var parts []string
 	for _, k := range Kinds() {
 		if k.Table != s.Table {
@@ -447,6 +455,9 @@ type asideIndex struct {
 func indexAside(aside []SetAside) asideIndex {
 	x := asideIndex{rows: map[string]SetAside{}, cols: map[string]map[string]any{}, held: map[string][]string{}}
 	for _, s := range aside {
+		if s.File != "" {
+			continue // nextBodies looks at the file itself
+		}
 		k, ok := kindOf(s.Table)
 		if !ok {
 			continue
@@ -484,16 +495,20 @@ func (x asideIndex) unchanged(at, col string, got any) bool {
 // progress fields and a reference that was set aside. A new row with the key of a record that was
 // left out is refused, because it would replace that record.
 //
+// The body files follow their records, and are written with fieldEvents too: see nextBodies.
+//
 // canon is disk with each file under the name agi gives it.
 func nextFiles(disk, before, after map[string][]byte, f folded, aside []SetAside, fieldEvents bool) (canon, next map[string][]byte, err error) {
 	if _, ok := disk[PlanJSON]; !ok {
-		return disk, after, nil // no JSON plan yet
+		next = maps.Clone(after) // no JSON plan yet
+		return disk, next, nextBodies(disk, nil, after, next, nil)
 	}
 	recs, err := parseRecords(disk)
 	if err != nil {
 		return nil, nil, err
 	}
 	x := indexAside(aside)
+	loaded := make(map[string]bool, len(recs))
 	canon = make(map[string][]byte, len(disk))
 	next = make(map[string][]byte, len(after))
 	for _, r := range recs {
@@ -506,6 +521,9 @@ func nextFiles(disk, before, after map[string][]byte, f folded, aside []SetAside
 		kt := keyText(r.kind.Key, r.key())
 		at := r.kind.Table + kt
 		data, live := after[rel]
+		if _, left := x.rows[at]; !left && !f.deleted[r.kind.Table][kt] {
+			loaded[rel] = true
+		}
 		if s, left := x.rows[at]; left && live {
 			vals, err := decodeRecord(data, rel)
 			if err != nil {
@@ -561,9 +579,15 @@ func nextFiles(disk, before, after map[string][]byte, f folded, aside []SetAside
 		next[rel] = data
 	}
 	for rel, data := range after {
-		if _, ok := next[rel]; !ok {
+		if _, ok := next[rel]; !ok && !isBody(rel) {
 			next[rel] = data
 		}
+	}
+	for _, rel := range bodyPaths(disk) {
+		canon[rel] = disk[rel]
+	}
+	if err := nextBodies(disk, canon, after, next, loaded); err != nil {
+		return nil, nil, err
 	}
 	// after holds no two such names, but a file that stays can collide with a new one.
 	lower := make(map[string]string, len(next))
@@ -702,7 +726,7 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 		if err != nil {
 			return nil, err
 		}
-		cols = slices.DeleteFunc(cols, func(c string) bool { return slices.Contains(k.Key, c) })
+		cols = slices.DeleteFunc(cols, func(c string) bool { return slices.Contains(k.Key, c) || (k.Body && c == bodyColumn) })
 		sort.Strings(cols)
 		rows, err := readAll(ctx, q, src, k.Key, cols)
 		if err != nil {
