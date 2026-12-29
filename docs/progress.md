@@ -49,7 +49,7 @@ The pull requests are read with the tool of the server that `origin` is on:
 
 - The kind comes from the `hosts` map of the [plan repo](plan-repo.md). No command finds a plan repo yet, so for now every host counts as not listed.
 - A host that is not listed is read with `gh`, which refuses a host it has no account for. So github.com, a GitHub Enterprise host you signed in to and an ssh alias of either need no entry. As before, `gh` picks the repository from all remotes of the checkout.
-- The host is compared without user, password and port, so an https and an ssh remote of one repository are the same.
+- The host is compared without user, password and port, so an http, https and ssh remote of one repository are the same.
 
 When the tool is not installed, not signed in or does not know the host, and for the kind `git`, the status comes from the branches alone. `agi` says so in a `warning:` line on stderr and exits 0. A ticket is then `in_progress` while its branch is on origin and `todo` otherwise, never `done`, and it has no owner. Any other failure of the tool, such as no network, is an error: see below.
 

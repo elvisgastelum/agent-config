@@ -40,7 +40,7 @@ type PR struct {
 }
 
 // Repo is the repository a Tool reads. Host and Path come from the origin remote by
-// products.RemoteKey, so they hold no credentials. Both are empty when the remote is not a URL of a
+// the rules of products.RemoteKey, so they hold no credentials. Both are empty when the remote is not a URL of a
 // plain host and path. Neither starts with "-", so neither can pass for an option.
 type Repo struct {
 	Host string // lower case, without a port
@@ -126,7 +126,11 @@ func PullRequests(ctx context.Context, r Runner, dir string, hosts map[string]pl
 }
 
 // parseRepo is the Repo of a remote URL, empty when the URL has no key or an unusual host or path.
+// http has no key, but a server on a local network may use it, and its host can be in the map.
 func parseRepo(url string) Repo {
+	if rest, ok := strings.CutPrefix(url, "http://"); ok {
+		url = "https://" + rest
+	}
 	key, ok := products.RemoteKey(url)
 	host, path, _ := strings.Cut(key, "/")
 	if !ok || products.ValidateHost(host) != nil || strings.HasPrefix(path, "-") || printable(path) != path {

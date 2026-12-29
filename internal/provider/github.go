@@ -57,12 +57,17 @@ func githubPRs(_ context.Context, run Run, _ Repo) ([]PR, error) {
 
 // githubUnavailable reports whether gh failed because it has no valid account for the repository's
 // host. gh exits 4 without any account. With one it exits 1, and names `gh auth login` both for an
-// expired token and for remotes on hosts it does not know. It finds no remote at all when origin is
-// not a URL of a server.
+// expired token and for remotes on hosts it does not know. The other messages are for a GH_HOST that
+// no remote is on, and for an origin that is not a URL of a server.
 func githubUnavailable(err error) bool {
 	var exit interface{ ExitCode() int }
 	if errors.As(err, &exit) && exit.ExitCode() == 4 {
 		return true
 	}
-	return strings.Contains(err.Error(), "gh auth login") || strings.Contains(err.Error(), "no git remotes found")
+	for _, s := range []string{"gh auth login", "correspond to the GH_HOST environment variable", "no git remotes found"} {
+		if strings.Contains(err.Error(), s) {
+			return true
+		}
+	}
+	return false
 }

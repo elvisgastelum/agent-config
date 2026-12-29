@@ -70,6 +70,7 @@ func TestRemoteForms(t *testing.T) {
 	forms := []string{
 		"https://user:TOKEN@git.example.com/o/r.git",
 		"https://GIT.example.com:8443/o/r",
+		"http://user:TOKEN@git.example.com:3000/o/r",
 		"ssh://git@git.example.com:22/o/r.git",
 		"git@git.example.com:o/r.git",
 	}
@@ -107,7 +108,6 @@ func TestParseRepoRejects(t *testing.T) {
 		"ssh://-oProxyCommand=x/o/r",
 		"https://host.example.com/-x/r",
 		"git@host.example.com:-x/r",
-		"http://host.example.com/o/r",
 		"file:///srv/r.git",
 		"/srv/r.git",
 		"../r.git",

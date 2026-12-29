@@ -25,6 +25,8 @@ func TestGitHubFailures(t *testing.T) {
 		{"expired token", "", errors.New("gh: exit status 1: HTTP 401: Bad credentials Try authenticating with: gh auth login"), true},
 		{"unknown host", "", errors.New("gh: exit status 1: none of the git remotes configured for this repository point to a known GitHub host. " +
 			"To tell gh about a new GitHub host, please use `gh auth login`"), true},
+		{"other GH_HOST", "", errors.New("gh: exit status 1: none of the git remotes configured for this repository " +
+			"correspond to the GH_HOST environment variable. Try adding a matching remote or unsetting the variable"), true},
 		{"no remotes", "", errors.New("gh: exit status 1: no git remotes found"), true},
 		{"exit 4", "", fmt.Errorf("gh: %w", exitError(4)), true},
 		{"server error", "", fmt.Errorf("gh: %w: HTTP 502", exitError(1)), false},
