@@ -1,6 +1,8 @@
 package app
 
 import (
+	"slices"
+
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 )
@@ -45,7 +47,7 @@ func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 		if err := a.SaveConfig(cfg); err != nil {
 			return ApplyResult{}, err
 		}
-		return ApplyResult{Plan: plan}, nil
+		return ApplyResult{Plan: plan, Notes: slices.Clone(plan.Notes)}, nil
 	}
 	res, err := a.Engine.ApplyPlan(plan.Ops)
 	if err != nil {
@@ -54,5 +56,5 @@ func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 	if err := a.SaveConfig(cfg); err != nil {
 		return ApplyResult{}, err
 	}
-	return ApplyResult{Plan: plan, Applied: true, Notes: res.Notes, Errors: res.Errors}, nil
+	return ApplyResult{Plan: plan, Applied: true, Notes: append(slices.Clone(res.Notes), plan.Notes...), Errors: res.Errors}, nil
 }
