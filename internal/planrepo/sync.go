@@ -38,6 +38,7 @@ const (
 	quietFor    = time.Minute      // how long agi leaves a remote alone that did not answer in time
 	limitGC     = 10 * time.Second // git tidies its objects for this long at most
 	fetchedFile = "fetched"        // in Clone.Home: its time is when the last good fetch began
+	notesFile   = "notes"          // in Clone.Home: what a sync has to say and has not said yet, see restore.go
 	silentFile  = "no-answer"      // in Clone.Home: its time is when the remote last did not answer in time
 )
 
@@ -113,6 +114,7 @@ func (s *Sync) Notes() []string {
 	if left > 0 {
 		out = append(out, fmt.Sprintf("plan repo %s: %d more %s not shared; git -C %s status names them", s.c.Key, left, plural(left, "file")+map[bool]string{true: " is", false: " are"}[left == 1], s.c.Root))
 	}
+	_ = os.Remove(filepath.Join(s.c.Home, notesFile))
 	return append(out, s.notes...)
 }
 
@@ -196,6 +198,11 @@ func (s *Sync) locked(ctx context.Context, work func(ctx context.Context) error)
 		return err
 	}
 	defer func() { _ = os.RemoveAll(s.tmp) }()
+	if kept, err := readSmall(filepath.Join(c.Home, notesFile)); err == nil {
+		for _, note := range strings.Split(string(kept), "\n") {
+			s.notes = appendNew(s.notes, note)
+		}
+	}
 	if err := s.finish(in); err != nil {
 		return err
 	}
@@ -531,6 +538,9 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 		return "", "", err
 	}
 	for _, f := range files {
+		if why := s.unfit(f.Path, f.Data); why != "" && !f.Deleted && kindOf(f.Path) != unknownFile {
+			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: why + " in a commit made by hand on this machine", Next: "Repair or delete " + c.file(f.Path) + " and run the command again"}
+		}
 		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && HasConflictMarkers(string(f.Data)) {
 			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "holds the markers of a conflict", Next: "Settle it in " + c.file(f.Path)}
 		}

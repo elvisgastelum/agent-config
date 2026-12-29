@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -197,40 +199,43 @@ func TestSyncRestoresFromAMerge(t *testing.T) {
 // TestSyncStoppedWhileItRestores: a crash at any moment, and then a change of the same body from elsewhere.
 func TestSyncStoppedWhileItRestores(t *testing.T) {
 	for _, stop := range []struct {
-		byHand bool
-		point  string
-		times  int
-	}{{false, "restore", 0}, {false, "restore", 1}, {false, "restore", 2}, {true, "next", 0}, {true, "removed", 0}, {true, "file", 0}, {true, "file", 1},
-		{true, "file", 2}, {true, "index", 0}, {true, "branch", 0}} {
-		t.Run(fmt.Sprintf("%s %d", stop.point, stop.times), func(t *testing.T) {
-			_, a, b := machines(t)
-			unpushed(a)
-			if stop.byHand {
-				a.git("rm", "-q", "-r", plan)
-				a.byHand()
-			} else if err := os.RemoveAll(a.path(plan)); err != nil {
-				t.Fatal(err)
+		point string
+		times int
+	}{{"gone", 0}, {"next", 0}, {"removed", 0}, {"file", 0}, {"file", 1}, {"file", 2}, {"index", 0}, {"branch", 0}} {
+		for _, byHand := range []bool{false, true} {
+			if byHand && stop.point == "gone" {
+				continue
 			}
-			n := 0
-			planrepo.SetAt(t, func(point, _ string) error {
-				if point == stop.point {
-					if n++; n > stop.times {
-						return errors.New("killed")
-					}
+			t.Run(fmt.Sprintf("%s %d, commit %v", stop.point, stop.times, byHand), func(t *testing.T) {
+				_, a, b := machines(t)
+				unpushed(a)
+				if byHand {
+					a.git("rm", "-q", "-r", plan)
+					a.byHand()
+				} else if err := os.RemoveAll(a.path(plan)); err != nil {
+					t.Fatal(err)
 				}
-				return nil
+				n := 0
+				planrepo.SetAt(t, func(point, _ string) error {
+					if point == stop.point {
+						if n++; n > stop.times {
+							return errors.New("killed")
+						}
+					}
+					return nil
+				})
+				contains(t, a.command(false, nil), "killed")
+				planrepo.SetAt(t, func(string, string) error { return nil })
+				b.quiet(func() { b.write(body, strings.Replace(lines, "seven", "SEVEN", 1)) })
+				if said := a.command(false, nil); said != "" && !strings.Contains(said, back) || strings.Contains(said, "\n") {
+					t.Errorf("the next command said %q", said)
+				}
+				arrived(t, a, b, strings.Replace(strings.Replace(lines, "one", "ONE", 1), "seven", "SEVEN", 1))
+				if b.read(plan+"tickets/T9.md") != "nine\n" {
+					t.Error("the new body is gone")
+				}
 			})
-			contains(t, a.command(false, nil), "killed")
-			planrepo.SetAt(t, func(string, string) error { return nil })
-			b.quiet(func() { b.write(body, strings.Replace(lines, "seven", "SEVEN", 1)) })
-			if said := a.command(false, nil); said != "" && !strings.Contains(said, back) || strings.Contains(said, "\n") {
-				t.Errorf("the next command said %q", said)
-			}
-			arrived(t, a, b, strings.Replace(strings.Replace(lines, "one", "ONE", 1), "seven", "SEVEN", 1))
-			if b.read(plan+"tickets/T9.md") != "nine\n" {
-				t.Error("the new body is gone")
-			}
-		})
+		}
 	}
 }
 
@@ -306,5 +311,164 @@ func TestSyncIgnoresIgnoreFiles(t *testing.T) {
 				t.Error("an ignored file did not arrive")
 			}
 		})
+	}
+}
+
+// TestSyncOfARefusedFile: the person does what the message says, and that has to be enough.
+func TestSyncOfARefusedFile(t *testing.T) {
+	for name, test := range map[string]struct {
+		file, mode, text string
+		says, note       string
+	}{
+		"too large":     {plan + "tickets/T9.md", "100644", strings.Repeat("long line\n", 1_200_000), "Remove or rename", "was never shared"},
+		"a link":        {plan + "tickets/T9.json", "120000", "T1.json", "Remove or rename", "is a link"},
+		"not JSON":      {plan + "tickets/T9.json", "100644", "{", "Repair or delete", "is not valid JSON"},
+		"a known link":  {plan + "tickets/T1.json", "120000", "T9.json", "Remove or rename", "is a link"},
+		"known, broken": {plan + "tickets/T1.json", "100644", "{", "Repair or delete", "is not valid JSON"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, b := machines(t)
+			from := filepath.Join(t.TempDir(), "file")
+			writeText(t, from, test.text, 0o644)
+			id := a.git("hash-object", "-w", "--no-filters", from)
+			if test.file == plan+"tickets/T9.md" {
+				a.write(plan+"tickets/T9.json", "{}\n")
+				a.git("add", ".")
+			}
+			a.git("update-index", "--add", "--cacheinfo", test.mode+","+id+","+test.file)
+			a.byHand()
+			if test.mode == "100644" {
+				a.write(test.file, test.text)
+			} else {
+				_ = os.Remove(a.path(test.file))
+				a.git("update-index", "--assume-unchanged", test.file)
+			}
+			contains(t, a.command(false, nil), test.says)
+			a.git("update-index", "--no-assume-unchanged", test.file)
+			a.git("rm", "-q", "-f", test.file)
+			a.byHand()
+			contains(t, a.command(false, nil), test.file, test.note)
+			arrived(t, a, b, lines)
+			if got := b.read(plan + "tickets/T1.json"); got != "{}\n" {
+				t.Errorf("T1.json is %q", got)
+			}
+			if test.file != plan+"tickets/T1.json" && b.read(test.file) != "" {
+				t.Error("the refused file came back")
+			}
+		})
+	}
+}
+
+// TestSyncRestoresARenamedRecord: a name that differs only in case is the same file.
+func TestSyncRestoresARenamedRecord(t *testing.T) {
+	for name, renames := range map[string][][2]string{
+		"record and body": {{"tickets/T1.json", "tickets/t1.json"}, {"tickets/T1.md", "tickets/t1.md"}},
+		"only the record": {{"tickets/T1.json", "tickets/t1.json"}},
+		"the plan":        {{"", "../Shop"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, b := machines(t)
+			a.quiet(func() { a.write(body, lines+"more\n") })
+			for _, r := range renames {
+				a.git("mv", plan+r[0], "plans/12-2026/x")
+				a.git("mv", "plans/12-2026/x", path.Join(plan, r[1]))
+			}
+			a.byHand()
+			a.git("rm", "-q", "-r", "plans")
+			a.byHand()
+			contains(t, a.command(false, nil), back)
+			a.quiet(nil)
+			b.quiet(nil)
+			for _, m := range []*machine{a, b} {
+				m.clean()
+				if out := strings.ToLower(m.git("ls-files", "plans")); strings.Count(out, "t1.json") != 1 || strings.Count(out, "t1.md") != 1 || strings.Count(out, "plan.json") != 1 {
+					t.Errorf("%s has\n%s", m.m.Name, out)
+				}
+			}
+		})
+	}
+}
+
+// TestSyncOfAMisplacedRecord: under a folder with another case agi would not find the records.
+func TestSyncOfAMisplacedRecord(t *testing.T) {
+	_, a, b := machines(t)
+	a.git("mv", plan+"tickets", plan+"x")
+	a.git("mv", plan+"x", plan+"Tickets")
+	a.git("mv", plan+"plan.json", plan+"x")
+	a.git("mv", plan+"x", plan+"Plan.json")
+	a.byHand()
+	a.write(plan+"Tickets/T1.md", lines+"edited\n")
+	contains(t, a.command(false, nil), plan+"plan.json has a name in which", "and 2 more")
+	arrived(t, a, b, lines+"edited\n")
+	if out := b.git("ls-files", "plans"); out != plan+"plan.json\n"+plan+"tickets/T1.json\n"+body {
+		t.Errorf("the plan repo has\n%s", out)
+	}
+}
+
+// TestSyncRestoresAConflictInFence: nobody sees the markers of a conflict inside a code fence, so the index has to
+// know about it.
+func TestSyncRestoresAConflictInFence(t *testing.T) {
+	fenced := func(word string) string { return "text\n```\n" + word + "\n```\nmore\n" }
+	for name, remove := range map[string]func(a *machine){
+		"rm":     func(a *machine) { _ = os.RemoveAll(a.path(plan)) },
+		"git rm": func(a *machine) { a.git("rm", "-q", "-r", "-f", plan) },
+		"commit": func(a *machine) { a.git("rm", "-q", "-r", "-f", plan); a.byHand() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, b := machines(t)
+			a.quiet(func() { a.write(body, fenced("old")) })
+			b.quiet(func() { b.write(body, fenced("yours")) })
+			a.write(body, fenced("mine"))
+			const open = "was changed on this machine and in the plan repo"
+			contains(t, a.command(false, nil), open)
+			remove(a)
+			contains(t, a.command(false, nil), back, open)
+			contains(t, a.command(false, nil), open)
+			contains(t, a.read(body), "mine", "yours")
+			b.quiet(nil)
+			if got := b.read(body); got != fenced("yours") {
+				t.Errorf("the other machine got %q", got)
+			}
+			a.quiet(func() { a.write(body, fenced("both")) })
+			arrived(t, a, b, fenced("both"))
+		})
+	}
+}
+
+// TestSyncRestoresStagedText: git add was the last that saw it.
+func TestSyncRestoresStagedText(t *testing.T) {
+	_, a, b := machines(t)
+	a.write(body, lines+"staged\n")
+	a.write(plan+"tickets/T9.json", "{}\n")
+	a.write(plan+"tickets/T9.md", "nine\n")
+	a.write("sprints/new.md", "a page\n")
+	a.git("add", ".")
+	for _, name := range []string{plan, "sprints/new.md"} {
+		if err := os.RemoveAll(a.path(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	contains(t, a.command(false, nil), back, "sprints/new.md was deleted on this machine", "was never shared")
+	arrived(t, a, b, lines+"staged\n")
+	if b.read(plan+"tickets/T9.md") != "nine\n" || b.read("sprints/new.md") != "" {
+		t.Error("the wrong files arrived")
+	}
+}
+
+// TestSyncNamesDeletedText: a page or a body stays deleted, and a note names a text that nobody else has.
+func TestSyncNamesDeletedText(t *testing.T) {
+	_, a, b := machines(t)
+	a.command(true, func() { a.write(body, "only here\n") })
+	said := a.command(false, func() { _ = os.Remove(a.path(body)) })
+	contains(t, said, body+" was deleted on this machine", "was never shared")
+	_, show, _ := strings.Cut(said, " show ")
+	show, _, _ = strings.Cut(show, " still")
+	if got := a.git("show", show); got != "only here" {
+		t.Errorf("git show %s: %q", show, got)
+	}
+	a.quiet(nil)
+	b.quiet(nil)
+	if b.read(body) != "" {
+		t.Error("the body is still there")
 	}
 }

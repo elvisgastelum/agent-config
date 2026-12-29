@@ -2,7 +2,6 @@ package planrepo
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
@@ -12,33 +11,53 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/text/cases"
 )
+
+// agi never deletes a record. One that is gone was removed by a slip, with git or without, and with it the body
+// it had. The rules for bringing them back, which hold for every state that a person can leave behind:
+//
+//  1. There is one way back. A deletion becomes a commit of this machine first, whoever made it, and so does a
+//     text that was only staged. From then on everything that was there is in the commits that are not pushed.
+//     restore looks nowhere else, and runs before these commits are merged or made one.
+//  2. What comes back is the newest version that agi could have committed itself (see unfit), under a name that
+//     agi finds and that the tree has room for. A newer version that is not fit stays deleted.
+//  3. A text with an open conflict is never committed. The commit gets the version that everybody has, or none,
+//     the file gets the conflict, and the index says so.
+//  4. No text goes away unnamed: a note names each deleted version that was not shared and does not come back,
+//     also of a body or a page, whose deletion counts as meant. notesFile keeps the notes until they were
+//     shown, so a crash does not lose them either.
+//  5. A restore changes the clone through change, so the next command finishes one that was cut off.
+//  6. It ends. What came back is in the commit, so the next sync finds nothing to bring back. Where a person must
+//     help, doing what the message says is enough.
+
+// restoreSubject begins the message of the commit of a restore.
+const restoreSubject = "agi: bring back "
 
 // openRefs hold the text of every conflict that nobody has settled yet, with both versions. The commit has only
 // the one of the remote, so without them the other would be gone when somebody deletes the file.
 const openRefs = "refs/agi/open/"
 
 // openRef is the name of that ref for the file name, whose version in the commit is theirs.
-func openRef(name, theirs string) string {
+func openRef(name, theirs string) string { return openPrefix(name) + orZero(theirs) }
+
+func openPrefix(name string) string {
 	h := sha1.Sum([]byte(name))
-	return openRefs + hex.EncodeToString(h[:]) + "-" + orZero(theirs)
+	return openRefs + hex.EncodeToString(h[:]) + "-"
 }
 
 // dropOpen forgets the texts of the conflicts that are settled, which is every one that commit does not hold.
 func (s *Sync) dropOpen(ctx context.Context, r refs) error {
-	if len(r.open) == 0 {
-		return nil
-	}
 	held := map[string]bool{}
 	for name := range s.held {
-		held[openRef(name, "")[:len(openRefs)+2*sha1.Size]] = true
+		held[openPrefix(name)] = true
 	}
 	var lines strings.Builder
 	for _, ref := range sortedKeys(r.open) {
-		if len(ref) < len(openRefs)+2*sha1.Size || !held[ref[:len(openRefs)+2*sha1.Size]] {
+		if !held[ref[:strings.LastIndex(ref, "-")+1]] {
 			fmt.Fprintf(&lines, "delete %s %s\n", ref, r.open[ref])
 		}
 	}
@@ -49,93 +68,204 @@ func (s *Sync) dropOpen(ctx context.Context, r refs) error {
 	return err
 }
 
-// bringBack writes the files names again, whose blobs are given. agi never deletes a record, so one that is gone
-// was removed by a slip, and with it the body it had. The bodies come back first: a missing body beside its
-// record means that somebody deleted the body, so when agi is stopped in between, the record must still be gone.
-func (s *Sync) bringBack(ctx context.Context, r refs, names []string, blobs map[string]string) error {
-	order := slices.Clone(names)
-	slices.SortStableFunc(order, func(a, b string) int {
-		return cmp.Compare(kindOf(b), kindOf(a)) // bodyText is after recordFile
-	})
-	ids := make([]string, len(order))
-	for i, name := range order {
-		ids[i] = blobs[name]
-		if open := r.open[openRef(name, ids[i])]; open != "" {
-			ids[i] = open
-		}
-	}
-	if err := s.c.blobs(ctx, ids, func(i int, data []byte) error {
-		if _, there, err := s.c.readFile(order[i]); err != nil || there {
-			return err
-		}
-		if err := at("restore", order[i]); err != nil {
-			return err
-		}
-		return s.writeFile(order[i], data)
-	}); err != nil {
-		return err
-	}
-	s.saidBack(names)
-	return nil
-}
-
-func (s *Sync) saidBack(names []string) {
-	more := ""
-	if n := len(names) - 1; n > 0 {
-		more = fmt.Sprintf(" and %d more", n)
-	}
-	s.notes = appendNew(s.notes, fmt.Sprintf("plan repo %s: %s%s had been deleted on this machine; agi never deletes a record and brought it back. "+
-		"To put a plan away, set its state to archived or cancelled", s.c.Key, plainPath(names[0]), more))
-}
-
-// settingsBack brings back plan-repo.json, without which the clone is no plan repo, when only the file is gone.
-func (s *Sync) settingsBack(ctx context.Context) error {
-	if _, there, err := s.c.readFile(SettingsFile); err != nil || there {
-		return nil // usable says what is wrong with it
-	}
-	r, err := s.c.refs(ctx)
+// commitGone commits that the files names are gone, see rule 1. The commit before it keeps what git had staged of
+// them. Neither ever leaves this machine: toPush makes one commit without them.
+func (s *Sync) commitGone(ctx context.Context, r refs, names []string, committed map[string]string) error {
+	c := s.c
+	out, err := c.Git(ctx, "ls-files", "-s", "-z")
 	if err != nil {
 		return err
 	}
-	ids, err := s.c.blobIDs(ctx, r.local, []string{SettingsFile})
-	if err != nil || ids[SettingsFile] == "" {
+	steps, _, err := c.touches(ctx, r)
+	if err != nil {
 		return err
 	}
-	return s.bringBack(ctx, r, []string{SettingsFile}, ids)
+	known := map[string]bool{} // by name and blob
+	for _, st := range steps {
+		known[st.name+"\x00"+st.blob] = true
+	}
+	var staged, gone strings.Builder
+	for _, name := range names {
+		gone.WriteString(indexLines(name, ""))
+	}
+	for _, entry := range strings.Split(out, "\x00") {
+		meta, name, _ := strings.Cut(entry, "\t")
+		if f := strings.Fields(meta); len(f) == 3 && f[2] == "0" && f[0] != "160000" && f[1] != committed[name] && slices.Contains(names, name) {
+			if !known[name+"\x00"+f[1]] { // else the index is only behind, as when agi was killed after a commit
+				fmt.Fprintf(&staged, "%s %s\t%s\x00", f[0], f[1], name)
+			}
+		}
+	}
+	from := r.local
+	for _, step := range []struct{ message, lines string }{
+		{"agi: what was staged of files that are gone", staged.String()},
+		{"agi: files that are gone on this machine", gone.String()},
+	} {
+		if step.lines == "" {
+			continue
+		}
+		tree, err := s.tree(ctx, from, step.lines)
+		if err != nil {
+			return err
+		}
+		if from, err = c.commitTree(ctx, tree, step.message, from); err != nil {
+			return err
+		}
+	}
+	if _, err := c.Git(ctx, "update-ref", "-m", "agi: commit", "refs/heads/"+r.branch, from, orZero(r.local)); err != nil {
+		return err
+	}
+	if err := at("gone", ""); err != nil {
+		return err
+	}
+	_, err = c.runWith(ctx, local, nil, strings.NewReader(gone.String()), "update-index", "-z", "--index-info")
+	return err
 }
 
-// restore brings back the records, with their bodies, that commits made by hand on this machine deleted. It has
-// to run before these commits are merged or made one for the push: a text that nobody else has yet is only in
-// them. Like a merge it makes a commit and then the files, so a crash leaves nothing half done. again is true when
-// it changed something.
+// unfit says why agi does not commit data as the file name, "" when it does.
+func (s *Sync) unfit(name string, data []byte) string {
+	switch kind := kindOf(name); {
+	case len(data) > maxFileSize:
+		return fmt.Sprintf("is larger than %d MiB", maxFileSize>>20)
+	case name == SettingsFile && s.checkSettings(data) != nil:
+		return "is not a settings file that this agi can use"
+	case kind == recordFile && !json.Valid(data):
+		return "is not valid JSON"
+	case kind == bodyText:
+		return notText(data)
+	}
+	return ""
+}
+
+// old is what the file name held until the commit in changed or deleted it; before is the parent of in.
+type old struct{ name, in, before, mode, blob string }
+
+// past is what the commits of this machine that are not pushed did to the files. A key is a folded path, because
+// two names that differ only in case cannot be side by side on every disk.
+type past struct {
+	r        refs
+	fold     cases.Caser
+	parents  map[string][]string
+	versions map[string][]old  // the versions of each file that is gone
+	shared   map[string]string // the blobs of these files that everybody has
+	have     map[string]string // the names of all files in r.local
+	dirs     map[string]string // and of their folders too
+	blobs    map[string]bool   // the blobs in r.local
+	blobOf   map[string]string // the same, by file
+	fit      map[string]bool   // the files that are no links
+
+	deleted []old               // every version that a commit deleted
+	added   map[string][]string // by blob, the commits that added a file with it
+	used    map[string]bool     // the blobs that are in a file that comes back, or in a note
+	notes   []string
+}
+
+func (p *past) key(name string) string { return foldPath(p.fold, name) }
+
+// restore brings back what is gone, by the rules above. again is true when it changed something.
 func (s *Sync) restore(ctx context.Context, r refs) (again bool, err error) {
 	c := s.c
-	lost, err := s.lost(ctx, r)
-	if err != nil || len(lost) == 0 {
+	p, err := s.past(ctx, r)
+	if err != nil || p == nil {
 		return false, err
 	}
-	shared := map[string]string{} // the versions that everybody has
-	if r.remote != "" {
-		if base, err := c.mergeBase(ctx, r.local, r.remote); err != nil {
+	p.used[""] = true
+	back := map[string]bool{} // by key
+	var names []string
+	var commit, work strings.Builder
+	bring := func(name string) error {
+		key := p.key(name)
+		v, err := s.last(ctx, p, name)
+		if err != nil {
+			return err
+		}
+		text := v.blob
+		if open := r.open[openRef(name, v.blob)]; open != "" {
+			text = open
+		} else if open := r.open[openRef(v.name, v.blob)]; open != "" {
+			text = open
+		}
+		if text == "" {
+			return nil
+		}
+		p.used[text] = true
+		name = p.place(name)
+		if text, err = s.withFile(ctx, p, name, p.shared[key], text); err != nil {
+			return err
+		}
+		inCommit := text
+		if text != p.shared[key] && kindOf(name) == bodyText {
+			if err := c.blobs(ctx, []string{text}, func(_ int, data []byte) error {
+				if hasMarkers(data) {
+					inCommit = p.shared[key]
+				}
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		if inCommit != "" {
+			commit.WriteString(indexLines(name, inCommit))
+		}
+		if inCommit != text {
+			work.WriteString(indexLines(name, text))
+		}
+		back[key] = true
+		names = append(names, name)
+		delete(s.held, name) // what is there is in text now
+		return nil
+	}
+	// A commit may also have changed the case of a name that agi knows, which hides the file on most machines.
+	for _, key := range sortedKeys(p.have) {
+		now := p.have[key]
+		if name := knownName(now); name != now && p.fit[key] {
+			commit.WriteString(indexLines(now, "") + indexLines(name, p.blobOf[key]))
+			for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+				p.dirs[p.key(dir)] = dir
+			}
+			back[key] = true
+			names = append(names, name)
+		}
+	}
+	if n := len(names); n > 0 {
+		p.note("%s has a name in which a commit on this machine changed the case, and agi does not find it so; it has its old name again%s", plainPath(names[0]), more(n))
+	}
+	renamed := len(names)
+	for _, key := range sortedKeys(p.versions) {
+		name := p.record(key)
+		if name == "" {
+			continue
+		}
+		if p.have[key] != "" {
+			continue
+		}
+		if err := bring(name); err != nil {
 			return false, err
-		} else if shared, err = c.blobIDs(ctx, base, sortedKeys(lost)); err != nil {
+		}
+		if body := bodyOf(name); back[key] && body != "" && p.have[p.key(body)] == "" {
+			if err := bring(body); err != nil {
+				return false, err
+			}
+		}
+	}
+	if err := s.nameLeft(ctx, p); err != nil {
+		return false, err
+	}
+	notes := s.said(p)
+	if n := len(names) - renamed; n > 0 {
+		notes = append([]string{fmt.Sprintf("%s%s had been deleted on this machine; agi never deletes a record and brought it back. "+
+			"To put a plan away, set its state to archived or cancelled", plainPath(names[renamed]), more(n))}, notes...)
+	}
+	if len(notes) > 0 {
+		for _, note := range notes {
+			s.note(note)
+		}
+		if err := writeWhole(filepath.Join(c.Home, notesFile), []byte(strings.Join(s.notes, "\n"))); err != nil {
 			return false, err
 		}
 	}
-	var commit, work strings.Builder
-	for _, name := range sortedKeys(lost) {
-		v := lost[name]
-		if open := r.open[openRef(name, v.commit)]; open != "" {
-			v.work = open
-		}
-		if v.work, err = s.withFile(ctx, name, shared[name], v.work); err != nil {
-			return false, err
-		}
-		delete(s.held, name) // what is there is in v.work now
-		commit.WriteString(indexLines(name, v.commit))
-		if v.work != v.commit {
-			work.WriteString(indexLines(name, v.work))
-		}
+	if len(names) == 0 {
+		return false, nil
 	}
 	tree, err := s.tree(ctx, r.local, commit.String())
 	if err != nil {
@@ -147,16 +277,13 @@ func (s *Sync) restore(ctx context.Context, r refs) (again bool, err error) {
 		return false, err
 	}
 	for _, ch := range changes {
-		if _, ok := lost[ch.name]; !ok {
-			return false, &StopError{Key: c.Key, Path: ch.name, Problem: "has the place of a record that a commit on this machine deleted",
-				Next: "Rename it in " + c.Root + " and run the command again"}
+		if !back[p.key(ch.name)] {
+			return false, &StopError{Key: c.Key, Path: ch.name, Problem: "has the place of a record that is gone, which agi brings back",
+				Next: "Remove or rename it in " + c.Root + ", commit that there with git, and run the command again"}
 		}
 	}
-	to, err := c.commitTree(ctx, tree, fmt.Sprintf("agi: bring back %d %s", len(lost), plural(len(lost), "file")), r.local)
+	to, err := c.commitTree(ctx, tree, fmt.Sprintf("%s%d %s", restoreSubject, len(names), plural(len(names), "file")), r.local)
 	if err != nil {
-		return false, err
-	}
-	if err := c.checkOwnTree(ctx, to); err != nil {
 		return false, err
 	}
 	files := to
@@ -168,36 +295,333 @@ func (s *Sync) restore(ctx context.Context, r refs) (again bool, err error) {
 	if err := s.change(ctx, r, to, files); err != nil {
 		return false, err
 	}
-	s.saidBack(sortedKeys(lost))
 	return true, nil
+}
+
+// oldAndNew is one file that a commit changed: the version before, and the blob after, "" where there is none.
+type oldAndNew struct {
+	old
+	to string
+}
+
+// touches are the changes in the commits that are not pushed, the newest first, against each parent.
+func (c *Clone) touches(ctx context.Context, r refs) (touched []oldAndNew, parents map[string][]string, err error) {
+	parents = map[string][]string{}
+	if r.local == "" || r.local == r.remote {
+		return nil, parents, nil
+	}
+	list := []string{"rev-list", "--topo-order", "--parents", r.local}
+	if r.remote != "" {
+		list = append(list, "^"+r.remote)
+	}
+	out, err := c.Git(ctx, list...)
+	if err != nil {
+		return nil, nil, err
+	}
+	var pairs [][2]string // every commit with each of its parents
+	var in strings.Builder
+	for _, line := range strings.Split(out, "\n") {
+		commits := strings.Fields(line)
+		for i, parent := range commits {
+			if i > 0 {
+				parents[commits[0]] = append(parents[commits[0]], parent)
+				pairs = append(pairs, [2]string{commits[0], parent})
+				in.WriteString(commits[0] + " " + parent + "\n")
+			}
+		}
+	}
+	if len(pairs) == 0 {
+		return nil, parents, nil
+	}
+	// --always names also a commit that changed nothing, so the answers can be counted.
+	if out, err = c.runWith(ctx, local, nil, strings.NewReader(in.String()), "diff-tree", "--stdin", "--always", "-r", "-z", "--raw", "--no-renames", "--no-abbrev"); err != nil {
+		return nil, nil, err
+	}
+	at := -1
+	parts := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
+	for i := 0; i < len(parts); i++ {
+		if !strings.HasPrefix(parts[i], ":") {
+			if at++; at >= len(pairs) || strings.TrimSpace(parts[i]) != pairs[at][0] {
+				return nil, nil, fmt.Errorf("git diff-tree in the plan repo: cannot read %q", parts[i])
+			}
+			continue
+		}
+		meta := strings.Fields(parts[i][1:])
+		if i++; at < 0 || i >= len(parts) || len(meta) != 5 {
+			return nil, nil, errors.New("git diff-tree in the plan repo: cannot read its answer")
+		}
+		blob := func(id string) string {
+			if id == zeroID {
+				return ""
+			}
+			return id
+		}
+		touched = append(touched, oldAndNew{old{parts[i], pairs[at][0], pairs[at][1], meta[0], blob(meta[2])}, blob(meta[3])})
+	}
+	if at != len(pairs)-1 {
+		return nil, nil, errors.New("git diff-tree in the plan repo: an answer is missing")
+	}
+	return touched, parents, nil
+}
+
+// past reads the commits that are not pushed. It is nil when they deleted nothing.
+func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
+	c := s.c
+	if r.local == "" || r.local == r.remote {
+		return nil, nil
+	}
+	steps, parents, err := c.touches(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	p := &past{r: r, fold: cases.Fold(), parents: parents, versions: map[string][]old{}, shared: map[string]string{},
+		have: map[string]string{}, blobs: map[string]bool{}, blobOf: map[string]string{}, fit: map[string]bool{},
+		added: map[string][]string{}, used: map[string]bool{}}
+	gone := map[string]bool{}
+	for _, st := range steps {
+		if st.blob == "" {
+			p.added[st.to] = append(p.added[st.to], st.in)
+		} else if st.mode != "160000" {
+			key := p.key(st.name)
+			p.versions[key] = append(p.versions[key], st.old)
+			if st.to == "" {
+				gone[key] = true
+				p.deleted = append(p.deleted, st.old)
+			}
+		}
+	}
+	if len(p.deleted) == 0 {
+		return nil, nil
+	}
+	have, err := c.list(ctx, r.local)
+	if err != nil {
+		return nil, err
+	}
+	p.dirs = have.names
+	for key, f := range have.files {
+		p.have[key], p.blobOf[key], p.blobs[f.blob], p.fit[key] = f.name, f.blob, true, !f.link
+	}
+	var names []string
+	for key, versions := range p.versions {
+		if !gone[key] {
+			delete(p.versions, key)
+			continue
+		}
+		for _, v := range versions {
+			names = append(names, v.name)
+		}
+	}
+	if r.remote == "" {
+		return p, nil
+	}
+	base, err := c.mergeBase(ctx, r.local, r.remote)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := c.blobIDs(ctx, base, names)
+	for name, id := range ids {
+		p.shared[p.key(name)] = id
+	}
+	return p, err
+}
+
+// record is the name of the record that the file key was, or of the settings file, in its newest spelling; ""
+// when it was neither.
+func (p *past) record(key string) string {
+	for _, v := range p.versions[key] { // the newest is first
+		if v.name == SettingsFile || kindOf(v.name) == recordFile {
+			return v.name
+		}
+	}
+	return ""
+}
+
+func more(n int) string {
+	if n > 1 {
+		return fmt.Sprintf(" and %d more", n-1)
+	}
+	return ""
+}
+
+// bodyOf is the body that a record can have, "" for one without.
+func bodyOf(record string) string {
+	body := strings.TrimSuffix(record, ".json") + ".md"
+	if of, ok := BodyRecord(strings.TrimPrefix(body, PlansDir+"/")); ok && PlansDir+"/"+of == record {
+		return body
+	}
+	return ""
+}
+
+// place is name in the folders as they are spelled now.
+func (p *past) place(name string) string {
+	placed := path.Base(name)
+	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+		key := p.key(dir)
+		if p.dirs[key] == "" {
+			p.dirs[key] = dir
+		}
+		placed = path.Base(p.dirs[key]) + "/" + placed
+	}
+	return placed
+}
+
+// contains reports whether commit is from or, as far as the commits that are not pushed go, one before it.
+func (p *past) contains(from, commit string) bool {
+	seen, next := map[string]bool{}, []string{from}
+	for len(next) > 0 {
+		at := next[len(next)-1]
+		next = next[:len(next)-1]
+		if at == commit {
+			return true
+		}
+		if !seen[at] {
+			seen[at] = true
+			next = append(next, p.parents[at]...)
+		}
+	}
+	return false
+}
+
+// newest are the different versions that no later one replaced. There can be several after a merge by hand.
+func (p *past) newest(versions []old) (last []old) {
+	for _, v := range versions {
+		if !slices.ContainsFunc(versions, func(o old) bool { return p.contains(o.before, v.in) }) &&
+			!slices.ContainsFunc(last, func(o old) bool { return o.blob == v.blob }) {
+			last = append(last, v)
+		}
+	}
+	return last
+}
+
+// last is the newest fit version of the file name, without a blob when there is none. Of several it is the
+// merge, which can have a conflict.
+func (s *Sync) last(ctx context.Context, p *past, name string) (v old, err error) {
+	c, key := s.c, p.key(name)
+	versions := slices.Clone(p.versions[key])
+	var last []old
+	for {
+		last = p.newest(versions)
+		bad := map[string]bool{}
+		for _, v := range last {
+			why, err := s.unfitVersion(ctx, name, v, p.shared[key])
+			if err != nil {
+				return v, err
+			}
+			if why != "" {
+				bad[v.blob+v.mode] = true
+				s.leave(p, v, why)
+			}
+		}
+		if len(bad) == 0 {
+			break
+		}
+		versions = slices.DeleteFunc(versions, func(v old) bool { return bad[v.blob+v.mode] })
+	}
+	if len(last) == 0 {
+		return old{}, nil
+	}
+	base := ""
+	if len(last) > 1 {
+		commits := []string{"--octopus"}
+		for _, v := range last {
+			commits = append(commits, v.before)
+		}
+		from, err := c.mergeBase(ctx, commits...)
+		if err != nil {
+			return v, err
+		}
+		ids, err := c.blobIDs(ctx, from, []string{last[0].name})
+		if err != nil {
+			return v, err
+		}
+		base = ids[last[0].name]
+		last = slices.DeleteFunc(last, func(v old) bool { return v.blob == base })
+	}
+	for _, v := range last {
+		p.used[v.blob] = true
+	}
+	v = last[0]
+	for _, o := range last[1:] {
+		text, err := s.mergeBlobs(ctx, v.blob, base, o.blob)
+		if err != nil {
+			return v, err
+		}
+		if why := s.unfit(name, text); why != "" || kindOf(name) != bodyText && hasMarkers(text) {
+			return v, &StopError{Key: c.Key, Path: v.name, Problem: "is gone on this machine and had two olds before, which agi cannot merge",
+				Next: fmt.Sprintf("Bring back the right one with git -C %s checkout %.12s -- %s, or %.12s instead, and run the command again", c.Root, last[0].before, v.name, o.before)}
+		}
+		if v.blob, err = c.storeText(ctx, text); err != nil {
+			return v, err
+		}
+	}
+	return v, nil
+}
+
+// unfitVersion is unfit for a version that a commit has. What everybody has is fit: it changes nothing.
+func (s *Sync) unfitVersion(ctx context.Context, name string, v old, shared string) (string, error) {
+	if v.mode != "100644" && v.mode != "100755" {
+		return "is a link", nil
+	}
+	if v.blob == shared {
+		return "", nil
+	}
+	out, err := s.c.Git(ctx, "cat-file", "-s", v.blob)
+	if err != nil {
+		return "", err
+	}
+	if size, err := strconv.ParseInt(strings.TrimSpace(out), 10, 64); err != nil || size > maxFileSize {
+		return fmt.Sprintf("is larger than %d MiB", maxFileSize>>20), err
+	}
+	why := ""
+	err = s.c.blobs(ctx, []string{v.blob}, func(_ int, data []byte) error { why = s.unfit(name, data); return nil })
+	return why, err
+}
+
+// mergeBlobs merges two olds of a text. "" is the empty text.
+func (s *Sync) mergeBlobs(ctx context.Context, ours, base, theirs string) ([]byte, error) {
+	texts := map[string][]byte{}
+	var ids []string
+	for _, id := range []string{ours, base, theirs} {
+		if id != "" {
+			ids = append(ids, id)
+		}
+	}
+	if err := s.c.blobs(ctx, ids, func(i int, data []byte) error { texts[ids[i]] = data; return nil }); err != nil {
+		return nil, err
+	}
+	text, _, err := s.mergeText(ctx, texts[ours], texts[base], texts[theirs])
+	return text, err
 }
 
 // withFile merges the version id of the file name with the one that somebody has written in its place since, and
 // writes the result there. It returns the blob of the result, which is id when there is no file.
-func (s *Sync) withFile(ctx context.Context, name, shared, id string) (string, error) {
+func (s *Sync) withFile(ctx context.Context, p *past, name, shared, id string) (string, error) {
 	c := s.c
 	now, there, err := c.readFile(name)
 	if err != nil && !errors.Is(err, errTooLarge) || !there || blobID(now) == id {
 		return id, err
 	}
+	blocked := &StopError{Key: c.Key, Path: name, Problem: "is gone in a commit on this machine, and agi cannot merge what is in " + c.file(name) + " now with the version it brings back",
+		Next: "Move that file out of the clone and run the command again"}
 	if kindOf(name) != bodyText || err != nil || notText(now) != "" {
-		return "", &StopError{Key: c.Key, Path: name, Problem: "was deleted by a commit on this machine, and agi cannot merge what is in " + c.file(name) + " now with the version it brings back",
-			Next: "Move that file out of the clone and run the command again"}
+		return "", blocked
 	}
-	if hasOurMarkers(now) {
-		return c.storeText(ctx, now) // both versions are in it already
-	}
-	ids := []string{id}
-	if shared != "" {
-		ids = append(ids, shared)
-	}
-	texts := make([][]byte, 2)
-	if err := c.blobs(ctx, ids, func(i int, data []byte) error { texts[i] = data; return nil }); err != nil {
-		return "", err
-	}
-	text, _, err := s.mergeText(ctx, now, texts[1], texts[0])
+	mine, err := c.storeText(ctx, now)
 	if err != nil {
 		return "", err
+	}
+	if hasMarkers(now) { // it is an open conflict already
+		if id != shared {
+			p.note("%s has a conflict to settle, and there is one more version of it, which git -C %s cat-file -p %s shows", plainPath(name), c.Root, id)
+		}
+		return mine, nil
+	}
+	text, err := s.mergeBlobs(ctx, mine, shared, id)
+	if err != nil {
+		return "", err
+	}
+	if s.unfit(name, text) != "" {
+		return "", blocked
 	}
 	if !bytes.Equal(text, now) {
 		if again, still, err := c.readFile(name); err != nil {
@@ -212,177 +636,55 @@ func (s *Sync) withFile(ctx context.Context, name, shared, id string) (string, e
 	return c.storeText(ctx, text)
 }
 
-// lostFile are the blobs of a file that comes back: the one for the commit, and the one for the working tree,
-// which differs when it holds a conflict.
-type lostFile struct{ commit, work string }
-
-// deletion is one version of a file that ended: the commit in deleted what its parent before still had.
-type deletion struct{ in, before, blob string }
-
-// lost finds the records that are gone although a commit of this machine that is not pushed had them, and the
-// bodies that such a record had.
-func (s *Sync) lost(ctx context.Context, r refs) (map[string]lostFile, error) {
-	c := s.c
-	if r.local == "" || r.local == r.remote {
-		return nil, nil
+// nameLeft names the texts that a commit deleted and that are nowhere else now, see rule 4. An earlier restore
+// has named those before it.
+func (s *Sync) nameLeft(ctx context.Context, p *past) error {
+	list := []string{"rev-list", "--grep=^" + restoreSubject, p.r.local}
+	if p.r.remote != "" {
+		list = append(list, "^"+p.r.remote)
 	}
-	list := []string{"rev-list", "--topo-order", "--parents", r.local}
-	if r.remote != "" {
-		list = append(list, "^"+r.remote)
-	}
-	out, err := c.Git(ctx, list...)
+	out, err := s.c.Git(ctx, list...)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	parents := map[string][]string{}
-	var steps [][2]string // every commit with each of its parents
-	var in strings.Builder
-	for _, line := range strings.Split(out, "\n") {
-		commits := strings.Fields(line)
-		for i, p := range commits {
-			if i > 0 {
-				parents[commits[0]] = append(parents[commits[0]], p)
-				steps = append(steps, [2]string{commits[0], p})
-				in.WriteString(commits[0] + " " + p + "\n")
-			}
-		}
-	}
-	if len(steps) == 0 {
-		return nil, nil
-	}
-	// --always names also a commit that deleted nothing, so the answers can be counted.
-	out, err = c.runWith(ctx, local, nil, strings.NewReader(in.String()), "diff-tree", "--stdin", "--always", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", "--diff-filter=D")
-	if err != nil {
-		return nil, err
-	}
-	ended := map[string][]deletion{}
-	step := -1
-	parts := strings.Split(strings.TrimSuffix(out, "\x00"), "\x00")
-	for i := 0; i < len(parts); i++ {
-		if !strings.HasPrefix(parts[i], ":") {
-			step++
-			if step >= len(steps) || strings.TrimSpace(parts[i]) != steps[step][0] {
-				return nil, fmt.Errorf("git diff-tree in the plan repo: cannot read %q", parts[i])
-			}
+	done := strings.Fields(out)
+	for _, v := range p.deleted {
+		if slices.ContainsFunc(done, func(commit string) bool { return p.contains(commit, v.in) }) || s.held[v.name].conflict {
 			continue
 		}
-		meta := strings.Fields(parts[i])
-		if i++; step < 0 || i >= len(parts) || len(meta) != 5 {
-			return nil, errors.New("git diff-tree in the plan repo: cannot read its answer")
+		if open := p.r.open[openRef(v.name, v.blob)]; open != "" && !p.used[open] {
+			p.note("%s was deleted with a conflict that nobody had settled. git -C %s cat-file -p %s shows both versions", plainPath(v.name), s.c.Root, open)
 		}
-		name := parts[i]
-		if kind := kindOf(name); kind == recordFile || kind == bodyText || name == SettingsFile {
-			ended[name] = append(ended[name], deletion{steps[step][0], steps[step][1], meta[2]})
+		again := slices.ContainsFunc(p.added[v.blob], func(commit string) bool { return !p.contains(v.before, commit) })
+		if !again && !p.used[v.blob] && !p.blobs[v.blob] && v.blob != p.shared[p.key(v.name)] {
+			s.leave(p, v, "was never shared")
 		}
 	}
-	if step != len(steps)-1 {
-		return nil, errors.New("git diff-tree in the plan repo: an answer is missing")
-	}
-	if len(ended) == 0 {
-		return nil, nil
-	}
-
-	// A file that has another case now was renamed. The two could not be side by side on every disk.
-	if out, err = c.Git(ctx, "ls-tree", "-r", "-z", "--name-only", r.local); err != nil {
-		return nil, err
-	}
-	fold := cases.Fold()
-	have := map[string]bool{}
-	for _, name := range strings.Split(out, "\x00") {
-		have[foldPath(fold, name)] = true
-	}
-	gone := func(name string) bool { return len(ended[name]) > 0 && !have[foldPath(fold, name)] }
-	lost := map[string]lostFile{}
-	for _, name := range sortedKeys(ended) {
-		record, isBody := BodyRecord(strings.TrimPrefix(name, PlansDir+"/"))
-		if !gone(name) || isBody && !gone(path.Join(PlansDir, record)) {
-			continue // it is there, or somebody deleted the body and kept its record
-		}
-		v, err := s.lastVersion(ctx, name, ended[name], parents)
-		if err != nil {
-			return nil, err
-		}
-		lost[name] = v
-	}
-	return lost, nil
+	return nil
 }
 
-// lastVersion is what the file name held before it was deleted. Two branches that were merged by hand may each
-// have had a version of their own; then it is the merge of them.
-func (s *Sync) lastVersion(ctx context.Context, name string, ended []deletion, parents map[string][]string) (v lostFile, err error) {
-	c := s.c
-	contains := func(from, commit string) bool { // whether commit is from or one before it
-		seen, next := map[string]bool{}, []string{from}
-		for len(next) > 0 {
-			at := next[len(next)-1]
-			next = next[:len(next)-1]
-			if at == commit {
-				return true
-			}
-			if !seen[at] {
-				seen[at] = true
-				next = append(next, parents[at]...)
-			}
-		}
-		return false
-	}
-	var last []deletion
-	for _, d := range ended {
-		// Not when the file was there again later, and nor twice.
-		if !slices.ContainsFunc(ended, func(o deletion) bool { return contains(o.before, d.in) }) &&
-			!slices.ContainsFunc(last, func(o deletion) bool { return o.blob == d.blob }) {
-			last = append(last, d)
-		}
-	}
-	base := ""
-	if len(last) > 1 {
-		commits := []string{"--octopus"}
-		for _, d := range last {
-			commits = append(commits, d.before)
-		}
-		from, err := c.mergeBase(ctx, commits...)
-		if err != nil {
-			return v, err
-		}
-		ids, err := c.blobIDs(ctx, from, []string{name})
-		if err != nil {
-			return v, err
-		}
-		base = ids[name]
-		last = slices.DeleteFunc(last, func(d deletion) bool { return d.blob == base })
-	}
-	v = lostFile{last[0].blob, last[0].blob}
-	for _, d := range last[1:] {
-		ids := []string{v.work, d.blob}
-		if base != "" {
-			ids = append(ids, base)
-		}
-		texts := make([][]byte, 3)
-		if err := c.blobs(ctx, ids, func(i int, data []byte) error { texts[i] = data; return nil }); err != nil {
-			return v, err
-		}
-		conflict, data := true, []byte(nil)
-		isText := kindOf(name) == bodyText
-		if !isText || notText(texts[0]) == "" && notText(texts[1]) == "" {
-			if data, conflict, err = s.mergeText(ctx, texts[0], texts[2], texts[1]); err != nil {
-				return v, err
-			}
-		}
-		if data == nil || !isText && (conflict || !json.Valid(data)) || len(data) > maxBody {
-			return v, &StopError{Key: c.Key, Path: name, Problem: "was deleted by a commit on this machine and had two versions before, which agi cannot merge",
-				Next: fmt.Sprintf("Bring back the right one with git -C %s checkout %.12s -- %s, or %.12s instead", c.Root, last[0].before, name, d.before)}
-		}
-		if v.work, err = c.storeText(ctx, data); err != nil {
-			return v, err
-		}
-		if conflict || v.commit != v.work && hasOurMarkers(data) {
-			v.commit = d.blob
-		} else {
-			v.commit = v.work
-		}
-	}
-	return v, nil
+// leave names a version that stays deleted.
+func (s *Sync) leave(p *past, v old, why string) {
+	p.used[v.blob] = true
+	p.note("%s was deleted on this machine, and its version in commit %.12s %s, so it stays deleted. git -C %s show %.12s:%s still shows it",
+		plainPath(v.name), v.before, why, s.c.Root, v.before, plainPath(v.name))
 }
+
+func (p *past) note(format string, args ...any) {
+	p.notes = append(p.notes, fmt.Sprintf(format, args...))
+}
+
+// said are the notes of p, not more than fit into a message.
+func (s *Sync) said(p *past) []string {
+	notes := p.notes
+	if n := len(notes) - 2*notesShown; n > 0 {
+		notes = append(slices.Clone(notes[:2*notesShown]), fmt.Sprintf("%d more texts were deleted and are only in the commits up to %.12s, which git -C %s log -p %.12s shows", n, p.r.local, s.c.Root, p.r.local))
+	}
+	return notes
+}
+
+// hasMarkers reports whether a text holds a conflict: any that a person can see, or one that agi wrote.
+func hasMarkers(text []byte) bool { return hasOurMarkers(text) || HasConflictMarkers(string(text)) }
 
 // mergeBase is the newest commit that all commits come from, "" when there is none.
 func (c *Clone) mergeBase(ctx context.Context, commits ...string) (string, error) {

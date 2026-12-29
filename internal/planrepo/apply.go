@@ -236,6 +236,11 @@ func (s *Sync) finish(ctx context.Context) error {
 	if err := at("index", ""); err != nil {
 		return err
 	}
+	for name, id := range mine {
+		if id == "" { // the index must have some version of it, else it does not know the conflict
+			mine[name] = open[name]
+		}
+	}
 	if err := s.resetIndex(ctx, to, mine); err != nil {
 		return err
 	}

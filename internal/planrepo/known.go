@@ -60,3 +60,32 @@ func kindOf(rel string) fileKind {
 	}
 	return unknownFile
 }
+
+// knownName is name with the folders and files that kindOf knows spelled as it knows them.
+func knownName(name string) string {
+	parts := strings.Split(name, "/")
+	lower := func(i int, known func(part string) bool) {
+		if i < len(parts) && known(strings.ToLower(parts[i])) {
+			parts[i] = strings.ToLower(parts[i])
+		}
+	}
+	if len(parts) == 1 {
+		lower(0, func(p string) bool { return p == SettingsFile })
+		return parts[0]
+	}
+	lower(0, func(p string) bool { return p == PlansDir || p == "prds" || p == "sprints" })
+	if parts[0] != PlansDir {
+		return strings.Join(parts, "/")
+	}
+	if len(parts) == 4 {
+		lower(3, func(p string) bool { return p == "plan.json" || p == "plan.md" })
+		return strings.Join(parts, "/")
+	}
+	for i := 3; i < len(parts)-1; i++ {
+		lower(i, func(p string) bool {
+			at := strings.Join(append(slices.Clone(parts[3:i]), p), "/")
+			return slices.ContainsFunc(RecordDirs, func(dir string) bool { return dir == at || strings.HasPrefix(dir, at+"/") })
+		})
+	}
+	return strings.Join(parts, "/")
+}

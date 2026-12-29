@@ -10,10 +10,13 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"golang.org/x/text/cases"
 )
 
 // fileChange is one file that differs between two commits: its blobs, "" where it is not there.
@@ -174,46 +177,67 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		return &StopError{Key: c.Key, Problem: "the commits on this machine and in the plan repo have nothing in common",
 			Next: "Move the folder " + c.Home + " away and connect again; the folder still holds what was not pushed"}
 	}
-	ours, err := c.diff(ctx, base, r.local)
+	if err := c.checkOwnTree(ctx, r.local); err != nil {
+		return err // here, where the message names a commit in which a person can mend it
+	}
+	was, err := c.list(ctx, base)
 	if err != nil {
 		return err
 	}
-	theirs, err := c.diff(ctx, base, r.remote)
+	ours, err := c.list(ctx, r.local)
 	if err != nil {
 		return err
 	}
-	at := map[string]string{}
-	for _, ch := range theirs {
-		at[ch.name] = ch.to
+	theirs, err := c.list(ctx, r.remote)
+	if err != nil {
+		return err
 	}
+	keys := map[string]bool{}
+	for _, l := range []listing{was, ours, theirs} {
+		for key := range l.files {
+			keys[key] = true
+		}
+	}
+	touched := map[string]bool{}
 	var merged []CommitFile // texts that nobody has seen before
 	var open []CommitFile   // texts with a conflict: the commit has the version of the remote
 	var lines strings.Builder
-	for _, ch := range ours {
-		their, both := at[ch.name]
-		if !both {
-			lines.WriteString(indexLines(ch.name, ch.to))
-			continue
-		}
-		if their == ch.to {
-			continue
-		}
-		if their == "" || ch.to == "" {
+	for _, key := range sortedKeys(keys) {
+		old, our, their := was.files[key].blob, ours.files[key].blob, theirs.files[key].blob
+		name := spell(key, was, ours, theirs)
+		there := theirs.files[key].name
+		id := their
+		var both *CommitFile
+		switch {
+		case our == old || our == their:
+		case their == old:
+			id = our
+		case our == "" || their == "":
 			// A text is not lost because somebody deleted the file: git log shows who did.
-			keep := their + ch.to
-			lines.WriteString(indexLines(ch.name, keep))
-			s.notes = appendNew(s.notes, fmt.Sprintf("plan repo %s: %s was deleted on one side and changed on the other; agi kept the changed file", c.Key, ch.name))
-			continue
+			id = our + their
+			s.notes = appendNew(s.notes, fmt.Sprintf("plan repo %s: %s was deleted on one side and changed on the other; agi kept the changed file", c.Key, name))
+		default:
+			data, conflict, err := s.mergeFile(ctx, r.branch, name, old, our, their)
+			if err != nil {
+				return err
+			}
+			both = &CommitFile{Path: name, Data: data}
+			if conflict {
+				open = append(open, *both)
+				both = nil
+			}
 		}
-		data, conflict, err := s.mergeFile(ctx, r.branch, ch.name, ch.from, ch.to, their)
-		if err != nil {
-			return err
+		if there != "" && (id == "" || there != name) {
+			touched[there] = true
+			lines.WriteString(indexLines(there, ""))
 		}
-		if conflict {
-			open = append(open, CommitFile{Path: ch.name, Data: data})
-			continue
+		if both != nil {
+			touched[name] = true
+			merged = append(merged, *both)
+		} else if id != "" && (id != their || there != name) {
+			touched[name] = true
+			lines.WriteString(indexLines(name, id))
 		}
-		merged = append(merged, CommitFile{Path: ch.name, Data: data})
 	}
 	if len(merged) > 0 {
 		if err := c.runBeforeCommit(ctx, merged); err != nil {
@@ -237,10 +261,6 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 	result, err := c.diff(ctx, r.remote, made)
 	if err != nil {
 		return err
-	}
-	touched := map[string]bool{}
-	for _, ch := range ours {
-		touched[ch.name] = true
 	}
 	for _, ch := range result {
 		if !touched[ch.name] {
@@ -272,6 +292,55 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		return err
 	}
 	return s.change(ctx, r, to, files)
+}
+
+// listing is what a commit has, by folded path: two names that differ only in case are one file, because they
+// cannot be side by side on every disk.
+type listing struct {
+	files map[string]listed
+	names map[string]string // of the files and of their folders
+}
+
+type listed struct {
+	name, blob string
+	link       bool
+}
+
+func (c *Clone) list(ctx context.Context, commit string) (l listing, err error) {
+	l = listing{map[string]listed{}, map[string]string{}}
+	out, err := c.Git(ctx, "ls-tree", "-r", "-z", commit)
+	if err != nil {
+		return l, err
+	}
+	fold := cases.Fold()
+	for _, entry := range strings.Split(out, "\x00") {
+		meta, name, ok := strings.Cut(entry, "\t")
+		if f := strings.Fields(meta); ok && len(f) == 3 {
+			l.files[foldPath(fold, name)] = listed{name, f[2], f[0] == "120000"}
+			for ; name != "." && l.names[foldPath(fold, name)] == ""; name = path.Dir(name) {
+				l.names[foldPath(fold, name)] = name
+			}
+		}
+	}
+	return l, nil
+}
+
+// spell is the name of the file key after a merge. As with a text, the side that changed it since was wins, and
+// theirs when both did.
+func spell(key string, was, ours, theirs listing) string {
+	name := ""
+	for ; key != "."; key = path.Dir(key) {
+		old, our, their := was.names[key], ours.names[key], theirs.names[key]
+		part := their
+		if their == "" || our != "" && path.Base(their) == path.Base(old) {
+			part = our
+		}
+		if part == "" {
+			part = old
+		}
+		name = path.Join(path.Base(part), name)
+	}
+	return name
 }
 
 // mergeFile merges one file that changed on both sides. A body merges line by line. Of a page a person

@@ -2,6 +2,7 @@ package planrepo
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
@@ -10,7 +11,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -44,10 +44,7 @@ var ErrNoIdentity = errors.New("git does not know your name and email address, w
 // commit commits every known file that changed, and brings back the records that are gone. What it does not
 // commit is in s.held afterwards. It runs with the lock.
 func (s *Sync) commit(ctx context.Context) error {
-	if err := s.settingsBack(ctx); err != nil {
-		return err
-	}
-	for range 5 { // files that come back take two of them, and commits by hand that deleted some another two
+	for range 6 { // files that come back take four of them
 		again, err := s.commitAndRestore(ctx)
 		if err == nil && !again {
 			return nil
@@ -81,8 +78,11 @@ func (s *Sync) commitAndRestore(ctx context.Context) (again bool, err error) {
 func (s *Sync) commitOnce(ctx context.Context) error {
 	c := s.c
 	s.held = map[string]heldFile{}
-	if ok, _ := s.usable(); !ok {
-		return nil // settle says why, once what is fetched did not help
+	usable, _ := s.usable()
+	if !usable {
+		if _, there, err := c.readFile(SettingsFile); err != nil || there {
+			return nil // settle says why, once what is fetched did not help
+		}
 	}
 	out, err := c.run(ctx, local, "-c", "core.fileMode=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignored=traditional")
 	if err != nil || out == "" {
@@ -114,24 +114,29 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		return err
 	}
 	var files []CommitFile
-	var lost []string
+	var gone []string // records with their bodies, and whatever git has staged a text of
 	var index strings.Builder
 	for _, name := range names {
 		state := states[name]
 		unmerged := strings.Contains(state, "U") || state == "AA" || state == "DD"
-		data, held, err := s.load(name, state == "??", unmerged)
+		if state == "AD" {
+			gone = append(gone, name) // only git has it, whatever it is
+			continue
+		}
+		data, held, err := s.load(name, state == "??", committed[name] == "", unmerged)
 		if err != nil {
 			return err
 		}
 		if held != nil && held.lost {
-			if committed[name] != "" {
-				lost = append(lost, name)
-				continue
-			}
-			held = nil // it was only in the index
+			gone = append(gone, name)
+			continue
 		}
 		if held != nil {
 			s.held[name] = *held
+			continue
+		}
+		if data == nil && !unmerged && strings.ContainsAny(state[:1], "AMT") {
+			gone = append(gone, name)
 			continue
 		}
 		file := CommitFile{Path: name, Data: data, Deleted: data == nil}
@@ -142,11 +147,12 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		}
 		index.WriteString(indexLines(name, file.id()))
 	}
-	if len(lost) > 0 {
-		if err := s.bringBack(ctx, r, lost, committed); err != nil {
-			return err
-		}
-		return errMoved
+	if len(gone) > 0 {
+		return cmp.Or(s.commitGone(ctx, r, gone, committed), errMoved)
+	}
+	if !usable {
+		s.held = map[string]heldFile{}
+		return nil // restore looks for the settings, or nobody has made a plan repo here yet
 	}
 	if len(files) > 0 {
 		if err := c.runBeforeCommit(ctx, files); err != nil {
@@ -182,6 +188,8 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 	_, err = c.runWith(ctx, local, nil, strings.NewReader(index.String()), "update-index", "-z", "--index-info")
 	return err
 }
+
+func (s *Sync) note(text string) { s.notes = appendNew(s.notes, "plan repo "+s.c.Key+": "+text) }
 
 func appendNew(list []string, text string) []string {
 	for _, have := range list {
@@ -234,10 +242,19 @@ func indexLines(name, id string) string {
 }
 
 // load reads the file name of the working tree, nil when it is gone. held is set when agi must not commit it.
-func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *heldFile, err error) {
+// fresh means that no commit has it yet.
+func (s *Sync) load(name string, untracked, fresh, unmerged bool) (data []byte, held *heldFile, err error) {
 	c := s.c
 	hold := func(why string) ([]byte, *heldFile, error) { return nil, &heldFile{why: why}, nil }
 	kind := kindOf(name)
+	if !fresh {
+		kind = kindOf(knownName(name)) // restore gives it that name, with the text that it has now
+	}
+	if name == SettingsFile {
+		if _, there, err := c.readFile(name); err != nil || !there {
+			return nil, &heldFile{lost: true}, err
+		}
+	}
 	if kind == unknownFile {
 		hidden := strings.HasPrefix(name, ".") || strings.Contains(name, "/.") || strings.HasSuffix(name, "~")
 		return nil, &heldFile{why: "is not a file that agi shares, so it stays on this machine", silent: hidden}, nil
@@ -255,8 +272,8 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 		}
 		if kind == bodyText {
 			// Without its record it was not deleted as a body: somebody removed the plan or its folder.
-			record, _ := BodyRecord(strings.TrimPrefix(name, PlansDir+"/"))
-			if _, there, err := c.readFile(path.Join(PlansDir, record)); err != nil {
+			record := strings.TrimSuffix(name, ".md") + ".json"
+			if _, there, err := c.readFile(record); err != nil {
 				return nil, nil, err
 			} else if !there {
 				return nil, &heldFile{lost: true}, nil
@@ -274,11 +291,14 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 		}
 		return data, nil, nil
 	case bodyText:
-		record, _ := BodyRecord(strings.TrimPrefix(name, PlansDir+"/"))
-		if _, there, err := c.readFile(path.Join(PlansDir, record)); err != nil {
+		record := strings.TrimSuffix(name, ".md") + ".json"
+		if _, there, err := c.readFile(record); err != nil {
 			return nil, nil, err
-		} else if !there && untracked {
+		} else if !there && fresh {
 			return hold("describes no record, so it is not shared")
+		} else if !there {
+			// It may be a new text in the place of one that went with the record. restore merges the two.
+			return nil, &heldFile{lost: true}, nil
 		}
 		if why := notText(data); why != "" {
 			return hold(why + ", so it is not shared")
@@ -288,7 +308,7 @@ func (s *Sync) load(name string, untracked, unmerged bool) (data []byte, held *h
 			return hold("is a new page that nobody has added to git, so it is not shared")
 		}
 	}
-	if unmerged && hasOurMarkers(data) || !unmerged && HasConflictMarkers(string(data)) {
+	if unmerged && hasOurMarkers(data) || HasConflictMarkers(string(data)) {
 		return nil, &heldFile{conflict: true, why: fmt.Sprintf("was changed on this machine and in the plan repo. Edit %s: keep the right text and remove the lines that start with <<<<<<<, ======= and >>>>>>>. "+
 			"The next command then shares it; until then it stays on this machine, and all other files are shared", c.file(name))}, nil
 	}
