@@ -60,6 +60,9 @@ type Selection struct {
 	// Everything says the selection is part of removing everything agent-config installed:
 	// remembered removals are forgotten.
 	Everything bool
+	// Followed says more selections of the same uninstall come after this one: only the last run
+	// can tell that nothing but the default item stays installed.
+	Followed bool
 }
 
 // Matches reports whether the selection covers a record. Records under an old name of a renamed
@@ -295,7 +298,7 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 		return a.stoppedPartway(cfg, sel, results, err)
 	}
 	out := UninstallOutcome{Results: results}
-	if !sel.Everything {
+	if !sel.Everything && !sel.Followed {
 		if note := onlyDefaultLeft(loaded, cfg); note != "" {
 			out.Notes = append(out.Notes, note)
 		}

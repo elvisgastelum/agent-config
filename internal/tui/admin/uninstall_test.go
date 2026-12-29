@@ -802,6 +802,43 @@ func TestUninstallItemsForce(t *testing.T) {
 	s.gone(briefKey, brief)
 }
 
+// The default item is said to stay only when it does.
+func TestUninstallNotesDefaultItemStays(t *testing.T) {
+	const commitKey, hint = "commit@user", "agi uninstall commit"
+	for _, all := range []bool{false, true} {
+		t.Run(fmt.Sprintf("all=%v", all), func(t *testing.T) {
+			old := app.DefaultItem
+			app.DefaultItem = "commit"
+			t.Cleanup(func() { app.DefaultItem = old })
+			s := newScreen(t)
+			// commit is older than brief, so it is removed after it.
+			install(t, s.app, "continue", "", "claude")
+			if _, err := s.app.UninstallSelection(app.Selection{Key: "continue@user"}, false); err != nil {
+				t.Fatal(err)
+			}
+			install(t, s.app, "brief", "", "claude")
+			brief, commit := s.files(briefKey), s.files(commitKey)
+			s.open(false, 200, 60).press("enter")
+			if all {
+				s.press("a")
+			} else {
+				s.check(briefLabel)
+			}
+			s.press("enter", "y")
+			s.has(": undid ")
+			s.gone(briefKey, brief)
+			if all {
+				s.gone(commitKey, commit)
+			} else if len(commit) == 0 || !slices.Equal(s.saved(), []string{commitKey}) {
+				t.Errorf("commit files = %d, saved = %v", len(commit), s.saved())
+			}
+			if got := strings.Contains(s.flow.View(), hint); got == all {
+				t.Errorf("note = %v:\n%s", got, s.flow.View())
+			}
+		})
+	}
+}
+
 func TestUninstallComposerAndComposed(t *testing.T) {
 	const t3Key = "t3-code-integration@user"
 	for _, answer := range []string{"n", "y"} {
