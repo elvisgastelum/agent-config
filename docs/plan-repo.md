@@ -79,8 +79,12 @@ Commits that wait for their push become one commit, also those made by hand in t
 `sprints/` that git already knows. Everything else stays on this machine and is named in a `warning:` line,
 except files whose name starts with a dot or ends with `~`: unknown files, a new page that was not added to git,
 `plan-repo.json`, JSON or text that is damaged, and a body without its record. agi never deletes a record: one that is missing on this
-machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so. To put a
-plan away, set its state to `archived` or `cancelled`.
+machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so. The text is
+the last one this machine had, also when it was never pushed. To put a plan away, set its state to `archived` or
+`cancelled`. A body that you delete while its record stays, and a page that you delete, are deleted for everyone.
+
+An ignore file on this machine, such as `.gitignore` or `.git/info/exclude`, does not keep these files from being
+shared. It only silences the warning about files that agi does not share anyway.
 The author is the `user.name` and `user.email` of your git, as for any commit. Without them agi commits
 nothing and says how to set them.
 

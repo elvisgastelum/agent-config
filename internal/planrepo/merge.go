@@ -160,15 +160,20 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		return s.change(ctx, r, r.remote, r.remote)
 	}
 
-	base, err := c.Git(ctx, "merge-base", r.local, r.remote)
+	// The commits of this machine become one. commit did this already, unless this agi may not write here.
+	if again, err := s.restore(ctx, r); err != nil {
+		return err
+	} else if again {
+		return errMoved
+	}
+	base, err := c.mergeBase(ctx, r.local, r.remote)
 	if err != nil {
-		if exitCode(err) == 1 {
-			return &StopError{Key: c.Key, Problem: "the commits on this machine and in the plan repo have nothing in common",
-				Next: "Move the folder " + c.Home + " away and connect again; the folder still holds what was not pushed"}
-		}
 		return err
 	}
-	base = strings.TrimSpace(base)
+	if base == "" {
+		return &StopError{Key: c.Key, Problem: "the commits on this machine and in the plan repo have nothing in common",
+			Next: "Move the folder " + c.Home + " away and connect again; the folder still holds what was not pushed"}
+	}
 	ours, err := c.diff(ctx, base, r.local)
 	if err != nil {
 		return err

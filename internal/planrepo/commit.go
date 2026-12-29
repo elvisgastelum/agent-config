@@ -2,7 +2,6 @@ package planrepo
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
@@ -13,7 +12,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -43,15 +41,41 @@ type heldFile struct {
 var ErrNoIdentity = errors.New("git does not know your name and email address, which every commit needs, so your changes stay on this machine. " +
 	`Run git config --global user.name "<name>" and git config --global user.email "<address>"; everyone who can read the plan repo sees both`)
 
-// commit commits every known file that changed. What it does not commit is in s.held afterwards. It runs with
-// the lock.
+// commit commits every known file that changed, and brings back the records that are gone. What it does not
+// commit is in s.held afterwards. It runs with the lock.
 func (s *Sync) commit(ctx context.Context) error {
-	for range 3 {
-		if err := s.commitOnce(ctx); !errors.Is(err, errMoved) {
+	if err := s.settingsBack(ctx); err != nil {
+		return err
+	}
+	for range 5 { // files that come back take two of them, and commits by hand that deleted some another two
+		again, err := s.commitAndRestore(ctx)
+		if err == nil && !again {
+			return nil
+		}
+		if err != nil && !errors.Is(err, errMoved) {
 			return err
 		}
 	}
 	return s.moving()
+}
+
+func (s *Sync) commitAndRestore(ctx context.Context) (again bool, err error) {
+	if err := s.commitOnce(ctx); err != nil {
+		return false, err
+	}
+	if ok, _ := s.usable(); !ok {
+		if _, there, err := s.c.readFile(SettingsFile); err != nil || there {
+			return false, nil // this agi may not write here; settle says why
+		}
+	}
+	r, err := s.c.refs(ctx)
+	if err != nil {
+		return false, err
+	}
+	if again, err := s.restore(ctx, r); err != nil || again {
+		return again, err
+	}
+	return false, s.dropOpen(ctx, r)
 }
 
 func (s *Sync) commitOnce(ctx context.Context) error {
@@ -60,7 +84,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 	if ok, _ := s.usable(); !ok {
 		return nil // settle says why, once what is fetched did not help
 	}
-	out, err := c.run(ctx, local, "-c", "core.fileMode=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all")
+	out, err := c.run(ctx, local, "-c", "core.fileMode=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignored=traditional")
 	if err != nil || out == "" {
 		return err
 	}
@@ -74,8 +98,16 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		if len(entry) < 4 {
 			return fmt.Errorf("git status in the plan repo: cannot read %q", entry)
 		}
-		names = append(names, entry[3:])
-		states[entry[3:]] = entry[:2]
+		name, state := entry[3:], entry[:2]
+		if state == "!!" {
+			// An ignore file of this machine decides nothing about what agi shares. It only keeps agi from naming
+			// the files that it would not share anyway.
+			if state = "??"; kindOf(name) == unknownFile {
+				continue
+			}
+		}
+		names = append(names, name)
+		states[name] = state
 	}
 	committed, err := c.blobIDs(ctx, r.local, names)
 	if err != nil {
@@ -111,7 +143,7 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		index.WriteString(indexLines(name, file.id()))
 	}
 	if len(lost) > 0 {
-		if err := s.bringBack(ctx, lost, committed); err != nil {
+		if err := s.bringBack(ctx, r, lost, committed); err != nil {
 			return err
 		}
 		return errMoved
@@ -149,38 +181,6 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 	}
 	_, err = c.runWith(ctx, local, nil, strings.NewReader(index.String()), "update-index", "-z", "--index-info")
 	return err
-}
-
-// bringBack writes the files names again, whose blobs are given. agi never deletes a record, so one that is gone
-// was removed by a slip, and with it the body it had. The bodies come back first: a missing body beside its
-// record means that somebody deleted the body, so when agi is stopped in between, the record must still be gone.
-func (s *Sync) bringBack(ctx context.Context, names []string, blobs map[string]string) error {
-	order := slices.Clone(names)
-	slices.SortStableFunc(order, func(a, b string) int {
-		return cmp.Compare(kindOf(b), kindOf(a)) // bodyText is after recordFile
-	})
-	ids := make([]string, len(order))
-	for i, name := range order {
-		ids[i] = blobs[name]
-	}
-	if err := s.c.blobs(ctx, ids, func(i int, data []byte) error {
-		if _, there, err := s.c.readFile(order[i]); err != nil || there {
-			return err
-		}
-		if err := at("restore", order[i]); err != nil {
-			return err
-		}
-		return s.writeFile(order[i], data)
-	}); err != nil {
-		return err
-	}
-	more := ""
-	if n := len(names) - 1; n > 0 {
-		more = fmt.Sprintf(" and %d more", n)
-	}
-	s.notes = appendNew(s.notes, fmt.Sprintf("plan repo %s: %s%s had been deleted on this machine; agi never deletes a record and brought it back. "+
-		"To put a plan away, set its state to archived or cancelled", s.c.Key, plainPath(names[0]), more))
-	return nil
 }
 
 func appendNew(list []string, text string) []string {

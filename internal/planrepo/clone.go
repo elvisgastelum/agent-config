@@ -433,6 +433,11 @@ func (c *Clone) dropStaleLocks(branch string) {
 			_ = os.Remove(file) // git names the file when it is still in the way
 		}
 	}
+	for _, file := range c.staleOpenLocks() {
+		if st, err := os.Lstat(file); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > staleAfter {
+			_ = os.Remove(file)
+		}
+	}
 }
 
 func (c *Clone) needConfirmed(url string) error {

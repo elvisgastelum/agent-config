@@ -1,6 +1,7 @@
 package planrepo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -223,9 +224,10 @@ func (c *Clone) byHand(branch string) error {
 // refs are the commits that a sync works with, "" for one that is not there.
 type refs struct {
 	branch string
-	local  string // the plan branch of the clone, whose files are in the working tree
-	remote string // the last commit of the remote that agi fetched and checked, or pushed
-	next   string // see apply.go
+	local  string            // the plan branch of the clone, whose files are in the working tree
+	remote string            // the last commit of the remote that agi fetched and checked, or pushed
+	next   string            // see apply.go
+	open   map[string]string // the refs in openRefs, see restore.go
 }
 
 const nextRef = "refs/agi/next"
@@ -235,7 +237,7 @@ func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 	if err != nil {
 		return r, err
 	}
-	r.branch = o.branch
+	r.branch, r.open = o.branch, map[string]string{}
 	out, err := c.Git(ctx, "for-each-ref", "--format=%(refname) %(objectname)")
 	if err != nil {
 		return r, err
@@ -249,6 +251,10 @@ func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 			r.remote = commit
 		case nextRef:
 			r.next = commit
+		default:
+			if strings.HasPrefix(name, openRefs) {
+				r.open[name] = commit
+			}
 		}
 	}
 	return r, nil
@@ -483,8 +489,8 @@ func (s *Sync) push(ctx, net context.Context) error {
 
 // toPush returns the commit to push, "" when there is nothing. What waits becomes one commit, and the
 // before-commit steps see all of it: a person may have committed by hand in the clone, also something that a
-// later commit removed again. So nothing leaves this machine that the steps did not see. Records that such a
-// commit deleted come back first; it returns errMoved then, and runs again.
+// later commit removed again. So nothing leaves this machine that the steps did not see. It returns
+// errMoved, to run again, when such a commit deleted records, which come back first.
 func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	c := s.c
 	if ok, err := s.usable(); !ok {
@@ -499,6 +505,11 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 		if follows, err := c.isAncestor(ctx, r.remote, r.local); err != nil || !follows {
 			return "", "", err
 		}
+	}
+	if again, err := s.restore(ctx, r); err != nil {
+		return "", "", err
+	} else if again {
+		return "", "", cmp.Or(s.commit(ctx), errMoved)
 	}
 	if err := c.checkOwnTree(ctx, r.local); err != nil {
 		return "", "", err
@@ -519,32 +530,14 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	if err := c.blobs(ctx, ids, func(i int, data []byte) error { files[at[i]].Data = data; return nil }); err != nil {
 		return "", "", err
 	}
-	var lost []string
-	deleted := map[string]bool{}
 	for _, f := range files {
-		deleted[f.Path] = f.Deleted
-	}
-	for _, f := range files {
-		record, isBody := BodyRecord(strings.TrimPrefix(f.Path, PlansDir+"/"))
-		if f.Deleted && (kindOf(f.Path) == recordFile || isBody && deleted[PlansDir+"/"+record]) {
-			lost = append(lost, f.Path)
-		}
 		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && HasConflictMarkers(string(f.Data)) {
 			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "holds the markers of a conflict", Next: "Settle it in " + c.file(f.Path)}
 		}
 	}
-	if len(lost) > 0 {
-		before := map[string]string{}
-		for _, ch := range changes {
-			before[ch.name] = ch.from
-		}
-		if err := s.bringBack(ctx, lost, before); err != nil {
-			return "", "", err
-		}
-		if err := s.commit(ctx); err != nil {
-			return "", "", err
-		}
-		return "", "", errMoved
+	if len(files) == 0 && r.remote != "" { // such as a deletion and its return
+		_, err := c.Git(ctx, "update-ref", "-m", "agi: nothing to push", "refs/heads/"+r.branch, r.remote, r.local)
+		return "", "", err
 	}
 	if len(files) > 0 {
 		if err := c.runBeforeCommit(ctx, files); err != nil {

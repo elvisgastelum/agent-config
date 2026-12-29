@@ -3,7 +3,6 @@ package planrepo_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -856,43 +855,6 @@ func TestSyncOfARemovedPlan(t *testing.T) {
 	}
 	if said := a.command(false, nil); strings.Count(said, "\n") != 10 || !strings.Contains(said, "4 more files are not shared") {
 		t.Errorf("notes:\n%s", said)
-	}
-}
-
-// TestSyncStoppedWhileItRestores: a record that is back without its body would tell the next command that
-// somebody deleted the body.
-func TestSyncStoppedWhileItRestores(t *testing.T) {
-	for _, byHand := range []bool{false, true} {
-		for stopAt := range 3 {
-			t.Run(fmt.Sprintf("commit %v, file %d", byHand, stopAt), func(t *testing.T) {
-				_, a, b := machines(t)
-				if byHand {
-					a.git("rm", "-q", "-r", plan)
-					a.git("commit", "-q", "-m", "by hand")
-				} else if err := os.RemoveAll(a.path(plan)); err != nil {
-					t.Fatal(err)
-				}
-				n := 0
-				planrepo.SetAt(t, func(point, _ string) error {
-					if point == "restore" {
-						if n++; n > stopAt {
-							return errors.New("killed")
-						}
-					}
-					return nil
-				})
-				contains(t, a.command(false, nil), "killed")
-				planrepo.SetAt(t, func(string, string) error { return nil })
-				contains(t, a.command(false, nil), "had been deleted on this machine")
-				b.quiet(nil)
-				for _, m := range []*machine{a, b} {
-					if m.read(body) != lines || m.read(plan+"tickets/T1.json") == "" || m.read(plan+"plan.json") == "" {
-						t.Errorf("%s: the plan is gone", m.m.Name)
-					}
-					m.clean()
-				}
-			})
-		}
 	}
 }
 

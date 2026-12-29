@@ -179,8 +179,9 @@ func (s *Sync) finish(ctx context.Context) error {
 		before[ch.name] = ch.from
 	}
 	mine := map[string]string{} // the files with a conflict, and their version on this machine
+	open := map[string]string{} // and their text with both versions
 	for _, ch := range conflicts {
-		mine[ch.name] = before[ch.name]
+		mine[ch.name], open[ch.name] = before[ch.name], ch.to
 	}
 	// First what goes: on a disk that ignores case, a renamed file has the place of the new one, and so has a
 	// file that became a folder.
@@ -222,10 +223,12 @@ func (s *Sync) finish(ctx context.Context) error {
 		if err := at("file", write[i].name); err != nil {
 			return err
 		}
-		conflict, err := s.replace(ctx, write[i], data)
-		if conflict {
-			mine[write[i].name] = write[i].from
+		both, err := s.replace(ctx, write[i], data)
+		if err != nil || both == nil {
+			return err
 		}
+		mine[write[i].name] = write[i].from
+		open[write[i].name], err = c.storeText(ctx, both)
 		return err
 	}); err != nil {
 		return err
@@ -239,47 +242,61 @@ func (s *Sync) finish(ctx context.Context) error {
 	if err := at("branch", ""); err != nil {
 		return err
 	}
-	_, err = c.runWith(ctx, local, nil, strings.NewReader(fmt.Sprintf("update refs/heads/%s %s %s\ndelete %s %s\n", r.branch, to, orZero(from), nextRef, r.next)),
-		"update-ref", "-m", "agi: sync", "--stdin")
+	theirs, err := c.blobIDs(ctx, to, sortedKeys(open))
+	if err != nil {
+		return err
+	}
+	var lines strings.Builder
+	fmt.Fprintf(&lines, "update refs/heads/%s %s %s\ndelete %s %s\n", r.branch, to, orZero(from), nextRef, r.next)
+	for _, name := range sortedKeys(open) {
+		if open[name] != "" {
+			fmt.Fprintf(&lines, "update %s %s\n", openRef(name, theirs[name]), open[name])
+		}
+	}
+	_, err = c.runWith(ctx, local, nil, strings.NewReader(lines.String()), "update-ref", "-m", "agi: sync", "--stdin")
 	return err
 }
 
-// replace gives a file its new text. When somebody changed it since it was compared, the two are merged.
-func (s *Sync) replace(ctx context.Context, ch fileChange, data []byte) (conflict bool, err error) {
+// replace gives a file its new text. When somebody changed it since it was compared, the two are merged. both is
+// the text with the two versions when they conflict.
+func (s *Sync) replace(ctx context.Context, ch fileChange, data []byte) (both []byte, err error) {
 	c := s.c
 	for range 3 {
 		now, there, err := c.readFile(ch.name)
 		if err != nil {
-			return false, err
+			return nil, err
 		}
 		text := data
-		conflict = false
+		conflict := false
 		if there && blobID(now) != ch.from {
 			if kind := kindOf(ch.name); kind != bodyText && kind != pageFile {
-				return false, fmt.Errorf("plan repo %s: %s changed while agi was about to replace it; move it out of the clone and run the command again", c.Key, c.file(ch.name))
+				return nil, fmt.Errorf("plan repo %s: %s changed while agi was about to replace it; move it out of the clone and run the command again", c.Key, c.file(ch.name))
 			}
 			if why := notText(now); why != "" {
-				return false, fmt.Errorf("plan repo %s: %s %s, and the plan repo has a new version of it; move it out of the clone and run the command again", c.Key, c.file(ch.name), why)
+				return nil, fmt.Errorf("plan repo %s: %s %s, and the plan repo has a new version of it; move it out of the clone and run the command again", c.Key, c.file(ch.name), why)
 			}
 			var base []byte
 			if ch.from != "" {
 				if err := c.blobs(ctx, []string{ch.from}, func(_ int, old []byte) error { base = old; return nil }); err != nil {
-					return false, err
+					return nil, err
 				}
 			}
 			if text, conflict, err = s.mergeText(ctx, now, base, data); err != nil {
-				return false, err
+				return nil, err
 			}
 		}
 		// The last look: an editor that writes in the moment between this and the rename loses its text.
 		if again, still, err := c.readFile(ch.name); err != nil {
-			return false, err
+			return nil, err
 		} else if still != there || blobID(again) != blobID(now) {
 			continue
 		}
-		return conflict, s.writeFile(ch.name, text)
+		if conflict {
+			both = text
+		}
+		return both, s.writeFile(ch.name, text)
 	}
-	return false, s.moving()
+	return nil, s.moving()
 }
 
 // writeFile replaces a file of the working tree in one step. checkTree has refused every name that is not
