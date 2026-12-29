@@ -622,7 +622,7 @@ func TestReapplyFailedDefaultIsANote(t *testing.T) {
 	out := reapply(t, a)
 	failed := 0
 	for line := range strings.Lines(out) {
-		if strings.Contains(line, "~/.claude/CLAUDE.md") && strings.Contains(line, "agi install commit") {
+		if strings.Contains(line, filepath.FromSlash("~/.claude/CLAUDE.md")) && strings.Contains(line, "agi install commit") {
 			failed++
 		}
 	}

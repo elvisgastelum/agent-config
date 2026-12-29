@@ -857,7 +857,7 @@ func TestInstallDefaultItemWriteFailureIsANote(t *testing.T) {
 	args := []string{"install", "continue", "--runtime", "claude", "--yes"}
 	wantNote := func(t *testing.T, text string) {
 		t.Helper()
-		if !strings.Contains(text, "~/.claude/CLAUDE.md") || !strings.Contains(text, "agi install commit") {
+		if !strings.Contains(text, filepath.FromSlash("~/.claude/CLAUDE.md")) || !strings.Contains(text, "agi install commit") {
 			t.Errorf("note = %s", text)
 		}
 	}
