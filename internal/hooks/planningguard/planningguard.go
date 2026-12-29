@@ -49,6 +49,9 @@ type Host struct {
 	Environ func() []string
 	// Getwd returns the process working directory (process.cwd()).
 	Getwd func() (string, error)
+	// DataDir returns agi's data folder (paths.DataDir), which holds the managed clones of plan
+	// repos. Nil turns the exception for them off.
+	DataDir func() string
 }
 
 // Guard is one hook run: the host plus what the run has already worked out.
@@ -64,6 +67,8 @@ type Guard struct {
 	// start is the folder a Bash call starts in: its repository's .plans/ is the one that may be
 	// written, wherever a cd goes.
 	start string
+	// settingsSeen is set once a Bash call writes .plans/settings.json, which can name another plan repo.
+	settingsSeen bool
 	// moved is set once a Bash call ran a mv: links and folders may then stand where the guard saw
 	// none, so only reads may follow.
 	moved bool
@@ -79,6 +84,9 @@ type Policy struct {
 	// the detail it is denied with. It must refuse the commands it does not know. Redirects and
 	// the form of a cd are judged by the guard.
 	Command func(g *Guard, c Call) (detail string)
+	// File judges a file tool's write that Allowed refused: "" passes, anything else is the detail
+	// it is denied with. Shell writes never reach it. Nil denies.
+	File func(g *Guard, path, cwd string) (detail string)
 }
 
 // New returns a guard for one hook run with planning's policy: Bash runs only the commands on
@@ -568,10 +576,15 @@ func FileWriteRule(g *Guard, input any) string {
 			field = "notebook_path"
 		}
 		path, ok := get(get(input, "tool_input"), field).(string)
-		if !ok || path == "" || !g.allowed(path, cwd) {
+		switch {
+		case !ok || path == "":
 			return FileWriteDetail
+		case g.allowed(path, cwd):
+			return ""
+		case g.policy.File != nil:
+			return g.policy.File(g, path, cwd)
 		}
-		return ""
+		return FileWriteDetail
 	})
 }
 

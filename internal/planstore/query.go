@@ -48,6 +48,11 @@ func (e *RefusedError) Error() string { return e.Reason }
 // plan runs on its plan.sqlite, a JSON plan on its cache, which a write then writes back to
 // the plan's JSON records.
 func Query(ctx context.Context, p Plan, sqlText string, _ Options) (Result, error) {
+	ctx, leave, err := p.enter(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	defer leave()
 	switch p.Format {
 	case FormatSQLite:
 		return querySQLite(ctx, p, sqlText)

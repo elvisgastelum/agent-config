@@ -107,6 +107,16 @@ The planning skill creates its plan with `agi run plan new` and reads and writes
 
 A refused call gets `shell commands may write only under .plans/ at the repository root`. The rules of the allow-list still apply: `FOO=1 agi run query ...`, `/usr/bin/agi run query ...`, `env agi ...` and the old name `model-ladder` are denied.
 
+### With a plan repo
+
+In a repository connected to a [plan repo](plan-repo.md), `agi run query` and `agi run plan` work on the plans in agi's clone of it, outside the checkout. They pass under the limits above, `--project` included: the guard and the commands find the clone with the same code, and no command names it.
+
+The file tools may also write there, but only a [body](plans.md#bodies): `plan.md`, `epics/<id>.md` or `tickets/<id>.md` in the folder of a plan, beside a record that exists. Links are followed first, so a link that leaves the clone or leads into `.git` is denied. Every other file of the clone is denied to the file tools, and the whole clone to shell commands such as `cp`, `tee` and redirects.
+
+Planning may write `.plans/settings.json`, but not pick a plan repo with it: until the `planRepo` in the file is the one in the last commit, `agi run query`, `agi run plan` and the bodies are denied, and so is `agi` in a Bash command that also writes that file. A session that starts inside the clone may write nothing there.
+
+The guard reads the settings file, compares it with the committed one through git, and looks whether the clone is there. It never uses the network and never waits for the lock.
+
 ## agi's own git calls
 
 `agi` runs git itself, also in read-only commands such as `agi run statusline`, and git runs the programs that a repository's config names. So `agi` never runs git, or `gh`, inside a `.plans` folder, whoever starts it:

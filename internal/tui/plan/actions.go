@@ -82,7 +82,9 @@ func newActionsMenu(p *page) *actionsMenu {
 		cancel()
 		archive()
 	}
-	add("Delete plan", "removes the folder, progress and engine", func() (tuiapp.Flow, tea.Cmd) { return newDeleteScreen(p), nil })
+	if p.sum.Repo == nil { // plans of a plan repo are kept (planstore.DeletePlan)
+		add("Delete plan", "removes the folder, progress and engine", func() (tuiapp.Flow, tea.Cmd) { return newDeleteScreen(p), nil })
+	}
 	m.items = append(m.items, menuItem{label: "Back", run: func() (tuiapp.Flow, tea.Cmd) { return p, nil }})
 	m.cursor = -1
 	m.step(1)

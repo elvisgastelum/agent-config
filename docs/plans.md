@@ -106,7 +106,7 @@ file and a deleted one removes it, as before. agi v0.36.0 and older refuse a pla
 ### Who made a change
 
 In a plan repo every event and every decision also says who made it and from where. Plans in a code
-repo do not get these keys, because agi v0.36.0 and older refuse them. No command writes them yet.
+repo do not get these keys, because agi v0.36.0 and older refuse them.
 
 | Key | Value |
 | --- | --- |

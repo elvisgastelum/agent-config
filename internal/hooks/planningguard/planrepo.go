@@ -1,0 +1,92 @@
+package planningguard
+
+import (
+	"os"
+	"path/filepath"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+)
+
+// PlanRepoWriteDetail is the detail a file write in the clone of the plan repo is denied with.
+const PlanRepoWriteDetail = "in the clone of the plan repo, file writes are allowed only on the Markdown body beside an existing record, such as plans/<MM-yyyy>/<slug>/tickets/<id>.md; change records with agi run query."
+
+// PlanRepoSettingsDetail is the detail a call is denied with when the plan repo it would work on is not
+// the committed one.
+const PlanRepoSettingsDetail = "planRepo in .plans/settings.json is not the committed one, or the same command changes that file: planning works only on the plan repo that the last commit names."
+
+// connected is the managed clone of the repository of cwd, nil when it names no plan repo or its
+// settings cannot be used, which agi itself then reports. Planning may write .plans/settings.json, so
+// detail refuses a plan repo that the commit checked out does not name: else a session could connect
+// the repository to any plan repo with a clone on this machine.
+func (g *Guard) connected(cwd string) (clone *planrepo.Clone, detail string) {
+	if g.host.DataDir == nil {
+		return nil, ""
+	}
+	if g.settingsSeen {
+		return nil, PlanRepoSettingsDetail
+	}
+	root := g.RepoRoot(cwd)
+	clone, err := planrepo.Find(g.host.DataDir(), root)
+	if err != nil || clone == nil {
+		return nil, ""
+	}
+	text, err := g.Git(root, "cat-file", "blob", "HEAD:.plans/settings.json")
+	if err != nil {
+		return nil, PlanRepoSettingsDetail
+	}
+	if committed, err := planrepo.FindIn(g.host.DataDir(), []byte(text)); err != nil || committed == nil || committed.Home != clone.Home {
+		return nil, PlanRepoSettingsDetail
+	}
+	return clone, ""
+}
+
+// inManagedClone reports whether path lies in the folder of agi's clones of plan repos, whose own
+// .plans, unlike that of a code repo, is nothing planning may write.
+func (g *Guard) inManagedClone(path string) bool {
+	if g.host.DataDir == nil {
+		return false
+	}
+	_, inside := g.Rel(planrepo.ReposDir(g.host.DataDir()), path, path)
+	return inside
+}
+
+// planRepoBody is Policy.File: a repository connected to a plan repo keeps its plans in agi's clone of
+// it, where a file tool may write the Markdown body of a record that exists, and nothing else. Commands
+// need no exception: agi run query and agi run plan find the clone by themselves, with the same
+// planrepo.Find, and no other command may write there.
+func planRepoBody(g *Guard, path, cwd string) string {
+	if g.host.DataDir == nil {
+		return FileWriteDetail
+	}
+	here, ok := windowsPath(cwd)
+	if !ok {
+		return FileWriteDetail
+	}
+	clone, detail := g.connected(here)
+	if detail != "" && g.inManagedClone(g.resolve(here, path)) {
+		return detail
+	}
+	if detail != "" || clone == nil || clone.Check() != nil {
+		return FileWriteDetail
+	}
+	if _, inside := g.Rel(clone.Root, path, cwd); !inside {
+		return FileWriteDetail
+	}
+	// Rel follows links, so rel is where the write really lands.
+	rel, inside := g.Rel(clone.Plans, path, cwd)
+	if !inside || hasGitPart(path) || hasGitPart(rel) {
+		return PlanRepoWriteDetail
+	}
+	record, ok := planrepo.BodyRecord(filepath.ToSlash(rel))
+	if !ok {
+		return PlanRepoWriteDetail
+	}
+	plans, ok := g.realOf(clone.Plans)
+	if !ok {
+		return PlanRepoWriteDetail
+	}
+	if st, err := os.Lstat(filepath.Join(plans, filepath.FromSlash(record))); err != nil || !st.Mode().IsRegular() {
+		return PlanRepoWriteDetail
+	}
+	return ""
+}

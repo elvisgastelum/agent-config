@@ -143,7 +143,16 @@ func planningAllowed(g *Guard, path, cwd string) bool {
 		return false
 	}
 	rel, err := filepath.Rel(filepath.Join(root, PlansDir), target)
-	return err == nil && !hasGitPart(rel)
+	if err != nil || hasGitPart(rel) || g.inManagedClone(target) {
+		return false
+	}
+	if strings.EqualFold(rel, "settings.json") {
+		if g.agiSeen {
+			return false
+		}
+		g.settingsSeen = true
+	}
+	return true
 }
 
 // hasGitPart reports whether any component of path is .git, in any letter case.
@@ -196,7 +205,7 @@ func (g *Guard) plansFree(folder string) bool {
 
 // planningPolicy is the policy New installs.
 func planningPolicy() Policy {
-	return Policy{Allowed: planningAllowed, Command: planningCommand}
+	return Policy{Allowed: planningAllowed, Command: planningCommand, File: planRepoBody}
 }
 
 // planningCommand is Policy.Command: the allow-list and the limits of each listed command.

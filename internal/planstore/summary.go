@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 )
 
@@ -130,6 +129,10 @@ func Summaries(ctx context.Context, info gitroot.Info) ([]Summary, error) {
 	if err != nil {
 		return nil, err
 	}
+	return summarize(ctx, info, plans), nil
+}
+
+func summarize(ctx context.Context, info gitroot.Info, plans []Plan) []Summary {
 	out := make([]Summary, 0, len(plans))
 	for _, p := range plans {
 		v, err := LoadView(ctx, info, p)
@@ -138,7 +141,7 @@ func Summaries(ctx context.Context, info gitroot.Info) ([]Summary, error) {
 		}
 		out = append(out, v.Summary)
 	}
-	return out, nil
+	return out
 }
 
 // LoadView reads a plan as agi run query would see it, without writing anything: a JSON plan's
@@ -147,8 +150,15 @@ func Summaries(ctx context.Context, info gitroot.Info) ([]Summary, error) {
 // the plan could be read.
 func LoadView(ctx context.Context, info gitroot.Info, p Plan) (View, error) {
 	v := View{Summary: Summary{Plan: p}}
-	jsonDir := filepath.Join(info.Root, content.PlansDir, filepath.FromSlash(p.ID))
-	var err error
+	ctx, leave, err := p.enter(ctx)
+	if err != nil {
+		return v, err
+	}
+	defer leave()
+	jsonDir, exported := p.jsonDir(info.Root), p.ExportPath()
+	if p.Repo == nil {
+		exported = filepath.Join(jsonDir, ExportFile)
+	}
 	if v.HasJSON, err = isRegular(filepath.Join(jsonDir, PlanJSON)); err != nil {
 		return v, err
 	}
@@ -182,7 +192,7 @@ func LoadView(ctx context.Context, info gitroot.Info, p Plan) (View, error) {
 		if v.Import, err = importState(ctx, p, v.HasEngine, files); err != nil {
 			return v, err
 		}
-		mark, ok, err := readExportMark(ctx, filepath.Join(jsonDir, ExportFile))
+		mark, ok, err := readExportMark(ctx, exported)
 		if err != nil {
 			return v, err
 		}

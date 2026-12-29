@@ -353,6 +353,9 @@ func redact(s string, tokens []string) string {
 // the plan; it is committed with the plan and scanned for secrets like the plan's files.
 func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (PublishReport, error) {
 	rep := PublishReport{}
+	if p.Repo != nil {
+		return rep, p.errInRepo("publish is for plans in this repository's " + content.PlansDir)
+	}
 	var tokens []string
 	if opt.Tokens != nil {
 		var err error

@@ -62,6 +62,11 @@ func (e *ImportConflictError) Error() string {
 // successful import, to p.Engine in the main checkout, where every checkout finds the engine; it
 // stays where it is when p.Engine already exists or the move fails.
 func ImportPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
+	ctx, leave, err := p.enter(ctx)
+	if err != nil {
+		return ImportReport{}, err
+	}
+	defer leave()
 	rep, err := importPlan(ctx, root, p)
 	rep.Engine = p.DB
 	if err != nil || p.Engine == "" || p.Engine == p.DB {
@@ -167,7 +172,7 @@ func asideOfFiles(ctx context.Context, dir string, engine map[string][]byte) []S
 }
 
 func importPlan(ctx context.Context, root string, p Plan) (ImportReport, error) {
-	dir := filepath.Join(root, content.PlansDir, filepath.FromSlash(p.ID))
+	dir := p.jsonDir(root)
 	rep := ImportReport{Dir: dir}
 	hasJSON, err := isRegular(filepath.Join(dir, PlanJSON))
 	if err != nil {

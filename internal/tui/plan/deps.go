@@ -31,9 +31,14 @@ type Deps struct {
 
 // Default returns Deps backed by planstore for the checkout info.
 func Default(ctx context.Context, info gitroot.Info) Deps {
+	return ForStore(ctx, planstore.Store{Info: info})
+}
+
+// ForStore returns Deps backed by planstore for the plans of s, which may be in a plan repo.
+func ForStore(ctx context.Context, s planstore.Store) Deps {
 	return Deps{
-		Ctx: ctx, Info: info,
-		Summaries: planstore.Summaries,
+		Ctx: ctx, Info: s.Info,
+		Summaries: func(ctx context.Context, _ gitroot.Info) ([]planstore.Summary, error) { return s.Summaries(ctx) },
 		LoadView:  planstore.LoadView,
 		Import:    planstore.ImportPlan,
 		Export:    planstore.ExportPlan,

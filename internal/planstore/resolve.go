@@ -11,6 +11,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 // PlanJSON is the file name of a JSON ("text") plan inside its plan directory.
@@ -41,11 +42,14 @@ type Plan struct {
 	// FieldEvents makes every change of a JSON plan an event: a changed field (Kind.Mutable) and a
 	// deleted record (a tombstone) each write an event file, and no record file is changed or
 	// removed once it exists. Reading never needs it. agi v0.36.0 and older cannot read such
-	// events, so nothing sets it but a plan repo, whose settings name a minimum version.
+	// events, so only a Store sets it, for the plans of a plan repo, whose settings name a minimum version.
 	FieldEvents bool
 	// Origin is who writes to the plan and from where. With FieldEvents every new event and decision
 	// records it, and a write without a valid Origin.Actor is refused. See OriginOf.
 	Origin Origin
+	// Repo is the managed clone that holds the plan, nil for a plan in a code repo's .plans. Only a
+	// Store sets it, together with FieldEvents.
+	Repo *planrepo.Clone
 }
 
 // ErrInvalidName means the --plan value is refused.
@@ -83,10 +87,14 @@ func (e *AmbiguousError) Error() string {
 type UnknownError struct {
 	Name  string
 	Plans []string
+	Repo  string // the plan repo that was searched too, "" without one
 }
 
 // Error lists the plan IDs that exist.
 func (e *UnknownError) Error() string {
+	if len(e.Plans) == 0 && e.Repo != "" {
+		return fmt.Sprintf("no plan %q; no plans in the plan repo %s or under %s", e.Name, e.Repo, content.PlansDir)
+	}
 	if len(e.Plans) == 0 {
 		return fmt.Sprintf("no plan %q; no plans under %s", e.Name, content.PlansDir)
 	}
@@ -136,6 +144,11 @@ func ResolveWith(run gitroot.Runner, dir, name string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
+	return pickPlan(info, plans, orphans, name)
+}
+
+// pickPlan is the one plan of plans that name refers to. orphans only explain why there is none.
+func pickPlan(info gitroot.Info, plans, orphans []Plan, name string) (Plan, error) {
 	found := matchPlans(plans, name)
 	switch len(found) {
 	case 0:
@@ -264,8 +277,12 @@ func listPlans(info gitroot.Info) (plans []Plan, orphans []Plan, err error) {
 // junction or a plain file) yields nothing, and a symlinked month or slug directory,
 // or a symlinked plan file, is not a plan.
 func scan(base, file string) ([][2]string, error) {
+	return scanDir(filepath.Join(base, content.PlansDir), file)
+}
+
+// scanDir is scan for the plans folder root itself.
+func scanDir(root, file string) ([][2]string, error) {
 	var out [][2]string
-	root := filepath.Join(base, content.PlansDir)
 	if st, err := os.Lstat(root); err == nil && !st.IsDir() {
 		return nil, nil
 	}

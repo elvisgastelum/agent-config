@@ -13,6 +13,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 // PlanKinds are the values of plan.kind (the planning schema's CHECK).
@@ -49,10 +50,14 @@ type NewReport struct {
 type ExistsError struct {
 	Name string
 	ID   string
+	Repo *planrepo.Clone // where the plan is, nil for the .plans of the code repo
 }
 
 // Error names the plan in the way and asks for another name.
 func (e *ExistsError) Error() string {
+	if e.Repo != nil {
+		return fmt.Sprintf("plan %q already exists: %s in the plan repo %s; pick another name", e.Name, e.ID, e.Repo.Key)
+	}
 	return fmt.Sprintf("plan %q already exists: %s/%s; pick another name", e.Name, content.PlansDir, e.ID)
 }
 
@@ -89,6 +94,25 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 	}
 
 	plansDir := filepath.Join(info.Root, content.PlansDir)
+	p := Plan{ID: id, Month: month, Slug: o.Name, Format: FormatText, Dir: planDir,
+		DB: filepath.Join(info.MainCheckout, content.PlansDir, month, o.Name, content.PlanDB)}
+	undo, err := createPlanDir(plansDir, p, files)
+	if err != nil {
+		return NewReport{}, err
+	}
+	wrote, err := EnsureGitignore(plansDir)
+	if err != nil {
+		undo()
+		return NewReport{}, err
+	}
+	return NewReport{Plan: p, Gitignore: wrote}, nil
+}
+
+// createPlanDir makes the folder of the new plan p under plansDir and writes its record files. undo
+// removes it again, and the month and plans folders when this call created them and they are empty;
+// a failure undoes itself.
+func createPlanDir(plansDir string, p Plan, files map[string][]byte) (undo func(), err error) {
+	month, planDir := p.Month, p.Dir
 	monthDir := filepath.Join(plansDir, month)
 	_, plansErr := os.Lstat(plansDir)
 	madePlans := errors.Is(plansErr, fs.ErrNotExist)
@@ -104,31 +128,24 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 		}
 	}
 	if err := os.MkdirAll(monthDir, 0o755); err != nil {
-		return NewReport{}, fmt.Errorf("planstore: create %s: %w", month, err)
+		return nil, fmt.Errorf("planstore: create %s: %w", month, err)
 	}
 	if err := os.Mkdir(planDir, 0o755); err != nil {
 		undoDirs()
 		if errors.Is(err, fs.ErrExist) {
-			return NewReport{}, &ExistsError{Name: o.Name, ID: id}
+			return nil, &ExistsError{Name: p.Slug, ID: p.ID, Repo: p.Repo}
 		}
-		return NewReport{}, fmt.Errorf("planstore: create %s: %w", planDir, err)
+		return nil, fmt.Errorf("planstore: create %s: %w", planDir, err)
+	}
+	undo = func() {
+		_ = os.RemoveAll(planDir)
+		undoDirs()
 	}
 	if _, _, err := writeRecordFiles(planDir, files); err != nil {
-		_ = os.RemoveAll(planDir)
-		undoDirs()
-		return NewReport{}, err
+		undo()
+		return nil, err
 	}
-	wrote, err := EnsureGitignore(plansDir)
-	if err != nil {
-		_ = os.RemoveAll(planDir)
-		undoDirs()
-		return NewReport{}, err
-	}
-	return NewReport{
-		Plan: Plan{ID: id, Month: month, Slug: o.Name, Format: FormatText, Dir: planDir,
-			DB: filepath.Join(info.MainCheckout, content.PlansDir, month, o.Name, content.PlanDB)},
-		Gitignore: wrote,
-	}, nil
+	return undo, nil
 }
 
 // validateNew refuses a kind, name, request or tracker NewPlan does not accept.

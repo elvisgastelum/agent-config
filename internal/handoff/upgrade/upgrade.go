@@ -225,7 +225,7 @@ func planCheckout(a *app.App, t detect.TSInstall, o Options) (*tscheckout.Plan, 
 		return nil, true, fmt.Errorf("cannot tell whether its git working tree has changes (%v); remove it yourself", err)
 	case err != nil:
 		// agi's data directory is an install, not a working copy: install.sh cloned it and
-		// nothing else writes there, so a git that cannot run does not hold the removal back.
+		// only the paths the plan keeps are written there since, so a git that cannot run does not hold the removal back.
 	case dirtyOutside(t.Checkout, status, pl.Kept):
 		return nil, custom, errors.New("its git working tree has uncommitted changes; commit or discard them and run agi finish-upgrade again")
 	}

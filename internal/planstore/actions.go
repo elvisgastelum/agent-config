@@ -114,6 +114,9 @@ type DeleteReport struct {
 // engine's write lock first, so no agi run query is mid-write. Committed files come back from git.
 func DeletePlan(ctx context.Context, root string, p Plan, typed string) (DeleteReport, error) {
 	var rep DeleteReport
+	if p.Repo != nil {
+		return rep, p.errInRepo("plans there are kept; set its state to archived or cancelled instead")
+	}
 	if err := requireJSON(p); err != nil {
 		return rep, err
 	}

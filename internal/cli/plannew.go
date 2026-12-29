@@ -8,7 +8,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/plansettings"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
@@ -40,11 +39,8 @@ func newPlanNewCommand() *cobra.Command {
 				}
 				project = wd
 			}
-			info, err := gitroot.Resolve(project)
+			store, err := openPlanStore(cmd, project)
 			if err != nil {
-				if errors.Is(err, gitroot.ErrNotInRepo) || errors.Is(err, gitroot.ErrNoWorkTree) {
-					err = &planstore.NotInRepoError{Dir: project, Err: err}
-				}
 				return err
 			}
 			s, err := plansettings.Load(newApp(cmd).Paths().ConfigPath(), project)
@@ -55,7 +51,7 @@ func newPlanNewCommand() *cobra.Command {
 			if s.Tracking == plansettings.TrackingKaneo {
 				tracker = "kaneo"
 			}
-			rep, err := planstore.NewPlan(cmd.Context(), info, planstore.NewOptions{
+			rep, err := store.New(cmd.Context(), planstore.NewOptions{
 				Kind: args[0], Name: args[1], Request: args[2], Tracker: tracker, Now: planNow(),
 			})
 			if err != nil {
