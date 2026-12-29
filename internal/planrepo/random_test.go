@@ -151,7 +151,7 @@ func (w *world) remove(i int, name string, how int) {
 		}
 	}
 	for _, file := range w.files(i, below) {
-		w.gone[strings.ToLower(file)] = w.gone[strings.ToLower(file)] || file == name || how == 0 // perhaps it alone, so it stays so
+		w.gone[strings.ToLower(file)] = w.gone[strings.ToLower(file)] || file == name || how == 0 || w.alone[strings.ToLower(file)] // perhaps it alone, so it stays so
 		for _, word := range wordRE.FindAllString(m.read(file), -1) {
 			gone[word] = true
 		}
@@ -276,6 +276,9 @@ func (w *world) step(i int) {
 		if other == base {
 			other = strings.ToLower(base[:1]) + base[1:]
 		}
+		if w.alone[strings.ToLower(name)] {
+			w.gone[strings.ToLower(name)] = true
+		}
 		w.git(i, "mv", name, "moving")
 		w.git(i, "mv", "moving", path.Join(path.Dir(name), other))
 		commit()
@@ -305,9 +308,13 @@ func (w *world) step(i int) {
 		w.git(i, "branch", "-D", "side")
 	case 15: // a file that agi refuses, committed by hand
 		name, mode, data := plan+"tickets/T7.json", "100644", "{"
-		switch w.rnd.IntN(4) {
+		switch w.rnd.IntN(6) {
 		case 0:
 			mode, data = "120000", "T1.json"
+		case 3:
+			if w.rnd.IntN(2) == 0 {
+				data = strings.Repeat("a long line\n", 1_000_000)
+			}
 		case 1:
 			name = plan + "tickets/T1.json"
 		case 2:
@@ -362,6 +369,9 @@ func (w *world) step(i int) {
 		to := w.pick("plans/12-2026/Shop", "plans/12-2026/store", "plans/01-2027/shop")
 		if _, err := os.Lstat(m.path(to)); err != nil {
 			_ = os.MkdirAll(filepath.Dir(m.path(to)), 0o755)
+			for name := range w.alone {
+				w.gone[name] = true // agi brings only records back, with their bodies
+			}
 			w.say("  %d$ mv shop %s: %v", i, to, os.Rename(m.path("plans/12-2026/shop"), m.path(to)))
 		}
 	case 21: // something is only half there
@@ -643,7 +653,7 @@ func (w *world) check(i int) {
 		}
 	}
 	for name := range w.bodies {
-		if !have[name] && (w.gone[name] || w.alone[name]) {
+		if !have[name] && w.gone[name] {
 			continue
 		} else if !have[name] {
 			w.Errorf("the body %s was deleted for everyone", name)

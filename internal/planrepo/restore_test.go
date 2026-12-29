@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/elvisgastelum/agent-config/internal/planrepotest"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
 const back = "had been deleted on this machine"
@@ -575,6 +575,22 @@ func TestSyncOfABodyWithoutARecord(t *testing.T) {
 			t.Errorf("%q and %q", a.read(body), b.read(body))
 		}
 	})
+	t.Run("a damaged record", func(t *testing.T) {
+		r, a, b := machines(t)
+		deleteForEveryone(r, plan+"tickets/T1.json")
+		a.quiet(nil)
+		a.write(plan+"tickets/T1.json", "{")
+		a.git("add", ".")
+		a.byHand()
+		contains(t, a.command(false, nil), "is not valid JSON", "Repair or delete")
+		_ = os.Remove(a.path(plan + "tickets/T1.json"))
+		a.write(body, lines+"mine\n")
+		contains(t, a.command(false, nil), "tickets/T1.json was deleted on this machine")
+		b.quiet(nil)
+		if a.read(body) != lines+"mine\n" || b.read(body) != lines+"mine\n" {
+			t.Errorf("%q and %q", a.read(body), b.read(body))
+		}
+	})
 	t.Run("another case", func(t *testing.T) {
 		_, a, b := machines(t)
 		a.git("mv", plan+"tickets/T1.json", plan+"tickets/moving")
@@ -611,6 +627,88 @@ func TestSyncOfABodyWithoutARecord(t *testing.T) {
 			t.Error("the new text did not arrive")
 		}
 	})
+}
+
+// TestSyncAfterACommitInAHalfRestore: agi was killed after it wrote some of the files, and a person commits them.
+func TestSyncAfterACommitInAHalfRestore(t *testing.T) {
+	for files := range 4 {
+		t.Run(fmt.Sprint(files), func(t *testing.T) {
+			_, a, b := machines(t)
+			a.git("rm", "-r", "-q", "-f", "plans")
+			left := files
+			planrepo.SetAt(t, func(at, _ string) error {
+				if at == "file" {
+					if left--; left < 0 {
+						return errors.New("killed")
+					}
+				}
+				return nil
+			})
+			a.m.Use()
+			_ = a.c.NewSync(false, 20*time.Second).Before(t.Context())
+			planrepo.SetAt(t, func(string, string) error { return nil })
+			a.git("add", ".")
+			a.git("commit", "-q", "--allow-empty", "-m", "by hand")
+			a.command(false, nil)
+			arrived(t, a, b, lines)
+		})
+	}
+}
+
+// TestSyncDeletesARestoredConflict: nobody else has the body, so the commit of the restore does not have it either.
+func TestSyncDeletesARestoredConflict(t *testing.T) {
+	_, a, b := machines(t)
+	const ticket = plan + "tickets/T2"
+	a.write(ticket+".json", "{}\n")
+	a.write(ticket+".md", "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> x\n")
+	a.git("add", ".")
+	a.byHand()
+	a.git("rm", "-r", "-q", "-f", plan)
+	contains(t, a.command(false, nil), back, "Edit "+a.path(ticket+".md"))
+	contains(t, a.command(false, nil), "Edit "+a.path(ticket+".md"))
+	_ = os.Remove(a.path(ticket + ".md"))
+	a.command(false, nil)
+	a.quiet(nil)
+	b.quiet(nil)
+	if a.read(ticket+".md") != "" || b.read(ticket+".json") == "" {
+		t.Error("the body came back, or the ticket is gone")
+	}
+}
+
+// TestSyncOfADroppedLargeFile: agi refused the commit, and the person undid it.
+func TestSyncOfADroppedLargeFile(t *testing.T) {
+	for name, undo := range map[string]func(a *machine){
+		"reset": func(a *machine) { a.git("reset", "-q", "--hard", "HEAD~1") },
+		"amend": func(a *machine) {
+			a.git("rm", "-q", "--cached", plan+"tickets/T7.json")
+			a.git("commit", "-q", "--amend", "--allow-empty", "-m", "by hand")
+			_ = os.Remove(a.path(plan + "tickets/T7.json"))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, b := machines(t)
+			a.write(plan+"tickets/T7.json", strings.Repeat(" ", 12<<20)+"{}")
+			a.git("add", ".")
+			a.byHand()
+			contains(t, a.command(false, nil), "larger than 10 MiB")
+			undo(a)
+			contains(t, a.command(false, nil), "tickets/T7.json has a text that was never shared")
+			a.quiet(func() { a.write(body, lines+"mine\n") })
+			arrived(t, a, b, lines+"mine\n")
+		})
+	}
+}
+
+// TestSyncKeepsTheRecordOfAConflict: somebody deleted the ticket while its body had a conflict here.
+func TestSyncKeepsTheRecordOfAConflict(t *testing.T) {
+	r, a, b := machines(t)
+	both(a, b, body, "yours\n", "mine\n")
+	contains(t, b.command(false, nil), body)
+	deleteForEveryone(r, plan+"tickets/T1.json")
+	contains(t, b.command(false, nil), "tickets/T1.json was deleted in the plan repo", "Settle that first")
+	b.write(body, "ours\n")
+	contains(t, b.command(false, nil), "agi kept both")
+	arrived(t, b, a, "ours\n")
 }
 
 // TestSyncNamesADroppedConflict: the text of this machine was only in the file with the markers.

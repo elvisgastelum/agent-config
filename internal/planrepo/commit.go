@@ -13,12 +13,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"unicode/utf8"
-
-	"golang.org/x/text/cases"
 )
 
 // maxBody is the size limit of one body, as in planstore.
@@ -376,17 +373,37 @@ func (c *Clone) misspelled(ctx context.Context, commit, name string) (bool, erro
 	return there, err
 }
 
-// had reports whether this machine has the record in its commit, or had it in one that is not pushed.
+// had reports whether restore can bring the record back: this machine has a version of it that is fit, in its
+// commit or in one that is not pushed.
 func (s *Sync) had(ctx context.Context, r refs, record string) (bool, error) {
-	ids, err := s.c.blobIDs(ctx, r.local, []string{record})
-	if err != nil || ids[record] != "" {
-		return ids[record] != "", err
+	ids, err := s.c.blobIDs(ctx, r.remote, []string{record})
+	if err != nil {
+		return false, err
+	}
+	files, err := s.c.list(ctx, r.local)
+	if err != nil {
+		return false, err
 	}
 	touched, _, err := s.c.touches(ctx, r)
-	fold := cases.Fold()
-	return slices.ContainsFunc(touched, func(t oldAndNew) bool {
-		return foldPath(fold, knownName(t.name)) == foldPath(fold, record)
-	}), err
+	if err != nil {
+		return false, err
+	}
+	key := files.key(record)
+	var versions []old
+	if f := files.files[key]; f.blob != "" && !f.link {
+		versions = append(versions, old{mode: "100644", blob: f.blob})
+	}
+	for _, t := range touched {
+		if t.blob != "" && files.key(knownName(t.name)) == key {
+			versions = append(versions, t.old)
+		}
+	}
+	for _, v := range versions {
+		if why, err := s.unfitVersion(ctx, record, v, ids[record]); err != nil || why == "" {
+			return why == "" && err == nil, err
+		}
+	}
+	return false, nil
 }
 
 func notText(data []byte) string {

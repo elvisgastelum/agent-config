@@ -205,6 +205,7 @@ type past struct {
 	added   map[string][]string // by blob, the commits that added a file with it
 	used    map[string]bool     // the blobs that are in a file that comes back, or in a note
 	notes   []string
+	done    []string // the commits of earlier restores, see settled
 }
 
 func (p *past) key(name string) string { return foldPath(p.fold, name) }
@@ -283,13 +284,15 @@ func (s *Sync) restore(ctx context.Context, r refs) (again bool, err error) {
 		if name == "" {
 			continue
 		}
-		if p.have[key] != "" {
+		body := bodyOf(name)
+		if p.have[key] == "" {
+			if err := bring(name); err != nil {
+				return false, err
+			}
+		} else if !p.wentWith(p.key(body), key) {
 			continue
 		}
-		if err := bring(name); err != nil {
-			return false, err
-		}
-		if body := bodyOf(name); back[key] && body != "" && p.have[p.key(body)] == "" {
+		if (back[key] || p.have[key] != "") && body != "" && p.have[p.key(body)] == "" {
 			if err := bring(body); err != nil {
 				return false, err
 			}
@@ -435,6 +438,16 @@ func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
 	if len(p.deleted) == 0 {
 		return nil, nil
 	}
+	list := []string{"rev-list", "--grep=^" + restoreSubject, r.local}
+	if r.remote != "" {
+		list = append(list, "^"+r.remote)
+	}
+	out, err := c.Git(ctx, list...)
+	if err != nil {
+		return nil, err
+	}
+	// Nor was it this machine when a person merged a commit of the remote that agi has not fetched yet.
+	p.done = append(strings.Fields(out), r.fetched)
 	have, err := c.list(ctx, r.local)
 	if err != nil {
 		return nil, err
@@ -513,6 +526,19 @@ func (p *past) place(name string) string {
 		placed = path.Base(p.dirs[key]) + "/" + placed
 	}
 	return placed
+}
+
+// settled reports whether an earlier restore, which v was deleted before, has brought it back or named it.
+func (p *past) settled(v old) bool {
+	return slices.ContainsFunc(p.done, func(commit string) bool { return p.contains(commit, v.in) })
+}
+
+// wentWith reports whether the body went away in one commit with its record. Then nobody deleted the body as such,
+// also when the record is there again, as when a person commits while a restore is only half done.
+func (p *past) wentWith(body, record string) bool {
+	return slices.ContainsFunc(p.newest(p.versions[body]), func(b old) bool {
+		return !p.settled(b) && slices.ContainsFunc(p.deleted, func(o old) bool { return o.in == b.in && p.key(o.name) == record })
+	})
 }
 
 // contains reports whether commit is from or, as far as the commits that are not pushed go, one before it.
@@ -615,16 +641,22 @@ func (s *Sync) unfitVersion(ctx context.Context, name string, v old, shared stri
 	if v.blob == shared {
 		return "", nil
 	}
-	out, err := s.c.Git(ctx, "cat-file", "-s", v.blob)
-	if err != nil {
-		return "", err
-	}
-	if size, err := strconv.ParseInt(strings.TrimSpace(out), 10, 64); err != nil || size > maxFileSize {
+	if large, err := s.c.tooLarge(ctx, v.blob); err != nil || large {
 		return fmt.Sprintf("is larger than %d MiB", maxFileSize>>20), err
 	}
 	why := ""
-	err = s.c.blobs(ctx, []string{v.blob}, func(_ int, data []byte) error { why = s.unfit(name, data); return nil })
+	err := s.c.blobs(ctx, []string{v.blob}, func(_ int, data []byte) error { why = s.unfit(name, data); return nil })
 	return why, err
+}
+
+// tooLarge reports whether blobs refuses to read the blob id.
+func (c *Clone) tooLarge(ctx context.Context, id string) (bool, error) {
+	out, err := c.Git(ctx, "cat-file", "-s", id)
+	if err != nil {
+		return false, err
+	}
+	size, err := strconv.ParseInt(strings.TrimSpace(out), 10, 64)
+	return size > maxFileSize, err
 }
 
 // mergeBlobs merges two olds of a text. "" is the empty text.
@@ -686,21 +718,10 @@ func (s *Sync) withFile(ctx context.Context, p *past, name, shared, id string) (
 	return c.storeText(ctx, text)
 }
 
-// nameLeft names the texts that a commit deleted and that are nowhere else now, see rule 4. An earlier restore
-// has named those before it.
+// nameLeft names the texts that a commit deleted and that are nowhere else now, see rule 4.
 func (s *Sync) nameLeft(ctx context.Context, p *past) error {
-	list := []string{"rev-list", "--grep=^" + restoreSubject, p.r.local}
-	if p.r.remote != "" {
-		list = append(list, "^"+p.r.remote)
-	}
-	out, err := s.c.Git(ctx, list...)
-	if err != nil {
-		return err
-	}
-	// Nor was it this machine when a person merged a commit of the remote that agi has not fetched yet.
-	done := append(strings.Fields(out), p.r.fetched)
 	for _, v := range p.deleted {
-		if slices.ContainsFunc(done, func(commit string) bool { return p.contains(commit, v.in) }) || s.held[v.name].conflict {
+		if p.settled(v) || s.held[v.name].conflict {
 			continue
 		}
 		again := slices.ContainsFunc(p.added[v.blob], func(commit string) bool { return !p.contains(v.before, commit) })
@@ -810,6 +831,16 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 		if have[ch.to] || was.files[was.key(ch.name)].link {
 			continue
 		}
+		name := func() {
+			p.note("%s has a text that was never shared and is only in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
+				plainPath(ch.name), r.last, c.Root, r.last, plainPath(ch.name))
+		}
+		if large, err := c.tooLarge(ctx, ch.to); err != nil {
+			return err
+		} else if large {
+			name()
+			continue
+		}
 		known := map[string]bool{"": true} // the lines that are not new, or are still there
 		add := func(text []byte) {
 			for line := range bytes.Lines(text) {
@@ -822,7 +853,11 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 		ids := []string{ch.to}
 		for _, l := range used {
 			if f := l.files[l.key(ch.name)]; f.blob != "" && !f.link {
-				ids = append(ids, f.blob)
+				if large, err := c.tooLarge(ctx, f.blob); err != nil {
+					return err
+				} else if !large {
+					ids = append(ids, f.blob)
+				}
 			}
 		}
 		var text []byte
@@ -838,8 +873,7 @@ func (s *Sync) dropped(ctx context.Context, r refs) error {
 		}
 		for line := range bytes.Lines(text) {
 			if !known[string(bytes.TrimSpace(line))] {
-				p.note("%s has a text that was never shared and is only in commit %.12s, which this machine no longer uses. git -C %s show %.12s:%s shows it",
-					plainPath(ch.name), r.last, c.Root, r.last, plainPath(ch.name))
+				name()
 				break
 			}
 		}

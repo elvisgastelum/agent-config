@@ -36,6 +36,11 @@ func (s *Sync) change(ctx context.Context, r refs, to, work string) error {
 			return &StopError{Key: c.Key, Path: ch.name, Problem: "was changed in the plan repo, and the version on this machine cannot be shared: it " + held.why,
 				Next: "Settle that first, then run the command again"}
 		}
+		if held, ok := s.held[bodyOf(ch.name)]; ok && ch.to == "" && held.conflict {
+			// The merge keeps the record of a changed body, but only of one that is committed.
+			return &StopError{Key: c.Key, Path: ch.name, Problem: "was deleted in the plan repo, and its text on this machine has a conflict: " + plainPath(bodyOf(ch.name)) + " " + held.why,
+				Next: "Settle that first, then run the command again"}
+		}
 		if ch.from == "" && removed.makesRoom(ch.name) {
 			continue // what is there now is the file that goes
 		}
