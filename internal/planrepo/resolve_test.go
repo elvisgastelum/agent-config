@@ -50,7 +50,7 @@ func TestCloneFolder(t *testing.T) {
 			t.Errorf("%s: %s, want %s", same, got.Home, want.Home)
 		}
 	}
-	safe := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}-[0-9a-f]{32}$`)
+	safe := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,15}-[0-9a-f]{24}$`)
 	seen := map[string]string{want.Home: "team/plans"}
 	for _, remote := range []string{
 		"https://git.example.com/Team/plans", // another repo on a server that tells case apart

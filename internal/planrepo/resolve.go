@@ -130,15 +130,16 @@ var notNameChar = regexp.MustCompile(`[^a-z0-9]+`)
 
 // folderName is the folder of a plan repo: the end of its key for a person to read, then a hash of
 // the whole key. It holds only a-z, 0-9 and "-", and the hash keeps apart two keys that differ only in
-// case, so it is safe and unique on every file system.
+// case, so it is safe and unique on every file system. It is short because Windows limits a whole path to
+// 260 characters, and the files of git in the clone have long names.
 func folderName(key string) string {
-	const maxLabel = 32
+	const maxLabel = 16
 	label := strings.Trim(notNameChar.ReplaceAllString(strings.ToLower(key), "-"), "-")
 	if len(label) > maxLabel {
 		label = strings.Trim(label[len(label)-maxLabel:], "-")
 	}
 	sum := sha256.Sum256([]byte(key))
-	return label + "-" + hex.EncodeToString(sum[:16])
+	return label + "-" + hex.EncodeToString(sum[:12])
 }
 
 // Prepare makes Home, which holds the lock and in which the clone is made, for its owner alone.
