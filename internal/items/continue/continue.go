@@ -248,6 +248,7 @@ var Item = catalog.Item{
 	ID:          content.Continue,
 	Title:       "Continue Kaneo or plan store tickets",
 	Description: "manual /continue action that works the next Kaneo ticket, or a ticket ID from a .plans store, (or several in parallel worktrees) end to end, handing reads, edits, ticket writes and commit titles to cheap agents",
+	WhenToUse:   "build the next ticket, or several in parallel, up to the PR",
 	Settings:    []catalog.Setting{},
 	Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 	Ops:         Ops,

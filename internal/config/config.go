@@ -142,6 +142,12 @@ type Config struct {
 	// channelRaw is the source text of a "channel" member that could not be read; it is written
 	// back while Channel is zero.
 	channelRaw string
+	// GuideRemoved is the runtimes the user removed the guide from; nothing may add it back for
+	// these. Go-only.
+	GuideRemoved []tiers.Runtime
+	// unknownGuideRemoved is the saved names in that list this binary does not have, kept for
+	// saving.
+	unknownGuideRemoved []string
 	// unknownComponents is the saved component names this binary does not have, kept for saving.
 	unknownComponents []string
 	// extra is the unknown members of the saved objects, keyed by the object's path ("" is
@@ -317,6 +323,10 @@ func Parse(data []byte, opts Options) (Config, error) {
 		if config.Channel, config.ChannelErr = parseChannel(v); config.ChannelErr != nil {
 			config.channelRaw = v.raw
 		}
+	}
+
+	if v, ok := raw.get(GuideRemovedKey); ok {
+		config.GuideRemoved, config.unknownGuideRemoved = guideRemovedOf(v)
 	}
 
 	// Before 0.5.0 the ladder's runtimes were saved on their own; they become its catalog entry.
@@ -874,6 +884,9 @@ func (c Config) Marshal() []byte {
 		docMembers = append(docMembers, member{ChannelKey, c.Channel.out()})
 	} else if c.channelRaw != "" {
 		docMembers = append(docMembers, member{ChannelKey, outRaw(c.channelRaw)})
+	}
+	if c.HasGuideRemoval() {
+		docMembers = append(docMembers, member{GuideRemovedKey, guideRemovedOut(c.GuideRemoved, c.unknownGuideRemoved)})
 	}
 	doc := outObject(c.extra[""].appendTo(docMembers))
 	var b strings.Builder

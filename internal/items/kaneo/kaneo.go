@@ -493,6 +493,7 @@ func Item() catalog.Item {
 		ID:          content.KaneoItem,
 		Title:       "Kaneo work tracking",
 		Description: "kaneo-work-tracking skill, always-on rules, the kaneo MCP server and a cheap kaneo-scribe agent that saves tickets",
+		WhenToUse:   "tickets live in Kaneo: plan, estimate, update or link them",
 		Settings: []catalog.Setting{{
 			Key:         "url",
 			Flag:        "url",

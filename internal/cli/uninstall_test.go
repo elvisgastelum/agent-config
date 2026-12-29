@@ -480,3 +480,149 @@ func TestUninstallRerunNamesTheCopy(t *testing.T) {
 		})
 	}
 }
+
+// seedGuide installs brief and renames it to the guide in the saved configuration and the
+// manifest. It returns those two files and the installed ones.
+func seedGuide(t *testing.T, home string, runtimes ...string) (conf, state string, files []string) {
+	t.Helper()
+	args := []string{"install", "brief", "--yes"}
+	for _, r := range runtimes {
+		args = append(args, "--runtime", r)
+	}
+	runWant(t, 0, args...)
+	conf = filepath.Join(home, ".config/agent-config/config.json")
+	state = filepath.Join(home, ".local/state/agent-config/manifest.json")
+	writeFile(t, conf, strings.ReplaceAll(readFile(t, conf), `"brief"`, `"guide"`))
+	writeFile(t, state, strings.ReplaceAll(readFile(t, state), `"brief@user"`, `"guide@user"`))
+	var m struct{ Records []struct{ Path string } }
+	if err := json.Unmarshal([]byte(readFile(t, state)), &m); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range m.Records {
+		files = append(files, r.Path)
+	}
+	if len(files) == 0 {
+		t.Fatal("nothing installed")
+	}
+	return conf, state, files
+}
+
+// savedRemoval is the saved list of runtimes the guide was removed from.
+func savedRemoval(t *testing.T, conf string) []string {
+	t.Helper()
+	var doc struct {
+		Removed []string `json:"guideRemovedFrom"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, conf)), &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc.Removed
+}
+
+// addRemoval records an earlier removal of the guide in an existing configuration.
+func addRemoval(t *testing.T, conf string) {
+	t.Helper()
+	writeFile(t, conf, strings.Replace(readFile(t, conf), "{", `{"guideRemovedFrom": ["pi"],`, 1))
+}
+
+func TestUninstallGuideIsRemembered(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"one runtime", []string{"uninstall", "guide", "--runtime", "codex", "--yes"}, []string{"codex"}},
+		{"every runtime", []string{"uninstall", "guide", "--yes"}, []string{"claude", "codex"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			conf, _, _ := seedGuide(t, sandbox(t), "claude", "codex")
+			runWant(t, 0, c.args...)
+			if got := savedRemoval(t, conf); !slices.Equal(got, c.want) {
+				t.Errorf("removed = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestUninstallEditedGuideIsRemembered(t *testing.T) {
+	home := sandbox(t)
+	conf, _, files := seedGuide(t, home, "claude")
+	writeFile(t, files[0], "edited\n")
+	runWant(t, 3, "uninstall", "guide", "--yes")
+	if readFile(t, files[0]) != "edited\n" {
+		t.Error("edited file was not kept")
+	}
+	if cat := savedCatalog(t, home); len(cat) != 0 {
+		t.Errorf("catalog = %v", cat)
+	}
+	if got := savedRemoval(t, conf); !slices.Equal(got, []string{"claude"}) {
+		t.Errorf("removed = %v", got)
+	}
+}
+
+func TestUninstallGuideDryRunChangesNothing(t *testing.T) {
+	for _, records := range []bool{true, false} {
+		t.Run(fmt.Sprintf("records=%v", records), func(t *testing.T) {
+			conf, state, _ := seedGuide(t, sandbox(t), "claude")
+			if !records {
+				if err := os.Remove(state); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := readFile(t, conf)
+			var manifestBefore string
+			if records {
+				manifestBefore = readFile(t, state)
+			}
+			runWant(t, 0, "uninstall", "guide", "--dry-run")
+			if readFile(t, conf) != before {
+				t.Error("config changed")
+			}
+			if records && readFile(t, state) != manifestBefore || !records && exists(state) {
+				t.Error("manifest changed")
+			}
+		})
+	}
+}
+
+func TestFullUninstallForgetsGuideRemoval(t *testing.T) {
+	t.Run("installed", func(t *testing.T) {
+		conf, _, _ := seedGuide(t, sandbox(t), "claude")
+		addRemoval(t, conf)
+		runWant(t, 0, "uninstall", "--yes")
+		if got := savedRemoval(t, conf); got != nil {
+			t.Errorf("removed = %v", got)
+		}
+	})
+	t.Run("never sets it", func(t *testing.T) {
+		conf, _, files := seedGuide(t, sandbox(t), "claude")
+		runWant(t, 0, "uninstall", "--yes")
+		if got := savedRemoval(t, conf); got != nil || exists(files[0]) {
+			t.Errorf("removed = %v, file = %v", got, exists(files[0]))
+		}
+	})
+	t.Run("nothing installed", func(t *testing.T) {
+		conf := filepath.Join(sandbox(t), ".config/agent-config/config.json")
+		writeFile(t, conf, "{\"version\": 1}\n")
+		addRemoval(t, conf)
+		before := readFile(t, conf)
+		runWant(t, 0, "uninstall", "--dry-run")
+		if readFile(t, conf) != before {
+			t.Error("dry run changed config")
+		}
+		runWant(t, 0, "uninstall", "--yes")
+		if got := savedRemoval(t, conf); got != nil {
+			t.Errorf("removed = %v", got)
+		}
+	})
+}
+
+func TestUninstallGuideWithUnreadableConfig(t *testing.T) {
+	conf, state, files := seedGuide(t, sandbox(t), "claude")
+	writeFile(t, conf, "{broken")
+	before := readFile(t, state)
+	runWant(t, 1, "uninstall", "guide", "--yes")
+	if readFile(t, conf) != "{broken" || readFile(t, state) != before || !exists(files[0]) {
+		t.Error("something changed")
+	}
+}

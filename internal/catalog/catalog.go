@@ -88,6 +88,8 @@ func rank(name string) int {
 // Item is one installable catalog item.
 type Item struct {
 	ID, Title, Description string
+	// WhenToUse says when to use the item, on one line of at most 70 bytes.
+	WhenToUse string
 	// Maturity is the least mature channel the item is listed on; the zero value means
 	// stable. Lookup finds an item of any maturity.
 	Maturity Maturity

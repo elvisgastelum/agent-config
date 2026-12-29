@@ -957,3 +957,131 @@ func TestUninstallAccessibleFirstQuestion(t *testing.T) {
 	s.press("k")
 	s.has("> Items:")
 }
+
+const guideKey = "guide@user"
+
+// seedGuide installs brief for claude and codex and, with runtimes, commit, renamed to the guide
+// as an item this version does not have. earlier is a removal of the guide recorded before.
+func seedGuide(t *testing.T, earlier []tiers.Runtime, runtimes ...string) *screen {
+	t.Helper()
+	s := newScreen(t)
+	install(t, s.app, "brief", "", "claude", "codex")
+	if len(runtimes) > 0 {
+		install(t, s.app, "commit", "", runtimes...)
+		s.rewrite(s.manifestPath(), `"commit@user"`, `"guide@user"`)
+		s.rewrite(s.app.Paths().ConfigPath(), `"commit"`, `"guide"`)
+		if len(s.records(guideKey)) == 0 || !slices.Contains(s.saved(), guideKey) {
+			t.Fatalf("the guide is not seeded: saved %v", s.saved())
+		}
+	}
+	if len(earlier) > 0 {
+		cfg, err := s.app.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.RemoveGuide(earlier)
+		if err := s.app.SaveConfig(cfg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return s
+}
+
+// removedGuide fails unless the runtimes the guide is remembered as removed from are want.
+func (s *screen) removedGuide(want ...tiers.Runtime) {
+	s.t.Helper()
+	cfg, err := s.app.LoadConfig()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if !slices.Equal(cfg.GuideRemoved, want) || cfg.HasGuideRemoval() != (len(want) > 0) {
+		s.t.Errorf("guide removed from %v, want %v", cfg.GuideRemoved, want)
+	}
+}
+
+func TestUninstallGuideByName(t *testing.T) {
+	s := seedGuide(t, nil, "claude", "codex")
+	guide, brief := s.files(guideKey), s.files(briefKey)
+	records := s.records(briefKey)
+	s.open(false, 200, 60).press("enter")
+	label := app.EntryLabel(guideKey, s.app.Tildify)
+	s.check(label)
+	s.press("enter", "y")
+	s.has(label + ": undid ")
+	s.gone(guideKey, guide)
+	s.untouched(briefKey, brief, records)
+	s.removedGuide("claude", "codex")
+}
+
+func TestUninstallEverythingForgetsGuideRemoval(t *testing.T) {
+	for name, runtimes := range map[string][]string{"guide installed": {"claude", "codex"}, "no guide": nil} {
+		t.Run(name, func(t *testing.T) {
+			s := seedGuide(t, []tiers.Runtime{"opencode"}, runtimes...)
+			guide, brief := s.files(guideKey), s.files(briefKey)
+			s.removedGuide("opencode")
+			s.open(false, 200, 60).press("down", "enter", "enter", "y")
+			s.gone(guideKey, guide)
+			s.gone(briefKey, brief)
+			s.removedGuide()
+		})
+	}
+}
+
+// Removing one agent does not name the guide, whether it goes with the agent or some of it stays.
+// An item this version does not have stays whole; a known one loses only that agent's part.
+func TestUninstallAgentKeepsGuideRemoval(t *testing.T) {
+	for name, runtimes := range map[string][]string{
+		"guide goes":  {"codex"},
+		"guide stays": {"claude", "codex"},
+		"no guide":    nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := seedGuide(t, []tiers.Runtime{"opencode"}, runtimes...)
+			guide, records := s.files(guideKey), s.records(guideKey)
+			s.open(false, 200, 60).press("down", "enter")
+			s.check("Claude Code") // uncheck it: Codex only
+			s.press("enter", "y")
+			s.has("ndid ")
+			for _, r := range s.records(briefKey) {
+				if r.Runtime == "codex" {
+					t.Errorf("%s remains for codex", r.Path)
+				}
+			}
+			switch name {
+			case "guide goes":
+				s.gone(guideKey, guide)
+			case "guide stays":
+				if _, known := catalog.Lookup(conf.GuideItem); !known {
+					s.untouched(guideKey, guide, records)
+					break
+				}
+				claude := slices.DeleteFunc(slices.Clone(records), func(r manifest.Record) bool { return r.Runtime != "claude" })
+				claudeFiles := maps.Clone(guide)
+				for _, r := range records {
+					if r.Runtime != "codex" || r.Kind != manifest.KindFile {
+						continue
+					}
+					delete(claudeFiles, r.Path)
+					if _, err := os.Stat(r.Path); err == nil {
+						t.Errorf("%s remains", r.Path)
+					}
+				}
+				if len(claude) == 0 || len(claude) == len(records) {
+					t.Fatalf("need guide records of both agents: %v", records)
+				}
+				// only Claude's records and files are left
+				s.untouched(guideKey, claudeFiles, claude)
+				cfg, err := s.app.LoadConfig()
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, e := range cfg.Catalog {
+					if e.Item == conf.GuideItem && !slices.Equal(e.Runtimes, []tiers.Runtime{"claude"}) {
+						t.Errorf("the guide is saved for %v, want claude", e.Runtimes)
+					}
+				}
+			}
+			s.removedGuide("opencode")
+		})
+	}
+}

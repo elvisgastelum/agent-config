@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"fmt"
 	"go/build"
 	"slices"
 	"strings"
@@ -58,11 +59,53 @@ func problems(list []Command) []string {
 					bad("owner " + o + " does not own its parent")
 				}
 			}
+			if p := textProblem("summary", c.Summary, MaxSummary); p != "" {
+				bad(p)
+			}
+			if p := textProblem("when-to-use text", c.When, MaxWhen); p != "" {
+				bad(p)
+			}
+			if len(c.Subs) > 0 {
+				allUnavailable := true
+				for _, s := range c.Subs {
+					allUnavailable = allUnavailable && s.Unavailable
+				}
+				if c.Unavailable != allUnavailable {
+					bad("Unavailable does not match its subcommands")
+				}
+			}
 			check(path+" ", &c, inherit(c))
 		}
 	}
 	check("", nil, list)
 	return out
+}
+
+// textProblem returns what is wrong with a command's text of the given kind and limit, or "".
+func textProblem(kind, text string, limit int) string {
+	switch {
+	case text == "":
+		return "no " + kind
+	case len(text) > limit:
+		return fmt.Sprintf("%s of %d bytes, at most %d", kind, len(text), limit)
+	case strings.ContainsAny(text, "\r\n") || strings.TrimSpace(text) != text:
+		return kind + " is not one trimmed line"
+	}
+	return ""
+}
+
+// withTexts fills the empty texts of a fixture, so a case shows only the rule it is about.
+func withTexts(list []Command) []Command {
+	for i := range list {
+		if list[i].Summary == "" {
+			list[i].Summary = "ok"
+		}
+		if list[i].When == "" {
+			list[i].When = "ok"
+		}
+		list[i].Subs = withTexts(list[i].Subs)
+	}
+	return list
 }
 
 func TestTableIsMarked(t *testing.T) {
@@ -83,9 +126,78 @@ func TestProblemsAreFound(t *testing.T) {
 		"x y: owner b does not own its parent":              {{Name: "x", Owners: []string{"a"}, Access: Writes, Subs: []Command{{Name: "y", Owners: []string{"b"}, Access: Reads}}}},
 		"run: bad name":                                     {{Name: Run, Owners: []string{"a"}, Access: Writes}},
 		"x run: bad name":                                   {{Name: "x", Access: Writes, Subs: []Command{{Name: Run, Access: Reads}}}},
+		"x: Unavailable does not match its subcommands":     {{Name: "x", Access: Writes, Subs: []Command{{Name: "y", Access: Reads, Unavailable: true}}}},
 	} {
-		if got := problems(list); !slices.Equal(got, []string{want}) {
+		if got := problems(withTexts(list)); !slices.Equal(got, []string{want}) {
 			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+// TestTextProblemsAreFound: the texts of a command are one trimmed line within their byte limits.
+func TestTextProblemsAreFound(t *testing.T) {
+	text := func(summary, when string) []Command {
+		return []Command{{Name: "x", Summary: summary, When: when, Access: Reads}}
+	}
+	for _, tt := range []struct {
+		want string
+		list []Command
+	}{
+		{"x: no summary", text("", "ok")},
+		{"x: no when-to-use text", text("ok", "")},
+		{"x: summary of 61 bytes, at most 60", text(strings.Repeat("a", 61), "ok")},
+		{"", text(strings.Repeat("a", 60), "ok")},
+		{"x: when-to-use text of 51 bytes, at most 50", text("ok", strings.Repeat("a", 51))},
+		{"", text("ok", strings.Repeat("a", 50))},
+		// 31 letters of two bytes each: 62 bytes, but only 31 characters.
+		{"x: summary of 62 bytes, at most 60", text(strings.Repeat("é", 31), "ok")},
+		{"", text(strings.Repeat("é", 30), "ok")},
+		{"x: summary is not one trimmed line", text("a\nb", "ok")},
+		{"x: when-to-use text is not one trimmed line", text("ok", "a\rb")},
+		{"x: summary is not one trimmed line", text("ok ", "ok")},
+		{"x: when-to-use text is not one trimmed line", text("ok", " ok")},
+		{"x y: no when-to-use text", []Command{{Name: "x", Summary: "ok", When: "ok", Access: Writes, Subs: []Command{
+			{Name: "y", Summary: "ok", Access: Reads},
+		}}}},
+	} {
+		var wantList []string
+		if tt.want != "" {
+			wantList = []string{tt.want}
+		}
+		if got := problems(tt.list); !slices.Equal(got, wantList) {
+			t.Errorf("got %q, want %q", got, wantList)
+		}
+	}
+}
+
+// TestMarks: the table marks the commands that a dry run, a runtime or the team tracking treats
+// alike, in table order.
+func TestMarks(t *testing.T) {
+	var dry, runtime, unavailable []string
+	Walk(func(path string, c Command) {
+		if c.DryRun {
+			dry = append(dry, path)
+		}
+		if c.RuntimeRun {
+			runtime = append(runtime, path)
+		}
+		if c.Unavailable {
+			unavailable = append(unavailable, path)
+		}
+	})
+	for _, tt := range []struct {
+		name      string
+		got, want []string
+	}{
+		{"DryRun", dry, []string{"install", "uninstall", "finish-upgrade", "self-update"}},
+		{"RuntimeRun", runtime, []string{"run hook", "run statusline", "run mcp"}},
+		{"Unavailable", unavailable, []string{
+			"run plan compact", "run plan move", "run plan repo", "run plan repo create", "run plan repo connect",
+			"run claim", "run inbox", "run mcp",
+		}},
+	} {
+		if !slices.Equal(tt.got, tt.want) {
+			t.Errorf("%s: got %q, want %q", tt.name, tt.got, tt.want)
 		}
 	}
 }
