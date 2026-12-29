@@ -33,7 +33,7 @@ func init() {
 			{form: "plan export [--plan <name>] [--out <file>]", text: "write a JSON plan as a standalone SQLite file (default:\n" +
 				"export.sqlite in the plan; both take --project <dir>)"},
 			{form: "plan progress [--plan <name>]", text: "show each ticket's status and owner, read once from Kaneo,\n" +
-				"from origin's branches and GitHub pull requests, or from the\n" +
+				"from origin's branches and pull requests, or from the\n" +
 				"plan alone, by the plan's tracking (--project <dir>; display\n" +
 				"only, never writes the plan)"},
 			{form: "plan publish [--plan <name>] [--to upstream|origin]", text: "check a JSON plan (schema, foreign keys, no secrets, clean\n" +

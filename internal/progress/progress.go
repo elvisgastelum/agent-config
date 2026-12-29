@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 // Mode is where a plan's progress is read from.
@@ -14,7 +16,7 @@ type Mode string
 const (
 	// ModeKaneo reads each ticket's status and owner from its Kaneo task.
 	ModeKaneo Mode = "kaneo"
-	// ModeGit reads them from origin's branches and GitHub pull requests.
+	// ModeGit reads them from origin's branches and pull requests.
 	ModeGit Mode = "git"
 	// ModeLocal shows what the local plan store holds.
 	ModeLocal Mode = "local"
@@ -54,7 +56,7 @@ type Row struct {
 	Owner                        TicketOwner
 }
 
-// ErrSourceUnreachable means the progress source (git, GitHub or Kaneo) could not be read.
+// ErrSourceUnreachable means the progress source (git, its provider or Kaneo) could not be read.
 // The error message says what to do about it.
 var ErrSourceUnreachable = errors.New("progress: source unreachable")
 
@@ -100,15 +102,17 @@ func FromGit(planID string, tickets []StoreTicket, remote Remote) []Row {
 	return rows
 }
 
-// ReadGit reads origin's branches and pull requests for the checkout in dir and runs FromGit.
-// A failure wraps ErrSourceUnreachable.
-func ReadGit(ctx context.Context, r Runner, dir, planID string, tickets []StoreTicket) ([]Row, error) {
-	remote, err := Read(ctx, r, dir)
+// ReadGit reads origin's branches and pull requests for the checkout in dir and runs FromGit. hosts
+// chooses the provider, see provider.PullRequests. prsMissing is not empty when the rows come from
+// the branches alone: it says why, and the caller must show it. A failure wraps
+// ErrSourceUnreachable.
+func ReadGit(ctx context.Context, r Runner, dir string, hosts map[string]planrepo.Provider, planID string, tickets []StoreTicket) (rows []Row, prsMissing string, err error) {
+	remote, err := Read(ctx, r, dir, hosts)
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
-			return nil, fmt.Errorf("%w: git mode needs git and the GitHub CLI (gh) on PATH: %v; install them and sign in with gh auth login", ErrSourceUnreachable, err)
+			return nil, "", fmt.Errorf("%w: git mode needs git on PATH: %v", ErrSourceUnreachable, err)
 		}
-		return nil, fmt.Errorf("%w: git mode reads origin's branches and GitHub pull requests: %v; check that the checkout has an origin remote you can reach and that the GitHub CLI (gh) is installed and signed in (gh auth login)", ErrSourceUnreachable, err)
+		return nil, "", fmt.Errorf("%w: git mode reads origin's branches and pull requests: %v; check that the checkout has an origin remote you can reach and that the tool of its git server is signed in (for GitHub: gh auth login)", ErrSourceUnreachable, err)
 	}
-	return FromGit(planID, tickets, remote), nil
+	return FromGit(planID, tickets, remote), remote.PRsMissing, nil
 }

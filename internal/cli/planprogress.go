@@ -10,10 +10,11 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/plansettings"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 	"github.com/elvisgastelum/agent-config/internal/progress"
+	"github.com/elvisgastelum/agent-config/internal/provider"
 )
 
-// progressRunner runs git and gh for `agi run plan progress`; tests replace it.
-var progressRunner progress.Runner = progress.ExecRunner{}
+// progressRunner runs git and the provider's tool for `agi run plan progress`; tests replace it.
+var progressRunner progress.Runner = provider.ExecRunner{}
 
 // newProgressKaneo opens the Kaneo client for a URL; tests replace it.
 var newProgressKaneo = func(p paths.Paths, url string) (progress.TaskLister, error) {
@@ -77,7 +78,13 @@ func newPlanProgressCommand() *cobra.Command {
 			var rows []progress.Row
 			switch mode {
 			case progress.ModeGit:
-				rows, err = progress.ReadGit(ctx, progressRunner, info.Root, p.ID, tickets)
+				// The host map is in the plan repo, which no command finds yet (IPT-58).
+				var missing string
+				rows, missing, err = progress.ReadGit(ctx, progressRunner, info.Root, nil, p.ID, tickets)
+				if missing != "" {
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: pull request state is missing: %s. "+
+						"The status comes from the branches alone, so a merged ticket does not show as done\n", missing)
+				}
 			case progress.ModeKaneo:
 				if s.KaneoURL == "" {
 					return fmt.Errorf("%w: kaneo mode needs the Kaneo server; set kaneo.url or kaneo.instance in .plans/settings.json", progress.ErrSourceUnreachable)
