@@ -31,6 +31,7 @@ under `plan-repos/<name>/`, which only you can open:
 | `clone/` | the git clone |
 | `engines/<MM-yyyy>/<slug>/` | the `plan.sqlite` engine of a plan, and an `export.sqlite` made without `--out` |
 | `lock` | the lock of the clone |
+| `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
 
 `<name>` is the end of `host/path` of the remote, then a hash of all of it. Nothing in
 `.plans/settings.json` can lead agi to another folder. Two spellings of a path that differ in case
@@ -42,6 +43,63 @@ Do not delete `plan-repos`: plans that were not pushed yet are only there. Do no
 holds it, so commands take turns, also in different terminals. A command waits up to 30 seconds, then
 stops with a message and changes nothing. The system releases the lock when a command ends or
 crashes, so a leftover `lock` file blocks nobody.
+
+## Set up the plan branch
+
+The plan branch is the default branch of the plan repo. **It must refuse force pushes and deletion.** When
+two people claim one ticket, the first claim in the pushed history wins, so somebody who can rewrite that
+history can change who owns a ticket, and can remove a decision without a trace. agi itself never pushes
+by force. Members must still be able to push to the branch without a pull request:
+
+- **GitHub:** Settings > Rules > Rulesets, a branch ruleset for the default branch with "Restrict deletions" and "Block force pushes".
+- **GitLab:** Settings > Repository > Protected branches, protect the branch with "Allowed to push and merge" set to Developers + Maintainers and "Allowed to force push" off. A protected branch cannot be deleted with git.
+- **Gitea:** Settings > Branches, add a protection rule for the branch with push enabled and force push disabled. A protected branch cannot be deleted.
+
+In this version everyone who can push to the plan repo is trusted to write any plan in it.
+
+## What agi trusts
+
+Everyone who can push to the plan repo, or to a code repo that names one, writes data that agi and git
+read on your machine. These rules keep that data from starting a program, leaving the clone or
+sending your credentials somewhere else. They need git 2.34 or newer.
+
+### Confirming a remote
+
+Before agi contacts a plan repo for the first time on a machine, a person must agree to its URL in a
+terminal. The answer is kept in agi's data folder and covers the `https` and the `ssh` URL of the same
+`host/path`; a URL with another port is asked for again. Without a terminal, and in the shell of an agent
+session, agi does not ask: it stops and says that you must run the command in a terminal of your own.
+A [planning session](planning-guard.md#with-a-plan-repo) may not write the file with the answers. An
+agent with full access to your shell could write it, as it could any file of yours, so this stops
+mistakes and surprises, not a hostile agent.
+
+### Remotes and git
+
+- Only `https` and `ssh` URLs without a password are used. git applies this rule after its own rewriting (`url.<base>.insteadOf`). `GIT_ALLOW_PROTOCOL` can only narrow it.
+- Redirects are not followed. When the plan repo was moved or renamed, name its new URL; some servers also redirect a URL without `.git` at the end.
+- Your own git config counts, with its credential helper, ssh command and proxy. The config in the clone may hold only what agi writes there. Any other line stops agi with its line number.
+- No hook runs in the clone, also none of your own (except with git 2.54, where hooks defined in your own git config still run), and no filter such as Git LFS, merge driver, editor, pager or signing program. Attributes in a `.gitattributes` have no effect. Submodules are never fetched. Commits there are not signed.
+
+### Files
+
+agi checks the list of files of the newest commit each time it fetches one, before any of them is written to disk.
+It refuses the whole commit when one path
+
+- is a symbolic link or a submodule;
+- could name the `.git` folder on any system, leaves its folder, or holds an invisible character;
+- is a `.gitignore`: git would silently leave out the plans that it matches;
+- cannot exist on Windows: a device name such as `con` or `nul.md`, a dot or a space at the end, or one of `< > : " \ | ? *`;
+- differs from another path only in case or in the way an accent is written;
+- is damaged: not in the order of its folder, or listed as a file and none;
+- is longer than 400 bytes, or is a file larger than 10 MiB.
+
+The same holds for more than 100,000 files and folders or more than 1 GiB in one commit. The message
+names the path. The clone stays at the last good commit, so your plans remain usable. Somebody who can
+push must remove or rename the path in the plan repo; the next fetch then works. agi checks its own
+commits in the same way before it pushes them.
+
+On each use agi also checks the config of the clone, and that the clone holds only plain files and
+folders, so a link that was put there on your machine is refused too.
 
 ## How agi finds the plans
 

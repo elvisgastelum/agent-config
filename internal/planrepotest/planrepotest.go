@@ -44,7 +44,8 @@ func New(t *testing.T) *Repo {
 		t.Fatal(err)
 	}
 	isolate(t, base)
-	r := &Repo{Remote: filepath.Join(base, "remote.git"), A: machine(t, base, "ana"), B: machine(t, base, "ben")}
+	bare := filepath.Join(base, "remote.git")
+	r := &Repo{Remote: bare, A: machine(t, base, "ana", bare), B: machine(t, base, "ben", bare)}
 	r.A.Git("init", "-q", "--bare", "-b", "main", r.Remote)
 	r.A.Git("clone", "-q", r.URL(), ".") // into the still empty clone folder
 	r.A.Git("commit", "-q", "--allow-empty", "-m", "start")
@@ -90,15 +91,17 @@ func isolate(t *testing.T, base string) {
 	t.Setenv("LANGUAGE", "")
 }
 
-// gitConfig is the global config of a machine. longpaths is for the deep temp folders of Windows. gc and maintenance are off: background work would
-// race the removal of the temp folder.
+// gitConfig is the global config of a machine. longpaths is for the deep temp folders of Windows. gc and
+// maintenance are off: background work would race the removal of the temp folder. The last section leads
+// PlanRemote to the bare remote.
 const gitConfig = "[user]\n\tname = %s\n\temail = %s@example.com\n" +
 	"[core]\n\tautocrlf = false\n\tlongpaths = true\n[init]\n\tdefaultBranch = main\n" +
 	"[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n" +
-	"[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"
+	"[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n" +
+	"[url \"%s\"]\n\tinsteadOf = " + PlanRemote + "\n"
 
 // machine makes the folders and git config of one pretend machine.
-func machine(t *testing.T, base, name string) *Clone {
+func machine(t *testing.T, base, name, bare string) *Clone {
 	t.Helper()
 	root := filepath.Join(base, name)
 	c := &Clone{Name: name, Dir: filepath.Join(root, "plans"), Home: filepath.Join(root, "home"), t: t}
@@ -107,7 +110,7 @@ func machine(t *testing.T, base, name string) *Clone {
 			t.Fatal(err)
 		}
 	}
-	config := fmt.Sprintf(gitConfig, name, name)
+	config := fmt.Sprintf(gitConfig, name, name, fileURL(bare))
 	if err := os.WriteFile(filepath.Join(c.Home, ".gitconfig"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}

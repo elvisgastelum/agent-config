@@ -1,0 +1,8 @@
+{
+  "answer": "A person at a terminal, once per machine. The answer covers host/path, so the https and the ssh URL together, and a port that is not the usual one is asked for on its own. It is kept in confirmed.json beside the clone. Without a terminal or in the shell of an agent runtime agi does not ask and fails with the next step; planning may not write the file.",
+  "decided_by": "recommendation",
+  "id": 942939873038771172,
+  "question": "Who confirms a new plan repo remote, and what does one answer cover? (IPT-59)",
+  "topic": "security",
+  "why": "Both URL forms name one host, which TLS and ssh verify; another port can be another service. An agent with a full shell could still write the file, so this is a guard against surprise and not a boundary."
+}

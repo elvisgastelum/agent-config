@@ -156,6 +156,11 @@ func TestEnter(t *testing.T) {
 	mkdir(c.Root)
 	refused("a folder without git", missing)
 	mkdir(filepath.Join(c.Root, ".git"))
+	refused("no git config", func(err error) bool { return strings.Contains(err.Error(), "config") })
+	config := "[remote \"origin\"]\n\turl = " + planrepotest.PlanRemote + "\n[branch \"main\"]\n\tmerge = refs/heads/main\n"
+	if err := os.WriteFile(filepath.Join(c.Root, ".git", "config"), []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	refused("no settings file", func(err error) bool { return strings.Contains(err.Error(), "not a plan repo") })
 	settings := filepath.Join(c.Root, planrepo.SettingsFile)
 	if err := os.WriteFile(settings, []byte(`{"format": 99, "minAgiVersion": "0.30.0"}`), 0o644); err != nil {
