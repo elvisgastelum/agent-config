@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 const conflicted = "a\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> branch\nb\n"
@@ -321,6 +322,28 @@ func TestBodyWithoutRecord(t *testing.T) {
 	}
 }
 
+// TestBodyNamesThatDifferInCase: two files that are there already block no other write, and a new one is
+// not written beside a name that is the same on Windows and macOS.
+func TestBodyNamesThatDifferInCase(t *testing.T) {
+	t.Parallel()
+	p := textPlan(t)
+	writeFile(t, bodyPath(p, "tickets/t1.md"), "small\n")
+	if err := setBody(t, p, "tickets", "T1", "mine"); err == nil {
+		t.Error("T1.md was written beside t1.md")
+	}
+	if _, err := os.Lstat(bodyPath(p, "tickets/T1.md")); err == nil {
+		t.Skip("the file system ignores case")
+	}
+	writeFile(t, bodyPath(p, "tickets/T1.md"), "large\n")
+	if got := asideFiles(t, p); !reflect.DeepEqual(got, []string{"tickets/t1.md"}) {
+		t.Errorf("set aside = %v", got)
+	}
+	mustQuery(t, p, "UPDATE tickets SET title = 'x' WHERE id = 'T1'")
+	if got := one(t, p, "SELECT body FROM tickets WHERE id = 'T1'"); got != "large\n" {
+		t.Errorf("body = %v", got)
+	}
+}
+
 // TestBodyTextIsRefused: agi writes no body that it would then set aside.
 func TestBodyTextIsRefused(t *testing.T) {
 	t.Parallel()
@@ -365,6 +388,18 @@ func TestHasConflictMarkers(t *testing.T) {
 	} {
 		if got := hasConflictMarkers(text); got != want {
 			t.Errorf("hasConflictMarkers(%q) = %v", text, got)
+		}
+	}
+}
+
+// TestConflictScanIsLinear: a hostile body of the largest size does not hang the plan.
+func TestConflictScanIsLinear(t *testing.T) {
+	t.Parallel()
+	for name, line := range map[string]string{"never closed": "```a\n", "closed": "```a\n```\n", "mixed": "```a\n~~~\n"} {
+		start := time.Now()
+		hasConflictMarkers(strings.Repeat(line, maxBody/len(line)) + "x" + conflictStart)
+		if d := time.Since(start); d > 10*time.Second { // milliseconds; minutes when it is quadratic
+			t.Errorf("%s: %s", name, d)
 		}
 	}
 }

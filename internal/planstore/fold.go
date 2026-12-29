@@ -589,10 +589,15 @@ func nextFiles(disk, before, after map[string][]byte, f folded, aside []SetAside
 	if err := nextBodies(disk, canon, after, next, loaded); err != nil {
 		return nil, nil, err
 	}
-	// after holds no two such names, but a file that stays can collide with a new one.
+	// after holds no two such names, but a file that stays can collide with a new one. Two body files
+	// that stay as they are were there before: at least one has no record, and is reported.
+	stays := func(rel string) bool {
+		old, ok := disk[rel]
+		return ok && isBody(rel) && bytes.Equal(old, next[rel])
+	}
 	lower := make(map[string]string, len(next))
 	for rel := range next {
-		if other, dup := lower[strings.ToLower(rel)]; dup {
+		if other, dup := lower[strings.ToLower(rel)]; dup && !(stays(rel) && stays(other)) {
 			if other > rel {
 				other, rel = rel, other
 			}

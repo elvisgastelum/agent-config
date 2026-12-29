@@ -92,12 +92,22 @@ func hasConflictMarkers(text string) bool {
 	for i := range lines {
 		lines[i] = strings.TrimSuffix(lines[i], "\r")
 	}
+	// longest[i] is the longest closing fence of ` and of ~ from line i on. A fence that never closes
+	// hides nothing: its lines are looked at like any other.
+	longest := make([][2]int, len(lines)+1)
+	for i := len(lines) - 1; i >= 0; i-- {
+		longest[i] = longest[i+1]
+		if mark, info, ok := codeFence(lines[i]); ok && info == "" {
+			at := &longest[i][fenceKind(mark)]
+			*at = max(*at, len(mark))
+		}
+	}
 	for i := 0; i < len(lines); i++ {
 		if isMarker(lines[i], conflictStart) {
 			return true
 		}
 		mark, _, ok := codeFence(lines[i])
-		if !ok {
+		if !ok || longest[i+1][fenceKind(mark)] < len(mark) {
 			continue
 		}
 		open := false
@@ -116,9 +126,16 @@ func hasConflictMarkers(text string) bool {
 				open = false
 			}
 		}
-		// A fence that never closes hides nothing: its lines are looked at like any other.
 	}
 	return false
+}
+
+// fenceKind is 0 for a fence of ` and 1 for one of ~.
+func fenceKind(mark string) int {
+	if mark[0] == '~' {
+		return 1
+	}
+	return 0
 }
 
 func isMarker(line, marker string) bool {
