@@ -69,7 +69,8 @@ func buildAgi(t *testing.T, ver string, edits map[string][2]string) string {
 		bin += ".exe"
 	}
 	const pkg = "github.com/elvisgastelum/agent-config/internal/version."
-	if out, err := exec.Command("go", "build", "-overlay", overlayFile, "-ldflags", "-s -w -X "+pkg+"Version="+ver+" -X "+pkg+"Line=main", "-o", bin, "../../cmd/agi").CombinedOutput(); err != nil {
+	// A shipped default item must not reach this binary, so DefaultItem is built empty.
+	if out, err := exec.Command("go", "build", "-overlay", overlayFile, "-ldflags", "-s -w -X "+pkg+"Version="+ver+" -X "+pkg+"Line=main -X github.com/elvisgastelum/agent-config/internal/app.DefaultItem=", "-o", bin, "../../cmd/agi").CombinedOutput(); err != nil {
 		t.Fatalf("build agi: %v\n%s", err, out)
 	}
 	return bin

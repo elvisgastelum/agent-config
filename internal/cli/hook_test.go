@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/hookfixtures"
 )
 
@@ -89,7 +90,9 @@ var (
 	agiDir string
 )
 
+// TestMain keeps these tests independent of the default item this build ships.
 func TestMain(m *testing.M) {
+	app.DefaultItem = ""
 	code := m.Run()
 	if agiDir != "" {
 		_ = os.RemoveAll(agiDir)
