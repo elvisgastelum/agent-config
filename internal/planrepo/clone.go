@@ -332,9 +332,23 @@ func (c *Clone) checkOwnTree(ctx context.Context, commit string) error {
 	return err
 }
 
-// push pushes a commit that checkOwnTree has checked.
+// push pushes a commit that checkOwnTree has checked. The lease makes the remote refuse it unless its branch is
+// still at the commit agi accepted last. Without it a push would bring back what somebody took out of the
+// history since then. As the commit has to descend from the accepted one, the lease never forces anything.
 func (c *Clone) push(ctx context.Context, branch, commit string) error {
-	_, err := c.run(ctx, remote, "push", "-q", "--no-verify", "--no-follow-tags", "origin", commit+":refs/heads/"+branch)
+	have, err := c.refAt(ctx, acceptedRef)
+	if err != nil {
+		return err
+	}
+	if have != "" {
+		if ok, err := c.isAncestor(ctx, have, commit); err != nil {
+			return err
+		} else if !ok {
+			return &RejectedError{Key: c.Key, Err: errors.New("this machine has not taken in the newest commit yet")}
+		}
+	}
+	_, err = c.run(ctx, remote, "push", "-q", "--no-verify", "--no-follow-tags", "--force-with-lease=refs/heads/"+branch+":"+have,
+		"origin", commit+":refs/heads/"+branch)
 	if err != nil && wasRejected.MatchString(err.Error()) {
 		return &RejectedError{Key: c.Key, Err: err}
 	}

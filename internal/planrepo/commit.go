@@ -2,6 +2,7 @@ package planrepo
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -150,18 +152,25 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 }
 
 // bringBack writes the files names again, whose blobs are given. agi never deletes a record, so one that is gone
-// was removed by a slip, and with it the body it had. Both come back at once: a missing body beside its record
-// means that somebody deleted the body.
+// was removed by a slip, and with it the body it had. The bodies come back first: a missing body beside its
+// record means that somebody deleted the body, so when agi is stopped in between, the record must still be gone.
 func (s *Sync) bringBack(ctx context.Context, names []string, blobs map[string]string) error {
-	ids := make([]string, len(names))
-	for i, name := range names {
+	order := slices.Clone(names)
+	slices.SortStableFunc(order, func(a, b string) int {
+		return cmp.Compare(kindOf(b), kindOf(a)) // bodyText is after recordFile
+	})
+	ids := make([]string, len(order))
+	for i, name := range order {
 		ids[i] = blobs[name]
 	}
 	if err := s.c.blobs(ctx, ids, func(i int, data []byte) error {
-		if _, there, err := s.c.readFile(names[i]); err != nil || there {
+		if _, there, err := s.c.readFile(order[i]); err != nil || there {
 			return err
 		}
-		return s.writeFile(names[i], data)
+		if err := at("restore", order[i]); err != nil {
+			return err
+		}
+		return s.writeFile(order[i], data)
 	}); err != nil {
 		return err
 	}
