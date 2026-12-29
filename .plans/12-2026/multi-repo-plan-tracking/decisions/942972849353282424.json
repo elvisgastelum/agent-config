@@ -1,0 +1,8 @@
+{
+  "answer": "In this plan store: status and pr_url of each ticket, committed with the pull requests of the loop. The updates are copied to Kaneo when it answers again.",
+  "decided_by": "user",
+  "id": 942972849353282424,
+  "question": "Where does ticket status live while Kaneo is unreachable?",
+  "topic": "tracking",
+  "why": "The site has refused connections since 2026-12-28 and must not stop the work."
+}
