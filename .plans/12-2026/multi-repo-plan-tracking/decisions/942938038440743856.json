@@ -1,0 +1,8 @@
+{
+  "answer": "agi run query and agi run plan, which find the clone by themselves with the same planrepo.Find as the guard, and file tools on a body file (plan.md, epics/<id>.md, tickets/<id>.md) beside a record that exists, with links resolved. Other files, .git, shell writes and --project of another checkout stay denied. The planRepo in the working file must be the one of the last commit, else these are denied.",
+  "decided_by": "recommendation",
+  "id": 942938038440743856,
+  "question": "What may a planning session write in the plan repo clone? (IPT-58)",
+  "topic": "security",
+  "why": "A long Markdown body is hard to write through SQL, and agents write bodies directly in solo mode. The guard reads one settings file and looks at a few folders, so it stays fast and never fetches. Planning may write .plans/settings.json, so without the commit check a session could connect the repo to any plan repo with a clone on the machine."
+}
