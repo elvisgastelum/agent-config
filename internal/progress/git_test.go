@@ -3,6 +3,7 @@ package progress
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	osexec "os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/provider"
 )
 
 func gitCmd(t *testing.T, dir string, args ...string) {
@@ -58,7 +60,7 @@ func (f *fakeRunner) Run(ctx context.Context, dir, name string, args ...string) 
 		}
 		return []byte(f.ghOut), nil
 	}
-	return ExecRunner{}.Run(ctx, dir, name, args...)
+	return provider.ExecRunner{}.Run(ctx, dir, name, args...)
 }
 
 func (f *fakeRunner) count(name string) int {
@@ -103,7 +105,7 @@ const ghJSON = `[
 func TestRead(t *testing.T) {
 	work := newRemoteRepo(t)
 	f := &fakeRunner{ghOut: ghJSON}
-	got, err := Read(context.Background(), f, work)
+	got, err := Read(context.Background(), f, work, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,43 +132,87 @@ func TestRead(t *testing.T) {
 	if got.PRs[1].State != "MERGED" || got.PRs[1].Author != "bob" || got.PRs[1].IsDraft {
 		t.Errorf("PR 1 = %+v", got.PRs[1])
 	}
-	if f.count("git") != 1 || f.count("gh") != 1 || len(f.calls) != 2 {
+	if f.count("git") != 2 || f.count("gh") != 1 || len(f.calls) != 3 {
 		t.Fatalf("calls = %+v", f.calls)
 	}
+	var gitArgs [][]string
 	for _, c := range f.calls {
 		if c.dir != work {
 			t.Errorf("%s dir = %q, want %q", c.name, c.dir, work)
 		}
 		switch c.name {
 		case "git":
-			if !reflect.DeepEqual(c.args, []string{"ls-remote", "--heads", "origin"}) {
-				t.Errorf("git args = %v", c.args)
-			}
+			gitArgs = append(gitArgs, c.args)
 		case "gh":
 			if len(c.args) < 2 || c.args[0] != "pr" || c.args[1] != "list" {
 				t.Errorf("gh args = %v", c.args)
 			}
 		}
 	}
+	wantGit := [][]string{{"ls-remote", "--heads", "origin"}, {"remote", "get-url", "origin"}}
+	if !reflect.DeepEqual(gitArgs, wantGit) {
+		t.Errorf("git args = %v, want %v", gitArgs, wantGit)
+	}
 }
 
 func TestReadErrors(t *testing.T) {
 	work := newRemoteRepo(t)
 	ghFail := errors.New("gh boom")
-	_, err := Read(context.Background(), &fakeRunner{ghErr: ghFail}, work)
+	_, err := Read(context.Background(), &fakeRunner{ghErr: ghFail}, work, nil)
 	if err == nil || !errors.Is(err, ghFail) || !strings.Contains(err.Error(), "progress: gh pr list") {
 		t.Errorf("gh error = %v", err)
 	}
-	_, err = Read(context.Background(), &fakeRunner{ghOut: "not json"}, work)
+	_, err = Read(context.Background(), &fakeRunner{ghOut: "not json"}, work, nil)
 	if err == nil || !strings.Contains(err.Error(), "progress: parse gh pr list") {
 		t.Errorf("parse error = %v", err)
 	}
 	bare := t.TempDir()
 	gitCmd(t, bare, "init")
-	_, err = Read(context.Background(), &fakeRunner{ghOut: "[]"}, bare)
+	_, err = Read(context.Background(), &fakeRunner{ghOut: "[]"}, bare, nil)
 	if err == nil || !strings.Contains(err.Error(), "progress: git ls-remote") {
 		t.Errorf("no origin error = %v", err)
 	}
+}
+
+func TestReadGitRemote(t *testing.T) {
+	work := newRemoteRepo(t)
+	tickets := []StoreTicket{{ID: "T1", TrackerID: "RIG-148"}, {ID: "T2", TrackerID: "T3"}, {ID: "T9"}}
+	for _, tc := range []struct {
+		name    string
+		runner  *fakeRunner
+		missing bool
+		status  []string
+		owner   []string
+	}{
+		{"github", &fakeRunner{ghOut: ghJSON}, false,
+			[]string{StatusInProgress, StatusDone, StatusTodo}, []string{"alice", "bob", NoOwner}},
+		{"plain git", &fakeRunner{ghErr: fmt.Errorf("gh: %w", osexec.ErrNotFound)}, true,
+			[]string{StatusInProgress, StatusInProgress, StatusTodo}, []string{NoOwner, NoOwner, NoOwner}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rows, missing, err := ReadGit(context.Background(), tc.runner, work, nil, "12-2026/demo", tickets)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (missing != "") != tc.missing {
+				t.Errorf("missing = %q", missing)
+			}
+			var status, owner []string
+			for _, r := range rows {
+				status = append(status, r.Status)
+				owner = append(owner, r.Owner.Display())
+			}
+			if !reflect.DeepEqual(status, tc.status) || !reflect.DeepEqual(owner, tc.owner) {
+				t.Errorf("status = %v owner = %v, want %v %v", status, owner, tc.status, tc.owner)
+			}
+		})
+	}
+	t.Run("gh failure", func(t *testing.T) {
+		rows, _, err := ReadGit(context.Background(), &fakeRunner{ghErr: errors.New("gh: boom")}, work, nil, "12-2026/demo", tickets)
+		if rows != nil || !errors.Is(err, ErrSourceUnreachable) || !strings.Contains(err.Error(), "gh: boom") {
+			t.Errorf("rows = %v err = %v", rows, err)
+		}
+	})
 }
 
 func TestMatchTickets(t *testing.T) {

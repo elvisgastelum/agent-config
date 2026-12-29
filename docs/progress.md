@@ -25,7 +25,7 @@ Note: the task-list route `GET /tasks/{projectId}` was read from Kaneo's source 
 
 ## Git
 
-Runs `git ls-remote --heads origin` and `gh pr list --state all --limit 1000` in the checkout, never in a folder [inside `.plans/`](planning-guard.md#agis-own-git-calls).
+Runs `git ls-remote --heads origin` and the command-line tool of the git server in the checkout, never in a folder [inside `.plans/`](planning-guard.md#agis-own-git-calls).
 
 - Ticket branches are named `<ID>/...`, where ID is the tracker id or else the store id.
 - PRs match by head branch. For untracked tickets, a PR matches by its body's `Plan:` line.
@@ -38,6 +38,21 @@ Status rule:
 
 Owner is the author of the open PR, else the merged one, else any other PR's author. Within a rank, the highest PR number wins.
 
+### Which provider
+
+The pull requests are read with the tool of the server that `origin` is on:
+
+| Kind | Tool | What runs |
+| --- | --- | --- |
+| `github` | `gh` | `gh pr list --state all --limit 1000`, so at most the newest 1000 pull requests |
+| `git` | none | nothing: plain git has no pull requests |
+
+- The kind comes from the `hosts` map of the [plan repo](plan-repo.md). No command finds a plan repo yet, so for now every host counts as not listed.
+- A host that is not listed is read with `gh`, which refuses a host it has no account for. So github.com, a GitHub Enterprise host you signed in to and an ssh alias of either need no entry. As before, `gh` picks the repository from all remotes of the checkout.
+- The host is compared without user, password and port, so an https and an ssh remote of one repository are the same.
+
+When the tool is not installed, not signed in or does not know the host, and for the kind `git`, the status comes from the branches alone. `agi` says so in a `warning:` line on stderr and exits 0. A ticket is then `in_progress` while its branch is on origin and `todo` otherwise, never `done`, and it has no owner. Any other failure of the tool, such as no network, is an error: see below.
+
 ## Local
 
 Shows the store's status as it is. Owner is always `-`.
@@ -46,10 +61,10 @@ Shows the store's status as it is. Owner is always `-`.
 
 The command exits 1 and says what to do:
 
-- git mode needs an `origin` remote, and `gh` installed and signed in (`gh auth login`);
+- git mode needs `git` and an `origin` remote that answers, and a provider tool that does not fail while it reads. A tool that is missing or signed out is [no error](#which-provider);
 - Kaneo needs `kaneo.url` or `kaneo.instance`, and `kaneo.project`, in `.plans/settings.json`, and a token saved in the Configuration screen's Kaneo tab. A rejected token asks for a new one.
 
-Tokens are never printed.
+Tokens are never printed, and neither are the credentials in a remote URL.
 
 ## Exit codes
 

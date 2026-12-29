@@ -1,0 +1,8 @@
+{
+  "answer": "The GitHub tool: gh refuses a host it has no account for, so github.com, a GitHub Enterprise host and an ssh alias need no entry and gh is never given a host or remote as an argument. When a tool is not installed, not signed in or does not know the host, or the kind is git, progress uses the branches of origin alone, exits 0 and warns that the pull request state is missing. Any other failure of a tool stays an error.",
+  "decided_by": "recommendation",
+  "id": 942934370240956492,
+  "question": "Which provider reads the pull requests of a host that the hosts map does not list, and what happens without its tool? (IPT-52)",
+  "topic": "tracking",
+  "why": "GitHub Enterprise hosts and ssh aliases that gh knows work today without any setting. A failed read that fell back would show merged tickets as open."
+}

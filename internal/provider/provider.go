@@ -1,0 +1,136 @@
+// Package provider reads the pull requests of a repository from the git server that holds it. It is
+// the only code that knows one git server from another: everything else in agi, the sync of a plan
+// repo included, uses plain git.
+//
+// Each kind of server has a file of its own that registers a Tool in its init function, as github.go
+// does. To add one, add such a file for its planrepo.Provider; nothing else changes. The kind
+// planrepo.ProviderGit never gets a Tool: it is the fallback without pull requests.
+package provider
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/products"
+)
+
+// The states of a PR. A Tool translates the words of its server to these.
+const (
+	StateOpen   = "OPEN"
+	StateClosed = "CLOSED"
+	StateMerged = "MERGED"
+)
+
+// PR is a pull request, or a merge request, as its server reports it. The text in it was written by
+// other people. PullRequests makes Title, URL and Author safe to print; HeadRefName and Body are as
+// the server sent them.
+type PR struct {
+	Number      int
+	Title       string
+	URL         string
+	State       string // StateOpen, StateClosed or StateMerged
+	HeadRefName string // the source branch
+	Body        string
+	Author      string // the author's login
+	IsDraft     bool
+}
+
+// Repo is the repository a Tool reads. Host and Path come from the origin remote by
+// products.RemoteKey, so they hold no credentials. Both are empty when the remote is not a URL of a
+// plain host and path. Neither starts with "-", so neither can pass for an option.
+type Repo struct {
+	Host string // lower case, without a port
+	Path string // such as owner/name
+}
+
+// Tool is the command-line tool of one kind of git server.
+type Tool struct {
+	Name   string   // the program
+	SignIn string   // the command that signs in, for messages
+	Env    []string // extra environment that keeps the program from prompting
+	// PullRequests lists the newest pull requests in every state. run starts the program in the
+	// checkout. What the program prints is untrusted. Wrap ErrUnavailable when the user is not
+	// signed in or the tool does not know the host; a program that is not installed is handled by
+	// the caller.
+	PullRequests func(ctx context.Context, run Run, repo Repo) ([]PR, error)
+}
+
+// Run starts a Tool's program with args and returns its stdout.
+type Run func(args ...string) ([]byte, error)
+
+// ErrUnavailable means that a tool cannot be used for this repository until the user sets it up. Any
+// other error of a Tool is a failed read, which does not fall back to plain git.
+var ErrUnavailable = errors.New("not signed in, or the tool does not know the host")
+
+var tools = map[planrepo.Provider]Tool{}
+
+// register adds the tool of a kind of server. Call it from an init function.
+func register(kind planrepo.Provider, t Tool) {
+	if _, dup := tools[kind]; dup || kind == planrepo.ProviderGit {
+		panic(fmt.Sprintf("provider: %q cannot be registered", kind))
+	}
+	tools[kind] = t
+}
+
+// PullRequests lists the pull requests of the repo in dir. hosts maps the host of its origin remote
+// to a kind of server (planrepo.Settings.Hosts). A host that is not listed is read with the GitHub
+// tool, which refuses a host it has no account for: so github.com, a GitHub Enterprise host and an
+// ssh alias of either need no entry.
+//
+// missing is not empty when plain git is all there is for this repo, because the map says so or the
+// tool is not installed, not signed in or does not know the host. It says why, prs is then empty and
+// the caller must tell the user. A nil r uses ExecRunner.
+func PullRequests(ctx context.Context, r Runner, dir string, hosts map[string]planrepo.Provider) (prs []PR, missing string, err error) {
+	if r == nil {
+		r = ExecRunner{}
+	}
+	out, err := r.Run(ctx, dir, "git", "remote", "get-url", "origin")
+	if err != nil {
+		return nil, "", fmt.Errorf("git remote get-url: %w", err)
+	}
+	repo := parseRepo(strings.TrimSpace(string(out)))
+	kind, listed := hosts[repo.Host]
+	if !listed {
+		kind = planrepo.ProviderGitHub
+	}
+	if kind == planrepo.ProviderGit {
+		return nil, fmt.Sprintf("%s is set to plain git", repo.Host), nil
+	}
+	tool, ok := tools[kind]
+	if !ok {
+		return nil, fmt.Sprintf("this agi cannot read pull requests from %s (%s)", kind, repo.Host), nil
+	}
+	prs, err = tool.PullRequests(ctx, func(args ...string) ([]byte, error) {
+		return r.Run(ctx, dir, tool.Name, args...)
+	}, repo)
+	switch {
+	case errors.Is(err, exec.ErrNotFound):
+		return nil, fmt.Sprintf("%s is not installed; install it and sign in with `%s`", tool.Name, tool.SignIn), nil
+	case errors.Is(err, ErrUnavailable):
+		host := repo.Host
+		if host == "" {
+			host = "the host of origin"
+		}
+		return nil, fmt.Sprintf("%s has no valid account for %s; if that is a %s server, sign in with `%s`", tool.Name, host, kind, tool.SignIn), nil
+	case err != nil:
+		return nil, "", err
+	}
+	for i := range prs {
+		prs[i].Title, prs[i].URL, prs[i].Author = printable(prs[i].Title), printable(prs[i].URL), printable(prs[i].Author)
+	}
+	return prs, "", nil
+}
+
+// parseRepo is the Repo of a remote URL, empty when the URL has no key or an unusual host or path.
+func parseRepo(url string) Repo {
+	key, ok := products.RemoteKey(url)
+	host, path, _ := strings.Cut(key, "/")
+	if !ok || products.ValidateHost(host) != nil || strings.HasPrefix(path, "-") || printable(path) != path {
+		return Repo{}
+	}
+	return Repo{Host: host, Path: path}
+}
