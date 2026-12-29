@@ -30,6 +30,8 @@ const (
 	cloneDir   = "clone"
 	enginesDir = "engines"
 	lockFile   = "lock"
+	// networkFile is the lock under which agi reaches the remote (see lockNetwork).
+	networkFile = "network.lock"
 )
 
 // repoSettings is the committed settings file of a code repo.

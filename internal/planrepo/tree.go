@@ -184,7 +184,7 @@ func (t *treeCheck) add(meta []string, path string) string {
 		return problem
 	}
 	// A disk may ignore case and the form in which an accent is written.
-	key := norm.NFD.String(t.fold.String(norm.NFD.String(path)))
+	key := foldPath(t.fold, path)
 	// Each folder above was an entry, and checked, before. Else one name holds a slash, such as "../x".
 	if i := strings.LastIndexByte(key, '/'); i >= 0 {
 		if _, listed := t.seen[key[:i]]; !listed {
@@ -209,6 +209,11 @@ func (t *treeCheck) add(meta []string, path string) string {
 		t.files = append(t.files, treeFile{meta[2], path})
 	}
 	return ""
+}
+
+// foldPath is the same for two paths that can be one file.
+func foldPath(fold cases.Caser, path string) string {
+	return norm.NFD.String(fold.String(norm.NFD.String(path)))
 }
 
 var (

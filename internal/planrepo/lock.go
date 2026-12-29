@@ -27,8 +27,8 @@ func (e *BusyError) Error() string {
 	return fmt.Sprintf("another agi has been working in the plan repo %s for %s; nothing was changed, so wait for it to end and run the command again", e.Key, e.Waited)
 }
 
-// lockKey is the context key of the lock on the clone in home, whose value is a *hold.
-type lockKey struct{ home string }
+// lockKey is the context key of one lock file, whose value is a *hold.
+type lockKey struct{ file string }
 
 type hold struct{ released atomic.Bool }
 
@@ -41,27 +41,48 @@ type hold struct{ released atomic.Bool }
 // and does nothing for such an inner call. Work that must exclude each other in one process, such as
 // two goroutines, must not share that context.
 func (c *Clone) Lock(ctx context.Context) (held context.Context, unlock func(), err error) {
-	key := lockKey{c.Home}
-	if h, ok := ctx.Value(key).(*hold); ok && !h.released.Load() {
+	return c.take(ctx, lockFile, lockWait)
+}
+
+// lockNetwork takes the lock under which agi reaches the remote. It is apart from the lock of the clone, so
+// that commands can use the files while another agi waits for a server. Whoever needs both takes this one
+// first; the other way round two processes could wait for each other, so that is an error.
+func (c *Clone) lockNetwork(ctx context.Context) (held context.Context, unlock func(), err error) {
+	if !c.holds(ctx, networkFile) && c.holds(ctx, lockFile) {
+		return nil, nil, errors.New("planrepo: the remote must not be reached while the lock of the clone is held")
+	}
+	return c.take(ctx, networkFile, lockWait)
+}
+
+func (c *Clone) holds(ctx context.Context, name string) bool {
+	h, ok := ctx.Value(lockKey{filepath.Join(c.Home, name)}).(*hold)
+	return ok && !h.released.Load()
+}
+
+func (c *Clone) take(ctx context.Context, name string, atMost time.Duration) (held context.Context, unlock func(), err error) {
+	if c.holds(ctx, name) {
 		return ctx, func() {}, nil
 	}
-	release, err := c.wait(ctx)
+	file := filepath.Join(c.Home, name)
+	release, err := c.wait(ctx, file, atMost)
 	if err != nil {
 		return nil, nil, err
 	}
 	h := &hold{}
-	return context.WithValue(ctx, key, h), func() {
+	return context.WithValue(ctx, lockKey{file}, h), func() {
 		if !h.released.Swap(true) {
 			release()
 		}
 	}, nil
 }
 
-func (c *Clone) wait(ctx context.Context) (release func(), err error) {
-	file := filepath.Join(c.Home, lockFile)
-	deadline := time.Now().Add(lockWait)
+func (c *Clone) wait(ctx context.Context, file string, atMost time.Duration) (release func(), err error) {
+	began := time.Now()
+	deadline := began.Add(atMost)
 	for {
-		if err := ctx.Err(); err != nil {
+		if err := ctx.Err(); errors.Is(err, context.DeadlineExceeded) && time.Since(began) > lockPoll {
+			return nil, &BusyError{Key: c.Key, Waited: time.Since(began).Round(time.Second)} // it was this wait that took too long
+		} else if err != nil {
 			return nil, err
 		}
 		release, err := private.Lock(file)
@@ -72,7 +93,7 @@ func (c *Clone) wait(ctx context.Context) (release func(), err error) {
 			return nil, fmt.Errorf("plan repo %s: %w", c.Key, err)
 		}
 		if !time.Now().Before(deadline) {
-			return nil, &BusyError{Key: c.Key, Waited: lockWait}
+			return nil, &BusyError{Key: c.Key, Waited: atMost}
 		}
 		select {
 		case <-ctx.Done():

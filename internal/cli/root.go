@@ -130,6 +130,20 @@ func NewRootCommand() *cobra.Command {
 		}
 	}
 
+	// Last before the command itself: what others pushed to the plan repo comes in.
+	for _, sub := range append(slices.Clone(all), root) {
+		before := sub.PersistentPreRunE
+		if before == nil {
+			before = preflight
+		}
+		sub.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+			if err := before(cmd, args); err != nil {
+				return err
+			}
+			return syncBefore(cmd, args)
+		}
+	}
+
 	// Positional-argument validation failures are usage errors.
 	for _, sub := range all {
 		if validate := sub.Args; validate != nil {
@@ -182,8 +196,13 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	if err := root.Execute(); err != nil {
+	ctx, syncAfter := withPlanSync(stderr)
+	err = root.ExecuteContext(ctx)
+	if err != nil {
 		report(stderr, err)
+	}
+	syncAfter() // also when the command failed: it may have written before that
+	if err != nil {
 		return ExitCode(err)
 	}
 	return ExitOK

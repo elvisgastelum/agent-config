@@ -14,6 +14,9 @@ type registration struct {
 	// ownArgs marks a command that parses its own arguments: no global flag table and no
 	// preflight, so it never prints notices, writes config or re-applies on the way.
 	ownArgs bool
+	// noSync marks a command that runs all the time by itself, so it never syncs the plan repo, not even
+	// to commit there.
+	noSync bool
 	// skipReapply marks a command that has the preflight without the start-up re-apply.
 	skipReapply bool
 	// refuseFlags refuses the global flags that do not apply to the command, instead of

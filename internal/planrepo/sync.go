@@ -1,0 +1,517 @@
+package planrepo
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/elvisgastelum/agent-config/internal/version"
+)
+
+// The sync keeps the managed clone and the remote together with nobody asking for it. Every agi command
+// runs Sync.Before, does its work, and runs Sync.After. No process works on after the command.
+//
+//   - commit.go commits the known files that changed.
+//   - merge.go puts the changes of this machine on top of the newest fetched commit. It does what a rebase
+//     does, but outside the working tree: the result is complete, or known to be impossible, before any file
+//     changes. So no command can find the clone in the middle of a rebase.
+//   - apply.go then changes the files. refs/agi/next names the result until that is done, so the next command
+//     finishes what a crash cut off.
+//
+// The lock of the clone is held for work on this machine only, and the network lock (see lockNetwork) while
+// agi waits for the remote.
+
+const (
+	pushTries   = 5                // a push that loses the race against another machine this often gives up
+	freshFor    = time.Minute      // how long a fetch counts for a push of the same command
+	quietFor    = time.Minute      // how long agi leaves a remote alone that did not answer in time
+	limitGC     = 10 * time.Second // git tidies its objects for this long at most
+	fetchedFile = "fetched"        // in Clone.Home: its time is when the last good fetch began
+	silentFile  = "no-answer"      // in Clone.Home: its time is when the remote last did not answer in time
+)
+
+// DefaultSyncLimit is how long one half of a sync waits for other agi processes and the remote.
+const DefaultSyncLimit = 15 * time.Second
+
+// Sync is the sync of one agi command.
+type Sync struct {
+	c      *Clone
+	noPush bool
+	limit  time.Duration
+
+	fetched time.Time // when the last fetch of this command began that ended well
+	failed  time.Time // when this command last failed to sync
+	held    map[string]heldFile
+	notes   []string
+	tmp     string // a folder for files of one hold of the lock
+}
+
+// NewSync returns the Sync of one command. With noPush nothing leaves this machine: it commits and fetches,
+// and the push waits for a later command. limit bounds the waiting in Before and in After, each.
+func (c *Clone) NewSync(noPush bool, limit time.Duration) *Sync {
+	return &Sync{c: c, noPush: noPush, limit: limit}
+}
+
+// OfflineError means that the remote could not be used. The clone works without it.
+type OfflineError struct {
+	Key  string
+	Slow time.Duration // how long agi waited for an answer; 0 when the remote or git said no
+	Err  error
+}
+
+func (e *OfflineError) Error() string {
+	const kept = "Your changes are kept on this machine, and a later command sends them"
+	if e.Slow > 0 {
+		return fmt.Sprintf("the plan repo %s did not answer within %s. %s; agi leaves the remote alone for a minute now", e.Key, e.Slow, kept)
+	}
+	first, rest, _ := strings.Cut(e.Err.Error(), "\n")
+	if said, _, _ := strings.Cut(strings.TrimSpace(rest), "\n"); said != "" {
+		first = said // what git printed says more than its exit code
+	}
+	return fmt.Sprintf("agi could not reach the plan repo %s: %s. %s", e.Key, strings.TrimSuffix(first, "."), kept)
+}
+func (e *OfflineError) Unwrap() error { return e.Err }
+
+// StopError means that a person has to settle something. Nothing was changed.
+type StopError struct{ Key, Path, Problem, Next string }
+
+func (e *StopError) Error() string {
+	at := ""
+	if e.Path != "" {
+		at = e.Path + " "
+	}
+	return fmt.Sprintf("plan repo %s: %s%s. agi changed nothing, and nothing is pushed or fetched into your plans until it is settled. %s", e.Key, at, e.Problem, e.Next)
+}
+
+// Notes are the messages for the user that are no failure of the sync, such as files that it holds back.
+func (s *Sync) Notes() []string {
+	var out []string
+	for _, path := range sortedKeys(s.held) {
+		if h := s.held[path]; !h.silent {
+			out = append(out, fmt.Sprintf("plan repo %s: %s %s", s.c.Key, plainPath(path), h.why))
+		}
+	}
+	return append(out, s.notes...)
+}
+
+// plainPath is path as it may go to a terminal.
+func plainPath(path string) string {
+	if strings.ContainsFunc(path, func(r rune) bool { return !unicode.IsPrint(r) }) || !utf8.ValidString(path) {
+		return strconv.Quote(path)
+	}
+	return path
+}
+
+// Before runs ahead of the command: it commits what was left, such as a body that an editor wrote, and brings
+// in what others pushed. It never pushes.
+func (s *Sync) Before(ctx context.Context) error {
+	err := s.locked(ctx, s.commit)
+	if err != nil {
+		return s.fail(err)
+	}
+	return s.fail(s.reach(ctx, func(net context.Context) error { return s.fetch(ctx, net, true) }))
+}
+
+// After runs when the command has ended, also when it failed: it commits what the command wrote and pushes it.
+func (s *Sync) After(ctx context.Context) error {
+	if err := s.locked(ctx, s.commit); err != nil {
+		return s.fail(err)
+	}
+	if s.noPush || !s.failed.IsZero() && time.Since(s.failed) < quietFor {
+		return nil // what failed was said then, and the next command tries again
+	}
+	if waiting, err := s.waiting(ctx); err != nil || !waiting {
+		return s.fail(err)
+	}
+	return s.fail(s.reach(ctx, func(net context.Context) error { return s.push(ctx, net) }))
+}
+
+func (s *Sync) fail(err error) error {
+	if err != nil {
+		s.failed = time.Now()
+	}
+	return err
+}
+
+// locked runs work with the lock of the clone, after the checks that every use of the clone needs. It first
+// finishes what an earlier sync left half done.
+func (s *Sync) locked(ctx context.Context, work func(ctx context.Context) error) error {
+	c := s.c
+	if err := c.Check(); err != nil { // before the lock, whose folder may not exist
+		return err
+	}
+	in, unlock, err := c.take(ctx, lockFile, s.limit)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := errors.Join(c.Check(), c.checkFiles()); err != nil {
+		return err
+	}
+	o, err := c.origin()
+	if err != nil {
+		return err
+	}
+	if err := c.byHand(o.branch); err != nil {
+		return err
+	}
+	stale, err := filepath.Glob(filepath.Join(c.Home, "sync-*"))
+	if err != nil {
+		return err
+	}
+	for _, dir := range stale {
+		_ = os.RemoveAll(dir) // only the holder of the lock has one
+	}
+	if s.tmp, err = os.MkdirTemp(c.Home, "sync-"); err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(s.tmp) }()
+	if err := s.finish(in); err != nil {
+		return err
+	}
+	return work(in)
+}
+
+// byHand refuses to work in a clone in which a person is in the middle of a git command.
+func (c *Clone) byHand(branch string) error {
+	git := filepath.Join(c.Root, ".git")
+	for _, name := range []string{"rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"} {
+		if _, err := os.Lstat(filepath.Join(git, name)); err == nil {
+			return &StopError{Key: c.Key, Problem: "somebody started a rebase or a merge in " + c.Root + " by hand",
+				Next: "Finish it there, or end it with git rebase --abort or git merge --abort"}
+		}
+	}
+	head, err := readSmall(filepath.Join(git, "HEAD"))
+	if err != nil {
+		return fmt.Errorf("plan repo %s: %w", c.Key, err)
+	}
+	if strings.TrimSpace(string(head)) != "ref: refs/heads/"+branch {
+		return &StopError{Key: c.Key, Problem: "somebody checked out something else in " + c.Root, Next: "Run git switch " + branch + " there"}
+	}
+	return nil
+}
+
+// refs are the commits that a sync works with, "" for one that is not there.
+type refs struct {
+	branch string
+	local  string // the plan branch of the clone, whose files are in the working tree
+	remote string // the last commit of the remote that agi fetched and checked, or pushed
+	next   string // see apply.go
+}
+
+const nextRef = "refs/agi/next"
+
+func (c *Clone) refs(ctx context.Context) (r refs, err error) {
+	o, err := c.origin()
+	if err != nil {
+		return r, err
+	}
+	r.branch = o.branch
+	out, err := c.Git(ctx, "for-each-ref", "--format=%(refname) %(objectname)")
+	if err != nil {
+		return r, err
+	}
+	for _, line := range strings.Split(out, "\n") {
+		name, commit, _ := strings.Cut(line, " ")
+		switch name {
+		case "refs/heads/" + r.branch:
+			r.local = commit
+		case "refs/remotes/origin/" + r.branch:
+			r.remote = commit
+		case nextRef:
+			r.next = commit
+		}
+	}
+	return r, nil
+}
+
+// waiting reports whether this machine has commits that the remote may not have.
+func (s *Sync) waiting(ctx context.Context) (bool, error) {
+	r, err := s.c.refs(ctx)
+	return r.local != "" && r.local != r.remote, err
+}
+
+// reach runs work with the network lock, within the time limit, and says what a failure of it means.
+func (s *Sync) reach(ctx context.Context, work func(net context.Context) error) error {
+	c := s.c
+	net, cancel := context.WithTimeout(ctx, s.limit)
+	defer cancel()
+	net, done, err := c.lockNetwork(net)
+	if err != nil {
+		var busy *BusyError
+		if ctx.Err() == nil && (errors.As(err, &busy) || errors.Is(err, context.DeadlineExceeded)) {
+			return fmt.Errorf("another agi has been waiting for the plan repo %s for %s, so this command did not sync; a later one does", c.Key, s.limit)
+		}
+		return err
+	}
+	defer done()
+	silent := filepath.Join(c.Home, silentFile)
+	if since := age(silent); since < quietFor {
+		return fmt.Errorf("the plan repo %s did not answer a moment ago, so this command did not sync; agi tries again in %s", c.Key, (quietFor - since).Round(time.Second))
+	}
+	err = work(net)
+	if ctx.Err() != nil {
+		return ctx.Err() // the person stopped agi
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		_ = touch(silent, time.Now()) // without it the next command waits as long again
+		return &OfflineError{Key: c.Key, Slow: s.limit, Err: err}
+	}
+	return err
+}
+
+// age is how long ago file was written, and more than any limit when it was not or lies in the future.
+func age(file string) time.Duration {
+	if st, err := os.Lstat(file); err == nil {
+		if since := time.Since(st.ModTime()); since >= 0 {
+			return since
+		}
+	}
+	return 1 << 62
+}
+
+func touch(file string, at time.Time) error {
+	if err := writeWhole(file, nil); err != nil {
+		return err
+	}
+	return os.Chtimes(file, at, at)
+}
+
+// fetch brings the newest commit of the remote into the files of the clone. With share it is content with the
+// fetch of another agi that began after this one asked. net has the network lock and the time limit, ctx
+// neither: work on the files is never cut off by the limit.
+func (s *Sync) fetch(ctx, net context.Context, share bool) error {
+	c := s.c
+	began, last := time.Now(), filepath.Join(c.Home, fetchedFile)
+	asked := began
+	if at, ok := net.Deadline(); ok {
+		asked = at.Add(-s.limit)
+	}
+	st, err := os.Lstat(last)
+	if !share || err != nil || st.ModTime().Before(asked) || st.ModTime().After(began) {
+		_, err := c.Fetch(net)
+		var none *NoBranchError
+		switch {
+		case err == nil:
+			if err := touch(last, began); err != nil {
+				return err
+			}
+		case errors.As(err, &none) && !none.Gone: // the first push makes the branch
+		default:
+			return s.remoteError(net, err)
+		}
+	}
+	if err := s.locked(ctx, s.settle); err != nil {
+		return err
+	}
+	s.fetched = began
+	return nil
+}
+
+// remoteError tells a failure to reach the remote from one that has its own message.
+func (s *Sync) remoteError(net context.Context, err error) error {
+	var busy *BusyError
+	if errors.As(err, &busy) {
+		return err
+	}
+	if net.Err() != nil {
+		return net.Err()
+	}
+	var tree *TreeError
+	var rewritten *RewrittenError
+	var branch *NoBranchError
+	var unconfirmed *UnconfirmedError
+	if errors.As(err, &tree) || errors.As(err, &rewritten) || errors.As(err, &branch) || errors.As(err, &unconfirmed) || exitCode(err) == 0 {
+		return err
+	}
+	return &OfflineError{Key: s.c.Key, Err: err}
+}
+
+// settle makes the files of the clone hold the newest fetched commit and every change of this machine, and
+// runs the after-fetch steps on them. It runs with the lock.
+func (s *Sync) settle(ctx context.Context) error {
+	if err := s.integrate(ctx); err != nil {
+		return err
+	}
+	// Again: what was fetched may need a newer agi, or make a clone usable that was not.
+	if ok, err := s.usable(); !ok {
+		return err
+	}
+	r, err := s.c.refs(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.c.runAfterFetch(ctx, r.remote); err != nil {
+		return err
+	}
+	return s.commit(ctx)
+}
+
+// integrate commits, then puts the commits of this machine on top of the fetched one. An edit in between
+// makes it start again.
+func (s *Sync) integrate(ctx context.Context) error {
+	for range 3 {
+		if err := s.commit(ctx); err != nil {
+			return err
+		}
+		r, err := s.c.refs(ctx)
+		if err != nil {
+			return err
+		}
+		if err := s.merge(ctx, r); !errors.Is(err, errMoved) {
+			return err
+		}
+	}
+	return s.moving()
+}
+
+// errMoved means that a file changed while agi worked with it.
+var errMoved = errors.New("a file changed in the meantime")
+
+func (s *Sync) moving() error {
+	return fmt.Errorf("the files in %s keep changing while agi works on them, so this command did not sync; a later one does", s.c.Root)
+}
+
+// usable reports whether this agi may write the plan repo as it is in the working tree. err says why not; it is
+// nil for a remote in which nobody has made a plan repo yet.
+func (s *Sync) usable() (bool, error) {
+	_, _, err := Load(s.c.Root)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		if _, headErr := os.Lstat(s.c.Plans); errors.Is(headErr, fs.ErrNotExist) {
+			return false, nil
+		}
+	}
+	return false, err
+}
+
+// checkSettings refuses a commit whose settings file this agi cannot use, before it replaces the one in use:
+// the plans on this machine stay readable.
+func (s *Sync) checkSettings(data []byte) error {
+	if _, _, err := parse(data, version.Running(), version.ReleaseLine()); err != nil {
+		return fmt.Errorf("plan repo %s: agi does not use the newest commit, because of its %s: %w. This machine keeps the plans it has, and nothing is pushed", s.c.Key, SettingsFile, err)
+	}
+	return nil
+}
+
+// push sends the commits of this machine. When another machine was faster, it fetches, merges and tries again.
+func (s *Sync) push(ctx, net context.Context) error {
+	c := s.c
+	fresh := !s.fetched.IsZero() && time.Since(s.fetched) < freshFor
+	for try := 1; ; try++ {
+		if !fresh {
+			if err := s.fetch(ctx, net, false); err != nil {
+				return err
+			}
+		}
+		var branch, commit string
+		err := s.locked(ctx, func(ctx context.Context) (err error) {
+			if fresh { // else fetch just did it
+				if err := s.settle(ctx); err != nil { // another agi may have fetched since
+					return err
+				}
+			}
+			branch, commit, err = s.toPush(ctx)
+			return err
+		})
+		if err != nil || commit == "" {
+			return err
+		}
+		err = c.push(net, branch, commit)
+		if err == nil {
+			tidy, cancel := context.WithTimeout(ctx, limitGC)
+			defer cancel()
+			_, _ = c.run(tidy, local, "gc", "--auto", "-q") // agi keeps git from doing it during a fetch
+			return nil
+		}
+		var rejected *RejectedError
+		if !errors.As(err, &rejected) {
+			return s.remoteError(net, err)
+		}
+		if try == pushTries {
+			return fmt.Errorf("others pushed to the plan repo %s first, %d times in a row. Your changes are kept on this machine, and a later command sends them", c.Key, try)
+		}
+		fresh = false
+		select {
+		case <-net.Done():
+			return net.Err()
+		case <-time.After(time.Duration(rand.IntN(100*try)) * time.Millisecond): // so two machines do not race in step
+		}
+	}
+}
+
+// toPush returns the commit to push, "" when there is nothing. What waits becomes one commit, and the
+// before-commit steps see all of it: a person may have committed by hand in the clone, also something that a
+// later commit removed again. So nothing leaves this machine that the steps did not see.
+func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
+	c := s.c
+	if ok, err := s.usable(); !ok {
+		return "", "", err
+	}
+	r, err := c.refs(ctx)
+	if err != nil || r.local == "" || r.local == r.remote {
+		return "", "", err
+	}
+	if r.remote != "" {
+		// Another agi may have fetched since settle looked, which the push will find out; then settle runs again.
+		if follows, err := c.isAncestor(ctx, r.remote, r.local); err != nil || !follows {
+			return "", "", err
+		}
+	}
+	changes, err := c.diff(ctx, r.remote, r.local)
+	if err != nil {
+		return "", "", err
+	}
+	files := make([]CommitFile, len(changes))
+	var ids []string
+	var at []int
+	for i, ch := range changes {
+		files[i] = CommitFile{Path: ch.name, Deleted: ch.to == ""}
+		if ch.to != "" {
+			ids, at = append(ids, ch.to), append(at, i)
+		}
+	}
+	if err := c.blobs(ctx, ids, func(i int, data []byte) error { files[at[i]].Data = data; return nil }); err != nil {
+		return "", "", err
+	}
+	for _, f := range files {
+		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && (hasOurMarkers(f.Data) || HasConflictMarkers(string(f.Data))) {
+			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: "holds the markers of a conflict", Next: "Settle it in " + c.file(f.Path)}
+		}
+	}
+	if len(files) > 0 {
+		if err := c.runBeforeCommit(ctx, files); err != nil {
+			return "", "", err
+		}
+	}
+	list := []string{"rev-list", "--count", r.local}
+	if r.remote != "" {
+		list = append(list, "^"+r.remote)
+	}
+	count, err := c.Git(ctx, list...)
+	if err != nil {
+		return "", "", err
+	}
+	if strings.TrimSpace(count) != "1" {
+		commit, err := c.commitTree(ctx, r.local+"^{tree}", fmt.Sprintf("agi: update %d %s", len(files), plural(len(files), "file")), r.remote)
+		if err != nil {
+			return "", "", err
+		}
+		if _, err := c.Git(ctx, "update-ref", "-m", "agi: one commit to push", "refs/heads/"+r.branch, commit, r.local); err != nil {
+			return "", "", err
+		}
+		r.local = commit
+	}
+	return r.branch, r.local, nil
+}

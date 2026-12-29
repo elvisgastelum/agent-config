@@ -1,0 +1,204 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
+)
+
+// syncMachines gives two machines with a code repo that is connected to one plan repo.
+func syncMachines(t *testing.T) (r *planrepotest.Repo, a, b *planrepotest.Code, on func(c *planrepotest.Clone, code *planrepotest.Code)) {
+	t.Setenv("CLAUDECODE", "")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
+	r = planrepotest.New(t)
+	a, b = r.A.Connect(r), r.B.Connect(r)
+	on = func(c *planrepotest.Clone, code *planrepotest.Code) {
+		t.Helper()
+		c.Use()
+		t.Chdir(code.Dir)
+	}
+	for _, m := range []struct {
+		c    *planrepotest.Clone
+		code *planrepotest.Code
+	}{{r.B, b}, {r.A, a}} {
+		on(m.c, m.code)
+		saveInstalls(t, "", "planning")
+	}
+	return r, a, b, on
+}
+
+func mustRun(t *testing.T, args ...string) (out, errs string) {
+	t.Helper()
+	code, out, errs := run(args...)
+	if code != ExitOK {
+		t.Fatalf("%v: code=%d err=%q", args, code, errs)
+	}
+	var kept []string
+	for _, line := range strings.SplitAfter(errs, "\n") {
+		if !strings.Contains(line, "has no release version") { // true of every test build
+			kept = append(kept, line)
+		}
+	}
+	return out, strings.Join(kept, "")
+}
+
+// TestCommandsSyncThePlanRepo: plain commands on two machines share their changes.
+func TestCommandsSyncThePlanRepo(t *testing.T) {
+	r, a, b, on := syncMachines(t)
+	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
+	mustRun(t, "run", "query", "UPDATE plan SET title = 'From ana'")
+	on(r.B, b)
+	if out, errs := mustRun(t, "run", "query", "SELECT title FROM plan"); !strings.Contains(out, "From ana") || errs != "" {
+		t.Errorf("out=%q err=%q", out, errs)
+	}
+	mustRun(t, "run", "query", "UPDATE plan SET outcome = 'From ben'")
+	on(r.A, a)
+	mustRun(t, "status") // any command brings it in
+	if out := r.A.Git("-C", a.Clone.Root, "rev-parse", "HEAD"); out != r.A.Git("--git-dir="+r.Remote, "rev-parse", "main") {
+		t.Error("status did not sync")
+	}
+
+	// Offline: a warning, and the same output and exit code. The change arrives later.
+	if err := os.Rename(r.Remote, r.Remote+".away"); err != nil {
+		t.Fatal(err)
+	}
+	out, errs := mustRun(t, "run", "query", "--json", "UPDATE plan SET title = 'Offline'")
+	if out != "{\n  \"changes\": 1\n}\n" || strings.Count(errs, "warning: agi could not reach the plan repo git.example.com/team/plans") != 1 || strings.Count(errs, "\n") != 1 {
+		t.Errorf("offline: out=%q err=%q", out, errs)
+	}
+	head := r.A.Git("-C", a.Clone.Root, "rev-parse", "HEAD")
+	if err := os.WriteFile(filepath.Join(a.Clone.Root, "sprints"), nil, 0o644); err != nil { // would be named by a sync
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"run", "hook", "planning-guard"}, {"run", "statusline"}, {"--help"}, {"help"}, {"--version"}, {"run"}, {"unknown"}, {}, {"install", "--dry-run", "planning"},
+	} {
+		withStdin(t, "{}")
+		if _, _, errs := run(args...); strings.Contains(errs, "plan repo") {
+			t.Errorf("%v synced: %s", args, errs)
+		}
+	}
+	if err := os.Remove(filepath.Join(a.Clone.Root, "sprints")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(r.Remote+".away", r.Remote); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(r.A.Home) // the folder that counts is the one the command works on
+	mustRun(t, "run", "query", "--project", a.Dir, "SELECT 1")
+	if now := r.A.Git("--git-dir="+r.Remote, "rev-parse", "main"); now != head {
+		t.Errorf("the remote has %s, want %s", now, head)
+	}
+	on(r.B, b)
+	if out, _ := mustRun(t, "run", "query", "SELECT title, outcome FROM plan"); !strings.Contains(out, "Offline") || !strings.Contains(out, "From ben") {
+		t.Errorf("out = %s", out)
+	}
+	// A command that fails still pushes what waits.
+	body := filepath.Join(filepath.Dir(globOne(t, filepath.Join(b.Clone.Plans, "*", "demo", "plan.json"))), "plan.md")
+	if err := os.WriteFile(body, []byte("# Text\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := run("run", "query", "SELECT nothing FROM nowhere"); code == ExitOK {
+		t.Fatal("the query worked")
+	}
+	on(r.A, a)
+	if out, _ := mustRun(t, "run", "query", "SELECT body FROM plan"); !strings.Contains(out, "# Text") {
+		t.Errorf("out = %s", out)
+	}
+}
+
+func globOne(t *testing.T, pattern string) string {
+	t.Helper()
+	found, err := filepath.Glob(pattern)
+	if err != nil || len(found) != 1 {
+		t.Fatalf("%s: %v, %v", pattern, found, err)
+	}
+	return found[0]
+}
+
+// TestPlanningNeverPushes: under the planning guard agi run query commits and fetches, and does not push.
+func TestPlanningNeverPushes(t *testing.T) {
+	r, a, b, on := syncMachines(t)
+	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
+	remote := func() string { return r.A.Git("--git-dir="+r.Remote, "rev-parse", "main") }
+	transcript := filepath.Join(r.A.Home, ".claude", "projects", "-code", "S1.jsonl")
+	write := func(name string) {
+		t.Helper()
+		line := `{"type":"user","message":{"role":"user","content":"<command-name>/` + name + `</command-name>"}}` + "\n"
+		if err := os.MkdirAll(filepath.Dir(transcript), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(transcript, []byte(line), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("planning")
+	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "S1")
+	on(r.B, b)
+	t.Setenv("CLAUDECODE", "")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
+	mustRun(t, "run", "query", "UPDATE plan SET outcome = 'From ben'")
+	on(r.A, a)
+	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "S1")
+	was := remote()
+	if _, errs := mustRun(t, "run", "query", "UPDATE plan SET title = 'Planned'"); errs != "" {
+		t.Errorf("err = %q", errs)
+	}
+	if out, _ := mustRun(t, "run", "query", "SELECT title, outcome FROM plan"); !strings.Contains(out, "Planned") || !strings.Contains(out, "From ben") {
+		t.Errorf("out = %s", out)
+	}
+	if remote() != was {
+		t.Fatal("a planning run pushed")
+	}
+	if out := r.A.Git("-C", a.Clone.Root, "status", "--porcelain"); out != "" {
+		t.Errorf("not committed: %s", out)
+	}
+	// Without the transcript nobody can tell, so nothing leaves and the user hears why.
+	if err := os.Remove(transcript); err != nil {
+		t.Fatal(err)
+	}
+	if _, errs := mustRun(t, "run", "query", "SELECT 1"); !strings.Contains(errs, "cannot find the transcript") || remote() != was {
+		t.Errorf("err = %q", errs)
+	}
+	write("continue")
+	if _, errs := mustRun(t, "run", "query", "SELECT 1"); errs != "" || remote() == was {
+		t.Errorf("after planning nothing was pushed: %q", errs)
+	}
+}
+
+// TestConnectedClone: a repository without a plan repo, or without a clone of it, starts no git.
+func TestConnectedClone(t *testing.T) {
+	r, a, _, _ := syncMachines(t)
+	data := paths.FromOS().DataDir()
+	sub := filepath.Join(a.Dir, "some", "folder")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if c := connectedClone(data, sub); c == nil || c.Root != a.Clone.Root {
+		t.Errorf("in a folder of the repository: %+v", c)
+	}
+	t.Setenv("PATH", t.TempDir())
+	for name, dir := range map[string]string{"not connected": r.A.Dir, "no repository": t.TempDir()} {
+		if c := connectedClone(data, dir); c != nil {
+			t.Errorf("%s: %+v", name, c)
+		}
+	}
+	if c := connectedClone(t.TempDir(), a.Dir); c != nil {
+		t.Errorf("no clone: %+v", c)
+	}
+}
+
+func TestSyncLimit(t *testing.T) {
+	for setting, want := range map[string]string{"": "15s", "40": "40s", "0": "15s", "x": "15s", "601": "15s"} {
+		got, err := syncLimit(setting)
+		if got.String() != want || (err != nil) != (want == "15s" && setting != "") {
+			t.Errorf("%q: %v, %v", setting, got, err)
+		}
+	}
+}

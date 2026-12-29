@@ -13,3 +13,7 @@ func AllowFileRemotes(t interface{ Cleanup(func()) }) {
 	fileRemotes = true
 	t.Cleanup(func() { fileRemotes = old })
 }
+
+// at is called at the moments of a sync at which a crash or an edit would hurt most. A test makes it fail,
+// which leaves everything as a killed agi would, or changes a file there.
+var at = func(point, file string) error { return nil }
