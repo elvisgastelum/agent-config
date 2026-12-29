@@ -187,7 +187,7 @@ func duplicateNames(flows, concepts, cmds, items []string) []string {
 		count[name]++
 	}
 	for _, name := range items {
-		if !slices.Contains(cmds, name) || name == commands.Guide {
+		if !slices.Contains(cmds, name) {
 			count[name]++
 		}
 	}
@@ -233,7 +233,7 @@ func TestGuideNamesAreUnique(t *testing.T) {
 		{cmds: []string{"list"}, want: []string{"list"}},
 		{items: []string{"list"}, want: []string{"list"}},
 		{flows: []string{"list"}, want: []string{"list"}},
-		{cmds: []string{"guide"}, items: []string{"guide"}, want: []string{"guide"}},
+		{cmds: []string{"guide"}, items: []string{"guide"}},
 		{cmds: []string{"guide"}, concepts: []string{"guide"}, want: []string{"guide"}},
 		{flows: []string{"guide"}, want: []string{"guide"}},
 	} {

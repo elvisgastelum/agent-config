@@ -78,7 +78,7 @@ func TestCLIReads(t *testing.T) {
 		"run products list", "run products list --json", "run products list --", "run prd check a.md",
 		"run prd check -- -a.md", "run prd scan a.md b.md", "run company show --json", "run sprint next --json",
 		"run --help", "run sprint --help", "run products add x --help", "install -h",
-		"guide", "guide run query", "guide plan new", "guide list", "guide hook", "guide --help", "guide -- install",
+		"guide", "guide run query", "guide plan new", "guide list", "guide hook", "guide --help", "guide -- install", "install guide --help",
 	} {
 		if !CLIReads(strings.Fields(line), "sprint") {
 			t.Errorf("%q: refused", line)
@@ -92,7 +92,7 @@ func TestCLIReads(t *testing.T) {
 		"run sprint next --year 2026", "run catalog", "catalog", "status", "doctor --json", "config", "run Products list",
 		"run plan progress", "run plan progress --help", "run query x", "run query x --help", "run hook x --help",
 		"run statusline --help", "run delegate --help", "run delegate edit x -- --help", "run bogus",
-		"guide --json", "guide query --json", "run guide", "run guide run query", "--json guide", "guide --project /x",
+		"guide --json", "guide query --json", "run query guide --help", "run guide", "run guide run query", "--json guide", "guide --project /x",
 	} {
 		if CLIReads(strings.Fields(line), "sprint") {
 			t.Errorf("%q: passes", line)

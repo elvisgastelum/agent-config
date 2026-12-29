@@ -24,11 +24,12 @@ var (
 	// plainWord is an argument that cannot hide an option or a command.
 	plainWord = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 	// noHelpCall are the commands whose --help does not count as a help call: those that parse
-	// their own arguments, and delegate, which starts a headless agent these guards do not see.
+	// their own arguments, but for guide, which runs nothing, and delegate, which starts a headless
+	// agent these guards do not see.
 	noHelpCall = func() map[string]bool {
 		names := set("delegate")
 		for _, c := range commands.All() {
-			names[c.Name] = names[c.Name] || c.OwnArgs
+			names[c.Name] = names[c.Name] || c.OwnArgs && !isGuide(c)
 		}
 		return names
 	}()
