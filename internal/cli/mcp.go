@@ -57,7 +57,7 @@ func newMCPCommand() *cobra.Command {
 					}
 					return store, err
 				},
-				Fetch: func(ctx context.Context) bool { return fetchForServer(ctx, host, warn) },
+				Fetch: func(ctx context.Context, limit time.Duration) bool { return fetchForServer(ctx, host, limit, warn) },
 			})
 		},
 	}
@@ -66,7 +66,7 @@ func newMCPCommand() *cobra.Command {
 // fetchForServer is the first half of the sync of a command: it commits what is left and brings in what others pushed.
 // It never pushes: the next command does. What a person should know stays for that command too, because few runtimes
 // show what a server writes to stderr.
-func fetchForServer(ctx context.Context, host paths.Paths, warn func(string)) bool {
+func fetchForServer(ctx context.Context, host paths.Paths, most time.Duration, warn func(string)) bool {
 	clone := connectedClone(host.DataDir(), ".")
 	if clone == nil {
 		return true
@@ -75,7 +75,7 @@ func fetchForServer(ctx context.Context, host paths.Paths, warn func(string)) bo
 	if err != nil {
 		warn(err.Error())
 	}
-	sync := clone.NewSync(true, min(limit, maxServerSync))
+	sync := clone.NewSync(true, min(limit, maxServerSync, most))
 	failed := sync.Before(ctx)
 	if failed != nil {
 		warn(failed.Error())

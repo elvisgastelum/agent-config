@@ -29,8 +29,8 @@ const Name = "agi"
 // seconds.
 const callLimit = 55 * time.Second
 
-// readLimit is the part of callLimit that is left to open and read the plans: the sync ends before it, and a call that
-// waited so long that only this part is left does not sync.
+// readLimit is the part of callLimit that is left to open and read the plans: the sync waits for the
+// remote only before it, and a call that waited so long that only this part is left does not sync.
 const readLimit = 20 * time.Second
 
 // maxError is how much of an error the agent sees, in bytes.
@@ -42,9 +42,10 @@ type Options struct {
 	DataDir string // paths.DataDir
 	// Open opens the plans of the repository that the server works for.
 	Open func(ctx context.Context) (planstore.Store, error)
-	// Fetch brings in what others pushed, within a time limit and without holding a lock afterwards. It reports
+	// Fetch brings in what others pushed and holds no lock afterwards. It waits for others at most as long as limit, and
+	// works on the files until ctx ends: cut off earlier, it would leave a mix of old and new ones to read. It reports
 	// whether that worked, or there was nothing to do.
-	Fetch func(ctx context.Context) bool
+	Fetch func(ctx context.Context, limit time.Duration) bool
 	// Warn tells the person something. It never writes to the output of the server.
 	Warn func(text string)
 }
@@ -68,6 +69,7 @@ type server struct {
 	Options
 	ctx     context.Context // of Serve: the SDK does not end the calls with it
 	working chan struct{}   // holds the one tool that works: they share the clone, and the inbox its cursor
+	cut     bool            // whether the last sync was cut off, maybe between two files. Of the tool that works
 
 	mu   sync.Mutex
 	last int
@@ -86,9 +88,9 @@ func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func
 	case <-ctx.Done():
 		return nil, nil, failed(ctx.Err())
 	}
-	fresh := s.fetch(ctx)
-	if ctx.Err() != nil {
-		return nil, nil, failed(ctx.Err())
+	fresh, err := s.fetch(ctx)
+	if err != nil {
+		return nil, nil, failed(err)
 	}
 	store, err := s.Open(ctx)
 	if err != nil {
@@ -105,12 +107,17 @@ func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func
 	return res, nil, nil
 }
 
-// fetch is Fetch in the time that the call has before readLimit.
-func (s *server) fetch(ctx context.Context) bool {
+// fetch is Fetch in the time that the call has before readLimit. It fails when the files are not fit to read: the next
+// sync completes what one that was cut off left.
+func (s *server) fetch(ctx context.Context) (fresh bool, err error) {
 	end, _ := ctx.Deadline()
-	ctx, cancel := context.WithDeadline(ctx, end.Add(-readLimit))
-	defer cancel()
-	return ctx.Err() == nil && s.Fetch(ctx)
+	if left := time.Until(end) - readLimit; left > 0 {
+		fresh = s.Fetch(ctx, left)
+		s.cut = ctx.Err() != nil
+	} else if s.cut {
+		return false, errors.New("the sync before this call was cut off: call the tool again")
+	}
+	return fresh, ctx.Err()
 }
 
 // sessionKeys are where a runtime that does not name its session in the environment of the server does so in a call:

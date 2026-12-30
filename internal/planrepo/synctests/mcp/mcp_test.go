@@ -89,8 +89,10 @@ func options(t *testing.T, code *Code) mcpserver.Options {
 		Open: func(ctx context.Context) (planstore.Store, error) {
 			return planstore.OpenStore(ctx, code.DataDir, code.Dir)
 		},
-		Fetch: func(ctx context.Context) bool { return code.Clone.NewSync(true, TestLimit).Before(ctx) == nil },
-		Warn:  func(text string) { t.Error(text) },
+		Fetch: func(ctx context.Context, _ time.Duration) bool {
+			return code.Clone.NewSync(true, TestLimit).Before(ctx) == nil
+		},
+		Warn: func(text string) { t.Error(text) },
 	}
 }
 
@@ -215,7 +217,7 @@ func TestOffline(t *testing.T) {
 	change(t, r.A, ana, ticket("A1", "Pay", ""))
 	use(t, r.A)
 	opt := options(t, ana)
-	opt.Fetch = func(context.Context) bool { return false }
+	opt.Fetch = func(context.Context, time.Duration) bool { return false }
 	c := serve(t, opt)
 	Contains(t, c.reads("next", nil, nil), "agi could not bring the plans up to date just now", "- ticket A1 in plan 12-2026/shop, of no repository in particular")
 	change(t, r.A, ana, "UPDATE tickets SET status = 'done' WHERE id = 'A1'") // while the server runs
@@ -296,13 +298,13 @@ func TestCancelledAnswer(t *testing.T) {
 	opt := options(t, ana)
 	fetch := opt.Fetch
 	started, cancelled := make(chan struct{}, 2), make(chan struct{}, 2)
-	opt.Fetch = func(ctx context.Context) bool {
+	opt.Fetch = func(ctx context.Context, limit time.Duration) bool {
 		started <- struct{}{}
 		if len(cancelled) == 0 {
 			<-ctx.Done()
 			cancelled <- struct{}{}
 		}
-		return fetch(context.WithoutCancel(ctx))
+		return fetch(context.WithoutCancel(ctx), limit)
 	}
 	c := serve(t, opt)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -320,7 +322,7 @@ func TestStop(t *testing.T) {
 	use(t, r.A)
 	opt := options(t, ana)
 	started := make(chan struct{})
-	opt.Fetch = func(ctx context.Context) bool {
+	opt.Fetch = func(ctx context.Context, _ time.Duration) bool {
 		close(started)
 		<-ctx.Done()
 		return false
