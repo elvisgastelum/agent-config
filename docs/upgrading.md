@@ -84,6 +84,29 @@ Update your own scripts. Installed skills, hooks and the status line are rewritt
 
 Project hooks are committed, so the whole team updates together (see [Teammates](#teammates)). `agi doctor` names the entries left.
 
+## From the kaneo item
+
+After v0.36.0 the item `kaneo` is the mode `kaneo` of the item [`track`](settings.md#the-track-progress-item). You need not do anything: the update, or `agi install` with Homebrew and Scoop, moves an installed `kaneo` item over. It asks nothing.
+
+- The skill, the agent and the MCP server stay as they are, in the same files. The rules of your user get one more sentence, about repositories with another `tracking`. The files in a repository do not change at all.
+- `agi status` and `agi catalog` list `track` instead of `kaneo`.
+- When you had saved no tracking, Kaneo is now the tracking of your user, so new plans of `agi run plan new` get the tracker `kaneo`. Existing plans keep theirs. To go back: `agi install track --tracking solo`, which also takes the Kaneo parts out.
+- `agi` writes no `tracking` into the `.plans/settings.json` of a repository. To save it for the team there, run `agi install track --tracking kaneo --project <dir>`.
+- When `track` was installed too, in its `kaneo` mode, the two become one item for the runtimes of both.
+- When another tracking than `kaneo` is saved for your user or for the repository, `agi` cannot know which one you want. It leaves everything there as it is, and each `agi install`, and the re-apply after the update, prints the two commands to choose from. Until then `agi` does not update the files of `track` in that scope.
+- A repository whose folder is gone, or whose `.plans/settings.json` `agi` cannot read, is left alone and named.
+
+**Teammates** on v0.36.0 or older are not affected: a repository keeps the same files, and their `agi` goes on with its own `kaneo` item.
+
+**Going back.** `agi self-update --restore` brings back the `config.json` and the records from before the update, with the `kaneo` item. Without a restore point, an older `agi` does not know `track`: from v0.33.0 on it lists the item as `not in this version` and leaves its files alone, and an even older one drops it from `config.json`. Install the `kaneo` item there again to manage the files.
+
+| Old command | New command |
+| --- | --- |
+| `agi install kaneo --url <url>` | `agi install track --tracking kaneo --url <url>` |
+| `agi uninstall kaneo` | `agi uninstall track`, or `agi install track --tracking <mode>` for another mode |
+
+`agi install kaneo` keeps doing what it did, so scripts go on working. It makes a `track` entry, says so on stderr, saves no `tracking` in a repository, and refuses in a scope that is in another mode. `agi uninstall kaneo` takes the `kaneo` mode out, and refuses when `track` is in another one.
+
 ## From the TypeScript CLI
 
 These sections, up to [Teammates](#teammates), are for a machine that has the TypeScript agent-config 0.26 installed. Run one command per machine, not per repo.
