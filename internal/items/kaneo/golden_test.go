@@ -118,7 +118,7 @@ func checkTree(t *testing.T, scenario, step, treeFile_ string, home, project str
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantText = sw.Replace(string(blob))
+			wantText = userTracking(rel, sw.Replace(string(blob)))
 		}
 		if string(got) != wantText {
 			t.Errorf("%s: %s differs from the golden: %s", step, rel, firstDiff(string(got), wantText))
@@ -156,6 +156,19 @@ func checkTree(t *testing.T, scenario, step, treeFile_ string, home, project str
 			t.Fatal(err)
 		}
 	}
+}
+
+// userTracking adds to the golden text of a user scope block the sentence that agi has added to it since the kaneo item
+// became a mode of the track item: a repository may have another tracker than its user.
+func userTracking(rel, text string) string {
+	const (
+		before = "and before creating a branch or PR for ticket work."
+		added  = " A repository that sets another `tracking` than `kaneo` in `.plans/settings.json`, or in `.plans/settings.local.json` of its main checkout, goes by that one: do not follow this section there."
+	)
+	if !strings.HasPrefix(rel, "HOME/") || !strings.Contains(text, "agent-config:kaneo") {
+		return text
+	}
+	return strings.Replace(text, before, before+added, 1)
 }
 
 // jsonPath escapes the backslashes of a Windows path for a JSON string; it is the identity for
@@ -214,7 +227,7 @@ func TestGolden(t *testing.T) {
 			}
 			checkTree(t, sc.name, "apply", filepath.Join(dir, "01-apply", "tree.txt"), home, project)
 
-			if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey("kaneo", project)}, false); err != nil {
+			if _, err := a.UninstallSelection(app.Selection{Key: key(project)}, false); err != nil {
 				t.Fatal(err)
 			}
 			checkTree(t, sc.name, "uninstall", filepath.Join(dir, "08-uninstall", "tree.txt"), home, project)
@@ -223,7 +236,7 @@ func TestGolden(t *testing.T) {
 }
 
 func TestPlainHTTPURLWarning(t *testing.T) {
-	setting := kaneo.Item().Settings[0]
+	setting := kaneo.URLSetting()
 	const want = "http://k.example.com is not https: Kaneo MCP traffic, including any credentials, is sent unencrypted"
 	if got := setting.Warning("http://k.example.com"); got != want {
 		t.Errorf("warning = %q, want %q", got, want)

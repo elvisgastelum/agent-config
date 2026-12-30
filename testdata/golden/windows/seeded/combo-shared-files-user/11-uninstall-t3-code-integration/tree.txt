@@ -58,7 +58,7 @@ HOME/.codex/skills/model-ladder/	dir
 HOME/.codex/skills/model-ladder/SKILL.md	0644	024288f8eec4c40ae06f057909de146d8fd938ae07723ddefb0e939706a2d2eb
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	8759b72e7e49a67c16ebd6a19945137dd41dc7c2227f32e58843febb989976c8
+HOME/.config/agent-config/config.json	0644	66c8b50aeedf408128e5d7f94bcc88c12c7e91d87dffdb791986b7ac29a97775
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir

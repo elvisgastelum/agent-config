@@ -199,7 +199,7 @@ func ops(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manif
 // scope (catalog.ts T3_COMPOSED_ITEMS and the T3 case of the composers).
 var Composer = catalog.Composer{
 	Item:    ID,
-	Targets: []string{content.Continue, content.Brief, planning.Planning, content.KaneoItem},
+	Targets: []string{content.Continue, content.Brief, planning.Planning, content.TrackItem},
 	Section: func(ctx catalog.Context, _ config.Entry, target string, rt tiers.Runtime) (string, bool) {
 		switch target {
 		case content.Continue:
@@ -208,7 +208,7 @@ var Composer = catalog.Composer{
 			return BriefSection(rt), true
 		case planning.Planning:
 			return PlanningSection(rt), true
-		case content.KaneoItem:
+		case content.TrackItem:
 			return KaneoSection(), true
 		}
 		return "", false

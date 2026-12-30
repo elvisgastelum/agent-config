@@ -1,13 +1,13 @@
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	3eec8a5349c5c4a90479341e0c3cfbcc39b7261f8bfd6af46fa7ca113a858537
+HOME/.config/agent-config/config.json	0644	d3a5604d12423a64b4224b5c25c38dcf214f05c5c03d046f423851dc2f438b1e
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	01fc1cd32b941eb9337c8f919896aa7853548460ff483692027a96edeb16274d
+HOME/.local/state/agent-config/manifest.json	0644	50c6720fd660de655c8ff82f6a444e5db8040b32394ef6bb6ac7556001f09a8d
 HOME/.pi/	dir
 HOME/.pi/agent/	dir
-HOME/.pi/agent/AGENTS.md	0644	a2049ed9274b80d670104d6f88572c3a429e0f60dceb363701c6d367bcb05571
+HOME/.pi/agent/AGENTS.md	0644	ff643f17616a8c27cdafa6c7169ffce786cbf2e52581c3ff1eb18e8fca32f763
 HOME/.pi/agent/agents/	dir
 HOME/.pi/agent/agents/kaneo-scribe.md	0644	113068a0c66f336c909df1b1365d2a43a006802c761aa0b4c355ae736ea32439
 HOME/.pi/agent/mcp.json	0644	7c375ac8c3bab24671968ac602b8e01212d860d1f67bccb194a3896079090f0e

@@ -77,11 +77,11 @@ func TestUserClaudeInstallsAndUninstalls(t *testing.T) {
 		t.Errorf("mcp server = %s", got)
 	}
 	items := statusItems(t, e)
-	if len(items) != 4 || slices.ContainsFunc(items, func(i string) bool { return i != "kaneo@user" }) {
+	if len(items) != 4 || slices.ContainsFunc(items, func(i string) bool { return i != key("") }) {
 		t.Errorf("status items = %v", items)
 	}
 
-	if _, err := e.a.UninstallSelection(app.Selection{Key: "kaneo@user"}, false); err != nil {
+	if _, err := e.a.UninstallSelection(app.Selection{Key: key("")}, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{".claude/skills/kaneo-work-tracking/SKILL.md", ".claude/agents/kaneo-scribe.md"} {
@@ -126,7 +126,7 @@ func TestKeepsOtherMCPServersAndRemovesOnlyKaneo(t *testing.T) {
 	if got := jsonAt(t, j, "mcpServers", "kaneo"); got != `{"type":"http","url":"`+mcpURL+`"}` {
 		t.Errorf("kaneo = %s", got)
 	}
-	if _, err := e.a.UninstallSelection(app.Selection{Key: "kaneo@user"}, false); err != nil {
+	if _, err := e.a.UninstallSelection(app.Selection{Key: key("")}, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := jsonAt(t, j, "x"); got != "1" {
@@ -147,7 +147,7 @@ func TestCodexBlockSkipsWhenTableExistsOutsideIt(t *testing.T) {
 	toml := filepath.Join(e.home, ".codex/config.toml")
 	contains(t, "config.toml", read(t, toml), "# BEGIN agent-config:kaneo", "[mcp_servers.kaneo]", `url = "`+mcpURL+`"`)
 
-	if _, err := e.a.UninstallSelection(app.Selection{Key: "kaneo@user"}, false); err != nil {
+	if _, err := e.a.UninstallSelection(app.Selection{Key: key("")}, false); err != nil {
 		t.Fatal(err)
 	}
 	const mine = "[mcp_servers.kaneo]\nurl = \"https://mine.example.com/api/mcp\"\n"
@@ -229,7 +229,7 @@ func TestDroppedRuntimePlansRemoval(t *testing.T) {
 		t.Fatal("opencode skill missing")
 	}
 	cfg = cfgWith(kaneoEntry("", tiers.Claude))
-	plan, err := e.a.BuildPlan(cfg, []string{"kaneo@user"})
+	plan, err := e.a.BuildPlan(cfg, []string{key("")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestModifiedFileIsKeptUntilForce(t *testing.T) {
 	skill := filepath.Join(e.home, ".claude/skills/kaneo-work-tracking/SKILL.md")
 	put(t, skill, "edited\n")
 
-	first, err := e.a.UninstallSelection(app.Selection{Key: "kaneo@user"}, false)
+	first, err := e.a.UninstallSelection(app.Selection{Key: key("")}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,16 +332,16 @@ func TestModifiedFileIsKeptUntilForce(t *testing.T) {
 	if got := read(t, skill); got != "edited\n" {
 		t.Errorf("skill = %q", got)
 	}
-	if !slices.Contains(loadedKeys(t, e), "kaneo@user") {
+	if !slices.Contains(loadedKeys(t, e), key("")) {
 		t.Error("entry forgotten while a file was kept")
 	}
-	if _, err := e.a.UninstallSelection(app.Selection{Key: "kaneo@user"}, true); err != nil {
+	if _, err := e.a.UninstallSelection(app.Selection{Key: key("")}, true); err != nil {
 		t.Fatal(err)
 	}
 	if exists(skill) {
 		t.Error("skill survived the forced uninstall")
 	}
-	if slices.Contains(loadedKeys(t, e), "kaneo@user") {
+	if slices.Contains(loadedKeys(t, e), key("")) {
 		t.Error("entry kept after the forced uninstall")
 	}
 }
@@ -488,7 +488,7 @@ func TestBaseURLLoopbackShorthandHasNoWarning(t *testing.T) {
 
 func TestDiscoverKeepsPartialTreeOnSyntaxError(t *testing.T) {
 	e := newEnv(t)
-	item, _ := catalog.Lookup("kaneo")
+	item, _ := catalog.Lookup("track")
 	put(t, filepath.Join(e.home, ".claude.json"), `{"mcpServers":{"kaneo":{"type":"http","url":"https://d.example.com/api/mcp"}} !`)
 	got := item.Discover(e.a.Paths())
 	if got["url"] != "https://d.example.com" {
@@ -509,9 +509,9 @@ func TestURLWarning(t *testing.T) {
 
 func TestDefaultsDiscoverAndPreferSaved(t *testing.T) {
 	e := newEnv(t)
-	item, ok := catalog.Lookup("kaneo")
+	item, ok := catalog.Lookup("track")
 	if !ok {
-		t.Fatal("kaneo not registered")
+		t.Fatal("track not registered")
 	}
 	put(t, filepath.Join(e.home, ".claude.json"), `{"mcpServers":{"kaneo":{"type":"http","url":"https://d.example.com/api/mcp"}}}`)
 	cfg := config.Default()
@@ -525,7 +525,7 @@ func TestDefaultsDiscoverAndPreferSaved(t *testing.T) {
 		t.Errorf("url = %+v", got)
 	}
 
-	saved := config.Entry{Item: "kaneo", Runtimes: []tiers.Runtime{tiers.Codex}, Settings: config.Settings{{Key: "url", Value: "https://s.example.com"}}}
+	saved := config.Entry{Item: "track", Runtimes: []tiers.Runtime{tiers.Codex}, Settings: config.Settings{{Key: "url", Value: "https://s.example.com"}}}
 	catalog.UpsertEntry(&cfg, saved)
 	ctx.Config = cfg
 	got := catalog.DefaultsFor(item, "", ctx, detected)
@@ -556,9 +556,9 @@ func TestSkillText(t *testing.T) {
 }
 
 func TestInstructionsBlockNamesSharingRuntimes(t *testing.T) {
-	one := kaneo.InstructionsBlock([]tiers.Runtime{tiers.Claude})
+	one := kaneo.InstructionsBlock([]tiers.Runtime{tiers.Claude}, true)
 	contains(t, "block", one, "through the Agent tool with `subagent_type: \"kaneo-scribe\"`, a cheap agent")
-	many := kaneo.InstructionsBlock([]tiers.Runtime{tiers.OpenCode, tiers.Codex})
+	many := kaneo.InstructionsBlock([]tiers.Runtime{tiers.OpenCode, tiers.Codex}, true)
 	contains(t, "block", many, "the `kaneo-scribe` agent (OpenCode: the task tool with the `kaneo-scribe` agent; Codex: a spawned sub-agent with `kaneo-scribe` as its role), a cheap agent")
 }
 

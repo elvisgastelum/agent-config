@@ -371,3 +371,84 @@ func TestRepositoryPlanRepoWithAPlanRepoDoesNotOffer(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+// installOldKaneo leaves an install of the retired kaneo item for the user beside another saved tracking.
+func installOldKaneo(t testing.TB, a *app.App) {
+	cfg, err := a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := a.PlanInstall(&cfg, "kaneo", app.InstallOptions{Runtimes: []string{"claude"}, Settings: map[string]string{"url": "https://k.example.com"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Apply(cfg, plan); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Plans.Tracking = "git"
+	cfg.Catalog[0].MigratedFrom = "kaneo"
+	if err := a.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGlobalChoiceForTheOldKaneoItem(t *testing.T) {
+	const notice = "The kaneo item of before is still installed here"
+	for _, mode := range []string{"kaneo", "shared"} {
+		t.Run(mode, func(t *testing.T) {
+			gitEnv(t)
+			s := startIn(t, "", installOldKaneo)
+			s.wait("[Global]", "shared (current)", notice)
+			if mode == "kaneo" {
+				s.Press("down", "down")
+			}
+			s.Press("enter")
+			s.wait("Saved " + mode + " to")
+			s.Press("esc")
+			s.Finish()
+			cfg := load(t, s.App)
+			if e := cfg.Catalog[0]; e.MigratedFrom != "" {
+				t.Errorf("entry %+v", e)
+			}
+			skill := optional(t, filepath.Join(s.Env.Home, ".claude", "skills", "kaneo-work-tracking", "SKILL.md"))
+			if (skill != "") != (mode == "kaneo") {
+				t.Errorf("mode %s, the Kaneo skill is there: %v", mode, skill != "")
+			}
+		})
+	}
+}
+
+// The Team section of a repository with the kaneo item of before opens on inherit, since nothing is saved there. Enter on
+// it chooses no mode, so what the item installed stays.
+func TestRepositoryInheritKeepsTheOldKaneoItem(t *testing.T) {
+	root := gitEnv(t)
+	repo := mkRepo(t, root, "repo")
+	s := startIn(t, repo, func(t testing.TB, a *app.App) {
+		cfg, err := a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan, err := a.PlanInstall(&cfg, "kaneo", app.InstallOptions{Runtimes: []string{"claude"}, Project: &repo, Settings: map[string]string{"url": "https://k.example.com"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Apply(cfg, plan); err != nil {
+			t.Fatal(err)
+		}
+	})
+	server := filepath.Join(repo, ".mcp.json")
+	before := readFile(t, server)
+	s.openRepository("inherit (current)")
+	s.Press("enter")
+	s.wait("Saved inherit to")
+	if got := optional(t, server); got != before {
+		t.Errorf(".mcp.json = %q, want %q", got, before)
+	}
+	s.Press("down", "enter")
+	s.wait("Saved solo to")
+	s.Press("esc")
+	s.Finish()
+	if got := optional(t, server); got != "" {
+		t.Errorf("the Kaneo server stayed after another mode was chosen: %s", got)
+	}
+}

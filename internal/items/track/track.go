@@ -3,15 +3,15 @@
 // the user's config.json for the user scope, `tracking` of the committed .plans/settings.json for a project. So the
 // entry of the item never holds it, and the Configuration screen and the item always show the same value.
 //
-// The kaneo mode saves the setting and has the block say that Kaneo is the tracker. The skill, the scribe and the MCP
-// server for it come from the kaneo item, with a block of its own under its own markers.
+// The kaneo mode installs what the kaneo item installed before it was retired (see internal/items/kaneo), with the block
+// of that item in place of the one of this item. An installed kaneo item loads as an entry of this item with
+// config.Entry.MigratedFrom set.
 package track
 
 import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 
@@ -21,6 +21,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/hooks/inboxhook"
+	"github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	"github.com/elvisgastelum/agent-config/internal/items/mcp"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -33,7 +34,7 @@ import (
 
 // ID is the catalog item's ID, Flag the install flag of its setting.
 const (
-	ID   = "track"
+	ID   = content.TrackItem
 	Flag = "tracking"
 )
 
@@ -53,17 +54,19 @@ func Item() catalog.Item {
 		names = append(names, m.Name)
 		hints[m.Name] = m.Hint
 	}
+	url := kaneo.URLSetting()
+	url.OnlyWith = &config.Setting{Key: "tracking", Value: "kaneo"}
 	return catalog.Item{
 		ID:          ID,
 		Title:       "Track progress",
-		Description: "where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; installs always-on rules, and for the plan repo the inbox hooks of Claude Code and the agi MCP server",
+		Description: "where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; installs always-on rules, for the plan repo also the inbox hooks of Claude Code and the agi MCP server, and for Kaneo the kaneo-work-tracking skill, the kaneo MCP server and a cheap kaneo-scribe agent that saves tickets",
 		WhenToUse:   "choose where progress is tracked: solo, repo, team plan repo or Kaneo",
 		Settings: []catalog.Setting{{
 			Key: "tracking", Flag: Flag, Message: "Track progress where?", Placeholder: "mode",
 			Normalize: catalog.OneOf(names...), Choices: names, Hints: hints, Default: names[0],
 			Load: load, Store: store,
-		}},
-		Discover: func(paths.Paths) map[string]string { return map[string]string{} },
+		}, url},
+		Discover: kaneo.Discover,
 		Check:    check,
 		Next:     next,
 		Ops:      ops,
@@ -88,8 +91,65 @@ func saved(cfg config.Config, project string) (plansettings.Tracking, error) {
 	return plansettings.Tracking(t), nil
 }
 
+// tracking is what the entry installs for: the tracking of its scope, and Kaneo for a migrated kaneo entry whose project
+// has none. A migrated entry beside another tracking gets a *catalog.UndecidedError with that tracking.
+func tracking(cfg config.Config, e config.Entry) (plansettings.Tracking, error) {
+	t, err := saved(cfg, e.Project)
+	if err != nil || e.MigratedFrom == "" || t == plansettings.TrackingKaneo {
+		return t, err
+	}
+	if t == "" {
+		return plansettings.TrackingKaneo, nil
+	}
+	mode, _ := plansettings.ModeOf(t)
+	at := ""
+	if e.Project != "" {
+		at = " --project " + hookcmd.ShellWord(e.Project)
+	}
+	if e.Project != "" && !gitroot.IsTop(e.Project) { // where no mode can be installed (see check)
+		return t, &catalog.UndecidedError{Msg: fmt.Sprintf("the %s item is now the mode kaneo of %s, but the saved %s here is %s, and %s is not the top folder of a git checkout, so no mode can be chosen for it. To remove the Kaneo skill, agent, rules and MCP server: `agi uninstall %s%s`",
+			e.MigratedFrom, ID, Flag, mode.Name, e.Project, ID, at)}
+	}
+	install := "`agi install " + ID + " --" + Flag + " "
+	return t, &catalog.UndecidedError{Msg: fmt.Sprintf("the %s item is now the mode kaneo of %s, but the saved %s here is %s. Choose one: %skaneo%s` keeps Kaneo and makes it the tracker, %s%s%s` removes the Kaneo skill, agent, rules and MCP server",
+		e.MigratedFrom, ID, Flag, mode.Name, install, at, install, mode.Name, at)}
+}
+
+// Undecided is what the user has to choose for the entry at a scope, "" for nothing.
+func Undecided(cfg config.Config, project string) string {
+	var undecided *catalog.UndecidedError
+	if _, err := tracking(cfg, entryAt(cfg, project)); errors.As(err, &undecided) {
+		return undecided.Msg
+	}
+	return ""
+}
+
+// Decide says that the user chose the tracking of a scope, so its entry goes by that alone.
+func Decide(cfg *config.Config, project string) {
+	cfg.Catalog = slices.Clone(cfg.Catalog)
+	for i := range cfg.Catalog {
+		if e := &cfg.Catalog[i]; e.Item == ID && e.Project == project {
+			e.MigratedFrom = ""
+		}
+	}
+}
+
+// entryAt is the saved entry of the item at a scope, or one that installs nothing.
+func entryAt(cfg config.Config, project string) config.Entry {
+	for _, e := range cfg.Catalog {
+		if e.Item == ID && e.Project == project {
+			return e
+		}
+	}
+	return config.Entry{Item: ID, Project: project}
+}
+
 func load(cfg config.Config, project string) string {
-	t, err := saved(cfg, project)
+	t, err := tracking(cfg, entryAt(cfg, project))
+	var undecided *catalog.UndecidedError
+	if errors.As(err, &undecided) {
+		err = nil // the saved one, which the user may keep or change
+	}
 	if m, ok := plansettings.ModeOf(t); ok && err == nil && t != "" {
 		return m.Name
 	}
@@ -112,12 +172,12 @@ func store(cfg *config.Config, project, name string) {
 
 // check reports why the entry cannot be planned: agi cannot read a setting, such as one that a newer version saved.
 func check(ctx catalog.Context, e config.Entry) error {
-	if e.Project != "" {
-		if _, err := os.Lstat(filepath.Join(e.Project, ".git")); err != nil {
+	if e.Project != "" && e.MigratedFrom == "" { // the kaneo item could be in any folder, and nothing is written to .plans
+		if !gitroot.IsTop(e.Project) {
 			return fmt.Errorf("%s is not the top folder of a git checkout, where %s/%s belongs", e.Project, plansettings.Dir, plansettings.RepoFile)
 		}
 	}
-	t, err := saved(ctx.Config, e.Project)
+	t, err := tracking(ctx.Config, e)
 	if err != nil {
 		return err
 	}
@@ -128,7 +188,7 @@ func check(ctx catalog.Context, e config.Entry) error {
 }
 
 func ops(ctx catalog.Context, e config.Entry, runtime tiers.Runtime) []manifest.Op {
-	t, err := saved(ctx.Config, e.Project)
+	t, err := tracking(ctx.Config, e)
 	mode, ok := plansettings.ModeOf(t)
 	if err != nil || !ok {
 		return []manifest.Op{mcp.ServerOp(ctx.Paths, runtime, e.Project)} // it may be in the plan repo mode (see check)
@@ -136,14 +196,20 @@ func ops(ctx catalog.Context, e config.Entry, runtime tiers.Runtime) []manifest.
 	if e.Project != "" && t == "" {
 		return nil // a project without a tracking of its own goes by the user's
 	}
-	list := []manifest.Op{{
-		Kind: manifest.KindBlock, Runtime: runtime, Component: "catalog",
-		Path:    catalog.LayoutFor(ctx.Paths, runtime, e.Project).Instructions,
-		Content: InstructionsBlock(mode, e.Project != ""),
-		Markers: manifest.Markers{catalog.BlockMarkers(ID, false)},
-		Label:   "track progress instructions block",
-	}}
-	if e.Project != "" {
+	var list []manifest.Op
+	if t == plansettings.TrackingKaneo {
+		list = kaneo.Ops(ctx, e, runtime)
+	} else {
+		list = append(list, manifest.Op{
+			Kind: manifest.KindBlock, Runtime: runtime, Component: "catalog",
+			Path:    catalog.LayoutFor(ctx.Paths, runtime, e.Project).Instructions,
+			Content: InstructionsBlock(mode, e.Project != ""),
+			Markers: manifest.Markers{catalog.BlockMarkers(ID, false)},
+			Label:   "track progress instructions block",
+		})
+	}
+	// Without a tracking of its own, a migrated project goes by its entry: agi writes that file only when asked to.
+	if own, _ := saved(ctx.Config, e.Project); e.Project != "" && own != "" {
 		list = append(list, manifest.Op{
 			Kind: manifest.KindJSONSet, Runtime: runtime, Component: "catalog",
 			Path:    filepath.Join(e.Project, plansettings.Dir, plansettings.RepoFile),
@@ -166,14 +232,15 @@ type blockData struct {
 	Project                       bool
 }
 
-// InstructionsBlock is the always-on block. It names no runtime, so those that share a file share the block.
+// InstructionsBlock is the always-on block of every mode but kaneo, which has its own. It names no runtime,
+// so those that share a file share the block.
 func InstructionsBlock(mode plansettings.Mode, project bool) string {
 	return content.MustRender("track/block.md.tmpl", blockData{
 		Mode: mode.Name, Server: mcpserver.Name, Create: createCommand, Connect: connectCommand, Project: project,
 	})
 }
 
-// Outputs lists every text the item renders from content/track.
+// Outputs lists every text the item renders from content/track; the kaneo mode has those of content/kaneo.
 func Outputs() []content.Output {
 	return []content.Output{{Kind: content.KindBlock, Name: ID, Template: "track/block.md.tmpl"}}
 }
@@ -216,29 +283,24 @@ func ConnectSteps(p paths.Paths, dir string) []string {
 }
 
 func next(ctx catalog.Context, e config.Entry, dir string) []string {
-	t, err := saved(ctx.Config, e.Project)
+	t, err := tracking(ctx.Config, e)
 	if err != nil {
 		return nil
 	}
-	has := func(item, project string) bool {
-		return slices.ContainsFunc(ctx.Config.Catalog, func(x config.Entry) bool { return x.Item == item && x.Project == project })
+	at := ""
+	if e.Project != "" {
+		at = " --project " + hookcmd.ShellWord(e.Project)
 	}
 	var out []string
 	if t == plansettings.TrackingPlanRepo {
 		out = ConnectSteps(ctx.Paths, dir)
-		if e.Project != "" && slices.Contains(e.Runtimes, tiers.Claude) && !(has(ID, "") && ctx.Config.Plans.Tracking == string(t)) {
+		forUser := ctx.Config.Plans.Tracking == string(t) && slices.ContainsFunc(ctx.Config.Catalog, func(x config.Entry) bool { return x.Item == ID && x.Project == "" })
+		if e.Project != "" && slices.Contains(e.Runtimes, tiers.Claude) && !forUser {
 			out = append(out, "the hooks that show Claude Code the updates of your team belong to your user, not to a repository. To get them: agi install "+ID+" --"+Flag+" plan-repo")
 		}
 	}
-	kaneo, at := has(content.KaneoItem, e.Project), ""
-	if e.Project != "" {
-		at = " --project " + hookcmd.ShellWord(e.Project)
-	}
-	switch {
-	case t == plansettings.TrackingKaneo && !kaneo && !has(content.KaneoItem, ""):
-		out = append(out, "install the skill, the agent and the MCP server for Kaneo: agi install "+content.KaneoItem+" --url <url>"+at)
-	case t != plansettings.TrackingKaneo && kaneo:
-		out = append(out, "the "+content.KaneoItem+" item is still installed and tells agents that Kaneo is the tracker. To remove it: agi uninstall "+content.KaneoItem+at)
+	if url, _ := e.Settings.Get("url"); t == plansettings.TrackingKaneo && url == "" {
+		out = append(out, "name your Kaneo server, so that its MCP server is installed too: agi install "+ID+" --"+Flag+" kaneo --url <url>"+at)
 	}
 	return out
 }

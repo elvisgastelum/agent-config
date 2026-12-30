@@ -2,6 +2,7 @@ package tuicatalog_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -264,5 +265,83 @@ func TestCatalogTrackPlanRepoOffersToConnect(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(repo, ".plans", "settings.json"))
 	if err != nil || !strings.Contains(string(b), `"plan-repo"`) {
 		t.Errorf("the install did not save the mode: %s (%v)", b, err)
+	}
+}
+
+// Installing the old kaneo item again from the catalog, with its mode as it is, updates it and saves no tracking in the
+// repository, also in a folder that is not the top of a checkout. Any other answer is a choice, and is saved there.
+func TestCatalogUpdatesTheOldKaneoItem(t *testing.T) {
+	for _, c := range []struct {
+		name, saved string // the tracking in .plans/settings.json before, "" for none
+		checkout    bool
+		keys        []string // from the mode that is selected to the answer
+		want        string   // the tracking there after
+		url         bool     // whether the answer is Kaneo, which asks for its address
+	}{
+		{"kept in a plain folder", "", false, nil, "", true},
+		{"kept in a checkout", "", true, nil, "", true},
+		{"another mode", "", true, []string{"home"}, "local", false},
+		{"undecided, then kaneo", "git", true, []string{"end"}, "kaneo", true},
+		{"undecided, then the saved one", "git", true, nil, "git", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			settings := filepath.Join(dir, ".plans", "settings.json")
+			write := func(path, body string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.checkout {
+				if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.saved != "" {
+				write(settings, fmt.Sprintf(`{"tracking":%q}`, c.saved))
+			}
+			h := apptest.Start(t, apptest.Options{Accessible: true, Width: 300, Height: 40,
+				Setup: func(_ testing.TB, a *app.App) {
+					a.Cwd = dir
+					write(a.Paths().ConfigPath(), fmt.Sprintf(
+						`{"catalog":[{"item":"kaneo","project":%q,"runtimes":["claude"],"settings":{"url":"https://old.example.com"}}]}`, dir))
+				}})
+			openItem(t, h, "track")
+			h.WaitFor("Install or update")
+			h.Press("enter")
+			h.WaitFor("Install where?")
+			h.Press("down", "enter")
+			h.WaitFor("Project directory")
+			ctrlU(h)
+			h.Press(dir, "enter")
+			h.WaitFor("For which agents?")
+			h.Press("enter")
+			h.WaitFor("Track progress where?")
+			h.Press(append(c.keys, "enter")...)
+			if c.url {
+				h.WaitFor("URL")
+				ctrlU(h)
+				h.Press("https://new.example.com", "enter")
+			}
+			h.WaitFor("change(s)?")
+			h.Press("enter")
+			h.WaitFor("Applied")
+			quit(h)
+			b, _ := os.ReadFile(filepath.Join(dir, ".mcp.json"))
+			if strings.Contains(string(b), "https://new.example.com") != c.url {
+				t.Errorf(".mcp.json = %q, want Kaneo in it: %v", b, c.url)
+			}
+			b, err := os.ReadFile(settings)
+			if c.want == "" && err == nil {
+				t.Errorf("the install wrote %s: %s", settings, b)
+			}
+			if c.want != "" && !strings.Contains(string(b), fmt.Sprintf("%q", c.want)) {
+				t.Errorf("settings.json = %s, want the tracking %s", b, c.want)
+			}
+		})
 	}
 }

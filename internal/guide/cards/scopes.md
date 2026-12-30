@@ -13,7 +13,7 @@ no repository changes.
 
 `agi install commit --project <dir>` writes into that folder: `.claude/` and `CLAUDE.md` for
 Claude Code, `AGENTS.md` and folders such as `.opencode/`, `.codex/`, `.agents/` or `.pi/` for the
-others. `mcp-server`, and `track` for a plan repo, also write `.mcp.json` or `opencode.json`; `track` sets `tracking` in
+others. `mcp-server`, and `track` for a plan repo or Kaneo, also write `.mcp.json` or `opencode.json`; `track` sets `tracking` in
 `.plans/settings.json`. Commit those files to share the item with the team; each teammate needs `agi` too.
 Give the root of the repository: agi uses the folder as given.
 

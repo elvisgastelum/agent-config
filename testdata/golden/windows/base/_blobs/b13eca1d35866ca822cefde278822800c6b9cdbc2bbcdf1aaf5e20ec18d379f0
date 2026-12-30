@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<HOME>\\.pi\\agent\\prompts\\brief.md",
+      "label": "brief action",
+      "item": "brief@user",
+      "createdDirs": [
+        "<HOME>\\.pi\\agent\\prompts",
+        "<HOME>\\.pi\\agent",
+        "<HOME>\\.pi"
+      ],
+      "sha": "c65b3c3fc03b819f733863964f5515943fdd3263ff867c78c5ba5fefc762d5fa",
+      "version": "<VERSION>"
+    }
+  ]
+}

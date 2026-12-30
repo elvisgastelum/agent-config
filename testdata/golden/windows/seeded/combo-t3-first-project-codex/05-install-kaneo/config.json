@@ -107,14 +107,15 @@
       "settings": {}
     },
     {
-      "item": "kaneo",
+      "item": "track",
       "project": "<PROJECT>",
       "runtimes": [
         "codex"
       ],
       "settings": {
         "url": "https://kaneo.example.com"
-      }
+      },
+      "migratedFrom": "kaneo"
     }
   ]
 }

@@ -87,7 +87,7 @@ func parseUnknown(t *testing.T) Config {
 func TestUnknownIsKept(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	cfg := parseUnknown(t)
-	if len(cfg.Unknown) != 1 || cfg.Unknown[0].Item != "later-item" || len(cfg.Catalog) != 1 || cfg.Catalog[0].Item != "kaneo" {
+	if len(cfg.Unknown) != 1 || cfg.Unknown[0].Item != "later-item" || len(cfg.Catalog) != 1 || cfg.Catalog[0].Item != "track" {
 		t.Fatalf("unknown = %+v, catalog = %+v", cfg.Unknown, cfg.Catalog)
 	}
 	next, first := saveLoad(t, path, cfg, DefaultOptions())

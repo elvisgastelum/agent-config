@@ -44,7 +44,7 @@ func TestFixtures(t *testing.T) {
 			}
 			opts := DefaultOptions()
 			if name == "fixture-rename" {
-				opts.Renames = map[string]string{"old-kaneo": "kaneo", "old-status": "statusline"}
+				opts.Renames = map[string]string{"old-kaneo": "commit", "old-status": "statusline"}
 			}
 			wantBytes, err := os.ReadFile(want)
 			if err != nil {

@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "fd480c7014fc1f8c990b5a33c9a9e73af13a766073b27d73e0bcf41f1ec7f1f9",
+      "sha": "e5eccbc24b07583daa7ec1b947297a3000f395db5fb7c31bdce15f8ea3036e7b",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "c3f90c5dce7b1c9c44b2b30fb8a268cd7f0fcff1ca5bf76b4da33dd79db81020",
+      "sha": "faad98f7397f8ddd2b881f7cab06b730c71a61690f5757da965c2ba04d6f885f",
       "version": "<VERSION>"
     },
     {
@@ -58,7 +58,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "f7e76ca09f8ad071d50c27a870e89a8b374303529e16e9aa74a8acc6b873a97f",
+      "sha": "47a92a0579734ac479d65f6aa4cfb0458fdf3f1c35b14fc4541905943c988b97",
       "version": "<VERSION>"
     },
     {
@@ -139,7 +139,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [
         "<HOME>\\.claude\\skills\\kaneo-work-tracking"
       ],
@@ -152,7 +152,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "sha": "f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038",
       "version": "<VERSION>"
@@ -163,7 +163,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude\\CLAUDE.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "createdFile": false,
       "trailingNewline": true,
@@ -185,7 +185,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "pointer": [
         "mcpServers",

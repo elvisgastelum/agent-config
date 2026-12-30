@@ -3,6 +3,7 @@ package content
 import (
 	"runtime"
 
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
@@ -18,9 +19,12 @@ const CommitWriter = "commit-writer"
 // CommitSkill is the commit skill's name (commit.ts COMMIT_SKILL).
 const CommitSkill = "commit"
 
-// KaneoItem is the catalog item that installs the Kaneo skill, the scribe and the MCP server
-// (kaneo.ts KANEO_ITEM).
-const KaneoItem = "kaneo"
+// TrackItem is the Track progress catalog item. Its kaneo mode installs the Kaneo skill, the scribe and the MCP server.
+const TrackItem = config.TrackItem
+
+// KaneoItem is the catalog item that installed those before it became that mode (kaneo.ts KANEO_ITEM). It still names
+// the markers of what they write.
+const KaneoItem = config.KaneoItem
 
 // KaneoSkill is the work-tracking skill's name (kaneo.ts KANEO_SKILL).
 const KaneoSkill = "kaneo-work-tracking"

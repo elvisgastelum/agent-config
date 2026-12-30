@@ -1,0 +1,8 @@
+{
+  "answer": "Its saved entry loads as an entry of the track item with migratedFrom kaneo, merged with a track entry of the same scope. Files, markers and project texts stay those of the kaneo item; only the block of the user gets one more sentence.",
+  "decided_by": "recommendation",
+  "id": 943017998819626498,
+  "question": "How is an installed kaneo item migrated? (IPT-74)",
+  "topic": "tracking",
+  "why": "Nothing is removed and installed again, and a repository with a committed install does not change, so teammates with an older agi do not write it back and forth."
+}

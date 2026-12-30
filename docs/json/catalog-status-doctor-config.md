@@ -23,7 +23,7 @@ Prints every registered item the binary's channel shows (see [Item maturity](../
 | `entries[].scope` | string | `user` or `project`. |
 | `entries[].files` | number | Number of manifest records for this entry. |
 
-Example, with the kaneo entry shortened:
+Example, with the description of `track` shortened:
 
 ```json
 {
@@ -46,12 +46,12 @@ Example, with the kaneo entry shortened:
       ]
     },
     {
-      "id": "kaneo",
-      "title": "Kaneo work tracking",
-      "description": "kaneo-work-tracking skill, always-on rules, the kaneo MCP server and a cheap kaneo-scribe agent that saves tickets",
+      "id": "track",
+      "title": "Track progress",
+      "description": "where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; ...",
       "entries": [
         {
-          "item": "kaneo",
+          "item": "track",
           "runtimes": [
             "claude"
           ],

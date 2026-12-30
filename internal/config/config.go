@@ -5,6 +5,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/url"
@@ -32,6 +33,14 @@ const LadderItem = "model-ladder"
 // products `design_root`.
 const DesignRootKey = "design_root"
 
+// TrackItem is the catalog item that says where progress is tracked, KaneoItem the item that became its kaneo mode, and
+// trackingKaneo the saved tracking of that mode.
+const (
+	TrackItem     = "track"
+	KaneoItem     = "kaneo"
+	trackingKaneo = "kaneo"
+)
+
 // Components lists the ladder's installable components in display order.
 var Components = []string{"agents", "skill", "instructions", "read-guard", "review-models"}
 
@@ -45,11 +54,11 @@ type Item struct {
 // plus the Go-only guide.
 var Items = []Item{
 	{ID: "model-ladder", UserOnly: true},
-	{ID: "kaneo"},
 	{ID: "commit"},
 	{ID: "continue"},
 	{ID: "brief"},
 	{ID: "planning"},
+	{ID: TrackItem},
 	{ID: "t3-code-integration"},
 	{ID: "design-source-of-truth"},
 	{ID: "statusline", UserOnly: true},
@@ -61,7 +70,9 @@ var Items = []Item{
 // RenamedItems maps catalog items saved under their old id to the new one. Only the saved
 // entry is renamed: the manifest keeps the old item's records, which a full re-apply undoes
 // as retired while it installs the new ones.
-var RenamedItems = map[string]string{"kick-off": "brief", "figma-source-of-truth": "design-source-of-truth"}
+//
+// The kaneo item became a mode of the track item, which may be saved beside it: see Entry.MigratedFrom.
+var RenamedItems = map[string]string{"kick-off": "brief", "figma-source-of-truth": "design-source-of-truth", KaneoItem: TrackItem}
 
 // Options is the catalog knowledge Parse checks saved entries against.
 type Options struct {
@@ -109,6 +120,10 @@ type Entry struct {
 	// Automatic marks an entry agent-config added on its own; installing the item by name
 	// clears it. Go-only.
 	Automatic bool
+	// MigratedFrom is KaneoItem for a track entry that was the kaneo item and whose mode nobody chose since, else "".
+	// It installs the kaneo mode while its scope has no tracking, and is left alone while that is another one. Parse
+	// settles it at user scope; for a project it stays, because agi does not write the project's settings unasked.
+	MigratedFrom string
 	// extra and settingsExtra are the saved members of the entry, and of its settings, that
 	// are not read.
 	extra, settingsExtra extras
@@ -370,7 +385,25 @@ func Parse(data []byte, opts Options) (Config, error) {
 			config.PlansErr = err
 		}
 	}
+	config.SettleKaneo()
 	return config, nil
+}
+
+// SettleKaneo makes Kaneo the tracking of the user when the kaneo item was installed for them and they saved none. Another
+// saved tracking stays, and so does MigratedFrom.
+func (c *Config) SettleKaneo() {
+	for i := range c.Catalog {
+		e := &c.Catalog[i]
+		if e.MigratedFrom == "" || e.Project != "" || c.PlansErr != nil {
+			continue
+		}
+		if c.Plans.Tracking == "" {
+			c.Plans.Tracking = trackingKaneo
+		}
+		if c.Plans.Tracking == trackingKaneo {
+			e.MigratedFrom = ""
+		}
+	}
 }
 
 // ParsePlanSettings decodes a standalone plan settings layer file. Its errors never name the
@@ -655,6 +688,9 @@ func savedItem(id string, opts Options) (Item, bool) {
 	return opts.Items[idx], true
 }
 
+// migratedFromKey is the member of a saved entry that holds Entry.MigratedFrom.
+const migratedFromKey = "migratedFrom"
+
 // parseEntry returns a saved catalog entry, or false when it names an unknown item or is
 // malformed.
 func parseEntry(raw value, opts Options) (Entry, bool) {
@@ -685,8 +721,12 @@ func parseEntry(raw value, opts Options) (Entry, bool) {
 	automatic, ok := raw.get("automatic")
 	isBool := ok && automatic.kind == kindBool
 	entry.Automatic = isBool && automatic.raw == "true"
+	from, _ := raw.get(migratedFromKey)
+	if item.ID == TrackItem && (itemVal.str == KaneoItem || from.isString() && from.str == KaneoItem) {
+		entry.MigratedFrom = KaneoItem
+	}
 	entry.extra = extrasOf(raw, func(k string) bool {
-		return k == "item" || k == "project" || k == "runtimes" || k == "settings" || (k == "automatic" && isBool)
+		return k == "item" || k == "project" || k == "runtimes" || k == "settings" || k == "automatic" && isBool || k == migratedFromKey && entry.MigratedFrom != ""
 	})
 	return entry, true
 }
@@ -730,6 +770,7 @@ func addEntry(catalog []Entry, old []bool, e Entry, isOld bool) ([]Entry, []bool
 			}
 		}
 		current.unknownRuntimes = unknown
+		current.MigratedFrom = cmp.Or(current.MigratedFrom, outdated.MigratedFrom)
 		current.extra = current.extra.with(outdated.extra)
 		current.settingsExtra = current.settingsExtra.with(outdated.settingsExtra)
 		catalog[i], old[i] = current, false
@@ -864,6 +905,9 @@ func (c Config) Marshal() []byte {
 		m = append(m, member{"runtimes", outArray(rts)}, member{"settings", outObject(settings)})
 		if e.Automatic {
 			m = append(m, member{"automatic", outRaw("true")})
+		}
+		if e.MigratedFrom != "" {
+			m = append(m, member{migratedFromKey, outString(e.MigratedFrom)})
 		}
 		catalog = append(catalog, outObject(e.extra.appendTo(m)))
 	}

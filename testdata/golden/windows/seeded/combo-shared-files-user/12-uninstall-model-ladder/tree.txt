@@ -5,7 +5,7 @@ HOME/.codex/AGENTS.md	0644	b7c15b5e2d3109291b6eea30fef58bc5603652e551490737986d4
 HOME/.codex/config.toml	0644	466d46a332d749b09cd94f63e90e11dc5ff1af07c99fd38b4dfa32f5d94eb506
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	409ccd5c4420c7fbf234433a254e9162947e5d3a2d1c5c018db07347a8ba2216
+HOME/.config/agent-config/config.json	0644	6bb2a148d7420969f0d98b56b5cb72f7c57d8b141e136b9c3d13451d2907c5c8
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
