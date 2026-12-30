@@ -209,7 +209,7 @@ func TestGuideGoldens(t *testing.T) {
 				planInstall(t, e, "commit", on("claude"))
 				wantGuide(t, e, claude)
 				r.uninstall(t, e, config.GuideItem)
-				r.install(t, e, "install brief --runtime claude", "brief", on("claude"))
+				r.install(t, e, "install continue --runtime claude", "continue", on("claude"))
 				wantGuide(t, e)
 				r.install(t, e, "install", "", bare)
 			}},

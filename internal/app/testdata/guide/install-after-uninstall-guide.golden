@@ -1,10 +1,9 @@
 == uninstall guide
 notes:
   (none)
-== install brief --runtime claude
+== install continue --runtime claude
 plan:
-  create claude [brief action] ~/.claude/skills/brief/SKILL.md
-  update claude [PreToolUse hook (^(?:Agent|Task|Bash|Write|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads)$) brief guard] ~/.claude/settings.json
+  create claude [continue action] ~/.claude/skills/continue/SKILL.md
 notes:
   (none)
 == install
@@ -16,21 +15,20 @@ plan:
   unchanged claude [attribution.commit = ""] ~/.claude/settings.json
   unchanged claude [attribution.pr = ""] ~/.claude/settings.json
   unchanged claude [includeCoAuthoredBy = false] ~/.claude/settings.json
-  unchanged claude [brief action] ~/.claude/skills/brief/SKILL.md
-  unchanged claude [PreToolUse hook (^(?:Agent|Task|Bash|Write|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads)$) brief guard] ~/.claude/settings.json
+  unchanged claude [continue action] ~/.claude/skills/continue/SKILL.md
 notes:
   (none)
 == state
 saved:
   commit scope=user runtimes=[claude] automatic=false
-  brief scope=user runtimes=[claude] automatic=false
+  continue scope=user runtimes=[claude] automatic=false
   guideRemovedFrom=[claude]
 files:
   ~/.claude/CLAUDE.md
   ~/.claude/agents/commit-writer.md
   ~/.claude/settings.json
-  ~/.claude/skills/brief/SKILL.md
   ~/.claude/skills/commit/SKILL.md
+  ~/.claude/skills/continue/SKILL.md
   ~/.config/agent-config/config.json
   ~/.config/agent-config/migrations.json
   ~/.local/state/agent-config/manifest.json
