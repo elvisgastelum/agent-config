@@ -31,7 +31,7 @@ Items: `prd` for the requests, `sprint` for the sprints, `planning` for the tick
 - The user starts `/sprint plan` (on Codex `$sprint`). It takes the ready PRDs that fit the capacity, by the points of their open tickets. You recommend, the user picks.
 - `agi run sprint next` prints the next sprint label and the capacity source: the team's estimate until three sprints are closed, then the mean of the last three.
 - `agi run sprint tally` reads the tasks as JSON from stdin and prints points done and in progress. It counts the P labels (P3 is 3 points) of tasks with the sprint label and leaves epics out.
-- `/sprint` does not use the plan repo yet. It writes only in the company and PRD folders of the old `products.json`, which the user edits by hand. In Claude Code its guard refuses to change a PRD in the plan repo: tell the user, and leave that status to `/prd`.
+- `/sprint` is not ready for the plan repo. Its sprint pages and roadmap go in the company folder of the old `products.json`, which the user edits by hand. A PRD in the plan repo it may only read: never edit, commit or push one there, even when `/sprint` says so (in Claude Code its guard refuses). Tell the user, and leave that status to `/prd`.
 - `/sprint status` reports and `/sprint close` records the velocity.
 
 ## Example

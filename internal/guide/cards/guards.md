@@ -9,7 +9,8 @@ By the item that brings it:
 
 - `planning`: during `/planning`, writes outside `.plans/`, but for the Markdown texts of plan records in the
   plan repo, and shell commands not on its list.
-- `prd`: during `/prd`, any write but edits of PRDs that exist in the plan repo; git may only read.
+- `prd`: during `/prd`, any write but edits of PRDs that exist in the plan repo, `agi run prd new` and
+  `agi run prd remove`; git may only read.
 - `sprint`: during `/sprint`, writes to anything but sprint pages, the roadmap and PRD files in the folders
   that `products.json` names.
 - `commit`: always, a commit with a body, a trailer or a heredoc.
