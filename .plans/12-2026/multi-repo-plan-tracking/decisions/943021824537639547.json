@@ -1,0 +1,8 @@
+{
+  "answer": "The session that takes a ticket claims it; in the parallel modes the parent claims all of them before it makes worktrees, and workers never claim. The claim replaces the ticket_sessions rows. Setting the status stays a step of its own.",
+  "decided_by": "recommendation",
+  "id": 943021824537639547,
+  "question": "Who claims, and what happens to ticket_sessions in a plan repo? (IPT-75)",
+  "topic": "skills",
+  "why": "A claim holds who, which session and when, and a worker has another session id, so its own claim would be refused."
+}

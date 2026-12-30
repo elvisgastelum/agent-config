@@ -1,0 +1,8 @@
+{
+  "answer": "The query for tickets in progress with a PR takes this repository and tickets without a repo. A PR whose state cannot be read says nothing: its ticket or epic stays as it is and is named in the report.",
+  "decided_by": "recommendation",
+  "id": 943021824582907278,
+  "question": "What happens in /continue to a merged-PR check of another repository? (IPT-75)",
+  "topic": "skills",
+  "why": "A session may have no access to the other repository, and a failed read must not close work."
+}

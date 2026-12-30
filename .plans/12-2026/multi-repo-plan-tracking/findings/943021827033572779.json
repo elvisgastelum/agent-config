@@ -1,0 +1,11 @@
+{
+  "detail": "The next tool lists tickets of a plan whose status is still draft: scopeOf in internal/inbox/rules.go checks only the state. The planning action of OpenCode, Codex and Pi pushes its drafts at once.",
+  "id": 943021827033572779,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Leave out plans that are not written in the inbox package.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1n5",
+  "why": "A teammate could start on a ticket that the next draft deletes. The text of /continue says to take a ticket only from a written plan, so it rests on the model."
+}
