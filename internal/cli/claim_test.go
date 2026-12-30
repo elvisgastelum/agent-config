@@ -2,6 +2,8 @@ package cli
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -121,9 +123,12 @@ func TestClaimLostInTheRace(t *testing.T) {
 func TestClaimNeedsAPlanRepo(t *testing.T) {
 	repo := t.TempDir()
 	gitIn(t, repo, "init", "-q")
-	path := os.Getenv("PATH")
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
 	contentEnv(t) // hides git
-	t.Setenv("PATH", path)
+	t.Setenv("PATH", filepath.Dir(git))
 	saveInstalls(t, "", "planning")
 	t.Chdir(repo)
 	if code, out, errs := run("run", "claim", "T1"); code != ExitUsage || out != "" || !strings.Contains(errs, "not connected to a plan repo") {
