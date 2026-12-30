@@ -318,11 +318,35 @@ func TestRenewalIsPending(t *testing.T) {
 	if c := state(a, id1); c.State != planstore.ClaimPending || !c.Renewal {
 		t.Errorf("%+v", c)
 	}
+	// The same when another change of the session, which waits too, is the sign of life.
+	if err := os.RemoveAll(a.Path(events)); err != nil {
+		t.Fatal(err)
+	}
+	a.Git("checkout", "--", events)
+	a.Write(events+id3+".json", fmt.Sprintf(`{"table": "tickets", "key": {"id": "T1"}, "field": "status", "value": "todo", "time": %q, "actor": "ana"}`+"\n", time.Now().UTC().Format(time.RFC3339)))
+	claim(a, as(a, "ana", ""), false)
+	if c := state(a, id1); c.State != planstore.ClaimPending || !c.Renewal {
+		t.Errorf("after another change: %+v", c)
+	}
 	a.Quiet(nil)
 	if c := state(a, id1); c.State != planstore.ClaimReleased || c.By == nil || c.By.ID != taken {
 		t.Errorf("%+v", c)
 	}
 	owner(t, a, b, taken)
+}
+
+// TestActiveOwnerOffline: unpushed changes do not make a claim pending while the others still see its session.
+func TestActiveOwnerOffline(t *testing.T) {
+	_, a, b := Machines(t)
+	var id string
+	a.Quiet(func() { id = claim(a, as(a, "ana", "s1"), false) })
+	a.Command(true, func() {
+		a.Write(events+id3+".json", fmt.Sprintf(`{"table": "tickets", "key": {"id": "T1"}, "field": "status", "value": "todo", "time": %q, "actor": "ana", "session": "s1"}`+"\n", time.Now().UTC().Format(time.RFC3339)))
+	})
+	if c := state(a, id); c.State != planstore.ClaimHeld || c.Renewal {
+		t.Errorf("%+v", c)
+	}
+	owner(t, a, b, id)
 }
 
 // TestLoserIsToldAfterACrash: agi is killed after it released the claim and before it said so.

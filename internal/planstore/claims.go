@@ -472,8 +472,8 @@ const (
 type ClaimInfo struct {
 	Claim
 	State ClaimState
-	// Renewal is whether the claim itself was pushed, and only the event that renews it waits. The state is then
-	// pending: a claim that was renewed may have been stale, so somebody may have taken it over in the meantime.
+	// Renewal is whether the claim was pushed, but no sign of its session in the last StaleAfter was. For everybody
+	// else it is stale, so somebody may have taken it over in the meantime, and the state is pending.
 	Renewal bool
 	// Sent is whether the remote has the last change of the claim: its release when it has one.
 	Sent bool
@@ -655,26 +655,24 @@ func (p Plan) claimInfos(ctx context.Context, pick func(claims map[string]*Claim
 			release[e.Key["claim_id"].(string)] = e.ID
 		}
 	}
-	files := make([]string, len(picked), 2*len(picked))
-	renewed := map[string]string{} // by claim, the file of the newest event that renews it
+	now := eventClock()
+	files := make([]string, len(picked))
+	signs := map[string][]string{} // by claim, the files of the signs of life that keep it from being stale
 	for i, c := range picked {
 		files[i] = claimFile(p.ID, cmp.Or(release[c.ID], c.event))
-	}
-	for _, e := range events {
-		if e.Table == claimsTable && e.Field == seenField {
-			renewed[e.Key["claim_id"].(string)] = claimFile(p.ID, e.ID)
+		for _, e := range events {
+			if c.SameSession(e.Origin) && now.Sub(eventTime(e)).Abs() <= StaleAfter {
+				signs[c.ID] = append(signs[c.ID], claimFile(p.ID, e.ID))
+			}
 		}
 	}
 	for _, c := range picked {
-		if file := renewed[c.ID]; file != "" {
-			files = append(files, file)
-		}
+		files = append(files, signs[c.ID]...)
 	}
 	sent, err := p.Repo.Pushed(ctx, files)
 	if err != nil {
 		return nil, err
 	}
-	now := eventClock()
 	out := make([]ClaimInfo, len(picked))
 	for i, c := range picked {
 		info := ClaimInfo{Claim: *c, Sent: sent[files[i]], By: claims[c.LostTo]}
@@ -692,7 +690,7 @@ func (p Plan) claimInfos(ctx context.Context, pick func(claims map[string]*Claim
 			info.State = ClaimReleased
 		case !info.Sent:
 			info.State = ClaimPending
-		case renewed[c.ID] != "" && !sent[renewed[c.ID]]:
+		case len(signs[c.ID]) > 0 && !slices.ContainsFunc(signs[c.ID], func(f string) bool { return sent[f] }):
 			info.State, info.Renewal = ClaimPending, true
 		case c.Stale(now):
 			info.State = ClaimStale
