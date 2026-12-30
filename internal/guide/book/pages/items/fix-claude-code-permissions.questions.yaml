@@ -1,0 +1,18 @@
+- question: "`claude` hangs on your Mac. You want to know why before anything changes. What do you run?"
+  answers:
+    - text: "`agi run fix-claude-code fix`"
+      explanation: This one repairs at once. It can remove the download mark and restart a part of macOS.
+    - text: "`claude --permission-mode default`"
+      explanation: This sets when Claude Code asks you something. It does not help while macOS holds the program back.
+    - text: "`agi run fix-claude-code diagnose`"
+      correct: true
+      explanation: It looks at the signature and the download mark, tries to start the program and changes nothing.
+- question: An agent repairs the Mac in the office for you, and the fix needs the admin password. What is right?
+  answers:
+    - text: You type the password into the chat, because the agent needs it.
+      explanation: The agent never needs to see it. What stands in a chat is saved and sent to the model.
+    - text: "You run `agi run fix-claude-code` yourself and type it there, or use the private card in T3 Code."
+      correct: true
+      explanation: Both ways hand the password to the repair only. The agent and the chat never see it.
+    - text: You write it into the command, so the agent can run it again.
+      explanation: Commands end up in histories and logs, where others can read them.

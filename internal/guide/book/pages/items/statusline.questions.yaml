@@ -1,0 +1,18 @@
+- question: "You committed the export, but the line still shows a red `*` before the branch. What does it tell you?"
+  answers:
+    - text: The commit is not pushed yet.
+      explanation: The line says nothing about pushing. The mark is about changes that are in no commit.
+    - text: Something is not in the commit, maybe a new file.
+      correct: true
+      explanation: "The mark counts new files too. `git status` shows which one you forgot."
+    - text: The branch has a conflict with the main branch.
+      explanation: The line does not compare branches. It only looks at your own changes.
+- question: "You finished one ticket of the export and want to start the next. The line shows `ctx 85%` and `5h:20%`. What do you do?"
+  answers:
+    - text: Start a fresh session for the next ticket.
+      correct: true
+      explanation: The memory of this session is almost full, but your limit is not. A fresh session starts with room.
+    - text: Wait until the five-hour limit is over.
+      explanation: "Only a fifth of that limit is used. The high number is `ctx`, and waiting does not empty it."
+    - text: Go on in the same session, because most of the limit is left.
+      explanation: The limit is fine, but the session is nearly full. Claude Code would soon shorten it and lose details.
