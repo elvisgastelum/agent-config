@@ -625,17 +625,20 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 			return "", "", err
 		}
 	}
-	count := "1"
-	if !c.facts.only(r.local, r.remote) {
-		list := []string{"rev-list", "--count", r.local}
+	one := c.facts.only(r.local, r.remote)
+	if !one {
+		list := []string{"log", "--no-show-signature", "--no-color", "--format=tformat:%B%x00", r.local}
 		if r.remote != "" {
 			list = append(list, "^"+r.remote)
 		}
-		if count, err = c.Git(ctx, list...); err != nil {
+		messages, err := c.Git(ctx, list...)
+		if err != nil {
 			return "", "", err
 		}
+		// The message of a commit made by hand is shared as well, unless agi makes the commit again.
+		one = strings.Count(messages, "\x00") == 1 && !holdsSecret(messages)
 	}
-	if strings.TrimSpace(count) != "1" {
+	if !one {
 		commit, err := c.commitTree(ctx, r.local+"^{tree}", fmt.Sprintf("agi: update %d %s", len(files), plural(len(files), "file")), r.remote)
 		if err != nil {
 			return "", "", err

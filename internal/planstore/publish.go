@@ -3,19 +3,19 @@ package planstore
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/secretscan"
 )
 
 // maxProblems is the most problems a PublishRefusedError lists.
@@ -203,132 +203,11 @@ func remoteIsURLOrPath(s string) bool {
 	return colon >= 0 && !strings.Contains(s[:colon], "/")
 }
 
-// SecretPattern is one kind of secret Publish refuses to push.
-type SecretPattern struct {
-	Kind  string
-	Re    *regexp.Regexp
-	Valid func(match string) bool // nil: every match counts
-}
-
-func hasDigit(s string) bool { return strings.ContainsAny(s, "0123456789") }
-
-// SecretPatterns is the one list of secret shapes ScanSecrets and redact know:
-//   - GitHub token: ghp_, gho_, ghu_, ghs_, ghr_ and github_pat_ values
-//   - AWS access key id: AKIA or ASIA and 16 more capitals or digits
-//   - Slack token: xoxa-, xoxb-, xoxp-, xoxr-, xoxs- values
-//   - sk- API key (OpenAI, Anthropic): sk- or sk-ant- and 20 or more characters, with a digit
-//   - private key block: a "BEGIN ... PRIVATE KEY" line
-//   - Bearer token: "bearer" and a 16+ character value with a digit
-//   - Authorization header value: authorization, a colon or equals and a 16+ character value with a digit
-var SecretPatterns = []SecretPattern{
-	{Kind: "GitHub token", Re: regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})`)},
-	{Kind: "AWS access key id", Re: regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`)},
-	{Kind: "Slack token", Re: regexp.MustCompile(`\bxox[abprs]-[A-Za-z0-9-]{10,}`)},
-	{Kind: "sk- API key (OpenAI, Anthropic)", Re: regexp.MustCompile(`\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}`), Valid: hasDigit},
-	{Kind: "private key block", Re: regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`)},
-	{Kind: "Bearer token", Re: regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/-]{16,}=*`), Valid: hasDigit},
-	{Kind: "Authorization header value", Re: regexp.MustCompile(`(?i)\bauthorization["']?\s*[:=]\s*["']?(?:(?:basic|token|bearer)\s+)?[A-Za-z0-9._~+/-]{16,}=*`), Valid: hasDigit},
-}
-
-// tokenKind is the Kind of a match of a stored credential.
-const tokenKind = "a stored agi credential"
-
-// SecretMatch is where ScanSecrets found a secret. It never holds the secret.
-type SecretMatch struct {
-	File string
-	Line int
-	Kind string
-}
-
-// ScanSecrets looks for secrets in data, the content of file: every SecretPatterns match and every
-// stored token (raw or JSON-escaped). The JSON escapes \n, \r, \t and \/ read as separators, so a
-// value after one is still found. Matches are sorted by line and kind, once per line and kind.
-func ScanSecrets(file string, data []byte, tokens []string) []SecretMatch {
-	norm := unescapeSeparators(data)
-	seen := map[SecretMatch]bool{}
-	var out []SecretMatch
-	add := func(off int, kind string) {
-		m := SecretMatch{File: file, Line: 1 + bytes.Count(data[:off], []byte{'\n'}), Kind: kind}
-		if !seen[m] {
-			seen[m] = true
-			out = append(out, m)
-		}
-	}
-	for _, sp := range SecretPatterns {
-		for _, loc := range sp.Re.FindAllIndex(norm, -1) {
-			if sp.Valid != nil && !sp.Valid(string(norm[loc[0]:loc[1]])) {
-				continue
-			}
-			add(loc[0], sp.Kind)
-		}
-	}
-	for _, tok := range tokens {
-		if tok == "" {
-			continue
-		}
-		forms := [][]byte{[]byte(tok)}
-		if esc, err := json.Marshal(tok); err == nil && len(esc) >= 2 {
-			forms = append(forms, esc[1:len(esc)-1])
-		}
-		for _, hay := range [][]byte{data, norm} {
-			for _, f := range forms {
-				for from := 0; from < len(hay); {
-					i := bytes.Index(hay[from:], f)
-					if i < 0 {
-						break
-					}
-					add(from+i, tokenKind)
-					from += i + 1
-				}
-			}
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Line != out[j].Line {
-			return out[i].Line < out[j].Line
-		}
-		return out[i].Kind < out[j].Kind
-	})
-	return out
-}
-
-// unescapeSeparators returns a copy of data of the same length where the JSON escapes \n, \r and
-// \t are two spaces and \/ is a space and a slash, so offsets hold and \b works after an escape.
-func unescapeSeparators(data []byte) []byte {
-	out := append([]byte(nil), data...)
-	for i := 0; i+1 < len(data); i++ {
-		if data[i] != '\\' {
-			continue
-		}
-		switch data[i+1] {
-		case 'n', 'r', 't':
-			out[i], out[i+1] = ' ', ' '
-		case '/':
-			out[i] = ' '
-		}
-		i++ // the escape's second byte is not a start
-	}
-	return out
-}
-
 var userinfoRe = regexp.MustCompile(`://[^/@\s]+@`)
 
-// redact removes every stored token, every SecretPatterns match and URL userinfo from s.
+// redact removes every secret that secretscan finds and URL userinfo from s.
 func redact(s string, tokens []string) string {
-	for _, t := range tokens {
-		if t != "" {
-			s = strings.ReplaceAll(s, t, "[redacted]")
-		}
-	}
-	for _, sp := range SecretPatterns {
-		s = sp.Re.ReplaceAllStringFunc(s, func(m string) string {
-			if sp.Valid != nil && !sp.Valid(m) {
-				return m
-			}
-			return "[redacted]"
-		})
-	}
-	return userinfoRe.ReplaceAllString(s, "://[redacted]@")
+	return userinfoRe.ReplaceAllString(secretscan.Redact(s, tokens), "://[redacted]@")
 }
 
 // Publish checks the JSON plan p and commits and pushes only its directory. Nothing is committed
@@ -336,7 +215,7 @@ func redact(s string, tokens []string) string {
 // progress and a push target, nothing outside the plan directory is changed, the records pass the
 // import checks, the SQLite working copy has no dangling references, no .sqlite or
 // settings.local.json file is tracked in the plan directory and no staged file holds a secret
-// (SecretPatterns or a stored credential). The commit is built in a temporary index, so HEAD, the
+// (secretscan.Patterns or a stored credential). The commit is built in a temporary index, so HEAD, the
 // index and the working tree stay as they were until it is made; then the plan directory's index
 // entries are synced to it. A failed push returns a *PushError and keeps the commit; a failed index
 // sync returns an *IndexSyncError after the push was tried. A git hook that changes the files after
@@ -630,8 +509,10 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 				return rep, err
 			}
 			blobs = rest
-			for _, m := range ScanSecrets(e.path, data, tokens) {
-				found = append(found, fmt.Sprintf("%s:%d: %s", m.File, m.Line, m.Kind))
+			for _, m := range secretscan.Scan(e.path, data, tokens) {
+				if at := m.String(); !slices.Contains(found, at) {
+					found = append(found, at)
+				}
 			}
 		}
 	}

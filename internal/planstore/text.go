@@ -547,6 +547,11 @@ func (b *textBackend) finish(ctx context.Context, tx *sql.Tx, commit func() erro
 	}
 	sort.Strings(eventRels)
 	onDisk, write, del := moveLegacy(b.plan.Dir, b.disk, b.legacy, next, files, write, del)
+	if b.plan.Repo != nil {
+		if err := b.plan.Repo.CheckWrite(b.plan.Dir, files, onDisk); err != nil {
+			return err
+		}
+	}
 	ft := &fileTx{dir: b.plan.Dir, disk: onDisk}
 	return ft.apply(files, append(write, eventRels...), del, commit)
 }
