@@ -1,0 +1,8 @@
+{
+  "answer": "When the actor of a record is not the author of the oldest commit that brought the content the file has now (planrepo.Clone.Authors). They agree when the handle is the author name without regard to case, spaces and . _ -, or the local part of the author email, or the user name in a noreply address of GitHub or GitLab. The commit author can be forged like the record; push access is trust.",
+  "decided_by": "recommendation",
+  "id": 942981281173498690,
+  "question": "When does the inbox flag an author mismatch? (IPT-67)",
+  "topic": "security",
+  "why": "agi.actor and git user.name can differ, and a merge or a restored file must not make somebody else the author."
+}
