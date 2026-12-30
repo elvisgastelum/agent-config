@@ -209,8 +209,48 @@ edits the clone by hand, have a fixed winner: the one whose id has the smallest 
 **Stale claims.** A claim is stale when its session changed nothing in the plan for 24 hours. Any change counts, such as a new
 status or `last_seen_at` of `ticket_sessions`; so does running `agi run claim <ticket>` again. Nobody loses a ticket by
 that alone: only `--take-over` takes it. When two people take over one claim, the first push wins. When the owner is
-seen again before the takeover is pushed, the owner keeps the ticket, unless they moved the claim to another session in the meantime: then the first push wins. agi does not warn the owner of a claim that was taken over;
-`agi run claim` lists who has the ticket, and claiming it again names the new owner.
+seen again before the takeover is pushed, the owner keeps the ticket, unless they moved the claim to another session in the meantime: then the first push wins. The owner of a claim that was taken over reads it in
+their [inbox](#the-inbox); `agi run claim` lists who has the ticket, and claiming it again names the new owner.
+
+## The inbox
+
+`agi run inbox` shows an agent session what it does not know yet about the work of its team, each thing once. It reads
+the plans of the plan repo as the [sync](#sync) before the command left them. No model has a part in it: fixed rules choose
+the updates, and the same plans, session and cursor give the same text.
+
+| Update, in this order | Which ones | At most |
+| --- | --- | --- |
+| Your claims | A [claim](#claiming-a-ticket) of this session that lost, was taken over or was released by another session. Also one of your other sessions that somebody else took over or released, while somebody else has the ticket and it is not done | 5 |
+| Blockers | Tickets that are not done and block one that is not done. For a ticket that this session has claimed, or a ticket of this repository that is yours (by a claim or as its `assignee`): all of them. For any other ticket of this repository: only blockers of another repository | 10 |
+| No longer blocked | A blocker that this session was shown is done, or the block is gone | 5 |
+| Decisions | Those whose [scope](plans.md#optional-fields) covers this repository, the newest first. Not the ones this session made, and not one that a newer decision for this repository supersedes. One that the session was shown is named again when somebody edited or deleted it, or when its scope does not cover the session any more | 10 |
+| Problems | A plan that agi cannot read, or reads only in part | 3 |
+
+A ticket without a `repo` belongs to every repository, and so does a plan without tickets. Archived and cancelled plans,
+and plans in which nothing was ever for this repository or session, are left out.
+
+**What does not fit.** One text has at most 8000 bytes. The rest waits for the next inbox, and the text says how much. Only in a
+plan that the session sees for the first time, decisions that do not fit, and blockers of tickets that the session has not claimed, are
+left out for good, so that a new session does not get the whole history in pieces. The text counts these too.
+
+**Text of teammates is data.** Whoever can push to the plan repo can write any text, and an agent reads it. So agi
+puts titles, topics, questions and answers in double quotes with the name of their author, on one line, and cuts them (120, 60, 200
+and 400 bytes). Quotes, line breaks, `<`, `>`, backticks and characters that do not show are written as escapes, so no
+text can end its quotes or look like something agi says. An id or a name that has no plain form is quoted too.
+
+**Author mismatch.** A record names its author, and [anyone can write another name there](plans.md#who-made-a-change). agi compares it with the
+author of the git commit that brought the text, and writes `AUTHOR MISMATCH` with that name when they differ. The handle
+must be the git `user.name`, without regard to case, spaces and `.`, `_` and `-`, or the part of `user.email` before the `@` (for the
+private addresses of GitHub and GitLab, the user name in them). When agi flags your own records, set `git config --global
+agi.actor` to a handle that fits. Whoever forges the commit too is not found: push access is trust.
+
+**The cursor.** What a session has seen is in `inbox/` in agi's data folder, one file for each session, repository and plan repo,
+never in a repository. It holds what the plans said and not which files said it, so a new clone repeats nothing, and a
+change that arrives late is not missed. When the file is lost or damaged the inbox starts as for a new session, and says so. A file that
+was not written for 60 days may be removed. The session is the one that a [change](plans.md#who-made-a-change) records. In a
+terminal without an agent there is none, so each `agi run inbox` there shows what counts now, within the same limits.
+
+A [planning session](planning-guard.md) may run it. It exits 0, also without updates, and 2 in a repository without a plan repo.
 
 ## Compacting a plan
 
