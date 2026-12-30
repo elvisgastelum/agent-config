@@ -77,8 +77,8 @@ func syncBefore(cmd *cobra.Command, args []string) error {
 }
 
 // syncs reports whether the command syncs: all do, except the ones that run by themselves (noSync), help, an
-// unknown command, a dry run, which promises no writes, and the two commands that bring the plan repo up to date
-// themselves, since they also run where no settings file names it yet.
+// unknown command, a dry run, which promises no writes, and the commands of plan repo: create and connect
+// bring it up to date themselves, since they also run where no settings file names it yet.
 func syncs(cmd *cobra.Command, args []string) bool {
 	path, reg := registrationOf(cmd)
 	switch path {
@@ -168,7 +168,7 @@ func (p *planSync) run(half func(context.Context) error) error {
 }
 
 func (p *planSync) warn(text string) {
-	text = strings.ReplaceAll(text, "\n", " ")
+	text = strings.ReplaceAll(planrepo.Redact(text), "\n", " ") // it may name a file or repeat what git said
 	if !p.said[text] {
 		p.said[text] = true
 		_, _ = fmt.Fprintf(p.stderr, "warning: %s\n", text)

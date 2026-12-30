@@ -81,6 +81,7 @@ func All() []Command {
 			{Name: "repo", Owners: tracking, Access: Writes, InRepo: true, Subs: []Command{
 				{Name: "create", Access: Writes, InRepo: true},
 				{Name: "connect", Access: Writes, InRepo: true},
+				{Name: "allow-secret", Access: Writes, InRepo: true},
 			}},
 		}},
 		// Its SQL decides whether it writes, and the table cannot see it.
