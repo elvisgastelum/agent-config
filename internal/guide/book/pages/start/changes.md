@@ -22,7 +22,7 @@ agi writes files in three places: the config folder of your coding agent, a repo
 | Guards and settings | `settings.json` | none | none | none |
 | MCP server | `~/.claude.json` | `config.toml` | `opencode.json` | `mcp.json` |
 
-`settings.json` also holds the status line (`statusline`), the permission mode (`bypass-permissions`) and, with `track` for a [plan repo](../start/glossary.md#plan-repo), the hooks that show what your team changed. An [MCP server](../start/glossary.md#mcp-server) comes only with `mcp-server`, and with `track` for a plan repo or Kaneo. When you have the review agents of Gentle AI, `model-ladder` sets their models too: in `agents/`, in `opencode.json`, and for Pi also in `subagents.json` and `~/.pi/gentle-ai/models.json`.
+`settings.json` also holds the status line (`statusline`), the permission mode (`bypass-permissions`) and, with `track` for a [plan repo](../start/glossary.md#plan-repo), the hooks that show what your team changed. An [MCP server](../start/glossary.md#mcp-server) comes with `mcp-server`, with `track` for a plan repo, and when you set up Kaneo. When you have the review agents of Gentle AI, `model-ladder` sets their models too: in `agents/`, in `opencode.json`, and for Pi also in `subagents.json` and `~/.pi/gentle-ai/models.json`.
 
 agi follows `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and the like.
 
@@ -46,7 +46,7 @@ Commit these files to share the item; each teammate needs agi too. `track` also 
 ## Folders of agi
 
 - `~/.config/agent-config`: your choices and settings, and your Kaneo token if you saved one.
-- `~/.local/state/agent-config`: the list of everything agi wrote (`manifest.json`), `backups/` and, after an update of agi, the version before it.
+- `~/.local/state/agent-config`: the list of everything agi wrote (`manifest.json`), `backups/`, the briefs of `/brief` and, after an update of agi, the version before it.
 - `~/.local/share/agent-config`: the small launcher that guards and the status line use, copies of your team's plan repo and, when you built agi from a branch, its source.
 - `~/.local/bin`: the program `agi`, its older names `agent-config` and `model-ladder`, and a small file about the install.
 

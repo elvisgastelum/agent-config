@@ -38,7 +38,7 @@ answer  why
 No      Members asked for the trips they made
 ```
 
-Your colleague can run `agi run plan progress` once the plan is committed or shared.
+When you have pushed the plan, a colleague who also has agi with the item `planning` sees the status of the tickets with `agi run plan progress`.
 
 ## What changed
 
