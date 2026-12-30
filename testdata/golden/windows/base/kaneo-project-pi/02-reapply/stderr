@@ -1,1 +1,1 @@
-agent-config: note: kaneo is now a mode of the item track: agi install track --tracking kaneo
+agent-config: note: kaneo is now a mode of the item track: agi install track --tracking kaneo --project "<PROJECT>"
