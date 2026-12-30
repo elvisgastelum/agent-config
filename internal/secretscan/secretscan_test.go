@@ -159,6 +159,7 @@ func BenchmarkScan(b *testing.B) {
 func TestScanJSON(t *testing.T) {
 	t.Parallel()
 	all := secrets()
+	all["no-break space"] = strings.Replace(all["Bearer token"], " ", "\u00a0", 1)
 	all["header in JSON"] = `{"Authorization": "Basic dXNlcjpwYXNzd29yZDEyMw"}`
 	all["whole key"] = all["private key block"] + "\n" + strings.Repeat("MIIa1", 9) + "\n" + strings.Repeat("b2C", 20) + "=\n-----END RSA PRIVATE KEY-----"
 	for kind, secret := range all {
@@ -185,10 +186,14 @@ func TestKeyNextToAnExample(t *testing.T) {
 	t.Parallel()
 	header := secrets()["private key block"]
 	example := Scan("", []byte(header), nil)[0].Text
-	for _, between := range []string{"\n", " ... ", "\n" + strings.Repeat("some prose ", 20), strings.Repeat("some prose ", 200)} {
+	for _, between := range []string{"\n", " ... ", "\n" + strings.Repeat("some prose ", 20), strings.Repeat("some prose ", 200),
+		"\nSee https://github.com/AcmeOrg/PlatformServices2 for more.\n"} {
 		got := Scan("", []byte(header+between+header+"\n"+strings.Repeat("MIIa1", 9)), nil)
 		if len(got) != 2 || got[len(got)-1].Text == example {
 			t.Errorf("after %q: %d matches", between, len(got))
+		}
+		if got[0].Text != example {
+			t.Errorf("after %q: the example does not look like one", between)
 		}
 		if got[0].Text == got[len(got)-1].Text {
 			t.Errorf("after %q: the key looks like the example", between)

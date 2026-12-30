@@ -103,7 +103,8 @@ func Scan(file string, data []byte, tokens []string) []Match {
 }
 
 func scan(file string, data []byte, tokens []string) []Match {
-	norm := unescape(data)
+	// A no-break space, as in text copied from a web page, counts as a space. This keeps the offsets.
+	norm := bytes.ReplaceAll(unescape(data), []byte("\u00a0"), []byte("  "))
 	seen := map[Match]bool{}
 	var out []Match
 	for _, p := range Patterns {
@@ -217,7 +218,7 @@ func plain(kind, text string, after []byte) Secret {
 
 const lower = "abcdefghijklmnopqrstuvwxyz"
 
-var keyPart = regexp.MustCompile(`[A-Za-z0-9+/=]{20,}`)
+var keyPart = regexp.MustCompile(`[A-Za-z0-9+/=]{40,}`) // the lines of a key have 64 characters or more
 
 // lineCounter counts lines up to offsets that only grow.
 type lineCounter struct {

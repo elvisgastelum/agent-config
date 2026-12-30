@@ -75,10 +75,15 @@ func (e *SecretError) Error() string {
 		"If it is no secret, a person can allow it, %s. See %s", e.Root, list, person, docsOnSecrets)
 }
 
-// Redact removes what looks like a secret, or is one of the credentials of agi, from a message.
+// Redact removes what looks like a secret, or is one of the credentials of agi, from a message, also out of an
+// escaped file name in it.
 func Redact(text string) string {
 	tokens, _ := storedTokens() // without them the known shapes are still found
-	return secretscan.Redact(text, tokens)
+	words := strings.Split(secretscan.Redact(text, tokens), " ")
+	for i, word := range words {
+		words[i] = hideName(word, tokens)
+	}
+	return strings.Join(words, " ")
 }
 
 func storedTokens() ([]string, error) {
@@ -127,23 +132,22 @@ func place(name string, found []secretscan.Match, tokens []string) string {
 	return plainPath(hideName(name, tokens)) + " (" + strings.Join(at, ", ") + ")"
 }
 
-// hideName is name without the secrets in it, also when it is escaped.
+// hideName is name without the parts of its path that the scan of a file name finds a secret in.
 func hideName(name string, tokens []string) string {
-	shown := secretscan.Redact(name, tokens)
-	plain, err := url.PathUnescape(shown)
-	if err != nil || secretscan.Redact(plain, tokens) == plain {
-		return shown
+	name = secretscan.Redact(name, tokens)
+	if len(scanFile(name, nil, tokens)) == 0 {
+		return name
 	}
-	parts := strings.Split(shown, "/")
+	parts := strings.Split(name, "/")
 	for i, part := range parts {
-		if plain, err := url.PathUnescape(part); err != nil || secretscan.Redact(plain, tokens) != plain {
+		if len(scanFile(part, nil, tokens)) > 0 {
 			parts[i] = "[redacted]"
 		}
 	}
-	if shown = strings.Join(parts, "/"); len(scanFile(shown, nil, tokens)) > 0 {
+	if name = strings.Join(parts, "/"); len(scanFile(name, nil, tokens)) > 0 {
 		return "[redacted]" // it is spread over folders
 	}
-	return shown
+	return name
 }
 
 // scanSecrets is the before-commit step. It starts git only when it found something.
@@ -295,6 +299,21 @@ func (c *Clone) allowedSecrets() (*allowedSecrets, error) {
 	return list, nil
 }
 
+// nameOf is the path of file in the plan repo, or its last part when it is somewhere else.
+func (c *Clone) nameOf(file string) string {
+	root, rootErr := filepath.EvalSymlinks(c.Root)
+	abs, err := filepath.Abs(file)
+	if err == nil {
+		abs, err = filepath.EvalSymlinks(abs)
+	}
+	if rootErr == nil && err == nil {
+		if rel, err := filepath.Rel(root, abs); err == nil && filepath.IsLocal(rel) {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.Base(file)
+}
+
 // AllowSecrets asks a person about each text in file that the scan takes for a secret, and remembers on this
 // machine the ones that are none. file is any file, also outside the clone. It returns how many were allowed.
 // ask is nil when no person is there.
@@ -323,7 +342,7 @@ func (c *Clone) AllowSecrets(ctx context.Context, file string, ask Ask) (int, er
 	}
 	var yes []secretscan.Match
 	asked := map[secretscan.Match]bool{}
-	for _, m := range scanFile(filepath.Base(file), data, tokens) {
+	for _, m := range scanFile(c.nameOf(file), data, tokens) {
 		if m.Kind == secretscan.TokenKind {
 			return 0, fmt.Errorf("line %d of the file holds a credential that agi stores on this machine; that cannot be allowed, so take it out", m.Line)
 		}

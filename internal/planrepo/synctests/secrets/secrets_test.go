@@ -110,6 +110,25 @@ func TestSecretInAFileName(t *testing.T) {
 	a.Write(dir+"x.md", "text")
 	a.Git("add", dir)
 	blocked(t, r, a, nil, "prds/[redacted]/x.md (in its name: Bearer token)")
+	a.Git("rm", "-q", "-r", "-f", dir)
+	odd := Plan + "tickets/a%5Cn" + token + ".json"
+	blocked(t, r, a, func() { a.Write(odd, "{}\n") }, "tickets/[redacted] (in its name: GitHub token)")
+	if err := os.Remove(a.Path(odd)); err != nil {
+		t.Fatal(err)
+	}
+	// Every message about a file goes through Redact.
+	for _, name := range []string{odd, Plan + "tickets/bearer%20abcdefgh12345678.json"} {
+		a.Write(name, "{")
+		said := planrepo.Redact(a.Command(false, nil))
+		silent(t, said)
+		Contains(t, said, "plan repo git.example.com/team/plans: "+Plan+"tickets/[redacted] is not valid JSON")
+		if strings.Contains(said, "abcdefgh") {
+			t.Error(said)
+		}
+		if err := os.Remove(a.Path(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func TestSecretInAMergedText(t *testing.T) {
@@ -251,6 +270,19 @@ func TestAllowSecrets(t *testing.T) {
 	a.M.Use()
 	WriteText(t, filepath.Join(a.C.Home, "allowed-secrets.json"), "{", 0o600)
 	blocked(t, r, a, func() { a.Write(Body, token) }, "delete "+filepath.Join(a.C.Home, "allowed-secrets.json"))
+}
+
+// TestAllowedFolderName: the file that the message names is enough to allow the name of its folder.
+func TestAllowedFolderName(t *testing.T) {
+	r, a, _ := Machines(t)
+	page := "prds/sk-learn-2-migration-for-models/x.md"
+	a.Write(page, "text")
+	a.Git("add", page)
+	blocked(t, r, a, nil, "prds/[redacted]/x.md (in its name: sk- API key (OpenAI, Anthropic))")
+	if n, err := a.C.AllowSecrets(t.Context(), a.Path(page), Yes); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	a.Quiet(nil)
 }
 
 // TestAllowedKeyExample: to allow the first line of a key in a sentence allows no key.
