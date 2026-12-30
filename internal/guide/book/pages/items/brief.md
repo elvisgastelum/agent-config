@@ -6,9 +6,9 @@ order: 30
 
 ## What changes for you
 
-You get `/brief <ID>` (in Codex, `$brief`). It prepares a whole [epic](../start/glossary.md#epic), a group of tickets with one outcome, for building. The ID is an epic's or ticket's, from a plan or a Kaneo board (where a link works too).
+You get `/brief <ID>` (in Codex, `$brief`). It prepares a whole [epic](../start/glossary.md), a group of tickets with one outcome, for building. The ID is an epic's or ticket's, from a plan or a Kaneo board (where a link works too).
 
-It first shows you missing tickets, vague criteria and tickets that block each other. Then it asks four questions, writes the [brief](../start/glossary.md#brief) and copies it to your clipboard. It builds nothing.
+It first shows you missing tickets, vague criteria and tickets that block each other. Then it asks four questions, writes the [brief](../start/glossary.md) and copies it to your clipboard. It builds nothing.
 
 A fresh session then builds all the tickets.
 
@@ -39,12 +39,12 @@ There is nothing to set. You answer the four questions each time.
 
 ## Works well with
 
-The fresh session builds with [Continue](../items/continue.md), so you need that item too. [Planning](../items/planning.md) writes the epic, [Model ladder](../items/model-ladder.md) brings helper agents, and [Commit](../items/commit.md) writes the commit titles. For one ticket or [wave](../start/glossary.md#wave), use `/continue`. See [parallel waves](../workflows/parallel-waves.md).
+The fresh session builds with [Continue](../items/continue.md), so you need that item too. [Planning](../items/planning.md) writes the epic, [Model ladder](../items/model-ladder.md) brings helper agents, and [Commit](../items/commit.md) writes the commit titles. For one ticket or [wave](../start/glossary.md), use `/continue`. See [parallel waves](../workflows/parallel-waves.md).
 
 ## When it seems not to work
 
 **Nothing is on your clipboard.** The report names a file in `~/.local/state/agent-config/briefs`. Copy its text.
 
-**"brief-guard" refuses something** in Claude Code. The brief lacks a section, or a helper would run on the wrong [rung](../start/glossary.md#rung). The agent repairs it by itself.
+**"brief-guard" refuses something** in Claude Code. The brief lacks a section, or a helper would run on the wrong [rung](../start/glossary.md). The agent repairs it by itself.
 
 **The run stops and asks you.** It does so for a blocked ticket, faults left after three reviews, checks that keep failing, or a merge conflict it is not sure about.

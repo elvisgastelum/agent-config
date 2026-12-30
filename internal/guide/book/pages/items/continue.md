@@ -13,9 +13,9 @@ You get `/continue` (in Codex, `$continue`), and it builds. For one ticket it ma
 | `/continue` | The next ticket | You |
 | `/continue <ID>` | That ticket | You |
 | `/continue parallel 3` | Up to 3 tickets at once (4 if you name no number) | The agent |
-| `/continue parallel-wave` | Every ticket of one [epic](../start/glossary.md#epic) that can start now | The agent |
+| `/continue parallel-wave` | Every ticket of one [epic](../start/glossary.md) that can start now | The agent |
 
-In the last two, each ticket gets its own [worktree](../start/glossary.md#worktree), a separate working copy. The agent merges the pull requests one by one, each when its checks pass. Use these two only when you are fine with that.
+In the last two, each ticket gets its own [worktree](../start/glossary.md), a separate working copy. The agent merges the pull requests one by one, each when its checks pass. Use these two only when you are fine with that.
 
 ## An example
 
@@ -25,7 +25,7 @@ Planning your bookings export left two tickets: the button and the file. In a fr
 /continue
 ```
 
-It shows the open tickets of the [plan](../start/glossary.md#plan), and you choose the button. With a Kaneo board, it takes the first unblocked ticket without asking.
+It shows the open tickets of the [plan](../start/glossary.md), and you choose the button. With a Kaneo board, it takes the first unblocked ticket without asking.
 
 It reports the ticket, branch, pull request link and checks. You review and merge.
 

@@ -6,11 +6,11 @@ order: 10
 
 ## What changes for you
 
-You type nothing new. Your main [session](../start/glossary.md#session) hands work to helper [agents](../start/glossary.md#agent) on cheaper models: long reads, logs, web searches, simple edits and reviews.
+You type nothing new. Your main [session](../start/glossary.md) hands work to helper [agents](../start/glossary.md) on cheaper models: long reads, logs, web searches, simple edits and reviews.
 
 Each helper sends back a short answer, so file contents do not fill the memory of the session. The session keeps the thinking: decisions, causes of bugs, and code for security or data.
 
-Helpers have three [rungs](../start/glossary.md#rung), or steps: fast, balanced and deep. In Claude Code these are Haiku, Sonnet and Opus.
+Helpers have three [rungs](../start/glossary.md), or steps: fast, balanced and deep. In Claude Code these are Haiku, Sonnet and Opus.
 
 Reading and simple edits start cheap and climb one step when an answer falls short. Reviews start higher, more so for a risky change.
 
@@ -18,7 +18,7 @@ Reading and simple edits start cheap and climb one step when an answer falls sho
 
 In your bookings app, you ask: "Where do we decide which bookings go into the export?" The session starts the agent `ladder-read-fast`. It answers with file names and line numbers, and the session opens only those lines.
 
-In Claude Code, a [guard](../start/glossary.md#guard) refuses it when the main session reads a long text file whole. Shortened output:
+In Claude Code, a [guard](../start/glossary.md) refuses it when the main session reads a long text file whole. Shortened output:
 
 ```output
 agent-config: src/bookings.ts has 350+ lines; reading it whole fills the main context.
