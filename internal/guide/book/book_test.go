@@ -240,7 +240,7 @@ func TestCheck(t *testing.T) {
 		{name: "fine", files: map[string]string{
 			"items/a.md": page("1", "## H\n\n`agi install` [1](#h) [2](../items/a.md#h) [3](../items/d.md) [4](../commands/plan.md#x)\n"+
 				"[5](../commands/install.md) <https://x.y> ![d](a.svg)\n"),
-			"items/b.md": page("2", "```output\n  query     run one SQL statement on a plan\n```\n\n"+
+			"items/b.md": page("2", "```output\nagi nope\n```\n\n"+
 				"```sh\n# agi writes nothing\nagi install --dry-run   # agi writes nothing\n```\n"),
 			"items/a.svg":      goodSVG,
 			"items/a.more.svg": strings.Replace(goodSVG, "<title>", `<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#a"/><title>`, 1),
