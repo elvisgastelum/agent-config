@@ -7,6 +7,7 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -132,11 +133,16 @@ func (s *server) turn(ctx context.Context) (context.Context, func(), error) {
 	}
 	select {
 	case s.working <- struct{}{}:
-		return in, func() { <-s.working; end() }, nil
+		// The turn of the call before can end just when this one's time does, before the context says so.
+		if until, _ := in.Deadline(); in.Err() == nil && time.Now().Before(until) {
+			return in, func() { <-s.working; end() }, nil
+		}
+		<-s.working
 	case <-in.Done():
-		end()
-		return nil, nil, in.Err()
 	}
+	err := cmp.Or(in.Err(), context.DeadlineExceeded)
+	end()
+	return nil, nil, err
 }
 
 // fetch is Fetch in the time that the call has before readLimit.
