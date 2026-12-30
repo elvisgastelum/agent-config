@@ -161,7 +161,7 @@ func TestInbox(t *testing.T) {
 		"UPDATE tickets SET title = 'Pay API v2' WHERE id = 'B1'")
 	ben.wantsNothing() // its own decisions are no news, and the blocked ticket is of another repository
 	text := ana.reads()
-	Contains(t, text, "agi inbox: 1 blocker, 1 decision\n", "Repository: "+app+". Plan repo: git.example.com/team/plans.",
+	Contains(t, text, "Team inbox: 1 blocker, 1 decision\n", "Repository: "+app+". Plan repo: git.example.com/team/plans.",
 		"- ticket A1 in plan 12-2026/shop is blocked by ticket B1 of "+api+", which is not started.",
 		`title of A1, by the author of its commit, "ana": "Pay"`, `title of B1, by ben: "Pay API v2"`,
 		"- decision 5 by ben in plan 12-2026/shop, for the whole plan\n", `answer: "The first"`)
@@ -187,7 +187,7 @@ func TestInbox(t *testing.T) {
 	ana.wantsNothing()
 
 	ben.sql("UPDATE tickets SET status = 'done' WHERE id = 'B1'")
-	ana.wants("agi inbox: 1 unblocked ticket\n", "ticket A1 in plan 12-2026/shop is not blocked by ticket B1 any more: it is done.")
+	ana.wants("Team inbox: 1 unblocked ticket\n", "ticket A1 in plan 12-2026/shop is not blocked by ticket B1 any more: it is done.")
 	ana.wantsNothing()
 
 	files, _ := filepath.Glob(filepath.Join(ana.code.DataDir, "inbox", "*.json"))

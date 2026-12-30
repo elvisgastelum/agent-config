@@ -24,7 +24,7 @@ func TestInbox(t *testing.T) {
 	if code := executeWith([]string{"run", "inbox"}, unread{t}, closedPipe{}, &errs); code != ExitFailure {
 		t.Errorf("a closed output: code %d, %q", code, errs.String())
 	}
-	if out, errs := mustRun(t, "run", "inbox"); !strings.HasPrefix(out, "agi inbox: 1 decision\n") || !strings.Contains(out, "- decision 5 by ben ") || errs != "" {
+	if out, errs := mustRun(t, "run", "inbox"); !strings.HasPrefix(out, "Team inbox: 1 decision\n") || !strings.Contains(out, "- decision 5 by ben ") || errs != "" {
 		t.Errorf("out = %q, err = %q", out, errs)
 	}
 	if out, _ := mustRun(t, "run", "inbox"); out != "no updates for this session\n" {

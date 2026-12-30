@@ -100,7 +100,7 @@ func TestBlockers(t *testing.T) {
 		})
 	}
 	text := s.read(state("todo"))
-	s.want(text, "agi inbox: 1 blocker\n", "ticket A1 in plan 12-2026/shop is blocked by ticket B1 of github.com/acme/api, which is not started, claimed by ben.\n", `"Title B1"`)
+	s.want(text, "Team inbox: 1 blocker\n", "ticket A1 in plan 12-2026/shop is blocked by ticket B1 of github.com/acme/api, which is not started, claimed by ben.\n", `"Title B1"`)
 	s.nothing(state("todo"))
 	s.nothing(state("in_progress"))
 	s.want(s.read(state("done")), "ticket A1 in plan 12-2026/shop is not blocked by ticket B1 any more: it is done. Still blocked by 1 more.")
@@ -138,10 +138,10 @@ func TestDecisions(t *testing.T) {
 
 	// A small id that arrives late is as new as any other.
 	p.Decisions = append([]planstore.TeamDecision{{ID: 0, Question: "Late?", By: planstore.Origin{Actor: "ben"}}}, p.Decisions...)
-	s.want(s.read(p), "agi inbox: 1 decision\n", "- decision 0 by ben")
+	s.want(s.read(p), "Team inbox: 1 decision\n", "- decision 0 by ben")
 
 	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 9, Supersedes: 1}, planstore.TeamDecision{ID: 10, Supersedes: 4, Scope: "repo:" + api})
-	s.want(s.read(p), "agi inbox: 2 decisions\n", "- decision 9 by somebody without a name in plan 12-2026/shop, for the whole plan, replaces decision 1",
+	s.want(s.read(p), "Team inbox: 2 decisions\n", "- decision 9 by somebody without a name in plan 12-2026/shop, for the whole plan, replaces decision 1",
 		"- decision 4 by ben in plan 12-2026/shop, for ticket A1, replaced for github.com/acme/api by decision 10")
 	s.nothing(p)
 	if text := newSession(t).read(p); strings.Contains(text, "- decision 1 ") {
@@ -160,7 +160,7 @@ func TestOwnDecisions(t *testing.T) {
 		p.Decisions = []planstore.TeamDecision{{ID: 1, By: me, File: "mine"}, {ID: 2, By: me, File: "new"}, {ID: 3, By: me, File: "forged"}}
 	})
 	s.authors = map[string]planrepo.Author{"mine": {Name: "ana"}, "forged": {Name: "Mallory", Email: "m@example.com"}}
-	s.want(s.read(p), "agi inbox: 1 decision\n", "- decision 3 ", `AUTHOR MISMATCH: the decision names ana, but the commit that brought it is by "Mallory".`)
+	s.want(s.read(p), "Team inbox: 1 decision\n", "- decision 3 ", `AUTHOR MISMATCH: the decision names ana, but the commit that brought it is by "Mallory".`)
 	s.nothing(p)
 }
 
@@ -185,7 +185,7 @@ func TestClaims(t *testing.T) {
 	s := newSession(t)
 	s.authors = map[string]planrepo.Author{"c1": {Name: "Mallory"}}
 	text := s.read(p)
-	s.want(text, "agi inbox: 3 claims\n",
+	s.want(text, "Team inbox: 3 claims\n",
 		"- ticket A1 in plan 12-2026/shop: the claim of this session lost: the claim of ben (session s9) was first. ben (session s9) has it now.",
 		`AUTHOR MISMATCH: the record of that names ben, but the commit that brought it is by "Mallory"`,
 		"- ticket A2 in plan 12-2026/shop: your claim from another session was taken over by ben (session s9). ben (session s9) has it now.",
@@ -303,7 +303,7 @@ func TestChain(t *testing.T) {
 	p := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: 1}, {ID: 2, Supersedes: 1}} })
 	s.want(s.read(p), "for the whole plan, replaces decision 1\n")
 	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 3, Supersedes: 2}, planstore.TeamDecision{ID: 4, Supersedes: 3}, planstore.TeamDecision{ID: 5, Supersedes: 4})
-	s.want(s.read(p), "agi inbox: 1 decision\n", "- decision 5 ", ", replaces decision 4 and with it decision 2\n")
+	s.want(s.read(p), "Team inbox: 1 decision\n", "- decision 5 ", ", replaces decision 4 and with it decision 2\n")
 	s.nothing(p)
 
 	// A decision for others in the chain leaves the one before it standing here.
@@ -344,10 +344,10 @@ func TestLeftOutBlocker(t *testing.T) {
 		})
 	}
 	p := state("todo")
-	s.want(s.read(p), "agi inbox: 10 blockers", "no later inbox has them: 2 blockers.")
+	s.want(s.read(p), "Team inbox: 10 blockers", "no later inbox has them: 2 blockers.")
 	s.nothing(p)
 	p.Open["M11"] = planstore.Claim{ID: "c", Ticket: "M11", Origin: me}
-	s.want(s.read(p), "agi inbox: 1 blocker\n", "This session has the claim of M11.")
+	s.want(s.read(p), "Team inbox: 1 blocker\n", "This session has the claim of M11.")
 	s.nothing(p)
 	total := 0
 	for range 5 {
