@@ -1,8 +1,10 @@
 package secretscan
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -187,7 +189,9 @@ func TestKeyNextToAnExample(t *testing.T) {
 	header := secrets()["private key block"]
 	example := Scan("", []byte(header), nil)[0].Text
 	for _, between := range []string{"\n", " ... ", "\n" + strings.Repeat("some prose ", 20), strings.Repeat("some prose ", 200),
-		"\nSee https://github.com/AcmeOrg/PlatformServices2/tree/main/internal/planrepo for more.\n"} {
+		"\nSee https://github.com/AcmeOrg/PlatformServices2/tree/main/internal/planrepo for more.\n",
+		"\nsrc/main/java/com/acme/platform/oauth2/TokenService.java\n", "\ngithub.com/AcmeOrg/PlatformServices2/tree/main/internal/planrepo\n",
+		"\n\"integrity\": \"sha512-" + strings.Repeat("aB3/", 20) + "==\"\n"} {
 		got := Scan("", []byte(header+between+header+"\n"+strings.Repeat("MIIa1", 9)), nil)
 		if len(got) != 2 || got[len(got)-1].Text == example {
 			t.Errorf("after %q: %d matches", between, len(got))
@@ -212,5 +216,34 @@ func TestScanUTF16(t *testing.T) {
 	}
 	if got := Scan("f", append([]byte{0xff, 0xfe}, wide...), nil); len(got) != 1 || got[0].Line != 2 {
 		t.Errorf("matches = %v", got)
+	}
+}
+
+// TestKeyIsNoExample: a key is never taken for an example, however short it is and however JSON writes it.
+func TestKeyIsNoExample(t *testing.T) {
+	t.Parallel()
+	header := secrets()["private key block"]
+	example := Scan("", []byte(header), nil)[0].Text
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 2000 {
+		raw := make([]byte, 48) // as long as an Ed25519 key
+		for i := range raw {
+			raw[i] = byte(random.Uint32())
+		}
+		line := base64.StdEncoding.EncodeToString(raw)
+		key := header + "\n" + line + "\n-----END PRIVATE KEY-----\n"
+		inJSON, err := json.Marshal(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := Scan("", []byte(key), nil)[0].Text
+		for _, text := range []string{
+			key, strings.ReplaceAll(key, "\n", "\r\n"), string(inJSON), strings.ReplaceAll(string(inJSON), "/", `\/`),
+			strings.ReplaceAll(string(inJSON), "+", `\u002B`), "see https://example.com/a.b\n" + key,
+		} {
+			if got := Scan("", []byte(text), nil)[0].Text; string(got) != string(want) || got == example {
+				t.Fatalf("%.30q...: the key has another text, or that of an example", text)
+			}
+		}
 	}
 }
