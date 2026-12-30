@@ -34,6 +34,7 @@ under `plan-repos/<name>/`, which only you can open:
 | `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
 | `sync-*` | temporary files of a running [sync](#sync) |
 | `claims-read` | which events are not about a [claim](#claiming-a-ticket), so agi reads those once. It may be deleted |
+| `claims-pushed` | takeovers of claims that agi saw in the remote. It may be deleted |
 | `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
 
 `<name>` is the end of `host/path` of the remote, then a hash of all of it. Nothing in
@@ -165,7 +166,7 @@ edits the clone by hand, have a fixed winner: the one whose id has the smallest 
 **Stale claims.** A claim is stale when its session changed nothing in the plan for 24 hours. Any change counts, such as a new
 status or `last_seen_at` of `ticket_sessions`; so does running `agi run claim <ticket>` again. Nobody loses a ticket by
 that alone: only `--take-over` takes it. When two people take over one claim, the first push wins. When the owner is
-seen again before the takeover is pushed, the owner keeps the ticket. agi does not warn the owner of a claim that was taken over;
+seen again before the takeover is pushed, the owner keeps the ticket, unless they moved the claim to another session in the meantime: then the first push wins. agi does not warn the owner of a claim that was taken over;
 `agi run claim` lists who has the ticket, and claiming it again names the new owner.
 
 ## Set up the plan branch

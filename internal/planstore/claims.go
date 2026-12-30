@@ -87,7 +87,7 @@ func claimValue(key map[string]any, field string, value any) (any, error) {
 		}
 		return nil, nil
 	}
-	return nil, fmt.Errorf("%s is not a field of a claim", field)
+	return nil, fmt.Errorf("%q is not a field of a claim", field)
 }
 
 // Claim is a claim of a ticket.
@@ -318,7 +318,7 @@ func returnedOwners(ctx context.Context, c *planrepo.Clone, commit, plan string,
 	takers := map[string][]*Claim{} // by the claim that they take over
 	for _, id := range sortedKeys(claims) {
 		t := claims[id]
-		if old := claims[t.takes]; old != nil && t.LostTo == "" && !old.Released && old.Actor != t.Actor {
+		if old := claims[t.takes]; old != nil && t.LostTo == "" && !old.Released {
 			takers[old.ID] = append(takers[old.ID], t)
 		}
 	}
@@ -337,7 +337,7 @@ func returnedOwners(ctx context.Context, c *planrepo.Clone, commit, plan string,
 		old := claims[id]
 		back := func(t *Claim) bool {
 			then, err := time.Parse(time.RFC3339, t.takesSeen)
-			return err == nil && old.Seen.After(then)
+			return err == nil && old.Seen.After(then) && old.Actor != t.Actor
 		}
 		if !slices.ContainsFunc(takers[id], back) {
 			continue // which starts no git
@@ -346,12 +346,12 @@ func returnedOwners(ctx context.Context, c *planrepo.Clone, commit, plan string,
 		for i, t := range takers[id] {
 			files[i] = claimFile(plan, t.event)
 		}
-		pushed, err := c.Pushed(ctx, files)
+		pushed, err := c.EverPushed(ctx, files)
 		if err != nil {
 			return err
 		}
-		if len(pushed) > 0 {
-			continue // somebody took it over for good, and settlePlan finds who was first
+		if slices.ContainsFunc(files, func(f string) bool { return pushed[f] }) {
+			continue // somebody took it over for good, maybe its owner in a new session; settlePlan finds who was first
 		}
 		for _, t := range takers[id] {
 			if back(t) {

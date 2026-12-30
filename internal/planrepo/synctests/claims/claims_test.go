@@ -276,6 +276,31 @@ func TestTakeOverNamesTheRealOwner(t *testing.T) {
 	owner(t, a, b, first)
 }
 
+// TestOwnerMovedMeanwhile: the owner moved the claim to a new session before the takeover of somebody else was pushed.
+func TestOwnerMovedMeanwhile(t *testing.T) {
+	for _, released := range []bool{false, true} {
+		_, a, b := Machines(t)
+		a.Quiet(func() { writeClaim(a, id1, "ana", old(), "{}") })
+		b.Quiet(nil)
+		var taken, moved string
+		b.Command(true, func() { taken = claim(b, as(b, "ben", "s2"), true) })
+		a.Quiet(func() { claim(a, as(a, "ana", ""), false) })
+		a.Quiet(func() { moved = claim(a, as(a, "ana", "s9"), true) })
+		if released {
+			a.Quiet(func() {
+				if _, err := as(a, "ana", "s9").ReleaseClaim(t.Context(), "T1", "T1"); err != nil {
+					t.Error(err)
+				}
+			})
+			b.Quiet(nil) // nobody has it, so ben gets it
+			owner(t, a, b, taken)
+			continue
+		}
+		Contains(t, b.Command(false, nil), "belongs to ana (session s9)")
+		owner(t, a, b, moved)
+	}
+}
+
 // TestLoserIsToldAfterACrash: agi is killed after it released the claim and before it said so.
 func TestLoserIsToldAfterACrash(t *testing.T) {
 	_, a, b := Machines(t)
@@ -327,6 +352,9 @@ func TestClaimCost(t *testing.T) {
 		}
 	})
 	a.Quiet(nil)
+	a.Quiet(func() { // the old owner writes again, which starts one git process once
+		a.Write(events+id3+".json", fmt.Sprintf(`{"table": "tickets", "key": {"id": "T1"}, "field": "status", "value": "todo", "time": %q, "actor": "ana"}`+"\n", time.Now().UTC().Format(time.RFC3339)))
+	})
 	cost := func(work func()) int {
 		t.Helper()
 		file := filepath.Join(t.TempDir(), "trace")

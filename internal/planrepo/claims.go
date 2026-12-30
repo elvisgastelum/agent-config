@@ -18,6 +18,9 @@ import (
 // event never changes, so agi reads those once.
 const claimsReadFile = "claims-read"
 
+// claimsPushedFile is in Clone.Home: the files of claims that agi saw in the remote, one in a line, see EverPushed.
+const claimsPushedFile = "claims-pushed"
+
 // claimWord is in the text of every event about a claim, however it is laid out.
 var claimWord = []byte(`"claims"`)
 
@@ -131,6 +134,36 @@ func (c *Clone) Pushed(ctx context.Context, files []string) (map[string]bool, er
 			}
 		}
 	}
+	return in, nil
+}
+
+// EverPushed is Pushed for files of which agi remembers on this machine that they were pushed, so that it asks git
+// about each of them only until then.
+func (c *Clone) EverPushed(ctx context.Context, files []string) (map[string]bool, error) {
+	memo := filepath.Join(c.Home, claimsPushedFile)
+	text, _ := readSmall(memo) // without it agi asks git again
+	in := map[string]bool{}
+	var ask []string
+	known := strings.Split(string(text), "\n")
+	for _, file := range files {
+		if in[file] = slices.Contains(known, file); !in[file] {
+			ask = append(ask, file)
+		}
+	}
+	if len(ask) == 0 {
+		return in, nil
+	}
+	pushed, err := c.Pushed(ctx, ask)
+	if err != nil || len(pushed) == 0 {
+		return in, err
+	}
+	for _, file := range ask {
+		if pushed[file] {
+			in[file] = true
+			text = append(text, file+"\n"...)
+		}
+	}
+	_ = writeWhole(memo, text)
 	return in, nil
 }
 

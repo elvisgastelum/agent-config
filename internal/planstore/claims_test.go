@@ -52,6 +52,7 @@ func TestClaimEventsAreChecked(t *testing.T) {
 		{event(good, "released", `"../x"`), "released must be null or the id"},
 		{event(good, "seen", `1`), "seen must be null"},
 		{event(good, "owner", `null`), "not a field of a claim"},
+		{event(good, `\u001b[2J`, `null`), `"\x1b[2J" is not a field`},
 		{event(`{"claim_id": 1, "ticket_id": "T1"}`, "*", `{}`), "claim_id must be a text"},
 		{event(`{"claim_id": "x", "ticket_id": "T1"}`, "*", `{}`), "claim_id must be an id"},
 		{event(`{"ticket_id": "T1"}`, "*", `{}`), "key must be an object of claim_id, ticket_id"},
