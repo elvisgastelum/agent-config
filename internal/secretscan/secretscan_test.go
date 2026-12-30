@@ -187,7 +187,7 @@ func TestKeyNextToAnExample(t *testing.T) {
 	header := secrets()["private key block"]
 	example := Scan("", []byte(header), nil)[0].Text
 	for _, between := range []string{"\n", " ... ", "\n" + strings.Repeat("some prose ", 20), strings.Repeat("some prose ", 200),
-		"\nSee https://github.com/AcmeOrg/PlatformServices2 for more.\n"} {
+		"\nSee https://github.com/AcmeOrg/PlatformServices2/tree/main/internal/planrepo for more.\n"} {
 		got := Scan("", []byte(header+between+header+"\n"+strings.Repeat("MIIa1", 9)), nil)
 		if len(got) != 2 || got[len(got)-1].Text == example {
 			t.Errorf("after %q: %d matches", between, len(got))

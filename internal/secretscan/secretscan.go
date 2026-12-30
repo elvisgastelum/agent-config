@@ -207,7 +207,7 @@ func plain(kind, text string, after []byte) Secret {
 		if end := bytes.Index(after, []byte("-----")); end >= 0 {
 			after = after[:end]
 		}
-		for _, run := range keyPart.FindAll(after, -1) {
+		for _, run := range keyPart.FindAll(link.ReplaceAll(after, []byte(" ")), -1) {
 			if bytes.ContainsAny(run, "0123456789") && bytes.ContainsAny(run, lower) && bytes.ContainsAny(run, strings.ToUpper(lower)) {
 				parts = append(parts, string(run))
 			}
@@ -219,6 +219,8 @@ func plain(kind, text string, after []byte) Secret {
 const lower = "abcdefghijklmnopqrstuvwxyz"
 
 var keyPart = regexp.MustCompile(`[A-Za-z0-9+/=]{40,}`) // the lines of a key have 64 characters or more
+
+var link = regexp.MustCompile(`https?://[^\s"]+`) // a long one looks like a part of a key
 
 // lineCounter counts lines up to offsets that only grow.
 type lineCounter struct {
