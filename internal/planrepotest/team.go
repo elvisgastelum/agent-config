@@ -1,14 +1,14 @@
-package compact_test
+package planrepotest
 
 import (
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
-	. "github.com/elvisgastelum/agent-config/internal/planrepotest"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
@@ -122,5 +122,41 @@ func Remove(m *Machine, names ...string) {
 		if err := os.Remove(m.Path(name)); err != nil {
 			m.Fatal(err)
 		}
+	}
+}
+
+// Offline does work on the machine while it cannot reach the plan repo.
+func Offline(w Team, m *Machine, work func()) {
+	m.Helper()
+	away := w.R.Remote + ".away"
+	if err := os.Rename(w.R.Remote, away); err != nil {
+		m.Fatal(err)
+	}
+	m.Command(false, work)
+	if err := os.Rename(away, w.R.Remote); err != nil {
+		m.Fatal(err)
+	}
+	// The next command does not wait for the minute to end in which agi leaves a remote alone.
+	if err := os.Remove(filepath.Join(m.C.Home, "no-answer")); err != nil && !os.IsNotExist(err) {
+		m.Fatal(err)
+	}
+}
+
+// CompactOffline is a compaction on a machine that does not know yet what the others did.
+func CompactOffline(w Team, m *Machine) {
+	m.Helper()
+	Offline(w, m, func() {
+		if rep := Compact(m, false); rep.Snapshots != 1 || rep.Folded != 1 {
+			m.Errorf("%+v", rep)
+		}
+	})
+}
+
+// Redact takes a text out of the snapshots of the machine.
+func Redact(m *Machine, secret string) {
+	m.Helper()
+	for _, file := range Files(m, Snapshots) {
+		name := Snapshots + filepath.Base(file)
+		m.Write(name, strings.ReplaceAll(m.Read(name), secret, "gone"))
 	}
 }

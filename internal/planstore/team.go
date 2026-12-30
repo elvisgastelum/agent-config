@@ -41,10 +41,7 @@ type TeamPlan struct {
 // HeldEvent says where the text of an event is that has no file of its own any more (see Plan.Compact). Whoever can push
 // can write anything into a snapshot, so the author of the commit of the event's file wrote the text only when that
 // file had this content.
-type HeldEvent struct {
-	Snapshot string // a slash path in the plan repo
-	Content  string // the git name of the text, see planrepo.BlobID
-}
+type HeldEvent = planrepo.SnapshotText
 
 // TeamTicket is a ticket. By is who wrote its title; it is empty for the title that the ticket was made with, whose
 // record does not say.
@@ -144,7 +141,7 @@ func (p Plan) readTeam(ctx context.Context, t *TeamPlan, seen string) error {
 		fileEvents[id] = text
 		for _, s := range snaps {
 			if own, ok := s.Events[id]; ok && bytes.Equal(own, text) {
-				held[claimFile(t.ID, id)] = HeldEvent{teamFile(t.ID, snapshotRel(s.id)), planrepo.BlobID(text)}
+				held[claimFile(t.ID, id)] = HeldEvent{Snapshot: teamFile(t.ID, snapshotRel(s.id)), Event: id, Content: planrepo.BlobID(text)}
 			}
 		}
 	}

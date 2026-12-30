@@ -128,30 +128,33 @@ func Read(ctx context.Context, dataDir string, store planstore.Store) (*Inbox, e
 }
 
 // authorsOf is Clone.Authors that also knows the events which only a snapshot has now. When the file of one had another
-// content, or there never was one, the author is who brought the snapshot.
+// content, or there never was one, the author is who wrote that text into the snapshot.
 func authorsOf(c *planrepo.Clone, plans []planstore.TeamPlan) func(context.Context, []string) (map[string]planrepo.Author, error) {
 	held := map[string]planstore.HeldEvent{}
 	for _, t := range plans {
 		maps.Copy(held, t.Held)
 	}
 	return func(ctx context.Context, files []string) (map[string]planrepo.Author, error) {
-		ask := slices.Clone(files)
-		for _, file := range files {
-			if h, ok := held[file]; ok {
-				ask = append(ask, h.Snapshot)
-			}
-		}
-		by, err := c.Authors(ctx, distinct(ask))
+		by, err := c.Authors(ctx, files)
 		if err != nil {
 			return nil, err
 		}
+		var other, snapshots []string
 		for _, file := range files {
-			h, ok := held[file]
-			if !ok || by[file].Content == h.Content {
-				continue
+			if h, ok := held[file]; ok && by[file].Content != h.Content {
+				other, snapshots = append(other, file), append(snapshots, h.Snapshot)
 			}
+		}
+		if len(other) == 0 {
+			return by, nil
+		}
+		wrote, err := c.SnapshotAuthors(ctx, distinct(snapshots))
+		if err != nil {
+			return nil, err
+		}
+		for _, file := range other {
 			delete(by, file)
-			if a, ok := by[h.Snapshot]; ok {
+			if a, ok := wrote[held[file]]; ok {
 				by[file] = a
 			}
 		}

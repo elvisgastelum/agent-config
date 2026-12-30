@@ -128,7 +128,9 @@ func holding(snaps []Snapshot) map[string]heldEvent {
 // withoutChanged returns the text of a snapshot of this machine that nobody else has, without the events of which the
 // plan repo, in the commit remote with the files theirs, has another text by now. Somebody may have edited one to take
 // out a secret after this machine folded it, and the old text must not come back when its file goes. Nothing is lost,
-// as the plan repo has these events. data is nil when no event is left, and changed is false when all stay.
+// as the plan repo has these events. When it has all others too, and nobody edited one here, the snapshot is of no use:
+// a later compaction folds what is left. What remains could also look like a secret that the whole did not. data is nil
+// when the snapshot goes, and changed is false when all events stay.
 func (s *Sync) withoutChanged(ctx context.Context, name, blob, remote string, theirs listing) (data []byte, changed bool, err error) {
 	var snap Snapshot
 	damaged := false
@@ -151,9 +153,15 @@ func (s *Sync) withoutChanged(ctx context.Context, name, blob, remote string, th
 			folded[id] = true
 		}
 	}
+	file := func(id string) listed { return theirs.files[theirs.key(plan+"/"+EventsDir+"/"+id+".json")] }
+	needed := false
+	for id, blob := range snap.Folded {
+		text, holds := snap.Events[id]
+		needed = needed || holds && blobID(text) != blob || file(id).blob == "" && !folded[id]
+	}
 	for id := range snap.Events {
 		same := true
-		if file := theirs.files[theirs.key(plan+"/"+EventsDir+"/"+id+".json")]; file.blob != "" {
+		if file := file(id); file.blob != "" {
 			same = file.blob == snap.Folded[id]
 		} else if folded[id] { // without a text it does not count any more
 			same = held[id] != nil && blobID(held[id]) == snap.Folded[id]
@@ -164,7 +172,7 @@ func (s *Sync) withoutChanged(ctx context.Context, name, blob, remote string, th
 			changed = true
 		}
 	}
-	if !changed || len(snap.Folded) == 0 {
+	if !changed || !needed || len(snap.Folded) == 0 {
 		return nil, changed, nil
 	}
 	data, err = snap.Encode()

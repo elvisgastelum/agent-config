@@ -356,6 +356,7 @@ func TestCompaction(t *testing.T) {
 	now = now.Add(48 * time.Hour)
 	ben.claims("A1", true)
 	ben.sql("INSERT INTO blocks (blocker, blocked) VALUES ('B1', 'A1')", "UPDATE tickets SET title = 'Pay API of ben' WHERE id = 'B1'",
+		"UPDATE tickets SET pr_url = 'https://hunter2@h/x' WHERE id = 'A1'",
 		"INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (5, 't', 'q', 'a', 'user')")
 	seen, fresh := ana, ana
 	want := seen.reads()
@@ -409,6 +410,36 @@ func TestCompaction(t *testing.T) {
 	text = other.reads()
 	Contains(t, text, "Pay Mallory", "AUTHOR MISMATCH: the title of B1 names ben, but the commit that brought it is by \"Mallory\"")
 	fresh.wants("AUTHOR MISMATCH", "\"Mallory\"")
+
+	// ben takes something else out of the same snapshot. That does not clear the forged title. Then ben writes the title
+	// again, and an edit of ana elsewhere in the snapshot does not make it hers.
+	edit := func(p person, old, new string) {
+		p.does(func(planstore.Store) {
+			names, _ := filepath.Glob(filepath.Join(p.code.Clone.Plans, "12-2026", "shop", "progress", "snapshots", "*.json"))
+			changed := false
+			for _, name := range names {
+				if text := ReadText(t, name); strings.Contains(text, old) {
+					WriteText(t, name, strings.ReplaceAll(text, old, new), 0o644)
+					changed = true
+				}
+			}
+			if !changed {
+				t.Fatalf("no snapshot has %q", old)
+			}
+		})
+	}
+	forgery := "AUTHOR MISMATCH: the title of B1 names ben, but the commit that brought it is by \"Mallory\""
+	edit(ben, "hunter2", "gone")
+	other.session = "s11"
+	Contains(t, other.reads(), "Pay Mallory", forgery)
+	edit(ben, "Pay Mallory", "Pay ben")
+	edit(ana, "gone", "nothing")
+	other.session = "s12"
+	text = other.reads()
+	Contains(t, text, "Pay ben")
+	if strings.Contains(text, "the title of B1 names") {
+		t.Errorf("the edit of another event made another author:\n%s", text)
+	}
 }
 
 // TestCost: an inbox with nothing new starts no git beyond what finding the plans takes, and reads no plan again.
