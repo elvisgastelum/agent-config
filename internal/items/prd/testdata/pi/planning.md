@@ -30,12 +30,12 @@ When one of these agents is not installed, do the step yourself with bounded rea
 ## 1. Know what is installed
 
 1. Run `agi catalog --json`. An item counts when it has an entry at user scope or for this repository's path. When the command is missing, count only the skills and tools this session shows.
-2. When `kaneo` is installed, have the scribe call the Kaneo MCP `whoami`. A reply means the tickets go to Kaneo; anything else means they stay in the store, and the report says why.
+2. When the `kaneo-work-tracking` skill is installed, have the scribe call the Kaneo MCP `whoami`. A reply means the tickets go to Kaneo; anything else means they stay in the store, and the report says why.
 3. Shape the plan by what is there:
 
 | Installed | Effect on the plan |
 | --- | --- |
-| `kaneo` with a working MCP | Tickets become Kaneo epics and stories, as the `kaneo-work-tracking` skill says. |
+| The `kaneo-work-tracking` skill with a working MCP | Tickets become Kaneo epics and stories, as that skill says. |
 | `continue` | Stories are cut to run in parallel waves; the report names `/continue parallel-wave`. |
 | `brief` | The report offers `/brief <EPIC-ID>` to prepare a brief for a fresh session. |
 | `model-ladder` | Code facts come from `ladder-read-fast`. |

@@ -261,6 +261,9 @@ func writeItemSettings(b *strings.Builder, it catalog.Item) {
 		if s.Default != "" {
 			fmt.Fprintf(b, "; default %s", s.Default)
 		}
+		if s.OnlyWith != nil {
+			fmt.Fprintf(b, "; only with `--%s %s`", s.OnlyWith.Key, s.OnlyWith.Value)
+		}
 		b.WriteString(".\n")
 	}
 }

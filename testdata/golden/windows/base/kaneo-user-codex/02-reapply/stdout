@@ -3,7 +3,7 @@
     {
       "runtime": "codex",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo skill kaneo-work-tracking",
       "path": "<HOME>\\.codex\\skills\\kaneo-work-tracking\\SKILL.md",
       "action": "unchanged"
@@ -11,7 +11,7 @@
     {
       "runtime": "codex",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo agent kaneo-scribe (session model, low effort)",
       "path": "<HOME>\\.codex\\agents\\kaneo-scribe.toml",
       "action": "unchanged"
@@ -19,7 +19,7 @@
     {
       "runtime": "codex",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo instructions block",
       "path": "<HOME>\\.codex\\AGENTS.md",
       "action": "unchanged"
@@ -27,7 +27,7 @@
     {
       "runtime": "codex",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
       "path": "<HOME>\\.codex\\config.toml",
       "action": "unchanged"

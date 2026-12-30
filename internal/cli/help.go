@@ -27,8 +27,9 @@ const (
 	flagYes       = `  --yes                          apply or uninstall without asking`
 	flagDryRun    = `  --dry-run                      show the plan, write nothing`
 	flagProject   = `  --project <dir>                catalog item: install into this repository instead of user scope`
-	itemFlagLines = `  --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
-                                 saved, else an existing kaneo MCP entry, else asked)
+	itemFlagLines = `  --url <base-url>               track in the mode kaneo: Kaneo base URL, e.g.
+                                 https://kaneo.example.com (default: saved, else an existing
+                                 kaneo MCP entry, else asked)
   --tracking <mode>              track: solo | shared | plan-repo | kaneo (default: saved, else solo)
   --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
   --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,

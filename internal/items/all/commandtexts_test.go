@@ -165,6 +165,14 @@ func commandTexts(t *testing.T, items []catalog.Item) []commandFailure {
 			render := func(x catalog.Item, entries ...config.Entry) []renderedText {
 				cfg := config.Default()
 				cfg.Catalog = entries
+				for _, e := range entries {
+					item, _ := catalog.Lookup(e.Item)
+					for _, s := range item.Settings { // those that are saved elsewhere than in the entry
+						if value, ok := e.Settings.Get(s.Key); ok && s.Store != nil {
+							s.Store(&cfg, e.Project, value)
+						}
+					}
+				}
 				var texts []renderedText
 				for _, op := range x.Ops(catalog.Context{Paths: p, Config: cfg}, entries[0], runtime) {
 					texts = append(texts, opTexts(op)...)

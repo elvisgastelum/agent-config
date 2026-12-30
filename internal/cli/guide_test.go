@@ -120,7 +120,7 @@ func TestGuidePrintsPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	for words, name := range map[string]string{
-		"query": "query", "run query": "query", "plan new": "plan", "kaneo": "kaneo",
+		"query": "query", "run query": "query", "plan new": "plan", "track": "track",
 		"run plan repo create": "plan",
 	} {
 		if got := guideOutput(t, strings.Fields(words)...); got != page(t, name) {

@@ -250,13 +250,14 @@ func TestT3(t *testing.T) {
 		s := newT3Env(t)
 		kaneo := s.action("kaneo-work-tracking")
 		claude := []tiers.Runtime{tiers.Claude}
-		s.run(t, content.KaneoItem, "", claude, "url", "https://kaneo.example.com")
+		s.cfg.Plans.Tracking = "kaneo"
+		s.run(t, content.TrackItem, "", claude, "url", "https://kaneo.example.com")
 		plain := read(t, kaneo)
 		mustNotContain(t, "kaneo skill", plain, section)
 
 		plan, _ := s.run(t, t3.ID, "", claude)
-		if !slices.Contains(items(plan), "kaneo@user") {
-			t.Errorf("plan items = %v, lack kaneo@user", items(plan))
+		if !slices.Contains(items(plan), "track@user") {
+			t.Errorf("plan items = %v, lack track@user", items(plan))
 		}
 		text := read(t, kaneo)
 		if !strings.HasPrefix(text, strings.TrimRight(plain, " \t\r\n")) {

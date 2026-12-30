@@ -90,5 +90,8 @@
       ],
       "settings": {}
     }
-  ]
+  ],
+  "plans": {
+    "tracking": "kaneo"
+  }
 }

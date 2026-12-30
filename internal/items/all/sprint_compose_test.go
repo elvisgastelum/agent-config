@@ -40,7 +40,7 @@ func readSprint(t *testing.T, path string) string {
 }
 
 func kaneoEntry(project string) config.Entry {
-	e := config.Entry{Item: "kaneo", Project: project, Runtimes: []tiers.Runtime{tiers.Claude}}
+	e := config.Entry{Item: "track", MigratedFrom: "kaneo", Project: project, Runtimes: []tiers.Runtime{tiers.Claude}}
 	e.Settings.Set("url", "https://kaneo.example.com")
 	return e
 }
@@ -61,12 +61,12 @@ func TestSprintHasNoKaneoSection(t *testing.T) {
 	}
 
 	cfg.Catalog = append(cfg.Catalog, kaneoEntry(""))
-	composeInstall(t, a, cfg, catalog.EntryKey("kaneo", ""))
+	composeInstall(t, a, cfg, catalog.EntryKey("track", ""))
 	if got := readSprint(t, file); got != plain {
 		t.Error("installing kaneo changed the sprint text")
 	}
 
-	if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey("kaneo", "")}, false); err != nil {
+	if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey("track", "")}, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := readSprint(t, file); got != plain {
@@ -82,7 +82,7 @@ func TestSprintReplacesOldKaneoSection(t *testing.T) {
 	file := filepath.Join(home, ".claude", "skills", "sprint", "SKILL.md")
 	cfg := config.Default()
 	cfg.Catalog = append(cfg.Catalog, config.Entry{Item: "sprint", Runtimes: []tiers.Runtime{tiers.Claude}}, kaneoEntry(""))
-	keys := []string{catalog.EntryKey("sprint", ""), catalog.EntryKey("kaneo", "")}
+	keys := []string{catalog.EntryKey("sprint", ""), catalog.EntryKey("track", "")}
 	composeInstall(t, a, cfg, keys...)
 	plain := readSprint(t, file)
 

@@ -3,7 +3,7 @@
     {
       "runtime": "claude",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo skill kaneo-work-tracking",
       "path": "<HOME>\\.claude\\skills\\kaneo-work-tracking\\SKILL.md",
       "action": "unchanged"
@@ -11,7 +11,7 @@
     {
       "runtime": "claude",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
       "path": "<HOME>\\.claude\\agents\\kaneo-scribe.md",
       "action": "unchanged"
@@ -19,7 +19,7 @@
     {
       "runtime": "claude",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo instructions block",
       "path": "<HOME>\\.claude\\CLAUDE.md",
       "action": "unchanged"
@@ -27,7 +27,7 @@
     {
       "runtime": "claude",
       "component": "catalog",
-      "item": "kaneo@user",
+      "item": "track@user",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
       "path": "<HOME>\\.claude.json",
       "action": "unchanged"

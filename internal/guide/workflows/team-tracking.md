@@ -1,10 +1,10 @@
 # Show the team who does what and what is done
 
-Items: `track` sets where progress is tracked, `planning` keeps plans and tickets, `kaneo` tracks them on a board, `mcp-server` gives tools for a plan repo.
+Items: `track` sets where progress is tracked, such as a plan repo or Kaneo, `planning` keeps plans and tickets, `mcp-server` gives tools for a plan repo.
 
 ## One source of truth
 
-- One place says who does what: Kaneo when the `kaneo` item is installed and the tickets live there, else the plan.
+- One place says who does what: Kaneo when the `kaneo-work-tracking` skill is installed and the tickets live there, else the plan.
 - Never keep a second list. Work a plan whose tracker is Kaneo in Kaneo.
 - A plan lives in the team's plan repo when `.plans/settings.json` names one (`planRepo`), else in `.plans` of the code repository.
 

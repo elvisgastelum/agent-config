@@ -1132,7 +1132,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.claude\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.claude\\skills",
@@ -1147,7 +1147,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.claude\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.claude\\agents"
       ],
@@ -1160,7 +1160,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\CLAUDE.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -1182,7 +1182,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.mcp.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "pointer": [
         "mcpServers",
@@ -1205,7 +1205,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.opencode\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.opencode\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.opencode\\skills",
@@ -1220,7 +1220,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.opencode\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.opencode\\agents"
       ],
@@ -1233,7 +1233,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\AGENTS.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -1255,7 +1255,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\opencode.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "pointer": [
         "mcp",
@@ -1279,7 +1279,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.agents\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.agents\\skills",
@@ -1294,7 +1294,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.codex\\agents\\kaneo-scribe.toml",
       "label": "kaneo agent kaneo-scribe (session model, low effort)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.codex\\agents",
         "<PROJECT>\\.codex"
@@ -1308,7 +1308,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.codex\\config.toml",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -1326,7 +1326,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.pi\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.pi\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.pi\\skills",
@@ -1341,7 +1341,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.pi\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.pi\\agents"
       ],
@@ -1354,7 +1354,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.pi\\mcp.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "pointer": [
         "mcpServers",
@@ -1598,7 +1598,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\continue"
       ],
-      "sha": "c83b6aae5e60d94955d1a32ed59d39c36ec48cf08c5042a49a86ad686f154dfa",
+      "sha": "e8210c9cf6ad360628c43a338bef95061fa32c6ba1e7fb1f599996510c986a0b",
       "version": "<VERSION>"
     },
     {
@@ -1611,7 +1611,7 @@
       "createdDirs": [
         "<PROJECT>\\.opencode\\commands"
       ],
-      "sha": "f4519e2a336486b6242df0a6683bab3df08a9e4675d0de232f16cb0a871d688e",
+      "sha": "e0605f85e4da9518bd637ab8f78f23f8d7fb381cf3bd48e23a3e8714cd1729cb",
       "version": "<VERSION>"
     },
     {
@@ -1624,7 +1624,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\continue"
       ],
-      "sha": "fdc09028dc32f24c3c7e77e169c342184027a4b13ce36678260bec5263760dab",
+      "sha": "1fb47144231915ca2d7522f20588b4924991298ef8620c404e2aabd084c48a24",
       "version": "<VERSION>"
     },
     {
@@ -1650,7 +1650,7 @@
       "createdDirs": [
         "<PROJECT>\\.pi\\prompts"
       ],
-      "sha": "068ab84254c490873af15b2b6cae5f3dfe7e5449a9f333244f8edd100fcf790d",
+      "sha": "1ede480339a905d6d27175a6e14bae3e47398c133742e44138d29c08ddb70b68",
       "version": "<VERSION>"
     },
     {
@@ -1663,7 +1663,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\brief"
       ],
-      "sha": "dc1a978169200eaff96ca82b553afad3133a49cdca75fe609fe6232256e65b38",
+      "sha": "b0d0da98f71eeee4eb75292a542420efe637210f75c9eec95473d4509a8c97d6",
       "version": "<VERSION>"
     },
     {
@@ -1693,7 +1693,7 @@
       "label": "brief action",
       "item": "brief@<PROJECT>",
       "createdDirs": [],
-      "sha": "b53fedcccbc7cca5d48ea7af3bc10a15be33e1ea3a7a13edc75d6bc0987f10f3",
+      "sha": "f66a86113cf156135ec28d62625a5a5bd67666e0e8fae92656ef8bc085c15efb",
       "version": "<VERSION>"
     },
     {
@@ -1706,7 +1706,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\brief"
       ],
-      "sha": "6f132cb342e9b7e68bca8439ef873f3f1021aee1e70aa20d04dda77d660dda63",
+      "sha": "83a52c2110aab62a8e3f15144a665dd198d41fc09baa6306db79fa9e1fc0fcdb",
       "version": "<VERSION>"
     },
     {
@@ -1730,7 +1730,7 @@
       "label": "brief action",
       "item": "brief@<PROJECT>",
       "createdDirs": [],
-      "sha": "b845ff362fa4c1bc5f9e448bde732c730d162251f7f948f59cfe9ae35a291cbd",
+      "sha": "2a20a2434c636ae48bee069b84276141c04ffd0de2a948fe210d08f03af550c2",
       "version": "<VERSION>"
     },
     {
@@ -1743,7 +1743,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\planning"
       ],
-      "sha": "0a0739097a7849ed64dade675a236e5e1a6a0cfd072ea914c85f8d1f9e170a2d",
+      "sha": "b5c155d005453bd298f5f78308a93b4d4251245f2c2ea9329978376a48ee7017",
       "version": "<VERSION>"
     },
     {
@@ -1824,7 +1824,7 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "03b589251843242bcb920e59680504e29910cf10cdb55f0b0e53fd04f6a58f42",
+      "sha": "74de0179d89c83030b16bc103e956cd1883172ba49518545628c275ed3181f4e",
       "version": "<VERSION>"
     },
     {
@@ -1888,7 +1888,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "107112684a3c824ec63a4609b59984a7aeb4285939253780e2bbe61256588d62",
+      "sha": "9f61d6e72026b14260615b580d849d33571cce78f4ab637a21c5df09c8c2f64f",
       "version": "<VERSION>"
     },
     {
@@ -1945,7 +1945,7 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "f4f5aa01de23220001e350b9df0b55565c8cf6ae15693de1219f0164aee77465",
+      "sha": "006353329dfe5d7770c235109014f688fce69536367bb084dcc539a4b8821ce3",
       "version": "<VERSION>"
     },
     {

@@ -114,8 +114,10 @@ func TestGoldenConstants(t *testing.T) {
 	}
 	eq(t, "Title", Item.Title, g.Title)
 	eq(t, "Description", Item.Description, g.Description)
-	if !reflect.DeepEqual(Composer.Targets, g.Composed) {
-		t.Errorf("composer targets = %v, want %v", Composer.Targets, g.Composed)
+	composed := slices.Clone(g.Composed)
+	composed[slices.Index(composed, content.KaneoItem)] = content.TrackItem // whose mode the kaneo item became
+	if !reflect.DeepEqual(Composer.Targets, composed) {
+		t.Errorf("composer targets = %v, want %v", Composer.Targets, composed)
 	}
 	eq(t, "Composer.Item", Composer.Item, ID)
 }

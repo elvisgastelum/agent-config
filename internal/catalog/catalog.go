@@ -39,11 +39,29 @@ type Setting struct {
 	Default string
 	// Hints say in a few words what each of the Choices means; the TUI shows them beside it.
 	Hints map[string]string
+	// OnlyWith is the setting of the same item, listed before this one, and the value it must have for this one to apply;
+	// nil means it always does. One that does not apply is not asked for, and a value saved before stays.
+	OnlyWith *config.Setting
 	// Load and Store are for a setting that is saved elsewhere than in the entry, so that it is saved once: Load is the
 	// saved value at a scope ("" for none), and Store puts a new one into cfg. Both or neither are set.
 	Load  func(cfg config.Config, project string) string
 	Store func(cfg *config.Config, project, value string)
 }
+
+// Applies reports whether the setting counts beside the settings chosen before it.
+func (s Setting) Applies(chosen config.Settings) bool {
+	if s.OnlyWith == nil {
+		return true
+	}
+	value, _ := chosen.Get(s.OnlyWith.Key)
+	return value == s.OnlyWith.Value
+}
+
+// UndecidedError is an Item.Check error about an entry that waits for a choice of the user. What it installed stays, and
+// the rest of the configuration can be saved.
+type UndecidedError struct{ Msg string }
+
+func (e *UndecidedError) Error() string { return e.Msg }
 
 // OneOf is a Setting's Normalize for a fixed list of values: trimmed, lower-cased, one of choices.
 func OneOf(choices ...string) func(string) (string, bool) {

@@ -18,7 +18,6 @@ Agent Config keeps that setup in one place:
 | Item | What it gives your agent |
 | --- | --- |
 | `model-ladder` | Sends reads and edits to the cheapest capable model (fast → balanced → deep) so the expensive session keeps the reasoning. Ladder agents, a skill, instructions and a read guard. |
-| `kaneo` | Work tracking through Kaneo: a skill, always-on rules, the `kaneo` MCP server and a cheap agent that saves tickets. |
 | `commit` | Title-only commits with no AI attribution, drafted by a cheap agent, plus a commit guard. |
 | `planning` | `/planning` interviews you about a project, epic, feature or fix, finds gaps and red flags, and keeps the plan as JSON under `.plans`. |
 | `brief` | `/brief` checks what an epic or ticket is missing and writes a brief a fresh session can run. |
@@ -27,7 +26,7 @@ Agent Config keeps that setup in one place:
 | `design-source-of-truth` | Makes your designs (Figma or FigCraft) the source of truth for planning, briefs and continues: every requirement traces to a design node. Designs are only read. |
 | `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the plan repo of your team, which agi shares, with a guard that limits its writes. Ready PRDs feed `/planning`. |
 | `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in pages that agi shares, with a guard that limits its writes. |
-| `track` | Sets [where progress is tracked](docs/settings.md#the-track-progress-item): solo, shared in the repository, the [plan repo](docs/plan-repo.md) of a team, or Kaneo. Always-on rules for that mode; for a plan repo also hooks that show Claude Code what the team changed, and the MCP server. |
+| `track` | Sets [where progress is tracked](docs/settings.md#the-track-progress-item): solo, shared in the repository, the [plan repo](docs/plan-repo.md) of a team, or [Kaneo](docs/kaneo.md#the-kaneo-mode). Always-on rules for that mode; for a plan repo also hooks that show Claude Code what the team changed, and the MCP server; for Kaneo a skill, the `kaneo` MCP server and a cheap agent that saves tickets. |
 | `mcp-server` | Shows your agent what the team changed in the [plan repo](docs/plan-repo.md#the-mcp-server) and which tickets are free, and lets it claim tickets and record progress, decisions and blockers for the team, through a local MCP server. The item approves no tool that writes in advance. Does nothing in a repository without a plan repo. |
 | `guide` | The skill `agi` and a short always-on block, so your agent knows agi's commands, items and workflows. The same text as `agi guide`. See [Guide](docs/guide.md). |
 

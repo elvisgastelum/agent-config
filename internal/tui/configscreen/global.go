@@ -88,7 +88,10 @@ func (g *global) count() int {
 
 func (g *global) saveTracking(name string) tea.Cmd {
 	m, _ := plansettings.ModeNamed(name)
-	saved, more := g.save(name, func(cfg *config.Config) { cfg.Plans.Tracking = string(m.Tracking) })
+	saved, more := g.save(name, func(cfg *config.Config) {
+		cfg.Plans.Tracking = string(m.Tracking)
+		track.Decide(cfg, "")
+	})
 	if dir := g.env.Project; saved && m.Tracking == plansettings.TrackingPlanRepo && dir != "" {
 		steps := track.ConnectSteps(g.env.App.Paths(), dir)
 		if steps != nil && !canConnect(g.env.App, dir) {
@@ -97,6 +100,9 @@ func (g *global) saveTracking(name string) tea.Cmd {
 		for _, step := range steps {
 			more = append(more, "Next: "+step)
 		}
+	}
+	if saved && m.Tracking == plansettings.TrackingKaneo {
+		more = append(more, nextKaneo(g.env.App, g.cfg, "")...)
 	}
 	return page(g.env, g.status, more)
 }
@@ -165,6 +171,7 @@ func (g *global) view(l look) []string {
 	for i, name := range g.rows {
 		lines = append(lines, row(i, name, modeHint(name), name == saved))
 	}
+	lines = append(lines, undecided(g.cfg, "")...)
 	lines = append(lines, "", l.bold("Updates of your team in Claude Code")+l.dim(" (with a plan repo)"))
 	if err := g.cfg.InboxModeErr; err != nil {
 		lines = append(lines, "Could not use the saved mode, and nothing is saved over it: "+err.Error())

@@ -83,7 +83,7 @@
       "settings": {}
     },
     {
-      "item": "kaneo",
+      "item": "track",
       "runtimes": [
         "claude",
         "codex"
@@ -100,5 +100,8 @@
       ],
       "settings": {}
     }
-  ]
+  ],
+  "plans": {
+    "tracking": "kaneo"
+  }
 }

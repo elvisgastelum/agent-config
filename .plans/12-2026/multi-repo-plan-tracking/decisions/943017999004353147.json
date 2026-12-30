@@ -1,0 +1,8 @@
+{
+  "answer": "Everything of the item in that scope stays as it was, and every full re-apply names the two commands to choose from. Choosing any mode, by command or on a screen, settles it.",
+  "decided_by": "recommendation",
+  "id": 943017999004353147,
+  "question": "What happens to a kaneo item beside another saved tracking? (IPT-74)",
+  "topic": "tracking",
+  "why": "agi cannot know which of the two the user wants, and either guess would take something away or overrule a saved setting."
+}
