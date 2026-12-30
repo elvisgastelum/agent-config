@@ -34,7 +34,8 @@ agi install guide
 agi status
 ```
 
-Like other items, it is installed by name. It exists only at user scope: `--project` is refused.
+It comes on its own with other installs, see [When it comes on its own](#when-it-comes-on-its-own),
+and can be installed by name. It exists only at user scope: `--project` is refused.
 `--runtime <runtime>` (repeatable) limits it to some runtimes; an install with it also removes the item
 from the runtimes it does not name. Outside a terminal the install and the uninstall need `--yes`.
 
@@ -50,6 +51,24 @@ before an agi command that no loaded skill gives.
 | Pi | `~/.pi/agent/skills/agi/SKILL.md` | `~/.pi/agent/AGENTS.md` |
 
 The rest of the instructions file stays as it is.
+
+### When it comes on its own
+
+agi adds the guide by itself, except for the runtimes you [removed it](#removing-it) from:
+
+| Command | Guide |
+| --- | --- |
+| `agi install <item>`, also from the TUI | For the runtimes of everything installed at user scope. |
+| `agi install` | The same. With nothing at user scope, for the runtimes it detects. |
+| `agi install <item> --project <dir>` | Not added. |
+| `agi self-update`, and the re-apply at the first start after an upgrade | For the runtimes of everything installed at user scope. With only `--project` items, or nothing, it is not added. |
+
+The plan shows its files like any others, `--dry-run` included, and the command says once that the guide was added
+and how to remove it. An installer script or a package manager alone adds nothing: the guide comes with the first
+command above. In `config.json` such an entry has `"automatic": true`. A guide you installed by name keeps the
+runtimes you gave it.
+
+Uninstalling your last other item leaves the guide, and the output names `agi uninstall guide`.
 
 ### A skill folder `agi` you already have
 
@@ -69,11 +88,12 @@ It removes the block and the skill, and restores a `SKILL.md` it replaced. A `SK
 after the install is kept, as for any item; see [Files you edited](uninstall.md#files-you-edited).
 
 agi remembers the removal: `guideRemovedFrom` in `~/.config/agent-config/config.json` lists the
-runtimes you removed the guide from. Only an uninstall of the guide by name is remembered, not
-`agi uninstall --runtime <runtime>` without an item, nor an install that leaves a runtime out.
-`agi self-update --restore` keeps that list, so going back to an
-earlier version does not bring the guide back. `agi uninstall` with no item and no `--runtime` removes
-everything and clears the list.
+runtimes you removed the guide from. Nothing adds it back to those runtimes: no install, update or
+re-apply. For other runtimes it still [comes on its own](#when-it-comes-on-its-own). Only an
+uninstall of the guide by name is remembered, not `agi uninstall --runtime <runtime>` without an
+item, nor an install that leaves a runtime out. `agi self-update --restore` keeps that list, so
+going back to an earlier version does not bring the guide back. `agi uninstall` with no item and no
+`--runtime` removes everything and clears the list.
 
 To bring it back:
 

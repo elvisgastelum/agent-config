@@ -1,0 +1,28 @@
+== install commit --project
+plan:
+  create claude [commit skill commit] <project>/.claude/skills/commit/SKILL.md
+  create claude [commit agent commit-writer (claude-haiku-5-5)] <project>/.claude/agents/commit-writer.md
+  create claude [commit instructions block] <project>/CLAUDE.md
+  create claude [PreToolUse hook (Bash) commit guard] <project>/.claude/settings.json
+  create claude [attribution.commit = ""] <project>/.claude/settings.json
+  create claude [attribution.pr = ""] <project>/.claude/settings.json
+  create claude [includeCoAuthoredBy = false] <project>/.claude/settings.json
+  create codex [commit skill commit] <project>/.agents/skills/commit/SKILL.md
+  create codex [commit agent commit-writer (session model, low effort)] <project>/.codex/agents/commit-writer.toml
+  create codex [commit instructions block] <project>/AGENTS.md
+notes:
+  (none)
+== state
+saved:
+  commit scope=<project> runtimes=[claude codex] automatic=false
+files:
+  <project>/.agents/skills/commit/SKILL.md
+  <project>/.claude/agents/commit-writer.md
+  <project>/.claude/settings.json
+  <project>/.claude/skills/commit/SKILL.md
+  <project>/.codex/agents/commit-writer.toml
+  <project>/AGENTS.md
+  <project>/CLAUDE.md
+  ~/.config/agent-config/config.json
+  ~/.config/agent-config/migrations.json
+  ~/.local/state/agent-config/manifest.json

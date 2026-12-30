@@ -46,7 +46,7 @@ The catalog has three Go-only items. Two are `prd` (the `/prd` action) and `spri
 
 ### guide is Go-only
 
-`agi guide` prints how to use agi: an overview, and a page for each command, item, workflow and concept. The item `guide` installs the overview as the skill `agi`, with a short always-on block, and catalog listings name it last. agi remembers its removal as `guideRemovedFrom` in the global `config.json`. TypeScript 0.26 has none of these. See [guide.md](guide.md).
+`agi guide` prints how to use agi: an overview, and a page for each command, item, workflow and concept. The item `guide` installs the overview as the skill `agi`, with a short always-on block, and catalog listings name it last. A user-scope install or update adds it on its own, for the runtimes of what is installed at user scope, or the detected ones when a bare `agi install` finds nothing there; `agi uninstall guide` removes it and it stays away from the runtimes it was removed from. The parity replay builds agi without it. agi remembers its removal as `guideRemovedFrom` in the global `config.json`. TypeScript 0.26 has none of these. See [guide.md](guide.md).
 
 ### products and company are Go-only
 
