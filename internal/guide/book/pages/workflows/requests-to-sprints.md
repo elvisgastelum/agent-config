@@ -20,7 +20,7 @@ PRDs, sprint pages and plans live in a [plan repo](../start/glossary.md#plan-rep
 
 1. **You** type `/prd web` and paste the request. In Codex, actions start with `$`, such as `$prd web`. `web` is the product id.
 2. **The agent** asks about what is missing, at most four questions at a time, each with a recommended answer. It writes the PRD, numbered like `PRD-WEB-001`. agi shares it with the team, drafts too.
-3. **The agent** sets the PRD to ready only after `agi run prd check` passes and another agent has looked for gaps and contradictions. The check wants, among other things, an example for each rule and no open question that blocks one.
+3. **The agent** sets the PRD to ready only after `agi run prd check` passes and a review has looked for gaps and contradictions. The check wants, among other things, an example for each rule and no open question that blocks one.
 4. **You** read the rules. A check cannot tell if a rule is right.
 5. **You** type `/planning PRD-WEB-001`. It refuses a draft.
 6. **The agent** gives every rule at least one ticket, whose "done when" list names the rule, such as `(R1)`. Planning never changes the PRD. A gap comes back to you as a question. This works when `prd` and `planning` are installed at the same [scope](../concepts/scopes.md).

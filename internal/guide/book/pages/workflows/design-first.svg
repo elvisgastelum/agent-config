@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 388" role="img" font-family="system-ui, sans-serif" font-size="13">
   <title>Where each state of a screen comes from</title>
-  <desc>The design frame draws the done state. The empty, loading and error states are not drawn, so you decide them. All of them go into a ticket where every state has a source. The agent builds it and compares the result with the design.</desc>
+  <desc>The design frame draws the success state. The empty, loading and error states are not drawn, so you decide them. All of them go into a ticket where every state has a source. The agent builds it and compares the result with the design.</desc>
   <rect x="0.5" y="0.5" width="339" height="387" rx="10" fill="#ffffff" stroke="#888888"/>
   <g fill="#f2f2f2" stroke="#333333">
     <rect x="14" y="48" width="130" height="128" rx="6"/>
@@ -16,7 +16,7 @@
   <g fill="#111111" text-anchor="middle">
     <text x="79" y="30" font-weight="bold">Design frame</text>
     <text x="261" y="30" font-weight="bold">Not drawn</text>
-    <text x="79" y="117">drawn: done</text>
+    <text x="79" y="117">drawn: success</text>
     <text x="261" y="69">empty?</text>
     <text x="261" y="117">loading?</text>
     <text x="261" y="165">error?</text>

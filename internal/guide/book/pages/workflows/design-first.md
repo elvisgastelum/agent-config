@@ -20,7 +20,7 @@ You also need the [MCP server](../start/glossary.md#mcp-server) of your design t
 
 1. **You** type `/planning` (`$planning` in Codex) with the request and a link to the exact frame, one for each screen. Such a link has `node-id=` in it. For a link to a whole file, the agent asks for the frame.
 2. **The agent** reads only those frames. It never changes a design.
-3. **The agent** asks about each thing the design leaves out, such as what the screen shows when it is empty, loading, failed or done. Each question has a recommended answer.
+3. **The agent** asks about each thing the design leaves out, such as what the screen shows when there is nothing in it, while it loads, when something fails and when all went well. Each question has a recommended answer.
 4. **You** answer, or say that it does not apply.
 5. **The agent** notes for each requirement which part of the design it comes from, or "not in the design" and who decided it.
 6. **You** type `/continue` to build. **The agent** reads the frames again before a ticket. When one changed, it stops and asks which version counts.
@@ -45,11 +45,11 @@ agi install design-source-of-truth --design-frontend required
 /planning Add the export dialog https://www.figma.com/design/<fileKey>/bookings?node-id=12-3
 ```
 
-The frame shows the dialog with a list of bookings only. The agent asks about the rest, and you decide:
+The frame shows the dialog only when all goes well, with a list of bookings and a button. The agent asks about the rest, and you decide:
 
 | State | In the design? | Decision |
 |---|---|---|
-| Done (file ready) | yes | as drawn |
+| Success | yes | as drawn |
 | Empty (no bookings) | no | "You have no bookings yet", no button |
 | Loading | no | the button shows "Preparing..." |
 | Error | no | "The export failed. Try again." |

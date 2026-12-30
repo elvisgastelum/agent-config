@@ -39,4 +39,4 @@ If you asked for that step yourself, finish the plan first. Then start a fresh s
 
 If the agent stops and says no allowed way fits, read the message and decide. If it tries again and again in other ways, stop it.
 
-When every step is refused with `agi: not found`, the guard could not start. See [troubleshooting](../concepts/troubleshooting.md).
+When steps are refused with `agi: not found`, the guard could not start. See [troubleshooting](../concepts/troubleshooting.md).

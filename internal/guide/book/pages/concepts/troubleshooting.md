@@ -4,7 +4,7 @@ summary: What to check when agi or an item does not work
 order: 50
 ---
 
-Start with two commands that only look. `agi doctor` checks your agents and what agi needs. `agi status` shows each installed file and whether it changed.
+Start with two commands. `agi doctor` checks your agents and what agi needs. `agi status` shows each installed file and whether it changed. They report and repair nothing. What agi may do by itself when you run a command is in [updates](../concepts/updates.md).
 
 Then find what you see below.
 
