@@ -16,6 +16,9 @@ import (
 	"strings"
 	"testing"
 
+	mdast "github.com/yuin/goldmark/v2/ast"
+	mdparser "github.com/yuin/goldmark/v2/parser"
+
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/commandtext"
 )
@@ -169,28 +172,37 @@ func wrappedNames(prose map[int]string) []commandtext.Mention {
 // guidePages holds the pages of the guide for people, which show what commands print.
 const guidePages = "internal/guide/book/pages/"
 
-// withoutOutput blanks the lines of the fenced blocks of text whose language is output, and keeps the
-// number of lines.
-func withoutOutput(text string) string {
-	lines := strings.Split(text, "\n")
-	fence, output := "", false // fence is the mark that opened the block the line is in
-	for n, line := range lines {
-		line = strings.TrimSpace(line)
-		mark := line[:len(line)-len(strings.TrimLeft(line, "`"))]
-		if mark == "" {
-			mark = line[:len(line)-len(strings.TrimLeft(line, "~"))]
+// closingFence matches the line that ends a fenced block, also one in a quote.
+var closingFence = regexp.MustCompile("^[ \\t>]*(?:`{3,}|~{3,})[ \\t]*$")
+
+// withoutOutput blanks the code blocks of text whose language is output, the ones the check of the pages
+// skips, and keeps the number of lines. The fences go too, because the scanner pairs fences by itself.
+func withoutOutput(text string) (string, error) {
+	src, lines := []byte(text), strings.Split(text, "\n")
+	err := mdast.Walk(mdparser.New().Parse(src), func(n mdast.Node, entering bool) (mdast.WalkStatus, error) {
+		block, ok := n.(*mdast.CodeBlock)
+		if !ok || !entering {
+			return mdast.WalkContinue, nil
 		}
-		switch {
-		case fence == "" && len(mark) >= 3:
-			language := strings.Fields(line[len(mark):])
-			fence, output = mark, len(language) > 0 && language[0] == "output"
-		case fence != "" && mark == line && strings.HasPrefix(mark, fence):
-			fence, output = "", false
-		case output:
-			lines[n] = ""
+		language, _ := block.Language(src)
+		if language != "output" {
+			return mdast.WalkContinue, nil
 		}
-	}
-	return strings.Join(lines, "\n")
+		at := strings.Count(text[:block.Pos()], "\n") // the line of the fence
+		shown := block.Value.Str(src)
+		last := at + strings.Count(shown, "\n")
+		if shown != "" && !strings.HasSuffix(shown, "\n") {
+			last++
+		}
+		for ; at <= last; at++ {
+			lines[at] = ""
+		}
+		if at < len(lines) && closingFence.MatchString(lines[at]) {
+			lines[at] = ""
+		}
+		return mdast.WalkContinue, nil
+	})
+	return strings.Join(lines, "\n"), err
 }
 
 // oldNames returns the old names in the text of file, numbered by the line of the file they are
@@ -264,7 +276,10 @@ func oldNames(file, text string) ([]commandtext.Mention, error) {
 		entries(text, 1, false)
 	default:
 		if strings.HasPrefix(file, guidePages) {
-			text = withoutOutput(text)
+			var err error
+			if text, err = withoutOutput(text); err != nil {
+				return nil, err
+			}
 		}
 		scan(text, 1, false)
 		entries(text, 1, false)
@@ -478,6 +493,11 @@ func TestOldNamesInReports(t *testing.T) {
 		{guidePages + "items/x.md", "```output\nagi plan\n```\n\nRun `agi plan`.", []string{guidePages + "items/x.md:5"}},
 		{guidePages + "items/x.md", "- x\n\n  ~~~~ output\n  ~~~\n  agi plan\n  ~~~~\n\n```sh\nagi plan\n```", []string{guidePages + "items/x.md:9"}},
 		{guidePages + "items/x.md", "````md\n```output\nagi plan\n```\n````", []string{guidePages + "items/x.md:3"}},
+		{guidePages + "items/x.md", "- x\n\n  ```output\n  agi plan\n\nRun `agi plan`.", []string{guidePages + "items/x.md:6"}},
+		{guidePages + "items/x.md", "- ```output\n  agi plan\n  ```\n\n> ```output\n> agi plan\n> ```\n\nRun `agi plan`.", []string{guidePages + "items/x.md:9"}},
+		{guidePages + "items/x.md", "```output\n```\nRun `agi plan`.", []string{guidePages + "items/x.md:3"}},
+		{guidePages + "items/x.md", "```output\n\n```\nRun `agi plan`.", []string{guidePages + "items/x.md:4"}},
+		{guidePages + "items/x.md", "```output\nagi plan", nil},
 		{"docs/y.md", "```output\nagi plan\n```", []string{"docs/y.md:2"}},
 	} {
 		var got []string
