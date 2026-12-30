@@ -13,8 +13,16 @@ import (
 
 // source is a text of a page, with what Check needs of it.
 type source struct {
-	file, markdown string
-	links          []link
+	file  string
+	lines []textLine
+	links []link
+}
+
+// textLine is a line of code or a piece of prose.
+type textLine struct {
+	text string
+	line int
+	code bool
 }
 
 // link is the address of a link or an image.
@@ -41,16 +49,13 @@ func (l *loader) render(p *Page, file, markdown string) string {
 		context.IDs().Put([]byte(id))
 	}
 	doc := markdownParser.Parse(src, parser.WithContext(context))
-	s := source{file: file, markdown: markdown}
-	line := func(n ast.Node) int { return 1 + strings.Count(markdown[:max(n.Pos(), 0)], "\n") }
-	// commandtext.Scan, which finds the commands, takes every fence line as the start or the end of
-	// a code block, so the lines and the blocks must agree.
-	isFence := func(line string) bool { return strings.HasPrefix(strings.TrimSpace(line), "```") }
-	fences := 0
-	for text := range strings.SplitSeq(markdown, "\n") {
-		if isFence(text) {
-			fences++
+	s := source{file: file}
+	line := func(n ast.Node) int {
+		// Code with a `\|` in a table cell has no position, its cell has one.
+		for n.Pos() < 0 && n.Parent() != nil {
+			n = n.Parent()
 		}
+		return 1 + strings.Count(markdown[:max(n.Pos(), 0)], "\n")
 	}
 	err := ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -63,23 +68,28 @@ func (l *loader) render(p *Page, file, markdown string) string {
 			s.links = append(s.links, link{address: n.Destination.Value(src), line: line(n)})
 		case *ast.Image:
 			s.links = append(s.links, link{address: n.Destination.Value(src), line: line(n), image: true})
-			plain := n.FirstChild() != nil
-			for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-				plain = plain && c.Kind() == ast.KindText
+			words, plain := "", true
+			for c := range n.Children() {
+				t, ok := c.(*ast.Text)
+				if plain = plain && ok; plain {
+					words += t.Value.Value(src)
+				}
 			}
-			if !plain {
+			if !plain || strings.TrimSpace(words) == "" {
 				l.fault(fmt.Sprintf("%s:%d", file, line(n)), "the text of an image must be plain words, no code or other markup")
 			}
 		case *ast.CodeBlock:
-			if isFence(strings.Split(markdown, "\n")[line(n)-1]) {
-				fences -= 2
-			} else {
-				l.fault(fmt.Sprintf("%s:%d", file, line(n)), "a code block must stand between lines ``` of its own")
+			first := line(n)
+			if n.CodeBlockKind == ast.CodeBlockKindFenced {
+				first++
+			}
+			for i, text := range strings.Split(n.Value.Str(src), "\n") {
+				s.lines = append(s.lines, textLine{text: text, line: first + i, code: true})
 			}
 		case *ast.CodeSpan:
-			if strings.Contains(n.Value.Str(src), "\n") {
-				l.fault(fmt.Sprintf("%s:%d", file, line(n)), "code must stand on one line")
-			}
+			s.lines = append(s.lines, textLine{text: n.Value.Str(src), line: line(n), code: true})
+		case *ast.Text:
+			s.lines = append(s.lines, textLine{text: n.Value.Value(src), line: line(n)})
 		case *ast.RawHTML, *ast.HTMLBlock:
 			l.fault(fmt.Sprintf("%s:%d", file, line(n)), "raw HTML is not allowed, also no comment: write `<name>` as code")
 		case *ast.Heading:
@@ -92,9 +102,6 @@ func (l *loader) render(p *Page, file, markdown string) string {
 		}
 		return ast.WalkContinue, nil
 	})
-	if fences != 0 {
-		l.fault(file, "a line that starts with ``` must open or close a code block: is one not closed?")
-	}
 	var out bytes.Buffer
 	if err == nil {
 		err = xhtmlRenderer.Render(&out, src, doc)

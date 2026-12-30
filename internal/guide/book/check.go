@@ -23,9 +23,9 @@ func Check(b *Book) []string {
 	var out []string
 	for _, p := range b.Pages {
 		plain := func(at, text string) {
-			// The dot keeps a text that starts with ``` from being a fence line.
-			line := ". " + strings.ReplaceAll(text, "\n", " ")
-			out = append(out, commandFaults(line, func(int) string { return at })...)
+			for i, part := range strings.Split(text, "`") {
+				out = append(out, commandFaults(at, part, i%2 == 1)...)
+			}
 		}
 		plain(p.file+": the title", p.Title)
 		plain(p.file+": the summary", p.Summary)
@@ -38,7 +38,9 @@ func Check(b *Book) []string {
 			}
 		}
 		for _, s := range p.texts {
-			out = append(out, commandFaults(s.markdown, func(n int) string { return fmt.Sprintf("%s:%d", s.file, n) })...)
+			for _, t := range s.lines {
+				out = append(out, commandFaults(fmt.Sprintf("%s:%d", s.file, t.line), t.text, t.code)...)
+			}
 			for _, k := range s.links {
 				if fault := b.checkLink(p, k); fault != "" {
 					out = append(out, fmt.Sprintf("%s:%d: %s", s.file, k.line, fault))
@@ -57,13 +59,19 @@ func Check(b *Book) []string {
 	return out
 }
 
-// commandFaults returns the faults of the commands in text, each after the place of its line.
-func commandFaults(text string, at func(line int) string) []string {
+// commandFaults returns the faults of the commands in a text, which is all code or all prose, each
+// after at.
+func commandFaults(at, text string, code bool) []string {
+	// Scan gets one line without a backtick, so it cannot take code for prose or prose for code.
+	text = strings.NewReplacer("\n", " ", "`", " ").Replace(text)
+	if code {
+		text = "```\n" + text
+	}
 	var out []string
 	for _, m := range commandtext.Scan(text) {
 		if m.Kind != "" {
 			_, problem := m.Problem(nil)
-			out = append(out, at(m.Num)+": "+problem)
+			out = append(out, at+": "+problem)
 		}
 	}
 	return out
@@ -122,9 +130,14 @@ func checkSVG(data []byte) error {
 	return nil
 }
 
-// wellFormed refuses text that is no XML document with namespaces.
+// wellFormed refuses text that is no XML document with namespaces, as far as encoding/xml tells:
+// it takes some faults a browser refuses, such as two attributes without a blank between them.
 func wellFormed(text string) error {
-	d := xml.NewDecoder(strings.NewReader(strings.TrimPrefix(text, "\ufeff")))
+	text = strings.TrimPrefix(text, "\ufeff")
+	if strings.Index(text, "<?xml ") > 0 {
+		return errors.New("<?xml must be the very start of the file")
+	}
+	d := xml.NewDecoder(strings.NewReader(text))
 	depth, roots := 0, 0
 	for {
 		token, err := d.Token()
@@ -143,11 +156,14 @@ func wellFormed(text string) error {
 			if roots > 1 {
 				return errors.New("a second root element")
 			}
-			names := []xml.Name{t.Name}
+			var names []xml.Name
 			for _, a := range t.Attr {
+				if slices.Contains(names, a.Name) {
+					return fmt.Errorf("the attribute %q stands twice in %q", a.Name.Local, t.Name.Local)
+				}
 				names = append(names, a.Name)
 			}
-			for _, n := range names {
+			for _, n := range append(names, t.Name) {
 				// A declared prefix is its URL here, an undeclared one stays as written.
 				if n.Space != "" && n.Space != "xmlns" && !strings.Contains(n.Space, ":") {
 					return fmt.Errorf("the prefix %q of %q is not declared", n.Space, n.Local)

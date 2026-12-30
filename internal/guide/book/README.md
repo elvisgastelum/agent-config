@@ -46,10 +46,8 @@ When you remove an item, a workflow or a concept, remove its page too.
   command.
 - Start the headings at `##`: the title is heading 1. On an item page the generated facts come
   first, so do not repeat them.
-- Tables work. A code block starts and ends with a line of three backticks; an indented block or
-  `~~~` is refused. Code in a sentence stays on one line.
-- Raw HTML is refused, also a comment. Write `<name>` as code.
-- Write every agi command as code, on one line. A test fails for one that does not exist.
+- Tables and fenced code work. Raw HTML is refused, also a comment. Write `<name>` as code.
+- Write every agi command as code. A test fails for one that does not exist.
 
 ## Links
 
