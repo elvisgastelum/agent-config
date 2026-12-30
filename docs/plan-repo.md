@@ -74,7 +74,7 @@ under `plan-repos/<name>/`, which only you can open:
 | `lock`, `network.lock` | the lock of the clone, and the one under which agi reaches the remote |
 | `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
 | `sync-*` | temporary files of a running [sync](#sync) |
-| `claims-read` | which events are not about a [claim](#claiming-a-ticket), so agi reads those once. It may be deleted |
+| `claims-read` | which events and snapshots are not about a [claim](#claiming-a-ticket), so agi reads those once. It may be deleted |
 | `claims-pushed` | takeovers of claims that agi saw in the remote. It may be deleted |
 | `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
 | `allowed-secrets.json` | hashes of the texts that you said are [no secrets](#when-it-is-no-secret) |
@@ -136,7 +136,7 @@ Commits that wait for their push become one commit, also those made by hand in t
 `sprints/` that git already knows. Everything else stays on this machine and is named in a `warning:` line,
 except files whose name starts with a dot or ends with `~`: unknown files, a new page that was not added to git,
 `plan-repo.json`, JSON or text that is damaged, and a new body whose record is missing or not shared. agi never deletes a record: one that is missing on this
-machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so and names the command to use. The text is
+machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so and names the command to use. The one exception is the file of an event that a [compaction](#compacting-a-plan) folded. The text is
 the last one that git had on this machine, also when it was never pushed or only staged. A version that agi could not share,
 such as one that is not valid JSON, does not come back; agi takes the one before it. A body
 that you delete while its record stays, and a page that you delete, are deleted for everyone. A `warning:` line names the
@@ -211,6 +211,49 @@ status or `last_seen_at` of `ticket_sessions`; so does running `agi run claim <t
 that alone: only `--take-over` takes it. When two people take over one claim, the first push wins. When the owner is
 seen again before the takeover is pushed, the owner keeps the ticket, unless they moved the claim to another session in the meantime: then the first push wins. agi does not warn the owner of a claim that was taken over;
 `agi run claim` lists who has the ticket, and claiming it again names the new owner.
+
+## Compacting a plan
+
+Every change of a plan is an event with a file of its own, so a busy plan gets thousands of small files.
+`agi run plan compact` folds them into a snapshot. **Nothing else starts a compaction**, and the plan reads the same
+before and after it, on every machine.
+
+| Command | What it does |
+| --- | --- |
+| `agi run plan compact --plan <name>` | folds the events that no snapshot has yet, and deletes the files of the events that were folded longer ago than `eventRetentionDays` of the [settings](#settings-file), 30 days by default |
+| `agi run plan compact --plan <name> --dry-run` | says what that would do, by what this machine fetched last, and changes nothing |
+
+So one run makes the snapshot, and the files go with a run after the retention period:
+
+```
+compacted 12-2026/shop
+  folded 412 events into 1 snapshot; 96 still count
+  the files of 412 folded events stay; a compaction deletes each once it was folded 30 days ago
+```
+
+**What a snapshot holds.** `progress/snapshots/<id>.json` of the plan names each event that it folded with the hash of
+its content, and holds the text of those that still count: the newest event of each field and row, every claim and its
+end, and the last sign of each session, which decides whether a [claim is stale](#claiming-a-ticket). It keeps who made
+them and when. A snapshot never changes and stays for good.
+
+**What is lost.** Once the files are deleted, the plan has the current value of a field and who set it, but not the
+values before it. git still has them: `git log -p -- plans/<MM-yyyy>/<slug>/progress/events` in your own clone of the
+plan repo.
+
+**Several machines.** Two people can compact a plan at the same moment, and somebody can be offline for months. Snapshots
+and events are read together, and the newest event of a field wins wherever it is, so nothing has to be merged by hand
+and a change that arrives late counts as if nobody had compacted. Who claimed a ticket first still comes from the commits.
+
+**What it leaves alone:**
+
+- Events that are not pushed yet, and the files of events whose snapshot is not pushed yet.
+- An event that looks like it holds a [secret](#secrets), has a time in the future, or is larger than 1 MiB.
+- A plan in which a ticket has two open claims. Only a sync that reaches the remote settles those, so run the command again after one.
+- Plans in `.plans` of a code repo. Every branch there has its own copy of the events, and agi v0.36.0 and older would read the plan without its snapshots.
+
+The sync shares the deletion of an event file only when a snapshot in the plan repo has that event with exactly that
+content. Any other event that is gone comes back, as every record does, and so does a snapshot. A plan with a damaged
+snapshot is refused with a message that names the file, and never shown without it.
 
 ## Secrets
 
@@ -363,7 +406,7 @@ the plan screens: set its state to archived or cancelled.
 | `products` | no | none | The products of the team. `id` is required and unique: 1 to 32 lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen. It names a folder, so names that Windows reserves, such as `con`, are refused. `name` has at most 100 characters. `urlTemplate` is the page of a PRD: an http or https URL that contains `{slug}` and may contain `{product}` |
 | `hosts` | no | none | The kind of git server behind a host: `github`, `gitlab`, `gitea`, or `git` for plain git. Write the host in lower case, without a port |
 | `sprintDays` | no | 14 | The length of a sprint, from 1 to 366 days |
-| `eventRetentionDays` | no | 30 | How long folded events are kept after a compaction, from 1 to 3650 days |
+| `eventRetentionDays` | no | 30 | How long the files of folded events are kept after a [compaction](#compacting-a-plan), from 1 to 3650 days |
 
 The file is refused when it holds an unknown key, a key that is set twice or a value of the wrong
 type, when it is larger than 256 KiB, and when it is not a regular file.

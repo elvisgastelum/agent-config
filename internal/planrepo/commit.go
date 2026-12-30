@@ -154,6 +154,13 @@ func (s *Sync) commitOnce(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if held != nil && held.lost && !unmerged {
+			if folded, err := s.foldedAway(ctx, r.local, name, committed[name]); err != nil {
+				return err
+			} else if folded {
+				held = nil // its deletion is shared, as that of a body is
+			}
+		}
 		if unmerged && (data == nil && held == nil || held != nil && held.lost) {
 			stages = append(stages, name)
 		}

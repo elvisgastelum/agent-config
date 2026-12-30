@@ -17,6 +17,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 // CacheStateReason says why agi run query will not use a JSON plan's cache as it is.
@@ -350,10 +351,10 @@ func (b *textBackend) prepare(ctx context.Context, tx *sql.Tx) (bool, error) {
 }
 
 // removeTempFiles deletes the leftover ".*.agi-tmp-*" files (regular files only) directly in dir,
-// in each Kind's directory and in the events directory. Missing directories and failed removals
+// in each Kind's directory and in the directories of events and snapshots. Missing directories and failed removals
 // are ignored.
 func removeTempFiles(dir string) {
-	dirs := []string{dir, filepath.Join(dir, filepath.FromSlash(EventsDir))}
+	dirs := []string{dir, filepath.Join(dir, filepath.FromSlash(EventsDir)), filepath.Join(dir, filepath.FromSlash(planrepo.SnapshotsDir))}
 	for _, k := range Kinds() {
 		if k.File == "" {
 			dirs = append(dirs, filepath.Join(dir, k.Table))

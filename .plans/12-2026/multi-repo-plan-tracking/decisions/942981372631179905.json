@@ -1,0 +1,8 @@
+{
+  "answer": "agi run plan compact writes progress/snapshots/<id>.json: the exact text of the events that still count, plus the content hash of every event it folded. A snapshot never changes and is never removed, so two compactions merge as a union by event id. What counts: the newest event of each field, every claim event and release, and the last sign of life of each session. Only events that are already in the shared commit are folded; unpushed, secret-looking, damaged, future-dated or very large ones are left. An event file is deleted only by a later compaction, when a pushed snapshot older than eventRetentionDays folded exactly that content. The sync accepts the deletion of an event only with that proof by content in a snapshot of the same commit; any other deleted event is brought back. A plan with two open claims on one ticket is refused. A plan in .plans of a code repo is refused. Snapshots are part of plan repo format 1: no released agi reads plan repos, so the format number is not raised.",
+  "decided_by": "recommendation",
+  "id": 942981372631179905,
+  "question": "How does compaction work in detail (IPT-64)?",
+  "topic": "tracking",
+  "why": "Kept events merge and fold like loose ones, so a late event, a second compaction or an offline machine changes no result. Proof by content keeps a deletion by mistake from reaching everyone. In a code repo each branch has its own copy and no minimum version protects older binaries."
+}
