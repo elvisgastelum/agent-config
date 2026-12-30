@@ -128,7 +128,8 @@ const el = (name, properties = {}, ...children) => {
 // Copy buttons. The clipboard exists only on https and on this computer.
 if (navigator.clipboard) {
   const shell = /^language-(sh|bash|zsh|shell|console|powershell)$/;
-  const piece = /(?:[^'"\\]|\\(?:.|$)|'[^']*'|"(?:[^"\\]|\\.)*")/.source; // a character or a quoted text
+  const piece = /(?:[^'"\\]|\\(?:.|$)|'[^']*'|"(?:[^"\\`$]|\$(?!\()|\\.)*")/.source; // a character or a quoted text
+  // A double-quoted text that runs a command or holds a backtick can nest quotes: its block is copied whole.
   // A comment starts at the start of a line or after a blank, outside quotes.
   const comment = new RegExp(`^(${piece}*?)(?:^|\\s+)#.*$`);
   const closed = new RegExp(`^${piece}*$`); // a line that leaves no quote open
