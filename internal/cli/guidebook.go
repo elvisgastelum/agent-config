@@ -414,7 +414,7 @@ func commandOptions(c commands.Command, r registration, items []catalog.Item) ([
 				}
 				unset := "else `" + s.Default + "`"
 				if s.Default == "" {
-					unset = "else one found on this computer, else agi asks"
+					unset = "else one found on this computer, else agi asks in a terminal; outside one, you have to give the option"
 				}
 				add(name, value, "For the item "+itemLink(it.ID)+": "+sentence(s.Message)+" "+
 					stopped(settingValues(s))+" Default: the saved one, "+unset+".")
