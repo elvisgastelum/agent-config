@@ -798,8 +798,17 @@ func (s *Sync) unfitVersion(ctx context.Context, name string, v old, shared stri
 		return fmt.Sprintf("is larger than %d MiB", maxFileSize>>20), err
 	}
 	why := ""
-	err := s.c.blobs(ctx, []string{v.blob}, func(_ int, data []byte) error { why = s.unfit(name, data); return nil })
-	return why, err
+	var text []byte
+	err := s.c.blobs(ctx, []string{v.blob}, func(_ int, data []byte) error {
+		if why = s.unfit(name, data); why == "" && isSnapshot(name) {
+			text = data
+		}
+		return nil
+	})
+	if err != nil || text == nil {
+		return why, err
+	}
+	return s.unfitSnapshot(ctx, shared, text)
 }
 
 // tooLarge reports whether blobs refuses to read the blob id.

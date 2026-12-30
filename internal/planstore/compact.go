@@ -193,29 +193,49 @@ func (p Plan) Compact(ctx context.Context, dry bool) (CompactReport, error) {
 		return rep, err
 	}
 	files := map[string][]byte{}
+	// add makes snapshots of the events. The text of several can look like a secret where each of them does not, or is
+	// allowed (planrepo's shape of a private key takes in what follows it), so then it goes on by halves.
+	var add func(fold []Event) error
+	add = func(fold []Event) error {
+		data, count, err := foldInto(fold, loose, now)
+		if err != nil {
+			return err
+		}
+		id, err := ids.textAfter("")
+		if err != nil {
+			return err
+		}
+		rel := snapshotRel(id)
+		err = p.Repo.CheckWrite(p.Dir, map[string][]byte{rel: data}, nil)
+		var secret *planrepo.SecretError
+		switch {
+		case errors.As(err, &secret) && len(fold) > 1:
+			if err := add(fold[:len(fold)/2]); err != nil {
+				return err
+			}
+			return add(fold[len(fold)/2:])
+		case errors.As(err, &secret):
+			rep.Folded--
+			rep.Left++
+			return nil
+		case err != nil:
+			return err
+		}
+		files[rel] = data
+		rep.Snapshots++
+		rep.Counting += count
+		return nil
+	}
 	for len(fold) > 0 {
 		n, size := 0, 0
 		for n < len(fold) && n < maxFoldEvents && size+len(loose[fold[n].ID]) <= maxFoldBytes {
 			size += len(loose[fold[n].ID])
 			n++
 		}
-		data, count, err := foldInto(fold[:n], loose, now)
-		if err != nil {
+		if err := add(fold[:n]); err != nil {
 			return rep, err
 		}
-		id, err := ids.textAfter("")
-		if err != nil {
-			return rep, err
-		}
-		files[snapshotRel(id)] = data
-		rep.Snapshots++
-		rep.Counting += count
 		fold = fold[n:]
-	}
-	if len(files) > 0 {
-		if err := p.Repo.CheckWrite(p.Dir, files, nil); err != nil {
-			return rep, err
-		}
 	}
 	if dry {
 		return rep, nil

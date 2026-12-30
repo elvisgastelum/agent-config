@@ -234,7 +234,9 @@ compacted 12-2026/shop
 **What a snapshot holds.** `progress/snapshots/<id>.json` of the plan names each event that it folded with the hash of
 its content, and holds the text of those that still count: the newest event of each field and row, every claim and its
 end, and the last sign of each session, which decides whether a [claim is stale](#claiming-a-ticket). It keeps who made
-them and when. A snapshot never changes and stays for good.
+them and when. agi never changes a snapshot, and it stays for good. The only edit by hand that agi shares is another
+text in the value of an event, to [take out a secret](#when-a-secret-was-pushed). With any other change the file stays on this machine, and a
+`warning:` line says so.
 
 **What is lost.** Once the files are deleted, the plan has the current value of a field and who set it, but not the
 values before it. git still has them: `git log -p -- plans/<MM-yyyy>/<slug>/progress/events` in your own clone of the
@@ -251,8 +253,8 @@ and a change that arrives late counts as if nobody had compacted. Who claimed a 
 - A plan in which a ticket has two open claims. Only a sync that reaches the remote settles those, so run the command again after one.
 - Plans in `.plans` of a code repo. Every branch there has its own copy of the events, and agi v0.36.0 and older would read the plan without its snapshots.
 
-The sync shares the deletion of an event file only when a snapshot in the plan repo has that event with exactly that
-content. Any other event that is gone comes back, as every record does, and so does a snapshot. A plan with a damaged
+The sync shares the deletion of an event file only when a snapshot in the plan repo folded that event with exactly that
+content and no snapshot has another text for it. Any other event that is gone comes back, as every record does, and so does a snapshot. A plan with a damaged
 snapshot is refused with a message that names the file, and never shown without it.
 
 ## Secrets
@@ -299,7 +301,7 @@ As with [confirming a remote](#confirming-a-remote), this stops mistakes and not
    nothing below takes those back. Then the leaked value is worth nothing, and the other steps only tidy up.
 2. **Look at what it was used for** since the push, in the logs of that service.
 3. **Take it out of the current files.** Find them with `git -C <clone> grep -l <part of the value>`. Edit each of
-   them in the clone, also the `.json` ones, and keep the rest of the line. The next `agi` command brings the edit to every machine.
+   them in the clone, also the `.json` ones, and keep the rest of the line. A [snapshot](#compacting-a-plan) can hold the value too. The next `agi` command brings the edit to every machine.
 4. **Take it out of the history only if you must**, for example because the value cannot be rotated. Everyone has to stop using the plan repo meanwhile:
    1. Every member runs an `agi` command, such as `agi status`, until nothing waits on their machine.
    2. One person makes a fresh clone somewhere else, rewrites it with [`git filter-repo --replace-text`](https://github.com/newren/git-filter-repo), allows

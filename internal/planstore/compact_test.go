@@ -167,7 +167,9 @@ func TestDamagedSnapshot(t *testing.T) {
 	}
 	for name, text := range map[string]string{
 		"cut off":         string(good[:len(good)/2]),
-		"another value":   strings.Replace(string(good), "done", "todo", 1),
+		"a broken event":  strings.Replace(string(good), `{\"table`, `\"table`, 1),
+		"no such event":   strings.Replace(string(good), `\"tickets\"`, `\"nothing\"`, 1),
+		"not folded":      strings.Replace(string(good), `"01kcn40wg00001": "`+planrepo.BlobID([]byte(event)), `"01kcn40wg00002": "`+planrepo.BlobID([]byte(event)), 1),
 		"no time":         strings.Replace(string(good), `"time": "20`, `"time": "x20`, 1),
 		"no folded event": `{"time": "2026-12-17T10:00:00Z"}`,
 		"a bad hash":      strings.Replace(string(good), planrepo.BlobID([]byte(event)), "x", 1),

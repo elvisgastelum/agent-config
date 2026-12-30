@@ -350,6 +350,17 @@ func (s *Sync) load(ctx context.Context, r refs, name string, untracked, fresh, 
 		if !json.Valid(data) {
 			return hold("is not valid JSON, so it is not shared")
 		}
+		if isSnapshot(name) {
+			ids, err := c.blobIDs(ctx, r.local, []string{name})
+			if err != nil {
+				return nil, nil, err
+			}
+			if why, err := s.unfitSnapshot(ctx, ids[name], data); err != nil {
+				return nil, nil, err
+			} else if why != "" {
+				return hold(why + ", so it is not shared. Delete the file, and the next command brings back the version before it")
+			}
+		}
 		return data, nil, nil
 	case bodyText:
 		record := strings.TrimSuffix(name, ".md") + ".json"

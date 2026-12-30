@@ -6,15 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
+	"reflect"
 	"regexp"
 	"strings"
 	"time"
 )
 
 // A snapshot holds what some events of a plan come to, so that the files of these events can go. A person makes one
-// with agi run plan compact (planstore.Plan.Compact). Its file never changes and never goes. Several snapshots of
-// one plan are read together, in any order, with the events that still have a file.
+// with agi run plan compact (planstore.Plan.Compact). agi never changes or removes its file, and shares only one change
+// that a person makes in it: another text in the value of an event, to take out a secret (see unfitSnapshot). Several
+// snapshots of one plan are read together with the events that still have a file. When two hold an event with
+// different texts, the one with the higher id counts.
 //
 // The sync brings back every record that is gone, and an event is one. The only exception is an event that a snapshot
 // in the same commit folded with exactly the content that git has, see foldedAway.
@@ -30,7 +34,7 @@ type Snapshot struct {
 	Time time.Time // when it was made; the files of its events stay for the retention period after that
 	// Folded are all events that it stands for: by id, the name that git gives the content of the event's file.
 	Folded map[string]string
-	// Events are those of them that still count, with the exact text of their files.
+	// Events are those of them that still count, with the exact text of their files, unless a person edited it here.
 	Events map[string][]byte
 }
 
@@ -59,7 +63,7 @@ func (s Snapshot) Encode() ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-// DecodeSnapshot reads a snapshot file. It refuses one whose events are not the ones that it says it folded.
+// DecodeSnapshot reads a snapshot file. It refuses one that holds an event which it does not say it folded.
 func DecodeSnapshot(data []byte) (Snapshot, error) {
 	var f snapshotFile
 	if err := json.Unmarshal(data, &f); err != nil {
@@ -79,16 +83,98 @@ func DecodeSnapshot(data []byte) (Snapshot, error) {
 		}
 	}
 	for id, text := range f.Events {
-		if blobID([]byte(text)) != f.Folded[id] {
-			return Snapshot{}, fmt.Errorf("event %q does not have the content that was folded", id)
+		if f.Folded[id] == "" {
+			return Snapshot{}, fmt.Errorf("it holds event %q and does not say that it folded it", id)
+		}
+		if !json.Valid([]byte(text)) {
+			return Snapshot{}, fmt.Errorf("event %q is not valid JSON", id)
 		}
 		s.Events[id] = []byte(text)
 	}
 	return s, nil
 }
 
-// foldedAway reports whether commit has a snapshot that folded the event with the file name and the content blob. It
-// is false for every other file. Only the content counts: an event of the same name with another text is not folded.
+func isSnapshot(name string) bool {
+	return kindOf(name) == recordFile && strings.HasSuffix(path.Dir(name), "/"+SnapshotsDir)
+}
+
+// unfitSnapshot says why agi does not share data as a new version of a snapshot, "" when it does. was is the git name
+// of the version before it, "" when there is none.
+func (s *Sync) unfitSnapshot(ctx context.Context, was string, data []byte) (string, error) {
+	now, err := DecodeSnapshot(data)
+	if err != nil {
+		return "is a damaged snapshot (" + err.Error() + ")", nil
+	}
+	if was == "" {
+		return "", nil
+	}
+	var before Snapshot
+	damaged := false
+	if err := s.c.blobs(ctx, []string{was}, func(_ int, data []byte) error {
+		var err error
+		before, err = DecodeSnapshot(data)
+		damaged = err != nil
+		return nil
+	}); err != nil || damaged { // whatever repairs a damaged one is welcome
+		return "", err
+	}
+	same := now.Time.Equal(before.Time) && maps.Equal(now.Folded, before.Folded) && len(now.Events) == len(before.Events)
+	for id, text := range now.Events {
+		same = same && (bytes.Equal(text, before.Events[id]) || sameButValue(before.Events[id], text))
+	}
+	if !same {
+		return "is a snapshot, in which only the text in the value of an event may change", nil
+	}
+	return "", nil
+}
+
+// sameButValue reports whether two texts of an event differ only in strings of its value.
+func sameButValue(a, b []byte) bool {
+	var was, is map[string]any
+	for _, d := range []struct {
+		data []byte
+		to   *map[string]any
+	}{{a, &was}, {b, &is}} {
+		dec := json.NewDecoder(bytes.NewReader(d.data))
+		dec.UseNumber()
+		if dec.Decode(d.to) != nil {
+			return false
+		}
+	}
+	if !sameShape(was["value"], is["value"]) {
+		return false
+	}
+	_, had := was["value"]
+	_, has := is["value"]
+	delete(was, "value")
+	delete(is, "value")
+	return had == has && reflect.DeepEqual(was, is)
+}
+
+// sameShape reports whether two JSON values are the same but for the text of strings.
+func sameShape(a, b any) bool {
+	switch a := a.(type) {
+	case string:
+		_, ok := b.(string)
+		return ok
+	case map[string]any:
+		b, ok := b.(map[string]any)
+		if !ok || len(a) != len(b) {
+			return false
+		}
+		for k, v := range a {
+			if w, ok := b[k]; !ok || !sameShape(v, w) {
+				return false
+			}
+		}
+		return true
+	}
+	return reflect.DeepEqual(a, b)
+}
+
+// foldedAway reports whether commit has a snapshot that folded the event with the file name and the content blob, so
+// that the plan reads the same without the file. It is false for every other file. Only the content counts: an event of
+// the same name with another text is not folded, nor is one of which the snapshots now hold another text.
 func (s *Sync) foldedAway(ctx context.Context, commit, name, blob string) (bool, error) {
 	dir, file := path.Split(name)
 	plan, isEvent := strings.CutSuffix(dir, "/"+EventsDir+"/")
@@ -110,16 +196,24 @@ func (s *Sync) foldedAway(ctx context.Context, commit, name, blob string) (bool,
 			}
 		}
 		folded = map[string]bool{}
+		held := map[string]string{} // by event, the git name of the text that counts
 		if err := s.c.blobs(ctx, ids, func(_ int, data []byte) error {
 			if snap, err := DecodeSnapshot(data); err == nil { // a damaged one proves nothing
 				for id, blob := range snap.Folded {
 					folded[id+" "+blob] = true
+				}
+				for id, text := range snap.Events {
+					held[id] = blobID(text)
 				}
 			}
 			return nil
 		}); err != nil {
 			return false, err
 		}
+		maps.DeleteFunc(folded, func(at string, _ bool) bool {
+			id, blob, _ := strings.Cut(at, " ")
+			return held[id] != "" && held[id] != blob
+		})
 		if s.folded == nil {
 			s.folded = map[string]map[string]bool{}
 		}

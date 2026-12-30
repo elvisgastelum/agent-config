@@ -610,8 +610,14 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	if err := c.blobs(ctx, ids, func(i int, data []byte) error { files[at[i]].Data = data; return nil }); err != nil {
 		return "", "", err
 	}
-	for _, f := range files {
-		if why := s.unfit(f.Path, f.Data); why != "" && !f.Deleted && kindOf(f.Path) != unknownFile {
+	for i, f := range files {
+		why := s.unfit(f.Path, f.Data)
+		if why == "" && !f.Deleted && isSnapshot(f.Path) {
+			if why, err = s.unfitSnapshot(ctx, changes[i].from, f.Data); err != nil {
+				return "", "", err
+			}
+		}
+		if why != "" && !f.Deleted && kindOf(f.Path) != unknownFile {
 			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: why + " in a commit made by hand on this machine", Next: "Repair or delete " + c.file(f.Path) + " and run the command again"}
 		}
 		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && HasConflictMarkers(string(f.Data)) {
