@@ -1,0 +1,8 @@
+{
+  "answer": "agi run sprint works only in a repository that is connected to a plan repo. next, new and roadmap name and make the pages in sprints/ (AddPage), remove removes one (RemovePage), take and drop set tickets.sprint, backlog lists the open tickets and tally adds the points up. A tally reads the plans and the sprint page and nothing else: no clock, no stdin, no tracker, and not the plans in .plans of a code repo. Points are tickets.points, or the number in size when it is empty. A ticket that was done after the end of the page is late and counts as in progress; the last day lasts until 12:00 UTC of the next day, when it is over everywhere. Only the time of the newest status event counts, because compaction keeps no older one. Tickets not done in a cancelled plan are left out, and plans that agi cannot read whole are listed as incomplete.",
+  "decided_by": "recommendation",
+  "id": 943011309403481379,
+  "question": "How are sprints computed and which commands work on them? (IPT-70)",
+  "topic": "tracking",
+  "why": "The same records must give the same numbers on every machine, before and after a compaction."
+}
