@@ -137,6 +137,9 @@ type opf struct {
 	} `xml:"spine>itemref"`
 }
 
+// ownURL starts a reference to a part of the same file, such as url(#a) or url('#a').
+var ownURL = regexp.MustCompile(`url\(\s*(["']|&quot;|&apos;|&#34;|&#39;)?#`)
+
 // verify checks that data, the EPUB of b with options, needs no other file and has no script and no question.
 func verify(t *testing.T, data []byte, b *book.Book) {
 	t.Helper()
@@ -149,7 +152,7 @@ func verify(t *testing.T, data []byte, b *book.Book) {
 	ids := map[string]bool{} // by file#id
 	for name, text := range all {
 		if ext := path.Ext(name); ext == ".css" || ext == ".svg" {
-			if strings.Contains(strings.ReplaceAll(text, "url(#", ""), "url(") || strings.Contains(text, "@import") {
+			if strings.Contains(ownURL.ReplaceAllString(text, ""), "url(") || strings.Contains(text, "@import") {
 				t.Errorf("%s: loads a file with url( or @import", name)
 			}
 		}
@@ -210,8 +213,14 @@ func verify(t *testing.T, data []byte, b *book.Book) {
 	if !bytes.Equal(data, write(t, unasked, options)) {
 		t.Error("the questions change the file")
 	}
+	var container struct {
+		Root struct {
+			Path string `xml:"full-path,attr"`
+		} `xml:"rootfiles>rootfile"`
+	}
+	unmarshal(t, all["META-INF/container.xml"], &container)
 	var pack opf
-	unmarshal(t, all["EPUB/package.opf"], &pack)
+	unmarshal(t, all[container.Root.Path], &pack)
 	var listed, there []string
 	for _, i := range pack.Items {
 		listed = append(listed, "EPUB/"+i.Href)
