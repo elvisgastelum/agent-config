@@ -103,8 +103,9 @@ func moveHook(text string, op manifest.Op, old *manifest.Record) (next string, c
 	if err != nil {
 		return "", "", false, err
 	}
-	// What the old entry created around the group is still agent-config's.
-	if moved && *old.Event == op.Event && (oldCreated == manifest.HookCreatedHooks || oldCreated == manifest.HookCreatedEvent) {
+	// What the old entry created around the group is still agent-config's. A group that was there already may be the
+	// user's: then only another hook can take that over, see handOver.
+	if moved && created != manifest.HookCreatedEntry && *old.Event == op.Event && (oldCreated == manifest.HookCreatedHooks || oldCreated == manifest.HookCreatedEvent) {
 		created = oldCreated
 	}
 	return next, created, moved, nil

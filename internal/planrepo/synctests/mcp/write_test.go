@@ -258,6 +258,25 @@ func TestRivalClaims(t *testing.T) {
 	Contains(t, c.reads("progress", map[string]any{"ticket": "B1", "status": "in_progress"}, s1), "is in_progress now", "It belongs to ben (session s2, "+api+") by now")
 }
 
+// TestLateWrite: a write whose time went into waiting for other calls does not fetch, but it is pushed.
+func TestLateWrite(t *testing.T) {
+	r, ana, _ := shop(t)
+	opt := options(t, ana)
+	begin := opt.FetchToWrite
+	opt.FetchToWrite = func(ctx context.Context, _ time.Duration) (bool, func(context.Context, time.Duration)) {
+		fresh, push := begin(ctx, 0)
+		if fresh {
+			t.Error("fetched in no time")
+		}
+		return fresh, push
+	}
+	use(t, r.A)
+	text := serve(t, opt).reads("claim", map[string]any{"ticket": "A1"}, s1)
+	if !strings.HasPrefix(text, "claimed ") {
+		t.Errorf("%q", text)
+	}
+}
+
 // TestWritesOffline: without the remote a write is kept, the answer says that the team does not have it, and the next
 // call that reaches the remote sends it.
 func TestWritesOffline(t *testing.T) {

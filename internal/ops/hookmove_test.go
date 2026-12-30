@@ -3,6 +3,7 @@ package ops
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -61,5 +62,31 @@ func TestHookMovesToItsNewMatcher(t *testing.T) {
 				t.Errorf("uninstalled: %s\nwant %s", got, tc.uninstalled)
 			}
 		})
+	}
+}
+
+// A group that the user made after the install stays, also when agent-config made what is around it.
+func TestHookMovesToAGroupMadeLater(t *testing.T) {
+	const mine = `{"matcher":"New","hooks":[]}`
+	e, home := newEngine(t)
+	path := filepath.Join(home, "p", "settings.json")
+	writeText(t, path, "{}")
+	for _, hook := range []string{"a", "b"} {
+		apply(t, e, execHook(path, "Old", hook))
+	}
+	writeText(t, path, strings.Replace(canonical(t, read(t, path)), `"PreToolUse":[`, `"PreToolUse":[`+mine+",", 1))
+	for _, hook := range []string{"a", "b"} {
+		if res := apply(t, e, execHook(path, "New", hook)); len(res.Errors) > 0 {
+			t.Fatal(res.Errors)
+		}
+	}
+	if got := read(t, path); strings.Contains(got, "Old") || strings.Count(got, "New") != 1 {
+		t.Errorf("moved: %s", got)
+	}
+	if _, err := e.Uninstall(func(*manifest.Record) bool { return true }, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := canonical(t, read(t, path)), canonical(t, `{"hooks":{"PreToolUse":[`+mine+`]}}`); got != want {
+		t.Errorf("uninstalled: %s\nwant %s", got, want)
 	}
 }

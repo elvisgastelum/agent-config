@@ -85,8 +85,8 @@ func fetchForServer(ctx context.Context, host paths.Paths, most time.Duration, w
 	if err != nil {
 		warn(err.Error())
 	}
-	limit = min(limit, maxServerSync)
-	sync := clone.NewSync(false, min(limit, most))
+	sync := clone.NewSync(false, min(limit, maxServerSync))
+	sync.Within(most)
 	half := func(ctx context.Context, work func(context.Context) error) bool {
 		failed := work(ctx)
 		if failed != nil {
@@ -98,7 +98,7 @@ func fetchForServer(ctx context.Context, host paths.Paths, most time.Duration, w
 		return failed == nil
 	}
 	return half(ctx, sync.Before), func(ctx context.Context, most time.Duration) {
-		sync.Limit(min(limit, most))
+		sync.Within(most)
 		half(ctx, sync.After)
 	}
 }

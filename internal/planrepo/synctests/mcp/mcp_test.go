@@ -96,9 +96,13 @@ func options(t *testing.T, code *Code) mcpserver.Options {
 		Fetch: func(ctx context.Context, _ time.Duration) bool {
 			return code.Clone.NewSync(true, TestLimit).Before(ctx) == nil
 		},
-		FetchToWrite: func(ctx context.Context, _ time.Duration) (bool, func(context.Context, time.Duration)) {
+		FetchToWrite: func(ctx context.Context, most time.Duration) (bool, func(context.Context, time.Duration)) {
 			s := code.Clone.NewSync(false, TestLimit)
-			return s.Before(ctx) == nil, func(ctx context.Context, _ time.Duration) { _ = s.After(ctx) }
+			s.Within(most)
+			return s.Before(ctx) == nil, func(ctx context.Context, most time.Duration) {
+				s.Within(most)
+				_ = s.After(ctx)
+			}
 		},
 		Warn: func(text string) { t.Error(text) },
 	}
