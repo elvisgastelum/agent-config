@@ -163,4 +163,6 @@ mark { background: var(--mark); color: var(--text); }
 @media print {
   :root, :root[data-theme] { color-scheme: light; }
   header, footer, #_nav[popover], .turn, .quiz, .code button { display: none; }
+  pre { white-space: pre-wrap; }
+  .table { overflow: visible; }
 }

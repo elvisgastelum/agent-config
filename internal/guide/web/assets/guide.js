@@ -128,9 +128,10 @@ const el = (name, properties = {}, ...children) => {
 // Copy buttons. The clipboard exists only on https and on this computer.
 if (navigator.clipboard) {
   const shell = /^language-(sh|bash|zsh|shell|console|powershell)$/;
+  const piece = /(?:[^'"\\]|\\(?:.|$)|'[^']*'|"(?:[^"\\]|\\.)*")/.source; // a character or a quoted text
   // A comment starts at the start of a line or after a blank, outside quotes.
-  const comment = /^((?:[^'"]|'[^']*'|"[^"]*")*?)(?:^|\s+)#.*$/;
-  const closed = /^(?:[^'"]|'[^']*'|"[^"]*")*$/; // a line that leaves no quote open
+  const comment = new RegExp(`^(${piece}*?)(?:^|\\s+)#.*$`);
+  const closed = new RegExp(`^${piece}*$`); // a line that leaves no quote open
 
   // commands is the text of a block without shell comments: zsh takes a pasted comment for a command.
   const commands = (code) => {
@@ -159,6 +160,7 @@ if (navigator.clipboard) {
       } catch {
         text = 'Not copied';
       }
+      reset(); // of a button pressed during the wait
       button.textContent = text;
       said.textContent = text;
       const timer = setTimeout(() => reset(), 2000);
