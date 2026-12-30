@@ -13,8 +13,8 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
-// prdGuardOps is Claude only: the guard that keeps a /prd run to the PRD files of a product's
-// prd_path (and their commit and push). The hook runs `agi run hook prd-guard`, so no script file is
+// prdGuardOps is Claude only: the guard that keeps a /prd run to the PRDs of the plan
+// repo. The hook runs `agi run hook prd-guard`, so no script file is
 // installed. Other runtimes keep the text rule in the action.
 func prdGuardOps(p paths.Paths, project string) []manifest.Op {
 	if !hookcmd.Implemented(PRDGuardName) {
@@ -47,7 +47,7 @@ func Item() catalog.Item {
 	return catalog.Item{
 		ID:          PRD,
 		Title:       "Write PRDs with you",
-		Description: "manual /prd action that interviews you about what a partner asked for and writes the PRD file into the product's checkout, then commits and pushes it; installed at the same scope as planning or design-source-of-truth, it adds its PRD input to /planning and its PRD rules to the design skill there",
+		Description: "manual /prd action that interviews you about what a partner asked for and writes the PRD into the plan repo of your team, which agi shares; installed at the same scope as planning or design-source-of-truth, it adds its PRD input to /planning and its PRD rules to the design skill there",
 		WhenToUse:   "a partner asked for something: write it down as a PRD first",
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         prdOps,

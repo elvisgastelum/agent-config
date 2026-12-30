@@ -15,7 +15,7 @@ func TestTrackingCommandsAreUnavailable(t *testing.T) {
 	t.Chdir(repo)
 	homeBefore, repoBefore := treeState(t, home), treeState(t, repo)
 	for _, path := range []string{
-		"run claim", "run inbox", "run mcp", "run plan compact", "run plan move", "run plan repo create", "run plan repo connect",
+		"run mcp", "run plan compact",
 	} {
 		want := "error: `agi " + path + "` is not available yet; it changed nothing\n"
 		for _, words := range [][]string{nil, {"x", "y"}} {
@@ -28,7 +28,7 @@ func TestTrackingCommandsAreUnavailable(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"run", "plan", "repo"}, {"run", "plan", "repo", "bogus"}} {
-		if code, out, errs := run(args...); code != ExitUsage || out != "" || !strings.Contains(errs, "needs create or connect") {
+		if code, out, errs := run(args...); code != ExitUsage || out != "" || !strings.Contains(errs, "needs create, connect or allow-secret") {
 			t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
 		}
 	}
@@ -46,7 +46,7 @@ func TestUnavailableCommandsAreNotShown(t *testing.T) {
 		if code != ExitOK || errs != "" {
 			t.Errorf("%q: code %d stderr %q", args, code, errs)
 		}
-		for _, name := range []string{"claim", "inbox", "mcp", "plan compact", "plan move", "plan repo"} {
+		for _, name := range []string{"mcp", "plan compact"} {
 			if strings.Contains(out, "run "+name) || strings.Contains(out, "\n  "+name+" ") {
 				t.Errorf("%q names %s:\n%s", args, name, out)
 			}

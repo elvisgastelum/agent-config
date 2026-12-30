@@ -2,8 +2,49 @@
 
 A plan repo is one git repository in which a team keeps the plans, PRDs and sprint pages of all its
 code repos. A code repo is connected to it by [`planRepo`](settings.md#plan-repo) in its settings, and each
-machine has one clone of it, which agi manages. The command that connects a repository and makes the
-clone, and the sync with the remote, are not available yet.
+machine has one clone of it, which agi manages.
+
+## Start
+
+**1. Make the plan repo**, once per team. Make an empty repository on your git server, without a README, a
+license or a `.gitignore`. Then run this in a terminal of your own, with one `--product` for each product:
+
+```sh
+agi run plan repo create git@github.com:team/plans.git --product web="Web shop" --product api
+```
+
+agi writes [`plan-repo.json`](#settings-file), pushes it as the first commit to the branch `main`, and makes
+[its clone](#the-clone-on-a-machine). Then [set up the plan branch](#set-up-the-plan-branch).
+
+- A remote that holds a plan repo already is not changed, and agi says so. So when two people do this at once, there is one plan repo, and both have a clone of it.
+- A remote with anything else in it, also only a tag, is refused.
+- Other machines use the default branch of the remote. GitHub, GitLab and Gitea take the first branch that is pushed. A plain bare repository keeps its own, often `master`: agi then says so, and until you run `git symbolic-ref HEAD refs/heads/main` in it on the server, nobody else can connect.
+- `--host <host>=<kind>` names the kind of a git server, as in [`hosts`](#settings-file). agi reads pull requests with the tool of GitHub on a host that is not listed. So gitlab.com, and your own GitLab or Gitea, need an entry, which is the host of the code repos. agi adds gitlab.com by itself when the plan repo is there.
+- In a [planning session](planning-guard.md) agi refuses the command, since it pushes.
+
+**2. Connect each code repo**, once per team:
+
+```sh
+agi run plan repo connect git@github.com:team/plans.git --product web
+```
+
+agi checks that the plan repo has the product, and writes [`planRepo`](settings.md#plan-repo) into
+`.plans/settings.json`. The other settings in it stay. When the plan repo has only one product you can leave `--product` out.
+**Commit the file yourself** and merge it into the default branch: agi never commits in a code repo. `agi` v0.36.0
+and older cannot read a settings file with `planRepo`, so update every machine and CI first.
+
+A repository that is connected already is not changed. To move it to another plan repo or product, edit `planRepo` by hand.
+
+**3. On every other machine**, run it in the code repo without arguments. It makes the clone that the settings name:
+
+```sh
+agi run plan repo connect
+```
+
+The first time on a machine, both commands [ask you to confirm the remote](#confirming-a-remote).
+
+**To add a product or a host later**, change `plan-repo.json` in your own clone of the plan repo and push it. agi does
+not commit that file.
 
 ## Layout
 
@@ -13,7 +54,7 @@ These paths are a contract between all versions of agi that read format 1:
 | --- | --- |
 | `plan-repo.json` | the [settings](#settings-file) |
 | `plans/<MM-yyyy>/<slug>/` | one plan, with the files that a [JSON plan](plans.md) has in a code repo |
-| `prds/<product>/` | the PRDs of one product, named by its `id`. Reserved, not used yet |
+| `prds/<product>/` | the [PRDs](#prds) of one product, named by its `id` |
 | `sprints/` | the sprint pages and the roadmap. Reserved, not used yet |
 
 The plans are in `plans` and not in `.plans`, so agi never takes your own clone of the plan repo for a
@@ -30,19 +71,306 @@ under `plan-repos/<name>/`, which only you can open:
 | --- | --- |
 | `clone/` | the git clone |
 | `engines/<MM-yyyy>/<slug>/` | the `plan.sqlite` engine of a plan, and an `export.sqlite` made without `--out` |
-| `lock` | the lock of the clone |
+| `lock`, `network.lock` | the lock of the clone, and the one under which agi reaches the remote |
+| `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
+| `sync-*` | temporary files of a running [sync](#sync) |
+| `claims-read` | which events are not about a [claim](#claiming-a-ticket), so agi reads those once. It may be deleted |
+| `claims-pushed` | takeovers of claims that agi saw in the remote. It may be deleted |
+| `moved` | which plans this machine [moved](#moving-existing-plans), with a hash of their files. It may be deleted |
+| `move/` | temporary files of a running move |
 | `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
+| `allowed-secrets.json` | hashes of the texts that you said are [no secrets](#when-it-is-no-secret) |
 
 `<name>` is the end of `host/path` of the remote, then a hash of all of it. Nothing in
 `.plans/settings.json` can lead agi to another folder. Two spellings of a path that differ in case
 count as two plan repos. The engines are outside the clone, so git never sees them.
 
-Do not delete `plan-repos`: plans that were not pushed yet are only there. Do not edit the clone yourself, except the [bodies](plans.md#bodies) of its records.
+> **Do not delete, move or rename files in the managed clone, and do not run git in it.** Remove things
+> through agi: only then does the removal reach the other machines. The one thing to edit there by hand is the text of
+> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is `git add` for a new sprint page (make a PRD with `agi run prd new`), or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
+
+| To remove | Run |
+|---|---|
+| a ticket, an epic, a fact, a decision, a finding | `agi run query --plan <plan> "DELETE FROM tickets WHERE id = 'T1'"`, or the same with `epics`, `facts`, `decisions` or `findings` |
+| a block | `agi run query --plan <plan> "DELETE FROM blocks WHERE blocker = 'T1' AND blocked = 'T2'"` |
+| a body | `agi run query --plan <plan> "UPDATE tickets SET body = NULL WHERE id = 'T1'"`, or the same with `epics`; `UPDATE plan SET body = NULL` for the plan |
+| a whole plan | `agi run query --plan <plan> "UPDATE plan SET state = 'archived'"`, or `'cancelled'` |
+| a PRD | `agi run prd remove <id>`, see [PRDs](#prds) |
+
+The files of a deleted record stay in the plan repo beside an event that says it is gone. agi has no command that
+removes a page in `sprints/` yet.
 
 **The lock.** One lock covers the whole clone. Every agi command that reads or writes a plan there
 holds it, so commands take turns, also in different terminals. A command waits up to 30 seconds, then
 stops with a message and changes nothing. The system releases the lock when a command ends or
-crashes, so a leftover `lock` file blocks nobody.
+crashes, so a leftover `lock` file blocks nobody. agi does not hold it while it waits for the remote.
+
+## Sync
+
+Nobody pulls or pushes a plan repo by hand. Every `agi` command that runs in a connected repository
+syncs the clone, whatever it does:
+
+1. **Before the command** agi commits what is left in the clone, such as a body that an editor wrote. Then it fetches, and puts your unpushed changes on top of the newest commit.
+2. **After the command** agi commits what the command changed, and pushes it when there is something to push. When another machine was faster, agi fetches, merges and tries again, up to 5 times.
+
+Nothing runs in the background. A command in a repository without a plan repo, or on a machine without
+the clone, does nothing of this. Neither do `agi guide`, `agi run hook`, `agi run statusline`, `--help`, `--version`,
+`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them.
+
+A sync that fails prints a `warning:` line on stderr. The command still runs, on the plans that this
+machine has, and its output and exit code stay the same. Only Ctrl-C during the first half ends the command.
+
+**When it does not push:**
+
+- **Offline, or the server refuses:** your changes are committed in the clone, and a later command pushes them.
+- **In a [planning session](planning-guard.md) of Claude Code:** agi commits and fetches, and never pushes. The next command after planning does. agi reads the transcript of the session as the guard does. When it cannot find the transcript, it does not push and says so. The other runtimes have no planning guard, so there agi pushes as always.
+- **A file looks like it holds a secret:** see [Secrets](#secrets).
+- **Something needs a person:** see below.
+
+**Time.** Each half waits at most 15 seconds for the remote and for other `agi` processes. Set
+`AGENT_CONFIG_SYNC_SECONDS` (1 to 600) for a slow connection. After a remote did not answer in time, agi leaves it alone
+for a minute, so the next commands do not wait too. A sync never asks for anything: load an ssh key that has
+a passphrase into `ssh-agent`, and connect to a new ssh host once yourself. Your own ssh command, askpass
+program and credential helper stay in use.
+
+Commits that wait for their push become one commit, also those made by hand in the clone.
+
+**What it commits.** Records and events (`.json`), [bodies](plans.md#bodies), and the pages in `prds/` and
+`sprints/` that git already knows. Everything else stays on this machine and is named in a `warning:` line,
+except files whose name starts with a dot or ends with `~`: unknown files, a new page that was not added to git,
+`plan-repo.json`, JSON or text that is damaged, and a new body whose record is missing or not shared. agi never deletes a record: one that is missing on this
+machine, or that a commit made by hand deleted, comes back with its body, and a `warning:` line says so and names the command to use. The text is
+the last one that git had on this machine, also when it was never pushed or only staged. A version that agi could not share,
+such as one that is not valid JSON, does not come back; agi takes the one before it. A body
+that you delete while its record stays, and a page that you delete, are deleted for everyone. A `warning:` line names the
+file, how to see its text, and the command to use instead. Whenever a deleted text was never shared and does not come back, a `warning:` line names the git command that
+shows it. The same goes for a text that agi had committed and that you dropped with `git reset` or an amended
+commit. It also goes for your side of a conflict, when the file has a version of the plan repo again. A folder or file name that agi knows, such as `tickets`, gets its lower case back when a commit changed it.
+
+An ignore file on this machine, such as `.gitignore` or `.git/info/exclude`, does not keep these files from being
+shared. It only silences the warning about files that agi does not share anyway.
+The author is the `user.name` and `user.email` of your git, as for any commit. Without them agi commits
+nothing and says how to set them.
+
+### Conflicts
+
+Records and events never conflict. Bodies merge line by line, as in git. Two cases need a person:
+
+- both sides changed **the same lines of one body**;
+- both sides changed **the same page**, also in different lines.
+
+agi then writes both versions into that file, between `<<<<<<< this machine 3f2a9c1d` and `>>>>>>> plan repo 3f2a9c1d`, and names it
+after every command. The number tells these lines from an example, so agi never shares a file that has them, also when
+they are inside a code block or you committed them. No text is lost, and the version in the plan repo stays as it is. To settle it, edit the
+file: keep the right text and remove the marker lines. The next command shares it. Until then a body reads as
+empty (`NULL`), the file stays on this machine, and everything else is synced. Only when the same file changes in the plan repo again, agi stops
+taking in changes until you settle it.
+
+When one side deleted a file and the other changed it, agi keeps the changed file and says so. With a changed body it
+keeps the record too.
+
+agi stops without a change, and says what to do, when a record changed on both sides after all, when somebody
+started a rebase or merge in the clone by hand, when the history of the plan repo was rewritten or its branch
+deleted, when the newest commit holds [a path it refuses](#files), and when its `plan-repo.json` needs a newer `agi`. Your plans stay readable, and your
+changes stay committed on this machine.
+
+agi never runs `git rebase` in the clone. It works out the result first and then replaces each file in one step, so a crash
+leaves whole files, and the next command finishes the work.
+
+## Moving existing plans
+
+A repository keeps the plans that it has in `.plans` when it is connected. This copies them into the plan repo:
+
+```sh
+agi run plan move --dry-run
+agi run plan move
+```
+
+Run it on the up-to-date default branch: it takes the plans of the checkout it runs in, and not those that only another
+branch has. `--plan <name>` moves one plan. `--dry-run` writes nothing and does not sync, so it compares with the plan
+repo as this machine fetched it last.
+
+**What is copied.** The records, [bodies](plans.md#bodies) and progress events of a plan, as they are, under the same
+`<MM-yyyy>/<slug>`. Events that only the `plan.sqlite` of this machine has, for example from another worktree, go with them. So the
+plan in the plan repo reads the same as before. This holds for archived and cancelled plans too, and for the `ticket_sessions`, which hold ids of
+agent sessions and times. The old events and decisions do not say who made them. Other files in the folder of a plan
+are not copied, and a `warning:` line names them.
+
+**Nothing in `.plans` is changed**, and agi uses the copy in the plan repo from then on. Once the whole team is connected and
+has the plan, remove its folder from `.plans` in a commit of your own.
+
+The command prints one line for each plan. It exits 1 when one of them is not in the plan repo as it is in `.plans`:
+
+| Line | Meaning |
+| --- | --- |
+| `copied` | All files of the plan are in the clone, and the sync after the command shares them. Without a connection a later command does |
+| `already there` | The plan repo has every file of the plan, so nothing was written. It may have later work too |
+| `left out` | Only this machine has the plan, because git ignores it or it is only a SQLite file, and you did not name it. To share an ignored plan, name it with `--plan`. [Import](plans.md#agi-run-plan-import---plan-name---project-dir) a SQLite plan first |
+| `not copied` | The line says why. The other plans are moved |
+
+**A [secret](#secrets) in one plan stops the whole move**, and nothing is copied. Take it out, or move the other plans one by one with `--plan`.
+
+**agi never writes over a plan in the plan repo.** When it has a plan with the same name that lacks a file of yours, or has another version of
+it, the line `not copied` names those files. This happens when
+
+- somebody changed the plan in `.plans` after it was moved, for example on a branch that was merged later. Make that change again in the plan repo, with `agi run query`;
+- somebody edited a body in the plan repo after the move. There is nothing to do then;
+- two code repos have different plans with one name. Rename the folder of yours in `.plans`, commit that, and move it again.
+
+When two people move one plan at the same moment, the copy that is pushed first stays. If the other copy is not the same, agi
+takes it out of the clone of that machine and says so in a `warning:` line; its files are still in `.plans`. If somebody had worked in that copy before
+it was pushed, agi merges the two instead, as in [Conflicts](#conflicts), and may stop for a person.
+
+A move that is interrupted leaves whole plans only. Run it again to copy the rest.
+
+## Claiming a ticket
+
+`agi run claim <ticket>` says that your session works on a ticket. `<ticket>` is its number in the tracker or its id.
+Two people can claim one ticket at the same moment, so **a claim counts only once it is pushed, and the claim that was
+pushed first wins**. The command prints the result after its own push:
+
+| First word | Exit code | Meaning |
+| --- | --- | --- |
+| `claimed` | 0 | The ticket is yours |
+| `pending` | 0 | The claim is only on this machine, for example because you are offline. It does not count yet, and somebody else can still be first. The next command that can push sends it. You see this too for a claim that was pushed when agi could push nothing of your session for 24 hours: the others see a stale claim, and somebody may have taken it over |
+| `error: lost` | 1 | Another claim was pushed first. Yours is released |
+
+When somebody has the ticket already, the command writes nothing, names the owner and exits 1. When you have it, it keeps
+your claim.
+
+| Command | What it does |
+| --- | --- |
+| `agi run claim` | lists the open claims of tickets that are not done: `claimed`, `pending` or `stale`, with the owner and when they were last seen |
+| `agi run claim <ticket>` | claims the ticket |
+| `agi run claim <ticket> --release` | gives your claim up, also one of another session of yours |
+| `agi run claim <ticket> --take-over` | takes the ticket from a stale claim, or from another session of yours, and says whose claim it was |
+
+`--plan <name>` picks a plan when two of them have the ticket.
+
+**Who has it.** A claim belongs to a [person and an agent session](plans.md#who-made-a-change); in a terminal without an agent there is
+no session. A claim does not change the `assignee` or the `status` of a ticket.
+
+**Who was first.** agi takes the order from the commits on the plan branch, never from a clock: the times and ids of events come from
+the machines that made them. When a sync brings in two open claims of one ticket, it releases each one that lost, with an
+event that names the winner, and a `warning:` line tells the loser. Two claims in one commit, which happens only when somebody
+edits the clone by hand, have a fixed winner: the one whose id has the smallest SHA-256.
+
+**Stale claims.** A claim is stale when its session changed nothing in the plan for 24 hours. Any change counts, such as a new
+status or `last_seen_at` of `ticket_sessions`; so does running `agi run claim <ticket>` again. Nobody loses a ticket by
+that alone: only `--take-over` takes it. When two people take over one claim, the first push wins. When the owner is
+seen again before the takeover is pushed, the owner keeps the ticket, unless they moved the claim to another session in the meantime: then the first push wins. The owner of a claim that was taken over reads it in
+their [inbox](#the-inbox); `agi run claim` lists who has the ticket, and claiming it again names the new owner.
+
+## The inbox
+
+`agi run inbox` shows an agent session what it does not know yet about the work of its team, each thing once. It reads
+the plans of the plan repo as the [sync](#sync) before the command left them. No model has a part in it: fixed rules choose
+the updates, and the same plans, session and cursor give the same text.
+
+| Update, in this order | Which ones | At most |
+| --- | --- | --- |
+| Your claims | A [claim](#claiming-a-ticket) of this session that lost, was taken over or was released by another session. Also one of your other sessions that somebody else took over or released, while somebody else has the ticket and it is not done | 5 |
+| Blockers | Tickets that are not done and block one that is not done. For a ticket that this session has claimed, or a ticket of this repository that is yours (by a claim or as its `assignee`): all of them. For any other ticket of this repository: only blockers of another repository | 10 |
+| No longer blocked | A blocker that this session was shown is done, or the block is gone | 5 |
+| Decisions | Those whose [scope](plans.md#optional-fields) covers this repository, the newest first. Not the ones this session made, and not one that a newer decision for this repository supersedes. One that the session was shown is named again when somebody edited or deleted it, or when its scope does not cover the session any more | 10 |
+| Problems | A plan that agi cannot read, or reads only in part | 3 |
+
+A ticket without a `repo` belongs to every repository, and so does a plan without tickets. Archived and cancelled plans,
+and plans in which nothing was ever for this repository or session, are left out.
+
+**What does not fit.** One text has at most 8000 bytes. The rest waits for the next inbox, and the text says how much. Only in a
+plan that the session sees for the first time, decisions that do not fit, and blockers of tickets that the session has not claimed, are
+left out for good, so that a new session does not get the whole history in pieces. The text counts these too.
+
+**Text of teammates is data.** Whoever can push to the plan repo can write any text, and an agent reads it. So agi
+puts titles, topics, questions and answers in double quotes with the name of their author, on one line, and cuts them (120, 60, 200
+and 400 bytes). Quotes, line breaks, `<`, `>`, backticks and characters that do not show are written as escapes, so no
+text can end its quotes or look like something agi says. An id or a name that has no plain form is quoted too.
+
+**Author mismatch.** A record names its author, and [anyone can write another name there](plans.md#who-made-a-change). agi compares it with the
+author of the git commit that brought the text, and writes `AUTHOR MISMATCH` with that name when they differ. The handle
+must be the git `user.name`, without regard to case, spaces and `.`, `_` and `-`, or the part of `user.email` before the `@` (for the
+private addresses of GitHub and GitLab, the user name in them). When agi flags your own records, set `git config --global
+agi.actor` to a handle that fits. Whoever forges the commit too is not found: push access is trust.
+
+**The cursor.** What a session has seen is in `inbox/` in agi's data folder, one file for each session, repository and plan repo,
+never in a repository. It holds what the plans said and not which files said it, so a new clone repeats nothing, and a
+change that arrives late is not missed. When the file is lost or damaged the inbox starts as for a new session, and says so. A file that
+was not written for 60 days may be removed. The session is the one that a [change](plans.md#who-made-a-change) records. In a
+terminal without an agent there is none, so each `agi run inbox` there shows what counts now, within the same limits.
+
+A [planning session](planning-guard.md) may run it. It exits 0, also without updates, and 2 in a repository without a plan repo.
+
+## PRDs
+
+A PRD is one file, `prds/<product>/<slug>.md`, in [the clone](#the-clone-on-a-machine). `<product>` is the `id` of a
+product in [`plan-repo.json`](#settings-file). The [prd commands](prd.md) number, find, check, make and remove PRDs.
+
+- **Make one** with `agi run prd new <product> <slug> [<title>]`, then edit the file. Any `agi` command [shares](#sync) it, drafts too.
+- **Two people who changed the same page** get both versions in the file, see [Conflicts](#conflicts).
+- **Two PRDs with one id.** Two people can take the same id at once. Each sync looks for this before it pushes. The page
+  whose push came first keeps the id. The later one gets the next number everywhere in its own file, and a `warning:`
+  line names the other files of the plan repo that mention the old id. agi does not search code repos or trackers.
+- **Secrets.** In a PRD, agi also blocks the shapes that [`agi run prd scan`](prd-scan.md) knows, such as `DB_PASSWORD=` with a value. The rest of [Secrets](#secrets) holds for them too.
+- **When agi cannot change an id**, it does not push until you edit the line that it names. When both pages were pushed
+  with the id already, it only warns.
+- **Two pages that were pushed with one id without agi** are settled the same way, and every machine finds the same new number.
+- **Remove one** with `agi run prd remove <id>`. The text stays in the git history. Prefer the status `archived`: the
+  number of a removed newest PRD can be given again.
+- **A repository that is not connected** to a plan repo keeps the PRDs that the old [`products.json`](products.md#productsjson)
+  lists. agi can list, number and find them there, and changes and deletes none of them. `/prd` writes nothing there.
+
+## Secrets
+
+A secret that is pushed once stays in the history of the plan repo, for everyone who can read it. So agi looks at the
+exact text of every change before it commits it, again after it merged two versions, and once more before each push, which
+also covers the commits that you made by hand in the clone, with their messages. It looks for the
+[shapes of known secrets](plans.md#agi-run-plan-publish---plan-name---project-dir---to-upstreamorigin) and for the credentials that agi itself stores, in the text
+and in the name of each file. **It knows only those shapes.** A password in a sentence passes, so do not write one down.
+
+A message names the file, the line and the kind, and never shows the secret. It names up to 50 files and counts the rest.
+
+**In a command.** `agi run query`, `agi run plan new` and the plan screens refuse a write that holds a secret, and change nothing. Write it
+again without the value, and say where the value is kept instead.
+
+**In a file**, such as a body or a page that you edited: agi commits nothing on this machine and takes nothing in
+until it is settled, and every command says so. Your changes wait in the clone. Take the value out with an editor and keep the rest of the line. That is also right
+for a `.json` file, such as an event that an older agi wrote, although such files are otherwise not edited by hand: a
+new write leaves the old event as it is. When the secret is in the *name* of a file that was never shared, rename or
+delete that file.
+
+What a file already has in the plan repo does not stop it again.
+
+### When it is no secret
+
+Reword the text if you can, since an agent cannot allow it. Otherwise a person allows it, in a terminal outside any agent session:
+
+```sh
+agi run plan repo allow-secret <file>
+```
+
+agi asks about each text in that file that it takes for a secret. The file can be the one from the message, or any
+file into which you put the text of a refused command. The answer counts on this machine, for that exact text in every file, and is kept as a
+hash in `allowed-secrets.json` beside the clone. The rest of the team need not allow it: once the
+text is in the plan repo, it does not stop that file on their machines. Whoever writes it into another file is asked to allow it too.
+For the first line of a private key, given as an example, agi asks again when a link, path or name of 40 or more characters comes after it.
+A credential that agi stores cannot be allowed.
+
+As with [confirming a remote](#confirming-a-remote), this stops mistakes and not a hostile agent that has your shell.
+
+### When a secret was pushed
+
+1. **Rotate it first.** Revoke the value where it was issued and make a new one. Every clone and every backup may have a copy, and
+   nothing below takes those back. Then the leaked value is worth nothing, and the other steps only tidy up.
+2. **Look at what it was used for** since the push, in the logs of that service.
+3. **Take it out of the current files.** Find them with `git -C <clone> grep -l <part of the value>`. Edit each of
+   them in the clone, also the `.json` ones, and keep the rest of the line. The next `agi` command brings the edit to every machine.
+4. **Take it out of the history only if you must**, for example because the value cannot be rotated. Everyone has to stop using the plan repo meanwhile:
+   1. Every member runs an `agi` command, such as `agi status`, until nothing waits on their machine.
+   2. One person makes a fresh clone somewhere else, rewrites it with [`git filter-repo --replace-text`](https://github.com/newren/git-filter-repo), allows
+      force pushes on the plan branch for a moment, pushes with `--force`, and turns the [protection](#set-up-the-plan-branch) on again.
+   3. Each machine now says that the history was rewritten and changes nothing. Move its folder under `plan-repos/` away and run `agi run plan repo connect`. Delete the old folder afterwards: it still has the secret.
+   4. Ask the git server to remove its cached copies. GitHub, for example, keeps the old commits reachable by their id until its support removes them.
 
 ## Set up the plan branch
 
@@ -68,7 +396,7 @@ sending your credentials somewhere else. They need git 2.34 or newer.
 Before agi contacts a plan repo for the first time on a machine, a person must agree to its URL in a
 terminal. The answer is kept in agi's data folder and covers the `https` and the `ssh` URL of the same
 `host/path`; a URL with another port is asked for again. Without a terminal, and in the shell of an agent
-session, agi does not ask: it stops and says that you must run the command in a terminal of your own.
+session, agi does not ask: it stops and names the command that you must run in a terminal of your own. No flag answers for you.
 A [planning session](planning-guard.md#with-a-plan-repo) may not write the file with the answers. An
 agent with full access to your shell could write it, as it could any file of yours, so this stops
 mistakes and surprises, not a hostile agent.
@@ -76,7 +404,7 @@ mistakes and surprises, not a hostile agent.
 ### Remotes and git
 
 - Only `https` and `ssh` URLs without a password are used. git applies this rule after its own rewriting (`url.<base>.insteadOf`). `GIT_ALLOW_PROTOCOL` can only narrow it.
-- Redirects are not followed. When the plan repo was moved or renamed, name its new URL; some servers also redirect a URL without `.git` at the end.
+- Redirects are not followed. When the plan repo was moved or renamed, name its new URL; some servers also redirect a URL without `.git` at the end, and agi then stops and says so.
 - Your own git config counts, with its credential helper, ssh command and proxy. The config in the clone may hold only what agi writes there. Any other line stops agi with its line number.
 - No hook runs in the clone, also none of your own (except with git 2.54, where hooks defined in your own git config still run), and no filter such as Git LFS, merge driver, editor, pager or signing program. Attributes in a `.gitattributes` have no effect. Submodules are never fetched. Commits there are not signed.
 
@@ -114,7 +442,7 @@ plans at once, whatever their branch.
 - **A plan is in both with one `<MM-yyyy>/<slug>`:** agi uses the one in the plan repo and says so in a
   `warning:` line.
 - **The machine has no clone, or this agi [may not use it](#which-agi-may-use-it):** the command stops
-  and says why, also for a plan in `.plans`, because the list of plans would not be complete.
+  and says why and what to run, also for a plan in `.plans`, because the list of plans would not be complete.
 
 `agi run plan publish` works only for plans in `.plans`. A plan of the plan repo cannot be deleted from
 the plan screens: set its state to archived or cancelled.

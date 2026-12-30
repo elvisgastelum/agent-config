@@ -1,0 +1,8 @@
+{
+  "answer": "The copy that was pushed first stays whole. The machine whose copy differs drops it in the merge and says so, if the copy is exactly what its move wrote (a hash per folder in the file moved of Clone.Home). A copy in which somebody worked is merged as any other change.",
+  "decided_by": "recommendation",
+  "id": 942981125112715257,
+  "question": "What happens when two machines move one plan before either sees the copy of the other? (IPT-66)",
+  "topic": "tracking",
+  "why": "A merge would stop the sync of that machine or mix two versions of a plan. The dropped files are still in .plans of the code repo."
+}

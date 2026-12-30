@@ -1,0 +1,8 @@
+{
+  "answer": "It reads the Claude Code transcript that CLAUDE_CODE_SESSION_ID names with the same function as the planning guard. When there is no such transcript it does not push and says so. Other runtimes have no planning guard, so agi pushes there.",
+  "decided_by": "recommendation",
+  "id": 942941469110946056,
+  "question": "How does a sync know that planning is on? (IPT-60)",
+  "topic": "tracking",
+  "why": "The hook cannot pass anything to the command it lets through, and a marker file would need a cleanup."
+}

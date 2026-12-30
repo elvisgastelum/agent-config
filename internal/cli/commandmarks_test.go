@@ -82,6 +82,15 @@ func TestDryRunMarks(t *testing.T) {
 				return code, out.String(), errb.String()
 			}}
 		},
+		"run plan move": func(t *testing.T) dryRunCase {
+			r, a, _, _ := syncMachines(t)
+			oldPlan(t, a, "11-2026/shoes")
+			// The command has no --yes, so the calls leave it out.
+			return dryRunCase{dirs: []string{r.A.Home, a.Dir, r.Remote}, run: func(flags ...string) (int, string, string) {
+				flags = slices.DeleteFunc(slices.Clone(flags), func(f string) bool { return f == "--yes" })
+				return run(append([]string{"run", "plan", "move"}, flags...)...)
+			}}
+		},
 	}
 
 	var marked []string
@@ -91,7 +100,7 @@ func TestDryRunMarks(t *testing.T) {
 		}
 	})
 	slices.Sort(marked)
-	want := []string{"finish-upgrade", "install", "self-update", "uninstall"}
+	want := []string{"finish-upgrade", "install", "run plan move", "self-update", "uninstall"}
 	if !slices.Equal(marked, want) || !slices.Equal(slices.Sorted(maps.Keys(cases)), want) {
 		t.Fatalf("marked DryRun: %v, cases: %v, want both %v", marked, slices.Sorted(maps.Keys(cases)), want)
 	}
@@ -123,7 +132,7 @@ func TestDryRunMarks(t *testing.T) {
 
 // TestUnavailableMarks: with every item installed, a command without subcommands answers that it is
 // not available yet exactly when it is marked, and then changes nothing. A command with
-// subcommands is marked exactly when all below it answer so.
+// subcommands is marked exactly when all below it answer so. A command that says it is gone is marked Gone.
 func TestUnavailableMarks(t *testing.T) {
 	contentEnv(t)
 	// No call may reach codesign, sudo, ssh or a prompt. newFixEnv moves HOME to another temp dir.
@@ -159,6 +168,12 @@ func TestUnavailableMarks(t *testing.T) {
 			code := executeWith(args, strings.NewReader(""), &out, &errb)
 			if c.Unavailable && !maps.Equal(before, rawTree(t, home, cwd)) {
 				t.Errorf("%q is marked Unavailable and changed a file", args)
+			}
+			if gone := strings.Contains(errb.String(), "agi "+path+" is gone: "); words == nil && gone != c.Gone {
+				t.Errorf("%q, marked Gone %v: code %d stderr %q", args, c.Gone, code, errb.String())
+			}
+			if c.Gone && (code != ExitUsage || !maps.Equal(before, rawTree(t, home, cwd))) {
+				t.Errorf("%q is marked Gone: code %d, or it changed a file", args, code)
 			}
 			if len(c.Subs) > 0 {
 				continue

@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND, PUSHES CONFLICT MARKERS TO THE TEAM. Steps: run a git merge or git stash apply in the managed clone that conflicts inside a closed code fence of a body or page; clear git's conflict state with git reset; run any agi command. Without that state the lines look like an example in a code fence, so agi shares them. agi's own markers have a number and are always refused.",
+  "id": 942976173564118472,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Remember the unmerged files that agi saw, or treat the labels that git writes (HEAD, Updated upstream, Stashed changes) as a conflict also in a fence.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "The team gets a body with both versions between git's markers inside a code block. No text is lost."
+}

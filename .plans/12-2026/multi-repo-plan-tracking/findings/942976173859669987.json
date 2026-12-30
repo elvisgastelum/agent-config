@@ -1,0 +1,11 @@
+{
+  "detail": "NOT TESTED, and can matter in normal use: a push that reaches the remote but reports a failure; many agi processes at once in random order; git add -N; the plan repo sync by hand on a real macOS or Windows machine; git 2.34, the oldest supported; a real ssh or https remote.",
+  "id": 942976173859669987,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Run the two-clone check on a real macOS and Windows machine with a hosted remote before the plan repo is released.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "Unknown. The design makes a repeated push harmless, but no test shows it for these cases."
+}

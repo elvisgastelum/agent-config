@@ -7,9 +7,11 @@ runtimes get their rules as text.
 
 By the item that brings it:
 
-- `planning`: during `/planning`, writes outside `.plans/` and shell commands not on its list.
-- `prd`: during `/prd`, writes to anything but the PRD files of a product.
-- `sprint`: during `/sprint`, writes to anything but sprint pages, the roadmap and PRD frontmatter.
+- `planning`: during `/planning`, writes outside `.plans/`, but for the Markdown texts of plan records in the
+  plan repo, and shell commands not on its list.
+- `prd`: during `/prd`, any write but edits of PRDs that exist in the plan repo; git may only read.
+- `sprint`: during `/sprint`, writes to anything but sprint pages, the roadmap and PRD files in the folders
+  that `products.json` names.
 - `commit`: always, a commit with a body, a trailer or a heredoc.
 - `brief`: always, an incomplete brief, or an agent on the wrong rung for its `Phase:` line.
 - `model-ladder`: always, reading a whole long text file (350 lines by default) in the main session.

@@ -1,0 +1,11 @@
+{
+  "detail": "NORMAL USE once a before-commit step is registered (IPT-61, IPT-63), after git by hand. Steps: a commit in the clone by hand deleted a record, or dropped a text; a registered step refuses every commit. Each agi command then repeats the note about that text until the step passes.",
+  "id": 942976173438306633,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Remember the notes that were shown until the commit goes through.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "Nothing is lost. The same warning is shown several times."
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "A claim is events of the table claims, keyed by claim id and ticket. It is open until it is released or another claim that did not lose takes it over. Order: the first-parent history of the remote commit; an unpushed claim comes after every pushed one; claims in one commit are settled by the smallest SHA-256 of the claim id. A claim belongs to a person and a session. Stale means that this person and session changed nothing in the plan for 24 hours. A takeover is explicit, for a stale claim or for your own claim in another session, and is void when the owner was seen again before it was pushed. agi run claim exits 0 for claimed and pending, 1 for lost. Compaction (IPT-64) must run after the claims are settled and keep, for each claim, its owner, session, times, takes and release; an open claim in a snapshot counts as pushed before every later one.",
+  "decided_by": "recommendation",
+  "id": 942978864471826237,
+  "question": "How do claims behave in detail (IPT-61)?",
+  "topic": "tracking",
+  "why": "Ids and times come from the clocks of many machines, so neither decides an owner. Without the releases or the order, a compacted plan could name another owner."
+}

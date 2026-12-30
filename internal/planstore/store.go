@@ -38,8 +38,8 @@ func OpenStore(ctx context.Context, dataDir, dir string) (Store, error) {
 		return Store{Info: info}, err
 	}
 	s := Store{Info: info}
-	if _, inside := relInside(planrepo.ReposDir(dataDir), info.Root); inside {
-		return s, fmt.Errorf("%s is the clone of a plan repo that agi manages; run agi from a repository that is connected to the plan repo, or pass --project <dir>", info.Root)
+	if err := NotManaged(dataDir, info.Root); err != nil {
+		return s, err
 	}
 	if s.Repo, err = planrepo.Find(dataDir, info.Root); err != nil || s.Repo == nil {
 		return s, err
@@ -54,6 +54,14 @@ func OpenStore(ctx context.Context, dataDir, dir string) (Store, error) {
 	}
 	s.origin, err = OriginOf(ctx, info.Root)
 	return s, err
+}
+
+// NotManaged fails when the checkout at root is agi's clone of a plan repo, which is no place to run agi in.
+func NotManaged(dataDir, root string) error {
+	if _, inside := relInside(planrepo.ReposDir(dataDir), root); inside {
+		return fmt.Errorf("%s is the clone of a plan repo that agi manages; run agi from a repository that is connected to the plan repo, or pass --project <dir>", root)
+	}
+	return nil
 }
 
 // Plans lists the plans of the checkout, newest month first, then by slug. When the plan repo and

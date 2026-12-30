@@ -1,0 +1,1 @@
+warning: the company folder in <HOME>/.config/agent-config/products.json is the old place, and agi no longer changes it: sprint pages and the roadmap are in sprints/ of the plan repo of the team

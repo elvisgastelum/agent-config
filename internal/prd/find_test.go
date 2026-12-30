@@ -1,6 +1,9 @@
 package prd
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/products"
@@ -79,6 +82,14 @@ func TestFindByURLNoFile(t *testing.T) {
 	}
 }
 
+func TestFindByURLNoFolder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "none")
+	_, err := Find([]products.Product{{ID: "a", PRDPath: dir, URLTemplate: "https://h/{slug}"}}, "https://h/x")
+	if want := `no PRD file for slug "x" in ` + dir; err == nil || err.Error() != want {
+		t.Errorf("got %v want %s", err, want)
+	}
+}
+
 func TestFindByURLAmbiguous(t *testing.T) {
 	a, b := t.TempDir(), t.TempDir()
 	list := []products.Product{{ID: "a", PRDPath: a, URLTemplate: "https://h/{slug}"}, {ID: "b", PRDPath: b, URLTemplate: "https://h/{slug}"}}
@@ -109,5 +120,27 @@ func TestFindByIDLongestPrefix(t *testing.T) {
 	got, err := FindByID(list, "PRD-YOOMI-POS-001")
 	if err != nil || got != want {
 		t.Errorf("got %q err %v", got, err)
+	}
+}
+
+func TestFindByIDMalformedNeighbour(t *testing.T) {
+	dir, list, want := fixture(t)
+	bad := filepath.Join(dir, "0-bad.md")
+	if err := os.WriteFile(bad, []byte("---\nid: PRD-YOOMI-003\ntitle: [\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for id, path := range map[string]string{"PRD-YOOMI-002": want, "PRD-YOOMI-003": bad} {
+		if got, err := FindByID(list, id); err != nil || got != path {
+			t.Errorf("%s: got %q err %v", id, got, err)
+		}
+	}
+	_, err := FindByID(list, "PRD-YOOMI-077")
+	if err == nil || !strings.HasPrefix(err.Error(), `no PRD with id "PRD-YOOMI-077" in `+dir+" that agi can read; "+bad+": ") {
+		t.Errorf("got %v", err)
+	}
+	list[0].PRDPath = filepath.Join(dir, "missing")
+	_, err = FindByID(list, "PRD-YOOMI-001")
+	if err == nil || err.Error() != `no PRD with id "PRD-YOOMI-001" in `+list[0].PRDPath {
+		t.Errorf("got %v", err)
 	}
 }

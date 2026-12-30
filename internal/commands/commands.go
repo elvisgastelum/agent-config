@@ -30,7 +30,9 @@ const (
 //   - the move of a legacy configuration layout (migrate.LegacyLayout);
 //   - what a query of a plan does first (planstore.Query), also for plan progress: it upgrades a
 //     plan.sqlite that an older agi wrote, and adds the lines .plans/.gitignore lacks when it
-//     builds the cache of a JSON plan.
+//     builds the cache of a JSON plan;
+//   - the sync of the plan repo around the command, in a repository connected to one (syncBefore in
+//     the cli package), which shares what is there already. Guide does none.
 type Access int
 
 const (
@@ -42,6 +44,9 @@ const (
 	// WritesPlans writes only the .plans store, once a guard has checked the folder (see InRepo)
 	// and the --out of plan export.
 	WritesPlans
+	// WritesPages makes or removes a page of the plan repo, which the sync after the command shares. Only the
+	// guard of an item that owns the command lets it pass.
+	WritesPages
 	// Writes may change anything else: files, a remote, or whatever a program it starts does.
 	Writes
 )
@@ -90,6 +95,9 @@ type Command struct {
 	// Unavailable says the command only answers that it is not available yet. A command with Subs
 	// is marked when all its subcommands are.
 	Unavailable bool
+	// Gone says the subcommand was removed: it only answers what took its place and changes nothing.
+	// The guide does not list it.
+	Gone bool
 	// Subs are the subcommands, at any depth.
 	Subs []Command
 }

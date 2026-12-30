@@ -34,9 +34,10 @@ func TestConfigAndProductsSideBySide(t *testing.T) {
 			{"item": "sprint", "runtimes": ["claude"], "settings": {}}]}`)
 
 	before := readFile(t, configFile)
-	runWant(t, 0, "run", "products", "add", "shop", "--prd-path", t.TempDir())
+	writeFile(t, productsFile, `{"version":1,"products":[{"id":"shop","prd_path":`+jsonQuote(t.TempDir())+`}]}`)
+	runWant(t, 0, "run", "products", "list")
 	if got := readFile(t, configFile); got != before {
-		t.Errorf("products add changed config.json:\n%s", got)
+		t.Errorf("products list changed config.json:\n%s", got)
 	}
 
 	products := readFile(t, productsFile)

@@ -1,2 +1,0 @@
-error: --url-template has unknown placeholder "{x}"; allowed: {product}, {slug}
-Run agent-config --help for usage.

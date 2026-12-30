@@ -23,7 +23,7 @@ What goes where:
 - `findings`: kind (`gap`, `red_flag`, `smell`, `risk`), lens, detail, why, recommendation, status.
 - `tickets`, `blocks`, `epics`: the work and its order.
 
-The plan lives in `.plans/<MM-yyyy>/<name>/`, so a later session can read it.
+The plan lives in `.plans/<MM-yyyy>/<name>/`, or in the team's plan repo when the repository is connected to one, so a later session can read it.
 
 ## Gaps before drafting
 
@@ -39,13 +39,13 @@ Each ticket has:
 - a size: P1, P2, P3 or P5. Over P5, split it;
 - touches: every path it will change.
 
-Tickets live in Kaneo when the `kaneo` item is installed and its MCP server answers, else in `.plans`.
+Tickets live in Kaneo when the `kaneo` item is installed and its MCP server answers, else in the plan.
 
 A good done-when names the check: "a test shows only the member rows", "the page lists ten rows". "Works well" is not one.
 
 ## Build later
 
-- Planning changes no code and no file outside `.plans/`.
+- Planning changes no code and no file outside the plan.
 - A fresh session builds. The user runs `/continue <ID>` or `/brief <epic>` (on Codex `$continue`, `$brief`). Never start them or `/planning` yourself.
 
 ## Example

@@ -84,6 +84,40 @@ func allDigits(s string) bool {
 
 func isASCIILetter(c byte) bool { return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' }
 
+// SameIDs returns a failure for every other PRD in the folder of the file path, whose text is data, that has its id.
+func SameIDs(path string, data []byte) ([]Failure, error) {
+	id := idOf(data)
+	if id == "" {
+		return nil, nil
+	}
+	line := 1
+	for i, l := range splitLines(data) {
+		if idLineRE.MatchString(l) {
+			line = i + 1
+			break
+		}
+	}
+	dir := filepath.Dir(path)
+	names, err := mdFiles(dir)
+	if err != nil {
+		return nil, err
+	}
+	var fails []Failure
+	for _, name := range names {
+		if strings.EqualFold(name, filepath.Base(path)) || strings.HasPrefix(name, ".") {
+			continue
+		}
+		other, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return nil, err
+		}
+		if idOf(other) == id {
+			fails = append(fails, Failure{Line: line, Msg: fmt.Sprintf("the id %s is also the one of %s; the later PRD takes the next number", id, name)})
+		}
+	}
+	return fails, nil
+}
+
 // NextID is the id after the highest number of the product's PRDs in dir. Gaps are not filled.
 func NextID(dir, productID string) (string, error) {
 	docs, err := Scan(dir)

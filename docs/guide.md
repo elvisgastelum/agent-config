@@ -19,8 +19,8 @@ items with when to use them. `agi guide list` groups pages as Workflows, Concept
 A name that is a command and an item is listed under Commands, marked "(also an item)". Words that
 name a command path print the page of that command; they never run it.
 
-The command only prints texts built into agi: it changes nothing, needs no installed item and does not
-re-apply the saved items at start-up. It takes no option besides `--help`, so `agi guide --json` is
+The command only prints texts built into agi: it changes nothing, needs no installed item, does not
+re-apply the saved items at start-up and does not [sync](plan-repo.md#sync) a plan repo. It takes no option besides `--help`, so `agi guide --json` is
 refused. An unknown page exits with status 2 and names every page. It passes the
 guards of `/planning`, `/prd` and `/sprint` ([planning-guard.md](planning-guard.md),
 [prd-guard.md](prd-guard.md), [sprint-guard.md](sprint-guard.md)), so an agent can read a page in

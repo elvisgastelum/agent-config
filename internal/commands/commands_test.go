@@ -173,7 +173,7 @@ func TestTextProblemsAreFound(t *testing.T) {
 // TestMarks: the table marks the commands that a dry run, a runtime or the team tracking treats
 // alike, in table order.
 func TestMarks(t *testing.T) {
-	var dry, runtime, unavailable []string
+	var dry, runtime, unavailable, gone []string
 	Walk(func(path string, c Command) {
 		if c.DryRun {
 			dry = append(dry, path)
@@ -184,17 +184,18 @@ func TestMarks(t *testing.T) {
 		if c.Unavailable {
 			unavailable = append(unavailable, path)
 		}
+		if c.Gone {
+			gone = append(gone, path)
+		}
 	})
 	for _, tt := range []struct {
 		name      string
 		got, want []string
 	}{
-		{"DryRun", dry, []string{"install", "uninstall", "finish-upgrade", "self-update"}},
+		{"DryRun", dry, []string{"install", "uninstall", "finish-upgrade", "self-update", "run plan move"}},
 		{"RuntimeRun", runtime, []string{"run hook", "run statusline", "run mcp"}},
-		{"Unavailable", unavailable, []string{
-			"run plan compact", "run plan move", "run plan repo", "run plan repo create", "run plan repo connect",
-			"run claim", "run inbox", "run mcp",
-		}},
+		{"Unavailable", unavailable, []string{"run plan compact", "run mcp"}},
+		{"Gone", gone, []string{"run products add", "run products set", "run products remove", "run company set"}},
 	} {
 		if !slices.Equal(tt.got, tt.want) {
 			t.Errorf("%s: got %q, want %q", tt.name, tt.got, tt.want)
@@ -261,14 +262,15 @@ func TestFind(t *testing.T) {
 // TestTrackingCommandsAreMarked: the marks and the owner the guards read for the team tracking.
 func TestTrackingCommandsAreMarked(t *testing.T) {
 	for path, want := range map[string]Access{
-		"claim":             Writes,
-		"inbox":             Reads,
-		"mcp":               Writes,
-		"plan compact":      Writes,
-		"plan move":         Writes,
-		"plan repo":         Writes,
-		"plan repo create":  Writes,
-		"plan repo connect": Writes,
+		"claim":                  Writes,
+		"inbox":                  Reads,
+		"mcp":                    Writes,
+		"plan compact":           Writes,
+		"plan move":              Writes,
+		"plan repo":              Writes,
+		"plan repo create":       Writes,
+		"plan repo connect":      Writes,
+		"plan repo allow-secret": Writes,
 	} {
 		got, c, rest, ok := Find(strings.Fields(path))
 		if !ok || got != "run "+path || len(rest) > 0 || c.Access != want || !c.InRepo || !slices.Equal(c.Owners, []string{planning}) {

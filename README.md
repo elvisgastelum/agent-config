@@ -25,7 +25,7 @@ Agent Config keeps that setup in one place:
 | `continue` | `/continue` works the next ticket (or several in parallel worktrees) end to end, handing reads, edits and commit titles to cheap agents. |
 | `t3-code-integration` | Routes agents, background work, worktrees and questions through the T3 Code MCP tools when a session runs inside T3 Code. Does nothing outside it. |
 | `design-source-of-truth` | Makes your designs (Figma or FigCraft) the source of truth for planning, briefs and continues: every requirement traces to a design node. Designs are only read. |
-| `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the product's repository, with a guard that limits its writes and pushes. Ready PRDs feed `/planning`. |
+| `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the plan repo of your team, which agi shares, with a guard that limits its writes. Ready PRDs feed `/planning`. |
 | `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, with a guard that limits its writes and pushes. |
 | `guide` | The skill `agi` and a short always-on block, so your agent knows agi's commands, items and workflows. The same text as `agi guide`. See [Guide](docs/guide.md). |
 
@@ -35,7 +35,7 @@ Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that ar
 
 `agi run` lists the commands of your installed items, and `agi run <command>` runs one.
 
-For `/prd` and `/sprint`, `agi run products` and `agi run company` record where each product keeps its PRDs and where the company keeps its sprint pages. See [Products and company](docs/products.md).
+`/prd` keeps the PRDs in the [plan repo](docs/plan-repo.md#prds) of your team, whose settings list the products. `/sprint` still reads the old `products.json` for its folders. See [Products and company](docs/products.md).
 
 ## Quick start
 

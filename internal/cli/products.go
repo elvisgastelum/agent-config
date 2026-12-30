@@ -2,16 +2,21 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
 	"github.com/elvisgastelum/agent-config/internal/products"
 )
 
@@ -24,27 +29,13 @@ var productsFlagsFor = map[string][]string{
 	"remove": {},
 }
 
-// productsCompanyFlags is the help section of the products and company flags.
-const productsCompanyFlags = `Products and company flags (` + "`" + `run products add|set` + "`" + `, ` + "`" + `run company set` + "`" + `; see docs/products.md):
-  --name <name>                  products: display name (set: "" removes it)
-  --prd-path <dir>               products: folder where /prd keeps the PRDs (relative: resolved here; ~/ ok)
-  --prd-remote <url>             products: the PRD repository URL /prd may push to (set: "" removes it)
-  --url-template <tpl>           products, company: public URL of one page, with {slug} (products: {product})
-  --saas-default <value>         products: all-tenants | configurable | single-tenant | n/a
-  --path <dir>                   company: folder where /sprint keeps the sprint pages and the roadmap
-  --remote <url>                 company: the company repository URL /sprint may push to (set: "" removes it)`
-
 func init() {
 	register("products", registration{
 		build:       newProductsCommand,
 		refuseFlags: func(v flagValues) error { return refuseForProductsCommand(v, "products", productsFlags) },
 		usage: []usageLine{
-			{form: "products list [--json]", text: "list the products in products.json (PRD folder, PRD remote, URL template)"},
-			{form: "products add <id> --prd-path <dir> [--name <name>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]", text: ""},
-			{form: "products set <id> [--name <name>] [--prd-path <dir>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]", text: ""},
-			{form: "products remove <id>", text: ""},
+			{form: "products list [--json]", text: "list the products of the plan repo, with their PRD folders"},
 		},
-		flags: productsCompanyFlags,
 	})
 }
 
@@ -92,10 +83,10 @@ func refuseSubcommandFlags(v flagValues, command, sub string, allowed []string) 
 	return nil
 }
 
-// failure is an exit 1 error: products.json cannot be read, is invalid or cannot be written.
+// failure is an exit 1 error, such as a products.json that cannot be read.
 func failure(err error) error { return &ExitError{Code: ExitFailure, Err: err} }
 
-// loadProducts resolves products.json and loads it.
+// loadProducts loads the old products.json.
 func loadProducts() (string, *products.File, error) {
 	path, err := products.DefaultPath()
 	if err != nil {
@@ -117,45 +108,6 @@ func designRoot(cmd *cobra.Command) string {
 		return ""
 	}
 	return cfg.DesignRoot
-}
-
-// saveProducts writes the file; a failure is exit 1.
-func saveProducts(path string, f *products.File) error {
-	if err := products.Save(path, f); err != nil {
-		return failure(err)
-	}
-	return nil
-}
-
-// resolvePath expands a leading "~/" to the home folder and makes a relative path absolute
-// against the current directory. An empty value stays empty so the validator reports it.
-func resolvePath(v string) (string, error) {
-	if v == "" {
-		return "", nil
-	}
-	if rest, ok := strings.CutPrefix(v, "~/"); ok {
-		return filepath.Join(paths.FromOS().Home(), rest), nil
-	}
-	if filepath.IsAbs(v) {
-		return v, nil
-	}
-	abs, err := filepath.Abs(v)
-	if err != nil {
-		return "", failure(err)
-	}
-	return abs, nil
-}
-
-// pathFlag reads, resolves and validates a required path flag. The subject is the flag.
-func pathFlag(v flagValues, name string) (string, error) {
-	p, err := resolvePath(v.str(name))
-	if err != nil {
-		return "", err
-	}
-	if err := products.ValidatePath("--"+name, p); err != nil {
-		return "", usageErrorf("%v", err)
-	}
-	return p, nil
 }
 
 // writeJSON prints doc as two-space indented JSON with a trailing newline, without HTML escaping.
@@ -190,46 +142,97 @@ func runProducts(cmd *cobra.Command, args []string) error {
 		}
 		return productsList(cmd, v)
 	}
-	if len(args) != 1 {
-		return usageErrorf("run products %s needs exactly one product id", sub)
+	return usageErrorf("agi run products %s is gone: the products of a team are in %s of its plan repo. Edit that file in your own clone of the plan repo and push it, see docs/plan-repo.md", sub, planrepo.SettingsFile)
+}
+
+// openedProducts are the products that a command works with.
+type openedProducts struct {
+	path string // the file that lists them
+	list []products.Product
+	repo *planrepo.Clone // nil when they come from products.json
+}
+
+// openProducts reads the products of the plan repo that the repository of the current folder is connected to. In a
+// repository that is not connected they are the ones of the old products.json, which agi only reads. leave ends the
+// use of the plan repo.
+func openProducts(cmd *cobra.Command) (in context.Context, o openedProducts, leave func(), err error) {
+	fail := func(err error) (context.Context, openedProducts, func(), error) {
+		return nil, openedProducts{}, nil, failure(err)
 	}
-	id := args[0]
-	if err := products.ValidateID("id", id); err != nil {
-		return usageErrorf("%v", err)
+	wd, err := os.Getwd()
+	if err != nil {
+		return fail(err)
 	}
-	if sub == "remove" {
-		return productsRemove(cmd, id)
+	dataDir := paths.FromOS().DataDir()
+	var repo *planrepo.Clone
+	info, err := gitroot.Resolve(wd)
+	if err == nil {
+		if err := planstore.NotManaged(dataDir, info.Root); err != nil {
+			return fail(err)
+		}
+		if repo, err = planrepo.Find(dataDir, info.Root); err != nil {
+			return fail(err)
+		}
 	}
-	return productsWrite(cmd, v, sub, id)
+	if repo == nil {
+		path, f, err := loadProducts()
+		if err != nil {
+			return nil, openedProducts{}, nil, err
+		}
+		return cmd.Context(), openedProducts{path: path, list: f.Products}, func() {}, nil
+	}
+	in, leave, err = repo.Enter(cmd.Context())
+	if err != nil {
+		return fail(err)
+	}
+	settings, notice, err := planrepo.Load(repo.Root)
+	if err != nil {
+		leave()
+		return fail(err)
+	}
+	if notice != "" {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", notice)
+	}
+	o = openedProducts{path: filepath.Join(repo.Root, planrepo.SettingsFile), repo: repo}
+	for _, p := range settings.Products {
+		o.list = append(o.list, products.Product{ID: p.ID, Name: p.Name, URLTemplate: p.URLTemplate,
+			PRDPath: filepath.Join(repo.Root, planrepo.PRDsDir, p.ID)})
+	}
+	return in, o, leave, nil
 }
 
 func productsList(cmd *cobra.Command, v flagValues) error {
-	path, f, err := loadProducts()
+	_, o, leave, err := openProducts(cmd)
 	if err != nil {
 		return err
 	}
+	defer leave()
 	out := cmd.OutOrStdout()
-	list := f.Products
-	if list == nil {
-		list = []products.Product{}
+	sorted := slices.SortedStableFunc(slices.Values(o.list), func(a, b products.Product) int { return strings.Compare(a.ID, b.ID) })
+	doc := struct {
+		Path       string             `json:"path"`
+		PlanRepo   string             `json:"plan_repo,omitempty"`
+		Product    string             `json:"product,omitempty"` // the one of this repository
+		Products   []products.Product `json:"products"`
+		DesignRoot string             `json:"design_root,omitempty"`
+	}{Path: o.path, Products: append([]products.Product{}, sorted...)}
+	if o.repo != nil {
+		doc.PlanRepo, doc.Product = o.repo.Key, o.repo.Product
+	} else if len(sorted) > 0 {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: this repository is not connected to a plan repo, so these products are the ones of the old %s, which agi no longer changes. "+
+			"/prd needs a plan repo; connect with `%s <remote> --product <id>`\n", o.path, planrepo.ConnectCommand)
 	}
-	sorted := slices.SortedStableFunc(slices.Values(list), func(a, b products.Product) int { return strings.Compare(a.ID, b.ID) })
 	if v.flag("json") {
-		return writeJSON(out, struct {
-			Path       string             `json:"path"`
-			Products   []products.Product `json:"products"`
-			DesignRoot string             `json:"design_root,omitempty"`
-		}{path, append([]products.Product{}, sorted...), designRoot(cmd)})
+		doc.DesignRoot = designRoot(cmd)
+		return writeJSON(out, doc)
 	}
 	if len(sorted) == 0 {
-		_, err := fmt.Fprintln(out, "No products. Add one with: agent-config run products add <id> --prd-path <dir>")
-		return err
-	}
-	notSet := func(s string) string {
-		if s == "" {
-			return "(not set)"
+		text := "No products: this repository is not connected to a plan repo. Connect it with: " + planrepo.ConnectCommand + " <remote> --product <id>"
+		if o.repo != nil {
+			text = "No products in " + o.path
 		}
-		return s
+		_, err := fmt.Fprintln(out, text)
+		return err
 	}
 	blocks := make([]string, 0, len(sorted))
 	for _, p := range sorted {
@@ -237,137 +240,14 @@ func productsList(cmd *cobra.Command, v flagValues) error {
 		if p.Name != "" {
 			head += "  " + p.Name
 		}
-		blocks = append(blocks, strings.Join([]string{
-			head,
-			fmt.Sprintf("  %-15s%s", "prd_path:", p.PRDPath),
-			fmt.Sprintf("  %-15s%s", "prd_remote:", notSet(p.PRDRemote)),
-			fmt.Sprintf("  %-15s%s", "url_template:", notSet(p.URLTemplate)),
-			fmt.Sprintf("  %-15s%s", "saas_default:", notSet(p.SaaSDefault)),
-		}, "\n"))
+		lines := []string{head, fmt.Sprintf("  %-15s%s", "prd_path:", p.PRDPath)}
+		for _, f := range [][2]string{{"prd_remote:", p.PRDRemote}, {"url_template:", p.URLTemplate}, {"saas_default:", p.SaaSDefault}} {
+			if f[1] != "" {
+				lines = append(lines, fmt.Sprintf("  %-15s%s", f[0], f[1]))
+			}
+		}
+		blocks = append(blocks, strings.Join(lines, "\n"))
 	}
 	_, err = fmt.Fprintln(out, strings.Join(blocks, "\n\n"))
-	return err
-}
-
-// optionalValue reads an optional product key flag: given reports whether it was passed, and the
-// value is validated unless clearEmpty (set) makes an empty value remove the key.
-func optionalValue(v flagValues, flagName string, clearEmpty bool, validate func(subject, v string) error) (val string, given bool, err error) {
-	if !v.has(flagName) {
-		return "", false, nil
-	}
-	val = v.str(flagName)
-	if clearEmpty && val == "" {
-		return "", true, nil
-	}
-	if err := validate("--"+flagName, val); err != nil {
-		return "", true, usageErrorf("%v", err)
-	}
-	return val, true, nil
-}
-
-func productsWrite(cmd *cobra.Command, v flagValues, sub, id string) error {
-	set := sub == "set"
-	if set && !v.has("name") && !v.has("prd-path") && !v.has("prd-remote") && !v.has("url-template") && !v.has("saas-default") {
-		return usageErrorf("run products set needs at least one of --name, --prd-path, --prd-remote, --url-template, --saas-default")
-	}
-	var prd string
-	var prdGiven bool
-	readPath := func() error {
-		if !v.has("prd-path") {
-			if set {
-				return nil
-			}
-			return usageErrorf("--prd-path is missing")
-		}
-		p, err := pathFlag(v, "prd-path")
-		prd, prdGiven = p, err == nil
-		return err
-	}
-	var name, remote, tpl, saas string
-	var nameGiven, remoteGiven, tplGiven, saasGiven bool
-	var err error
-	steps := []func() error{
-		func() (e error) { name, nameGiven, e = optionalValue(v, "name", set, products.ValidateName); return },
-		func() (e error) {
-			remote, remoteGiven, e = optionalValue(v, "prd-remote", set, products.ValidatePRDRemote)
-			return
-		},
-		func() (e error) {
-			tpl, tplGiven, e = optionalValue(v, "url-template", set, products.ValidateProductURLTemplate)
-			return
-		},
-		func() (e error) {
-			saas, saasGiven, e = optionalValue(v, "saas-default", set, products.ValidateSaaSDefault)
-			return
-		},
-	}
-	// Values are checked in the order of the synopsis: add has --prd-path first, set has it second.
-	order := []func() error{readPath, steps[0], steps[1], steps[2], steps[3]}
-	if set {
-		order = []func() error{steps[0], readPath, steps[1], steps[2], steps[3]}
-	}
-	for _, step := range order {
-		if err = step(); err != nil {
-			return err
-		}
-	}
-
-	path, f, err := loadProducts()
-	if err != nil {
-		return err
-	}
-	idx := slices.IndexFunc(f.Products, func(p products.Product) bool { return p.ID == id })
-	if !set {
-		if idx >= 0 {
-			return usageErrorf("product %q already exists; change it with agent-config run products set %s", id, id)
-		}
-		f.Products = append(f.Products, products.Product{ID: id, Name: name, PRDPath: prd, PRDRemote: remote, URLTemplate: tpl, SaaSDefault: saas})
-	} else {
-		if idx < 0 {
-			return usageErrorf("product %q not found; see agent-config run products list", id)
-		}
-		p := f.Products[idx]
-		if nameGiven {
-			p.Name = name
-		}
-		if prdGiven {
-			p.PRDPath = prd
-		}
-		if remoteGiven {
-			p.PRDRemote = remote
-		}
-		if tplGiven {
-			p.URLTemplate = tpl
-		}
-		if saasGiven {
-			p.SaaSDefault = saas
-		}
-		f.Products[idx] = p
-	}
-	if err := saveProducts(path, f); err != nil {
-		return err
-	}
-	verb := "Added"
-	if set {
-		verb = "Updated"
-	}
-	_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s product %s.\n", verb, id)
-	return err
-}
-
-func productsRemove(cmd *cobra.Command, id string) error {
-	path, f, err := loadProducts()
-	if err != nil {
-		return err
-	}
-	idx := slices.IndexFunc(f.Products, func(p products.Product) bool { return p.ID == id })
-	if idx < 0 {
-		return usageErrorf("product %q not found; see agent-config run products list", id)
-	}
-	f.Products = slices.Delete(f.Products, idx, idx+1)
-	if err := saveProducts(path, f); err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Removed product %s.\n", id)
 	return err
 }

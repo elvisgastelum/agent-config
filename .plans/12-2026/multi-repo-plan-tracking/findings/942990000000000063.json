@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND. Steps in the managed clone: put a token into README.md, or into the name of a new record such as tickets/<token>.json, git add it and git commit; run any agi command. The secret scan refuses the push, which is right. But agi does not commit an edit of a file that it does not manage, and it brings a committed record back when it is deleted, so an edit of the files does not settle it: every later command repeats the warning, and nothing of this machine is shared until the person amends or resets that commit with git.",
+  "id": 942990000000000063,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Name git reset --soft to the last shared commit in the message when the secret is only in a commit made by hand.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mw",
+  "why": "No secret is pushed and nothing is lost. The changes of this machine wait, and the message does not name the git command."
+}

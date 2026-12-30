@@ -170,7 +170,8 @@ the key.
 
 ## Plan repo
 
-A code repository can name the [plan repo](plan-repo.md) of its team and its own product there:
+A code repository can name the [plan repo](plan-repo.md) of its team and its own product there.
+[`agi run plan repo connect`](plan-repo.md#start) writes it:
 
 ```json
 {

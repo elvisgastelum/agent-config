@@ -1,6 +1,6 @@
 ---
 name: prd
-description: "Interview you about what a partner asked for and write the PRD file into the product's checkout: business rules with examples, SaaS scope, edge cases, open questions and decisions, checked and committed. Manual action only, run with /prd."
+description: "Interview you about what a partner asked for and write the PRD into the plan repo of the team: business rules with examples, SaaS scope, edge cases, open questions and decisions, checked and shared. Manual action only, run with /prd."
 argument-hint: "[<product id> | <PRD id or file>]"
 disable-model-invocation: true
 ---
@@ -15,17 +15,20 @@ Argument: `$ARGUMENTS`. It is empty, a product id, a PRD id or a PRD file. With 
 - **Plain words.** Write every question and summary so someone new to the field can answer it: name the concept, say in one line why it matters, and give the trade-off of each option. Match the user's vocabulary when they use technical terms.
 - **Recommend.** Every question carries your recommended answer and why. When the user skips a question or says to choose, take the recommendation and record it as decided by recommendation.
 - **The PRD file is the memory.** Open questions live in section 8 and decisions in the section 9 table. There is no other store: read the file back instead of scrolling the conversation.
-- **One place to write.** Write only inside the chosen product's `prd_path`. Never write any other file.
+- **One place to write.** The PRDs of the team are in its plan repo, of which agi keeps a clone on this machine. Edit only the PRD files in the chosen product's `prd_path`, and only files that exist. Never write any other file.
+- **agi shares the PRDs.** Every `agi` command commits and pushes what changed there, drafts included. Never run git to add, commit, push, pull or rebase, and never create, copy, move or delete a file there yourself.
 
 ## 1. Pick the product
 
-1. Run `agi run products list --json`. Each product has `id`, `name`, `prd_path` (the absolute local checkout directory) and an optional `url_template`.
-2. Use the product the argument names. When it is unclear which product the PRD belongs to, ask.
-3. For a PRD id or file, find the file under the product's `prd_path` and read it first.
+1. Run `agi run products list --json`. It prints `plan_repo`, `product` (the one of this repository) and `products`, each with `id`, `name`, `prd_path` (the absolute folder of its PRDs, which may not exist yet) and an optional `url_template`. When it fails, or prints no `plan_repo`, stop: show the user what `agi run products list` prints. The repository must be connected to the plan repo of the team first, and the user runs the command for that. PRDs that an old `products.json` lists stay as they are; never write to them.
+2. Use the product the argument names, otherwise `product`. When it is unclear which product the PRD belongs to, ask.
+3. For a PRD id, run `agi run prd find <PRD id>`, which prints its file. Read the file first.
 
 ## 2. Name the PRD
 
-For a new PRD, run `agi run prd id <product>` for the next id. The file is `<slug>.md` in the product's `prd_path`, where the slug is the title in lowercase kebab-case.
+For a new PRD, run `agi run prd new <product> <slug> "<title>"` once the title is clear. The slug is the title in lowercase kebab-case, with the letters a to z only. It makes the file from the template below and prints the PRD id and the file. Edit that file from then on.
+
+An id can change once: when somebody else shared a PRD with the same id first, agi gives this one the next number, edits its file and prints a `warning:` line. Read the file again, use the new id, tell the user, and check the places that the warning names.
 
 ## 3. Interview
 
@@ -43,7 +46,7 @@ Each round asks the 4 most consequential open questions at most with the AskUser
 - dependencies;
 - rollout.
 
-Write the file as soon as the first answers settle, and update it after every round. An answer nobody has yet goes to section 8 as an open question, with the rule it blocks and who answers.
+Fill in the file as soon as the first answers settle, and update it after every round. An answer nobody has yet goes to section 8 as an open question, with the rule it blocks and who answers.
 
 ## 4. Rules
 
@@ -68,18 +71,19 @@ Before the status becomes ready, in this order:
 
 Only then set the status to ready.
 
-## 7. Scan, commit and push
+## 7. Scan and share
 
-After every write, in this order:
+After every write, run `agi run prd scan <file>`. It looks for secrets, and like every agi command it shares the PRD: it commits and pushes, and when somebody else pushed meanwhile it takes their changes in and pushes again. Then read what it printed:
 
-1. Run `agi run prd scan <file>`. When it exits non-zero, stop: do not commit; show the user each `file:line` it reports and remove the secret before trying again.
-2. Commit only the PRD file with a single title-line message (no body, no trailers).
-3. Push with `git push origin <branch>` to the PRD repository's current default branch, every time (also while draft) (a bare `git push` is refused).
-4. When the push is rejected or fails, stop: report the rejection to the user with git's message and leave the commit in place. Do not retry, pull, rebase, or force the push.
+1. **It exits non-zero, or a warning names a secret:** agi shares nothing until it is settled. Show the user each `file:line`, remove the secret and run it again.
+2. **A warning says that the PRD was changed on this machine and in the plan repo:** the file now holds both versions between marker lines. Show the user what differs, let them choose, then edit the file to the right text without the marker lines and run the scan again.
+3. **Any other warning that something was not pushed:** tell the user. The change is kept on this machine, and a later agi command shares it.
+
+When the user wants a PRD gone, prefer the status archived. Only when they confirm that it must be removed for everyone, run `agi run prd remove <PRD id>`.
 
 ## PRD template
 
-Every PRD starts from this template. Keep its keys and section order.
+`agi run prd new` starts every PRD from this template. Keep its keys and section order.
 
 ```markdown
 ---

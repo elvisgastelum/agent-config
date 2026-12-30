@@ -30,6 +30,8 @@ const (
 	cloneDir   = "clone"
 	enginesDir = "engines"
 	lockFile   = "lock"
+	// networkFile is the lock under which agi reaches the remote (see lockNetwork).
+	networkFile = "network.lock"
 )
 
 // repoSettings is the committed settings file of a code repo.
@@ -49,13 +51,17 @@ type Clone struct {
 	Root    string // the git clone
 	Plans   string // the folder of Root with the plans
 	Engines string // the folder with the plan.sqlite engines, outside Root so git never sees them
+
+	facts     *facts                  // what a Sync knows about commits, nil outside of one
+	note      func(text string) error // see Say, nil outside of a Sync
+	unchanged bool                    // the after-fetch step that runs called Unchanged
 }
 
 // NoCloneError means that this machine has no clone of the plan repo that a code repo names.
 type NoCloneError struct{ Key, Root string }
 
 func (e *NoCloneError) Error() string {
-	return fmt.Sprintf("this repository keeps its plans in the plan repo %s, and this machine has no clone of it yet (expected in %s)", e.Key, e.Root)
+	return fmt.Sprintf("this repository keeps its plans in the plan repo %s, and this machine has no clone of it yet (expected in %s); make it with `%s` in this repository", e.Key, e.Root, ConnectCommand)
 }
 
 // Find returns the managed clone of the plan repo that the code repo checked out at root names in its

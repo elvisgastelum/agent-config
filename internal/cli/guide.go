@@ -22,6 +22,7 @@ func init() {
 	register(commands.Guide, registration{
 		build:       newGuideCommand,
 		ownArgs:     true,
+		noSync:      true,
 		skipReapply: true,
 		usage: []usageLine{
 			{form: "guide", text: "print the overview"},

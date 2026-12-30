@@ -1,0 +1,11 @@
+{
+  "detail": "NORMAL USE, only a misleading message. Steps: two agi commands run at once on one machine; the first runs UPDATE tickets SET body = NULL and is between its write and its commit; the second starts and commits that. It says that the body was deleted on this machine and names the command that was just used. The same after a crash at that point.",
+  "id": 942976173382479056,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Let the store record a removal that it makes in the clone, and leave such a file out in Sync.removed.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "Nothing is lost. The warning blames a person for what agi did."
+}
