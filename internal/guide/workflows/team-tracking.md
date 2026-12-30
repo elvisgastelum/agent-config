@@ -40,7 +40,7 @@ To start a plan repo, the user runs these in a terminal, since a person must con
 
 ## Compact a long history
 
-`agi run plan compact --plan <id>` folds the old events of a plan of the plan repo into a snapshot; the plan reads the same. Only a person starts it: run it only when the user asks. Never delete event files yourself.
+`agi run plan compact --plan <id>` folds the pushed events of a plan of the plan repo into a snapshot and deletes the files of events folded longer ago than `eventRetentionDays`; the plan reads the same. Only a person starts it: run it only when the user asks. Never delete event files yourself.
 
 ## Coming later
 

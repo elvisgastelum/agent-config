@@ -121,7 +121,7 @@ func All() []Command {
 					Access: Writes, InRepo: true},
 				// These three belong to the team tracking: they commit and push in the clone of the plan
 				// repo, or write the settings of the code repo.
-				{Name: "compact", Summary: "fold the old events of a plan into a snapshot", When: "when a plan has a long history",
+				{Name: "compact", Summary: "fold the pushed events of a plan into a snapshot", When: "only when the user asks",
 					Owners: tracking, Access: Writes, InRepo: true, DryRun: true},
 				{Name: "move", Summary: "copy the plans of this repository into the plan repo", When: "after connect, to share old plans",
 					Owners: tracking, Access: Writes, InRepo: true, DryRun: true},

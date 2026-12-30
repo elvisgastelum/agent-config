@@ -48,7 +48,7 @@ func init() {
 			{form: "plan repo connect [<remote>] [--product <id>]", text: "name this repository's plan repo and product in\n" +
 				".plans/settings.json, which you commit, and make agi's\n" +
 				"clone of the plan repo (--project <dir>)"},
-			{form: "plan move [--plan <name>] [--dry-run]", text: "copy this repository's .plans into its plan repo; .plans\n" +
+			{form: "plan move [--plan <name>] [--dry-run]", text: "copy this repository's plans into its plan repo; .plans\n" +
 				"stays as it is, and a plan already there is never\n" +
 				"replaced (--project <dir>)"},
 		},
