@@ -231,6 +231,36 @@ func TestGuideBookSubcommands(t *testing.T) {
 	})
 }
 
+// TestGuideBookOnlyWith looks at the settings that apply only beside a value of another one.
+func TestGuideBookOnlyWith(t *testing.T) {
+	pages := generatedPages(t)
+	found := false
+	for _, it := range catalog.All() {
+		for _, s := range it.Settings {
+			for page, line := range map[string]string{
+				"items/" + it.ID:   lineWith(pages["items/"+it.ID].Markdown, "| `--"+s.Flag+"` |"),
+				"commands/install": lineWith(part(pages["commands/install"].Markdown, "Options"), "| `--"+s.Flag+"` |"),
+			} {
+				if s.OnlyWith == nil {
+					if strings.Contains(line, "Only with") {
+						t.Errorf("%s: --%s needs no other option: %s", page, s.Flag, line)
+					}
+					continue
+				}
+				found = true
+				wants(t, page, line, " Only with `--"+s.OnlyWith.Key+" "+s.OnlyWith.Value+"`.")
+			}
+		}
+	}
+	if !found {
+		t.Error("no item has such a setting: the test checks nothing")
+	}
+	named := catalog.Item{Settings: []catalog.Setting{{Key: "mode", Flag: "set-mode"}}}
+	if got := onlyWith(named, catalog.Setting{OnlyWith: &config.Setting{Key: "mode", Value: "x"}}); got != " Only with `--set-mode x`." {
+		t.Errorf("onlyWith names the key instead of the option: %q", got)
+	}
+}
+
 func TestGuideBookItems(t *testing.T) {
 	b, pages := guideBookOf(t), generatedPages(t)
 	for _, it := range catalog.All() {

@@ -416,7 +416,7 @@ func commandOptions(c commands.Command, r registration, items []catalog.Item) ([
 				if s.Default == "" {
 					unset = "else one found on this computer, else agi asks in a terminal; outside one, you have to give the option"
 				}
-				add(name, value, "For the item "+itemLink(it.ID)+": "+sentence(s.Message)+" "+
+				add(name, value, "For the item "+itemLink(it.ID)+": "+sentence(s.Message)+onlyWith(it, s)+" "+
 					stopped(settingValues(s))+" Default: the saved one, "+unset+".")
 			}
 		}
@@ -680,6 +680,21 @@ func settingValues(s catalog.Setting) string {
 	return strings.Join(values, "; ")
 }
 
+// onlyWith says which other option of the item the setting needs, "" when it needs none.
+func onlyWith(it catalog.Item, s catalog.Setting) string {
+	if s.OnlyWith == nil {
+		return ""
+	}
+	flag := s.OnlyWith.Key
+	for _, other := range it.Settings {
+		if other.Key == flag {
+			flag = other.Flag
+			break
+		}
+	}
+	return " Only with `--" + flag + " " + s.OnlyWith.Value + "`."
+}
+
 func settingDefault(s catalog.Setting) string {
 	if s.Default == "" {
 		return "none"
@@ -733,7 +748,7 @@ func itemFacts(it catalog.Item) string {
 	} else if len(it.Settings) > 0 {
 		table = tableHead("Option", "What it sets", "Values", "Default")
 		for _, s := range it.Settings {
-			table += tableRow(code("--"+s.Flag), sentence(s.Message), settingValues(s), settingDefault(s))
+			table += tableRow(code("--"+s.Flag), sentence(s.Message)+onlyWith(it, s), settingValues(s), settingDefault(s))
 		}
 	}
 	settings := "None."
