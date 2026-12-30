@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/golden"
 )
 
 // updatingGoldens reports whether -update was given: rewrite the products and sprint goldens. The
@@ -136,7 +138,7 @@ func runProductsFlow(t *testing.T, dir string) {
 		code, stdout, stderr := run(args...)
 		got := map[string]string{
 			"stdout":    normalizeProducts(stdout, home, cwd),
-			"stderr":    normalizeProducts(stderr, home, cwd),
+			"stderr":    normalizeProducts(golden.UsageGuideLine(stderr), home, cwd),
 			"exit_code": strconv.Itoa(code) + "\n",
 		}
 		if b, err := os.ReadFile(file); err == nil {

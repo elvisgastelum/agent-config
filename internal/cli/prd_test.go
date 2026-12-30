@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const prdHint = "Run agent-config --help for usage.\n"
+const prdHint = "Run agent-config --help for usage.\nRead the guide: agi guide prd\n"
 
 // prdEnv seeds products.json with a yoomi product whose PRDs live in the returned folder.
 func prdEnv(t *testing.T) string {

@@ -115,7 +115,7 @@ A value is invalid by the same rules whether it comes from the file or from a fl
 - From a flag, it names the flag: `--saas-default …`. Exit code 2.
 - From the `<id>` argument of `add`, `set` or `remove`, the subject is `id`: `id "Yoomi" is not a valid product id; …`. Exit code 2.
 
-`<subject>` below stands for any of these forms. The messages below are the error text; the CLI prints them the usual way (`report` in `internal/cli/root.go`): `error: ` before the text on stderr, and for exit code 2 the line `Run agent-config --help for usage.` after it. For example, the full stderr of an exit-1 case is
+`<subject>` below stands for any of these forms. The messages below are the error text; the CLI prints them the usual way (`report` in `internal/cli/root.go`): `error: ` before the text on stderr, and for exit code 2 the line `Run agent-config --help for usage.` and then `Read the guide: agi guide products` after it (for `run company` the page is `company`). For example, the full stderr of an exit-1 case is
 
 ```
 error: /home/me/.config/agent-config/products.json: unsupported version 2; this agent-config reads version 1
@@ -126,6 +126,7 @@ and of an exit-2 case
 ```
 error: --saas-default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a
 Run agent-config --help for usage.
+Read the guide: agi guide products
 ```
 
 ### File-level rules

@@ -10,26 +10,25 @@ import (
 func TestOtherCommandsRefuseTheProductsFlags(t *testing.T) {
 	contentEnv(t)
 	saveInstalls(t, "", "sprint")
-	hint := "Run agent-config --help for usage.\n"
 	tests := []struct {
 		args []string
 		want string
 	}{
-		{[]string{"install", "--path", "x"}, "error: --path only applies to run company\n" + hint},
-		{[]string{"status", "--name", "x"}, "error: --name only applies to run products\n" + hint},
-		{[]string{"status", "--prd-path", "x"}, "error: --prd-path only applies to run products\n" + hint},
-		{[]string{"status", "--saas-default", "n/a"}, "error: --saas-default only applies to run products\n" + hint},
-		{[]string{"catalog", "--url-template", "x"}, "error: --url-template only applies to run products and run company\n" + hint},
-		{[]string{"self-update", "--path", "x"}, "error: --path only applies to run company\n" + hint},
-		{[]string{"run", "fix-claude-code", "--name", "x"}, "error: --name only applies to run products\n" + hint},
-		{[]string{"--name", "x"}, "error: --name only applies to run products\n" + hint},
-		{[]string{"run", "delegate", "read", "--path", "x", "task"}, "error: --path does not apply to run delegate\n" + hint},
-		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + hint},
-		{[]string{"run", "products", "list", "--pre"}, "error: --pre only applies to self-update\n" + hint},
-		{[]string{"run", "products", "list", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + hint},
-		{[]string{"run", "company", "show", "--binary", "x"}, "error: --binary only applies to run fix-claude-code\n" + hint},
-		{[]string{"run", "company", "show", "--runtime", "x"}, "error: --runtime does not apply to run company\n" + hint},
-		{[]string{"run", "products", "list", "--yes"}, "error: --yes does not apply to run products\n" + hint},
+		{[]string{"install", "--path", "x"}, "error: --path only applies to run company\n" + usageTailFor("install")},
+		{[]string{"status", "--name", "x"}, "error: --name only applies to run products\n" + usageTailFor("status")},
+		{[]string{"status", "--prd-path", "x"}, "error: --prd-path only applies to run products\n" + usageTailFor("status")},
+		{[]string{"status", "--saas-default", "n/a"}, "error: --saas-default only applies to run products\n" + usageTailFor("status")},
+		{[]string{"catalog", "--url-template", "x"}, "error: --url-template only applies to run products and run company\n" + usageTailFor("catalog")},
+		{[]string{"self-update", "--path", "x"}, "error: --path only applies to run company\n" + usageTailFor("self-update")},
+		{[]string{"run", "fix-claude-code", "--name", "x"}, "error: --name only applies to run products\n" + usageTailFor("fix-claude-code")},
+		{[]string{"--name", "x"}, "error: --name only applies to run products\n" + usageTailFor("list")},
+		{[]string{"run", "delegate", "read", "--path", "x", "task"}, "error: --path does not apply to run delegate\n" + usageTailFor("delegate")},
+		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + usageTailFor("status")},
+		{[]string{"run", "products", "list", "--pre"}, "error: --pre only applies to self-update\n" + usageTailFor("products")},
+		{[]string{"run", "products", "list", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + usageTailFor("products")},
+		{[]string{"run", "company", "show", "--binary", "x"}, "error: --binary only applies to run fix-claude-code\n" + usageTailFor("company")},
+		{[]string{"run", "company", "show", "--runtime", "x"}, "error: --runtime does not apply to run company\n" + usageTailFor("company")},
+		{[]string{"run", "products", "list", "--yes"}, "error: --yes does not apply to run products\n" + usageTailFor("products")},
 	}
 	for _, tt := range tests {
 		code, out, errs := run(tt.args...)

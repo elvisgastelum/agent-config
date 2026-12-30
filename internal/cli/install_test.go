@@ -195,12 +195,13 @@ func TestInstallUsageErrors(t *testing.T) {
 	_, errs := runWant(t, 2, "install", "--bogus")
 	want := "error: Unknown option '--bogus'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--bogus\"\n" +
 		"A task that starts with - goes after --, e.g. agent-config run delegate read -- \"- item\".\n" +
-		"Run agent-config --help for usage.\n"
+		"Run agent-config --help for usage.\n" +
+		"Read the guide: agi guide install\n"
 	if errs != want {
 		t.Errorf("stderr = %q", errs)
 	}
 	_, errs = runWant(t, 2, "install", "--runtime", "claude", "--url", "https://kaneo.example.com")
-	if errs != "error: --url only applies to install (or apply) <item>\nRun agent-config --help for usage.\n" {
+	if errs != "error: --url only applies to install (or apply) <item>\n"+usageTailFor("install") {
 		t.Errorf("stderr = %q", errs)
 	}
 	_, errs = runWant(t, 2, "install", "--binary", "x")
@@ -315,7 +316,7 @@ func TestBareInstallPlansLadderFirst(t *testing.T) {
 func TestBareInstallNothingSaved(t *testing.T) {
 	home := sandbox(t)
 	_, errs := runWant(t, 2, "install", "--yes")
-	if !strings.Contains(errs, "agent-config install model-ladder") || !strings.HasSuffix(errs, "Run agent-config --help for usage.\n") {
+	if !strings.Contains(errs, "agent-config install model-ladder") || !strings.HasSuffix(errs, usageTailFor("install")) {
 		t.Errorf("stderr = %q", errs)
 	}
 	if exists(filepath.Join(home, ".claude")) {
@@ -575,7 +576,7 @@ func TestBooleanFlagRefusesValue(t *testing.T) {
 		"--json=true": "Option '--json' does not take an argument",
 	} {
 		_, errs := runWant(t, 2, "install", args)
-		if errs != "error: "+want+"\n"+parseArgsHint+"\nRun agent-config --help for usage.\n" {
+		if errs != "error: "+want+"\n"+parseArgsHint+"\n"+usageTailFor("install") {
 			t.Errorf("%s: stderr = %q", args, errs)
 		}
 	}

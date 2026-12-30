@@ -191,6 +191,8 @@ Model-id rule (RIG-179): the default Claude sonnet and opus models moved from 5-
 
 Command-name rule (IPT-45): the ladder, t3 and macfix texts now say `agi run delegate` and `agi run fix-claude-code`, but the frozen TypeScript goldens and the Go-recorded Windows goldens hold `agent-config delegate` and `agent-config fix-claude-code` (D942699239901601535). The rule (`golden.CommandPhrases`) maps exact phrases, because the loop, brief and continue texts and the CLI's own messages say `agi run delegate` too and their goldens already hold it. It runs inside the base normalisation with the model-id rule, and tests that compare texts apply both with `golden.Recorded`. The goldens therefore do not catch an old command name in these texts; `TestCommandTexts` in `internal/items/all` does. The Windows goldens keep the old text of these three items too and need no refresh.
 
+Usage-guide-line rule: a usage error of `agi` ends with `Read the guide: agi guide <page>` after the help line, which TypeScript never printed. `golden.UsageGuideLine` strips that one line from stderr only, and only when it is the last line and follows `Run agent-config --help for usage.`; stdout and files are not touched. No golden needs a refresh; the unit tests in `internal/cli` check the line itself.
+
 Backup-host-ancestor rule: directories inside `backups/<stamp>/` that mirror the host temp directories above the sandbox root (for example `tmp`) are omitted from `tree.txt`, because they differ per machine. See `hostBackupAncestor` in `tools/golden/record.go`. Their descendants are still recorded.
 
 ## Determinism
