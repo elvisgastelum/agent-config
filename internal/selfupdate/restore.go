@@ -309,7 +309,7 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (
 		return os.RemoveAll(next)
 	}
 	// From here a stopped restore is repaired by the next start of either version.
-	if err := startup.WriteMarker(env, version.FirstGoVersion); err != nil {
+	if err := startup.PinMarker(env); err != nil {
 		return out, false, errors.Join(err, forget())
 	}
 	want := map[string]*fileState{}

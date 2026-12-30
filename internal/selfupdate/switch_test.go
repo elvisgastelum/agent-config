@@ -93,7 +93,7 @@ func TestSwitchToAnOlderVersionReapplies(t *testing.T) {
 			}
 			// It ran in the environment of the options, with the marker pinned below its version, so
 			// that an interrupted switch is retried by the next start.
-			want := "install --yes\n" + o.Env.Home() + "\n" + `{"format":1,"version":"` + version.FirstGoVersion + `"}` + "\n"
+			want := "install --yes\n" + o.Env.Home() + "\n" + `{"format":1,"version":"` + version.FirstGoVersion + `","tried":true}` + "\n"
 			if got := readFile(t, filepath.Join(o.Env.Home(), "ran")); got != want {
 				t.Errorf("re-apply saw %q, want %q", got, want)
 			}

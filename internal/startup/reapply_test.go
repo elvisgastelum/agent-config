@@ -691,25 +691,34 @@ func TestTakeRefresh(t *testing.T) {
 	}
 }
 
-// A failed re-apply uses up self-update's mark until self-update pins the marker again.
+// ForceReapply leaves nothing for a typed install to take for self-update's, neither before the
+// re-apply (self-update killed, or its child never started) nor after a failed one; the next start
+// still retries it.
 func TestTakeRefreshAfterFailedReapply(t *testing.T) {
 	home := t.TempDir()
 	old := installItem(t, home, macfixskill.ID, nil)
-	force := func() {
-		if needed, err := ForceReapply(old.Paths()); err != nil || !needed {
-			t.Fatalf("needed = %v, %v", needed, err)
-		}
+	if needed, err := ForceReapply(old.Paths()); err != nil || !needed {
+		t.Fatalf("needed = %v, %v", needed, err)
 	}
-	force()
-	block(t, filepath.Join(home, ".claude", "skills", macfixskill.Skill, "SKILL.md"))
-	if err := Reapply(at(old, "0.31.0"), io.Discard); err == nil {
-		t.Fatal("no error")
+	pinned := Marker{Format: 1, Version: version.FirstGoVersion, Tried: true}
+	a := at(old, "0.31.0")
+	if m := readMarker(t, a); m != pinned {
+		t.Errorf("marker = %+v", m)
 	}
 	if TakeRefresh(old.Paths()) {
-		t.Error("after a failed re-apply = true")
+		t.Error("after ForceReapply = true")
 	}
-	force()
-	if !TakeRefresh(old.Paths()) {
-		t.Error("after ForceReapply = false")
+	skill := filepath.Join(home, ".claude", "skills", macfixskill.Skill, "SKILL.md")
+	block(t, skill)
+	for range 2 {
+		if err := Reapply(a, io.Discard); err == nil {
+			t.Fatal("no error")
+		}
+		if m := readMarker(t, a); m != pinned {
+			t.Errorf("marker = %+v", m)
+		}
+		if TakeRefresh(old.Paths()) {
+			t.Error("after a failed re-apply = true")
+		}
 	}
 }

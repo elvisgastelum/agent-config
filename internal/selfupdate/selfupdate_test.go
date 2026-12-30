@@ -580,6 +580,24 @@ func TestUpdateWarnsWhenMarkerCannotBeWritten(t *testing.T) {
 	}
 }
 
+// The child of the re-apply gets startup.EnvRefresh beside the environment it would have anyway.
+func TestReapplyMarksTheChild(t *testing.T) {
+	skipWindows(t)
+	exe := filepath.Join(t.TempDir(), "agi")
+	script := "#!/bin/sh\necho \"note $* $" + startup.EnvRefresh + " $KEPT\"\n"
+	if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KEPT", "process")
+	env := paths.New(map[string]string{"KEPT": "captured"}, paths.Posix(), nil)
+	for want, o := range map[string]Options{"captured": {Env: &env}, "process": {}} {
+		notes, err := o.runReapply(context.Background(), exe)
+		if err != nil || !slices.Equal(notes, []string{"install --yes 1 " + want}) {
+			t.Errorf("notes = %q, %v", notes, err)
+		}
+	}
+}
+
 // A manifest without configured items, or none at all, leaves nothing to re-apply.
 func TestUpdateWithoutItemsWritesNoMarker(t *testing.T) {
 	skipWindows(t)

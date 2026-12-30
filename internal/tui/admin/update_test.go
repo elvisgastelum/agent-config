@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate/selfupdatetest"
+	"github.com/elvisgastelum/agent-config/internal/startup"
 	"github.com/elvisgastelum/agent-config/internal/tui/admin"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 	"github.com/elvisgastelum/agent-config/internal/tui/apptest"
@@ -82,6 +84,14 @@ func TestUpdateInstalls(t *testing.T) {
 		t.Errorf("receipt version %q, %v", rec.Version, err)
 	}
 	h.AssertUnchanged(before)
+}
+
+// The retry is self-update's re-apply, not an install the user typed.
+func TestReapplyCommandIsARefresh(t *testing.T) {
+	cmd := admin.ReapplyCommand("agi")
+	if !slices.Equal(cmd.Args, []string{"agi", "install", "--yes"}) || !slices.Contains(cmd.Env, startup.EnvRefresh+"=1") {
+		t.Errorf("args = %q, want install --yes with %s=1", cmd.Args, startup.EnvRefresh)
+	}
 }
 
 // stubReapply makes the retry run the command name and records the executables it was asked for.

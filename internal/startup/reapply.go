@@ -26,7 +26,7 @@ import (
 // The marker says "the start-up re-apply is done for version X". It is a JSON object followed
 // by a newline, for example {"format":1,"version":"0.31.0"}, where version is the agi version
 // whose start-up re-apply finished. Reapply writes it after every re-apply; self-update writes it
-// through ForceReapply and FinishReapply; any other writer uses WriteMarker.
+// through ForceReapply, PinMarker and FinishReapply; any other writer uses WriteMarker.
 //
 // The reader (Reapply) re-applies the saved configuration when the running binary is newer
 // than the marker's version. So:
@@ -41,11 +41,13 @@ import (
 //     suppresses the start-up re-apply.
 //   - A re-apply that fails writes the version it started from (the old baseline), so the
 //     running binary stays newer and the next start retries.
-//   - "tried":true, left out otherwise, says a start already tried to re-apply from that
-//     version. A marker at version.FirstGoVersion without it was pinned by self-update, and
-//     the first `install --yes` that sees it is self-update's re-apply (TakeRefresh).
-//   - A marker whose format is greater than MarkerFormat comes from a newer agi: it is left
-//     alone and never acted on.
+//   - "tried":true, left out otherwise, says no `install --yes` is to take the marker for
+//     self-update's: a start already tried to re-apply from that version, or self-update pinned
+//     it and tells its child by EnvRefresh. A marker at version.FirstGoVersion without it was
+//     pinned by an older self-update, which does not set the variable, and the first
+//     `install --yes` that sees it is that re-apply (TakeRefresh).
+//   - A marker whose format is greater than MarkerFormat comes from a newer agi: it is never
+//     acted on and is left alone, except by PinMarker.
 //   - A marker that cannot be read as JSON, or has no version, counts as absent and is
 //     rewritten after the next re-apply.
 const MarkerFile = "startup-reapply.json"
@@ -53,13 +55,17 @@ const MarkerFile = "startup-reapply.json"
 // MarkerFormat is the format of the marker this agi reads and writes.
 const MarkerFormat = 1
 
+// EnvRefresh marks the `install --yes` that self-update spawns as its re-apply. The marker alone
+// cannot: it is pinned as tried, so that an install the user types is never taken for that child.
+const EnvRefresh = "AGI_SELF_UPDATE_REFRESH"
+
 // Marker is the content of the marker file.
 type Marker struct {
 	// Format is MarkerFormat.
 	Format int `json:"format"`
 	// Version is the agi version whose start-up re-apply finished.
 	Version string `json:"version"`
-	// Tried says a start already tried to re-apply from Version.
+	// Tried says no `install --yes` is to take this marker for self-update's re-apply.
 	Tried bool `json:"tried,omitempty"`
 }
 
@@ -275,9 +281,9 @@ func keepBaseline(p paths.Paths, baseline string, err error) error {
 
 // ForceReapply prepares a re-apply by a binary that is not necessarily newer than the one that
 // applied last: self-update calls it after every replaced binary, and then runs the new one, since
-// the old binary cannot apply the new one's content. It pins the marker to the oldest version, so
-// that every start of the new binary re-applies until one succeeds, even when self-update is
-// interrupted.
+// the old binary cannot apply the new one's content. It pins the marker to the oldest version, as
+// tried, so that every start of the new binary re-applies until one succeeds, even when self-update
+// is interrupted.
 //
 // needed is false, with nothing written, when nothing is there to re-apply: a manifest that is
 // missing, unreadable, empty or not entirely from the Go era, a TypeScript install not yet taken
@@ -302,12 +308,19 @@ func ForceReapply(p paths.Paths) (needed bool, err error) {
 	if err != nil || len(cfg.Catalog)+len(cfg.Unknown) == 0 {
 		return false, nil
 	}
-	return true, writeUnlessNewer(p, version.FirstGoVersion)
+	return true, writeUnlessNewer(p, pinnedMarker)
 }
 
-// TakeRefresh reports whether self-update pinned the marker (ForceReapply, also of older
-// binaries) and no start has tried yet. It marks the marker as tried, so that an install typed
-// after a failed or killed re-apply is not taken for self-update's again.
+// pinnedMarker is the oldest version, as tried: every binary is newer than it.
+var pinnedMarker = Marker{Version: version.FirstGoVersion, Tried: true}
+
+// PinMarker writes pinnedMarker over whatever is there, also a newer format or a file that cannot
+// be read: Restore puts an older binary in place, which must be able to read it and retry.
+func PinMarker(p paths.Paths) error { return writeMarker(p, pinnedMarker) }
+
+// TakeRefresh reports whether an older self-update, which does not set EnvRefresh, pinned the
+// marker and no start has tried yet. It marks the marker as tried, so that an install typed after
+// a failed or killed re-apply is not taken for self-update's again.
 func TakeRefresh(p paths.Paths) bool {
 	m, found, err := ReadMarker(p)
 	if err != nil || !found || m.Format > MarkerFormat || m.Version != version.FirstGoVersion || m.Tried {
@@ -322,10 +335,10 @@ func TakeRefresh(p paths.Paths) bool {
 // FinishReapply records that the binary at version v re-applied the configuration after a
 // ForceReapply. It writes v also when it is older than the version that applied before: a higher
 // one would keep the next update of v from re-applying.
-func FinishReapply(p paths.Paths, v string) error { return writeUnlessNewer(p, v) }
+func FinishReapply(p paths.Paths, v string) error { return writeUnlessNewer(p, Marker{Version: v}) }
 
 // writeUnlessNewer writes the marker unless the one there has a newer format.
-func writeUnlessNewer(p paths.Paths, v string) error {
+func writeUnlessNewer(p paths.Paths, m Marker) error {
 	marker, found, err := ReadMarker(p)
 	if err != nil {
 		return err
@@ -333,5 +346,5 @@ func writeUnlessNewer(p paths.Paths, v string) error {
 	if found && marker.Format > MarkerFormat {
 		return nil
 	}
-	return WriteMarker(p, v)
+	return writeMarker(p, m)
 }
