@@ -76,6 +76,8 @@ under `plan-repos/<name>/`, which only you can open:
 | `sync-*` | temporary files of a running [sync](#sync) |
 | `claims-read` | which events are not about a [claim](#claiming-a-ticket), so agi reads those once. It may be deleted |
 | `claims-pushed` | takeovers of claims that agi saw in the remote. It may be deleted |
+| `moved` | which plans this machine [moved](#moving-existing-plans), with a hash of their files. It may be deleted |
+| `move/` | temporary files of a running move |
 | `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
 | `allowed-secrets.json` | hashes of the texts that you said are [no secrets](#when-it-is-no-secret) |
 
@@ -173,6 +175,52 @@ changes stay committed on this machine.
 
 agi never runs `git rebase` in the clone. It works out the result first and then replaces each file in one step, so a crash
 leaves whole files, and the next command finishes the work.
+
+## Moving existing plans
+
+A repository keeps the plans that it has in `.plans` when it is connected. This copies them into the plan repo:
+
+```sh
+agi run plan move --dry-run
+agi run plan move
+```
+
+Run it on the up-to-date default branch: it takes the plans of the checkout it runs in, and not those that only another
+branch has. `--plan <name>` moves one plan. `--dry-run` writes nothing and does not sync, so it compares with the plan
+repo as this machine fetched it last.
+
+**What is copied.** The records, [bodies](plans.md#bodies) and progress events of a plan, as they are, under the same
+`<MM-yyyy>/<slug>`. Events that only the `plan.sqlite` of this machine has, for example from another worktree, go with them. So the
+plan in the plan repo reads the same as before. This holds for archived and cancelled plans too, and for the `ticket_sessions`, which hold ids of
+agent sessions and times. The old events and decisions do not say who made them. Other files in the folder of a plan
+are not copied, and a `warning:` line names them.
+
+**Nothing in `.plans` is changed**, and agi uses the copy in the plan repo from then on. Once the whole team is connected and
+has the plan, remove its folder from `.plans` in a commit of your own.
+
+The command prints one line for each plan. It exits 1 when one of them is not in the plan repo as it is in `.plans`:
+
+| Line | Meaning |
+| --- | --- |
+| `copied` | All files of the plan are in the clone, and the sync after the command shares them. Without a connection a later command does |
+| `already there` | The plan repo has every file of the plan, so nothing was written. It may have later work too |
+| `left out` | Only this machine has the plan, because git ignores it or it is only a SQLite file, and you did not name it. To share an ignored plan, name it with `--plan`. [Import](plans.md#agi-run-plan-import---plan-name---project-dir) a SQLite plan first |
+| `not copied` | The line says why. The other plans are moved |
+
+**A [secret](#secrets) in one plan stops the whole move**, and nothing is copied. Take it out, or move the other plans one by one with `--plan`.
+
+**agi never writes over a plan in the plan repo.** When it has a plan with the same name that lacks a file of yours, or has another version of
+it, the line `not copied` names those files. This happens when
+
+- somebody changed the plan in `.plans` after it was moved, for example on a branch that was merged later. Make that change again in the plan repo, with `agi run query`;
+- somebody edited a body in the plan repo after the move. There is nothing to do then;
+- two code repos have different plans with one name. Rename the folder of yours in `.plans`, commit that, and move it again.
+
+When two people move one plan at the same moment, the copy that is pushed first stays. If the other copy is not the same, agi
+takes it out of the clone of that machine and says so in a `warning:` line; its files are still in `.plans`. If somebody had worked in that copy before
+it was pushed, agi merges the two instead, as in [Conflicts](#conflicts), and may stop for a person.
+
+A move that is interrupted leaves whole plans only. Run it again to copy the rest.
 
 ## Claiming a ticket
 

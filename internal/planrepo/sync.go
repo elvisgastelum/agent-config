@@ -59,9 +59,10 @@ type Sync struct {
 	onDisk  map[string][]string // by file, the notes on dropped texts that only their files have, see nameDropped
 	typed   map[string]string   // by file, the lines that end its conflict once its new text is committed, see dropOpen
 	notes   []string
-	rest    refs   // the refs after the last commit, see atRest
-	before  bool   // the command has not begun, so what is gone from the files was not removed by it
-	tmp     string // a folder for files of one hold of the lock
+	yielded []string // notes on copies of a move that this merge takes out, see yieldMoved
+	rest    refs     // the refs after the last commit, see atRest
+	before  bool     // the command has not begun, so what is gone from the files was not removed by it
+	tmp     string   // a folder for files of one hold of the lock
 }
 
 // NewSync returns the Sync of one command. With noPush nothing leaves this machine: it commits and fetches,
