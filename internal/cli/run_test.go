@@ -143,7 +143,7 @@ func TestRunRefusesWhatIsNotInstalled(t *testing.T) {
 		"run", "sprint")
 	wantRun(t, ExitUsage, "", "error: `agi run products list` needs the item prd or sprint, and none is installed: run for example `agi install prd`"+"\n"+usageTailFor("products"),
 		"run", "products", "list")
-	wantRun(t, ExitUsage, "", "error: `agi run plan new` needs the item planning, continue, brief or mcp-server, and none is installed: run for example `agi install planning`"+"\n"+usageTailFor("plan"),
+	wantRun(t, ExitUsage, "", "error: `agi run plan new` needs the item planning, continue, brief, track or mcp-server, and none is installed: run for example `agi install planning`"+"\n"+usageTailFor("plan"),
 		"run", "plan", "new", "ticket", "x", "y")
 	if _, err := os.Stat(".plans"); !os.IsNotExist(err) {
 		t.Errorf(".plans exists: %v", err)

@@ -1,8 +1,11 @@
 package app
 
 import (
+	"cmp"
+	"os"
 	"slices"
 
+	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -37,6 +40,40 @@ func (r ApplyResult) Count(action ops.Action) int {
 
 // Warnings is the plan's warnings.
 func (r ApplyResult) Warnings() []string { return r.Plan.Warnings }
+
+// ApplySaved saves cfg and brings what the saved entry of item at a scope installed up to date with it. installed is false
+// when cfg has no such entry; then it only saves cfg. With an error nothing was saved.
+func (a *App) ApplySaved(cfg config.Config, item, project string) (res ApplyResult, installed bool, err error) {
+	i := slices.IndexFunc(cfg.Catalog, func(e config.Entry) bool { return e.Item == item && e.Project == project })
+	if i < 0 {
+		return ApplyResult{}, false, a.SaveConfig(cfg)
+	}
+	if it, ok := catalog.Lookup(item); ok && it.Check != nil {
+		if err := it.Check(a.Context(cfg), cfg.Catalog[i]); err != nil {
+			return ApplyResult{}, true, err
+		}
+	}
+	plan, err := a.BuildPlan(cfg, []string{catalog.EntryKey(item, project)})
+	if err != nil {
+		return ApplyResult{}, true, err
+	}
+	res, err = a.Apply(cfg, plan)
+	return res, true, err
+}
+
+// NextSteps is what the user still has to do after an install of the item at a scope, one line each.
+func (a *App) NextSteps(cfg config.Config, item, project string) []string {
+	it, ok := catalog.Lookup(item)
+	i := slices.IndexFunc(cfg.Catalog, func(e config.Entry) bool { return e.Item == item && e.Project == project })
+	if !ok || it.Next == nil || i < 0 {
+		return nil
+	}
+	dir := cmp.Or(project, a.Cwd)
+	if dir == "" {
+		dir, _ = os.Getwd()
+	}
+	return it.Next(a.Context(cfg), cfg.Catalog[i], dir)
+}
 
 // Apply applies a confirmed plan and saves cfg. With nothing to change it only brings the
 // installed records the plan confirms up to date (TypeScript leaves them) and saves cfg. A failed

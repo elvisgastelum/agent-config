@@ -13,6 +13,7 @@ By the item that brings it:
   `agi run prd remove`; git may only read.
 - `sprint`: during `/sprint`, any write but edits of sprint pages, the roadmap and PRDs that exist in the
   plan repo, and `agi run sprint` commands; git may only read.
+- All three also refuse the tools of the `agi` MCP server that write, such as `claim`.
 - `commit`: always, a commit with a body, a trailer or a heredoc.
 - `brief`: always, an incomplete brief, or an agent on the wrong rung for its `Phase:` line.
 - `model-ladder`: always, reading a whole long text file (350 lines by default) in the main session.

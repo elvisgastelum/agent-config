@@ -362,6 +362,17 @@ func TestSyncSilentRemote(t *testing.T) {
 	started := filepath.Join(t.TempDir(), "started")
 	t.Setenv("SILENT_SERVER", started)
 	planrepo.OnlySSH(t)
+
+	// A sync that had less time than the user set does not blame the remote: the next one still tries.
+	short := a.C.NewSync(false, planrepo.DefaultSyncLimit)
+	short.Within(5 * time.Second)
+	if err := short.Before(t.Context()); err == nil || !strings.Contains(err.Error(), "agi had only 5s left") {
+		t.Errorf("err = %v", err)
+	}
+	if err := os.Remove(started); err != nil { // it did try
+		t.Error(err)
+	}
+
 	done := make(chan error, 1)
 	begin := time.Now()
 	go func() { done <- a.C.NewSync(false, 2*time.Second).Before(t.Context()) }()

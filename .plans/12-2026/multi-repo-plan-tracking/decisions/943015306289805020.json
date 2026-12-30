@@ -1,0 +1,8 @@
+{
+  "answer": "It fetches, writes under one hold of the clone lock, pushes, and answers within 55 seconds. Repeating a call writes nothing twice. A push that fails leaves the change on the machine and the answer says so; only a lost claim is then an error. The push does not look at the planning run: the guards deny the tools first.",
+  "decided_by": "recommendation",
+  "id": 943015306289805020,
+  "question": "How does a write tool of the MCP server write and push? (IPT-72)",
+  "topic": "tracking",
+  "why": "Claude Code keeps the server running after /clear with the old session id, so a push that waits for the planning run could leave claims pending forever."
+}

@@ -8,8 +8,8 @@ HOME/.config/opencode/agents/planner-balanced.md	0644	8e385265b662a302996366b382
 HOME/.config/opencode/agents/planner-deep.md	0644	28ec46ada961b54dd5caf28e0af00aba212a83945bc47fba894d7e632f3fbb24
 HOME/.config/opencode/agents/planner-fast.md	0644	ea44ea0afbf780c9a5a3daff089fa1a02117f3c19ba31951cc7571f75f883583
 HOME/.config/opencode/commands/	dir
-HOME/.config/opencode/commands/planning.md	0644	1a710fcffb8e9d3276f0b9454db517aa02c23db3d597eebe07bacbe09d5b500a
+HOME/.config/opencode/commands/planning.md	0644	60c693e57ced7dce0564e2ea0ce883b4a0393959b43529f31090fc150b0984ed
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	a4c23ecf578d4624d73d981ac260db8fb85a3be641fa9e487f687d7d21022562
+HOME/.local/state/agent-config/manifest.json	0644	e5409f6c80d1bae08d8c7a3e3085f27b06c87ad033e0a6f11b8b3d8efbf47ce6

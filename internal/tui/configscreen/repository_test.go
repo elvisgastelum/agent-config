@@ -24,7 +24,7 @@ import (
 // wide is a terminal wide enough that a line with a temporary path is not cut.
 const wide, high = 300, 40
 
-// Each section has five rows: inherit, solo, team, solo-with-kaneo, team-with-kaneo.
+// Each section has five rows: inherit, solo, shared, plan-repo, kaneo.
 const rowsPerSection = 5
 
 // gitEnv isolates git from the real user config and returns a fresh evaluated temp root. Call it
@@ -189,9 +189,9 @@ func TestRepositoryTeamSave(t *testing.T) {
 	repo := mkRepo(t, root, "repo")
 	s := startIn(t, repo, nil)
 	s.openRepository("Team (committed)", "Personal (this machine)")
-	s.down(2) // the cursor starts on the Team inherit row; team is two rows down
+	s.down(2) // the cursor starts on the Team inherit row; shared is two rows down
 	s.Press("enter")
-	s.wait("Saved team to")
+	s.wait("Saved shared to")
 	if got := layerFile(t, filepath.Join(repo, ".plans", "settings.json")).Tracking; got != "git" {
 		t.Errorf("team tracking = %q, want git", got)
 	}
@@ -202,9 +202,9 @@ func TestRepositoryTeamSave(t *testing.T) {
 	s.Finish()
 
 	r := reopenIn(t, s, repo)
-	r.openRepository("team (current)")
-	if l := line(r.seen.String(), "team (current)"); !strings.Contains(l, ">") {
-		t.Errorf("the cursor is not on the current team row: %q", l)
+	r.openRepository("shared (current)")
+	if l := line(r.seen.String(), "shared (current)"); !strings.Contains(l, ">") {
+		t.Errorf("the cursor is not on the current shared row: %q", l)
 	}
 	r.Press("esc")
 	r.Finish()
@@ -222,9 +222,9 @@ func TestRepositoryPersonalSaveInLinkedWorktree(t *testing.T) {
 	if l := line(out, "Personal (this machine)"); !strings.Contains(l, "main checkout") {
 		t.Errorf("the Personal heading does not name the main checkout: %q", l)
 	}
-	s.down(rowsPerSection + 2) // the Personal team row
+	s.down(rowsPerSection + 2) // the Personal shared row
 	s.Press("enter")
-	s.wait("Saved team to")
+	s.wait("Saved shared to")
 	if got := layerFile(t, filepath.Join(main, ".plans", "settings.local.json")).Tracking; got != "git" {
 		t.Errorf("personal tracking = %q, want git", got)
 	}
@@ -253,9 +253,9 @@ func TestRepositoryOutsideRepo(t *testing.T) {
 	s.Press("enter", "down", "enter")
 	// Back on Global, a save still works.
 	s.key(tea.KeyShiftTab)
-	s.wait("[Global]", "team-with-kaneo")
+	s.wait("[Global]", "kaneo")
 	s.Press("down", "enter")
-	s.wait("Saved team to")
+	s.wait("Saved shared to")
 	s.Press("esc")
 	s.Finish()
 
@@ -284,43 +284,13 @@ func TestRepositoryWithoutProjectIsDisabled(t *testing.T) {
 	s.AssertUnchanged(state)
 }
 
-func TestRepositoryKaneoRowsBothCurrent(t *testing.T) {
-	for name, file := range map[string]string{"team": "settings.json", "personal": "settings.local.json"} {
-		t.Run(name, func(t *testing.T) {
-			root := gitEnv(t)
-			repo := mkRepo(t, root, "repo")
-			writeFile(t, filepath.Join(repo, ".plans", file), `{"tracking":"kaneo"}`)
-			s := startIn(t, repo, nil)
-			out := s.openRepository("solo-with-kaneo (current)", "team-with-kaneo (current)", "same saved setting as team-with-kaneo")
-			if l := line(out, "solo-with-kaneo (current)"); !strings.Contains(l, "same saved setting as team-with-kaneo") {
-				t.Errorf("solo-with-kaneo has no hint: %q", l)
-			}
-			if name == "team" {
-				if l := line(out, "team-with-kaneo (current)"); !strings.Contains(l, ">") {
-					t.Errorf("the cursor is not on team-with-kaneo: %q", l)
-				}
-				if l := line(out, "solo-with-kaneo (current)"); strings.Contains(l, ">") {
-					t.Errorf("the cursor is on solo-with-kaneo: %q", l)
-				}
-			}
-			for _, other := range []string{"solo (current)", "team (current)"} {
-				if l := line(out, other); l != "" {
-					t.Errorf("%q is current although the file says kaneo: %q", other, l)
-				}
-			}
-			s.Press("esc")
-			s.Finish()
-		})
-	}
-}
-
 func TestRepositoryKaneoFieldsKept(t *testing.T) {
 	root := gitEnv(t)
 	repo := mkRepo(t, root, "repo")
 	file := filepath.Join(repo, ".plans", "settings.json")
 	writeFile(t, file, `{"tracking":"git","kaneo":{"url":"https://k.example.com","project":"p"}}`)
 	s := startIn(t, repo, nil)
-	s.openRepository("team (current)")
+	s.openRepository("shared (current)")
 	s.Press("up", "enter") // solo
 	s.wait("Saved solo to")
 	s.Press("esc")
@@ -341,7 +311,7 @@ func TestRepositoryKeepsTeamOnlyKeys(t *testing.T) {
 	file := filepath.Join(repo, ".plans", "settings.json")
 	writeFile(t, file, `{"minAgiVersion":"0.36.0","tracking":"git","planRepo":{"remote":"git@github.com:team/plans.git","product":"yoomi"}}`)
 	s := startIn(t, repo, nil)
-	s.openRepository("team (current)")
+	s.openRepository("shared (current)")
 	s.Press("up", "enter") // solo
 	s.wait("Saved solo to")
 	s.Press("esc")
@@ -360,7 +330,7 @@ func TestRepositoryInheritClearsTrackingOnly(t *testing.T) {
 	file := filepath.Join(repo, ".plans", "settings.json")
 	writeFile(t, file, `{"tracking":"git","kaneo":{"url":"https://k.example.com","project":"p"}}`)
 	s := startIn(t, repo, nil)
-	s.openRepository("team (current)")
+	s.openRepository("shared (current)")
 	s.Press("up", "up", "enter") // inherit
 	s.wait("Saved inherit to")
 	s.Press("esc")
@@ -394,8 +364,8 @@ func TestRepositoryInvalidLayerIsNeverSavedOver(t *testing.T) {
 			s.openRepository("Could not use", "Personal (this machine)")
 			// The cursor starts on the Personal section and never enters the Team one: up wraps over
 			// its rows to the end of the Personal section.
-			s.Press("up", "down", "down", "down", "enter") // Personal team
-			s.wait("Saved team to")
+			s.Press("up", "down", "down", "down", "enter") // Personal shared
+			s.wait("Saved shared to")
 			s.Press("esc")
 			s.Finish()
 
@@ -487,9 +457,9 @@ func TestRepositoryUnusablePersonalKeepsTeamSaving(t *testing.T) {
 	if strings.Index(out, "Could not use") < strings.Index(out, "Personal (this machine)") {
 		t.Errorf("the error is not in the Personal section:\n%s", out)
 	}
-	s.down(2) // Team team
+	s.down(2) // Team shared
 	s.Press("enter")
-	s.wait("Saved team to")
+	s.wait("Saved shared to")
 	s.Press("esc")
 	s.Finish()
 
@@ -516,9 +486,9 @@ func TestRepositoryBareRepository(t *testing.T) {
 	if strings.Contains(out, "main checkout") {
 		t.Errorf("the Personal heading names a main checkout of a bare repository:\n%s", out)
 	}
-	s.down(rowsPerSection + 2) // the Personal team row
+	s.down(rowsPerSection + 2) // the Personal shared row
 	s.Press("enter")
-	s.wait("Saved team to")
+	s.wait("Saved shared to")
 	s.Press("esc")
 	s.Finish()
 

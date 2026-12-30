@@ -1,0 +1,8 @@
+{
+  "answer": "For the user: the rules block, the MCP server agi and the inbox hooks of Claude Code by inboxMode. For a project: the block, the tracking setting and the MCP server. The next steps after the install name the command that installs the hooks for the user.",
+  "decided_by": "recommendation",
+  "id": 943015208055368543,
+  "question": "What does the plan-repo mode of the track item install at each scope? (IPT-73)",
+  "topic": "tracking",
+  "why": "A project scope writes only what a team may share through git, and the hooks belong to the settings of the user."
+}

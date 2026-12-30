@@ -1743,7 +1743,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\planning"
       ],
-      "sha": "40240e31dab5470e827273619036e4fccde5c7b6c313f8aa452380a98492fe24",
+      "sha": "0a0739097a7849ed64dade675a236e5e1a6a0cfd072ea914c85f8d1f9e170a2d",
       "version": "<VERSION>"
     },
     {
@@ -1802,7 +1802,7 @@
       "runtime": "claude",
       "component": "catalog",
       "path": "<PROJECT>\\.claude\\settings.json",
-      "label": "PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now)$) planning guard",
+      "label": "PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now|mcp__agi__.*)$) planning guard",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
       "event": "PreToolUse",
@@ -1824,7 +1824,7 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "dd77d276ebe10ca911f7d132aa584087648cff622c24c8e020f86f6effc37e43",
+      "sha": "03b589251843242bcb920e59680504e29910cf10cdb55f0b0e53fd04f6a58f42",
       "version": "<VERSION>"
     },
     {
@@ -1888,7 +1888,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "eaf7e74a508affa2e5b0c7f781b381ea4488c3da8dbc27e4a088a55d3fa230bd",
+      "sha": "107112684a3c824ec63a4609b59984a7aeb4285939253780e2bbe61256588d62",
       "version": "<VERSION>"
     },
     {
@@ -1945,7 +1945,7 @@
       "label": "planning action",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "39427adf4a817d1dd8138e18fdf54f82bdadd5eb3a275960c01d003270e725c9",
+      "sha": "f4f5aa01de23220001e350b9df0b55565c8cf6ae15693de1219f0164aee77465",
       "version": "<VERSION>"
     },
     {

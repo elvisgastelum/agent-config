@@ -1,0 +1,8 @@
+{
+  "answer": "It offers connect, create or not now after the plan-repo mode was saved in a repository without a plan repo, and runs agi run plan repo as child processes on the terminal.",
+  "decided_by": "recommendation",
+  "id": 943015208055436601,
+  "question": "How does the full screen app create or connect a plan repo? (IPT-73)",
+  "topic": "tracking",
+  "why": "The trust question for a new remote must be answered by a person in a terminal, and the commands already ask it. There is one code path for the trust list."
+}

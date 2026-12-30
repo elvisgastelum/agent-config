@@ -43,6 +43,12 @@ func team(info gitroot.Info) (ps config.PlanSettings, path string, err error) {
 	return ps, path, nil
 }
 
+// TeamTracking is the tracking that the committed settings of the checkout at root name, "" for none.
+func TeamTracking(root string) (string, error) {
+	ps, _, err := team(gitroot.Info{Root: root})
+	return ps.Tracking, err
+}
+
 // CheckConnect returns the plan repo that the committed settings of the repository name. It fails with a
 // *ConnectedError when that is another one than want, whose empty fields match everything. Two URLs of one
 // repository are the same plan repo.

@@ -86,7 +86,10 @@ func (s *session) confirmUninstall(key string) outcome {
 			head = append(head, "Also updates: "+strings.Join(titles, ", "))
 		}
 	}
-	records := s.removals(m.Records, app.Selection{Key: key})
+	records, err := s.removals(m.Records, app.Selection{Key: key})
+	if err != nil {
+		return s.fail(err)
+	}
 	question := fmt.Sprintf("Undo %d change(s)?", len(records))
 	if len(records) == 0 {
 		head = append(head, "None of its files are recorded as installed.")
@@ -102,15 +105,14 @@ func (s *session) confirmUninstall(key string) outcome {
 	}, nil)
 }
 
-// removals is a line for each record the selection covers.
-func (s *session) removals(records []*manifest.Record, sel app.Selection) []string {
+// removals is a line for each record that an uninstall of the selection undoes.
+func (s *session) removals(records []*manifest.Record, sel app.Selection) ([]string, error) {
+	list, err := s.env.App.Removals(sel, records)
 	var lines []string
-	for _, r := range records {
-		if sel.Matches(r) {
-			lines = append(lines, fmt.Sprintf("  remove  %s  %s", r.Label, s.env.App.Tildify(r.Path)))
-		}
+	for _, r := range list {
+		lines = append(lines, fmt.Sprintf("  remove  %s  %s", r.Label, s.env.App.Tildify(r.Path)))
 	}
-	return lines
+	return lines, err
 }
 
 // confirmKept shows the changed files an earlier uninstall kept, and asks to remove them.
@@ -121,7 +123,10 @@ func (s *session) confirmKept(sel app.Selection) outcome {
 	}
 	_, project := catalog.ParseEntryKey(sel.Key)
 	head := []string{"Remove kept files of " + s.title, "Scope: " + s.scopeLabel(project)}
-	files := s.removals(m.Records, sel)
+	files, err := s.removals(m.Records, sel)
+	if err != nil {
+		return s.fail(err)
+	}
 	body := func(room int) []string { return fit(s.wrap(head), files, room) }
 	c := newConfirm(s.look, fmt.Sprintf("Remove %d kept change(s), your edits included?", len(files)), body, s.room)
 	return ask(c, func() outcome {

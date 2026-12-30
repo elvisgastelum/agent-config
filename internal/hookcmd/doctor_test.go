@@ -132,8 +132,8 @@ func TestShellWord(t *testing.T) {
 		{"windows", `C:\my work\proj`, `"C:/my work/proj"`},
 	} {
 		setGoos(t, tc.goos)
-		if got := shellWord(tc.path); got != tc.want {
-			t.Errorf("%s: shellWord(%q) = %q, want %q", tc.goos, tc.path, got, tc.want)
+		if got := ShellWord(tc.path); got != tc.want {
+			t.Errorf("%s: ShellWord(%q) = %q, want %q", tc.goos, tc.path, got, tc.want)
 		}
 	}
 }

@@ -13,6 +13,7 @@ const (
 	t3          = "t3-code-integration"
 	design      = "design-source-of-truth"
 	statusline  = "statusline"
+	track       = "track"
 	mcpServer   = "mcp-server"
 	macfix      = "fix-claude-code-permissions"
 )
@@ -21,8 +22,8 @@ const (
 // texts, hooks or settings run it.
 func All() []Command {
 	json := []string{"json"}
-	// The owner of the team tracking commands until they get an item of their own.
-	tracking := []string{planning, mcpServer}
+	// The owners of the team tracking commands.
+	tracking := []string{track, planning, mcpServer}
 	return []Command{
 		{Name: "install", Summary: "re-apply the saved catalog items", When: "to add an item, or to restore the saved ones",
 			Access: Writes, DryRun: true},
@@ -114,13 +115,13 @@ func All() []Command {
 			Owners: []string{modelLadder, continueID, brief, t3}, Access: Writes, NoReapply: true},
 		// A guard hook runs git in the folder its stdin names, which no guard can check.
 		{Name: "hook", Summary: "run an agent runtime hook", When: "never by hand: the hooks of a runtime call it",
-			Owners: []string{modelLadder, commit, brief, planning, prd, sprint}, Access: Writes, OwnArgs: true, RuntimeRun: true},
+			Owners: []string{modelLadder, commit, brief, planning, prd, sprint, track}, Access: Writes, OwnArgs: true, RuntimeRun: true},
 		// It runs git the same way.
 		{Name: "statusline", Summary: "print the agent status line", When: "never by hand: the runtime draws it",
 			Owners: []string{statusline}, Access: Writes, OwnArgs: true, RuntimeRun: true},
 		// Without a subcommand it opens the plan hub.
 		{Name: "plan", Summary: "start, list, import and export plans", When: "to start, find or share a plan",
-			Owners: []string{planning, continueID, brief, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
+			Owners: []string{planning, continueID, brief, track, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
 				{Name: "new", Summary: "start a JSON plan", When: "when planned work has no plan yet",
 					Access: WritesPlans, InRepo: true},
 				{Name: "import", Summary: "bring a SQLite plan into the checkout as a JSON plan", When: "when a plan is still only a SQLite file",
@@ -150,7 +151,7 @@ func All() []Command {
 			}},
 		// Its SQL decides whether it writes, and the table cannot see it. The answers of the MCP server name it.
 		{Name: "query", Summary: "run one SQL statement on a plan", When: "to read or change the rows of a plan",
-			Owners: []string{planning, continueID, brief, design, mcpServer}, Access: WritesPlans, InRepo: true, OwnArgs: true},
+			Owners: []string{planning, continueID, brief, design, track, mcpServer}, Access: WritesPlans, InRepo: true, OwnArgs: true},
 		// It pushes the claim.
 		{Name: "claim", Summary: "claim a ticket for this session", When: "before you start work on a shared ticket",
 			Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
@@ -159,6 +160,6 @@ func All() []Command {
 		// Its stdin names the tools it runs, also those that write, and the table cannot see it. A
 		// runtime starts the server itself, so no guard has to let a shell call of it pass.
 		{Name: "mcp", Summary: "serve the team's plans to an agent over stdio (MCP)", When: "never by hand: a runtime starts the server",
-			Owners: []string{mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true, RuntimeRun: true},
+			Owners: []string{track, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true, RuntimeRun: true},
 	}
 }

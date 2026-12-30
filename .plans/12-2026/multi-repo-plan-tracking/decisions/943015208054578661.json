@@ -1,0 +1,8 @@
+{
+  "answer": "In one place per scope: plans.tracking of config.json for the user, tracking of the committed .plans/settings.json for a project. The catalog entry never holds it. The modes are solo (local), shared (git), plan-repo (plan-repo, new) and kaneo (kaneo), and they replace the four presets of the Configuration screen.",
+  "decided_by": "recommendation",
+  "id": 943015208054578661,
+  "question": "Where is the setting of the track item saved? (IPT-73)",
+  "topic": "tracking",
+  "why": "One value cannot disagree with itself, and the CLI, the Configuration screen and agi run plan already read these files. The old names on disk keep older settings valid. agi 0.36.0 and older refuse plan-repo, so every machine updates first."
+}

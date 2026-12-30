@@ -302,7 +302,8 @@ func planUsageError(err error) error {
 	var unknown *planstore.UnknownError
 	var ambiguous *planstore.AmbiguousError
 	var cacheOnly *planstore.CacheWithoutPlanError
-	if errors.Is(err, planstore.ErrInvalidName) || errors.As(err, &unknown) || errors.As(err, &ambiguous) || errors.As(err, &cacheOnly) {
+	var lookup *planstore.LookupError
+	if errors.Is(err, planstore.ErrInvalidName) || errors.As(err, &lookup) || errors.As(err, &unknown) || errors.As(err, &ambiguous) || errors.As(err, &cacheOnly) {
 		return &ExitError{Code: ExitUsage, Err: err}
 	}
 	return err

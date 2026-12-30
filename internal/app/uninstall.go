@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 
@@ -234,6 +235,81 @@ func (a *App) stoppedPartway(cfg config.Config, sel Selection, results []ops.Und
 	return out, errors.Join(err, restoreErr)
 }
 
+// passed is the records that sel covers and an entry that stays needs too, with the op of that entry: two items can
+// install the same server or hook, and the runtimes of a project share its settings file. Files that runtimes share are
+// not in it: RestoreShared writes them again. For an entry of a project that cannot be planned now (catalog.Blocked)
+// agi cannot tell what its other runtimes share, so an uninstall for only some of them is an error.
+func (a *App) passed(cfg config.Config, sel Selection, records []*manifest.Record) (map[*manifest.Record]manifest.Op, error) {
+	out := map[*manifest.Record]manifest.Op{}
+	if sel.Key == "" && len(sel.Runtimes) == 0 {
+		return out, nil // nothing stays
+	}
+	blocked := catalog.Blocked(a.Context(cfg))
+	for _, e := range cfg.Catalog {
+		key := catalog.EntryKey(e.Item, e.Project)
+		if blocked[key] == nil || e.Project == "" || sel.Key != "" && sel.Key != key {
+			continue
+		}
+		left := slices.DeleteFunc(slices.Clone(e.Runtimes), func(r tiers.Runtime) bool {
+			return len(sel.Runtimes) == 0 || slices.Contains(sel.Runtimes, r)
+		})
+		if len(left) > 0 && len(left) < len(e.Runtimes) {
+			return nil, fmt.Errorf("cannot uninstall %s in %s for only some of its runtimes, since they share files: %w", e.Item, e.Project, blocked[key])
+		}
+	}
+	catalog.ForgetCatalog(&cfg, func(e config.Entry) bool {
+		return sel.Key == "" || catalog.EntryKey(e.Item, e.Project) == sel.Key
+	}, sel.Runtimes)
+	needed := a.needed(cfg)
+	for _, r := range records {
+		op, ok := needed[manifest.RecordKey(r)]
+		if !ok || !sel.Matches(r) || sel.Key == "" && slices.Contains(sel.Runtimes, op.Runtime) {
+			continue // the ladder is still in cfg for the runtimes that go
+		}
+		if r.Item != nil && catalog.CurrentKey(*r.Item) == op.Item && op.Kind != manifest.KindJSONSet {
+			continue
+		}
+		out[r] = op
+	}
+	return out, nil
+}
+
+// Removals is the records that an uninstall of sel undoes, for a preview.
+func (a *App) Removals(sel Selection, records []*manifest.Record) ([]*manifest.Record, error) {
+	cfg, err := a.LoadConfig()
+	if err != nil {
+		return nil, err
+	}
+	stays, err := a.passed(cfg, sel, records)
+	if err != nil {
+		return nil, err
+	}
+	var out []*manifest.Record
+	for _, r := range records {
+		if _, ok := stays[r]; !ok && sel.Matches(r) {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+// passOn gives the passed records to the entries that stay, so the uninstall leaves them in place.
+func (a *App) passOn(cfg config.Config, sel Selection) error {
+	file := a.Paths().StatePaths().Manifest
+	m, err := manifest.Load(file)
+	if err != nil {
+		return err
+	}
+	list, err := a.passed(cfg, sel, m.Records)
+	if err != nil || len(list) == 0 {
+		return err
+	}
+	for r, op := range list {
+		r.Item, r.Runtime = &op.Item, op.Runtime
+	}
+	return manifest.Save(file, m)
+}
+
 // UninstallSelection undoes what agent-config installed, limited to sel, then updates the saved
 // configuration so install does not bring it back. An entry whose files were kept because the
 // user changed them stays saved, so a later forced run can remove them; the model ladder and the
@@ -257,14 +333,17 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 	}
 	// The configuration as loaded: forgetting entries replaces its lists, never changes them.
 	loaded := cfg
-	changed := a.changedWithout(cfg, sel)
-	// Read before anything is removed, while the records still name the runtimes.
+	// Read before anything is removed or passed on, while the records still name the runtimes.
 	var remembered []tiers.Runtime
 	if sel.Remember && !sel.Everything && isGuide(catalog.ParseEntryKey(sel.Key)) {
 		if remembered, err = a.guideRuntimes(cfg, sel); err != nil {
 			return UninstallOutcome{}, err
 		}
 	}
+	if err := a.passOn(cfg, sel); err != nil {
+		return UninstallOutcome{}, err
+	}
+	changed := a.changedWithout(cfg, sel)
 	results, err := a.Engine.Uninstall(sel.Matches, force)
 	if err != nil {
 		return a.stoppedPartway(cfg, sel, results, err)

@@ -480,6 +480,13 @@ func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, re
 		result.Errors = append(result.Errors, OpError{Op: planned.Op, Err: err.Error()})
 		return
 	}
+	after, ok := readText(planned.Op.Path)
+	if existing != nil && existing.Kind == manifest.KindJSONHook && had && ok && before != after && !sameHookGroup(before, existing, after, record) {
+		// The hook left its group, which may hold hooks of other records.
+		handOver(existing, before, after, slices.DeleteFunc(slices.Clone(set.values()), func(o *manifest.Record) bool {
+			return manifest.RecordKey(o) == key
+		}))
+	}
 	// A skipped op wrote nothing, so its record keeps the version that did.
 	if record != nil {
 		if planned.Action != ActionSkip {
@@ -487,7 +494,7 @@ func (e *Engine) applyPlanned(planned Planned, set *recordSet, proof *proofs, re
 		}
 		set.set(key, record)
 	}
-	if after, ok := readText(planned.Op.Path); ok && had {
+	if ok && had {
 		dropErasedProof(planned.Op.Path, before, after, set.values())
 	}
 	result.Applied = append(result.Applied, planned)
