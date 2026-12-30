@@ -1,0 +1,16 @@
+- question: When does the agent write the first code of the export?
+  answers:
+    - text: While it plans, so that you can see something
+      explanation: Planning changes no code. You would decide about something that exists already.
+    - text: When you start a ticket, after the plan is agreed
+      correct: true
+      explanation: A ticket says what is done and how to check it. A fresh session builds from it.
+    - text: Never, you write it
+      explanation: You may, but the tickets are written so that an agent can build them.
+- question: "What does `agi install planning --dry-run` change?"
+  answers:
+    - text: "Nothing: it only prints the plan"
+      correct: true
+      explanation: "`--dry-run` shows each file that would be written."
+    - text: "It writes the files, and `agi uninstall` takes them out"
+      explanation: "That is what `agi install planning` does without `--dry-run`."

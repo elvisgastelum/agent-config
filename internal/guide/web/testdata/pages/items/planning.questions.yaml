@@ -1,0 +1,7 @@
+- question: The agent asks who may export bookings, and you do not know. What is best?
+  answers:
+    - text: Say so, and let the plan keep it as an open question
+      correct: true
+      explanation: An open question in the plan is visible. A guess in the code is not.
+    - text: Pick any answer to go on
+      explanation: The tickets then build on something nobody decided.
