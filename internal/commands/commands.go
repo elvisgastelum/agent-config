@@ -59,7 +59,7 @@ type Command struct {
 	// Summary says what the command does, in one line of at most MaxSummary bytes.
 	Summary string
 	// When says when to use the command, in one line of at most MaxWhen bytes. It reads after
-	// "Use it ".
+	// "When to use it: ", and after a comma behind a subcommand.
 	When string
 	// Owners are the ids of the catalog items that declare the command: it is available when any
 	// of them is installed. Empty on a top-level command means a core command, which is always
