@@ -1,4 +1,13 @@
 Claude Code
+  unchanged continue action ~\.claude\skills\continue\SKILL.md
+  unchanged brief action ~\.claude\skills\brief\SKILL.md
+  unchanged PreToolUse hook (^(?:Agent|Task|Bash|PowerShell|Write|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads)$) brief guard ~\.claude\settings.json
+  unchanged planning action ~\.claude\skills\planning\SKILL.md
+  unchanged planning agent planner-fast (claude-haiku-5-5) ~\.claude\agents\planner-fast.md
+  unchanged planning agent planner-balanced (claude-sonnet-5-5) ~\.claude\agents\planner-balanced.md
+  unchanged planning agent planner-deep (claude-opus-5-5) ~\.claude\agents\planner-deep.md
+  unchanged planning instructions block ~\.claude\CLAUDE.md
+  unchanged PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now|mcp__agi__.*)$) planning guard ~\.claude\settings.json
   create    kaneo skill kaneo-work-tracking ~\.claude\skills\kaneo-work-tracking\SKILL.md
   create    kaneo agent kaneo-scribe (claude-haiku-5-5) ~\.claude\agents\kaneo-scribe.md
   update    kaneo instructions block ~\.claude\CLAUDE.md
