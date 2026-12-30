@@ -16,6 +16,7 @@ import (
 	"syscall"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/private"
 	"github.com/elvisgastelum/agent-config/internal/products"
 )
@@ -93,6 +94,40 @@ func Find(dataDir, root string) (*Clone, error) {
 		return fail(err)
 	}
 	return c, nil
+}
+
+// Connected is the managed clone of the plan repo that the repository of dir names, nil without one. It
+// starts git only when a settings file above dir names a plan repo and this machine has a clone, so other
+// repositories pay nothing. What is wrong with the settings is for the command to say.
+func Connected(dataDir, dir string) *Clone {
+	if _, err := os.Lstat(ReposDir(dataDir)); err != nil {
+		return nil
+	}
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil
+	}
+	for at := dir; ; at = filepath.Dir(at) {
+		if c, err := Find(dataDir, at); err != nil || c != nil {
+			break
+		}
+		if at == filepath.Dir(at) {
+			return nil
+		}
+	}
+	info, err := gitroot.Resolve(dir)
+	if err != nil {
+		return nil
+	}
+	c, err := Find(dataDir, info.Root)
+	if err != nil || c == nil {
+		return nil
+	}
+	var none *NoCloneError
+	if errors.As(c.Check(), &none) {
+		return nil
+	}
+	return c
 }
 
 // FindIn is Find for the content of a settings file, such as a committed one.

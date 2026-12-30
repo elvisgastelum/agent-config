@@ -67,7 +67,7 @@ func newMCPCommand() *cobra.Command {
 // It never pushes: the next command does. What a person should know stays for that command too, because few runtimes
 // show what a server writes to stderr.
 func fetchForServer(ctx context.Context, host paths.Paths, most time.Duration, warn func(string)) bool {
-	clone := connectedClone(host.DataDir(), ".")
+	clone := planrepo.Connected(host.DataDir(), ".")
 	if clone == nil {
 		return true
 	}

@@ -8,10 +8,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/hookrun"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -234,6 +236,39 @@ func TestShimReentryGuard(t *testing.T) {
 	var ee *exec.ExitError
 	if !errors.As(err, &ee) || ee.ExitCode() != 2 || !strings.Contains(errb.String(), "agi: hook shim re-entered itself; check that "+shim+" is not the agi on PATH") {
 		t.Errorf("guard: %v %q", err, errb.String())
+	}
+}
+
+// TestShimInboxHooksNeverBlock: exit 2 of an inbox hook would take the person's prompt away. The guards still fail
+// closed.
+func TestShimInboxHooksNeverBlock(t *testing.T) {
+	root := t.TempDir()
+	onPath, bin := filepath.Join(root, "a path"), filepath.Join(root, "bin")
+	shim := filepath.Join(root, "data", "agi")
+	writeExec(t, shim, ShimScript(shim, []string{bin}))
+	for _, sh := range []string{"sh", "bash"} {
+		check := func(state, out string) {
+			t.Helper()
+			for _, hook := range hookrun.Known {
+				want := 2
+				if slices.Contains(hookrun.Inbox, hook) {
+					want = 0
+				}
+				r := run(t, onPath, "in\n", shell(t, sh), shim, "run", "hook", hook)
+				if r.code != want || !strings.Contains(r.stdout, out) || r.stderr == "" {
+					t.Errorf("%s, %s, %s: %+v, want exit %d", sh, state, hook, r, want)
+				}
+			}
+		}
+		check("no agi", "")
+		old := "#!/bin/sh\nread line\necho \"got $line $*\"\necho unknown >&2\nexit 2\n"
+		for _, dir := range []string{onPath, bin} {
+			writeExec(t, filepath.Join(dir, "agi"), old)
+			check("an old agi in "+dir, "got in run hook ")
+			if err := os.Remove(filepath.Join(dir, "agi")); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
 

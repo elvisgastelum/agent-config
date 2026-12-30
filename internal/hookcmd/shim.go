@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/elvisgastelum/agent-config/internal/hookrun"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -100,12 +101,19 @@ func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) 
 // exported ShimEnv stops a shim that runs itself again, with its own stderr line and exit 2.
 // When there is no agi it prints an install line to stderr and exits 2, which Claude Code
 // treats as a block. It uses no external command.
+//
+// A hook of hookrun.Inbox is no guard, and exit 2 would take the person's prompt away, so for one the
+// shim exits 0 whatever happens: also without an agi, or with an older one that does not know the hook.
 func ShimScript(shimPath string, binDirs []string) string {
 	notFound := shQuote(notFoundPosix())
 	reentered := shQuote("agi: hook shim re-entered itself; check that " + shimPath + " is not the agi on PATH")
 	var b strings.Builder
 	b.WriteString("#!/bin/sh\n")
 	b.WriteString("# Written by agent-config. Runs the installed agi, wherever the install channel put it.\n")
+	b.WriteString("case \"$1 $2 $3\" in\n")
+	b.WriteString("  \"run hook " + hookrun.InboxPrefix + "\"*) trap 'exit 0' EXIT; run= ;;\n")
+	b.WriteString("  *) run=exec ;;\n")
+	b.WriteString("esac\n")
 	b.WriteString("if [ -n \"$" + ShimEnv + "\" ]; then\n")
 	b.WriteString("  echo " + reentered + " >&2\n")
 	b.WriteString("  exit 2\n")
@@ -118,7 +126,8 @@ func ShimScript(shimPath string, binDirs []string) string {
 	b.WriteString("for d in $PATH; do\n")
 	b.WriteString("  [ -n \"$d\" ] || continue\n")
 	b.WriteString("  if [ \"$d/agi\" != \"$self\" ] && ! [ \"$d/agi\" -ef \"$self\" ] && [ -f \"$d/agi\" ] && [ -x \"$d/agi\" ]; then\n")
-	b.WriteString("    exec \"$d/agi\" \"$@\"\n")
+	b.WriteString("    $run \"$d/agi\" \"$@\"\n")
+	b.WriteString("    exit\n")
 	b.WriteString("  fi\n")
 	b.WriteString("done\n")
 	b.WriteString("unset IFS\n")
@@ -129,7 +138,8 @@ func ShimScript(shimPath string, binDirs []string) string {
 	}
 	b.WriteString("; do\n")
 	b.WriteString("  if [ \"$d/agi\" != \"$self\" ] && ! [ \"$d/agi\" -ef \"$self\" ] && [ -f \"$d/agi\" ] && [ -x \"$d/agi\" ]; then\n")
-	b.WriteString("    exec \"$d/agi\" \"$@\"\n")
+	b.WriteString("    $run \"$d/agi\" \"$@\"\n")
+	b.WriteString("    exit\n")
 	b.WriteString("  fi\n")
 	b.WriteString("done\n")
 	b.WriteString("echo " + notFound + " >&2\n")

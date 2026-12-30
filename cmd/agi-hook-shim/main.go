@@ -5,7 +5,8 @@
 // The target file holds one absolute path, with an optional UTF-8 BOM and one optional trailing
 // \n or \r\n. The Windows install channels and self-update write it (RIG-65 self-update uses
 // hookcmd.ShimTargetContent); agi apply never does. Any failure to find or start agi prints one
-// fixed line and exits 2, the code Claude Code treats as a block.
+// fixed line and exits 2, the code Claude Code treats as a block. Only `agi run hook inbox-...` always
+// exits 0: those hooks are no guards, and exit 2 would take the person's prompt away.
 //
 // The constants and parseTarget are duplicated from internal/hookcmd so the launcher imports
 // only the standard library; main_test.go pins them to hookcmd.
@@ -26,8 +27,10 @@ import (
 const (
 	targetName = "agi.target"
 	shimEnv    = "AGI_HOOK_SHIM"
-	notFound   = "agi: not found; install it from Git Bash with: git clone https://github.com/elvisgastelum/agent-config && cd agent-config && make install (https://github.com/elvisgastelum/agent-config#install)"
-	reentered  = "agi: hook shim re-entered itself; check that agi.target does not name the hook shim"
+	// inboxPrefix is hookrun.InboxPrefix.
+	inboxPrefix = "inbox-"
+	notFound    = "agi: not found; install it from Git Bash with: git clone https://github.com/elvisgastelum/agent-config && cd agent-config && make install (https://github.com/elvisgastelum/agent-config#install)"
+	reentered   = "agi: hook shim re-entered itself; check that agi.target does not name the hook shim"
 )
 
 func main() {
@@ -36,9 +39,22 @@ func main() {
 	exe, err := os.Executable()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, notFound)
-		os.Exit(2)
+		os.Exit(exitCode(os.Args[1:], 2))
 	}
-	os.Exit(run(exe, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	os.Exit(launch(exe, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+}
+
+// launch is run with the exit code of exitCode.
+func launch(exe string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return exitCode(args, run(exe, args, stdin, stdout, stderr))
+}
+
+// exitCode is code, or 0 for a hook that must never block.
+func exitCode(args []string, code int) int {
+	if len(args) >= 3 && args[0] == "run" && args[1] == "hook" && strings.HasPrefix(args[2], inboxPrefix) {
+		return 0
+	}
+	return code
 }
 
 // run starts the agi named beside exe and returns the exit code to use. It never prints the
