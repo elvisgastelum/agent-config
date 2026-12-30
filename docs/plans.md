@@ -380,13 +380,14 @@ leaves HEAD, the index and the working tree as they were:
 7. Secrets: the files the commit adds or changes hold none of the tokens stored by `agi` and match
    none of the patterns below.
 
-The secret patterns, defined once in `SecretPatterns` (`internal/planstore/publish.go`):
+The secret patterns, defined once in `Patterns` (`internal/secretscan/secretscan.go`) and used for the [plan repo](plan-repo.md#secrets) too:
 
 - GitHub tokens: `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`.
+- GitLab tokens: `glpat-`.
 - AWS access key ids: `AKIA` or `ASIA` followed by 16 characters.
-- Slack tokens: `xoxa-`, `xoxb-`, `xoxp-`, `xoxr-`, `xoxs-`.
+- Slack tokens: `xoxa-`, `xoxb-`, `xoxp-`, `xoxr-`, `xoxs-`, and webhook URLs on `hooks.slack.com/services/`.
 - `sk-` API keys (OpenAI, Anthropic `sk-ant-`) that contain a digit.
-- PEM private key blocks (`-----BEGIN ... PRIVATE KEY-----`).
+- PEM and PGP private key blocks (`-----BEGIN ... PRIVATE KEY-----`).
 - `Bearer` and `Authorization:` header values of 16 or more characters that contain a digit.
 
 Push target:

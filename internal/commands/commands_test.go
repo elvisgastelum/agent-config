@@ -149,14 +149,15 @@ func TestFind(t *testing.T) {
 // TestTrackingCommandsAreMarked: the marks and the owner the guards read for the team tracking.
 func TestTrackingCommandsAreMarked(t *testing.T) {
 	for path, want := range map[string]Access{
-		"claim":             Writes,
-		"inbox":             Reads,
-		"mcp":               Writes,
-		"plan compact":      Writes,
-		"plan move":         Writes,
-		"plan repo":         Writes,
-		"plan repo create":  Writes,
-		"plan repo connect": Writes,
+		"claim":                  Writes,
+		"inbox":                  Reads,
+		"mcp":                    Writes,
+		"plan compact":           Writes,
+		"plan move":              Writes,
+		"plan repo":              Writes,
+		"plan repo create":       Writes,
+		"plan repo connect":      Writes,
+		"plan repo allow-secret": Writes,
 	} {
 		got, c, rest, ok := Find(strings.Fields(path))
 		if !ok || got != "run "+path || len(rest) > 0 || c.Access != want || !c.InRepo || !slices.Equal(c.Owners, []string{planning}) {

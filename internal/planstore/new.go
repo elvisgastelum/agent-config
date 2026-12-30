@@ -113,6 +113,11 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 // a failure undoes itself.
 func createPlanDir(plansDir string, p Plan, files map[string][]byte) (undo func(), err error) {
 	month, planDir := p.Month, p.Dir
+	if p.Repo != nil {
+		if err := p.Repo.CheckWrite(planDir, files, nil); err != nil {
+			return nil, err
+		}
+	}
 	monthDir := filepath.Join(plansDir, month)
 	_, plansErr := os.Lstat(plansDir)
 	madePlans := errors.Is(plansErr, fs.ErrNotExist)
