@@ -124,16 +124,19 @@ var prdSecrets func(data []byte) []secretscan.Match
 // ScanPRDs registers the scan of agi run prd scan, which knows more shapes, so that no sync shares what it reports.
 func ScanPRDs(scan func(data []byte) []secretscan.Match) { prdSecrets = scan }
 
-// morePRDSecrets is what prdSecrets finds besides found.
+// morePRDSecrets is what prdSecrets finds besides found. A text inside one of found on the same line is no other
+// secret: the text of a private key there goes on after its first line.
 func morePRDSecrets(name string, data []byte, found []secretscan.Match) (more []secretscan.Match) {
 	if prdSecrets == nil {
 		return nil
 	}
 	bare := func(s secretscan.Secret) string {
-		return strings.TrimFunc(string(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		text := strings.Join(strings.Fields(string(s)), "") // Scan leaves the spaces out
+		return strings.TrimFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	}
 	for _, m := range prdSecrets(data) {
-		if !slices.ContainsFunc(found, func(f secretscan.Match) bool { return f.Line == m.Line && bare(f.Text) == bare(m.Text) }) {
+		text := bare(m.Text)
+		if text == "" || !slices.ContainsFunc(found, func(f secretscan.Match) bool { return f.Line == m.Line && strings.Contains(bare(f.Text), text) }) {
 			m.File = name
 			more = append(more, m)
 		}
