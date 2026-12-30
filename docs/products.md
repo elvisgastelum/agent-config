@@ -1,12 +1,33 @@
-# products.json and the products and company commands
+# Products, products.json and the company folder
 
-`products.json` tells agent-config where each product keeps its PRDs and where the company keeps its sprint pages and roadmap. The `/prd`, `/sprint` and `/planning` actions read it; `agi run products` and `agi run company` write it. This page is the v1 contract: the file format, its validation rules with their exact error text, the commands, their output and exit codes.
+A product is what a PRD belongs to. The products of a team are in [`plan-repo.json`](plan-repo.md#settings-file) of its
+plan repo, and its [PRDs](plan-repo.md#prds) are there too.
 
-These commands are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded from it covers them; see [Goldens](#goldens) and [intentional-differences.md](intentional-differences.md).
+`products.json` is the old place for both. agi only reads it and never writes it. It still counts in two cases:
 
-agent-config knows only paths and URL templates. It knows nothing about the publisher that serves the pages or about the tracker.
+- In a repository that is not connected to a plan repo, `agi run products list`, `agi run prd id` and `agi run prd find`
+  use its products, so planning from an existing PRD keeps working. `/prd` writes nothing there. No file is changed or
+  deleted. A later command will move these PRDs to the plan repo.
+- `/sprint` still uses its `products` and its `company` folder. See [sprint.md](sprint.md).
 
-## File location
+`agi run products` and `agi run company` are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded
+from it covers them; see [Goldens](#goldens) and [intentional-differences.md](intentional-differences.md).
+
+## Set the products
+
+`agi run plan repo create` writes the products into `plan-repo.json`, one for each `--product`. To add or change one
+later, edit that file in your own clone of the plan repo and push it. Its keys for a product are `id`, `name` and
+`urlTemplate`, see [Settings file](plan-repo.md#settings-file). A code repo names its product with
+[`planRepo`](settings.md#plan-repo).
+
+The folder of the PRDs of a product is `prds/<id>/` in agi's [clone](plan-repo.md#the-clone-on-a-machine). `plan-repo.json`
+has no `saas_default`: `/prd` asks for the SaaS scope.
+
+## products.json
+
+The file is maintained by hand. Every command that reads it validates the whole file first.
+
+### File location
 
 ```
 $XDG_CONFIG_HOME/agent-config/products.json
@@ -16,9 +37,9 @@ When `XDG_CONFIG_HOME` is unset it is `~/.config/agent-config/products.json`, ne
 
 It is a separate file from `config.json` on purpose: `config.json` keeps the TypeScript 0.26 shape that `agi config --json` prints, and this data has no TypeScript counterpart.
 
-A missing file means no products and no company. Read commands treat it as empty and create nothing; the first write command creates the file and its folder.
+A missing file means no products and no company. Reading creates nothing.
 
-## Schema v1
+### Schema v1
 
 ```json
 {
@@ -48,30 +69,30 @@ A missing file means no products and no company. Read commands treat it as empty
 }
 ```
 
-### Top level
+#### Top level
 
 | key | type | required | meaning |
 | --- | --- | --- | --- |
 | `version` | integer | yes | Format version. Always `1` in this spec. |
 | `products` | array | yes | One object per product. May be empty. |
-| `company` | object | no | Company-level locations. Absent until `agi run company set` runs. |
+| `company` | object | no | Company-level locations. Only `/sprint` and `agi run company show` use it. |
 
-### `products[]`
+#### `products[]`
 
 | key | type | required | meaning |
 | --- | --- | --- | --- |
 | `id` | string | yes | Product ID. It is the PRD frontmatter `product` value and the `{product}` placeholder. |
 | `name` | string | no | Display name. Commands show `id` when it is absent. |
-| `prd_path` | string | yes | Absolute path of the local checkout folder where `/prd` reads and writes this product's PRDs. |
-| `prd_remote` | string | no | URL of the git remote the PRD checkout may push to. Absent means `/prd` cannot push this product's PRDs: the prd-guard hook denies `git push` (see [prd-guard.md](prd-guard.md)). |
+| `prd_path` | string | yes | Absolute path of the local checkout folder of this product's PRDs. |
+| `prd_remote` | string | no | URL of the git remote the PRD checkout may push to. Only `/sprint` uses it: without it the [sprint guard](sprint-guard.md) denies `git push` in the PRD checkout. |
 | `url_template` | string | no | Public URL of one PRD. Absent means the product's PRDs have no public URL and actions cite paths only. |
-| `saas_default` | string | no | The `saas_scope` value `/prd` pre-fills on a new PRD of this product. Absent means `/prd` asks for it in the interview. |
+| `saas_default` | string | no | The `saas_scope` of new PRDs of this product. Nothing pre-fills it any more. |
 
-`saas_default` is one of `all-tenants`, `configurable`, `single-tenant` or `n/a`, the same enum as the PRD frontmatter `saas_scope`. For the products in use today: Yoomi, a multi-tenant SaaS, has no fixed default, so `saas_default` stays absent and `/prd` asks; Boxha records `n/a` (user decision 2026-12-14). It is only a pre-fill: the PRD's own `saas_scope` is what the ready gate checks.
+`saas_default` is one of `all-tenants`, `configurable`, `single-tenant` or `n/a`, the same enum as the PRD frontmatter `saas_scope`.
 
 `prd_remote` is optional and `version` stays `1`: a `products.json` written before the key existed loads unchanged. Products have it as `prd_remote` and `company` carries its own [`remote`](#company) with the same accepted forms and the same no-credentials rule. `prd_remote` is one of the accepted forms under [Remote URL comparison](#remote-url-comparison), and it must not carry credentials (see the value rules), so the file never holds a token.
 
-### `company`
+#### `company`
 
 | key | type | required | meaning |
 | --- | --- | --- | --- |
@@ -79,9 +100,9 @@ A missing file means no products and no company. Read commands treat it as empty
 | `url_template` | string | no | Public URL of one sprint page or the roadmap. Absent means no public URL. |
 | `remote` | string | no | URL of the git remote the company checkout may push to. Absent means `/sprint` cannot push company pages; the [sprint guard](sprint-guard.md) compares pushes against it. One of the accepted forms under [Remote URL comparison](#remote-url-comparison), with no credentials. |
 
-The file names inside `prd_path` and `company.path` (`<slug>.md`, `sprint-YYYY-NN.md`, the roadmap's name) belong to the `/prd` and `/sprint` actions, not to this file.
+The file names inside `prd_path` and `company.path` (`<slug>.md`, `sprint-YYYY-NN.md`, the roadmap's name) belong to the commands and actions that write them, not to this file.
 
-### URL templates
+#### URL templates
 
 A template is a URL with placeholders in braces. It renders by plain substitution:
 
@@ -90,7 +111,7 @@ A template is a URL with placeholders in braces. It renders by plain substitutio
 
 No other placeholder is allowed, and the rest of the template is copied as is. A rule anchor is appended after rendering by the action (`…/prd-yoomi-007#r4`), not written in the template.
 
-### Remote URL comparison
+#### Remote URL comparison
 
 `prd_remote` and `company.remote` (same rules) are checked against a checkout's `origin` by comparing keys, not strings. The key of a URL is `host/path`, from these rules (`RemoteKey` in `internal/products/remote.go`):
 
@@ -101,34 +122,24 @@ No other placeholder is allowed, and the rest of the template is copied as is. A
 
 Two URLs are equal when their keys are equal, so `https://gitlab.com/gueyp/yoomi/prds` equals `git@gitlab.com:gueyp/yoomi/prds.git`. A URL without a key equals nothing, not even itself.
 
-### Written form
+#### Written form
 
-Every write command rewrites the whole file: two-space indented JSON with a trailing newline, keys in the order of the tables above, `products` sorted by `id`, and optional keys left out when unset (never written as `null` or `""`). The file is written to a temporary file in the same folder and renamed over the old one, so a failed write leaves the old file intact. Read commands never rewrite the file.
+agi does not write the file. An older `agi` wrote it as two-space indented JSON, with `products` sorted by `id` and
+unset keys left out.
 
-## Validation
+### Validation
 
-Every command loads and validates the whole file first, read commands included. Write commands validate the result again before writing it, so a command never writes a file that the next command would refuse.
-
-A value is invalid by the same rules whether it comes from the file or from a flag. Only the subject of the message differs:
-
-- From the file, the message starts with the file path and names the key: `<path>: products[1].saas_default …`. The index is the position in the file as read, counted from 0. Exit code 1.
-- From a flag, it names the flag: `--saas-default …`. Exit code 2.
-- From the `<id>` argument of `add`, `set` or `remove`, the subject is `id`: `id "Yoomi" is not a valid product id; …`. Exit code 2.
-
-`<subject>` below stands for any of these forms. The messages below are the error text; the CLI prints them the usual way (`report` in `internal/cli/root.go`): `error: ` before the text on stderr, and for exit code 2 the line `Run agent-config --help for usage.` after it. For example, the full stderr of an exit-1 case is
+A command that reads the file stops at the first error, with exit code 1. The message starts with the file path and names
+the key: `<path>: products[1].saas_default …`. The index is the position in the file, counted from 0. The CLI prints
+`error: ` before it on stderr:
 
 ```
 error: /home/me/.config/agent-config/products.json: unsupported version 2; this agent-config reads version 1
 ```
 
-and of an exit-2 case
+`<subject>` below stands for `<path>: products[<i>].<key>` or `<path>: company.<key>`.
 
-```
-error: --saas-default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a
-Run agent-config --help for usage.
-```
-
-### File-level rules
+#### File-level rules
 
 | rule | message |
 | --- | --- |
@@ -146,7 +157,7 @@ Unknown keys are errors, not ignored: a typo such as `prd_dir` would otherwise s
 
 The version check runs right after JSON parsing and the top-level object check, before every other check, so a newer file always reports its version rather than its unknown keys.
 
-### Value rules
+#### Value rules
 
 | rule | message |
 | --- | --- |
@@ -164,123 +175,102 @@ The version check runs right after JSON parsing and the top-level object check, 
 | `url_template` contains `{slug}`. | `<subject> "<value>" must contain {slug}` |
 | `saas_default` is one of the four values. | `<subject> "<value>" is invalid; allowed: all-tenants, configurable, single-tenant, n/a` |
 
-The file subject for a key is `<path>: products[<i>].<key>` or `<path>: company.<key>`; the flag subject is the flag name. For example, from the file:
+For example:
 
 ```
 /home/me/.config/agent-config/products.json: products[1].saas_default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a
 ```
 
-and from a flag:
-
-```
---saas-default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a
-```
-
-Only the first error found is reported. Checks run in the order of the tables, products in file order, keys in the order of the schema tables.
-
-Paths are not checked for existence. The file is shared configuration, and a checkout may be cloned after the product is added; the action that reads or writes the folder reports a missing one.
+Only the first error is reported. Checks run in the order of the tables, products in file order, keys in the order of the
+schema tables. Paths are not checked for existence.
 
 ## Commands
 
-The commands follow the existing CLI style: subcommands with positional arguments and long flags that take a value as `--flag value` or `--flag=value`. `agi` and `agent-config` are the same binary; the examples use `agi`, the messages say `agent-config` as the existing ones do.
-
-Flags:
-
-- The new flags (`--name`, `--prd-path`, `--prd-remote`, `--url-template`, `--saas-default`, `--path`, `--remote`) join the one global option table in `internal/cli/parseargs.go`, so an unknown or malformed flag fails with the existing messages and exit code 2.
-- Every other command refuses them, through `refuseOthersFlags` in `internal/cli/preflight.go`, before running: `--<flag> only applies to run products` for `--name`, `--prd-path`, `--prd-remote` and `--saas-default`, `--path only applies to run company`, `--remote only applies to run company`, `--url-template only applies to run products and run company`. `delegate` refuses them through `refuseDelegateFlags`. So `agi install --path x` still fails, as TypeScript did, with the new message instead of `Unknown option`; the implementing change lists that in `testdata/differences/cli.yaml` if a `bad-flags` golden covers it.
-- `products` and `company` refuse every other flag, by one rule checked in this order:
-  1. A flag of `delegate`, `self-update` or `fix-claude-code` keeps its existing message: `--tier only applies to run delegate`, `--pre only applies to self-update`.
-  2. Any other global flag (such as `--runtime`, `--yes`, `--project`) gets `--<flag> does not apply to run products` (or `run company`): `--runtime does not apply to run company`.
-  3. A flag of the same command but another subcommand gets `--<flag> does not apply to run products <sub>` (or `run company <sub>`): `--url-template does not apply to run products list`, `--prd-path does not apply to run products remove`, `--json does not apply to run products add`. `--json` belongs only to `list` and `show`. When the subcommand is missing or unknown, the subcommand error is reported instead.
-- Order of checks: the option parser, then steps 1 and 2 above, then the subcommand, then step 3, then the positional arguments, then flag values in the order of the synopsis, then the file. Only the first error is reported.
-
 ```
 agi run products list [--json]
-agi run products add <id> --prd-path <dir> [--name <name>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
-agi run products set <id> [--name <name>] [--prd-path <dir>] [--prd-remote <url>] [--url-template <tpl>] [--saas-default <value>]
-agi run products remove <id>
 agi run company show [--json]
-agi run company set [--path <dir>] [--url-template <tpl>] [--remote <url>]
 ```
 
-Flag values feed the keys of the same name: `--prd-path` sets `prd_path`, `--prd-remote` sets `prd_remote`, `--url-template` sets `url_template`, `--saas-default` sets `saas_default`, `--path` sets `company.path`, `--remote` sets `company.remote`. A relative `--prd-path` or `--path` is resolved against the current directory and stored absolute; a leading `~/` is expanded to the home folder. In `set`, an empty value (`--url-template ""`, `--prd-remote ""`, `--remote ""`) removes an optional key; an empty value for a required key fails with `<subject> is missing`.
+`agi run products add`, `agi run products set`, `agi run products remove` and `agi run company set` are gone. They exit 2 and write nothing:
 
-Without a subcommand, with an unknown subcommand, or with a missing or extra positional argument, they fail with exit code 2:
+```
+agi run products <sub> is gone: the products of a team are in plan-repo.json of its plan repo. Edit that file in your own clone of the plan repo and push it, see docs/plan-repo.md
+agi run company set is gone: sprint pages and the roadmap are in sprints/ of the plan repo of the team, see docs/plan-repo.md
+```
+
+`<sub>` is `add`, `set` or `remove`, and each message starts with `error: ` on stderr.
+
+The flag rules did not change. `--name`, `--prd-path`, `--prd-remote`, `--url-template` and `--saas-default` are still
+read for `add` and `set`, and `--path`, `--url-template` and `--remote` for `agi run company set`, so those calls get the message
+above. Every other command refuses them: `--<flag> only applies to run products`, `--path only applies to run company`,
+`--remote only applies to run company`, `--url-template only applies to run products and run company`. `products` and
+`company` refuse every other flag: `--<flag> does not apply to run products` (or `run company`, or with the subcommand).
+`--json` belongs only to `list` and `show`.
+
+Without a subcommand, or with an unknown one, they exit 2:
 
 ```
 run products needs a subcommand: list, add, set or remove
 unknown run products subcommand "<name>"; expected list, add, set or remove
 run company needs a subcommand: show or set
 unknown run company subcommand "<name>"; expected show or set
-run products add needs exactly one product id
 ```
 
-The last line is the same for `set` and `remove`. `agi run products list`, `agi run company show` and `agi run company set` take no positional argument: `run products list takes no argument, got "<arg>"`.
+`list` and `show` take no positional argument: `run products list takes no argument, got "<arg>"`.
 
 ### agi run products list
 
-Prints every product, sorted by `id`. Without `--json`, one block per product with a blank line between blocks. The first line is the `id`, then two spaces and the `name`; without a `name` it is the `id` alone. Ids are not padded to a common width. The key lines are indented by two spaces and their values start in a fixed column, as below; optional keys that are unset print `(not set)`, `prd_remote` included:
+In a repository that is connected to a [plan repo](plan-repo.md), it prints the products of its `plan-repo.json`.
+Elsewhere it prints the ones of `products.json`, and when there are any, a warning on stderr:
 
 ```
-boxha  Boxha Boox
-  prd_path:      /Users/me/Development/boxha-prds
-  prd_remote:    git@gitlab.com:gueyp/boxha/prds.git
-  url_template:  https://docs.example.ts.net/boxha/{slug}
-  saas_default:  n/a
-
-yoomi  Yoomi
-  prd_path:      /Users/me/Development/yoomi-prds
-  prd_remote:    https://gitlab.com/gueyp/yoomi/prds
-  url_template:  https://docs.example.ts.net/yoomi/{slug}
-  saas_default:  (not set)
+warning: this repository is not connected to a plan repo, so these products are the ones of the old <path>, which agi no longer changes. /prd needs a plan repo; connect with `agi run plan repo connect <remote> --product <id>`
 ```
 
-With no products it prints `No products. Add one with: agent-config run products add <id> --prd-path <dir>` and exits 0.
+Products are sorted by `id`. Without `--json`, there is one block for each, with a blank line between blocks. The first
+line is the `id`, then two spaces and the `name`, if it has one. Then come `prd_path` and each of `prd_remote`,
+`url_template` and `saas_default` that is set. A plan repo has only `name` and `url_template` besides the `id`:
 
-`--json` prints two keys: `path`, the file's path, and `products`, the validated products in their written form (keys in schema order, unset optional keys left out). When agent-config's `config.json` sets `design_root`, a third key `design_root` follows with that per-machine folder, the one FigCraft `figcraft:<path>#<node>` links resolve against; it is left out when unset or when `config.json` cannot be read, which never fails the command. It never prints `company`, which `agi run company show --json` prints. Indented by two spaces, with a trailing newline:
+```
+web  Web shop
+  prd_path:      /home/me/.local/share/agent-config/plan-repos/<name>/clone/prds/web
+  url_template:  https://prd.example.com/{product}/{slug}
+```
+
+With no products it prints `No products in <path of plan-repo.json>`, or in a repository that is not connected,
+`No products: this repository is not connected to a plan repo. Connect it with: agi run plan repo connect <remote> --product <id>`.
+
+`--json` prints these keys, indented by two spaces:
+
+| Key | Meaning |
+| --- | --- |
+| `path` | The file that lists the products: `plan-repo.json` in the clone, or `products.json` |
+| `plan_repo` | The plan repo, as `host/path`. Left out when the repository is not connected |
+| `product` | The product of this repository. Left out when there is none |
+| `products` | Each with `id`, `name`, `prd_path` and `url_template`, and from `products.json` also `prd_remote` and `saas_default`. Unset optional keys are left out. `[]` when there are none |
+| `design_root` | The `design_root` of agent-config's `config.json`, which FigCraft `figcraft:<path>#<node>` links resolve against. Left out when unset or when `config.json` cannot be read, which never fails the command |
 
 ```json
 {
-  "path": "/Users/me/.config/agent-config/products.json",
+  "path": "/home/me/.local/share/agent-config/plan-repos/<name>/clone/plan-repo.json",
+  "plan_repo": "github.com/team/plans",
+  "product": "web",
   "products": [
     {
-      "id": "boxha",
-      "name": "Boxha Boox",
-      "prd_path": "/Users/me/Development/boxha-prds",
-      "prd_remote": "git@gitlab.com:gueyp/boxha/prds.git",
-      "url_template": "https://docs.example.ts.net/boxha/{slug}",
-      "saas_default": "n/a"
-    },
-    {
-      "id": "yoomi",
-      "name": "Yoomi",
-      "prd_path": "/Users/me/Development/yoomi-prds",
-      "prd_remote": "https://gitlab.com/gueyp/yoomi/prds",
-      "url_template": "https://docs.example.ts.net/yoomi/{slug}"
+      "id": "web",
+      "name": "Web shop",
+      "prd_path": "/home/me/.local/share/agent-config/plan-repos/<name>/clone/prds/web"
     }
   ]
 }
 ```
 
-With no file, `products` is `[]`. `version` is not printed: the output shape is versioned with the command, not with the file.
-
-### agi run products add
-
-Adds one product. `--prd-remote <url>` is optional; an invalid value fails with exit 2, for example `error: --prd-remote "/srv/amp.git" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path` or `error: --prd-remote "https://oauth2:tok@gitlab.com/gueyp/amp/prds" must not carry credentials`. `--prd-path` is required: without it the command fails with `--prd-path is missing` (exit 2). An `id` that already exists fails with `product "<id>" already exists; change it with agent-config run products set <id>` (exit 2). On success it prints `Added product <id>.`
-
-### agi run products set
-
-Changes the given keys of one existing product and keeps the rest. Without any flag it fails with `run products set needs at least one of --name, --prd-path, --prd-remote, --url-template, --saas-default` (exit 2). `--prd-remote ""` removes `prd_remote`, and `agi run products list` then prints `prd_remote:    (not set)`. On success it prints `Updated product <id>.` The `id` itself cannot change: remove and add instead.
-
-### agi run products remove
-
-Removes one product from the file. It touches nothing in `prd_path`. On success it prints `Removed product <id>.` It asks for no confirmation: the entry is one `agi run products add` away from being restored, and no file outside `products.json` changes.
-
-`set` and `remove` with an `id` that is not in the file fail with `product "<id>" not found; see agent-config run products list` (exit 2).
+A `prd_path` in a plan repo may not exist yet. It never prints `company`, which `agi run company show --json` prints.
 
 ### agi run company show
 
-Without `--json`:
+It shows the company folder of `products.json`, which `/sprint` uses. When the file has one, a warning on stderr says:
+`warning: the company folder in <path> is the old place, and agi no longer changes it: sprint pages and the roadmap are in sprints/ of the plan repo of the team`.
 
 ```
 path:          /Users/me/Development/company
@@ -288,50 +278,22 @@ url_template:  https://docs.example.ts.net/company/{slug}
 remote:        git@gitlab.com:gueyp/company.git
 ```
 
-An unset `url_template` prints `(not set)`. The `remote:` line is printed only when `company.remote` is set. With no `company` block it prints `No company location. Set one with: agent-config run company set --path <dir>` and exits 0.
+An unset `url_template` prints `(not set)`. The `remote:` line is printed only when `company.remote` is set. With no
+`company` block it prints `No company folder: sprint pages and the roadmap are in sprints/ of the plan repo of the team`
+and exits 0.
 
-`--json` prints `{"path": "<products.json path>", "company": {…}}` in the same style as `agi run products list --json`; `company` is `null` when unset, so the key is always present.
-
-### agi run company set
-
-Creates or changes the `company` block. Without any flag it fails with `run company set needs at least one of --path, --url-template, --remote` (exit 2). `--remote` is validated like `company.remote` in the file, with the flag as subject: `--remote "<value>" is not a git remote URL; ...` or `--remote "<value>" must not carry credentials` (exit 2). When there is no `company` block yet, `--path` is required: `--path is missing` (exit 2). On success it prints `Updated company.`
-
-There is no `agi run company remove` in v1.
+`--json` prints `{"path": "<products.json path>", "company": {…}}`; `company` is `null` when unset.
 
 ## Exit codes
-
-The codes are the existing ones in `internal/cli/exitcodes.go`:
 
 | code | when |
 | --- | --- |
 | 0 | Success, including an empty `list` or `show`. |
-| 1 | `products.json` cannot be read, is invalid (any rule under [Validation](#validation) reported from the file), or cannot be written. |
-| 2 | Usage: unknown subcommand or flag, missing or extra argument, an invalid flag value, an unknown product `id` in `set` or `remove`, an existing `id` in `add`. |
-
-A command that fails changes nothing on disk.
+| 1 | `products.json` cannot be read or is invalid, or the plan repo cannot be used. |
+| 2 | Usage: an unknown subcommand or flag, an extra argument, or a command that is gone. |
 
 ## Goldens
 
-The parity goldens under `testdata/golden/{base,seeded,cli,handoff}` are recorded from TypeScript 0.26 by `tools/golden` (see [golden.md](golden.md)), so they cannot cover these commands. Like `testdata/golden/windows`, they get goldens that are Go's own output, reviewed by hand:
-
-- They live under `testdata/golden/products/`, in the layout of the flow groups: `<flow>/<NN-slug>/{cmd,stdout,stderr,exit_code}`. `tools/golden` never writes there, since recording touches only the group it records.
-- A flow may start from a fixture, `<flow>/seed.json`, copied to `products.json` before the first step; without it no file exists. After every step that leaves a file, the step folder holds it as `products.json`.
-- The test (`TestProductsGolden` in `internal/cli`) runs the Go command in-process with a temporary `HOME` and `XDG_CONFIG_HOME`, and the working directory set to a temporary folder. Those paths are written as `<HOME>` and `<CWD>` in the expected files, as the parity goldens write `<HOME>` and `<PROJECT>`. It runs on every OS: the normaliser replaces both paths in their native and JSON-escaped forms and writes the separators after a token as `/`, so one set of expected files serves Linux, macOS and Windows. Fixture paths in `seed.json` are written with `<HOME>` too and expanded before the run, so they are absolute on each OS.
-- `go test ./internal/cli -run TestProductsGolden -update` rewrites the expected files from the Go output. With no external reference, the reviewer of a change reads every rewritten file in the diff.
-- The flows cover at least: `list` and `list --json` with no file, with both products of the example, and with a product whose optional keys are unset; `agi run company show` with and without a `company` block, in text and `--json`; every message under [Validation](#validation), once from the file and, for the value rules, once from a flag; each command's success output and resulting `products.json`; each usage error.
-
-Adding `products` and `company` to `agi --help` changes the help text recorded from TypeScript, so the implementing change adds a `testdata/differences/cli.yaml` entry for those help goldens.
-
-## Open questions
-
-These are decisions made in this spec that the user approves in its pull request:
-
-1. One `company.path` for both sprint pages and the roadmap, instead of two paths. The design names one company repository.
-2. `company.url_template` allows only `{slug}`, since a company page belongs to no product.
-3. `{slug}` is required in every template; a template without it could only point at one page.
-4. Unknown keys are errors rather than ignored.
-5. `name` is optional; commands show the `id` when it is absent.
-6. Paths are not checked for existence.
-7. `agi run products remove` asks for no confirmation and there is no `agi run company remove`.
-8. No environment variable or flag to use another `products.json`.
-9. The file keys are snake_case (`prd_path`, `prd_remote`, `url_template`, `saas_default`), like the PRD frontmatter, while the existing `--json` outputs inherited from TypeScript use camelCase.
+The parity goldens recorded from TypeScript 0.26 (see [golden.md](golden.md)) cannot cover these commands. Their goldens
+under `testdata/golden/products/` are Go's own output, reviewed by hand. `go test ./internal/cli -run TestProductsGolden`
+checks them.

@@ -1,0 +1,2 @@
+error: agi run company set is gone: sprint pages and the roadmap are in sprints/ of the plan repo of the team, see docs/plan-repo.md
+Run agent-config --help for usage.

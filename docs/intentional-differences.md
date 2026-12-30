@@ -46,7 +46,7 @@ The catalog has two more items, `prd` (the `/prd` action) and `sprint` (the `/sp
 
 ### products and company are Go-only
 
-`agi run products` and `agi run company` manage `products.json`, the PRD and sprint locations that the `/prd`, `/sprint` and `/planning` actions read. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
+`agi run products` lists the products of the team's plan repo, or in a repository that is not connected those of the old `products.json`. `agi run company` shows the company folder in that file. agi no longer writes the file. TypeScript 0.26 has no counterpart, so no parity golden covers them: they have Go-only goldens under `testdata/golden/products`, reviewed by hand. See [products.md](products.md).
 
 ### Design source of truth rename
 

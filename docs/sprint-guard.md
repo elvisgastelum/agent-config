@@ -19,7 +19,7 @@ To do other work after `/sprint`, start a fresh session (`/clear` or a new sessi
 
 ## What it allows
 
-The guard reads `products.json` (`agi run company show --json`, `agi run products list --json`). A folder qualifies when it is the `company.path` or a product's `prd_path` and is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). A `products.json` that cannot be read gives no folders, and everything is denied.
+The guard reads `products.json`. agi no longer writes that file, so change it [by hand](products.md#productsjson), also where a message below names `agi run products set`. A folder qualifies when it is the `company.path` or a product's `prd_path` and is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). A `products.json` that cannot be read gives no folders, and everything is denied.
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to the sprint pages (`sprint-*.md`) and `roadmap.md` directly in `company.path`, in any letter case and not in sub-folders (`sprint-.md`, `sprint.md`, `notes.md` and `sub/sprint-2026-07.md` are denied), and to `.md` files strictly inside a product's `prd_path` (the PRD frontmatter). The folders themselves are never a write target, and neither is anything under a `.git` folder (any letter case).
 - Shell writes (redirects and known writing commands) to the same files.

@@ -44,6 +44,8 @@ func All() []Command {
 			{Name: "find", Access: Reads, Operands: true},
 			{Name: "check", Access: Reads, Operands: true},
 			{Name: "scan", Access: Reads, Operands: true},
+			{Name: "new", Owners: []string{prd}, Access: WritesPages},
+			{Name: "remove", Owners: []string{prd}, Access: WritesPages},
 		}},
 		{Name: "sprint", Owners: []string{sprint}, Access: Writes, Subs: []Command{
 			{Name: "next", Access: Reads, ReadFlags: json},

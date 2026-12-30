@@ -1,6 +1,6 @@
 # agi run prd scan
 
-`agi run prd scan <path>...` blocks on secrets in PRD files. It reads files and prints where it found something; it never prints the secret itself, never writes anything and never opens a network connection. The `/prd` action runs it on the PRD files before every commit.
+`agi run prd scan <path>...` blocks on secrets in PRD files. It reads files and prints where it found something; it never prints the secret itself, never writes anything and never opens a network connection. The `/prd` action runs it on a PRD after every write. Like every `agi` command in a repository connected to a [plan repo](plan-repo.md#sync), it then shares what changed there, unless it finds a secret.
 
 ```
 agi run prd scan <path>...
