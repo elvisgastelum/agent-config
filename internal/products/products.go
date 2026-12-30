@@ -1,4 +1,4 @@
-// Package products reads, validates and writes products.json, the file that tells agent-config
+// Package products reads and validates products.json, the file that tells agent-config
 // where each product keeps its PRDs and where the company keeps its sprint pages. The format
 // and every message text are specified in docs/products.md.
 package products
@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -192,13 +191,6 @@ func val(p *string) string {
 		return ""
 	}
 	return *p
-}
-
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // checkProduct runs the value rules of one product in schema order; prefix is "<path>: products[i]".
@@ -433,82 +425,4 @@ func Load(path string) (*File, error) {
 		f.Company = &Company{Path: *rc.path, URLTemplate: val(rc.url), Remote: val(rc.remote)}
 	}
 	return f, nil
-}
-
-func validateFile(path string, f *File) error {
-	seen := map[string]bool{}
-	for _, p := range f.Products {
-		if seen[p.ID] {
-			return fileErr("%s: duplicate product id %q", path, p.ID)
-		}
-		seen[p.ID] = true
-	}
-	for i, p := range f.Products {
-		r := rawProduct{&p.ID, opt(p.Name), &p.PRDPath, opt(p.PRDRemote), opt(p.URLTemplate), opt(p.SaaSDefault)}
-		if err := checkProduct(fmt.Sprintf("%s: products[%d]", path, i), r); err != nil {
-			return &FileError{msg: err.Error()}
-		}
-	}
-	if f.Company != nil {
-		if err := checkCompany(path+": company", rawCompany{&f.Company.Path, opt(f.Company.URLTemplate), opt(f.Company.Remote)}); err != nil {
-			return &FileError{msg: err.Error()}
-		}
-	}
-	return nil
-}
-
-// Save validates f and writes it in the written form: two-space indented JSON with a trailing
-// newline, products sorted by id (on a copy; the caller's slice keeps its order). The file is
-// written to a temporary file in the same folder and renamed over the target, so a failed write
-// leaves the old file intact.
-func Save(path string, f *File) error {
-	if err := validateFile(path, f); err != nil {
-		return err
-	}
-	prods := append([]Product{}, f.Products...)
-	sort.SliceStable(prods, func(i, j int) bool { return prods[i].ID < prods[j].ID })
-	doc := struct {
-		Version  int       `json:"version"`
-		Products []Product `json:"products"`
-		Company  *Company  `json:"company,omitempty"`
-	}{1, prods, f.Company}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(doc); err != nil {
-		return err
-	}
-
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".products-*.tmp")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	fail := func(err error) error {
-		tmp.Close()
-		os.Remove(name)
-		return err
-	}
-	if _, err := tmp.Write(buf.Bytes()); err != nil {
-		return fail(err)
-	}
-	// Chmod is unsupported on some platforms; the CreateTemp default 0600 is acceptable there.
-	_ = tmp.Chmod(0o644)
-	if err := tmp.Sync(); err != nil {
-		return fail(err)
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(name)
-		return err
-	}
-	if err := os.Rename(name, path); err != nil {
-		os.Remove(name)
-		return err
-	}
-	return nil
 }

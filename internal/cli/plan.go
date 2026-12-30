@@ -54,6 +54,9 @@ func init() {
 			{form: "plan move [--plan <name>] [--dry-run]", text: "copy the plans in .plans of this repository into its plan\n" +
 				"repo; .plans stays as it is, and a plan that is there\n" +
 				"already is never written over (--project <dir>)"},
+			{form: "plan move --pages [--product <id>] [--dry-run]", text: "copy the products, PRDs and sprint pages of the old\n" +
+				"products.json into the plan repo; their folders stay as\n" +
+				"they are (--product repeats, and leaves out the sprint pages)"},
 		},
 	})
 }

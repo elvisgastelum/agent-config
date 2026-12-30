@@ -152,9 +152,7 @@ func TestHookReplaysSprintGuard(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := products.Save(path, file); err != nil {
-				t.Fatal(err)
-			}
+			saveProducts(t, path, file)
 
 			var lines []string
 			for _, e := range c.Transcript {

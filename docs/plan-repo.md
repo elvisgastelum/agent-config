@@ -44,7 +44,7 @@ agi run plan repo connect
 The first time on a machine, both commands [ask you to confirm the remote](#confirming-a-remote).
 
 **To add a product or a host later**, change `plan-repo.json` in your own clone of the plan repo and push it. agi does
-not commit that file.
+not commit that file, except for the products that [`agi run plan move --pages`](#moving-old-prds-and-sprint-pages) adds.
 
 ## Layout
 
@@ -222,6 +222,47 @@ takes it out of the clone of that machine and says so in a `warning:` line; its 
 it was pushed, agi merges the two instead, as in [Conflicts](#conflicts), and may stop for a person.
 
 A move that is interrupted leaves whole plans only. Run it again to copy the rest.
+
+## Moving old PRDs and sprint pages
+
+Before the plan repo, `/prd` and `/sprint` kept their pages in folders that [`products.json`](products.md#productsjson)
+of each machine names. This copies them into the plan repo. Run it in any repository that is connected to it:
+
+```sh
+agi run plan move --pages --dry-run
+agi run plan move --pages
+```
+
+It takes everything that `products.json` lists, also products of another team. **So read the dry run first.** `--product <id>`, which repeats,
+moves only the settings and PRDs of that product, and no sprint pages. Plans are not part of it, see [above](#moving-existing-plans).
+
+| From | To |
+| --- | --- |
+| `id`, `name` and `url_template` of a product | `products` in [`plan-repo.json`](#settings-file). agi adds products and keys that are missing, changes no value, and shares the file itself this once |
+| the PRDs, `<prd_path>/*.md` with an `id` | `prds/<product>/` |
+| `sprint-*.md` and `roadmap.md` in `company.path` | `sprints/` |
+
+A plan repo has no place for `saas_default` and the `url_template` of `company`, so a line names those that are left behind. Folders and
+other files are not copied, and a `warning:` line names them.
+
+**The old folders and `products.json` are not changed.** agi takes the files as they are in the folder, also changes that are not
+committed. The command says which branch each folder has checked out, how far it is behind its remote as last
+fetched, and how many pages have such changes. Pull first, on the default branch. A page that git ignores there is left out,
+and a folder inside `.plans` is not read.
+
+The command prints one line for each product and page, and exits 1 when something is not in the plan repo as it should be. These lines start with `not`:
+
+- **Two PRDs with one id.** agi copies neither when both are in the old folders, and not the old one when the plan repo has the other. It never changes the id for you: give one of them another id, commit that, and move again. Only when somebody else pushes a PRD with the same id at the same moment, the [later one gets the next number](#prds).
+- **A folder that agi cannot read** (`not read`): it is missing, or git cannot read the checkout that it is in, so agi cannot tell what git ignores there. Repair it, then move again.
+- **Another page with the same name** in the plan repo. agi does not write over it.
+- **Another `name` or `urlTemplate`** of the product in the plan repo. It stays. Nothing is left to do when it is the right one.
+- **A PRD without a readable id**, a page with a merge conflict, or a name that Windows cannot have. Repair the file, then move again.
+
+A second run copies nothing twice. A page that somebody changed in the plan repo since is `already there`, and one that was removed or
+renamed there does not come back: it is `left out`. A [secret](#secrets) in one page stops the whole move, and nothing is copied.
+
+When two people move the same pages at the same moment, the copy that is pushed first stays, as with plans. Once the whole team uses the
+plan repo, archive the old repositories.
 
 ## Claiming a ticket
 
@@ -401,7 +442,7 @@ product in [`plan-repo.json`](#settings-file). The [prd commands](prd.md) number
 - **Remove one** with `agi run prd remove <id>`. The text stays in the git history. Prefer the status `archived`: the
   number of a removed newest PRD can be given again.
 - **A repository that is not connected** to a plan repo keeps the PRDs that the old [`products.json`](products.md#productsjson)
-  lists. agi can list, number and find them there, and changes and deletes none of them. `/prd` writes nothing there.
+  lists. agi can list, number and find them there, and changes and deletes none of them. `/prd` writes nothing there. [Move them](#moving-old-prds-and-sprint-pages) once it is connected.
 
 ## Secrets
 

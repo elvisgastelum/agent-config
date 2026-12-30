@@ -22,12 +22,14 @@ type Runner interface {
 }
 
 // ExecRunner is the Runner that starts real processes.
-type ExecRunner struct{}
+type ExecRunner struct {
+	Warned func(text string) // gets the stderr of a program that succeeded, on one line; nil for nobody
+}
 
 // Run runs name with args for dir, in the folder gitsafe allows: the provider tools run git too. The
 // environment cannot redirect git, messages are in English, and nothing prompts. The stderr in an
 // error is one line that is safe to print and has no credentials of a remote URL.
-func (ExecRunner) Run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+func (r ExecRunner) Run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
 	folder, err := gitsafe.Folder(dir)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
@@ -58,6 +60,9 @@ func (ExecRunner) Run(ctx context.Context, dir, name string, args ...string) ([]
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("%s: %w: %s", name, err, message(stderr.String()))
+	}
+	if r.Warned != nil && stderr.Len() > 0 {
+		r.Warned(message(stderr.String()))
 	}
 	return stdout.Bytes(), nil
 }
