@@ -20,7 +20,7 @@ Skip it for a single ticket, or when most tickets change the same files. Skip it
 2. **You** type `/continue parallel-wave` in a new session (`$continue parallel-wave` in Codex).
 3. **The agent** finds the next wave: every ticket that waits for no unfinished one. If two touch the same file, the later one moves on. It shows you the waves and merge order before it creates anything, so you can stop it.
 4. **The agent** gives each ticket its own worktree, a second checked-out copy of your repository, and a helper agent that builds it and opens a pull request.
-5. **The agent** merges one pull request at a time. Before each merge it updates the branch and runs the checks again. A wave of one ticket stops at the open pull request, and you merge it.
+5. **The agent** merges one pull request at a time. Before each merge it updates the branch and runs the checks again. A wave of one ticket stops at the open pull request: you merge it and, if you use Kaneo, move the ticket to Done.
 6. **The agent** explains the changes and names the next wave. One run builds one wave.
 7. **You** try the result, then type the command again.
 
@@ -28,7 +28,7 @@ Skip it for a single ticket, or when most tickets change the same files. Skip it
 
 Pull requests go into the branch `dev` if your repository has one, else into the default branch, such as `main`.
 
-For the last word on that, first run `/brief` with the epic's id and choose the epic branch. The waves merge there, and the agent asks for your approval before the epic goes into `dev` or `main`.
+To approve the work before it gets there, first run `/brief` with the epic's id and choose the epic branch. The waves merge there, and the agent asks for your approval before the epic goes into `dev` or `main`.
 
 The agent stops and reports when it cannot resolve a conflict with confidence, checks keep failing, or a person must review a pull request. Those stay open.
 
@@ -55,7 +55,7 @@ You type this once per wave, and merge the pull requests of A and D yourself:
 
 - **Every ticket waits for the one before.** A chain such as database, server, page cannot run in parallel. Put the shared part in one small first ticket, and make each other ticket work on its own.
 - **The list of touched files is incomplete.** Two agents then change one file, and the merge can conflict. Check for tests and generated files, such as lockfiles.
-- **You start more tickets than you can follow.** Every ticket has its own lead agent on the strongest step of the [model ladder](../items/model-ladder.md), so a big wave uses many tokens at once. `/continue parallel 2` builds at most two tickets. Without a number it is four.
+- **You start more tickets than you can follow.** A wave builds all its tickets at once, each with its own lead agent, which uses many tokens. Use `/continue parallel 2` instead: it takes at most two open tickets.
 - **Your project has no tests.** Checks decide each merge, so a broken change goes unnoticed. Build one ticket at a time and check it yourself.
 
 ## Install it
@@ -65,4 +65,4 @@ agi install planning
 agi install continue
 ```
 
-[Planning](../items/planning.md) writes tickets, [continue](../items/continue.md) builds them, [brief](../items/brief.md) is optional. The agent needs access to pull requests, for example through GitHub's `gh`. In Codex and Pi, `agi doctor` says when something needed to start helper agents is missing. Restart open sessions.
+[Planning](../items/planning.md) writes tickets, [continue](../items/continue.md) builds them. For `/brief`, add `agi install brief`. The agent needs access to pull requests, for example through GitHub's `gh`. In Codex and Pi, `agi doctor` says when something needed to start helper agents is missing. Restart open sessions.

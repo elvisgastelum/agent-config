@@ -10,7 +10,7 @@ Your session can start a helper, a second agent, for one task. It sees nothing o
 
 Use it for bulky work that needs little judgment: questions over many files, tests copied from an existing one, or one change in many files.
 
-Skip it when describing a change takes longer than making it. Keep design choices, the search for the cause of a bug, and changes to sign-in, personal data or money in your session. A helper may still gather evidence.
+Skip it when describing a change takes longer than making it. Keep these in your session: design choices, the search for the cause of a bug, and changes to sign-in, data, money or code that runs in parallel. A helper may still gather the evidence.
 
 ## Who does what
 
@@ -31,7 +31,7 @@ Skip it when describing a change takes longer than making it. Keep design choice
 | balanced | new logic in one part of the code, reviews of changes with little risk |
 | deep | reviews of risky changes, and edits that balanced could not do |
 
-In Claude Code, OpenCode and Pi, the steps are three models of Anthropic: Haiku, Sonnet and Opus. In Codex, all three use the model of your session, with low, medium or high effort. To give the fast step a cheaper model there, run:
+By default, the steps in Claude Code, OpenCode and Pi are three models of Anthropic: Haiku, Sonnet and Opus. In Codex, all three use the model of your session, with low, medium or high effort. To give the fast step a cheaper model there, run:
 
 ```sh
 agi install model-ladder --model codex:fast=<model id>

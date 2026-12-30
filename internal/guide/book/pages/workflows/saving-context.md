@@ -80,4 +80,4 @@ agi install model-ladder
 
 [Model ladder](../items/model-ladder.md) brings the helper agents, the rules and, in Claude Code, the guard. Restart sessions that are already open.
 
-To keep decisions between sessions, add [planning](../items/planning.md). For a whole epic, a group of tickets, [brief](../items/brief.md) prepares the text a new session starts from.
+To keep decisions between sessions, add [planning](../items/planning.md) with `agi install planning`. The command `/continue` comes with `agi install continue`. For a whole epic, a group of tickets, [brief](../items/brief.md) prepares the text a new session starts from.
