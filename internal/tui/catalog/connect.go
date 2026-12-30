@@ -27,13 +27,23 @@ func ConnectFlow(env *tuiapp.Env, dir string, lines, next []string) tuiapp.Flow 
 		return nil
 	}
 	s := newSession(env, "Connect a plan repo")
-	message := append(slices.Clone(lines), "", env.App.Tildify(root)+" has no plan repo yet, so its plans stay in .plans. Connect it?")
-	p := newSelect(s.look, strings.TrimLeft(strings.Join(message, "\n"), "\n"), []option{
+	question := env.App.Tildify(root) + " has no plan repo yet, so its plans stay in .plans. Connect it?"
+	p := newSelect(s.look, question, []option{
 		{value: "connect", label: "Connect", hint: "to the plan repo that your team has"},
 		{value: "create", label: "Create", hint: "a plan repo for your team, in an empty git repository, and connect"},
 		{value: "later", label: "Not now"},
 	}, "connect")
-	p.wrap = s.wrap
+	// The question and the options are always on the screen; lines get the rest of it.
+	p.head = func() []string {
+		ask, room := s.wrap([]string{question}), s.room()
+		if len(lines) == 0 {
+			return ask
+		}
+		if room > 0 {
+			room -= len(ask) + len(p.opts)
+		}
+		return append(fit(nil, s.wrap(lines), room), ask...)
+	}
 	later := func() outcome {
 		return s.result(nil, slices.Concat([]string{"Nothing was connected."}, track.ConnectSteps(env.App.Paths(), root), next)...)
 	}

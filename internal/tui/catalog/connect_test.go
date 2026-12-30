@@ -145,6 +145,13 @@ func TestConnectQuestionWraps(t *testing.T) {
 	}})
 	h.WaitFor("denied", "Connect it?", "Not now")
 	quit(h)
+
+	// More than fits is cut, never the question.
+	h = apptest.Start(t, apptest.Options{Start: func(env *tuiapp.Env) tuiapp.Flow {
+		return tuicatalog.ConnectFlow(env, repo, slices.Repeat([]string{strings.Repeat("word ", 40)}, 10), nil)
+	}})
+	h.WaitFor("more line(s)", "Connect it?", "Not now")
+	quit(h)
 }
 
 func TestConnectRunsTheCommand(t *testing.T) {
