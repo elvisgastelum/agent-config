@@ -1,0 +1,8 @@
+{
+  "answer": "No. agi only reads Kaneo, for agi run plan progress. A test fails when another package uses the Kaneo client or a call writes with it.",
+  "decided_by": "recommendation",
+  "id": 943017999182126535,
+  "question": "Does agi mirror a plan repo to Kaneo? (IPT-74)",
+  "topic": "tracking",
+  "why": "The epic drops the mirror: a plan is tracked in one place."
+}
