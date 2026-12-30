@@ -25,7 +25,7 @@ You also need the [MCP server](../start/glossary.md#mcp-server) of your design t
 5. **The agent** notes for each requirement which part of the design it comes from, or "not in the design" and who decided it.
 6. **You** type `/continue` to build. **The agent** reads the frames again before a ticket. When one changed, it stops and asks which version counts.
 7. **The agent** compares the result with the design. Each difference is fixed, asked about, or put in a later ticket.
-8. **You** see each screen next to its design at the end of the whole [epic](../start/glossary.md#epic), for work that starts in the design. You approve it or say what is wrong.
+8. **You** see each design at the end of the whole [epic](../start/glossary.md#epic), next to the built screen when the app can run. This step is for work that starts in the design. You approve it or say what is wrong.
 
 When design and code disagree, the design wins by default, but the agent asks you.
 

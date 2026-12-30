@@ -6,7 +6,7 @@
       correct: true
       explanation: It says if there is a new version and changes nothing.
     - text: Run `agi status` and read the version it offers.
-      explanation: agi looks for a new version only when you ask with `agi self-update`.
+      explanation: agi looks for a new version only when you ask, and `agi status` offers none.
 - question: You ran `brew upgrade --cask elvisgastelum/tap/agent-config`. What is left to do?
   answers:
     - text: Nothing, because Homebrew also updates the skills and guards.
