@@ -70,8 +70,8 @@ func (p planCursor) knows(key string) bool {
 // more. What was left out for good stays so, and the end of something that was shown is still told. session is what
 // planstore.SessionOr returns, and dataDir is paths.DataDir. It needs no lock of a clone, so nothing holds it up.
 func Repeat(dataDir, session string) error {
-	if session == "" {
-		return nil
+	if _, err := os.Stat(filepath.Join(dataDir, cursorFolder)); session == "" || errors.Is(err, fs.ErrNotExist) {
+		return nil // no session was shown anything yet
 	}
 	return writeFile(contextFile(dataDir, session), []byte(rand.Text()))
 }

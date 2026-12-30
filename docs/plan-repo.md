@@ -295,7 +295,8 @@ agi.actor` to a handle that fits. Whoever forges the commit too is not found: pu
 
 **The cursor.** What a session has seen is in `inbox/` in agi's data folder, one file for each session, repository and plan repo,
 never in a repository. It holds what the plans said and not which files said it, so a new clone repeats nothing, and a
-change that arrives late is not missed. When the file is lost or damaged the inbox starts as for a new session, and says so. A file that
+change that arrives late is not missed. When the file is lost or damaged the inbox starts as for a new session, and says so. A `.context` file
+beside it notes when a session [lost its context](#the-inbox-in-claude-code). A file that
 was not written for 60 days may be removed. The session is the one that a [change](plans.md#who-made-a-change) records. In a
 terminal without an agent there is none, so each `agi run inbox` there shows what counts now, within the same limits.
 

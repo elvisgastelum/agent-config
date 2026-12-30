@@ -37,13 +37,12 @@ const (
 	stopsYet = `"hook_event_name":"Stop","stop_hook_active":true`
 )
 
-// TestPlan: which moments show the inbox in which mode, and which have it start again.
-func TestPlan(t *testing.T) {
-	type does struct{ repeat, show bool }
+// TestMoments: which moments show the inbox in which mode, and after which the agent has lost what it was shown.
+func TestMoments(t *testing.T) {
 	starts := []string{startup, compact, cleared}
 	goesOn := []string{resume, fork}
 	rest := []string{prompt, list, claim, commit, openPR, stops, stopsYet, `"hook_event_name":"Other"`}
-	for mode, shows := range map[config.InboxMode][]string{
+	for mode, want := range map[config.InboxMode][]string{
 		config.InboxOff:          nil,
 		config.InboxSessionStart: slices.Concat(starts, goesOn),
 		config.InboxDeltas:       slices.Concat(starts, goesOn, []string{prompt}),
@@ -54,11 +53,11 @@ func TestPlan(t *testing.T) {
 			if err := json.Unmarshal([]byte("{"+moment+"}"), &in); err != nil {
 				t.Fatal(err)
 			}
-			want := does{mode != config.InboxOff && slices.Contains(starts, moment), slices.Contains(shows, moment)}
-			var got does
-			got.repeat, got.show = plan(mode, in)
-			if got != want {
-				t.Errorf("%s, %s: %+v, want %+v", mode, moment, got, want)
+			if got := shows(mode, in); got != slices.Contains(want, moment) {
+				t.Errorf("%s, %s: shows %v", mode, moment, got)
+			}
+			if got := forgot(in); got != slices.Contains(starts, moment) {
+				t.Errorf("%s: forgot %v", moment, got)
 			}
 		}
 	}
@@ -372,7 +371,18 @@ func TestNeverBlocks(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil || out.Specific != nil || !strings.Contains(out.SystemMessage, "config.json") {
 		t.Errorf("the person is told %q, %v", stdout.String(), err)
 	}
+	fails(prompt, `unknown mode "hourly"`)
+	req, _ = old.request(compact, new(bytes.Buffer))
+	hookrun.Run(hookrun.InboxStart, req)
 	s.mode("deltas")
+	old.shows(prompt)
+
+	// A compaction while the session is in a folder without a plan repo.
+	away := old
+	away.code = &Code{Dir: t.TempDir()}
+	away.silent(compact, prompt)
+	old.shows(prompt)
+	old.silent(prompt)
 
 	for _, stdin := range []string{"", "{", "[]", "null", `{"cwd":3}`} {
 		stdout.Reset()

@@ -77,7 +77,7 @@ func Ops(p paths.Paths, mode config.InboxMode, component, item string) []manifes
 		ops = add(ops, sessionStart, "", hookrun.InboxStart)
 		ops = add(ops, userPrompt, "", hookrun.InboxPrompt)
 	case config.InboxCheckpoints:
-		ops = add(ops, sessionStart, "", hookrun.InboxStart) // shows nothing, see plan
+		ops = add(ops, sessionStart, "", hookrun.InboxStart) // shows nothing, see forgot
 		ops = add(ops, postToolUse, toolMatcher, hookrun.InboxCheckpoint)
 		ops = add(ops, stop, "", hookrun.InboxStop)
 	}
@@ -98,22 +98,26 @@ type input struct {
 	} `json:"tool_input"`
 }
 
-// plan says what a hook does for in: repeat has everything that still counts shown again, and show shows the inbox.
-func plan(mode config.InboxMode, in input) (repeat, show bool) {
+// shows reports whether the hook shows the inbox.
+func shows(mode config.InboxMode, in input) bool {
 	switch in.Event {
 	case sessionStart:
-		// The agent starts with nothing, or with a summary. After resume and fork it has the whole conversation.
-		repeat = mode != config.InboxOff && slices.Contains([]string{"startup", "clear", "compact"}, in.Source)
-		return repeat, mode == config.InboxDeltas || mode == config.InboxSessionStart
+		return mode == config.InboxDeltas || mode == config.InboxSessionStart
 	case userPrompt:
-		return false, mode == config.InboxDeltas
+		return mode == config.InboxDeltas
 	case postToolUse:
-		return false, mode == config.InboxCheckpoints && isCheckpoint(in)
+		return mode == config.InboxCheckpoints && isCheckpoint(in)
 	case stop:
 		// The text makes the agent go on, so one that goes on because of a stop hook may stop now.
-		return false, mode == config.InboxCheckpoints && !in.Active
+		return mode == config.InboxCheckpoints && !in.Active
 	}
-	return false, false
+	return false
+}
+
+// forgot reports whether the agent starts with nothing, or with a summary. After resume and fork it has the whole
+// conversation.
+func forgot(in input) bool {
+	return in.Event == sessionStart && slices.Contains([]string{"startup", "clear", "compact"}, in.Source)
 }
 
 // checkpoint finds a claim, a commit or a new pull request in a command line. It is wide on purpose: a wrong match
@@ -189,18 +193,17 @@ func delegated(host paths.Paths) bool {
 }
 
 func read(ctx context.Context, host paths.Paths, in input) result {
+	if forgot(in) { // whatever fails after it, and in whatever folder: the session can go on in another one
+		if err := inbox.Repeat(host.DataDir(), planstore.SessionOr(in.Session)); err != nil {
+			return result{err: err}
+		}
+	}
 	if planrepo.Connected(host.DataDir(), in.Cwd) == nil {
 		return result{}
 	}
 	cfg, err := config.Load(host.ConfigPath())
 	if err != nil {
 		return result{err: err}
-	}
-	repeat, show := plan(cfg.InboxMode.OrDefault(), in)
-	if repeat { // before anything that can fail or wait, or a later hook would not know
-		if err := inbox.Repeat(host.DataDir(), planstore.SessionOr(in.Session)); err != nil {
-			return result{err: err}
-		}
 	}
 	if cfg.InboxModeErr != nil {
 		res := result{err: cfg.InboxModeErr}
@@ -209,7 +212,7 @@ func read(ctx context.Context, host paths.Paths, in input) result {
 		}
 		return res
 	}
-	if !show {
+	if !shows(cfg.InboxMode.OrDefault(), in) {
 		return result{}
 	}
 	store, err := planstore.OpenStore(ctx, host.DataDir(), in.Cwd)
