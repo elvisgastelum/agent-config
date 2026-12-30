@@ -125,12 +125,11 @@ func holding(snaps []Snapshot) map[string]heldEvent {
 	return held
 }
 
-// refresh returns the text of a snapshot of this machine that nobody else has, with what the plan repo made of its
-// events in the meantime: somebody may have edited one to take out a secret after this machine folded it. Such an
-// event then counts as edited here as well, so the old text does not come back when its file goes. An event that was
-// edited on this machine stays; one with the text that base has, the newest commit that both sides know, got it from
-// an earlier refresh that was not pushed. changed is false when there is nothing to do.
-func (s *Sync) refresh(ctx context.Context, name, blob string, base, remote planAt) (data []byte, changed bool, err error) {
+// withoutChanged returns the text of a snapshot of this machine that nobody else has, without the events of which the
+// plan repo, in the commit remote with the files theirs, has another text by now. Somebody may have edited one to take
+// out a secret after this machine folded it, and the old text must not come back when its file goes. Nothing is lost,
+// as the plan repo has these events. data is nil when no event is left, and changed is false when all stay.
+func (s *Sync) withoutChanged(ctx context.Context, name, blob, remote string, theirs listing) (data []byte, changed bool, err error) {
 	var snap Snapshot
 	damaged := false
 	if err := s.c.blobs(ctx, []string{blob}, func(_ int, data []byte) error {
@@ -142,54 +141,34 @@ func (s *Sync) refresh(ctx context.Context, name, blob string, base, remote plan
 		return nil, false, err
 	}
 	plan := strings.TrimSuffix(path.Dir(name), "/"+SnapshotsDir)
-	ids := sortedKeys(snap.Events)
-	now, err := s.eventTexts(ctx, remote, plan, ids)
+	snaps, err := s.snapshotsIn(ctx, remote, plan)
 	if err != nil {
 		return nil, false, err
 	}
-	was, err := s.eventTexts(ctx, base, plan, ids)
-	if err != nil {
-		return nil, false, err
-	}
-	for _, id := range ids {
-		text := snap.Events[id]
-		edited := blobID(text) != snap.Folded[id] && !bytes.Equal(text, was[id])
-		// Anything but another value is damage, which is repaired in the file of the event and must not get in here.
-		if !edited && now[id] != nil && !bytes.Equal(now[id], text) && sameButValue(text, now[id]) {
-			snap.Events[id], changed = now[id], true
+	held, folded := HeldEvents(snaps), map[string]bool{}
+	for _, other := range snaps {
+		for id := range other.Folded {
+			folded[id] = true
 		}
 	}
-	if !changed {
-		return nil, false, nil
+	for id := range snap.Events {
+		same := true
+		if file := theirs.files[theirs.key(plan+"/"+EventsDir+"/"+id+".json")]; file.blob != "" {
+			same = file.blob == snap.Folded[id]
+		} else if folded[id] { // without a text it does not count any more
+			same = held[id] != nil && blobID(held[id]) == snap.Folded[id]
+		}
+		if !same {
+			delete(snap.Events, id)
+			delete(snap.Folded, id)
+			changed = true
+		}
+	}
+	if !changed || len(snap.Folded) == 0 {
+		return nil, changed, nil
 	}
 	data, err = snap.Encode()
-	return data, err == nil, err
-}
-
-// planAt is a commit with its files.
-type planAt struct {
-	commit string
-	files  listing
-}
-
-// eventTexts returns the texts that count for the events ids of a plan in a commit: of its file, else of its snapshots.
-func (s *Sync) eventTexts(ctx context.Context, at planAt, plan string, ids []string) (map[string][]byte, error) {
-	snaps, err := s.snapshotsIn(ctx, at.commit, plan)
-	if err != nil {
-		return nil, err
-	}
-	held := HeldEvents(snaps)
-	texts := map[string][]byte{}
-	var loose, blobs []string
-	for _, id := range ids {
-		if file := at.files.files[at.files.key(plan+"/"+EventsDir+"/"+id+".json")]; file.blob != "" && !file.link {
-			loose, blobs = append(loose, id), append(blobs, file.blob)
-		} else if held[id] != nil {
-			texts[id] = held[id]
-		}
-	}
-	err = s.c.blobs(ctx, blobs, func(i int, data []byte) error { texts[loose[i]] = bytes.Clone(data); return nil })
-	return texts, err
+	return data, changed, err
 }
 
 // mergeSnapshots merges two versions of a snapshot in which persons edited events. ok is false when they are not

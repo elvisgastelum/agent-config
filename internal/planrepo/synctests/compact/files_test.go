@@ -323,6 +323,9 @@ func compactOffline(w Team, m *Machine) {
 func TestSecretStaysOut(t *testing.T) {
 	for _, from := range []string{"the event", "the snapshot"} {
 		for _, late := range []bool{false, true} {
+			if from == "the snapshot" && !late {
+				continue // TestSecretsTakenOutOneByOne has it
+			}
 			t.Run(fmt.Sprintf("%s, late %t", from, late), func(t *testing.T) {
 				w := Start(t)
 				a, b := w.A, w.B
@@ -359,17 +362,11 @@ func TestSecretStaysOut(t *testing.T) {
 				}
 				b.Quiet(nil)
 				w.Same(t, want)
-				if from == "the snapshot" && !late {
-					a.Quiet(func() { Compact(a, false) }) // the edited event is folded again first
-				}
 				if !late {
 					sync()
 				}
 				w.Same(t, want)
 				for _, m := range []*Machine{a, b} {
-					if n := len(Files(m, Snapshots)); n < 2 {
-						t.Errorf("%d snapshots", n)
-					}
 					for _, file := range Files(m, Snapshots) {
 						if strings.Contains(m.Read(Snapshots+filepath.Base(file)), "hunter2") {
 							t.Errorf("%s: the secret is in %s", m.M.Name, file)
@@ -423,7 +420,7 @@ func TestSecretCrossesASnapshot(t *testing.T) {
 	w.Same(t, want)
 }
 
-// TestSecretsTakenOutOneByOne: a snapshot that waits for its push, and got the first edit already, gets the next one.
+// TestSecretsTakenOutOneByOne: a snapshot waits for its push while somebody edits its events more than once.
 func TestSecretsTakenOutOneByOne(t *testing.T) {
 	for _, event := range []bool{false, true} {
 		t.Run(fmt.Sprintf("the event is there %t", event), func(t *testing.T) {
@@ -466,22 +463,64 @@ func TestSecretsTakenOutOneByOne(t *testing.T) {
 	}
 }
 
-// TestSpoiledEventStaysOut: a damaged event does not get into a snapshot, so to repair its file is enough.
-func TestSpoiledEventStaysOut(t *testing.T) {
-	w := Start(t)
-	a, b := w.A, w.B
-	a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'hunter2' WHERE id = 'T1'") })
-	b.Quiet(nil)
-	want := State(a)
-	compactOffline(w, b)
-	name := Events + filepath.Base(Files(a, Events)[0])
-	good := a.Read(name)
-	a.Quiet(func() { a.Write(name, "{}\n") })
-	b.Quiet(nil)
-	a.Quiet(func() { a.Write(name, good) })
-	w.Same(t, want)
-	if text := b.Read(Snapshots + filepath.Base(Files(b, Snapshots)[0])); !strings.Contains(text, "hunter2") {
-		t.Error(text)
+// TestChangedEventLeavesTheSnapshot: what somebody made of an event, whatever it is, wins over the text in a snapshot
+// that waits for its push. The other events of that snapshot stay in it.
+func TestChangedEventLeavesTheSnapshot(t *testing.T) {
+	for _, now := range []string{"null", "[]", `"-----BEGIN ` + `PRIVATE KEY-----"`} {
+		t.Run(now, func(t *testing.T) {
+			w := Start(t)
+			a, b := w.A, w.B
+			a.Quiet(func() {
+				Query(a, "ana", "UPDATE tickets SET pr_url = 'https://hunter2@h/x' WHERE id = 'T1'")
+				Query(a, "ana", "UPDATE tickets SET pr_url = 'https://h/y' WHERE id = 'T2'")
+			})
+			b.Quiet(nil)
+			want := State(a)
+			offline(w, b, func() {
+				if rep := Compact(b, false); rep.Folded != 2 {
+					t.Errorf("%+v", rep)
+				}
+			})
+			name := Events + filepath.Base(Files(a, Events)[0])
+			good := a.Read(name)
+			a.M.Use()
+			edit := strings.Replace(good, `"https://hunter2@h/x"`, now, 1)
+			if strings.Contains(now, "PRIVATE") {
+				example := filepath.Join(a.TempDir(), "example")
+				if err := os.WriteFile(example, []byte(edit), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if n, err := a.C.AllowSecrets(t.Context(), example, Yes); n != 1 || err != nil {
+					t.Fatal(n, err)
+				}
+			}
+			a.Quiet(func() { a.Write(name, edit) })
+			if now == "[]" { // no value of an event: b takes it in, and the file is repaired later
+				b.Quiet(nil)
+				a.Quiet(func() { a.Write(name, good) })
+			} else {
+				want = State(a)
+				a.Quiet(func() { Compact(a, false) })
+				*w.Clock = w.Clock.Add(31 * Day)
+				a.Quiet(func() { Compact(a, false) })
+				if now == "null" && len(Files(a, Events)) != 0 {
+					t.Error("the event is left")
+				}
+				b.Quiet(nil)
+			}
+			w.Same(t, want)
+			mine := 0
+			for _, file := range Files(b, Snapshots) {
+				if text := b.Read(Snapshots + filepath.Base(file)); strings.Contains(text, "hunter2") {
+					t.Error(text)
+				} else if strings.Contains(text, "https://h/y") {
+					mine++
+				}
+			}
+			if mine == 0 {
+				t.Error("no snapshot has the other event")
+			}
+		})
 	}
 }
 
