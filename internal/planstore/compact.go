@@ -15,7 +15,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
-// A compaction folds events of a plan into a snapshot (planrepo.Snapshot), a new file that never changes. The
+// A compaction folds events of a plan into a snapshot (planrepo.Snapshot), a new file that agi never changes. The
 // snapshot names every event that it folded and holds the ones that still count, whole: see counting. So what is read
 // is always a set of events, each with its id, and nothing has to know in which kind of file one is:
 //
@@ -89,16 +89,13 @@ func readSnapshots(dir string) ([]planSnapshot, error) {
 	return out, nil
 }
 
-// heldEvents are the events in the snapshots by id. When somebody edited an event between two compactions, the text
-// in the newer snapshot counts, on every machine.
+// heldEvents are the events in the snapshots by id, see planrepo.HeldEvents.
 func heldEvents(snaps []planSnapshot) map[string][]byte {
-	held := map[string][]byte{}
-	for _, s := range snaps {
-		for id, data := range s.Events {
-			held[id] = data
-		}
+	list := make([]planrepo.Snapshot, len(snaps))
+	for i, s := range snaps {
+		list[i] = s.Snapshot
 	}
-	return held
+	return planrepo.HeldEvents(list)
 }
 
 // counting returns the ids of the events, which are sorted by id, that still count. The others can go without a

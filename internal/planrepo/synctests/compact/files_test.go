@@ -1,5 +1,4 @@
-// Package compactfiles_test has what the sync and a compaction do with the files of events and snapshots.
-package compactfiles_test
+package compact_test
 
 import (
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
-	. "github.com/elvisgastelum/agent-config/internal/planrepo/synctests/compact/team"
 	. "github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
@@ -250,5 +248,65 @@ func TestAllowedTextBeside(t *testing.T) {
 			t.Errorf("%+v", rep)
 		}
 	})
+	w.Same(t, want)
+}
+
+// redact takes a text out of the snapshots of the machine.
+func redact(m *Machine, secret string) {
+	m.Helper()
+	for _, file := range Files(m, Snapshots) {
+		name := Snapshots + filepath.Base(file)
+		m.Write(name, strings.ReplaceAll(m.Read(name), secret, "gone"))
+	}
+}
+
+// TestTwoSecretsTakenOut: two people edit different events of one snapshot at once. Of one event only the same edit
+// merges.
+func TestTwoSecretsTakenOut(t *testing.T) {
+	w := Start(t)
+	a, b := w.A, w.B
+	a.Quiet(func() {
+		Query(a, "ana", "UPDATE tickets SET title = 'first1' WHERE id = 'T1'")
+		Query(a, "ana", "UPDATE tickets SET title = 'second2' WHERE id = 'T2'")
+	})
+	a.Quiet(func() { Compact(a, false) })
+	*w.Clock = w.Clock.Add(31 * Day)
+	a.Quiet(func() { Compact(a, false) })
+	b.Quiet(nil)
+	if said := b.Command(true, func() { redact(b, "second2") }); said != "" {
+		t.Fatal(said)
+	}
+	a.Quiet(func() { redact(a, "first1") })
+	b.Quiet(nil)
+	a.Quiet(nil)
+	want := State(a)
+	if want[0][0][1] != "gone" || want[0][1][1] != "gone" {
+		t.Errorf("%v", want)
+	}
+	w.Same(t, want)
+
+	name := Snapshots + filepath.Base(Files(a, Snapshots)[0])
+	b.Command(true, func() { b.Write(name, strings.Replace(b.Read(name), "gone", "b", 1)) })
+	a.Quiet(func() { a.Write(name, strings.Replace(a.Read(name), "gone", "a", 1)) })
+	Contains(t, b.Command(false, nil), name, "agi cannot merge the two")
+}
+
+// TestSecretStaysOut: a machine that compacted offline, before a secret was taken out of a snapshot, does not bring it
+// back.
+func TestSecretStaysOut(t *testing.T) {
+	w := Start(t)
+	a, b := w.A, w.B
+	a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'hunter2' WHERE id = 'T1'") })
+	b.Quiet(nil)
+	a.Quiet(func() { Compact(a, false) })
+	b.Command(true, func() { Compact(b, false) }) // later, so its id is higher
+	*w.Clock = w.Clock.Add(31 * Day)
+	a.Quiet(func() { Compact(a, false) })
+	a.Quiet(func() { redact(a, "hunter2") })
+	want := State(a)
+	if want[0][0][1] != "gone" {
+		t.Fatal(want)
+	}
+	b.Quiet(nil)
 	w.Same(t, want)
 }

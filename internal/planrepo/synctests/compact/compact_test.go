@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
-	. "github.com/elvisgastelum/agent-config/internal/planrepo/synctests/compact/team"
 	. "github.com/elvisgastelum/agent-config/internal/planrepotest"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )

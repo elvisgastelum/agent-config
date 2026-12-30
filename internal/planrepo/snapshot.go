@@ -17,8 +17,8 @@ import (
 // A snapshot holds what some events of a plan come to, so that the files of these events can go. A person makes one
 // with agi run plan compact (planstore.Plan.Compact). agi never changes or removes its file, and shares only one change
 // that a person makes in it: another text in the value of an event, to take out a secret (see unfitSnapshot). Several
-// snapshots of one plan are read together with the events that still have a file. When two hold an event with
-// different texts, the one with the higher id counts.
+// snapshots of one plan are read together with the events that still have a file; HeldEvents says
+// which text of an event counts when two hold it with different ones.
 //
 // The sync brings back every record that is gone, and an event is one. The only exception is an event that a snapshot
 // in the same commit folded with exactly the content that git has, see foldedAway.
@@ -92,6 +92,50 @@ func DecodeSnapshot(data []byte) (Snapshot, error) {
 		s.Events[id] = []byte(text)
 	}
 	return s, nil
+}
+
+// HeldEvents returns the events that the snapshots of a plan hold, by id. snaps are in the order of their ids. Of
+// different texts of one event, one that a person edited in its snapshot counts, so that a snapshot which somebody
+// made offline before that does not bring a secret back. Among those the one in the snapshot with the highest id counts,
+// and so it does when there is none.
+func HeldEvents(snaps []Snapshot) map[string][]byte {
+	held, edited := map[string][]byte{}, map[string]bool{}
+	for _, s := range snaps {
+		for id, text := range s.Events {
+			if edit := blobID(text) != s.Folded[id]; edit || !edited[id] {
+				held[id], edited[id] = text, edit
+			}
+		}
+	}
+	return held
+}
+
+// mergeSnapshots merges two versions of a snapshot in which persons edited events. ok is false when they are not
+// versions of one snapshot, or edited the same event in different ways.
+func mergeSnapshots(base, ours, theirs []byte) (merged []byte, ok bool) {
+	var s [3]Snapshot
+	for i, data := range [][]byte{base, ours, theirs} {
+		var err error
+		if s[i], err = DecodeSnapshot(data); err != nil {
+			return nil, false
+		}
+		if !s[i].Time.Equal(s[0].Time) || !maps.Equal(s[i].Folded, s[0].Folded) || len(s[i].Events) != len(s[0].Events) {
+			return nil, false
+		}
+	}
+	for id, was := range s[0].Events {
+		our, their := s[1].Events[id], s[2].Events[id]
+		switch {
+		case our == nil || their == nil:
+			return nil, false
+		case bytes.Equal(our, was):
+			s[1].Events[id] = their
+		case !bytes.Equal(their, was) && !bytes.Equal(our, their):
+			return nil, false
+		}
+	}
+	merged, err := s[1].Encode()
+	return merged, err == nil
 }
 
 func isSnapshot(name string) bool {
@@ -196,23 +240,22 @@ func (s *Sync) foldedAway(ctx context.Context, commit, name, blob string) (bool,
 			}
 		}
 		folded = map[string]bool{}
-		held := map[string]string{} // by event, the git name of the text that counts
+		var snaps []Snapshot
 		if err := s.c.blobs(ctx, ids, func(_ int, data []byte) error {
 			if snap, err := DecodeSnapshot(data); err == nil { // a damaged one proves nothing
 				for id, blob := range snap.Folded {
 					folded[id+" "+blob] = true
 				}
-				for id, text := range snap.Events {
-					held[id] = blobID(text)
-				}
+				snaps = append(snaps, snap)
 			}
 			return nil
 		}); err != nil {
 			return false, err
 		}
+		held := HeldEvents(snaps)
 		maps.DeleteFunc(folded, func(at string, _ bool) bool {
 			id, blob, _ := strings.Cut(at, " ")
-			return held[id] != "" && held[id] != blob
+			return held[id] != nil && blobID(held[id]) != blob
 		})
 		if s.folded == nil {
 			s.folded = map[string]map[string]bool{}

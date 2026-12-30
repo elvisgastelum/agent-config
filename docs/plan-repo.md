@@ -301,7 +301,9 @@ As with [confirming a remote](#confirming-a-remote), this stops mistakes and not
    nothing below takes those back. Then the leaked value is worth nothing, and the other steps only tidy up.
 2. **Look at what it was used for** since the push, in the logs of that service.
 3. **Take it out of the current files.** Find them with `git -C <clone> grep -l <part of the value>`. Edit each of
-   them in the clone, also the `.json` ones, and keep the rest of the line. A [snapshot](#compacting-a-plan) can hold the value too. The next `agi` command brings the edit to every machine.
+   them in the clone, also the `.json` ones, and keep the rest of the line. A [snapshot](#compacting-a-plan) can hold the value too. The text that you edit in it
+   also wins over the old text in a snapshot that somebody made offline before. The next `agi` command brings the edit to every machine.
+   Search again once everyone who was offline has synced: their old events can still have the value.
 4. **Take it out of the history only if you must**, for example because the value cannot be rotated. Everyone has to stop using the plan repo meanwhile:
    1. Every member runs an `agi` command, such as `agi status`, until nothing waits on their machine.
    2. One person makes a fresh clone somewhere else, rewrites it with [`git filter-repo --replace-text`](https://github.com/newren/git-filter-repo), allows

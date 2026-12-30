@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -16,7 +17,8 @@ import (
 // command, and what the pushed history says about them. planstore decides with it who owns a ticket.
 
 // claimsReadFile is in Clone.Home: one line per plan with its name, the ids of its events that are no claims, and its
-// snapshots without a claim, as snapshots/<id>. Neither ever changes, so agi reads those once.
+// snapshots without a claim, as snapshots/<id>. No edit that agi shares makes a claim of one of them, so agi reads
+// those once.
 const claimsReadFile = "claims-read"
 
 // claimsPushedFile is in Clone.Home: the files of claims that agi saw in the remote, one in a line, see EverPushed.
@@ -125,7 +127,7 @@ func snapshotClaims(dir string, known map[string]bool) (claims map[string][]byte
 	if err != nil {
 		return nil, nil, false, err
 	}
-	claims = map[string][]byte{}
+	var snaps []Snapshot
 	for _, e := range entries { // in the order of their names, as planstore reads them
 		id, ok := strings.CutSuffix(e.Name(), ".json")
 		if !ok || !e.Type().IsRegular() || strings.HasPrefix(id, ".") || len(strings.Fields(id)) != 1 {
@@ -141,19 +143,15 @@ func snapshotClaims(dir string, known map[string]bool) (claims map[string][]byte
 			if err != nil {
 				return nil, nil, false, nil
 			}
-			has := false
-			for id, text := range s.Events {
-				if bytes.Contains(text, claimWord) {
-					claims[id], has = text, true
-				}
-			}
-			if has {
+			maps.DeleteFunc(s.Events, func(_ string, text []byte) bool { return !bytes.Contains(text, claimWord) })
+			if len(s.Events) > 0 {
+				snaps = append(snaps, s)
 				continue
 			}
 		}
 		none = append(none, word)
 	}
-	return claims, none, true, nil
+	return HeldEvents(snaps), none, true, nil
 }
 
 // globText is name with the characters that filepath.Glob would read as a pattern replaced by one that matches any.

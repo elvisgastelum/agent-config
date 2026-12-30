@@ -1,5 +1,4 @@
-// Package team is the two machines of the tests that compact a plan.
-package team
+package compact_test
 
 import (
 	"fmt"
@@ -19,7 +18,8 @@ const (
 	Day       = 24 * time.Hour
 )
 
-// Team is two machines with a plan that agi can read, and a clock that the test moves.
+// Team is two machines with a plan that agi can read, and a clock that the test moves. The tests that compact a plan
+// use it.
 type Team struct {
 	R     *Repo
 	A, B  *Machine
