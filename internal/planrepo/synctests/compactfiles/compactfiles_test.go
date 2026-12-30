@@ -328,3 +328,68 @@ func restLooksLikeASecret(t *testing.T, edited bool) {
 	})
 	w.Same(t, want)
 }
+
+// TestTwoEditsLookLikeASecret: a person took a secret out of two events, in their files and in the snapshot that waits.
+// Without the events between them the two edited texts can look like another secret. The sync goes on, and the secret
+// stays out of the plan and of every file, also when only snapshots are left.
+func TestTwoEditsLookLikeASecret(t *testing.T) {
+	for i, changed := range map[int]string{1: "a ----- line", 3: "https://h/x"} {
+		t.Run(fmt.Sprintf("event %d changed", i), func(t *testing.T) {
+			w := Start(t)
+			a, b := w.A, w.B
+			header := "-----BEGIN " + "PRIVATE KEY-----"
+			for _, m := range []*Machine{a, b} {
+				m.M.Use()
+				example := filepath.Join(m.TempDir(), "example")
+				if err := os.WriteFile(example, []byte("{\"value\": \"the "+header+" line\"}\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if n, err := m.C.AllowSecrets(t.Context(), example, Yes); n != 1 || err != nil {
+					t.Fatal(n, err)
+				}
+			}
+			a.Quiet(func() {
+				Query(a, "ana", "UPDATE tickets SET title = 'the "+header+" line hunter2' WHERE id = 'T1'")
+				Query(a, "ana", "UPDATE tickets SET title = 'a ----- line' WHERE id = 'T2'")
+				Query(a, "ana", "UPDATE tickets SET pr_url = 'https://hunter2@example.com/"+strings.Repeat("Ab1c", 12)+"' WHERE id = 'T2'")
+				Query(a, "ana", "UPDATE tickets SET pr_url = 'https://h/x' WHERE id = 'T1'")
+			})
+			b.Quiet(nil)
+			Offline(w, b, func() {
+				if rep := Compact(b, false); rep.Folded != 4 || rep.Snapshots != 1 {
+					t.Errorf("%+v", rep)
+				}
+			})
+			if said := b.Command(true, func() {
+				Redact(b, "hunter2")
+				for _, file := range Files(b, Events) {
+					name := Events + filepath.Base(file)
+					b.Write(name, strings.Replace(b.Read(name), "hunter2", "gone", 1))
+				}
+			}); said != "" {
+				t.Fatal(said)
+			}
+			name := Events + filepath.Base(Files(a, Events)[i])
+			a.Quiet(func() { a.Write(name, strings.Replace(a.Read(name), changed, "other", 1)) })
+			b.Quiet(nil)
+			want := State(b)
+			if text := fmt.Sprint(want); strings.Contains(text, "hunter2") || strings.Count(text, "gone") != 2 || !strings.Contains(text, "other") {
+				t.Error(want)
+			}
+			w.Same(t, want)
+			for range 2 {
+				b.Quiet(func() { Compact(b, false) })
+				w.Same(t, want)
+				*w.Clock = w.Clock.Add(31 * Day)
+			}
+			if n := len(Files(b, Events)); n != 0 {
+				t.Errorf("%d events are left", n)
+			}
+			for _, file := range Files(b, Snapshots) {
+				if strings.Contains(b.Read(Snapshots+filepath.Base(file)), "hunter2") {
+					t.Errorf("the secret is in %s", file)
+				}
+			}
+		})
+	}
+}

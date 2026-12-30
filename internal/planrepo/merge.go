@@ -217,7 +217,7 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		case our == old || our == their:
 		case their == "" && old == "" && isSnapshot(name):
 			id = our
-			data, changed, err := s.withoutChanged(ctx, name, our, r.remote, theirs)
+			data, changed, err := s.withoutChanged(ctx, name, our, r.remote, ours, theirs)
 			if err != nil {
 				return err
 			}
