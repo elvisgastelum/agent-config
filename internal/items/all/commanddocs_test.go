@@ -166,10 +166,37 @@ func wrappedNames(prose map[int]string) []commandtext.Mention {
 	return out
 }
 
+// guidePages holds the pages of the guide for people, which show what commands print.
+const guidePages = "internal/guide/book/pages/"
+
+// withoutOutput blanks the lines of the fenced blocks of text whose language is output, and keeps the
+// number of lines.
+func withoutOutput(text string) string {
+	lines := strings.Split(text, "\n")
+	fence, output := "", false // fence is the mark that opened the block the line is in
+	for n, line := range lines {
+		line = strings.TrimSpace(line)
+		mark := line[:len(line)-len(strings.TrimLeft(line, "`"))]
+		if mark == "" {
+			mark = line[:len(line)-len(strings.TrimLeft(line, "~"))]
+		}
+		switch {
+		case fence == "" && len(mark) >= 3:
+			language := strings.Fields(line[len(mark):])
+			fence, output = mark, len(language) > 0 && language[0] == "output"
+		case fence != "" && mark == line && strings.HasPrefix(mark, fence):
+			fence, output = "", false
+		case output:
+			lines[n] = ""
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // oldNames returns the old names in the text of file, numbered by the line of the file they are
 // on. Of a Go file it reads only the comments and the string literals, and data under testdata
 // one line at a time with its escapes undone. Comments and Markdown prose are also read two
-// lines at a time.
+// lines at a time. The output a page of the guide shows is left out.
 func oldNames(file, text string) ([]commandtext.Mention, error) {
 	var out []commandtext.Mention
 	// scan reads part, which starts on the line of the file; a part of one line keeps it.
@@ -236,6 +263,9 @@ func oldNames(file, text string) ([]commandtext.Mention, error) {
 		}
 		entries(text, 1, false)
 	default:
+		if strings.HasPrefix(file, guidePages) {
+			text = withoutOutput(text)
+		}
 		scan(text, 1, false)
 		entries(text, 1, false)
 		fenced := false
@@ -444,6 +474,11 @@ func TestOldNamesInReports(t *testing.T) {
 		{"docs/y.md", "Run agi plan\nand then agi query now.", []string{"docs/y.md:1", "docs/y.md:2"}},
 		{"docs/y.md", "Run agi\n\nplan new.", nil},
 		{"docs/x.md", "Run agi\nplan, as 0.26 ran it.", nil},
+
+		{guidePages + "items/x.md", "```output\nagi plan\n```\n\nRun `agi plan`.", []string{guidePages + "items/x.md:5"}},
+		{guidePages + "items/x.md", "- x\n\n  ~~~~ output\n  ~~~\n  agi plan\n  ~~~~\n\n```sh\nagi plan\n```", []string{guidePages + "items/x.md:9"}},
+		{guidePages + "items/x.md", "````md\n```output\nagi plan\n```\n````", []string{guidePages + "items/x.md:3"}},
+		{"docs/y.md", "```output\nagi plan\n```", []string{"docs/y.md:2"}},
 	} {
 		var got []string
 		for _, report := range oldNamesIn(c.file, c.text, exceptions, used) {

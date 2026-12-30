@@ -48,8 +48,9 @@ When you remove an item, a workflow or a concept, remove its page too.
   first, so do not repeat them.
 - Tables and fenced code work. Raw HTML is refused, also a comment. Write `<name>` as code.
 - Write every agi command as code. A test fails for one that does not exist. Show the output of a
-  command in a block that starts with ```` ```output ````, which this test skips. Another one, in
-  `internal/items/all`, refuses a command name without its `run` everywhere, also in output.
+  command in a block that starts with ```` ```output ````: it is not checked. A comment after `# ` in
+  a code block counts as prose, where only `agi run ...` and item commands are checked: put any
+  other command on a line of its own.
 
 ## Links
 

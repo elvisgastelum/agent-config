@@ -41,7 +41,8 @@ var (
 		extension.NewTableHTMLRenderer(extension.WithTableCellAlignMethod(extension.TableCellAlignNone))))
 )
 
-var shellComment = regexp.MustCompile(`(^|\s)# `)
+// shellComment starts a comment in a code block: its text is prose.
+var shellComment = regexp.MustCompile(`(^|\s)#+\s`)
 
 // render returns the XHTML of the markdown of the file, and adds its links and heading ids to p.
 // A heading gets no id that p has already.
