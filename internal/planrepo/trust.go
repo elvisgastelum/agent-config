@@ -2,6 +2,7 @@ package planrepo
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,14 +36,15 @@ type Ask func(question string) (bool, error)
 // UnconfirmedError means that nobody has agreed yet to use a remote on this machine.
 type UnconfirmedError struct {
 	Remote   string
-	Declined bool // a person was asked and said no
+	Declined bool   // a person was asked and said no
+	Command  string // what asks the person, ConnectCommand when it is ""
 }
 
 func (e *UnconfirmedError) Error() string {
 	if e.Declined {
 		return fmt.Sprintf("the plan repo %s was not confirmed, so agi does not use it", e.Remote)
 	}
-	return fmt.Sprintf("nobody has confirmed the plan repo %s on this machine yet, and agi contacts no other. Only a person can do it: open a terminal yourself, outside any agent session, and run the command there again", e.Remote)
+	return fmt.Sprintf("nobody has confirmed the plan repo %s on this machine yet, and agi contacts no other. Only a person can do it: open a terminal yourself, outside any agent session, and run `%s` there", e.Remote, cmp.Or(e.Command, ConnectCommand))
 }
 
 // agentVars are set in the shells of agent runtimes.
@@ -103,7 +105,7 @@ func (c *Clone) Confirm(ctx context.Context, ask Ask) error {
 	if ask == nil {
 		return &UnconfirmedError{Remote: remote}
 	}
-	yes, err := ask(fmt.Sprintf("A settings file names the plan repo %s, which this machine has not used yet.\n"+
+	yes, err := ask(fmt.Sprintf("This machine has not used the plan repo %s yet.\n"+
 		"agi will fetch from it and push to it with your git credentials, and everyone who can push there\n"+
 		"writes plans that you and your agents read. Use it on this machine?", remote))
 	if err != nil {
