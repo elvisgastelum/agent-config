@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 
@@ -61,13 +62,20 @@ func refuseProductsFlags(v flagValues) error {
 // start-up check runs before newApp so a refused layout is left untouched. Last, after the
 // flag refusals, it re-applies the saved configuration once after a package-manager upgrade
 // (startup.Reapply) unless skipsReapply says otherwise. A failed re-apply only warns on stderr; the command still runs.
-// Before it, `install --yes` notes whether self-update is the caller (startup.TakeRefresh),
-// which the re-apply's marker write would hide.
+// Before it, `install --yes` notes whether self-update is the caller (startup.EnvRefresh, or
+// startup.TakeRefresh for an older parent), which the re-apply's marker write would hide. The
+// variable is removed first, so that no process this one starts inherits it.
 func preflight(cmd *cobra.Command, args []string) error {
 	v := newFlagValues(cmd)
 	if v.flag("version") {
 		printVersion(cmd.OutOrStdout(), v.flag("json"))
 		return exitPrinted(ExitOK)
+	}
+	spawned := paths.FromOS().Var(startup.EnvRefresh) != ""
+	if spawned {
+		if err := os.Unsetenv(startup.EnvRefresh); err != nil {
+			return err
+		}
 	}
 	command, reg := registrationOf(cmd)
 	// finish-upgrade is what the notice asks for, so it does not repeat it.
@@ -105,8 +113,11 @@ func preflight(cmd *cobra.Command, args []string) error {
 	if reg.skipReapply || skipsReapply(v, command, args) {
 		return nil
 	}
-	if command == "install" && len(args) == 0 && slices.Equal(v.given, []string{"yes"}) && startup.TakeRefresh(newApp(cmd).Paths()) {
-		withRefresh(cmd)
+	if command == "install" && len(args) == 0 && slices.Equal(v.given, []string{"yes"}) {
+		// TakeRefresh runs also for a spawned child, so that its marker counts as tried.
+		if pinned := startup.TakeRefresh(newApp(cmd).Paths()); pinned || spawned {
+			withRefresh(cmd)
+		}
 	}
 	if err := startup.Reapply(newApp(cmd), cmd.ErrOrStderr()); err != nil {
 		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "agent-config: warning: start-up re-apply failed: %v; it runs again on the next start\n", err)

@@ -44,6 +44,7 @@ import (
 //   - "tried":true, left out otherwise, says a start already tried to re-apply from that
 //     version. A marker at version.FirstGoVersion without it was pinned by self-update, and
 //     the first `install --yes` that sees it is self-update's re-apply (TakeRefresh).
+//     Self-update's own child is also told so by EnvRefresh.
 //   - A marker whose format is greater than MarkerFormat comes from a newer agi: it is left
 //     alone and never acted on.
 //   - A marker that cannot be read as JSON, or has no version, counts as absent and is
@@ -52,6 +53,11 @@ const MarkerFile = "startup-reapply.json"
 
 // MarkerFormat is the format of the marker this agi reads and writes.
 const MarkerFormat = 1
+
+// EnvRefresh marks the `install --yes` that self-update spawns as its re-apply. The marker alone
+// does not: another start of agi can rewrite it before that child reads it. The marker stays for
+// older parent binaries.
+const EnvRefresh = "AGI_SELF_UPDATE_REFRESH"
 
 // Marker is the content of the marker file.
 type Marker struct {

@@ -60,8 +60,8 @@ func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string,
 	return true
 }
 
-// runReapply runs exe install --yes, with no terminal and in o's environment. It returns the notes
-// of the run, also when that failed.
+// runReapply runs exe install --yes, with no terminal and in o's environment plus
+// startup.EnvRefresh. It returns the notes of the run, also when that failed.
 func (o Options) runReapply(ctx context.Context, exe string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, reapplyTimeout)
 	defer cancel()
@@ -69,6 +69,7 @@ func (o Options) runReapply(ctx context.Context, exe string) ([]string, error) {
 	if o.Env != nil {
 		cmd.Env = o.Env.Environ()
 	}
+	cmd.Env = append(cmd.Environ(), startup.EnvRefresh+"=1")
 	// A grandchild that keeps the output open does not hold up the update.
 	cmd.WaitDelay = 5 * time.Second
 	out, err := cmd.CombinedOutput()

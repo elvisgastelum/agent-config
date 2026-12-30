@@ -847,6 +847,34 @@ func TestInstallAfterOldSelfUpdateWaitsForDefaultItem(t *testing.T) {
 	})
 }
 
+// Another start of agi can re-apply and rewrite the pinned marker before self-update's child reads
+// it; the variable still tells the child that it is the refresh.
+func TestInstallSpawnedBySelfUpdateAfterAnotherStart(t *testing.T) {
+	home, skill := seedPinnedProject(t)
+	runWant(t, 0, "status")
+	if m, _, err := startup.ReadMarker(paths.FromOS()); err != nil || m.Version != version.Version {
+		t.Fatalf("status did not rewrite the marker: %+v, %v", m, err)
+	}
+	t.Setenv(startup.EnvRefresh, "1")
+	runWant(t, 0, "install", "--yes")
+	if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "continue" || cat[0]["project"] == nil {
+		t.Errorf("catalog = %v", cat)
+	}
+	if exists(filepath.Join(home, ".claude", "skills", "commit")) {
+		t.Error("commit was installed")
+	}
+	if !exists(skill) {
+		t.Errorf("%s is missing", skill)
+	}
+	if got := paths.FromOS().Var(startup.EnvRefresh); got != "" {
+		t.Errorf("%s = %q, still set", startup.EnvRefresh, got)
+	}
+	runWant(t, 0, "install", "--yes")
+	if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+		t.Errorf("catalog = %v", cat)
+	}
+}
+
 func TestInstallDefaultItemWriteFailureIsANote(t *testing.T) {
 	withDefaultItem(t, "commit")
 	blocked := func(t *testing.T) {
