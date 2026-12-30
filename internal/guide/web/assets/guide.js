@@ -132,6 +132,7 @@ if (navigator.clipboard) {
   // A double-quoted text that runs a command or holds a backtick can nest quotes: its block is copied whole.
   // A comment starts at the start of a line or after a blank, outside quotes.
   const comment = new RegExp(`^(${piece}*?)(?:^|\\s+)#.*$`);
+  const other = /<<|<#|\$'|\$\{[^}]*[\s"]/; // forms with quotes or # rules of their own: copied whole
   const closed = new RegExp(`^${piece}*$`); // a line that leaves no quote open
 
   // commands is the text of a block without shell comments: zsh takes a pasted comment for a command.
@@ -139,7 +140,7 @@ if (navigator.clipboard) {
     const text = code.textContent.trimEnd();
     const lines = text.split('\n').map((line) => line.replace(comment, '$1'));
     // After << or an open quote the next lines are a text, where # is no comment.
-    if (!shell.test(code.className) || text.includes('<<') || !lines.every((line) => closed.test(line))) return text;
+    if (!shell.test(code.className) || other.test(text) || !lines.every((line) => closed.test(line))) return text;
     return lines.filter((line) => line.trim()).join('\n');
   };
 
