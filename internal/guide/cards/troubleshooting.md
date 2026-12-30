@@ -22,7 +22,7 @@ These two exit 2, and the message names the command to use.
   text has `query` right after `agi`. If a skill of agi shows the old name, its files are old: the
   user can write them again with `agi install`.
 
-A third case also exits 2: `agi run sprint`, `claim`, `inbox` and `prd new` need a repository
+A third case also exits 2: `agi run sprint`, `claim`, `inbox` and `agi run prd new` need a repository
 connected to a plan repo. The user connects it.
 
 `agi run` lists the item commands that work here.
