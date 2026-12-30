@@ -6,7 +6,7 @@
 agi run prd scan <path>...
 ```
 
-Each `<path>` is a file or a folder. A folder is walked recursively in sorted order and its `.git` folders are skipped. Every file is read line by line (lines count from 1) and each line reports at most one finding, its first matching pattern. The command takes no flag; any flag fails with `--<flag> does not apply to run prd scan` (exit 2).
+Each `<path>` is a file or a folder. A folder is walked recursively in sorted order and its `.git` folders are skipped. Every file is read line by line (lines count from 1) and each line reports at most one finding, its first matching pattern. The command takes no flag; any flag fails with exit 2: `--<flag> does not apply to run prd scan`, or for a flag of another command the name of that command.
 
 ## Output
 

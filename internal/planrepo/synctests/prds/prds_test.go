@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -431,5 +432,56 @@ func TestSecretInAPage(t *testing.T) {
 	Contains(t, said, "line 8: GitHub token")
 	if n := strings.Count(said, "GitHub token"); n != 1 {
 		t.Errorf("the token is named %d times:\n%s", n, said)
+	}
+}
+
+func TestTwoSecretsInOneLine(t *testing.T) {
+	_, a, b := Machines(t)
+	token := "AKIA" + strings.Repeat("Q7", 8)
+	both := "DB_PASSWORD=" + "hun" + "ter2 # " + token + "\n"
+	allowed := filepath.Join(t.TempDir(), "token.md")
+	WriteText(t, allowed, token+"\n", 0o644)
+	a.Quiet(nil)
+	a.M.Use()
+	if n, err := a.C.AllowSecrets(a.Context(), allowed, Yes); err != nil || n != 1 {
+		t.Fatalf("allowed %d: %v", n, err)
+	}
+	var secret *planrepo.SecretError
+	if err := addText(a, alpha, text(alpha, id1, both)); !errors.As(err, &secret) {
+		t.Errorf("an allowed token hides the password beside it: %v", err)
+	}
+
+	a.Quiet(func() { add(a, alpha, id1, token+"\n") })
+	b.Quiet(nil)
+	said := b.Command(false, func() { b.Write(alpha, text(alpha, id1, token+"\n"+both)) })
+	Contains(t, said, alpha, "line 8: .env secret")
+	if strings.Contains(said, "AWS") {
+		t.Errorf("a token that is in the plan repo already is named:\n%s", said)
+	}
+}
+
+func TestAllowAsksOncePerSecret(t *testing.T) {
+	for name, held := range map[string]string{
+		"key":     "-----BEGIN " + "RSA PRIVATE KEY-----\n" + strings.Repeat("aB3/", 16) + "\n-----END " + "RSA PRIVATE KEY-----\n",
+		"webhook": "https://hooks.slack" + ".com/services/T0" + "AAA/B0" + "AAA/abc123\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, a, b := Machines(t)
+			file := filepath.Join(t.TempDir(), "text.md")
+			WriteText(t, file, held, 0o644)
+			a.Quiet(nil)
+			a.M.Use()
+			if n, err := a.C.AllowSecrets(a.Context(), file, Yes); err != nil || n != 1 {
+				t.Fatalf("allowed %d: %v", n, err)
+			}
+			a.Quiet(func() {
+				add(a, alpha, id1, held)
+				a.Write("sprints/roadmap.md", held)
+			})
+			b.Quiet(nil)
+			if !strings.Contains(b.Read(alpha), held) || b.Read("sprints/roadmap.md") != held {
+				t.Error("an allowed text did not arrive")
+			}
+		})
 	}
 }

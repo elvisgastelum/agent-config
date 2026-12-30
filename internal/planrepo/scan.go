@@ -132,6 +132,9 @@ func morePRDSecrets(name string, data []byte, found []secretscan.Match) (more []
 	}
 	bare := func(s secretscan.Secret) string {
 		text := strings.Join(strings.Fields(string(s)), "") // Scan leaves the spaces out
+		if rest := strings.TrimPrefix(text, "https://"); strings.HasPrefix(rest, "hooks.slack.com/") {
+			text = rest // Scan leaves the scheme of a webhook out
+		}
 		return strings.TrimFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	}
 	for _, m := range prdSecrets(data) {

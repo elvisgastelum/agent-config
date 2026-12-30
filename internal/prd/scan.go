@@ -114,8 +114,8 @@ func scanFile(shown, path string) ([]Finding, error) {
 	sc := bufio.NewScanner(fh)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	for n := 1; sc.Scan(); n++ {
-		if kind, _ := secretIn(sc.Text()); kind != "" {
-			out = append(out, Finding{Path: shown, Line: n, Kind: kind})
+		if found := secretsIn(sc.Text()); len(found) > 0 {
+			out = append(out, Finding{Path: shown, Line: n, Kind: found[0].Kind})
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -124,27 +124,30 @@ func scanFile(shown, path string) ([]Finding, error) {
 	return out, nil
 }
 
-// secretIn returns the kind and the text of the first secret of a line; kind is "" without one.
-func secretIn(line string) (kind, text string) {
+// secretsIn returns the secrets of a line, in the order of Patterns.
+func secretsIn(line string) (found []secretscan.Match) {
 	for _, p := range Patterns {
-		m := p.Regexp.FindStringSubmatch(line)
-		switch {
-		case m == nil:
-		case p.Regexp != envSecret:
-			return p.Kind, m[0]
-		case envValueIsSecret(m[len(m)-1]):
-			return p.Kind, strings.TrimSpace(m[len(m)-1])
+		for _, m := range p.Regexp.FindAllStringSubmatch(line, -1) {
+			text := m[0]
+			if p.Regexp == envSecret {
+				if text = strings.TrimSpace(m[len(m)-1]); !envValueIsSecret(text) {
+					continue
+				}
+			}
+			found = append(found, secretscan.Match{Kind: p.Kind, Text: secretscan.Secret(text)})
 		}
 	}
-	return "", ""
+	return found
 }
 
-// A sync shares no PRD in which ScanSecrets finds something.
+// A sync shares no PRD in which ScanSecrets finds something. It needs every secret of a line: a person may have
+// allowed one of them only.
 func init() {
 	planrepo.ScanPRDs(func(data []byte) (found []secretscan.Match) {
 		for i, line := range strings.Split(string(data), "\n") {
-			if kind, text := secretIn(strings.TrimSuffix(line, "\r")); kind != "" {
-				found = append(found, secretscan.Match{Line: i + 1, Kind: kind, Text: secretscan.Secret(text)})
+			for _, m := range secretsIn(strings.TrimSuffix(line, "\r")) {
+				m.Line = i + 1
+				found = append(found, m)
 			}
 		}
 		return found
