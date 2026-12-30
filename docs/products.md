@@ -200,12 +200,15 @@ agi run company set is gone: sprint pages and the roadmap are in sprints/ of the
 
 `<sub>` is `add`, `set` or `remove`, and each message starts with `error: ` on stderr.
 
-The flag rules did not change. `--name`, `--prd-path`, `--prd-remote`, `--url-template` and `--saas-default` are still
-read for `add` and `set`, and `--path`, `--url-template` and `--remote` for `agi run company set`, so those calls get the message
-above. Every other command refuses them: `--<flag> only applies to run products`, `--path only applies to run company`,
-`--remote only applies to run company`, `--url-template only applies to run products and run company`. `products` and
-`company` refuse every other flag: `--<flag> does not apply to run products` (or `run company`, or with the subcommand).
-`--json` belongs only to `list` and `show`.
+The flags `--name`, `--prd-path`, `--prd-remote`, `--url-template` and `--saas-default` are still read for `add` and
+`set`, and `--path`, `--url-template` and `--remote` for `agi run company set`, so those calls get the message above.
+Other commands refuse them, such as `--prd-path only applies to run products`. `delegate` says `--<flag> does not apply to run delegate`.
+
+`products` and `company` check their own flags in three steps, and report the first error:
+
+1. A flag of `delegate`, `self-update` or `fix-claude-code` keeps its own message: `--tier only applies to run delegate`.
+2. Any other flag that is not one of the command gets `--<flag> does not apply to run products` (or `run company`).
+3. A flag of another subcommand gets `--<flag> does not apply to run products <sub>` (or `run company <sub>`). `--json` belongs only to `list` and `show`.
 
 Without a subcommand, or with an unknown one, they exit 2:
 

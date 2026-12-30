@@ -122,7 +122,7 @@ func prdRemove(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return failure(err)
 	}
-	lines := []string{fmt.Sprintf("Removed %s. agi removes it for everyone with its next push. git -C %s show %.12s:%s still shows it.", name, o.repo.Root, commit, name)}
+	lines := []string{fmt.Sprintf("Removed %s. agi removes it for everyone with its next push. git -C %s show %s still shows it.", name, planrepo.ShellWord(o.repo.Root), planrepo.ShellWord(commit[:12]+":"+name))}
 	if fm, ok, err := prd.ParseFrontmatter(data); ok && err == nil && fm.ID != "" {
 		if mentions, err := prd.Mentions(in, o.repo, fm.ID, name); err == nil && mentions != "" {
 			lines = append(lines, fmt.Sprintf("These files still name %s: %s", fm.ID, mentions))

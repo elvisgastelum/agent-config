@@ -23,7 +23,7 @@ The prd catalog item is stable: `agi catalog` lists it on every channel, and `ag
 
 `agi run prd check` is the mechanical ready gate of one PRD file; see [prd-check.md](prd-check.md). [prd-scan.md](prd-scan.md) describes `scan`.
 
-The subcommands take no flag. Any flag fails with `--<flag> does not apply to run prd <sub>` (exit 2). Only `*.md` regular files directly in the PRD folder of a product count. A file counts as a PRD when it has frontmatter (a block between a first line `---` and the next `---`) with a non-empty `id`.
+The subcommands take no flag. Any flag fails with exit 2: `--<flag> does not apply to run prd <sub>`, or for a flag of another command the name of that command. Only `*.md` regular files directly in the PRD folder of a product count. A file counts as a PRD when it has frontmatter (a block between a first line `---` and the next `---`) with a non-empty `id`.
 
 Without a subcommand, or with an unknown one, they fail with exit code 2:
 
