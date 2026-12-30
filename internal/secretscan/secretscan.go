@@ -208,7 +208,7 @@ func plain(kind, text string, after []byte) Secret {
 			after = after[:end]
 		}
 		after = escaped.ReplaceAll(after, []byte("$1"))
-		for _, run := range keyPart.FindAll(noKey.ReplaceAll(after, []byte(" ")), -1) {
+		for _, run := range keyPart.FindAll(noKey.ReplaceAllFunc(after, dropName), -1) {
 			if bytes.ContainsAny(run, "0123456789") && bytes.ContainsAny(run, lower) && bytes.ContainsAny(run, strings.ToUpper(lower)) {
 				parts = append(parts, string(run))
 			}
@@ -224,8 +224,20 @@ var keyPart = regexp.MustCompile(`[A-Za-z0-9+/=]{40,}`) // the lines of a key ha
 // escaped finds the characters of a key that JSON may escape, which unescape leaves behind spaces.
 var escaped = regexp.MustCompile(` +([/+=])`)
 
-// noKey are texts that can look like a line of a key: a link, and a path or name with a dot or hyphen in it.
-var noKey = regexp.MustCompile(`https?://[^\s"]+|[A-Za-z0-9/+=]*[A-Za-z0-9](?:[.-][A-Za-z0-9/+=]+)+`)
+// noKey are texts that can look like a line of a key: a link, a hash, and a path or name with a dot in it. A name
+// can also stand right before a line, as in 1.MIIE, so dropName keeps what has a whole line of a key.
+var (
+	noKey   = regexp.MustCompile(`https?://[^\s"]+|\bsha(?:1|256|384|512)-[A-Za-z0-9/+=]+|[A-Za-z0-9/+=]+(?:\.[A-Za-z0-9/+=]+)+`)
+	noName  = regexp.MustCompile(`^(?:https?://|sha[0-9]+-)`)
+	keyLine = regexp.MustCompile(`[A-Za-z0-9/+=]{64}`)
+)
+
+func dropName(text []byte) []byte {
+	if !noName.Match(text) && keyLine.Match(text) {
+		return text
+	}
+	return []byte(" ")
+}
 
 // lineCounter counts lines up to offsets that only grow.
 type lineCounter struct {

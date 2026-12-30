@@ -237,6 +237,19 @@ func TestKeyIsNoExample(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := Scan("", []byte(key), nil)[0].Text
+		// As grep, diff and quotes write it.
+		for _, before := range []string{"2-", "2:", "1.", "certs/key.pem-", "certs/key.pem:", "certs/key.pem-2-", "sha/x.y.", "+", "-", "> ", "    ", "\"", "a.b/"} {
+			text := strings.ReplaceAll("\n"+key, "\n", "\n"+before)
+			asJSON, err := json.Marshal(text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, text := range []string{text, string(asJSON), strings.ReplaceAll(string(asJSON), "/", `\/`)} {
+				if Scan("", []byte(text), nil)[0].Text == example {
+					t.Fatalf("the key after %q looks like an example", before)
+				}
+			}
+		}
 		for _, text := range []string{
 			key, strings.ReplaceAll(key, "\n", "\r\n"), string(inJSON), strings.ReplaceAll(string(inJSON), "/", `\/`),
 			strings.ReplaceAll(string(inJSON), "+", `\u002B`), "see https://example.com/a.b\n" + key,
