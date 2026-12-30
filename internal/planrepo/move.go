@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -31,6 +32,7 @@ type Moved struct {
 func (c *Clone) CheckMove(folders []Moved) ([]error, error) {
 	fold := cases.Fold()
 	have := map[string]string{} // by folded path: the files and folders of the clone, and of the folders that it can take
+	size := int64(0)
 	err := filepath.WalkDir(c.Root, func(file string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil // an editor's temporary file
@@ -47,6 +49,9 @@ func (c *Clone) CheckMove(folders []Moved) ([]error, error) {
 		}
 		rel = filepath.ToSlash(rel)
 		have[foldPath(fold, rel)] = rel
+		if info, err := d.Info(); err == nil && !d.IsDir() {
+			size += info.Size()
+		}
 		return nil
 	})
 	if err != nil {
@@ -54,13 +59,25 @@ func (c *Clone) CheckMove(folders []Moved) ([]error, error) {
 	}
 	why := make([]error, len(folders))
 	for i, m := range folders {
-		if why[i] = checkMoved(fold, have, m); why[i] == nil {
-			for rel := range m.Files {
-				for at := path.Join(m.Dir, rel); at != "."; at = path.Dir(at) {
-					have[foldPath(fold, at)] = at
+		if why[i] = checkMoved(fold, have, m); why[i] != nil {
+			continue
+		}
+		names, more := map[string]string{}, int64(0)
+		for rel, data := range m.Files {
+			more += int64(len(data))
+			for at := path.Join(m.Dir, rel); at != "."; at = path.Dir(at) {
+				if key := foldPath(fold, at); have[key] == "" {
+					names[key] = at
 				}
 			}
 		}
+		// As treeCheck: with one file more than this, nobody could use the plan repo.
+		if len(have)+len(names) > maxTreeNames || size+more > maxTreeSize {
+			why[i] = fmt.Errorf("the plan repo would be too large with it: it can have %d files and folders and %d MiB", maxTreeNames, maxTreeSize>>20)
+			continue
+		}
+		maps.Copy(have, names)
+		size += more
 	}
 	return why, nil
 }
@@ -198,7 +215,8 @@ func filesHash(blobs map[string]string) string {
 // yieldMoved settles that two machines moved one folder before either saw the copy of the other. The first one
 // that was pushed stays. When the copy of this machine is not the same and nobody has worked in it, it is taken out
 // of ours, so the merge takes the other one whole: a mix of two copies would be a plan that nobody ever had. No text
-// is lost, since the code repo still has it. A copy in which somebody worked is merged like any other change.
+// is lost, since the code repo still has it. A copy in which somebody worked is merged like any other change. Work
+// that is not committed yet gives errMoved, so that the sync commits it first.
 func (s *Sync) yieldMoved(ctx context.Context, was, ours, theirs listing) error {
 	c := s.c
 	moved, err := c.movedFolders()
@@ -224,6 +242,11 @@ func (s *Sync) yieldMoved(ctx context.Context, was, ours, theirs listing) error 
 		if same || filesHash(blobs) != moved[dir] {
 			continue
 		}
+		if worked, err := s.workedIn(dir, blobs); err != nil {
+			return err
+		} else if worked {
+			continue
+		}
 		// First, since agi makes the engine again: it holds the events of the copy that goes.
 		if rel, ok := strings.CutPrefix(dir, PlansDir+"/"); ok {
 			if err := os.RemoveAll(filepath.Join(c.Engines, filepath.FromSlash(rel))); err != nil {
@@ -233,12 +256,47 @@ func (s *Sync) yieldMoved(ctx context.Context, was, ours, theirs listing) error 
 		for _, key := range mine {
 			delete(ours.files, key)
 		}
-		if err := c.Say(fmt.Sprintf("another machine moved %s first, and its copy is not the same as yours. agi uses that one. "+
-			"Yours is still in the code repository; `agi run plan move --dry-run` there names the files that differ", plainPath(dir))); err != nil {
-			return err
-		}
+		s.yielded = append(s.yielded, fmt.Sprintf("another machine moved %s first, and its copy is not the same as yours. agi uses that one. "+
+			"Yours is still in the code repository; `agi run plan move --dry-run` there names the files that differ", plainPath(dir)))
 	}
 	return nil
+}
+
+// workedIn looks at the folder dir on disk, of which the last commit has the blobs by name. It is true when dir has a
+// file that agi holds back, and the error is errMoved when a file is not as in that commit.
+func (s *Sync) workedIn(dir string, blobs map[string]string) (bool, error) {
+	for name := range s.held {
+		if strings.HasPrefix(name, dir+"/") && kindOf(name) != unknownFile {
+			return true, nil
+		}
+	}
+	found := 0
+	err := filepath.WalkDir(s.c.file(dir), func(file string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(s.c.file(dir), file)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if kindOf(dir+"/"+rel) == unknownFile {
+			return nil // agi does not touch it
+		}
+		data, there, err := s.c.readFile(dir + "/" + rel)
+		if err != nil {
+			return err
+		}
+		if !there || blobID(data) != blobs[rel] {
+			return errMoved
+		}
+		found++
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) || err == nil && found != len(blobs) {
+		err = errMoved
+	}
+	return false, err
 }
 
 // under returns the keys of the files of l in the folder whose folded path, with a slash after it, is in.

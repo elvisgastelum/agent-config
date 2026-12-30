@@ -94,7 +94,7 @@ func (s Store) Move(ctx context.Context, o MoveOptions) ([]MovedPlan, error) {
 		case ignored[p.ID]:
 			m.State, m.Why = MoveLeftOut, fmt.Errorf("git ignores it here, so your team does not have it; to share it, name it with --plan %s", PlainText(p.ID, 0))
 		default:
-			if err := m.read(ctx, p); err != nil {
+			if err := m.read(ctx, s.Info.Root, p); err != nil {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
 				}
@@ -181,7 +181,7 @@ func (s Store) Move(ctx context.Context, o MoveOptions) ([]MovedPlan, error) {
 
 // read fills m with the plan p of the code repo. It fails for a plan that does not load, since the plan repo
 // would share a plan that nobody can read.
-func (m *movePlan) read(ctx context.Context, p Plan) error {
+func (m *movePlan) read(ctx context.Context, root string, p Plan) error {
 	records, err := recordFiles(p.Dir)
 	if err != nil {
 		return err
@@ -195,6 +195,7 @@ func (m *movePlan) read(ctx context.Context, p Plan) error {
 		return fmt.Errorf("%s cannot be read, and it may hold progress that is not in the files: %w", p.DB, err)
 	}
 	m.files = map[string][]byte{}
+	crlf := false
 	for rel, data := range records {
 		if !isBody(rel) {
 			m.files[rel] = unixLines(data)
@@ -209,6 +210,20 @@ func (m *movePlan) read(ctx context.Context, p Plan) error {
 			return fmt.Errorf("%s cannot be shared: %s", rel, problem)
 		}
 		m.files[rel] = data
+		crlf = crlf || bytes.Contains(data, []byte("\r\n"))
+	}
+	if crlf {
+		// The team gets the line ends that git has, and not those of this checkout.
+		byGit, err := checkedOutCRLF(ctx, root, p.ID)
+		if err != nil {
+			return err
+		}
+		for _, rel := range byGit {
+			if data, ok := m.files[rel]; ok && isBody(rel) {
+				m.files[rel] = unixLines(data)
+				records[rel] = m.files[rel]
+			}
+		}
 	}
 	recs, err := parseRecords(records)
 	if err != nil {
@@ -243,7 +258,25 @@ func (m *movePlan) read(ctx context.Context, p Plan) error {
 	return err
 }
 
-// unixLines is JSON without the line ends that git makes on Windows. In JSON they are only between the values.
+// checkedOutCRLF returns the files of the plan id, relative to its folder, that git holds with LF and that have CRLF
+// in the checkout, as core.autocrlf makes them on Windows.
+func checkedOutCRLF(ctx context.Context, root, id string) ([]string, error) {
+	dir := content.PlansDir + "/" + id + "/"
+	out, err := gitLine(ctx, root, "ls-files", "--eol", "-z", "--", ":(literal)"+dir)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, entry := range strings.Split(out, "\x00") {
+		about, name, _ := strings.Cut(entry, "\t")
+		if f := strings.Fields(about); len(f) >= 2 && f[0] == "i/lf" && f[1] == "w/crlf" {
+			files = append(files, strings.TrimPrefix(name, dir))
+		}
+	}
+	return files, nil
+}
+
+// unixLines is text without the line ends that git makes on Windows. In JSON they are only between the values.
 func unixLines(data []byte) []byte { return bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")) }
 
 // extraFiles lists the files in the folder of a plan that a move does not copy, other than those that git never

@@ -73,6 +73,11 @@ func (s *Sync) change(ctx context.Context, r refs, to, work string) error {
 	if err != nil {
 		return err
 	}
+	// From here on the change happens, also after a crash.
+	if err := s.keep(s.yielded); err != nil {
+		return err
+	}
+	s.yielded = nil
 	if _, err := c.Git(ctx, "update-ref", nextRef, strings.TrimSpace(next)); err != nil {
 		return err
 	}

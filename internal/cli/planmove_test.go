@@ -254,3 +254,27 @@ func TestPlanMoveNeedsAPlanRepo(t *testing.T) {
 		t.Errorf("no plans: %s", out)
 	}
 }
+
+// TestPlanMoveLineEnds: a checkout with the line ends of Windows moves what git has.
+func TestPlanMoveLineEnds(t *testing.T) {
+	r, a, _, _ := syncMachines(t)
+	body := filepath.Join(oldPlan(t, a, "11-2026/shoes"), "tickets", "T1.md")
+	planrepotest.WriteText(t, body, "one\ntwo\n", 0o644)
+	r.A.Git("-C", a.Dir, "add", ".plans")
+	r.A.Git("-C", a.Dir, "commit", "-q", "-m", "a plan")
+	planrepotest.WriteText(t, body, "one\r\ntwo\r\n", 0o644)
+	record := filepath.Join(filepath.Dir(body), "T1.json")
+	planrepotest.WriteText(t, record, strings.ReplaceAll(planrepotest.ReadText(t, record), "\n", "\r\n"), 0o644)
+	for _, want := range []string{"copied 11-2026/shoes", "already there 11-2026/shoes"} {
+		out, _ := mustRun(t, "run", "plan", "move")
+		planrepotest.Contains(t, out, want)
+	}
+	for _, name := range []string{"T1.md", "T1.json"} {
+		if text := r.A.Git("--git-dir="+r.Remote, "show", "main:plans/11-2026/shoes/tickets/"+name); strings.Contains(text, "\r") {
+			t.Errorf("%s has the line ends of Windows: %q", name, text)
+		}
+	}
+	if text := planrepotest.ReadText(t, body); text != "one\r\ntwo\r\n" {
+		t.Errorf("the source was changed: %q", text)
+	}
+}

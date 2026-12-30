@@ -133,6 +133,7 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		return err
 	}
 	c := s.c
+	s.yielded = nil
 	if r.remote == "" || r.remote == r.local {
 		return nil
 	}

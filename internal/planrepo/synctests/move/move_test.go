@@ -157,6 +157,47 @@ func TestWorkInALostMove(t *testing.T) {
 	same(t, a, b, "plan.json progress/events/E9.json tickets/T1.json tickets/T1.md tickets/T2.json")
 }
 
+// TestWorkDuringALostMerge: somebody works in the copy between the commit of a sync and its merge. The copy stays, with
+// the work, and nobody is told that it went.
+func TestWorkDuringALostMerge(t *testing.T) {
+	for _, c := range []struct{ name, file, text, added string }{
+		{"a new event", "progress/events/E9.json", "{}\n", "progress/events/E9.json "},
+		{"an edited body", "tickets/T2.md", "two, longer\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, a, b := Machines(t)
+			b.Command(true, mustMove(b, folder("tickets/T2.json", "{}\n", "tickets/T2.md", "two\n")))
+			a.Quiet(mustMove(a, folder()))
+			done := false
+			planrepo.SetAt(t, func(point, _ string) error {
+				if point == "merge" && !done {
+					done = true
+					b.Write(moved+"/"+c.file, c.text)
+				}
+				return nil
+			})
+			b.Quiet(nil)
+			same(t, a, b, "plan.json "+c.added+"tickets/T1.json tickets/T1.md tickets/T2.json tickets/T2.md")
+			if got := a.Read(moved + "/" + c.file); got != c.text {
+				t.Errorf("the work is %q", got)
+			}
+		})
+	}
+}
+
+// TestHeldFileInALostMove: a file that agi holds back is work too.
+func TestHeldFileInALostMove(t *testing.T) {
+	_, a, b := Machines(t)
+	b.Command(true, mustMove(b, folder("tickets/T2.json", "{}\n")))
+	b.Write(moved+"/tickets/T2.md", "<<<<<<< a\nx\n=======\ny\n>>>>>>> b\n")
+	a.Quiet(mustMove(a, folder()))
+	said := b.Command(false, nil)
+	Contains(t, said, "tickets/T2.md")
+	if strings.Contains(said, "another machine moved") || b.Read(moved+"/tickets/T2.json") != "{}\n" {
+		t.Errorf("the copy went: %s", said)
+	}
+}
+
 // TestMoveStopped: agi is killed between two folders. What is there is whole, and a rerun does the rest.
 func TestMoveStopped(t *testing.T) {
 	_, a, b := Machines(t)
