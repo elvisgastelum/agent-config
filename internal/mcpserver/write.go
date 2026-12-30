@@ -63,11 +63,12 @@ type blockInput struct {
 }
 
 // addWriteTools adds the tools that change the plan for the team. A call that is repeated writes nothing twice, so each
-// is idempotent. destroys is whether a call can end or replace what is there.
+// is idempotent. destroys is whether a call can end or replace what is there. They reach the remote of the team, so their world
+// is open. Codex runs a tool that neither destroys nor has an open world without asking the person.
 func (s *server) addWriteTools(srv *mcp.Server) {
 	writes := func(title string, destroys bool) *mcp.ToolAnnotations {
-		closed := false
-		return &mcp.ToolAnnotations{Title: title, DestructiveHint: &destroys, IdempotentHint: true, OpenWorldHint: &closed}
+		open := true
+		return &mcp.ToolAnnotations{Title: title, DestructiveHint: &destroys, IdempotentHint: true, OpenWorldHint: &open}
 	}
 	const again = " It is shared with the whole team. Calling it again with the same input is safe."
 	mcp.AddTool(srv, &mcp.Tool{

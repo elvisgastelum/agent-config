@@ -180,7 +180,7 @@ func TestServer(t *testing.T) {
 	for _, tool := range list.Tools {
 		names = append(names, tool.Name)
 		reads := slices.Contains(content.MCPReadTools(), tool.Name)
-		if a := tool.Annotations; a == nil || a.ReadOnlyHint != reads || a.OpenWorldHint == nil || *a.OpenWorldHint ||
+		if a := tool.Annotations; a == nil || a.ReadOnlyHint != reads || a.OpenWorldHint == nil || *a.OpenWorldHint == reads ||
 			!reads && (!a.IdempotentHint || a.DestructiveHint == nil || *a.DestructiveHint != (tool.Name == "claim" || tool.Name == "progress")) {
 			t.Errorf("%s: annotations %+v", tool.Name, a)
 		}
