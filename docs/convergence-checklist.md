@@ -31,6 +31,8 @@ After the merge it may print only these, each with its reason on this page:
 
 ### products.json
 
+Note: agi no longer writes `products.json`, and the products of a team are in its plan repo. The items below record the earlier contract; [products.md](products.md) has the current one.
+
 `products.json` holds where each product keeps its PRDs and where the company keeps its sprint pages. Contract: `docs/products.md` on `gueyp`.
 
 - [x] **PJ-1** A valid `products.json` v1 loads with its products and company.
@@ -258,6 +260,8 @@ After the merge it may print only these, each with its reason on this page:
 ### prd-guard and sprint-guard
 
 Claude Code hooks that hold a `/prd` or `/sprint` run to its own files. Docs: `docs/prd-guard.md`, `docs/sprint-guard.md` on `gueyp`. The replay tests run every case of `testdata/hooks/prd-guard.json` and `testdata/hooks/sprint-guard.json` through `agi run hook`.
+
+Note: `/prd` now writes only the PRDs of the plan repo and runs no git write. The `/prd` items below record the earlier boundary; [prd-guard.md](prd-guard.md) has the current one.
 
 - [x] **PG-1** `/prd` can write only inside a PRD checkout that has an `origin`; every other write, every command off its allow-list and every sub-agent that can write is denied with the reason.
   - Evidence: `docs/prd-guard.md`, What it allows

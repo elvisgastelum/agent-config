@@ -1,0 +1,8 @@
+{
+  "answer": "agi run prd new <product> <slug> [<title>] writes the page from the template with the next id and adds it to git; agi run prd remove <id|url|file> removes it for everyone and refuses a page whose text is not in a commit. They have the mark WritesPages in the command table: only the guard of an owning item lets them pass, and planning denies them. AddPage, RemovePage and ReplacePage in internal/planrepo/pages.go serve sprint pages too; IPT-70 gives sprint pages their command and names it in insteadOf.",
+  "decided_by": "recommendation",
+  "id": 942981830065065374,
+  "question": "Which commands make and remove a PRD (IPT-65)?",
+  "topic": "tracking",
+  "why": "The sync shares only pages that git knows, and a deletion by hand has to have a command to name instead."
+}

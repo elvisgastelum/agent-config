@@ -1,0 +1,1 @@
+warning: this repository is not connected to a plan repo, so these products are the ones of the old <HOME>/.config/agent-config/products.json, which agi no longer changes. /prd needs a plan repo; connect with `agi run plan repo connect <remote> --product <id>`

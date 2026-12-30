@@ -145,7 +145,7 @@ func TestActionText(t *testing.T) {
 		if ready < 0 || review < 0 || check < 0 || review > ready || check > ready {
 			t.Errorf("%s: review (%d) and check (%d) must come before ready (%d)", rt, review, check, ready)
 		}
-		for _, want := range []string{"agi run products list --json", "prd_path", "agi run prd id"} {
+		for _, want := range []string{"agi run products list --json", "prd_path", "agi run prd new"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: text lacks %q", rt, want)
 			}

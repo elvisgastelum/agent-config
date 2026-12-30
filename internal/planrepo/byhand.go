@@ -49,6 +49,9 @@ func insteadOf(names []string) string {
 		}
 	}
 	parts := strings.Split(name, "/")
+	if kindOf(name) == pageFile && parts[0] == PRDsDir {
+		return rule + "To remove a PRD for everyone, run agi run prd remove <id>"
+	}
 	if kindOf(name) == pageFile {
 		return rule + "agi has no command that removes a page, so agree with your team first"
 	}

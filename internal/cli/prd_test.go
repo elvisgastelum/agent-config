@@ -101,8 +101,8 @@ func TestPrdUsageErrors(t *testing.T) {
 		args []string
 		msg  string
 	}{
-		{[]string{"run", "prd"}, "run prd needs a subcommand: id, find, check or scan"},
-		{[]string{"run", "prd", "bogus"}, `unknown run prd subcommand "bogus"; expected id, find, check or scan`},
+		{[]string{"run", "prd"}, "run prd needs a subcommand: id, new, find, check, scan or remove"},
+		{[]string{"run", "prd", "bogus"}, `unknown run prd subcommand "bogus"; expected id, new, find, check, scan or remove`},
 		{[]string{"run", "prd", "id", "--json", "yoomi"}, "--json does not apply to run prd id"},
 		{[]string{"run", "prd", "id"}, "run prd id needs exactly one product id"},
 		{[]string{"run", "prd", "id", "Bad_ID"}, `id "Bad_ID" is not a valid product id; use 1-32 lowercase letters, digits and hyphens, starting with a letter, not ending with a hyphen`},

@@ -1,0 +1,1 @@
+agent-config run company set --path ~/c --url-template https://x/{slug} --remote git@gitlab.com:a/b.git

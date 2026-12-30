@@ -1,0 +1,2 @@
+error: agi run products add is gone: the products of a team are in plan-repo.json of its plan repo. Edit that file in your own clone of the plan repo and push it, see docs/plan-repo.md
+Run agent-config --help for usage.

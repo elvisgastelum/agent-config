@@ -12,32 +12,21 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/hookfixtures"
 	"github.com/elvisgastelum/agent-config/internal/paths"
-	"github.com/elvisgastelum/agent-config/internal/products"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
 // prdGuardCase is one case of testdata/hooks/prd-guard.json, a Go-only suite with its own
-// schema: {sandbox} stands for the per-case sandbox folder wherever it appears.
+// schema: {sandbox} stands for the sandbox folder and {prds} for the PRD folder of the product
+// app wherever they appear.
 type prdGuardCase struct {
 	Name       string            `json:"name"`
 	Transcript []json.RawMessage `json:"transcript"`
-	Repos      map[string]struct {
-		Origin bool `json:"origin"`
-		// OriginURL replaces the default origin URL https://example.invalid/<folder>.git.
-		OriginURL string `json:"origin_url"`
-		// PushURL, when set, is origin's remote.origin.pushurl.
-		PushURL string `json:"push_url"`
-	} `json:"repos"`
-	Products []struct {
-		ID        string `json:"id"`
-		Name      string `json:"name"`
-		PRDPath   string `json:"prd_path"`
-		PRDRemote string `json:"prd_remote"`
-	} `json:"products"`
-	Cwd       string         `json:"cwd"`
-	ToolName  string         `json:"tool_name"`
-	ToolInput map[string]any `json:"tool_input"`
-	Decision  string         `json:"decision"`
-	Reason    string         `json:"reason"`
+	Cwd        string            `json:"cwd"`
+	ToolName   string            `json:"tool_name"`
+	ToolInput  map[string]any    `json:"tool_input"`
+	Decision   string            `json:"decision"`
+	Reason     string            `json:"reason"`
 }
 
 func loadPRDGuardCases(t *testing.T) ([]json.RawMessage, int) {
@@ -60,7 +49,7 @@ func loadPRDGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	if suite.Name != "prd-guard" {
 		t.Fatalf("suite name %q", suite.Name)
 	}
-	const want = 198
+	const want = 199
 	if len(suite.Cases) != want {
 		t.Fatalf("%d prd-guard cases, want %d", len(suite.Cases), want)
 	}
@@ -78,15 +67,45 @@ func gitSetup(t *testing.T, dir string, args ...string) {
 	}
 }
 
+// prdSandbox connects a code repo to the plan repo and returns the folder that holds it and
+// other, a plain repository, and theirs, one connected to another plan repo, and the PRD folder of the product app, which holds a.md and b.md.
+func prdSandbox(t *testing.T) (sandbox, prds string) {
+	t.Helper()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	sandbox = filepath.Dir(code.Dir)
+	r.A.Git("init", "-q", filepath.Join(sandbox, "other"))
+	theirs := filepath.Join(sandbox, "theirs")
+	r.A.Git("init", "-q", theirs)
+	settings := readFile(t, filepath.Join(code.Dir, ".plans", "settings.json"))
+	planrepotest.WriteText(t, filepath.Join(theirs, ".plans", "settings.json"), strings.Replace(settings, "team/plans", "team/other", 1), 0o644)
+	r.A.Git("-C", theirs, "add", ".")
+	r.A.Git("-C", theirs, "commit", "-q", "-m", "connect")
+	if err := os.MkdirAll(filepath.Join(code.Dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	prds = filepath.Join(code.Clone.Root, planrepo.PRDsDir, "app")
+	for _, name := range []string{"a.md", "b.md"} {
+		planrepotest.WriteText(t, filepath.Join(prds, name), "x\n", 0o644)
+	}
+	return sandbox, prds
+}
+
 // TestHookReplaysPRDGuard replays testdata/hooks/prd-guard.json through `agi run hook prd-guard`
-// in process: each case builds a sandbox with git repositories (with or without an origin
-// remote), a products.json under HOME and a transcript, then checks stdout, stderr and the exit
-// code.
+// in process: one sandbox holds a code repo connected to a plan repo, each case has its own
+// transcript, and stdout, stderr and the exit code are checked. The cases only judge calls, so
+// none changes the sandbox.
 func TestHookReplaysPRDGuard(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the prd-guard fixtures use POSIX paths and commands")
 	}
 	raws, _ := loadPRDGuardCases(t)
+	sandbox, prds := prdSandbox(t)
+	inJSON := func(s string) string {
+		quoted, _ := json.Marshal(s)
+		return strings.Trim(string(quoted), `"`)
+	}
+	fill := strings.NewReplacer("{sandbox}", inJSON(sandbox), "{prds}", inJSON(prds))
 	for _, raw := range raws {
 		var name struct {
 			Name string `json:"name"`
@@ -95,49 +114,8 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Run(name.Name, func(t *testing.T) {
-			sandbox, err := filepath.EvalSymlinks(t.TempDir())
-			if err != nil {
-				t.Fatal(err)
-			}
-			quoted, _ := json.Marshal(sandbox)
-			text := strings.ReplaceAll(string(raw), "{sandbox}", strings.Trim(string(quoted), `"`))
 			var c prdGuardCase
-			if err := json.Unmarshal([]byte(text), &c); err != nil {
-				t.Fatal(err)
-			}
-
-			home := filepath.Join(sandbox, "home")
-			t.Setenv("HOME", home)
-			t.Setenv("XDG_CONFIG_HOME", "")
-			t.Setenv("CLAUDE_CONFIG_DIR", "")
-			for dir, repo := range c.Repos {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					t.Fatal(err)
-				}
-				gitSetup(t, dir, "init", "-q")
-				if repo.Origin {
-					url := repo.OriginURL
-					if url == "" {
-						url = "https://example.invalid/" + filepath.Base(dir) + ".git"
-					}
-					gitSetup(t, dir, "remote", "add", "origin", url)
-					if repo.PushURL != "" {
-						gitSetup(t, dir, "config", "remote.origin.pushurl", repo.PushURL)
-					}
-				}
-			}
-			file := &products.File{}
-			for _, p := range c.Products {
-				file.Products = append(file.Products, products.Product{ID: p.ID, Name: p.Name, PRDPath: p.PRDPath, PRDRemote: p.PRDRemote})
-			}
-			path, err := products.DefaultPath()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := products.Save(path, file); err != nil {
+			if err := json.Unmarshal([]byte(fill.Replace(string(raw))), &c); err != nil {
 				t.Fatal(err)
 			}
 
@@ -149,7 +127,7 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 				}
 				lines = append(lines, line.String())
 			}
-			transcript := filepath.Join(sandbox, "transcript.jsonl")
+			transcript := filepath.Join(t.TempDir(), "transcript.jsonl")
 			if err := os.WriteFile(transcript, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}

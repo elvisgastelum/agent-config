@@ -10,6 +10,7 @@ func init() {
 		return prdguard.Run(r.Stdin, r.Stdout, prdguard.Host{
 			Environ: paths.FromOS().Environ,
 			Getwd:   r.Getwd,
+			DataDir: func() string { return paths.FromOS().DataDir() },
 		})
 	})
 }
