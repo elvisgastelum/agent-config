@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -242,7 +243,7 @@ func (c *Clone) CheckWrite(dir string, files, was map[string][]byte) error {
 	var allowed *allowedSecrets
 	stop := &SecretError{Key: c.Key, Root: c.Root, Write: true}
 	for _, rel := range sortedKeys(files) {
-		name := filepath.ToSlash(in) + "/" + rel
+		name := path.Join(filepath.ToSlash(in), rel)
 		found := scanFile(name, files[rel], tokens)
 		if len(found) == 0 {
 			continue

@@ -176,7 +176,7 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 	}
 	if base == "" {
 		return &StopError{Key: c.Key, Problem: "the commits on this machine and in the plan repo have nothing in common",
-			Next: "Move the folder " + c.Home + " away and connect again; the folder still holds what was not pushed"}
+			Next: "Move the folder " + c.Home + " away and run `" + ConnectCommand + "`; the folder still holds what was not pushed"}
 	}
 	if err := c.checkOwnTree(ctx, r.local); err != nil {
 		return err // here, where the message names a commit in which a person can mend it

@@ -113,10 +113,10 @@ func TestAllowSecretCommand(t *testing.T) {
 	if code, _, errs := run(allow...); code != ExitFailure || !strings.Contains(errs, "only a person") { // tests have no terminal
 		t.Errorf("code=%d err=%q", code, errs)
 	}
-	old := askPerson
-	t.Cleanup(func() { askPerson = old })
-	askPerson = func() planrepo.Ask { return planrepotest.Yes }
-	if out, _ := mustRun(t, allow...); out != "allowed on this machine: 2\n" {
+	old := askForRemote
+	t.Cleanup(func() { askForRemote = old })
+	askForRemote = func() planrepo.Ask { return planrepotest.Yes }
+	if out, _ := mustRun(t, allow...); !strings.HasPrefix(out, "allowed on this machine: 2.") {
 		t.Errorf("out = %q", out)
 	}
 	if out, _ := mustRun(t, allow...); !strings.HasPrefix(out, "nothing to allow") {
@@ -133,5 +133,18 @@ func TestAllowSecretCommand(t *testing.T) {
 	r.A.Git("init", "-q", plain)
 	if code, _, errs := run(append(allow, "--project", plain)...); code != ExitUsage || !strings.Contains(errs, "not connected") {
 		t.Errorf("without a plan repo: code=%d err=%q", code, errs)
+	}
+}
+
+func TestPlanRepoCreateWithSecret(t *testing.T) {
+	r, asks := emptyPlanRemote(t)
+	secret := "gh" + "p_" + strings.Repeat("Zq9x", 9)
+	before := remoteRefs(r)
+	code, out, errs := run("run", "plan", "repo", "create", planrepotest.PlanRemote, "--product", "web="+secret)
+	if code != ExitFailure || !strings.Contains(errs, "wrote nothing") || !strings.Contains(errs, ": plan-repo.json (line ") || strings.Contains(out+errs, secret) {
+		t.Errorf("code=%d out=%q err=%q", code, out, errs)
+	}
+	if *asks != 0 || remoteRefs(r) != before {
+		t.Error("agi asked or pushed")
 	}
 }

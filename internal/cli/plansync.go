@@ -77,7 +77,8 @@ func syncBefore(cmd *cobra.Command, args []string) error {
 }
 
 // syncs reports whether the command syncs: all do, except the ones that run by themselves (noSync), help, an
-// unknown command, and a dry run, which promises no writes.
+// unknown command, a dry run, which promises no writes, and the commands of plan repo: create and connect
+// bring it up to date themselves, since they also run where no settings file names it yet.
 func syncs(cmd *cobra.Command, args []string) bool {
 	path, reg := registrationOf(cmd)
 	switch path {
@@ -86,6 +87,9 @@ func syncs(cmd *cobra.Command, args []string) bool {
 			return false // an unknown command, or the help text
 		}
 	case helpStandIn, commands.Run: // agi run lists the commands or refuses an unknown one
+		return false
+	}
+	if cmd.Name() == planRepoCommand || cmd.HasParent() && cmd.Parent().Name() == planRepoCommand {
 		return false
 	}
 	dry := cmd.Flags().Lookup("dry-run")

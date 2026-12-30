@@ -2,8 +2,49 @@
 
 A plan repo is one git repository in which a team keeps the plans, PRDs and sprint pages of all its
 code repos. A code repo is connected to it by [`planRepo`](settings.md#plan-repo) in its settings, and each
-machine has one clone of it, which agi manages. The command that connects a repository and makes the
-clone is not available yet.
+machine has one clone of it, which agi manages.
+
+## Start
+
+**1. Make the plan repo**, once per team. Make an empty repository on your git server, without a README, a
+license or a `.gitignore`. Then run this in a terminal of your own, with one `--product` for each product:
+
+```sh
+agi run plan repo create git@github.com:team/plans.git --product web="Web shop" --product api
+```
+
+agi writes [`plan-repo.json`](#settings-file), pushes it as the first commit to the branch `main`, and makes
+[its clone](#the-clone-on-a-machine). Then [set up the plan branch](#set-up-the-plan-branch).
+
+- A remote that holds a plan repo already is not changed, and agi says so. So when two people do this at once, there is one plan repo, and both have a clone of it.
+- A remote with anything else in it, also only a tag, is refused.
+- Other machines use the default branch of the remote. GitHub, GitLab and Gitea take the first branch that is pushed. A plain bare repository keeps its own, often `master`: agi then says so, and until you run `git symbolic-ref HEAD refs/heads/main` in it on the server, nobody else can connect.
+- `--host <host>=<kind>` names the kind of a git server, as in [`hosts`](#settings-file). agi reads pull requests with the tool of GitHub on a host that is not listed. So gitlab.com, and your own GitLab or Gitea, need an entry, which is the host of the code repos. agi adds gitlab.com by itself when the plan repo is there.
+- In a [planning session](planning-guard.md) agi refuses the command, since it pushes.
+
+**2. Connect each code repo**, once per team:
+
+```sh
+agi run plan repo connect git@github.com:team/plans.git --product web
+```
+
+agi checks that the plan repo has the product, and writes [`planRepo`](settings.md#plan-repo) into
+`.plans/settings.json`. The other settings in it stay. When the plan repo has only one product you can leave `--product` out.
+**Commit the file yourself** and merge it into the default branch: agi never commits in a code repo. `agi` v0.36.0
+and older cannot read a settings file with `planRepo`, so update every machine and CI first.
+
+A repository that is connected already is not changed. To move it to another plan repo or product, edit `planRepo` by hand.
+
+**3. On every other machine**, run it in the code repo without arguments. It makes the clone that the settings name:
+
+```sh
+agi run plan repo connect
+```
+
+The first time on a machine, both commands [ask you to confirm the remote](#confirming-a-remote).
+
+**To add a product or a host later**, change `plan-repo.json` in your own clone of the plan repo and push it. agi does
+not commit that file.
 
 ## Layout
 
@@ -69,7 +110,7 @@ syncs the clone, whatever it does:
 
 Nothing runs in the background. A command in a repository without a plan repo, or on a machine without
 the clone, does nothing of this. Neither do `agi run hook`, `agi run statusline`, `--help`, `--version`,
-`agi run` without a command, and a `--dry-run`. The plan screens sync when they open and when you leave them.
+`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them.
 
 A sync that fails prints a `warning:` line on stderr. The command still runs, on the plans that this
 machine has, and its output and exit code stay the same. Only Ctrl-C during the first half ends the command.
@@ -180,7 +221,7 @@ As with [confirming a remote](#confirming-a-remote), this stops mistakes and not
    1. Every member runs an `agi` command, such as `agi status`, until nothing waits on their machine.
    2. One person makes a fresh clone somewhere else, rewrites it with [`git filter-repo --replace-text`](https://github.com/newren/git-filter-repo), allows
       force pushes on the plan branch for a moment, pushes with `--force`, and turns the [protection](#set-up-the-plan-branch) on again.
-   3. Each machine now says that the history was rewritten and changes nothing. Move its folder under `plan-repos/` away and connect again. Delete the old folder afterwards: it still has the secret.
+   3. Each machine now says that the history was rewritten and changes nothing. Move its folder under `plan-repos/` away and run `agi run plan repo connect`. Delete the old folder afterwards: it still has the secret.
    4. Ask the git server to remove its cached copies. GitHub, for example, keeps the old commits reachable by their id until its support removes them.
 
 ## Set up the plan branch
@@ -207,7 +248,7 @@ sending your credentials somewhere else. They need git 2.34 or newer.
 Before agi contacts a plan repo for the first time on a machine, a person must agree to its URL in a
 terminal. The answer is kept in agi's data folder and covers the `https` and the `ssh` URL of the same
 `host/path`; a URL with another port is asked for again. Without a terminal, and in the shell of an agent
-session, agi does not ask: it stops and says that you must run the command in a terminal of your own.
+session, agi does not ask: it stops and names the command that you must run in a terminal of your own. No flag answers for you.
 A [planning session](planning-guard.md#with-a-plan-repo) may not write the file with the answers. An
 agent with full access to your shell could write it, as it could any file of yours, so this stops
 mistakes and surprises, not a hostile agent.
@@ -215,7 +256,7 @@ mistakes and surprises, not a hostile agent.
 ### Remotes and git
 
 - Only `https` and `ssh` URLs without a password are used. git applies this rule after its own rewriting (`url.<base>.insteadOf`). `GIT_ALLOW_PROTOCOL` can only narrow it.
-- Redirects are not followed. When the plan repo was moved or renamed, name its new URL; some servers also redirect a URL without `.git` at the end.
+- Redirects are not followed. When the plan repo was moved or renamed, name its new URL; some servers also redirect a URL without `.git` at the end, and agi then stops and says so.
 - Your own git config counts, with its credential helper, ssh command and proxy. The config in the clone may hold only what agi writes there. Any other line stops agi with its line number.
 - No hook runs in the clone, also none of your own (except with git 2.54, where hooks defined in your own git config still run), and no filter such as Git LFS, merge driver, editor, pager or signing program. Attributes in a `.gitattributes` have no effect. Submodules are never fetched. Commits there are not signed.
 
@@ -253,7 +294,7 @@ plans at once, whatever their branch.
 - **A plan is in both with one `<MM-yyyy>/<slug>`:** agi uses the one in the plan repo and says so in a
   `warning:` line.
 - **The machine has no clone, or this agi [may not use it](#which-agi-may-use-it):** the command stops
-  and says why, also for a plan in `.plans`, because the list of plans would not be complete.
+  and says why and what to run, also for a plan in `.plans`, because the list of plans would not be complete.
 
 `agi run plan publish` works only for plans in `.plans`. A plan of the plan repo cannot be deleted from
 the plan screens: set its state to archived or cancelled.
