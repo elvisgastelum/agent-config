@@ -1,0 +1,1 @@
+agent-config run products add yoomi --prd-path ~/p --name Yoomi --prd-remote https://gitlab.com/a/b --url-template https://x/{slug} --saas-default n/a

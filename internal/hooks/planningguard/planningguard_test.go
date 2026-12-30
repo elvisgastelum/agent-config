@@ -270,6 +270,7 @@ func TestAgiCommands(t *testing.T) {
 		},
 		CLIDetail: {
 			`agi run query x && agi install`, `agi run query x && agi run products add x`, `agi run catalog | cat`,
+			`agi run prd new web pay`, `agi run prd remove PRD-WEB-001`,
 		},
 		ShellWriteDetail: {
 			`agi run query "SELECT 1" && echo "<(echo " && agi run plan publish && echo ")"`, `agi run query "SELECT 1" && echo ">(echo " && touch src/evil && echo ")"`,

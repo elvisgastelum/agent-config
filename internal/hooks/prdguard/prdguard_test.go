@@ -10,6 +10,8 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
 // TestMaintenanceDocumented keeps the list in docs/prd-guard.md equal to the code's.
@@ -73,7 +75,7 @@ func TestPRDActive(t *testing.T) {
 }
 
 func TestBlockMessage(t *testing.T) {
-	want := "This session is running /prd: x /prd writes only the PRD files in a product's prd_path from products.json (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+	want := "This session is running /prd: x /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
 	if got := BlockMessage("x"); got != want {
 		t.Errorf("BlockMessage = %q", got)
 	}
@@ -106,113 +108,201 @@ func TestAgentConfigForms(t *testing.T) {
 	}
 }
 
-// guardIn is a guard of a /prd run whose only PRD folder is prds, run from it.
-func guardIn(prds string) *planningguard.Guard {
-	d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "alpha", Dir: prds}}}
-	host := Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return prds, nil }}
-	return planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
-}
-
-// denied runs Rules over one tool call made in dir.
-func denied(dir, tool string, toolInput map[string]any) bool {
-	input := map[string]any{"cwd": dir, "tool_name": tool, "tool_input": toolInput}
-	g := guardIn(dir)
-	return slices.ContainsFunc(Rules, func(r planningguard.Rule) bool { return r(g, input) != "" })
-}
-
-// TestNoBareRepository: no tool can write a file of a bare repository, whose config git would
-// run programs from; the .md files next to it still pass.
-func TestNoBareRepository(t *testing.T) {
-	prds := t.TempDir()
-	if err := os.WriteFile(filepath.Join(prds, "a.md"), nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(filepath.Join(prds, "x"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	fileCall := func(tool, name string) map[string]any {
-		field := "file_path"
-		if tool == "NotebookEdit" {
-			field = "notebook_path"
-		}
-		return map[string]any{field: filepath.Join(prds, name)}
-	}
-	for _, name := range []string{"HEAD", "x/HEAD", "x/head", "x/config", "x/CONFIG", "x/objects", "x/refs",
-		"x/objects/info/alternates", "x/refs/heads/main", "x/commondir", "x/config.md/HEAD", "x/.md/config", "x/HEAD.md."} {
-		for _, tool := range planningguard.FileWriteTools {
-			if !denied(prds, tool, fileCall(tool, name)) {
-				t.Errorf("%s %s: allowed", tool, name)
-			}
-		}
-		for _, command := range []string{"echo x > ", "echo x >> ", "cp a.md ", "cp -r a.md ", "mv a.md ", "touch ", "mkdir ", "mkdir -p ", "echo x | tee "} {
-			if !denied(prds, "Bash", map[string]any{"command": command + name}) {
-				t.Errorf("%s%s: allowed", command, name)
-			}
+// TestPageWritingForms: only prd new and prd remove, without options, write a page.
+func TestPageWritingForms(t *testing.T) {
+	for _, args := range [][]string{
+		{"run", "prd", "new", "web", "pay"}, {"run", "prd", "new", "web", "pay", "A title"}, {"run", "prd", "remove", "PRD-WEB-001"},
+	} {
+		if !planningguard.CLIWritesPages(args, item) {
+			t.Errorf("%q: denied", args)
 		}
 	}
-	for _, name := range []string{"a.md", "x/b.md", "new/b.md", "README.MD"} {
-		for _, tool := range planningguard.FileWriteTools {
-			if denied(prds, tool, fileCall(tool, name)) {
-				t.Errorf("%s %s: denied", tool, name)
-			}
-		}
-		for _, command := range []string{"echo x > ", "cp a.md ", "mv a.md ", "touch ", "rm "} {
-			if denied(prds, "Bash", map[string]any{"command": command + name}) {
-				t.Errorf("%s%s: denied", command, name)
-			}
+	for _, args := range [][]string{
+		{"run", "prd", "new", "--x"}, {"run", "products", "add", "x"}, {"run", "plan", "new"}, {"run", "prd", "id", "web"},
+	} {
+		if planningguard.CLIWritesPages(args, item) {
+			t.Errorf("%q: allowed", args)
 		}
 	}
 }
 
-// TestNoFolderMoves: a folder named like a .md file cannot be copied or moved, whatever wrote it: it
-// may hold a bare repository.
-func TestNoFolderMoves(t *testing.T) {
-	prds := t.TempDir()
-	for _, dir := range []string{"x.md", ".plans/x.md"} {
-		for _, sub := range []string{"objects", "refs"} {
-			if err := os.MkdirAll(filepath.Join(prds, dir, sub), 0o700); err != nil {
-				t.Fatal(err)
-			}
+// sandbox is a code repo connected to the plan repo, whose product app has the pages a.md and b.md.
+type sandbox struct {
+	r    *planrepotest.Repo
+	code *planrepotest.Code
+	prds string
+	host Host
+}
+
+func newSandbox(t *testing.T) sandbox {
+	t.Helper()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	prds := filepath.Join(code.Clone.Root, planrepo.PRDsDir, "app")
+	for _, name := range []string{"a.md", "b.md"} {
+		planrepotest.WriteText(t, filepath.Join(prds, name), "x\n", 0o644)
+	}
+	host := Host{Environ: paths.FromOS().Environ, Getwd: os.Getwd, DataDir: func() string { return code.DataDir }}
+	return sandbox{r, code, prds, host}
+}
+
+// detail runs Rules over one tool call made in cwd and returns the detail it is denied with, "" when it passes.
+func (s sandbox) detail(cwd, tool string, toolInput map[string]any) string {
+	input := map[string]any{"cwd": cwd, "tool_name": tool, "tool_input": toolInput}
+	g := planningguard.NewWithPolicy(s.host, policy())
+	for _, rule := range Rules {
+		if detail := rule(g, input); detail != "" {
+			return detail
 		}
-		for _, name := range []string{"HEAD", "config", "a.md"} {
-			if err := os.WriteFile(filepath.Join(prds, dir, name), nil, 0o600); err != nil {
-				t.Fatal(err)
+	}
+	return ""
+}
+
+func (s sandbox) write(cwd, tool, path string) string {
+	field := "file_path"
+	if tool == "NotebookEdit" {
+		field = "notebook_path"
+	}
+	return s.detail(cwd, tool, map[string]any{field: path})
+}
+
+func (s sandbox) bash(cwd, command string) string {
+	return s.detail(cwd, "Bash", map[string]any{"command": command})
+}
+
+// TestFileWrites: file tools write only a page that exists, directly in the folder of a product.
+func TestFileWrites(t *testing.T) {
+	s := newSandbox(t)
+	root, dir := s.code.Clone.Root, s.code.Dir
+	for _, name := range []string{"prds/app/x/c.md", "prds/app/.hidden.md", "prds/app/notes.txt", "prds/app/HEAD",
+		"prds/other/a.md", "plans/12-2026/shop/tickets/T1.md", "sprints/roadmap.md"} {
+		planrepotest.WriteText(t, filepath.Join(root, filepath.FromSlash(name)), "x\n", 0o644)
+	}
+	planrepotest.WriteText(t, filepath.Join(dir, "a.md"), "x\n", 0o644)
+	prd := func(name string) string { return filepath.Join(s.prds, filepath.FromSlash(name)) }
+	in := func(name string) string { return filepath.Join(root, filepath.FromSlash(name)) }
+	for _, tool := range planningguard.FileWriteTools {
+		for path, want := range map[string]string{
+			prd("a.md"):                                   "",
+			prd("new.md"):                                 NewPageDetail,
+			prd("x/c.md"):                                 FileWriteDetail,
+			prd(".hidden.md"):                             FileWriteDetail,
+			prd("notes.txt"):                              FileWriteDetail,
+			prd("HEAD"):                                   FileWriteDetail,
+			prd(".git/config"):                            FileWriteDetail,
+			in("prds/other/a.md"):                         FileWriteDetail,
+			in("plan-repo.json"):                          FileWriteDetail,
+			in("plans/12-2026/shop/tickets/T1.md"):        FileWriteDetail,
+			in("sprints/roadmap.md"):                      FileWriteDetail,
+			in(".git/config"):                             FileWriteDetail,
+			filepath.Join(dir, "a.md"):                    FileWriteDetail,
+			filepath.Join(dir, ".plans", "x.md"):          FileWriteDetail,
+			filepath.Join(dir, ".plans", "settings.json"): SettingsDetail,
+		} {
+			if got := s.write(dir, tool, path); got != want {
+				t.Errorf("%s %s: %q, want %q", tool, path, got, want)
 			}
-		}
-		for _, command := range []string{"cp -r %s evil.md", "cp -a %s evil.md", "cp -R %s/ evil.md", "cp -r %s/. evil.md",
-			"mv %s evil.md", "mkdir evil.md && cp -r %s evil.md", "cp a.md %s", "rm -r %s"} {
-			if command = strings.Replace(command, "%s", dir, 1); !denied(prds, "Bash", map[string]any{"command": command}) {
-				t.Errorf("%s: allowed", command)
-			}
-		}
-		if command := "cp " + dir + "/a.md b.md"; denied(prds, "Bash", map[string]any{"command": command}) {
-			t.Errorf("%s: denied", command)
 		}
 	}
 }
 
-// TestMarkdownLinks: both the name of a symlink and the file it leads to must be .md files.
-func TestMarkdownLinks(t *testing.T) {
-	prds := t.TempDir()
-	for _, name := range []string{"a.md", "config"} {
-		if err := os.WriteFile(filepath.Join(prds, name), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for link, to := range map[string]string{"HEAD": "a.md", "b.md": "config"} {
-		if err := os.Symlink(to, filepath.Join(prds, link)); err != nil {
+// TestLinks: a link is judged by where it leads, and both names must be .md files.
+func TestLinks(t *testing.T) {
+	s := newSandbox(t)
+	dir := s.code.Dir
+	outside := filepath.Join(dir, "outside.md")
+	planrepotest.WriteText(t, outside, "x\n", 0o644)
+	planrepotest.WriteText(t, filepath.Join(s.prds, "config"), "x\n", 0o644)
+	for link, to := range map[string]string{
+		filepath.Join(dir, "in.md"):     filepath.Join(s.prds, "a.md"),
+		filepath.Join(dir, "in"):        filepath.Join(s.prds, "a.md"),
+		filepath.Join(s.prds, "out.md"): outside,
+		filepath.Join(s.prds, "cfg.md"): filepath.Join(s.prds, "config"),
+	} {
+		if err := os.Symlink(to, link); err != nil {
 			t.Skipf("no symlinks here: %v", err)
 		}
 	}
-	for _, command := range []string{"mv a.md HEAD", "echo x > HEAD", "echo x > b.md"} {
-		if !denied(prds, "Bash", map[string]any{"command": command}) {
+	for path, allowed := range map[string]bool{
+		filepath.Join(dir, "in.md"):     true, // leads to a page
+		filepath.Join(dir, "in"):        false,
+		filepath.Join(s.prds, "out.md"): false,
+		filepath.Join(s.prds, "cfg.md"): false,
+	} {
+		if got := s.write(dir, "Write", path); (got == "") != allowed {
+			t.Errorf("%s: %q, allowed want %v", path, got, allowed)
+		}
+	}
+}
+
+// TestShellWritesNothing: no shell command writes a page, or anything else.
+func TestShellWritesNothing(t *testing.T) {
+	s := newSandbox(t)
+	page := filepath.ToSlash(filepath.Join(s.prds, "a.md"))
+	added := filepath.ToSlash(filepath.Join(s.prds, "new.md"))
+	for _, command := range []string{
+		"echo x > '" + page + "'", "echo x >> '" + page + "'", "cp '" + page + "' '" + added + "'",
+		"mv '" + page + "' '" + added + "'", "rm '" + page + "'", "touch '" + added + "'", "mkdir '" + added + "'",
+	} {
+		if s.bash(s.code.Dir, command) == "" {
 			t.Errorf("%s: allowed", command)
 		}
 	}
 }
 
+// TestGitOnlyReads: agi commits and pushes by itself, so git only reads in the clone.
+func TestGitOnlyReads(t *testing.T) {
+	s := newSandbox(t)
+	git := "git -C '" + filepath.ToSlash(s.code.Clone.Root) + "' "
+	for command, allowed := range map[string]bool{
+		"status": true, "diff": true, "log": true,
+		"add prds/app/a.md": false, "commit -m x": false, "push": false, "push origin": false, "pull": false,
+	} {
+		if got := s.bash(s.code.Dir, git+command); (got == "") != allowed {
+			t.Errorf("git %s: %q, allowed want %v", command, got, allowed)
+		}
+	}
+}
+
+// TestCommittedPlanRepo: a run works only on the plan repo that the last commit of a connected repository names.
+func TestCommittedPlanRepo(t *testing.T) {
+	s := newSandbox(t)
+	page := filepath.Join(s.prds, "a.md")
+	if got := s.write(s.r.A.Dir, "Write", page); got != FileWriteDetail {
+		t.Errorf("write from a repository that is not connected: %q", got)
+	}
+	if got := s.write(s.code.Dir, "Write", page); got != "" {
+		t.Fatalf("write from the connected repository: %q", got)
+	}
+	if got := s.bash(s.code.Dir, "agi run prd new app pay"); got != "" {
+		t.Fatalf("prd new in the connected repository: %q", got)
+	}
+
+	settings := filepath.Join(s.code.Dir, ".plans", "settings.json")
+	committed := planrepotest.ReadText(t, settings)
+	planrepotest.WriteText(t, settings, strings.Replace(committed, "team/plans", "team/other", 1), 0o644)
+	other, err := planrepo.Find(s.code.DataDir, s.code.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs := filepath.Join(other.Root, planrepo.PRDsDir, "app", "a.md")
+	planrepotest.WriteText(t, theirs, "x\n", 0o644)
+	planrepotest.WriteText(t, filepath.Join(other.Root, planrepo.SettingsFile), planrepotest.Settings, 0o644)
+	if err := os.MkdirAll(filepath.Join(other.Root, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{page, theirs} {
+		if got := s.write(s.code.Dir, "Write", path); got == "" {
+			t.Errorf("write %s with an uncommitted plan repo: allowed", path)
+		}
+	}
+	if got := s.bash(s.code.Dir, "agi run prd new app pay"); got != SettingsDetail {
+		t.Errorf("prd new with an uncommitted plan repo: %q", got)
+	}
+}
+
 // TestGitUnderPlans: no git call runs inside .plans/, where /planning may have written a repository
-// whose config runs programs, or in a folder that cannot be known; it runs in a PRD checkout outside
+// whose config runs programs, or in a folder that cannot be known; it runs in a folder outside
 // the current repository.
 func TestGitUnderPlans(t *testing.T) {
 	repo, prds := t.TempDir(), t.TempDir()
@@ -232,17 +322,41 @@ func TestGitUnderPlans(t *testing.T) {
 		commands["git -C link status"] = true
 		commands["cd link && git log"] = true
 	}
-	d := &dirs{loaded: true, list: []planningguard.Owner{{ID: "alpha", Dir: prds}}}
 	host := Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return repo, nil }}
 	for command, want := range commands {
-		g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
+		g := planningguard.NewWithPolicy(host, policy())
 		input := map[string]any{"cwd": repo, "tool_name": "Bash", "tool_input": map[string]any{"command": command}}
 		if got := planningguard.ShellWriteRule(g, input); (got == planningguard.GitPlansDetail) != want || !want && got != "" {
 			t.Errorf("%s: %q", command, got)
 		}
 	}
-	g := planningguard.NewWithPolicy(host, planningguard.Policy{Allowed: d.allowed, Command: d.command})
-	if got := d.git(g, []string{"status"}, ""); got != planningguard.GitPlansDetail {
+	g := planningguard.NewWithPolicy(host, policy())
+	if got := command(g, planningguard.Call{Word: "git", Args: []string{"status"}}); got != planningguard.GitPlansDetail {
 		t.Errorf("git status in an unknown folder: %q", got)
+	}
+}
+
+// TestPageWritingAfterCd: a cd does not take prd new or prd remove to the plan repo of another repository.
+func TestPageWritingAfterCd(t *testing.T) {
+	s := newSandbox(t)
+	base := filepath.Dir(s.code.Dir)
+	unconnected, theirs := filepath.Join(base, "unconnected"), filepath.Join(base, "theirs")
+	s.r.A.Git("init", "-q", unconnected)
+	s.r.A.Git("init", "-q", theirs)
+	settings := planrepotest.ReadText(t, filepath.Join(s.code.Dir, ".plans", "settings.json"))
+	planrepotest.WriteText(t, filepath.Join(theirs, ".plans", "settings.json"), strings.Replace(settings, "team/plans", "team/other", 1), 0o644)
+	s.r.A.Git("-C", theirs, "add", ".")
+	s.r.A.Git("-C", theirs, "commit", "-q", "-m", "connect")
+	sub := filepath.Join(s.code.Dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{unconnected: SettingsDetail, theirs: SettingsDetail, sub: ""} {
+		for _, args := range []string{"new app pay", "remove PRD-APP-001"} {
+			command := "cd '" + filepath.ToSlash(dir) + "' && agi run prd " + args
+			if got := s.bash(s.code.Dir, command); got != want {
+				t.Errorf("%s: %q, want %q", command, got, want)
+			}
+		}
 	}
 }

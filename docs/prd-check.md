@@ -1,6 +1,6 @@
 # agi run prd check
 
-`agi run prd check` is the mechanical ready gate of a PRD: it reads one file and prints one line per reason the PRD cannot be marked ready. It does not read `products.json`, never changes the file and never opens a network connection. It checks the form of the PRD (see [prd-template.md](prd-template.md)), not whether the rules are good.
+`agi run prd check` is the mechanical ready gate of a PRD: it reads one file, and the ids of the PRDs beside it, and prints one line per reason the PRD cannot be marked ready. It does not read `products.json`, never changes the file and never opens a network connection. It checks the form of the PRD (see [prd-template.md](prd-template.md)), not whether the rules are good.
 
 ```
 agi run prd check <file>
@@ -24,6 +24,7 @@ One line per failure, in line order, on stdout:
 | --- | --- |
 | The file starts with a `---` line. | `no frontmatter: the file must start with a --- line` |
 | The frontmatter is valid YAML and closed. | `frontmatter: <error>` |
+| No other `.md` file in the same folder has the id of the PRD. Files whose name starts with a dot do not count. | `the id <id> is also the one of <name>; the later PRD takes the next number` |
 | `saas_scope` is set. | `saas_scope is not set (all-tenants \| configurable \| single-tenant \| n/a)` |
 | `saas_scope` is one of `all-tenants`, `configurable`, `single-tenant`, `n/a`. | `saas_scope "<value>" is not all-tenants, configurable, single-tenant or n/a` |
 | The PRD has at least one live rule. | `no live rule: add a "### R1" heading with its name in bold on the next line` |

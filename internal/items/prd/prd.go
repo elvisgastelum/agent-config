@@ -1,5 +1,5 @@
 // Package prd holds the prd catalog item (Go only): a manual-only action that interviews the
-// tech lead about what a partner asked for and writes the PRD file into the product's checkout.
+// tech lead about what a partner asked for and writes the PRD into the plan repo of the team.
 // The texts render from content/prd.
 package prd
 
@@ -19,7 +19,7 @@ const PRD = "prd"
 const PRDGuardName = "prd-guard"
 
 // description is the action's summary.
-const description = "Interview you about what a partner asked for and write the PRD file into the product's checkout: business rules with examples, SaaS scope, edge cases, open questions and decisions, checked and committed."
+const description = "Interview you about what a partner asked for and write the PRD into the plan repo of the team: business rules with examples, SaaS scope, edge cases, open questions and decisions, checked and shared."
 
 // hint is the action's argument hint.
 const hint = "[<product id> | <PRD id or file>]"

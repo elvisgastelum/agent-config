@@ -1,2 +1,0 @@
-error: --saas-default "global" is invalid; allowed: all-tenants, configurable, single-tenant, n/a
-Run agent-config --help for usage.

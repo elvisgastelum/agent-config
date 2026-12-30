@@ -20,17 +20,15 @@ func init() {
 		build:       newCompanyCommand,
 		refuseFlags: func(v flagValues) error { return refuseForProductsCommand(v, "company", companyFlags) },
 		usage: []usageLine{
-			{form: "company show [--json]", text: "show the company location in products.json"},
-			{form: "company set [--path <dir>] [--url-template <tpl>] [--remote <url>]", text: ""},
+			{form: "company show [--json]", text: "show the company folder in the old products.json"},
 		},
-		flags: productsCompanyFlags,
 	})
 }
 
 func newCompanyCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "company",
-		Short: "show or set the company location in products.json",
+		Short: "show the company folder in the old products.json",
 		Args:  cobra.ArbitraryArgs,
 		RunE:  runCompany,
 	}
@@ -57,8 +55,11 @@ func runCompany(cmd *cobra.Command, args []string) error {
 	if sub == "show" {
 		return companyShow(cmd, v)
 	}
-	return companySet(cmd, v)
+	return usageErrorf("agi run company set is gone: %s, see docs/plan-repo.md", companyMoved)
 }
+
+// companyMoved says what took the place of the company folder.
+const companyMoved = "sprint pages and the roadmap are in sprints/ of the plan repo of the team"
 
 func companyShow(cmd *cobra.Command, v flagValues) error {
 	path, f, err := loadProducts()
@@ -66,6 +67,9 @@ func companyShow(cmd *cobra.Command, v flagValues) error {
 		return err
 	}
 	out := cmd.OutOrStdout()
+	if f.Company != nil {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: the company folder in %s is the old place, and agi no longer changes it: %s\n", path, companyMoved)
+	}
 	if v.flag("json") {
 		return writeJSON(out, struct {
 			Path    string            `json:"path"`
@@ -73,7 +77,7 @@ func companyShow(cmd *cobra.Command, v flagValues) error {
 		}{path, f.Company})
 	}
 	if f.Company == nil {
-		_, err := fmt.Fprintln(out, "No company location. Set one with: agent-config run company set --path <dir>")
+		_, err := fmt.Fprintln(out, "No company folder: "+companyMoved)
 		return err
 	}
 	tpl := f.Company.URLTemplate
@@ -88,51 +92,5 @@ func companyShow(cmd *cobra.Command, v flagValues) error {
 		lines = append(lines, fmt.Sprintf("%-15s%s", "remote:", f.Company.Remote))
 	}
 	_, err = fmt.Fprintln(out, strings.Join(lines, "\n"))
-	return err
-}
-
-func companySet(cmd *cobra.Command, v flagValues) error {
-	if !v.has("path") && !v.has("url-template") && !v.has("remote") {
-		return usageErrorf("run company set needs at least one of --path, --url-template, --remote")
-	}
-	var dir string
-	if v.has("path") {
-		p, err := pathFlag(v, "path")
-		if err != nil {
-			return err
-		}
-		dir = p
-	}
-	tpl, tplGiven, err := optionalValue(v, "url-template", true, products.ValidateCompanyURLTemplate)
-	if err != nil {
-		return err
-	}
-	remote, remoteGiven, err := optionalValue(v, "remote", true, products.ValidateCompanyRemote)
-	if err != nil {
-		return err
-	}
-	path, f, err := loadProducts()
-	if err != nil {
-		return err
-	}
-	if f.Company == nil {
-		if !v.has("path") {
-			return usageErrorf("--path is missing")
-		}
-		f.Company = &products.Company{}
-	}
-	if v.has("path") {
-		f.Company.Path = dir
-	}
-	if tplGiven {
-		f.Company.URLTemplate = tpl
-	}
-	if remoteGiven {
-		f.Company.Remote = remote
-	}
-	if err := saveProducts(path, f); err != nil {
-		return err
-	}
-	_, err = fmt.Fprintln(cmd.OutOrStdout(), "Updated company.")
 	return err
 }

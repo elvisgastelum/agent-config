@@ -40,6 +40,14 @@ func CLIReads(args []string, items ...string) bool {
 	return asksCLIHelp(args) || readCall(args, func(c commands.Command) bool { return ownedBy(c, items) })
 }
 
+// CLIWritesPages reports whether args call a command that makes or removes a page of the plan repo and that the item
+// owns. Such a command takes no options but --help.
+func CLIWritesPages(args []string, item string) bool {
+	_, c, rest, ok := commands.Find(args)
+	return ok && c.Access == commands.WritesPages && ownedBy(c, []string{item}) &&
+		!slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "-") })
+}
+
 // ownedBy reports whether one of the items owns c; a core command has no owner.
 func ownedBy(c commands.Command, items []string) bool {
 	return slices.ContainsFunc(c.Owners, func(o string) bool { return slices.Contains(items, o) })

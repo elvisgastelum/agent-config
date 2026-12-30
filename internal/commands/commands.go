@@ -31,6 +31,9 @@ const (
 	// WritesPlans writes only the .plans store, once a guard has checked the folder (see InRepo)
 	// and the --out of plan export.
 	WritesPlans
+	// WritesPages makes or removes a page of the plan repo, which the sync after the command shares. Only the
+	// guard of an item that owns the command lets it pass.
+	WritesPages
 	// Writes may change anything else: files, a remote, or whatever a program it starts does.
 	Writes
 )

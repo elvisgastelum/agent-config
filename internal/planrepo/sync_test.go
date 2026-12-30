@@ -63,6 +63,7 @@ func TestInsteadOf(t *testing.T) {
 		Plan + "blocks/x.json":           "run a DELETE FROM blocks with " + query + `..."`,
 		Plan + "progress/events/E1.json": "Events are the history of the plan and stay",
 		"sprints/roadmap.md":             "agi has no command that removes a page",
+		"prds/app/alpha.md":              "To remove a PRD for everyone, run agi run prd remove <id>",
 		"plan-repo.json":                 "Do not delete files in the clone by hand.",
 		"plans/12-2026/a b/plan.md":      `agi run query --plan <plan> "UPDATE plan SET body = NULL"`,
 	} {

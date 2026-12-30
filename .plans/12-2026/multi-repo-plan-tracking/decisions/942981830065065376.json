@@ -1,0 +1,8 @@
+{
+  "answer": "File tools may edit a PRD that exists in the folder of a listed product, in the plan repo that the last commit names. prd new and prd remove pass only for the plan repo of the repository in which the call starts. No shell command writes and git only reads, since agi commits and pushes. A sync blocks in prds/ also what prd scan reports, such as NAME=value lines, and allow-secret covers those.",
+  "decided_by": "recommendation",
+  "id": 942981830065065376,
+  "question": "What may a /prd run do with a plan repo (IPT-65)?",
+  "topic": "security",
+  "why": "agi shares every edit with its next command, so what prd scan would stop must be stopped by the sync."
+}

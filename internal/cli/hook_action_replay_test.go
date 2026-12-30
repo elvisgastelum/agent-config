@@ -17,6 +17,8 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/items/sprint"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 	"github.com/elvisgastelum/agent-config/internal/products"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -48,12 +50,6 @@ var actionExemptions = []actionExemption{
 	},
 	{
 		action:  "sprint",
-		command: "git push",
-		context: "(a bare `git push` is refused)",
-		why:     "negative mention: the text says the bare push is refused",
-	},
-	{
-		action:  "prd",
 		command: "git push",
 		context: "(a bare `git push` is refused)",
 		why:     "negative mention: the text says the bare push is refused",
@@ -159,6 +155,43 @@ func replayCommand(t *testing.T, guard, transcript, cwd, command string) bool {
 	return strings.Contains(out, `"permissionDecision":"deny"`)
 }
 
+// sprintSetup makes, under sandbox, the checkouts and the products.json that the sprint action works on, and
+// returns a PRD file and the company folder.
+func sprintSetup(t *testing.T, sandbox string) (file, company string) {
+	t.Helper()
+	t.Setenv("HOME", filepath.Join(sandbox, "home"))
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	prds := filepath.Join(sandbox, "prds")
+	company = filepath.Join(sandbox, "company")
+	for _, dir := range []string{prds, company} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gitSetup(t, dir, "init", "-q")
+		gitSetup(t, dir, "remote", "add", "origin", "https://example.invalid/"+filepath.Base(dir)+".git")
+	}
+	file = filepath.Join(prds, "a.md")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pf := &products.File{
+		Products: []products.Product{{ID: "alpha", Name: "Alpha", PRDPath: prds, PRDRemote: "https://example.invalid/prds.git"}},
+		Company:  &products.Company{Path: company, Remote: "https://example.invalid/company.git"},
+	}
+	path, err := products.DefaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := products.Save(path, pf); err != nil {
+		t.Fatal(err)
+	}
+	return file, company
+}
+
 // TestActionTemplateCommandsPassGuards renders the real prd, sprint and planning (with prd
 // composed in) action texts for every runtime and replays each inline git, agent-config
 // and agi command through the action's guard, so a text that tells the agent to run a command its own
@@ -170,59 +203,42 @@ func TestActionTemplateCommandsPassGuards(t *testing.T) {
 	actions := []struct {
 		name, guard, slash string
 		text               func(*testing.T, tiers.Runtime) string
-		cwd                string // sandbox folder the action pushes from
+		cwd                string // sandbox folder the action pushes from, "" for a repository connected to a plan repo
 	}{
-		{"prd", "prd-guard", "/prd", func(_ *testing.T, rt tiers.Runtime) string { return prd.PRDMarkdown(rt) }, "prds"},
+		{"prd", "prd-guard", "/prd", func(_ *testing.T, rt tiers.Runtime) string { return prd.PRDMarkdown(rt) }, ""},
 		{"sprint", "sprint-guard", "/sprint", func(_ *testing.T, rt tiers.Runtime) string { return sprint.SprintMarkdown(rt) }, "company"},
-		{"planning", "planning-guard", "/planning", planningWithPRD, "prds"},
+		{"planning", "planning-guard", "/planning", planningWithPRD, ""},
 	}
 	for _, a := range actions {
 		for _, rt := range tiers.Runtimes {
 			t.Run(a.name+"/"+string(rt), func(t *testing.T) {
 				text := a.text(t, rt)
-				sandbox, err := filepath.EvalSymlinks(t.TempDir())
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Setenv("HOME", filepath.Join(sandbox, "home"))
-				t.Setenv("XDG_CONFIG_HOME", "")
-				t.Setenv("CLAUDE_CONFIG_DIR", "")
-				prds, company := filepath.Join(sandbox, "prds"), filepath.Join(sandbox, "company")
-				for _, dir := range []string{prds, company} {
-					if err := os.MkdirAll(dir, 0o755); err != nil {
+				var sandbox, cwd, file, company, product string
+				if a.cwd == "" {
+					r := planrepotest.New(t)
+					code := r.A.Connect(r)
+					sandbox, cwd, product = filepath.Dir(code.Dir), code.Dir, "app"
+					company = filepath.Join(sandbox, "company")
+					file = filepath.Join(code.Clone.Root, planrepo.PRDsDir, product, "a.md")
+					planrepotest.WriteText(t, file, "", 0o644)
+				} else {
+					var err error
+					if sandbox, err = filepath.EvalSymlinks(t.TempDir()); err != nil {
 						t.Fatal(err)
 					}
-					gitSetup(t, dir, "init", "-q")
-					gitSetup(t, dir, "remote", "add", "origin", "https://example.invalid/"+filepath.Base(dir)+".git")
-				}
-				file := filepath.Join(prds, "a.md")
-				if err := os.WriteFile(file, nil, 0o644); err != nil {
-					t.Fatal(err)
-				}
-				pf := &products.File{
-					Products: []products.Product{{ID: "alpha", Name: "Alpha", PRDPath: prds, PRDRemote: "https://example.invalid/prds.git"}},
-					Company:  &products.Company{Path: company, Remote: "https://example.invalid/company.git"},
-				}
-				path, err := products.DefaultPath()
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := products.Save(path, pf); err != nil {
-					t.Fatal(err)
+					product = "alpha"
+					file, company = sprintSetup(t, sandbox)
+					cwd = filepath.Join(sandbox, a.cwd)
 				}
 				line, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": "<command-name>" + a.slash + "</command-name>"}})
 				transcript := filepath.Join(sandbox, "transcript.jsonl")
 				if err := os.WriteFile(transcript, append(line, '\n'), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				cwd := filepath.Join(sandbox, a.cwd)
 
 				// Concrete values for the placeholders the texts use; any other placeholder is a
 				// plain word.
-				fill := strings.NewReplacer("<branch>", "main", "<file>", file, "<product>", "alpha", "<dir>", company)
+				fill := strings.NewReplacer("<branch>", "main", "<file>", file, "<product>", product, "<dir>", company)
 				spans := commandSpans(text)
 				if len(spans) == 0 {
 					t.Fatalf("%s %s: no command spans found", a.name, rt)

@@ -8,6 +8,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/secretscan"
 )
 
 // Finding is one secret-looking line. It names where, never what: the matched text is not kept.
@@ -111,21 +115,44 @@ func scanFile(shown, path string) ([]Finding, error) {
 	sc := bufio.NewScanner(fh)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	for n := 1; sc.Scan(); n++ {
-		line := sc.Text()
-		for _, p := range Patterns {
-			m := p.Regexp.FindStringSubmatch(line)
-			if m == nil {
-				continue
-			}
-			if p.Regexp == envSecret && !envValueIsSecret(m[len(m)-1]) {
-				continue
-			}
-			out = append(out, Finding{Path: shown, Line: n, Kind: p.Kind})
-			break
+		if found := secretsIn(sc.Text()); len(found) > 0 {
+			out = append(out, Finding{Path: shown, Line: n, Kind: found[0].Kind})
 		}
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("cannot scan %s: %w", shown, err)
 	}
 	return out, nil
+}
+
+// secretsIn returns the secrets of a line, in the order of Patterns.
+func secretsIn(line string) (found []secretscan.Match) {
+	for _, p := range Patterns {
+		for _, m := range p.Regexp.FindAllStringSubmatch(line, -1) {
+			text := strings.TrimLeftFunc(m[0], func(r rune) bool { // the AWS pattern takes the character before the key
+				return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+			})
+			if p.Regexp == envSecret {
+				if text = strings.TrimSpace(m[len(m)-1]); !envValueIsSecret(text) {
+					continue
+				}
+			}
+			found = append(found, secretscan.Match{Kind: p.Kind, Text: secretscan.Secret(text)})
+		}
+	}
+	return found
+}
+
+// A sync shares no PRD in which ScanSecrets finds something. It needs every secret of a line: a person may have
+// allowed one of them only.
+func init() {
+	planrepo.ScanPRDs(func(data []byte) (found []secretscan.Match) {
+		for i, line := range strings.Split(string(data), "\n") {
+			for _, m := range secretsIn(strings.TrimSuffix(line, "\r")) {
+				m.Line = i + 1
+				found = append(found, m)
+			}
+		}
+		return found
+	})
 }

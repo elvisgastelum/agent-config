@@ -54,7 +54,7 @@ These paths are a contract between all versions of agi that read format 1:
 | --- | --- |
 | `plan-repo.json` | the [settings](#settings-file) |
 | `plans/<MM-yyyy>/<slug>/` | one plan, with the files that a [JSON plan](plans.md) has in a code repo |
-| `prds/<product>/` | the PRDs of one product, named by its `id`. Reserved, not used yet |
+| `prds/<product>/` | the [PRDs](#prds) of one product, named by its `id` |
 | `sprints/` | the sprint pages and the roadmap. Reserved, not used yet |
 
 The plans are in `plans` and not in `.plans`, so agi never takes your own clone of the plan repo for a
@@ -87,7 +87,7 @@ count as two plan repos. The engines are outside the clone, so git never sees th
 
 > **Do not delete, move or rename files in the managed clone, and do not run git in it.** Remove things
 > through agi: only then does the removal reach the other machines. The one thing to edit there by hand is the text of
-> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is `git add` for a new page, or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
+> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is `git add` for a new sprint page (make a PRD with `agi run prd new`), or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
 
 | To remove | Run |
 |---|---|
@@ -95,9 +95,10 @@ count as two plan repos. The engines are outside the clone, so git never sees th
 | a block | `agi run query --plan <plan> "DELETE FROM blocks WHERE blocker = 'T1' AND blocked = 'T2'"` |
 | a body | `agi run query --plan <plan> "UPDATE tickets SET body = NULL WHERE id = 'T1'"`, or the same with `epics`; `UPDATE plan SET body = NULL` for the plan |
 | a whole plan | `agi run query --plan <plan> "UPDATE plan SET state = 'archived'"`, or `'cancelled'` |
+| a PRD | `agi run prd remove <id>`, see [PRDs](#prds) |
 
 The files of a deleted record stay in the plan repo beside an event that says it is gone. agi has no command that
-removes a page in `prds/` or `sprints/` yet.
+removes a page in `sprints/` yet.
 
 **The lock.** One lock covers the whole clone. Every agi command that reads or writes a plan there
 holds it, so commands take turns, also in different terminals. A command waits up to 30 seconds, then
@@ -299,6 +300,25 @@ was not written for 60 days may be removed. The session is the one that a [chang
 terminal without an agent there is none, so each `agi run inbox` there shows what counts now, within the same limits.
 
 A [planning session](planning-guard.md) may run it. It exits 0, also without updates, and 2 in a repository without a plan repo.
+
+## PRDs
+
+A PRD is one file, `prds/<product>/<slug>.md`, in [the clone](#the-clone-on-a-machine). `<product>` is the `id` of a
+product in [`plan-repo.json`](#settings-file). The [prd commands](prd.md) number, find, check, make and remove PRDs.
+
+- **Make one** with `agi run prd new <product> <slug> [<title>]`, then edit the file. Any `agi` command [shares](#sync) it, drafts too.
+- **Two people who changed the same page** get both versions in the file, see [Conflicts](#conflicts).
+- **Two PRDs with one id.** Two people can take the same id at once. Each sync looks for this before it pushes. The page
+  whose push came first keeps the id. The later one gets the next number everywhere in its own file, and a `warning:`
+  line names the other files of the plan repo that mention the old id. agi does not search code repos or trackers.
+- **Secrets.** In a PRD, agi also blocks the shapes that [`agi run prd scan`](prd-scan.md) knows, such as `DB_PASSWORD=` with a value. The rest of [Secrets](#secrets) holds for them too.
+- **When agi cannot change an id**, it does not push until you edit the line that it names. When both pages were pushed
+  with the id already, it only warns.
+- **Two pages that were pushed with one id without agi** are settled the same way, and every machine finds the same new number.
+- **Remove one** with `agi run prd remove <id>`. The text stays in the git history. Prefer the status `archived`: the
+  number of a removed newest PRD can be given again.
+- **A repository that is not connected** to a plan repo keeps the PRDs that the old [`products.json`](products.md#productsjson)
+  lists. agi can list, number and find them there, and changes and deletes none of them. `/prd` writes nothing there.
 
 ## Secrets
 

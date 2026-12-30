@@ -110,7 +110,41 @@ func scanFile(name string, data []byte, tokens []string) []secretscan.Match {
 	for i := range found {
 		found[i].Line = 0
 	}
-	return append(found, secretscan.Scan(name, data, tokens)...)
+	found = append(found, secretscan.Scan(name, data, tokens)...)
+	if strings.HasPrefix(name, PRDsDir+"/") {
+		found = append(found, morePRDSecrets(name, data, found)...)
+	}
+	return found
+}
+
+// prdSecrets finds the shapes that agi run prd scan knows.
+var prdSecrets func(data []byte) []secretscan.Match
+
+// ScanPRDs registers the scan of agi run prd scan, which knows more shapes, so that no sync shares what it reports.
+func ScanPRDs(scan func(data []byte) []secretscan.Match) { prdSecrets = scan }
+
+// morePRDSecrets is what prdSecrets finds besides found. A text inside one of found on the same line is no other
+// secret: the text of a private key there goes on after its first line.
+func morePRDSecrets(name string, data []byte, found []secretscan.Match) (more []secretscan.Match) {
+	if prdSecrets == nil {
+		return nil
+	}
+	bare := func(s secretscan.Secret) string {
+		// Only quotes are cut off: any other character may be part of a password beside a found token.
+		text := strings.Trim(strings.Join(strings.Fields(string(s)), ""), `"'`) // Scan leaves the spaces out
+		if rest := strings.TrimPrefix(text, "https://"); strings.HasPrefix(rest, "hooks.slack.com/") {
+			text = rest // Scan leaves the scheme of a webhook out
+		}
+		return text
+	}
+	for _, m := range prdSecrets(data) {
+		text := bare(m.Text)
+		if text == "" || !slices.ContainsFunc(found, func(f secretscan.Match) bool { return f.Line == m.Line && strings.Contains(bare(f.Text), text) }) {
+			m.File = name
+			more = append(more, m)
+		}
+	}
+	return more
 }
 
 // place describes the secrets of one file.
@@ -343,7 +377,9 @@ func (c *Clone) AllowSecrets(ctx context.Context, file string, ask Ask) (int, er
 	}
 	var yes []secretscan.Match
 	asked := map[secretscan.Match]bool{}
-	for _, m := range scanFile(c.nameOf(file), data, tokens) {
+	found := scanFile(c.nameOf(file), data, tokens)
+	found = append(found, morePRDSecrets(file, data, found)...) // the text of a refused command may be in any file
+	for _, m := range found {
 		if m.Kind == secretscan.TokenKind {
 			return 0, fmt.Errorf("line %d of the file holds a credential that agi stores on this machine; that cannot be allowed, so take it out", m.Line)
 		}

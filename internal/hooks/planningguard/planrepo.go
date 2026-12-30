@@ -61,30 +61,56 @@ func (g *Guard) inManagedClone(path string) bool {
 	return inside
 }
 
+// CloneOf returns the clone of the plan repo that the repository of cwd is connected to when path lies in it. Else
+// detail says why path may not be written.
+func (g *Guard) CloneOf(path, cwd string) (clone *planrepo.Clone, detail string) {
+	if g.host.DataDir == nil {
+		return nil, FileWriteDetail
+	}
+	here, ok := windowsPath(cwd)
+	if !ok {
+		return nil, FileWriteDetail
+	}
+	if rel, ok := g.Rel(filepath.Join(g.RepoRoot(here), PlansDir), path, cwd); ok && strings.EqualFold(rel, "settings.json") {
+		return nil, PlanRepoSettingsDetail
+	}
+	clone, detail = g.connected(here)
+	if detail != "" && g.inManagedClone(g.resolve(here, path)) {
+		return nil, detail
+	}
+	if detail != "" || clone == nil || clone.Check() != nil {
+		return nil, FileWriteDetail
+	}
+	if _, inside := g.Rel(clone.Root, path, cwd); !inside {
+		return nil, FileWriteDetail
+	}
+	return clone, ""
+}
+
+// OwnPlanRepo reports whether agi, run in the folder dir, works on the plan repo that the repository in which the Bash
+// call starts names in its last commit, and not on the one of a repository that a cd leads to.
+func (g *Guard) OwnPlanRepo(dir string) bool {
+	in := func(dir string) (*planrepo.Clone, bool) {
+		here, ok := windowsPath(dir)
+		if !ok || here == "" {
+			return nil, false
+		}
+		clone, detail := g.connected(here)
+		return clone, detail == ""
+	}
+	start, known := in(g.start)
+	clone, ok := in(dir)
+	return ok && known && (clone == nil && start == nil || clone != nil && start != nil && clone.Home == start.Home)
+}
+
 // planRepoBody is Policy.File: a repository connected to a plan repo keeps its plans in agi's clone of
 // it, where a file tool may write the Markdown body of a record that exists, and nothing else. Commands
 // need no exception: agi run query and agi run plan find the clone by themselves, with the same
 // planrepo.Find, and no other command may write there.
 func planRepoBody(g *Guard, path, cwd string) string {
-	if g.host.DataDir == nil {
-		return FileWriteDetail
-	}
-	here, ok := windowsPath(cwd)
-	if !ok {
-		return FileWriteDetail
-	}
-	if rel, ok := g.Rel(filepath.Join(g.RepoRoot(here), PlansDir), path, cwd); ok && strings.EqualFold(rel, "settings.json") {
-		return PlanRepoSettingsDetail
-	}
-	clone, detail := g.connected(here)
-	if detail != "" && g.inManagedClone(g.resolve(here, path)) {
+	clone, detail := g.CloneOf(path, cwd)
+	if detail != "" {
 		return detail
-	}
-	if detail != "" || clone == nil || clone.Check() != nil {
-		return FileWriteDetail
-	}
-	if _, inside := g.Rel(clone.Root, path, cwd); !inside {
-		return FileWriteDetail
 	}
 	// Rel follows links, so rel is where the write really lands.
 	rel, inside := g.Rel(clone.Plans, path, cwd)

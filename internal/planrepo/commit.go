@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -380,7 +381,7 @@ func (s *Sync) load(ctx context.Context, r refs, name string, untracked, fresh, 
 		}
 	case pageFile:
 		if untracked {
-			return hold("is a new page that nobody has added to git, so it is not shared")
+			return hold(fmt.Sprintf("is a new page that nobody has added to git, so it is not shared. To share it, run git -C %s add -- %s", ShellWord(c.Root), ShellWord(plainPath(name))))
 		}
 	}
 	if HasConflictMarkers(string(data)) || unmerged && hasMarkerLine(string(data)) {
@@ -438,6 +439,20 @@ func (s *Sync) had(ctx context.Context, r refs, record string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// plainWord is a path that no shell changes, also on Windows.
+var plainWord = regexp.MustCompile(`^[A-Za-z0-9_./:\\@%+=,-]+$`)
+
+// ShellWord is a path as a shell takes it. agi shares no name with a double quote.
+func ShellWord(path string) string {
+	if plainWord.MatchString(path) {
+		return path
+	}
+	if !strings.ContainsAny(path, "$`!") {
+		return `"` + path + `"`
+	}
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
 func notText(data []byte) string {
