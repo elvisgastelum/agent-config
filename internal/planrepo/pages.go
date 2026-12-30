@@ -15,6 +15,9 @@ import (
 // PRDsDir is the folder with the PRDs of the plan repo, in one folder per product.
 const PRDsDir = "prds"
 
+// SprintsDir is the folder with the sprint pages and the roadmap of the plan repo.
+const SprintsDir = "sprints"
+
 // The sync shares only pages that git knows, so agi makes and removes them here. Each function takes the slash path
 // of a page in the plan repo and is called between Enter and leave; the sync after the command commits the change.
 
@@ -152,7 +155,7 @@ func (c *Clone) PRDsAt(ctx context.Context, commit string) (map[string][]byte, e
 
 // FilesNaming returns the files of the plan repo that hold word, in any letter case, as slash paths.
 func (c *Clone) FilesNaming(ctx context.Context, word string) ([]string, error) {
-	out, err := c.Git(ctx, "grep", "-l", "-z", "-i", "-w", "-F", "-e", word, "--", PlansDir, PRDsDir, "sprints")
+	out, err := c.Git(ctx, "grep", "-l", "-z", "-i", "-w", "-F", "-e", word, "--", PlansDir, PRDsDir, SprintsDir)
 	if exitCode(err) == 1 {
 		return nil, nil // none
 	}

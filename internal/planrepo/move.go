@@ -20,7 +20,7 @@ const (
 	movedFile = "moved" // in Clone.Home: what moves of this machine copied, see yieldMoved
 )
 
-// Moved is a folder that a move copies from a code repo into the plan repo, such as a plan.
+// Moved is a folder that a move copies from a code repo into the plan repo, such as a plan. For a page see MovedPage.
 type Moved struct {
 	Dir   string            // the slash path of the folder in the plan repo, which does not have it yet
 	Files map[string][]byte // by slash path in Dir
@@ -86,7 +86,7 @@ func checkMoved(fold cases.Caser, have map[string]string, m Moved) error {
 	const sameName = "%s and %s are the same name on a disk that ignores case"
 	if other, taken := have[foldPath(fold, m.Dir)]; taken {
 		if other == m.Dir {
-			return fmt.Errorf("the plan repo has the folder %s already", plainPath(m.Dir))
+			return fmt.Errorf("the plan repo has %s already", plainPath(m.Dir))
 		}
 		return fmt.Errorf(sameName, plainPath(m.Dir), plainPath(other)+" of the plan repo")
 	}
@@ -224,7 +224,7 @@ func (s *Sync) yieldMoved(ctx context.Context, was, ours, theirs listing) error 
 		return err
 	}
 	for _, dir := range sortedKeys(moved) {
-		in := ours.key(dir) + "/"
+		in := ours.key(dir)
 		if len(under(was, in)) > 0 {
 			continue // shared before, so this is not about the move
 		}
@@ -236,7 +236,7 @@ func (s *Sync) yieldMoved(ctx context.Context, was, ours, theirs listing) error 
 		same := len(mine) == len(other)
 		for _, key := range mine {
 			file := ours.files[key]
-			blobs[strings.TrimPrefix(file.name, dir+"/")] = file.blob
+			blobs[strings.TrimPrefix(strings.TrimPrefix(file.name, dir), "/")] = file.blob
 			same = same && theirs.files[key].blob == file.blob
 		}
 		if same || filesHash(blobs) != moved[dir] {
@@ -256,8 +256,11 @@ func (s *Sync) yieldMoved(ctx context.Context, was, ours, theirs listing) error 
 		for _, key := range mine {
 			delete(ours.files, key)
 		}
-		s.yielded = append(s.yielded, fmt.Sprintf("another machine moved %s first, and its copy is not the same as yours. agi uses that one. "+
-			"Yours is still in the code repository; `agi run plan move --dry-run` there names the files that differ", plainPath(dir)))
+		where := "Yours is still in the code repository; `agi run plan move --dry-run` there names the files that differ"
+		if kindOf(dir) == pageFile {
+			where = "Yours is still in the folder that it came from; `agi run plan move --pages --dry-run` names it"
+		}
+		s.yielded = append(s.yielded, fmt.Sprintf("another machine moved %s first, and its copy is not the same as yours. agi uses that one. %s", plainPath(dir), where))
 	}
 	return nil
 }
@@ -266,7 +269,7 @@ func (s *Sync) yieldMoved(ctx context.Context, was, ours, theirs listing) error 
 // file that agi holds back, and the error is errMoved when a file is not as in that commit.
 func (s *Sync) workedIn(dir string, blobs map[string]string) (bool, error) {
 	for name := range s.held {
-		if strings.HasPrefix(name, dir+"/") && kindOf(name) != unknownFile {
+		if (name == dir || strings.HasPrefix(name, dir+"/")) && kindOf(name) != unknownFile {
 			return true, nil
 		}
 	}
@@ -279,11 +282,14 @@ func (s *Sync) workedIn(dir string, blobs map[string]string) (bool, error) {
 		if err != nil {
 			return err
 		}
-		rel = filepath.ToSlash(rel)
-		if kindOf(dir+"/"+rel) == unknownFile {
+		if rel = filepath.ToSlash(rel); rel == "." {
+			rel = "" // a page
+		}
+		name := path.Join(dir, rel)
+		if kindOf(name) == unknownFile {
 			return nil // agi does not touch it
 		}
-		data, there, err := s.c.readFile(dir + "/" + rel)
+		data, there, err := s.c.readFile(name)
 		if err != nil {
 			return err
 		}
@@ -299,11 +305,11 @@ func (s *Sync) workedIn(dir string, blobs map[string]string) (bool, error) {
 	return false, err
 }
 
-// under returns the keys of the files of l in the folder whose folded path, with a slash after it, is in.
+// under returns the keys of the files of l in the folder whose folded path is in, or of the file in itself.
 func under(l listing, in string) []string {
 	var keys []string
 	for key := range l.files {
-		if strings.HasPrefix(key, in) {
+		if key == in || strings.HasPrefix(key, in+"/") {
 			keys = append(keys, key)
 		}
 	}

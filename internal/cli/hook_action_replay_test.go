@@ -186,9 +186,7 @@ func sprintSetup(t *testing.T, sandbox string) (file, company string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := products.Save(path, pf); err != nil {
-		t.Fatal(err)
-	}
+	saveProducts(t, path, pf)
 	return file, company
 }
 

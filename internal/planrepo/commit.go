@@ -316,6 +316,15 @@ func (s *Sync) load(ctx context.Context, r refs, name string, untracked, fresh, 
 		if _, there, err := c.readFile(name); err != nil || !there {
 			return nil, &heldFile{lost: true}, err
 		}
+		if text, err := readSettings(c.file(name)); err == nil {
+			ids, err := c.blobIDs(ctx, r.local, []string{name})
+			if err != nil {
+				return nil, nil, err
+			}
+			if ours, err := c.wroteSettings(ids[name], text); err != nil || ours {
+				return text, nil, err
+			}
+		}
 	}
 	if kind == unknownFile {
 		hidden := strings.HasPrefix(name, ".") || strings.Contains(name, "/.") || strings.HasSuffix(name, "~")
