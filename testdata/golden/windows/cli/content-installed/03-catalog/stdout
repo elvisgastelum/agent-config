@@ -38,6 +38,11 @@ sprint                      Run sprints with you
                             installed: no
                             install: agent-config install sprint [--project <dir>]
 
+track                       Track progress
+                            where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; installs always-on rules, and for the plan repo the inbox hooks of Claude Code and the agi MCP server
+                            installed: no
+                            install: agent-config install track [--project <dir>]
+
 mcp-server                  Team updates over MCP
                             the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free; it only reads
                             installed: no
