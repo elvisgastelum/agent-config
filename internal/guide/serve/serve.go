@@ -35,12 +35,7 @@ func Run(ctx context.Context, o Options) error {
 		return err
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
-	address := fmt.Sprintf("http://127.0.0.1:%d/", port)
-	text := fmt.Sprintf("Serving on %s\nPress Ctrl+C to stop.\n", address)
-	if o.Port == 0 && port != DefaultPort {
-		text = fmt.Sprintf("note: port %d is not free, using %d\n", DefaultPort, port) + text
-	}
-	if _, err := io.WriteString(o.Out, text); err != nil {
+	if _, err := io.WriteString(o.Out, greeting(o.Port, port)); err != nil {
 		_ = listener.Close()
 		return err
 	}
@@ -64,7 +59,7 @@ func Run(ctx context.Context, o Options) error {
 			open = openBrowser
 		}
 		opened = make(chan error, 1)
-		go func() { opened <- open(address) }()
+		go func() { opened <- open(addressOf(port)) }()
 	}
 	for {
 		select {
@@ -86,6 +81,20 @@ func Run(ctx context.Context, o Options) error {
 			return nil
 		}
 	}
+}
+
+// greeting is the text Run writes first: a note when the default port was taken, then the address.
+func greeting(asked, port int) string {
+	text := fmt.Sprintf("Serving on %s\nPress Ctrl+C to stop.\n", addressOf(port))
+	if asked == 0 && port != DefaultPort {
+		text = fmt.Sprintf("note: port %d is not free, using %d\n", DefaultPort, port) + text
+	}
+	return text
+}
+
+// addressOf is the address of the site on port, the one format that people and the browser see.
+func addressOf(port int) string {
+	return fmt.Sprintf("http://127.0.0.1:%d/", port)
 }
 
 // listen listens on port of 127.0.0.1. Port 0 asks for wanted, and for any free port when that one fails.

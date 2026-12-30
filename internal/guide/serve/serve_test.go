@@ -353,6 +353,53 @@ func TestListen(t *testing.T) {
 	if address.Port == taken || !address.IP.IsLoopback() {
 		t.Errorf("listening on %v, want another port of 127.0.0.1", address)
 	}
+	// Another process can take a port that was just freed, so a try may fail: one good try is enough.
+	for range 5 {
+		free := freePort(t)
+		if boundPort(0, free) == free && boundPort(free, 0) == free {
+			return
+		}
+	}
+	t.Error("no try used the free port")
+}
+
+// freePort returns a port that was free a moment ago.
+func freePort(t *testing.T) int {
+	t.Helper()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	_ = listener.Close()
+	return port
+}
+
+// boundPort is the port that listen gives for port and wanted, or 0 when it fails.
+func boundPort(port, wanted int) int {
+	listener, err := listen(port, wanted)
+	if err != nil {
+		return 0
+	}
+	defer func() { _ = listener.Close() }()
+	return listener.Addr().(*net.TCPAddr).Port
+}
+
+func TestGreeting(t *testing.T) {
+	tests := []struct {
+		asked, port int
+		want        string
+	}{
+		{0, DefaultPort, "Serving on http://127.0.0.1:4747/\nPress Ctrl+C to stop.\n"},
+		{0, 5000, "note: port 4747 is not free, using 5000\n" +
+			"Serving on http://127.0.0.1:5000/\nPress Ctrl+C to stop.\n"},
+		{5000, 5000, "Serving on http://127.0.0.1:5000/\nPress Ctrl+C to stop.\n"},
+	}
+	for _, test := range tests {
+		if got := greeting(test.asked, test.port); got != test.want {
+			t.Errorf("greeting(%d, %d) = %q, want %q", test.asked, test.port, got, test.want)
+		}
+	}
 }
 
 type failingWriter struct{ err error }
@@ -437,4 +484,11 @@ func TestCancelWithIdleConnection(t *testing.T) {
 	// Connections are accepted in order: after this answer the idle one is accepted too.
 	raw(t, server.host, "GET / HTTP/1.1\r\nHost: "+server.host+"\r\nConnection: close\r\n\r\n")
 	server.stop()
+	// This proves the Close after the Shutdown limit: the server ends the idle connection, not the deadline.
+	if err := idle.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := idle.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("read on the idle connection = %v, want the server to have closed it", err)
+	}
 }
