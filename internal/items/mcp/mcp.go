@@ -1,5 +1,5 @@
 // Package mcp is the mcp-server catalog item: it registers `agi run mcp`, the MCP server through which an agent reads
-// the work of its team, in the configuration of every runtime. Runtimes without hooks also get a block that tells the
+// and records the work of its team, in the configuration of every runtime. Runtimes without hooks also get a block that tells the
 // agent when to call it.
 package mcp
 
@@ -27,7 +27,7 @@ func Item() catalog.Item {
 	return catalog.Item{
 		ID:          ID,
 		Title:       "Team updates over MCP",
-		Description: "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free; it only reads",
+		Description: "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free, and lets it claim a ticket, set its status and record decisions and blockers",
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         ops,
 	}

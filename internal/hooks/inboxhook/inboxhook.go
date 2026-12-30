@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/hookrun"
 	"github.com/elvisgastelum/agent-config/internal/inbox"
@@ -50,9 +51,9 @@ var (
 	grace      = 500 * time.Millisecond
 )
 
-// toolMatcher matches the tools that can reach a checkpoint: the shells, and the tools of MCP servers that open a
-// pull request.
-const toolMatcher = `^(Bash|PowerShell|mcp__.*__(pull_request_create|create_pull_request))$`
+// toolMatcher matches the tools that can reach a checkpoint: the shells, the claim tool of agi's MCP server, and the
+// tools of MCP servers that open a pull request.
+const toolMatcher = `^(Bash|PowerShell|mcp__` + content.MCPServer + `__claim|mcp__.*__(pull_request_create|create_pull_request))$`
 
 func init() {
 	for _, name := range hookrun.Inbox {

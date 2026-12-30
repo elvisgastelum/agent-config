@@ -1,0 +1,8 @@
+{
+  "answer": "plans.tracking of the user stays. The tracking of a project gets the value from before the install back.",
+  "decided_by": "recommendation",
+  "id": 943015208055436599,
+  "question": "What does uninstalling the track item do to the setting? (IPT-73)",
+  "topic": "tracking",
+  "why": "plans.tracking is a setting of agi run plan, which works without the item, as inboxMode does. The project file was changed by the install, so the uninstall undoes it."
+}

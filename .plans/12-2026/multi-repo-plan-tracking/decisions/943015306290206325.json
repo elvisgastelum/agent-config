@@ -1,0 +1,8 @@
+{
+  "answer": "Only the tools listed as reading, inbox and next. The guards of planning, prd and sprint deny every other mcp__agi__ tool, also one added later, and no item approves a write tool in advance.",
+  "decided_by": "recommendation",
+  "id": 943015306290206325,
+  "question": "Which tools of the agi MCP server do the planning guards allow? (IPT-72)",
+  "topic": "security",
+  "why": "A tool that somebody forgets to list must be denied, not allowed."
+}

@@ -98,8 +98,8 @@ func TestWalkGivesFullPathsAndOwners(t *testing.T) {
 		"run":               "",
 		"run products":      "prd sprint",
 		"run products list": "prd sprint",
-		"run plan progress": "planning continue brief mcp-server",
-		"run query":         "planning continue brief design-source-of-truth mcp-server",
+		"run plan progress": "planning continue brief track mcp-server",
+		"run query":         "planning continue brief design-source-of-truth track mcp-server",
 	} {
 		if got, ok := owners[path]; !ok || got != want {
 			t.Errorf("%s: owners %q (listed: %v), want %q", path, got, ok, want)
@@ -160,9 +160,9 @@ func TestTrackingCommandsAreMarked(t *testing.T) {
 		"plan repo allow-secret": Writes,
 	} {
 		got, c, rest, ok := Find(strings.Fields(path))
-		owners := []string{planning, mcpServer}
+		owners := []string{track, planning, mcpServer}
 		if path == "mcp" {
-			owners = []string{mcpServer}
+			owners = []string{track, mcpServer}
 		}
 		if !ok || got != "run "+path || len(rest) > 0 || c.Access != want || !c.InRepo || !slices.Equal(c.Owners, owners) {
 			t.Errorf("%s: found %q (rest %q): %+v", path, got, rest, c)

@@ -73,10 +73,10 @@ v0.36.0 moves the commands of catalog items under `agi run`, with no aliases. An
 | `agi sprint` | `agi run sprint` | `sprint` |
 | `agi fix-claude-code` | `agi run fix-claude-code` | `fix-claude-code-permissions` |
 | `agi delegate` | `agi run delegate` | `model-ladder`, `continue`, `brief`, `t3-code-integration` |
-| `agi hook` | `agi run hook` | `model-ladder`, `commit`, `brief`, `planning`, `prd`, `sprint` |
+| `agi hook` | `agi run hook` | `model-ladder`, `commit`, `brief`, `planning`, `prd`, `sprint`, `track` |
 | `agi statusline` | `agi run statusline` | `statusline` |
-| `agi plan` | `agi run plan` | `planning`, `continue`, `brief`, `mcp-server` |
-| `agi query` | `agi run query` | `planning`, `continue`, `brief`, `design-source-of-truth`, `mcp-server` |
+| `agi plan` | `agi run plan` | `planning`, `continue`, `brief`, `track`, `mcp-server` |
+| `agi query` | `agi run query` | `planning`, `continue`, `brief`, `design-source-of-truth`, `track`, `mcp-server` |
 
 Update your own scripts. Installed skills, hooks and the status line are rewritten by the re-apply.
 

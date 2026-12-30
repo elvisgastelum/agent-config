@@ -64,6 +64,16 @@ const StoreWritePrefix = "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;"
 // goos is runtime.GOOS; tests set it to render the text of another OS.
 var goos = runtime.GOOS
 
+// MCPServer is the name of agi's own MCP server in the configuration of every runtime.
+const MCPServer = "agi"
+
+// MCPReadTools returns the tools of MCPServer that only read. The guards deny every other one, so a new tool is denied
+// until it is listed here.
+func MCPReadTools() []string { return []string{"inbox", "next"} }
+
+// MCPWriteTools returns the tools of MCPServer that write.
+func MCPWriteTools() []string { return []string{"claim", "progress", "decide", "block"} }
+
 // T3Server is the MCP server T3 Code adds to every session it starts (t3.ts T3_SERVER).
 const T3Server = "t3-code"
 

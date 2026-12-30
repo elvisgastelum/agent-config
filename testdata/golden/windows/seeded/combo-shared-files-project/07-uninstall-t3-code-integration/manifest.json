@@ -255,7 +255,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\planning"
       ],
-      "sha": "e40477bf786d2f66a20893944133ec56664ab6c51bd3908def49bd13bc0419f8",
+      "sha": "f7e76ca09f8ad071d50c27a870e89a8b374303529e16e9aa74a8acc6b873a97f",
       "version": "<VERSION>"
     },
     {
@@ -314,7 +314,7 @@
       "runtime": "claude",
       "component": "catalog",
       "path": "<PROJECT>\\.claude\\settings.json",
-      "label": "PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now)$) planning guard",
+      "label": "PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now|mcp__agi__.*)$) planning guard",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
       "event": "PreToolUse",
@@ -338,7 +338,7 @@
       "createdDirs": [
         "<PROJECT>\\.opencode\\commands"
       ],
-      "sha": "1a710fcffb8e9d3276f0b9454db517aa02c23db3d597eebe07bacbe09d5b500a",
+      "sha": "60c693e57ced7dce0564e2ea0ce883b4a0393959b43529f31090fc150b0984ed",
       "version": "<VERSION>"
     },
     {
@@ -402,7 +402,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "ac3c31cea5173e73e9448f485d057e34bf458bedff7de1c73f85dd558458b5f0",
+      "sha": "a811b652ef51cd910a9d01bd3c23ae6e0996c1d42494be1c3ebf4dc8e1e2911b",
       "version": "<VERSION>"
     },
     {
@@ -461,7 +461,7 @@
       "createdDirs": [
         "<PROJECT>\\.pi\\prompts"
       ],
-      "sha": "c14f06dd7ef00719b69ae9967d3fbd8171d3988ad460b2bbbca8e6dfc7a69afb",
+      "sha": "da15614e51d1e0cf42a9d5d2169a18ce0815e071793dd14e048858cde9dfc3f2",
       "version": "<VERSION>"
     },
     {

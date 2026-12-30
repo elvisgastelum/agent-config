@@ -1,0 +1,8 @@
+{
+  "answer": "A new block in a plan of the plan repo gets an event with the actor. The record of the block stays without one.",
+  "decided_by": "recommendation",
+  "id": 943015306290206326,
+  "question": "Who is the actor of a new block? (IPT-72)",
+  "topic": "tracking",
+  "why": "Two people who add the same block then write the same file, so git has no conflict."
+}

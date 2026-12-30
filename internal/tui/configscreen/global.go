@@ -2,33 +2,31 @@ package configscreen
 
 import (
 	"fmt"
+	"slices"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/items/track"
 	"github.com/elvisgastelum/agent-config/internal/plansettings"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 )
 
-// presetHints say in a few words what each preset's tracking means.
-var presetHints = map[string]string{
-	"solo":            "plans stay on this machine",
-	"team":            "plans are shared through git",
-	"solo-with-kaneo": "tracked in Kaneo",
-	"team-with-kaneo": "tracked in Kaneo",
+// inboxHints say in a few words what each inbox mode means.
+var inboxHints = map[config.InboxMode]string{
+	config.InboxDeltas:       "at the start of a session and with each prompt",
+	config.InboxSessionStart: "at the start of a session",
+	config.InboxCheckpoints:  "after a claim, a commit or a new pull request, and when the agent stops",
+	config.InboxOff:          "never",
 }
 
-// sameKaneoHint stands on solo-with-kaneo while the saved tracking is kaneo: the two Kaneo
-// presets save the same setting.
-const sameKaneoHint = "same saved setting as team-with-kaneo"
-
-// global is the Global tab: it saves the plan tracking preset in the configuration file. It
-// keeps the whole loaded config and edits it in place, so every other field is written back as
-// loaded (plansettings.Settings has no KaneoInstance).
+// global is the Global tab: it saves the plan tracking and the inbox mode in the configuration file, and brings the
+// Track progress item up to date when it is installed. It keeps the whole loaded config and edits it in place, so
+// every other field is written back as loaded.
 type global struct {
 	env    *tuiapp.Env
 	cfg    config.Config
-	rows   []string
+	rows   []string // the tracking modes; the inbox modes follow them
 	cursor int
 	// err is why the saved configuration cannot be edited; no row can be saved then.
 	err error
@@ -37,17 +35,9 @@ type global struct {
 }
 
 func newGlobal(env *tuiapp.Env) *global {
-	g := &global{env: env, rows: plansettings.PresetNames()}
+	g := &global{env: env, rows: modeNames()}
 	g.reload()
-	for i, name := range g.rows {
-		if g.err == nil && g.isCurrent(name) {
-			g.cursor = i
-			if name == "solo-with-kaneo" {
-				g.cursor = i + 1 // both Kaneo rows are current; team-with-kaneo is the preset
-			}
-			break
-		}
-	}
+	g.cursor = max(0, slices.Index(g.rows, modeName(g.cfg.Plans.Tracking)))
 	return g
 }
 
@@ -70,58 +60,82 @@ func (g *global) reload() error {
 
 func (g *global) title() string { return "Global" }
 
-// saved is the preset the saved tracking matches.
-func (g *global) saved() string {
-	return plansettings.Preset(plansettings.Settings{Tracking: plansettings.Tracking(g.cfg.Plans.Tracking)})
-}
-
-// isCurrent reports whether the row is marked "(current)". The Kaneo presets apply the same
-// tracking, so both are current when it is kaneo.
-func (g *global) isCurrent(name string) bool {
-	saved := g.saved()
-	return name == saved || (saved == "team-with-kaneo" && name == "solo-with-kaneo")
-}
-
 func (g *global) update(k tea.KeyMsg) tea.Cmd {
 	if g.err != nil {
 		return nil
 	}
 	switch k.String() {
 	case "up", "k":
-		g.cursor = (g.cursor + len(g.rows) - 1) % len(g.rows)
+		g.cursor = (g.cursor + g.count() - 1) % g.count()
 	case "down", "j":
-		g.cursor = (g.cursor + 1) % len(g.rows)
+		g.cursor = (g.cursor + 1) % g.count()
 	case "enter":
-		g.save(g.rows[g.cursor])
+		if i := g.cursor - len(g.rows); i >= 0 {
+			return g.saveInbox(config.InboxModes[i])
+		}
+		return g.saveTracking(g.rows[g.cursor])
 	}
 	return nil
 }
 
-// save writes the preset's tracking into a copy of the config as it is on disk now and reads the
-// file back. It reloads first, so a change another process made meanwhile is kept, and a file
-// that became unusable is never written over.
-func (g *global) save(name string) {
+// count is how many rows the cursor moves over: the inbox modes have none while the saved one is unknown.
+func (g *global) count() int {
+	if g.cfg.InboxModeErr != nil {
+		return len(g.rows)
+	}
+	return len(g.rows) + len(config.InboxModes)
+}
+
+func (g *global) saveTracking(name string) tea.Cmd {
+	m, _ := plansettings.ModeNamed(name)
+	saved, more := g.save(name, func(cfg *config.Config) { cfg.Plans.Tracking = string(m.Tracking) })
+	if dir := g.env.Project; saved && m.Tracking == plansettings.TrackingPlanRepo && dir != "" {
+		steps := track.ConnectSteps(g.env.App.Paths(), dir)
+		if steps != nil && !canConnect(g.env.App, dir) {
+			more = append(more, installFirst...)
+		}
+		for _, step := range steps {
+			more = append(more, "Next: "+step)
+		}
+	}
+	return page(g.env, g.status, more)
+}
+
+func (g *global) saveInbox(m config.InboxMode) tea.Cmd {
+	_, more := g.save(string(m), func(cfg *config.Config) {
+		if cfg.InboxModeErr == nil { // one that this version does not know stays
+			cfg.InboxMode = m
+		}
+	})
+	return page(g.env, g.status, more)
+}
+
+// save changes a copy of the config as it is on disk now, saves it, brings the installed Track progress item up to date
+// and reads the file back. It reloads first, so a change another process made meanwhile is kept, and a file that
+// became unusable is never written over. more is what the user has to read about it.
+func (g *global) save(name string, set func(*config.Config)) (saved bool, more []string) {
 	if g.reload() != nil {
-		return
+		return false, nil
 	}
 	next := g.cfg
-	s := plansettings.Settings{Tracking: plansettings.Tracking(next.Plans.Tracking)}
-	if err := plansettings.ApplyPreset(&s, name); err != nil {
+	set(&next)
+	res, installed, err := g.env.App.ApplySaved(next, track.ID, "")
+	if err != nil {
 		g.status = "Could not save: " + err.Error()
-		return
-	}
-	next.Plans.Tracking = string(s.Tracking)
-	if err := g.env.App.SaveConfig(next); err != nil {
-		g.status = "Could not save: " + err.Error()
-		return
+		return false, nil
 	}
 	path := g.env.App.Tildify(g.env.App.Paths().ConfigPath())
 	if err := g.reload(); err != nil {
 		g.cfg = next
 		g.status = fmt.Sprintf("Saved %s to %s, but could not read it back: %v", name, path, err)
-		return
+		return false, nil
 	}
 	g.status = fmt.Sprintf("Saved %s to %s", name, path)
+	line, more := applied(res, installed)
+	if line != "" {
+		g.status += "\n" + line
+	}
+	return true, more
 }
 
 func (g *global) view(l look) []string {
@@ -136,21 +150,28 @@ func (g *global) view(l look) []string {
 		}
 		return lines
 	}
-	lines := []string{l.bold("Plan tracking") + l.dim(" (every repository, unless it sets its own)")}
-	for i, name := range g.rows {
-		hint := presetHints[name]
-		if name == "solo-with-kaneo" && g.saved() == "team-with-kaneo" {
-			hint = sameKaneoHint
-		}
-		label := name
-		if g.isCurrent(name) {
+	row := func(i int, label, hint string, current bool) string {
+		if current {
 			label += " (current)"
 		}
 		marker, text := "  ", label
 		if i == g.cursor {
 			marker, text = l.cursor()+" ", l.current(label)
 		}
-		lines = append(lines, marker+text+"  "+l.dim(hint))
+		return marker + text + "  " + l.dim(hint)
+	}
+	lines := []string{l.bold("Track progress") + l.dim(" (every repository, unless it sets its own)")}
+	saved := modeName(g.cfg.Plans.Tracking)
+	for i, name := range g.rows {
+		lines = append(lines, row(i, name, modeHint(name), name == saved))
+	}
+	lines = append(lines, "", l.bold("Updates of your team in Claude Code")+l.dim(" (with a plan repo)"))
+	if err := g.cfg.InboxModeErr; err != nil {
+		lines = append(lines, "Could not use the saved mode, and nothing is saved over it: "+err.Error())
+	} else {
+		for i, m := range config.InboxModes {
+			lines = append(lines, row(len(g.rows)+i, string(m), inboxHints[m], m == g.cfg.InboxMode.OrDefault()))
+		}
 	}
 	lines = append(lines, "")
 	if g.status != "" {

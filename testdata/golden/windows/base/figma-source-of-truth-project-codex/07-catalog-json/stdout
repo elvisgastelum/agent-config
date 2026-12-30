@@ -57,9 +57,16 @@
       "entries": []
     },
     {
+      "id": "track",
+      "title": "Track progress",
+      "description": "where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; installs always-on rules, and for the plan repo the inbox hooks of Claude Code and the agi MCP server",
+      "maturity": "stable",
+      "entries": []
+    },
+    {
       "id": "mcp-server",
       "title": "Team updates over MCP",
-      "description": "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free; it only reads",
+      "description": "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free, and lets it claim a ticket, set its status and record decisions and blockers",
       "maturity": "stable",
       "entries": []
     },

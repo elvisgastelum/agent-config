@@ -1,0 +1,8 @@
+{
+  "answer": "Both plan the same entry. When one of them no longer needs it, its record passes to the other, and the entry goes with the last one. The same rule keeps the tracking of a project while one of its runtimes stays installed.",
+  "decided_by": "recommendation",
+  "id": 943015208055436598,
+  "question": "How do the items track and mcp-server share the MCP server? (IPT-73)",
+  "topic": "tracking",
+  "why": "Two entries would start two servers, and a removal by one item would break the other."
+}

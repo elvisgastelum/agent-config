@@ -1,0 +1,8 @@
+{
+  "answer": "The setting and a block of its own that says that tickets are in Kaneo. The skill, the agent and the MCP server stay with the kaneo item under its own markers. The next steps say to install it, or to uninstall it when another mode is chosen.",
+  "decided_by": "recommendation",
+  "id": 943015208055436600,
+  "question": "What does the kaneo mode of the track item install before IPT-74? (IPT-73)",
+  "topic": "tracking",
+  "why": "IPT-74 moves the kaneo item into this one. Until then nobody loses an installed part, and both items can be installed."
+}

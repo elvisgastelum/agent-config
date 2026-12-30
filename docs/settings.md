@@ -18,7 +18,7 @@ The personal file lives in the main checkout, so every linked worktree of the re
 
 ## Fields
 
-- `tracking`: `local`, `git` or `kaneo`.
+- `tracking`: `local`, `git`, `plan-repo` or `kaneo`. `agi` v0.36.0 and older refuse a file with `plan-repo`, so update every machine and CI first.
 - `kaneo.url`: http or https URL of the Kaneo instance.
 - `kaneo.instance`: name of an entry in the global `kaneoInstances` list. Set `url` or `instance`,
   not both. Either one sets the instance URL.
@@ -51,28 +51,26 @@ Example global `config.json` excerpt:
 The TUI main menu has a "Configuration" entry, after "Doctor", that opens the Configuration screen.
 The screen has four tabs: Global, Repository, [Kaneo](kaneo.md#configuration-screen) and Channel.
 
-The Global tab lists the four presets and what each one sets. A preset sets only `plans.tracking`:
+The Global tab has two lists. Enter on a row saves it to `config.json`, and to nothing else.
 
-| Preset | Sets `plans.tracking` |
-| --- | --- |
-| `solo` | `local` |
-| `team` | `git` |
-| `solo-with-kaneo` | `kaneo` |
-| `team-with-kaneo` | `kaneo` |
+**Track progress** is where the progress of plans is tracked, in every repository that does not set its own. It is
+`plans.tracking`, the same setting as that of the [Track progress item](#the-track-progress-item):
 
-Pressing enter on a preset saves it to the global layer, the `plans` member of `config.json` (see
-[Files and precedence](#files-and-precedence)). Among the settings agent-config understands, only
-`plans.tracking` changes. The Kaneo instance, URL and project are left as they are. The file is
-rewritten in the normal format; members this version does not recognize are kept, after the ones
-it knows.
+| Mode | Saved as `tracking` | Meaning |
+| --- | --- | --- |
+| `solo` (default) | `local` | Plans stay on this machine |
+| `shared` | `git` | Plans are committed in this repository |
+| `plan-repo` | `plan-repo` | The plans of all repositories of a team are in one git repository, their [plan repo](plan-repo.md) |
+| `kaneo` | `kaneo` | Tracked in [Kaneo](kaneo.md) |
 
-- The current preset is recomputed from the saved tracking value, not stored.
-- `solo-with-kaneo` and `team-with-kaneo` both save `plans.tracking = kaneo`, and nothing in the
-  settings tells them apart. So when tracking is `kaneo`, the screen marks both rows as current and
-  starts the cursor on `team-with-kaneo`. This is deliberate.
+**Updates of your team in Claude Code** is the [`inboxMode`](#inbox-mode).
+
+- When the Track progress item is installed for your user, saving also updates its files, and the tab says how many changed. What you edited inside the block or the values of `agi` is written again. A part that the new mode does not need is taken out, but not when you edited it.
+- After saving `plan-repo` a page names the next steps when the repository of `agi` has no plan repo yet, or this machine has no clone of it.
+- The Kaneo instance, URL and project are left as they are. The file is rewritten in the normal format; members this version does not recognize are kept, after the ones it knows.
 - When `config.json` is not valid JSON or not a JSON object, or when its `plans` or
   `kaneoInstances` member does not parse, the tab shows the error and refuses to save, so a bad
-  file is never overwritten. Fix the file and open the screen again.
+  file is never overwritten. Fix the file and open the screen again. An `inboxMode` that this version does not know is shown and kept. The modes can still be saved, except `plan-repo` while the Track progress item is installed, since its hooks go by the `inboxMode`.
 
 ### Repository tab
 
@@ -85,10 +83,12 @@ that directory, or the current directory when none is given. It has two sections
   repository has no main checkout, so it uses its own `.plans`. The file is git-ignored, and
   `.plans/.gitignore` is created to list it.
 
-Each section lists `inherit` and the four presets. Enter on a row saves it to that section's file
+Each section lists `inherit` and the four modes of the Global tab. Enter on a row saves it to that section's file
 and changes only `tracking`. `inherit` clears `tracking`, so the layer below decides: Team inherits
 the global setting and Personal inherits the Team setting. Kaneo fields, a `minAgiVersion` and a `planRepo` already in the file are kept.
-When the section's tracking is `kaneo`, both Kaneo presets are marked (current), as on the Global tab.
+
+- When the Track progress item is installed for this repository, saving the Team section also updates its files.
+- Saving `plan-repo` in a repository without a [plan repo](plan-repo.md) offers to create one or to connect to the one of your team. The command runs in your terminal, where it [asks you to confirm the remote](plan-repo.md#confirming-a-remote). The commands come with an item, so without one a page says to install Track progress first. You can also do it later: the mode is saved already, and plans stay in `.plans` until then.
 
 Precedence is unchanged: global < team < personal.
 
@@ -198,7 +198,7 @@ These fail with a message that names the file and the field:
 - non-http URLs
 - an unknown instance name
 
-For example: `/path/to/repo/.plans/settings.json: tracking: unknown value "svn" (want local, git or kaneo)`.
+For example: `/path/to/repo/.plans/settings.json: tracking: unknown value "svn" (want local, git, plan-repo or kaneo)`.
 
 Any field whose name contains `token` is rejected. Kaneo tokens never go in these files.
 
@@ -253,8 +253,26 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 ```
 
 It is `deltas` (the default), `session-start`, `checkpoints` or `off`. The settings of a repository cannot set it.
+Choose it on the Global tab of the [Configuration screen](#configuration-screen), which also updates the installed hooks.
+After editing the file by hand, run `agi install`.
 
 `agi` cannot use any other value. It keeps such a value in the file when it saves, the hooks show nothing, and Claude Code tells you so when a session starts.
+
+## The Track progress item
+
+`agi install track --tracking <mode>` saves the tracking mode and installs what agents need for it. The modes are those of the
+[Global tab](#configuration-screen), and both show the same value, since there is only one setting.
+
+| Scope | Setting | Installs |
+| --- | --- | --- |
+| Your user | `plans.tracking` in `config.json` | A block of rules in the instructions file of each runtime. With `plan-repo` also the [inbox hooks](plan-repo.md#the-inbox-in-claude-code) of Claude Code and the [MCP server](plan-repo.md#the-mcp-server) |
+| `--project <dir>` | `tracking` in the committed `.plans/settings.json` | The block, and with `plan-repo` the MCP server. The hooks belong to your user, so install them there |
+
+- Without `--tracking` the saved mode is kept, or `solo` is used when there is none.
+- After the install `agi` prints what is left to do, for example to create or connect a plan repo.
+- For `kaneo`, also install the [`kaneo` item](kaneo.md), which has the skill, the agent and the MCP server.
+- `agi uninstall track` takes out the block, the hooks and the server. The server stays when the `mcp-server` item is installed too. `tracking` of a project gets its earlier value back. `plans.tracking` of your user stays, since `agi run plan` uses it also without the item.
+- While `agi` cannot read `.plans/settings.json`, for example because a newer version wrote it, `agi install` leaves what the item installed there as it is, and `agi uninstall` refuses `--runtime` for only some of its runtimes.
 
 ## Unknown items and keys in config.json
 

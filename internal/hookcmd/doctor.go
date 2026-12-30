@@ -62,6 +62,7 @@ var hookItems = map[string]string{
 	"prd-guard":      "prd",
 	"read-guard":     "model-ladder",
 	"sprint-guard":   "sprint",
+	"inbox-start":    "track", "inbox-prompt": "track", "inbox-checkpoint": "track", "inbox-stop": "track",
 }
 
 // HookItem is the item that installs hook name; "" when none does.
@@ -93,7 +94,7 @@ func CheckOldEntries(file, project string) (string, error) {
 		case item == "":
 			unknown = append(unknown, name)
 		case project != "":
-			fixes = append(fixes, fix+" --project "+shellWord(project))
+			fixes = append(fixes, fix+" --project "+ShellWord(project))
 		default:
 			fixes = append(fixes, fix)
 		}
@@ -131,9 +132,9 @@ func CheckOldEntries(file, project string) (string, error) {
 	return msg, nil
 }
 
-// shellWord is path as one word of the user's shell. On Windows that is Git Bash or PowerShell, and
+// ShellWord is path as one word of the user's shell. On Windows that is Git Bash or PowerShell, and
 // forward slashes mean the same in both.
-func shellWord(path string) string {
+func ShellWord(path string) string {
 	if goos == "windows" {
 		path = strings.ReplaceAll(path, `\`, "/")
 	}

@@ -32,7 +32,7 @@ func usageErrorf(format string, args ...any) error {
 var LadderFlags = []string{"component", "model", "effort", "review", "min-lines"}
 
 // SettingFlags set an item's settings, so they only apply to install.
-func SettingFlags() []string { return append([]string{"url"}, design.Flags()...) }
+func SettingFlags() []string { return append([]string{"url", "tracking"}, design.Flags()...) }
 
 // CatalogOnlyFlags are the flags that need an item.
 func CatalogOnlyFlags() []string { return append([]string{"project"}, SettingFlags()...) }
@@ -384,6 +384,21 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 	}
 	if item.ID == config.LadderItem {
 		if err := ApplyLadder(cfg, o.Ladder); err != nil {
+			return config.Entry{}, err
+		}
+	}
+	var own config.Settings
+	for _, s := range entry.Settings {
+		i := slices.IndexFunc(item.Settings, func(d catalog.Setting) bool { return d.Key == s.Key })
+		if i >= 0 && item.Settings[i].Store != nil {
+			item.Settings[i].Store(cfg, project, s.Value)
+		} else {
+			own = append(own, s)
+		}
+	}
+	entry.Settings = own
+	if item.Check != nil {
+		if err := item.Check(a.Context(*cfg), entry); err != nil {
 			return config.Entry{}, err
 		}
 	}

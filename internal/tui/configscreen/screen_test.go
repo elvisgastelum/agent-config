@@ -110,11 +110,11 @@ func seed(set func(*config.Config)) func(testing.TB, *app.App) {
 	}
 }
 
-func TestChoosePresetSaveReload(t *testing.T) {
+func TestChooseModeSaveReload(t *testing.T) {
 	s := start(t, nil)
-	s.wait("[Global]", "solo", "team", "solo-with-kaneo", "team-with-kaneo")
+	s.wait("[Global]", "solo", "shared", "plan-repo", "kaneo")
 	s.Press("down", "enter")
-	s.wait("Saved team to")
+	s.wait("Saved shared to")
 	if got := load(t, s.App).Plans.Tracking; got != "git" {
 		t.Errorf("saved tracking = %q, want git", got)
 	}
@@ -124,54 +124,16 @@ func TestChoosePresetSaveReload(t *testing.T) {
 	}
 
 	r := reopen(t, s)
-	r.wait("team (current)")
-	out := r.seen.String()
-	if n := strings.Count(out, "(current)"); n != 1 {
-		t.Errorf("%d rows are current, want 1:\n%s", n, out)
-	}
-	if l := line(out, "team (current)"); !strings.Contains(l, ">") {
-		t.Errorf("the cursor is not on team: %q", l)
-	}
-	r.Press("esc")
-	r.Finish()
-}
-
-func TestKaneoPresetsShareASetting(t *testing.T) {
-	s := start(t, nil)
-	s.wait("[Global]", "solo-with-kaneo")
-	s.Press("down", "down", "enter") // solo-with-kaneo
-	s.wait("Saved solo-with-kaneo to")
-	if got := load(t, s.App).Plans.Tracking; got != "kaneo" {
-		t.Errorf("saved tracking = %q, want kaneo", got)
-	}
-	s.Press("esc")
-	s.Finish()
-
-	r := reopen(t, s)
-	r.wait("solo-with-kaneo (current)", "team-with-kaneo (current)", "same saved setting as team-with-kaneo")
+	r.wait("shared (current)", "deltas (current)")
 	out := r.seen.String()
 	if n := strings.Count(out, "(current)"); n != 2 {
 		t.Errorf("%d rows are current, want 2:\n%s", n, out)
 	}
-	if l := line(out, "team-with-kaneo (current)"); !strings.Contains(l, ">") {
-		t.Errorf("the cursor is not on team-with-kaneo: %q", l)
-	}
-	if l := line(out, "solo-with-kaneo (current)"); strings.Contains(l, ">") {
-		t.Errorf("the cursor is on solo-with-kaneo: %q", l)
+	if l := line(out, "shared (current)"); !strings.Contains(l, ">") {
+		t.Errorf("the cursor is not on shared: %q", l)
 	}
 	r.Press("esc")
 	r.Finish()
-
-	// team-with-kaneo saves the same tracking.
-	r2 := reopen(t, s)
-	r2.wait("team-with-kaneo (current)")
-	r2.Press("enter")
-	r2.wait("Saved team-with-kaneo to")
-	if got := load(t, s.App).Plans.Tracking; got != "kaneo" {
-		t.Errorf("saved tracking = %q, want kaneo", got)
-	}
-	r2.Press("esc")
-	r2.Finish()
 }
 
 func TestKaneoFieldsKept(t *testing.T) {
@@ -191,7 +153,7 @@ func TestKaneoFieldsKept(t *testing.T) {
 			if before.PlansErr != nil {
 				t.Fatalf("seeded config does not load: %v", before.PlansErr)
 			}
-			s.wait("team (current)")
+			s.wait("shared (current)")
 			s.Press("up", "enter") // solo
 			s.wait("Saved solo to")
 			s.Press("esc")
@@ -334,7 +296,7 @@ func TestTabKeysSwitchBetweenTabs(t *testing.T) {
 	in := mainInstall(t, "0.34.0", "stable")
 	useUpdate(t, in.Options(noReleases(t), "0.34.0"))
 	s := start(t, nil)
-	s.wait("[Global]", "team-with-kaneo")
+	s.wait("[Global]", "kaneo")
 	steps := []struct {
 		key  tea.KeyType
 		want string
@@ -360,7 +322,7 @@ func TestTabKeysSwitchBetweenTabs(t *testing.T) {
 	}
 	// Back on Global the tab keys did not move its cursor.
 	s.Press("down", "enter")
-	out := s.waitMore("Saved team to")
+	out := s.waitMore("Saved shared to")
 	if !strings.Contains(s.seen.String(), "[Global]") {
 		t.Errorf("the tab strip is gone:\n%s", out)
 	}

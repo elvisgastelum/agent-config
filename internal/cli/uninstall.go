@@ -71,11 +71,9 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 		return err
 	}
 	sel := app.Selection{Key: key, Runtimes: selected}
-	var entries []*manifest.Record
-	for _, rec := range m.Records {
-		if sel.Matches(rec) {
-			entries = append(entries, rec)
-		}
+	entries, err := r.app.Removals(sel, m.Records)
+	if err != nil {
+		return err
 	}
 	// Nothing on disk: still forget a saved entry so `install` does not bring it back.
 	// That can also write the items of a composer again, when an earlier run stopped before it did.

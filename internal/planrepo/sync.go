@@ -51,6 +51,8 @@ type Sync struct {
 	c      *Clone
 	noPush bool
 	limit  time.Duration
+	full   time.Duration // the limit without Within
+	short  bool          // Within left so little time that running out of it says nothing about the remote
 
 	until   time.Time // when the waiting in this half ends
 	fetched time.Time // when the last fetch of this command began that ended well
@@ -71,9 +73,19 @@ type Sync struct {
 func (c *Clone) NewSync(noPush bool, limit time.Duration) *Sync {
 	own := *c
 	own.facts = newFacts()
-	s := &Sync{c: &own, noPush: noPush, limit: limit}
+	s := &Sync{c: &own, noPush: noPush, limit: limit, full: limit}
 	own.note = func(text string) error { return s.keep([]string{text}) }
 	return s
+}
+
+// minFetch is the least time in which Before tries to fetch when Within cut its limit.
+const minFetch = 5 * time.Second
+
+// Within lets the next half wait for most at most, for a caller whose own time runs out. A half that then runs out of
+// time does not keep the next half, or other commands, from trying the remote.
+func (s *Sync) Within(most time.Duration) {
+	s.limit = min(s.full, most)
+	s.short = most < min(s.full, DefaultSyncLimit)
 }
 
 // OfflineError means that the remote could not be used. The clone works without it.
@@ -199,6 +211,9 @@ func (s *Sync) Before(ctx context.Context) error {
 	if err := s.locked(ctx, s.commit); err != nil {
 		return s.fail(err)
 	}
+	if s.short && s.limit < minFetch {
+		return fmt.Errorf("too little time was left to fetch from the plan repo %s", s.c.Key)
+	}
 	return s.fail(s.reach(ctx, func(net context.Context) error { return s.fetch(ctx, net, true) }))
 }
 
@@ -224,7 +239,9 @@ func (s *Sync) After(ctx context.Context) error {
 }
 
 func (s *Sync) fail(err error) error {
-	if err != nil {
+	var waited *waitedError
+	var busy *BusyError
+	if err != nil && !(s.short && (errors.As(err, &waited) || errors.As(err, &busy))) {
 		s.failed = time.Now()
 	}
 	return err
@@ -379,7 +396,7 @@ func (s *Sync) reach(ctx context.Context, work func(net context.Context) error) 
 		return err // it says nothing about the remote
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		if time.Since(began) < s.limit/2 { // the time went into waiting for other agi processes
+		if s.short || time.Since(began) < s.limit/2 { // the time went into waiting for other agi processes
 			return s.busy()
 		}
 		_ = touch(silent, time.Now()) // without it the next command waits as long again
@@ -388,8 +405,16 @@ func (s *Sync) reach(ctx context.Context, work func(net context.Context) error) 
 	return err
 }
 
+// waitedError is a half whose time ran out without a sign that the remote is the reason.
+type waitedError struct{ text string }
+
+func (e *waitedError) Error() string { return e.text }
+
 func (s *Sync) busy() error {
-	return fmt.Errorf("other agi processes kept the plan repo %s busy for %s, so this command did not finish its sync; a later one does", s.c.Key, s.limit)
+	if s.short {
+		return &waitedError{fmt.Sprintf("agi had only %s left for the plan repo %s, so it did not finish its sync; a later command does", s.limit.Round(time.Second), s.c.Key)}
+	}
+	return &waitedError{fmt.Sprintf("other agi processes kept the plan repo %s busy for %s, so this command did not finish its sync; a later one does", s.c.Key, s.limit)}
 }
 
 // age is how long ago file was written, and more than any limit when it was not or lies in the future.
