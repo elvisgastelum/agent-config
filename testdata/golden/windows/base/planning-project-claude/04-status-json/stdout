@@ -12,7 +12,7 @@
         "<PROJECT>\\.claude\\skills",
         "<PROJECT>\\.claude"
       ],
-      "sha": "e40477bf786d2f66a20893944133ec56664ab6c51bd3908def49bd13bc0419f8",
+      "sha": "f7e76ca09f8ad071d50c27a870e89a8b374303529e16e9aa74a8acc6b873a97f",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -78,7 +78,7 @@
       "runtime": "claude",
       "component": "catalog",
       "path": "<PROJECT>\\.claude\\settings.json",
-      "label": "PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now)$) planning guard",
+      "label": "PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now|mcp__agi__.*)$) planning guard",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
       "event": "PreToolUse",

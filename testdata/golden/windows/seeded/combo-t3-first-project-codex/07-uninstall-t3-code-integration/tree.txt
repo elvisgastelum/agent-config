@@ -4,7 +4,7 @@ HOME/.config/agent-config/config.json	0644	7d0b5e73c771e69936305f308ecac54fa86b3
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	c16b7710a2a60196c2f1a619a79392f6c559875eb68c168562f09657581e4818
+HOME/.local/state/agent-config/manifest.json	0644	29993ba073d6823b53b29184f5223de1cc33ebc1a3b16876cf594be69b1b2bfc
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/brief/	dir
@@ -18,7 +18,7 @@ PROJECT/.agents/skills/continue/agents/openai.yaml	0644	a1499d95abd8447558c535fe
 PROJECT/.agents/skills/kaneo-work-tracking/	dir
 PROJECT/.agents/skills/kaneo-work-tracking/SKILL.md	0644	6f3633e1e94fbc86e9c4afd899556b5933e0db7c4ccdd931c48b2d62978c2fce
 PROJECT/.agents/skills/planning/	dir
-PROJECT/.agents/skills/planning/SKILL.md	0644	ac3c31cea5173e73e9448f485d057e34bf458bedff7de1c73f85dd558458b5f0
+PROJECT/.agents/skills/planning/SKILL.md	0644	a811b652ef51cd910a9d01bd3c23ae6e0996c1d42494be1c3ebf4dc8e1e2911b
 PROJECT/.agents/skills/planning/agents/	dir
 PROJECT/.agents/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.codex/	dir
