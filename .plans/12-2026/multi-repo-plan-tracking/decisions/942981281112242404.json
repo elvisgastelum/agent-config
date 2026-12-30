@@ -1,0 +1,8 @@
+{
+  "answer": "The cursor is the set of what a session has seen, by what the plans say (claim, blocking pair, decision id) and not by event ids or files, in inbox/ of the data folder of agi, one file per plan repo, code repo and session. inbox.Read selects without the network and prints nothing; Done marks as seen after the text was shown. Order: claims, blockers, unblocked tickets, decisions, problems; at most 8000 bytes. Blockers: all of a ticket that the session or its person has, else only those in another repo. What does not fit waits, except in a plan the session sees for the first time, where the rest is counted and left out for good. A session does not get its own decisions back.",
+  "decided_by": "recommendation",
+  "id": 942981281112242404,
+  "question": "What is the cursor of an inbox and what does the inbox choose? (IPT-67)",
+  "topic": "tracking",
+  "why": "Ids come from the clocks of many machines, so a high-water mark would miss a record that arrives late, and compaction removes events."
+}
