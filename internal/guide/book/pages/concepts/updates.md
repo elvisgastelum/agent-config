@@ -2,5 +2,72 @@
 title: Updates
 summary: New versions, release channels and how to go back
 order: 40
-draft: true
 ---
+
+An update has two halves: the program, and the texts it installed. A new version can bring better skills and [guards](../start/glossary.md#guard), so after an update agi writes the installed [items](../start/glossary.md#item) again. It does so for your user and in every repository where you installed some.
+
+## Getting a new version
+
+agi never looks for a new version by itself and shows no notice. You ask.
+
+```sh
+agi self-update --dry-run
+agi self-update
+```
+
+The first command says if there is a new version and changes nothing. The second shows it, asks you, replaces the program and writes the items again. Then restart open sessions.
+
+If you installed with Homebrew or Scoop, update with that tool and then run `agi install`.
+
+With Homebrew:
+
+```sh
+brew upgrade --cask elvisgastelum/tap/agent-config
+agi install
+```
+
+With Scoop:
+
+```sh
+scoop update agent-config
+agi install
+```
+
+## What agi does by itself
+
+At the start of most commands, such as `agi status`, agi checks if the program is newer than the installed files. If so, it writes them again and says so:
+
+```output
+agent-config: re-applied the configuration for 0.36.0 after an upgrade: user scope
+```
+
+A whole file you changed goes to the backups first. In a repository connected to a [plan repo](../start/glossary.md#plan-repo), agi also fetches and shares the plans of the team. Nothing runs in the background.
+
+In a repository, the new files show up as changes in git. Let your teammates update agi first, then commit them.
+
+## Channels
+
+A [channel](../start/glossary.md#channel) decides which versions you get.
+
+| Channel | What you get |
+|---|---|
+| `stable` | Finished versions. This is the default. |
+| `development` | Test versions of what comes next, before it is in stable |
+| `experimental` | Test versions for trying out new things |
+
+The two test channels can have items that stable does not have yet.
+
+To switch, run `agi self-update --channel development`. Later updates follow that channel. `agi self-update --stable` takes you back to stable. If your version is newer than the newest stable one, you keep it until a newer stable one comes out.
+
+Homebrew and Scoop have only stable.
+
+## Going back
+
+Every update first saves one restore point: the program, your settings and the items. Going back needs no download. It also undoes settings you changed since then.
+
+```sh
+agi self-update --restore --dry-run
+agi self-update --restore
+```
+
+The first command only shows what would happen. There is only one restore point, so a second restore brings back the newer version. This does not work with Homebrew or Scoop.
