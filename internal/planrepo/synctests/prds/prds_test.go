@@ -4,7 +4,6 @@ package prds_test
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -359,8 +358,12 @@ func TestAddPageNextToAFolderThatDiffersInCase(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "the folder prds/App, which differs from prds/app only in case") {
 		t.Errorf("err = %v", err)
 	}
-	if _, err := os.Stat(a.Path("prds/app")); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the refused page left something: %v", err)
+	// By their real names: on Windows and macOS prds/app is prds/App.
+	for in, want := range map[string]string{"prds": "App", "prds/App": "old.md"} {
+		entries, err := os.ReadDir(a.Path(in))
+		if err != nil || len(entries) != 1 || entries[0].Name() != want {
+			t.Errorf("the refused page left something in %s: %v, %v", in, entries, err)
+		}
 	}
 	a.Quiet(func() { a.Write("sprints/roadmap.md", "later\n") })
 	b.Quiet(nil)
