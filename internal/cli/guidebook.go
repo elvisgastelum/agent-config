@@ -412,9 +412,12 @@ func commandOptions(c commands.Command, r registration, items []catalog.Item) ([
 				if value == "" {
 					value = "<value>"
 				}
-				text := "For the item " + itemLink(it.ID) + ": " + sentence(s.Message) + " " +
-					stopped(settingValues(s)) + " Default: " + settingDefault(s) + "."
-				add(name, value, text)
+				unset := "else `" + s.Default + "`"
+				if s.Default == "" {
+					unset = "else one found on this computer, else agi asks"
+				}
+				add(name, value, "For the item "+itemLink(it.ID)+": "+sentence(s.Message)+" "+
+					stopped(settingValues(s))+" Default: the saved one, "+unset+".")
 			}
 		}
 		ladder, _ := parseFlagSection(ladderFlagSection)
@@ -738,7 +741,7 @@ func itemFacts(it catalog.Item) string {
 		settings = "Give them to `agi install " + it.ID + "`. Without one, agi keeps the value it saved or finds on this computer, " +
 			"and else takes the default."
 		if slices.ContainsFunc(it.Settings, func(s catalog.Setting) bool { return s.Default == "" }) {
-			settings += " With no default, it asks."
+			settings += " With no default, it asks in a terminal; outside one, you have to give the option."
 		}
 	}
 	fmt.Fprintf(&b, "- **Scope:** %s\n- **Runtimes:** %s.\n- **Commands:** %s\n- **Settings:** %s\n",

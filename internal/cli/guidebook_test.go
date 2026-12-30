@@ -11,8 +11,10 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/commands"
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/guide/book"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -257,6 +259,12 @@ func TestGuideBookItems(t *testing.T) {
 			for _, choice := range s.Choices {
 				wants(t, it.ID, line, "`"+choice+"`")
 			}
+		}
+		if it.ID == config.LadderItem { // it has flags of its own instead of Settings
+			for _, name := range app.LadderFlags {
+				wants(t, it.ID, md, "| `--"+name+"` | `<")
+			}
+			wants(t, it.ID, lineWith(md, "| `--min-lines` |"), "default 350")
 		}
 		owns := lineWith(md, "**Commands:**")
 		for _, c := range commands.All() {
