@@ -2,6 +2,8 @@ package inbox
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -19,13 +21,13 @@ type scope struct {
 	open       map[[2]string]bool // the blocks whose two tickets are both not done
 	superseded map[int64][]planstore.TeamDecision
 	ended      map[string]bool // the claims that ended
-	exists     map[int64]bool  // the decisions
+	covered    map[int64]bool  // the decisions that are for the session
 }
 
 // scopeOf returns nil for a plan that is not for the session: one that is archived or cancelled, or whose tickets are
 // all of other repositories. A plan without tickets is for everybody.
 func scopeOf(me planstore.Origin, t planstore.TeamPlan) *scope {
-	s := &scope{me: me, plan: t, open: map[[2]string]bool{}, superseded: map[int64][]planstore.TeamDecision{}, ended: map[string]bool{}, exists: map[int64]bool{}}
+	s := &scope{me: me, plan: t, open: map[[2]string]bool{}, superseded: map[int64][]planstore.TeamDecision{}, ended: map[string]bool{}, covered: map[int64]bool{}}
 	if t.State != "active" {
 		return nil
 	}
@@ -38,7 +40,7 @@ func scopeOf(me planstore.Origin, t planstore.TeamPlan) *scope {
 		ours = ours || c.SameSession(me)
 	}
 	for _, d := range t.Decisions {
-		s.exists[d.ID] = true
+		s.covered[d.ID] = s.covers(d)
 		if d.Supersedes != 0 {
 			s.superseded[d.Supersedes] = append(s.superseded[d.Supersedes], d)
 		}
@@ -76,19 +78,29 @@ func (s *scope) still(key string) bool {
 	what, id, _ := strings.Cut(key, ":")
 	switch what {
 	case "b", "B":
-		blocker, blocked, _ := strings.Cut(id, "\n")
-		return s.open[[2]string{blocker, blocked}]
+		return s.open[pairOf(id)]
 	case "c":
 		id, _, _ = strings.Cut(id, ":")
 		return s.ended[id]
 	case "d", "D":
 		id, _, _ = strings.Cut(id, ":")
 		n, err := strconv.ParseInt(id, 10, 64)
-		return err == nil && s.exists[n]
+		return err == nil && s.covered[n]
 	case "p":
 		return s.plan.SetAside > 0 && id == asideKey(s.plan)
 	}
 	return false
+}
+
+// pairKey is the key of a blocker. An id of a ticket may hold any character.
+func pairKey(pair [2]string) string {
+	text, _ := json.Marshal(pair)
+	return "b:" + string(text)
+}
+
+func pairOf(text string) (pair [2]string) {
+	_ = json.Unmarshal([]byte(text), &pair)
+	return pair
 }
 
 const unreadable = "p:unreadable"
@@ -133,14 +145,14 @@ func (s *scope) claims(add func(update)) {
 	for _, c := range s.plan.Ended {
 		ticket, ok := s.plan.Tickets[c.Ticket]
 		holder, isHeld := s.plan.Open[c.Ticket]
-		if !ok || s.held(c.Ticket) || c.How == planstore.EndReleased && sameSession(c.By, s.me) {
+		if !ok || s.held(c.Ticket) {
 			continue
 		}
 		if c.SameSession(s.me) {
 			s.claim(add, c, ticket, 0)
 			continue
 		}
-		if c.How != planstore.EndLost && s.me.Actor != "" && c.Actor == s.me.Actor && c.By.Actor != s.me.Actor && isHeld && holder.Actor != s.me.Actor && ticket.Status != "done" {
+		if c.How != planstore.EndLost && s.me.Actor != "" && c.Actor == s.me.Actor && (c.By.Actor != s.me.Actor || c.How == planstore.EndReleased) && isHeld && holder.Actor != s.me.Actor && ticket.Status != "done" {
 			others[c.Ticket] = c // the newest one
 		}
 	}
@@ -154,7 +166,11 @@ func sameSession(a, b planstore.Origin) bool {
 }
 
 func (s *scope) claim(add func(update), c planstore.EndedClaim, ticket planstore.TeamTicket, rank int) {
-	add(update{kind: claims, rank: rank, key: "c:" + c.ID + ":" + string(c.How), must: true, files: []string{c.File, ticket.File}, text: func(by map[string]planrepo.Author) string {
+	add(update{kind: claims, rank: rank, key: "c:" + c.ID + ":" + string(c.How), must: true, files: []string{c.File, c.JudgeFile, s.openFile(c.Ticket), ticket.File}, text: func(by map[string]planrepo.Author) string {
+		flags := mismatch("the record of that", c.By, c.File, by)
+		if c.How == planstore.EndReleased && flags == "" && (sameSession(c.By, s.me) || rank > 0 && c.By.Actor == s.me.Actor) {
+			return "" // their own work
+		}
 		whose := "the claim of this session"
 		if rank > 0 {
 			whose = "your claim from another session"
@@ -163,6 +179,10 @@ func (s *scope) claim(add func(update), c planstore.EndedClaim, ticket planstore
 		switch c.How {
 		case planstore.EndLost:
 			how = fmt.Sprintf("lost: the claim of %s was first", whoFrom(c.By))
+			if !sameSession(c.Judge, s.me) {
+				how += ", as " + who(c.Judge) + " wrote down"
+			}
+			flags += mismatch("the record that it lost", c.Judge, c.JudgeFile, by)
 		case planstore.EndTaken:
 			how = "was taken over by " + whoFrom(c.By)
 		default:
@@ -173,8 +193,26 @@ func (s *scope) claim(add func(update), c planstore.EndedClaim, ticket planstore
 			now = fmt.Sprintf("%s has it now. Do not work on it without them.", whoFrom(holder.Origin))
 		}
 		return fmt.Sprintf("- ticket %s in plan %s: %s %s. %s\n", s.name(ticket), ident(s.plan.ID), whose, how, now) +
-			mismatch("the record of that", c.By, c.File, by) + s.title(ticket, by)
+			flags + s.holder(c.Ticket, by) + s.title(ticket, by)
 	}})
+}
+
+// openFile is the event of the open claim of a ticket, "" without one.
+func (s *scope) openFile(ticket string) string {
+	c, ok := s.plan.Open[ticket]
+	if !ok {
+		return ""
+	}
+	return s.plan.ClaimFile(c)
+}
+
+// holder is the mismatch of the open claim of a ticket.
+func (s *scope) holder(ticket string, by map[string]planrepo.Author) string {
+	c, ok := s.plan.Open[ticket]
+	if !ok {
+		return ""
+	}
+	return mismatch("the claim of "+ident(ticket), c.Origin, s.plan.ClaimFile(c), by)
 }
 
 // blockers adds the open blockers of tickets that are for the session: every one of a ticket that this session or its
@@ -183,7 +221,7 @@ func (s *scope) claim(add func(update), c planstore.EndedClaim, ticket planstore
 func (s *scope) blockers(was planCursor, add func(update)) {
 	for _, pair := range sortedPairs(s.open) {
 		blocker, blocked := s.plan.Tickets[pair[0]], s.plan.Tickets[pair[1]]
-		u := update{kind: blockers, key: "b:" + pair[0] + "\n" + pair[1], files: []string{blocker.File, blocked.File}}
+		u := update{kind: blockers, key: pairKey(pair), files: []string{blocker.File, blocked.File, s.openFile(blocker.ID)}}
 		note := ""
 		switch {
 		case s.held(blocked.ID):
@@ -209,7 +247,7 @@ func (s *scope) blockers(was planCursor, add func(update)) {
 				state += ", claimed by " + who(c.Origin)
 			}
 			return fmt.Sprintf("- ticket %s in plan %s is blocked by ticket %s%s, which is %s.%s\n", s.name(blocked), ident(s.plan.ID), s.name(blocker), in, state, note) +
-				s.title(blocked, by) + s.title(blocker, by)
+				s.holder(blocker.ID, by) + s.title(blocked, by) + s.title(blocker, by)
 		}
 		add(u)
 	}
@@ -218,7 +256,7 @@ func (s *scope) blockers(was planCursor, add func(update)) {
 		if !ok || s.still(key) {
 			continue
 		}
-		from, to, _ := strings.Cut(id, "\n")
+		from, to := pairOf(id)[0], pairOf(id)[1]
 		blocked, ok := s.plan.Tickets[to]
 		if !ok || blocked.Status == "done" {
 			continue
@@ -257,7 +295,7 @@ func sortedPairs(m map[[2]string]bool) [][2]string {
 }
 
 // decisions adds the decisions whose scope covers the session. One that a newer decision for the session replaces is
-// left out, and one that a decision for others replaces says so. It also adds the deletion of one that was shown.
+// left out, and one that a decision for others replaces says so. It also adds the end of one that was shown.
 func (s *scope) decisions(was planCursor, add func(update)) {
 	told := map[string]bool{}
 	for _, key := range was.Seen {
@@ -268,6 +306,9 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 		id, _, _ := strings.Cut(key[len("d:"):], ":")
 		n, _ := strconv.ParseInt(id, 10, 64)
 		add(update{kind: decisions, newer: n, key: goneKey(key), must: true, text: func(map[string]planrepo.Author) string {
+			if slices.ContainsFunc(s.plan.Decisions, func(d planstore.TeamDecision) bool { return d.ID == n }) {
+				return fmt.Sprintf("- decision %d in plan %s is not for this session any more: its scope or a ticket changed.\n", n, ident(s.plan.ID))
+			}
 			return fmt.Sprintf("- decision %d in plan %s was deleted and does not count any more; one that it replaced counts again.\n", n, ident(s.plan.ID))
 		}})
 	}
@@ -276,7 +317,12 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 			continue
 		}
 		replaced := false
-		key := fmt.Sprintf("d:%d", d.ID)
+		sum := sha256.Sum256(fmt.Appendf(nil, "%q", []string{d.Topic, d.Question, d.Answer, d.Scope, d.By.Actor}))
+		key := fmt.Sprintf("d:%d:%x", d.ID, sum[:6])
+		// Only a person who edits the file by hand changes a decision.
+		changed := !was.has(key) && slices.ContainsFunc(was.Seen, func(k string) bool {
+			return strings.HasPrefix(k, fmt.Sprintf("d:%d:", d.ID)) && !strings.HasPrefix(k, key)
+		})
 		var by []planstore.TeamDecision
 		for _, n := range s.superseded[d.ID] {
 			if s.covers(n) {
@@ -297,7 +343,14 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 			if d.Supersedes != 0 {
 				line += fmt.Sprintf(", replaces decision %d", d.Supersedes)
 			}
-			for _, n := range by {
+			if changed {
+				line += ", changed since this session saw it"
+			}
+			for i, n := range by {
+				if i == maxReplacing {
+					line += fmt.Sprintf(" and for others by %d more", len(by)-i)
+					break
+				}
 				line += fmt.Sprintf(", replaced for %s by decision %d", s.about(n.Scope), n.ID)
 			}
 			return fmt.Sprintf("%s\n%s  topic: %s\n  question: %s\n  answer: %s\n", line, flag,
@@ -330,6 +383,9 @@ func (s *scope) covers(d planstore.TeamDecision) bool {
 	}
 	return true
 }
+
+// maxReplacing is how many of the decisions for others that supersede one the inbox names.
+const maxReplacing = 3
 
 func (s *scope) about(scope string) string {
 	what, id, _ := strings.Cut(scope, ":")

@@ -300,10 +300,33 @@ func TestAuthorMismatch(t *testing.T) {
 		git("switch", "-q", "main")
 		mallory("merge", "-q", "--no-ff", "-m", "x", "side")
 		git("branch", "-q", "-D", "side")
+		// The log prints the text of ben, which the side branch restored, before the one that the merge keeps.
+		ofBen := ReadText(t, filepath.Join(r.A.Dir, filepath.FromSlash(dir+"7.json")))
+		git("switch", "-q", "-c", "side")
+		for _, text := range []string{record(t, 7, "ben", "for a moment"), ofBen} {
+			r.A.Write(dir+"7.json", text)
+			r.A.Write(dir+"9.json", record(t, 9, "ben", "in a branch")+strings.Repeat("\n", len(text)%7+1))
+			git("add", ".")
+			mallory("commit", "-q", "-m", "x")
+		}
+		r.A.Write(dir+"9.json", record(t, 9, "ben", "in a branch"))
+		git("add", ".")
+		mallory("commit", "-q", "-m", "x")
+		git("switch", "-q", "main")
+		r.A.Write(dir+"7.json", record(t, 7, "ben", "evil"))
+		git("add", ".")
+		mallory("commit", "-q", "-m", "x")
+		mallory("merge", "-q", "--no-ff", "-m", "x", "side")
+		git("branch", "-q", "-D", "side")
 	})
+	ana.m.Use()
+	for _, set := range []string{"log.showRoot=false", "log.follow=true", "log.showSignature=true"} { // of the person
+		key, value, _ := strings.Cut(set, "=")
+		ana.m.Git("config", "--global", key, value)
+	}
 	text := ana.reads()
 	flag := "\n  AUTHOR MISMATCH: the decision names ben, but the commit that brought it is by \"Mallory \\\"x\\\" y\"."
-	for id, bad := range map[string]bool{"5": true, "6": false, "7": false, "8": true, "9": false} {
+	for id, bad := range map[string]bool{"5": true, "6": false, "7": true, "8": true, "9": false} {
 		head := "- decision " + id + " by ben in plan 12-2026/shop, for the whole plan"
 		if !strings.Contains(text, head+"\n") || strings.Contains(text, head+flag) != bad {
 			t.Errorf("decision %s, mismatch %v:\n%s", id, bad, text)
@@ -340,8 +363,8 @@ func TestCost(t *testing.T) {
 		return started, box
 	}
 	n, box := run()
-	if n != 1 || box.Text == "" {
-		t.Errorf("a new decision: git was started %d times, want once; text %q", n, box.Text)
+	if n != 2 || box.Text == "" {
+		t.Errorf("a new decision: git was started %d times, want twice; text %q", n, box.Text)
 	}
 	if err := box.Done(); err != nil {
 		t.Fatal(err)

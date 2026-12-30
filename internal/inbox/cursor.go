@@ -40,8 +40,9 @@ type cursor struct {
 // planCursor is what a session has seen of one plan. The keys are
 //
 //	c:<claim>:<how it ended>
-//	b:<blocker>\n<blocked>   shown as a blocker; B: when it was left out
-//	d:<decision>             followed by :<id> for each decision for others that supersedes it; D: when it was left out
+//	b:["<blocker>","<blocked>"]  shown as a blocker; B: when it was left out
+//	d:<decision>:<hash>      the hash is of its text; followed by :<id> for each decision for others that supersedes
+//	                         it; D: when it was left out
 //	p:<problem>
 type planCursor struct {
 	Known  bool     `json:"known"`            // the session has seen updates of the plan, or that it had none
@@ -145,7 +146,16 @@ func nextPlan(me planstore.Origin, t planstore.TeamPlan, was planCursor, c *choi
 			keep = func(key string) bool { return !strings.HasPrefix(key, "p:") }
 		}
 	}
+	again := map[string]bool{} // decisions that the session was shown as they are now, which replaces what it saw before
+	for key := range c.done[t.ID] {
+		if strings.HasPrefix(key, "d:") {
+			again[goneKey(key)] = true
+		}
+	}
 	for _, key := range was.Seen {
+		if again[goneKey(strings.Replace(key, "D:", "d:", 1))] {
+			continue
+		}
 		if keep(key) || c.waits[t.ID][goneKey(key)] {
 			next.Seen = append(next.Seen, key)
 		}

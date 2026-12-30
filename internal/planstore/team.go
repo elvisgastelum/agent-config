@@ -63,13 +63,18 @@ const (
 )
 
 // EndedClaim is a claim that is not open any more. By is who made the claim that ended it, or released it, and File is
-// the event that says so.
+// the event that says so. For a claim that lost, Judge is who wrote down that it did, and JudgeFile that event.
 type EndedClaim struct {
 	Claim
-	How  ClaimEnd
-	By   Origin
-	File string
+	How       ClaimEnd
+	By        Origin
+	File      string
+	Judge     Origin
+	JudgeFile string
 }
+
+// ClaimFile is the event that made a claim of the plan.
+func (t TeamPlan) ClaimFile(c Claim) string { return claimFile(t.ID, c.event) }
 
 // Me is who a change is from that this Store makes.
 func (s Store) Me() Origin { return s.origin }
@@ -284,7 +289,7 @@ func (t *TeamPlan) setClaims(events []Event) {
 		release, taker := releases[id], takers[id]
 		switch {
 		case c.LostTo != "":
-			end.How, end.File = EndLost, claimFile(t.ID, release.ID)
+			end.How, end.Judge, end.JudgeFile = EndLost, release.Origin, claimFile(t.ID, release.ID)
 			if winner := claims[c.LostTo]; winner != nil {
 				end.By, end.File = winner.Origin, claimFile(t.ID, winner.event)
 			}

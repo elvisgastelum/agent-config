@@ -223,7 +223,7 @@ the updates, and the same plans, session and cursor give the same text.
 | Your claims | A [claim](#claiming-a-ticket) of this session that lost, was taken over or was released by another session. Also one of your other sessions that somebody else took over or released, while somebody else has the ticket and it is not done | 5 |
 | Blockers | Tickets that are not done and block one that is not done. For a ticket that this session has claimed, or a ticket of this repository that is yours (by a claim or as its `assignee`): all of them. For any other ticket of this repository: only blockers of another repository | 10 |
 | No longer blocked | A blocker that this session was shown is done, or the block is gone | 5 |
-| Decisions | Those whose [scope](plans.md#optional-fields) covers this repository, the newest first. Not the ones this session made, and not one that a newer decision for this repository supersedes. A deleted decision that the session was shown is named too | 10 |
+| Decisions | Those whose [scope](plans.md#optional-fields) covers this repository, the newest first. Not the ones this session made, and not one that a newer decision for this repository supersedes. One that the session was shown is named again when somebody edited or deleted it, or when its scope does not cover the session any more | 10 |
 | Problems | A plan that agi cannot read, or reads only in part | 3 |
 
 A ticket without a `repo` belongs to every repository, and so does a plan without tickets. Archived and cancelled plans,

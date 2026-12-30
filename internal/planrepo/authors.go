@@ -22,8 +22,19 @@ func (c *Clone) Authors(ctx context.Context, files []string) (map[string]Author,
 	}
 	newest := map[string]string{}                // the content of each file
 	for part := range slices.Chunk(files, 200) { // Windows limits the length of a command
+		// The log cannot say what a file holds now: it is silent about a merge that takes one of two versions.
+		tree, err := c.Git(ctx, append([]string{"--literal-pathspecs", "ls-tree", "-r", "-z", "--full-tree", r.local, "--"}, part...)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(tree, "\x00") {
+			if info, name, ok := strings.Cut(line, "\t"); ok {
+				newest[name] = info[strings.LastIndexByte(info, ' ')+1:]
+				by[name] = Author{} // it is in a commit, whoever made it
+			}
+		}
 		// No order by dates, which are those of many clocks. A merge shows only files that differ from all its parents.
-		out, err := c.Git(ctx, append([]string{"--literal-pathspecs", "-c", "core.quotePath=false", "log", "--topo-order", "--diff-merges=combined", "--no-renames",
+		out, err := c.Git(ctx, append([]string{"--literal-pathspecs", "-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "log.follow=false", "log", "--no-show-signature", "--topo-order", "--diff-merges=combined", "--no-renames",
 			"--raw", "--no-abbrev", "--format=tformat:commit%x09%an%x09%ae", r.local, "--"}, part...)...)
 		if err != nil {
 			return nil, err
