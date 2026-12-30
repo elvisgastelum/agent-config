@@ -273,8 +273,14 @@ func TestChangedEventLeavesTheSnapshot(t *testing.T) {
 }
 
 // TestRestLooksLikeASecret: without the event that somebody changed, the rest of a snapshot can look like a secret that
-// nobody could allow. The sync of the machine that made it goes on.
+// nobody could allow. The sync of the machine that made it goes on, also when a person took a secret out of the snapshot.
 func TestRestLooksLikeASecret(t *testing.T) {
+	for _, edited := range []bool{false, true} {
+		t.Run(fmt.Sprintf("edited %t", edited), func(t *testing.T) { restLooksLikeASecret(t, edited) })
+	}
+}
+
+func restLooksLikeASecret(t *testing.T, edited bool) {
 	w := Start(t)
 	a, b := w.A, w.B
 	header := "-----BEGIN " + "PRIVATE KEY-----"
@@ -292,20 +298,31 @@ func TestRestLooksLikeASecret(t *testing.T) {
 		Query(a, "ana", "UPDATE tickets SET title = 'the "+header+" line' WHERE id = 'T1'")
 		Query(a, "ana", "UPDATE tickets SET title = 'a ----- line' WHERE id = 'T2'")
 		Query(a, "ana", "UPDATE tickets SET pr_url = 'https://example.com/"+strings.Repeat("Ab1c", 12)+"' WHERE id = 'T2'")
+		Query(a, "ana", "UPDATE tickets SET pr_url = 'https://hunter2@h/x' WHERE id = 'T1'")
 	})
 	b.Quiet(nil)
 	Offline(w, b, func() {
-		if rep := Compact(b, false); rep.Folded != 3 || rep.Snapshots != 1 {
+		if rep := Compact(b, false); rep.Folded != 4 || rep.Snapshots != 1 {
 			t.Errorf("%+v", rep)
 		}
 	})
+	if edited {
+		b.Command(true, func() {
+			Redact(b, "hunter2")
+			last := Events + filepath.Base(Files(b, Events)[3])
+			b.Write(last, strings.Replace(b.Read(last), "hunter2", "gone", 1))
+		})
+	}
 	name := Events + filepath.Base(Files(a, Events)[1])
 	a.Quiet(func() { a.Write(name, strings.Replace(a.Read(name), "a ----- line", "a line", 1)) })
-	want := State(a)
 	b.Quiet(nil)
+	want := State(b)
+	if want[0][1][1] != "a line" || edited != (want[0][0][3] == "https://gone@h/x") {
+		t.Error(want)
+	}
 	w.Same(t, want)
 	b.Quiet(func() { // nothing is lost: it can fold them again
-		if rep := Compact(b, false); rep.Folded != 3 {
+		if rep := Compact(b, false); rep.Folded != 4 {
 			t.Errorf("%+v", rep)
 		}
 	})
