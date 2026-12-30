@@ -1,0 +1,7 @@
+- question: The plan is written and you type "Now build it" in the same session. What is the right way?
+  answers:
+    - text: Start a fresh session and type `/continue`.
+      correct: true
+      explanation: Planning never builds, and in Claude Code its guard refuses other writes for the whole session. The plan is saved, so the fresh session has it.
+    - text: Ask again in the same session until it starts.
+      explanation: Planning never builds. The plan is saved, so a fresh session loses nothing.

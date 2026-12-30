@@ -1,0 +1,9 @@
+- question: The item is installed. In your own terminal, you type `git commit` and write a long text. What happens?
+  answers:
+    - text: Git takes it as it always does.
+      correct: true
+      explanation: The rule is for your agent, not for git.
+    - text: The guard refuses it.
+      explanation: The guard checks what the agent does, not what you type in your own terminal.
+    - text: agi cuts it to one line.
+      explanation: agi does not change commits you type yourself.
