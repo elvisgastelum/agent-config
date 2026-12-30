@@ -1,0 +1,36 @@
+- question: You talked for an hour about how the export should behave. Now a helper should write its tests. What do you give it?
+  answers:
+    - text: A request to add the tests you just talked about.
+      explanation: The helper sees nothing of your conversation, so it does not know what you mean.
+    - text: The files, the rule the tests must show, and the command that checks them.
+      correct: true
+      explanation: The task is all the helper gets. With the rule and the check, it can finish without asking.
+    - text: Only the name of the source file, so that it decides what matters.
+      explanation: It would have to guess the rule. Its tests could pass and still miss what you care about.
+- question: The helper reports that all tests pass. What happens next?
+  answers:
+    - text: The agent checks which files changed, runs the tests itself and has the change reviewed.
+      correct: true
+      explanation: A report is a claim and not a proof. You still read the change before you merge it.
+    - text: The work is finished, because the helper already ran the tests once.
+      explanation: The report can be wrong, and the helper may have changed files it should not touch.
+    - text: The agent starts the same task on the deep step to compare the results.
+      explanation: The agent climbs a step only when a result falls short. A second run would use more tokens.
+- question: Members see bookings of other members, and you do not know why. How do you use a helper?
+  answers:
+    - text: Ask it to find the cause and fix it, on the strongest step.
+      explanation: The search for a cause and changes to personal data belong in your session, whatever the model.
+    - text: Use no helper at all, not even to search the code.
+      explanation: A helper may gather the evidence. Only the judgment has to stay with you.
+    - text: Ask it to collect the places that read bookings, and decide on the cause in your session.
+      correct: true
+      explanation: Collecting is bulky work that needs little judgment. The decision stays where you can follow it.
+- question: You want one label renamed in one file. Is a helper worth it?
+  answers:
+    - text: Yes, because every task that goes to a helper costs less.
+      explanation: A helper starts from zero and uses tokens too. A small task costs more with a helper.
+    - text: No, because describing the change takes longer than making it.
+      correct: true
+      explanation: The gain comes from bulky work on a cheaper model. A tiny change has none of that.
+    - text: Yes, because your session must never edit files itself.
+      explanation: Your session can edit files. Helpers are for bulky work that needs little judgment.
