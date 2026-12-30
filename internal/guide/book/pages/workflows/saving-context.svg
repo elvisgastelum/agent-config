@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 380" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>Two sessions of the same size</title>
+  <desc>Two sessions of the same height side by side. In the first, everything is read here: a decision, a long log, a whole file, a decision and a long output fill it, and the two small decisions are lost between the big blocks. In the second, bulky reading is sent out: a decision, a short answer, a decision and a short answer are small, and most of the session is free.</desc>
+  <rect x="0.5" y="0.5" width="339" height="379" rx="10" fill="#ffffff" stroke="#888888"/>
+  <g fill="none" stroke="#333333">
+    <rect x="14" y="48" width="148" height="316" rx="6"/>
+    <rect x="178" y="48" width="148" height="316" rx="6"/>
+  </g>
+  <g fill="#e8e8e8" stroke="#555555">
+    <rect x="20" y="84" width="136" height="80" rx="4"/>
+    <rect x="20" y="168" width="136" height="72" rx="4"/>
+    <rect x="20" y="274" width="136" height="84" rx="4"/>
+    <rect x="184" y="84" width="136" height="28" rx="4"/>
+    <rect x="184" y="148" width="136" height="28" rx="4"/>
+  </g>
+  <g fill="#555555">
+    <rect x="20" y="54" width="136" height="26" rx="4"/>
+    <rect x="20" y="244" width="136" height="26" rx="4"/>
+    <rect x="184" y="54" width="136" height="26" rx="4"/>
+    <rect x="184" y="118" width="136" height="26" rx="4"/>
+  </g>
+  <rect x="184" y="180" width="136" height="178" rx="4" fill="none" stroke="#888888" stroke-dasharray="4 4"/>
+  <g fill="#111111" text-anchor="middle">
+    <text x="88" y="32" font-weight="bold">Everything read here</text>
+    <text x="252" y="32" font-weight="bold">Bulky reading sent out</text>
+    <text x="88" y="129">long log</text>
+    <text x="88" y="209">whole file</text>
+    <text x="88" y="321">long output</text>
+    <text x="252" y="103">short answer</text>
+    <text x="252" y="167">short answer</text>
+    <text x="252" y="274">free</text>
+  </g>
+  <g fill="#ffffff" text-anchor="middle" font-weight="bold">
+    <text x="88" y="72">decision</text>
+    <text x="88" y="262">decision</text>
+    <text x="252" y="72">decision</text>
+    <text x="252" y="136">decision</text>
+  </g>
+</svg>
