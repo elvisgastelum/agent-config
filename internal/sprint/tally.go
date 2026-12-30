@@ -97,7 +97,7 @@ func Tally(label string, page *Page, plans []planstore.TeamPlan) Result {
 			if t.State == StateDone && !over.IsZero() && !at.IsZero() && !at.Before(over) {
 				t.State = StateLate
 			}
-			if p.State == "cancelled" && t.State != StateDone {
+			if p.State == "cancelled" && t.Status != "done" {
 				res.Excluded = append(res.Excluded, Excluded{Plan: t.Plan, ID: t.Name(), Reason: "its plan is cancelled"})
 				continue
 			}

@@ -46,7 +46,7 @@ func teamPlans() []planstore.TeamPlan {
 			ticket("T5", "in_progress", 8, end),
 			ticket("T6", "todo", 13, end),
 			other),
-		plan("12-2026/b", "cancelled", ticket("T1", "done", 1, end), named),
+		plan("12-2026/b", "cancelled", ticket("T1", "done", 1, end), named, ticket("T3", "done", 2, over)),
 		plan("12-2026/c", "archived", ticket("T1", "done", 4, end)),
 		{ID: "12-2026/d", Err: errors.New("broken")},
 		aside,
@@ -64,10 +64,10 @@ func states(list []Ticket) string {
 
 func TestTally(t *testing.T) {
 	r := Tally("sprint-2026-01", page, teamPlans())
-	if r.Points != (Points{Done: 11, InProgress: 13}) || r.Start != "2026-03-01" || r.End != "2026-03-10" {
+	if r.Points != (Points{Done: 11, InProgress: 15}) || r.Start != "2026-03-01" || r.End != "2026-03-10" {
 		t.Errorf("result = %+v", r)
 	}
-	want := "a/T1=done a/T2=late a/T3=done a/T4=done a/T5=in_progress a/T6=to_do b/T1=done c/T1=done"
+	want := "a/T1=done a/T2=late a/T3=done a/T4=done a/T5=in_progress a/T6=to_do b/T1=done b/T3=late c/T1=done"
 	if got := states(r.Tickets); got != want {
 		t.Errorf("states = %s, want %s", got, want)
 	}
@@ -78,7 +78,7 @@ func TestTally(t *testing.T) {
 	if !slices.Equal(r.Incomplete, incomplete) {
 		t.Errorf("incomplete = %+v", r.Incomplete)
 	}
-	for _, want := range []string{"sprint-2026-01: 11 points done, 13 points in progress\n",
+	for _, want := range []string{"sprint-2026-01: 11 points done, 15 points in progress\n",
 		"late: T2 was done after the sprint ended on 2026-03-10", "excluded: SHOP-2 of 12-2026/b: its plan is cancelled\n",
 		"incomplete: plan 12-2026/d: agi cannot read it\n"} {
 		if !strings.Contains(r.Text(), want) {
@@ -87,7 +87,7 @@ func TestTally(t *testing.T) {
 	}
 	// Without a page or an end no ticket is late.
 	for _, p := range []*Page{nil, {Label: "sprint-2026-01"}} {
-		if r := Tally("sprint-2026-01", p, teamPlans()); r.Points != (Points{Done: 16, InProgress: 8}) || r.End != "" {
+		if r := Tally("sprint-2026-01", p, teamPlans()); r.Points != (Points{Done: 18, InProgress: 8}) || r.End != "" {
 			t.Errorf("%+v: %+v", p, r.Points)
 		}
 	}
