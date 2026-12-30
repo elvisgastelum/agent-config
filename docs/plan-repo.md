@@ -336,11 +336,42 @@ agi.actor` to a handle that fits. Whoever forges the commit too is not found: pu
 
 **The cursor.** What a session has seen is in `inbox/` in agi's data folder, one file for each session, repository and plan repo,
 never in a repository. It holds what the plans said and not which files said it, so a new clone repeats nothing, and a
-change that arrives late is not missed. When the file is lost or damaged the inbox starts as for a new session, and says so. A file that
+change that arrives late is not missed. When the file is lost or damaged the inbox starts as for a new session, and says so. A `.context` file
+beside it notes when a session [lost its context](#the-inbox-in-claude-code). A file that
 was not written for 60 days may be removed. The session is the one that a [change](plans.md#who-made-a-change) records. In a
 terminal without an agent there is none, so each `agi run inbox` there shows what counts now, within the same limits.
 
 A [planning session](planning-guard.md) may run it. It exits 0, also without updates, and 2 in a repository without a plan repo.
+
+## The inbox in Claude Code
+
+Hooks can show a session of Claude Code its [inbox](#the-inbox) without anybody asking for it. No item installs them yet.
+They run `agi run hook inbox-...` from the settings of your user, and work in every repository that is connected to a plan
+repo. In any other repository they do nothing.
+
+When they show it is the [`inboxMode`](settings.md#inbox-mode) of your own `config.json`. No file of a repository can set it, so
+nobody switches the hooks on for you.
+
+| Mode | When a session is shown what is new to it |
+| --- | --- |
+| `deltas` (default) | At its start and with each prompt |
+| `session-start` | At its start |
+| `checkpoints` | At a checkpoint: after a claim (`agi run claim`), after a commit, after opening a pull request (`gh`, `glab`, `tea`, or a tool of an MCP server), and when the agent stops |
+| `off` | Never |
+
+- **Checkpoints stop nothing.** Claude Code gives the agent the text together with the result of the command, so a commit is made by then. The agent reads it before it goes on, such as to a push or a pull request. A text at a stop makes the agent go on once.
+- **After the context is gone.** When a session starts, is cleared or is compacted, the agent does not have the earlier texts any more. So what still counts is shown again: at once, or in `checkpoints` at the next checkpoint. A resumed or forked session has its whole conversation and gets only what is new.
+- **Same cursor.** The hooks and `agi run inbox` have one cursor, so what one of them showed is not in the other. Inside T3 Code the session is the thread.
+- **Sub-agents** and agents of `agi run delegate` are shown nothing, so they do not use up the updates of the session that started them.
+- **Planning.** A planning, PRD or sprint session gets the text too.
+
+**How fresh it is.** The hooks never use the network: they read what the last [sync](#sync) brought to this machine. Every `agi`
+command that syncs fetches, in any repository here that is connected to the same plan repo, also one of another session. A session that runs no
+`agi` command gets fresh data with `agi run inbox`, which fetches first.
+
+**They never block.** A hook always exits 0, also when `agi` is missing or too old to know it. It waits at most about 3 seconds, at the start of a session 10,
+for another `agi` that uses the clone. When it fails or takes longer, your prompt goes through without a text and a later
+hook shows it. The reason is on stderr, which `claude --debug` shows.
 
 ## Compacting a plan
 

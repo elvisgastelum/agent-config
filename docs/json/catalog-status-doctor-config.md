@@ -243,6 +243,7 @@ Prints the saved config as `{"path", "config"}`. `path` is the config file. `con
 | `config.minLines` | number | Line threshold for the read guard. |
 | `config.catalog` | array | Saved catalog entries with `item`, `runtimes` and `settings`. Empty when nothing is installed. |
 | `config.design_root` | string | Per-machine design root. Present only when set; see [Design root](#design-root). Go only: TypeScript 0.26 drops it. |
+| `config.inboxMode` | string | When hooks show a Claude Code session its inbox. Present only when set; see [Inbox mode](../settings.md#inbox-mode). Go only. |
 
 Example, with nothing installed. The `tiers` object is shortened to the claude runtime:
 

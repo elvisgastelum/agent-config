@@ -1,0 +1,8 @@
+{
+  "answer": "SessionStart with source startup, clear or compact has what was shown and still counts shown again in every repository (inbox.Repeat, without a lock); resume and fork go on. In checkpoints mode the next checkpoint shows it. The session is the one of the environment, T3CODE_THREAD_ID first, and session_id of the payload only without one. Sub-agents (agent_id) and agents of agi run delegate get nothing. Planning, prd and sprint sessions get the text.",
+  "decided_by": "recommendation",
+  "id": 943010776823441145,
+  "question": "What does a session see again after its context is gone, and which session is it? (IPT-68)",
+  "topic": "tracking",
+  "why": "agi run inbox and the MCP server know only the environment, so one cursor needs the same order. The thread id of T3 Code stays the same over a clear, and a sub-agent would use up the updates of its parent."
+}
