@@ -47,7 +47,7 @@ These steps are for `shared`.
 
 The status follows from what is on the git server:
 
-- `todo`: neither a branch nor a pull request, or one that was closed without a merge.
+- `todo`: no branch, and no pull request but one that was closed without a merge.
 - `in_progress`: a branch `<ticket id>/...` or an open pull request of the ticket.
 - `done`: a merged pull request of the ticket.
 

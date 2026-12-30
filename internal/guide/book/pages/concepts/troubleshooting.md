@@ -4,13 +4,13 @@ summary: What to check when agi or an item does not work
 order: 50
 ---
 
-Start with two commands. `agi doctor` checks your agents and what agi needs. `agi status` shows each installed file and whether it changed. They report and repair nothing. What agi may do by itself when you run a command is in [updates](../concepts/updates.md).
+Start with two commands. `agi doctor` checks your agents and what agi needs. `agi status` shows each installed file and whether it changed. Both are for looking and repair nothing. Only the first command after an update of agi may also write the installed items again: see [updates](../concepts/updates.md).
 
 Then find what you see below.
 
 ## agi: command not found
 
-The program is in `~/.local/bin`, and your terminal does not look there. Add the folder to your PATH with the line below, then sign in again. In zsh, the default on macOS, write `~/.zprofile` instead of `~/.profile`. On Windows the installer adds the folder, so a new terminal is enough.
+The install script puts the program in `~/.local/bin`, and your terminal does not look there. Add the folder to your PATH with the line below, then sign in again. In zsh, the default on macOS, write `~/.zprofile` instead of `~/.profile`. On Windows the installer adds the folder, so a new terminal is enough.
 
 ```sh
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile

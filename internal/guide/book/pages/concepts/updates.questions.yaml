@@ -14,8 +14,8 @@
     - text: Run `agi install`, then restart open sessions.
       correct: true
       explanation: The first writes the installed items again, and the second loads them. An update has both halves.
-    - text: Run `agi self-update`, so that the update is complete.
-      explanation: With a copy from Homebrew this changes nothing. It only names the command of Homebrew.
+    - text: Run `brew upgrade` a second time, so that the skills follow.
+      explanation: Homebrew replaces only the program, however often you run it.
 - question: You updated, then changed a setting of agi, then ran `agi self-update --restore`. What happens to the setting?
   answers:
     - text: It goes back to what it was before the update.

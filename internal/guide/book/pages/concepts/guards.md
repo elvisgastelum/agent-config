@@ -22,7 +22,7 @@ Guards come with [items](../start/glossary.md#item):
 | `prd` | during `/prd` | changes to anything but the PRDs of the [plan repo](../start/glossary.md#plan-repo) |
 | `sprint` | during `/sprint` | changes to anything but sprint pages, the roadmap and PRDs |
 | `commit` | always | commits with more than one title line, or with lines that name the agent |
-| `brief` | always | an incomplete brief, or a helper agent on the wrong step of the [ladder](../start/glossary.md#ladder) |
+| `brief` | always | an incomplete brief, or a helper agent for a plan or a review on the wrong step of the [ladder](../start/glossary.md#ladder) |
 | `model-ladder` | always | reading a whole long text file (350 lines or more) in the main session |
 
 ## What a refusal looks like
