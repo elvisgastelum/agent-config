@@ -160,7 +160,8 @@ func TestGuideHelpWins(t *testing.T) {
 	contentEnv(t)
 	t.Chdir(t.TempDir())
 	calls := fakeServer(t)
-	all := [][]string{{"guide", "--serve", "--port", "--help"}, {"--help", "guide", "--epub"}}
+	all := [][]string{{"guide", "--serve", "--port", "--help"}, {"--help", "guide", "--epub"},
+		{"guide", "--serve", "--port", "--help", "--port", "4999"}, {"guide", "--serve", "--port", "-h", "--port=4999"}}
 	for _, help := range []string{"--help", "-h"} {
 		for _, option := range [][]string{{"--serve"}, {"--epub"}, {"--port", "80"}, {"--force"}} {
 			all = append(all, slices.Concat([]string{"guide", help}, option), slices.Concat([]string{"guide"}, option, []string{help}))

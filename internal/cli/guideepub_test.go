@@ -86,6 +86,21 @@ func TestGuideEPUBFile(t *testing.T) {
 	}
 }
 
+// No shell expands the ~ of --epub=~/guide.epub.
+func TestGuideEPUBInHome(t *testing.T) {
+	home := contentEnv(t)
+	out, _ := runWant(t, ExitOK, "guide", "--epub=~/guide.epub")
+	path := filepath.Join(home, "guide.epub")
+	if out != "Wrote "+path+"\n" || readFile(t, path) != epubBytes(t) {
+		t.Errorf("stdout=%q, want the file %s", out, path)
+	}
+	if got := names(t, "."); len(got) != 0 {
+		t.Errorf("the current folder has %q", got)
+	}
+	_, errs := runWant(t, ExitUsage, "guide", "--epub=~")
+	wants(t, "the home folder", errs, home, "names a folder")
+}
+
 func TestGuideEPUBRefusedTargets(t *testing.T) {
 	sep := string(filepath.Separator)
 	for _, tt := range []struct {

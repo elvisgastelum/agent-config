@@ -48,7 +48,27 @@ func init() {
 // guideOptions are the options of `agi guide` as typed.
 type guideOptions struct {
 	serve, force bool
-	port, epub   string
+	port         portValue
+	epub         string
+}
+
+// portValue is what stands after --port. A --help there still asks for the help, also when another --port
+// follows: the guards let every call of guide with --help pass.
+type portValue struct {
+	typed string
+	help  bool
+}
+
+func (p *portValue) String() string { return p.typed }
+func (p *portValue) Type() string   { return "string" }
+
+func (p *portValue) Set(s string) error {
+	if s == "--help" || s == "-h" {
+		p.help = true
+	} else {
+		p.typed = s
+	}
+	return nil
 }
 
 // newGuideCommand is `agi guide`.
@@ -61,7 +81,7 @@ func newGuideCommand() *cobra.Command {
 	}
 	fs := cmd.Flags()
 	fs.BoolVar(&o.serve, "serve", false, "open the guide for people in your browser, until you press Ctrl+C")
-	fs.StringVar(&o.port, "port", "", fmt.Sprintf("with `--serve`: use exactly this port, from 1 to 65535 (default: %d, or a free one when it is taken)", serve.DefaultPort))
+	fs.Var(&o.port, "port", fmt.Sprintf("with `--serve`: use exactly this port, from 1 to 65535 (default: %d, or a free one when it is taken)", serve.DefaultPort))
 	fs.StringVar(&o.epub, "epub", "", "write the guide for people as an EPUB for an e-reader: `"+web.EPUBName+"` in the current folder, or the file you name with `--epub=<file>`")
 	fs.Lookup("epub").NoOptDefVal = web.EPUBName
 	fs.BoolVar(&o.force, "force", false, "with `--epub`: replace the file when it is there already")
@@ -72,7 +92,7 @@ func newGuideCommand() *cobra.Command {
 func runGuide(cmd *cobra.Command, o guideOptions, args []string) error {
 	toFile, port := cmd.Flags().Changed("epub"), cmd.Flags().Changed("port")
 	switch {
-	case o.port == "--help" || o.port == "-h": // not the value of --port: help always wins
+	case o.port.help:
 		return cmd.Help()
 	case o.serve && toFile:
 		return usageErrorf("--serve and --epub do not go together; type `agi guide --serve` or `agi guide --epub`")
@@ -87,7 +107,7 @@ func runGuide(cmd *cobra.Command, o guideOptions, args []string) error {
 	case toFile && o.epub == "":
 		return usageErrorf("--epub= names no file; type `agi guide --epub`, or `agi guide --epub=<file>`")
 	case o.serve:
-		return serveGuide(cmd, o.port, port)
+		return serveGuide(cmd, o.port.typed, port)
 	case toFile:
 		return writeGuide(cmd, o)
 	}

@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/guide/book"
 	"github.com/elvisgastelum/agent-config/internal/guide/epub"
 	"github.com/elvisgastelum/agent-config/internal/guide/web"
+	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -45,7 +47,11 @@ func buildDate(info *debug.BuildInfo) time.Time {
 // saveEPUB writes data to the file name and returns its full path. A file that is there already stops it, unless
 // force is set. The data goes to a temporary file next to it first, so a failure leaves nothing behind.
 func saveEPUB(name string, data []byte, force bool) (string, error) {
-	path, err := filepath.Abs(name)
+	path := name
+	if name == "~" || strings.HasPrefix(name, "~/") || strings.HasPrefix(name, "~"+string(os.PathSeparator)) {
+		path = filepath.Join(paths.FromOS().Home(), name[1:]) // no shell expands it after --epub=
+	}
+	path, err := filepath.Abs(path)
 	if err != nil {
 		return "", fmt.Errorf("cannot write %s: %w", name, err)
 	}
