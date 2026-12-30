@@ -5,7 +5,11 @@ order: 30
 ---
 
 You follow one idea, "Let members export their bookings", from that sentence to a merged pull
-request. The app is small: members book things. You work in three sessions: one plans, two build.
+request. A pull request is a proposed change that others can review. Merged means that it is now part
+of the project.
+
+The app is small: members book things. You work in three sessions. A session is one conversation with
+your agent. The first one plans, the other two build.
 
 ![The path from an idea to a merged pull request, in three sessions](zero-to-hero.svg)
 
@@ -21,7 +25,7 @@ You also need four items:
 | Item | What it does here |
 |---|---|
 | [model-ladder](../items/model-ladder.md) | Agents that read, write and review, the simple work on cheaper models |
-| [planning](../items/planning.md) | The interview and the tickets |
+| [planning](../items/planning.md) | The interview and the tickets. A ticket is one piece of work |
 | [continue](../items/continue.md) | Builds the tickets |
 | [commit](../items/commit.md) | One-line commit titles. A commit is a saved step in git |
 
@@ -117,18 +121,17 @@ only the member, and only their own."
 
 **You type** nothing at first. You read, and you say what is wrong.
 
-**What happens**: a planner agent cuts the work into tickets, and a reviewer checks them. A ticket is
-one piece of work with one pull request. A pull request is a proposed change that others can review
-before it goes into the project. Each ticket has a done-when: a check that a test or a person can do.
-Sizes are P1, P2, P3 and P5. Anything larger is split.
+**What happens**: a planner agent cuts the work into tickets, and a reviewer checks them. Each ticket
+becomes one pull request. Each has a done-when: a check that a test or a person can do. Sizes are P1,
+P2, P3 and P5. Anything larger is split.
 
 **You see** the tickets:
 
-| Ticket | Done when | Changes |
+| Ticket | Done when | Files it changes |
 |---|---|---|
-| Read the bookings of one member | A test with two members shows only the rows of the one who asks | `src/bookings/list.ts` and its test |
-| Download the bookings as CSV | A test downloads `/bookings/export.csv` and finds one row per booking; without a login it gets an error | `src/bookings/export.ts`, its test and `src/bookings/routes.ts` |
-| Add the export button | A test finds a button that opens `/bookings/export.csv`; a member without bookings sees no button | `src/pages/bookings.tsx` and its test |
+| Read the bookings of one member | A test with two members shows only the rows of the one who asks | `list.ts` and its test |
+| Download the bookings as CSV | A test downloads `/bookings/export.csv` and finds one row per booking; without a login it gets an error | `export.ts`, its test and `routes.ts` |
+| Add the export button | A test finds a button that opens `/bookings/export.csv`; a member without bookings sees no button | `bookings.tsx` and its test |
 
 **Why**: "the export works well" cannot be checked, "one row per booking" can. The agent that builds
 the ticket has seen none of your conversation. These lines are what it knows.
@@ -143,15 +146,15 @@ wave is a group of tickets that can start together.
 **You see** the waves. This command shows them:
 
 ```sh
-agi run query --plan 12-2026/booking-export "SELECT w.wave, t.id, t.size, t.title FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY w.wave"
+agi run query --plan 12-2026/booking-export "SELECT wave, id, title FROM waves JOIN tickets ON id = ticket_id ORDER BY wave"
 ```
 
 ```output
-wave  id              size  title
-----  --------------  ----  -------------------------------
-1     1mb4k517yxp6ys  P2    Read the bookings of one member
-2     1mb4k518gj3gpa  P3    Download the bookings as CSV
-2     1mb4k51916ej0f  P2    Add the export button
+wave  id              title
+----  --------------  -------------------------------
+1     1mb4k517yxp6ys  Read the bookings of one member
+2     1mb4k518gj3gpa  Download the bookings as CSV
+2     1mb4k51916ej0f  Add the export button
 ```
 
 The first ticket is alone: the other two need its result. The two of wave 2 change different files,
@@ -201,8 +204,8 @@ stays sharp. In Claude Code it is also a must: the planning guard stays on until
 
 **What happens**: a second agent, that did not write the code, reads the change and looks for faults.
 The builder fixes them and runs the project's checks. The risk of the change picks the reviewer. A
-change of texts or tests gets a middle model. A change that touches personal data, logins or money
-gets the strongest.
+change of texts or tests gets a middle model. A change of behavior that other code uses gets the
+strongest, and so does one that touches personal data, logins or money.
 
 **You see** an agent at work in the session. The final report lists the checks and their results.
 
@@ -296,6 +299,8 @@ agi run plan publish --plan 12-2026/booking-export
 ```output
 published plan 12-2026/booking-export: commit 052e444 with 16 changed files, pushed to origin main
 ```
+
+If your main branch is protected, publish from another branch and open a pull request for it.
 
 **Why**: next year someone asks why the export is a CSV file. The answer is in the plan.
 
