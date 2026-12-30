@@ -1,0 +1,9 @@
+- question: A kind of work has the mode `suggested` and you have no design at hand. What happens?
+  answers:
+    - text: It asks once, notes why, and goes on.
+      correct: true
+      explanation: A design is welcome in this mode, but the work does not wait for it.
+    - text: The work stops until you give a design.
+      explanation: That is the mode `required`, where you can also say why it goes on without.
+    - text: It does not ask at all.
+      explanation: That is the mode `off`.
