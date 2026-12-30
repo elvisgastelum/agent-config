@@ -7,7 +7,7 @@ plan repo, and its [PRDs](plan-repo.md#prds) are there too.
 
 - In a repository that is not connected to a plan repo, `agi run products list`, `agi run prd id` and `agi run prd find`
   use its products, so planning from an existing PRD keeps working. `/prd` writes nothing there. No file is changed or
-  deleted. A later command will move these PRDs to the plan repo.
+  deleted. [`agi run plan move --pages`](plan-repo.md#moving-old-prds-and-sprint-pages) copies these PRDs into the plan repo.
 - `/sprint` still uses its `products` and its `company` folder. See [sprint.md](sprint.md).
 
 `agi run products` and `agi run company` are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded

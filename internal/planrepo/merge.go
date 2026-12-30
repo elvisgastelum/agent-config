@@ -424,6 +424,11 @@ func (s *Sync) mergeFile(ctx context.Context, branch, name, base, ours, theirs s
 		}
 		return stop("was changed on this machine and in the plan repo, and agi cannot merge the two")
 	}
+	if name == SettingsFile {
+		if data, ok := mergeSettings(texts[2], texts[0], texts[1]); ok {
+			return data, false, nil
+		}
+	}
 	data, conflict, err = s.mergeText(ctx, texts[0], texts[2], texts[1])
 	if err != nil {
 		return nil, false, err

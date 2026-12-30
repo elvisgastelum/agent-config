@@ -1,0 +1,8 @@
+{
+  "answer": "With agi run plan move --pages, which moves no plans; --product <id> limits it to the settings and PRDs of a product. It takes the files as they are in the folders and says the branch and the changes that are not committed; pages that git ignores are left out. agi adds missing products and missing keys to plan-repo.json, changes no value there, and commits that file only with the text that the move wrote. A PRD id that two pages have is reported and neither old page is copied. A page whose old text is in the history of the plan repo counts as moved, so later edits and removals there stay. When two machines move at once, the first pushed page stays, and the products are merged by id.",
+  "decided_by": "recommendation",
+  "id": 943010823322405584,
+  "question": "How do the PRDs, sprint pages and products of products.json get into the plan repo? (IPT-71)",
+  "topic": "tracking",
+  "why": "products.json is per machine and can list products of another team, so a plain plan move must not share it. A person decides about ids, since code and trackers name them."
+}

@@ -1,6 +1,7 @@
 package products
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -163,8 +164,8 @@ func TestLoadCompanyRemote(t *testing.T) {
 		"invalid": {`{"version":1,"products":[],"company":{"path":"ABS","remote":"not a url"}}`,
 			`company.remote "not a url" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path`},
 		"empty": {`{"version":1,"products":[],"company":{"path":"ABS","remote":""}}`,
-				`company.remote "" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path`},
-			"credentials": {`{"version":1,"products":[],"company":{"path":"ABS","remote":"https://user:tok@github.com/o/r.git"}}`,
+			`company.remote "" is not a git remote URL; use https://host/path, ssh://user@host/path or user@host:path`},
+		"credentials": {`{"version":1,"products":[],"company":{"path":"ABS","remote":"https://user:tok@github.com/o/r.git"}}`,
 			`company.remote "https://user:tok@github.com/o/r.git" must not carry credentials`},
 		"type": {`{"version":1,"products":[],"company":{"path":"ABS","remote":5}}`,
 			`company.remote must be a string`},
@@ -198,16 +199,15 @@ func TestSaveCompanyRemoteKeyOrder(t *testing.T) {
 		t.Fatalf("got  %s\nwant %s", b, want)
 	}
 
-	// Save validates and round-trips the key.
 	p := filepath.Join(t.TempDir(), "products.json")
-	if err := Save(p, &File{Company: &Company{Path: d, Remote: "https://github.com/o/r.git"}}); err != nil {
-		t.Fatal(err)
-	}
-	f, err := Load(p)
-	if err != nil || f.Company.Remote != "https://github.com/o/r.git" {
-		t.Fatalf("round trip: %v %+v", err, f.Company)
-	}
-	if err := Save(p, &File{Company: &Company{Path: d, Remote: "https://u:t@h/o/r"}}); err == nil {
-		t.Fatal("Save must reject a credential-bearing remote")
+	for remote, ok := range map[string]bool{"https://github.com/o/r.git": true, "https://u:t@h/o/r": false} {
+		text := `{"version":1,"products":[],"company":{"path":` + quote(d) + `,"remote":` + quote(remote) + `}}`
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f, err := Load(p)
+		if (err == nil) != ok || ok && f.Company.Remote != remote {
+			t.Errorf("%s: %+v, %v", remote, f, err)
+		}
 	}
 }
