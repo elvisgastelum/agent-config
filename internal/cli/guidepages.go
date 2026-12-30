@@ -105,16 +105,9 @@ func runnableSub(subs []commands.Command, access commands.Access) bool {
 var releaseInText = regexp.MustCompile(`agent-config \d+(\.\d+)+`)
 
 func writePageUsage(b *strings.Builder, c commands.Command, r registration) {
-	lines := r.usage
-	if len(lines) == 0 {
-		lines = []usageLine{{form: r.build().Use}}
-	}
-	prefix := "agi "
-	if !c.Core() {
-		prefix += commands.Run + " "
-	}
+	prefix := agiPrefix(c)
 	var u []string
-	for _, l := range lines {
+	for _, l := range usageLines(r) {
 		u = append(u, prefix+l.form)
 		if l.text != "" {
 			text := releaseInText.ReplaceAllString(l.text, "agent-config")
@@ -122,6 +115,22 @@ func writePageUsage(b *strings.Builder, c commands.Command, r registration) {
 		}
 	}
 	b.WriteString("\n### Usage\n\n" + fenced(strings.Join(u, "\n")))
+}
+
+// usageLines is the usage lines of the registration, or the Use of its cobra command when it has none.
+func usageLines(r registration) []usageLine {
+	if len(r.usage) > 0 {
+		return r.usage
+	}
+	return []usageLine{{form: r.build().Use}}
+}
+
+// agiPrefix is what stands before the name of the command.
+func agiPrefix(c commands.Command) string {
+	if c.Core() {
+		return "agi "
+	}
+	return "agi " + commands.Run + " "
 }
 
 // unwrap joins the lines of a usage text, which wraps for a terminal. A line that starts with an option is an entry
@@ -144,10 +153,7 @@ func writePageSubs(b *strings.Builder, c commands.Command) {
 		return
 	}
 	// Naming the parent once keeps a page with many subcommands small.
-	parent := "agi " + c.Name
-	if !c.Core() {
-		parent = "agi " + commands.Run + " " + c.Name
-	}
+	parent := agiPrefix(c) + c.Name
 	fmt.Fprintf(b, "\n### Subcommands\n\nEach goes after `%s`.\n\n", parent)
 	need := ""
 	commands.Walk(func(path string, sub commands.Command) {
@@ -196,10 +202,7 @@ func writeItemPage(b *strings.Builder, it catalog.Item) {
 	if m := it.EffectiveMaturity(); m != catalog.MaturityStable {
 		fmt.Fprintf(b, "It needs the %s channel.\n", m)
 	}
-	runtimes := it.Runtimes
-	if runtimes == nil {
-		runtimes = tiers.Runtimes
-	}
+	runtimes := itemRuntimes(it)
 	names := make([]string, len(runtimes))
 	for i, r := range runtimes {
 		names[i] = string(r)
@@ -213,6 +216,14 @@ func writeItemPage(b *strings.Builder, it catalog.Item) {
 	fmt.Fprintf(b, "\nScope: %s.\nRuntimes: %s.\n\n### Settings\n\n", scope, strings.Join(names, ", "))
 	writeItemSettings(b, it)
 	writeItemInstall(b, it.ID, len(names) > 1)
+}
+
+// itemRuntimes is the runtimes the item installs into.
+func itemRuntimes(it catalog.Item) []tiers.Runtime {
+	if it.Runtimes == nil {
+		return tiers.Runtimes
+	}
+	return it.Runtimes
 }
 
 func writeItemCommands(b *strings.Builder, id string) {
