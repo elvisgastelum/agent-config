@@ -164,6 +164,7 @@ agi asks about each text in that file that it takes for a secret. The file can b
 file into which you put the text of a refused command. The answer counts on this machine, for that exact text in every file, and is kept as a
 hash in `allowed-secrets.json` beside the clone. The rest of the team need not allow it: once the
 text is in the plan repo, it does not stop that file on their machines. Whoever writes it into another file is asked to allow it too.
+For the first line of a private key, given as an example, agi asks again when a link, path or name of 40 or more characters comes after it.
 A credential that agi stores cannot be allowed.
 
 As with [confirming a remote](#confirming-a-remote), this stops mistakes and not a hostile agent that has your shell.

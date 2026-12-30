@@ -189,9 +189,7 @@ func TestKeyNextToAnExample(t *testing.T) {
 	header := secrets()["private key block"]
 	example := Scan("", []byte(header), nil)[0].Text
 	for _, between := range []string{"\n", " ... ", "\n" + strings.Repeat("some prose ", 20), strings.Repeat("some prose ", 200),
-		"\nSee https://github.com/AcmeOrg/PlatformServices2/tree/main/internal/planrepo for more.\n",
-		"\nsrc/main/java/com/acme/platform/oauth2/TokenService.java\n", "\ngithub.com/AcmeOrg/PlatformServices2/tree/main/internal/planrepo\n",
-		"\n\"integrity\": \"sha512-" + strings.Repeat("aB3/", 20) + "==\"\n"} {
+		"\nSee https://github.com/AcmeOrg/PlatformServices2 for more.\n"} {
 		got := Scan("", []byte(header+between+header+"\n"+strings.Repeat("MIIa1", 9)), nil)
 		if len(got) != 2 || got[len(got)-1].Text == example {
 			t.Errorf("after %q: %d matches", between, len(got))
@@ -238,8 +236,9 @@ func TestKeyIsNoExample(t *testing.T) {
 		}
 		want := Scan("", []byte(key), nil)[0].Text
 		// As grep, diff and quotes write it.
-		for _, before := range []string{"2-", "2:", "1.", "certs/key.pem-", "certs/key.pem:", "certs/key.pem-2-", "sha/x.y.", "+", "-", "> ", "    ", "\"", "a.b/"} {
+		for _, before := range []string{"2-", "2:", "1.", "certs/key.pem-", "certs/key.pem:", "certs/key.pem-2-", "keys/rsa-sha256-", "https://example.com/key.pem:", "+", "-", "> ", "    ", "\"", "a.b/"} {
 			text := strings.ReplaceAll("\n"+key, "\n", "\n"+before)
+			text = strings.Replace(text, "KEY-----", "KEY-----\n"+before+"Comment: https://openpgpjs.org\n"+before, 1)
 			asJSON, err := json.Marshal(text)
 			if err != nil {
 				t.Fatal(err)
