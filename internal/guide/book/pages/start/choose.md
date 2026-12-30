@@ -55,7 +55,11 @@ You give the agent the link of a frame in Figma. It asks for the states the desi
 such as empty, loading and error. At the end it compares the result with the design. It only reads
 Figma and never changes it.
 
-Install: `agi install design-source-of-truth`
+Install:
+
+- `agi install planning`
+- `agi install continue`, to build the tickets
+- `agi install design-source-of-truth`, which adds the rules for designs to both
 
 How it works: [Start from the design](../workflows/design-first.md)
 
@@ -139,7 +143,7 @@ hero](../start/zero-to-hero.md).
 | Your situation | Workflow | Install |
 |---|---|---|
 | An idea or a bigger change | [From an idea to tickets](../workflows/idea-to-tickets.md) | [`planning`](../items/planning.md) and [`continue`](../items/continue.md) |
-| A design in Figma | [Start from the design](../workflows/design-first.md) | [`design-source-of-truth`](../items/design-source-of-truth.md) |
+| A design in Figma | [Start from the design](../workflows/design-first.md) | [`planning`](../items/planning.md), [`continue`](../items/continue.md) and [`design-source-of-truth`](../items/design-source-of-truth.md) |
 | More requests than fit at once | [From requests to sprints](../workflows/requests-to-sprints.md) | [`prd`](../items/prd.md), then [`sprint`](../items/sprint.md) and [`planning`](../items/planning.md) |
 | Tickets wait for each other | [Build in parallel waves](../workflows/parallel-waves.md) | [`planning`](../items/planning.md) and [`continue`](../items/continue.md) |
 | The agent brings back something else | [Delegate work to agents](../workflows/delegation.md) | [`model-ladder`](../items/model-ladder.md) |
