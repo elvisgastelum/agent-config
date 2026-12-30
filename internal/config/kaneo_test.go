@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -21,7 +22,7 @@ func TestKaneoEntryBecomesTrack(t *testing.T) {
 		{name: "beside a tracking of a later version", src: `{"catalog":[` + kaneo + `],"plans":{"tracking":"later"}}`, tracking: "later", from: "kaneo", runtimes: 2, unreadable: true},
 		{name: "before a track entry", src: `{"catalog":[` + kaneo + `,{"item":"track","runtimes":["claude","codex"]}],"plans":{"tracking":"local"}}`, tracking: "local", from: "kaneo", runtimes: 3},
 		{name: "after a track entry", src: `{"catalog":[{"item":"track","runtimes":["claude","codex"]},` + kaneo + `],"plans":{"tracking":"kaneo"}}`, tracking: "kaneo", runtimes: 3},
-		{name: "in a project", src: `{"catalog":[{"item":"kaneo","project":"/repo","runtimes":["claude"],"settings":{"url":"https://k.io"}}]}`, from: "kaneo", runtimes: 1},
+		{name: "in a project", src: `{"catalog":[{"item":"kaneo","project":` + strconv.Quote(t.TempDir()) + `,"runtimes":["claude"],"settings":{"url":"https://k.io"}}]}`, from: "kaneo", runtimes: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cfg, err := Parse([]byte(c.src), DefaultOptions())
