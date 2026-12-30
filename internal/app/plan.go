@@ -22,6 +22,8 @@ type Plan struct {
 	// Warnings are lines to show with the plan: the skipped project entries of a full plan.
 	// A partial plan has none, as the TypeScript CLI prints them only before a bare install.
 	Warnings []string
+	// Undecided is those of the Warnings that ask the user for a choice (catalog.UndecidedError).
+	Undecided []string
 }
 
 // Changes is the planned ops that create, update or remove something.
@@ -93,9 +95,13 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	// A full re-apply also undoes what an item this version does not have installed when no
 	// saved entry names it; an item a newer agent-config installed is kept; a project whose
 	// directory is gone is left alone. A renamed item is retired whatever version recorded it:
-	// no version installs the old id.
+	// no version installs the old id. One that became a mode of another item is not: planning the
+	// entry of that item in another mode takes its files out, and without such an entry they stay.
 	retired := func(key string, ver *string) bool {
 		item, project := catalog.ParseEntryKey(key)
+		if catalog.ModeFlags(item) != nil {
+			return false
+		}
 		if _, ok := catalog.Lookup(item); ok {
 			return false
 		}
@@ -152,7 +158,8 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	if err != nil && !errors.Is(err, hookcmd.ErrWindowsShim) {
 		return Plan{}, err
 	}
-	return Plan{Ops: out, Warnings: a.warnings(cfg, only, blocked)}, nil
+	warnings, undecided := a.warnings(cfg, only, blocked)
+	return Plan{Ops: out, Warnings: warnings, Undecided: undecided}, nil
 }
 
 // needed is what the saved entries of cfg need installed, by record key.
@@ -164,16 +171,22 @@ func (a *App) needed(cfg config.Config) map[string]manifest.Op {
 	return out
 }
 
-// warnings is the lines about entries that are left alone, for a full plan only.
-func (a *App) warnings(cfg config.Config, only []string, blocked map[string]error) []string {
+// warnings is the lines about entries that are left alone, for a full plan only, and those of them that ask for a choice.
+func (a *App) warnings(cfg config.Config, only []string, blocked map[string]error) (all, undecided []string) {
 	if only != nil {
-		return nil
+		return nil, nil
 	}
-	out := catalog.MissingProjectWarnings(cfg)
+	all = catalog.MissingProjectWarnings(cfg)
 	for _, e := range cfg.Catalog {
-		if err := blocked[catalog.EntryKey(e.Item, e.Project)]; err != nil {
-			out = append(out, fmt.Sprintf("%s (%s) was left as it is: %v", e.Item, catalog.ScopeLabel(e.Project), err))
+		err := blocked[catalog.EntryKey(e.Item, e.Project)]
+		if err == nil {
+			continue
+		}
+		all = append(all, fmt.Sprintf("%s (%s) was left as it is: %v", e.Item, catalog.ScopeLabel(e.Project), err))
+		var choose *catalog.UndecidedError
+		if errors.As(err, &choose) {
+			undecided = append(undecided, all[len(all)-1])
 		}
 	}
-	return out
+	return all, undecided
 }

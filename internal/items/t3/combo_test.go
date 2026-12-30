@@ -101,6 +101,9 @@ func replayCombo(t *testing.T, name string) {
 		switch cmd.verb {
 		case "install":
 			entry := config.Entry{Item: cmd.item, Runtimes: cmd.runtimes}
+			if to, ok := catalog.Renamed(cmd.item); ok { // as such an entry loads
+				entry.Item, entry.MigratedFrom = to, cmd.item
+			}
 			if cmd.project {
 				entry.Project = e.proj
 			}
@@ -132,7 +135,7 @@ func replayCombo(t *testing.T, name string) {
 			if cmd.project {
 				project = e.proj
 			}
-			key := catalog.EntryKey(cmd.item, project)
+			key := catalog.CurrentKey(catalog.EntryKey(cmd.item, project))
 			uninstall(t, e, key)
 			// The CLI forgets the entry; the app saved the config, so reload it.
 			loaded, err := e.a.LoadConfig()

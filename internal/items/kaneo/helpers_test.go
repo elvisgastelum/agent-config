@@ -8,7 +8,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
+	_ "github.com/elvisgastelum/agent-config/internal/items/track"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
@@ -30,9 +30,10 @@ func newEnv(t *testing.T) *env {
 	return &env{a: app.New(p), home: home}
 }
 
+// kaneoEntry is a kaneo item that an earlier version saved, as it loads.
 func kaneoEntry(project string, rts ...tiers.Runtime) config.Entry {
 	return config.Entry{
-		Item: "kaneo", Project: project, Runtimes: rts,
+		Item: "track", Project: project, Runtimes: rts, MigratedFrom: "kaneo",
 		Settings: config.Settings{{Key: "url", Value: baseURL}},
 	}
 }
@@ -83,4 +84,4 @@ func exists(path string) bool {
 	return err == nil
 }
 
-func key(project string) string { return catalog.EntryKey("kaneo", project) }
+func key(project string) string { return catalog.EntryKey("track", project) }

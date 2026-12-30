@@ -81,7 +81,7 @@
       "settings": {}
     },
     {
-      "item": "kaneo",
+      "item": "track",
       "project": "/repo/one",
       "runtimes": [
         "claude"

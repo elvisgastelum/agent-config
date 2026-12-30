@@ -1,7 +1,10 @@
-// Package kaneo is the kaneo catalog item: the work-tracking skill, its always-on rules, the
-// kaneo MCP server and the cheap kaneo-scribe agent that saves tickets. It ports catalog.ts
-// (the item, its ops and the MCP server op) and kaneo.ts of the 0.26.0 CLI; the multi-line
-// texts render from content/kaneo.
+// Package kaneo is what the kaneo mode of the track item installs: the work-tracking skill, its
+// always-on rules, the kaneo MCP server and the cheap kaneo-scribe agent that saves tickets. It
+// ports catalog.ts (the kaneo item, its ops and the MCP server op) and kaneo.ts of the 0.26.0 CLI;
+// the multi-line texts render from content/kaneo.
+//
+// The kaneo item was retired into that mode. The paths, the markers and, in a project, the texts are
+// still those that it wrote, so a migrated install changes no file that a team has committed.
 package kaneo
 
 import (
@@ -22,8 +25,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
-
-func init() { catalog.Register(Item()) }
 
 // mcpServer is the name of the Kaneo MCP server in every runtime's config (kaneo.ts KANEO_MCP).
 const mcpServer = "kaneo"
@@ -344,11 +345,15 @@ func SkillMarkdown(runtime tiers.Runtime, scribeModel string) string {
 	}) + "\n"
 }
 
-type blockData struct{ MCP, Skill, Scribe string }
+type blockData struct {
+	MCP, Skill, Scribe string
+	// User is for the block of the user, which counts in every repository without a tracking of its own.
+	User bool
+}
 
 // InstructionsBlock returns the always-on block; runtimes that share one file (a project's
 // AGENTS.md) are all named (kaneo.ts kaneoInstructionsBlock).
-func InstructionsBlock(runtimes []tiers.Runtime) string {
+func InstructionsBlock(runtimes []tiers.Runtime, project bool) string {
 	var scribe string
 	if len(runtimes) == 1 {
 		scribe = content.Call(runtimes[0], content.Scribe)
@@ -359,7 +364,7 @@ func InstructionsBlock(runtimes []tiers.Runtime) string {
 		}
 		scribe = "the `" + content.Scribe + "` agent (" + strings.Join(parts, "; ") + ")"
 	}
-	return content.MustRender("kaneo/block.md.tmpl", blockData{MCP: mcpServer, Skill: content.KaneoSkill, Scribe: scribe})
+	return content.MustRender("kaneo/block.md.tmpl", blockData{MCP: mcpServer, Skill: content.KaneoSkill, Scribe: scribe, User: !project})
 }
 
 // ScribeBody returns the scribe's prompt (kaneo.ts SCRIBE_BODY).
@@ -367,7 +372,7 @@ func ScribeBody() string {
 	return content.MustRender("kaneo/scribe.md.tmpl", blockData{MCP: mcpServer}) + "\n"
 }
 
-// Outputs lists every text the kaneo item renders from content/kaneo.
+// Outputs lists every text the kaneo mode renders from content/kaneo.
 func Outputs() []content.Output {
 	return []content.Output{
 		{Kind: content.KindSkill, Name: content.KaneoSkill, Template: "kaneo/skill.md.tmpl"},
@@ -452,9 +457,9 @@ func readJSON(path string) *jsonc.Value {
 	return v
 }
 
-// discover returns the URL already configured on this machine, from the first of Claude Code,
+// Discover returns the URL already configured on this machine, from the first of Claude Code,
 // OpenCode and Pi that has the kaneo server (catalog.ts discover).
-func discover(p paths.Paths) map[string]string {
+func Discover(p paths.Paths) map[string]string {
 	for _, f := range []struct {
 		path    string
 		pointer []string
@@ -477,26 +482,20 @@ func discover(p paths.Paths) map[string]string {
 	return map[string]string{}
 }
 
-// Item is the kaneo catalog item (catalog.ts kaneo).
-func Item() catalog.Item {
-	return catalog.Item{
-		ID:          content.KaneoItem,
-		Title:       "Kaneo work tracking",
-		Description: "kaneo-work-tracking skill, always-on rules, the kaneo MCP server and a cheap kaneo-scribe agent that saves tickets",
-		Settings: []catalog.Setting{{
-			Key:         "url",
-			Flag:        "url",
-			Message:     "Kaneo base URL",
-			Placeholder: "https://kaneo.example.com",
-			Normalize:   BaseURL,
-			Warning:     URLWarning,
-		}},
-		Discover: discover,
-		Ops:      ops,
+// URLSetting is the setting of the server's address.
+func URLSetting() catalog.Setting {
+	return catalog.Setting{
+		Key:         "url",
+		Flag:        "url",
+		Message:     "Kaneo base URL",
+		Placeholder: "https://kaneo.example.com",
+		Normalize:   BaseURL,
+		Warning:     URLWarning,
 	}
 }
 
-func ops(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {
+// Ops is what the mode installs for one entry and runtime. Without a url there is no MCP server.
+func Ops(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {
 	tm := ctx.Config.Tiers[runtime]
 	where := catalog.LayoutFor(ctx.Paths, runtime, entry.Project)
 	model := catalog.ModelName(runtime, tm, "", "")
@@ -515,7 +514,7 @@ func ops(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manif
 			Runtime:   runtime,
 			Component: "catalog",
 			Path:      filepath.Join(where.Skills, content.KaneoSkill, "SKILL.md"),
-			Content:   catalog.Compose(ctx, content.KaneoItem, entry.Project, runtime, SkillMarkdown(runtime, model)),
+			Content:   catalog.Compose(ctx, content.TrackItem, entry.Project, runtime, SkillMarkdown(runtime, model)),
 			Label:     "kaneo skill " + content.KaneoSkill,
 		},
 		{
@@ -531,7 +530,7 @@ func ops(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manif
 			Runtime:   runtime,
 			Component: "catalog",
 			Path:      where.Instructions,
-			Content:   InstructionsBlock(sharing),
+			Content:   InstructionsBlock(sharing, entry.Project != ""),
 			Markers:   manifest.Markers{catalog.BlockMarkers(content.KaneoItem, false), legacyBlock},
 			Label:     "kaneo instructions block",
 		},

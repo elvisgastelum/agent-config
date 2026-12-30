@@ -163,9 +163,9 @@ func TestUninstallItemUnknownToThisVersion(t *testing.T) {
 	runWant(t, 0, "install", "brief", "--runtime", "claude", "--yes")
 	// Rename kaneo, as if a later version had installed an item this one does not have.
 	manifestFile := filepath.Join(home, ".local/state/agent-config/manifest.json")
-	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"kaneo@user"`, `"fake-gone@user"`))
+	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"track@user"`, `"fake-gone@user"`))
 	configFile := filepath.Join(home, ".config/agent-config/config.json")
-	writeFile(t, configFile, strings.Replace(readFile(t, configFile), `"kaneo"`, `"fake-gone"`, 1))
+	writeFile(t, configFile, strings.Replace(readFile(t, configFile), `"track"`, `"fake-gone"`, 1))
 	skill := filepath.Join(home, ".claude/skills/kaneo-work-tracking/SKILL.md")
 	other := filepath.Join(home, ".claude/skills/brief/SKILL.md")
 
@@ -250,9 +250,9 @@ func TestUnknownItemsInStatusAndCatalog(t *testing.T) {
 			t.Errorf("%s --json = %s", cmd, out)
 		}
 	}
-	files := strings.Count(readFile(t, manifestFile), `"kaneo@user"`)
-	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"kaneo@user"`, `"fake-gone@user"`))
-	writeFile(t, configFile, strings.Replace(readFile(t, configFile), `"kaneo"`, `"fake-gone"`, 1))
+	files := strings.Count(readFile(t, manifestFile), `"track@user"`)
+	writeFile(t, manifestFile, strings.ReplaceAll(readFile(t, manifestFile), `"track@user"`, `"fake-gone@user"`))
+	writeFile(t, configFile, strings.Replace(readFile(t, configFile), `"track"`, `"fake-gone"`, 1))
 
 	for cmd, want := range map[string]string{
 		"status":  fmt.Sprintf("fake-gone (user, not in this version): %d file(s)\n  uninstall: agi uninstall fake-gone\n", files),

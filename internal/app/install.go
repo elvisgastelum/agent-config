@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"os"
@@ -221,6 +222,9 @@ func PositiveInt(raw string) (int, bool) {
 // same terms (the returned item then has only its ID), and names the scopes that have it when
 // the given one does not.
 func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (catalog.Item, string, error) {
+	if forUninstall && catalog.ModeFlags(id) != nil {
+		return a.modeTarget(id, project)
+	}
 	// An old id of a renamed item names the item under its new id.
 	if to, ok := catalog.Renamed(id); ok {
 		id = to
@@ -264,6 +268,39 @@ func (a *App) CatalogTarget(id string, project *string, forUninstall bool) (cata
 		return item, dir, nil
 	}
 	return item, "", usageErrorf("--project %s is not a directory", dir)
+}
+
+// modeTarget is the uninstall target of a retired item that became a mode of another one: that item, when what it
+// installed at the scope is the mode, or what the retired item left there. Otherwise the old id must not remove it.
+func (a *App) modeTarget(old string, project *string) (catalog.Item, string, error) {
+	to, _ := catalog.Renamed(old)
+	item, scope, err := a.CatalogTarget(to, project, true)
+	if err != nil {
+		return item, scope, err
+	}
+	cfg, err := a.LoadConfig()
+	if err != nil {
+		return item, "", err
+	}
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		return item, "", err
+	}
+	key := catalog.EntryKey(to, scope)
+	recorded := func(key string) bool {
+		return slices.ContainsFunc(m.Records, func(r *manifest.Record) bool { return r.Item != nil && *r.Item == key })
+	}
+	saved := slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool { return catalog.EntryKey(e.Item, e.Project) == key })
+	switch theirs := recorded(key); {
+	case saved && catalog.InMode(cfg, item, scope, old), recorded(catalog.EntryKey(old, scope)) && !theirs, !saved && !theirs:
+		return item, scope, nil
+	}
+	flags := ""
+	for flag, value := range catalog.ModeFlags(old) {
+		flags += " --" + flag + " " + value
+	}
+	return item, "", usageErrorf("%q is now a mode of the item %s (%s), which is installed for %s in another mode. To remove all of it: %s. To choose its mode: agi install %s%s",
+		old, to, strings.TrimSpace(flags), catalog.ScopeLabel(scope), UninstallCommand(to, scope), to, strings.ReplaceAll(flags, " kaneo", " <mode>"))
 }
 
 // unknownTarget is the uninstall scope of an item this version does not have. known is false,
@@ -365,10 +402,22 @@ func (o InstallOptions) warn(s string) {
 
 // SaveEntry resolves the entry `install <id>` names, applies the ladder options to cfg when it
 // is the model ladder, and saves the entry in cfg (not on disk).
+//
+// The id of a retired item that became a mode of another one installs what it always did, in an entry of that item with
+// MigratedFrom set. So it refuses a scope with another mode, and writes no setting into a project.
 func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config.Entry, error) {
 	item, project, err := a.CatalogTarget(id, o.Project, false)
 	if err != nil {
 		return config.Entry{}, err
+	}
+	from := ""
+	if flags := catalog.ModeFlags(id); flags != nil {
+		from = id
+		for flag, value := range flags {
+			if given, ok := o.Settings[flag]; ok && given != value {
+				return config.Entry{}, usageErrorf("%q is the mode %s of the item %s; for another one run `agi install %s --%s %s`", id, value, item.ID, item.ID, flag, given)
+			}
+		}
 	}
 	for _, f := range SettingFlags() {
 		if _, ok := o.Settings[f]; !ok {
@@ -378,19 +427,39 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 			return config.Entry{}, usageErrorf("--%s does not apply to %s", f, item.ID)
 		}
 	}
-	entry, err := a.entryFor(item, project, *cfg, o)
+	entry, err := a.entryFor(item, project, from, *cfg, o)
 	if err != nil {
 		return config.Entry{}, err
+	}
+	for flag, value := range catalog.ModeFlags(from) {
+		o.warn(fmt.Sprintf("agent-config: note: %s is now a mode of the item %s: agi install %s --%s %s\n", from, item.ID, item.ID, flag, value))
 	}
 	if item.ID == config.LadderItem {
 		if err := ApplyLadder(cfg, o.Ladder); err != nil {
 			return config.Entry{}, err
 		}
 	}
+	// Without a choice of its mode, a migrated entry stays one: nothing is saved for its scope that the user did not ask for.
+	chosen := slices.ContainsFunc(item.Settings, func(s catalog.Setting) bool {
+		_, given := o.Settings[s.Flag]
+		return given && s.Store != nil
+	})
+	if saved := a.savedEntry(*cfg, item.ID, project); saved != nil && !chosen {
+		entry.MigratedFrom = saved.MigratedFrom
+		if from != "" && catalog.InMode(*cfg, item, project, from) {
+			from = "" // it is in the mode already
+		}
+	}
+	if from != "" && !chosen {
+		entry.MigratedFrom = from
+	}
 	var own config.Settings
 	for _, s := range entry.Settings {
 		i := slices.IndexFunc(item.Settings, func(d catalog.Setting) bool { return d.Key == s.Key })
 		if i >= 0 && item.Settings[i].Store != nil {
+			if entry.MigratedFrom != "" {
+				continue
+			}
 			item.Settings[i].Store(cfg, project, s.Value)
 		} else {
 			own = append(own, s)
@@ -403,12 +472,23 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 		}
 	}
 	catalog.UpsertEntry(cfg, entry)
+	cfg.SettleKaneo()
 	return entry, nil
 }
 
+// savedEntry is the entry of an item that cfg has at a scope, nil for none.
+func (a *App) savedEntry(cfg config.Config, item, project string) *config.Entry {
+	for i, e := range cfg.Catalog {
+		if e.Item == item && e.Project == project {
+			return &cfg.Catalog[i]
+		}
+	}
+	return nil
+}
+
 // entryFor is the catalog entry to install: options first, then what was saved, detected, or
-// asked.
-func (a *App) entryFor(item catalog.Item, project string, cfg config.Config, o InstallOptions) (config.Entry, error) {
+// asked. from is the retired item that the user named, whose mode it then is, else "".
+func (a *App) entryFor(item catalog.Item, project, from string, cfg config.Config, o InstallOptions) (config.Entry, error) {
 	defaults := catalog.DefaultsFor(item, project, a.Context(cfg), a.DetectedRuntimes)
 	for _, rt := range o.Runtimes {
 		if !tiers.IsRuntime(rt) {
@@ -436,6 +516,18 @@ func (a *App) entryFor(item catalog.Item, project string, cfg config.Config, o I
 	for _, s := range item.Settings {
 		known, haveKnown := defaults.Settings[s.Key]
 		given, isGiven := o.Settings[s.Flag]
+		if mode, ok := catalog.ModeFlags(from)[s.Flag]; ok {
+			given, isGiven = mode, true
+		}
+		if !s.Applies(settings) {
+			if isGiven {
+				return config.Entry{}, usageErrorf("--%s does not apply to %s here: it needs --%s %s", s.Flag, item.ID, s.OnlyWith.Key, s.OnlyWith.Value)
+			}
+			if haveKnown && known.Source == "saved" {
+				settings.Set(s.Key, known.Value)
+			}
+			continue
+		}
 		var value string
 		switch {
 		case isGiven:
@@ -455,7 +547,7 @@ func (a *App) entryFor(item catalog.Item, project string, cfg config.Config, o I
 			value = s.Default
 		default:
 			if o.Prompt == nil {
-				return config.Entry{}, usageErrorf("%s needs --%s <%s>", item.ID, s.Flag, s.Placeholder)
+				return config.Entry{}, usageErrorf("%s needs --%s <%s>", cmp.Or(from, item.ID), s.Flag, s.Placeholder)
 			}
 			answer, err := o.Prompt(s)
 			if err != nil {

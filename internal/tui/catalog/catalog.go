@@ -336,6 +336,15 @@ func (s *session) settings(it catalog.Item, project string, rts []string, i int,
 		return s.fail(err)
 	}
 	set := it.Settings[i]
+	var chosen config.Settings
+	for _, s := range it.Settings[:i] {
+		if v, ok := vals[s.Flag]; ok {
+			chosen.Set(s.Key, v)
+		}
+	}
+	if !set.Applies(chosen) {
+		return s.settings(it, project, rts, i+1, vals)
+	}
 	known := catalog.DefaultsFor(it, project, s.env.App.Context(cfg), s.env.App.DetectedRuntimes).Settings[set.Key]
 	message := set.Message
 	if known.Source == "discovered" {

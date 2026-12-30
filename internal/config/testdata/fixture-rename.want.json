@@ -75,7 +75,7 @@
   "minLines": 350,
   "catalog": [
     {
-      "item": "kaneo",
+      "item": "commit",
       "project": "/srv/x",
       "runtimes": [
         "opencode"
