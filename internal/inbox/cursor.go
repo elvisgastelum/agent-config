@@ -139,7 +139,7 @@ func nextPlan(me planstore.Origin, t planstore.TeamPlan, was planCursor, c *choi
 		if len(c.waits[t.ID]) == 0 {
 			next.Source = t.Source
 		}
-		if forUs := scopeOf(me, t); forUs != nil {
+		if forUs := scopeOf(me, t, was); forUs != nil {
 			next.Known = true
 			keep = forUs.still
 		} else {

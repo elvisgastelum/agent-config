@@ -25,13 +25,14 @@ type scope struct {
 }
 
 // scopeOf returns nil for a plan that is not for the session: one that is archived or cancelled, or whose tickets are
-// all of other repositories. A plan without tickets is for everybody.
-func scopeOf(me planstore.Origin, t planstore.TeamPlan) *scope {
+// all of other repositories. A plan without tickets is for everybody. A plan that was for the session stays so, or it
+// would not learn that what made it so is gone.
+func scopeOf(me planstore.Origin, t planstore.TeamPlan, was planCursor) *scope {
 	s := &scope{me: me, plan: t, open: map[[2]string]bool{}, superseded: map[int64][]planstore.TeamDecision{}, ended: map[string]bool{}, covered: map[int64]bool{}}
 	if t.State != "active" {
 		return nil
 	}
-	ours := len(t.Tickets) == 0
+	ours := was.Known || len(t.Tickets) == 0
 	for _, ticket := range t.Tickets {
 		ours = ours || s.ours(ticket) || s.held(ticket.ID)
 	}
@@ -122,7 +123,7 @@ func planUpdates(me planstore.Origin, t planstore.TeamPlan, was planCursor) (out
 		}})
 		return out
 	}
-	s := scopeOf(me, t)
+	s := scopeOf(me, t, was)
 	if s == nil {
 		return nil
 	}
@@ -342,6 +343,9 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 			line := fmt.Sprintf("- decision %d by %s in plan %s, for %s", d.ID, who(d.By), ident(s.plan.ID), s.about(d.Scope))
 			if d.Supersedes != 0 {
 				line += fmt.Sprintf(", replaces decision %d", d.Supersedes)
+				if old := s.lastSeen(was, d.Supersedes); old != 0 && old != d.Supersedes {
+					line += fmt.Sprintf(" and with it decision %d", old)
+				}
 			}
 			if changed {
 				line += ", changed since this session saw it"
@@ -382,6 +386,22 @@ func (s *scope) covers(d planstore.TeamDecision) bool {
 		return !there
 	}
 	return true
+}
+
+// lastSeen follows what a decision replaces, from id on, to the first one that the session was shown, 0 without one.
+// Those before it had been replaced themselves when the session looked.
+func (s *scope) lastSeen(was planCursor, id int64) int64 {
+	for id != 0 {
+		if slices.ContainsFunc(was.Seen, func(k string) bool { return strings.HasPrefix(k, fmt.Sprintf("d:%d:", id)) }) {
+			return id
+		}
+		at := slices.IndexFunc(s.plan.Decisions, func(d planstore.TeamDecision) bool { return d.ID == id })
+		if at < 0 || s.plan.Decisions[at].Supersedes >= id {
+			return 0
+		}
+		id = s.plan.Decisions[at].Supersedes
+	}
+	return 0
 }
 
 // maxReplacing is how many of the decisions for others that supersede one the inbox names.

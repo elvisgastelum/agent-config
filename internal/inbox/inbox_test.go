@@ -297,6 +297,32 @@ func TestChangedDecision(t *testing.T) {
 	s.nothing(p)
 }
 
+// TestChain: a decision that replaces one through others says so.
+func TestChain(t *testing.T) {
+	s := newSession(t)
+	p := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: 1}, {ID: 2, Supersedes: 1}} })
+	s.want(s.read(p), "for the whole plan, replaces decision 1\n")
+	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 3, Supersedes: 2}, planstore.TeamDecision{ID: 4, Supersedes: 3}, planstore.TeamDecision{ID: 5, Supersedes: 4})
+	s.want(s.read(p), "agi inbox: 1 decision\n", "- decision 5 ", ", replaces decision 4 and with it decision 2\n")
+	s.nothing(p)
+}
+
+// TestPlanOfOthers: the end of the one decision that made a plan of other repositories count is shown.
+func TestPlanOfOthers(t *testing.T) {
+	for want, after := range map[string][]planstore.TeamDecision{
+		"was deleted":                      nil,
+		"is not for this session any more": {{ID: 5, Scope: "repo:" + api}},
+	} {
+		s := newSession(t)
+		p := planstore.TeamPlan{ID: "12-2026/other", State: "active", Tickets: map[string]planstore.TeamTicket{"X": {ID: "X", Repo: api}},
+			Decisions: []planstore.TeamDecision{{ID: 5, Scope: "repo:" + app}}}
+		s.want(s.read(p), "- decision 5 by ")
+		p.Decisions = after
+		s.want(s.read(p), "- decision 5 in plan 12-2026/other "+want)
+		s.nothing(p)
+	}
+}
+
 // TestLeftOutBlocker: a blocker that was left out is shown when the session claims the ticket, and its end is not news.
 func TestLeftOutBlocker(t *testing.T) {
 	s := newSession(t)

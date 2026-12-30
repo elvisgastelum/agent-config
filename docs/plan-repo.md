@@ -227,7 +227,7 @@ the updates, and the same plans, session and cursor give the same text.
 | Problems | A plan that agi cannot read, or reads only in part | 3 |
 
 A ticket without a `repo` belongs to every repository, and so does a plan without tickets. Archived and cancelled plans,
-and plans in which nothing is for this repository or session, are left out.
+and plans in which nothing was ever for this repository or session, are left out.
 
 **What does not fit.** One text has at most 8000 bytes. The rest waits for the next inbox, and the text says how much. Only in a
 plan that the session sees for the first time, decisions that do not fit, and blockers of tickets that the session has not claimed, are
