@@ -7,11 +7,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	"github.com/elvisgastelum/agent-config/internal/hookrun"
 )
 
 func TestMain(m *testing.M) {
@@ -164,7 +166,29 @@ func TestReentered(t *testing.T) {
 	})
 }
 
+// TestInboxHooksNeverBlock: exit 2 of an inbox hook would take the person's prompt away.
+func TestInboxHooksNeverBlock(t *testing.T) {
+	t.Setenv("AGI_HOOK_SHIM_TEST_CHILD", "1")
+	t.Setenv("AGI_HOOK_SHIM_TEST_EXIT", "2") // an agi that does not know the hook
+	for name, target := range map[string][]byte{"old agi": []byte(fakeAgi(t) + "\n"), "no agi": nil} {
+		exe := launcherDir(t, target)
+		for _, hook := range hookrun.Known {
+			var out, errb bytes.Buffer
+			want := 2
+			if slices.Contains(hookrun.Inbox, hook) {
+				want = 0
+			}
+			if code := launch(exe, []string{"run", "hook", hook}, strings.NewReader("{}"), &out, &errb); code != want {
+				t.Errorf("%s, %s: code %d, want %d", name, hook, code, want)
+			}
+		}
+	}
+}
+
 func TestParity(t *testing.T) {
+	if inboxPrefix != hookrun.InboxPrefix {
+		t.Errorf("inboxPrefix = %q", inboxPrefix)
+	}
 	if targetName != hookcmd.ShimTargetName {
 		t.Errorf("targetName = %q", targetName)
 	}

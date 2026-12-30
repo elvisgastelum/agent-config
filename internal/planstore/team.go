@@ -86,6 +86,13 @@ func (t TeamPlan) ClaimFile(c Claim) string { return claimFile(t.ID, c.event) }
 // Me is who a change is from that this Store makes.
 func (s Store) Me() Origin { return s.origin }
 
+// InSession is s for the agent session id when the environment names none. The environment wins, since the
+// commands that the agent runs know only that.
+func (s Store) InSession(id string) Store {
+	s.origin.Session = SessionOr(id)
+	return s
+}
+
 // Team reads every plan of the plan repo, in the order of their ids, under one lock and without writing anything.
 // seen has the Source of the plans that the caller knows already. Reading one does not take part in the sync, so it
 // never waits for the network.

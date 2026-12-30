@@ -89,9 +89,11 @@ func Read(ctx context.Context, dataDir string, store planstore.Store) (*Inbox, e
 	was := &cursor{}
 	if me.Session != "" {
 		box.file = cursorFile(dataDir, store.Repo.Key, cmp.Or(me.Repo, store.Info.Root), me.Session)
-		was, box.Warning = loadCursor(box.file)
+		var saved *cursor
+		saved, box.Warning = loadCursor(box.file)
+		was = saved.inContext(dataDir, me.Session)
 	}
-	next := &cursor{Version: cursorVersion, For: me.Actor, Plans: map[string]planCursor{}}
+	next := &cursor{Version: cursorVersion, For: me.Actor, Context: was.Context, Plans: map[string]planCursor{}}
 	known := map[string]string{}
 	for id, p := range was.Plans {
 		next.Plans[id] = p

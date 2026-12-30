@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -468,4 +469,81 @@ func TestCursorFile(t *testing.T) {
 	if left, err := os.ReadDir(filepath.Dir(file)); err != nil || len(left) != 1 {
 		t.Errorf("%v %v", left, err)
 	}
+}
+
+// again is what Repeat does with the cursor.
+func (s *session) again() {
+	for id, p := range s.was {
+		s.was[id] = p.repeated()
+	}
+}
+
+// TestRepeat: what the session was shown is shown again once, as far as it still counts, and its end is still told.
+func TestRepeat(t *testing.T) {
+	s := newSession(t)
+	state := func(b1 string) planstore.TeamPlan {
+		return plan(func(p *planstore.TeamPlan) {
+			ticket(p, "B1", api, b1)
+			ticket(p, "B2", api, "todo")
+			p.Blocks = [][2]string{{"B1", "A1"}, {"B2", "A1"}}
+			for i := range 12 {
+				p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: int64(i + 1), Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}})
+			}
+		})
+	}
+	first := s.read(state("todo"))
+	s.want(first, "2 blockers, 10 decisions", "Left out")
+	s.nothing(state("todo"))
+	s.again()
+	text := s.read(state("todo"))
+	s.want(text, "2 blockers, 10 decisions", "decision 12 ", "decision 3 ")
+	if strings.Contains(text, "decision 2 ") || strings.Contains(text, "Left out") {
+		t.Errorf("what was left out is back:\n%s", text)
+	}
+	s.nothing(state("todo"))
+
+	s.again()
+	s.again() // twice is as once
+	text = s.read(state("done"))
+	s.want(text, "1 blocker, 1 unblocked ticket, 10 decisions", "is blocked by ticket B2", "is not blocked by ticket B1 any more")
+	s.nothing(state("done"))
+}
+
+// TestRepeatWaits: what has no room in the first text after Repeat comes in the next one.
+func TestRepeatWaits(t *testing.T) {
+	s := newSession(t)
+	n := 8
+	state := func() planstore.TeamPlan {
+		return plan(func(p *planstore.TeamPlan) {
+			for i := range n {
+				p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: int64(i + 1), Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}})
+			}
+		})
+	}
+	s.want(s.read(state()), "8 decisions")
+	n = 16
+	s.want(s.read(state()), "8 decisions")
+	s.again()
+	s.want(s.read(state()), "10 decisions", "decision 16 ", "decision 7 ", "no room for 6 decisions")
+	s.want(s.read(state()), "6 decisions", "decision 6 ", "decision 1 ")
+	s.nothing(state())
+}
+
+// TestRepeatOfPlanOutOfReach: Repeat waits for a plan that cannot be read or is archived, and shows the notice about
+// it once.
+func TestRepeatOfPlanOutOfReach(t *testing.T) {
+	s := newSession(t)
+	good := plan(func(p *planstore.TeamPlan) {
+		p.Decisions = []planstore.TeamDecision{{ID: 1, Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}}}
+	})
+	bad, archived := planstore.TeamPlan{ID: good.ID, Source: "y", Err: errors.New("no")}, good
+	archived.State = "archived"
+	s.want(s.read(good), "decision 1 ")
+	s.want(s.read(bad), "agi cannot read the plan")
+	s.again()
+	s.want(s.read(bad), "agi cannot read the plan")
+	s.nothing(bad)
+	s.nothing(archived)
+	s.want(s.read(good), "decision 1 ")
+	s.nothing(good)
 }

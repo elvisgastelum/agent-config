@@ -84,11 +84,11 @@ Hook entries use exec form at both scopes on all OSes, never shell form. No entr
   - Windows shim path: `%USERPROFILE%\.local\share\agent-config\bin\agi.exe`. `XDG_DATA_HOME` is honoured like the other XDG vars.
   - The shim is a real `.exe` launcher shipped in the release zip. It is not a copy of `agi.exe` and not a `.cmd`, `.bat` or `.ps1`.
   - It runs the `agi.exe` recorded in a target file beside it. It passes stdin, stdout, stderr and the exit code through.
-  - When the target is missing it prints an install line to stderr and exits 2.
+  - When the target is missing it prints an install line to stderr and exits 2. For `run hook inbox-...` it always exits 0, since those hooks are no guards.
   - A Windows install channel updates the target file, never the shim path; `make install` does not install the shim. A locked running `agi.exe` (finding 15) therefore never blocks the shim.
   - `install.ps1` and Scoop install the launcher: they copy `agi-hook-shim.exe` from the zip to `<data dir>\bin\agi.exe` and write `agi.target` beside it, one line naming the `agi.exe` they installed (see Install channels and Scoop below).
   - `install.ps1` and Scoop install no `agent-config` or `model-ladder` aliases (symlinks need Developer Mode or admin, and a copy would go stale on self-update; GoReleaser cannot emit Scoop aliases). Only `make install` from Git Bash adds them, as hard links.
-  - On Linux and macOS the shim is `$XDG_DATA_HOME/agent-config/bin/agi` (default `~/.local/share/agent-config/bin/agi`), a POSIX sh script written by agi through a file Op. It runs the first `agi` found on PATH, then in the install.sh and Homebrew bin dirs, and exits 2 with an install line when none is found, so switching channels needs no re-apply.
+  - On Linux and macOS the shim is `$XDG_DATA_HOME/agent-config/bin/agi` (default `~/.local/share/agent-config/bin/agi`), a POSIX sh script written by agi through a file Op. It runs the first `agi` found on PATH, then in the install.sh and Homebrew bin dirs, and exits 2 with an install line when none is found, so switching channels needs no re-apply. For `run hook inbox-...` it always exits 0.
 - Project scope (committed, used by any teammate), guard events: `{"type":"command","command":"agi","args":["run","hook","<name>"],"onFailure":"block"}`. Other events omit `onFailure`.
   - A missing `agi` fails to start. With `onFailure: "block"` that blocks like exit 2. This is fail closed in every shell, Git Bash or not.
   - Limit against decision project-hooks: the blocking text is Claude Code's start-failure text, not our install link. The install link lives in `agi doctor` and the README. RIG-37 records the exact text Claude shows.

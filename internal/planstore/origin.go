@@ -120,14 +120,22 @@ func OriginOf(ctx context.Context, dir string) (Origin, error) {
 	if key, ok := products.RemoteKey(url); ok && validRepo(key) {
 		o.Repo = key
 	}
+	o.Session = SessionOr("")
+	return o, nil
+}
+
+// SessionOr is the id of the agent session that the environment names, else id, "" when that is none.
+func SessionOr(id string) string {
 	environ := paths.FromOS().Environ()
 	for _, name := range sessionVars {
-		if id := lookup(environ, name); validSession(id) {
-			o.Session = id
-			break
+		if v := lookup(environ, name); validSession(v) {
+			return v
 		}
 	}
-	return o, nil
+	if validSession(id) {
+		return id
+	}
+	return ""
 }
 
 // sessionVars hold the id of the running agent session. T3 Code comes first: the ticket_sessions rows
