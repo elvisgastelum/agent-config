@@ -46,8 +46,8 @@ import (
 //     it and tells its child by EnvRefresh. A marker at version.FirstGoVersion without it was
 //     pinned by an older self-update, which does not set the variable, and the first
 //     `install --yes` that sees it is that re-apply (TakeRefresh).
-//   - A marker whose format is greater than MarkerFormat comes from a newer agi: it is left
-//     alone and never acted on.
+//   - A marker whose format is greater than MarkerFormat comes from a newer agi: it is never
+//     acted on and is left alone, except by PinMarker.
 //   - A marker that cannot be read as JSON, or has no version, counts as absent and is
 //     rewritten after the next re-apply.
 const MarkerFile = "startup-reapply.json"
@@ -281,8 +281,9 @@ func keepBaseline(p paths.Paths, baseline string, err error) error {
 
 // ForceReapply prepares a re-apply by a binary that is not necessarily newer than the one that
 // applied last: self-update calls it after every replaced binary, and then runs the new one, since
-// the old binary cannot apply the new one's content. It pins the marker (PinMarker), so that every
-// start of the new binary re-applies until one succeeds, even when self-update is interrupted.
+// the old binary cannot apply the new one's content. It pins the marker to the oldest version, as
+// tried, so that every start of the new binary re-applies until one succeeds, even when self-update
+// is interrupted.
 //
 // needed is false, with nothing written, when nothing is there to re-apply: a manifest that is
 // missing, unreadable, empty or not entirely from the Go era, a TypeScript install not yet taken
@@ -307,14 +308,15 @@ func ForceReapply(p paths.Paths) (needed bool, err error) {
 	if err != nil || len(cfg.Catalog)+len(cfg.Unknown) == 0 {
 		return false, nil
 	}
-	return true, PinMarker(p)
+	return true, writeUnlessNewer(p, pinnedMarker)
 }
 
-// PinMarker pins the marker to the oldest version, as tried, unless the one there has a newer
-// format.
-func PinMarker(p paths.Paths) error {
-	return writeUnlessNewer(p, Marker{Version: version.FirstGoVersion, Tried: true})
-}
+// pinnedMarker is the oldest version, as tried: every binary is newer than it.
+var pinnedMarker = Marker{Version: version.FirstGoVersion, Tried: true}
+
+// PinMarker writes pinnedMarker over whatever is there, also a newer format or a file that cannot
+// be read: Restore puts an older binary in place, which must be able to read it and retry.
+func PinMarker(p paths.Paths) error { return writeMarker(p, pinnedMarker) }
 
 // TakeRefresh reports whether an older self-update, which does not set EnvRefresh, pinned the
 // marker and no start has tried yet. It marks the marker as tried, so that an install typed after

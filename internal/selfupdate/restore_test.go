@@ -202,6 +202,42 @@ func TestRestoreBringsBackTheStateBeforeASwitch(t *testing.T) {
 	}
 }
 
+// The restored binary must be able to retry, so a marker it could not use is pinned over.
+func TestRestorePinsOverAnUnusableMarker(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		spoil func(t *testing.T, path string)
+	}{
+		{"newer format", func(t *testing.T, path string) {
+			if err := os.WriteFile(path, []byte(`{"format":2,"version":"0.34.0"}`+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"unreadable", func(t *testing.T, path string) {
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("a mode 000 file can be read")
+			}
+			if err := os.Chmod(path, 0); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := switched(t, "")
+			tc.spoil(t, startup.MarkerPath(w.env))
+
+			res := w.restore(t, w.after)
+			if res.Err != nil || !res.Updated || !res.Reapplied || res.Warning != "" {
+				t.Fatalf("restore = %+v", res)
+			}
+			want := "install --yes\n" + w.env.Home() + "\n" + `{"format":1,"version":"` + version.FirstGoVersion + `","tried":true}` + "\n"
+			if got := readFile(t, filepath.Join(w.env.Home(), "ran")); got != want {
+				t.Errorf("re-apply saw %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 // A removal of the guide made after the switch stays in the restored config, also when the restore
 // was interrupted.
 func TestRestoreKeepsAGuideRemoval(t *testing.T) {
