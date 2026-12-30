@@ -1,0 +1,17 @@
+## In a plan repo
+
+Only when `.plans/settings.json` of this repository names a `planRepo` do these rules count; otherwise skip this section. There they win over the steps above.
+
+- **Where the plan is.** `agi run plan new` makes it in the plan repo of the team, not under `.plans`, and prints its id. Read and write it only with `agi run query --plan <plan id>`.
+- **Tracker.** The tickets stay in the plan, also when Kaneo is installed, unless `tracking` is `kaneo` in that file or in `.plans/settings.local.json` of the main checkout, which wins, or, when neither sets it, as `plans.tracking` in what `agi config` prints.
+- **What the team decided.** {{.Inbox}} before the interview{{if .Claude}}, unless a hook showed you the updates{{end}}: decisions and blockers it shows are facts of this plan.
+- **No team writes.** Never call `claim`, `progress`, `decide` or `block` of the `{{.Server}}` MCP server, and never run `agi run claim`.{{if not .Claude}} Nothing stops such a call here and it reaches the whole team at once, so this rule is yours to keep.{{end}} Record the decisions of this plan with `agi run query`.
+- **Tickets.** Each ticket belongs to one code repository and gets one PR. When the plan covers several, set `repo` of each ticket to its `host/path`, such as `github.com/team/app`; a ticket without one belongs to every repository. `blocks` works across them.
+- **Decisions stay.** agi refuses to change one: insert a new one that names the old one in `supersedes`.
+{{- if .Claude}}
+- **Report.** agi pushes nothing during this run. Before the stop line, tell the user that the team sees the plan after the next `agi` command outside of it, such as `agi run inbox` in a terminal.
+{{- else}}
+- **Report.** The team sees every change of the plan at once, drafts included. Say so when you create it.
+{{- end}}
+- **Conflicts.** Settle only those in the texts of this plan. For a page of `/prd` or `/sprint`, tell the user to settle it there.
+{{.Sharing}}

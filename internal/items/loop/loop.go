@@ -138,5 +138,9 @@ func Outputs() []content.Output {
 		{Kind: kind, Name: "ticketPhases", Template: "loop/ticket-phases.md.tmpl"},
 		{Kind: kind, Name: "modelRouting", Template: "loop/model-routing.md.tmpl"},
 		{Kind: kind, Name: "storeAccess", Template: "loop/store-access.md.tmpl"},
+		{Kind: kind, Name: "planRepo", Template: "loop/plan-repo.md.tmpl"},
+		{Kind: kind, Name: "planRepoSharing", Template: "loop/plan-repo-sharing.md.tmpl"},
+		{Kind: kind, Name: "planRepoPlanning", Template: "loop/plan-repo-planning.md.tmpl"},
+		{Kind: kind, Name: "planRepoPlanner", Template: "loop/plan-repo-planner.md.tmpl"},
 	}
 }

@@ -44,14 +44,9 @@ const (
 	waveReview = "the review routing above"
 )
 
-// Store queries the single-ticket store flow runs, with `<ID>` and `<session id>` filled in
-// (continue.ts TODO_QUERY, IN_PROGRESS_QUERY, MERGED_QUERY, MERGED_STATE).
-const (
-	todoQuery       = "SELECT w.wave, t.id, t.title FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' ORDER BY w.wave, t.id"
-	inProgressQuery = "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' ORDER BY t.id"
-	mergedQuery     = "SELECT id, pr_url FROM tickets WHERE status = 'in_progress' AND pr_url IS NOT NULL"
-	mergedState     = "MERGED"
-)
+// mergedState is the state of a merged PR (continue.ts MERGED_STATE). The queries of the flow are in loop, as they pick
+// tickets by repo for every action.
+const mergedState = "MERGED"
 
 // GHState is the command that reads a PR's state (continue.ts GH_STATE).
 const GHState = "gh pr view <pr_url> --json state"
@@ -79,7 +74,7 @@ func KaneoEpicCloseStep(scribe string) string {
 
 type storeFlowData struct {
 	Cmd, MergedQuery, GHState, MergedState, SetDone, SetInProgress, EpicPRQuery, SetEpicMerged string
-	AwaitingHumanMerge, EpicMergeRule, TodoQuery, InProgressQuery, StartSession, PRDelivery    string
+	AwaitingHumanMerge, EpicMergeRule, InProgressQuery, StartSession, PRDelivery               string
 	CommitSkill, ParallelWave, PlansDir, StoreQuery                                            string
 }
 
@@ -87,11 +82,11 @@ type storeFlowData struct {
 // (continue.ts storeFlow).
 func storeFlow(cmd string) string {
 	return content.MustRender("continue/store-flow.md.tmpl", storeFlowData{
-		Cmd: cmd, MergedQuery: mergedQuery, GHState: GHState, MergedState: mergedState,
+		Cmd: cmd, MergedQuery: loop.MergedQuery, GHState: GHState, MergedState: mergedState,
 		SetDone: loop.SetStatus("done"), SetInProgress: loop.SetStatus("in_progress"),
 		EpicPRQuery: EpicPRQuery(), SetEpicMerged: loop.SetEpicMerged(),
 		AwaitingHumanMerge: loop.AwaitingHumanMerge, EpicMergeRule: loop.EpicMergeRule,
-		TodoQuery: todoQuery, InProgressQuery: inProgressQuery, StartSession: loop.StartSession,
+		InProgressQuery: loop.InProgressQuery, StartSession: loop.StartSession,
 		PRDelivery: loop.PRDelivery(), CommitSkill: content.CommitSkill,
 		ParallelWave: content.ParallelWave, PlansDir: content.PlansDir,
 		StoreQuery: loop.StoreQuery,

@@ -17,13 +17,11 @@ func TestStoreAccess(t *testing.T) {
 	if got := StoreGlob(); got != ".plans/*/*/plan.sqlite" {
 		t.Errorf("StoreGlob = %q", got)
 	}
-	if got := PlanGlob(); got != ".plans/*/*/plan.json" {
-		t.Errorf("PlanGlob = %q", got)
-	}
-	has("`" + PlanGlob() + "`")
+	has("`" + ListPlans + "` finds no such plan and names the id of every plan there is")
+	has("`" + WaveQuery + "` lists the tickets of this repository that nobody started. Only those of wave 1 can start now")
+	has("`<repo>` stands for this repository as the `host/path` of its remote `origin`")
 	has("Resolve the main checkout's root to an absolute path")
 	has("`" + StoreQuery + " \"SELECT status, state FROM plan\"` gives `status = 'written'` and `state = 'active'`")
-	has("run `agi run plan import --project <main checkout root> --plan <plan id>` once")
 
 	// orders month folders by year then month, newest first, never as plain text
 	if MonthOrderExample != "01-2027, 10-2026, 02-2026" {
