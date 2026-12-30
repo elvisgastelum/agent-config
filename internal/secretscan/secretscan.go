@@ -35,8 +35,7 @@ const keyBlock = "private key block"
 //   - Slack token: xoxa-, xoxb-, xoxp-, xoxr-, xoxs- values
 //   - Slack webhook: a hooks.slack.com/services/ URL
 //   - sk- API key (OpenAI, Anthropic): sk- or sk-ant- and 20 or more characters, with a digit
-//   - private key block: a "BEGIN ... PRIVATE KEY" line, also of PGP. The match goes on after that line,
-//     which is the same for every key
+//   - private key block: a "BEGIN ... PRIVATE KEY" line, also of PGP
 //   - Bearer token: "bearer" and a 16+ character value with a digit
 //   - Authorization header value: authorization, a colon or equals and a 16+ character value with a digit
 var Patterns = []Pattern{
@@ -47,9 +46,9 @@ var Patterns = []Pattern{
 	{Kind: "Slack token", Re: regexp.MustCompile(`\bxox[abprs]-[A-Za-z0-9-]{10,}`), needles: []string{"xox"}},
 	{Kind: "Slack webhook", Re: regexp.MustCompile(`\bhooks\.slack\.com\s?/services\s?/T[A-Z0-9]+\s?/B[A-Z0-9]+\s?/[A-Za-z0-9]+`), needles: []string{"hooks.slack.com"}},
 	{Kind: "sk- API key (OpenAI, Anthropic)", Re: regexp.MustCompile(`\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}`), Valid: hasDigit, needles: []string{"sk-"}},
-	{Kind: keyBlock, Re: regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----(?s:.{0,400})`), needles: []string{"private key"}},
+	{Kind: keyBlock, Re: regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`), needles: []string{"private key"}},
 	{Kind: "Bearer token", Re: regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/-]{16,}=*`), Valid: hasDigit, needles: []string{"bearer"}},
-	{Kind: "Authorization header value", Re: regexp.MustCompile(`(?i)\bauthorization["']?\s*[:=]\s*["']?(?:(?:basic|token|bearer)\s+)?[A-Za-z0-9._~+/-]{16,}=*`), Valid: hasDigit, needles: []string{"authorization"}},
+	{Kind: "Authorization header value", Re: regexp.MustCompile(`(?i)\bauthorization\s*["']?\s*[:=]\s*["']?\s*(?:(?:basic|token|bearer)\s+)?[A-Za-z0-9._~+/-]{16,}=*`), Valid: hasDigit, needles: []string{"authorization"}},
 }
 
 // TokenKind is the Kind of a match of a stored credential.
@@ -70,7 +69,7 @@ type Match struct {
 	File string
 	Line int
 	Kind string
-	Text Secret // with single spaces for its white space, so it is the same in Markdown and in JSON
+	Text Secret // without its white space, so it is the same in Markdown and in JSON
 }
 
 // String names the place and the kind.
@@ -79,7 +78,31 @@ func (m Match) String() string { return fmt.Sprintf("%s:%d: %s", m.File, m.Line,
 // Scan looks for secrets in data, the content of file: every match of Patterns and every stored token (raw
 // or JSON-escaped). The JSON escapes of white space, / and other ASCII characters read as separators, so a
 // value after one is still found. Matches are sorted by line and kind, each text once per line and kind.
+//
+// Data with NUL bytes is also read without them, which finds the ASCII in UTF-16 text.
 func Scan(file string, data []byte, tokens []string) []Match {
+	out := scan(file, data, tokens)
+	if bytes.IndexByte(data, 0) >= 0 {
+		seen := map[Match]bool{}
+		for _, m := range out {
+			seen[m] = true
+		}
+		for _, m := range scan(file, bytes.ReplaceAll(data, []byte{0}, nil), tokens) {
+			if !seen[m] {
+				out = append(out, m)
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Line != out[j].Line {
+			return out[i].Line < out[j].Line
+		}
+		return out[i].Kind < out[j].Kind
+	})
+	return out
+}
+
+func scan(file string, data []byte, tokens []string) []Match {
 	norm := unescape(data)
 	seen := map[Match]bool{}
 	var out []Match
@@ -93,7 +116,7 @@ func Scan(file string, data []byte, tokens []string) []Match {
 			if p.Valid != nil && !p.Valid(text) {
 				continue
 			}
-			m := Match{File: file, Line: lines.at(loc[0]), Kind: p.Kind, Text: plain(p.Kind, text)}
+			m := Match{File: file, Line: lines.at(loc[0]), Kind: p.Kind, Text: plain(p.Kind, text, norm[loc[1]:])}
 			if !seen[m] {
 				seen[m] = true
 				out = append(out, m)
@@ -126,12 +149,6 @@ func Scan(file string, data []byte, tokens []string) []Match {
 			}
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Line != out[j].Line {
-			return out[i].Line < out[j].Line
-		}
-		return out[i].Kind < out[j].Kind
-	})
 	return out
 }
 
@@ -180,15 +197,27 @@ func equalFold(data []byte, lower string) bool {
 	return true
 }
 
-// plain is the text of a match as it is compared. A key block ends early, so that it does not depend on where
-// the JSON or Markdown around it goes on.
-func plain(kind, text string) Secret {
-	text = strings.Join(strings.Fields(text), " ")
-	if kind == keyBlock && len(text) > 200 {
-		text = text[:200]
+// plain is the text of a match as it is compared, with after, the data that follows it. The first line of a key
+// block is the same for every key, so the text of one goes on with the parts of the key itself. An example without a
+// key has none, whatever prose or JSON is around it.
+func plain(kind, text string, after []byte) Secret {
+	parts := strings.Fields(text)
+	if kind == keyBlock {
+		if end := bytes.Index(after, []byte("-----")); end >= 0 {
+			after = after[:end]
+		}
+		for _, run := range keyPart.FindAll(after, -1) {
+			if bytes.ContainsAny(run, "0123456789") && bytes.ContainsAny(run, lower) && bytes.ContainsAny(run, strings.ToUpper(lower)) {
+				parts = append(parts, string(run))
+			}
+		}
 	}
-	return Secret(text)
+	return Secret(strings.Join(parts, ""))
 }
+
+const lower = "abcdefghijklmnopqrstuvwxyz"
+
+var keyPart = regexp.MustCompile(`[A-Za-z0-9+/=]{20,}`)
 
 // lineCounter counts lines up to offsets that only grow.
 type lineCounter struct {
@@ -202,39 +231,50 @@ func (c *lineCounter) at(off int) int {
 	return 1 + c.lines
 }
 
-// unescape returns data with the same length where the JSON escapes \n, \r and \t are spaces, \/ is a space
-// and a slash and \u00XX is spaces and its character, so offsets hold and \b works after an escape. It
-// returns data itself when there is no escape.
+// unescape returns data with the same length where backslashes are spaces, and so is the letter of an escape for
+// white space. \u00XX is spaces and its character, and any other \uXXXX only spaces. So offsets hold and \b works
+// after an escape, also after one that was escaped again. It returns data itself when there is no backslash.
 func unescape(data []byte) []byte {
 	if bytes.IndexByte(data, '\\') < 0 {
 		return data
 	}
 	out := slices.Clone(data)
-	for i := 0; i+1 < len(data); i++ {
+	for i := 0; i < len(data); i++ {
 		if data[i] != '\\' {
 			continue
 		}
-		switch data[i+1] {
-		case 'n', 'r', 't':
-			out[i], out[i+1] = ' ', ' '
-		case '/':
-			out[i] = ' '
-		case 'u':
-			if i+6 > len(data) {
-				break
-			}
-			if v, err := strconv.ParseUint(string(data[i+2:i+6]), 16, 16); err == nil && v < 0x80 {
-				copy(out[i:], "      ")
-				if v > ' ' {
-					out[i+5] = byte(v)
-				}
-				i += 4
-			}
+		out[i] = ' '
+		rest := data[i+1:]
+		if len(rest) == 0 {
+			break
 		}
-		i++ // the escape's second byte is not a start
+		switch rest[0] {
+		case 'n', 'r', 't', 'f':
+			out[i+1] = ' '
+		case 'b':
+			if len(rest) < 6 || !equalFold(rest[:6], "bearer") { // such as DOMAIN\bearer
+				out[i+1] = ' '
+			}
+		case 'u':
+			if len(rest) < 5 {
+				continue
+			}
+			v, err := strconv.ParseUint(string(rest[1:5]), 16, 16)
+			if err != nil {
+				continue
+			}
+			copy(out[i+1:], "     ")
+			if ' ' < v && v < 0x7f && v != '\\' {
+				out[i+5] = byte(v)
+			}
+			i += 5
+		}
 	}
 	return out
 }
+
+// wholeKey is a private key block up to its end, or all that follows when it has none.
+var wholeKey = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z0-9 ]*-----|$)`)
 
 // Redact replaces every stored token and every match of Patterns in s.
 func Redact(s string, tokens []string) string {
@@ -243,6 +283,7 @@ func Redact(s string, tokens []string) string {
 			s = strings.ReplaceAll(s, t, redacted)
 		}
 	}
+	s = wholeKey.ReplaceAllString(s, redacted)
 	for _, p := range Patterns {
 		s = p.Re.ReplaceAllStringFunc(s, func(m string) string {
 			if p.Valid != nil && !p.Valid(m) {

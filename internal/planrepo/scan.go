@@ -110,21 +110,40 @@ func scanFile(name string, data []byte, tokens []string) []secretscan.Match {
 // place describes the secrets of one file.
 func place(name string, found []secretscan.Match, tokens []string) string {
 	var at []string
+	seen := map[string]bool{}
 	for _, m := range found {
 		text := fmt.Sprintf("line %d: %s", m.Line, m.Kind)
 		if m.Line == 0 {
 			text = "in its name: " + m.Kind
 		}
-		at = appendNew(at, text)
+		if !seen[text] {
+			seen[text] = true
+			at = append(at, text)
+		}
 	}
 	if more := len(at) - linesShown; more > 0 {
 		at = append(at[:linesShown], fmt.Sprintf("and %d more", more))
 	}
-	shown := plainPath(secretscan.Redact(name, tokens))
-	if slices.ContainsFunc(found, func(m secretscan.Match) bool { return m.Line == 0 }) && shown == plainPath(name) {
-		shown = plainPath(name[:strings.LastIndexByte(name, '/')+1]) + "[redacted]" // the escaped form hid it from Redact
+	return plainPath(hideName(name, tokens)) + " (" + strings.Join(at, ", ") + ")"
+}
+
+// hideName is name without the secrets in it, also when it is escaped.
+func hideName(name string, tokens []string) string {
+	shown := secretscan.Redact(name, tokens)
+	plain, err := url.PathUnescape(shown)
+	if err != nil || secretscan.Redact(plain, tokens) == plain {
+		return shown
 	}
-	return shown + " (" + strings.Join(at, ", ") + ")"
+	parts := strings.Split(shown, "/")
+	for i, part := range parts {
+		if plain, err := url.PathUnescape(part); err != nil || secretscan.Redact(plain, tokens) != plain {
+			parts[i] = "[redacted]"
+		}
+	}
+	if shown = strings.Join(parts, "/"); len(scanFile(shown, nil, tokens)) > 0 {
+		return "[redacted]" // it is spread over folders
+	}
+	return shown
 }
 
 // scanSecrets is the before-commit step. It starts git only when it found something.

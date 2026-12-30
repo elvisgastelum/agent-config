@@ -103,6 +103,13 @@ func TestSecretInAFileName(t *testing.T) {
 	a.Quiet(nil)
 	// The name of a record is escaped, which can hide the text from the patterns.
 	blocked(t, r, a, func() { a.Write(Plan+"tickets/bearer%20abcdefgh12345678.json", "{}\n") }, "tickets/[redacted] (in its name: Bearer token)")
+	if err := os.Remove(a.Path(Plan + "tickets/bearer%20abcdefgh12345678.json")); err != nil {
+		t.Fatal(err)
+	}
+	dir := "prds/bearer%20abcdefgh12345678/"
+	a.Write(dir+"x.md", "text")
+	a.Git("add", dir)
+	blocked(t, r, a, nil, "prds/[redacted]/x.md (in its name: Bearer token)")
 }
 
 func TestSecretInAMergedText(t *testing.T) {
@@ -143,6 +150,14 @@ func TestSecretInCommitsMadeByHand(t *testing.T) {
 	if strings.Contains(history(r), token) {
 		t.Error("the secret is in the history of the remote")
 	}
+}
+
+// TestSecretInAWidePage: Windows PowerShell writes UTF-16, and a page may hold any bytes.
+func TestSecretInAWidePage(t *testing.T) {
+	r, a, _ := Machines(t)
+	blocked(t, r, a, func() {
+		a.Write("sprints/roadmap.md", "\xff\xfe"+strings.Join(strings.Split(token, ""), "\x00")+"\x00")
+	}, "sprints/roadmap.md (line 1: GitHub token)")
 }
 
 // TestSecretThatIsShared: what the file has in the plan repo already stops nobody, and a new one does.
@@ -236,6 +251,19 @@ func TestAllowSecrets(t *testing.T) {
 	a.M.Use()
 	WriteText(t, filepath.Join(a.C.Home, "allowed-secrets.json"), "{", 0o600)
 	blocked(t, r, a, func() { a.Write(Body, token) }, "delete "+filepath.Join(a.C.Home, "allowed-secrets.json"))
+}
+
+// TestAllowedKeyExample: to allow the first line of a key in a sentence allows no key.
+func TestAllowedKeyExample(t *testing.T) {
+	r, a, _ := Machines(t)
+	header := "-----BEGIN " + "PRIVATE KEY-----"
+	blocked(t, r, a, func() { a.Write(Body, "The file starts with "+header+" and "+Lines) }, Body)
+	if n, err := a.C.AllowSecrets(t.Context(), a.Path(Body), Yes); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	a.Quiet(nil)
+	a.Quiet(func() { a.Write(Body, "The file starts with "+header+", then the key.\n") })
+	blocked(t, r, a, func() { a.Write(Body, a.Read(Body)+header+"\n"+strings.Repeat("MIIa1", 12)+"\n") }, Body+" (line 2: private key block)")
 }
 
 func TestCheckWrite(t *testing.T) {

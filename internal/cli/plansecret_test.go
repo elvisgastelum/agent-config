@@ -103,12 +103,12 @@ func TestSecretsStayOutOfThePlanRepo(t *testing.T) {
 func TestAllowSecretCommand(t *testing.T) {
 	r, _, _, _ := syncMachines(t)
 	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
-	write := []string{"run", "query", "UPDATE plan SET outcome = 'Send Authorization: required-for-oauth2-login'"}
+	write := []string{"run", "query", "UPDATE plan SET outcome = 'Send Authorization: required-for-oauth2-login, not -----BEGIN " + "PRIVATE KEY-----.'"}
 	if code, _, errs := run(write...); code != ExitFailure || !strings.Contains(errs, "agi run plan repo allow-secret") {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
 	file := filepath.Join(t.TempDir(), "text.md")
-	planrepotest.WriteText(t, file, "Send Authorization: required-for-oauth2-login\n", 0o644)
+	planrepotest.WriteText(t, file, "Send Authorization: required-for-oauth2-login, not -----BEGIN "+"PRIVATE KEY-----.\n", 0o644)
 	allow := []string{"run", "plan", "repo", "allow-secret", file}
 	if code, _, errs := run(allow...); code != ExitFailure || !strings.Contains(errs, "only a person") { // tests have no terminal
 		t.Errorf("code=%d err=%q", code, errs)
@@ -116,7 +116,7 @@ func TestAllowSecretCommand(t *testing.T) {
 	old := askPerson
 	t.Cleanup(func() { askPerson = old })
 	askPerson = func() planrepo.Ask { return planrepotest.Yes }
-	if out, _ := mustRun(t, allow...); out != "allowed on this machine: 1\n" {
+	if out, _ := mustRun(t, allow...); out != "allowed on this machine: 2\n" {
 		t.Errorf("out = %q", out)
 	}
 	if out, _ := mustRun(t, allow...); !strings.HasPrefix(out, "nothing to allow") {

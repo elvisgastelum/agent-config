@@ -98,7 +98,8 @@ func TestNeedles(t *testing.T) {
 func TestScanAfterEscapes(t *testing.T) {
 	t.Parallel()
 	for kind, secret := range secrets() {
-		for _, before := range []string{"\\u003c", "\\u0026", "\\n", "\\/", "\\\""} {
+		for _, before := range []string{"\\u003c", "x\\u0026", "x\\n", "x\\/", "x\\\"",
+			"x\\u00a0", "x\\u2014", "x\\b", "x\\f", "x\\\\n", "x\\\\\\t", "x\\"} {
 			if got := Scan("f", []byte(before+secret), nil); len(got) == 0 {
 				t.Errorf("%s after %s is not found", kind, before)
 			}
@@ -119,9 +120,9 @@ func TestScanNamesEachText(t *testing.T) {
 	if got := Scan("f", []byte(one+" "+two+" "+one), nil); len(got) != 2 {
 		t.Errorf("%d matches, want 2", len(got))
 	}
-	// The first line of a key is the same for every key, so the text of the match goes on.
+	// The first line of a key is the same for every key, so its text goes on.
 	key := secrets()["private key block"]
-	a, b := Scan("f", []byte(key+"\nMIIa\n"), nil), Scan("f", []byte(key+"\nMIIb\n"), nil)
+	a, b := Scan("f", []byte(key+"\n"+strings.Repeat("MIIa1", 9)+"\n"), nil), Scan("f", []byte(key+"\n"+strings.Repeat("MIIb1", 9)+"\n"), nil)
 	if a[0].Text == b[0].Text {
 		t.Error("two keys have one text")
 	}
@@ -150,5 +151,61 @@ func BenchmarkScan(b *testing.B) {
 		for range 10000 {
 			Scan("f", data, nil)
 		}
+	}
+}
+
+// TestScanJSON: a text gives the same matches in Markdown and in JSON, so a text that a person allowed is
+// allowed in both.
+func TestScanJSON(t *testing.T) {
+	t.Parallel()
+	all := secrets()
+	all["header in JSON"] = `{"Authorization": "Basic dXNlcjpwYXNzd29yZDEyMw"}`
+	all["whole key"] = all["private key block"] + "\n" + strings.Repeat("MIIa1", 9) + "\n" + strings.Repeat("b2C", 20) + "=\n-----END RSA PRIVATE KEY-----"
+	for kind, secret := range all {
+		text := "Look: \"" + secret + "\"\nand more"
+		inJSON, err := json.Marshal(map[string]string{"value": text, "z": "2026-12-29T10:00:00Z", "zz": "942976173249342531"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, got := Scan("", []byte(text), nil), Scan("", inJSON, nil)
+		if len(want) == 0 || len(got) != len(want) {
+			t.Errorf("%s: %d matches in JSON, %d in Markdown", kind, len(got), len(want))
+			continue
+		}
+		for i := range want {
+			if string(got[i].Text) != string(want[i].Text) {
+				t.Errorf("%s: the texts differ", kind)
+			}
+		}
+	}
+}
+
+// TestKeyNextToAnExample: an example header does not hide a real key after it, near or far.
+func TestKeyNextToAnExample(t *testing.T) {
+	t.Parallel()
+	header := secrets()["private key block"]
+	example := Scan("", []byte(header), nil)[0].Text
+	for _, between := range []string{"\n", " ... ", "\n" + strings.Repeat("some prose ", 20), strings.Repeat("some prose ", 200)} {
+		got := Scan("", []byte(header+between+header+"\n"+strings.Repeat("MIIa1", 9)), nil)
+		if len(got) != 2 || got[len(got)-1].Text == example {
+			t.Errorf("after %q: %d matches", between, len(got))
+		}
+		if got[0].Text == got[len(got)-1].Text {
+			t.Errorf("after %q: the key looks like the example", between)
+		}
+	}
+	if got := Redact("a "+header+"\nMIIa\n-----END RSA PRIVATE KEY----- b", nil); got != "a [redacted] b" {
+		t.Errorf("Redact = %q", got)
+	}
+}
+
+func TestScanUTF16(t *testing.T) {
+	t.Parallel()
+	var wide []byte
+	for _, c := range []byte("one\r\n" + secrets()["GitHub token"] + "\r\n") {
+		wide = append(wide, c, 0)
+	}
+	if got := Scan("f", append([]byte{0xff, 0xfe}, wide...), nil); len(got) != 1 || got[0].Line != 2 {
+		t.Errorf("matches = %v", got)
 	}
 }
