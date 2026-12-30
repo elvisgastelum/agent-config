@@ -306,6 +306,25 @@ func TestPathsStayInside(t *testing.T) {
 	}
 }
 
+// looseFS has a file for every name, also for one that is not valid.
+type looseFS struct{}
+
+func (looseFS) Open(string) (fs.File, error) {
+	return fstest.MapFS{"file": {Data: []byte("the secret")}}.Open("file")
+}
+
+// os.DirFS checks names itself, so only a file system that does not shows that the server checks them too.
+func TestInvalidNamesNeverReachTheFiles(t *testing.T) {
+	if answer := ask(looseFS{}, http.MethodGet, "/file"); answer.Code != http.StatusOK {
+		t.Fatalf("/file: %d, want 200", answer.Code)
+	}
+	for _, target := range []string{"/../secret.txt", "/%2e%2e/secret.txt", "//secret.txt", "/sub/../secret.txt"} {
+		if answer := ask(looseFS{}, http.MethodGet, target); answer.Code != http.StatusNotFound {
+			t.Errorf("%s: %d %q, want 404", target, answer.Code, answer.Body)
+		}
+	}
+}
+
 type brokenFS struct{}
 
 func (brokenFS) Open(string) (fs.File, error) { return nil, errors.New("private detail") }
