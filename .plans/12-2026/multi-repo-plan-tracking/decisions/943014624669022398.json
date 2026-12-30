@@ -1,0 +1,8 @@
+{
+  "answer": "After it. The text comes with the result of the command, and the hooks never refuse a command. This refines decision 942699239901754322, which said before commit or pull request.",
+  "decided_by": "user",
+  "id": 943014624669022398,
+  "question": "In checkpoints mode, is the inbox shown before or after a commit or pull request?",
+  "topic": "tracking",
+  "why": "User answer on 2026-12-30. Showing it before would mean refusing the first commit."
+}
