@@ -26,7 +26,7 @@ Skip it for a single ticket, or when most tickets change the same files. Skip it
 
 ## What it merges, and when it stops
 
-Pull requests go into the branch `dev` if your repository has one, else into the default branch, such as `main`.
+The pull requests of a wave go into the branch `dev` if your repository has one, else into the default branch, such as `main`. The pull request of a one-ticket wave can point to the default branch even then, so check its target before you merge it.
 
 To approve the work before it gets there, first run `/brief` with the epic's id and choose the epic branch. The waves merge there, and the agent asks for your approval before the epic goes into `dev` or `main`.
 
