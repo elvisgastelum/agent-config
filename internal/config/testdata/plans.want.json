@@ -81,7 +81,7 @@
       "settings": {}
     },
     {
-      "item": "kaneo",
+      "item": "track",
       "project": "/repo/one",
       "runtimes": [
         "claude"
@@ -89,7 +89,8 @@
       "settings": {
         "url": "https://kaneo.example.com",
         "workspace": "ws\ttab"
-      }
+      },
+      "migratedFrom": "kaneo"
     },
     {
       "item": "brief",

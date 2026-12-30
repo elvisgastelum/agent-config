@@ -45,8 +45,10 @@ type repository struct {
 	info gitroot.Info
 	// disabled is the line shown instead of the sections when there is no repository to edit.
 	disabled string
-	layers   [2]*layer
-	rows     []string
+	// undecided is the lines about a kaneo item of before that waits for a choice of the team mode.
+	undecided []string
+	layers    [2]*layer
+	rows      []string
 	// cursor indexes the rows of both sections: section cursor/len(rows), row cursor%len(rows).
 	cursor int
 	// status is the line under the sections: what was saved, or why saving failed.
@@ -99,6 +101,12 @@ func (r *repository) reload() {
 	}
 	for _, l := range r.layers {
 		r.read(l)
+	}
+	r.undecided = nil
+	if cfg, err := r.env.App.LoadConfig(); err == nil {
+		if project := trackProject(cfg, info.Root); project != "" {
+			r.undecided = undecided(cfg, project)
+		}
 	}
 }
 
@@ -202,7 +210,7 @@ func (r *repository) save(l *layer, name string) tea.Cmd {
 	var more []string
 	if l.scope == plansettings.ScopeTeam {
 		var line string
-		if line, more = r.applyItem(info.Root); line != "" {
+		if line, more = r.applyItem(info.Root, name != inheritRow); line != "" {
 			r.status += "\n" + line
 		}
 	}
@@ -220,7 +228,8 @@ func (r *repository) save(l *layer, name string) tea.Cmd {
 }
 
 // applyItem brings the Track progress item of the checkout at root up to date, when it is installed there; see applied.
-func (r *repository) applyItem(root string) (line string, more []string) {
+// decided is false when no mode was chosen: a kaneo item of before then keeps what it installed.
+func (r *repository) applyItem(root string, decided bool) (line string, more []string) {
 	const failed = "Could not bring the Track progress item up to date: "
 	if err := config.CheckFile(r.env.App.Paths().ConfigPath()); err != nil {
 		return "", []string{failed + err.Error()}
@@ -233,11 +242,15 @@ func (r *repository) applyItem(root string) (line string, more []string) {
 	if project == "" {
 		return "", nil
 	}
+	if decided {
+		track.Decide(&cfg, project)
+	}
 	res, installed, err := r.env.App.ApplySaved(cfg, track.ID, project)
 	if err != nil {
 		return "", []string{failed + err.Error()}
 	}
-	return applied(res, installed)
+	line, more = applied(res, installed)
+	return line, append(more, nextKaneo(r.env.App, cfg, project)...)
 }
 
 func (r *repository) view(l look) []string {
@@ -271,6 +284,9 @@ func (r *repository) view(l look) []string {
 				marker, text = l.cursor()+" ", l.current(label)
 			}
 			lines = append(lines, marker+text+"  "+l.dim(hint))
+		}
+		if ly.scope == plansettings.ScopeTeam {
+			lines = append(lines, r.undecided...)
 		}
 	}
 	lines = append(lines, "")

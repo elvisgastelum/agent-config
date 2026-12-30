@@ -722,3 +722,29 @@ func TestTakeRefreshAfterFailedReapply(t *testing.T) {
 		}
 	}
 }
+
+// Nobody runs `agi install` after an upgrade, so the automatic re-apply names the choice that the retired kaneo item left.
+func TestReapplyNamesAChoice(t *testing.T) {
+	home := t.TempDir()
+	old := install(t, home, "0.36.0")
+	apply(t, old, func(cfg *config.Config) (app.Plan, error) {
+		cfg.Plans.Tracking = "kaneo"
+		return old.PlanInstall(cfg, "kaneo", app.InstallOptions{Runtimes: []string{"claude"}, Settings: map[string]string{"url": "https://k.example.com"}})
+	})
+	path := old.Paths().ConfigPath()
+	text, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := strings.NewReplacer(`"item": "track"`, `"item": "kaneo"`, `"tracking": "kaneo"`, `"tracking": "git"`).Replace(string(text))
+	if err := os.WriteFile(path, []byte(saved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := at(old, "0.37.0")
+	if got := reapply(t, a); !strings.Contains(got, "agent-config: track (user) was left as it is") || !strings.Contains(got, "agi install track --tracking kaneo") {
+		t.Errorf("output = %q", got)
+	}
+	if got := reapply(t, a); got != "" {
+		t.Errorf("the next start says it again: %q", got)
+	}
+}

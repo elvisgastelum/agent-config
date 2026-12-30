@@ -1,0 +1,8 @@
+{
+  "answer": "For the user, Kaneo becomes plans.tracking when none was saved. In a project the kaneo mode counts from the entry alone and .plans/settings.json is not written.",
+  "decided_by": "recommendation",
+  "id": 943017998917446181,
+  "question": "What does the migration do with the saved tracking? (IPT-74)",
+  "topic": "tracking",
+  "why": "The migration runs without a question, and agi must not write a committed file that the old install did not write."
+}

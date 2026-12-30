@@ -23,7 +23,7 @@ import (
 	// The items the composer targets register themselves; planning does not, see TestMain.
 	_ "github.com/elvisgastelum/agent-config/internal/items/brief"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
-	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
+	_ "github.com/elvisgastelum/agent-config/internal/items/track"
 )
 
 const (

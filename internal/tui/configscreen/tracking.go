@@ -76,6 +76,33 @@ func page(env *tuiapp.Env, status string, more []string) tea.Cmd {
 	return func() tea.Msg { return openMsg{flow: tuiapp.TextFlow{Title: "Configuration", Lines: lines}} }
 }
 
+// nextKaneo is the steps that the kaneo mode of the installed item still needs, such as the URL of the server.
+func nextKaneo(a *app.App, cfg config.Config, project string) []string {
+	mode := cfg.Plans.Tracking
+	if project != "" {
+		mode, _ = plansettings.TeamTracking(project)
+	}
+	if mode != string(plansettings.TrackingKaneo) {
+		return nil
+	}
+	var out []string
+	for _, step := range a.NextSteps(cfg, track.ID, project) {
+		out = append(out, "Next: "+step)
+	}
+	return out
+}
+
+// undecided is the lines about a kaneo item of before that waits for a choice of the mode at a scope; none without one.
+func undecided(cfg config.Config, project string) []string {
+	if track.Undecided(cfg, project) == "" {
+		return nil
+	}
+	return []string{
+		"The kaneo item of before is still installed here, beside another mode.",
+		"Choose kaneo to keep it, or any other mode to remove its files.",
+	}
+}
+
 // trackProject is the project of the Track progress entry that is saved for the checkout at root.
 func trackProject(cfg config.Config, root string) string {
 	real := func(p string) string {

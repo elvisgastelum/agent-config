@@ -13,7 +13,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
-	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	"github.com/elvisgastelum/agent-config/internal/items/mcp"
 	"github.com/elvisgastelum/agent-config/internal/items/track"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -87,9 +86,15 @@ func (b *box) tryInstall(item, project string, settings map[string]string, runti
 	return err
 }
 
+const kaneoURL = "https://kaneo.example.com"
+
 func (b *box) track(project, mode string, runtimes ...string) {
 	b.t.Helper()
-	b.install(track.ID, project, map[string]string{track.Flag: mode}, runtimes...)
+	settings := map[string]string{track.Flag: mode}
+	if mode == "kaneo" {
+		settings["url"] = kaneoURL
+	}
+	b.install(track.ID, project, settings, runtimes...)
 }
 
 func (b *box) uninstall(item, project string, runtimes ...tiers.Runtime) {
@@ -198,8 +203,12 @@ func TestInstall(t *testing.T) {
 
 				b.track(project, m.Name)
 				cfg := b.config()
-				if e := cfg.Catalog[0]; len(cfg.Catalog) != 1 || len(e.Settings) != 0 {
-					t.Errorf("the entry holds the setting too: %+v", e)
+				own, rules := config.Settings(nil), "## Track progress"
+				if m.Name == "kaneo" {
+					own, rules = config.Settings{{Key: "url", Value: kaneoURL}}, "## Kaneo work tracking"
+				}
+				if e := cfg.Catalog[0]; len(cfg.Catalog) != 1 || !slices.Equal(e.Settings, own) || e.MigratedFrom != "" {
+					t.Errorf("the entry is %+v, want only the settings %v", e, own)
 				}
 				global, team := cfg.Plans.Tracking, ""
 				if project != "" {
@@ -215,7 +224,7 @@ func TestInstall(t *testing.T) {
 				if got := [2]string{global, team}; got != want {
 					t.Errorf("saved %q, want %q", got, want)
 				}
-				if text := b.read(instructions); strings.Count(text, "## Track progress") != 1 || !strings.Contains(text, "the mode `"+m.Name+"`") {
+				if text := b.read(instructions); strings.Count(text, "## ") != 1 || !strings.Contains(text, rules) || m.Name != "kaneo" && !strings.Contains(text, "the mode `"+m.Name+"`") {
 					t.Errorf("the instructions are not one block for the mode:\n%s", text)
 				}
 				servers, hooks := []string(nil), []string(nil)
@@ -521,6 +530,26 @@ func TestMissingProject(t *testing.T) {
 	}
 }
 
+// The address of the Kaneo server is asked for only where it counts, and stays saved for the way back.
+func TestKaneoURL(t *testing.T) {
+	b := newBox(t)
+	if err := b.tryInstall(track.ID, "", map[string]string{track.Flag: "kaneo"}); err == nil || !strings.Contains(err.Error(), "needs --url") {
+		t.Errorf("kaneo without a url: %v", err)
+	}
+	if err := b.tryInstall(track.ID, "", map[string]string{track.Flag: "shared", "url": kaneoURL}); err == nil || !strings.Contains(err.Error(), "--url does not apply to track here: it needs --tracking kaneo") {
+		t.Errorf("shared with a url: %v", err)
+	}
+	b.track("", "kaneo")
+	b.track("", "shared")
+	if text := b.read(filepath.Join(b.home, ".claude.json")); strings.Contains(text, kaneoURL) {
+		t.Errorf("the Kaneo server stayed: %s", text)
+	}
+	b.install(track.ID, "", map[string]string{track.Flag: "kaneo"})
+	if text := b.read(filepath.Join(b.home, ".claude.json")); !strings.Contains(text, kaneoURL+"/api/mcp") {
+		t.Errorf("the Kaneo server is not back: %s", text)
+	}
+}
+
 func TestNotTheTopFolder(t *testing.T) {
 	b := newBox(t)
 	sub := filepath.Join(b.repo, "sub")
@@ -539,26 +568,18 @@ func TestNextSteps(t *testing.T) {
 	if got := next(""); got != "" {
 		t.Errorf("solo: %q", got)
 	}
+	// The Configuration screen can choose Kaneo without the address of its server.
+	cfg := b.config()
+	cfg.Plans.Tracking = "kaneo"
+	if _, _, err := b.a.ApplySaved(cfg, track.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := next(""); !strings.Contains(got, "agi install track --tracking kaneo --url") {
+		t.Errorf("kaneo without a server: %q", got)
+	}
 	b.track("", "kaneo")
-	if got := next(""); !strings.Contains(got, "agi install kaneo --url") {
-		t.Errorf("kaneo without its item: %q", got)
-	}
-	b.install("kaneo", "", map[string]string{"url": "https://kaneo.example.com"})
 	if got := next(""); got != "" {
-		t.Errorf("kaneo with its item: %q", got)
-	}
-	b.track("", "shared")
-	if got := next(""); !strings.Contains(got, "agi uninstall kaneo") {
-		t.Errorf("another mode beside the kaneo item: %q", got)
-	}
-	// The kaneo item of the user is for the other repositories too.
-	b.track(b.repo, "solo")
-	if got := next(b.repo); got != "" {
-		t.Errorf("solo in one project: %q", got)
-	}
-	b.install("kaneo", b.repo, map[string]string{"url": "https://kaneo.example.com"})
-	if got := next(b.repo); !strings.Contains(got, "agi uninstall kaneo --project ") {
-		t.Errorf("solo beside the kaneo item of the project: %q", got)
+		t.Errorf("kaneo: %q", got)
 	}
 }
 

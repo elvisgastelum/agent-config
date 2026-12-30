@@ -482,7 +482,7 @@ func init() {
 		usage: []usageLine{
 			{form: "install", text: "re-apply the saved catalog items (`agi i` for short)"},
 			{form: "install <item>", text: "add a catalog item, e.g. `agi install model-ladder` or\n" +
-				"`agi install kaneo` (--project <dir> for one repository\n" +
+				"`agi install track` (--project <dir> for one repository\n" +
 				"instead of your user config; not model-ladder)"},
 		},
 		flags: installFlagSections(),

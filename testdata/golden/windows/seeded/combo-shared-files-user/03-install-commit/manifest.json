@@ -586,7 +586,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [
         "<HOME>\\.claude\\skills\\kaneo-work-tracking"
       ],
@@ -599,7 +599,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "sha": "f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038",
       "version": "<VERSION>"
@@ -610,7 +610,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude\\CLAUDE.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "createdFile": false,
       "trailingNewline": true,
@@ -632,7 +632,7 @@
       "component": "catalog",
       "path": "<HOME>\\.claude.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "pointer": [
         "mcpServers",
@@ -655,7 +655,7 @@
       "component": "catalog",
       "path": "<HOME>\\.codex\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [
         "<HOME>\\.codex\\skills\\kaneo-work-tracking"
       ],
@@ -668,7 +668,7 @@
       "component": "catalog",
       "path": "<HOME>\\.codex\\agents\\kaneo-scribe.toml",
       "label": "kaneo agent kaneo-scribe (session model, low effort)",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "sha": "872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932",
       "version": "<VERSION>"
@@ -679,7 +679,7 @@
       "component": "catalog",
       "path": "<HOME>\\.codex\\AGENTS.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "createdFile": false,
       "trailingNewline": true,
@@ -701,7 +701,7 @@
       "component": "catalog",
       "path": "<HOME>\\.codex\\config.toml",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "createdFile": false,
       "trailingNewline": true,

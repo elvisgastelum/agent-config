@@ -2,7 +2,7 @@
 // into a complete, parallel-ready ticket plan. It interviews the user in rounds, finds gaps and
 // red flags with its own planner agents (one per rung, drafts climbing like the model ladder),
 // keeps the plan in a SQLite store under .plans, and writes Kaneo epics and stories when the
-// kaneo item is installed and its MCP answers. Each comment gives its TypeScript source under
+// Kaneo skill is installed and its MCP answers. Each comment gives its TypeScript source under
 // src/ in the 0.26.0 CLI; the multi-line texts render from content/planning.
 package planning
 
@@ -253,7 +253,7 @@ func PlannerBody(tier tiers.Tier) string {
 
 type planningData struct {
 	Frontmatter, Args, KindsCode, ReadOnly, CallName, Planners, Deep, Fast, FastModel string
-	Scribe, Caps, PhasePlan, PhaseDraft, PhaseReview, KaneoItem, KaneoSkill           string
+	Scribe, Caps, PhasePlan, PhaseDraft, PhaseReview, KaneoSkill                      string
 	Continue, Brief, LadderItem, ContParallel, BriefEpic, KindNames, MaxStorySize     string
 	RoundSize                                                                         int
 	Ask, Starts, Lenses, TouchesLine, DraftDone, DraftEscalate, VerdictPass           string
@@ -300,7 +300,7 @@ func planningMarkdown(runtime tiers.Runtime, models content.Models, hint string)
 		Deep: PlannerName(tiers.Deep), Fast: tiers.AgentName(tiers.RoleRead, tiers.Fast),
 		FastModel: models.Fast, Scribe: content.Scribe, Caps: strings.Join(caps, ", "),
 		PhasePlan: loop.Phase("plan"), PhaseDraft: loop.Phase(DraftPhase), PhaseReview: loop.Phase("review"),
-		KaneoItem: content.KaneoItem, KaneoSkill: content.KaneoSkill, Continue: content.Continue,
+		KaneoSkill: content.KaneoSkill, Continue: content.Continue,
 		Brief: content.Brief, LadderItem: content.LadderItem,
 		ContParallel: cont + " " + content.ParallelWave, BriefEpic: brief + " " + EpicIDPlaceholder,
 		KindNames: strings.Join(kindNames(), " / "), MaxStorySize: maxStorySize, RoundSize: roundSize,

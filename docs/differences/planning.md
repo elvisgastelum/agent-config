@@ -12,9 +12,9 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `unit/planning/constants/PLAN_SCHEMA`
 - The store path rule tells agents to use agi run plan new and agi run query --plan <plan id> instead of sqlite3. (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
   - `unit/planning/constants/STORE_PATH_RULE`
-- The planning skill, command and prompt (planningMarkdown) and the planner agents (plannerBody) use agi run plan new and agi run query instead of sqlite3 and the PRAGMA write prefix, and step 1 runs agi catalog --json instead of agent-config catalog --json. (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
+- The planning skill, command and prompt (planningMarkdown) and the planner agents (plannerBody) use agi run plan new and agi run query instead of sqlite3 and the PRAGMA write prefix, and step 1 runs agi catalog --json instead of agent-config catalog --json. It finds Kaneo by its skill, since the kaneo item became a mode of the track item (IPT-74). (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
   - `unit/planning/texts/**`
-- The planning skill, command and prompt now use agi run plan new and agi run query instead of sqlite3 and the PRAGMA write prefix, and step 1 runs agi catalog --json instead of agent-config catalog --json. (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
+- The planning skill, command and prompt now use agi run plan new and agi run query instead of sqlite3 and the PRAGMA write prefix, and step 1 runs agi catalog --json instead of agent-config catalog --json. It finds Kaneo by its skill, since the kaneo item became a mode of the track item (IPT-74). (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
   - `planning-*-c*/*/**/skills/planning/SKILL.md`
   - `combo-t3-composed-user-claude/*/**/skills/planning/SKILL.md`
   - `combo-t3-first-project-codex/*/**/skills/planning/SKILL.md`
@@ -40,7 +40,7 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `combo-t3-first-project-codex/*/HOME/.local/state/agent-config/manifest.json`
 - In status --json the planning file records' sha is the new text's (the planning skill and planner agents use agi run plan new and agi run query instead of sqlite3). (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
   - `planning-*-[cop][oip]*/04-status-json/stdout`
-- The planning skill, command and prompt text use agi run plan new and agi run query instead of sqlite3 and the PRAGMA write prefix, and step 1 runs agi catalog --json instead of agent-config catalog --json. (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
+- The planning skill, command and prompt text use agi run plan new and agi run query instead of sqlite3 and the PRAGMA write prefix, and step 1 runs agi catalog --json instead of agent-config catalog --json. It finds Kaneo by its skill, since the kaneo item became a mode of the track item (IPT-74). (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
   - `unit/planning/ops/*/*/*/0/content`
 - The matcher ends with mcp__agi__.*, every tool of agi's MCP server. (decision: IPT-72: a planning session writes nothing for the team through the MCP server)
   - `unit/planning/constants/PLANNING_GUARD_MATCHER`

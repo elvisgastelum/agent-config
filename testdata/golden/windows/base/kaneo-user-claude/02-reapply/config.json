@@ -75,7 +75,7 @@
   "minLines": 350,
   "catalog": [
     {
-      "item": "kaneo",
+      "item": "track",
       "runtimes": [
         "claude"
       ],
@@ -83,5 +83,8 @@
         "url": "https://kaneo.example.com"
       }
     }
-  ]
+  ],
+  "plans": {
+    "tracking": "kaneo"
+  }
 }

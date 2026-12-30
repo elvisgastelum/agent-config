@@ -1,6 +1,6 @@
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	d73c175cfe7a7516e9f1c1eef16e9121c83f265fec7f3045bc4b2eefe684d139
+HOME/.config/agent-config/config.json	0644	d160ae5dddb0176b2a3913eb4cd6e1f11cfefbc1306cb7ab5b4aa7fd22dd1e02
 HOME/.config/opencode/	dir
 HOME/.config/opencode/AGENTS.md	0644	e357ba83edaa0ba9e751d9e10768002fb523513b8c0124efcef6b3e8bc88d72c
 HOME/.config/opencode/agents/	dir

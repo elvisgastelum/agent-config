@@ -1,8 +1,25 @@
 # Kaneo
 
-## Purpose
+## The Kaneo mode
 
-The package `internal/kaneo` is an HTTP API client for several Kaneo instances at once. There is no production caller yet; consumers arrive in a later epic.
+`agi install track --tracking kaneo --url <url>` makes Kaneo the tracker of your plans and gives your agents what they need for it, in the scope you install it in (your user, or a repository with `--project <dir>`):
+
+- the skill `kaneo-work-tracking`: stories, estimates, labels, dependencies, branches and pull requests;
+- the agent `kaneo-scribe`, on a cheap model, which saves and reads tickets;
+- a block of rules in the instructions file of each runtime;
+- the MCP server `kaneo`, at `<url>/api/mcp`. Each runtime signs in to it by itself; `agi` saves no token for it.
+
+It is one of the modes of the [Track progress item](settings.md#the-track-progress-item). Choosing another mode, there or in the Configuration screen, takes these parts out again. When you choose `kaneo` in the Configuration screen and no address is saved yet, everything but the MCP server is installed, and the screen names the command that adds it.
+
+The rules of your user count in every repository that does not set another `tracking`.
+
+`agi` never copies plans, tickets or progress between a plan repo and Kaneo, in either direction. A plan is tracked in one place: `agi run plan progress` reads Kaneo for a plan whose `tracker` is `kaneo`, and never writes to it. Your agent writes tickets, through the MCP server.
+
+The `kaneo` item of v0.36.0 and older became this mode: see [From the kaneo item](upgrading.md#from-the-kaneo-item).
+
+## The client
+
+The package `internal/kaneo` is an HTTP API client for several Kaneo instances at once. `agi run plan progress` reads tasks with it. It is not the MCP server, which your agent uses.
 
 ## Addressing instances
 
