@@ -286,3 +286,66 @@ func TestLostAnswer(t *testing.T) {
 	broken()
 	Contains(t, serve(t, options(t, ana)).reads("inbox", nil, meta), "Team inbox: 1 decision\n")
 }
+
+// TestCancelledAnswer: updates in an answer that the client does not wait for any more are not seen, and nothing is sent.
+func TestCancelledAnswer(t *testing.T) {
+	r, ana, ben := team(t)
+	change(t, r.B, ben)
+	change(t, r.B, ben, "INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (5, 'pay', 'Which?', 'This', 'user')")
+	use(t, r.A)
+	opt := options(t, ana)
+	fetch := opt.Fetch
+	started, cancelled := make(chan struct{}, 2), make(chan struct{}, 2)
+	opt.Fetch = func(ctx context.Context) bool {
+		started <- struct{}{}
+		if len(cancelled) == 0 {
+			<-ctx.Done()
+			cancelled <- struct{}{}
+		}
+		return fetch(context.WithoutCancel(ctx))
+	}
+	c := serve(t, opt)
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() { <-started; cancel() }()
+	meta := mcp.Meta{"threadId": "s1"}
+	if _, err := c.CallTool(ctx, &mcp.CallToolParams{Name: "inbox", Meta: meta}); err == nil {
+		t.Error("a cancelled call has an answer")
+	}
+	Contains(t, c.reads("inbox", nil, meta), "Team inbox: 1 decision\n")
+}
+
+// TestStop: a signal to the server ends a call that waits for the network.
+func TestStop(t *testing.T) {
+	r, ana, _ := team(t)
+	use(t, r.A)
+	opt := options(t, ana)
+	started := make(chan struct{})
+	opt.Fetch = func(ctx context.Context) bool {
+		close(started)
+		<-ctx.Done()
+		return false
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- mcpserver.Serve(ctx, inR, outW, opt)
+		_ = outW.Close()
+	}()
+	c, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), &mcp.IOTransport{Reader: outR, Writer: inW}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = c.CallTool(t.Context(), &mcp.CallToolParams{Name: "next"}) }()
+	<-started
+	stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the server did not stop")
+	}
+}

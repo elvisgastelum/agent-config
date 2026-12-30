@@ -25,7 +25,7 @@ import (
 // Name is the name of the server in the configuration of a runtime.
 const Name = "agi"
 
-// readLimit is how long a tool waits for other agi processes once the sync is over. Together with the limit of the
+// readLimit is how long a tool takes at most to open and read the plans once the sync is over. Together with the limit of the
 // sync it stays below the 60 seconds after which Codex and Pi give a call up.
 const readLimit = 20 * time.Second
 
@@ -47,7 +47,7 @@ type Options struct {
 
 // Serve answers the client until in ends or ctx is done. Only messages of the protocol go to out.
 func Serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, opt Options) error {
-	s := &server{Options: opt, sent: map[string]func(){}}
+	s := &server{Options: opt, ctx: ctx, sent: map[string]func(){}}
 	srv := mcp.NewServer(&mcp.Implementation{Name: Name, Title: "agent-config", Version: opt.Version}, &mcp.ServerOptions{
 		Instructions: instructions,
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}, // the tools never change
@@ -62,24 +62,41 @@ func Serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, opt Option
 
 type server struct {
 	Options
-	working sync.Mutex // one tool at a time: they share the clone, and the inbox its cursor
+	ctx     context.Context // of Serve: the SDK does not end the calls with it
+	working sync.Mutex      // one tool at a time: they share the clone, and the inbox its cursor
 
 	mu   sync.Mutex
 	last int
 	sent map[string]func() // see afterSent
 }
 
-// store syncs and opens the plans for a call. Every call syncs, as every agi command does.
-func (s *server) store(ctx context.Context, req *mcp.CallToolRequest) (store planstore.Store, fresh bool, err error) {
-	fresh = s.Fetch(ctx)
-	if err := ctx.Err(); err != nil {
-		return store, false, err
+// answer is what every tool does: it syncs, as every agi command does, opens the plans for the session of the call, and
+// has read answer from them. fresh is whether the sync worked.
+func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func(ctx context.Context, store planstore.Store, fresh bool) (*mcp.CallToolResult, error)) (*mcp.CallToolResult, any, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(s.ctx, cancel)()
+	s.working.Lock()
+	defer s.working.Unlock()
+	fresh := s.Fetch(ctx)
+	if ctx.Err() != nil {
+		return nil, nil, failed(ctx.Err())
 	}
-	store, err = s.Open(ctx)
+	ctx, done := context.WithTimeout(ctx, readLimit)
+	defer done()
+	store, err := s.Open(ctx)
 	if err != nil {
-		return store, fresh, err
+		return nil, nil, failed(err)
 	}
-	return store.InSession(sessionOf(req.Params.Meta)), fresh, nil
+	res, err := read(ctx, store.InSession(sessionOf(req.Params.Meta)), fresh)
+	var alone *planrepo.NotConnectedError
+	switch {
+	case errors.As(err, &alone): // no error: the server runs in every repository of a person who installed it for the user
+		return textResult(notConnected, true), nil, nil
+	case err != nil:
+		return nil, nil, failed(err)
+	}
+	return res, nil, nil
 }
 
 // sessionKeys are where a runtime that does not name its session in the environment of the server does so in a call:
@@ -124,25 +141,24 @@ func (s *server) afterSent(res *mcp.CallToolResult, then func()) {
 	res.Meta = mcp.Meta{sentKey: id}
 }
 
-func (s *server) wasSent(msg jsonrpc.Message) {
+// takeSent returns what to do once the client got msg, nil for nothing, and forgets it.
+func (s *server) takeSent(msg jsonrpc.Message) func() {
 	res, ok := msg.(*jsonrpc.Response)
 	if !ok || res.Error != nil {
-		return
+		return nil
 	}
 	var result struct {
 		Meta map[string]any `json:"_meta"`
 	}
 	if json.Unmarshal(res.Result, &result) != nil {
-		return
+		return nil
 	}
 	id, _ := result.Meta[sentKey].(string)
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	then := s.sent[id]
 	delete(s.sent, id)
-	s.mu.Unlock()
-	if then != nil {
-		then()
-	}
+	return then
 }
 
 // transport tells the server which results reached the client.
@@ -156,18 +172,47 @@ func (t *transport) Connect(ctx context.Context) (mcp.Connection, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &connection{Connection: c, s: t.s}, nil
+	return &connection{Connection: c, s: t.s, dropped: map[jsonrpc.ID]bool{}}, nil
 }
 
 type connection struct {
 	mcp.Connection
 	s *server
+
+	mu      sync.Mutex
+	dropped map[jsonrpc.ID]bool
+}
+
+// DropResponse is how the SDK says that the client cancelled a call. It ignores an answer that still comes, so none is
+// sent.
+func (c *connection) DropResponse(id jsonrpc.ID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.dropped[id] = true
+}
+
+func (c *connection) isDropped(msg jsonrpc.Message) bool {
+	res, ok := msg.(*jsonrpc.Response)
+	if !ok {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	was := c.dropped[res.ID]
+	delete(c.dropped, res.ID)
+	return was
 }
 
 func (c *connection) Write(ctx context.Context, msg jsonrpc.Message) error {
+	then := c.s.takeSent(msg)
+	if c.isDropped(msg) {
+		return nil
+	}
 	if err := c.Connection.Write(ctx, msg); err != nil {
 		return fmt.Errorf("the client did not get a message: %w", err)
 	}
-	c.s.wasSent(msg)
+	if then != nil {
+		then()
+	}
 	return nil
 }

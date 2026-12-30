@@ -2,12 +2,12 @@ package mcpserver
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/elvisgastelum/agent-config/internal/inbox"
-	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
 const instructions = "The plan repo of a team: what teammates and their agents changed, and which tickets are free. " +
@@ -43,59 +43,37 @@ func (s *server) addReadTools(srv *mcp.Server) {
 }
 
 func (s *server) inbox(ctx context.Context, req *mcp.CallToolRequest, _ inboxInput) (*mcp.CallToolResult, any, error) {
-	s.working.Lock()
-	defer s.working.Unlock()
-	store, fresh, err := s.store(ctx, req)
-	if err != nil {
-		return nil, nil, failed(err)
-	}
-	ctx, cancel := context.WithTimeout(ctx, readLimit)
-	defer cancel()
-	box, err := inbox.Read(ctx, s.DataDir, store)
-	if err != nil {
-		return answerOf(err)
-	}
-	if box.Warning != "" {
-		s.Warn(box.Warning)
-	}
-	text := box.Text
-	if text == "" {
-		text = "no updates for this session\n"
-	}
-	res := textResult(text, fresh)
-	s.afterSent(res, func() {
-		if err := box.Done(); err != nil {
-			s.Warn(err.Error())
+	return s.answer(ctx, req, func(ctx context.Context, store planstore.Store, fresh bool) (*mcp.CallToolResult, error) {
+		box, err := inbox.Read(ctx, s.DataDir, store)
+		if err != nil {
+			return nil, err
 		}
+		if box.Warning != "" {
+			s.Warn(box.Warning)
+		}
+		text := box.Text
+		if text == "" {
+			text = "no updates for this session\n"
+		}
+		res := textResult(text, fresh)
+		s.afterSent(res, func() {
+			if err := box.Done(); err != nil {
+				s.Warn(err.Error())
+			}
+		})
+		return res, nil
 	})
-	return res, nil, nil
 }
 
 func (s *server) next(ctx context.Context, req *mcp.CallToolRequest, in nextInput) (*mcp.CallToolResult, any, error) {
 	if in.Limit < 0 || in.Limit > inbox.MaxNext {
-		return nil, nil, errors.New("limit must be from 1 to 10")
+		return nil, nil, fmt.Errorf("limit must be from 1 to %d", inbox.MaxNext)
 	}
-	s.working.Lock()
-	defer s.working.Unlock()
-	store, fresh, err := s.store(ctx, req)
-	if err != nil {
-		return nil, nil, failed(err)
-	}
-	ctx, cancel := context.WithTimeout(ctx, readLimit)
-	defer cancel()
-	text, err := inbox.Next(ctx, store, inbox.NextOptions{Plan: in.Plan, Max: in.Limit})
-	if err != nil {
-		return answerOf(err)
-	}
-	return textResult(text, fresh), nil, nil
-}
-
-// answerOf is what a tool says about an error. A repository without a plan repo is none: the server runs in every
-// repository of a person who has it installed for the user.
-func answerOf(err error) (*mcp.CallToolResult, any, error) {
-	var alone *planrepo.NotConnectedError
-	if errors.As(err, &alone) {
-		return textResult(notConnected, true), nil, nil
-	}
-	return nil, nil, failed(err)
+	return s.answer(ctx, req, func(ctx context.Context, store planstore.Store, fresh bool) (*mcp.CallToolResult, error) {
+		text, err := inbox.Next(ctx, store, inbox.NextOptions{Plan: in.Plan, Max: in.Limit})
+		if err != nil {
+			return nil, err
+		}
+		return textResult(text, fresh), nil
+	})
 }
