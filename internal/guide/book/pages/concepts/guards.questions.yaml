@@ -1,0 +1,27 @@
+- question: In the session where you planned the export of bookings, you ask the agent to build the Export button. The edit is refused. What do you do?
+  answers:
+    - text: Finish the plan, then build in a fresh session.
+      correct: true
+      explanation: The planning guard stays on for the whole session, so the building happens in a new one.
+    - text: Type `/compact` and ask for the same edit again.
+      explanation: The guard of planning stays on after `/compact`.
+    - text: Look for the error in your project and fix it first.
+      explanation: A refusal is not an error in your project. The guard stopped the step, and nothing was written.
+- question: You use OpenCode with the item `commit`. What keeps a commit message to one title line?
+  answers:
+    - text: A guard that refuses any longer message.
+      explanation: Guards run only in Claude Code.
+    - text: The rule as text, so you check the commit yourself.
+      correct: true
+      explanation: The other agents get the rule as text, which can be missed. Look at the result more often.
+    - text: Nothing, since OpenCode gets no part of the item.
+      explanation: OpenCode gets the same rules as text.
+- question: A guard refused a step, and the agent keeps trying it again in other ways. What is the best move?
+  answers:
+    - text: Let it go on until one of the ways works.
+      explanation: The guard refused the step because it breaks a rule. Another way to the same step is still unwanted.
+    - text: Take it that some files are now half written.
+      explanation: A refused step does not run, so it writes nothing.
+    - text: Stop it, read the refusal and decide what you want.
+      correct: true
+      explanation: The message says which way is allowed. If none fits, the choice is yours.

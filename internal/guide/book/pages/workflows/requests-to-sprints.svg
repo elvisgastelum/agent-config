@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 400" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>From a request to a sprint</title>
+  <desc>A request becomes a PRD with /prd, which holds rule R1 with an example. /planning turns it into tickets whose done when names R1. /sprint plan puts a ticket of 3 points into a sprint.</desc>
+  <rect x="0.5" y="0.5" width="339" height="399" rx="10" fill="#ffffff" stroke="#888888"/>
+  <g fill="#f2f2f2" stroke="#333333">
+    <rect x="20" y="16" width="300" height="40" rx="6"/>
+    <rect x="20" y="108" width="300" height="58" rx="6" fill="#e0e0e0"/>
+    <rect x="20" y="218" width="300" height="58" rx="6"/>
+    <rect x="20" y="328" width="300" height="58" rx="6" fill="#e0e0e0"/>
+  </g>
+  <g fill="#111111" text-anchor="middle">
+    <text x="170" y="41">A request</text>
+    <text x="170" y="132" font-weight="bold">PRD: what and why</text>
+    <text x="170" y="153">R1 with an example</text>
+    <text x="170" y="242" font-weight="bold">Tickets</text>
+    <text x="170" y="263">done when ... (R1)</text>
+    <text x="170" y="352" font-weight="bold">Sprint</text>
+    <text x="170" y="373">ticket with R1: 3 points</text>
+  </g>
+  <g stroke="#333333" stroke-width="1.5" fill="none">
+    <path d="M110 56 V99"/>
+    <path d="M110 166 V209"/>
+    <path d="M110 276 V319"/>
+  </g>
+  <g fill="#333333">
+    <path d="M105 98 H115 L110 108 Z"/>
+    <path d="M105 208 H115 L110 218 Z"/>
+    <path d="M105 318 H115 L110 328 Z"/>
+  </g>
+  <g fill="#111111">
+    <text x="124" y="86">/prd</text>
+    <text x="124" y="196">/planning</text>
+    <text x="124" y="306">/sprint plan</text>
+  </g>
+</svg>

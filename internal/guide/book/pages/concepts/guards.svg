@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 372" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>What a guard does</title>
+  <desc>The agent wants to do a step and the guard checks it. If it is allowed, the step runs. If it is refused, nothing happens and the agent reads why. It then takes the allowed way, or asks you.</desc>
+  <rect x="1" y="1" width="338" height="370" rx="10" fill="#ffffff" stroke="#888888"/>
+  <g fill="#f2f2f2" stroke="#333333">
+    <rect x="70" y="16" width="200" height="44" rx="6"/>
+    <rect x="70" y="92" width="200" height="44" rx="6" fill="#e0e0e0"/>
+    <rect x="16" y="190" width="140" height="56" rx="6"/>
+    <rect x="184" y="190" width="140" height="56" rx="6"/>
+    <rect x="184" y="298" width="140" height="56" rx="6"/>
+  </g>
+  <g stroke="#333333" stroke-width="1.5" fill="none">
+    <path d="M170 60 V83"/>
+    <path d="M120 136 L86 181"/>
+    <path d="M220 136 L254 181"/>
+    <path d="M254 246 V289"/>
+  </g>
+  <g fill="#333333">
+    <path d="M165 82 H175 L170 92 Z"/>
+    <path d="M82 177 L90 183 L80 190 Z"/>
+    <path d="M250 183 L258 177 L260 190 Z"/>
+    <path d="M249 288 H259 L254 298 Z"/>
+  </g>
+  <g fill="#111111" text-anchor="middle">
+    <text x="170" y="43">Agent wants to do a step</text>
+    <text x="170" y="119" font-weight="bold">Guard checks</text>
+    <text x="86" y="214" font-weight="bold">Allowed</text>
+    <text x="86" y="234">the step runs</text>
+    <text x="254" y="214" font-weight="bold">Refused</text>
+    <text x="254" y="234">nothing happens</text>
+    <text x="254" y="322">takes the allowed</text>
+    <text x="254" y="342">way, or asks you</text>
+  </g>
+  <text x="244" y="272" text-anchor="end" fill="#111111">agent reads why</text>
+</svg>
