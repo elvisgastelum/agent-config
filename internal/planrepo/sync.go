@@ -129,6 +129,30 @@ func (s *Sync) Notes() []string {
 	return append(out, s.notes...)
 }
 
+// KeepNotes leaves the messages of Notes that no later sync would find again for the next command, for a sync whose
+// output nobody reads.
+func (s *Sync) KeepNotes() error {
+	if len(s.notes) == 0 {
+		return nil
+	}
+	_, unlock, err := s.c.take(context.Background(), lockFile, time.Second)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	file := filepath.Join(s.c.Home, notesFile)
+	var notes []string
+	if kept, err := readSmall(file); err == nil { // another agi may have added some
+		for _, note := range strings.Split(string(kept), "\n") {
+			notes = appendNew(notes, note)
+		}
+	}
+	for _, note := range s.notes {
+		notes = appendNew(notes, note)
+	}
+	return writeWhole(file, []byte(strings.Join(notes, "\n")))
+}
+
 // forget removes the notes that are about to be shown from notesFile. Another agi may have added some, and while
 // one works they stay, so that they are rather shown twice than never.
 func (s *Sync) forget() {

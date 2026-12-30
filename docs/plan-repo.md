@@ -115,7 +115,7 @@ syncs the clone, whatever it does:
 
 Nothing runs in the background. A command in a repository without a plan repo, or on a machine without
 the clone, does nothing of this. Neither do `agi run hook`, `agi run statusline`, `--help`, `--version`,
-`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them.
+`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them. `agi run mcp` does the first half at each call of a tool, see [the MCP server](#the-mcp-server).
 
 A sync that fails prints a `warning:` line on stderr. The command still runs, on the plans that this
 machine has, and its output and exit code stay the same. Only Ctrl-C during the first half ends the command.
@@ -300,6 +300,42 @@ was not written for 60 days may be removed. The session is the one that a [chang
 terminal without an agent there is none, so each `agi run inbox` there shows what counts now, within the same limits.
 
 A [planning session](planning-guard.md) may run it. It exits 0, also without updates, and 2 in a repository without a plan repo.
+
+## The MCP server
+
+`agi install mcp-server` lets an agent read the plan repo through tools instead of commands. It adds the MCP server `agi` to the
+configuration of Claude Code, OpenCode, Codex and Pi, for your user or for one repository with `--project <dir>`. The runtime starts
+the server, `agi run mcp`, itself. It talks over stdin and stdout only: no port is opened, and it ends with the runtime.
+
+| Tool | What it gives |
+| --- | --- |
+| `inbox` | The text of [`agi run inbox`](#the-inbox), with the same cursor. An update counts as seen only once the runtime got the answer |
+| `next` | Tickets that can be started now, 5 or up to 10 (`limit`), of all plans or of one (`plan`) |
+
+Both only read, and say so to the runtime. They push nothing and claim nothing, and a [planning session](planning-guard.md) may call them.
+
+**What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans. Only
+those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
+nobody, then those of others; within that, by plan and ticket id. The answer also counts the tickets that are claimed or blocked.
+
+**Which repository.** The one of the folder that the runtime starts the server in, which is the folder of the session. In a repository
+without a plan repo both tools say that there is nothing to read.
+
+**Fresh data.** Each call fetches first, as the [sync](#sync) before a command does, for at most `AGENT_CONFIG_SYNC_SECONDS` and never more
+than 30 seconds. When that fails the answer says that it can be out of date. Between calls the server holds no lock, so commands
+work beside it. A message of the sync for you waits for your next `agi` command.
+
+**Which session.** The thread of T3 Code when there is one, else the session that the runtime names: Claude Code in the environment of
+the server, Codex and OpenCode in each call. Pi names none, and neither do older versions of Codex and OpenCode, so the inbox there shows what
+counts now each time. Claude Code keeps a running server after `/clear`, with the id of the session before, so what that one was shown is not
+shown again; `agi run inbox` goes by the new session.
+
+**When the agent calls it.** OpenCode, Codex and Pi also get a short block in their instructions file: call `inbox` at the start and before
+closing a ticket. The runtime asks you before a tool runs unless you allow it there; agi approves nothing in advance.
+
+Codex starts a server with few variables, so the entry names the ones that agi and git need, such as `SSH_AUTH_SOCK`. The entry for
+your user runs agi's own start script in its data folder, which finds `agi` also when the runtime has a short `PATH`. The entry of a
+repository is committed and runs `agi` from the `PATH`. `agi uninstall mcp-server` takes everything out again.
 
 ## Compacting a plan
 
