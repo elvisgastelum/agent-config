@@ -1,0 +1,36 @@
+- question: A test run fails and prints a very long output. What do you give the agent?
+  answers:
+    - text: The whole output, pasted into your message.
+      explanation: All of it then stays in the session and is processed again in every later step.
+    - text: The path of a file that holds the output, and your question.
+      correct: true
+      explanation: A helper agent can read the file and answer in a few lines, so the long output stays out of your session.
+    - text: Only the last line of the output, pasted into your message.
+      explanation: The first error is often much further up. A path lets a helper look at all of it.
+- question: You finished one ticket and agreed on something that affects the next one. What do you do first?
+  answers:
+    - text: Ask the agent to write the decision into the ticket or the plan.
+      correct: true
+      explanation: A new session knows nothing of the old conversation. It can only read what was saved.
+    - text: Open a new session at once and name the next ticket.
+      explanation: The decision exists only in the old conversation, so the new session never learns it.
+    - text: Keep the same session for the next ticket so nothing is lost.
+      explanation: The session keeps growing, and a full one gets its older part summarized, which can lose details.
+- question: In Claude Code, your session is refused when it reads a long file in one go. What does this mean?
+  answers:
+    - text: The file is damaged and you have to repair it first.
+      explanation: Nothing is wrong with the file. The refusal is about how much would enter the session.
+    - text: The agent can no longer work with this file at all.
+      explanation: It can still work with it, through a helper or by reading only the part it needs.
+    - text: The guard works, and the agent sends a helper or reads a part.
+      correct: true
+      explanation: The guard keeps long files out of your session. It is no error, and you can change the limit.
+- question: A helper reports that a filter is missing in one function. What should happen before the code changes?
+  answers:
+    - text: The agent reads the exact lines it is about to change.
+      correct: true
+      explanation: A summary can be wrong. Reading those few lines costs little and catches that.
+    - text: The agent changes the code at once, based on the report.
+      explanation: The report is a summary, and a summary can be wrong or leave something out.
+    - text: The agent reads the whole project again to be sure.
+      explanation: That fills the session with what the helper was meant to keep out. The lines in question are enough.

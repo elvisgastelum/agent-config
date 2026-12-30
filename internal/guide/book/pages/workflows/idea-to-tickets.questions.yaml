@@ -1,0 +1,36 @@
+- question: The agent asks which file format members need. You have no opinion and skip the question. What happens?
+  answers:
+    - text: It takes its recommended answer and notes that you did not choose it.
+      correct: true
+      explanation: Planning goes on. You can find these decisions in the report and change them before anyone builds.
+    - text: It stops until you answer.
+      explanation: You may skip a question. Each one has a recommended answer for this case.
+    - text: It leaves the format open, and the agent that builds the ticket picks one.
+      explanation: That is the guessing this workflow prevents. The plan always records an answer, or a ticket that says what is still open.
+- question: The tickets are written and look right. How do you get them built?
+  answers:
+    - text: Tell the same session to start on the first ticket.
+      explanation: A planning session does not build. In Claude Code a guard refuses edits outside `.plans` there.
+    - text: Start a new session and type `/continue` with the id of the ticket.
+      correct: true
+      explanation: The tickets are saved, so a new session can read them. It starts without the long planning conversation.
+    - text: Copy the planning conversation into a new session.
+      explanation: You do not need to. What was decided is in the plan, and the rest would only fill the new session.
+- question: Which "done when" helps the agent that builds the ticket most?
+  answers:
+    - text: The export is fast and easy to use.
+      explanation: Two people can disagree about this, so nobody can say when the work is done.
+    - text: The code of the export is finished.
+      explanation: This repeats the task. It does not say how to find out whether the export does the right thing.
+    - text: A test shows that the file holds only the bookings of that member.
+      correct: true
+      explanation: Anyone can run the test and get a clear yes or no. The agent can check its own work with it.
+- question: For which of these is `/planning` worth its questions?
+  answers:
+    - text: Members should be able to invite friends to a booking.
+      correct: true
+      explanation: It leaves much open, such as who pays and who may cancel. Those are decisions for you, before the code.
+    - text: The button says "Exprot" and should say "Export".
+      explanation: Nothing is open here. Ask your agent for the change directly.
+    - text: A list should show 20 bookings per page in place of 10.
+      explanation: You just described the whole change in one sentence. Asking for it directly is quicker.
