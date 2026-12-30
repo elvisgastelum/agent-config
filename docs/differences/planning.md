@@ -42,3 +42,8 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `planning-*-[cop][oip]*/04-status-json/stdout`
 - The planning skill, command and prompt text use agi run plan new and agi run query instead of sqlite3 and the PRAGMA write prefix, and step 1 runs agi catalog --json instead of agent-config catalog --json. (decision: RIG-154 (epic RIG-149): planning content uses agi run query; IPT-44: the texts name commands as agi, under agi run where they moved)
   - `unit/planning/ops/*/*/*/0/content`
+- The matcher ends with mcp__agi__.*, every tool of agi's MCP server. (decision: IPT-72: a planning session writes nothing for the team through the MCP server)
+  - `unit/planning/constants/PLANNING_GUARD_MATCHER`
+  - `unit/planning/ops/claude/*/*/*/matcher`
+- The label names the matcher, which ends with mcp__agi__.*. (decision: IPT-72: a planning session writes nothing for the team through the MCP server)
+  - `unit/planning/ops/claude/*/*/*/label`

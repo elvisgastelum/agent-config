@@ -27,14 +27,14 @@ HOME/.claude/agents/ladder-user-experience-fast.md	0644	9b5dd02aa1ae02ab2028a09b
 HOME/.claude/agents/planner-balanced.md	0644	f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d
 HOME/.claude/agents/planner-deep.md	0644	4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230
 HOME/.claude/agents/planner-fast.md	0644	93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a
-HOME/.claude/settings.json	0644	d5bd839108f356deb703e2cfef422d6d71ec636d48001fc271e84aa7f7b9aad7
+HOME/.claude/settings.json	0644	37d266422ddba70f12524137cd701dd48c141875d1e45eed24ea1057b36eb42d
 HOME/.claude/skills/	dir
 HOME/.claude/skills/commit/	dir
 HOME/.claude/skills/commit/SKILL.md	0644	97d4b7ba1bc2a96ba428ee23aea339605a74ec280364ab10f200be234d4b59de
 HOME/.claude/skills/model-ladder/	dir
 HOME/.claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51d8002f2f94fec65d6211c999dcf1a7d
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	1d835e27f28b6c8b4f37e858aa5a7293383820e477b0044f257efa860cbfe5cc
+HOME/.claude/skills/planning/SKILL.md	0644	27d55a110224d5ff82951ca983b1ed885ad19c7c3808a8d2474ae8eb0a345bed
 HOME/.claude/skills/t3-code/	dir
 HOME/.claude/skills/t3-code/SKILL.md	0644	ee00f3e5ed13f1ee720cf9ac8ae55454761bf9f9288c1dfe1d50dc7c4d82a4b3
 HOME/.codex/	dir
@@ -73,7 +73,7 @@ HOME/.codex/skills/commit/SKILL.md	0644	4861be17e58fb8dbf41ebdd8f1a00738453f4e55
 HOME/.codex/skills/model-ladder/	dir
 HOME/.codex/skills/model-ladder/SKILL.md	0644	024288f8eec4c40ae06f057909de146d8fd938ae07723ddefb0e939706a2d2eb
 HOME/.codex/skills/planning/	dir
-HOME/.codex/skills/planning/SKILL.md	0644	48d27cb9f8ecb82b915b516d3d782339f2a8229a35dc84a3a313f4df8fdb3915
+HOME/.codex/skills/planning/SKILL.md	0644	36bf86943bd10ce1b634f395351489ead64ba1fedd13162299a40f4d97273ece
 HOME/.codex/skills/planning/agents/	dir
 HOME/.codex/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 HOME/.codex/skills/t3-code/	dir
@@ -84,4 +84,4 @@ HOME/.config/agent-config/config.json	0644	e8386ed3440d11cba469b5d2feec3dd751f0f
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	72384e15b3c0022ba170d7dacaba831014e81e49a5e6680e15f9a4ff44fbe14c
+HOME/.local/state/agent-config/manifest.json	0644	8b27a2dcf7a32dce9bd62764b8fdbbae8175f6920337c08d904385e9caeabd77

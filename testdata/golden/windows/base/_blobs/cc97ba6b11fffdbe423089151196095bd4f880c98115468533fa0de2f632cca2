@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<HOME>\\.claude\\skills\\planning\\SKILL.md",
+      "label": "planning action",
+      "item": "planning@user",
+      "createdDirs": [
+        "<HOME>\\.claude\\skills\\planning",
+        "<HOME>\\.claude\\skills",
+        "<HOME>\\.claude"
+      ],
+      "sha": "f7e76ca09f8ad071d50c27a870e89a8b374303529e16e9aa74a8acc6b873a97f",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<HOME>\\.claude\\agents\\planner-fast.md",
+      "label": "planning agent planner-fast (claude-haiku-5-5)",
+      "item": "planning@user",
+      "createdDirs": [
+        "<HOME>\\.claude\\agents"
+      ],
+      "sha": "93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<HOME>\\.claude\\agents\\planner-balanced.md",
+      "label": "planning agent planner-balanced (claude-sonnet-5-5)",
+      "item": "planning@user",
+      "createdDirs": [],
+      "sha": "f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<HOME>\\.claude\\agents\\planner-deep.md",
+      "label": "planning agent planner-deep (claude-opus-5-5)",
+      "item": "planning@user",
+      "createdDirs": [],
+      "sha": "4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<HOME>\\.claude\\CLAUDE.md",
+      "label": "planning instructions block",
+      "item": "planning@user",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:planning: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:planning -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "json-hook",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<HOME>\\.claude\\settings.json",
+      "label": "PreToolUse hook (^(?:Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|mcp__t3-code__delegate_task|mcp__t3-code__t3_thread_launch|mcp__t3-code__create_threads|mcp__t3-code__t3_thread_send|mcp__t3-code__t3_worktree_handoff|mcp__t3-code__schedule_task|mcp__t3-code__run_scheduled_task_now|mcp__agi__.*)$) planning guard",
+      "item": "planning@user",
+      "createdDirs": [],
+      "event": "PreToolUse",
+      "command": "<HOME>\\.local\\share\\agent-config\\bin\\agi.exe",
+      "args": [
+        "run",
+        "hook",
+        "planning-guard"
+      ],
+      "createdFile": true,
+      "hookCreated": "hooks",
+      "version": "<VERSION>"
+    }
+  ]
+}

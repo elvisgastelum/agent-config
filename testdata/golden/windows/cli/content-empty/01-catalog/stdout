@@ -44,7 +44,7 @@ track                       Track progress
                             install: agent-config install track [--project <dir>]
 
 mcp-server                  Team updates over MCP
-                            the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free; it only reads
+                            the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free, and lets it claim a ticket, set its status and record decisions and blockers
                             installed: no
                             install: agent-config install mcp-server [--project <dir>]
 

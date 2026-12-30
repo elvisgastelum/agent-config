@@ -6,7 +6,7 @@ HOME/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73f45
 HOME/.claude/agents/planner-balanced.md	0644	f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d
 HOME/.claude/agents/planner-deep.md	0644	4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230
 HOME/.claude/agents/planner-fast.md	0644	93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a
-HOME/.claude/settings.json	0644	4ff2ac497b2446c96bb2275fba97e7dbf763536563d02a9f59fdb617ebc97d88
+HOME/.claude/settings.json	0644	5a66d7a5cd432be8be2ae2f1ec80c19118447460b74622f96eccc41c87c54816
 HOME/.claude/skills/	dir
 HOME/.claude/skills/brief/	dir
 HOME/.claude/skills/brief/SKILL.md	0644	410d0666d666dd499da5e3b588778709c413b3bb006756eb2c0aa5a068ba3310
@@ -15,7 +15,7 @@ HOME/.claude/skills/continue/SKILL.md	0644	42bfe2eafd10ffeb0ba650efc3ce8fc9b0c68
 HOME/.claude/skills/kaneo-work-tracking/	dir
 HOME/.claude/skills/kaneo-work-tracking/SKILL.md	0644	327049bb25be7588aede013cdfdc2f3b2ea323db94140e447270773e0dbf056c
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	1d835e27f28b6c8b4f37e858aa5a7293383820e477b0044f257efa860cbfe5cc
+HOME/.claude/skills/planning/SKILL.md	0644	27d55a110224d5ff82951ca983b1ed885ad19c7c3808a8d2474ae8eb0a345bed
 HOME/.claude/skills/t3-code/	dir
 HOME/.claude/skills/t3-code/SKILL.md	0644	ee00f3e5ed13f1ee720cf9ac8ae55454761bf9f9288c1dfe1d50dc7c4d82a4b3
 HOME/.config/	dir
@@ -24,4 +24,4 @@ HOME/.config/agent-config/config.json	0644	6108b637515667b044cf32ab6bf85b2d4a9a6
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	e8e1bea9a08c5f6c62036d0504a79056056db7b7e47e58426a33150df1f79670
+HOME/.local/state/agent-config/manifest.json	0644	ba8b2230a8e47513806971f588bb8b6404611fbc35fa8161e1c2b131e3bc6a8a

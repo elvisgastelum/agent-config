@@ -1,4 +1,4 @@
-// Package mcp_test has an agent that reads the plan repo through agi's MCP server while a teammate changes it.
+// Package mcp_test has an agent that reads and changes the plan repo through agi's MCP server while a teammate does too.
 package mcp_test
 
 import (
@@ -6,12 +6,14 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/mcpserver"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	. "github.com/elvisgastelum/agent-config/internal/planrepotest"
@@ -94,6 +96,14 @@ func options(t *testing.T, code *Code) mcpserver.Options {
 		Fetch: func(ctx context.Context, _ time.Duration) bool {
 			return code.Clone.NewSync(true, TestLimit).Before(ctx) == nil
 		},
+		FetchToWrite: func(ctx context.Context, most time.Duration) (bool, func(context.Context, time.Duration)) {
+			s := code.Clone.NewSync(false, TestLimit)
+			s.Within(most)
+			return s.Before(ctx) == nil, func(ctx context.Context, most time.Duration) {
+				s.Within(most)
+				_ = s.After(ctx)
+			}
+		},
 		Warn: func(text string) { t.Error(text) },
 	}
 }
@@ -154,7 +164,7 @@ func (c client) reads(tool string, args map[string]any, meta mcp.Meta) string {
 	return textOf(c.T, res)
 }
 
-// TestServer: the server lists its read tools, and a long-running one sees what a teammate pushes between two calls.
+// TestServer: the server lists its tools, says which only read, and a long-running one sees what a teammate pushes between two calls.
 func TestServer(t *testing.T) {
 	r, ana, ben := team(t)
 	change(t, r.B, ben)
@@ -169,11 +179,15 @@ func TestServer(t *testing.T) {
 	var names []string
 	for _, tool := range list.Tools {
 		names = append(names, tool.Name)
-		if a := tool.Annotations; a == nil || !a.ReadOnlyHint || a.OpenWorldHint == nil || *a.OpenWorldHint {
+		reads := slices.Contains(content.MCPReadTools(), tool.Name)
+		if a := tool.Annotations; a == nil || a.ReadOnlyHint != reads || a.OpenWorldHint == nil || *a.OpenWorldHint == reads ||
+			!reads && (!a.IdempotentHint || a.DestructiveHint == nil || *a.DestructiveHint != (tool.Name == "claim" || tool.Name == "progress")) {
 			t.Errorf("%s: annotations %+v", tool.Name, a)
 		}
 	}
-	if strings.Join(names, " ") != "inbox next" {
+	want := append(content.MCPReadTools(), content.MCPWriteTools()...)
+	slices.Sort(want)
+	if !slices.Equal(names, want) { // the guards know the tools by these lists
 		t.Errorf("tools %v", names)
 	}
 
@@ -249,6 +263,7 @@ func TestFailures(t *testing.T) {
 	for _, tool := range []string{"inbox", "next"} {
 		Contains(t, c.reads(tool, nil, nil), "not connected to a plan repo")
 	}
+	Contains(t, c.refuses("claim", map[string]any{"ticket": "A1"}, nil), "not connected to a plan repo") // else the agent thinks that it has the ticket
 }
 
 // lossy is an output that breaks at the answer with the updates.

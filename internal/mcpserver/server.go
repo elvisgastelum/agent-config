@@ -1,8 +1,9 @@
-// Package mcpserver is `agi run mcp`: the MCP server through which an agent reads the work of its team. It talks over
+// Package mcpserver is `agi run mcp`: the MCP server through which an agent reads and records the work of its team. It talks over
 // stdin and stdout only and never listens on a network. The runtime of the agent starts it, one for each session or for
 // several, and it ends when stdin closes.
 //
-// The tools that only read are in read.go. A tool that writes belongs in a file and a list of its own.
+// The tools that only read are in read.go, those that write in write.go. A runtime can allow the first and ask before
+// the second, and the guards of /planning, /prd and /sprint deny every tool that content.MCPReadTools does not name.
 package mcpserver
 
 import (
@@ -18,12 +19,13 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
 // Name is the name of the server in the configuration of a runtime.
-const Name = "agi"
+const Name = content.MCPServer
 
 // callLimit is how long a call takes at most, with the wait for the calls before it. Codex and Pi give a call up after 60
 // seconds.
@@ -32,6 +34,9 @@ const callLimit = 55 * time.Second
 // readLimit is the part of callLimit that is left to open and read the plans: the sync waits for the
 // remote only before it, and a call that waited so long that only this part is left does not sync.
 const readLimit = 20 * time.Second
+
+// endLimit is how long the server waits for the call that works when its client is gone.
+const endLimit = 5 * time.Second
 
 // maxError is how much of an error the agent sees, in bytes.
 const maxError = 1000
@@ -47,20 +52,33 @@ type Options struct {
 	// read. It reports
 	// whether that worked, or there was nothing to do.
 	Fetch func(ctx context.Context, limit time.Duration) bool
+	// FetchToWrite is Fetch for a call that writes afterwards. push then shares what it wrote: it waits at most as long as
+	// limit and works on the files until ctx ends. Whether that worked is in the plans (planstore.Plan.Sent), since what
+	// stays behind goes with a later push.
+	FetchToWrite func(ctx context.Context, limit time.Duration) (fresh bool, push func(ctx context.Context, limit time.Duration))
 	// Warn tells the person something. It never writes to the output of the server.
 	Warn func(text string)
 }
 
 // Serve answers the client until in ends or ctx is done. Only messages of the protocol go to out.
 func Serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, opt Options) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	s := &server{Options: opt, ctx: ctx, working: make(chan struct{}, 1), sent: map[string]func(){}}
 	srv := mcp.NewServer(&mcp.Implementation{Name: Name, Title: "agent-config", Version: opt.Version}, &mcp.ServerOptions{
 		Instructions: instructions,
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}, // the tools never change
 	})
 	s.addReadTools(srv)
+	s.addWriteTools(srv)
 	err := srv.Run(ctx, &transport{Transport: &mcp.IOTransport{Reader: in, Writer: out}, s: s})
-	if ctx.Err() != nil || errors.Is(err, io.EOF) {
+	stopped := ctx.Err() != nil
+	stop()
+	select { // the process ends now, so a call that still works on the files undoes or completes its step first
+	case s.working <- struct{}{}:
+	case <-time.After(endLimit):
+	}
+	if stopped || errors.Is(err, io.EOF) {
 		return nil
 	}
 	return err
@@ -79,15 +97,11 @@ type server struct {
 // answer is what every tool does: it syncs, as every agi command does, opens the plans for the session of the call, and
 // has read answer from them. fresh is whether the sync worked.
 func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func(ctx context.Context, store planstore.Store, fresh bool) (*mcp.CallToolResult, error)) (*mcp.CallToolResult, any, error) {
-	ctx, cancel := context.WithTimeout(ctx, callLimit)
-	defer cancel()
-	defer context.AfterFunc(s.ctx, cancel)()
-	select {
-	case s.working <- struct{}{}:
-		defer func() { <-s.working }()
-	case <-ctx.Done():
-		return nil, nil, failed(ctx.Err())
+	ctx, leave, err := s.turn(ctx)
+	if err != nil {
+		return nil, nil, failed(err)
 	}
+	defer leave()
 	fresh := s.fetch(ctx)
 	if ctx.Err() != nil {
 		return nil, nil, failed(ctx.Err())
@@ -100,11 +114,29 @@ func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func
 	var alone *planrepo.NotConnectedError
 	switch {
 	case errors.As(err, &alone): // no error: the server runs in every repository of a person who installed it for the user
-		return textResult(notConnected, true), nil, nil
+		return textResult(notConnected+"\n", true), nil, nil
 	case err != nil:
 		return nil, nil, failed(err)
 	}
 	return res, nil, nil
+}
+
+// turn waits until no other tool works. The context that it returns ends with the call, after callLimit or with the
+// server, and the function ends the turn.
+func (s *server) turn(ctx context.Context) (context.Context, func(), error) {
+	in, cancel := context.WithTimeout(ctx, callLimit)
+	unhook := context.AfterFunc(s.ctx, cancel)
+	end := func() {
+		unhook()
+		cancel()
+	}
+	select {
+	case s.working <- struct{}{}:
+		return in, func() { <-s.working; end() }, nil
+	case <-in.Done():
+		end()
+		return nil, nil, in.Err()
+	}
 }
 
 // fetch is Fetch in the time that the call has before readLimit.

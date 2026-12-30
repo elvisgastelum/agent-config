@@ -66,7 +66,7 @@
     {
       "id": "mcp-server",
       "title": "Team updates over MCP",
-      "description": "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free; it only reads",
+      "description": "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free, and lets it claim a ticket, set its status and record decisions and blockers",
       "maturity": "stable",
       "entries": []
     },

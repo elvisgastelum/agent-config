@@ -561,3 +561,26 @@ func TestNextSteps(t *testing.T) {
 		t.Errorf("solo beside the kaneo item of the project: %q", got)
 	}
 }
+
+// TestBlockForbidsWritesWhilePlanning: the plan repo mode installs the MCP server, and runtimes without the guards have
+// only this text to keep a planning session from its tools that write.
+func TestBlockForbidsWritesWhilePlanning(t *testing.T) {
+	mode, _ := plansettings.ModeNamed("plan-repo")
+	for _, project := range []bool{false, true} {
+		text := track.InstructionsBlock(mode, project)
+		for _, line := range strings.Split(text, "\n") {
+			if !strings.HasPrefix(line, "- Never call ") {
+				continue
+			}
+			for _, tool := range content.MCPWriteTools() {
+				if !strings.Contains(line, "`"+tool+"`") {
+					t.Errorf("project %v: the rule %q does not name %s", project, line, tool)
+				}
+			}
+			text = ""
+		}
+		if text != "" {
+			t.Errorf("project %v: no rule forbids the tools that write", project)
+		}
+	}
+}

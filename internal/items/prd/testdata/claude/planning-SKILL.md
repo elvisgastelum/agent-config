@@ -12,6 +12,7 @@ Argument: `$ARGUMENTS`. Its first word may name the kind of plan: `fix`, `ticket
 ## Ground rules
 
 - **Read-only.** This run is read-only: it changes no file outside .plans/ and no tracker item except this plan's own epics and stories.
+- **No team writes over MCP.** Never call the tools `claim`, `progress`, `decide` and `block` of the `agi` MCP server in this run: they change the plan repo for everyone at once. Its tools `inbox` and `next` only read.
 - **Facts are yours, decisions are the user's.** Look up whatever the code, the board or the tools can answer; ask the user only what they alone can decide.
 - **Plain words.** Write every question and summary so someone new to the field can answer it: name the concept, say in one line why it matters, and give the trade-off of each option. Match the user's vocabulary when they use technical terms.
 - **Recommend.** Every question carries your recommended answer and why. When the user skips a question or says to choose, take the recommendation and record it as decided by recommendation.

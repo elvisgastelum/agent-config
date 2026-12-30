@@ -19,12 +19,13 @@ import (
 // claudeT3Tool).
 func claudeT3Tool(tool string) string { return "mcp__" + content.T3Server + "__" + tool }
 
-// exactToolMatcher is a hook matcher that matches exactly these tool names. Claude Code reads a
+// exactToolMatcher is a hook matcher that matches exactly these tool names, which may be patterns. Claude Code reads a
 // matcher with a `-` (as in `t3-code`) as a regex, so it is anchored (t3.ts exactToolMatcher).
 func exactToolMatcher(tools []string) string { return "^(?:" + strings.Join(tools, "|") + ")$" }
 
 // PlanningGuardMatcher is the tools the planning guard hook runs for, the T3 Code tools that
-// start work elsewhere too (planning.ts PLANNING_GUARD_MATCHER).
+// start work elsewhere too (planning.ts PLANNING_GUARD_MATCHER), and every tool of agi's MCP server: the guard knows
+// the ones that only read, so an entry that is installed now also reaches a tool that a later agi adds.
 var PlanningGuardMatcher = func() string {
 	tools := []string{"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"}
 	tools = append(tools, content.WindowsShellTools()...)
@@ -32,6 +33,7 @@ var PlanningGuardMatcher = func() string {
 	for _, t := range content.T3LaunchTools() {
 		tools = append(tools, claudeT3Tool(t))
 	}
+	tools = append(tools, "mcp__"+content.MCPServer+"__.*")
 	return exactToolMatcher(tools)
 }()
 
