@@ -2,9 +2,9 @@
   answers:
     - text: It reads the chat of Monday's session.
       explanation: A new session starts without the old chat. That is why the decision is saved in a file.
-    - text: It reads the ticket and the decision from the plan.
+    - text: It reads the ticket, and the decision is in it.
       correct: true
-      explanation: Planning saved the question, the answer and the reason in `.plans`.
+      explanation: Planning put your answer in the list of what must be true when the ticket is done, and saved the ticket in `.plans`.
     - text: It works it out from the code alone.
       explanation: The code may not say which bookings to leave out. That was your decision.
 - question: A colleague asks what the way with agi costs you compared with just asking the agent. Which answer is right?

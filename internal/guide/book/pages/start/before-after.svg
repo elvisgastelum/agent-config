@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 520" role="img" font-family="system-ui, sans-serif" font-size="13">
   <title>Two sessions, without and with agi</title>
-  <desc>Without agi, the decision made in Monday's session does not reach Tuesday's session. With agi, Monday's session saves it in the folder .plans and Tuesday's session reads it.</desc>
+  <desc>Without agi, the decision made in Monday's session does not reach Tuesday's session. With agi, Monday's session saves it in a ticket in the folder .plans, and Tuesday's session reads the ticket.</desc>
   <rect x="1" y="1" width="338" height="518" rx="10" fill="#ffffff" stroke="#888888"/>
   <g fill="none" stroke="#888888">
     <rect x="12" y="12" width="316" height="200" rx="8"/>
@@ -22,8 +22,8 @@
     <text x="170" y="245" font-weight="bold">With agi</text>
     <text x="170" y="277">Monday: session 1</text>
     <text x="170" y="297">you: no cancelled bookings</text>
-    <text x="170" y="369" font-weight="bold">.plans</text>
-    <text x="170" y="389">No cancelled bookings</text>
+    <text x="170" y="369" font-weight="bold">Ticket in .plans</text>
+    <text x="170" y="389">done when: no cancelled bookings</text>
     <text x="170" y="463">Tuesday: session 2</text>
     <text x="170" y="483">knows</text>
   </g>

@@ -58,7 +58,7 @@ A web board for tickets that agi can use to track progress. It is one of the mod
 
 ## Ladder
 
-Three steps of models: fast, balanced and deep. Work starts on the cheapest one that can do it and climbs when that falls short, as in [model-ladder](../items/model-ladder.md).
+Three steps, fast, balanced and deep, each with a stronger model or more effort. Work starts on the cheapest step that can do it and climbs when the result falls short. See [model ladder](../items/model-ladder.md).
 
 ## MCP server
 

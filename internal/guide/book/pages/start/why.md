@@ -14,11 +14,11 @@ You choose from a catalog what your agent gets. Each entry is called an [item](.
 
 ### A new session does not know what you decided yesterday
 
-What you said in one [session](../start/glossary.md#session) is gone in the next. With the item `planning`, the agent asks you questions first. It saves your answers, and the work to do, in the folder `.plans` of your repository. With `continue`, a fresh session takes one piece of that work, a [ticket](../start/glossary.md#ticket), and reads the decisions with it.
+What you said in one [session](../start/glossary.md#session) is gone in the next. With the item `planning`, the agent asks you questions first. It saves your decisions in the folder `.plans` of your repository, and writes them into the pieces of work to do, the [tickets](../start/glossary.md#ticket). With `continue`, a fresh session takes one ticket and finds there what you decided.
 
 ### A long session fills up and loses what matters
 
-Files and logs pile up in one conversation. With `model-ladder`, helper agents on cheaper models do the reading and the simple edits. They send back a short answer, and the main session keeps the decisions.
+Files and logs pile up in one conversation. With `model-ladder`, helper agents do the reading and the simple edits on a cheaper model, or in Codex with less effort. They send back a short answer, and the main session keeps the decisions.
 
 ### Several agents change the same files
 

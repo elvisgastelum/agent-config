@@ -4,7 +4,7 @@ summary: Every kind of file agi writes, and how to undo each one
 order: 60
 ---
 
-agi writes files in three places: the config folder of your coding agent, a repository when you ask for it, and folders of its own. It does not keep running in the background: you start it, or your agent does, for a [guard](../start/glossary.md#guard) for example.
+agi writes files in three places: the config folder of your coding agent, a repository when you ask for it, and folders of its own. It does not run in the background: you start it, or your agent does, for example for a [guard](../start/glossary.md#guard).
 
 ![agi writes to your user folders, to one repository when you ask, and to folders of its own](changes.svg)
 
@@ -22,7 +22,7 @@ agi writes files in three places: the config folder of your coding agent, a repo
 | Guards and settings | `settings.json` | none | none | none |
 | MCP server | `~/.claude.json` | `config.toml` | `opencode.json` | `mcp.json` |
 
-`settings.json` also holds the status line (`statusline`), the permission mode (`bypass-permissions`) and, with `track` for a [plan repo](../start/glossary.md#plan-repo), the hooks that show what your team changed. An [MCP server](../start/glossary.md#mcp-server) comes only with `mcp-server`, and with `track` for a plan repo or Kaneo. `model-ladder` also sets the model of the review agents of Gentle AI, when you have them.
+`settings.json` also holds the status line (`statusline`), the permission mode (`bypass-permissions`) and, with `track` for a [plan repo](../start/glossary.md#plan-repo), the hooks that show what your team changed. An [MCP server](../start/glossary.md#mcp-server) comes only with `mcp-server`, and with `track` for a plan repo or Kaneo. When you have the review agents of Gentle AI, `model-ladder` sets their models too: in `agents/`, in `opencode.json`, and for Pi also in `subagents.json` and `~/.pi/gentle-ai/models.json`.
 
 agi follows `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and the like.
 
@@ -39,13 +39,13 @@ agi follows `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and the like.
 | Guards and settings | `.claude/settings.json` | none | none | none |
 | MCP server | `.mcp.json` | `.codex/config.toml` | `opencode.json` | `.pi/mcp.json` |
 
-Commit these files to share the item; each teammate needs agi too. `track` also sets one value in `.plans/settings.json`. The plans in `.plans` come from `/planning`, not from an install.
+Commit these files to share the item; each teammate needs agi too. `track` also sets one value in `.plans/settings.json`. Plans in `.plans` come from `/planning`.
 
 `guide`, `model-ladder`, `statusline`, `bypass-permissions` and `fix-claude-code-permissions` install only for your user.
 
 ## Folders of agi
 
-- `~/.config/agent-config`: what you chose to install, your settings, and your Kaneo token if you saved one.
+- `~/.config/agent-config`: your choices and settings, and your Kaneo token if you saved one.
 - `~/.local/state/agent-config`: the list of everything agi wrote (`manifest.json`), `backups/` and, after an update of agi, the version before it.
 - `~/.local/share/agent-config`: the small launcher that guards and the status line use, copies of your team's plan repo and, when you built agi from a branch, its source.
 - `~/.local/bin`: the program `agi`, its older names `agent-config` and `model-ladder`, and a small file about the install.
@@ -58,19 +58,19 @@ On Windows they are under your user folder too.
 
 **Whole files** at a path agi needs, such as your own skill `commit`: agi first copies yours to `~/.local/state/agent-config/backups/<time>/<old path>`. The uninstall puts it back.
 
-When you edit a whole file of agi, the next install or update saves your copy in `backups` and writes agi's text again.
+When you edit such a file later, the next install or update saves your copy in `backups` and writes agi's text again.
 
 ## Look, preview, undo
 
 | You want to | Command |
 |---|---|
 | See what is installed and whether it changed | `agi status` |
-| See changes before they happen | `agi install <item> --dry-run` or `agi uninstall <item> --dry-run` |
+| See what would change | `agi install <item> --dry-run` or `agi uninstall <item> --dry-run` |
 | Remove one item for your user | `agi uninstall <item>` |
 | Remove it from a repository | `agi uninstall <item> --project <folder>` |
 | Remove everything, repositories included | `agi uninstall` |
 
-In the status, `ok` means as installed, `drifted` means changed since, and `missing` means it is gone.
+In the status, `ok` is as installed, `drifted` is changed since and `missing` is gone.
 
 ## What stays
 
@@ -78,4 +78,4 @@ After an uninstall these stay:
 
 - whole files of agi and settings that you edited; agi names them, and `--force` removes them too
 - your plans in `.plans`
-- the folders of agi, with the backups, and the program itself: [take it back out](../start/quick-start.md#take-it-back-out) removes these
+- the folders of agi, with the backups, and the program itself: [take it back out](../start/quick-start.md#take-it-back-out) removes these; delete `~/.local/share/agent-config` too if it is still there
