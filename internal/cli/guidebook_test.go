@@ -129,18 +129,26 @@ func TestGuideBookCommands(t *testing.T) {
 
 // A page may move a part of a usage text to its table, but may not lose it.
 func TestGuideBookKeepsUsageTexts(t *testing.T) {
-	word := regexp.MustCompile(`[a-z]+`)
+	word := regexp.MustCompile(`[a-z0-9]+`)
+	// Only the words, without the "or" that a list gets.
+	words := func(text string) string {
+		list := word.FindAllString(strings.ToLower(text), -1)
+		return " " + strings.Join(slices.DeleteFunc(list, func(w string) bool { return w == "or" }), " ") + " "
+	}
+	clauses := regexp.MustCompile(`[;\n]`)
 	pages := generatedPages(t)
 	for _, c := range commands.All() {
-		g, ok := pages["commands/"+c.Name]
-		if !ok {
+		if c.RuntimeRun {
 			continue
 		}
-		have := word.FindAllString(strings.ToLower(g.Markdown), -1)
+		have := words(pages["commands/"+c.Name].Markdown)
 		for _, l := range registry[c.Name].usage {
-			for _, w := range word.FindAllString(strings.ToLower(people(l.text)), -1) {
-				if !slices.Contains(have, w) {
-					t.Errorf("%s: the page lost %q of %q", c.Name, w, l.text)
+			text := releaseInText.ReplaceAllString(people(l.text), "agent-config")
+			for _, clause := range clauses.Split(text, -1) {
+				clause = strings.TrimSpace(clause)
+				option, _, _ := strings.Cut(clause, " ")
+				if _, own := optionTexts[c.Name+" "+option]; !own && clause != "" && !strings.Contains(have, words(clause)) {
+					t.Errorf("%s: the page lost %q", c.Name, clause)
 				}
 			}
 		}

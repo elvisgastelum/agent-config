@@ -78,6 +78,7 @@ var forPeople = []struct{ from, to string }{
 	{"never yourself: a person runs it", "when the secret scan stops a text that is no secret"},
 	{"before an agi command that no loaded skill gives", "you want your coding agent to know the commands of agi"},
 	{"the session runs in T3 Code: delegate, ask and show with its tools", "your sessions run in T3 Code and should use its tools to delegate, ask and show"},
+	{"remove it and restore what it replaced", "remove everything that agi installed and restore what it replaced"},
 	// Short forms that agi takes but its command check does not know, so they are not written as code.
 	{"`agi i`", "agi i"},
 	{"`agent-config update` and `agi u`", "agent-config update and agi u"},
@@ -219,7 +220,7 @@ var runtimeIDs = func() string {
 var optionTexts = map[string]struct{ value, text string }{
 	"delegate --runtime": {"<id>", "The runtime that runs the agent: " + runtimeIDs + " (default: the one that `AGENT_CONFIG_RUNTIME` names, else Claude Code " +
 		"when you run it there, else the first one of your model ladder, else the first one that agi finds on this computer)"},
-	"install --runtime":      {"<id>", "Install only for this runtime: " + runtimeIDs + " (repeatable; default: the saved ones, else those that agi finds)"},
+	"install --runtime":      {"<id>", "Install the item only for this runtime: " + runtimeIDs + " (repeatable; default: the saved ones, else those that agi finds)"},
 	"install --yes":          {"", "Apply without asking"},
 	"uninstall --yes":        {"", "Uninstall without asking"},
 	"uninstall --project":    {"<dir>", "Remove the copy that is installed in this repository, not the one of your user scope"},
@@ -370,6 +371,9 @@ func commandOptions(c commands.Command, r registration, items []catalog.Item) ([
 		cobraTree, cobraNames, uses = cobraOptions(r.build())
 	}
 	section, notes := parseFlagSection(r.flags)
+	if c.Name == "install" {
+		notes = append(notes, "Without an item, `--runtime` and the options of `model-ladder` install that item too, and agi then re-applies all saved items.")
+	}
 
 	// The names, in the order of the rows.
 	names := optionName.FindAllString(r.flags, -1)
