@@ -79,7 +79,7 @@ func small(t *testing.T, files map[string]string) *book.Book {
 	t.Helper()
 	return build(t, files,
 		book.Generated{Section: book.Items, Name: "facts", Title: "G", Summary: "H", Markdown: "ZFACTS\n"},
-		book.Generated{Section: book.Commands, Name: "planning", Title: "agi plan", Summary: "H", Markdown: "x\n", Aliases: []string{"plans"}})
+		book.Generated{Section: book.Commands, Name: "planning", Title: "Plan", Summary: "H", Markdown: "x\n", Aliases: []string{"plans"}})
 }
 
 func write(t *testing.T, b *book.Book, o epub.Options) []byte {
