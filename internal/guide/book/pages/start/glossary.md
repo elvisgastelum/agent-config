@@ -2,5 +2,112 @@
 title: Glossary
 summary: The words used in this guide, one line each
 order: 70
-draft: true
 ---
+
+## Action
+
+Something you start yourself by typing its name, such as `/planning` (`$planning` in Codex).
+
+## Agent
+
+Also helper agent: a second worker that your session starts for one task, and that reports back to it. The program you talk to yourself is the coding agent, or [runtime](#runtime).
+
+## Brief
+
+A text that tells a fresh session which tickets to build, and how. See [brief](../items/brief.md).
+
+## Catalog
+
+The list of all items, which `agi catalog` shows.
+
+## Channel
+
+Which releases of agi you get: stable, development or experimental.
+
+## Claim
+
+The note in a plan repo that says a ticket is yours, so nobody else starts it.
+
+## Epic
+
+A group of tickets that together reach one outcome.
+
+## Guard
+
+A hook of agi that refuses a step that breaks a rule. [Guards](../concepts/guards.md) run only in Claude Code.
+
+## Hook
+
+A command that a coding agent runs by itself at a certain moment, such as before each tool call.
+
+## Inbox
+
+What your team changed in the plan repo since your agent last looked, such as new blockers and decisions.
+
+## Instructions block
+
+The rules an item adds to `CLAUDE.md` or `AGENTS.md`, which the agent reads in every session. They stand between two marker lines.
+
+## Item
+
+One thing you can install from the catalog, such as [commit](../items/commit.md). It brings its skills, agents, rules and guards together.
+
+## Kaneo
+
+A web board for tickets that agi can use to track progress. It is one of the modes of the item `track`.
+
+## Ladder
+
+Three steps of models: fast, balanced and deep. Work starts on the cheapest one that can do it and climbs when that falls short, as in [model-ladder](../items/model-ladder.md).
+
+## MCP server
+
+A program that gives a coding agent more tools. The one of agi shows what your team changed in the plan repo.
+
+## Plan
+
+The request, the decisions and the tickets of one piece of work, saved as files in `.plans`. See [plans](../concepts/plans.md).
+
+## Plan repo
+
+A git repository in which a team keeps the plans of all its code repositories.
+
+## PRD
+
+A product requirements document: a page that says what a product change must do and why, before anybody plans how.
+
+## Runtime
+
+The coding agent that agi sets up: Claude Code, Codex, OpenCode or Pi.
+
+## Rung
+
+One step of the [ladder](#ladder).
+
+## Scope
+
+Where an item is installed: for your user, so in every repository, or in one repository only. See [scopes](../concepts/scopes.md).
+
+## Session
+
+One conversation with your coding agent. A new one starts without the memory of the old one.
+
+## Skill
+
+A text with steps for one kind of work, which the agent loads when that work comes up.
+
+## Sprint
+
+A fixed stretch of days for which a team picks its work.
+
+## Ticket
+
+One piece of work with a clear end, small enough for one pull request.
+
+## Wave
+
+Tickets that can be built at the same time, because none waits for another and none changes the same files. See [parallel waves](../workflows/parallel-waves.md).
+
+## Worktree
+
+A second checked-out copy of a repository, with its own branch, so agents do not get in each other's way.
