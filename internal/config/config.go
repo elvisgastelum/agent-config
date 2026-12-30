@@ -142,6 +142,13 @@ type Config struct {
 	// channelRaw is the source text of a "channel" member that could not be read; it is written
 	// back while Channel is zero.
 	channelRaw string
+	// InboxMode is when the hooks show a session its inbox; "" means the user chose none, see
+	// InboxMode.OrDefault. Go-only.
+	InboxMode InboxMode
+	// InboxModeErr is not saved: why the saved "inboxMode" member could not be read; nil when fine. The
+	// member is written back as it was while InboxMode is "".
+	InboxModeErr error
+	inboxModeRaw string
 	// unknownComponents is the saved component names this binary does not have, kept for saving.
 	unknownComponents []string
 	// extra is the unknown members of the saved objects, keyed by the object's path ("" is
@@ -316,6 +323,12 @@ func Parse(data []byte, opts Options) (Config, error) {
 	if v, ok := raw.get(ChannelKey); ok {
 		if config.Channel, config.ChannelErr = parseChannel(v); config.ChannelErr != nil {
 			config.channelRaw = v.raw
+		}
+	}
+
+	if v, ok := raw.get(InboxModeKey); ok {
+		if config.InboxMode, config.InboxModeErr = parseInboxMode(v); config.InboxModeErr != nil {
+			config.inboxModeRaw = v.raw
 		}
 	}
 
@@ -874,6 +887,11 @@ func (c Config) Marshal() []byte {
 		docMembers = append(docMembers, member{ChannelKey, c.Channel.out()})
 	} else if c.channelRaw != "" {
 		docMembers = append(docMembers, member{ChannelKey, outRaw(c.channelRaw)})
+	}
+	if c.InboxMode != "" {
+		docMembers = append(docMembers, member{InboxModeKey, outString(string(c.InboxMode))})
+	} else if c.inboxModeRaw != "" {
+		docMembers = append(docMembers, member{InboxModeKey, outRaw(c.inboxModeRaw)})
 	}
 	doc := outObject(c.extra[""].appendTo(docMembers))
 	var b strings.Builder

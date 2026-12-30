@@ -1,0 +1,8 @@
+{
+  "answer": "They exit 0 always, with a limit of 3 seconds, 10 at session start; on failure the cursor stays. Both shims exit 0 for run hook inbox-*, also without agi or with one that does not know the hook. They never fetch and start no background process: any agi command that syncs brings the data, for all repositories of the machine with that plan repo. An unknown inboxMode shows nothing and tells the person at session start.",
+  "decided_by": "recommendation",
+  "id": 943010776886438826,
+  "question": "How do the inbox hooks stay out of the way, and where does fresh data come from? (IPT-68)",
+  "topic": "tracking",
+  "why": "Exit 2 of a UserPromptSubmit hook takes the prompt away, and an older agi exits 2 for a hook it does not know."
+}

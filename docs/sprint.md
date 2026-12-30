@@ -45,10 +45,10 @@ error: the repository <folder> is not connected to a plan repo; connect it with 
 When `products.json` has a [company folder](products.md#company), a second line names it:
 
 ```
-agi run sprint no longer reads the sprint pages in <company.path>; they stay there as they are, see docs/sprint.md
+agi run sprint no longer reads the sprint pages in <company.path>; in a connected repository, agi run plan move --pages copies them into the plan repo
 ```
 
-agi never changes that folder or its pages. `agi run company show` still prints it. A later command will move the pages to the plan repo.
+agi never changes that folder or its pages. `agi run company show` still prints it. [Moving old PRDs and sprint pages](plan-repo.md#moving-old-prds-and-sprint-pages) explains the copy.
 
 ### Sprint length
 

@@ -1,0 +1,11 @@
+{
+  "detail": "agi run plan move --pages is killed after it wrote a page into the managed clone and before git add. When another machine pushes a different text of that page before the next command, the sync of this machine stops until a person settles it: move the file that the message names out of the clone, then run the command again. When the old page is edited in between, a rerun says that the plan repo has another page with this name, although only this clone has it: delete that file in the clone, then move again.",
+  "id": 943010925649013845,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Tell git about the pages before they are renamed into the clone, or keep a list of them in Clone.Home.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1nc",
+  "why": "A user would lose nothing: the old folder still has the page. It needs a kill in a very short moment."
+}

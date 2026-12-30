@@ -132,7 +132,7 @@ func openSprintRepo(cmd *cobra.Command) (sprintRepo, error) {
 		var err error = &planrepo.NotConnectedError{Root: wd}
 		if file, e := products.DefaultPath(); e == nil {
 			if f, e := products.Load(file); e == nil && f.Company != nil {
-				err = fmt.Errorf("%w\nagi run sprint no longer reads the sprint pages in %s; they stay there as they are, see docs/sprint.md", err, f.Company.Path)
+				err = fmt.Errorf("%w\nagi run sprint no longer reads the sprint pages in %s; in a connected repository, agi run plan move --pages copies them into the plan repo", err, f.Company.Path)
 			}
 		}
 		return sprintRepo{}, &ExitError{Code: ExitUsage, Err: err}

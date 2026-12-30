@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/oldpages"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
@@ -18,15 +19,25 @@ const moveFilesShown = 10
 // newPlanMoveCommand is `agi run plan move`: copy the plans of this repository into its plan repo.
 func newPlanMoveCommand() *cobra.Command {
 	var plan, project string
-	var dryRun bool
+	var only []string
+	var dryRun, pages bool
 	cmd := &cobra.Command{
-		Use:   "move [--plan <name>] [--dry-run]",
-		Short: "copy the plans of this repository into the plan repo",
+		Use:   "move [--plan <name> | --pages [--product <id>]] [--dry-run]",
+		Short: "copy the plans of this repository, or old PRDs and sprint pages, into the plan repo",
 		Args:  noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			switch {
+			case pages && plan != "":
+				return usageErrorf("--plan does not go with --pages: one command moves plans, or PRDs and sprint pages")
+			case !pages && len(only) > 0:
+				return usageErrorf("--product only applies to agi run plan move --pages")
+			}
 			store, err := openPlanStore(cmd, project)
 			if err != nil {
 				return err
+			}
+			if pages {
+				return movePages(cmd, store, oldpages.Options{Products: only, DryRun: dryRun})
 			}
 			moved, err := store.Move(cmd.Context(), planstore.MoveOptions{Name: plan, DryRun: dryRun})
 			var secret *planrepo.SecretError
@@ -43,6 +54,8 @@ func newPlanMoveCommand() *cobra.Command {
 		},
 	}
 	addPlanFlags(cmd, &plan, &project)
+	cmd.Flags().BoolVar(&pages, "pages", false, "copy the products, PRDs and sprint pages of the old products.json, and no plans")
+	cmd.Flags().StringArrayVar(&only, "product", nil, "with --pages: only the settings and PRDs of this product (repeatable)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show what would be copied, and change nothing")
 	return cmd
 }
@@ -89,6 +102,9 @@ func sayMoved(cmd *cobra.Command, store planstore.Store, moved []planstore.Moved
 		_, _ = fmt.Fprintln(out, "This was a dry run: nothing was changed. It looked at the plan repo as this machine fetched it last.")
 	case copied > 0:
 		_, _ = fmt.Fprintf(out, "%s of this repository was not changed. From now on agi uses the copies in the plan repo %s.\n", content.PlansDir, store.Repo.Key)
+	}
+	if oldpages.Any() {
+		_, _ = fmt.Fprintln(out, "The PRDs and sprint pages of the old products.json are not part of this. To copy them too: agi run plan move --pages --dry-run")
 	}
 	if missing > 0 {
 		noun := "plans are"

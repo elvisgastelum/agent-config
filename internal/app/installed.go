@@ -13,6 +13,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/gitsafe"
+	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/textedit"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -52,14 +53,14 @@ type Install struct {
 //
 // A checkout carries an item's committed files when, for one runtime, the item's main file is at its
 // project path and, for an item with a managed block, the instructions file has the block with the
-// item's id. It is looked for from the current folder up to the root of its checkout, never outside
+// item's id. An item with neither counts by the key that it sets in a configuration file. It is looked for from the current folder up to the root of its checkout, never outside
 // a checkout. Contents are not compared: another version, model or OS writes other text. Whether git
 // tracks the files is not asked either: it costs a process, and the author of a repository decides
 // that anyway.
 //
 // So any repository can make an item count as installed, also a hostile one, or one with a skill of
 // its own under the item's name. That only makes available the commands this binary already has.
-// Nothing found in the repository is run, parsed or returned but the folder's path, and an Install
+// Nothing found in the repository is run or returned but the folder's path, and an Install
 // must never be the reason to trust the repository or to write anything.
 type Installs struct {
 	app    *App
@@ -308,11 +309,17 @@ func (i *Installs) carries(id string, at *place, cfg config.Config) (string, boo
 		}
 		// Rendering costs more than looking, so it runs once and the paths are moved to each folder.
 		entry := config.Entry{Item: id, Project: at.root, Runtimes: []tiers.Runtime{rt}}
-		file, block := signature(item.Ops(ctx, entry, rt))
-		if file == nil && block == nil {
+		file, block, setting := signature(item.Ops(ctx, entry, rt))
+		if file == nil && block == nil && setting == nil {
 			continue
 		}
 		for _, dir := range at.dirs {
+			if file == nil && block == nil {
+				if hasSetting(moved(setting.Path, at.root, dir), setting.Pointer) {
+					return dir, true
+				}
+				continue
+			}
 			if (file == nil || isRegular(moved(file.Path, at.root, dir))) &&
 				(block == nil || hasBlock(moved(block.Path, at.root, dir), block.Markers)) {
 				return dir, true
@@ -323,17 +330,20 @@ func (i *Installs) carries(id string, at *place, cfg config.Config) (string, boo
 }
 
 // signature is the ops that show an item is in a project: its main file, which every item plans
-// first, and its managed block. Either is nil when the item has none.
-func signature(ops []manifest.Op) (file, block *manifest.Op) {
+// first, its managed block, and the first key that it sets in a JSON file. Each is nil when the item
+// has none.
+func signature(ops []manifest.Op) (file, block, setting *manifest.Op) {
 	for n := range ops {
 		switch op := &ops[n]; {
 		case op.Kind == manifest.KindFile && file == nil:
 			file = op
 		case op.Kind == manifest.KindBlock && len(op.Markers) > 0 && block == nil:
 			block = op
+		case op.Kind == manifest.KindJSONSet && setting == nil:
+			setting = op
 		}
 	}
-	return file, block
+	return file, block, setting
 }
 
 // moved is path, which lies in from, at the same place in to.
@@ -350,21 +360,41 @@ func isRegular(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// maxInstructions is how much of an instructions file is searched for a block.
+// maxInstructions is how much of a file is searched for a block or a key.
 const maxInstructions = 4 << 20
 
-// hasBlock reports whether the file has the block. A repository chooses the file, and may link it to
-// a device or a pipe: it reads only a regular file, and no more than the size it states.
+// hasBlock reports whether the file has the block.
 func hasBlock(path string, markers manifest.Markers) bool {
+	text, ok := readBounded(path)
+	return ok && textedit.HasBlock(text, textedit.Markers(markers))
+}
+
+// hasSetting reports whether the JSON file has a value at pointer.
+func hasSetting(path string, pointer []string) bool {
+	text, ok := readBounded(path)
+	if !ok {
+		return false
+	}
+	root, _ := jsonc.Parse(text, &jsonc.ParseOptions{AllowTrailingComma: true}) // what an error leaves still counts
+	if root == nil {
+		return false
+	}
+	_, ok = jsonc.GetAt(root, pointer)
+	return ok
+}
+
+// readBounded reads a file that a repository chooses, which may link it to a device or a pipe: it reads
+// only a regular file, and no more than the size it states.
+func readBounded(path string) (string, bool) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
-		return false
+		return "", false
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return false
+		return "", false
 	}
 	defer f.Close()
 	text, err := io.ReadAll(io.LimitReader(f, min(info.Size(), maxInstructions)))
-	return err == nil && textedit.HasBlock(string(text), textedit.Markers(markers))
+	return string(text), err == nil
 }

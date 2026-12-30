@@ -1,0 +1,8 @@
+{
+  "answer": "With the official Go SDK, github.com/modelcontextprotocol/go-sdk v1.9.1 (Apache-2.0, older parts MIT; it adds jsonschema-go, segmentio/encoding and asm, uritemplate, x/oauth2 and x/time), over stdio only. The sync around a command is off for agi run mcp: each call of a tool runs the first half of the sync, at most AGENT_CONFIG_SYNC_SECONDS and never over 30 seconds, never pushes, and holds no lock afterwards. A failed fetch is a line in the answer. Notes of the sync for the person stay for the next command. The tools answer with text only, no structured copy.",
+  "decided_by": "recommendation",
+  "id": 943010929041432923,
+  "question": "How is the MCP server built, and when does it read new data? (IPT-69)",
+  "topic": "tracking",
+  "why": "Claude Code already asks for the protocol of 2026-07-28 and falls back, so the versions are work that the SDK does. Codex gives a server 10 seconds to start and a call 60. Few runtimes show what a server writes to stderr. A structured copy would show the words of teammates without the quotes and the label."
+}
