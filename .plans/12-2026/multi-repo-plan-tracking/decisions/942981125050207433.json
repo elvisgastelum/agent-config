@@ -1,0 +1,8 @@
+{
+  "answer": "It copies the record files, bodies and events as they are (with the line ends that git has), with the events that only the engine has, into a temporary folder in Clone.Home and renames each plan into the clone in one step. Moved events and decisions get no actor. ticket_sessions and archived plans go along. A plan that git ignores, or that is only SQLite, is left out until it is named. A plan with the same id is compared file by file and never written over: exit 1 when a file of .plans is missing or different there. One secret stops the whole move.",
+  "decided_by": "recommendation",
+  "id": 942981125050207433,
+  "question": "How does agi run plan move copy a plan, and what does it do with a plan that is there already? (IPT-66)",
+  "topic": "tracking",
+  "why": "The same files fold to the same state, and a comparison needs no marker in the plan repo. Naming an ignored plan keeps a private one from being shared by accident."
+}

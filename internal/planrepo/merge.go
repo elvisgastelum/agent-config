@@ -133,6 +133,7 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		return err
 	}
 	c := s.c
+	s.yielded = nil
 	if r.remote == "" || r.remote == r.local {
 		return nil
 	}
@@ -191,6 +192,9 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 	}
 	theirs, err := c.list(ctx, r.remote)
 	if err != nil {
+		return err
+	}
+	if err := s.yieldMoved(ctx, was, ours, theirs); err != nil {
 		return err
 	}
 	keys := map[string]bool{}

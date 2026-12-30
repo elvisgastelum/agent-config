@@ -51,23 +51,26 @@ func init() {
 			{form: "plan repo connect [<remote>] [--product <id>]", text: "name the plan repo and the product of this repository in\n" +
 				".plans/settings.json, which you commit, and make agi's\n" +
 				"clone of the plan repo (--project <dir>)"},
+			{form: "plan move [--plan <name>] [--dry-run]", text: "copy the plans in .plans of this repository into its plan\n" +
+				"repo; .plans stays as it is, and a plan that is there\n" +
+				"already is never written over (--project <dir>)"},
 		},
 	})
 }
 
 // newPlanCommand is `agi run plan`: in a terminal the plan hub; `agi run plan new` starts a JSON plan,
 // `agi run plan import` brings SQLite plans into the checkout as JSON plans, `agi run plan export`
-// writes a JSON plan as a standalone SQLite file, `agi run plan progress` shows each ticket's status and owner and `agi run plan publish` checks a JSON plan, then commits and pushes only its directory. plancompact.go has `agi run plan compact`, and planrepo.go `agi run plan repo`. It parses its own flags with no preflight (see NewRootCommand).
+// writes a JSON plan as a standalone SQLite file, `agi run plan progress` shows each ticket's status and owner and `agi run plan publish` checks a JSON plan, then commits and pushes only its directory. plancompact.go has `agi run plan compact`, planrepo.go `agi run plan repo` and planmove.go `agi run plan move`. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "plan [new|import|export|progress|publish|compact|repo]",
+		Use:   "plan [new|import|export|progress|publish|compact|repo|move]",
 		Short: "start, list, import and export plans",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planHub)
 			}
-			return usageErrorf("agi run plan needs new, export, import, progress, publish, compact or repo")
+			return usageErrorf("agi run plan needs new, export, import, progress, publish, compact, repo or move")
 		},
 	}
 	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand(), newPlanProgressCommand(), newPlanPublishCommand(),

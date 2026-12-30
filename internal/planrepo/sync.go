@@ -60,6 +60,7 @@ type Sync struct {
 	typed   map[string]string   // by file, the lines that end its conflict once its new text is committed, see dropOpen
 	notes   []string
 	folded  map[string]map[string]bool // by commit and plan, the events that its snapshots folded, see foldedAway
+	yielded []string                   // notes on copies of a move that this merge takes out, see yieldMoved
 	rest    refs                       // the refs after the last commit, see atRest
 	before  bool                       // the command has not begun, so what is gone from the files was not removed by it
 	tmp     string                     // a folder for files of one hold of the lock
