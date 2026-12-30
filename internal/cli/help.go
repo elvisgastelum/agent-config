@@ -37,6 +37,7 @@ const (
 	flagForce   = `  --force                        uninstall files even if they changed since install`
 	flagJSON    = `  --json                         print one JSON document to stdout`
 	flagsGlobal = `  -v, --version / -h, --help`
+	flagsHelp   = `  -h, --help`
 )
 
 // flagSection is the lines under a Flags: heading.

@@ -28,7 +28,7 @@ func init() {
 			{form: "guide list", text: "list every page"},
 			{form: "guide <name>", text: "print one page: a command, an item, a workflow or a concept"},
 		},
-		flags: flagSection(flagsGlobal),
+		flags: flagSection(flagsHelp),
 	})
 }
 

@@ -96,7 +96,8 @@ func TestCoreCommandsHaveUsageAndFlags(t *testing.T) {
 		}
 		for line := range strings.SplitSeq(r.flags, "\n") {
 			// The headings are the lines without an indent.
-			if strings.HasPrefix(line, " ") && line != flagForceUpdate && !strings.Contains(help, line+"\n") {
+			// guide takes only --help, which the root help prints on its global line.
+			if strings.HasPrefix(line, " ") && line != flagForceUpdate && line != flagsHelp && !strings.Contains(help, line+"\n") {
 				t.Errorf("%s: the root help lacks the flag line %q", c.Name, line)
 			}
 		}
