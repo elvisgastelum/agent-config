@@ -427,9 +427,10 @@ counts now each time. Claude Code keeps a running server after `/clear`, with th
 shown again; `agi run inbox` goes by the new session.
 
 **When the agent calls it.** OpenCode, Codex and Pi also get a short block in their instructions file: call `inbox` at the start and before
-closing a ticket, `claim` before starting on one, and no tool that writes while planning. agi approves no tool in advance. Whether you are
-asked before a tool that writes runs is up to the runtime: Claude Code and Codex ask unless you allow it there, older versions of OpenCode run
-every tool without a question unless their `permission` setting says `ask`, and Pi has no such question of its own.
+closing a ticket, `claim` before starting on one, and no tool that writes while planning. The `mcp-server` item
+approves no tool in advance. Whether you are asked before a tool that writes runs is up to the runtime. Claude Code and Codex ask, unless you allow
+it there or installed `bypass-permissions`. OpenCode runs every tool without a question unless its permission rules say `ask`, and Pi has no such
+question of its own.
 
 Codex starts a server with few variables, so the entry names the ones that agi and git need, such as `SSH_AUTH_SOCK`. The entry for
 your user runs agi's own start script in its data folder, which finds `agi` also when the runtime has a short `PATH`. The entry of a
