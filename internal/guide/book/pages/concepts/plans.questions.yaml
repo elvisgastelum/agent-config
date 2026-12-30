@@ -1,0 +1,18 @@
+- question: You and a colleague each finish a different ticket of the bookings plan on your own branches. What happens to the plan when the branches are merged?
+  answers:
+    - text: git can merge it, because each change is in its own file.
+      correct: true
+      explanation: Each ticket and each status change has a small file, so your changes do not touch the same one.
+    - text: Both changed `plan.sqlite`, so one of you loses the work.
+      explanation: git ignores `plan.sqlite`. It is only a copy, which agi builds again.
+    - text: Someone has to join the two plans by editing JSON by hand.
+      explanation: Your changes are in different files, and the JSON files are not meant to be edited by hand.
+- question: You planned on your computer and have committed nothing. Your repository is not connected to a plan repo. Can a colleague read the decisions?
+  answers:
+    - text: Yes, agi sends every plan to the team at once.
+      explanation: agi shares plans by itself only when the repository is connected to a plan repo.
+    - text: Yes, if the colleague opens a new session.
+      explanation: A new session reads the files it has. Yours are not on the colleague's computer.
+    - text: No, not until the plan is committed and pushed.
+      correct: true
+      explanation: The change stays on your computer until then. `agi run plan publish` does both for one plan.

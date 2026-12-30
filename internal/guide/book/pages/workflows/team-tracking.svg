@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 344" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>How the status of a ticket changes in the mode shared</title>
+  <desc>A ticket starts as todo, while it has no branch. It is in progress once the agent pushes a branch that starts with the ticket id, or a pull request is open. It is done once you merge the pull request.</desc>
+  <rect x="1" y="1" width="338" height="342" rx="10" fill="#ffffff" stroke="#888888"/>
+  <g fill="#f2f2f2" stroke="#333333">
+    <rect x="20" y="16" width="300" height="58" rx="6"/>
+    <rect x="20" y="143" width="300" height="58" rx="6" fill="#e0e0e0"/>
+    <rect x="20" y="270" width="300" height="58" rx="6"/>
+  </g>
+  <g fill="#111111" text-anchor="middle">
+    <text x="170" y="40" font-weight="bold">todo</text>
+    <text x="170" y="61">no branch yet</text>
+    <text x="170" y="167" font-weight="bold">in_progress</text>
+    <text x="170" y="188">a branch or an open pull request</text>
+    <text x="170" y="294" font-weight="bold">done</text>
+    <text x="170" y="315">pull request merged</text>
+  </g>
+  <g stroke="#333333" stroke-width="1.5" fill="none">
+    <path d="M60 74 V134"/>
+    <path d="M60 201 V261"/>
+  </g>
+  <g fill="#333333">
+    <path d="M55 133 H65 L60 143 Z"/>
+    <path d="M55 260 H65 L60 270 Z"/>
+  </g>
+  <g fill="#111111">
+    <text x="74" y="103">the agent pushes a branch,</text>
+    <text x="74" y="120">named after the ticket id</text>
+    <text x="74" y="240">you merge</text>
+  </g>
+</svg>
