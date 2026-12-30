@@ -10,11 +10,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate/selfupdatetest"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -28,6 +30,14 @@ type dryRunCase struct {
 
 func cliCase(dirs []string, args ...string) dryRunCase {
 	return dryRunCase{dirs: dirs, run: func(flags ...string) (int, string, string) {
+		return run(append(slices.Clone(args), flags...)...)
+	}}
+}
+
+// noYesCase is a case of a command that has no --yes, so the calls leave it out.
+func noYesCase(dirs []string, args ...string) dryRunCase {
+	return dryRunCase{dirs: dirs, run: func(flags ...string) (int, string, string) {
+		flags = slices.DeleteFunc(slices.Clone(flags), func(f string) bool { return f == "--yes" })
 		return run(append(slices.Clone(args), flags...)...)
 	}}
 }
@@ -85,11 +95,17 @@ func TestDryRunMarks(t *testing.T) {
 		"run plan move": func(t *testing.T) dryRunCase {
 			r, a, _, _ := syncMachines(t)
 			oldPlan(t, a, "11-2026/shoes")
-			// The command has no --yes, so the calls leave it out.
-			return dryRunCase{dirs: []string{r.A.Home, a.Dir, r.Remote}, run: func(flags ...string) (int, string, string) {
-				flags = slices.DeleteFunc(slices.Clone(flags), func(f string) bool { return f == "--yes" })
-				return run(append([]string{"run", "plan", "move"}, flags...)...)
-			}}
+			return noYesCase([]string{r.A.Home, a.Dir, r.Remote}, "run", "plan", "move")
+		},
+		"run plan compact": func(t *testing.T) dryRunCase {
+			r, a, _, _ := syncMachines(t)
+			now := time.Now()
+			planstore.SetClock(t, func() time.Time { return now })
+			claimFixture(t)
+			for _, status := range []string{"in_progress", "done"} {
+				mustRun(t, "run", "query", "UPDATE tickets SET status = '"+status+"' WHERE id = 'T1'")
+			}
+			return noYesCase([]string{r.A.Home, a.Clone.Plans, a.Dir, r.Remote}, "run", "plan", "compact")
 		},
 	}
 
@@ -100,7 +116,7 @@ func TestDryRunMarks(t *testing.T) {
 		}
 	})
 	slices.Sort(marked)
-	want := []string{"finish-upgrade", "install", "run plan move", "self-update", "uninstall"}
+	want := []string{"finish-upgrade", "install", "run plan compact", "run plan move", "self-update", "uninstall"}
 	if !slices.Equal(marked, want) || !slices.Equal(slices.Sorted(maps.Keys(cases)), want) {
 		t.Fatalf("marked DryRun: %v, cases: %v, want both %v", marked, slices.Sorted(maps.Keys(cases)), want)
 	}

@@ -192,9 +192,9 @@ func TestMarks(t *testing.T) {
 		name      string
 		got, want []string
 	}{
-		{"DryRun", dry, []string{"install", "uninstall", "finish-upgrade", "self-update", "run plan move"}},
+		{"DryRun", dry, []string{"install", "uninstall", "finish-upgrade", "self-update", "run plan compact", "run plan move"}},
 		{"RuntimeRun", runtime, []string{"run hook", "run statusline", "run mcp"}},
-		{"Unavailable", unavailable, []string{"run plan compact", "run mcp"}},
+		{"Unavailable", unavailable, []string{"run mcp"}},
 		{"Gone", gone, []string{"run products add", "run products set", "run products remove", "run company set"}},
 	} {
 		if !slices.Equal(tt.got, tt.want) {

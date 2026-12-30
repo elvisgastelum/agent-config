@@ -12,7 +12,7 @@ var RecordDirs = []string{
 	"facts", "decisions", "epics", "tickets", "blocks", "findings",
 	"design_tracks", "design_designs", "design_elements", "design_states", "design_requirements", "design_trace", "design_gates", "design_gaps",
 	"figma_tracks", "figma_designs", "figma_elements", "figma_states", "figma_requirements", "figma_trace", "figma_gates", "figma_gaps", // their old names
-	"progress/events",
+	EventsDir, SnapshotsDir,
 }
 
 type fileKind int

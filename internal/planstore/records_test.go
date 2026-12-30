@@ -534,7 +534,7 @@ func TestImportKeepsProgressForNewAndRemovedTickets(t *testing.T) {
 
 // TestSyncKnowsEveryTable: the sync of a plan repo commits files in the folders of the tables only.
 func TestSyncKnowsEveryTable(t *testing.T) {
-	want := map[string]bool{EventsDir: true}
+	want := map[string]bool{EventsDir: true, planrepo.SnapshotsDir: true}
 	for _, k := range Kinds() {
 		if k.File == "" {
 			want[k.Table] = true

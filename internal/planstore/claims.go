@@ -211,6 +211,8 @@ func settleTicket(open []*Claim, place map[string]int) *Claim {
 }
 
 // claimFile is the event of a plan as a slash path in the plan repo.
+//
+// The place of an event in the pushed history stays the one of this file when only a snapshot has it any more.
 func claimFile(plan, event string) string {
 	return planrepo.PlansDir + "/" + plan + "/" + eventRel(event)
 }
@@ -328,10 +330,16 @@ func returnedOwners(ctx context.Context, c *planrepo.Clone, commit, plan string,
 	if all, err := c.AllPushed(ctx, commit); err != nil || all {
 		return err
 	}
-	bodies, err := eventFiles(filepath.Join(c.Plans, filepath.FromSlash(plan)))
+	dir := filepath.Join(c.Plans, filepath.FromSlash(plan))
+	bodies, err := eventFiles(dir)
 	if err != nil {
 		return err
 	}
+	snaps, err := readSnapshots(dir)
+	if err != nil {
+		return err
+	}
+	held := heldEvents(snaps)
 	setSeen(claims, readableEvents(bodies))
 	for _, id := range sortedKeys(takers) {
 		old := claims[id]
@@ -349,6 +357,9 @@ func returnedOwners(ctx context.Context, c *planrepo.Clone, commit, plan string,
 		pushed, err := c.EverPushed(ctx, files)
 		if err != nil {
 			return err
+		}
+		for i, t := range takers[id] {
+			pushed[files[i]] = pushed[files[i]] || held[t.event] != nil // the file may be gone
 		}
 		if slices.ContainsFunc(files, func(f string) bool { return pushed[f] }) {
 			continue // somebody took it over for good, maybe its owner in a new session; settlePlan finds who was first
@@ -414,7 +425,11 @@ func writeClaimEvent(dir string, c *Claim, field string, value any, by Origin) e
 	if field == rowField {
 		c.event, c.Made, c.Seen = events[0].ID, eventTime(events[0]), eventTime(events[0])
 	}
-	target := filepath.Join(dir, filepath.FromSlash(eventRel(events[0].ID)))
+	return writeNew(filepath.Join(dir, filepath.FromSlash(eventRel(events[0].ID))), data)
+}
+
+// writeNew writes a file that is not there yet in one step.
+func writeNew(target string, data []byte) error {
 	if _, err := os.Lstat(target); !errors.Is(err, fs.ErrNotExist) {
 		return errors.Join(fmt.Errorf("planstore: %s already exists", target), err)
 	}
@@ -649,6 +664,10 @@ func (p Plan) claimInfos(ctx context.Context, pick func(claims map[string]*Claim
 	if len(picked) == 0 {
 		return nil, nil
 	}
+	snaps, err := readSnapshots(p.Dir)
+	if err != nil {
+		return nil, err
+	}
 	release := map[string]string{} // by claim, the event of its owner that ended it
 	for _, e := range events {
 		if e.Table == claimsTable && e.Field == releasedField {
@@ -672,6 +691,9 @@ func (p Plan) claimInfos(ctx context.Context, pick func(claims map[string]*Claim
 	sent, err := p.Repo.Pushed(ctx, files)
 	if err != nil {
 		return nil, err
+	}
+	for id := range heldEvents(snaps) { // only what was pushed gets into a snapshot, and its file may be gone
+		sent[claimFile(p.ID, id)] = true
 	}
 	out := make([]ClaimInfo, len(picked))
 	for i, c := range picked {
