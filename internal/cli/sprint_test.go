@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
@@ -202,7 +203,7 @@ func TestSprintUsageErrors(t *testing.T) {
 
 // TestSprintNotConnected: sprints live in the plan repo alone, and a company folder of before stays as it is.
 func TestSprintNotConnected(t *testing.T) {
-	path := os.Getenv("PATH")
+	path := paths.FromOS().Var("PATH")
 	home := contentEnv(t)
 	t.Setenv("PATH", path) // the command asks git where it is
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
