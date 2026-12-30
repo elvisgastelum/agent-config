@@ -59,10 +59,11 @@ type Sync struct {
 	onDisk  map[string][]string // by file, the notes on dropped texts that only their files have, see nameDropped
 	typed   map[string]string   // by file, the lines that end its conflict once its new text is committed, see dropOpen
 	notes   []string
-	yielded []string // notes on copies of a move that this merge takes out, see yieldMoved
-	rest    refs     // the refs after the last commit, see atRest
-	before  bool     // the command has not begun, so what is gone from the files was not removed by it
-	tmp     string   // a folder for files of one hold of the lock
+	folded  map[string]map[string]bool // by commit and plan, the events that its snapshots folded, see foldedAway
+	yielded []string                   // notes on copies of a move that this merge takes out, see yieldMoved
+	rest    refs                       // the refs after the last commit, see atRest
+	before  bool                       // the command has not begun, so what is gone from the files was not removed by it
+	tmp     string                     // a folder for files of one hold of the lock
 }
 
 // NewSync returns the Sync of one command. With noPush nothing leaves this machine: it commits and fetches,
@@ -610,8 +611,14 @@ func (s *Sync) toPush(ctx context.Context) (branch, commit string, err error) {
 	if err := c.blobs(ctx, ids, func(i int, data []byte) error { files[at[i]].Data = data; return nil }); err != nil {
 		return "", "", err
 	}
-	for _, f := range files {
-		if why := s.unfit(f.Path, f.Data); why != "" && !f.Deleted && kindOf(f.Path) != unknownFile {
+	for i, f := range files {
+		why := s.unfit(f.Path, f.Data)
+		if why == "" && !f.Deleted && isSnapshot(f.Path) {
+			if why, err = s.unfitSnapshot(ctx, changes[i].from, f.Data); err != nil {
+				return "", "", err
+			}
+		}
+		if why != "" && !f.Deleted && kindOf(f.Path) != unknownFile {
 			return "", "", &StopError{Key: c.Key, Path: f.Path, Problem: why + " in a commit made by hand on this machine", Next: "Repair or delete " + c.file(f.Path) + " and run the command again"}
 		}
 		if kind := kindOf(f.Path); (kind == bodyText || kind == pageFile) && HasConflictMarkers(string(f.Data)) {

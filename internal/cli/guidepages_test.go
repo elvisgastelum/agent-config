@@ -135,8 +135,17 @@ func TestGuidePageSubcommands(t *testing.T) {
 		}
 		_, parent, _, _ := commands.Find([]string{top})
 		if len(c.Owners) < len(parent.Owners) {
+			// The nearest line above that is not a subcommand names the items of the group.
+			section := pageSection(t, top, "Command")
+			above := strings.Split(section[:strings.Index(section, line)], "\n")
+			group := ""
+			for i := len(above) - 1; i >= 0 && group == ""; i-- {
+				if !strings.HasPrefix(above[i], "- ") {
+					group = above[i]
+				}
+			}
 			for _, o := range c.Owners {
-				wants(t, path, line, "Needs the item", "`"+o+"`")
+				wants(t, path, group, "Needs the item", "`"+o+"`")
 			}
 		}
 	})

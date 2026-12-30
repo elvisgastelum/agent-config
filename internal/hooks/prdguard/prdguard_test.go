@@ -1,4 +1,4 @@
-package prdguard
+package prdguard_test
 
 import (
 	"os"
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
+	"github.com/elvisgastelum/agent-config/internal/hooks/prdguard"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
@@ -67,7 +68,7 @@ func TestPRDActive(t *testing.T) {
 		"assistant text mentions":  {[]string{`{"type":"assistant","message":{"content":"<command-name>/prd</command-name>"}}`}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := PRDActive(strings.NewReader(strings.Join(tc.lines, "\n"))); got != tc.want {
+			if got := prdguard.PRDActive(strings.NewReader(strings.Join(tc.lines, "\n"))); got != tc.want {
 				t.Errorf("PRDActive = %v, want %v", got, tc.want)
 			}
 		})
@@ -76,15 +77,15 @@ func TestPRDActive(t *testing.T) {
 
 func TestBlockMessage(t *testing.T) {
 	want := "This session is running /prd: x /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
-	if got := BlockMessage("x"); got != want {
+	if got := prdguard.BlockMessage("x"); got != want {
 		t.Errorf("BlockMessage = %q", got)
 	}
 }
 
 // TestCLIDetailNamesGuide: the sentence a refused agent-config call gets names guide.
 func TestCLIDetailNamesGuide(t *testing.T) {
-	if !strings.Contains(CLIDetail, "guide") {
-		t.Errorf("CLIDetail does not name guide: %q", CLIDetail)
+	if !strings.Contains(prdguard.CLIDetail, "guide") {
+		t.Errorf("CLIDetail does not name guide: %q", prdguard.CLIDetail)
 	}
 }
 
@@ -97,7 +98,7 @@ func TestAgentConfigForms(t *testing.T) {
 		{"guide"}, {"guide", "run", "query"},
 		{"--help"}, {"-h"}, {"install", "--help"},
 	} {
-		if !planningguard.CLIReads(args, item) {
+		if !planningguard.CLIReads(args, prdguard.Item) {
 			t.Errorf("%q: denied", args)
 		}
 	}
@@ -111,7 +112,7 @@ func TestAgentConfigForms(t *testing.T) {
 		{"install", "--", "--help"}, {"pla?", "export", "--out", "--help"},
 		{"guide", "--json"}, {"run", "guide"},
 	} {
-		if planningguard.CLIReads(args, item) {
+		if planningguard.CLIReads(args, prdguard.Item) {
 			t.Errorf("%q: allowed", args)
 		}
 	}
@@ -122,14 +123,14 @@ func TestPageWritingForms(t *testing.T) {
 	for _, args := range [][]string{
 		{"run", "prd", "new", "web", "pay"}, {"run", "prd", "new", "web", "pay", "A title"}, {"run", "prd", "remove", "PRD-WEB-001"},
 	} {
-		if !planningguard.CLIWritesPages(args, item) {
+		if !planningguard.CLIWritesPages(args, prdguard.Item) {
 			t.Errorf("%q: denied", args)
 		}
 	}
 	for _, args := range [][]string{
 		{"run", "prd", "new", "--x"}, {"run", "products", "add", "x"}, {"run", "plan", "new"}, {"run", "prd", "id", "web"},
 	} {
-		if planningguard.CLIWritesPages(args, item) {
+		if planningguard.CLIWritesPages(args, prdguard.Item) {
 			t.Errorf("%q: allowed", args)
 		}
 	}
@@ -140,7 +141,7 @@ type sandbox struct {
 	r    *planrepotest.Repo
 	code *planrepotest.Code
 	prds string
-	host Host
+	host prdguard.Host
 }
 
 func newSandbox(t *testing.T) sandbox {
@@ -151,15 +152,15 @@ func newSandbox(t *testing.T) sandbox {
 	for _, name := range []string{"a.md", "b.md"} {
 		planrepotest.WriteText(t, filepath.Join(prds, name), "x\n", 0o644)
 	}
-	host := Host{Environ: paths.FromOS().Environ, Getwd: os.Getwd, DataDir: func() string { return code.DataDir }}
+	host := prdguard.Host{Environ: paths.FromOS().Environ, Getwd: os.Getwd, DataDir: func() string { return code.DataDir }}
 	return sandbox{r, code, prds, host}
 }
 
 // detail runs Rules over one tool call made in cwd and returns the detail it is denied with, "" when it passes.
 func (s sandbox) detail(cwd, tool string, toolInput map[string]any) string {
 	input := map[string]any{"cwd": cwd, "tool_name": tool, "tool_input": toolInput}
-	g := planningguard.NewWithPolicy(s.host, policy())
-	for _, rule := range Rules {
+	g := planningguard.NewWithPolicy(s.host, prdguard.Policy())
+	for _, rule := range prdguard.Rules {
 		if detail := rule(g, input); detail != "" {
 			return detail
 		}
@@ -193,20 +194,20 @@ func TestFileWrites(t *testing.T) {
 	for _, tool := range planningguard.FileWriteTools {
 		for path, want := range map[string]string{
 			prd("a.md"):                                   "",
-			prd("new.md"):                                 NewPageDetail,
-			prd("x/c.md"):                                 FileWriteDetail,
-			prd(".hidden.md"):                             FileWriteDetail,
-			prd("notes.txt"):                              FileWriteDetail,
-			prd("HEAD"):                                   FileWriteDetail,
-			prd(".git/config"):                            FileWriteDetail,
-			in("prds/other/a.md"):                         FileWriteDetail,
-			in("plan-repo.json"):                          FileWriteDetail,
-			in("plans/12-2026/shop/tickets/T1.md"):        FileWriteDetail,
-			in("sprints/roadmap.md"):                      FileWriteDetail,
-			in(".git/config"):                             FileWriteDetail,
-			filepath.Join(dir, "a.md"):                    FileWriteDetail,
-			filepath.Join(dir, ".plans", "x.md"):          FileWriteDetail,
-			filepath.Join(dir, ".plans", "settings.json"): SettingsDetail,
+			prd("new.md"):                                 prdguard.NewPageDetail,
+			prd("x/c.md"):                                 prdguard.FileWriteDetail,
+			prd(".hidden.md"):                             prdguard.FileWriteDetail,
+			prd("notes.txt"):                              prdguard.FileWriteDetail,
+			prd("HEAD"):                                   prdguard.FileWriteDetail,
+			prd(".git/config"):                            prdguard.FileWriteDetail,
+			in("prds/other/a.md"):                         prdguard.FileWriteDetail,
+			in("plan-repo.json"):                          prdguard.FileWriteDetail,
+			in("plans/12-2026/shop/tickets/T1.md"):        prdguard.FileWriteDetail,
+			in("sprints/roadmap.md"):                      prdguard.FileWriteDetail,
+			in(".git/config"):                             prdguard.FileWriteDetail,
+			filepath.Join(dir, "a.md"):                    prdguard.FileWriteDetail,
+			filepath.Join(dir, ".plans", "x.md"):          prdguard.FileWriteDetail,
+			filepath.Join(dir, ".plans", "settings.json"): prdguard.SettingsDetail,
 		} {
 			if got := s.write(dir, tool, path); got != want {
 				t.Errorf("%s %s: %q, want %q", tool, path, got, want)
@@ -277,7 +278,7 @@ func TestGitOnlyReads(t *testing.T) {
 func TestCommittedPlanRepo(t *testing.T) {
 	s := newSandbox(t)
 	page := filepath.Join(s.prds, "a.md")
-	if got := s.write(s.r.A.Dir, "Write", page); got != FileWriteDetail {
+	if got := s.write(s.r.A.Dir, "Write", page); got != prdguard.FileWriteDetail {
 		t.Errorf("write from a repository that is not connected: %q", got)
 	}
 	if got := s.write(s.code.Dir, "Write", page); got != "" {
@@ -305,7 +306,7 @@ func TestCommittedPlanRepo(t *testing.T) {
 			t.Errorf("write %s with an uncommitted plan repo: allowed", path)
 		}
 	}
-	if got := s.bash(s.code.Dir, "agi run prd new app pay"); got != SettingsDetail {
+	if got := s.bash(s.code.Dir, "agi run prd new app pay"); got != prdguard.SettingsDetail {
 		t.Errorf("prd new with an uncommitted plan repo: %q", got)
 	}
 }
@@ -331,16 +332,16 @@ func TestGitUnderPlans(t *testing.T) {
 		commands["git -C link status"] = true
 		commands["cd link && git log"] = true
 	}
-	host := Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return repo, nil }}
+	host := prdguard.Host{Environ: paths.FromOS().Environ, Getwd: func() (string, error) { return repo, nil }}
 	for command, want := range commands {
-		g := planningguard.NewWithPolicy(host, policy())
+		g := planningguard.NewWithPolicy(host, prdguard.Policy())
 		input := map[string]any{"cwd": repo, "tool_name": "Bash", "tool_input": map[string]any{"command": command}}
 		if got := planningguard.ShellWriteRule(g, input); (got == planningguard.GitPlansDetail) != want || !want && got != "" {
 			t.Errorf("%s: %q", command, got)
 		}
 	}
-	g := planningguard.NewWithPolicy(host, policy())
-	if got := command(g, planningguard.Call{Word: "git", Args: []string{"status"}}); got != planningguard.GitPlansDetail {
+	g := planningguard.NewWithPolicy(host, prdguard.Policy())
+	if got := prdguard.Command(g, planningguard.Call{Word: "git", Args: []string{"status"}}); got != planningguard.GitPlansDetail {
 		t.Errorf("git status in an unknown folder: %q", got)
 	}
 }
@@ -360,7 +361,7 @@ func TestPageWritingAfterCd(t *testing.T) {
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for dir, want := range map[string]string{unconnected: SettingsDetail, theirs: SettingsDetail, sub: ""} {
+	for dir, want := range map[string]string{unconnected: prdguard.SettingsDetail, theirs: prdguard.SettingsDetail, sub: ""} {
 		for _, args := range []string{"new app pay", "remove PRD-APP-001"} {
 			command := "cd '" + filepath.ToSlash(dir) + "' && agi run prd " + args
 			if got := s.bash(s.code.Dir, command); got != want {

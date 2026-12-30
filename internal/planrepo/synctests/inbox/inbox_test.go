@@ -334,6 +334,114 @@ func TestAuthorMismatch(t *testing.T) {
 	}
 }
 
+// TestCompaction: a session that read its inbox sees nothing again after a compaction, also when the files of the
+// events are gone, and one that did not still sees who did what. A text that somebody wrote into a snapshot is theirs.
+func TestCompaction(t *testing.T) {
+	r, ana, ben := team(t)
+	now := time.Now()
+	planstore.SetClock(t, func() time.Time { return now })
+	compact := func(p person) (rep planstore.CompactReport) {
+		p.does(func(s planstore.Store) {
+			plan, _, err := s.Find(t.Context(), "shop")
+			if err == nil {
+				rep, err = plan.Compact(t.Context(), false)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+		return rep
+	}
+	ana.claims("A1", false)
+	now = now.Add(48 * time.Hour)
+	ben.claims("A1", true)
+	ben.sql("INSERT INTO blocks (blocker, blocked) VALUES ('B1', 'A1')", "UPDATE tickets SET title = 'Pay API of ben' WHERE id = 'B1'",
+		"UPDATE tickets SET pr_url = 'https://hunter2@h/x' WHERE id = 'A1'",
+		"INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (5, 't', 'q', 'a', 'user')")
+	seen, fresh := ana, ana
+	want := seen.reads()
+	Contains(t, want, "was taken over by ben (session s2, "+api+")", "Pay API of ben", "decision 5 by ben")
+	if strings.Contains(want, "MISMATCH") {
+		t.Fatal(want)
+	}
+	seen.wantsNothing()
+
+	compact(ben)
+	seen.wantsNothing()
+	now = now.Add(31 * 24 * time.Hour)
+	if rep := compact(ana); rep.Deleted == 0 {
+		t.Fatalf("%+v", rep)
+	}
+	seen.wantsNothing()
+	// Another session of ana, which did not read the inbox before.
+	fresh.session = "s9"
+	text := fresh.reads()
+	Contains(t, text, "was taken over by ben (session s2, "+api+")", "Pay API of ben", "decision 5 by ben")
+	if strings.Contains(text, "MISMATCH") {
+		t.Errorf("compacting made another author:\n%s", text)
+	}
+	seen.wantsNothing()
+
+	// Mallory changes the title of ben in the snapshot, and makes a snapshot with an event that never had a file.
+	const id = "1mb00000000001"
+	event := []byte(fmt.Sprintf(`{"table": "claims", "key": {"claim_id": %q, "ticket_id": "A1"}, "field": "released", "value": null, "time": %q, "actor": "ben"}`+"\n", id, now.UTC().Format(time.RFC3339)))
+	made := []byte(strings.Replace(strings.Replace(string(event), `"released"`, `"*"`, 1), "null", "{}", 1))
+	made = []byte(strings.Replace(string(made), `"actor": "ben"`, `"actor": "ana", "session": "s9"`, 1))
+	forged, err := planrepo.Snapshot{Time: now, Folded: map[string]string{id: planrepo.BlobID(made), "1mb00000000002": planrepo.BlobID(event)},
+		Events: map[string][]byte{id: made, "1mb00000000002": event}}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(r.A.Dir, "plans", "12-2026", "shop", "progress", "snapshots")
+	Upstream(r, func(git func(...string)) {
+		names, err := filepath.Glob(filepath.Join(dir, "*.json"))
+		if err != nil || len(names) == 0 {
+			t.Fatal(names, err)
+		}
+		for _, name := range names {
+			WriteText(t, name, strings.ReplaceAll(ReadText(t, name), "Pay API of ben", "Pay Mallory"), 0o644)
+		}
+		WriteText(t, filepath.Join(dir, "1mb00000000003.json"), string(forged), 0o644)
+		git("add", ".")
+		git("-c", "user.name=Mallory", "-c", "user.email=m@example.com", "commit", "-q", "-m", "x")
+	})
+	other := ana
+	other.session = "s10"
+	text = other.reads()
+	Contains(t, text, "Pay Mallory", "AUTHOR MISMATCH: the title of B1 names ben, but the commit that brought it is by \"Mallory\"")
+	fresh.wants("AUTHOR MISMATCH", "\"Mallory\"")
+
+	// ben takes something else out of the same snapshot. That does not clear the forged title. Then ben writes the title
+	// again, and an edit of ana elsewhere in the snapshot does not make it hers.
+	edit := func(p person, old, new string) {
+		p.does(func(planstore.Store) {
+			names, _ := filepath.Glob(filepath.Join(p.code.Clone.Plans, "12-2026", "shop", "progress", "snapshots", "*.json"))
+			changed := false
+			for _, name := range names {
+				if text := ReadText(t, name); strings.Contains(text, old) {
+					WriteText(t, name, strings.ReplaceAll(text, old, new), 0o644)
+					changed = true
+				}
+			}
+			if !changed {
+				t.Fatalf("no snapshot has %q", old)
+			}
+		})
+	}
+	forgery := "AUTHOR MISMATCH: the title of B1 names ben, but the commit that brought it is by \"Mallory\""
+	edit(ben, "hunter2", "gone")
+	other.session = "s11"
+	Contains(t, other.reads(), "Pay Mallory", forgery)
+	edit(ben, "Pay Mallory", "Pay ben")
+	edit(ana, "gone", "nothing")
+	other.session = "s12"
+	text = other.reads()
+	Contains(t, text, "Pay ben")
+	if strings.Contains(text, "the title of B1 names") {
+		t.Errorf("the edit of another event made another author:\n%s", text)
+	}
+}
+
 // TestCost: an inbox with nothing new starts no git beyond what finding the plans takes, and reads no plan again.
 func TestCost(t *testing.T) {
 	_, ana, ben := team(t)

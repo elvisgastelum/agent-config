@@ -24,7 +24,8 @@ func (s *Sync) removed(r refs, files []CommitFile) (notes []string) {
 	var names []string
 	for _, f := range files {
 		again := func(o CommitFile) bool { return !o.Deleted && strings.EqualFold(o.Path, f.Path) }
-		if f.Deleted && !slices.ContainsFunc(files, again) { // else it only got another spelling
+		// Of the records only an event that a snapshot holds is deleted, which nobody needs to hear about.
+		if f.Deleted && kindOf(f.Path) != recordFile && !slices.ContainsFunc(files, again) { // else it only got another spelling
 			names = append(names, f.Path)
 		}
 	}

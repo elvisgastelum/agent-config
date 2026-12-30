@@ -129,20 +129,30 @@ func writePageSubs(b *strings.Builder, c commands.Command) {
 		return
 	}
 	b.WriteString("\n### Subcommands\n\n")
+	need := ""
 	commands.Walk(func(path string, sub commands.Command) {
 		words := strings.Fields(strings.TrimPrefix(path, commands.Run+" "))
 		if len(words) < 2 || words[0] != c.Name || sub.Gone {
 			return
+		}
+		// Fewer owners than the command: having the command does not mean having this one. The
+		// line before a group of such subcommands says it once.
+		n := ""
+		if len(sub.Owners) < len(c.Owners) {
+			n = "Needs the item " + orList(quoted(sub.Owners)) + ":"
+		}
+		if n != need {
+			need = n
+			if n == "" {
+				n = "Needs no other item:"
+			}
+			b.WriteString(n + "\n")
 		}
 		fmt.Fprintf(b, "- `agi %s`: %s [%s]", path, sub.Summary, subMark(sub))
 		if sub.Unavailable {
 			b.WriteString(unavailableSuffix)
 		}
 		fmt.Fprintf(b, ". Use it %s.", sub.When)
-		// Fewer owners than the command: having the command does not mean having this one.
-		if len(sub.Owners) < len(c.Owners) {
-			b.WriteString(" Needs the item " + orList(quoted(sub.Owners)) + ".")
-		}
 		b.WriteString("\n")
 	})
 }

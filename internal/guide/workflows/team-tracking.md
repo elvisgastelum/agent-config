@@ -38,12 +38,15 @@ To start a plan repo, the user runs these in a terminal, since a person must con
 2. `agi run plan repo connect <remote> --product <id>` in each code repository, then they commit `.plans/settings.json`.
 3. `agi run plan move --dry-run`, then without the flag, to copy the plans of `.plans`.
 
+## Compact a long history
+
+`agi run plan compact --plan <id>` folds the pushed events of a plan of the plan repo into a snapshot and deletes the files of events folded longer ago than `eventRetentionDays`; the plan reads the same. Only a person starts it: run it only when the user asks. Never delete event files yourself.
+
 ## Coming later
 
-These print that they are not available and change nothing. Use the step given for today.
+This prints that it is not available and changes nothing. Use the step given for today.
 
 - `agi run mcp` (not available yet): use `agi run query`.
-- `agi run plan compact` (not available yet): leave the event files alone, never delete them.
 
 ## Example
 

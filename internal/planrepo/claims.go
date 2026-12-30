@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,8 +16,9 @@ import (
 // What the claims of tickets need from the clone: their events, found without reading every event again on every
 // command, and what the pushed history says about them. planstore decides with it who owns a ticket.
 
-// claimsReadFile is in Clone.Home: one line per plan with its name and the ids of its events that are no claims. An
-// event never changes, so agi reads those once.
+// claimsReadFile is in Clone.Home: one line per plan with its name, the ids of its events that are no claims, and its
+// snapshots without a claim, as snapshots/<id>. No edit that agi shares makes a claim of one of them, so agi reads
+// those once.
 const claimsReadFile = "claims-read"
 
 // claimsPushedFile is in Clone.Home: the files of claims that agi saw in the remote, one in a line, see EverPushed.
@@ -25,7 +28,9 @@ const claimsPushedFile = "claims-pushed"
 var claimWord = []byte(`"claims"`)
 
 // ClaimEvents returns the text of the events that may be about claims, by plan ("<MM-yyyy>/<slug>") and by the name of
-// the event's file without .json. The caller holds the lock.
+// the event's file without .json. They come from the files of events and from snapshots. A plan with a snapshot that
+// agi cannot read is left out: without all of its claims nobody can say which one lost, and reading the plan names the
+// snapshot. The caller holds the lock.
 func (c *Clone) ClaimEvents() (map[string]map[string][]byte, error) {
 	other := map[string]map[string]bool{}
 	file := filepath.Join(c.Home, claimsReadFile)
@@ -40,7 +45,7 @@ func (c *Clone) ClaimEvents() (map[string]map[string][]byte, error) {
 			}
 		}
 	}
-	dirs, err := filepath.Glob(filepath.Join(globText(c.Plans), "*", "*", "progress", "events"))
+	dirs, err := filepath.Glob(filepath.Join(globText(c.Plans), "*", "*", "progress"))
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +53,7 @@ func (c *Clone) ClaimEvents() (map[string]map[string][]byte, error) {
 	learned := false
 	var known strings.Builder
 	for _, dir := range dirs {
-		rel, err := filepath.Rel(c.Plans, filepath.Dir(filepath.Dir(dir)))
+		rel, err := filepath.Rel(c.Plans, filepath.Dir(dir))
 		if err != nil {
 			return nil, err
 		}
@@ -57,18 +62,32 @@ func (c *Clone) ClaimEvents() (map[string]map[string][]byte, error) {
 		if !planMonth.MatchString(month) || len(strings.Fields(plan)) != 1 {
 			continue
 		}
-		entries, err := os.ReadDir(dir)
+		entries, err := os.ReadDir(filepath.Join(dir, path.Base(EventsDir)))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		claims, none, whole, err := snapshotClaims(filepath.Join(dir, path.Base(SnapshotsDir)), other[plan])
 		if err != nil {
 			return nil, err
 		}
+		if !whole {
+			continue
+		}
+		if len(claims) > 0 {
+			found[plan] = claims
+		}
 		known.WriteString(plan)
+		for _, word := range none {
+			learned = learned || !other[plan][word]
+			known.WriteString(" " + word)
+		}
 		for _, e := range entries {
 			id, ok := strings.CutSuffix(e.Name(), ".json")
 			if !ok || !e.Type().IsRegular() || strings.HasPrefix(id, ".") || len(strings.Fields(id)) != 1 {
 				continue
 			}
 			if !other[plan][id] {
-				data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+				data, err := os.ReadFile(filepath.Join(dir, path.Base(EventsDir), e.Name()))
 				if errors.Is(err, fs.ErrNotExist) {
 					continue
 				}
@@ -98,14 +117,51 @@ func (c *Clone) ClaimEvents() (map[string]map[string][]byte, error) {
 	return found, nil
 }
 
-// globText is path with the characters that filepath.Glob would read as a pattern replaced by one that matches any.
-func globText(path string) string {
+// snapshotClaims returns the claims in the snapshots of the folder dir, by event, and the names under which
+// claimsReadFile keeps the snapshots that have none. known are the ones it has. whole is false when one is damaged.
+func snapshotClaims(dir string, known map[string]bool) (claims map[string][]byte, none []string, whole bool, err error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, true, nil
+	}
+	if err != nil {
+		return nil, nil, false, err
+	}
+	var snaps []Snapshot
+	for _, e := range entries { // in the order of their names, as planstore reads them
+		id, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok || !e.Type().IsRegular() || strings.HasPrefix(id, ".") || len(strings.Fields(id)) != 1 {
+			continue
+		}
+		word := path.Base(SnapshotsDir) + "/" + id
+		if !known[word] {
+			data, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			if err != nil {
+				return nil, nil, false, err
+			}
+			s, err := DecodeSnapshot(data)
+			if err != nil {
+				return nil, nil, false, nil
+			}
+			maps.DeleteFunc(s.Events, func(_ string, text []byte) bool { return !bytes.Contains(text, claimWord) })
+			if len(s.Events) > 0 {
+				snaps = append(snaps, s)
+				continue
+			}
+		}
+		none = append(none, word)
+	}
+	return HeldEvents(snaps), none, true, nil
+}
+
+// globText is name with the characters that filepath.Glob would read as a pattern replaced by one that matches any.
+func globText(name string) string {
 	return strings.Map(func(r rune) rune {
 		if strings.ContainsRune(`*?[`, r) || r == '\\' && filepath.Separator != '\\' {
 			return '?'
 		}
 		return r
-	}, path)
+	}, name)
 }
 
 // AllPushed reports whether the plan branch is commit, the newest one of the remote, so that nothing that was

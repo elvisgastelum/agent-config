@@ -86,7 +86,8 @@ rewrites nothing in `progress/`:
   event wins.
 - The engine keeps every event it has seen, from any worktree. So all worktrees see a change at
   once, and a rebuild from one checkout's records keeps the events of the others.
-- Compaction is not done.
+- In `.plans` the event files stay for good. In a plan repo a person can
+  [compact them](plan-repo.md#compacting-a-plan) into a snapshot.
 
 In a plan repo, events of the table `claims` say who [claimed a ticket](plan-repo.md#claiming-a-ticket). `agi run query` has no such
 table; `agi run claim` shows them. The key is the `claim_id` and the `ticket_id`, and the field one of
