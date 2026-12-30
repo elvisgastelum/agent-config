@@ -52,7 +52,7 @@ var sessionKey = []string{"ticket_id", "session_id"}
 // Event is one change of a plan.
 type Event struct {
 	ID     string         // the file name without .json; sorts by the time it was made
-	Table  string         // the table of a Kind, or ticket_sessions
+	Table  string         // the table of a Kind, ticket_sessions, or claims (see claims.go)
 	Key    map[string]any // the row's key columns
 	Field  string         // a column of Kind.Mutable, or rowField for the whole row
 	Value  any            // nil, string, int64 or float64; for rowField nil or map[string]any
@@ -62,8 +62,11 @@ type Event struct {
 
 // eventKeyColumns returns the key columns of a table that events change, or nil when none do.
 func eventKeyColumns(table string) []string {
-	if table == "ticket_sessions" {
+	switch table {
+	case "ticket_sessions":
 		return sessionKey
+	case claimsTable:
+		return claimKey
 	}
 	if k, ok := kindOf(table); ok {
 		return k.Key
@@ -172,6 +175,14 @@ func decodeEvent(id, where string, data []byte) (Event, error) {
 	value, present := raw["value"]
 	if !present {
 		return bad("value is missing")
+	}
+	if e.Table == claimsTable {
+		v, err := claimValue(e.Key, e.Field, value)
+		if err != nil {
+			return bad("%v", err)
+		}
+		e.Value = v
+		return e, nil
 	}
 	if e.Table == "ticket_sessions" {
 		if e.Field == rowField {
@@ -417,6 +428,9 @@ type foldedRow struct {
 func fold(events []Event) folded {
 	f := folded{fields: map[string]map[string]foldedField{}, deleted: map[string]map[string]bool{}, sessions: map[string]foldedRow{}}
 	for _, e := range events {
+		if e.Table == claimsTable {
+			continue // no row of the store: see claims.go
+		}
 		kt := keyText(eventKeyColumns(e.Table), e.Key)
 		if e.Table == "ticket_sessions" {
 			if e.Field == rowField {

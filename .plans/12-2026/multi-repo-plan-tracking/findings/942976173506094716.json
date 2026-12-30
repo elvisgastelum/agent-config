@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND, PUSHES CONFLICT MARKERS TO THE TEAM. Steps: run a git merge in the managed clone that conflicts in a file that agi does not manage, such as README.md; commit it with the markers in it; run any agi command. agi checks only bodies and pages for markers, so it pushes the commit.",
+  "id": 942976173506094716,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Refuse in toPush any commit that adds a line of git's conflict markers to a text file, whatever the file is.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "The team gets a README with conflict lines. The plans are not affected and both texts are in the file."
+}

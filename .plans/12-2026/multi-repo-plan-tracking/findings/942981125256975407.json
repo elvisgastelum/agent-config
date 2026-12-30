@@ -1,0 +1,11 @@
+{
+  "detail": "agi run plan move compares files. After a compaction deleted folded events in the plan repo, a second move of that plan names those events as missing and exits 1. It writes nothing.",
+  "id": 942981125256975407,
+  "kind": "gap",
+  "lens": "compaction",
+  "recommendation": "IPT-64: when a snapshot covers an event, count it as there in movePlan.compare (internal/planstore/move.go).",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1nb",
+  "why": "The message is wrong then, but no data is lost."
+}

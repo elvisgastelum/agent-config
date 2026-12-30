@@ -41,22 +41,31 @@ func init() {
 				"to origin when the branch has no upstream; it asks (or takes\n" +
 				"--to) when the upstream is elsewhere (--project <dir>; plain\n" +
 				"git always works too)"},
+			{form: "plan repo create <remote> --product <id>", text: "turn an empty git repository into the plan repo of a team\n" +
+				"(--product <id>=<name> and --host <host>=<kind> repeat); in\n" +
+				"a terminal it asks once before it uses a new remote"},
+			{form: "plan repo connect [<remote>] [--product <id>]", text: "name the plan repo and the product of this repository in\n" +
+				".plans/settings.json, which you commit, and make agi's\n" +
+				"clone of the plan repo (--project <dir>)"},
+			{form: "plan move [--plan <name>] [--dry-run]", text: "copy the plans in .plans of this repository into its plan\n" +
+				"repo; .plans stays as it is, and a plan that is there\n" +
+				"already is never written over (--project <dir>)"},
 		},
 	})
 }
 
 // newPlanCommand is `agi run plan`: in a terminal the plan hub; `agi run plan new` starts a JSON plan,
 // `agi run plan import` brings SQLite plans into the checkout as JSON plans, `agi run plan export`
-// writes a JSON plan as a standalone SQLite file, `agi run plan progress` shows each ticket's status and owner and `agi run plan publish` checks a JSON plan, then commits and pushes only its directory. It parses its own flags with no preflight (see NewRootCommand).
+// writes a JSON plan as a standalone SQLite file, `agi run plan progress` shows each ticket's status and owner and `agi run plan publish` checks a JSON plan, then commits and pushes only its directory. planrepo.go has `agi run plan repo` and planmove.go `agi run plan move`. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:  "plan [new|import|export|progress|publish]",
+		Use:  "plan [new|import|export|progress|publish|repo|move]",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planHub)
 			}
-			return usageErrorf("agi run plan needs new, export, import, progress or publish")
+			return usageErrorf("agi run plan needs new, export, import, progress, publish, repo or move")
 		},
 	}
 	cmd.AddCommand(newPlanNewCommand(), newPlanExportCommand(), newPlanImportCommand(), newPlanProgressCommand(), newPlanPublishCommand(),

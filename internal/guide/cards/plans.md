@@ -22,21 +22,21 @@ agi run query --plan 12-2026/export-csv "SELECT done_when FROM tickets WHERE id 
 agi run query --plan 12-2026/export-csv "UPDATE tickets SET status = 'done' WHERE id = '<id>'"
 ```
 
-Write only this way: never edit the JSON files or open the database yourself.
+Never edit the JSON files or open the database yourself.
 
 ## What git holds
 
-- In git: `.plans/<MM-yyyy>/<name>/`, with `plan.json`, one JSON file per record and the progress
-  as events.
-- Only local: `plan.sqlite`, a cache that git ignores and `agi run query` builds from the JSON.
-  Never commit it.
-
-A change is on this machine only until it is committed and pushed.
+- In git: `.plans/<MM-yyyy>/<name>/`, one JSON file per record and the progress as events. A change
+  is on this machine only until it is committed and pushed.
+- In a repository connected to a team's plan repo, new plans go there and agi commands commit and
+  push them. Run no git there; read each `warning:` line.
+- Only local: `plan.sqlite`, a cache that `agi run query` builds. Never commit it.
 
 ## Progress and sharing
 
 - `agi run plan progress --plan 12-2026/export-csv` shows the status and owner of each ticket and
   changes nothing. Look before you take a ticket.
-- `agi run plan publish --plan 12-2026/export-csv` checks the plan, commits only its folder and
-  pushes the branch, with any earlier commits not pushed yet. It refuses when other files have
-  changes. Run it only when the user asks to share the plan.
+- `agi run plan publish --plan 12-2026/export-csv` commits only the folder of a plan in `.plans` and
+  pushes the branch, with earlier commits not pushed yet. It refuses when other files have changes.
+  Run it only when the user asks to share the plan.
+- `agi guide team-tracking` tells about the plan repo.

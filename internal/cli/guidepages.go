@@ -76,7 +76,7 @@ func pageAccess(c commands.Command) string {
 	case c.Access == commands.Reads:
 		s = "[read-only]: run it freely."
 	case c.Access == commands.WritesPlans:
-		s = "[writes plans]: changes only the `.plans` folder. Reading a plan is free; change only the plan you are working on."
+		s = "[writes plans]: changes only plans, in `.plans` or in the plan repo of the team, which agi then pushes. Reading a plan is free; change only the plan you are working on."
 	case c.Name == "uninstall" || c.Name == "self-update":
 		s = "[writes]: run it only when the user asks for it, not even when a skill says so."
 	default:
@@ -86,7 +86,7 @@ func pageAccess(c commands.Command) string {
 		s += " Subcommands marked [read-only] run freely."
 	}
 	if runnableSub(c.Subs, commands.WritesPlans) {
-		s += " Those marked [writes plans] change only the `.plans` folder."
+		s += " Those marked [writes plans] change only plans."
 	}
 	if c.DryRun {
 		s += " With `--dry-run` it shows its plan and changes nothing: run that first and show the plan."
@@ -131,7 +131,7 @@ func writePageSubs(b *strings.Builder, c commands.Command) {
 	b.WriteString("\n### Subcommands\n\n")
 	commands.Walk(func(path string, sub commands.Command) {
 		words := strings.Fields(strings.TrimPrefix(path, commands.Run+" "))
-		if len(words) < 2 || words[0] != c.Name {
+		if len(words) < 2 || words[0] != c.Name || sub.Gone {
 			return
 		}
 		fmt.Fprintf(b, "- `agi %s`: %s [%s]", path, sub.Summary, subMark(sub))

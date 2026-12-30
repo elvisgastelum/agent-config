@@ -226,7 +226,7 @@ func TestAgiCommands(t *testing.T) {
 				`--project /tmp run query x`, `run --yes plan progress`, `run --version plan publish`, `run plan --plan new publish`,
 				`run plan run publish`, `run plan New feat x r`, `run "plan" "publish"`,
 				`run claim IPT-1`, `claim IPT-1`, `run claim --help`, `run mcp`, `run mcp --help`,
-				`run plan compact`, `run plan move`, `run plan repo`, `run plan repo create`, `run plan repo connect`,
+				`run plan compact`, `run plan move`, `run plan repo`, `run plan repo create`, `run plan repo connect`, `run plan repo allow-secret x`,
 				`run plan --plan x repo create`, `run plan repo --help`, `--project . run plan repo create`,
 				// inbox and progress only read, and only with their own options.
 				`run inbox --bogus`, `run inbox --project /tmp`, `--project /tmp run inbox`, `run inbox -- x`, `run -- inbox`,
@@ -273,6 +273,7 @@ func TestAgiCommands(t *testing.T) {
 		},
 		CLIDetail: {
 			`agi run query x && agi install`, `agi run query x && agi run products add x`, `agi run catalog | cat`,
+			`agi run prd new web pay`, `agi run prd remove PRD-WEB-001`,
 		},
 		ShellWriteDetail: {
 			`agi run query "SELECT 1" && echo "<(echo " && agi run plan publish && echo ")"`, `agi run query "SELECT 1" && echo ">(echo " && touch src/evil && echo ")"`,

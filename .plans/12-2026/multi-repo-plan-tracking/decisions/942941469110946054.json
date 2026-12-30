@@ -1,0 +1,8 @@
+{
+  "answer": "It never runs git rebase in the clone. It merges in git objects (a three-way merge of the sum of the unpushed commits, git merge-file for one text), makes one commit on top of the fetched one, names the result refs/agi/next, replaces each file in one step and then moves the branch and drops the name in one transaction. The next command finishes what a crash cut off. Unpushed commits become one commit when the remote moved on.",
+  "decided_by": "recommendation",
+  "id": 942941469110946054,
+  "question": "How does the sync rebase without a half-done state? (IPT-60)",
+  "topic": "tracking",
+  "why": "A killed git rebase leaves a state that stops every later command, and git writes files in place, so a kill could leave half a body that is then shared. git merge-tree --write-tree needs git 2.38 and agi supports 2.34."
+}

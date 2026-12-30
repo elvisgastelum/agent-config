@@ -56,8 +56,8 @@ const (
 	GitAloneDetail = "git add, commit and push must run in a command of their own: only cd and git may share it, so run every other command in a separate call."
 )
 
-// allowedNames are the only commands a /sprint Bash call may run. Unlike /prd there is no
-// mkdir, mv, cp, rm or touch: a /sprint run writes its files with the Write and Edit tools.
+// allowedNames are the only commands a /sprint Bash call may run. There is no mkdir, mv, cp,
+// rm or touch: a /sprint run writes its files with the Write and Edit tools.
 var allowedNames = []string{"cd", "git", "agent-config", "agi", "pwd", "ls", "cat", "head", "tail", "wc",
 	"grep", "find", "echo", "printf", "test"}
 

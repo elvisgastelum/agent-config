@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -31,12 +32,14 @@ import (
 //     counts: it holds their credential helper, ssh command and proxy.
 //   - git talks https or ssh only, checked after its own URL rewriting, to a remote that a person
 //     confirmed on this machine, and follows no redirect.
-//   - A fetched commit gets a name (refs/remotes/origin/<branch>) only after checkTree. Until then nothing
-//     of it is in the working tree. Commits before it in the history are not checked.
+//   - A fetched commit gets a name (refs/agi/accepted, and refs/remotes/origin/<branch> for people) only after
+//     checkTree. Until then nothing of it is in the working tree. agi goes by the first name alone, because a
+//     git fetch by hand moves the other one without a check. Commits before it in the history are not checked.
 
 const (
 	stagingDir  = "new"               // in Clone.Home: a clone that is not complete yet
 	incomingRef = "refs/agi/incoming" // a fetched commit that is not checked yet
+	acceptedRef = "refs/agi/accepted" // the newest commit of the remote that Fetch returned or Push sent
 	firstBranch = "main"              // the plan branch of a remote without commits
 )
 
@@ -46,8 +49,15 @@ var gitWait = 5 * time.Second
 
 // Make makes the managed clone and does nothing when there is one. It asks for the remote first when
 // this machine has not confirmed it (see Confirm). A clone that fails half-way leaves nothing behind.
-// The remote may be empty: the clone then has a plan branch without a commit.
-func (c *Clone) Make(ctx context.Context, ask Ask) error {
+// The remote may be empty: the clone then has a plan branch without a commit. Commands use Create and Open, which
+// also look at what the remote holds.
+func (c *Clone) Make(ctx context.Context, ask Ask) error { return c.make(ctx, ask, nil) }
+
+// accept looks at a new clone, which is complete but still in the staging folder, and refuses it with an error.
+// ctx holds the lock, r is how it may reach the remote, and empty tells that the remote has no branch.
+type accept func(ctx context.Context, staged *Clone, r reach, empty bool) error
+
+func (c *Clone) make(ctx context.Context, ask Ask, accept accept) error {
 	if there, err := c.exists(); there || err != nil {
 		return err
 	}
@@ -78,7 +88,15 @@ func (c *Clone) Make(ctx context.Context, ask Ask) error {
 	if err := os.RemoveAll(s.Root); err != nil {
 		return err
 	}
-	if err = s.fill(ctx, ask != nil); err == nil {
+	to := remote
+	if ask != nil {
+		to = remoteAsking
+	}
+	empty, err := s.fill(ctx, to)
+	if err == nil && accept != nil {
+		err = accept(ctx, &s, to, empty)
+	}
+	if err == nil {
 		err = os.Rename(s.Root, c.Root)
 	}
 	if err != nil {
@@ -97,48 +115,44 @@ func (c *Clone) exists() (bool, error) {
 	return err == nil, err
 }
 
-// fill makes the clone in c.Root, which does not exist yet.
-func (c *Clone) fill(ctx context.Context, person bool) error {
+// fill makes the clone in c.Root, which does not exist yet. empty tells that the remote has no branch.
+func (c *Clone) fill(ctx context.Context, to reach) (empty bool, err error) {
 	if err := os.Mkdir(c.Root, 0o700); err != nil {
-		return err
+		return false, err
 	}
 	// No template: it could bring hooks and config.
 	if _, err := c.run(ctx, making, "init", "-q", "--template=", "."); err != nil {
-		return err
-	}
-	to := remote
-	if person {
-		to = remoteAsking
+		return false, err
 	}
 	if err := c.addConfig("[remote \"origin\"]\n\turl = " + c.Remote + "\n\tfetch = " + originFetch + "\n"); err != nil {
-		return err
+		return false, err
 	}
 	if err := c.writeAttributes(); err != nil {
-		return err
+		return false, err
 	}
 	branch, err := c.remoteBranch(ctx, to)
 	if err != nil {
-		return err
+		return false, err
 	}
-	empty := branch == ""
+	empty = branch == ""
 	if empty {
 		branch = firstBranch
 	}
 	if err := c.addConfig("[branch \"" + branch + "\"]\n\tremote = origin\n\tmerge = refs/heads/" + branch + "\n"); err != nil {
-		return err
+		return false, err
 	}
 	if _, err := c.run(ctx, local, "symbolic-ref", "HEAD", "refs/heads/"+branch); err != nil {
-		return err
+		return false, err
 	}
 	if !empty {
 		if _, err := c.fetch(ctx, to, branch); err != nil {
-			return err
+			return false, err
 		}
 		if _, err := c.run(ctx, local, "checkout", "-q", "--no-track", "-B", branch, "refs/remotes/origin/"+branch); err != nil {
-			return err
+			return false, err
 		}
 	}
-	return errors.Join(c.checkGitDir(), c.checkFiles())
+	return empty, errors.Join(c.checkGitDir(), c.checkFiles())
 }
 
 // remoteBranch is the default branch of the remote, "" when the remote has no branch at all.
@@ -171,20 +185,81 @@ func (c *Clone) addConfig(text string) error {
 	return errors.Join(err, f.Close())
 }
 
-// Fetch gets the plan branch of the remote, checks the commit and makes it refs/remotes/origin/<branch>.
-// It changes neither the plan branch of the clone nor its files. A commit that is refused (*TreeError)
-// leaves that ref as it was.
+// Fetch gets the plan branch of the remote, checks the commit and makes it refs/agi/accepted and refs/remotes/origin/<branch>.
+// It changes neither the plan branch of the clone nor its files. A commit that is refused (*TreeError,
+// *RewrittenError) leaves that ref as it was. Fetch and Push hold the network lock (see lockNetwork), and
+// not the lock of the clone.
 func (c *Clone) Fetch(ctx context.Context) (commit string, err error) {
-	ctx, o, leave, err := c.open(ctx)
+	ctx, o, leave, err := c.online(ctx)
 	if err != nil {
 		return "", err
 	}
 	defer leave()
-	if err := c.needConfirmed(o.url); err != nil {
-		return "", err
-	}
 	return c.fetch(ctx, remote, o.branch)
 }
+
+// online takes the network lock and makes sure that git may reach the remote. The lock of the clone is
+// free again when it returns, so a slow server holds up no command that works on the files.
+func (c *Clone) online(ctx context.Context) (in context.Context, o origin, leave func(), err error) {
+	if err := c.Check(); err != nil { // before the lock, whose folder may not exist
+		return nil, o, nil, err
+	}
+	in, leave, err = c.lockNetwork(ctx)
+	if err != nil {
+		return nil, o, nil, err
+	}
+	_, o, unlock, err := c.open(in)
+	if err == nil {
+		unlock()
+		err = c.needConfirmed(o.url)
+	}
+	if err != nil {
+		leave()
+		return nil, o, nil, err
+	}
+	return in, o, leave, nil
+}
+
+// RewrittenError means that the remote no longer has the commit it had at the last fetch: somebody pushed
+// by force.
+type RewrittenError struct{ Key, Branch, Had, Has, Root string }
+
+func (e *RewrittenError) Error() string {
+	return fmt.Sprintf("the history of the plan repo %s was rewritten: its branch %s no longer contains commit %.12s, and agi does not follow that. "+
+		"Nothing on this machine was changed, and nothing is pushed. Whoever did it can push the old history back. If the new history is right, move the folder %s away and "+
+		"run `%s`: the folder still holds what was not pushed", e.Key, e.Branch, e.Had, e.Root, ConnectCommand)
+}
+
+// NoBranchError means that the remote does not have the plan branch. Gone tells a branch that it had
+// before from a remote that never had a commit.
+type NoBranchError struct {
+	Key, Branch string
+	Gone        bool
+}
+
+func (e *NoBranchError) Error() string {
+	if e.Gone {
+		return fmt.Sprintf("the plan repo %s no longer has the branch %s. Nothing on this machine was changed, and nothing is pushed until the branch is back: somebody deleted or renamed it on the server", e.Key, e.Branch)
+	}
+	return fmt.Sprintf("the plan repo %s has no commit yet", e.Key)
+}
+
+// RejectedError means that the remote had commits that this clone did not have when it pushed. After a Fetch
+// and a merge the push can work.
+type RejectedError struct {
+	Key string
+	Err error
+}
+
+func (e *RejectedError) Error() string {
+	return fmt.Sprintf("the plan repo %s has newer commits: %v", e.Key, e.Err)
+}
+func (e *RejectedError) Unwrap() error { return e.Err }
+
+// wasRejected tells a push that lost a race from one that the server does not allow, such as to a protected
+// branch.
+var wasRejected = regexp.MustCompile(`\[rejected\].*\((?:fetch first|non-fast-forward|stale info)\)|` +
+	`\[remote rejected\].*(?:cannot lock ref|failed to update ref|incorrect old value|reference already exists)`)
 
 func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit string, err error) {
 	// Whatever happens, also when ctx is cancelled: nothing may find a commit that was not checked by a name.
@@ -193,58 +268,133 @@ func (c *Clone) fetch(ctx context.Context, r reach, branch string) (commit strin
 			commit, err = "", errors.Join(err, dropErr)
 		}
 	}()
-	// An empty --refmap keeps git from moving refs/remotes/origin/<branch> before the check.
-	if _, err := c.run(ctx, r, "fetch", "-q", "--no-tags", "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules",
-		"origin", "+refs/heads/"+branch+":"+incomingRef); err != nil {
+	tracking := "refs/remotes/origin/" + branch
+	have, err := c.refAt(ctx, acceptedRef)
+	if err != nil {
 		return "", err
+	}
+	// An empty --refmap keeps git from moving refs/remotes/origin/<branch> before the check.
+	if _, err := c.run(ctx, r, "fetch", "-q", "--no-tags", "--no-auto-gc", "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules",
+		"origin", "+refs/heads/"+branch+":"+incomingRef); err != nil {
+		if strings.Contains(err.Error(), "couldn't find remote ref") {
+			return "", &NoBranchError{Key: c.Key, Branch: branch, Gone: have != ""}
+		}
+		return "", err
+	}
+	if same, err := c.refAt(ctx, incomingRef); err != nil {
+		return "", err
+	} else if have != "" && same == have {
+		return have, nil
 	}
 	out, err := c.run(ctx, local, "rev-parse", "--verify", incomingRef+"^{commit}")
 	if err != nil {
 		return "", err
 	}
 	commit = strings.TrimSpace(out)
-	tracking := "refs/remotes/origin/" + branch
-	have, err := c.run(ctx, local, "for-each-ref", "--format=%(objectname)", tracking)
-	if err != nil {
-		return "", err
-	}
-	if strings.TrimSpace(have) == commit {
+	if have == commit {
 		return commit, nil
 	}
 	if err := c.checkTree(ctx, commit); err != nil {
 		return "", err
 	}
-	if _, err := c.run(ctx, local, "update-ref", tracking, commit); err != nil {
+	if have != "" {
+		switch follows, err := c.isAncestor(ctx, have, commit); {
+		case err != nil:
+			return "", err
+		case !follows:
+			return "", &RewrittenError{Key: c.Key, Branch: branch, Had: have, Has: commit, Root: c.Home}
+		}
+	}
+	if _, err := c.runWith(ctx, local, nil, strings.NewReader("update "+tracking+" "+commit+"\nupdate "+acceptedRef+" "+commit+"\n"), "update-ref", "--stdin"); err != nil {
 		return "", err
 	}
 	return commit, nil
 }
 
+// refAt is the commit of a ref, "" when there is no such ref.
+func (c *Clone) refAt(ctx context.Context, ref string) (string, error) {
+	all, err := c.allRefs(ctx)
+	return all[ref], err
+}
+
 // Push pushes the plan branch, never by force. It checks the commit as Fetch does, so agi never
-// publishes one that it would refuse on another machine.
+// publishes one that it would refuse on another machine. It fails with a *RejectedError when the remote has
+// commits that are not fetched yet. It does not run the steps of a sync, so what agi sends by itself goes
+// through Sync.
 func (c *Clone) Push(ctx context.Context) error {
-	ctx, o, leave, err := c.open(ctx)
+	ctx, o, leave, err := c.online(ctx)
 	if err != nil {
 		return err
 	}
 	defer leave()
-	if err := c.needConfirmed(o.url); err != nil {
-		return err
-	}
-	ref := "refs/heads/" + o.branch
-	out, err := c.run(ctx, local, "rev-parse", "--verify", ref+"^{commit}")
+	out, err := c.run(ctx, local, "rev-parse", "--verify", "refs/heads/"+o.branch+"^{commit}")
 	if err != nil {
 		return err
 	}
-	if err := c.checkTree(ctx, strings.TrimSpace(out)); err != nil {
-		var refused *TreeError
-		if errors.As(err, &refused) {
-			refused.Local = true
-		}
+	commit := strings.TrimSpace(out)
+	if err := c.checkOwnTree(ctx, commit); err != nil {
 		return err
 	}
-	_, err = c.run(ctx, remote, "push", "-q", "--no-verify", "--no-follow-tags", "origin", strings.TrimSpace(out)+":"+ref)
+	return c.push(ctx, remote, o.branch, commit)
+}
+
+// checkOwnTree is checkTree for a commit made on this machine.
+func (c *Clone) checkOwnTree(ctx context.Context, commit string) error {
+	err := c.checkTree(ctx, commit)
+	var refused *TreeError
+	if errors.As(err, &refused) {
+		refused.Local = true
+	}
 	return err
+}
+
+// push pushes a commit that checkOwnTree has checked. The lease makes the remote refuse it unless its branch is
+// still at the commit agi accepted last. Without it a push would bring back what somebody took out of the
+// history since then. As the commit has to descend from the accepted one, the lease never forces anything.
+func (c *Clone) push(ctx context.Context, r reach, branch, commit string) error {
+	have, err := c.refAt(ctx, acceptedRef)
+	if err != nil {
+		return err
+	}
+	if have != "" {
+		if ok, err := c.isAncestor(ctx, have, commit); err != nil {
+			return err
+		} else if !ok {
+			return &RejectedError{Key: c.Key, Err: errors.New("this machine has not taken in the newest commit yet")}
+		}
+	}
+	_, err = c.run(ctx, r, "push", "-q", "--no-verify", "--no-follow-tags", "--force-with-lease=refs/heads/"+branch+":"+have,
+		"origin", commit+":refs/heads/"+branch)
+	if err != nil && wasRejected.MatchString(err.Error()) {
+		return &RejectedError{Key: c.Key, Err: err}
+	}
+	if err != nil {
+		return err
+	}
+	_, err = c.run(context.WithoutCancel(ctx), local, "update-ref", acceptedRef, commit)
+	return err
+}
+
+// isAncestor reports whether the commit old is new or one before it.
+func (c *Clone) isAncestor(ctx context.Context, old, new string) (bool, error) {
+	if is, known := c.facts.ancestor(old, new); known {
+		return is, nil
+	}
+	_, err := c.run(ctx, local, "merge-base", "--is-ancestor", old, new)
+	if err != nil && exitCode(err) != 1 {
+		return false, err
+	}
+	c.facts.setAncestor(old, new, err == nil)
+	return err == nil, nil
+}
+
+// exitCode is the exit code of a git command that ended with err, 0 when it has none.
+func exitCode(err error) int {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return exit.ExitCode()
+	}
+	return 0
 }
 
 // Git runs git in the clone, for work that stays on this machine: git refuses to reach any remote. What it
@@ -296,11 +446,16 @@ const staleAfter = time.Minute
 // The caller holds the lock of the clone.
 func (c *Clone) dropStaleLocks(branch string) {
 	for _, name := range []string{
-		"index", "HEAD", "config", "packed-refs", "ORIG_HEAD", incomingRef, "refs/heads/" + branch, "refs/remotes/origin/" + branch,
+		"index", "HEAD", "config", "packed-refs", "ORIG_HEAD", incomingRef, acceptedRef, nextRef, lastRef, "refs/heads/" + branch, "refs/remotes/origin/" + branch,
 	} {
 		file := filepath.Join(c.Root, ".git", filepath.FromSlash(name)+".lock")
 		if st, err := os.Lstat(file); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > staleAfter {
 			_ = os.Remove(file) // git names the file when it is still in the way
+		}
+	}
+	for _, file := range c.staleOpenLocks() {
+		if st, err := os.Lstat(file); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > staleAfter {
+			_ = os.Remove(file)
 		}
 	}
 }
@@ -341,18 +496,23 @@ type reach int
 const (
 	local        reach = iota // nothing
 	making                    // nothing; the clone does not exist yet
-	remote                    // the remote, without asking for a password on the terminal
+	remote                    // the remote, without asking anything on the terminal or in a window
 	remoteAsking              // the remote
 )
 
 // run runs git in the clone and returns what it prints.
 func (c *Clone) run(ctx context.Context, r reach, args ...string) (string, error) {
+	return c.runWith(ctx, r, nil, nil, args...)
+}
+
+// runWith is run with something to read and more environment variables.
+func (c *Clone) runWith(ctx context.Context, r reach, env []string, stdin io.Reader, args ...string) (string, error) {
 	cmd, err := c.command(ctx, r, args...)
 	if err != nil {
 		return "", err
 	}
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = append(cmd.Env, env...), stdin, &stdout, &stderr
 	if err := finished(ctx, cmd.Run()); err != nil {
 		return "", gitError(args[0], err, stderr.Bytes())
 	}
@@ -414,7 +574,39 @@ func (c *Clone) command(ctx context.Context, r reach, args ...string) (*exec.Cmd
 		return nil
 	}
 	cmd.WaitDelay = gitWait
+	if r == remote {
+		more, err := c.quietEnv(ctx, cmd.Env)
+		if err != nil {
+			return nil, err
+		}
+		cmd.Env = append(cmd.Env, more...)
+		detach(cmd)
+	}
 	return cmd, nil
+}
+
+// quietEnv keeps the programs that git starts to reach the remote from asking a person anything: nobody
+// started this call by hand, and a screen may be open. What the person set up themselves stays: their ssh
+// command, their askpass program and their credential helper. detach takes the terminal from all of them.
+func (c *Clone) quietEnv(ctx context.Context, environ []string) ([]string, error) {
+	set := map[string]bool{}
+	for _, kv := range environ {
+		name, _, _ := strings.Cut(kv, "=")
+		set[strings.ToUpper(name)] = true
+	}
+	out, err := c.run(ctx, local, "config", "--name-only", "--get-regexp", `^core\.(sshcommand|askpass)$`)
+	if err != nil && exitCode(err) != 1 {
+		return nil, err
+	}
+	keys := strings.Fields(strings.ToLower(out))
+	env := []string{"SSH_ASKPASS_REQUIRE=never", "GCM_INTERACTIVE=never"}
+	if !set["GIT_SSH"] && !set["GIT_SSH_COMMAND"] && !slices.Contains(keys, "core.sshcommand") {
+		env = append(env, "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+	}
+	if !set["GIT_ASKPASS"] && !slices.Contains(keys, "core.askpass") {
+		env = append(env, "GIT_ASKPASS=") // else git opens the window of SSH_ASKPASS for a password
+	}
+	return env, nil
 }
 
 // hookEvents are the hooks that git runs on the side of a clone. core.hooksPath does not cover the hooks
@@ -440,12 +632,13 @@ func (c *Clone) fixedConfig() []string {
 		"core.longpaths=true", // Windows limits a path to 260 characters without it
 		"submodule.recurse=false", "fetch.recurseSubmodules=false", "push.recurseSubmodules=no",
 		"commit.gpgSign=false", "tag.gpgSign=false", "push.gpgSign=false",
-		"merge.default=text", "merge.verifySignatures=false", "log.showSignature=false",
+		"merge.conflictStyle=merge", "merge.default=text", "merge.verifySignatures=false", "log.showSignature=false",
 		"http.followRedirects=false", "transfer.bundleURI=false",
 		// git init writes what differs into the config of the clone, where origin accepts the default only.
 		"init.defaultObjectFormat=sha1", "init.defaultRefFormat=files", "init.defaultSubmodulePathConfig=false", "core.sharedRepository=false",
 		"gc.autoDetach=false", "maintenance.autoDetach=false", // nothing works on after the call
 		"color.ui=false", "status.showUntrackedFiles=all",
+		"user.useConfigOnly=true", // else git makes an email address out of the names of the user and the machine
 	}
 	for _, event := range hookEvents {
 		kv = append(kv, "hook."+event+".enabled=false")

@@ -1,0 +1,8 @@
+{
+  "answer": "In a connected repository products and PRDs come only from plan-repo.json and prds/<product>/. In one that is not connected, products list, prd id and prd find still read products.json, with a warning in products list; nothing writes it. products add, set and remove and company set exit 2 and name the replacement. company show still prints, since /sprint reads the company folder until IPT-70. plan-repo.json gets no saas_default: /prd asks.",
+  "decided_by": "recommendation",
+  "id": 942981830065065375,
+  "question": "What do products.json and its commands do now (IPT-65)?",
+  "topic": "tracking",
+  "why": "Users of prd without a plan repo can still read and plan from their PRDs until IPT-71 moves them."
+}

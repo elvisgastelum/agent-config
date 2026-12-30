@@ -35,6 +35,13 @@ type Clone struct {
 // on machine A. The remote starts with one empty commit on main.
 func New(t *testing.T) *Repo {
 	t.Helper()
+	return Prepared(t, "new", func(*Repo) {})
+}
+
+// Prepared is New, and prepare has then done more with the two machines. The first test of a process that asks for
+// name runs git for all of it; the others get a copy of the files, which takes a fraction of the time.
+func Prepared(t *testing.T, name string, prepare func(r *Repo)) *Repo {
+	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
@@ -46,12 +53,20 @@ func New(t *testing.T) *Repo {
 	isolate(t, base)
 	bare := filepath.Join(base, "remote.git")
 	r := &Repo{Remote: bare, A: machine(t, base, "ana", bare), B: machine(t, base, "ben", bare)}
+	if s := snapshots[name]; s != nil {
+		s.restore(t, base)
+		r.A.Use()
+		return r
+	}
 	r.A.Git("init", "-q", "--bare", "-b", "main", r.Remote)
 	r.A.Git("clone", "-q", r.URL(), ".") // into the still empty clone folder
 	r.A.Git("commit", "-q", "--allow-empty", "-m", "start")
 	r.A.Git("push", "-q", "-u", "origin", "main")
 	r.B.Git("clone", "-q", r.URL(), ".")
 	r.A.Use()
+	prepare(r)
+	r.A.Use()
+	snapshots[name] = capture(t, base)
 	return r
 }
 

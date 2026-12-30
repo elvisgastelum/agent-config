@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND. Steps: write a file in the managed clone, git add it, and delete it, all while one agi command runs. Or: git add a second version of a file while agi updates the index. agi looks at the index once in each round, so it does not see the staged text.",
+  "id": 942976173742355924,
+  "kind": "gap",
+  "lens": "data-loss",
+  "recommendation": "Take git's index.lock while agi reads and writes the index.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mv",
+  "why": "The staged text is only in a loose git object that nothing names; git fsck --lost-found shows it until git gc."
+}

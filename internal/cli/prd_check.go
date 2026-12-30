@@ -20,7 +20,11 @@ func prdCheck(cmd *cobra.Command, args []string) error {
 		return failure(err)
 	}
 	out := cmd.OutOrStdout()
-	fails := prd.Check(data)
+	fails, err := prd.SameIDs(path, data)
+	if err != nil {
+		return failure(err)
+	}
+	fails = append(fails, prd.Check(data)...)
 	if len(fails) == 0 {
 		_, err = fmt.Fprintf(out, "%s: ready\n", path)
 		return err

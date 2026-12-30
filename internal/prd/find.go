@@ -1,7 +1,11 @@
 package prd
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -37,14 +41,35 @@ func FindByID(list []products.Product, id string) (string, error) {
 	if best == nil {
 		return "", fmt.Errorf("no product has the id prefix of %q; see agent-config run products list", id)
 	}
-	docs, err := Scan(best.PRDPath)
-	if err != nil {
+	names, err := mdFiles(best.PRDPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	for _, d := range docs {
-		if d.Frontmatter.ID == id {
-			return d.Path, nil
+	found := ""
+	var bad error // a mistake in one PRD hides no other
+	for _, name := range names {
+		path := filepath.Join(best.PRDPath, name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "", fmt.Errorf("%s: %w", path, err)
 		}
+		fm, _, err := ParseFrontmatter(data)
+		if err != nil {
+			bad = cmp.Or(bad, fmt.Errorf("%s: %w", path, err))
+		}
+		if fm.ID != id && idOf(data) != id {
+			continue
+		}
+		if found != "" {
+			return "", fmt.Errorf("duplicate PRD id %q in %s and %s", id, found, path)
+		}
+		found = path
+	}
+	if found != "" {
+		return found, nil
+	}
+	if bad != nil {
+		return "", fmt.Errorf("no PRD with id %q in %s that agi can read; %w", id, best.PRDPath, bad)
 	}
 	return "", fmt.Errorf("no PRD with id %q in %s", id, best.PRDPath)
 }
@@ -102,7 +127,7 @@ func FindByURL(list []products.Product, rawURL string) (string, error) {
 	}
 	p, slug := matched[0], slugs[0]
 	names, err := mdFiles(p.PRDPath)
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
 	var found []string

@@ -1,0 +1,8 @@
+{
+  "answer": "An after-fetch step of the sync (internal/prd/settle.go) finds ids that two pages in prds/ have. The page whose push came first with that id keeps it (Clone.PushedOrder); a page pushed with another id, then one never pushed, come later. The later page gets the next number everywhere in its own text, and a warning names the files of the plan repo that still mention the old id. When both were pushed with the id, the number is counted from the pushed pages only, so every machine finds the same one. An id agi cannot rewrite stops the push of an unpushed page and is only named for a pushed one. prd check fails for an id that a PRD beside it has.",
+  "decided_by": "recommendation",
+  "id": 942981830064761927,
+  "question": "How are duplicate PRD ids settled (IPT-65)?",
+  "topic": "tracking",
+  "why": "File names differ, so git sees no conflict. Which of the two PRDs a mention means only a person can say."
+}

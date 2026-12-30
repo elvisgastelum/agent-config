@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 const conflicted = "a\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> branch\nb\n"
@@ -384,8 +386,8 @@ func TestHasConflictMarkers(t *testing.T) {
 		fenced + conflicted:             true,
 		"```\na\n<<<<<<< o\nb\n```\nmore\n=======\nc\n```\n>>>>>>> t\n": true, // one side closes the fence
 	} {
-		if got := hasConflictMarkers(text); got != want {
-			t.Errorf("hasConflictMarkers(%q) = %v", text, got)
+		if got := planrepo.HasConflictMarkers(text); got != want {
+			t.Errorf("HasConflictMarkers(%q) = %v", text, got)
 		}
 	}
 }
@@ -395,7 +397,7 @@ func TestConflictScanIsLinear(t *testing.T) {
 	t.Parallel()
 	for name, line := range map[string]string{"never closed": "```a\n", "closed": "```a\n```\n", "mixed": "```a\n~~~\n"} {
 		start := time.Now()
-		hasConflictMarkers(strings.Repeat(line, maxBody/len(line)) + "x" + conflictStart)
+		planrepo.HasConflictMarkers(strings.Repeat(line, maxBody/len(line)) + "x<<<<<<<")
 		if d := time.Since(start); d > 10*time.Second { // milliseconds; minutes when it is quadratic
 			t.Errorf("%s: %s", name, d)
 		}
@@ -466,7 +468,7 @@ func TestBodyMergeConflict(t *testing.T) {
 			}
 			path := bodyPath(p, "tickets/T1.md")
 			text := readFile(t, path)
-			if hasConflictMarkers(text) != (name == "text") {
+			if planrepo.HasConflictMarkers(text) != (name == "text") {
 				t.Fatalf("unexpected conflict text:\n%s", text)
 			}
 			if got := asideFiles(t, p); !reflect.DeepEqual(got, []string{"tickets/T1.md"}) {

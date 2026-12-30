@@ -1,0 +1,8 @@
+{
+  "answer": "Every agi command in a connected repo syncs, except hook, statusline, help, --version, bare agi run and a dry run: commit and fetch before it, commit and push after it. Each command fetches, also one that only reads. Each half waits at most 15 seconds (AGENT_CONFIG_SYNC_SECONDS, 1 to 600) for the remote and other agi processes. A remote that did not answer in time is left alone for a minute. A failed sync is one warning on stderr and changes neither output nor exit code. Without planRepo or without a clone it starts no process.",
+  "decided_by": "recommendation",
+  "id": 942941469110946053,
+  "question": "When does agi sync the plan repo, and what may it cost a command? (IPT-60)",
+  "topic": "tracking",
+  "why": "A change must be visible in the other clone after its next command, so there is no throttle. Parallel commands share one fetch, and the minute of rest keeps a dead network from slowing down every command."
+}

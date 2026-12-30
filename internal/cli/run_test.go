@@ -151,7 +151,8 @@ func TestRunRefusesWhatIsNotInstalled(t *testing.T) {
 }
 
 func TestRunAcceptsAnyOwner(t *testing.T) {
-	ready := filepath.Join(checkFixtureDir, "ready.md")
+	// A copy, alone in its folder: the fixtures beside it share its id, which prd check refuses.
+	ready := copyCheckFixture(t, "ready")
 	list, check := []string{"run", "products", "list"}, []string{"run", "prd", "check", ready}
 	show, next := []string{"run", "company", "show"}, []string{"run", "sprint", "next"}
 	for _, tc := range []struct {

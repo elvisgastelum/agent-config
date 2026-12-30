@@ -10,6 +10,11 @@ These commands are Go-only. TypeScript agent-config 0.26 has no counterpart, so 
 
 The sprint pages and the roadmap live in `company.path` of `products.json` (see [products.md](products.md)), directly in that folder: one file per sprint, and one `roadmap.md`. The layout is flat: there are no year folders and no config keys that move the pages or the roadmap elsewhere.
 
+`/sprint` still uses `products.json` and the company folder, but agi no longer writes that file: `agi run company set` and
+`agi run products add|set|remove` are [gone](products.md#commands). Where a message of `/sprint` names one of them, edit
+the file [by hand](products.md#productsjson). In a repository that is connected to a plan repo, `agi run products list`
+prints the products of the plan repo, while `agi run sprint` and the sprint guard still read `products.json`.
+
 ```
 <company.path>/sprint-YYYY-NN.md
 <company.path>/roadmap.md

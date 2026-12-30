@@ -2,8 +2,9 @@
 
 ## Look first
 
-Run these before you change anything. They only report, except that the first one after a package
-manager upgrade also writes the installed items again (page updates); `agi catalog` never does.
+Run these before you change anything. They only report, but on the way the first one after a package
+manager upgrade writes the installed items again (page updates; `agi catalog` never does), and each
+one syncs the team's plan repo if the repository is connected to one.
 
 - `agi doctor` checks the runtimes and the tools agi needs, and says what is missing.
 - `agi status` lists each installed file and setting and whether it changed since the install.

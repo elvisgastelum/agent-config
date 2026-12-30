@@ -205,7 +205,7 @@ func TestRules(t *testing.T) {
 		"- [read-only]: run it freely.\n",
 		"- [writes]: run it only when the user asked for it, or a skill the user started says so. With [writes, --dry-run], run it with `--dry-run` first and show the plan.\n",
 		"- [writes*]: the same, but some subcommands only read, and those run freely; the page says which.\n",
-		"- [writes plans]: changes only the `.plans` folder. Reading a plan is free; change only the plan you are working on.\n",
+		"- [writes plans]: changes only plans, in `.plans` or in the plan repo of the team, which agi then pushes. Reading a plan is free; change only the plan you are working on.\n",
 		"- `agi run` alone only lists, so run it freely; with a command after it, the mark of that command counts.\n",
 		"- Never run `agi uninstall` or `agi self-update` on your own, not even when a skill says so: the user must ask for it.\n",
 		"A command with items in parentheses works only when one of them is installed. `agi run` lists the commands installed here.\n",

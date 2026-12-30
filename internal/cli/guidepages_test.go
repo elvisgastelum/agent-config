@@ -113,6 +113,12 @@ func TestGuidePageSubcommands(t *testing.T) {
 		}
 		top := words[0]
 		line := lineWith(pageSection(t, top, "Command"), "- `agi "+path+"`:")
+		if c.Gone {
+			if line != "" {
+				t.Errorf("%s is gone, but its page lists it: %q", path, line)
+			}
+			return
+		}
 		mark := "[writes"
 		switch c.Access {
 		case commands.Reads:
@@ -139,7 +145,7 @@ func TestGuidePageSubcommands(t *testing.T) {
 func TestGuidePageAccess(t *testing.T) {
 	for name, want := range map[string][]string{
 		"catalog":   {"[read-only]: run it freely."},
-		"query":     {"[writes plans]: changes only the `.plans` folder."},
+		"query":     {"[writes plans]: changes only plans, in `.plans` or in the plan repo"},
 		"install":   {"or a skill the user started says so."},
 		"uninstall": {"not even when a skill says so."},
 		"run":       {"Alone it only lists"},
