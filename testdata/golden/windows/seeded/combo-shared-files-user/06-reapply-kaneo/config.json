@@ -107,7 +107,7 @@
       "settings": {}
     },
     {
-      "item": "kaneo",
+      "item": "track",
       "runtimes": [
         "claude",
         "codex"
@@ -116,5 +116,8 @@
         "url": "https://kaneo.example.com"
       }
     }
-  ]
+  ],
+  "plans": {
+    "tracking": "kaneo"
+  }
 }

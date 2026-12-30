@@ -1,6 +1,6 @@
 HOME/.claude.json	0644	682ad139198ae362bad046e8865591768aed0e6a9ec7722639886d19c7fa5022
 HOME/.claude/	dir
-HOME/.claude/CLAUDE.md	0644	45fd0fe0511893ef0a9afd9c54f9a2eecd023394a926d253dd11e202a13155f9
+HOME/.claude/CLAUDE.md	0644	0b69dd21c2012bdda95168efaef31cd477464d55f174db201936987ff6996c0a
 HOME/.claude/agents/	dir
 HOME/.claude/agents/commit-writer.md	0644	1238df4ad9f762beb62ab1353ecd4986555137b815eb656d51078941c4bbb6b3
 HOME/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038
@@ -35,7 +35,7 @@ HOME/.claude/skills/kaneo-work-tracking/SKILL.md	0644	acae953ba60d1078e9f2579fb1
 HOME/.claude/skills/model-ladder/	dir
 HOME/.claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51d8002f2f94fec65d6211c999dcf1a7d
 HOME/.codex/	dir
-HOME/.codex/AGENTS.md	0644	912c420866ea8cb8279e9dfb18a77873242734ad41ff8f9b170b6c5bf3286e48
+HOME/.codex/AGENTS.md	0644	f3d7fd2f8e723e50aaa59a79981db4218670e471d05e3e88074408238866fbeb
 HOME/.codex/agents/	dir
 HOME/.codex/agents/commit-writer.toml	0644	fd6ab6ec0467feb65591c8059c635dfd44836b7990e7b84aebd10bd42da2d382
 HOME/.codex/agents/kaneo-scribe.toml	0644	872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932
@@ -71,8 +71,8 @@ HOME/.codex/skills/model-ladder/	dir
 HOME/.codex/skills/model-ladder/SKILL.md	0644	024288f8eec4c40ae06f057909de146d8fd938ae07723ddefb0e939706a2d2eb
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	c7c338d2c5e4c780ec13cd88f1f6fa56305f942b7ae33e8620d277a1315d6959
+HOME/.config/agent-config/config.json	0644	8005dcfb52676202d69b40f16e49e9d5e8ba848f7e2b059a1fcb7e884f579820
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	1d79c1416f215c1b831eb95826f62694759938f8ac9d7019e551f3403e56c69b
+HOME/.local/state/agent-config/manifest.json	0644	44e5586cfad8663cdd74999a35d3df44ca945ae641e483af7b0d1a56c02ead23

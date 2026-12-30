@@ -13,7 +13,7 @@
         "<PROJECT>\\.agents\\skills",
         "<PROJECT>\\.agents"
       ],
-      "sha": "acc1e527c4fccc35739e4c8fb75e40b4911cda87730e22a681fdc0c7bcdf44e2",
+      "sha": "24fd91da8bb372e2fe73f61ed68aeb252930a59700c84ea6fa436653bded52ed",
       "version": "<VERSION>"
     },
     {
@@ -39,7 +39,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\brief"
       ],
-      "sha": "66b5533e2613f1433501531fae85dc5f0e954429a90a628ebea8a48f5c3802b9",
+      "sha": "9db5064ea102bb4557db47221cea0076529bf9e6077df2b57a53adc074e0d8b2",
       "version": "<VERSION>"
     },
     {
@@ -65,7 +65,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "a811b652ef51cd910a9d01bd3c23ae6e0996c1d42494be1c3ebf4dc8e1e2911b",
+      "sha": "d0bdc4b8bf3d02135284fbd1c7e724f0f6ade60c6ef4efb93ab6eebc99bbe82b",
       "version": "<VERSION>"
     },
     {
@@ -141,7 +141,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.agents\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\kaneo-work-tracking"
       ],
@@ -154,7 +154,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.codex\\agents\\kaneo-scribe.toml",
       "label": "kaneo agent kaneo-scribe (session model, low effort)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "sha": "872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932",
       "version": "<VERSION>"
@@ -165,7 +165,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\AGENTS.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -187,7 +187,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.codex\\config.toml",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,

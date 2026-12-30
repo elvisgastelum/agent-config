@@ -8,25 +8,6 @@
       "entries": []
     },
     {
-      "id": "kaneo",
-      "title": "Kaneo work tracking",
-      "description": "kaneo-work-tracking skill, always-on rules, the kaneo MCP server and a cheap kaneo-scribe agent that saves tickets",
-      "maturity": "stable",
-      "entries": [
-        {
-          "item": "kaneo",
-          "runtimes": [
-            "opencode"
-          ],
-          "settings": {
-            "url": "https://kaneo.example.com"
-          },
-          "scope": "user",
-          "files": 4
-        }
-      ]
-    },
-    {
       "id": "commit",
       "title": "Commit titles",
       "description": "title-only commit skill, no-AI-attribution rules, a cheap low-thinking commit-writer agent that drafts the title, and a Claude commit guard",
@@ -71,9 +52,21 @@
     {
       "id": "track",
       "title": "Track progress",
-      "description": "where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; installs always-on rules, and for the plan repo the inbox hooks of Claude Code and the agi MCP server",
+      "description": "where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; installs always-on rules, for the plan repo also the inbox hooks of Claude Code and the agi MCP server, and for Kaneo the kaneo-work-tracking skill, the kaneo MCP server and a cheap kaneo-scribe agent that saves tickets",
       "maturity": "stable",
-      "entries": []
+      "entries": [
+        {
+          "item": "track",
+          "runtimes": [
+            "opencode"
+          ],
+          "settings": {
+            "url": "https://kaneo.example.com"
+          },
+          "scope": "user",
+          "files": 4
+        }
+      ]
     },
     {
       "id": "mcp-server",

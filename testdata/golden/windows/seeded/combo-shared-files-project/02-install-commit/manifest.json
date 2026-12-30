@@ -7,7 +7,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.claude\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.claude\\skills",
@@ -22,7 +22,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.claude\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (claude-haiku-5-5)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.claude\\agents"
       ],
@@ -35,7 +35,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\CLAUDE.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -57,7 +57,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.mcp.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "pointer": [
         "mcpServers",
@@ -80,7 +80,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.opencode\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.opencode\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.opencode\\skills",
@@ -95,7 +95,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.opencode\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.opencode\\agents"
       ],
@@ -108,7 +108,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\AGENTS.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -130,7 +130,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\opencode.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "pointer": [
         "mcp",
@@ -154,7 +154,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.agents\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.agents\\skills",
@@ -169,7 +169,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.codex\\agents\\kaneo-scribe.toml",
       "label": "kaneo agent kaneo-scribe (session model, low effort)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.codex\\agents",
         "<PROJECT>\\.codex"
@@ -183,7 +183,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.codex\\config.toml",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -201,7 +201,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.pi\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.pi\\skills\\kaneo-work-tracking",
         "<PROJECT>\\.pi\\skills",
@@ -216,7 +216,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.pi\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [
         "<PROJECT>\\.pi\\agents"
       ],
@@ -229,7 +229,7 @@
       "component": "catalog",
       "path": "<PROJECT>\\.pi\\mcp.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@<PROJECT>",
+      "item": "track@<PROJECT>",
       "createdDirs": [],
       "pointer": [
         "mcpServers",

@@ -1,6 +1,6 @@
 HOME/.claude.json	0644	682ad139198ae362bad046e8865591768aed0e6a9ec7722639886d19c7fa5022
 HOME/.claude/	dir
-HOME/.claude/CLAUDE.md	0644	d58d1ba9c6aa20e1fe4cace45ae7376727fddeffaf5fc59e4c8b251b735b8792
+HOME/.claude/CLAUDE.md	0644	7cc7fca978f53980f1159ed3468dc29b9ebe216824bd09a6d651052bd67e31d1
 HOME/.claude/agents/	dir
 HOME/.claude/agents/commit-writer.md	0644	1238df4ad9f762beb62ab1353ecd4986555137b815eb656d51078941c4bbb6b3
 HOME/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038
@@ -38,11 +38,11 @@ HOME/.claude/skills/kaneo-work-tracking/SKILL.md	0644	327049bb25be7588aede013cdf
 HOME/.claude/skills/model-ladder/	dir
 HOME/.claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51d8002f2f94fec65d6211c999dcf1a7d
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	27d55a110224d5ff82951ca983b1ed885ad19c7c3808a8d2474ae8eb0a345bed
+HOME/.claude/skills/planning/SKILL.md	0644	975ca059b8f7d9bf67404dece44acdb247ba80fe48c1802d8a6f242d44a7cea3
 HOME/.claude/skills/t3-code/	dir
 HOME/.claude/skills/t3-code/SKILL.md	0644	ee00f3e5ed13f1ee720cf9ac8ae55454761bf9f9288c1dfe1d50dc7c4d82a4b3
 HOME/.codex/	dir
-HOME/.codex/AGENTS.md	0644	5a15a0692f2156d1b6eee2d6616749fb9f796140144bf716eda595853a12b4cb
+HOME/.codex/AGENTS.md	0644	eba88e3d04799ff0a23a68b96821d6d18ee18a595c8cb7158039eac49c078505
 HOME/.codex/agents/	dir
 HOME/.codex/agents/commit-writer.toml	0644	fd6ab6ec0467feb65591c8059c635dfd44836b7990e7b84aebd10bd42da2d382
 HOME/.codex/agents/kaneo-scribe.toml	0644	872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932
@@ -80,15 +80,15 @@ HOME/.codex/skills/kaneo-work-tracking/SKILL.md	0644	f2914bf1044fe14fbcf5fa7e86b
 HOME/.codex/skills/model-ladder/	dir
 HOME/.codex/skills/model-ladder/SKILL.md	0644	024288f8eec4c40ae06f057909de146d8fd938ae07723ddefb0e939706a2d2eb
 HOME/.codex/skills/planning/	dir
-HOME/.codex/skills/planning/SKILL.md	0644	36bf86943bd10ce1b634f395351489ead64ba1fedd13162299a40f4d97273ece
+HOME/.codex/skills/planning/SKILL.md	0644	ffa22f1e9a9eb9a55660fa884272061fd7b6e7bfec81e7c17b69aa5bd366518d
 HOME/.codex/skills/planning/agents/	dir
 HOME/.codex/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 HOME/.codex/skills/t3-code/	dir
 HOME/.codex/skills/t3-code/SKILL.md	0644	d02dae63faa2bc8e0fa72ebd81977681c61a3a2d50517095c7cb0555b83e504a
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	ae7426abb50512086b8c4fac2dc0ec471452515b9f2ab04f463a858d5386a6d2
+HOME/.config/agent-config/config.json	0644	6d0178836ecfd47e2f0d22c4d98ac7cd934b343752660609e1cac85fbac5e3b5
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	fc818300072ce2b953853c0525f980340b7f4afe19a95bddc98b033934c8290f
+HOME/.local/state/agent-config/manifest.json	0644	579e24a51bfaba32cba7ae8d55012f77ee1b78e7da69262fefac1ce64f1a6f51

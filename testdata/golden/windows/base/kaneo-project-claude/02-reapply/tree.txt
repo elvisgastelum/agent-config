@@ -1,10 +1,10 @@
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	b30d6af7c5043c82452b01afc6a516681bdb00301f23204e694fa19f07bdcbd8
+HOME/.config/agent-config/config.json	0644	f07486329653d53ca8d614837fa107769fcf49a79cf19378aa7443affb8eee81
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	1939a4111127b97567fe4e61891fc010d250f416af3abdc6ce7b51e70ceaea8a
+HOME/.local/state/agent-config/manifest.json	0644	0ed1944c431f99511f42a1dffe7a73ad4e29385e023d6c5b3f01869795438cfb
 PROJECT/.claude/	dir
 PROJECT/.claude/agents/	dir
 PROJECT/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038
