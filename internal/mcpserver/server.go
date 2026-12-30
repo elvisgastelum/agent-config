@@ -25,8 +25,12 @@ import (
 // Name is the name of the server in the configuration of a runtime.
 const Name = "agi"
 
-// readLimit is how long a tool takes at most to open and read the plans once the sync is over. Together with the limit of the
-// sync it stays below the 60 seconds after which Codex and Pi give a call up.
+// callLimit is how long a call takes at most, with the wait for the calls before it. Codex and Pi give a call up after 60
+// seconds.
+const callLimit = 55 * time.Second
+
+// readLimit is the part of callLimit that is left to open and read the plans: the sync ends before it, and a call that
+// waited so long that only this part is left does not sync.
 const readLimit = 20 * time.Second
 
 // maxError is how much of an error the agent sees, in bytes.
@@ -47,7 +51,7 @@ type Options struct {
 
 // Serve answers the client until in ends or ctx is done. Only messages of the protocol go to out.
 func Serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, opt Options) error {
-	s := &server{Options: opt, ctx: ctx, sent: map[string]func(){}}
+	s := &server{Options: opt, ctx: ctx, working: make(chan struct{}, 1), sent: map[string]func(){}}
 	srv := mcp.NewServer(&mcp.Implementation{Name: Name, Title: "agent-config", Version: opt.Version}, &mcp.ServerOptions{
 		Instructions: instructions,
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}, // the tools never change
@@ -63,7 +67,7 @@ func Serve(ctx context.Context, in io.ReadCloser, out io.WriteCloser, opt Option
 type server struct {
 	Options
 	ctx     context.Context // of Serve: the SDK does not end the calls with it
-	working sync.Mutex      // one tool at a time: they share the clone, and the inbox its cursor
+	working chan struct{}   // holds the one tool that works: they share the clone, and the inbox its cursor
 
 	mu   sync.Mutex
 	last int
@@ -73,17 +77,19 @@ type server struct {
 // answer is what every tool does: it syncs, as every agi command does, opens the plans for the session of the call, and
 // has read answer from them. fresh is whether the sync worked.
 func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func(ctx context.Context, store planstore.Store, fresh bool) (*mcp.CallToolResult, error)) (*mcp.CallToolResult, any, error) {
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithTimeout(ctx, callLimit)
 	defer cancel()
 	defer context.AfterFunc(s.ctx, cancel)()
-	s.working.Lock()
-	defer s.working.Unlock()
-	fresh := s.Fetch(ctx)
+	select {
+	case s.working <- struct{}{}:
+		defer func() { <-s.working }()
+	case <-ctx.Done():
+		return nil, nil, failed(ctx.Err())
+	}
+	fresh := s.fetch(ctx)
 	if ctx.Err() != nil {
 		return nil, nil, failed(ctx.Err())
 	}
-	ctx, done := context.WithTimeout(ctx, readLimit)
-	defer done()
 	store, err := s.Open(ctx)
 	if err != nil {
 		return nil, nil, failed(err)
@@ -97,6 +103,14 @@ func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func
 		return nil, nil, failed(err)
 	}
 	return res, nil, nil
+}
+
+// fetch is Fetch in the time that the call has before readLimit.
+func (s *server) fetch(ctx context.Context) bool {
+	end, _ := ctx.Deadline()
+	ctx, cancel := context.WithDeadline(ctx, end.Add(-readLimit))
+	defer cancel()
+	return ctx.Err() == nil && s.Fetch(ctx)
 }
 
 // sessionKeys are where a runtime that does not name its session in the environment of the server does so in a call:

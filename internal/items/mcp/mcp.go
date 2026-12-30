@@ -38,8 +38,8 @@ var args = []string{"run", "mcp"}
 
 // codexEnv are the variables that Codex has to pass on: it starts a server with a few of its own only. Without them agi
 // would not know the T3 Code thread or could look for its files elsewhere, and git could not reach the plan repo as the
-// person does in a terminal. The GIT_ ones are those with a fixed name that agi leaves to git in the clone, but for the
-// ones that debug git.
+// person does in a terminal. The GIT_ ones are those that agi leaves to git in the clone (planrepo.keptGitVars), but for
+// the ones that debug git, and the numbered GIT_CONFIG_ ones, which a fixed list cannot name.
 var codexEnv = []string{
 	"T3CODE_THREAD_ID",
 	"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "AGENT_CONFIG_SYNC_SECONDS",
@@ -47,7 +47,11 @@ var codexEnv = []string{
 	"GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS",
 	"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
 	"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
-	"GIT_SSL_CAINFO", "GIT_SSL_CAPATH", "GIT_SSL_CERT", "GIT_SSL_KEY", "GIT_PROXY_SSL_CAINFO",
+	"GIT_SSL_CAINFO", "GIT_SSL_CAPATH", "GIT_SSL_CERT", "GIT_SSL_KEY", "GIT_SSL_CERT_PASSWORD_PROTECTED",
+	"GIT_SSL_NO_VERIFY", "GIT_SSL_VERSION", "GIT_SSL_CIPHER_LIST",
+	"GIT_PROXY_SSL_CAINFO", "GIT_PROXY_SSL_CERT", "GIT_PROXY_SSL_KEY", "GIT_PROXY_SSL_CERT_PASSWORD_PROTECTED",
+	"GIT_HTTP_LOW_SPEED_LIMIT", "GIT_HTTP_LOW_SPEED_TIME", "GIT_HTTP_MAX_REQUESTS", "GIT_HTTP_PROXY_AUTHMETHOD", "GIT_HTTP_USER_AGENT",
+	"GIT_ALLOW_PROTOCOL", "GIT_ATTR_NOSYSTEM", "GIT_EXEC_PATH",
 	"HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy",
 }
 

@@ -2,10 +2,15 @@ package mcpserver
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
 type written struct {
@@ -37,5 +42,71 @@ func TestDroppedAnswer(t *testing.T) {
 	}
 	if out.n != 1 || ran != 1 || len(s.sent) != 0 || len(c.dropped) != 0 {
 		t.Errorf("%d written, %d ran, %d and %d left", out.n, ran, len(s.sent), len(c.dropped))
+	}
+}
+
+// TestCallLimit: calls that come together all end within callLimit, also behind a slow sync, and with time left to read.
+func TestCallLimit(t *testing.T) {
+	for name, test := range map[string]struct {
+		sync, read time.Duration
+		answered   int
+		fresh      int
+	}{
+		"slow sync":           {25 * time.Second, 0, 3, 1},
+		"sync without an end": {time.Hour, 0, 3, 0},
+		"slow read":           {0, 30 * time.Second, 1, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				wait := func(ctx context.Context, d time.Duration) error {
+					select {
+					case <-time.After(d):
+						return nil
+					case <-ctx.Done():
+						return ctx.Err()
+					}
+				}
+				s := &server{ctx: t.Context(), working: make(chan struct{}, 1), Options: Options{
+					Fetch: func(ctx context.Context) bool { return wait(ctx, test.sync) == nil },
+					Open:  func(context.Context) (planstore.Store, error) { return planstore.Store{}, nil },
+				}}
+				type answer struct {
+					took  time.Duration
+					fresh bool
+					err   error
+				}
+				answers := make(chan answer)
+				for range 3 {
+					go func() {
+						began, a := time.Now(), answer{}
+						_, _, a.err = s.answer(t.Context(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}},
+							func(ctx context.Context, _ planstore.Store, fresh bool) (*mcp.CallToolResult, error) {
+								a.fresh = fresh
+								return textResult("x", fresh), wait(ctx, test.read)
+							})
+						a.took = time.Since(began)
+						answers <- a
+					}()
+				}
+				answered, fresh := 0, 0
+				for range 3 {
+					a := <-answers
+					if a.took > callLimit {
+						t.Errorf("a call took %s", a.took)
+					}
+					if a.err == nil {
+						answered++
+					} else if !strings.Contains(a.err.Error(), "deadline") {
+						t.Error(a.err)
+					}
+					if a.err == nil && a.fresh {
+						fresh++
+					}
+				}
+				if answered != test.answered || fresh != test.fresh {
+					t.Errorf("%d answered and %d fresh, want %d and %d", answered, fresh, test.answered, test.fresh)
+				}
+			})
+		})
 	}
 }

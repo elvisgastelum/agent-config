@@ -322,8 +322,8 @@ nobody, then those of others; within that, by plan and ticket id. The answer als
 without a plan repo both tools say that there is nothing to read.
 
 **Fresh data.** Each call fetches first, as the [sync](#sync) before a command does, for at most `AGENT_CONFIG_SYNC_SECONDS` and never more
-than 30 seconds. When that fails the answer says that it can be out of date. Between calls the server holds no lock, so commands
-work beside it. A message of the sync for you waits for your next `agi` command.
+than 30 seconds. Calls that come together take turns, and each ends within 55 seconds. When the fetch fails or
+has no time left, the answer says that it can be out of date. Between calls the server holds no lock, so commands work beside it. A message of the sync for you waits for your next `agi` command.
 
 **Which session.** The thread of T3 Code when there is one, else the session that the runtime names: Claude Code in the environment of
 the server, Codex and OpenCode in each call. Pi names none, and neither do older versions of Codex and OpenCode, so the inbox there shows what
