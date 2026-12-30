@@ -532,7 +532,7 @@ func (s *Sync) push(ctx, net context.Context) error {
 		if err != nil || commit == "" {
 			return err
 		}
-		err = c.push(net, branch, commit)
+		err = c.push(net, remote, branch, commit)
 		if err == nil {
 			tidy, cancel := context.WithTimeout(ctx, limitGC)
 			defer cancel()

@@ -61,7 +61,7 @@ type Clone struct {
 type NoCloneError struct{ Key, Root string }
 
 func (e *NoCloneError) Error() string {
-	return fmt.Sprintf("this repository keeps its plans in the plan repo %s, and this machine has no clone of it yet (expected in %s)", e.Key, e.Root)
+	return fmt.Sprintf("this repository keeps its plans in the plan repo %s, and this machine has no clone of it yet (expected in %s); make it with `%s` in this repository", e.Key, e.Root, ConnectCommand)
 }
 
 // Find returns the managed clone of the plan repo that the code repo checked out at root names in its

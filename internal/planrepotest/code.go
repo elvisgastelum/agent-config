@@ -66,3 +66,24 @@ func (c *Clone) must(err error) {
 		c.t.Fatal(err)
 	}
 }
+
+// Empty replaces the remote by one without any commit, as a git server makes it, and lets agi reach it until the
+// test ends. The clones in Dir of the machines keep the history of the old one.
+func (r *Repo) Empty() {
+	t := r.A.t
+	t.Helper()
+	r.A.must(os.RemoveAll(r.Remote))
+	r.A.Git("init", "-q", "--bare", "-b", "main", r.Remote)
+	planrepo.AllowFileRemotes(t)
+}
+
+// CodeRepo makes a code repo on machine c that is not connected to a plan repo, puts both in use and returns its
+// folder.
+func (c *Clone) CodeRepo(name string) string {
+	c.t.Helper()
+	c.Use()
+	dir := filepath.Join(filepath.Dir(c.Dir), name)
+	c.Git("init", "-q", dir)
+	c.t.Chdir(dir)
+	return dir
+}
