@@ -88,6 +88,15 @@ rewrites nothing in `progress/`:
   once, and a rebuild from one checkout's records keeps the events of the others.
 - Compaction is not done.
 
+In a plan repo, events of the table `claims` say who [claimed a ticket](plan-repo.md#claiming-a-ticket). `agi run query` has no such
+table; `agi run claim` shows them. The key is the `claim_id` and the `ticket_id`, and the field one of
+
+| Field | Meaning |
+| --- | --- |
+| `*` | The claim. Its value is `{}`, or for a takeover `takes`, the id of the claim that it replaces, and `seen`, when that one was last seen |
+| `released` | The end of the claim: `null` when its owner gave it up, or the id of the claim that it lost to |
+| `seen` | The owner still works on it. Its value is `null` |
+
 ### Events on other fields
 
 agi reads an event for every field that can change, not only for progress: every field of a record

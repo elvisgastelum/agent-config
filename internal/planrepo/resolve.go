@@ -52,7 +52,9 @@ type Clone struct {
 	Plans   string // the folder of Root with the plans
 	Engines string // the folder with the plan.sqlite engines, outside Root so git never sees them
 
-	facts *facts // what a Sync knows about commits, nil outside of one
+	facts     *facts                  // what a Sync knows about commits, nil outside of one
+	note      func(text string) error // see Say, nil outside of a Sync
+	unchanged bool                    // the after-fetch step that runs called Unchanged
 }
 
 // NoCloneError means that this machine has no clone of the plan repo that a code repo names.

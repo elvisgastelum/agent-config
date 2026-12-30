@@ -25,7 +25,7 @@ import (
 // Every command of a repository that is connected to a plan repo syncs agi's clone of it: a fetch before the
 // command and a push after it. It is not part of the preflight, which plan and query do not have. A sync that
 // fails only warns: the command then works on the plans of this machine, and neither its output nor its exit
-// code changes.
+// code changes. Only a claim is decided by the push, so agi run claim says how it ended after it (afterSync).
 
 // syncSecondsSetting is the setting (AGENT_CONFIG_SYNC_SECONDS) with the time limit of each half of a sync.
 const syncSecondsSetting = "SYNC_SECONDS"
@@ -39,16 +39,30 @@ type planSync struct {
 	stderr io.Writer
 	sync   *planrepo.Sync
 	said   map[string]bool
+	then   func() error // see afterSync
+}
+
+// afterSync has then run once the second half of the sync has ended, for a command whose result only the push
+// decides. The error of then becomes the one of a command that had none.
+func afterSync(cmd *cobra.Command, then func() error) error {
+	if p, ok := cmd.Context().Value(planSyncKey{}).(*planSync); ok {
+		p.then = then
+		return nil
+	}
+	return then()
 }
 
 // withPlanSync returns the context in which the command runs, and what to call when it has ended.
-func withPlanSync(stderr io.Writer) (ctx context.Context, after func()) {
+func withPlanSync(stderr io.Writer) (ctx context.Context, after func() error) {
 	p := &planSync{stderr: stderr, said: map[string]bool{}}
-	return context.WithValue(context.Background(), planSyncKey{}, p), func() {
-		if p.sync == nil {
-			return
+	return context.WithValue(context.Background(), planSyncKey{}, p), func() error {
+		if p.sync != nil {
+			_ = p.run(p.sync.After) // the command has ended, so an interrupt ends agi anyway
 		}
-		_ = p.run(p.sync.After) // the command has ended, so an interrupt ends agi anyway
+		if p.then == nil {
+			return nil
+		}
+		return p.then()
 	}
 }
 
