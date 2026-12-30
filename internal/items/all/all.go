@@ -29,5 +29,4 @@ func init() {
 	catalog.Register(prd.Item())
 	catalog.Register(sprint.Item())
 	catalog.RegisterComposer(prd.Composer)
-	catalog.RegisterComposer(sprint.Composer)
 }

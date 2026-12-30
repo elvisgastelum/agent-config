@@ -16,10 +16,10 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
-// prdGuardCase is one case of testdata/hooks/prd-guard.json, a Go-only suite with its own
-// schema: {sandbox} stands for the sandbox folder and {prds} for the PRD folder of the product
-// app wherever they appear.
-type prdGuardCase struct {
+// guardCase is one case of testdata/hooks/prd-guard.json or sprint-guard.json, Go-only suites with
+// their own schema: {sandbox} stands for the sandbox folder, {prds} for the PRD folder of the
+// product app and {sprints} for the folder of the sprint pages wherever they appear.
+type guardCase struct {
 	Name       string            `json:"name"`
 	Transcript []json.RawMessage `json:"transcript"`
 	Cwd        string            `json:"cwd"`
@@ -31,29 +31,34 @@ type prdGuardCase struct {
 
 func loadPRDGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	t.Helper()
+	return loadGuardCases(t, "prd-guard", 199)
+}
+
+// loadGuardCases reads testdata/hooks/<suite>.json, which must have want cases.
+func loadGuardCases(t *testing.T, suite string, want int) ([]json.RawMessage, int) {
+	t.Helper()
 	dir, err := hookfixtures.Dir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "prd-guard.json"))
+	data, err := os.ReadFile(filepath.Join(dir, suite+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var suite struct {
+	var file struct {
 		Name  string            `json:"name"`
 		Cases []json.RawMessage `json:"cases"`
 	}
-	if err := json.Unmarshal(data, &suite); err != nil {
+	if err := json.Unmarshal(data, &file); err != nil {
 		t.Fatal(err)
 	}
-	if suite.Name != "prd-guard" {
-		t.Fatalf("suite name %q", suite.Name)
+	if file.Name != suite {
+		t.Fatalf("suite name %q", file.Name)
 	}
-	const want = 199
-	if len(suite.Cases) != want {
-		t.Fatalf("%d prd-guard cases, want %d", len(suite.Cases), want)
+	if len(file.Cases) != want {
+		t.Fatalf("%d %s cases, want %d", len(file.Cases), suite, want)
 	}
-	return suite.Cases, want
+	return file.Cases, want
 }
 
 // gitSetup runs git in dir with the user's and the system's git config out of the way.
@@ -101,11 +106,19 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 	}
 	raws, _ := loadPRDGuardCases(t)
 	sandbox, prds := prdSandbox(t)
-	inJSON := func(s string) string {
-		quoted, _ := json.Marshal(s)
-		return strings.Trim(string(quoted), `"`)
+	replayGuardCases(t, "prd-guard", raws, map[string]string{"{sandbox}": sandbox, "{prds}": prds})
+}
+
+// replayGuardCases replays each case through `agi run hook <guard>`, with the placeholders of
+// values filled in.
+func replayGuardCases(t *testing.T, guard string, raws []json.RawMessage, values map[string]string) {
+	t.Helper()
+	var pairs []string
+	for placeholder, value := range values {
+		quoted, _ := json.Marshal(value)
+		pairs = append(pairs, placeholder, strings.Trim(string(quoted), `"`))
 	}
-	fill := strings.NewReplacer("{sandbox}", inJSON(sandbox), "{prds}", inJSON(prds))
+	fill := strings.NewReplacer(pairs...)
 	for _, raw := range raws {
 		var name struct {
 			Name string `json:"name"`
@@ -114,7 +127,7 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Run(name.Name, func(t *testing.T) {
-			var c prdGuardCase
+			var c guardCase
 			if err := json.Unmarshal([]byte(fill.Replace(string(raw))), &c); err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +154,7 @@ func TestHookReplaysPRDGuard(t *testing.T) {
 
 			t.Chdir(c.Cwd)
 			withStdin(t, string(stdin))
-			code, out, errs := run("run", "hook", "prd-guard")
+			code, out, errs := run("run", "hook", guard)
 			want := ""
 			if c.Decision == "deny" {
 				// The hook writes < and > as they are, so the expected JSON does too.

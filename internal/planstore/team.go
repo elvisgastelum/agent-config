@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
-// TeamPlan is what a plan of the plan repo says to the sessions of the team: its tickets, their blocks and claims,
+// TeamPlan is what a plan of the plan repo says to the sessions of the team: its tickets and epics, their blocks and claims,
 // and its decisions, with who wrote each text. Every text in it can come from anyone who can push.
 //
 // A File is the record or the event that brought a text, as a slash path in the plan repo: the author of its commit
@@ -30,6 +32,7 @@ type TeamPlan struct {
 
 	State     string                // active, cancelled or archived
 	Tickets   map[string]TeamTicket // by id
+	Epics     map[string]TeamEpic   // by id
 	Decisions []TeamDecision        // by id
 	Blocks    [][2]string           // blocker and blocked, in order
 	Open      map[string]Claim      // the open claim of a ticket, by ticket
@@ -47,9 +50,15 @@ type HeldEvent = planrepo.SnapshotText
 // record does not say.
 type TeamTicket struct {
 	ID, Tracker, Title, Status, Repo, Assignee, Epic string
+	Outcome, DoneWhen, Due, Sprint                   string
+	Points                                           int       // its points, or the number in its size when it has none
+	StatusAt                                         time.Time // when Status was set; zero when no event says so
 	By                                               Origin
 	File                                             string
 }
+
+// TeamEpic is an epic.
+type TeamEpic struct{ Title, Goal, DoneWhen string }
 
 // TeamDecision is a decision.
 type TeamDecision struct {
@@ -196,10 +205,24 @@ func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
 		return fmt.Errorf("planstore: plan %s: %w", t.ID, err)
 	}
 	t.Tickets = map[string]TeamTicket{}
-	err := readTexts(ctx, mem, "tickets", []string{"id", "tracker_id", "title", "status", "repo", "assignee", "epic_id"}, func(v []sql.NullString) {
-		t.Tickets[v[0].String] = TeamTicket{ID: v[0].String, Tracker: v[1].String, Title: v[2].String, Status: v[3].String, Repo: v[4].String, Assignee: v[5].String, Epic: v[6].String}
+	err := readTexts(ctx, mem, "tickets", []string{"id", "tracker_id", "title", "status", "repo", "assignee", "epic_id",
+		"outcome", "done_when", "due_date", "sprint", "points", "size"}, func(v []sql.NullString) {
+		points := v[11].String
+		if !v[11].Valid {
+			points = strings.TrimPrefix(v[12].String, "P")
+		}
+		ticket := TeamTicket{ID: v[0].String, Tracker: v[1].String, Title: v[2].String, Status: v[3].String, Repo: v[4].String, Assignee: v[5].String, Epic: v[6].String,
+			Outcome: v[7].String, DoneWhen: v[8].String, Due: v[9].String, Sprint: v[10].String}
+		ticket.Points, _ = strconv.Atoi(points) // the schema allows only whole numbers
+		t.Tickets[ticket.ID] = ticket
 	})
 	if err != nil {
+		return err
+	}
+	t.Epics = map[string]TeamEpic{}
+	if err := readTexts(ctx, mem, "epics", []string{"id", "title", "goal", "done_when"}, func(v []sql.NullString) {
+		t.Epics[v[0].String] = TeamEpic{Title: v[1].String, Goal: v[2].String, DoneWhen: v[3].String}
+	}); err != nil {
 		return err
 	}
 	if err := readTexts(ctx, mem, "blocks", []string{"blocker", "blocked"}, func(v []sql.NullString) {
@@ -266,14 +289,20 @@ func (t *TeamPlan) setFiles(files map[string][]byte, events []Event) {
 		t.Tickets[key] = ticket
 	}
 	for _, e := range events { // by id, so the newest one stays
-		if e.Table != "tickets" || e.Field != "title" {
+		if e.Table != "tickets" {
 			continue
 		}
 		key, _ := e.Key["id"].(string)
-		if ticket, ok := t.Tickets[key]; ok && e.Value == any(ticket.Title) {
+		ticket, ok := t.Tickets[key]
+		switch {
+		case !ok:
+			continue
+		case e.Field == "title" && e.Value == any(ticket.Title):
 			ticket.By, ticket.File = e.Origin, teamFile(t.ID, eventRel(e.ID))
-			t.Tickets[key] = ticket
+		case e.Field == "status" && e.Value == any(ticket.Status):
+			ticket.StatusAt, _ = time.Parse(time.RFC3339, e.Time)
 		}
+		t.Tickets[key] = ticket
 	}
 }
 

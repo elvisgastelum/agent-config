@@ -101,6 +101,27 @@ func SetTicketStatus(ctx context.Context, p Plan, ticket, status string) error {
 	return nil
 }
 
+// SetTicketSprint puts tickets of a plan into a sprint, or takes them out of theirs when sprint is "". It returns how
+// many changed.
+func SetTicketSprint(ctx context.Context, p Plan, tickets []string, sprint string) (int64, error) {
+	if err := requireJSON(p); err != nil {
+		return 0, err
+	}
+	value := "NULL"
+	if sprint != "" {
+		value = sqlText(sprint)
+	}
+	ids := make([]string, len(tickets))
+	for i, id := range tickets {
+		ids[i] = sqlText(id)
+	}
+	res, err := Query(ctx, p, "UPDATE tickets SET sprint = "+value+" WHERE id IN ("+strings.Join(ids, ", ")+") AND sprint IS NOT "+value, Options{})
+	if err != nil {
+		return 0, err
+	}
+	return int64(res.Changes), nil
+}
+
 // DeleteReport lists what DeletePlan removed.
 type DeleteReport struct {
 	Dir    string // the plan folder of the checkout

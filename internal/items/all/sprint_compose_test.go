@@ -45,7 +45,8 @@ func kaneoEntry(project string) config.Entry {
 	return e
 }
 
-func TestSprintComposesKaneoThroughApp(t *testing.T) {
+// Kaneo adds nothing to the action: the tally reads the plan repo and no tracker.
+func TestSprintHasNoKaneoSection(t *testing.T) {
 	home := t.TempDir()
 	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
 	a := app.New(p)
@@ -54,36 +55,43 @@ func TestSprintComposesKaneoThroughApp(t *testing.T) {
 
 	cfg.Catalog = append(cfg.Catalog, config.Entry{Item: "sprint", Runtimes: []tiers.Runtime{tiers.Claude}})
 	composeInstall(t, a, cfg, catalog.EntryKey("sprint", ""))
-	if got := readSprint(t, file); strings.Contains(got, "## Kaneo") {
+	plain := readSprint(t, file)
+	if strings.Contains(plain, "## Kaneo") {
 		t.Error("sprint alone has a ## Kaneo section")
 	}
 
 	cfg.Catalog = append(cfg.Catalog, kaneoEntry(""))
 	composeInstall(t, a, cfg, catalog.EntryKey("kaneo", ""))
-	got := readSprint(t, file)
-	if !strings.Contains(got, "## Kaneo") || !strings.Contains(got, "list_task_activity") {
-		t.Error("sprint after installing kaneo lacks the ## Kaneo section or list_task_activity")
+	if got := readSprint(t, file); got != plain {
+		t.Error("installing kaneo changed the sprint text")
 	}
 
 	if _, err := a.UninstallSelection(app.Selection{Key: catalog.EntryKey("kaneo", "")}, false); err != nil {
 		t.Fatal(err)
 	}
-	if got := readSprint(t, file); strings.Contains(got, "## Kaneo") {
-		t.Error("sprint after uninstalling kaneo still has the ## Kaneo section")
+	if got := readSprint(t, file); got != plain {
+		t.Error("uninstalling kaneo changed the sprint text")
 	}
 }
 
-func TestSprintIgnoresKaneoAtOtherScope(t *testing.T) {
-	home, project := t.TempDir(), t.TempDir()
+// An installed action of before has a Kaneo section, which the next apply takes out.
+func TestSprintReplacesOldKaneoSection(t *testing.T) {
+	home := t.TempDir()
 	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
 	a := app.New(p)
+	file := filepath.Join(home, ".claude", "skills", "sprint", "SKILL.md")
 	cfg := config.Default()
-	cfg.Catalog = append(cfg.Catalog,
-		config.Entry{Item: "sprint", Project: project, Runtimes: []tiers.Runtime{tiers.Claude}},
-		kaneoEntry(""))
-	composeInstall(t, a, cfg, catalog.EntryKey("sprint", project), catalog.EntryKey("kaneo", ""))
-	got := readSprint(t, filepath.Join(project, ".claude", "skills", "sprint", "SKILL.md"))
-	if strings.Contains(got, "## Kaneo") {
-		t.Error("project sprint composed a user-scope kaneo")
+	cfg.Catalog = append(cfg.Catalog, config.Entry{Item: "sprint", Runtimes: []tiers.Runtime{tiers.Claude}}, kaneoEntry(""))
+	keys := []string{catalog.EntryKey("sprint", ""), catalog.EntryKey("kaneo", "")}
+	composeInstall(t, a, cfg, keys...)
+	plain := readSprint(t, file)
+
+	old := plain + "\n## Kaneo\n\nRead the status changes with `list_task_activity`.\n"
+	if err := os.WriteFile(file, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	composeInstall(t, a, cfg, keys...)
+	if got := readSprint(t, file); got != plain {
+		t.Errorf("the apply left the old text:\n%s", got)
 	}
 }

@@ -34,7 +34,7 @@ prd                         Write PRDs with you
                             install: agent-config install prd [--project <dir>]
 
 sprint                      Run sprints with you
-                            manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, then commits and pushes the PRD frontmatter and the sprint page
+                            manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in the sprint page, the roadmap and the PRDs that agi shares
                             installed: no
                             install: agent-config install sprint [--project <dir>]
 

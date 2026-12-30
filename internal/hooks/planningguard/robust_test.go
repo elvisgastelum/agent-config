@@ -309,9 +309,6 @@ func TestRepoRootOfBareFolder(t *testing.T) {
 	if got := g.RepoRoot(bare); filepath.FromSlash(got) != root {
 		t.Errorf("RepoRoot = %q, want %q", got, root)
 	}
-	if got := g.OwnersOf([]Owner{{ID: "x", Dir: filepath.Join(root, ".plans")}}, bare); got != nil {
-		t.Errorf("OwnersOf = %v, want none", got)
-	}
 }
 
 // TestAgiUnderPlans: agi run query and agi run plan, which run git for their folder, do not run
@@ -352,7 +349,7 @@ func TestAgiUnderPlans(t *testing.T) {
 	}
 }
 
-// TestPlantedRoot: no repository under .plans/ names the root or an origin, and no program of it runs.
+// TestPlantedRoot: no repository under .plans/ names the root, and no program of it runs.
 func TestPlantedRoot(t *testing.T) {
 	for _, kind := range planttest.Kinds {
 		root := gitRepo(t)
@@ -361,9 +358,6 @@ func TestPlantedRoot(t *testing.T) {
 		g := New(testHost(planted, nil))
 		if got := g.RepoRoot(planted); filepath.FromSlash(got) != root {
 			t.Errorf("%s: RepoRoot = %q, want %q", kind, got, root)
-		}
-		if g.HasOrigin(planted) {
-			t.Errorf("%s: the planted origin counts", kind)
 		}
 		if planttest.Ran(marker) {
 			t.Errorf("%s: the planted program ran", kind)

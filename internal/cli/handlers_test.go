@@ -31,7 +31,7 @@ func TestCommandTableMatchesHandlers(t *testing.T) {
 		"products": slices.Sorted(maps.Keys(productsFlagsFor)),
 		"company":  slices.Sorted(maps.Keys(companyFlagsFor)),
 		"prd":      slices.Sorted(maps.Keys(prdSubcommands)),
-		"sprint":   slices.Sorted(maps.Keys(sprintSubcommands)),
+		"sprint":   slices.Sorted(slices.Values(sprintSubNames())),
 		// Its handler switches on these words.
 		"fix-claude-code": {"diagnose", "fix", "remote"},
 	}

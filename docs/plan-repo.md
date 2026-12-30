@@ -55,7 +55,7 @@ These paths are a contract between all versions of agi that read format 1:
 | `plan-repo.json` | the [settings](#settings-file) |
 | `plans/<MM-yyyy>/<slug>/` | one plan, with the files that a [JSON plan](plans.md) has in a code repo |
 | `prds/<product>/` | the [PRDs](#prds) of one product, named by its `id` |
-| `sprints/` | the sprint pages and the roadmap. Reserved, not used yet |
+| `sprints/` | the [sprint pages](sprint.md) and the roadmap |
 
 The plans are in `plans` and not in `.plans`, so agi never takes your own clone of the plan repo for a
 code repo with plans in it, where it would write them without events. Plans there record every change
@@ -87,7 +87,7 @@ count as two plan repos. The engines are outside the clone, so git never sees th
 
 > **Do not delete, move or rename files in the managed clone, and do not run git in it.** Remove things
 > through agi: only then does the removal reach the other machines. The one thing to edit there by hand is the text of
-> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is `git add` for a new sprint page (make a PRD with `agi run prd new`), or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
+> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is what a message of agi tells you (make a PRD with `agi run prd new` and a sprint page with `agi run sprint new`). Do not delete `plan-repos` either: plans that were not pushed yet are only there.
 
 | To remove | Run |
 |---|---|
@@ -96,9 +96,9 @@ count as two plan repos. The engines are outside the clone, so git never sees th
 | a body | `agi run query --plan <plan> "UPDATE tickets SET body = NULL WHERE id = 'T1'"`, or the same with `epics`; `UPDATE plan SET body = NULL` for the plan |
 | a whole plan | `agi run query --plan <plan> "UPDATE plan SET state = 'archived'"`, or `'cancelled'` |
 | a PRD | `agi run prd remove <id>`, see [PRDs](#prds) |
+| a sprint page or the roadmap | `agi run sprint remove <label\|roadmap\|page>`, see [Sprint commands](sprint.md#agi-run-sprint-remove) |
 
-The files of a deleted record stay in the plan repo beside an event that says it is gone. agi has no command that
-removes a page in `sprints/` yet.
+The files of a deleted record stay in the plan repo beside an event that says it is gone.
 
 **The lock.** One lock covers the whole clone. Every agi command that reads or writes a plan there
 holds it, so commands take turns, also in different terminals. A command waits up to 30 seconds, then
