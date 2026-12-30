@@ -193,6 +193,9 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 	if err != nil {
 		return err
 	}
+	if err := s.yieldMoved(ctx, was, ours, theirs); err != nil {
+		return err
+	}
 	keys := map[string]bool{}
 	for _, l := range []listing{was, ours, theirs} {
 		for key := range l.files {

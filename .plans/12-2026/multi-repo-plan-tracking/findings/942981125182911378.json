@@ -1,0 +1,11 @@
+{
+  "detail": "Two machines move one plan offline with different record files, and somebody works in the second copy before it is pushed. Then the sync of that machine stops at the record that both have: run git rebase --autostash origin/<branch> in the clone, settle the file, git add it and git rebase --continue.",
+  "id": 942981125182911378,
+  "kind": "gap",
+  "lens": "sync",
+  "recommendation": "Let agi keep the new events and take the record files of the plan repo.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1nb",
+  "why": "Nothing is lost: both copies and the work stay on that machine, but it neither pushes nor takes in changes until a person settles it. It needs an offline move and work on it before the next sync."
+}
