@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -502,5 +503,17 @@ func (r *runner) install(itemID string, v flagValues) error {
 			r.errorf("agent-config: warning: %s\n", w)
 		}
 	}
-	return r.applyAndReport(plan, cfg, v, asJSON)
+	if err := r.applyAndReport(plan, cfg, v, asJSON); err != nil || itemID == "" || v.flag("dry-run") {
+		return err
+	}
+	project := ""
+	if p := projectFlag(v); p != nil {
+		if project, err = filepath.Abs(*p); err != nil {
+			return err
+		}
+	}
+	for _, step := range r.app.NextSteps(cfg, itemID, project) {
+		r.errorf("agent-config: next: %s\n", step)
+	}
+	return nil
 }

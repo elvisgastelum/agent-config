@@ -37,6 +37,12 @@ type Setting struct {
 	// Default is the value used when neither a flag, a saved entry nor this machine gives
 	// one; nothing is asked. "" means none.
 	Default string
+	// Hints say in a few words what each of the Choices means; the TUI shows them beside it.
+	Hints map[string]string
+	// Load and Store are for a setting that is saved elsewhere than in the entry, so that it is saved once: Load is the
+	// saved value at a scope ("" for none), and Store puts a new one into cfg. Both or neither are set.
+	Load  func(cfg config.Config, project string) string
+	Store func(cfg *config.Config, project, value string)
 }
 
 // OneOf is a Setting's Normalize for a fixed list of values: trimmed, lower-cased, one of choices.
@@ -99,7 +105,13 @@ type Item struct {
 	// Discover returns setting values already configured on this machine, offered as
 	// defaults; nil means nothing.
 	Discover func(p paths.Paths) map[string]string
-	// Ops plans the item's edits for one entry and runtime.
+	// Check reports why the entry cannot be planned, such as a setting that a newer version saved. An install then fails
+	// with it, and a re-apply leaves alone what the entry installed. nil means it always can.
+	Check func(ctx Context, entry config.Entry) error
+	// Next is what the user still has to do after an install of the entry, in the folder dir; nil means nothing.
+	Next func(ctx Context, entry config.Entry, dir string) []string
+	// Ops plans the item's edits for one entry and runtime. For an entry that Check refuses it is what the entry may need
+	// of what other items install too.
 	Ops func(ctx Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op
 }
 

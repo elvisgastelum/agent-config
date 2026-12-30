@@ -7,7 +7,7 @@ Each call is one snapshot. It does not poll and starts no background process. It
 ## Which source
 
 - The plan's tracker is `kaneo` (set by `agi run plan new` when the plan settings tracking is `kaneo`): read Kaneo.
-- Otherwise, when the plan settings tracking is `git`: read git.
+- Otherwise, when the plan settings tracking is `git`: read git. With `plan-repo` the status is in the records of the plan, as with `local`.
 - Otherwise: read the local plan.
 
 ## Kaneo

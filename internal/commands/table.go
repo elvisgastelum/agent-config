@@ -13,6 +13,7 @@ const (
 	t3          = "t3-code-integration"
 	design      = "design-source-of-truth"
 	statusline  = "statusline"
+	track       = "track"
 	mcpServer   = "mcp-server"
 	macfix      = "fix-claude-code-permissions"
 )
@@ -21,8 +22,8 @@ const (
 // texts, hooks or settings run it.
 func All() []Command {
 	json := []string{"json"}
-	// The owner of the team tracking commands until they get an item of their own.
-	tracking := []string{planning, mcpServer}
+	// The owners of the team tracking commands.
+	tracking := []string{track, planning, mcpServer}
 	return []Command{
 		{Name: "install", Access: Writes},
 		{Name: "catalog", Access: Reads, ReadFlags: json, NoReapply: true},
@@ -72,11 +73,11 @@ func All() []Command {
 		// It starts a headless agent.
 		{Name: "delegate", Owners: []string{modelLadder, continueID, brief, t3}, Access: Writes, NoReapply: true},
 		// A guard hook runs git in the folder its stdin names, which no guard can check.
-		{Name: "hook", Owners: []string{modelLadder, commit, brief, planning, prd, sprint}, Access: Writes, OwnArgs: true},
+		{Name: "hook", Owners: []string{modelLadder, commit, brief, planning, prd, sprint, track}, Access: Writes, OwnArgs: true},
 		// It runs git the same way.
 		{Name: "statusline", Owners: []string{statusline}, Access: Writes, OwnArgs: true},
 		// Without a subcommand it opens the plan hub.
-		{Name: "plan", Owners: []string{planning, continueID, brief, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
+		{Name: "plan", Owners: []string{planning, continueID, brief, track, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
 			{Name: "new", Access: WritesPlans, InRepo: true},
 			{Name: "import", Access: WritesPlans, InRepo: true},
 			{Name: "export", Access: WritesPlans, InRepo: true},
@@ -94,12 +95,12 @@ func All() []Command {
 			}},
 		}},
 		// Its SQL decides whether it writes, and the table cannot see it. The answers of the MCP server name it.
-		{Name: "query", Owners: []string{planning, continueID, brief, design, mcpServer}, Access: WritesPlans, InRepo: true, OwnArgs: true},
+		{Name: "query", Owners: []string{planning, continueID, brief, design, track, mcpServer}, Access: WritesPlans, InRepo: true, OwnArgs: true},
 		// It pushes the claim.
 		{Name: "claim", Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
 		{Name: "inbox", Owners: tracking, Access: Reads, InRepo: true, OwnArgs: true, NoOldName: true},
 		// Its stdin names the tools it runs, also those that write, and the table cannot see it. A
 		// runtime starts the server itself, so no guard has to let a shell call of it pass.
-		{Name: "mcp", Owners: []string{mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
+		{Name: "mcp", Owners: []string{track, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
 	}
 }

@@ -26,7 +26,14 @@ func TestHookItems(t *testing.T) {
 				continue
 			}
 			entry := config.Entry{Item: it.ID, Project: project, Runtimes: []tiers.Runtime{tiers.Claude}}
-			for _, op := range it.Ops(catalog.Context{Paths: p, Config: config.Default()}, entry, tiers.Claude) {
+			var ops []manifest.Op
+			// The inbox hooks come with the plan repo mode of Track progress, and differ by the inbox mode.
+			for _, mode := range config.InboxModes {
+				cfg := config.Default()
+				cfg.Plans.Tracking, cfg.InboxMode = "plan-repo", mode
+				ops = append(ops, it.Ops(catalog.Context{Paths: p, Config: cfg}, entry, tiers.Claude)...)
+			}
+			for _, op := range ops {
 				if op.Kind != manifest.KindJSONHook {
 					continue
 				}
@@ -41,9 +48,7 @@ func TestHookItems(t *testing.T) {
 		}
 	}
 	slices.Sort(seen)
-	// The Track progress item will install the inbox hooks; until then nothing does.
-	want := slices.DeleteFunc(slices.Clone(hookrun.Known), func(name string) bool { return slices.Contains(hookrun.Inbox, name) })
-	if !slices.Equal(seen, want) {
+	if want := slices.Sorted(slices.Values(hookrun.Known)); !slices.Equal(seen, want) {
 		t.Errorf("the items install %q, want %q", seen, want)
 	}
 }

@@ -5,14 +5,18 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"slices"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
+	"github.com/elvisgastelum/agent-config/internal/items/track"
 	"github.com/elvisgastelum/agent-config/internal/plansettings"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
+	tuicatalog "github.com/elvisgastelum/agent-config/internal/tui/catalog"
 )
 
 // inheritRow is the row that clears the layer's own tracking, so the layer below decides.
@@ -50,7 +54,7 @@ type repository struct {
 }
 
 func newRepository(env *tuiapp.Env) *repository {
-	r := &repository{env: env, rows: append([]string{inheritRow}, plansettings.PresetNames()...)}
+	r := &repository{env: env, rows: append([]string{inheritRow}, modeNames()...)}
 	r.layers = [2]*layer{
 		{scope: plansettings.ScopeTeam, title: "Team (committed)", file: path.Join(plansettings.Dir, plansettings.RepoFile)},
 		{scope: plansettings.ScopePersonal, title: "Personal (this machine)", file: path.Join(plansettings.Dir, plansettings.PersonalFile)},
@@ -127,35 +131,16 @@ func readLayer(info gitroot.Info, scope plansettings.Scope) (config.PlanSettings
 
 func (r *repository) title() string { return "Repository" }
 
-// saved is the row the layer's own tracking matches. An empty tracking is inherit; it is checked
-// first because plansettings.Preset reports solo for an empty value.
+// saved is the row the layer's own tracking matches; an empty tracking is inherit.
 func saved(l *layer) string {
 	if l.ps.Tracking == "" {
 		return inheritRow
 	}
-	return plansettings.Preset(plansettings.Settings{Tracking: plansettings.Tracking(l.ps.Tracking)})
+	return modeName(l.ps.Tracking)
 }
 
-// isCurrentRow reports whether the row is marked "(current)". The Kaneo presets apply the same
-// tracking, so both are current when it is kaneo.
-func isCurrentRow(l *layer, name string) bool {
-	s := saved(l)
-	return name == s || (s == "team-with-kaneo" && name == "solo-with-kaneo")
-}
-
-// startRow is the row of the layer the cursor starts on: the current one, team-with-kaneo for
-// both Kaneo rows, else the first.
-func (r *repository) startRow(l *layer) int {
-	for i, name := range r.rows {
-		if isCurrentRow(l, name) {
-			if name == "solo-with-kaneo" {
-				return i + 1
-			}
-			return i
-		}
-	}
-	return 0
-}
+// startRow is the row of the layer the cursor starts on: the current one, else the first.
+func (r *repository) startRow(l *layer) int { return max(0, slices.Index(r.rows, saved(l))) }
 
 // usable reports whether the cursor can stand on a row of the section.
 func (r *repository) usable(section int) bool { return r.layers[section].err == nil }
@@ -183,7 +168,7 @@ func (r *repository) update(k tea.KeyMsg) tea.Cmd {
 	case "enter":
 		section := r.cursor / len(r.rows)
 		if r.usable(section) {
-			r.save(r.layers[section], r.rows[r.cursor%len(r.rows)])
+			return r.save(r.layers[section], r.rows[r.cursor%len(r.rows)])
 		}
 	}
 	return nil
@@ -191,35 +176,68 @@ func (r *repository) update(k tea.KeyMsg) tea.Cmd {
 
 // save writes the row's tracking into the layer file as it is on disk now and reads it back. It
 // resolves the repository and reads the layer first, so a change made meanwhile is kept and a
-// file that became unusable is never written over.
-func (r *repository) save(l *layer, name string) {
+// file that became unusable is never written over. The team layer is also the setting of the Track
+// progress item of the project, which is then brought up to date. In the plan repo mode a repository
+// without a plan repo gets the offer to connect one.
+func (r *repository) save(l *layer, name string) tea.Cmd {
 	info, disabled := r.resolve()
 	if disabled != "" {
 		r.status = "Could not save: " + disabled
-		return
+		return nil
 	}
 	ps, err := readLayer(info, l.scope)
 	if err != nil {
 		r.status = "Could not save: " + err.Error()
-		return
+		return nil
 	}
-	if name == inheritRow {
-		ps.Tracking = ""
-	} else {
-		s := plansettings.Settings{Tracking: plansettings.Tracking(ps.Tracking)}
-		if err := plansettings.ApplyPreset(&s, name); err != nil {
-			r.status = "Could not save: " + err.Error()
-			return
-		}
-		ps.Tracking = string(s.Tracking)
-	}
+	mode, _ := plansettings.ModeNamed(name) // none for inherit
+	ps.Tracking = string(mode.Tracking)
 	p, err := plansettings.SaveTo(info, l.scope, ps)
 	if err != nil {
 		r.status = "Could not save: " + err.Error()
-		return
+		return nil
 	}
 	r.reload()
 	r.status = fmt.Sprintf("Saved %s to %s", name, r.env.App.Tildify(p))
+	var more []string
+	if l.scope == plansettings.ScopeTeam {
+		var line string
+		if line, more = r.applyItem(info.Root); line != "" {
+			r.status += "\n" + line
+		}
+	}
+	if mode.Tracking == plansettings.TrackingPlanRepo && track.Unconnected(info.Root) != "" {
+		if !canConnect(r.env.App, info.Root) {
+			return page(r.env, r.status, append(more, installFirst...))
+		}
+		lines := append(strings.Split(r.status, "\n"), more...)
+		if f := tuicatalog.ConnectFlow(r.env, info.Root, lines, nil); f != nil {
+			r.env.Report(lines...)
+			return func() tea.Msg { return openMsg{flow: f} }
+		}
+	}
+	return page(r.env, r.status, more)
+}
+
+// applyItem brings the Track progress item of the checkout at root up to date, when it is installed there; see applied.
+func (r *repository) applyItem(root string) (line string, more []string) {
+	const failed = "Could not bring the Track progress item up to date: "
+	if err := config.CheckFile(r.env.App.Paths().ConfigPath()); err != nil {
+		return "", []string{failed + err.Error()}
+	}
+	cfg, err := r.env.App.LoadConfig()
+	if err != nil {
+		return "", []string{failed + err.Error()}
+	}
+	project := trackProject(cfg, root)
+	if project == "" {
+		return "", nil
+	}
+	res, installed, err := r.env.App.ApplySaved(cfg, track.ID, project)
+	if err != nil {
+		return "", []string{failed + err.Error()}
+	}
+	return applied(res, installed)
 }
 
 func (r *repository) view(l look) []string {
@@ -240,15 +258,12 @@ func (r *repository) view(l look) []string {
 			continue
 		}
 		for i, name := range r.rows {
-			hint := presetHints[name]
-			switch {
-			case name == inheritRow:
+			hint := modeHint(name)
+			if name == inheritRow {
 				hint = inheritHint
-			case name == "solo-with-kaneo" && saved(ly) == "team-with-kaneo":
-				hint = sameKaneoHint
 			}
 			label := name
-			if isCurrentRow(ly, name) {
+			if name == saved(ly) {
 				label += " (current)"
 			}
 			marker, text := "  ", label

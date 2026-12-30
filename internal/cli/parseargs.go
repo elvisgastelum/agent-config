@@ -32,6 +32,7 @@ func buildGlobalOptions() []globalOption {
 		{name: "min-lines", str: true},
 		{name: "project", str: true},
 		{name: "url", str: true},
+		{name: "tracking", str: true},
 		{name: "name", str: true},
 		{name: "prd-path", str: true},
 		{name: "prd-remote", str: true},

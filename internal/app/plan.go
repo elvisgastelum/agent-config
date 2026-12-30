@@ -2,8 +2,10 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
+	"sync"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
@@ -62,6 +64,13 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	for _, e := range missingEntries {
 		missing[catalog.EntryKey(e.Item, e.Project)] = true
 	}
+	// So are entries that this version cannot plan now.
+	blocked := catalog.Blocked(a.Context(cfg))
+	for k := range blocked {
+		missing[k] = true
+	}
+	// What an entry that is not planned here needs too stays installed, as that entry's.
+	others := sync.OnceValue(func() map[string]manifest.Op { return a.needed(cfg) })
 	keys := only
 	if keys == nil {
 		keys = make([]string, 0, len(cfg.Catalog))
@@ -124,6 +133,10 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 			(!slices.Contains(ladder, r.Runtime) || !slices.Contains(cfg.Components, r.Component)) {
 			continue
 		}
+		if op, ok := others()[manifest.RecordKey(r)]; ok {
+			opsList = append(opsList, op)
+			continue
+		}
 		out = append(out, ops.PlanRemoval(r))
 	}
 	for _, op := range opsList {
@@ -139,13 +152,28 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	if err != nil && !errors.Is(err, hookcmd.ErrWindowsShim) {
 		return Plan{}, err
 	}
-	return Plan{Ops: out, Warnings: a.warnings(cfg, only)}, nil
+	return Plan{Ops: out, Warnings: a.warnings(cfg, only, blocked)}, nil
 }
 
-// warnings is the missing-project lines, for a full plan only.
-func (a *App) warnings(cfg config.Config, only []string) []string {
+// needed is what the saved entries of cfg need installed, by record key.
+func (a *App) needed(cfg config.Config) map[string]manifest.Op {
+	out := map[string]manifest.Op{}
+	for _, op := range catalog.Needed(a.Context(cfg)) {
+		out[manifest.OpKey(op)] = op
+	}
+	return out
+}
+
+// warnings is the lines about entries that are left alone, for a full plan only.
+func (a *App) warnings(cfg config.Config, only []string, blocked map[string]error) []string {
 	if only != nil {
 		return nil
 	}
-	return catalog.MissingProjectWarnings(cfg)
+	out := catalog.MissingProjectWarnings(cfg)
+	for _, e := range cfg.Catalog {
+		if err := blocked[catalog.EntryKey(e.Item, e.Project)]; err != nil {
+			out = append(out, fmt.Sprintf("%s (%s) was left as it is: %v", e.Item, catalog.ScopeLabel(e.Project), err))
+		}
+	}
+	return out
 }

@@ -20,6 +20,7 @@ import (
 	_ "github.com/elvisgastelum/agent-config/internal/items/mcp"
 	_ "github.com/elvisgastelum/agent-config/internal/items/statusline"
 	_ "github.com/elvisgastelum/agent-config/internal/items/t3"
+	_ "github.com/elvisgastelum/agent-config/internal/items/track"
 	_ "github.com/elvisgastelum/agent-config/internal/runtimes"
 )
 

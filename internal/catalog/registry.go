@@ -14,11 +14,11 @@ import (
 
 // order is the 0.26 CATALOG order plus the Go-only items (GoOnly): Items lists these first, in
 // this order, and any other registered item after them in registration order.
-var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "sprint", "mcp-server", "t3-code-integration", "design-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
+var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "sprint", "track", "mcp-server", "t3-code-integration", "design-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 
 // GoOnly lists the catalog items the TypeScript CLI never had, so goldens recorded from it lack
 // them: parity checks skip these ids.
-var GoOnly = []string{"prd", "sprint", "mcp-server"}
+var GoOnly = []string{"prd", "sprint", "track", "mcp-server"}
 
 var (
 	registered []Item
@@ -163,14 +163,19 @@ func LadderRuntimes(cfg config.Config) []tiers.Runtime {
 func MissingProjects(cfg config.Config) []config.Entry {
 	var out []config.Entry
 	for _, e := range cfg.Catalog {
-		if e.Project == "" {
-			continue
-		}
-		if _, err := os.Stat(e.Project); err != nil {
+		if projectIsMissing(e) {
 			out = append(out, e)
 		}
 	}
 	return out
+}
+
+func projectIsMissing(e config.Entry) bool {
+	if e.Project == "" {
+		return false
+	}
+	_, err := os.Stat(e.Project)
+	return err != nil
 }
 
 // MissingProjectWarnings is one line per skipped project entry, telling how to forget it.
@@ -182,14 +187,42 @@ func MissingProjectWarnings(cfg config.Config) []string {
 	return out
 }
 
+// Blocked is why saved entries cannot be planned now (see Item.Check), by entry key. The entries of MissingProjects
+// are not in it.
+func Blocked(ctx Context) map[string]error {
+	out := map[string]error{}
+	for _, e := range ctx.Config.Catalog {
+		if projectIsMissing(e) {
+			continue
+		}
+		if item, ok := Lookup(e.Item); ok && item.Check != nil {
+			if err := item.Check(ctx, e); err != nil {
+				out[EntryKey(e.Item, e.Project)] = err
+			}
+		}
+	}
+	return out
+}
+
 // Ops is the ops for the saved catalog entries: only those whose key is in keys when keys is
 // non-nil (an empty non-nil keys plans nothing). At project scope several runtimes share
 // AGENTS.md; that block is planned once, for the first runtime. The ladder is planned first.
 // Ops are tagged with their entry key and returned in first-seen order.
 func Ops(ctx Context, keys []string) []manifest.Op {
+	return planned(ctx, keys, Blocked(ctx))
+}
+
+// Needed is what the saved entries need installed: Ops, and what the entries that cannot be planned now may need too.
+// It says what to keep, not what to write.
+func Needed(ctx Context) []manifest.Op { return planned(ctx, nil, nil) }
+
+func planned(ctx Context, keys []string, blocked map[string]error) []manifest.Op {
 	missing := map[string]bool{}
 	for _, e := range MissingProjects(ctx.Config) {
 		missing[EntryKey(e.Item, e.Project)] = true
+	}
+	for key := range blocked {
+		missing[key] = true
 	}
 	var entries []config.Entry
 	for _, e := range ctx.Config.Catalog {
@@ -279,6 +312,9 @@ func DefaultsFor(item Item, project string, ctx Context, detected func() []tiers
 		var own string
 		if saved != nil {
 			own, _ = saved.Settings.Get(s.Key)
+		}
+		if s.Load != nil {
+			own = s.Load(ctx.Config, project)
 		}
 		if own != "" {
 			settings[s.Key] = SettingDefault{Value: own, Source: "saved"}

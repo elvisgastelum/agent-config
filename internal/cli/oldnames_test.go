@@ -88,7 +88,7 @@ func TestOldNameText(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"plan", "new"}, "`agi plan new` is now `agi run plan new`. It comes with the item planning, continue, brief or mcp-server; if none is installed, run for example `agi install planning`."},
+		{[]string{"plan", "new"}, "`agi plan new` is now `agi run plan new`. It comes with the item planning, continue, brief, track or mcp-server; if none is installed, run for example `agi install planning`."},
 		{[]string{"sprint", "next"}, "`agi sprint next` is now `agi run sprint next`. It comes with the item sprint; if it is not installed, run `agi install sprint`."},
 		{[]string{"hook"}, "`agi hook` is now `agi run hook`." + settings + comes("hook")},
 		{[]string{"statusline"}, "`agi statusline` is now `agi run statusline`." + settings + comes("statusline")},

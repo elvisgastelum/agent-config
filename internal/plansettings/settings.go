@@ -30,6 +30,8 @@ const (
 	TrackingLocal Tracking = "local"
 	// TrackingGit tracks items in git.
 	TrackingGit Tracking = "git"
+	// TrackingPlanRepo tracks items in the plan repo of the team.
+	TrackingPlanRepo Tracking = "plan-repo"
 	// TrackingKaneo tracks items in Kaneo.
 	TrackingKaneo Tracking = "kaneo"
 )

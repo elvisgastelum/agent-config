@@ -87,6 +87,8 @@ func move(k tea.KeyMsg, cur, n int) (int, bool) {
 // selectPrompt picks one option.
 type selectPrompt struct {
 	look
+	// wrap, when set, breaks the lines of a long message at the screen width.
+	wrap    func([]string) []string
 	message string
 	opts    []option
 	cur     int
@@ -118,6 +120,9 @@ func (p *selectPrompt) index() int { return p.cur }
 
 func (p *selectPrompt) view() string {
 	lines := []string{p.message}
+	if p.wrap != nil {
+		lines = p.wrap(lines)
+	}
 	for i, o := range p.opts {
 		lines = append(lines, p.line(i == p.cur, "", o))
 	}

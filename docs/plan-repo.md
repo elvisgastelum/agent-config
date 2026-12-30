@@ -6,6 +6,10 @@ machine has one clone of it, which agi manages.
 
 ## Start
 
+Install the commands and what your agents need, once per machine, with `agi install track --tracking plan-repo`: the rules, the
+[inbox hooks](#the-inbox-in-claude-code) and the [MCP server](#the-mcp-server), for your user. It names the steps below that are
+missing. See [The Track progress item](settings.md#the-track-progress-item).
+
 **1. Make the plan repo**, once per team. Make an empty repository on your git server, without a README, a
 license or a `.gitignore`. Then run this in a terminal of your own, with one `--product` for each product:
 
@@ -42,6 +46,8 @@ agi run plan repo connect
 ```
 
 The first time on a machine, both commands [ask you to confirm the remote](#confirming-a-remote).
+
+The [Repository tab](settings.md#repository-tab) of the Configuration screen also offers to create or connect, when you choose `plan-repo`.
 
 **To add a product or a host later**, change `plan-repo.json` in your own clone of the plan repo and push it. agi does
 not commit that file, except for the products that [`agi run plan move --pages`](#moving-old-prds-and-sprint-pages) adds.
@@ -345,7 +351,8 @@ A [planning session](planning-guard.md) may run it. It exits 0, also without upd
 
 ## The inbox in Claude Code
 
-Hooks can show a session of Claude Code its [inbox](#the-inbox) without anybody asking for it. No item installs them yet.
+Hooks can show a session of Claude Code its [inbox](#the-inbox) without anybody asking for it. Install them with
+`agi install track --tracking plan-repo`, for your user.
 They run `agi run hook inbox-...` from the settings of your user, and work in every repository that is connected to a plan
 repo. In any other repository they do nothing.
 
@@ -385,6 +392,9 @@ the server, `agi run mcp`, itself. It talks over stdin and stdout only: no port 
 | `next` | Tickets that can be started now, 5 or up to 10 (`limit`), of all plans or of one (`plan`) |
 
 Both only read, and say so to the runtime. They push nothing and claim nothing, and a [planning session](planning-guard.md) may call them.
+
+The [Track progress item](settings.md#the-track-progress-item) with `plan-repo` adds the same server. With both items installed there is one
+entry, and it stays until both are uninstalled.
 
 **What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans. Only
 those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
