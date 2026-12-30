@@ -242,6 +242,20 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 - Only this file can choose a channel. In `.plans/settings.json` or `.plans/settings.local.json`,
   `channel` is an unknown field and an error.
 
+## Inbox mode
+
+`inboxMode` in the global `config.json` says when hooks show a Claude Code session [what its team changed](plan-repo.md#the-inbox-in-claude-code):
+
+```json
+{
+  "inboxMode": "deltas"
+}
+```
+
+It is `deltas` (the default), `session-start`, `checkpoints` or `off`. The settings of a repository cannot set it.
+
+`agi` cannot use any other value. It keeps such a value in the file when it saves, the hooks show nothing, and Claude Code tells you so when a session starts.
+
 ## Unknown items and keys in config.json
 
 A different agent-config version may have saved catalog items or keys in `config.json` that this

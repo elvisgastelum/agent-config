@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "correctness",
   "recommendation": "Decide in the PRD and sprint stories which command removes a page, and name it in insteadOf (internal/planrepo/byhand.go) and in docs/plan-repo.md.",
-  "resolution": null,
-  "status": "open",
+  "resolution": "agi run prd remove (IPT-65) and agi run sprint remove (IPT-70) remove pages; insteadOf and docs/plan-repo.md name them.",
+  "status": "resolved",
   "ticket_id": "1maj9wvcsyz1mv",
   "why": "Nothing is lost, the text stays in git. The rule 'remove things through agi' has no answer for pages, and one deletion by mistake reaches everyone."
 }

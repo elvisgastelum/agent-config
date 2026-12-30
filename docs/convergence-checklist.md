@@ -196,6 +196,8 @@ Note: agi no longer writes `products.json`, and the products of a team are in it
 
 `/sprint` plans, reports and closes a sprint; `agi run sprint` is its mechanical half. Docs: `docs/sprint.md` on `gueyp`.
 
+Note: `/sprint` now works on the plan repo, and its tally no longer reads tracker JSON. The items below record the earlier contract; [sprint.md](sprint.md) has the current one.
+
 - [x] **SP-1** The sprint item installs its action for the user.
   - Evidence: `internal/items/sprint`
   - Proof: `go test ./internal/items/sprint -run '^TestInstall$'`
@@ -261,7 +263,7 @@ Note: agi no longer writes `products.json`, and the products of a team are in it
 
 Claude Code hooks that hold a `/prd` or `/sprint` run to its own files. Docs: `docs/prd-guard.md`, `docs/sprint-guard.md` on `gueyp`. The replay tests run every case of `testdata/hooks/prd-guard.json` and `testdata/hooks/sprint-guard.json` through `agi run hook`.
 
-Note: `/prd` now writes only the PRDs of the plan repo and runs no git write. The `/prd` items below record the earlier boundary; [prd-guard.md](prd-guard.md) has the current one.
+Note: `/prd` and `/sprint` now write only in the plan repo and run no git write. The items below record the earlier boundary; [prd-guard.md](prd-guard.md) and [sprint-guard.md](sprint-guard.md) have the current one.
 
 - [x] **PG-1** `/prd` can write only inside a PRD checkout that has an `origin`; every other write, every command off its allow-list and every sub-agent that can write is denied with the reason.
   - Evidence: `docs/prd-guard.md`, What it allows
@@ -789,6 +791,8 @@ What the agents read. Texts that `gueyp` did not change (brief, continue, loop, 
   - Evidence: `content/prd/design.md.tmpl`
   - Proof: `go test ./internal/items/prd -run '^TestDesignPRDOtherScope$'`
   - Story: IPT-18
+Note: the `/sprint` text now works on the plan repo and has no Kaneo section. ST-13 to ST-16 record the earlier text.
+
 - [x] **ST-13** `/sprint` text: plan, status and close, PRD files pushed first, stop at the first rejection.
   - Evidence: `content/sprint/sprint.md.tmpl`
   - Proof: `go test ./internal/items/sprint -run '^TestActionText$'`

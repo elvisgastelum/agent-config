@@ -41,7 +41,9 @@ func TestHookItems(t *testing.T) {
 		}
 	}
 	slices.Sort(seen)
-	if !slices.Equal(seen, hookrun.Known) {
-		t.Errorf("the items install %q, want %q", seen, hookrun.Known)
+	// The Track progress item will install the inbox hooks; until then nothing does.
+	want := slices.DeleteFunc(slices.Clone(hookrun.Known), func(name string) bool { return slices.Contains(hookrun.Inbox, name) })
+	if !slices.Equal(seen, want) {
+		t.Errorf("the items install %q, want %q", seen, want)
 	}
 }

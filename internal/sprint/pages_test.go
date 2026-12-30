@@ -3,8 +3,10 @@ package sprint
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writePage(t *testing.T, dir, name, body string) {
@@ -15,19 +17,7 @@ func writePage(t *testing.T, dir, name, body string) {
 }
 
 func fm(done int) string {
-	return "---\nvelocity_done: " + itoa(done) + "\nvelocity_in_progress: 2\nother: x\n---\nbody\n"
-}
-
-func itoa(n int) string {
-	s := ""
-	if n == 0 {
-		return "0"
-	}
-	for n > 0 {
-		s = string(rune('0'+n%10)) + s
-		n /= 10
-	}
-	return s
+	return "---\nvelocity_done: " + strconv.Itoa(done) + "\nvelocity_in_progress: 2\nother: x\n---\nbody\n"
 }
 
 func vpage(label string, year, num, done int) Page {
@@ -35,10 +25,18 @@ func vpage(label string, year, num, done int) Page {
 	return Page{Label: label, Year: year, Num: num, VelocityDone: &d}
 }
 
+func day(s string) time.Time {
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		panic(err)
+	}
+	return d
+}
+
 func TestReadPages(t *testing.T) {
 	dir := t.TempDir()
 	writePage(t, dir, "sprint-2026-02.md", fm(10))
-	writePage(t, dir, "sprint-2026-01.md", "---\nvelocity_done: \"13\"\nvelocity_in_progress: '5'\n---\n")
+	writePage(t, dir, "sprint-2026-01.md", "---\nvelocity_done: \"13\"\nvelocity_in_progress: '5'\nstart: 2026-01-05\nend: \"2026-01-18\"\n---\n")
 	writePage(t, dir, "sprint-2026-03.md", "no frontmatter\n")
 	writePage(t, dir, "sprint-pilot.md", fm(99))
 	writePage(t, dir, "sprint-2026-pilot.md", fm(99))
@@ -53,29 +51,43 @@ func TestReadPages(t *testing.T) {
 	if len(pages) != 3 {
 		t.Fatalf("pages = %+v", pages)
 	}
-	if pages[0].Label != "sprint-2026-01" || *pages[0].VelocityDone != 13 || *pages[0].VelocityInProgress != 5 {
-		t.Errorf("page 0 = %+v", pages[0])
+	if p := pages[0]; p.Label != "sprint-2026-01" || *p.VelocityDone != 13 || *p.VelocityInProgress != 5 ||
+		p.Start != day("2026-01-05") || p.End != day("2026-01-18") {
+		t.Errorf("page 0 = %+v", p)
 	}
-	if pages[1].Label != "sprint-2026-02" || *pages[1].VelocityDone != 10 {
+	if pages[1].Label != "sprint-2026-02" || *pages[1].VelocityDone != 10 || !pages[1].End.IsZero() {
 		t.Errorf("page 1 = %+v", pages[1])
 	}
 	if pages[2].VelocityDone != nil {
 		t.Errorf("page without frontmatter has velocity: %+v", pages[2])
 	}
+	if p := OpenPage(pages); p == nil || p.Label != "sprint-2026-03" {
+		t.Errorf("open = %+v", p)
+	}
 }
 
-func TestReadPagesBadVelocity(t *testing.T) {
-	for _, tc := range []struct{ key, val string }{
-		{"velocity_done", "abc"}, {"velocity_done", "-1"}, {"velocity_done", "1.5"},
-		{"velocity_in_progress", "x"},
+func TestReadPagesBadValue(t *testing.T) {
+	const points, dates = " must be a whole number of points, got ", " must be a date as YYYY-MM-DD, got "
+	for _, tc := range []struct{ key, val, want string }{
+		{"velocity_done", "abc", points}, {"velocity_done", "-1", points}, {"velocity_done", "1.5", points},
+		{"velocity_in_progress", "x", points}, {"start", "tomorrow", dates}, {"end", "2026-13-01", dates},
 	} {
 		dir := t.TempDir()
 		writePage(t, dir, "sprint-2026-01.md", "---\n"+tc.key+": "+tc.val+"\n---\n")
 		_, err := ReadPages(dir)
-		want := filepath.Join(dir, "sprint-2026-01.md") + ": " + tc.key + " must be a whole number of points, got \"" + tc.val + "\""
+		want := filepath.Join(dir, "sprint-2026-01.md") + ": " + tc.key + tc.want + "\"" + tc.val + "\""
 		if err == nil || err.Error() != want {
 			t.Errorf("%s=%s: err = %v, want %q", tc.key, tc.val, err, want)
 		}
+	}
+}
+
+func TestReadPagesConflict(t *testing.T) {
+	dir := t.TempDir()
+	writePage(t, dir, "sprint-2026-01.md", "---\n<<<<<<< this machine 0123abcd\nvelocity_done: 1\n=======\nvelocity_done: 2\n>>>>>>> plan repo 0123abcd\n---\n")
+	_, err := ReadPages(dir)
+	if err == nil || !strings.Contains(err.Error(), "holds two versions between marker lines") {
+		t.Errorf("err = %v", err)
 	}
 }
 
@@ -104,8 +116,36 @@ func TestReadPagesUnclosedFrontmatter(t *testing.T) {
 }
 
 func TestReadPagesMissingDir(t *testing.T) {
-	if _, err := ReadPages(filepath.Join(t.TempDir(), "nope")); err == nil {
-		t.Error("want a read error")
+	if pages, err := ReadPages(filepath.Join(t.TempDir(), "nope")); err != nil || pages != nil {
+		t.Errorf("%v %v", pages, err)
+	}
+}
+
+func TestNextStart(t *testing.T) {
+	ended := func(dates ...string) (out []Page) {
+		for _, d := range dates {
+			out = append(out, Page{End: day(d)})
+		}
+		return out
+	}
+	today := time.Date(2026, 3, 20, 23, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name  string
+		pages []Page
+		days  int
+		want  string
+	}{
+		{"no pages", nil, 14, "2026-03-20"},
+		{"no page with an end", []Page{{}}, 14, "2026-03-20"},
+		{"after the last end", ended("2026-03-25", "2026-03-10"), 14, "2026-03-26"},
+		{"a week that ends today", ended("2026-03-13"), 7, "2026-03-14"},
+		{"a week that is over", ended("2026-03-12"), 7, "2026-03-20"},
+		{"two weeks that end today", ended("2026-03-06"), 14, "2026-03-07"},
+		{"two weeks that are over", ended("2026-03-05"), 14, "2026-03-20"},
+	} {
+		if got := NextStart(tc.pages, today, tc.days); got != day(tc.want) {
+			t.Errorf("%s: %s, want %s", tc.name, dateText(got), tc.want)
+		}
 	}
 }
 
@@ -113,44 +153,39 @@ func TestNext(t *testing.T) {
 	cases := []struct {
 		name   string
 		pages  []Page
-		year   int
 		label  string
 		source string
 		points *float64
 		used   int
 	}{
-		{"no pages", nil, 2026, "sprint-2026-01", "estimate", nil, 0},
-		{"year rollover", []Page{vpage("sprint-2025-06", 2025, 6, 4), vpage("sprint-2025-07", 2025, 7, 5)}, 2026, "sprint-2026-01", "estimate", nil, 2},
-		{"pilot pages ignored", func() []Page {
-			dir := t.TempDir()
-			writePage(t, dir, "sprint-pilot.md", fm(1))
-			writePage(t, dir, "sprint-2026-pilot.md", fm(1))
-			p, err := ReadPages(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return p
-		}(), 2026, "sprint-2026-01", "estimate", nil, 0},
-		{"estimate with fewer than 3", []Page{vpage("sprint-2026-01", 2026, 1, 13), vpage("sprint-2026-02", 2026, 2, 10)}, 2026, "sprint-2026-03", "estimate", nil, 2},
-		{"page without velocity still numbers", []Page{{Label: "sprint-2026-01", Year: 2026, Num: 1}}, 2026, "sprint-2026-02", "estimate", nil, 0},
+		{"no pages", nil, "sprint-2026-01", "estimate", nil, 0},
+		{"year rollover", []Page{vpage("sprint-2025-06", 2025, 6, 4), vpage("sprint-2025-07", 2025, 7, 5)}, "sprint-2026-01", "estimate", nil, 2},
+		{"estimate with fewer than 3", []Page{vpage("sprint-2026-01", 2026, 1, 13), vpage("sprint-2026-02", 2026, 2, 10)}, "sprint-2026-03", "estimate", nil, 2},
+		{"page without velocity still numbers", []Page{{Label: "sprint-2026-01", Year: 2026, Num: 1}}, "sprint-2026-02", "estimate", nil, 0},
 		{"mean of last 3 over 4 pages", []Page{
 			vpage("sprint-2026-04", 2026, 4, 12), vpage("sprint-2026-01", 2026, 1, 100),
 			vpage("sprint-2026-02", 2026, 2, 13), vpage("sprint-2026-03", 2026, 3, 10),
-		}, 2026, "sprint-2026-05", "mean_of_last_3", fp(11.7), 3},
+		}, "sprint-2026-05", "mean_of_last_3", fp(11.7), 3},
 		{"mean of 3 rounds to one decimal", []Page{
 			vpage("sprint-2026-01", 2026, 1, 1), vpage("sprint-2026-02", 2026, 2, 1), vpage("sprint-2026-03", 2026, 3, 2),
-		}, 2026, "sprint-2026-04", "mean_of_last_3", fp(1.3), 3},
+		}, "sprint-2026-04", "mean_of_last_3", fp(1.3), 3},
 		{"next year sees all earlier pages", []Page{
 			vpage("sprint-2025-01", 2025, 1, 3), vpage("sprint-2025-02", 2025, 2, 6), vpage("sprint-2025-03", 2025, 3, 9),
-		}, 2026, "sprint-2026-01", "mean_of_last_3", fp(6), 3},
+		}, "sprint-2026-01", "mean_of_last_3", fp(6), 3},
+		{"later pages do not count", []Page{
+			vpage("sprint-2026-01", 2026, 1, 1), vpage("sprint-2026-02", 2026, 2, 1), vpage("sprint-2026-03", 2026, 3, 1),
+			vpage("sprint-2027-01", 2027, 1, 50),
+		}, "sprint-2026-04", "mean_of_last_3", fp(1), 3},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r, err := Next(tc.pages, tc.year)
+			r, err := Next(tc.pages, day("2026-12-28"), 14)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if r.Label != tc.label || r.Capacity.Source != tc.source || len(r.Capacity.Pages) != tc.used {
+			// The year is the one of the first day, though the sprint ends in the next one.
+			if r.Label != tc.label || r.Start != day("2026-12-28") || r.End != day("2027-01-10") ||
+				r.Capacity.Source != tc.source || len(r.Capacity.Pages) != tc.used {
 				t.Fatalf("got %+v", r)
 			}
 			switch {
@@ -165,23 +200,8 @@ func TestNext(t *testing.T) {
 
 func fp(f float64) *float64 { return &f }
 
-func TestNextOnlyEarlierPagesCount(t *testing.T) {
-	// A sprint-2027 page cannot feed the capacity of sprint-2026-xx.
-	pages := []Page{
-		vpage("sprint-2026-01", 2026, 1, 1), vpage("sprint-2026-02", 2026, 2, 1), vpage("sprint-2026-03", 2026, 3, 1),
-		vpage("sprint-2027-01", 2027, 1, 50),
-	}
-	r, err := Next(pages, 2026)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.Label != "sprint-2026-04" || *r.Capacity.Points != 1 {
-		t.Errorf("got %+v", r)
-	}
-}
-
 func TestNextLastNumber(t *testing.T) {
-	_, err := Next([]Page{{Label: "sprint-2026-99", Year: 2026, Num: 99}}, 2026)
+	_, err := Next([]Page{{Label: "sprint-2026-99", Year: 2026, Num: 99}}, day("2026-03-01"), 7)
 	if err == nil || !strings.Contains(err.Error(), "sprint-2026-99 is the last sprint number of 2026") {
 		t.Errorf("err = %v", err)
 	}

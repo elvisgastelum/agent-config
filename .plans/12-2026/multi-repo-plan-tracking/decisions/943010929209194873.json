@@ -1,0 +1,8 @@
+{
+  "answer": "The server agi in the configuration of each runtime, by the hook shim at user scope and by the bare name agi in a project, and for OpenCode, Codex and Pi a block that tells the agent to call inbox at the start and before closing a ticket. It pre-approves no tool. The item owns agi run mcp and shares claim, inbox, plan and query with the other owners. IPT-73 decides when it is installed and can reuse mcp.ServerOp.",
+  "decided_by": "recommendation",
+  "id": 943010929209194873,
+  "question": "What does the mcp-server item install? (IPT-69)",
+  "topic": "tracking",
+  "why": "Apps start runtimes with a short PATH, which the shim handles. Claude gets the updates by hooks (IPT-68). The answers of the tools name those commands."
+}

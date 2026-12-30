@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/spf13/cobra"
-
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/commands"
 )
@@ -56,20 +54,6 @@ func usageErrorf(format string, args ...any) error {
 // notImplemented builds the error returned by commands not ported yet.
 func notImplemented(name string) error {
 	return &ExitError{Code: ExitFailure, Err: fmt.Errorf("%s: not implemented yet", name)}
-}
-
-// unavailableCommand is a command that the command table already has and no code fills yet: it
-// takes any words, says so, changes nothing and exits 1. It is hidden, so `agi run` does not
-// list it. path is the command after `agi`. register adds its Short, with unavailableSuffix.
-func unavailableCommand(use, path string) *cobra.Command {
-	return &cobra.Command{
-		Use:    use,
-		Hidden: true,
-		Args:   cobra.ArbitraryArgs,
-		RunE: func(*cobra.Command, []string) error {
-			return &ExitError{Code: ExitFailure, Err: fmt.Errorf("`agi %s` is not available yet; it changed nothing", path)}
-		},
-	}
 }
 
 // ExitCode maps an error to a process exit code.

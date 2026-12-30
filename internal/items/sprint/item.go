@@ -5,7 +5,6 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
-	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gueypaction"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/items/planning"
@@ -14,8 +13,8 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
-// sprintGuardOps is Claude only: the guard that keeps a /sprint run to the sprint page and roadmap
-// in company.path and the PRD frontmatter in prd_path (and their commit and push). The hook runs
+// sprintGuardOps is Claude only: the guard that keeps a /sprint run to the sprint pages, the roadmap
+// and the PRDs of the plan repo. The hook runs
 // `agi run hook sprint-guard`, so no script file is installed. Other runtimes keep the text rule in
 // the action.
 func sprintGuardOps(p paths.Paths, project string) []manifest.Op {
@@ -49,20 +48,9 @@ func Item() catalog.Item {
 	return catalog.Item{
 		ID:          Sprint,
 		Title:       "Run sprints with you",
-		Description: "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, then commits and pushes the PRD frontmatter and the sprint page",
+		Description: "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in the sprint page, the roadmap and the PRDs that agi shares",
 		WhenToUse:   "plan, report or close a sprint from the ready PRDs",
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         sprintOps,
 	}
-}
-
-// Composer adds the Kaneo section to the sprint action: installing or removing kaneo at a
-// scope re-renders sprint there and adds or drops that section (the same-scope rule of
-// catalog.Compose). It is not registered here: internal/items/all registers it.
-var Composer = catalog.Composer{
-	Item:    content.KaneoItem,
-	Targets: []string{Sprint},
-	Section: func(_ catalog.Context, _ config.Entry, _ string, runtime tiers.Runtime) (string, bool) {
-		return KaneoSection(runtime), true
-	},
 }

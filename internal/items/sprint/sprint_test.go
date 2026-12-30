@@ -7,8 +7,10 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -19,23 +21,11 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata")
 
-// The package leaves registration to internal/items/all; the tests register the composer here.
-func TestMain(m *testing.M) {
-	catalog.RegisterComposer(Composer)
-	os.Exit(m.Run())
-}
-
 var goldenFiles = map[tiers.Runtime]string{
 	tiers.Claude:   "claude/SKILL.md",
 	tiers.OpenCode: "opencode/sprint.md",
 	tiers.Codex:    "codex/SKILL.md",
 	tiers.Pi:       "pi/sprint.md",
-}
-
-// kaneoFile is the golden of the action composed with kaneo installed.
-func kaneoFile(file string) string {
-	ext := filepath.Ext(file)
-	return strings.TrimSuffix(file, ext) + "-kaneo" + ext
 }
 
 func checkGolden(t *testing.T, file, got string) {
@@ -66,24 +56,6 @@ func TestGolden(t *testing.T) {
 			t.Errorf("%s: plain text mentions Kaneo", rt)
 		}
 		checkGolden(t, file, got)
-	}
-}
-
-func TestGoldenKaneo(t *testing.T) {
-	home := t.TempDir()
-	p := paths.New(map[string]string{"HOME": home}, paths.Posix(), func() string { return home })
-	for rt, file := range goldenFiles {
-		cfg := config.Default()
-		cfg.Catalog = append(cfg.Catalog, config.Entry{Item: content.KaneoItem, Runtimes: []tiers.Runtime{rt}})
-		ctx := catalog.Context{Config: cfg, Paths: p}
-		ops := fileOps(Item().Ops(ctx, config.Entry{Item: Sprint}, rt))
-		got := ops[0].Content
-		for _, want := range []string{"## Kaneo", "list_task_activity"} {
-			if !strings.Contains(got, want) {
-				t.Errorf("%s: composed text lacks %q", rt, want)
-			}
-		}
-		checkGolden(t, kaneoFile(file), got)
 	}
 }
 
@@ -154,20 +126,32 @@ func TestInstallProject(t *testing.T) {
 	}
 }
 
+// agiCommand is a command of agi that the action names in backticks.
+var agiCommand = regexp.MustCompile("`agi run ([^`]+)`")
+
 func TestActionText(t *testing.T) {
 	for _, rt := range tiers.Runtimes {
 		text := SprintMarkdown(rt)
 		for _, want := range []string{
-			"PRD frontmatter first", "Sprint page and roadmap second", "Stop on the first rejection",
-			"agi run sprint next", "agi run sprint tally --json", "sprint-YYYY-01",
+			"**agi shares the pages.**", "changed on this machine and in the plan repo", "a later agi command shares it",
+			"agi run sprint next", "agi run sprint new", "agi run sprint take", "agi run sprint tally",
 			"velocity_done", "velocity_in_progress", "roadmap.md", "Resumen para socios",
 		} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: text lacks %q", rt, want)
 			}
 		}
-		if strings.Index(text, "PRD frontmatter first") > strings.Index(text, "Sprint page and roadmap second") {
-			t.Errorf("%s: PRD frontmatter must be pushed before the sprint page", rt)
+		lower := strings.ToLower(text)
+		for _, gone := range []string{"company set", "products set", "git push", "stop on the first rejection", "stdin", "json document"} {
+			if strings.Contains(lower, gone) {
+				t.Errorf("%s: text names %q", rt, gone)
+			}
+		}
+		for _, m := range agiCommand.FindAllStringSubmatch(text, -1) {
+			_, c, _, ok := commands.Find(append([]string{"run"}, strings.Fields(m[1])...))
+			if !ok || len(c.Subs) != 0 {
+				t.Errorf("%s: agi run %s is no command", rt, m[1])
+			}
 		}
 	}
 }
@@ -178,7 +162,7 @@ func TestTemplates(t *testing.T) {
 		want              []string
 	}{
 		{"page", PageTemplate(), "templates/sprint.md", []string{
-			"| Producto | Entregable | Estado | PRD o proyectos |", "velocity_done:",
+			"| Producto | Entregable | Estado | PRD o plan |", "velocity_done:",
 			"velocity_in_progress:", "### Resumen para socios (al cierre)",
 		}},
 		{"roadmap", RoadmapTemplate(), "templates/roadmap.md", []string{"## Ahora", "## Siguiente", "## Después"}},
@@ -197,7 +181,7 @@ func TestTemplates(t *testing.T) {
 	}
 }
 
-// The page template's velocity keys are the ones the sprint page parser reads.
+// The page template's date and velocity keys are the ones the sprint page parser reads.
 func TestPageFrontmatterRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	page := PageTemplate()
@@ -207,6 +191,8 @@ func TestPageFrontmatterRoundTrip(t *testing.T) {
 	if _, err := sprintpages.ReadPages(dir); err == nil {
 		t.Error("the unmodified template parsed; its placeholders are not whole numbers")
 	}
+	page = regexp.MustCompile(`(?m)^start: .*$`).ReplaceAllString(page, "start: 2026-03-01")
+	page = regexp.MustCompile(`(?m)^end: .*$`).ReplaceAllString(page, "end: 2026-03-14")
 	page = regexp.MustCompile(`(?m)^velocity_done: .*$`).ReplaceAllString(page, "velocity_done: 13")
 	page = regexp.MustCompile(`(?m)^velocity_in_progress: .*$`).ReplaceAllString(page, "velocity_in_progress: 5")
 	if err := os.WriteFile(filepath.Join(dir, "sprint-2026-01.md"), []byte(page), 0o644); err != nil {
@@ -218,6 +204,9 @@ func TestPageFrontmatterRoundTrip(t *testing.T) {
 	}
 	if len(pages) != 1 {
 		t.Fatalf("%d pages, want 1", len(pages))
+	}
+	if got := pages[0].Start.Format(time.DateOnly) + " " + pages[0].End.Format(time.DateOnly); got != "2026-03-01 2026-03-14" {
+		t.Errorf("dates = %s", got)
 	}
 	if d := pages[0].VelocityDone; d == nil || *d != 13 {
 		t.Errorf("VelocityDone = %v, want 13", d)

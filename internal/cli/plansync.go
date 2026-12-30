@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,7 +15,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/commands"
-	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
@@ -74,7 +72,7 @@ func syncBefore(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	host := paths.FromOS()
-	clone := connectedClone(host.DataDir(), projectOf(cmd))
+	clone := planrepo.Connected(host.DataDir(), projectOf(cmd))
 	if clone == nil {
 		return nil
 	}
@@ -116,40 +114,6 @@ func projectOf(cmd *cobra.Command) string {
 		return f.Value.String()
 	}
 	return "."
-}
-
-// connectedClone is the managed clone of the plan repo that the repository of dir names, nil without one. It
-// starts git only when a settings file above dir names a plan repo and this machine has a clone, so other
-// repositories pay nothing. What is wrong with the settings is for the command to say.
-func connectedClone(dataDir, dir string) *planrepo.Clone {
-	if _, err := os.Lstat(planrepo.ReposDir(dataDir)); err != nil {
-		return nil
-	}
-	dir, err := filepath.Abs(dir)
-	if err != nil {
-		return nil
-	}
-	for at := dir; ; at = filepath.Dir(at) {
-		if c, err := planrepo.Find(dataDir, at); err != nil || c != nil {
-			break
-		}
-		if at == filepath.Dir(at) {
-			return nil
-		}
-	}
-	info, err := gitroot.Resolve(dir)
-	if err != nil {
-		return nil
-	}
-	c, err := planrepo.Find(dataDir, info.Root)
-	if err != nil || c == nil {
-		return nil
-	}
-	var none *planrepo.NoCloneError
-	if errors.As(c.Check(), &none) {
-		return nil
-	}
-	return c
 }
 
 // run runs one half of the sync and prints what the user should know, each message once. It fails only when

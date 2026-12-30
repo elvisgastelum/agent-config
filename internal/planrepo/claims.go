@@ -234,7 +234,7 @@ func (c *Clone) PushedOrder(ctx context.Context, commit string, files []string) 
 	if commit == "" || len(files) == 0 {
 		return place, nil
 	}
-	out, err := c.Git(ctx, append([]string{"-c", "core.quotePath=false", "log", "--first-parent", "--diff-merges=first-parent", "--reverse", "--no-renames", "--diff-filter=A",
+	out, err := c.Git(ctx, append([]string{"-c", "core.quotePath=false", "-c", "log.showRoot=true", "log", "--first-parent", "--diff-merges=first-parent", "--reverse", "--no-renames", "--diff-filter=A",
 		"--name-only", "--format=tformat:commit", commit, "--"}, files...)...)
 	if err != nil {
 		return nil, err

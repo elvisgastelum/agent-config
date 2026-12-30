@@ -324,6 +324,28 @@ func TestSyncKeepsTheNotesOfAnother(t *testing.T) {
 	a.Quiet(nil)
 }
 
+// TestKeepNotes: a sync whose notes nobody reads leaves them for the next command, which says them once.
+func TestKeepNotes(t *testing.T) {
+	r, a, _ := Machines(t)
+	DeleteForEveryone(r, Plan+"tickets/T1.json")
+	a.Write(Plan+"tickets/T1.json", `{"state": "done"}`)
+	a.M.Use()
+	s := a.C.NewSync(true, TestLimit)
+	if err := s.Before(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.KeepNotes(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const note = "tickets/T1.json was deleted on one side and changed on the other"
+	if said := a.Command(false, nil); strings.Count(said, note) != 1 {
+		t.Errorf("the next command says %q", said)
+	}
+	a.Quiet(nil)
+}
+
 // TestSyncKeepsTheBodyOfAKeptRecord: somebody deleted the ticket for everyone while its record changed here.
 func TestSyncKeepsTheBodyOfAKeptRecord(t *testing.T) {
 	r, a, b := Machines(t)

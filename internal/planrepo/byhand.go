@@ -53,7 +53,7 @@ func insteadOf(names []string) string {
 		return rule + "To remove a PRD for everyone, run agi run prd remove <id>"
 	}
 	if kindOf(name) == pageFile {
-		return rule + "agi has no command that removes a page, so agree with your team first"
+		return rule + "To remove a sprint page or the roadmap for everyone, run agi run sprint remove " + ShellWord(name)
 	}
 	if len(parts) < 4 || parts[0] != PlansDir {
 		return strings.TrimSpace(rule)

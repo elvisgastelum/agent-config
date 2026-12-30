@@ -18,7 +18,7 @@ var headings = map[string][]string{
 	"delegation":          {"Write the brief", "Keep it yourself", "Rungs", "Verify and review", "Example"},
 	"parallel-waves":      {"Cut the tickets", "Read the waves", "Work apart", "Merge one at a time", "Example"},
 	"saving-context":      {"What fills a session", "Send out or keep", "Who does what", "Ask and read small", "Hand off", "Example"},
-	"team-tracking":       {"One source of truth", "Take a ticket", "Finish it", "Share the plan", "Coming later", "Example"},
+	"team-tracking":       {"One source of truth", "Take a ticket", "Finish it", "Share the plan", "Over MCP", "Example"},
 	"requests-to-sprints": {"Write the PRD", "Ready or not", "Fill the sprint", "Make tickets", "Example"},
 	"design-first":        {"The design decides", "Get the exact links", "Ask what is missing", "Trace and compare", "Modes", "Example"},
 }

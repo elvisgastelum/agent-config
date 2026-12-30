@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/elvisgastelum/agent-config/internal/hookrun"
+	_ "github.com/elvisgastelum/agent-config/internal/hooks/inboxhook" // registers its hooks
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/spf13/cobra"
 )

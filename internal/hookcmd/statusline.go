@@ -81,6 +81,9 @@ func statusLineRunsShim(shim string, pointer []string, value *jsonc.Value) bool 
 // opRunsShim reports whether op is a json-hook entry or a statusLine entry that runs the
 // shim at shim.
 func opRunsShim(shim string, op manifest.Op) bool {
+	if op.Label == MCPLabel(shim) {
+		return true
+	}
 	switch op.Kind {
 	case manifest.KindJSONHook:
 		return op.Command == shim

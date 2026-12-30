@@ -428,7 +428,7 @@ func TestSyncNamesFilesDeletedByHand(t *testing.T) {
 	said := a.Command(true, nil)
 	for name, instead := range map[string]string{
 		Body:                 `To clear a body, run agi run query --plan 12-2026/shop "UPDATE tickets SET body = NULL WHERE id = 'T1'"`,
-		"sprints/roadmap.md": "agi has no command that removes a page, so agree with your team first",
+		"sprints/roadmap.md": "To remove a sprint page or the roadmap for everyone, run agi run sprint remove sprints/roadmap.md",
 	} {
 		Contains(t, said, fmt.Sprintf("%s was deleted on this machine, and agi deletes it for everyone. git -C %s show %s:%s still shows it. Do not delete files in the clone by hand. %s",
 			name, a.C.Root, head, name, instead))

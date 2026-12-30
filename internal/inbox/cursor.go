@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -35,6 +36,7 @@ type cursor struct {
 	Version int                   `json:"version"`
 	For     string                `json:"for"` // the actor that the plans were read for
 	Plans   map[string]planCursor `json:"plans"`
+	Context string                `json:"context,omitempty"` // see Repeat
 }
 
 // planCursor is what a session has seen of one plan. The keys are
@@ -48,11 +50,60 @@ type planCursor struct {
 	Known  bool     `json:"known"`            // the session has seen updates of the plan, or that it had none
 	Source string   `json:"source,omitempty"` // planstore.TeamPlan.Source when nothing waited; "" to read it again
 	Seen   []string `json:"seen,omitempty"`   // sorted
+	// Again has the keys of Seen that the session was shown and has to be shown again, see Repeat. Sorted.
+	Again []string `json:"again,omitempty"`
 }
 
 func (p planCursor) has(key string) bool {
 	_, ok := slices.BinarySearch(p.Seen, key)
 	return ok
+}
+
+// knows reports whether the session has seen what key names and need not see it again.
+func (p planCursor) knows(key string) bool {
+	_, again := slices.BinarySearch(p.Again, key)
+	return p.has(key) && !again
+}
+
+// Repeat has the next Read in each repository select again what the session was shown and what still counts. A
+// runtime calls it when the context of the session is empty or was summarized, so that the agent may not know it any
+// more. What was left out for good stays so, and the end of something that was shown is still told. session is what
+// planstore.SessionOr returns, and dataDir is paths.DataDir. It needs no lock of a clone, so nothing holds it up.
+func Repeat(dataDir, session string) error {
+	if _, err := os.Stat(filepath.Join(dataDir, cursorFolder)); session == "" || errors.Is(err, fs.ErrNotExist) {
+		return nil // no session was shown anything yet
+	}
+	return writeFile(contextFile(dataDir, session), []byte(rand.Text()))
+}
+
+// contextFile has a mark that changes with each Repeat. A cursor names the one that it was written under.
+func contextFile(dataDir, session string) string {
+	sum := sha256.Sum256([]byte(session))
+	return filepath.Join(dataDir, cursorFolder, hex.EncodeToString(sum[:16])+".context")
+}
+
+// inContext is c for the context that the session has now.
+func (c *cursor) inContext(dataDir, session string) *cursor {
+	mark, err := os.ReadFile(contextFile(dataDir, session))
+	if err != nil || string(mark) == c.Context {
+		return c
+	}
+	now := &cursor{Version: c.Version, For: c.For, Context: string(mark), Plans: map[string]planCursor{}}
+	for id, p := range c.Plans {
+		now.Plans[id] = p.repeated()
+	}
+	return now
+}
+
+func (p planCursor) repeated() planCursor {
+	p.Source, p.Again = "", nil // read the plan, also when nothing changed
+	for _, key := range p.Seen {
+		if key == unshown(key) {
+			continue // it was left out
+		}
+		p.Again = append(p.Again, key)
+	}
+	return p
 }
 
 func cursorFile(dataDir, planRepo, repo, session string) string {
@@ -82,6 +133,7 @@ func loadCursor(file string) (c *cursor, warning string) {
 	}
 	for _, p := range c.Plans {
 		slices.Sort(p.Seen)
+		slices.Sort(p.Again)
 	}
 	return c, ""
 }
@@ -89,15 +141,20 @@ func loadCursor(file string) (c *cursor, warning string) {
 func (c *cursor) same(o *cursor) bool { return reflect.DeepEqual(c, o) }
 
 func (c *cursor) save(file string) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return writeFile(file, data)
+}
+
+// writeFile replaces file, which is in the folder of the cursors.
+func writeFile(file string, data []byte) error {
 	dir := filepath.Dir(file)
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
 	if err := private.Mkdir(dir); err != nil && !errors.Is(err, fs.ErrExist) {
-		return err
-	}
-	data, err := json.Marshal(c)
-	if err != nil {
 		return err
 	}
 	if _, err := os.Lstat(file); errors.Is(err, fs.ErrNotExist) {
@@ -135,12 +192,13 @@ func forget(dir string) {
 func nextPlan(me planstore.Origin, t planstore.TeamPlan, was planCursor, c *choice) planCursor {
 	next := planCursor{Known: was.Known}
 	keep := func(string) bool { return true }
+	looked := false // whether the session was offered what the plan has
 	if t.Err == nil {
 		if len(c.waits[t.ID]) == 0 {
 			next.Source = t.Source
 		}
 		if forUs := scopeOf(me, t, was); forUs != nil {
-			next.Known = true
+			next.Known, looked = true, true
 			keep = forUs.still
 		} else {
 			keep = func(key string) bool { return !strings.HasPrefix(key, "p:") }
@@ -171,6 +229,11 @@ func nextPlan(me planstore.Origin, t planstore.TeamPlan, was planCursor, c *choi
 	}
 	slices.Sort(next.Seen)
 	next.Seen = slices.Compact(next.Seen)
+	for _, key := range was.Again {
+		if c.waits[t.ID][key] || !looked && !c.done[t.ID][key] { // the others were shown, or do not count any more
+			next.Again = append(next.Again, key)
+		}
+	}
 	return next
 }
 

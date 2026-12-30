@@ -132,7 +132,14 @@
     {
       "id": "sprint",
       "title": "Run sprints with you",
-      "description": "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, then commits and pushes the PRD frontmatter and the sprint page",
+      "description": "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in the sprint page, the roadmap and the PRDs that agi shares",
+      "maturity": "stable",
+      "entries": []
+    },
+    {
+      "id": "mcp-server",
+      "title": "Team updates over MCP",
+      "description": "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free; it only reads",
       "maturity": "stable",
       "entries": []
     },

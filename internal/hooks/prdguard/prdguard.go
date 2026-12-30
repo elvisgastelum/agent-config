@@ -16,7 +16,6 @@ package prdguard
 
 import (
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -94,34 +93,35 @@ func policy() planningguard.Policy {
 	}
 }
 
-// file is Policy.File: a file tool may write a PRD that exists, which is a .md file directly in the folder of a
-// product that the settings of the plan repo list.
+// file is Policy.File: a file tool may write a PRD that exists.
 func file(g *planningguard.Guard, path, cwd string) string {
 	clone, detail := g.CloneOf(path, cwd)
 	if detail != "" {
 		return detail
 	}
-	settings, _, err := planrepo.Load(clone.Root)
-	if err != nil {
+	isPRD, there := Page(g, clone, path, cwd)
+	switch {
+	case !isPRD:
 		return FileWriteDetail
+	case !there:
+		return NewPageDetail
 	}
-	for _, p := range settings.Products {
-		dir := filepath.Join(clone.Root, planrepo.PRDsDir, p.ID)
-		rel, ok := g.Rel(dir, path, cwd)
-		if !ok || filepath.Base(rel) != rel || strings.HasPrefix(rel, ".") || !markdown(rel) || !markdown(path) {
-			continue
-		}
-		if st, err := os.Lstat(filepath.Join(dir, rel)); err != nil || !st.Mode().IsRegular() {
-			return NewPageDetail
-		}
-		return ""
-	}
-	return FileWriteDetail
+	return ""
 }
 
-// markdown reports whether path names a .md file, in any letter case.
-func markdown(path string) bool {
-	return strings.HasSuffix(strings.ToLower(path), ".md")
+// Page reports whether path is a PRD, which is a .md file directly in the folder of a product that the settings of the
+// plan repo list, and whether it is there.
+func Page(g *planningguard.Guard, clone *planrepo.Clone, path, cwd string) (isPRD, there bool) {
+	settings, _, err := planrepo.Load(clone.Root)
+	if err != nil {
+		return false, false
+	}
+	for _, p := range settings.Products {
+		if name, there := g.PageOf(filepath.Join(clone.Root, planrepo.PRDsDir, p.ID), path, cwd); name != "" {
+			return true, there
+		}
+	}
+	return false, false
 }
 
 // command is Policy.Command: the command word must be on the allow-list, and a few commands have

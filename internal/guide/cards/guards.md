@@ -11,8 +11,8 @@ By the item that brings it:
   plan repo, and shell commands not on its list.
 - `prd`: during `/prd`, any write but edits of PRDs that exist in the plan repo, `agi run prd new` and
   `agi run prd remove`; git may only read.
-- `sprint`: during `/sprint`, writes to anything but sprint pages, the roadmap and PRD files in the folders
-  that `products.json` names.
+- `sprint`: during `/sprint`, any write but edits of sprint pages, the roadmap and PRDs that exist in the
+  plan repo, and `agi run sprint` commands; git may only read.
 - `commit`: always, a commit with a body, a trailer or a heredoc.
 - `brief`: always, an incomplete brief, or an agent on the wrong rung for its `Phase:` line.
 - `model-ladder`: always, reading a whole long text file (350 lines by default) in the main session.

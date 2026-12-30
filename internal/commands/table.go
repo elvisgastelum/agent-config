@@ -13,6 +13,7 @@ const (
 	t3          = "t3-code-integration"
 	design      = "design-source-of-truth"
 	statusline  = "statusline"
+	mcpServer   = "mcp-server"
 	macfix      = "fix-claude-code-permissions"
 )
 
@@ -21,7 +22,7 @@ const (
 func All() []Command {
 	json := []string{"json"}
 	// The owner of the team tracking commands until they get an item of their own.
-	tracking := []string{planning}
+	tracking := []string{planning, mcpServer}
 	return []Command{
 		{Name: "install", Summary: "re-apply the saved catalog items", When: "to add an item, or to restore the saved ones",
 			Access: Writes, DryRun: true},
@@ -44,9 +45,9 @@ func All() []Command {
 				{Name: "remove", Summary: "gone: products are in plan-repo.json", When: "never: edit plan-repo.json instead",
 					Access: Writes, Gone: true},
 			}},
-		{Name: "company", Summary: "show the company folder in the old products.json", When: "to find the folder of the sprint pages",
+		{Name: "company", Summary: "show the company folder in the old products.json", When: "to find where old sprint pages are, before a move",
 			Owners: []string{sprint}, Access: Writes, Subs: []Command{
-				{Name: "show", Summary: "show the company folder in the old products.json", When: "to find the folder of the sprint pages",
+				{Name: "show", Summary: "show the company folder in the old products.json", When: "to find where old sprint pages are, before a move",
 					Access: Reads, ReadFlags: json},
 				{Name: "set", Summary: "gone: agi no longer writes products.json", When: "never: edit products.json by hand",
 					Access: Writes, Gone: true},
@@ -67,12 +68,24 @@ func All() []Command {
 				{Name: "remove", Summary: "remove a PRD from the plan repo, for everyone", When: "when the user wants a PRD gone",
 					Owners: []string{prd}, Access: WritesPages},
 			}},
-		{Name: "sprint", Summary: "name the next sprint page and tally the points of a sprint", When: "when you plan or close a sprint",
+		{Name: "sprint", Summary: "plan the sprints of the plan repo and tally their points", When: "when you plan or close a sprint",
 			Owners: []string{sprint}, Access: Writes, Subs: []Command{
-				{Name: "next", Summary: "print the next sprint page label and its capacity source", When: "before you create a sprint page",
+				{Name: "next", Summary: "print the next sprint, its days and its capacity source", When: "before you make a sprint page",
 					Access: Reads, ReadFlags: json},
-				{Name: "tally", Summary: "print the sprint points done and in progress", When: "to count points from the tasks JSON on stdin",
+				{Name: "tally", Summary: "print the points of a sprint done and in progress", When: "to report on a sprint or to close it",
+					Access: Reads, ReadFlags: json, Operands: true},
+				{Name: "backlog", Summary: "list the open tickets of the active plans", When: "to choose the tickets of a sprint",
 					Access: Reads, ReadFlags: json},
+				{Name: "new", Summary: "make the page of the next sprint in the plan repo", When: "to start a sprint",
+					Access: WritesPages},
+				{Name: "roadmap", Summary: "make the roadmap in the plan repo", When: "when the plan repo has no roadmap yet",
+					Access: WritesPages},
+				{Name: "take", Summary: "put tickets into a sprint", When: "once the sprint has its page",
+					Access: WritesPages},
+				{Name: "drop", Summary: "take tickets out of their sprint", When: "when a ticket leaves its sprint",
+					Access: WritesPages},
+				{Name: "remove", Summary: "remove a sprint page or the roadmap, for everyone", When: "when the user wants a sprint page gone",
+					Access: WritesPages},
 			}},
 		{Name: "uninstall", Summary: "remove an installed item and restore what it replaced", When: "to remove one item, or all of agent-config",
 			Access: Writes, DryRun: true},
@@ -107,7 +120,7 @@ func All() []Command {
 			Owners: []string{statusline}, Access: Writes, OwnArgs: true, RuntimeRun: true},
 		// Without a subcommand it opens the plan hub.
 		{Name: "plan", Summary: "start, list, import and export plans", When: "to start, find or share a plan",
-			Owners: []string{planning, continueID, brief}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
+			Owners: []string{planning, continueID, brief, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
 				{Name: "new", Summary: "start a JSON plan", When: "when planned work has no plan yet",
 					Access: WritesPlans, InRepo: true},
 				{Name: "import", Summary: "bring a SQLite plan into the checkout as a JSON plan", When: "when a plan is still only a SQLite file",
@@ -123,7 +136,7 @@ func All() []Command {
 				// repo, or write the settings of the code repo.
 				{Name: "compact", Summary: "fold the pushed events of a plan into a snapshot", When: "only when the user asks",
 					Owners: tracking, Access: Writes, InRepo: true, DryRun: true},
-				{Name: "move", Summary: "copy the plans of this repository into the plan repo", When: "after connect, to share old plans",
+				{Name: "move", Summary: "copy plans, or old PRDs and sprints, into the plan repo", When: "after connect, to share what was there before",
 					Owners: tracking, Access: Writes, InRepo: true, DryRun: true},
 				{Name: "repo", Summary: "create or connect the plan repo of a team", When: "to share plans across a team",
 					Owners: tracking, Access: Writes, InRepo: true, Subs: []Command{
@@ -135,9 +148,9 @@ func All() []Command {
 							Access: Writes, InRepo: true},
 					}},
 			}},
-		// Its SQL decides whether it writes, and the table cannot see it.
+		// Its SQL decides whether it writes, and the table cannot see it. The answers of the MCP server name it.
 		{Name: "query", Summary: "run one SQL statement on a plan", When: "to read or change the rows of a plan",
-			Owners: []string{planning, continueID, brief, design}, Access: WritesPlans, InRepo: true, OwnArgs: true},
+			Owners: []string{planning, continueID, brief, design, mcpServer}, Access: WritesPlans, InRepo: true, OwnArgs: true},
 		// It pushes the claim.
 		{Name: "claim", Summary: "claim a ticket for this session", When: "before you start work on a shared ticket",
 			Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
@@ -145,7 +158,7 @@ func All() []Command {
 			Owners: tracking, Access: Reads, InRepo: true, OwnArgs: true, NoOldName: true},
 		// Its stdin names the tools it runs, also those that write, and the table cannot see it. A
 		// runtime starts the server itself, so no guard has to let a shell call of it pass.
-		{Name: "mcp", Summary: "serve the tracking tools over stdio", When: "never by hand: a runtime starts the server",
-			Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true, RuntimeRun: true, Unavailable: true},
+		{Name: "mcp", Summary: "serve the team's plans to an agent over stdio (MCP)", When: "never by hand: a runtime starts the server",
+			Owners: []string{mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true, RuntimeRun: true},
 	}
 }

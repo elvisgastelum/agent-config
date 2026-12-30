@@ -327,3 +327,27 @@ func replaceID(text []byte, old, id string) []byte {
 	}
 	return append(out, text[at:]...)
 }
+
+// ID is the id of a PRD in upper case, "" when its frontmatter has none that agi gives out.
+func ID(text []byte) string { return idOf(text) }
+
+// IDsInRepo returns the PRDs of the plan repo at root by their ids, as slash paths there.
+func IDsInRepo(root string) (map[string][]string, error) {
+	list, err := readPages(root)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string][]string{}
+	for _, p := range list {
+		ids := []string{p.id}
+		if p.id == "" || planrepo.HasConflictMarkers(string(p.text)) {
+			ids = slices.Sorted(slices.Values(idsIn(p.text))) // any of them may be the one
+		}
+		for _, id := range slices.Compact(ids) {
+			if id != "" {
+				names[id] = append(names[id], p.name)
+			}
+		}
+	}
+	return names, nil
+}

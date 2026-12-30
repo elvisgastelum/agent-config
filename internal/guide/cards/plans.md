@@ -1,7 +1,8 @@
 # Plans: decisions and tickets kept in the repository
 
 A plan holds a request, its facts and decisions, and its tickets. Agents read it with small
-queries, so the work survives a new session. It comes with the `planning`, `continue` or `brief` item.
+queries, so the work survives a new session. It comes with the `planning`, `continue`, `brief`
+or `mcp-server` item.
 
 ## When to start one
 
