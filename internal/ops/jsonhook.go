@@ -85,6 +85,31 @@ func swapHook(text string, op manifest.Op, old *manifest.Record) (string, manife
 	return out, oldCreated, nil
 }
 
+// moveHook puts the recorded hook where the op wants it, when only its matcher or event changed: without
+// it the hook would run from both entries, and uninstall would remove one of them. moved is false when the
+// recorded entry is no longer in the file.
+func moveHook(text string, op manifest.Op, old *manifest.Record) (next string, created manifest.HookCreated, moved bool, err error) {
+	oldCreated := manifest.HookCreatedGroup
+	if old.HookCreated != nil {
+		oldCreated = *old.HookCreated
+	}
+	// The old entry goes first: the two have the same identity, so afterwards it could not be told apart.
+	out, err := removeHook(text, *old.Event, *old.Command, old.Args, oldCreated)
+	if err != nil {
+		return "", "", false, err
+	}
+	moved = out != text
+	next, created, err = addHook(out, op.Event, op.Matcher, op.Command, op.Args, op.OnFailure)
+	if err != nil {
+		return "", "", false, err
+	}
+	// What the old entry created around the group is still agent-config's.
+	if moved && *old.Event == op.Event && (oldCreated == manifest.HookCreatedHooks || oldCreated == manifest.HookCreatedEvent) {
+		created = oldCreated
+	}
+	return next, created, moved, nil
+}
+
 func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 	op := w.planned.Op
 	var hookCreated *manifest.HookCreated
@@ -99,7 +124,9 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		var next string
 		var created manifest.HookCreated
 		var err error
-		swapping := w.existing != nil && w.existing.Event != nil && w.existing.Command != nil && hookChanged(w.existing, op)
+		recorded := w.existing != nil && w.existing.Event != nil && w.existing.Command != nil
+		swapping := recorded && hookChanged(w.existing, op)
+		moved := false
 		fixed := false
 		if op.Args != nil && w.current != nil {
 			// The entry is there, with another onFailure or beside an old one: fix it in place, add
@@ -116,6 +143,8 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 			}
 		} else if swapping && w.current != nil {
 			next, created, err = swapHook(text, op, w.existing)
+		} else if recorded && w.current != nil {
+			next, created, moved, err = moveHook(text, op, w.existing)
 		} else {
 			next, created, err = addHook(text, op.Event, op.Matcher, op.Command, op.Args, op.OnFailure)
 		}
@@ -132,7 +161,7 @@ func (jsonHookHandler) write(e *Engine, w *writeCtx) (*manifest.Record, error) {
 		if err := e.writeAtomic(op.Path, kept, false); err != nil {
 			return nil, err
 		}
-		if !joined && !fixed && (hookCreated == nil || swapping) {
+		if !joined && !fixed && (hookCreated == nil || swapping || moved) {
 			hookCreated = &created
 		}
 	}
