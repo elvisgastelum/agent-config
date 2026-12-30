@@ -396,7 +396,7 @@ func (s *scope) lastSeen(was planCursor, id int64) int64 {
 			return id
 		}
 		at := slices.IndexFunc(s.plan.Decisions, func(d planstore.TeamDecision) bool { return d.ID == id })
-		if at < 0 || s.plan.Decisions[at].Supersedes >= id {
+		if at < 0 || !s.covered[id] || s.plan.Decisions[at].Supersedes >= id { // one for others replaces nothing here
 			return 0
 		}
 		id = s.plan.Decisions[at].Supersedes

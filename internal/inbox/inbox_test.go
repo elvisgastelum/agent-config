@@ -305,6 +305,13 @@ func TestChain(t *testing.T) {
 	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 3, Supersedes: 2}, planstore.TeamDecision{ID: 4, Supersedes: 3}, planstore.TeamDecision{ID: 5, Supersedes: 4})
 	s.want(s.read(p), "agi inbox: 1 decision\n", "- decision 5 ", ", replaces decision 4 and with it decision 2\n")
 	s.nothing(p)
+
+	// A decision for others in the chain leaves the one before it standing here.
+	s = newSession(t)
+	p.Decisions = []planstore.TeamDecision{{ID: 1}}
+	s.read(p)
+	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 2, Supersedes: 1, Scope: "repo:" + api}, planstore.TeamDecision{ID: 3, Supersedes: 2})
+	s.want(s.read(p), "for the whole plan, replaces decision 2\n", "- decision 1 ")
 }
 
 // TestPlanOfOthers: the end of the one decision that made a plan of other repositories count is shown.
