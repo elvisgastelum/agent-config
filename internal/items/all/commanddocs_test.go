@@ -16,6 +16,9 @@ import (
 	"strings"
 	"testing"
 
+	mdast "github.com/yuin/goldmark/v2/ast"
+	mdparser "github.com/yuin/goldmark/v2/parser"
+
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/commandtext"
 )
@@ -166,10 +169,46 @@ func wrappedNames(prose map[int]string) []commandtext.Mention {
 	return out
 }
 
+// guidePages holds the pages of the guide for people, which show what commands print.
+const guidePages = "internal/guide/book/pages/"
+
+// closingFence matches the line that ends a fenced block, also one in a quote.
+var closingFence = regexp.MustCompile("^[ \\t>]*(?:`{3,}|~{3,})[ \\t]*$")
+
+// withoutOutput blanks the code blocks of text whose language is output, the ones the check of the pages
+// skips, and keeps the number of lines. The fences go too, because the scanner pairs fences by itself.
+func withoutOutput(text string) (string, error) {
+	src, lines := []byte(text), strings.Split(text, "\n")
+	err := mdast.Walk(mdparser.New().Parse(src), func(n mdast.Node, entering bool) (mdast.WalkStatus, error) {
+		block, ok := n.(*mdast.CodeBlock)
+		if !ok || !entering {
+			return mdast.WalkContinue, nil
+		}
+		language, _ := block.Language(src)
+		if language != "output" {
+			return mdast.WalkContinue, nil
+		}
+		at := strings.Count(text[:block.Pos()], "\n") // the line of the fence
+		shown := block.Value.Str(src)
+		last := at + strings.Count(shown, "\n")
+		if shown != "" && !strings.HasSuffix(shown, "\n") {
+			last++
+		}
+		for ; at <= last; at++ {
+			lines[at] = ""
+		}
+		if at < len(lines) && closingFence.MatchString(lines[at]) {
+			lines[at] = ""
+		}
+		return mdast.WalkContinue, nil
+	})
+	return strings.Join(lines, "\n"), err
+}
+
 // oldNames returns the old names in the text of file, numbered by the line of the file they are
 // on. Of a Go file it reads only the comments and the string literals, and data under testdata
 // one line at a time with its escapes undone. Comments and Markdown prose are also read two
-// lines at a time.
+// lines at a time. The output a page of the guide shows is left out.
 func oldNames(file, text string) ([]commandtext.Mention, error) {
 	var out []commandtext.Mention
 	// scan reads part, which starts on the line of the file; a part of one line keeps it.
@@ -236,6 +275,12 @@ func oldNames(file, text string) ([]commandtext.Mention, error) {
 		}
 		entries(text, 1, false)
 	default:
+		if strings.HasPrefix(file, guidePages) {
+			var err error
+			if text, err = withoutOutput(text); err != nil {
+				return nil, err
+			}
+		}
 		scan(text, 1, false)
 		entries(text, 1, false)
 		fenced := false
@@ -444,6 +489,16 @@ func TestOldNamesInReports(t *testing.T) {
 		{"docs/y.md", "Run agi plan\nand then agi query now.", []string{"docs/y.md:1", "docs/y.md:2"}},
 		{"docs/y.md", "Run agi\n\nplan new.", nil},
 		{"docs/x.md", "Run agi\nplan, as 0.26 ran it.", nil},
+
+		{guidePages + "items/x.md", "```output\nagi plan\n```\n\nRun `agi plan`.", []string{guidePages + "items/x.md:5"}},
+		{guidePages + "items/x.md", "- x\n\n  ~~~~ output\n  ~~~\n  agi plan\n  ~~~~\n\n```sh\nagi plan\n```", []string{guidePages + "items/x.md:9"}},
+		{guidePages + "items/x.md", "````md\n```output\nagi plan\n```\n````", []string{guidePages + "items/x.md:3"}},
+		{guidePages + "items/x.md", "- x\n\n  ```output\n  agi plan\n\nRun `agi plan`.", []string{guidePages + "items/x.md:6"}},
+		{guidePages + "items/x.md", "- ```output\n  agi plan\n  ```\n\n> ```output\n> agi plan\n> ```\n\nRun `agi plan`.", []string{guidePages + "items/x.md:9"}},
+		{guidePages + "items/x.md", "```output\n```\nRun `agi plan`.", []string{guidePages + "items/x.md:3"}},
+		{guidePages + "items/x.md", "```output\n\n```\nRun `agi plan`.", []string{guidePages + "items/x.md:4"}},
+		{guidePages + "items/x.md", "```output\nagi plan", nil},
+		{"docs/y.md", "```output\nagi plan\n```", []string{"docs/y.md:2"}},
 	} {
 		var got []string
 		for _, report := range oldNamesIn(c.file, c.text, exceptions, used) {
