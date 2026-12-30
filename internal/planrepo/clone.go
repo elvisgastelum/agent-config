@@ -49,8 +49,15 @@ var gitWait = 5 * time.Second
 
 // Make makes the managed clone and does nothing when there is one. It asks for the remote first when
 // this machine has not confirmed it (see Confirm). A clone that fails half-way leaves nothing behind.
-// The remote may be empty: the clone then has a plan branch without a commit.
-func (c *Clone) Make(ctx context.Context, ask Ask) error {
+// The remote may be empty: the clone then has a plan branch without a commit. Commands use Create and Open, which
+// also look at what the remote holds.
+func (c *Clone) Make(ctx context.Context, ask Ask) error { return c.make(ctx, ask, nil) }
+
+// accept looks at a new clone, which is complete but still in the staging folder, and refuses it with an error.
+// ctx holds the lock, r is how it may reach the remote, and empty tells that the remote has no branch.
+type accept func(ctx context.Context, staged *Clone, r reach, empty bool) error
+
+func (c *Clone) make(ctx context.Context, ask Ask, accept accept) error {
 	if there, err := c.exists(); there || err != nil {
 		return err
 	}
@@ -81,7 +88,15 @@ func (c *Clone) Make(ctx context.Context, ask Ask) error {
 	if err := os.RemoveAll(s.Root); err != nil {
 		return err
 	}
-	if err = s.fill(ctx, ask != nil); err == nil {
+	to := remote
+	if ask != nil {
+		to = remoteAsking
+	}
+	empty, err := s.fill(ctx, to)
+	if err == nil && accept != nil {
+		err = accept(ctx, &s, to, empty)
+	}
+	if err == nil {
 		err = os.Rename(s.Root, c.Root)
 	}
 	if err != nil {
@@ -100,48 +115,44 @@ func (c *Clone) exists() (bool, error) {
 	return err == nil, err
 }
 
-// fill makes the clone in c.Root, which does not exist yet.
-func (c *Clone) fill(ctx context.Context, person bool) error {
+// fill makes the clone in c.Root, which does not exist yet. empty tells that the remote has no branch.
+func (c *Clone) fill(ctx context.Context, to reach) (empty bool, err error) {
 	if err := os.Mkdir(c.Root, 0o700); err != nil {
-		return err
+		return false, err
 	}
 	// No template: it could bring hooks and config.
 	if _, err := c.run(ctx, making, "init", "-q", "--template=", "."); err != nil {
-		return err
-	}
-	to := remote
-	if person {
-		to = remoteAsking
+		return false, err
 	}
 	if err := c.addConfig("[remote \"origin\"]\n\turl = " + c.Remote + "\n\tfetch = " + originFetch + "\n"); err != nil {
-		return err
+		return false, err
 	}
 	if err := c.writeAttributes(); err != nil {
-		return err
+		return false, err
 	}
 	branch, err := c.remoteBranch(ctx, to)
 	if err != nil {
-		return err
+		return false, err
 	}
-	empty := branch == ""
+	empty = branch == ""
 	if empty {
 		branch = firstBranch
 	}
 	if err := c.addConfig("[branch \"" + branch + "\"]\n\tremote = origin\n\tmerge = refs/heads/" + branch + "\n"); err != nil {
-		return err
+		return false, err
 	}
 	if _, err := c.run(ctx, local, "symbolic-ref", "HEAD", "refs/heads/"+branch); err != nil {
-		return err
+		return false, err
 	}
 	if !empty {
 		if _, err := c.fetch(ctx, to, branch); err != nil {
-			return err
+			return false, err
 		}
 		if _, err := c.run(ctx, local, "checkout", "-q", "--no-track", "-B", branch, "refs/remotes/origin/"+branch); err != nil {
-			return err
+			return false, err
 		}
 	}
-	return errors.Join(c.checkGitDir(), c.checkFiles())
+	return empty, errors.Join(c.checkGitDir(), c.checkFiles())
 }
 
 // remoteBranch is the default branch of the remote, "" when the remote has no branch at all.
@@ -216,7 +227,7 @@ type RewrittenError struct{ Key, Branch, Had, Has, Root string }
 func (e *RewrittenError) Error() string {
 	return fmt.Sprintf("the history of the plan repo %s was rewritten: its branch %s no longer contains commit %.12s, and agi does not follow that. "+
 		"Nothing on this machine was changed, and nothing is pushed. Whoever did it can push the old history back. If the new history is right, move the folder %s away and "+
-		"connect again: the folder still holds what was not pushed", e.Key, e.Branch, e.Had, e.Root)
+		"run `%s`: the folder still holds what was not pushed", e.Key, e.Branch, e.Had, e.Root, ConnectCommand)
 }
 
 // NoBranchError means that the remote does not have the plan branch. Gone tells a branch that it had
@@ -324,7 +335,7 @@ func (c *Clone) Push(ctx context.Context) error {
 	if err := c.checkOwnTree(ctx, commit); err != nil {
 		return err
 	}
-	return c.push(ctx, o.branch, commit)
+	return c.push(ctx, remote, o.branch, commit)
 }
 
 // checkOwnTree is checkTree for a commit made on this machine.
@@ -340,7 +351,7 @@ func (c *Clone) checkOwnTree(ctx context.Context, commit string) error {
 // push pushes a commit that checkOwnTree has checked. The lease makes the remote refuse it unless its branch is
 // still at the commit agi accepted last. Without it a push would bring back what somebody took out of the
 // history since then. As the commit has to descend from the accepted one, the lease never forces anything.
-func (c *Clone) push(ctx context.Context, branch, commit string) error {
+func (c *Clone) push(ctx context.Context, r reach, branch, commit string) error {
 	have, err := c.refAt(ctx, acceptedRef)
 	if err != nil {
 		return err
@@ -352,7 +363,7 @@ func (c *Clone) push(ctx context.Context, branch, commit string) error {
 			return &RejectedError{Key: c.Key, Err: errors.New("this machine has not taken in the newest commit yet")}
 		}
 	}
-	_, err = c.run(ctx, remote, "push", "-q", "--no-verify", "--no-follow-tags", "--force-with-lease=refs/heads/"+branch+":"+have,
+	_, err = c.run(ctx, r, "push", "-q", "--no-verify", "--no-follow-tags", "--force-with-lease=refs/heads/"+branch+":"+have,
 		"origin", commit+":refs/heads/"+branch)
 	if err != nil && wasRejected.MatchString(err.Error()) {
 		return &RejectedError{Key: c.Key, Err: err}
