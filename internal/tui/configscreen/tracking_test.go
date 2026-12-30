@@ -417,3 +417,38 @@ func TestGlobalChoiceForTheOldKaneoItem(t *testing.T) {
 		})
 	}
 }
+
+// The Team section of a repository with the kaneo item of before opens on inherit, since nothing is saved there. Enter on
+// it chooses no mode, so what the item installed stays.
+func TestRepositoryInheritKeepsTheOldKaneoItem(t *testing.T) {
+	root := gitEnv(t)
+	repo := mkRepo(t, root, "repo")
+	s := startIn(t, repo, func(t testing.TB, a *app.App) {
+		cfg, err := a.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan, err := a.PlanInstall(&cfg, "kaneo", app.InstallOptions{Runtimes: []string{"claude"}, Project: &repo, Settings: map[string]string{"url": "https://k.example.com"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.Apply(cfg, plan); err != nil {
+			t.Fatal(err)
+		}
+	})
+	server := filepath.Join(repo, ".mcp.json")
+	before := readFile(t, server)
+	s.openRepository("inherit (current)")
+	s.Press("enter")
+	s.wait("Saved inherit to")
+	if got := optional(t, server); got != before {
+		t.Errorf(".mcp.json = %q, want %q", got, before)
+	}
+	s.Press("down", "enter")
+	s.wait("Saved solo to")
+	s.Press("esc")
+	s.Finish()
+	if got := optional(t, server); got != "" {
+		t.Errorf("the Kaneo server stayed after another mode was chosen: %s", got)
+	}
+}

@@ -291,16 +291,28 @@ func (a *App) modeTarget(old string, project *string) (catalog.Item, string, err
 		return slices.ContainsFunc(m.Records, func(r *manifest.Record) bool { return r.Item != nil && *r.Item == key })
 	}
 	saved := slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool { return catalog.EntryKey(e.Item, e.Project) == key })
+	in, known := catalog.InMode(cfg, item, scope, old)
 	switch theirs := recorded(key); {
-	case saved && catalog.InMode(cfg, item, scope, old), recorded(catalog.EntryKey(old, scope)) && !theirs, !saved && !theirs:
+	case saved && in, recorded(catalog.EntryKey(old, scope)) && !theirs, !saved && !theirs:
 		return item, scope, nil
+	case !known:
+		return item, "", usageErrorf("%q is now a mode of the item %s, and agi finds no mode that it can read for %s. To remove all of %s there: %s",
+			old, to, catalog.ScopeLabel(scope), to, UninstallCommand(to, scope))
 	}
-	flags := ""
+	return item, "", usageErrorf("%q is now a mode of the item %s, which is installed for %s in another mode. To remove all of it: %s. To choose its mode: %s",
+		old, to, catalog.ScopeLabel(scope), UninstallCommand(to, scope), modeCommand(old, to, scope, "<mode>"))
+}
+
+// modeCommand is the command that installs the item to in the mode that the retired item old became, or in another one.
+func modeCommand(old, to, project, other string) string {
+	cmd := "agi install " + to
 	for flag, value := range catalog.ModeFlags(old) {
-		flags += " --" + flag + " " + value
+		cmd += " --" + flag + " " + cmp.Or(other, value)
 	}
-	return item, "", usageErrorf("%q is now a mode of the item %s (%s), which is installed for %s in another mode. To remove all of it: %s. To choose its mode: agi install %s%s",
-		old, to, strings.TrimSpace(flags), catalog.ScopeLabel(scope), UninstallCommand(to, scope), to, strings.ReplaceAll(flags, " kaneo", " <mode>"))
+	if project != "" {
+		cmd += fmt.Sprintf(" --project %q", project)
+	}
+	return cmd
 }
 
 // unknownTarget is the uninstall scope of an item this version does not have. known is false,
@@ -431,8 +443,8 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 	if err != nil {
 		return config.Entry{}, err
 	}
-	for flag, value := range catalog.ModeFlags(from) {
-		o.warn(fmt.Sprintf("agent-config: note: %s is now a mode of the item %s: agi install %s --%s %s\n", from, item.ID, item.ID, flag, value))
+	if from != "" {
+		o.warn(fmt.Sprintf("agent-config: note: %s is now a mode of the item %s: %s\n", from, item.ID, modeCommand(from, item.ID, project, "")))
 	}
 	if item.ID == config.LadderItem {
 		if err := ApplyLadder(cfg, o.Ladder); err != nil {
@@ -446,7 +458,7 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 	})
 	if saved := a.savedEntry(*cfg, item.ID, project); saved != nil && !chosen {
 		entry.MigratedFrom = saved.MigratedFrom
-		if from != "" && catalog.InMode(*cfg, item, project, from) {
+		if in, _ := catalog.InMode(*cfg, item, project, from); in {
 			from = "" // it is in the mode already
 		}
 	}

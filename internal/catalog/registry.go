@@ -140,15 +140,19 @@ func ModeFlags(id string) map[string]string {
 }
 
 // InMode reports whether the settings of the item at a scope are those of the mode that the retired item old became.
-func InMode(cfg config.Config, item Item, project, old string) bool {
-	for flag, value := range ModeFlags(old) {
-		if !slices.ContainsFunc(item.Settings, func(s Setting) bool {
-			return s.Flag == flag && s.Load != nil && s.Load(cfg, project) == value
-		}) {
-			return false
+// known is false when one of them is not saved there, or cannot be read.
+func InMode(cfg config.Config, item Item, project, old string) (in, known bool) {
+	flags := ModeFlags(old)
+	in, known = flags != nil, true
+	for _, s := range item.Settings {
+		want, ok := flags[s.Flag]
+		if !ok || s.Load == nil {
+			continue
 		}
+		value := s.Load(cfg, project)
+		in, known = in && value == want, known && value != ""
 	}
-	return true
+	return in, known
 }
 
 // CurrentKey is the entry key under the item's current id, as loading the configuration does:

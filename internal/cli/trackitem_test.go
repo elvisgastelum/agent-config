@@ -3,6 +3,7 @@ package cli
 import (
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -90,7 +91,10 @@ func TestOldKaneoName(t *testing.T) {
 func TestOldKaneoNameInAProject(t *testing.T) {
 	sandbox(t)
 	repo := t.TempDir()
-	runWant(t, ExitOK, "install", "kaneo", "--project", repo, "--runtime", "claude", "--url", "https://k.example.com", "--yes")
+	_, errs := runWant(t, ExitOK, "install", "kaneo", "--project", repo, "--runtime", "claude", "--url", "https://k.example.com", "--yes")
+	if want := "note: kaneo is now a mode of the item track: agi install track --tracking kaneo --project " + strconv.Quote(repo); !strings.Contains(errs, want) {
+		t.Errorf("stderr = %q", errs)
+	}
 	if exists(filepath.Join(repo, ".plans")) || !exists(filepath.Join(repo, ".mcp.json")) {
 		t.Error("want the MCP server and no .plans folder")
 	}

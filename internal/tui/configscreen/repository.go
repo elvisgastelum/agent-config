@@ -210,7 +210,7 @@ func (r *repository) save(l *layer, name string) tea.Cmd {
 	var more []string
 	if l.scope == plansettings.ScopeTeam {
 		var line string
-		if line, more = r.applyItem(info.Root); line != "" {
+		if line, more = r.applyItem(info.Root, name != inheritRow); line != "" {
 			r.status += "\n" + line
 		}
 	}
@@ -228,7 +228,8 @@ func (r *repository) save(l *layer, name string) tea.Cmd {
 }
 
 // applyItem brings the Track progress item of the checkout at root up to date, when it is installed there; see applied.
-func (r *repository) applyItem(root string) (line string, more []string) {
+// decided is false when no mode was chosen: a kaneo item of before then keeps what it installed.
+func (r *repository) applyItem(root string, decided bool) (line string, more []string) {
 	const failed = "Could not bring the Track progress item up to date: "
 	if err := config.CheckFile(r.env.App.Paths().ConfigPath()); err != nil {
 		return "", []string{failed + err.Error()}
@@ -241,7 +242,9 @@ func (r *repository) applyItem(root string) (line string, more []string) {
 	if project == "" {
 		return "", nil
 	}
-	track.Decide(&cfg, project)
+	if decided {
+		track.Decide(&cfg, project)
+	}
 	res, installed, err := r.env.App.ApplySaved(cfg, track.ID, project)
 	if err != nil {
 		return "", []string{failed + err.Error()}

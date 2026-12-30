@@ -106,6 +106,10 @@ func tracking(cfg config.Config, e config.Entry) (plansettings.Tracking, error) 
 	if e.Project != "" {
 		at = " --project " + hookcmd.ShellWord(e.Project)
 	}
+	if e.Project != "" && !isTop(e.Project) { // where no mode can be installed (see check)
+		return t, &catalog.UndecidedError{Msg: fmt.Sprintf("the %s item is now the mode kaneo of %s, but the saved %s here is %s, and %s is not the top folder of a git checkout, so no mode can be chosen for it. To remove the Kaneo skill, agent, rules and MCP server: `agi uninstall %s%s`",
+			e.MigratedFrom, ID, Flag, mode.Name, e.Project, ID, at)}
+	}
 	install := "`agi install " + ID + " --" + Flag + " "
 	return t, &catalog.UndecidedError{Msg: fmt.Sprintf("the %s item is now the mode kaneo of %s, but the saved %s here is %s. Choose one: %skaneo%s` keeps Kaneo and makes it the tracker, %s%s%s` removes the Kaneo skill, agent, rules and MCP server",
 		e.MigratedFrom, ID, Flag, mode.Name, install, at, install, mode.Name, at)}
@@ -166,10 +170,16 @@ func store(cfg *config.Config, project, name string) {
 	cfg.RepoTracking = next
 }
 
+// isTop reports whether a folder is the top one of a git checkout.
+func isTop(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, ".git"))
+	return err == nil
+}
+
 // check reports why the entry cannot be planned: agi cannot read a setting, such as one that a newer version saved.
 func check(ctx catalog.Context, e config.Entry) error {
 	if e.Project != "" && e.MigratedFrom == "" { // the kaneo item could be in any folder, and nothing is written to .plans
-		if _, err := os.Lstat(filepath.Join(e.Project, ".git")); err != nil {
+		if !isTop(e.Project) {
 			return fmt.Errorf("%s is not the top folder of a git checkout, where %s/%s belongs", e.Project, plansettings.Dir, plansettings.RepoFile)
 		}
 	}

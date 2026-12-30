@@ -397,12 +397,64 @@ func TestKaneoItemChoice(t *testing.T) {
 				}
 				// The old name does not take out another mode, and the address of the server is still known.
 				run(cli.ExitUsage, "uninstall", "kaneo")
+				if named := strings.Contains(b.stderr, "agi install track --tracking <mode> --project "); !strings.Contains(b.stderr, "in another mode") || named != (project != "") {
+					t.Errorf("uninstall kaneo: %q", b.stderr)
+				}
 				run(cli.ExitOK, "install", "track", "--tracking", "kaneo")
 				if !b.hasKaneo(project != "") {
 					t.Error("switching back to kaneo did not install it again")
 				}
 			})
 		}
+	}
+}
+
+// Where agi cannot read the mode, the old name says so and names the command that works.
+func TestKaneoUninstallWithoutAMode(t *testing.T) {
+	for name, spoil := range map[string]func(*kaneoBox) string{
+		"the project settings cannot be read": func(b *kaneoBox) string {
+			writeText(b.t, filepath.Join(b.project, ".plans", "settings.json"), "{")
+			return b.project
+		},
+		"the plans setting cannot be read": func(b *kaneoBox) string {
+			b.setConfig(func(cfg map[string]any) { cfg["plans"] = map[string]any{"tracking": "svn"} })
+			return ""
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newKaneoBox(t)
+			b.agi(cli.ExitOK, "install", "--yes")
+			var at []string
+			project := spoil(b)
+			if project != "" {
+				at = []string{"--project", project}
+			}
+			b.agi(cli.ExitUsage, append([]string{"uninstall", "kaneo", "--yes"}, at...)...)
+			if !strings.Contains(b.stderr, "no mode that it can read") || !strings.Contains(b.stderr, "agi uninstall track") {
+				t.Errorf("stderr = %q", b.stderr)
+			}
+			b.agi(cli.ExitOK, append([]string{"uninstall", "track", "--yes"}, at...)...)
+			if b.hasKaneo(project != "") {
+				t.Error("the Kaneo parts stayed")
+			}
+		})
+	}
+}
+
+// The kaneo item could be in any folder, but a mode cannot be chosen for one that is not the top folder of a checkout.
+func TestKaneoItemInAPlainFolder(t *testing.T) {
+	b := newKaneoBox(t)
+	if err := os.Remove(filepath.Join(b.project, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, filepath.Join(b.project, ".plans", "settings.json"), "{\n  \"tracking\": \"git\"\n}\n")
+	b.agi(cli.ExitOK, "install", "--yes")
+	if !strings.Contains(b.stderr, "`agi uninstall track --project ") || strings.Contains(b.stderr, "Choose one") {
+		t.Errorf("stderr = %q", b.stderr)
+	}
+	b.agi(cli.ExitOK, "uninstall", "track", "--project", b.project, "--yes")
+	if b.hasKaneo(true) || b.entry(b.project) != nil {
+		t.Error("the Kaneo parts or the entry stayed")
 	}
 }
 
