@@ -26,7 +26,9 @@ const (
 var UpdateOptions = func(env *tuiapp.Env) selfupdate.Options { return selfupdate.Options{} }
 
 // ReapplyCommand is the child that re-applies the saved configuration with the new binary at exe.
-var ReapplyCommand = func(exe string) *exec.Cmd { return exec.Command(exe, "install", "--yes") }
+var ReapplyCommand = func(exe string) *exec.Cmd {
+	return selfupdate.ReapplyCommand(context.Background(), exe, nil)
+}
 
 type updateStage int
 

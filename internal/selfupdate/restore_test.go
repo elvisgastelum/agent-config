@@ -178,7 +178,7 @@ func TestRestoreBringsBackTheStateBeforeASwitch(t *testing.T) {
 	}
 	sameState(t, stateFiles(t, w.in, w.env), w.saved)
 	// The restored binary re-applied, from a marker that a crash would have retried.
-	want := "install --yes\n" + w.env.Home() + "\n" + `{"format":1,"version":"` + version.FirstGoVersion + `"}` + "\n"
+	want := "install --yes\n" + w.env.Home() + "\n" + `{"format":1,"version":"` + version.FirstGoVersion + `","tried":true}` + "\n"
 	if got := readFile(t, filepath.Join(w.env.Home(), "ran")); got != want {
 		t.Errorf("re-apply saw %q, want %q", got, want)
 	}
