@@ -15,6 +15,7 @@ Argument: the user's message after `$prd`. It is empty, a product id, a PRD id o
 - **The PRD file is the memory.** Open questions live in section 8 and decisions in the section 9 table. There is no other store: read the file back instead of scrolling the conversation.
 - **One place to write.** The PRDs of the team are in its plan repo, of which agi keeps a clone on this machine. Edit only the PRD files in the chosen product's `prd_path`, and only files that exist. Never write any other file.
 - **agi shares the PRDs.** Every `agi` command commits and pushes what changed there, drafts included. Never run git to add, commit, push, pull or rebase, and never create, copy, move or delete a file there yourself.
+- **No team writes over MCP.** Never call the tools `claim`, `progress`, `decide` and `block` of the `agi` MCP server in this run: they change the plan repo for everyone at once. Its tools `inbox` and `next` only read.
 
 ## 1. Pick the product
 

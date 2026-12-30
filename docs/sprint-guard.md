@@ -56,6 +56,7 @@ Everything else is refused, with a reason that names what was refused:
 - any other `agent-config` command;
 - a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
+- the tools of agi's own [MCP server](plan-repo.md#the-mcp-server) that write, which are all but `inbox` and `next`.
 
 A denied call returns a PreToolUse deny decision whose reason starts with `This session is running /sprint:` and ends with how to leave the run.
 

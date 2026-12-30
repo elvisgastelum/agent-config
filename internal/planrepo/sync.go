@@ -76,6 +76,9 @@ func (c *Clone) NewSync(noPush bool, limit time.Duration) *Sync {
 	return s
 }
 
+// Limit changes how long the next half waits, for a caller whose own time runs out.
+func (s *Sync) Limit(limit time.Duration) { s.limit = limit }
+
 // OfflineError means that the remote could not be used. The clone works without it.
 type OfflineError struct {
 	Key  string

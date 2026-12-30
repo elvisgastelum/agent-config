@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -273,5 +274,53 @@ func TestOriginOf(t *testing.T) {
 	}
 	if _, err := OriginOf(context.Background(), repo); err == nil || strings.Contains(err.Error(), "ada") {
 		t.Errorf("broken config: err = %v, want one without its text", err)
+	}
+}
+
+// TestBlockOrigin: a new block gets one event that says who made it, and the block reads as before. Its record names
+// nobody, so that two people who add the same block write the same file.
+func TestBlockOrigin(t *testing.T) {
+	t.Parallel()
+	p := eventPlan(t)
+	p.Origin = Origin{Actor: "ada", Session: "s1"}
+	mustQuery(t, p, addTicket("A", "", ""))
+	mustQuery(t, p, addTicket("B", "", ""))
+	blocks := func() (out []Event) {
+		t.Helper()
+		bodies, err := eventFiles(p.Dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		events, err := decodeEvents(bodies, fileWhere)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.DeleteFunc(events, func(e Event) bool { return e.Table != "blocks" })
+	}
+	mustQuery(t, p, "INSERT INTO blocks (blocker, blocked) VALUES ('A', 'B')")
+	if got := blocks(); len(got) != 1 || got[0].Origin != p.Origin || got[0].Field != rowField || got[0].Value == nil {
+		t.Fatalf("events %+v", got)
+	}
+	record, err := os.ReadFile(filepath.Join(p.Dir, "blocks", "A--B.json"))
+	if err != nil || strings.Contains(string(record), "ada") {
+		t.Fatalf("record %s, %v", record, err)
+	}
+	mustQuery(t, p, "UPDATE tickets SET title = 'other' WHERE id = 'A'")
+	mustQuery(t, p, "INSERT OR IGNORE INTO blocks (blocker, blocked) VALUES ('A', 'B')")
+	if got := blocks(); len(got) != 1 {
+		t.Errorf("events after writes that make no block: %+v", got)
+	}
+	mustQuery(t, p, "DELETE FROM blocks WHERE blocker = 'A'")
+	if res := mustQuery(t, p, "SELECT * FROM blocks WHERE blocker = 'A'"); len(res.Rows) != 0 {
+		t.Errorf("rows %v", res.Rows)
+	}
+	mustQuery(t, p, "INSERT INTO blocks (blocker, blocked) VALUES ('A', 'B')")
+	if got := blocks(); len(got) != 3 {
+		t.Errorf("events after it came back: %+v", got)
+	}
+	p.Origin = Origin{}
+	mustFail := "INSERT INTO blocks (blocker, blocked) VALUES ('B', 'A')"
+	if _, err := Query(t.Context(), p, mustFail, Options{}); !errors.Is(err, ErrNoActor) {
+		t.Errorf("without a handle: %v", err)
 	}
 }

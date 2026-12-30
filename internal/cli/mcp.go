@@ -57,33 +57,50 @@ func newMCPCommand() *cobra.Command {
 					}
 					return store, err
 				},
-				Fetch: func(ctx context.Context, limit time.Duration) bool { return fetchForServer(ctx, host, limit, warn) },
+				Fetch: func(ctx context.Context, limit time.Duration) bool {
+					fresh, _ := fetchForServer(ctx, host, limit, warn)
+					return fresh
+				},
+				FetchToWrite: func(ctx context.Context, limit time.Duration) (bool, func(context.Context, time.Duration)) {
+					return fetchForServer(ctx, host, limit, warn)
+				},
 			})
 		},
 	}
 }
 
 // fetchForServer is the first half of the sync of a command: it commits what is left and brings in what others pushed.
-// It never pushes: the next command does. What a person should know stays for that command too, because few runtimes
-// show what a server writes to stderr.
-func fetchForServer(ctx context.Context, host paths.Paths, most time.Duration, warn func(string)) bool {
+// push is the second half, for a tool that wrote; without it nothing is pushed, and the next command does that. What a
+// person should know stays for that command too, because few runtimes show what a server writes to stderr.
+//
+// push does not ask whether the session is planning, as a command does (planningRun). The guards deny the tools that write
+// before a call gets here, and the server cannot tell by itself: Claude Code keeps it running after /clear with the id of
+// the session before, which is the way out of planning.
+func fetchForServer(ctx context.Context, host paths.Paths, most time.Duration, warn func(string)) (fresh bool, push func(context.Context, time.Duration)) {
 	clone := planrepo.Connected(host.DataDir(), ".")
 	if clone == nil {
-		return true
+		return true, func(context.Context, time.Duration) {}
 	}
 	limit, err := syncLimit(host.Setting(syncSecondsSetting))
 	if err != nil {
 		warn(err.Error())
 	}
-	sync := clone.NewSync(true, min(limit, maxServerSync, most))
-	failed := sync.Before(ctx)
-	if failed != nil {
-		warn(failed.Error())
+	limit = min(limit, maxServerSync)
+	sync := clone.NewSync(false, min(limit, most))
+	half := func(ctx context.Context, work func(context.Context) error) bool {
+		failed := work(ctx)
+		if failed != nil {
+			warn(failed.Error())
+		}
+		if err := sync.KeepNotes(); err != nil {
+			warn(err.Error())
+		}
+		return failed == nil
 	}
-	if err := sync.KeepNotes(); err != nil {
-		warn(err.Error())
+	return half(ctx, sync.Before), func(ctx context.Context, most time.Duration) {
+		sync.Limit(min(limit, most))
+		half(ctx, sync.After)
 	}
-	return failed == nil
 }
 
 // writeOnly is an output that the server does not close: it belongs to the process.
