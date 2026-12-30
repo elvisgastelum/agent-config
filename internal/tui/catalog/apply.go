@@ -1,6 +1,7 @@
 package tuicatalog
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -8,8 +9,10 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	"github.com/elvisgastelum/agent-config/internal/items/track"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
+	"github.com/elvisgastelum/agent-config/internal/plansettings"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 	tuiapp "github.com/elvisgastelum/agent-config/internal/tui/app"
 )
@@ -25,6 +28,8 @@ type session struct {
 	title string
 	// warns are the warnings of the plan being confirmed, reported with every outcome.
 	warns []string
+	// item and project are the scope that the plan installs, "" for a re-apply of everything.
+	item, project string
 }
 
 // room is how many body lines fit the screen; 0 means no limit.
@@ -71,6 +76,13 @@ func (s *session) confirmApply(plan app.Plan, cfg config.Config, warns []string)
 		s.env.Report(append(append(append(slices.Clone(warns), plain...), ""), said...)...)
 		// The message leads: the shell clips a long plan at the bottom of the screen.
 		lines := append(append(slices.Clone(warns), said...), "", planText)
+		if f := s.connect(cfg, said...); f != nil {
+			return done(f)
+		}
+		if next := s.next(cfg); next != nil {
+			s.env.Report(next...)
+			lines = slices.Insert(lines, len(warns)+len(said), next...)
+		}
 		return done(tuiapp.TextFlow{Title: s.title, Lines: lines})
 	}
 	body := func(room int) []string {
@@ -114,7 +126,47 @@ func (s *session) apply(plan app.Plan, cfg config.Config, plain []string) outcom
 		return s.result(plain, lines...)
 	}
 	lines := append([]string{"Applied"}, res.Notes...)
-	return s.result(plain, append(lines, restartNote)...)
+	lines = append(lines, restartNote)
+	if f := s.connect(cfg, lines...); f != nil {
+		s.env.Report(append(append(slices.Clone(s.warns), plain...), lines...)...)
+		return done(f)
+	}
+	return s.result(plain, append(lines, s.next(cfg)...)...)
+}
+
+// next is what the user still has to do after the install, one line each.
+func (s *session) next(cfg config.Config) []string {
+	if s.item == "" {
+		return nil
+	}
+	return nextLines(s.env.App.NextSteps(cfg, s.item, s.project))
+}
+
+func nextLines(steps []string) []string {
+	var out []string
+	for _, step := range steps {
+		out = append(out, "Next: "+step)
+	}
+	return out
+}
+
+// connect is the flow that offers to connect the repository when the install chose the plan repo mode there and it has
+// no plan repo; else nil. lines are what the install said.
+func (s *session) connect(cfg config.Config, lines ...string) tuiapp.Flow {
+	if s.item != track.ID {
+		return nil
+	}
+	tracking := cfg.Plans.Tracking
+	if s.project != "" {
+		tracking = cfg.RepoTracking[s.project]
+	}
+	if tracking != string(plansettings.TrackingPlanRepo) {
+		return nil
+	}
+	dir := cmp.Or(s.project, s.cwd())
+	offered := nextLines(track.ConnectSteps(s.env.App.Paths(), dir))
+	rest := slices.DeleteFunc(s.next(cfg), func(step string) bool { return slices.Contains(offered, step) })
+	return ConnectFlow(s.env, dir, lines, rest)
 }
 
 // formatPlan is the plan as text: a bold heading per runtime, then one line per op. It copies

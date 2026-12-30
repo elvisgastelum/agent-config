@@ -12,6 +12,7 @@ Argument: `$ARGUMENTS`. It is `plan`, `status` or `close`, optionally followed b
 - **The tickets are the ones in the plan repo.** agi computes the points from them. Never add points up yourself, and never write a number that agi did not print. A ticket that is only in another tracker does not count; tell the user when that matters.
 - **Three places to write.** The sprint pages, the roadmap and the PRDs of the team are in its plan repo, of which agi keeps a clone on this machine. Edit only the sprint page `<sprint label>.md` and `roadmap.md` in the `folder` of step 1.2, and the frontmatter of the PRD files under each product's `prd_path`, and only files that exist. Never write any other file.
 - **agi shares the pages.** Every `agi` command commits and pushes what changed there. Never run git to add, commit, push, pull or rebase, and never create, copy, move or delete a file there yourself.
+- **No team writes over MCP.** Never call the tools `claim`, `progress`, `decide` and `block` of the `agi` MCP server in this run: they change the plan repo for everyone at once. Its tools `inbox` and `next` only read.
 - **Spanish for readers.** The sprint page, the roadmap and the partner summary are in plain Spanish, from the templates in section 6; keys, labels and commands stay as written.
 - **Frontmatter keys** are lowercase snake_case at column 0, in YAML between `---` lines starting on the file's first line. Never add a key a step does not name.
 

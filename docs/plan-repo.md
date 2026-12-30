@@ -6,6 +6,10 @@ machine has one clone of it, which agi manages.
 
 ## Start
 
+Install the commands and what your agents need, once per machine, with `agi install track --tracking plan-repo`: the rules, the
+[inbox hooks](#the-inbox-in-claude-code) and the [MCP server](#the-mcp-server), for your user. It names the steps below that are
+missing. See [The Track progress item](settings.md#the-track-progress-item).
+
 **1. Make the plan repo**, once per team. Make an empty repository on your git server, without a README, a
 license or a `.gitignore`. Then run this in a terminal of your own, with one `--product` for each product:
 
@@ -42,6 +46,8 @@ agi run plan repo connect
 ```
 
 The first time on a machine, both commands [ask you to confirm the remote](#confirming-a-remote).
+
+The [Repository tab](settings.md#repository-tab) of the Configuration screen also offers to create or connect, when you choose `plan-repo`.
 
 **To add a product or a host later**, change `plan-repo.json` in your own clone of the plan repo and push it. agi does
 not commit that file, except for the products that [`agi run plan move --pages`](#moving-old-prds-and-sprint-pages) adds.
@@ -115,7 +121,7 @@ syncs the clone, whatever it does:
 
 Nothing runs in the background. A command in a repository without a plan repo, or on a machine without
 the clone, does nothing of this. Neither do `agi guide`, `agi run hook`, `agi run statusline`, `--help`, `--version`,
-`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them. `agi run mcp` does the first half at each call of a tool, see [the MCP server](#the-mcp-server).
+`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them. `agi run mcp` syncs at each call of a tool, and pushes only for a tool that writes, see [the MCP server](#the-mcp-server).
 
 A sync that fails prints a `warning:` line on stderr. The command still runs, on the plans that this
 machine has, and its output and exit code stay the same. Only Ctrl-C during the first half ends the command.
@@ -345,7 +351,8 @@ A [planning session](planning-guard.md) may run it. It exits 0, also without upd
 
 ## The inbox in Claude Code
 
-Hooks can show a session of Claude Code its [inbox](#the-inbox) without anybody asking for it. No item installs them yet.
+Hooks can show a session of Claude Code its [inbox](#the-inbox) without anybody asking for it. Install them with
+`agi install track --tracking plan-repo`, for your user.
 They run `agi run hook inbox-...` from the settings of your user, and work in every repository that is connected to a plan
 repo. In any other repository they do nothing.
 
@@ -356,7 +363,7 @@ nobody switches the hooks on for you.
 | --- | --- |
 | `deltas` (default) | At its start and with each prompt |
 | `session-start` | At its start |
-| `checkpoints` | At a checkpoint: after a claim (`agi run claim`), after a commit, after opening a pull request (`gh`, `glab`, `tea`, or a tool of an MCP server), and when the agent stops |
+| `checkpoints` | At a checkpoint: after a claim (`agi run claim` or the `claim` tool of the [MCP server](#the-mcp-server)), after a commit, after opening a pull request (`gh`, `glab`, `tea`, or a tool of an MCP server), and when the agent stops |
 | `off` | Never |
 
 - **Checkpoints stop nothing.** Claude Code gives the agent the text together with the result of the command, so a commit is made by then. The agent reads it before it goes on, such as to a push or a pull request. A text at a stop makes the agent go on once.
@@ -375,23 +382,49 @@ hook shows it. The reason is on stderr, which `claude --debug` shows.
 
 ## The MCP server
 
-`agi install mcp-server` lets an agent read the plan repo through tools instead of commands. It adds the MCP server `agi` to the
+`agi install mcp-server` lets an agent work on the plan repo through tools instead of commands. It adds the MCP server `agi` to the
 configuration of Claude Code, OpenCode, Codex and Pi, for your user or for one repository with `--project <dir>`. The runtime starts
 the server, `agi run mcp`, itself. It talks over stdin and stdout only: no port is opened, and it ends with the runtime.
 
-| Tool | What it gives |
+| Tool that reads | What it gives |
 | --- | --- |
 | `inbox` | The text of [`agi run inbox`](#the-inbox), with the same cursor. An update counts as seen only once the runtime got the answer |
 | `next` | Tickets that can be started now, 5 or up to 10 (`limit`), of all plans or of one (`plan`) |
 
-Both only read, and say so to the runtime. They push nothing and claim nothing, and a [planning session](planning-guard.md) may call them.
+| Tool that writes | What it does |
+| --- | --- |
+| `claim` | What [`agi run claim`](#claiming-a-ticket) does for a `ticket`: claims it, takes it over (`take_over`) or gives it up (`release`) |
+| `progress` | Sets the `status` of a `ticket`: `todo`, `in_progress` or `done` |
+| `decide` | Records a decision in a `plan`: `topic`, `question`, `answer`, and if needed `why`, `decided_by`, `scope` and `supersedes` |
+| `block` | Records that the ticket `blocked` waits until the ticket `blocker` is done. They can be of two repositories, but of one plan |
+
+The first two push nothing and claim nothing, and say to the runtime that they only read.
+
+**Tools that write.** They follow the rules of the commands: each change records your handle, the repository and the session, and a text that
+looks like a secret is refused. Beyond that:
+
+- `progress` refuses a ticket that somebody else has claimed, or you in another session. A ticket that nobody has claimed is fine.
+- `block` refuses a loop. Two machines can still make one together; `agi run plan show` then names it.
+- `decide` takes a `scope` only for an epic or a ticket that the plan has. A topic has at most 100 characters, each other text 4000.
+- Calling a tool again with the same input writes nothing twice, so an agent that got no answer can repeat the call.
+
+**What the answer says.** A tool that writes fetches first, writes, and then pushes, all within the 55 seconds of a call. When the push did not work, the
+change stays on this machine and the answer says so; the next `agi` command or call that can push sends it. A claim is then
+`pending` and does not count yet. A claim that lost is an error that names who has the ticket. An answer that starts with `nothing was written` names the reason.
+
+**Planning.** In a `/planning`, `/prd` or `/sprint` session of Claude Code the [guard](planning-guard.md) of that action denies every tool
+of this server but `inbox` and `next`. OpenCode, Codex and Pi have no such guard: there the text of the action forbids them. After an update of
+agi from a version without these tools, the next `agi` command replaces the hook entry by one with the tools in its matcher.
+
+The [Track progress item](settings.md#the-track-progress-item) with `plan-repo` adds the same server. With both items installed there is one
+entry, and it stays until both are uninstalled.
 
 **What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans. Only
 those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
 nobody, then those of others; within that, by plan and ticket id. The answer also counts the tickets that are claimed or blocked.
 
 **Which repository.** The one of the folder that the runtime starts the server in, which is the folder of the session. In a repository
-without a plan repo both tools say that there is nothing to read.
+without a plan repo every tool says that there is nothing to work on.
 
 **Fresh data.** Each call fetches first, as the [sync](#sync) before a command does, for at most `AGENT_CONFIG_SYNC_SECONDS` and never more
 than 30 seconds. Calls that come together take turns, and each ends within 55 seconds. When the fetch fails or
@@ -404,7 +437,10 @@ counts now each time. Claude Code keeps a running server after `/clear`, with th
 shown again; `agi run inbox` goes by the new session.
 
 **When the agent calls it.** OpenCode, Codex and Pi also get a short block in their instructions file: call `inbox` at the start and before
-closing a ticket. The runtime asks you before a tool runs unless you allow it there; agi approves nothing in advance.
+closing a ticket, `claim` before starting on one, and no tool that writes while planning. The `mcp-server` item
+approves no tool in advance. Whether you are asked before a tool that writes runs is up to the runtime. Claude Code and Codex ask, unless you allow
+it there or installed `bypass-permissions`. OpenCode runs every tool without a question unless its permission rules say `ask`, and Pi has no such
+question of its own.
 
 Codex starts a server with few variables, so the entry names the ones that agi and git need, such as `SSH_AUTH_SOCK`. The entry for
 your user runs agi's own start script in its data folder, which finds `agi` also when the runtime has a short `PATH`. The entry of a

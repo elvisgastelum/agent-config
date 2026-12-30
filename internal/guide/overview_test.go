@@ -149,8 +149,8 @@ func TestRealTables(t *testing.T) {
 	for _, line := range []string{
 		"- `agi status`: list what agent-config installed and whether it changed [read-only]",
 		"- `agi install`: re-apply the saved catalog items [writes, --dry-run]",
-		"- `agi run plan`: start, list, import and export plans [writes*] (planning, continue, brief, mcp-server)",
-		"- `agi run query`: run one SQL statement on a plan [writes plans] (planning, continue, brief, design-source-of-truth, mcp-server)",
+		"- `agi run plan`: start, list, import and export plans [writes*] (planning, continue, brief, track, mcp-server)",
+		"- `agi run query`: run one SQL statement on a plan [writes plans] (planning, continue, brief, design-source-of-truth, track, mcp-server)",
 	} {
 		if count(cmds, line+"\n") != 1 {
 			t.Errorf("no line %q", line)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -60,13 +59,13 @@ func newClaimCommand() *cobra.Command {
 				return err
 			}
 			if release {
-				id, err := t.plan.ReleaseClaim(cmd.Context(), t.id, t.name())
+				id, err := t.Plan.ReleaseClaim(cmd.Context(), t.ID, t.Name())
 				if err != nil {
 					return err
 				}
 				return afterSync(cmd, func() error { return sayReleased(cmd, t, id) })
 			}
-			id, old, err := t.plan.Claim(cmd.Context(), t.id, planstore.ClaimOptions{Name: t.name(), TakeOver: takeOver})
+			id, old, err := t.Plan.Claim(cmd.Context(), t.ID, planstore.ClaimOptions{Name: t.Name(), TakeOver: takeOver})
 			if err != nil {
 				return err
 			}
@@ -81,85 +80,25 @@ func newClaimCommand() *cobra.Command {
 
 // claimPlans returns the plans of the plan repo, or the one that is named.
 func claimPlans(cmd *cobra.Command, store planstore.Store, name string) ([]planstore.Plan, error) {
-	if name != "" {
-		p, _, err := store.Find(cmd.Context(), name)
-		if err != nil {
-			return nil, planUsageError(err)
-		}
-		if p.Repo == nil {
-			return nil, usageErrorf("plan %s is in this repository, not in the plan repo; %w", planstore.PlainText(p.ID, 0), planstore.ErrClaimsNeedRepo)
-		}
-		return []planstore.Plan{p}, nil
-	}
-	plans, _, err := store.Plans(cmd.Context())
-	return slices.DeleteFunc(plans, func(p planstore.Plan) bool { return p.Repo == nil }), err
+	plans, err := store.RepoPlans(cmd.Context(), name)
+	return plans, planUsageError(err)
 }
 
-// claimTicket is a ticket of a plan.
-type claimTicket struct {
-	plan                       planstore.Plan
-	id, tracker, title, status string
-}
-
-// name is what the user calls the ticket: its number in the tracker, or its id.
-func (t claimTicket) name() string {
-	if t.tracker != "" {
-		return planstore.PlainText(t.tracker, 0)
-	}
-	return planstore.PlainText(t.id, 0)
-}
-
-func planTickets(cmd *cobra.Command, p planstore.Plan) ([]claimTicket, error) {
-	res, err := planstore.Query(cmd.Context(), p, "SELECT id, coalesce(tracker_id, ''), title, status FROM tickets ORDER BY id", planstore.Options{})
+// findTicket finds the ticket that the user typed.
+func findTicket(cmd *cobra.Command, plans []planstore.Plan, typed string) (planstore.TicketRef, error) {
+	t, broken, err := planstore.FindTicket(cmd.Context(), plans, typed)
 	if err != nil {
-		return nil, fmt.Errorf("plan %s: %w", planstore.PlainText(p.ID, 0), err)
+		return t, planUsageError(err)
 	}
-	out := make([]claimTicket, len(res.Rows))
-	for i, row := range res.Rows {
-		out[i] = claimTicket{p, fmt.Sprint(row[0]), fmt.Sprint(row[1]), fmt.Sprint(row[2]), fmt.Sprint(row[3])}
+	for _, err := range broken {
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", err)
 	}
-	return out, nil
-}
-
-// findTicket finds the ticket with the id, or the number in the tracker, that the user typed. A plan that agi
-// cannot read does not hide the ticket of another one.
-func findTicket(cmd *cobra.Command, plans []planstore.Plan, typed string) (claimTicket, error) {
-	var found []claimTicket
-	var broken []error
-	for _, p := range plans {
-		tickets, err := planTickets(cmd, p)
-		if err != nil {
-			broken = append(broken, err)
-		}
-		for _, t := range tickets {
-			if t.id == typed || t.tracker != "" && strings.EqualFold(t.tracker, typed) {
-				found = append(found, t)
-			}
-		}
-	}
-	shown := planstore.PlainText(typed, 100)
-	switch len(found) {
-	case 0:
-		if len(broken) > 0 {
-			return claimTicket{}, errors.Join(append([]error{fmt.Errorf("no plan that agi can read has the ticket %s", shown)}, broken...)...)
-		}
-		return claimTicket{}, usageErrorf("no plan of the plan repo has the ticket %s", shown)
-	case 1:
-		for _, err := range broken {
-			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", err)
-		}
-		return found[0], nil
-	}
-	in := make([]string, len(found))
-	for i, t := range found {
-		in[i] = planstore.PlainText(t.plan.ID+" "+t.id, 0)
-	}
-	return claimTicket{}, usageErrorf("more than one ticket is %s: %s; pass --plan <name>, and the id of the ticket", shown, strings.Join(in, ", "))
+	return t, nil
 }
 
 // sayClaimed prints how the claim ended, after the push. It fails when another claim was first.
-func sayClaimed(cmd *cobra.Command, t claimTicket, id string, old *planstore.Claim) error {
-	c, err := t.plan.ClaimByID(cmd.Context(), id)
+func sayClaimed(cmd *cobra.Command, t planstore.TicketRef, id string, old *planstore.Claim) error {
+	c, err := t.Plan.ClaimByID(cmd.Context(), id)
 	if err != nil {
 		return err
 	}
@@ -170,27 +109,27 @@ func sayClaimed(cmd *cobra.Command, t claimTicket, id string, old *planstore.Cla
 	out := cmd.OutOrStdout()
 	switch c.State {
 	case planstore.ClaimHeld, planstore.ClaimStale:
-		_, err = fmt.Fprintf(out, "claimed %s: %s%s\n", t.name(), planstore.PlainText(t.title, 0), from)
+		_, err = fmt.Fprintf(out, "claimed %s: %s%s\n", t.Name(), planstore.PlainText(t.Title, 0), from)
 	case planstore.ClaimPending:
 		if c.Renewal {
 			_, err = fmt.Fprintf(out, "pending %s: %s\nThe ticket was yours when this machine last synced, but agi could not push that you still work on it. Somebody may have taken it over since. `agi run claim` shows it after the next sync.\n",
-				t.name(), planstore.PlainText(t.title, 0))
+				t.Name(), planstore.PlainText(t.Title, 0))
 			break
 		}
 		_, err = fmt.Fprintf(out, "pending %s: %s%s\nThe claim is only on this machine and does not count yet: whoever pushes a claim first gets the ticket. The next agi command that can push sends it; `agi run claim` shows whether it counts.\n",
-			t.name(), planstore.PlainText(t.title, 0), from)
+			t.Name(), planstore.PlainText(t.Title, 0), from)
 	default:
 		who := "somebody else"
 		if c.By != nil {
 			who = planstore.Who(c.By.Origin)
 		}
-		err = &ExitError{Code: ExitFailure, Err: fmt.Errorf("lost %s: it belongs to %s, whose claim counts. Do not work on it", t.name(), who)}
+		err = &ExitError{Code: ExitFailure, Err: fmt.Errorf("lost %s: it belongs to %s, whose claim counts. Do not work on it", t.Name(), who)}
 	}
 	return err
 }
 
-func sayReleased(cmd *cobra.Command, t claimTicket, id string) error {
-	c, err := t.plan.ClaimByID(cmd.Context(), id)
+func sayReleased(cmd *cobra.Command, t planstore.TicketRef, id string) error {
+	c, err := t.Plan.ClaimByID(cmd.Context(), id)
 	if err != nil {
 		return err
 	}
@@ -198,7 +137,7 @@ func sayReleased(cmd *cobra.Command, t claimTicket, id string) error {
 	if !c.Sent {
 		later = " (on this machine; the others see it once it is pushed)"
 	}
-	_, err = fmt.Fprintf(cmd.OutOrStdout(), "released %s%s\n", t.name(), later)
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "released %s%s\n", t.Name(), later)
 	return err
 }
 
@@ -216,21 +155,21 @@ func listClaims(cmd *cobra.Command, plans []planstore.Plan) error {
 		if len(claims) == 0 {
 			continue
 		}
-		tickets, err := planTickets(cmd, p)
+		tickets, err := p.TicketRefs(cmd.Context())
 		if err != nil {
 			broken = append(broken, err)
 			continue
 		}
 		for _, c := range claims {
-			at := slices.IndexFunc(tickets, func(t claimTicket) bool { return t.id == c.Ticket })
-			if at < 0 || tickets[at].status == "done" {
+			at := slices.IndexFunc(tickets, func(t planstore.TicketRef) bool { return t.ID == c.Ticket })
+			if at < 0 || tickets[at].Status == "done" {
 				continue
 			}
 			seen := "unknown"
 			if !c.Seen.IsZero() {
 				seen = c.Seen.UTC().Format(time.RFC3339)
 			}
-			rows = append(rows, []any{tickets[at].name(), string(c.State), planstore.Who(c.Origin), seen, planstore.PlainText(p.ID, 0), planstore.PlainText(tickets[at].title, 60)})
+			rows = append(rows, []any{tickets[at].Name(), string(c.State), planstore.Who(c.Origin), seen, planstore.PlainText(p.ID, 0), planstore.PlainText(tickets[at].Title, 60)})
 		}
 	}
 	if len(rows) == 0 {

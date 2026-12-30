@@ -31,6 +31,7 @@ func TestCommittedInstallCounts(t *testing.T) {
 			owner := newApp()
 			cfg := config.Default()
 			cfg.Catalog = []config.Entry{{Item: item.ID, Project: project, Runtimes: []tiers.Runtime{rt}}}
+			cfg.RepoTracking = map[string]string{project: "git"} // the setting that the track item writes
 			plan, err := owner.BuildPlan(cfg, nil)
 			if err != nil {
 				t.Fatal(err)

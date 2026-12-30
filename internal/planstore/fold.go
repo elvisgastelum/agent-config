@@ -701,7 +701,7 @@ var ErrFixedField = errors.New("the field never changes once its record is made"
 // event, which would otherwise win over the rewritten record. A row that a tombstone deletes and
 // that is in the store again gets an event that restores it. With fieldEvents every Kind.Mutable
 // field is compared, a record the store no longer has gets a tombstone, and a change to any other
-// field is refused with ErrFixedField.
+// field is refused with ErrFixedField. A new block gets an event too, which says who made it.
 //
 // A write to a record with an event that breaks a rule settles it: the column gets an event with the
 // value it reads, so the record stays as the write left it. written names the record files the write
@@ -752,6 +752,10 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 			at, had := k.Table+kt, len(out)
 			now := map[string]any{}
 			if f.deleted[k.Table][kt] {
+				out = append(out, Event{Table: k.Table, Key: key, Field: rowField, Value: map[string]any{}})
+			} else if fieldEvents && k.Table == "blocks" && slices.Contains(written, base[kt].path) {
+				// A new one. Its record has no room for who made it: two people who add the same block must write the
+				// same file. So an event says it, as one does for a block that comes back.
 				out = append(out, Event{Table: k.Table, Key: key, Field: rowField, Value: map[string]any{}})
 			}
 			ff := f.fields[k.Table][kt]

@@ -5,7 +5,9 @@ package tuiapp
 
 import (
 	"fmt"
+	"io"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -126,6 +128,42 @@ type ChildDone struct {
 // ChildDone to the flow. Flows run every child process through it or through a log view.
 func RunChild(tag string, c *exec.Cmd) tea.Cmd {
 	return tea.ExecProcess(c, func(err error) tea.Msg { return ChildDone{Tag: tag, Err: err} })
+}
+
+// RunChildren is RunChild for several commands: each runs once the one before it succeeded. It keeps their output on
+// the terminal until the user presses enter.
+func RunChildren(tag string, list ...*exec.Cmd) tea.Cmd {
+	return tea.Exec(&children{list: list}, func(err error) tea.Msg { return ChildDone{Tag: tag, Err: err} })
+}
+
+// children is the tea.ExecCommand of RunChildren.
+type children struct {
+	list        []*exec.Cmd
+	in          io.Reader
+	out, errOut io.Writer
+}
+
+func (c *children) SetStdin(r io.Reader)  { c.in = r }
+func (c *children) SetStdout(w io.Writer) { c.out = w }
+func (c *children) SetStderr(w io.Writer) { c.errOut = w }
+
+func (c *children) Run() error {
+	var err error
+	for _, cmd := range c.list {
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = c.in, c.out, c.errOut
+		if err = cmd.Run(); err != nil {
+			_, _ = fmt.Fprintf(c.errOut, "%s: %v\n", filepath.Base(cmd.Path), err)
+			break
+		}
+	}
+	_, _ = fmt.Fprint(c.out, "\nPress enter to go back. ")
+	// One byte at a time: what follows the line is for the app.
+	for b := make([]byte, 1); b[0] != '\n' && b[0] != '\r'; {
+		if n, readErr := c.in.Read(b); n == 0 || readErr != nil {
+			break
+		}
+	}
+	return err
 }
 
 // Model is the app shell: the menu, the open flow, the help view and the size gate.

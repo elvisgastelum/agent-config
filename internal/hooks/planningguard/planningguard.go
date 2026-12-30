@@ -1,6 +1,6 @@
 // Package planningguard is the planning guard, a Claude Code PreToolUse hook (Write, Edit,
-// MultiEdit, NotebookEdit, Bash, Agent, Task and the T3 Code launch tools) run as `agi run hook
-// planning-guard`. It is a port of assets/planning-guard.mjs from agent-config v0.26.0 and must
+// MultiEdit, NotebookEdit, Bash, Agent, Task, the T3 Code launch tools and the tools of agi's MCP server) run as
+// `agi run hook planning-guard`. It is a port of assets/planning-guard.mjs from agent-config v0.26.0 and must
 // keep its behaviour: the recorded fixtures under testdata/hooks are the parity test.
 //
 // It holds a /planning session to planning: once the transcript shows /planning was started
@@ -11,6 +11,7 @@
 //   - FileWriteRule: file edits are denied unless they land under .plans/ at the repository root;
 //   - WriterAgentRule: sub-agents on the writer denylist, or started without subagent_type;
 //   - T3LaunchRule: T3 Code tools that start a child agent, a thread, a worktree or a scheduled run;
+//   - MCPWriteRule: the tools of agi's own MCP server that are not known to only read;
 //   - ShellWriteRule: Bash commands that are not on the planning allow-list (policy.go), that
 //     are not in one of its forms (grammar.go), that write outside .plans/ (redirects, known
 //     writing commands) or that change git history, branches or the checked-out tree.
@@ -38,6 +39,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitsafe"
 )
 
@@ -119,7 +121,7 @@ type Rule func(g *Guard, input any) string
 
 // Rules are the guard's rules in order (RULES). Git history and branch changes are part of the
 // shell rule.
-var Rules = []Rule{FileWriteRule, WriterAgentRule, T3LaunchRule, ShellWriteRule}
+var Rules = []Rule{FileWriteRule, WriterAgentRule, T3LaunchRule, MCPWriteRule, ShellWriteRule}
 
 // thrown carries a JavaScript throw (process.cwd() failing) to the rule that catches it.
 type thrown struct{ err error }
@@ -677,6 +679,25 @@ func T3LaunchRule(_ *Guard, input any) string {
 		return T3LaunchDetail(tool)
 	}
 	return ""
+}
+
+// ---------------------------------------------------------------- agi's MCP server
+
+// MCPWriteDetail is the detail MCPWriteRule denies with; tool is the bare name of the tool.
+func MCPWriteDetail(tool string) string {
+	return "the " + content.MCPServer + " tool " + tool + " changes the plan repo of the team, so it cannot run; its tools that read, " +
+		strings.Join(content.MCPReadTools(), " and ") + ", still run."
+}
+
+// MCPWriteRule denies every tool of agi's MCP server that is not known to only read. Its writes reach the whole team
+// at once.
+func MCPWriteRule(_ *Guard, input any) string {
+	name, _ := get(input, "tool_name").(string)
+	tool, ok := strings.CutPrefix(name, "mcp__"+content.MCPServer+"__")
+	if !ok || slices.Contains(content.MCPReadTools(), tool) {
+		return ""
+	}
+	return MCPWriteDetail(tool)
 }
 
 // ---------------------------------------------------------------- shell writes

@@ -160,6 +160,9 @@ type Config struct {
 	// member is written back as it was while InboxMode is "".
 	InboxModeErr error
 	inboxModeRaw string
+	// RepoTracking is not saved: the tracking that an install is about to write into the committed settings of a
+	// project, by project directory. A plan reads it before that file has it.
+	RepoTracking map[string]string
 	// unknownComponents is the saved component names this binary does not have, kept for saving.
 	unknownComponents []string
 	// extra is the unknown members of the saved objects, keyed by the object's path ("" is
@@ -171,7 +174,7 @@ type Config struct {
 // config.json, the repo and personal layers in .plans/settings.json and .plans/settings.local.json
 // (internal/plansettings resolves them). Empty strings mean unset.
 type PlanSettings struct {
-	Tracking      string // "local" | "git" | "kaneo"
+	Tracking      string // "local" | "git" | "plan-repo" | "kaneo"
 	KaneoInstance string // JSON kaneo.instance: a name from Config.KaneoInstances
 	KaneoURL      string // JSON kaneo.url: http(s) URL of a Kaneo instance
 	KaneoProject  string // JSON kaneo.project
@@ -440,9 +443,9 @@ func parsePlans(v value, prefix string) (PlanSettings, error) {
 			switch m.str {
 			case "":
 				fail(fmt.Errorf("%s: must not be empty", path))
-			case "local", "git", "kaneo":
+			case "local", "git", "plan-repo", "kaneo":
 			default:
-				fail(fmt.Errorf("%s: unknown value %q (want local, git or kaneo)", path, m.str))
+				fail(fmt.Errorf("%s: unknown value %q (want local, git, plan-repo or kaneo)", path, m.str))
 			}
 		case "kaneo":
 			if m.kind != kindObject {

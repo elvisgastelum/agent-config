@@ -187,6 +187,7 @@ var Rules = []planningguard.Rule{
 	translate(planningguard.FileWriteRule),
 	translate(planningguard.WriterAgentRule),
 	translate(planningguard.T3LaunchRule),
+	translate(planningguard.MCPWriteRule),
 	translate(planningguard.ShellWriteRule),
 }
 

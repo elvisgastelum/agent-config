@@ -1,11 +1,11 @@
 # Show the team who does what and what is done
 
-Items: `planning` keeps plans and tickets, `kaneo` tracks tickets on the team board, `mcp-server` shows team news.
+Items: `track` sets where progress is tracked, `planning` keeps plans and tickets, `kaneo` tracks them on a board, `mcp-server` gives tools for a plan repo.
 
 ## One source of truth
 
 - One place says who does what: Kaneo when the `kaneo` item is installed and the tickets live there, else the plan.
-- Never keep a second list in chat or a file. Work a plan whose tracker is Kaneo in Kaneo.
+- Never keep a second list. Work a plan whose tracker is Kaneo in Kaneo.
 - A plan lives in the team's plan repo when `.plans/settings.json` names one (`planRepo`), else in `.plans` of the code repository.
 
 ## Take a ticket
@@ -32,7 +32,7 @@ Without one, a write stays on this machine until pushed:
 - Pull before you read. In a worktree, add `--project <main checkout>` to each plan command, so all agents here use one copy.
 - `agi run plan publish --plan <id>` commits only the plan's folder and pushes the branch. Run it only when the user asks.
 
-To start a plan repo, the user runs these in a terminal, since a person must confirm a new remote:
+To start a plan repo, the user runs these in a terminal, to confirm the new remote:
 
 1. `agi run plan repo create <remote> --product <id>`, once per team.
 2. `agi run plan repo connect <remote> --product <id>` in each code repository, then they commit `.plans/settings.json`.
@@ -40,11 +40,11 @@ To start a plan repo, the user runs these in a terminal, since a person must con
 
 ## Compact a long history
 
-`agi run plan compact --plan <id>` folds the pushed events of a plan of the plan repo into a snapshot and deletes the files of events folded longer ago than `eventRetentionDays`; the plan reads the same. Only a person starts it: run it only when the user asks. Never delete event files yourself.
+`agi run plan compact --plan <id>` folds the pushed events of a plan of the plan repo into a snapshot and deletes event files older than `eventRetentionDays`; the plan reads the same. Run it only when the user asks. Never delete event files yourself.
 
 ## Over MCP
 
-The item `mcp-server` gives you the tools `inbox` (as `agi run inbox`) and `next` (tickets free to start). They only read: claim with `agi run claim`. The runtime starts the server; never run `agi run mcp` yourself.
+`mcp-server`, or `track` in the mode `plan-repo`, gives you tools. `inbox` and `next` (tickets free to start) only read. `claim`, `progress` (a status), `decide` and `block` write for the whole team: never call them while planning. The runtime starts the server; never run `agi run mcp` yourself.
 
 ## Example
 

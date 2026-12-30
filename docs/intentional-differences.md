@@ -42,7 +42,7 @@ Installing an item above the channel exits 2 and names the command that switches
 
 ### prd and sprint are Go-only
 
-The catalog has four Go-only items. Two are `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. After them comes `mcp-server`, which registers [the MCP server](plan-repo.md#the-mcp-server) `agi run mcp`. The fourth is `guide`, described below. The commands behind them are `agi run prd` and `agi run sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+The catalog has five Go-only items. Two are `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. After them come `track`, which sets [where progress is tracked](settings.md#the-track-progress-item), and `mcp-server`, which registers [the MCP server](plan-repo.md#the-mcp-server) `agi run mcp`. The fifth is `guide`, described below. The commands behind them are `agi run prd` and `agi run sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
 
 ### guide is Go-only
 

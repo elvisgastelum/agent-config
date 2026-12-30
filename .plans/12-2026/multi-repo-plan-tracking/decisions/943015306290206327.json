@@ -1,0 +1,8 @@
+{
+  "answer": "The recorded entry moves to the new matcher in one write, and what it created passes to the hooks that stay in its group.",
+  "decided_by": "recommendation",
+  "id": 943015306290206327,
+  "question": "What happens to an installed hook when a new version changes its matcher? (IPT-72)",
+  "topic": "tooling",
+  "why": "Before, the old entry stayed beside the new one: the guard ran twice and uninstall left one behind."
+}

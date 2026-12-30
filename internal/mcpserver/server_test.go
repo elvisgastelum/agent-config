@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -112,5 +113,70 @@ func TestCallLimit(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// TestWriteLimits: a call that writes answers within callLimit whatever the remote does, and its push gets the time that
+// the fetch and the wait left, never less than what the answer needs.
+func TestWriteLimits(t *testing.T) {
+	for name, fetch := range map[string]time.Duration{"fast": 0, "slow": time.Hour} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var pushes int
+				s := &server{ctx: t.Context(), working: make(chan struct{}, 1), Options: Options{
+					FetchToWrite: func(_ context.Context, limit time.Duration) (bool, func(context.Context, time.Duration)) {
+						time.Sleep(min(fetch, limit))
+						return true, func(ctx context.Context, limit time.Duration) {
+							pushes++
+							if limit < 5*time.Second && fetch == 0 {
+								t.Errorf("the push may wait %s", limit)
+							}
+							<-ctx.Done() // it works on the files until the end
+						}
+					},
+					Open: func(context.Context) (planstore.Store, error) { return planstore.Store{}, nil },
+					Warn: func(string) {},
+				}}
+				do := func(context.Context, planstore.Store) (wrote, error) { return wrote{}, nil }
+				_, _, err := s.write(t.Context(), &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{}}, do)
+				if err == nil || !strings.Contains(err.Error(), "not connected") || pushes != 0 {
+					t.Errorf("without a plan repo: %v, %d pushes", err, pushes)
+				}
+				ctx, leave, err := s.turn(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer leave()
+				end, _ := ctx.Deadline()
+				began := time.Now()
+				_, push := s.FetchToWrite(ctx, max(0, time.Until(end)-writeLimit))
+				res := s.finish(ctx, wrote{saved: "saved.", answer: func(ctx context.Context) (string, error) {
+					if left := time.Until(end); ctx.Err() != nil || left < answerLimit {
+						t.Errorf("%s are left for the answer", left)
+					}
+					return "", ctx.Err()
+				}}, push)
+				if res.err != nil || pushes != 1 || time.Since(began) > callLimit {
+					t.Errorf("%v, %d pushes, %s", res.err, pushes, time.Since(began))
+				}
+			})
+		})
+	}
+}
+
+// TestUnknownEnd: a write whose end cannot be found out is not reported as an error, which the agent would take for no
+// write.
+func TestUnknownEnd(t *testing.T) {
+	s := &server{Options: Options{Warn: func(string) {}}}
+	ctx, cancel := context.WithTimeout(t.Context(), callLimit)
+	defer cancel()
+	push := func(context.Context, time.Duration) {}
+	got := s.finish(ctx, wrote{"recorded.", func(context.Context) (string, error) { return "", errors.New("no\nluck") }}, push)
+	if got.err != nil || !strings.Contains(got.text, `recorded. It is saved on this machine`) || !strings.Contains(got.text, `no\nluck`) {
+		t.Errorf("%+v", got)
+	}
+	got = s.finish(ctx, wrote{"claimed.", func(context.Context) (string, error) { return "", &lostError{"lost"} }}, push)
+	if got.err == nil || got.err.Error() != "lost" {
+		t.Errorf("%+v", got)
 	}
 }

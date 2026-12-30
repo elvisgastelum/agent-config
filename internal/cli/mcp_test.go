@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/elvisgastelum/agent-config/internal/content"
 )
 
 // sockets counts the open sockets of this process, 0 where /proc does not say.
@@ -52,7 +54,7 @@ func TestMCP(t *testing.T) {
 			t.Fatal(err)
 		}
 		tools, err := c.ListTools(t.Context(), nil)
-		if err != nil || len(tools.Tools) != 2 {
+		if err != nil || len(tools.Tools) != len(content.MCPReadTools())+len(content.MCPWriteTools()) {
 			t.Errorf("tools %v, %v", tools, err)
 		}
 		for tool, want := range map[string]string{"next": "ticket " + m.has, "inbox": "no updates for this session"} {

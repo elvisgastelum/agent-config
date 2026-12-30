@@ -359,7 +359,7 @@ func (s *session) settings(it catalog.Item, project string, rts []string, i int,
 	if set.Choices != nil {
 		opts := make([]option, len(set.Choices))
 		for j, c := range set.Choices {
-			opts[j] = option{value: c, label: c}
+			opts[j] = option{value: c, label: c, hint: set.Hints[c]}
 		}
 		if initial == "" {
 			initial = set.Choices[0]
@@ -395,5 +395,6 @@ func (s *session) plan(it catalog.Item, project string, rts []string, settings m
 	if err != nil {
 		return s.fail(err)
 	}
+	s.item, s.project = it.ID, project
 	return s.confirmApply(plan, cfg, warns)
 }

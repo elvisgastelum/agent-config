@@ -19,6 +19,7 @@ A denied call returns a PreToolUse deny decision whose reason starts with `This 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) outside `.plans/` at the repository root, and any write under a `.git` folder inside it (any letter case): a `.git/config` or hook there would run code when git runs in that folder. The same rule applies to shell writes.
 - Sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`). Read-only agents still run.
 - T3 Code tools that start work in another thread, worktree or schedule.
+- The tools of agi's own [MCP server](plan-repo.md#the-mcp-server) that write (`claim`, `progress`, `decide`, `block`), and any tool of it that the guard does not know. `inbox` and `next` only read and still run.
 - Bash commands that are not on the allow-list below, or that break one of its limits.
 - On Windows, every call of the `PowerShell` tool and Bash commands that run `powershell`, `pwsh`, `cmd`, `wsl` and the other launchers listed in [windows.md](windows.md).
 

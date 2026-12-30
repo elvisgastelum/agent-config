@@ -350,7 +350,7 @@ func TestParsePlanSettings(t *testing.T) {
 		{"unknown key", `{"foo":1}`, PlanSettings{}, "foo: unknown field"},
 		{"kaneo token", `{"kaneo":{"token":"x"}}`, PlanSettings{}, "kaneo.token: " + tokenMsg},
 		{"api token", `{"apiToken":"x"}`, PlanSettings{}, "apiToken: " + tokenMsg},
-		{"bad tracking", `{"tracking":"svn"}`, PlanSettings{Tracking: "svn"}, `tracking: unknown value "svn" (want local, git or kaneo)`},
+		{"bad tracking", `{"tracking":"svn"}`, PlanSettings{Tracking: "svn"}, `tracking: unknown value "svn" (want local, git, plan-repo or kaneo)`},
 		{"bad url", `{"kaneo":{"url":"ftp://x"}}`, PlanSettings{KaneoURL: "ftp://x"}, "kaneo.url: must be an http or https URL"},
 		{"both", `{"kaneo":{"instance":"a","url":"https://x.io"}}`, PlanSettings{KaneoInstance: "a", KaneoURL: "https://x.io"}, "kaneo: set instance or url, not both"},
 		{"wrong type", `{"tracking":3}`, PlanSettings{}, "tracking: must be a string"},

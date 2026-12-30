@@ -1,0 +1,8 @@
+{
+  "answer": "progress refuses a ticket that another person or session has claimed and allows an unclaimed one. block refuses a loop and tickets of two plans. decide refuses a scope or a superseded decision that the plan does not have, and records decided_by recommendation unless told otherwise.",
+  "decided_by": "recommendation",
+  "id": 943015306290206324,
+  "question": "What do progress, block and decide refuse? (IPT-72)",
+  "topic": "tracking",
+  "why": "The store itself checks none of this, and an agent cannot see the mistake in the answer of a plain write."
+}

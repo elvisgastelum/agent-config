@@ -23,30 +23,31 @@ import (
 
 // The moments of a session, as Claude Code writes them on stdin.
 const (
-	startup  = `"hook_event_name":"SessionStart","source":"startup"`
-	compact  = `"hook_event_name":"SessionStart","source":"compact"`
-	cleared  = `"hook_event_name":"SessionStart","source":"clear"`
-	resume   = `"hook_event_name":"SessionStart","source":"resume"`
-	fork     = `"hook_event_name":"SessionStart","source":"fork"`
-	prompt   = `"hook_event_name":"UserPromptSubmit","prompt":"go on"`
-	list     = `"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}`
-	claim    = `"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"agi run claim A1"}`
-	commit   = `"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"git add . && git commit -m x"}`
-	openPR   = `"hook_event_name":"PostToolUse","tool_name":"mcp__t3-code__pull_request_create","tool_input":{"title":"x"}`
-	stops    = `"hook_event_name":"Stop","stop_hook_active":false`
-	stopsYet = `"hook_event_name":"Stop","stop_hook_active":true`
+	startup   = `"hook_event_name":"SessionStart","source":"startup"`
+	compact   = `"hook_event_name":"SessionStart","source":"compact"`
+	cleared   = `"hook_event_name":"SessionStart","source":"clear"`
+	resume    = `"hook_event_name":"SessionStart","source":"resume"`
+	fork      = `"hook_event_name":"SessionStart","source":"fork"`
+	prompt    = `"hook_event_name":"UserPromptSubmit","prompt":"go on"`
+	list      = `"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}`
+	claim     = `"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"agi run claim A1"}`
+	claimTool = `"hook_event_name":"PostToolUse","tool_name":"mcp__agi__claim","tool_input":{"ticket":"A1"}`
+	commit    = `"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"git add . && git commit -m x"}`
+	openPR    = `"hook_event_name":"PostToolUse","tool_name":"mcp__t3-code__pull_request_create","tool_input":{"title":"x"}`
+	stops     = `"hook_event_name":"Stop","stop_hook_active":false`
+	stopsYet  = `"hook_event_name":"Stop","stop_hook_active":true`
 )
 
 // TestMoments: which moments show the inbox in which mode, and after which the agent has lost what it was shown.
 func TestMoments(t *testing.T) {
 	starts := []string{startup, compact, cleared}
 	goesOn := []string{resume, fork}
-	rest := []string{prompt, list, claim, commit, openPR, stops, stopsYet, `"hook_event_name":"Other"`}
+	rest := []string{prompt, list, claim, claimTool, commit, openPR, stops, stopsYet, `"hook_event_name":"Other"`}
 	for mode, want := range map[config.InboxMode][]string{
 		config.InboxOff:          nil,
 		config.InboxSessionStart: slices.Concat(starts, goesOn),
 		config.InboxDeltas:       slices.Concat(starts, goesOn, []string{prompt}),
-		config.InboxCheckpoints:  {claim, commit, openPR, stops},
+		config.InboxCheckpoints:  {claim, claimTool, commit, openPR, stops},
 	} {
 		for _, moment := range slices.Concat(starts, goesOn, rest) {
 			var in input
