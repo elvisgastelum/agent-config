@@ -19,7 +19,10 @@ import (
 var TicketStatuses = []string{"todo", "in_progress", "done"}
 
 // PlanStatuses are the values of plan.status.
-var PlanStatuses = []string{"interview", "review", "written"}
+var PlanStatuses = []string{"interview", "review", PlanWritten}
+
+// PlanWritten is the status of a plan whose tickets can be started.
+const PlanWritten = "written"
 
 // PlanEdit is what the edit form changed. Each field that is not nil is saved; the others keep
 // what the plan holds when it is saved, so a change made meanwhile (by an agent, say) to a field

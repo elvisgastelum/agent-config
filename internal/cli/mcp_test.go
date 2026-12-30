@@ -34,6 +34,7 @@ func TestMCP(t *testing.T) {
 	claimFixture(t)
 	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'git.example.com/team/app' WHERE id = 'T1'")
 	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'git.example.com/team/api' WHERE id = 'T2'")
+	mustRun(t, "run", "query", "UPDATE plan SET status = 'written'")
 
 	before := sockets()
 	for _, m := range []struct {

@@ -419,7 +419,7 @@ agi from a version without these tools, the next `agi` command replaces the hook
 The [Track progress item](settings.md#the-track-progress-item) with `plan-repo` adds the same server. With both items installed there is one
 entry, and it stays until both are uninstalled.
 
-**What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans. Only
+**What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans that are written: it names the drafts it leaves out. Only
 those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
 nobody, then those of others; within that, by plan and ticket id. The answer also counts the tickets that are claimed or blocked.
 

@@ -22,7 +22,7 @@ func PlanRepoTargets() []string {
 
 type planRepoData struct {
 	Server, Cont, ListPlans, SessionsTable, EpicPRURLColumn string
-	Inbox, InboxShort, Sharing, WrittenStatus               string
+	Inbox, InboxShort, Sharing                              string
 	Claude, Brief, UnknownSession                           bool
 }
 
@@ -33,10 +33,9 @@ func PlanRepoSection(target string, rt tiers.Runtime) (string, bool) {
 		Sharing: strings.TrimSpace(content.MustRender("loop/plan-repo-sharing.md.tmpl", nil)),
 		Server:  content.MCPServer, ListPlans: strings.Replace(ListPlans, " --project <main checkout root>", "", 1),
 		Cont: "`/" + content.Continue + "`", SessionsTable: SessionsTable, EpicPRURLColumn: EpicPRURLColumn,
-		WrittenStatus: WrittenStatus,
-		Inbox:         "Call the `inbox` tool of the `" + content.MCPServer + "` MCP server, or run `agi run inbox`,",
-		InboxShort:    "call the `inbox` tool of the `" + content.MCPServer + "` MCP server",
-		Claude:        rt == tiers.Claude, Brief: target == content.Brief,
+		Inbox:      "Call the `inbox` tool of the `" + content.MCPServer + "` MCP server, or run `agi run inbox`,",
+		InboxShort: "call the `inbox` tool of the `" + content.MCPServer + "` MCP server",
+		Claude:     rt == tiers.Claude, Brief: target == content.Brief,
 		UnknownSession: rt == tiers.OpenCode || rt == tiers.Pi,
 	}
 	if rt == tiers.Codex {

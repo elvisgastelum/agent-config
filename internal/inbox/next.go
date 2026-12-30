@@ -59,7 +59,7 @@ func nextText(ctx context.Context, me planstore.Origin, planRepo string, plans [
 		opt.Max = DefaultNext
 	}
 	var offers []offer
-	var broken, partly []string
+	var broken, partly, drafts []string
 	claimed, blocked := 0, 0
 	for _, t := range plans {
 		if t.Err != nil {
@@ -68,6 +68,10 @@ func nextText(ctx context.Context, me planstore.Origin, planRepo string, plans [
 		}
 		s := scopeOf(me, t, planCursor{})
 		if s == nil {
+			continue
+		}
+		if t.Status != planstore.PlanWritten {
+			drafts = append(drafts, ident(t.ID))
 			continue
 		}
 		if t.SetAside > 0 {
@@ -138,7 +142,7 @@ func nextText(ctx context.Context, me planstore.Origin, planRepo string, plans [
 	for _, p := range []struct {
 		plans []string
 		what  string
-	}{{broken, "agi cannot read %s, so their tickets are missing here."}, {partly, "agi reads %s only in part, so a blocker can be missing here."}} {
+	}{{broken, "agi cannot read %s, so their tickets are missing here."}, {partly, "agi reads %s only in part, so a blocker can be missing here."}, {drafts, "Nothing is offered of %s: they are drafts, whose status is not yet written."}} {
 		if len(p.plans) > 0 {
 			names := strings.Join(p.plans[:min(len(p.plans), limits[problems])], ", ")
 			if more := len(p.plans) - limits[problems]; more > 0 {

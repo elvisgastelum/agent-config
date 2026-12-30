@@ -119,7 +119,6 @@ func TestPlanRepoSections(t *testing.T) {
 		_, cont, _ := strings.Cut(team["continue"], planRepoHeading)
 		wantAll(t, string(rt)+" continue", cont,
 			"and always again before you close a ticket",
-			"Take one only when its plan has `status = 'written'`",
 			"the parent sets it back to `todo` and releases its claim",
 			"tell the user that `agi run plan move` copies those plans there",
 			"Only when `tracking` is `kaneo` in that file or in `.plans/settings.local.json` of the main checkout, which wins, or, when neither sets it, as `plans.tracking`",
