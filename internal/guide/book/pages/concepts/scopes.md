@@ -44,5 +44,5 @@ Each `uninstall` removes only its own copy. To look before anything changes, add
 To see where each item is installed, run `agi catalog`. It has a line like this for each one:
 
 ```output
-installed: user (claude, codex); project /home/ana/bookings (claude, codex)
+installed: user (claude, codex); project /home/jane/bookings (claude, codex)
 ```
