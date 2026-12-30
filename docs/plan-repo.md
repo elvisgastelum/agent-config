@@ -140,7 +140,7 @@ pushed first wins**. The command prints the result after its own push:
 | First word | Exit code | Meaning |
 | --- | --- | --- |
 | `claimed` | 0 | The ticket is yours |
-| `pending` | 0 | The claim is only on this machine, for example because you are offline. It does not count yet, and somebody else can still be first. The next command that can push sends it |
+| `pending` | 0 | The claim is only on this machine, for example because you are offline. It does not count yet, and somebody else can still be first. The next command that can push sends it. You see this too when you claim your own ticket again and agi cannot push that: somebody may have taken it over since |
 | `error: lost` | 1 | Another claim was pushed first. Yours is released |
 
 When somebody has the ticket already, the command writes nothing, names the owner and exits 1. When you have it, it keeps

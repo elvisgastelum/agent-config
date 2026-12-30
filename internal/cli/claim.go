@@ -173,6 +173,11 @@ func sayClaimed(cmd *cobra.Command, t claimTicket, id string, old *planstore.Cla
 	case planstore.ClaimHeld, planstore.ClaimStale:
 		_, err = fmt.Fprintf(out, "claimed %s: %s%s\n", t.name(), planstore.PlainText(t.title, 0), from)
 	case planstore.ClaimPending:
+		if c.Renewal {
+			_, err = fmt.Fprintf(out, "pending %s: %s\nThe ticket was yours when this machine last synced, but agi could not push that you still work on it. Somebody may have taken it over since. `agi run claim` shows it after the next sync.\n",
+				t.name(), planstore.PlainText(t.title, 0))
+			break
+		}
 		_, err = fmt.Fprintf(out, "pending %s: %s%s\nThe claim is only on this machine and does not count yet: whoever pushes a claim first gets the ticket. The next agi command that can push sends it; `agi run claim` shows whether it counts.\n",
 			t.name(), planstore.PlainText(t.title, 0), from)
 	default:

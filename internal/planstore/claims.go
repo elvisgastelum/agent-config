@@ -462,7 +462,7 @@ type ClaimState string
 
 const (
 	ClaimHeld     ClaimState = "claimed"  // it is pushed, and it was first
-	ClaimPending  ClaimState = "pending"  // it is only on this machine and does not count yet
+	ClaimPending  ClaimState = "pending"  // it, or its renewal, is only on this machine and does not count yet
 	ClaimStale    ClaimState = "stale"    // like claimed, but its session was not seen for StaleAfter
 	ClaimLost     ClaimState = "lost"     // another claim was first
 	ClaimReleased ClaimState = "released" // its owner gave it up, or somebody took it over
@@ -472,6 +472,9 @@ const (
 type ClaimInfo struct {
 	Claim
 	State ClaimState
+	// Renewal is whether the claim itself was pushed, and only the event that renews it waits. The state is then
+	// pending: a claim that was renewed may have been stale, so somebody may have taken it over in the meantime.
+	Renewal bool
 	// Sent is whether the remote has the last change of the claim: its release when it has one.
 	Sent bool
 	By   *Claim
@@ -652,9 +655,20 @@ func (p Plan) claimInfos(ctx context.Context, pick func(claims map[string]*Claim
 			release[e.Key["claim_id"].(string)] = e.ID
 		}
 	}
-	files := make([]string, len(picked))
+	files := make([]string, len(picked), 2*len(picked))
+	renewed := map[string]string{} // by claim, the file of the newest event that renews it
 	for i, c := range picked {
 		files[i] = claimFile(p.ID, cmp.Or(release[c.ID], c.event))
+	}
+	for _, e := range events {
+		if e.Table == claimsTable && e.Field == seenField {
+			renewed[e.Key["claim_id"].(string)] = claimFile(p.ID, e.ID)
+		}
+	}
+	for _, c := range picked {
+		if file := renewed[c.ID]; file != "" {
+			files = append(files, file)
+		}
 	}
 	sent, err := p.Repo.Pushed(ctx, files)
 	if err != nil {
@@ -678,6 +692,8 @@ func (p Plan) claimInfos(ctx context.Context, pick func(claims map[string]*Claim
 			info.State = ClaimReleased
 		case !info.Sent:
 			info.State = ClaimPending
+		case renewed[c.ID] != "" && !sent[renewed[c.ID]]:
+			info.State, info.Renewal = ClaimPending, true
 		case c.Stale(now):
 			info.State = ClaimStale
 		default:

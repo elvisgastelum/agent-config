@@ -229,6 +229,9 @@ func TestOwnerCameBack(t *testing.T) {
 	var taken string
 	b.Command(true, func() { taken = claim(b, as(b, "ben", "s2"), true) })
 	a.Quiet(func() { claim(a, as(a, "ana", ""), false) }) // says that ana still works on it
+	if c := state(a, id1); c.State != planstore.ClaimHeld || c.Renewal {
+		t.Errorf("a renewal that was pushed: %+v", c)
+	}
 	Contains(t, b.Command(false, nil), "ticket T1 stays with ana, who came back before your claim was pushed")
 	owner(t, a, b, id1)
 	if c := state(a, taken); c.LostTo != id1 {
@@ -299,6 +302,27 @@ func TestOwnerMovedMeanwhile(t *testing.T) {
 		Contains(t, b.Command(false, nil), "belongs to ana (session s9)")
 		owner(t, a, b, moved)
 	}
+}
+
+// TestRenewalIsPending: an owner who comes back offline is not told that the ticket is theirs.
+func TestRenewalIsPending(t *testing.T) {
+	_, a, b := Machines(t)
+	a.Quiet(func() { writeClaim(a, id1, "ana", old(), "{}") })
+	b.Quiet(nil)
+	var taken string
+	b.Quiet(func() { taken = claim(b, as(b, "ben", "s2"), true) })
+	a.M.Use()
+	if id := claim(a, as(a, "ana", ""), false); id != id1 { // no sync, as when the remote is away
+		t.Fatalf("claimed %s", id)
+	}
+	if c := state(a, id1); c.State != planstore.ClaimPending || !c.Renewal {
+		t.Errorf("%+v", c)
+	}
+	a.Quiet(nil)
+	if c := state(a, id1); c.State != planstore.ClaimReleased || c.By == nil || c.By.ID != taken {
+		t.Errorf("%+v", c)
+	}
+	owner(t, a, b, taken)
 }
 
 // TestLoserIsToldAfterACrash: agi is killed after it released the claim and before it said so.
