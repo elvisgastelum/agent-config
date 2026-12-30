@@ -2572,6 +2572,42 @@
    "decision": "allow"
   },
   {
+   "name": "allow agi guide list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide list"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "allow agi guide planning",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide planning"
+   },
+   "decision": "allow"
+  },
+  {
    "name": "deny agi guide --json",
    "transcript": [
     {
@@ -2586,6 +2622,63 @@
    "tool_name": "Bash",
    "tool_input": {
     "command": "agi guide --json"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agi guide --serve",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide --serve"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agi guide --epub",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide --epub"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny agi guide --epub=x.epub",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide --epub=x.epub"
    },
    "decision": "deny",
    "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."

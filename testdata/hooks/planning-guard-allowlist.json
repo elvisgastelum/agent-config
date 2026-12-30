@@ -1537,8 +1537,36 @@
    "decision": "allow"
   },
   {
+   "name": "agi guide list",
+   "command": "agi guide list",
+   "decision": "allow"
+  },
+  {
+   "name": "agi guide planning",
+   "command": "agi guide planning",
+   "decision": "allow"
+  },
+  {
    "name": "agi guide --json",
    "command": "agi guide --json",
+   "decision": "deny",
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, guide, run inbox, run products list, run prd id, find, check and scan, --version and --help."
+  },
+  {
+   "name": "agi guide --serve",
+   "command": "agi guide --serve",
+   "decision": "deny",
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, guide, run inbox, run products list, run prd id, find, check and scan, --version and --help."
+  },
+  {
+   "name": "agi guide --epub",
+   "command": "agi guide --epub",
+   "decision": "deny",
+   "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, guide, run inbox, run products list, run prd id, find, check and scan, --version and --help."
+  },
+  {
+   "name": "agi guide --epub=x.epub",
+   "command": "agi guide --epub=x.epub",
    "decision": "deny",
    "detail": "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, guide, run inbox, run products list, run prd id, find, check and scan, --version and --help."
   },

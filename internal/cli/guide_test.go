@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -17,6 +20,8 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/guide"
 	"github.com/elvisgastelum/agent-config/internal/guide/card"
 	"github.com/elvisgastelum/agent-config/internal/guide/cards"
+	"github.com/elvisgastelum/agent-config/internal/guide/serve"
+	"github.com/elvisgastelum/agent-config/internal/guide/web"
 	"github.com/elvisgastelum/agent-config/internal/guide/workflows"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -31,7 +36,9 @@ func TestGuideOverview(t *testing.T) {
 }
 
 func TestGuideChangesNothing(t *testing.T) {
-	calls := [][]string{{"guide"}, {"guide", "list"}, {"guide", "run", "query"}}
+	fakeServer(t)
+	calls := [][]string{{"guide"}, {"guide", "list"}, {"guide", "run", "query"}, {"guide", "--serve"},
+		{"guide", "--epub=" + filepath.Join(t.TempDir(), "guide.epub"), "--force"}}
 	check := func(t *testing.T, home string) {
 		t.Helper()
 		before := treeState(t, home)
@@ -55,6 +62,121 @@ func TestGuideChangesNothing(t *testing.T) {
 		}
 		check(t, home)
 	})
+}
+
+// fakeServer replaces the server and gives the options of each call of it.
+func fakeServer(t *testing.T) *[]serve.Options {
+	t.Helper()
+	var calls []serve.Options
+	old := runServer
+	t.Cleanup(func() { runServer = old })
+	runServer = func(_ context.Context, o serve.Options) error {
+		calls = append(calls, o)
+		_, err := io.WriteString(o.Out, "served\n")
+		return err
+	}
+	return &calls
+}
+
+func TestGuideServe(t *testing.T) {
+	contentEnv(t)
+	t.Chdir(t.TempDir())
+	calls := fakeServer(t)
+	file := filepath.Join(t.TempDir(), "guide.epub")
+	runWant(t, ExitOK, "guide", "--epub="+file)
+	want := readFile(t, file)
+	for _, tt := range []struct {
+		args []string
+		port int
+	}{
+		{[]string{"--serve"}, 0},
+		{[]string{"--serve", "--port=8080"}, 8080},
+		{[]string{"--serve", "--port", "8080"}, 8080},
+	} {
+		*calls = nil
+		out := guideOutput(t, tt.args...)
+		if len(*calls) != 1 {
+			t.Fatalf("%q: %d calls of the server", tt.args, len(*calls))
+		}
+		o := (*calls)[0]
+		if o.Port != tt.port || o.Terminal || o.Open != nil || out != "served\n" {
+			t.Errorf("%q: port %d, terminal %v, open set %v, stdout %q", tt.args, o.Port, o.Terminal, o.Open != nil, out)
+		}
+		if _, err := fs.ReadFile(o.Files, "index.html"); err != nil {
+			t.Errorf("%q: %v", tt.args, err)
+		}
+		if got, err := fs.ReadFile(o.Files, web.EPUBName); err != nil || string(got) != want {
+			t.Errorf("%q: the EPUB of the site differs from that of --epub: %v", tt.args, err)
+		}
+	}
+}
+
+func TestGuideOptionsRefused(t *testing.T) {
+	contentEnv(t)
+	t.Chdir(t.TempDir())
+	calls := fakeServer(t)
+	const (
+		serveIt = "`agi guide --serve`"
+		epubIt  = "`agi guide --epub=<file>`"
+		portIt  = "`agi guide --serve --port=<n>`"
+		forceIt = "`agi guide --epub --force`"
+		number  = "`agi guide --serve --port=8080`"
+	)
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--serve", "--epub"}, serveIt},
+		{[]string{"query", "--serve"}, serveIt},
+		{[]string{"list", "--serve"}, "`agi guide list`"},
+		{[]string{"query", "--epub"}, epubIt},
+		{[]string{"--epub", "book.epub"}, epubIt},
+		{[]string{"--port=80"}, portIt},
+		{[]string{"--epub", "--port=80"}, portIt},
+		{[]string{"--force"}, forceIt},
+		{[]string{"--serve", "--force"}, forceIt},
+		{[]string{"--epub="}, epubIt},
+		{[]string{"--serve", "--port=0"}, number},
+		{[]string{"--serve", "--port=65536"}, number},
+		{[]string{"--serve", "--port=-1"}, number},
+		{[]string{"--serve", "--port=abc"}, number},
+		{[]string{"--serve", "--port="}, number},
+	} {
+		code, out, errs := run(append([]string{"guide"}, tt.args...)...)
+		if code != ExitUsage || out != "" {
+			t.Errorf("%q: code=%d stdout=%q", tt.args, code, out)
+		}
+		wants(t, strings.Join(tt.args, " "), errs, tt.want)
+	}
+	if len(*calls) != 0 {
+		t.Errorf("%d calls of the server", len(*calls))
+	}
+	if left := treeState(t, "."); len(left) > 1 {
+		t.Errorf("the folder is not empty: %v", left)
+	}
+}
+
+func TestGuideHelpWins(t *testing.T) {
+	contentEnv(t)
+	t.Chdir(t.TempDir())
+	calls := fakeServer(t)
+	all := [][]string{{"guide", "--serve", "--port", "--help"}, {"--help", "guide", "--epub"}}
+	for _, help := range []string{"--help", "-h"} {
+		for _, option := range [][]string{{"--serve"}, {"--epub"}, {"--port", "80"}, {"--force"}} {
+			all = append(all, slices.Concat([]string{"guide", help}, option), slices.Concat([]string{"guide"}, option, []string{help}))
+		}
+	}
+	for _, args := range all {
+		if code, out, errs := run(args...); code != ExitOK || out != helpText()+"\n" || errs != "" {
+			t.Errorf("%q: code=%d stderr=%q stdout=%.80q", args, code, errs, out)
+		}
+	}
+	if len(*calls) != 0 {
+		t.Errorf("%d calls of the server", len(*calls))
+	}
+	if left := treeState(t, "."); len(left) > 1 {
+		t.Errorf("the folder is not empty: %v", left)
+	}
 }
 
 // guideOutput is the stdout of a call of `agi guide` that works.
@@ -280,7 +402,8 @@ func TestGuidePointersResolve(t *testing.T) {
 	found := 0
 	for where, text := range everyGuideText(t) {
 		for _, m := range pointer.FindAllStringSubmatch(text, -1) {
-			if strings.Contains(m[1], "<") {
+			// The last two are options of guide, not pages.
+			if strings.Contains(m[1], "<") || m[1] == "--serve" || m[1] == "--epub" {
 				continue
 			}
 			found++

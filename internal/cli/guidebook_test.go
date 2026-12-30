@@ -89,8 +89,16 @@ func TestGuideBookCommands(t *testing.T) {
 		if p.Name != c.Name {
 			t.Errorf("%s: shares the page %s", c.Name, p.Name)
 		}
-		md := pages["commands/"+c.Name].Markdown
-		wants(t, c.Name, md, sentence(c.Summary), "**When to use it:** "+sentence(c.When))
+		g := pages["commands/"+c.Name]
+		md := g.Markdown
+		// The site and the EPUB show the summary above the text, so the text does not start with it.
+		if g.Summary != plain(c.Summary) {
+			t.Errorf("%s: summary %q, want %q", c.Name, g.Summary, plain(c.Summary))
+		}
+		if intro, _, _ := strings.Cut("\n"+md, "\n## "); strings.Contains(intro, sentence(c.Summary)) {
+			t.Errorf("%s: the text repeats the summary", c.Name)
+		}
+		wants(t, c.Name, md, "**When to use it:** "+sentence(c.When))
 		for _, l := range usageLines(registry[c.Name]) {
 			wants(t, c.Name, md, "```text\n"+agiPrefix(c)+l.form+"\n```")
 		}
@@ -127,6 +135,32 @@ func TestGuideBookCommands(t *testing.T) {
 			wants(t, c.Name, line, "[`"+o+"`](../items/"+o+".md)")
 		}
 	}
+}
+
+// The menu has the commands of agi, `agi run`, the item commands, then those a runtime runs.
+func TestGuideBookCommandOrder(t *testing.T) {
+	var core, items []string
+	for _, c := range commands.All() {
+		switch {
+		case c.RuntimeRun || c.Name == commands.Run:
+		case c.Core():
+			core = append(core, c.Name)
+		default:
+			items = append(items, c.Name)
+		}
+	}
+	want := slices.Concat(core, []string{commands.Run}, items, []string{"runtime"})
+	var got []string
+	for _, p := range guideBookOf(t).Pages {
+		if p.Section == book.Commands {
+			got = append(got, p.Name)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("command pages = %q, want %q", got, want)
+	}
+	md := generatedPages(t)["commands/"+commands.Guide].Markdown
+	wants(t, commands.Guide, lineWith(md, "**Reads or writes:**"), "`--epub`")
 }
 
 // A page may move a part of a usage text to its table, but may not lose it.

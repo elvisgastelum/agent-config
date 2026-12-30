@@ -17,7 +17,7 @@ type registration struct {
 	// preflight, so it never prints notices, writes config or re-applies on the way.
 	ownArgs bool
 	// noSync marks a command that never syncs the plan repo, not even to commit there: one that runs all the
-	// time by itself, and guide, which only prints and which every guard lets pass.
+	// time by itself, and guide, which needs no plan and which every guard lets pass.
 	noSync bool
 	// skipReapply marks a command that has the preflight without the start-up re-apply.
 	skipReapply bool

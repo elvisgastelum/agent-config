@@ -129,8 +129,8 @@ func TestRealTables(t *testing.T) {
 			}
 		}
 	}
-	// The rule about `agi run` is a list line that starts like a command line.
-	if got := count(cmds, "- `agi ") - count(cmds, "- `agi run` alone"); got != lines {
+	// The rules about `agi run` and the options of guide are list lines that start like a command line.
+	if got := count(cmds, "- `agi ") - count(cmds, "- `agi run` alone") - count(cmds, "- `agi guide --serve`"); got != lines {
 		t.Errorf("%d command lines, want %d", got, lines)
 	}
 	for _, it := range catalog.Items() {
@@ -208,6 +208,7 @@ func TestRules(t *testing.T) {
 		"- [writes plans]: changes only plans, in `.plans` or in the plan repo of the team, which agi then pushes. Reading a plan is free; change only the plan you are working on.\n",
 		"- `agi run` alone only lists, so run it freely; with a command after it, the mark of that command counts.\n",
 		"- Never run `agi uninstall` or `agi self-update` on your own, not even when a skill says so: the user must ask for it.\n",
+		"- `agi guide --serve` and `agi guide --epub` are for people: run them only when the user asks for it. The first keeps a server running, the second writes a file.\n",
 		"A command with items in parentheses works only when one of them is installed. `agi run` lists the commands installed here.\n",
 	} {
 		if !strings.Contains(text, rule) {

@@ -324,6 +324,42 @@
    "decision": "allow"
   },
   {
+   "name": "agi guide list",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide list"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "agi guide planning",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide planning"
+   },
+   "decision": "allow"
+  },
+  {
    "name": "agi guide --json",
    "transcript": [
     {
@@ -338,6 +374,63 @@
    "tool_name": "Bash",
    "tool_input": {
     "command": "agi guide --json"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "agi guide --serve",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide --serve"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "agi guide --epub",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide --epub"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "agi guide --epub=x.epub",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi guide --epub=x.epub"
    },
    "decision": "deny",
    "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."

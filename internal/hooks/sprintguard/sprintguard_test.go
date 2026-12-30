@@ -114,7 +114,7 @@ func TestAgentConfigForms(t *testing.T) {
 		{"run", "sprint", "next", "--json"}, {"run", "sprint", "backlog", "--json"},
 		{"run", "sprint", "tally", "--json"}, {"run", "sprint", "tally", "2026-07", "--json"},
 		{"run", "prd", "id", "app"}, {"run", "prd", "find", "PRD-1"}, {"run", "prd", "check", "a.md"}, {"run", "prd", "scan", "a.md"},
-		{"guide"}, {"guide", "run", "query"},
+		{"guide"}, {"guide", "run", "query"}, {"guide", "list"}, {"guide", "planning"},
 		{"company", "show", "--json"}, {"sprint", "tally", "--json"}, {"prd", "check", "a.md"}, {"prd", "find", "PRD-1"},
 		{"products", "list", "--json"}, {"sprint", "next"}, {"--help"}, {"-h"}, {"install", "--help"},
 	} {
@@ -131,7 +131,7 @@ func TestAgentConfigForms(t *testing.T) {
 		{"run", "products", "set", "x"}, {"run", "products", "add", "x"}, {"run", "query", "SELECT 1"}, {"run", "plan", "progress"},
 		{"catalog", "--json"}, {"status"}, {"run", "catalog"}, {"run", "--", "products", "list"},
 		{"install", "--", "--help"}, {"pla?", "export", "--out", "--help"},
-		{"guide", "--json"}, {"run", "guide"},
+		{"guide", "--json"}, {"guide", "--serve"}, {"guide", "--epub"}, {"guide", "--epub=x.epub"}, {"run", "guide"},
 	} {
 		if planningguard.CLIReads(args, sprintguard.Item) || planningguard.CLIWritesPages(args, sprintguard.Item) {
 			t.Errorf("%q: allowed", args)

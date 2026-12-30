@@ -13,8 +13,9 @@ import (
 // `agi run plan progress`.
 const Run = "run"
 
-// Guide is the command that prints the guide of agi. It only prints embedded texts, so every guard
-// lets it pass.
+// Guide is the command that prints the guide of agi. Without options it only prints embedded texts, so
+// every guard lets it pass. Its options are for people, one starts a server and one writes a file, so they
+// are no ReadFlags and every guard refuses them.
 const Guide = "guide"
 
 // MaxSummary and MaxWhen are the most bytes of a command's Summary and When. Each is one line, so
