@@ -152,13 +152,15 @@ dialog input { flex: 1; min-width: 0; }
 dialog .pages { margin: 0; font-size: 0.9375rem; }
 mark { background: var(--mark); color: var(--text); }
 
-@media (min-width: 60rem) {
+@media screen and (min-width: 60rem) {
   body { display: grid; grid-template-columns: 15rem minmax(0, 1fr); column-gap: 3rem; }
   header, footer { grid-column: 1 / -1; }
+  main { grid-column: 2; }
   #_menu { display: none; }
   #_nav[popover] { display: block; position: sticky; inset: 0 auto auto 0; align-self: start; width: auto; max-height: 100vh; padding: 1.5rem 0; border: 0; overflow-y: auto; }
 }
 
 @media print {
+  :root, :root[data-theme] { color-scheme: light; }
   header, footer, #_nav[popover], .turn, .quiz, .code button { display: none; }
 }

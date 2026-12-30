@@ -128,37 +128,45 @@ const el = (name, properties = {}, ...children) => {
 // Copy buttons. The clipboard exists only on https and on this computer.
 if (navigator.clipboard) {
   const shell = /^language-(sh|bash|zsh|shell|console|powershell)$/;
-  // A comment that starts at the start of a line or after a blank, outside quotes.
-  const comment = /^((?:[^'"]|'[^']*'|"[^"]*")*?)(?:^|\s+)#+(?:\s.*)?$/;
+  // A comment starts at the start of a line or after a blank, outside quotes.
+  const comment = /^((?:[^'"]|'[^']*'|"[^"]*")*?)(?:^|\s+)#.*$/;
+  const closed = /^(?:[^'"]|'[^']*'|"[^"]*")*$/; // a line that leaves no quote open
 
   // commands is the text of a block without shell comments: zsh takes a pasted comment for a command.
   const commands = (code) => {
     const text = code.textContent.trimEnd();
-    if (!shell.test(code.className) || text.includes('<<')) return text; // << starts a text, not commands
-    return text.split('\n').map((line) => line.replace(comment, '$1')).filter((line) => line.trim()).join('\n');
+    const lines = text.split('\n').map((line) => line.replace(comment, '$1'));
+    // After << or an open quote the next lines are a text, where # is no comment.
+    if (!shell.test(code.className) || text.includes('<<') || !lines.every((line) => closed.test(line))) return text;
+    return lines.filter((line) => line.trim()).join('\n');
   };
 
   const said = el('p', { className: 'unseen' });
   said.setAttribute('role', 'status');
   document.body.append(said);
+  let reset = () => {}; // takes back what the last copy said
   for (const code of document.querySelectorAll('pre > code:not(.language-output)')) {
     if (!commands(code)) continue;
     const button = el('button', { type: 'button' }, 'Copy');
     const box = el('div', { className: 'code' });
     code.parentNode.replaceWith(box);
     box.append(code.parentNode, button);
-    const say = (text) => {
-      button.textContent = text || 'Copy';
-      said.textContent = text;
-    };
     button.addEventListener('click', async () => {
+      reset(); // first, so that a screen reader also says the second "Copied"
+      let text = 'Copied';
       try {
         await navigator.clipboard.writeText(commands(code));
-        say('Copied');
       } catch {
-        say('Not copied');
+        text = 'Not copied';
       }
-      setTimeout(say, 2000, '');
+      button.textContent = text;
+      said.textContent = text;
+      const timer = setTimeout(() => reset(), 2000);
+      reset = () => {
+        clearTimeout(timer);
+        button.textContent = 'Copy';
+        said.textContent = '';
+      };
     });
   }
 }

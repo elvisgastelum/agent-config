@@ -168,8 +168,9 @@ func TestLinks(t *testing.T) {
 				}
 			}
 			for p, text := range pages {
-				if empty := strings.Contains(text, "It has no text yet."); found[p] == empty {
-					t.Errorf("%s: %s%s: reached = %v, a page without text = %v", name, mount, p, found[p], empty)
+				// Only the text of another page may lead to a draft without text, see TestDrafts.
+				if !found[p] && !strings.Contains(text, "It has no text yet.") {
+					t.Errorf("%s: %s%s: no page leads to it", name, mount, p)
 				}
 			}
 		}
