@@ -291,22 +291,134 @@ func TestTwoSecretsTakenOut(t *testing.T) {
 	Contains(t, b.Command(false, nil), name, "agi cannot merge the two")
 }
 
-// TestSecretStaysOut: a machine that compacted offline, before a secret was taken out of a snapshot, does not bring it
-// back.
+// offline does work on the machine while it cannot reach the plan repo.
+func offline(w Team, m *Machine, work func()) {
+	m.Helper()
+	away := w.R.Remote + ".away"
+	if err := os.Rename(w.R.Remote, away); err != nil {
+		m.Fatal(err)
+	}
+	m.Command(false, work)
+	if err := os.Rename(away, w.R.Remote); err != nil {
+		m.Fatal(err)
+	}
+	// The next command does not wait for the minute to end in which agi leaves a remote alone.
+	if err := os.Remove(filepath.Join(m.C.Home, "no-answer")); err != nil && !os.IsNotExist(err) {
+		m.Fatal(err)
+	}
+}
+
+// compactOffline is a compaction on a machine that does not know yet what the others did.
+func compactOffline(w Team, m *Machine) {
+	m.Helper()
+	offline(w, m, func() {
+		if rep := Compact(m, false); rep.Snapshots != 1 || rep.Folded != 1 {
+			m.Errorf("%+v", rep)
+		}
+	})
+}
+
+// TestSecretStaysOut: a machine that compacted offline, with the old text of an event and a higher id, does not bring
+// back a secret that was taken out, whichever file somebody took it out of.
 func TestSecretStaysOut(t *testing.T) {
+	for _, from := range []string{"the event", "the snapshot"} {
+		for _, late := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, late %t", from, late), func(t *testing.T) {
+				w := Start(t)
+				a, b := w.A, w.B
+				a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'hunter2' WHERE id = 'T1'") })
+				b.Quiet(nil)
+				if from == "the event" {
+					name := Events + filepath.Base(Files(a, Events)[0])
+					a.Quiet(func() { a.Write(name, strings.Replace(a.Read(name), "hunter2", "gone", 1)) })
+				}
+				a.Quiet(func() { Compact(a, false) })
+				compactOffline(w, b)
+				sync := func() { // the event goes before b syncs, or after it
+					*w.Clock = w.Clock.Add(31 * Day)
+					a.Quiet(func() { Compact(a, false) })
+					if len(Files(a, Events)) != 0 {
+						t.Error("the event is left")
+					}
+				}
+				if late {
+					sync()
+				}
+				if from == "the snapshot" {
+					a.Quiet(func() {
+						redact(a, "hunter2")
+						for _, file := range Files(a, Events) {
+							name := Events + filepath.Base(file)
+							a.Write(name, strings.Replace(a.Read(name), "hunter2", "gone", 1))
+						}
+					})
+				}
+				want := State(a)
+				if want[0][0][1] != "gone" {
+					t.Fatal(want)
+				}
+				b.Quiet(nil)
+				w.Same(t, want)
+				if from == "the snapshot" && !late {
+					a.Quiet(func() { Compact(a, false) }) // the edited event is folded again first
+				}
+				if !late {
+					sync()
+				}
+				w.Same(t, want)
+				for _, m := range []*Machine{a, b} {
+					if n := len(Files(m, Snapshots)); n < 2 {
+						t.Errorf("%d snapshots", n)
+					}
+					for _, file := range Files(m, Snapshots) {
+						if strings.Contains(m.Read(Snapshots+filepath.Base(file)), "hunter2") {
+							t.Errorf("%s: the secret is in %s", m.M.Name, file)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestSecretTakenOutBeforeTheDeletionIsPushed: the file of the event is gone on this machine only, when a person takes
+// the secret out of the snapshot.
+func TestSecretTakenOutBeforeTheDeletionIsPushed(t *testing.T) {
+	w := Start(t)
+	a := w.A
+	a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'hunter2' WHERE id = 'T1'") })
+	a.Quiet(func() { Compact(a, false) })
+	*w.Clock = w.Clock.Add(31 * Day)
+	if said := a.Command(true, func() { Compact(a, false) }); said != "" || len(Files(a, Events)) != 0 {
+		t.Fatal(said, Files(a, Events))
+	}
+	redact(a, "hunter2")
+	a.Quiet(nil)
+	want := State(a)
+	if want[0][0][1] != "gone" {
+		t.Fatal(want)
+	}
+	w.Same(t, want)
+}
+
+// TestSecretCrossesASnapshot: the edit waits on one machine while the other pushes its snapshot with the old text.
+func TestSecretCrossesASnapshot(t *testing.T) {
 	w := Start(t)
 	a, b := w.A, w.B
 	a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'hunter2' WHERE id = 'T1'") })
 	b.Quiet(nil)
 	a.Quiet(func() { Compact(a, false) })
-	b.Command(true, func() { Compact(b, false) }) // later, so its id is higher
+	compactOffline(w, b)
 	*w.Clock = w.Clock.Add(31 * Day)
 	a.Quiet(func() { Compact(a, false) })
-	a.Quiet(func() { redact(a, "hunter2") })
-	want := State(a)
-	if want[0][0][1] != "gone" {
-		t.Fatal(want)
+	if said := a.Command(true, func() { redact(a, "hunter2") }); said != "" {
+		t.Fatal(said)
 	}
+	want := State(a)
 	b.Quiet(nil)
+	a.Quiet(nil)
+	if want[0][0][1] != "gone" || len(Files(a, Snapshots)) != 2 || len(Files(a, Events)) != 0 {
+		t.Fatal(want, Files(a, Snapshots), Files(a, Events))
+	}
 	w.Same(t, want)
 }

@@ -211,6 +211,15 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		var both *CommitFile
 		switch {
 		case our == old || our == their:
+		case their == "" && old == "" && isSnapshot(name):
+			id = our
+			data, changed, err := s.refresh(ctx, name, our, r.remote, theirs)
+			if err != nil {
+				return err
+			}
+			if changed {
+				both = &CommitFile{Path: name, Data: data}
+			}
 		case their == old:
 			id = our
 		case our == "" || their == "":

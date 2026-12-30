@@ -99,15 +99,76 @@ func DecodeSnapshot(data []byte) (Snapshot, error) {
 // made offline before that does not bring a secret back. Among those the one in the snapshot with the highest id counts,
 // and so it does when there is none.
 func HeldEvents(snaps []Snapshot) map[string][]byte {
-	held, edited := map[string][]byte{}, map[string]bool{}
+	events := map[string][]byte{}
+	for id, h := range holding(snaps) {
+		events[id] = h.text
+	}
+	return events
+}
+
+// heldEvent is an event in a snapshot. folded is the git name of the text that the snapshot folded, before any edit.
+type heldEvent struct {
+	text   []byte
+	folded string
+	edited bool
+}
+
+func holding(snaps []Snapshot) map[string]heldEvent {
+	held := map[string]heldEvent{}
 	for _, s := range snaps {
 		for id, text := range s.Events {
-			if edit := blobID(text) != s.Folded[id]; edit || !edited[id] {
-				held[id], edited[id] = text, edit
+			if edited := blobID(text) != s.Folded[id]; edited || !held[id].edited {
+				held[id] = heldEvent{text, s.Folded[id], edited}
 			}
 		}
 	}
 	return held
+}
+
+// refresh returns the text of a snapshot of this machine that nobody else has, with what the plan repo made of its
+// events in the meantime: somebody may have edited one to take out a secret after this machine folded it. Such an
+// event then counts as edited here as well, so the old text does not come back when its file goes. changed is false
+// when there is nothing to do.
+func (s *Sync) refresh(ctx context.Context, name, blob, remote string, theirs listing) (data []byte, changed bool, err error) {
+	var snap Snapshot
+	damaged := false
+	if err := s.c.blobs(ctx, []string{blob}, func(_ int, data []byte) error {
+		var err error
+		snap, err = DecodeSnapshot(data)
+		damaged = err != nil
+		return nil
+	}); err != nil || damaged { // toPush names a damaged one
+		return nil, false, err
+	}
+	plan := strings.TrimSuffix(path.Dir(name), "/"+SnapshotsDir)
+	snaps, err := s.snapshotsIn(ctx, remote, plan)
+	if err != nil {
+		return nil, false, err
+	}
+	held := holding(snaps)
+	var ids, blobs []string // the events whose file has another text now
+	for _, id := range sortedKeys(snap.Events) {
+		if blobID(snap.Events[id]) != snap.Folded[id] {
+			continue // it was edited on this machine
+		}
+		if file := theirs.files[theirs.key(plan+"/"+EventsDir+"/"+id+".json")]; file.blob != "" && !file.link {
+			if file.blob != snap.Folded[id] {
+				ids, blobs = append(ids, id), append(blobs, file.blob)
+			}
+		} else if h, ok := held[id]; ok && blobID(h.text) != snap.Folded[id] {
+			snap.Events[id], changed = h.text, true
+		}
+	}
+	if err := s.c.blobs(ctx, blobs, func(i int, data []byte) error {
+		if json.Valid(data) {
+			snap.Events[ids[i]], changed = bytes.Clone(data), true
+		}
+		return nil
+	}); err != nil || !changed {
+		return nil, false, err
+	}
+	data, err = snap.Encode()
+	return data, err == nil, err
 }
 
 // mergeSnapshots merges two versions of a snapshot in which persons edited events. ok is false when they are not
@@ -218,7 +279,8 @@ func sameShape(a, b any) bool {
 
 // foldedAway reports whether commit has a snapshot that folded the event with the file name and the content blob, so
 // that the plan reads the same without the file. It is false for every other file. Only the content counts: an event of
-// the same name with another text is not folded, nor is one of which the snapshots now hold another text.
+// the same name with another text is not folded, nor is one of which the snapshots now hold another text, unless that
+// is an edit of this very text.
 func (s *Sync) foldedAway(ctx context.Context, commit, name, blob string) (bool, error) {
 	dir, file := path.Split(name)
 	plan, isEvent := strings.CutSuffix(dir, "/"+EventsDir+"/")
@@ -229,40 +291,47 @@ func (s *Sync) foldedAway(ctx context.Context, commit, name, blob string) (bool,
 	key := commit + ":" + plan
 	folded, known := s.folded[key]
 	if !known {
-		files, err := s.c.blobsIn(ctx, commit, plan+"/"+SnapshotsDir)
+		snaps, err := s.snapshotsIn(ctx, commit, plan)
 		if err != nil {
 			return false, err
 		}
-		var ids []string
-		for _, name := range sortedKeys(files) {
-			if kindOf(name) == recordFile {
-				ids = append(ids, files[name])
-			}
-		}
 		folded = map[string]bool{}
-		var snaps []Snapshot
-		if err := s.c.blobs(ctx, ids, func(_ int, data []byte) error {
-			if snap, err := DecodeSnapshot(data); err == nil { // a damaged one proves nothing
-				for id, blob := range snap.Folded {
+		held := holding(snaps)
+		for _, snap := range snaps {
+			for id, blob := range snap.Folded {
+				if h, ok := held[id]; !ok || h.folded == blob || blobID(h.text) == blob {
 					folded[id+" "+blob] = true
 				}
-				snaps = append(snaps, snap)
 			}
-			return nil
-		}); err != nil {
-			return false, err
 		}
-		held := HeldEvents(snaps)
-		maps.DeleteFunc(folded, func(at string, _ bool) bool {
-			id, blob, _ := strings.Cut(at, " ")
-			return held[id] != nil && blobID(held[id]) != blob
-		})
 		if s.folded == nil {
 			s.folded = map[string]map[string]bool{}
 		}
 		s.folded[key] = folded
 	}
 	return folded[id+" "+blob], nil
+}
+
+// snapshotsIn returns the snapshots of the plan, a folder in the plan repo, that commit has, in the order of their ids
+// and without damaged ones, which prove nothing.
+func (s *Sync) snapshotsIn(ctx context.Context, commit, plan string) (snaps []Snapshot, err error) {
+	files, err := s.c.blobsIn(ctx, commit, plan+"/"+SnapshotsDir)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, name := range sortedKeys(files) {
+		if kindOf(name) == recordFile {
+			ids = append(ids, files[name])
+		}
+	}
+	err = s.c.blobs(ctx, ids, func(_ int, data []byte) error {
+		if snap, err := DecodeSnapshot(data); err == nil {
+			snaps = append(snaps, snap)
+		}
+		return nil
+	})
+	return snaps, err
 }
 
 // blobsIn returns the files in the folder dir of commit, by name, with the names that git gives their contents.
