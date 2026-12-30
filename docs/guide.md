@@ -54,7 +54,7 @@ The rest of the instructions file stays as it is.
 
 ### When it comes on its own
 
-agi adds the guide by itself, unless you removed it:
+agi adds the guide by itself, except for the runtimes you [removed it](#removing-it) from:
 
 | Command | Guide |
 | --- | --- |
@@ -89,7 +89,8 @@ after the install is kept, as for any item; see [Files you edited](uninstall.md#
 
 agi remembers the removal: `guideRemovedFrom` in `~/.config/agent-config/config.json` lists the
 runtimes you removed the guide from. Nothing adds it back to those runtimes: no install, update or
-re-apply. Only an uninstall of the guide by name is remembered, not
+re-apply. A runtime it was not installed for when you removed it still gets it, once you install something
+for that runtime at user scope. Only an uninstall of the guide by name is remembered, not
 `agi uninstall --runtime <runtime>` without an item, nor an install that leaves a runtime out.
 `agi self-update --restore` keeps that list, so going back to an
 earlier version does not bring the guide back. `agi uninstall` with no item and no `--runtime` removes
