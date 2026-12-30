@@ -265,13 +265,14 @@ After editing the file by hand, run `agi install`.
 
 | Scope | Setting | Installs |
 | --- | --- | --- |
-| Your user | `plans.tracking` in `config.json` | A block of rules in the instructions file of each runtime. With `plan-repo` also the [inbox hooks](plan-repo.md#the-inbox-in-claude-code) of Claude Code and the [MCP server](plan-repo.md#the-mcp-server) |
-| `--project <dir>` | `tracking` in the committed `.plans/settings.json` | The block, and with `plan-repo` the MCP server. The hooks belong to your user, so install them there |
+| Your user | `plans.tracking` in `config.json` | A block of rules in the instructions file of each runtime. With `plan-repo` also the [inbox hooks](plan-repo.md#the-inbox-in-claude-code) of Claude Code and the [MCP server](plan-repo.md#the-mcp-server). With `kaneo` also the parts of [the Kaneo mode](kaneo.md#the-kaneo-mode) |
+| `--project <dir>` | `tracking` in the committed `.plans/settings.json` | The block, with `plan-repo` the MCP server, and with `kaneo` the parts of the Kaneo mode. The hooks belong to your user, so install them there |
 
 - Without `--tracking` the saved mode is kept, or `solo` is used when there is none.
 - After the install `agi` prints what is left to do, for example to create or connect a plan repo.
-- For `kaneo`, also install the [`kaneo` item](kaneo.md), which has the skill, the agent and the MCP server.
-- `agi uninstall track` takes out the block, the hooks and the server. The server stays when the `mcp-server` item is installed too. `tracking` of a project gets its earlier value back. `plans.tracking` of your user stays, since `agi run plan` uses it also without the item.
+- `kaneo` needs the address of your server: `agi install track --tracking kaneo --url <url>`. `--url` belongs to that mode only. The address stays saved when you choose another mode, so you can go back without it.
+- The `kaneo` item of v0.36.0 and older is now this mode. See [From the kaneo item](upgrading.md#from-the-kaneo-item).
+- `agi uninstall track` takes out the block, the hooks, the servers and the Kaneo parts. The `agi` server stays when the `mcp-server` item is installed too. `tracking` of a project gets its earlier value back. `plans.tracking` of your user stays, since `agi run plan` uses it also without the item.
 - While `agi` cannot read `.plans/settings.json`, for example because a newer version wrote it, `agi install` leaves what the item installed there as it is, and `agi uninstall` refuses `--runtime` for only some of its runtimes.
 
 ## Unknown items and keys in config.json

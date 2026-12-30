@@ -361,21 +361,21 @@ func TestWithComposed(t *testing.T) {
 
 func TestRegistry(t *testing.T) {
 	withRegistry(t)
-	for _, id := range []string{"zzz", "kaneo", "model-ladder", "aaa"} {
+	for _, id := range []string{"zzz", "commit", "model-ladder", "aaa"} {
 		Register(Item{ID: id, Ops: noOps, UserOnly: id == "model-ladder"})
 	}
 	var ids []string
 	for _, it := range Items() {
 		ids = append(ids, it.ID)
 	}
-	if want := []string{"model-ladder", "kaneo", "zzz", "aaa"}; !slices.Equal(ids, want) {
+	if want := []string{"model-ladder", "commit", "zzz", "aaa"}; !slices.Equal(ids, want) {
 		t.Errorf("%v", ids)
 	}
 	Items()[0] = Item{}
 	if Items()[0].ID != "model-ladder" {
 		t.Error("Items is not a copy")
 	}
-	if _, ok := Lookup("kaneo"); !ok {
+	if _, ok := Lookup("commit"); !ok {
 		t.Error("Lookup")
 	}
 	if _, ok := Lookup("nope"); ok {
@@ -391,7 +391,7 @@ func TestRegistry(t *testing.T) {
 	if opts.Renames["figma-source-of-truth"] != "design-source-of-truth" {
 		t.Error("figma rename")
 	}
-	for name, it := range map[string]Item{"empty": {Ops: noOps}, "nil ops": {ID: "q"}, "dup": {ID: "kaneo", Ops: noOps}} {
+	for name, it := range map[string]Item{"empty": {Ops: noOps}, "nil ops": {ID: "q"}, "dup": {ID: "commit", Ops: noOps}} {
 		func() {
 			defer func() {
 				if recover() == nil {
@@ -414,12 +414,12 @@ func TestOps(t *testing.T) {
 	Register(Item{ID: "model-ladder", Ops: func(_ Context, _ config.Entry, r tiers.Runtime) []manifest.Op {
 		return []manifest.Op{fileOp("/shared", "ladder-"+string(r))}
 	}})
-	Register(Item{ID: "kaneo", Ops: func(_ Context, _ config.Entry, r tiers.Runtime) []manifest.Op {
-		return []manifest.Op{fileOp("/shared", "kaneo-"+string(r)), fileOp("/own-"+string(r), "x")}
+	Register(Item{ID: "commit", Ops: func(_ Context, _ config.Entry, r tiers.Runtime) []manifest.Op {
+		return []manifest.Op{fileOp("/shared", "commit-"+string(r)), fileOp("/own-"+string(r), "x")}
 	}})
 	cfg := config.Config{Catalog: []config.Entry{
-		{Item: "kaneo", Runtimes: []tiers.Runtime{tiers.Claude, tiers.Codex}},
-		{Item: "kaneo", Project: gone, Runtimes: []tiers.Runtime{tiers.Claude}},
+		{Item: "commit", Runtimes: []tiers.Runtime{tiers.Claude, tiers.Codex}},
+		{Item: "commit", Project: gone, Runtimes: []tiers.Runtime{tiers.Claude}},
 		{Item: "unknown", Runtimes: []tiers.Runtime{tiers.Claude}},
 		{Item: "model-ladder", Runtimes: []tiers.Runtime{tiers.Claude, tiers.Pi}},
 	}}
@@ -431,26 +431,26 @@ func TestOps(t *testing.T) {
 	}
 	want := []string{
 		"model-ladder@user /shared ladder-claude",
-		"kaneo@user /own-claude x",
-		"kaneo@user /own-codex x",
+		"commit@user /own-claude x",
+		"commit@user /own-codex x",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q", got)
 	}
-	if got := Ops(ctx, []string{"kaneo@user"}); len(got) != 3 || got[0].Content != "kaneo-claude" {
+	if got := Ops(ctx, []string{"commit@user"}); len(got) != 3 || got[0].Content != "commit-claude" {
 		t.Errorf("filtered: %+v", got)
 	}
 	if got := Ops(ctx, []string{}); len(got) != 0 {
 		t.Errorf("empty keys: %+v", got)
 	}
-	if got := Ops(ctx, []string{"kaneo@" + gone}); len(got) != 0 {
+	if got := Ops(ctx, []string{"commit@" + gone}); len(got) != 0 {
 		t.Errorf("missing project: %+v", got)
 	}
 	if m := MissingProjects(cfg); len(m) != 1 || m[0].Project != gone {
 		t.Errorf("%+v", m)
 	}
 	w := MissingProjectWarnings(cfg)
-	wantW := "kaneo: project directory " + gone + " is gone; skipped. Run `agent-config uninstall kaneo --project " + gone + "` to forget it."
+	wantW := "commit: project directory " + gone + " is gone; skipped. Run `agent-config uninstall commit --project " + gone + "` to forget it."
 	if len(w) != 1 || w[0] != wantW {
 		t.Errorf("%q", w)
 	}
@@ -532,10 +532,10 @@ func TestForgetCatalog(t *testing.T) {
 // An entry also saved for a runtime this version does not have stays for it.
 func TestForgetCatalogKeepsUnknownRuntimes(t *testing.T) {
 	withRegistry(t)
-	Register(Item{ID: "kaneo", Ops: noOps})
+	Register(Item{ID: "commit", Ops: noOps})
 	all := func(config.Entry) bool { return true }
 	parse := func() config.Config {
-		cfg, err := config.Parse([]byte(`{"catalog":[{"item":"kaneo","runtimes":["claude","mars"],"settings":{}}]}`), ConfigOptions())
+		cfg, err := config.Parse([]byte(`{"catalog":[{"item":"commit","runtimes":["claude","mars"],"settings":{}}]}`), ConfigOptions())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -544,7 +544,7 @@ func TestForgetCatalogKeepsUnknownRuntimes(t *testing.T) {
 	cfg := parse()
 	ForgetCatalog(&cfg, all, []tiers.Runtime{tiers.Claude})
 	saved := string(cfg.Marshal())
-	if len(cfg.Catalog) != 1 || len(cfg.Catalog[0].Runtimes) != 0 || !strings.Contains(saved, `"mars"`) || strings.Contains(saved, `"kaneo",
+	if len(cfg.Catalog) != 1 || len(cfg.Catalog[0].Runtimes) != 0 || !strings.Contains(saved, `"mars"`) || strings.Contains(saved, `"commit",
       "runtimes": [
         "claude"`) {
 		t.Errorf("catalog = %+v\n%s", cfg.Catalog, saved)
@@ -566,8 +566,8 @@ func TestUpsertEntry(t *testing.T) {
 
 func TestUpsertAndForgetUnknown(t *testing.T) {
 	withRegistry(t)
-	Register(Item{ID: "kaneo", Settings: []Setting{{Key: "url"}}, Ops: noOps})
-	const in = `{"catalog":[{"item":"kaneo","runtimes":["claude"],"note":"keep","settings":{"n":1,"later":"kept","url":"https://old.test"}},` +
+	Register(Item{ID: "commit", Settings: []Setting{{Key: "url"}}, Ops: noOps})
+	const in = `{"catalog":[{"item":"commit","runtimes":["claude"],"note":"keep","settings":{"n":1,"later":"kept","url":"https://old.test"}},` +
 		`{"item":"later-item","runtimes":["claude"],"settings":{}}]}`
 	cfg, err := config.Parse([]byte(in), config.DefaultOptions())
 	if err != nil {
@@ -575,7 +575,7 @@ func TestUpsertAndForgetUnknown(t *testing.T) {
 	}
 	// The spare capacity would let an append without a clone write into the caller's array.
 	settings := make(config.Settings, 0, 4)
-	UpsertEntry(&cfg, config.Entry{Item: "kaneo", Runtimes: []tiers.Runtime{tiers.Pi}, Settings: settings})
+	UpsertEntry(&cfg, config.Entry{Item: "commit", Runtimes: []tiers.Runtime{tiers.Pi}, Settings: settings})
 	if spare := settings[:1][0]; spare.Key != "" {
 		t.Errorf("caller's settings written: %+v", spare)
 	}
@@ -641,6 +641,7 @@ func TestJSONGolden(t *testing.T) {
 				}
 			}
 			tsOrder := slices.DeleteFunc(slices.Clone(order), func(id string) bool { return slices.Contains(GoOnly, id) })
+			ids = slices.DeleteFunc(ids, func(id string) bool { return id == config.KaneoItem }) // retired into track
 			if !slices.Equal(ids, tsOrder) {
 				t.Errorf("golden ids %v != order", ids)
 			}

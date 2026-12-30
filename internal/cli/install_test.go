@@ -281,7 +281,7 @@ func TestInstallModelLadderOnlyKeepsKaneo(t *testing.T) {
 		t.Error("uninstall model-ladder touched the wrong item")
 	}
 	cat := savedCatalog(t, home)
-	if len(cat) != 1 || cat[0]["item"] != "kaneo" {
+	if len(cat) != 1 || cat[0]["item"] != "track" {
 		t.Errorf("catalog = %v", cat)
 	}
 }
@@ -294,7 +294,7 @@ func TestBareInstallPlansLadderFirst(t *testing.T) {
 	plan := parsePlan(t, out).Plan
 	firstKaneo := -1
 	for i, p := range plan {
-		if p.Item == "kaneo@user" {
+		if p.Item == "track@user" {
 			firstKaneo = i
 			break
 		}
@@ -303,7 +303,7 @@ func TestBareInstallPlansLadderFirst(t *testing.T) {
 		t.Fatalf("order: first=%s kaneo at %d", plan[0].Item, firstKaneo)
 	}
 	for _, p := range plan[firstKaneo:] {
-		if p.Item != "kaneo@user" {
+		if p.Item != "track@user" {
 			t.Errorf("%s after kaneo", p.Item)
 		}
 	}

@@ -129,6 +129,13 @@ func TestCatalogMatchesGolden(t *testing.T) {
 				t.Skip("ladder parts, models and project scope belong to the model ladder TUI")
 			}
 			t.Parallel()
+			// A retired item that became a mode of another one is installed as that mode.
+			if mode := catalog.ModeFlags(sc.Item); mode != nil {
+				sc.Item, _ = catalog.Renamed(sc.Item)
+				for flag, value := range mode {
+					sc.Settings = append(sc.Settings, "--"+flag, value)
+				}
+			}
 			it, ok := catalog.Lookup(sc.Item)
 			if !ok {
 				t.Fatalf("no item %q", sc.Item)
@@ -148,6 +155,9 @@ func TestCatalogMatchesGolden(t *testing.T) {
 					h.WaitFor("Install where?")
 					if sc.Scope == "project" {
 						project = h.Env.Project
+						if err := os.MkdirAll(filepath.Join(project, ".git"), 0o755); err != nil { // track wants the top folder of a checkout
+							t.Fatal(err)
+						}
 						h.Press("down")
 					}
 					h.Press("enter")
@@ -165,12 +175,17 @@ func TestCatalogMatchesGolden(t *testing.T) {
 					flags[strings.TrimPrefix(sc.Settings[i], "--")] = sc.Settings[i+1]
 				}
 				defaults := catalog.DefaultsFor(it, project, h.App.Context(config.Default()), h.App.DetectedRuntimes)
+				var chosen config.Settings
 				for _, s := range it.Settings {
+					if !s.Applies(chosen) {
+						continue
+					}
 					h.WaitFor(s.Message)
 					value, given := flags[s.Flag]
 					if !given {
 						value = s.Default
 					}
+					chosen.Set(s.Key, value)
 					if s.Choices != nil {
 						from := cmpOr(defaults.Settings[s.Key].Value, s.Default, s.Choices[0])
 						for range max(slices.Index(s.Choices, from), 0) {
@@ -211,13 +226,15 @@ func cmpOr(vals ...string) string {
 }
 
 func TestRefusals(t *testing.T) {
-	t.Run("kaneo without a URL", func(t *testing.T) {
+	t.Run("kaneo mode without a URL", func(t *testing.T) {
 		h := apptest.Start(t, apptest.Options{})
-		openItem(t, h, "kaneo")
+		openItem(t, h, "track")
 		h.WaitFor("Install where?")
 		h.Press("enter")
 		h.WaitFor("For which agents?")
 		h.Press(" ", "enter")
+		h.WaitFor("Track progress where?")
+		h.Press("down", "down", "down", "enter")
 		h.WaitFor("URL")
 		h.Press("enter")
 		h.WaitFor("Enter a value like https://kaneo.example.com")

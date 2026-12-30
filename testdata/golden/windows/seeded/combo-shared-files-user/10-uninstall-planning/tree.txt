@@ -62,7 +62,7 @@ HOME/.codex/skills/t3-code/	dir
 HOME/.codex/skills/t3-code/SKILL.md	0644	d02dae63faa2bc8e0fa72ebd81977681c61a3a2d50517095c7cb0555b83e504a
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
-HOME/.config/agent-config/config.json	0644	5562de56088ed847cc8e59d5e71bddbfa66be94996f1dfff7d9481bc15aafd36
+HOME/.config/agent-config/config.json	0644	e951f20fd345a1d3a4c5afde67d66aef07df2ea76cc58c2f04f919d4a28e6529
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir

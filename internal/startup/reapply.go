@@ -190,6 +190,10 @@ func Reapply(a *app.App, w io.Writer) error {
 	if err != nil {
 		return err
 	}
+	// Nothing else tells the user that an upgrade left them a choice, and they need not run `agi install`.
+	for _, line := range plan.Undecided {
+		_, _ = fmt.Fprintf(w, "agent-config: %s\n", line)
+	}
 	if len(plan.Changes()) == 0 {
 		// Nothing to change: leave the configuration file alone, record the version and bring the
 		// installed records up to date.

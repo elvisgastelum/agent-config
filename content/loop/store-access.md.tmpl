@@ -2,7 +2,7 @@ An ID that is not a Kaneo ticket can be a ticket or epic in a plan store that th
 
 **Lookup order.**
 
-1. Kaneo first, when the `kaneo` item is installed and {{.Scribe}} gets an answer from the Kaneo MCP `whoami`. When the ID resolves in Kaneo, Kaneo wins, even when a store has the same ID.
+1. Kaneo first, when the `kaneo-work-tracking` skill is installed and {{.Scribe}} gets an answer from the Kaneo MCP `whoami`. When the ID resolves in Kaneo, Kaneo wins, even when a store has the same ID.
 2. Fall back to the stores only when Kaneo is not installed, `whoami` gets no answer, or Kaneo answers explicitly that no such identifier exists after `whoami` succeeded. Any other Kaneo error (timeouts, permissions, server errors) stops the run: report it, never fall back.
 3. A store plan whose `plan.tracker` is `kaneo` already lives in Kaneo: work its tickets in Kaneo through their `tracker_id`.
 

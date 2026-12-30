@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"errors"
 	"os"
 	"slices"
 
@@ -40,7 +41,8 @@ func (r ApplyResult) Count(action ops.Action) int {
 func (r ApplyResult) Warnings() []string { return r.Plan.Warnings }
 
 // ApplySaved saves cfg and brings what the saved entry of item at a scope installed up to date with it. installed is false
-// when cfg has no such entry; then it only saves cfg. With an error nothing was saved.
+// when cfg has no such entry, or one that waits for a choice of the user (catalog.UndecidedError); then it only saves cfg.
+// With an error nothing was saved.
 func (a *App) ApplySaved(cfg config.Config, item, project string) (res ApplyResult, installed bool, err error) {
 	i := slices.IndexFunc(cfg.Catalog, func(e config.Entry) bool { return e.Item == item && e.Project == project })
 	if i < 0 {
@@ -48,6 +50,10 @@ func (a *App) ApplySaved(cfg config.Config, item, project string) (res ApplyResu
 	}
 	if it, ok := catalog.Lookup(item); ok && it.Check != nil {
 		if err := it.Check(a.Context(cfg), cfg.Catalog[i]); err != nil {
+			var undecided *catalog.UndecidedError
+			if errors.As(err, &undecided) {
+				return ApplyResult{}, false, a.SaveConfig(cfg)
+			}
 			return ApplyResult{}, true, err
 		}
 	}
@@ -61,6 +67,9 @@ func (a *App) ApplySaved(cfg config.Config, item, project string) (res ApplyResu
 
 // NextSteps is what the user still has to do after an install of the item at a scope, one line each.
 func (a *App) NextSteps(cfg config.Config, item, project string) []string {
+	if to, ok := catalog.Renamed(item); ok {
+		item = to
+	}
 	it, ok := catalog.Lookup(item)
 	i := slices.IndexFunc(cfg.Catalog, func(e config.Entry) bool { return e.Item == item && e.Project == project })
 	if !ok || it.Next == nil || i < 0 {

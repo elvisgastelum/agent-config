@@ -119,6 +119,7 @@ A change to entries changes only the page of that file. The links change only wh
 - [hooks-windows.yaml](differences/hooks-windows.md)
 - [hooks.yaml](differences/hooks.md)
 - [items-windows.yaml](differences/items-windows.md)
+- [kaneo-mode.yaml](differences/kaneo-mode.md)
 - [kaneo.yaml](differences/kaneo.md)
 - [ladder.yaml](differences/ladder.md)
 - [loop.yaml](differences/loop.md)

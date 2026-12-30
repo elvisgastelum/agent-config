@@ -7,9 +7,11 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -411,6 +413,11 @@ func (e *Engine) ConfirmPlan(plan []Planned) error {
 		}
 		if r.Version == nil || *r.Version != e.version() {
 			r.Version = strPtr(e.version())
+			changed = true
+		}
+		// A record keeps the id that its item had when it was written until a plan confirms it.
+		if old, scope, ok := strings.Cut(itemOf(r), "@"); ok && op.Item == config.RenamedItems[old]+"@"+scope {
+			r.Item = strPtr(op.Item)
 			changed = true
 		}
 		if otherContent(r, op) {

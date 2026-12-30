@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -14,7 +15,7 @@ import (
 
 // order is the 0.26 CATALOG order plus the Go-only items (GoOnly): Items lists these first, in
 // this order, and any other registered item after them in registration order.
-var order = []string{"model-ladder", "kaneo", "commit", "continue", "brief", "planning", "prd", "sprint", "track", "mcp-server", "t3-code-integration", "design-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
+var order = []string{"model-ladder", "commit", "continue", "brief", "planning", "prd", "sprint", "track", "mcp-server", "t3-code-integration", "design-source-of-truth", "statusline", "bypass-permissions", "fix-claude-code-permissions"}
 
 // GoOnly lists the catalog items the TypeScript CLI never had, so goldens recorded from it lack
 // them: parity checks skip these ids.
@@ -124,6 +125,34 @@ func Renamed(id string) (string, bool) {
 		return "", false
 	}
 	return to, true
+}
+
+// becameMode is the retired items that are now a mode of the item they are renamed to, with the setting flags that choose
+// that mode. Such an item may be installed in another mode, so the old id does not simply stand for the new one.
+var becameMode = map[string]map[string]string{config.KaneoItem: {"tracking": "kaneo"}}
+
+// ModeFlags is the setting flags and values that choose the mode a retired item became, nil for any other id.
+func ModeFlags(id string) map[string]string {
+	if _, ok := Renamed(id); !ok {
+		return nil
+	}
+	return maps.Clone(becameMode[id])
+}
+
+// InMode reports whether the settings of the item at a scope are those of the mode that the retired item old became.
+// known is false when one of them is not saved there, or cannot be read.
+func InMode(cfg config.Config, item Item, project, old string) (in, known bool) {
+	flags := ModeFlags(old)
+	in, known = flags != nil, true
+	for _, s := range item.Settings {
+		want, ok := flags[s.Flag]
+		if !ok || s.Load == nil {
+			continue
+		}
+		value := s.Load(cfg, project)
+		in, known = in && value == want, known && value != ""
+	}
+	return in, known
 }
 
 // CurrentKey is the entry key under the item's current id, as loading the configuration does:

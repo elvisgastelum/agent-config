@@ -6,7 +6,7 @@
       "component": "catalog",
       "path": "<HOME>\\.config\\opencode\\skills\\kaneo-work-tracking\\SKILL.md",
       "label": "kaneo skill kaneo-work-tracking",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [
         "<HOME>\\.config\\opencode\\skills\\kaneo-work-tracking",
         "<HOME>\\.config\\opencode\\skills",
@@ -23,7 +23,7 @@
       "component": "catalog",
       "path": "<HOME>\\.config\\opencode\\agents\\kaneo-scribe.md",
       "label": "kaneo agent kaneo-scribe (anthropic/claude-haiku-5-5)",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [
         "<HOME>\\.config\\opencode\\agents"
       ],
@@ -37,7 +37,7 @@
       "component": "catalog",
       "path": "<HOME>\\.config\\opencode\\AGENTS.md",
       "label": "kaneo instructions block",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "createdFile": true,
       "trailingNewline": true,
@@ -60,7 +60,7 @@
       "component": "catalog",
       "path": "<HOME>\\.config\\opencode\\opencode.json",
       "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
-      "item": "kaneo@user",
+      "item": "track@user",
       "createdDirs": [],
       "pointer": [
         "mcp",

@@ -22,10 +22,10 @@ import (
 	_ "github.com/elvisgastelum/agent-config/internal/items/commit"
 	_ "github.com/elvisgastelum/agent-config/internal/items/continue"
 	_ "github.com/elvisgastelum/agent-config/internal/items/design"
-	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	_ "github.com/elvisgastelum/agent-config/internal/items/macfixskill"
 	_ "github.com/elvisgastelum/agent-config/internal/items/statusline"
 	_ "github.com/elvisgastelum/agent-config/internal/items/t3"
+	_ "github.com/elvisgastelum/agent-config/internal/items/track"
 )
 
 // goldenCLIDir is absolute because every test changes the working directory.
@@ -211,7 +211,7 @@ func checkCatalogBlocks(t *testing.T, got map[string]string, gotIDs []string, wa
 		}
 		last = pos[id]
 	}
-	for _, id := range []string{"kaneo", "commit", "continue", "brief", "bypass", "design-source-of-truth", "mac-fix-skill", "statusline", "t3-code-integration"} {
+	for _, id := range []string{"commit", "continue", "brief", "bypass", "design-source-of-truth", "mac-fix-skill", "statusline", "t3-code-integration"} {
 		_, inGolden := want[id]
 		_, inGot := got[id]
 		if inGolden && !inGot {
@@ -261,7 +261,7 @@ func TestCatalogShowsInstallCommands(t *testing.T) {
 	contentEnv(t)
 	out := runOK(t, "catalog")
 	for _, want := range []string{
-		"install: agent-config install kaneo [--project <dir>]\n",
+		"install: agent-config install track [--project <dir>]\n",
 		"install: agent-config install statusline\n",
 	} {
 		if !strings.Contains(out, want) {
@@ -277,19 +277,36 @@ func TestCatalogWithSavedEntry(t *testing.T) {
 	out := runOKWithTSNotice(t, "catalog")
 	want, _ := textBlocks(t, catalogText(expand(readGolden(t, "content-installed/03-catalog/stdout"), home)))
 	got, _ := textBlocks(t, out)
-	if got["kaneo"] != want["kaneo"] {
-		t.Errorf("kaneo block:\n got: %q\nwant: %q", got["kaneo"], want["kaneo"])
+	// The saved kaneo item is the track item in its kaneo mode, at the same scope and for the same agents.
+	wantTail, gotTail := installedLines(want["kaneo"], "kaneo"), installedLines(got["track"], "track")
+	if _, ok := got["kaneo"]; ok || wantTail == "" || gotTail != wantTail {
+		t.Errorf("track block:\n got: %q\nwant: %q", gotTail, wantTail)
 	}
 
 	jout := runOKWithTSNotice(t, "catalog", "--json")
 	gotItems, _ := parseItems(t, jout)
 	wantItems, _ := parseItems(t, expand(readGolden(t, "content-installed/04-catalog-json/stdout"), home))
-	if gotItems["kaneo"]["maturity"] != "stable" {
-		t.Errorf("kaneo maturity = %v, want stable", gotItems["kaneo"]["maturity"])
+	if gotItems["kaneo"] != nil || !reflect.DeepEqual(renamedEntries(gotItems["track"]["entries"]), renamedEntries(wantItems["kaneo"]["entries"])) {
+		t.Errorf("entries:\n got: %v\nwant: %v", gotItems["track"]["entries"], wantItems["kaneo"]["entries"])
 	}
-	if !reflect.DeepEqual(withoutMaturity(gotItems["kaneo"]), wantItems["kaneo"]) {
-		t.Errorf("kaneo item:\n got: %v\nwant: %v", gotItems["kaneo"], wantItems["kaneo"])
+}
+
+// installedLines is the lines of a catalog block about its installs, without the item's id.
+func installedLines(block, id string) string {
+	i := strings.Index(block, "installed:")
+	if i < 0 {
+		return ""
 	}
+	return strings.ReplaceAll(block[i:], " "+id, " <item>")
+}
+
+// renamedEntries is the entries of an item in catalog --json without the item's id.
+func renamedEntries(entries any) []any {
+	list, _ := entries.([]any)
+	for _, e := range list {
+		delete(e.(map[string]any), "item")
+	}
+	return list
 }
 
 func TestStatusAgainstTypeScriptManifest(t *testing.T) {

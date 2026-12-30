@@ -9,7 +9,7 @@ Usage:
   agent-config                     open the TUI (in a terminal)
   agent-config install             re-apply the saved catalog items (`agi i` for short)
   agent-config install <item>      add a catalog item, e.g. `agi install model-ladder` or
-                                   `agi install kaneo` (--project <dir> for one repository
+                                   `agi install track` (--project <dir> for one repository
                                    instead of your user config; not model-ladder)
   agent-config catalog             list catalog items and where they are installed
   agent-config status              list what agent-config installed and whether it changed
@@ -44,8 +44,9 @@ Other flags:
   --yes                          apply or uninstall without asking
   --dry-run                      show the plan, write nothing
   --project <dir>                catalog item: install into this repository instead of user scope
-  --url <base-url>               kaneo: Kaneo base URL, e.g. https://kaneo.example.com (default:
-                                 saved, else an existing kaneo MCP entry, else asked)
+  --url <base-url>               track in the mode kaneo: Kaneo base URL, e.g.
+                                 https://kaneo.example.com (default: saved, else an existing
+                                 kaneo MCP entry, else asked)
   --tracking <mode>              track: solo | shared | plan-repo | kaneo (default: saved, else solo)
   --design-design-led <mode>     design-source-of-truth: required | suggested | off per track
   --design-frontend <mode>       (defaults: design-led required, frontend and backend suggested,

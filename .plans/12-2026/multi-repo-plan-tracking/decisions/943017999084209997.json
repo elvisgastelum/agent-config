@@ -1,0 +1,8 @@
+{
+  "answer": "They still work: install makes a track entry as the old item did, writes no tracking into a project and names the new command on stderr; uninstall takes out the kaneo mode. Both refuse where track is in another mode.",
+  "decided_by": "recommendation",
+  "id": 943017999084209997,
+  "question": "What do agi install kaneo and agi uninstall kaneo do? (IPT-74)",
+  "topic": "tracking",
+  "why": "Unlike the figma rename, kaneo became one mode of an item that can be installed in another one, so the old name must not stand for the whole item. Scripts keep working."
+}
