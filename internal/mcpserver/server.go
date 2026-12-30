@@ -43,7 +43,8 @@ type Options struct {
 	// Open opens the plans of the repository that the server works for.
 	Open func(ctx context.Context) (planstore.Store, error)
 	// Fetch brings in what others pushed and holds no lock afterwards. It waits for others at most as long as limit, and
-	// works on the files until ctx ends: cut off earlier, it would leave a mix of old and new ones to read. It reports
+	// works on the files until ctx ends: cut off earlier, it would leave a mix of old and new ones, which Team does not
+	// read. It reports
 	// whether that worked, or there was nothing to do.
 	Fetch func(ctx context.Context, limit time.Duration) bool
 	// Warn tells the person something. It never writes to the output of the server.
@@ -69,7 +70,6 @@ type server struct {
 	Options
 	ctx     context.Context // of Serve: the SDK does not end the calls with it
 	working chan struct{}   // holds the one tool that works: they share the clone, and the inbox its cursor
-	cut     bool            // whether the last sync was cut off, maybe between two files. Of the tool that works
 
 	mu   sync.Mutex
 	last int
@@ -88,9 +88,9 @@ func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func
 	case <-ctx.Done():
 		return nil, nil, failed(ctx.Err())
 	}
-	fresh, err := s.fetch(ctx)
-	if err != nil {
-		return nil, nil, failed(err)
+	fresh := s.fetch(ctx)
+	if ctx.Err() != nil {
+		return nil, nil, failed(ctx.Err())
 	}
 	store, err := s.Open(ctx)
 	if err != nil {
@@ -107,17 +107,11 @@ func (s *server) answer(ctx context.Context, req *mcp.CallToolRequest, read func
 	return res, nil, nil
 }
 
-// fetch is Fetch in the time that the call has before readLimit. It fails when the files are not fit to read: the next
-// sync completes what one that was cut off left.
-func (s *server) fetch(ctx context.Context) (fresh bool, err error) {
+// fetch is Fetch in the time that the call has before readLimit.
+func (s *server) fetch(ctx context.Context) bool {
 	end, _ := ctx.Deadline()
-	if left := time.Until(end) - readLimit; left > 0 {
-		fresh = s.Fetch(ctx, left)
-		s.cut = ctx.Err() != nil
-	} else if s.cut {
-		return false, errors.New("the sync before this call was cut off: call the tool again")
-	}
-	return fresh, ctx.Err()
+	left := time.Until(end) - readLimit
+	return left > 0 && s.Fetch(ctx, left)
 }
 
 // sessionKeys are where a runtime that does not name its session in the environment of the server does so in a call:

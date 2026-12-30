@@ -88,7 +88,8 @@ func (s Store) Me() Origin { return s.origin }
 
 // Team reads every plan of the plan repo, in the order of their ids, under one lock and without writing anything.
 // seen has the Source of the plans that the caller knows already. Reading one does not take part in the sync, so it
-// never waits for the network.
+// never waits for the network. It fails while a sync that was stopped left only some of the files new (Clone.Whole): a
+// caller remembers what it saw, and would miss the rest.
 func (s Store) Team(ctx context.Context, seen map[string]string) ([]TeamPlan, error) {
 	if s.Repo == nil {
 		return nil, nil
@@ -98,6 +99,9 @@ func (s Store) Team(ctx context.Context, seen map[string]string) ([]TeamPlan, er
 		return nil, err
 	}
 	defer leave()
+	if err := s.Repo.Whole(ctx); err != nil {
+		return nil, err
+	}
 	ids, err := scanDir(s.Repo.Plans, PlanJSON)
 	if err != nil {
 		return nil, err

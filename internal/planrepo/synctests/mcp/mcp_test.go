@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/elvisgastelum/agent-config/internal/mcpserver"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	. "github.com/elvisgastelum/agent-config/internal/planrepotest"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
@@ -350,4 +352,53 @@ func TestStop(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the server did not stop")
 	}
+}
+
+// TestStoppedSync: while the files are a mix of old and new ones, because a sync was stopped between two of them, no tool
+// answers from them. The next sync completes them, also without the remote, and nothing is missed.
+func TestStoppedSync(t *testing.T) {
+	r, ana, ben := team(t)
+	change(t, r.B, ben)
+	use(t, r.A)
+	meta := mcp.Meta{"threadId": "s1"}
+	opt := options(t, ana)
+	fetch := opt.Fetch
+	serve(t, opt).reads("inbox", nil, meta)
+	change(t, r.B, ben, ticket("t1", "Pay", app), "INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (5, 'pay', 'Which?', 'This', 'user')")
+	use(t, r.A)
+	c := serve(t, opt)
+
+	files := 0
+	planrepo.SetAt(t, func(at, _ string) error {
+		if at == "file" {
+			if files++; files >= 2 {
+				return errors.New("stopped")
+			}
+		}
+		return nil
+	})
+	if fetch(t.Context(), 0) || files != 2 {
+		t.Fatalf("the sync was not stopped after a file: %d", files)
+	}
+	refused := func(when string) {
+		t.Helper()
+		for _, tool := range []string{"inbox", "next"} {
+			if res := c.call(tool, nil, meta); !res.IsError || !strings.Contains(textOf(t, res), "mix of old and new") {
+				t.Errorf("%s, %s: %s", when, tool, textOf(t, res))
+			}
+		}
+	}
+	refused("the next sync stops too")
+	planrepo.SetAt(t, func(string, string) error { return nil })
+
+	opt.Fetch = func(context.Context, time.Duration) bool { return false } // as when another agi has the lock
+	c = serve(t, opt)
+	refused("the next sync does not get the lock")
+
+	if err := os.Rename(r.Remote, r.Remote+"-gone"); err != nil {
+		t.Fatal(err)
+	}
+	opt.Fetch = fetch
+	c = serve(t, opt)
+	Contains(t, c.reads("inbox", nil, meta), "could not bring the plans up to date", "1 decision")
 }

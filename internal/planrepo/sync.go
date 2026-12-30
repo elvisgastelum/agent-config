@@ -341,6 +341,16 @@ func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 	return r, nil
 }
 
+// Whole fails while the files of the clone are a mix of old and new ones, because a sync was stopped between two of them.
+// The next sync that gets the lock completes them. The caller is between Enter and leave.
+func (c *Clone) Whole(ctx context.Context) error {
+	r, err := c.refs(ctx)
+	if err == nil && r.next != "" {
+		err = fmt.Errorf("plan repo %s: a sync was stopped before it had replaced all files, so there is a mix of old and new ones; run the command again, which completes them", c.Key)
+	}
+	return err
+}
+
 // reach runs work with the network lock, within the time limit, and says what a failure of it means.
 func (s *Sync) reach(ctx context.Context, work func(net context.Context) error) error {
 	c := s.c
