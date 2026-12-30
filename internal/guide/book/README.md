@@ -46,7 +46,9 @@ When you remove an item, a workflow or a concept, remove its page too.
   command.
 - Start the headings at `##`: the title is heading 1. On an item page the generated facts come
   first, so do not repeat them.
-- Tables and fenced code work. Raw HTML is refused, also a comment. Write `<name>` as code.
+- Tables work. A code block starts and ends with a line of three backticks; an indented block or
+  `~~~` is refused. Code in a sentence stays on one line.
+- Raw HTML is refused, also a comment. Write `<name>` as code.
 - Write every agi command as code, on one line. A test fails for one that does not exist.
 
 ## Links
@@ -61,8 +63,9 @@ When you remove an item, a workflow or a concept, remove its page too.
 ## Diagrams
 
 Put an SVG next to the page, named `<page>.svg` or `<page>.<label>.svg`, and show it with
-`![What it shows](<page>.svg)`. A page shows only its own diagrams. The `svg` element needs
-`xmlns="http://www.w3.org/2000/svg"` and, directly in it, a `title` and a `desc` that are not empty.
+`![What it shows](<page>.svg)`. The text in `![...]` is plain words without code. A page shows only
+its own diagrams. The `svg` element needs `xmlns="http://www.w3.org/2000/svg"` and, directly in it, a
+`title` and a `desc` that are not empty.
 
 ## Questions
 

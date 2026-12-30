@@ -1,6 +1,7 @@
 package book
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -21,13 +22,23 @@ var addressOfPage = regexp.MustCompile(`^` + pageAddress + `$`)
 func Check(b *Book) []string {
 	var out []string
 	for _, p := range b.Pages {
-		for _, s := range p.texts {
-			for _, m := range commandtext.Scan(s.markdown) {
-				if m.Kind != "" {
-					_, problem := m.Problem(nil)
-					out = append(out, fmt.Sprintf("%s:%d: %s", s.file, m.Num, problem))
-				}
+		plain := func(at, text string) {
+			// The dot keeps a text that starts with ``` from being a fence line.
+			line := ". " + strings.ReplaceAll(text, "\n", " ")
+			out = append(out, commandFaults(line, func(int) string { return at })...)
+		}
+		plain(p.file+": the title", p.Title)
+		plain(p.file+": the summary", p.Summary)
+		for i, q := range p.Questions {
+			at := fmt.Sprintf("%s: question %d", path.Join(string(p.Section), p.Name+questionsSuffix), i+1)
+			plain(at, q.Question)
+			for _, a := range q.Answers {
+				plain(at, a.Text)
+				plain(at, a.Explanation)
 			}
+		}
+		for _, s := range p.texts {
+			out = append(out, commandFaults(s.markdown, func(n int) string { return fmt.Sprintf("%s:%d", s.file, n) })...)
 			for _, k := range s.links {
 				if fault := b.checkLink(p, k); fault != "" {
 					out = append(out, fmt.Sprintf("%s:%d: %s", s.file, k.line, fault))
@@ -39,8 +50,20 @@ func Check(b *Book) []string {
 				out = append(out, fmt.Sprintf("%s: %v", path.Join(string(p.Section), f.Name), err))
 			}
 		}
-		if err := checkXHTML(p.XHTML); err != nil {
+		if err := wellFormed("<div>" + p.XHTML + "</div>"); err != nil {
 			out = append(out, fmt.Sprintf("%s: the XHTML is not well formed: %v", p.file, err))
+		}
+	}
+	return out
+}
+
+// commandFaults returns the faults of the commands in text, each after the place of its line.
+func commandFaults(text string, at func(line int) string) []string {
+	var out []string
+	for _, m := range commandtext.Scan(text) {
+		if m.Kind != "" {
+			_, problem := m.Problem(nil)
+			out = append(out, at(m.Num)+": "+problem)
 		}
 	}
 	return out
@@ -86,6 +109,10 @@ func checkSVG(data []byte) error {
 		Title   string   `xml:"http://www.w3.org/2000/svg title"`
 		Desc    string   `xml:"http://www.w3.org/2000/svg desc"`
 	}
+	// Unmarshal stops at the end of the root element and takes any prefix.
+	if err := wellFormed(string(data)); err != nil {
+		return err
+	}
 	if err := xml.Unmarshal(data, &svg); err != nil {
 		return err
 	}
@@ -95,14 +122,43 @@ func checkSVG(data []byte) error {
 	return nil
 }
 
-func checkXHTML(xhtml string) error {
-	d := xml.NewDecoder(strings.NewReader("<div>" + xhtml + "</div>"))
+// wellFormed refuses text that is no XML document with namespaces.
+func wellFormed(text string) error {
+	d := xml.NewDecoder(strings.NewReader(strings.TrimPrefix(text, "\ufeff")))
+	depth, roots := 0, 0
 	for {
-		if _, err := d.Token(); err != nil {
-			if errors.Is(err, io.EOF) {
-				return nil
-			}
+		token, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
 			return err
+		}
+		switch t := token.(type) {
+		case xml.StartElement:
+			if depth == 0 {
+				roots++
+			}
+			depth++
+			if roots > 1 {
+				return errors.New("a second root element")
+			}
+			names := []xml.Name{t.Name}
+			for _, a := range t.Attr {
+				names = append(names, a.Name)
+			}
+			for _, n := range names {
+				// A declared prefix is its URL here, an undeclared one stays as written.
+				if n.Space != "" && n.Space != "xmlns" && !strings.Contains(n.Space, ":") {
+					return fmt.Errorf("the prefix %q of %q is not declared", n.Space, n.Local)
+				}
+			}
+		case xml.EndElement:
+			depth--
+		case xml.CharData:
+			if depth == 0 && len(bytes.TrimSpace(t)) > 0 {
+				return errors.New("text outside the root element")
+			}
 		}
 	}
 }

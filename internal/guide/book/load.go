@@ -158,7 +158,6 @@ func (l *loader) page(s Section, name string, asked bool, diagrams []string) {
 			l.fault(p.file, "the page has no text: write it, or add `draft: true`")
 		}
 		own = l.render(&p, p.file, body)
-		p.texts[len(p.texts)-1].markdown = raw // the front matter is checked too
 	}
 	// The facts come second, so that they do not change the ids of the page's own headings.
 	if generated {
@@ -231,8 +230,15 @@ func (l *loader) decode(file, data string, out any) bool {
 	dec := yaml.NewDecoder(strings.NewReader(data))
 	dec.KnownFields(true)
 	err := dec.Decode(out)
-	if err == nil || errors.Is(err, io.EOF) {
+	if errors.Is(err, io.EOF) {
 		return true
+	}
+	if err == nil {
+		if errors.Is(dec.Decode(new(yaml.Node)), io.EOF) {
+			return true
+		}
+		l.fault(file, "only one YAML document, remove the line ---")
+		return false
 	}
 	faults := []string{err.Error()}
 	var typeErr *yaml.TypeError
@@ -252,9 +258,7 @@ func (l *loader) decode(file, data string, out any) bool {
 
 // questions reads the questions file of p.
 func (l *loader) questions(p *Page, file string) {
-	raw := l.read(file)
-	p.texts = append(p.texts, source{file: file, markdown: raw})
-	if !l.decode(file, raw, &p.Questions) {
+	if !l.decode(file, l.read(file), &p.Questions) {
 		return
 	}
 	if len(p.Questions) == 0 {
