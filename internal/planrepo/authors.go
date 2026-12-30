@@ -7,7 +7,10 @@ import (
 )
 
 // Author is who made a commit, as git recorded it. Like every name in a repository it is what its writer said.
-type Author struct{ Name, Email string }
+type Author struct {
+	Name, Email string
+	Content     string // the git name of the content that they brought, see BlobID
+}
 
 // Authors returns who brought the content that each of the files, slash paths in the plan repo, has in the newest
 // commit of the plan branch or had when it was deleted: the author of the oldest commit with that content. A file
@@ -60,6 +63,7 @@ func (c *Clone) Authors(ctx context.Context, files []string) (map[string]Author,
 					newest[name] = content
 				}
 				if newest[name] == content {
+					at.Content = content
 					by[name] = at
 				}
 			}

@@ -1,6 +1,7 @@
 package planstore
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -34,6 +35,15 @@ type TeamPlan struct {
 	Open      map[string]Claim      // the open claim of a ticket, by ticket
 	Ended     []EndedClaim          // by claim id
 	SetAside  int                   // how many records and fields were left out, see SetAside
+	Held      map[string]HeldEvent  // the events that only a snapshot has now, by the File they had
+}
+
+// HeldEvent says where the text of an event is that has no file of its own any more (see Plan.Compact). Whoever can push
+// can write anything into a snapshot, so the author of the commit of the event's file wrote the text only when that
+// file had this content.
+type HeldEvent struct {
+	Snapshot string // a slash path in the plan repo
+	Content  string // the git name of the text, see planrepo.BlobID
 }
 
 // TeamTicket is a ticket. By is who wrote its title; it is empty for the title that the ticket was made with, whose
@@ -118,9 +128,25 @@ func (p Plan) readTeam(ctx context.Context, t *TeamPlan, seen string) error {
 	if err != nil {
 		return err
 	}
-	fileEvents, err := eventFiles(p.Dir)
+	fileEvents, err := looseEvents(p.Dir)
 	if err != nil {
 		return err
+	}
+	snaps, err := readSnapshots(p.Dir)
+	if err != nil {
+		return err
+	}
+	held := map[string]HeldEvent{}
+	for id, text := range heldEvents(snaps) {
+		if _, ok := fileEvents[id]; ok {
+			continue
+		}
+		fileEvents[id] = text
+		for _, s := range snaps {
+			if own, ok := s.Events[id]; ok && bytes.Equal(own, text) {
+				held[claimFile(t.ID, id)] = HeldEvent{teamFile(t.ID, snapshotRel(s.id)), planrepo.BlobID(text)}
+			}
+		}
 	}
 	engine, err := readEngineEvents(ctx, p.DB)
 	if err != nil {
@@ -141,7 +167,7 @@ func (p Plan) readTeam(ctx context.Context, t *TeamPlan, seen string) error {
 	if err != nil {
 		return err
 	}
-	t.SetAside = len(aside)
+	t.SetAside, t.Held = len(aside), held
 	events, err := decodeEvents(bodies, fileWhere)
 	if err != nil {
 		return err

@@ -284,7 +284,8 @@ plan repo.
 
 **Several machines.** Two people can compact a plan at the same moment, and somebody can be offline for months. Snapshots
 and events are read together, and the newest event of a field wins wherever it is, so nothing has to be merged by hand
-and a change that arrives late counts as if nobody had compacted. Who claimed a ticket first still comes from the commits.
+and a change that arrives late counts as if nobody had compacted. Who claimed a ticket first still comes from the commits. [The inbox](#the-inbox) of a session
+repeats nothing after a compaction, and names who committed a snapshot when a text in it is not the one that the event had.
 
 **What it leaves alone:**
 
