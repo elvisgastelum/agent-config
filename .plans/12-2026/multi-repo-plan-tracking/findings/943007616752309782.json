@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND. Found by reading, not run. Steps: with plain git, push a version of a file progress/snapshots/<id>.json of a plan that is a submodule or larger than the size limit of the plan repo, then push a repaired version. Clone.SnapshotAuthors (internal/planrepo/authors.go) reads every version in the history and fails at the old one, so agi run inbox fails whenever it needs the author of a text in that snapshot, for as long as the history has that version.",
+  "id": 943007616752309782,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Skip the versions that cannot be read in SnapshotAuthors.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1my",
+  "why": "The inbox does not work for that plan repo. No plan data is lost."
+}

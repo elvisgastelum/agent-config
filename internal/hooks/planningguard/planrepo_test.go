@@ -1,4 +1,4 @@
-package planningguard
+package planningguard_test
 
 import (
 	"os"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	. "github.com/elvisgastelum/agent-config/internal/hooks/planningguard"
 	"github.com/elvisgastelum/agent-config/internal/paths"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
@@ -14,7 +15,7 @@ import (
 func TestPlanRepoBodies(t *testing.T) {
 	r := planrepotest.New(t)
 	code := r.A.Connect(r)
-	transcript := writeTranscript(t, t.TempDir(), planningLine)
+	transcript := WriteTranscript(t, t.TempDir(), PlanningLine)
 	plan := filepath.Join(code.Clone.Plans, "12-2026", "slice")
 	put := func(path string) {
 		t.Helper()

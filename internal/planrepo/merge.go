@@ -215,6 +215,18 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		var both *CommitFile
 		switch {
 		case our == old || our == their:
+		case their == "" && old == "" && isSnapshot(name):
+			id = our
+			data, changed, err := s.withoutChanged(ctx, name, our, r.remote, ours, theirs)
+			if err != nil {
+				return err
+			}
+			if changed {
+				id = ""
+			}
+			if data != nil {
+				both = &CommitFile{Path: name, Data: data}
+			}
 		case their == old:
 			id = our
 		case our == "" || their == "":
@@ -405,6 +417,12 @@ func (s *Sync) mergeFile(ctx context.Context, branch, name, base, ours, theirs s
 	}
 	if kind == pageFile {
 		texts[2] = nil // against nothing, every line that is not the same on both sides is a conflict
+	}
+	if isSnapshot(name) {
+		if data, ok := mergeSnapshots(texts[2], texts[0], texts[1]); ok {
+			return data, false, nil
+		}
+		return stop("was changed on this machine and in the plan repo, and agi cannot merge the two")
 	}
 	data, conflict, err = s.mergeText(ctx, texts[0], texts[2], texts[1])
 	if err != nil {

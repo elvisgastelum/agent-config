@@ -18,8 +18,8 @@ import (
 	"golang.org/x/text/cases"
 )
 
-// agi never deletes a record. One that is gone was removed by a slip, with git or without, and with it the body
-// it had. The rules for bringing them back, which hold for every state that a person can leave behind:
+// agi never deletes a record, but for the events that a snapshot folded (see foldedAway). Any other one that is gone
+// was removed by a slip, with git or without, and with it the body it had. The rules for bringing them back, which hold for every state that a person can leave behind:
 //
 //  1. There is one way back. A deletion becomes a commit of this machine first, whoever made it, and so does a
 //     text that was only staged. From then on everything that was there is in the commits that are not pushed.
@@ -577,6 +577,11 @@ func (s *Sync) past(ctx context.Context, r refs) (*past, error) {
 			key := p.key(st.name)
 			p.versions[key] = append(p.versions[key], st.old)
 			if st.to == "" {
+				if folded, err := s.foldedAway(ctx, r.local, st.name, st.blob); err != nil {
+					return nil, err
+				} else if folded {
+					continue
+				}
 				gone[key] = true
 				p.deleted = append(p.deleted, st.old)
 			}
@@ -793,8 +798,17 @@ func (s *Sync) unfitVersion(ctx context.Context, name string, v old, shared stri
 		return fmt.Sprintf("is larger than %d MiB", maxFileSize>>20), err
 	}
 	why := ""
-	err := s.c.blobs(ctx, []string{v.blob}, func(_ int, data []byte) error { why = s.unfit(name, data); return nil })
-	return why, err
+	var text []byte
+	err := s.c.blobs(ctx, []string{v.blob}, func(_ int, data []byte) error {
+		if why = s.unfit(name, data); why == "" && isSnapshot(name) {
+			text = data
+		}
+		return nil
+	})
+	if err != nil || text == nil {
+		return why, err
+	}
+	return s.unfitSnapshot(ctx, shared, text)
 }
 
 // tooLarge reports whether blobs refuses to read the blob id.

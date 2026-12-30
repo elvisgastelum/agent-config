@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS A FILE EDITED BY HAND. The secret scan reads a snapshot as one text, so the first line of a private key that a person allowed as an example can match together with a long mixed-case text of a later event. Steps: 1. Two machines allow a text with such a first line. 2. The plan has, in this order, an event with that line and a secret, an event with -----, and an event with a secret in a URL that has a path of 40 or more characters; both machines have them. 3. B compacts offline, then takes the secret out of the two events in the waiting snapshot only, or puts another text in their event files than in the snapshot. 4. A changes the event with -----, or any other event of that snapshot, and pushes. 5. B runs any command. The merge takes the other events out of the snapshot, and the two edited texts are side by side. A second form: somebody changes the event with ----- by hand in a snapshot that is pushed already.",
+  "id": 943009085273408892,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "scan each event of a snapshot separately (scanFile in internal/planrepo/scan.go)",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1my",
+  "why": "What a user sees: every command warns of a private key block in progress/snapshots/<id>.json, in the first form with: is not in your file but appears when agi merges it. That machine shares nothing and takes nothing in, so its removal of the secret does not reach the team. No data is lost and nothing wrong is pushed. Way out, tested for the first form: in that snapshot, reword the first line of the key, such as to: a key header. The next command syncs. Then take the secret out of the event files too, with the same text, as docs/plan-repo.md says. In the second form the text is in the file, so a person can also allow it with agi run plan repo allow-secret <file>."
+}

@@ -16,12 +16,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
 // Progress (tickets.status, tickets.pr_url, epics.pr_url, epics.merged_at and the ticket_sessions
 // rows) is a committed event log: every change agi makes writes one new file
 // progress/events/<id>.json into the plan directory, and nothing in that directory is ever
-// rewritten or removed. Two branches that each add events add files with different names, so git
+// rewritten or, but for the events that a snapshot holds (see compact.go), removed. Two branches that each add events add files with different names, so git
 // never conflicts on them. A field's current value is its newest event, in id order (ids sort by
 // the time they were made). A field without an event holds the value of its record file, and
 // without one there its column default.
@@ -35,7 +37,7 @@ import (
 // a change at once and a rebuild from one checkout's records keeps the events of the others.
 
 // EventsDir is the directory of the progress event files, relative to the plan directory.
-const EventsDir = "progress/events"
+const EventsDir = planrepo.EventsDir
 
 // eventsTable holds the engine's events: the exact bytes of each event file, by id. Like
 // cacheMetaTable it is never part of Schema() and agi run query refuses writes to it.
@@ -254,9 +256,28 @@ func scalar(v any) (any, error) {
 	return nil, errors.New("must be a string, number or null")
 }
 
-// eventFiles returns the bytes of the plan's event files by id. A missing directory holds none;
-// a file whose name is not <id>.json with a valid id is refused.
+// eventFiles returns the events of the plan by id: the bytes of the event files, and of the events in its snapshots
+// that have no file any more (see compact.go).
 func eventFiles(dir string) (map[string][]byte, error) {
+	out, err := looseEvents(dir)
+	if err != nil {
+		return nil, err
+	}
+	snaps, err := readSnapshots(dir)
+	if err != nil {
+		return nil, err
+	}
+	for id, data := range heldEvents(snaps) {
+		if _, ok := out[id]; !ok {
+			out[id] = data
+		}
+	}
+	return out, nil
+}
+
+// looseEvents returns the bytes of the plan's event files by id. A missing directory holds none;
+// a file whose name is not <id>.json with a valid id is refused.
+func looseEvents(dir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	sub := filepath.Join(dir, filepath.FromSlash(EventsDir))
 	entries, err := os.ReadDir(sub)

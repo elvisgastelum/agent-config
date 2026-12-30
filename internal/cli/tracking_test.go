@@ -15,7 +15,7 @@ func TestTrackingCommandsAreUnavailable(t *testing.T) {
 	t.Chdir(repo)
 	homeBefore, repoBefore := treeState(t, home), treeState(t, repo)
 	for _, path := range []string{
-		"run mcp", "run plan compact",
+		"run mcp",
 	} {
 		want := "error: `agi " + path + "` is not available yet; it changed nothing\n"
 		for _, words := range [][]string{nil, {"x", "y"}} {
@@ -46,7 +46,7 @@ func TestUnavailableCommandsAreNotShown(t *testing.T) {
 		if code != ExitOK || errs != "" {
 			t.Errorf("%q: code %d stderr %q", args, code, errs)
 		}
-		for _, name := range []string{"mcp", "plan compact"} {
+		for _, name := range []string{"mcp"} {
 			if strings.Contains(out, "run "+name) || strings.Contains(out, "\n  "+name+" ") {
 				t.Errorf("%q names %s:\n%s", args, name, out)
 			}
