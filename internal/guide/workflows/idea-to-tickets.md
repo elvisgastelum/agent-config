@@ -39,7 +39,7 @@ Each ticket has:
 - a size: P1, P2, P3 or P5. Over P5, split it;
 - touches: every path it will change.
 
-Tickets live in Kaneo when the `kaneo` item is installed and its MCP server answers, else in the plan.
+Tickets live in Kaneo when the `kaneo-work-tracking` skill is installed and the `kaneo` MCP server answers, else in the plan. The item `track` in the mode `kaneo` installs both.
 
 A good done-when names the check: "a test shows only the member rows", "the page lists ten rows". "Works well" is not one.
 

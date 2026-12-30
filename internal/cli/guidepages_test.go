@@ -227,6 +227,9 @@ func TestGuidePageItems(t *testing.T) {
 			if set.Default != "" {
 				wants(t, it.ID, line, "default "+set.Default)
 			}
+			if set.OnlyWith != nil {
+				wants(t, it.ID, line, "only with `--"+set.OnlyWith.Key+" "+set.OnlyWith.Value+"`")
+			}
 		}
 		switch {
 		case it.ID == "model-ladder":
@@ -294,7 +297,7 @@ func TestGuidePageStatic(t *testing.T) {
 	}
 	home := contentEnv(t)
 	t.Setenv("XDG_CONFIG_HOME", home)
-	saveInstalls(t, "", "kaneo", "prd", "statusline")
+	saveInstalls(t, "", "track", "prd", "statusline")
 	for _, name := range pageNames() {
 		if page(t, name) != empty[name] {
 			t.Errorf("%s: the page depends on the saved configuration", name)
