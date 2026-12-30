@@ -28,7 +28,7 @@ func TestTrackingCommandsAreUnavailable(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"run", "plan", "repo"}, {"run", "plan", "repo", "bogus"}} {
-		if code, out, errs := run(args...); code != ExitUsage || out != "" || !strings.Contains(errs, "needs create or connect") {
+		if code, out, errs := run(args...); code != ExitUsage || out != "" || !strings.Contains(errs, "needs create, connect or allow-secret") {
 			t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
 		}
 	}

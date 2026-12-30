@@ -34,6 +34,7 @@ under `plan-repos/<name>/`, which only you can open:
 | `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
 | `sync-*` | temporary files of a running [sync](#sync) |
 | `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
+| `allowed-secrets.json` | hashes of the texts that you said are [no secrets](#when-it-is-no-secret) |
 
 `<name>` is the end of `host/path` of the remote, then a hash of all of it. Nothing in
 `.plans/settings.json` can lead agi to another folder. Two spellings of a path that differ in case
@@ -41,7 +42,7 @@ count as two plan repos. The engines are outside the clone, so git never sees th
 
 > **Do not delete, move or rename files in the managed clone, and do not run git in it.** Remove things
 > through agi: only then does the removal reach the other machines. The one thing to edit there by hand is the text of
-> [bodies](plans.md#bodies) and pages. The one use of git is `git add` for a new page, or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
+> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is `git add` for a new page, or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
 
 | To remove | Run |
 |---|---|
@@ -77,6 +78,7 @@ machine has, and its output and exit code stay the same. Only Ctrl-C during the 
 
 - **Offline, or the server refuses:** your changes are committed in the clone, and a later command pushes them.
 - **In a [planning session](planning-guard.md) of Claude Code:** agi commits and fetches, and never pushes. The next command after planning does. agi reads the transcript of the session as the guard does. When it cannot find the transcript, it does not push and says so. The other runtimes have no planning guard, so there agi pushes as always.
+- **A file looks like it holds a secret:** see [Secrets](#secrets).
 - **Something needs a person:** see below.
 
 **Time.** Each half waits at most 15 seconds for the remote and for other `agi` processes. Set
@@ -128,6 +130,57 @@ changes stay committed on this machine.
 
 agi never runs `git rebase` in the clone. It works out the result first and then replaces each file in one step, so a crash
 leaves whole files, and the next command finishes the work.
+
+## Secrets
+
+A secret that is pushed once stays in the history of the plan repo, for everyone who can read it. So agi looks at the
+exact text of every change before it commits it, again after it merged two versions, and once more before each push, which
+also covers the commits that you made by hand in the clone, with their messages. It looks for the
+[shapes of known secrets](plans.md#agi-run-plan-publish---plan-name---project-dir---to-upstreamorigin) and for the credentials that agi itself stores, in the text
+and in the name of each file. **It knows only those shapes.** A password in a sentence passes, so do not write one down.
+
+A message names the file, the line and the kind, and never shows the secret. It names up to 50 files and counts the rest.
+
+**In a command.** `agi run query`, `agi run plan new` and the plan screens refuse a write that holds a secret, and change nothing. Write it
+again without the value, and say where the value is kept instead.
+
+**In a file**, such as a body or a page that you edited: agi commits nothing on this machine and takes nothing in
+until it is settled, and every command says so. Your changes wait in the clone. Take the value out with an editor and keep the rest of the line. That is also right
+for a `.json` file, such as an event that an older agi wrote, although such files are otherwise not edited by hand: a
+new write leaves the old event as it is. When the secret is in the *name* of a file that was never shared, rename or
+delete that file.
+
+What a file already has in the plan repo does not stop it again.
+
+### When it is no secret
+
+Reword the text if you can, since an agent cannot allow it. Otherwise a person allows it, in a terminal outside any agent session:
+
+```sh
+agi run plan repo allow-secret <file>
+```
+
+agi asks about each text in that file that it takes for a secret. The file can be the one from the message, or any
+file into which you put the text of a refused command. The answer counts on this machine, for that exact text in every file, and is kept as a
+hash in `allowed-secrets.json` beside the clone. The rest of the team need not allow it: once the
+text is in the plan repo, it does not stop that file on their machines. Whoever writes it into another file is asked to allow it too.
+A credential that agi stores cannot be allowed.
+
+As with [confirming a remote](#confirming-a-remote), this stops mistakes and not a hostile agent that has your shell.
+
+### When a secret was pushed
+
+1. **Rotate it first.** Revoke the value where it was issued and make a new one. Every clone and every backup may have a copy, and
+   nothing below takes those back. Then the leaked value is worth nothing, and the other steps only tidy up.
+2. **Look at what it was used for** since the push, in the logs of that service.
+3. **Take it out of the current files.** Find them with `git -C <clone> grep -l <part of the value>`. Edit each of
+   them in the clone, also the `.json` ones, and keep the rest of the line. The next `agi` command brings the edit to every machine.
+4. **Take it out of the history only if you must**, for example because the value cannot be rotated. Everyone has to stop using the plan repo meanwhile:
+   1. Every member runs an `agi` command, such as `agi status`, until nothing waits on their machine.
+   2. One person makes a fresh clone somewhere else, rewrites it with [`git filter-repo --replace-text`](https://github.com/newren/git-filter-repo), allows
+      force pushes on the plan branch for a moment, pushes with `--force`, and turns the [protection](#set-up-the-plan-branch) on again.
+   3. Each machine now says that the history was rewritten and changes nothing. Move its folder under `plan-repos/` away and connect again. Delete the old folder afterwards: it still has the secret.
+   4. Ask the git server to remove its cached copies. GitHub, for example, keeps the old commits reachable by their id until its support removes them.
 
 ## Set up the plan branch
 

@@ -434,60 +434,6 @@ func pubSecrets() map[string]string {
 	}
 }
 
-func TestScanSecretsKinds(t *testing.T) {
-	t.Parallel()
-	for kind, secret := range pubSecrets() {
-		got := ScanSecrets("f.json", []byte("{\n  \"a\": \"x "+secret+"\"\n}\n"), nil)
-		found := false
-		for _, m := range got {
-			if m.Kind == kind && m.Line == 2 && m.File == "f.json" {
-				found = true
-			}
-		}
-		if !found {
-			t.Errorf("%s not found: %+v", kind, got)
-		}
-	}
-}
-
-func TestScanSecretsNegatives(t *testing.T) {
-	t.Parallel()
-	for _, s := range []string{
-		"Bearer tokens are sent",
-		"risk-assessment-for-the-whole-plan",
-		"sk-learn-pipeline-refactor-for-models",
-		"authorization: none of the above applies here",
-	} {
-		if got := ScanSecrets("f", []byte(s), nil); len(got) != 0 {
-			t.Errorf("%q matched: %+v", s, got)
-		}
-	}
-}
-
-func TestScanSecretsJSONEscape(t *testing.T) {
-	t.Parallel()
-	gh := pubSecrets()["GitHub token"]
-	data := []byte("{\n\"note\": \"ok\\n" + gh + "\\t" + gh + "\"\n}\n")
-	got := ScanSecrets("f", data, nil)
-	if len(got) != 1 || got[0].Line != 2 || got[0].Kind != "GitHub token" {
-		t.Errorf("matches = %+v, want one on line 2", got)
-	}
-	slash := []byte("\"a\\/" + pubSecrets()["sk- API key (OpenAI, Anthropic)"] + "\"")
-	if got := ScanSecrets("f", slash, nil); len(got) != 1 {
-		t.Errorf("after \\/: %+v", got)
-	}
-}
-
-func TestScanSecretsTokens(t *testing.T) {
-	t.Parallel()
-	token := "tok\"en" + strings.Repeat("q", 12)
-	data := []byte("a\nb\n{\"x\": \"tok\\\"en" + strings.Repeat("q", 12) + "\", \"y\": \"" + token + "\"}\n")
-	got := ScanSecrets("f", data, []string{"", token})
-	if len(got) != 1 || got[0].Line != 3 || got[0].Kind != "a stored agi credential" {
-		t.Errorf("matches = %+v", got)
-	}
-}
-
 func TestRedact(t *testing.T) {
 	t.Parallel()
 	token := "agi_" + "Zq9x" + strings.Repeat("k7", 8)

@@ -164,7 +164,7 @@ func (p *planSync) run(half func(context.Context) error) error {
 }
 
 func (p *planSync) warn(text string) {
-	text = strings.ReplaceAll(text, "\n", " ")
+	text = strings.ReplaceAll(planrepo.Redact(text), "\n", " ") // it may name a file or repeat what git said
 	if !p.said[text] {
 		p.said[text] = true
 		_, _ = fmt.Fprintf(p.stderr, "warning: %s\n", text)
