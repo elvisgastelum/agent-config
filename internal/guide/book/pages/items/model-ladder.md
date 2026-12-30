@@ -10,7 +10,9 @@ You type nothing new. Your main [session](../start/glossary.md#session) hands wo
 
 Each helper sends back a short answer, so file contents do not fill the memory of the session. The session keeps the thinking: decisions, causes of bugs, and code for security or data.
 
-Helpers have three [rungs](../start/glossary.md#rung), or steps: fast, balanced and deep. Work starts cheap and climbs one step when an answer falls short. In Claude Code these are Haiku, Sonnet and Opus.
+Helpers have three [rungs](../start/glossary.md#rung), or steps: fast, balanced and deep. In Claude Code these are Haiku, Sonnet and Opus.
+
+Reading and simple edits start cheap and climb one step when an answer falls short. Reviews start higher, more so for a risky change.
 
 ## An example
 
@@ -37,7 +39,7 @@ Use `--min-lines` when the guard refuses too often for your code: `agi install m
 
 ```sh
 agi uninstall model-ladder
-agi install model-ladder --component=agents --component=skill --component=instructions
+agi install model-ladder --component=agents --component=skill --component=instructions --component=review-models
 ```
 
 ## Works well with

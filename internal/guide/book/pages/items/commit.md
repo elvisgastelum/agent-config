@@ -8,7 +8,7 @@ order: 50
 
 Each commit your agent makes has one title line. There is no text below it, and no `Co-Authored-By` or "Generated with" line. The texts of pull requests get no such lines either.
 
-A small helper [agent](../start/glossary.md#agent) named `commit-writer` writes the title. It runs on a cheap model and reads the change, so your [session](../start/glossary.md#session) does not have to.
+A small helper [agent](../start/glossary.md#agent) named `commit-writer` writes the title. It reads the change, so your [session](../start/glossary.md#session) does not have to. It runs on a cheap model, or in Codex on the model of your session with little thinking.
 
 The title follows the style of your last commits. If there is none to follow, it looks like `fix(export): keep the last day`.
 

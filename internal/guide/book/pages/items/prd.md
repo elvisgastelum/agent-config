@@ -49,7 +49,7 @@ There is nothing to set. The products come from the plan repo; `agi run products
 
 **"is not connected to a plan repo".** The message names the command, `agi run plan repo connect`. Run it in a terminal of your own: the first time, agi asks you to confirm the address.
 
-**`/planning` stops at a draft.** Open questions are left. Go on with `/prd PRD-BOOKINGS-001`.
+**`/planning` stops at a draft.** The PRD is not ready yet. Go on with `/prd PRD-BOOKINGS-001`.
 
 **It refuses to change code.** In Claude Code, a [guard](../start/glossary.md#guard) lets a `/prd` session change only PRDs. Start a fresh session for other work.
 

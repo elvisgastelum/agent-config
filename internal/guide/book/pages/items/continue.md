@@ -41,7 +41,7 @@ There is nothing to set. Put rules, such as how to run your tests, in the instru
 
 ## When it seems not to work
 
-**It finds no ticket.** Run `agi run plan progress` to see what the plan holds. Plans from an unfinished `/planning` run do not count.
+**It finds no ticket.** `agi run plan progress` shows what a plan holds. A plan from an unfinished `/planning` run does not count. On a Kaneo board, every open ticket may wait for another one.
 
 **It misses a decision.** It reads the ticket, not the whole plan. Add the decision to the list of what must be true when the ticket is done.
 

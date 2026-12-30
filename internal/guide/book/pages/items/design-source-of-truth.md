@@ -8,7 +8,7 @@ order: 80
 
 You type nothing new. `/planning`, `/brief` and `/continue` ask for each screen's Figma link and decide from it.
 
-They ask you about what the design does not show, such as a screen with no bookings, a loading state or an error. They never invent it.
+They ask you about what the design does not show, such as a screen with no bookings or an error.
 
 Each requirement points to its place in Figma, or is marked as not in the design, with who decided it. After building, the result is compared with the design. Figma itself is only read.
 
@@ -38,9 +38,11 @@ Each kind of work has a mode.
 | `suggested` | Asks once, then goes on. |
 | `off` | Does not ask. |
 
-The defaults are fine to start: only work that begins in Figma is strict.
+The defaults are fine to start.
 
-When all your screens have a design, run `agi install design-source-of-truth --design-frontend required`. When your backend work has nothing to do with screens, use `--design-backend off`. For one run only, write `design=required` in the request.
+When all your screens have a design, run `agi install design-source-of-truth --design-frontend required`. When your backend work has nothing to do with screens, use `--design-backend off`. For one plan only, write `design=required` in your `/planning` request.
+
+For work that begins in Figma, the agent shows you each screen next to its design when an epic ends, and waits for your yes. `--design-human-review` sets which work needs that.
 
 ## Works well with
 
@@ -48,7 +50,7 @@ The questions and checks are steps of [planning](../items/planning.md), [brief](
 
 ## When it seems not to work
 
-**It never asks for a link.** This item and `planning` need the same [scope](../start/glossary.md#scope): both for your user, or both in the same repository. `agi catalog` shows it. See [scopes](../concepts/scopes.md).
+**It never asks for a link.** This item and the one you run, such as `planning`, need the same [scope](../concepts/scopes.md): both for your user, or both in the same repository. `agi catalog` shows it.
 
 **It says it cannot read the design.** Sign in to the Figma MCP server, and check that you may open the file.
 

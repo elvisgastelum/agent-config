@@ -39,7 +39,7 @@ There is nothing to set. You answer the four questions each time.
 
 ## Works well with
 
-The brief is a run of [Continue](../items/continue.md), so you need it. [Planning](../items/planning.md) writes the epic, [Model ladder](../items/model-ladder.md) brings helper agents, and [Commit](../items/commit.md) writes the commit titles. For one ticket or [wave](../start/glossary.md#wave), use `/continue`. See [parallel waves](../workflows/parallel-waves.md).
+The fresh session builds with [Continue](../items/continue.md), so you need that item too. [Planning](../items/planning.md) writes the epic, [Model ladder](../items/model-ladder.md) brings helper agents, and [Commit](../items/commit.md) writes the commit titles. For one ticket or [wave](../start/glossary.md#wave), use `/continue`. See [parallel waves](../workflows/parallel-waves.md).
 
 ## When it seems not to work
 
