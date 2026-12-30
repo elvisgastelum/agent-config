@@ -101,7 +101,8 @@ func prdRemove(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	file := ""
-	if strings.HasSuffix(strings.ToLower(args[0]), ".md") {
+	arg := strings.ToLower(args[0])
+	if strings.HasSuffix(arg, ".md") && !strings.HasPrefix(arg, "http://") && !strings.HasPrefix(arg, "https://") {
 		file, err = filepath.Abs(args[0])
 	} else {
 		file, err = prd.Find(o.list, args[0])

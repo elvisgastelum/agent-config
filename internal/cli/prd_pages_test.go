@@ -233,6 +233,7 @@ func TestPrdRemove(t *testing.T) {
 		{outside, ExitUsage, "is not in the PRD folder"},
 		{body, ExitUsage, "is not in the PRD folder"},
 		{"PRD-APP-099", ExitFailure, "no PRD with id"},
+		{"https://docs.example.com/app/four.md", ExitFailure, "no PRD file for slug"},
 	} {
 		if code, out, errs := run("run", "prd", "remove", c.arg); code != c.code || out != "" || !strings.Contains(errs, c.want) {
 			t.Errorf("%s: code=%d out=%q err=%q", c.arg, code, out, errs)
