@@ -30,28 +30,6 @@ func TestGitWritesOrRuns(t *testing.T) {
 	}
 }
 
-func TestPushAllowed(t *testing.T) {
-	for name, tc := range map[string]struct {
-		rest []string
-		want bool
-	}{
-		"no operand":     {nil, false},
-		"only option":    {[]string{"-u"}, false},
-		"origin":         {[]string{"origin"}, true},
-		"origin branch":  {[]string{"-u", "origin", "main"}, true},
-		"other remote":   {[]string{"upstream"}, false},
-		"force refspec":  {[]string{"origin", "+main"}, false},
-		"delete refspec": {[]string{"origin", ":main"}, false},
-		"force option":   {[]string{"--force", "origin"}, false},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := PushAllowed(tc.rest); got != tc.want {
-				t.Errorf("PushAllowed = %v, want %v", got, tc.want)
-			}
-		})
-	}
-}
-
 // TestGitCall: the folder and the subcommand git would run, and no global option but the plain ones.
 func TestGitCall(t *testing.T) {
 	root := gitRepo(t)

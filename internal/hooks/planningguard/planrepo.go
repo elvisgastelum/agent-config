@@ -87,6 +87,21 @@ func (g *Guard) CloneOf(path, cwd string) (clone *planrepo.Clone, detail string)
 	return clone, ""
 }
 
+// PageOf returns the name of the Markdown file directly in dir, a folder of the clone, that path names, or "" when it
+// names none. there is whether that file exists: a file tool may change a page, and only a command of agi makes one, which
+// tells git about it.
+func (g *Guard) PageOf(dir, path, cwd string) (name string, there bool) {
+	rel, ok := g.Rel(dir, path, cwd)
+	if !ok || filepath.Base(rel) != rel || strings.HasPrefix(rel, ".") || !markdown(rel) || !markdown(path) {
+		return "", false
+	}
+	st, err := os.Lstat(filepath.Join(dir, rel))
+	return rel, err == nil && st.Mode().IsRegular()
+}
+
+// markdown reports whether path names a .md file, in any letter case.
+func markdown(path string) bool { return strings.HasSuffix(strings.ToLower(path), ".md") }
+
 // OwnPlanRepo reports whether agi, run in the folder dir, works on the plan repo that the repository in which the Bash
 // call starts names in its last commit, and not on the one of a repository that a cd leads to.
 func (g *Guard) OwnPlanRepo(dir string) bool {

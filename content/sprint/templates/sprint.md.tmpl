@@ -15,9 +15,9 @@ closed: <AAAA-MM-DD>
 
 **Meta del sprint:** <una oración en lenguaje de negocio>
 
-| Producto | Entregable | Estado | PRD o proyectos |
+| Producto | Entregable | Estado | PRD o plan |
 | --- | --- | --- | --- |
-| <producto> | <qué podrá hacer el cliente> | 🟢 En producción / 🟡 En curso (70%) / 🔴 Bloqueado: <por qué> | <enlace al PRD, o proyectos del tracker cuando no hay PRD> |
+| <producto> | <qué podrá hacer el cliente> | 🟢 En producción / 🟡 En curso (70%) / 🔴 Bloqueado: <por qué> | <enlace al PRD, o el plan cuando no hay PRD> |
 
 **Capacidad:** <velocidad> × 75% = <puntos planeados> (25% reservado para lo no planeado)
 

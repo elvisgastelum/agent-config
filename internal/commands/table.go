@@ -13,6 +13,7 @@ const (
 	t3          = "t3-code-integration"
 	design      = "design-source-of-truth"
 	statusline  = "statusline"
+	mcpServer   = "mcp-server"
 	macfix      = "fix-claude-code-permissions"
 )
 
@@ -21,7 +22,7 @@ const (
 func All() []Command {
 	json := []string{"json"}
 	// The owner of the team tracking commands until they get an item of their own.
-	tracking := []string{planning}
+	tracking := []string{planning, mcpServer}
 	return []Command{
 		{Name: "install", Access: Writes},
 		{Name: "catalog", Access: Reads, ReadFlags: json, NoReapply: true},
@@ -49,7 +50,13 @@ func All() []Command {
 		}},
 		{Name: "sprint", Owners: []string{sprint}, Access: Writes, Subs: []Command{
 			{Name: "next", Access: Reads, ReadFlags: json},
-			{Name: "tally", Access: Reads, ReadFlags: json},
+			{Name: "tally", Access: Reads, ReadFlags: json, Operands: true},
+			{Name: "backlog", Access: Reads, ReadFlags: json},
+			{Name: "new", Access: WritesPages},
+			{Name: "roadmap", Access: WritesPages},
+			{Name: "take", Access: WritesPages},
+			{Name: "drop", Access: WritesPages},
+			{Name: "remove", Access: WritesPages},
 		}},
 		{Name: "uninstall", Access: Writes},
 		{Name: "finish-upgrade", Access: Writes, NoReapply: true},
@@ -69,7 +76,7 @@ func All() []Command {
 		// It runs git the same way.
 		{Name: "statusline", Owners: []string{statusline}, Access: Writes, OwnArgs: true},
 		// Without a subcommand it opens the plan hub.
-		{Name: "plan", Owners: []string{planning, continueID, brief}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
+		{Name: "plan", Owners: []string{planning, continueID, brief, mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, Subs: []Command{
 			{Name: "new", Access: WritesPlans, InRepo: true},
 			{Name: "import", Access: WritesPlans, InRepo: true},
 			{Name: "export", Access: WritesPlans, InRepo: true},
@@ -86,13 +93,13 @@ func All() []Command {
 				{Name: "allow-secret", Access: Writes, InRepo: true},
 			}},
 		}},
-		// Its SQL decides whether it writes, and the table cannot see it.
-		{Name: "query", Owners: []string{planning, continueID, brief, design}, Access: WritesPlans, InRepo: true, OwnArgs: true},
+		// Its SQL decides whether it writes, and the table cannot see it. The answers of the MCP server name it.
+		{Name: "query", Owners: []string{planning, continueID, brief, design, mcpServer}, Access: WritesPlans, InRepo: true, OwnArgs: true},
 		// It pushes the claim.
 		{Name: "claim", Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
 		{Name: "inbox", Owners: tracking, Access: Reads, InRepo: true, OwnArgs: true, NoOldName: true},
 		// Its stdin names the tools it runs, also those that write, and the table cannot see it. A
 		// runtime starts the server itself, so no guard has to let a shell call of it pass.
-		{Name: "mcp", Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
+		{Name: "mcp", Owners: []string{mcpServer}, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},
 	}
 }

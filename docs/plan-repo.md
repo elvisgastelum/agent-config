@@ -55,7 +55,7 @@ These paths are a contract between all versions of agi that read format 1:
 | `plan-repo.json` | the [settings](#settings-file) |
 | `plans/<MM-yyyy>/<slug>/` | one plan, with the files that a [JSON plan](plans.md) has in a code repo |
 | `prds/<product>/` | the [PRDs](#prds) of one product, named by its `id` |
-| `sprints/` | the sprint pages and the roadmap. Reserved, not used yet |
+| `sprints/` | the [sprint pages](sprint.md) and the roadmap |
 
 The plans are in `plans` and not in `.plans`, so agi never takes your own clone of the plan repo for a
 code repo with plans in it, where it would write them without events. Plans there record every change
@@ -87,7 +87,7 @@ count as two plan repos. The engines are outside the clone, so git never sees th
 
 > **Do not delete, move or rename files in the managed clone, and do not run git in it.** Remove things
 > through agi: only then does the removal reach the other machines. The one thing to edit there by hand is the text of
-> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is `git add` for a new sprint page (make a PRD with `agi run prd new`), or what a message of agi tells you. Do not delete `plan-repos` either: plans that were not pushed yet are only there.
+> [bodies](plans.md#bodies) and pages. Take a [secret](#secrets) out of any file there. The one use of git is what a message of agi tells you (make a PRD with `agi run prd new` and a sprint page with `agi run sprint new`). Do not delete `plan-repos` either: plans that were not pushed yet are only there.
 
 | To remove | Run |
 |---|---|
@@ -96,9 +96,9 @@ count as two plan repos. The engines are outside the clone, so git never sees th
 | a body | `agi run query --plan <plan> "UPDATE tickets SET body = NULL WHERE id = 'T1'"`, or the same with `epics`; `UPDATE plan SET body = NULL` for the plan |
 | a whole plan | `agi run query --plan <plan> "UPDATE plan SET state = 'archived'"`, or `'cancelled'` |
 | a PRD | `agi run prd remove <id>`, see [PRDs](#prds) |
+| a sprint page or the roadmap | `agi run sprint remove <label\|roadmap\|page>`, see [Sprint commands](sprint.md#agi-run-sprint-remove) |
 
-The files of a deleted record stay in the plan repo beside an event that says it is gone. agi has no command that
-removes a page in `sprints/` yet.
+The files of a deleted record stay in the plan repo beside an event that says it is gone.
 
 **The lock.** One lock covers the whole clone. Every agi command that reads or writes a plan there
 holds it, so commands take turns, also in different terminals. A command waits up to 30 seconds, then
@@ -115,7 +115,7 @@ syncs the clone, whatever it does:
 
 Nothing runs in the background. A command in a repository without a plan repo, or on a machine without
 the clone, does nothing of this. Neither do `agi run hook`, `agi run statusline`, `--help`, `--version`,
-`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them.
+`agi run` without a command, and a `--dry-run`. `agi run plan repo create` and `connect` only fetch into a clone that is there, and `allow-secret` does not sync. The plan screens sync when they open and when you leave them. `agi run mcp` does the first half at each call of a tool, see [the MCP server](#the-mcp-server).
 
 A sync that fails prints a `warning:` line on stderr. The command still runs, on the plans that this
 machine has, and its output and exit code stay the same. Only Ctrl-C during the first half ends the command.
@@ -372,6 +372,43 @@ command that syncs fetches, in any repository here that is connected to the same
 **They never block.** A hook always exits 0, also when `agi` is missing or too old to know it. It waits at most about 3 seconds, at the start of a session 10,
 for another `agi` that uses the clone. When it fails or takes longer, your prompt goes through without a text and a later
 hook shows it. The reason is on stderr, which `claude --debug` shows.
+
+## The MCP server
+
+`agi install mcp-server` lets an agent read the plan repo through tools instead of commands. It adds the MCP server `agi` to the
+configuration of Claude Code, OpenCode, Codex and Pi, for your user or for one repository with `--project <dir>`. The runtime starts
+the server, `agi run mcp`, itself. It talks over stdin and stdout only: no port is opened, and it ends with the runtime.
+
+| Tool | What it gives |
+| --- | --- |
+| `inbox` | The text of [`agi run inbox`](#the-inbox), with the same cursor. An update counts as seen only once the runtime got the answer |
+| `next` | Tickets that can be started now, 5 or up to 10 (`limit`), of all plans or of one (`plan`) |
+
+Both only read, and say so to the runtime. They push nothing and claim nothing, and a [planning session](planning-guard.md) may call them.
+
+**What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans. Only
+those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
+nobody, then those of others; within that, by plan and ticket id. The answer also counts the tickets that are claimed or blocked.
+
+**Which repository.** The one of the folder that the runtime starts the server in, which is the folder of the session. In a repository
+without a plan repo both tools say that there is nothing to read.
+
+**Fresh data.** Each call fetches first, as the [sync](#sync) before a command does, for at most `AGENT_CONFIG_SYNC_SECONDS` and never more
+than 30 seconds. Calls that come together take turns, and each ends within 55 seconds. When the fetch fails or
+has no time left, the answer says that it can be out of date. While a sync that was stopped has replaced only some of the files, the tools and
+`agi run inbox` fail; the next sync completes them. Between calls the server holds no lock, so commands work beside it. A message of the sync for you waits for your next `agi` command.
+
+**Which session.** The thread of T3 Code when there is one, else the session that the runtime names: Claude Code in the environment of
+the server, Codex and OpenCode in each call. Pi names none, and neither do older versions of Codex and OpenCode, so the inbox there shows what
+counts now each time. Claude Code keeps a running server after `/clear`, with the id of the session before, so what that one was shown is not
+shown again; `agi run inbox` goes by the new session.
+
+**When the agent calls it.** OpenCode, Codex and Pi also get a short block in their instructions file: call `inbox` at the start and before
+closing a ticket. The runtime asks you before a tool runs unless you allow it there; agi approves nothing in advance.
+
+Codex starts a server with few variables, so the entry names the ones that agi and git need, such as `SSH_AUTH_SOCK`. The entry for
+your user runs agi's own start script in its data folder, which finds `agi` also when the runtime has a short `PATH`. The entry of a
+repository is committed and runs `agi` from the `PATH`. `agi uninstall mcp-server` takes everything out again.
 
 ## Compacting a plan
 

@@ -17,6 +17,7 @@ import (
 	_ "github.com/elvisgastelum/agent-config/internal/items/design"
 	_ "github.com/elvisgastelum/agent-config/internal/items/kaneo"
 	_ "github.com/elvisgastelum/agent-config/internal/items/macfixskill"
+	_ "github.com/elvisgastelum/agent-config/internal/items/mcp"
 	_ "github.com/elvisgastelum/agent-config/internal/items/statusline"
 	_ "github.com/elvisgastelum/agent-config/internal/items/t3"
 	_ "github.com/elvisgastelum/agent-config/internal/runtimes"
@@ -29,5 +30,4 @@ func init() {
 	catalog.Register(prd.Item())
 	catalog.Register(sprint.Item())
 	catalog.RegisterComposer(prd.Composer)
-	catalog.RegisterComposer(sprint.Composer)
 }

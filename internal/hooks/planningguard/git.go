@@ -47,9 +47,6 @@ var (
 	gitTagReadLetters    = regexp.MustCompile(`^-[lni0-9]+$`)
 )
 
-// pushOptions are the only options git push may carry.
-var pushOptions = set("-u", "--set-upstream", "-q", "--quiet", "-v", "--verbose")
-
 // GitCall reads the words after git in dir: the folder git runs in and the subcommand with the words
 // after it, "" when there is none. detail refuses a call with a global option that is not plain, and
 // a subcommand in a folder that is inside .plans/ or cannot be known: a repository that /planning
@@ -189,28 +186,4 @@ func remoteReads(rest []string) bool {
 		return true
 	}
 	return false
-}
-
-// PushAllowed reports whether the words after `git push` push to origin without force, delete
-// or a refspec that renames or deletes: only the listed options, origin as the first operand
-// (required: a bare `git push` goes where the config says) and plain branch or tag names after it.
-func PushAllowed(rest []string) bool {
-	operands := 0
-	for _, a := range rest {
-		if strings.HasPrefix(a, "-") {
-			if !pushOptions[a] {
-				return false
-			}
-			continue
-		}
-		if operands == 0 {
-			if a != "origin" {
-				return false
-			}
-		} else if strings.HasPrefix(a, "+") || strings.Contains(a, ":") {
-			return false
-		}
-		operands++
-	}
-	return operands > 0
 }

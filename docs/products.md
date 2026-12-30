@@ -3,12 +3,14 @@
 A product is what a PRD belongs to. The products of a team are in [`plan-repo.json`](plan-repo.md#settings-file) of its
 plan repo, and its [PRDs](plan-repo.md#prds) are there too.
 
-`products.json` is the old place for both. agi only reads it and never writes it. It still counts in two cases:
+`products.json` is the old place for both. agi only reads it and never writes it. It still counts here:
 
 - In a repository that is not connected to a plan repo, `agi run products list`, `agi run prd id` and `agi run prd find`
   use its products, so planning from an existing PRD keeps working. `/prd` writes nothing there. No file is changed or
   deleted. [`agi run plan move --pages`](plan-repo.md#moving-old-prds-and-sprint-pages) copies these PRDs into the plan repo.
-- `/sprint` still uses its `products` and its `company` folder. See [sprint.md](sprint.md).
+- In such a repository, `agi run sprint` exits 2 and names the old `company` folder, whose pages stay as they are. `/sprint`
+  no longer reads `products.json`: its pages are in the plan repo, see [sprint.md](sprint.md). The same command copies the old
+  pages there. `agi run company show` still prints the folder.
 
 `agi run products` and `agi run company` are Go-only. TypeScript agent-config 0.26 has no counterpart, so no golden recorded
 from it covers them; see [Goldens](#goldens) and [intentional-differences.md](intentional-differences.md).
@@ -75,7 +77,7 @@ A missing file means no products and no company. Reading creates nothing.
 | --- | --- | --- | --- |
 | `version` | integer | yes | Format version. Always `1` in this spec. |
 | `products` | array | yes | One object per product. May be empty. |
-| `company` | object | no | Company-level locations. Only `/sprint` and `agi run company show` use it. |
+| `company` | object | no | Company-level locations. `agi run company show` prints it, and `agi run sprint` names its `path` in a repository that is not connected. |
 
 #### `products[]`
 
@@ -84,7 +86,7 @@ A missing file means no products and no company. Reading creates nothing.
 | `id` | string | yes | Product ID. It is the PRD frontmatter `product` value and the `{product}` placeholder. |
 | `name` | string | no | Display name. Commands show `id` when it is absent. |
 | `prd_path` | string | yes | Absolute path of the local checkout folder of this product's PRDs. |
-| `prd_remote` | string | no | URL of the git remote the PRD checkout may push to. Only `/sprint` uses it: without it the [sprint guard](sprint-guard.md) denies `git push` in the PRD checkout. |
+| `prd_remote` | string | no | URL of the git remote the PRD checkout may push to. Nothing uses it any more. |
 | `url_template` | string | no | Public URL of one PRD. Absent means the product's PRDs have no public URL and actions cite paths only. |
 | `saas_default` | string | no | The `saas_scope` of new PRDs of this product. Nothing pre-fills it any more. |
 
@@ -96,9 +98,9 @@ A missing file means no products and no company. Reading creates nothing.
 
 | key | type | required | meaning |
 | --- | --- | --- | --- |
-| `path` | string | yes | Absolute path of the local checkout of the company repository, where `/sprint` reads and writes the sprint pages and the roadmap. |
+| `path` | string | yes | Absolute path of the local checkout of the company repository, the old place of the sprint pages and the roadmap. agi never changes it. |
 | `url_template` | string | no | Public URL of one sprint page or the roadmap. Absent means no public URL. |
-| `remote` | string | no | URL of the git remote the company checkout may push to. Absent means `/sprint` cannot push company pages; the [sprint guard](sprint-guard.md) compares pushes against it. One of the accepted forms under [Remote URL comparison](#remote-url-comparison), with no credentials. |
+| `remote` | string | no | URL of the git remote the company checkout may push to. Nothing uses it any more: `agi run company show` only prints it. One of the accepted forms under [Remote URL comparison](#remote-url-comparison), with no credentials. |
 
 The file names inside `prd_path` and `company.path` (`<slug>.md`, `sprint-YYYY-NN.md`, the roadmap's name) belong to the commands and actions that write them, not to this file.
 
@@ -113,7 +115,7 @@ No other placeholder is allowed, and the rest of the template is copied as is. A
 
 #### Remote URL comparison
 
-`prd_remote` and `company.remote` (same rules) are checked against a checkout's `origin` by comparing keys, not strings. The key of a URL is `host/path`, from these rules (`RemoteKey` in `internal/products/remote.go`):
+`prd_remote` and `company.remote` (same rules) must be URLs that have a key. agi compares two remote URLs by their keys, not as strings. The key of a URL is `host/path`, from these rules (`RemoteKey` in `internal/products/remote.go`):
 
 - Accepted forms: `https://[userinfo@]host[:port]/path`, `ssh://[user@]host[:port]/path` and the scp-like `[user@]host:path`. `http`, `git` and `file` URLs and local paths have no key and are refused.
 - A one-letter host (a Windows drive such as `C:/x`) is refused: git reads it as a local path.
@@ -272,7 +274,7 @@ A `prd_path` in a plan repo may not exist yet. It never prints `company`, which 
 
 ### agi run company show
 
-It shows the company folder of `products.json`, which `/sprint` uses. When the file has one, a warning on stderr says:
+It shows the company folder of `products.json`, the old place of the sprint pages. When the file has one, a warning on stderr says:
 `warning: the company folder in <path> is the old place, and agi no longer changes it: sprint pages and the roadmap are in sprints/ of the plan repo of the team`.
 
 ```

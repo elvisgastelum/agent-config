@@ -165,9 +165,16 @@ func ShimOp(p paths.Paths) (manifest.Op, error) {
 	}, nil
 }
 
-// recordNeedsShim reports whether a record is a json-hook entry or a statusLine entry that
-// runs the shim.
+// MCPLabel is the label of the op that has a runtime start command as agi's MCP server. The
+// record of a block does not keep its text, so the label is what says that the shim must stay.
+func MCPLabel(command string) string { return "agi MCP server " + command }
+
+// recordNeedsShim reports whether a record is a json-hook entry, a statusLine entry or an MCP
+// server that runs the shim.
 func recordNeedsShim(shim string, r *manifest.Record) bool {
+	if r.Label == MCPLabel(shim) {
+		return true
+	}
 	switch r.Kind {
 	case manifest.KindJSONHook:
 		return r.Command != nil && *r.Command == shim
@@ -177,7 +184,7 @@ func recordNeedsShim(shim string, r *manifest.Record) bool {
 	return false
 }
 
-// NeedsShim reports whether any json-hook or statusLine op or record runs the shim, so the
+// NeedsShim reports whether any json-hook, statusLine or MCP server op or record runs the shim, so the
 // shim must stay.
 func NeedsShim(p paths.Paths, hookOps []manifest.Op, records []*manifest.Record) bool {
 	shim := ShimPath(p)
@@ -208,7 +215,8 @@ func findShimRecord(shim string, records []*manifest.Record) *manifest.Record {
 	return nil
 }
 
-// ReconcilePlan completes plan so the shim is installed exactly while a hook needs it. The
+// ReconcilePlan completes plan so the shim is installed exactly while a hook needs it. An MCP
+// server that runs the shim (MCPLabel) counts like a statusLine entry. The
 // hooks that remain are the recorded json-hook and statusLine records the plan does not
 // remove plus the planned json-hook and statusLine ops that are created, updated or
 // unchanged. When they need the shim it inserts the shim op (unless plan has it) before the

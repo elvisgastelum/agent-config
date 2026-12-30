@@ -391,16 +391,6 @@ func scribeAgent() catalog.Agent {
 	}
 }
 
-// opencodeConfigPath is opencode.jsonc when the directory has one, else opencode.json
-// (runtimes.ts opencodeConfigPath).
-func opencodeConfigPath(dir string) string {
-	jsonc := filepath.Join(dir, "opencode.jsonc")
-	if _, err := os.Stat(jsonc); err == nil {
-		return jsonc
-	}
-	return filepath.Join(dir, "opencode.json")
-}
-
 // mcpOp is the op that adds the kaneo MCP server to a runtime's config (catalog.ts kaneoMcpOp).
 func mcpOp(p paths.Paths, runtime tiers.Runtime, project, mcpURL string) manifest.Op {
 	op := manifest.Op{Runtime: runtime, Component: "catalog", Label: "kaneo MCP server " + mcpURL}
@@ -420,7 +410,7 @@ func mcpOp(p paths.Paths, runtime tiers.Runtime, project, mcpURL string) manifes
 			dir = project
 		}
 		op.Kind = manifest.KindJSONSet
-		op.Path = opencodeConfigPath(dir)
+		op.Path = catalog.OpencodeConfigPath(dir)
 		op.Pointer = []string{"mcp", mcpServer}
 		op.Value = jsonc.NewObject(
 			jsonc.Member{Key: "enabled", Value: jsonc.NewBool(true)},
@@ -470,7 +460,7 @@ func discover(p paths.Paths) map[string]string {
 		pointer []string
 	}{
 		{p.ClaudeJSONPath(), []string{"mcpServers", mcpServer, "url"}},
-		{opencodeConfigPath(p.OpencodeDir()), []string{"mcp", mcpServer, "url"}},
+		{catalog.OpencodeConfigPath(p.OpencodeDir()), []string{"mcp", mcpServer, "url"}},
 		{filepath.Join(p.PiDir(), "mcp.json"), []string{"mcpServers", mcpServer, "url"}},
 	} {
 		root := readJSON(f.path)

@@ -219,7 +219,7 @@ func read(ctx context.Context, host paths.Paths, in input) result {
 	if err != nil {
 		return result{err: err}
 	}
-	store = store.InSession(in.Session)
+	store = store.WithFallbackSession(in.Session)
 	if store.Me().Session == "" {
 		return result{} // without a cursor every hook would show the same
 	}

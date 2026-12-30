@@ -38,11 +38,11 @@ func kindOf(rel string) fileKind {
 		return unknownFile
 	}
 	switch parts[0] {
-	case "prds":
+	case PRDsDir:
 		if len(parts) >= 3 {
 			return pageFile
 		}
-	case "sprints":
+	case SprintsDir:
 		if len(parts) >= 2 {
 			return pageFile
 		}
@@ -73,7 +73,7 @@ func knownName(name string) string {
 		lower(0, func(p string) bool { return p == SettingsFile })
 		return parts[0]
 	}
-	lower(0, func(p string) bool { return p == PlansDir || p == "prds" || p == "sprints" })
+	lower(0, func(p string) bool { return p == PlansDir || p == PRDsDir || p == SprintsDir })
 	if parts[0] != PlansDir {
 		return strings.Join(parts, "/")
 	}

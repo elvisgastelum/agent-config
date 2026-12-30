@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"os"
 	"path/filepath"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -64,4 +65,14 @@ func BlockMarkers(id string, hash bool) [2]string {
 		return [2]string{"# BEGIN agent-config:" + id + ": " + note, "# END agent-config:" + id}
 	}
 	return [2]string{"<!-- BEGIN agent-config:" + id + ": " + note + " -->", "<!-- END agent-config:" + id + " -->"}
+}
+
+// OpencodeConfigPath is opencode.jsonc when the directory has one, else opencode.json
+// (runtimes.ts opencodeConfigPath).
+func OpencodeConfigPath(dir string) string {
+	jsonc := filepath.Join(dir, "opencode.jsonc")
+	if _, err := os.Stat(jsonc); err == nil {
+		return jsonc
+	}
+	return filepath.Join(dir, "opencode.json")
 }

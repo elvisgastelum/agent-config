@@ -142,6 +142,16 @@ func SessionOr(id string) string {
 // made inside it use its thread id.
 var sessionVars = []string{"T3CODE_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"}
 
+// InSession returns the Store for the agent session id, for a caller whose runtime names the session in a message and
+// not in the environment, or not up to date there. Inside T3 Code its thread stays the session, as in OriginOf. An id
+// that must not be recorded changes nothing.
+func (s Store) InSession(id string) Store {
+	if validSession(id) && !validSession(lookup(paths.FromOS().Environ(), sessionVars[0])) {
+		s.origin.Session = id
+	}
+	return s
+}
+
 // lookup is the value of a variable in environ, "" when it is not set.
 func lookup(environ []string, name string) string {
 	for _, kv := range environ {

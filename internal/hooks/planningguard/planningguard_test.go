@@ -239,6 +239,7 @@ func TestAgiCommands(t *testing.T) {
 				`--version install`, `--version run hook x`, `run hook x --help`,
 				`help`, `version`, `run`, `run install`, `run catalog --json`, `run run query x`, `run run plan publish`, `run -- hook x`,
 				`run products add x`, `run products list --json --yes`, `run products list x`, `run sprint next`, `run company show --json`,
+				`run sprint new`, `run sprint new 2026-01-05`, `run sprint roadmap`, `run sprint take 2026-07 T1`, `run sprint drop T1`, `run sprint remove 2026-07`,
 				`run delegate edit x`, `run delegate --help`, `run hook planning-guard`, `run statusline`, `run fix-claude-code diagnose`,
 				`catalog --yes`, `catalog --json=false`, `catalog x`, `status --json`, `doctor --json`, `config --json`, `run "query x"`,
 				`run --runtime claude plan progress`, `"run plan progress"`,

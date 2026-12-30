@@ -10,12 +10,14 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 )
 
-// TeamPlan is what a plan of the plan repo says to the sessions of the team: its tickets, their blocks and claims,
+// TeamPlan is what a plan of the plan repo says to the sessions of the team: its tickets and epics, their blocks and claims,
 // and its decisions, with who wrote each text. Every text in it can come from anyone who can push.
 //
 // A File is the record or the event that brought a text, as a slash path in the plan repo: the author of its commit
@@ -30,6 +32,7 @@ type TeamPlan struct {
 
 	State     string                // active, cancelled or archived
 	Tickets   map[string]TeamTicket // by id
+	Epics     map[string]TeamEpic   // by id
 	Decisions []TeamDecision        // by id
 	Blocks    [][2]string           // blocker and blocked, in order
 	Open      map[string]Claim      // the open claim of a ticket, by ticket
@@ -47,9 +50,15 @@ type HeldEvent = planrepo.SnapshotText
 // record does not say.
 type TeamTicket struct {
 	ID, Tracker, Title, Status, Repo, Assignee, Epic string
+	Outcome, DoneWhen, Due, Sprint                   string
+	Points                                           int       // its points, or the number in its size when it has none
+	StatusAt                                         time.Time // when Status was set; zero when no event says so
 	By                                               Origin
 	File                                             string
 }
+
+// TeamEpic is an epic.
+type TeamEpic struct{ Title, Goal, DoneWhen string }
 
 // TeamDecision is a decision.
 type TeamDecision struct {
@@ -86,16 +95,17 @@ func (t TeamPlan) ClaimFile(c Claim) string { return claimFile(t.ID, c.event) }
 // Me is who a change is from that this Store makes.
 func (s Store) Me() Origin { return s.origin }
 
-// InSession is s for the agent session id when the environment names none. The environment wins, since the
+// WithFallbackSession is s for the agent session id when the environment names none. Unlike in InSession the environment wins, since the
 // commands that the agent runs know only that.
-func (s Store) InSession(id string) Store {
+func (s Store) WithFallbackSession(id string) Store {
 	s.origin.Session = SessionOr(id)
 	return s
 }
 
 // Team reads every plan of the plan repo, in the order of their ids, under one lock and without writing anything.
 // seen has the Source of the plans that the caller knows already. Reading one does not take part in the sync, so it
-// never waits for the network.
+// never waits for the network. It fails while a sync that was stopped left only some of the files new (Clone.Whole): a
+// caller remembers what it saw, and would miss the rest.
 func (s Store) Team(ctx context.Context, seen map[string]string) ([]TeamPlan, error) {
 	if s.Repo == nil {
 		return nil, nil
@@ -105,6 +115,9 @@ func (s Store) Team(ctx context.Context, seen map[string]string) ([]TeamPlan, er
 		return nil, err
 	}
 	defer leave()
+	if err := s.Repo.Whole(ctx); err != nil {
+		return nil, err
+	}
 	ids, err := scanDir(s.Repo.Plans, PlanJSON)
 	if err != nil {
 		return nil, err
@@ -203,10 +216,24 @@ func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
 		return fmt.Errorf("planstore: plan %s: %w", t.ID, err)
 	}
 	t.Tickets = map[string]TeamTicket{}
-	err := readTexts(ctx, mem, "tickets", []string{"id", "tracker_id", "title", "status", "repo", "assignee", "epic_id"}, func(v []sql.NullString) {
-		t.Tickets[v[0].String] = TeamTicket{ID: v[0].String, Tracker: v[1].String, Title: v[2].String, Status: v[3].String, Repo: v[4].String, Assignee: v[5].String, Epic: v[6].String}
+	err := readTexts(ctx, mem, "tickets", []string{"id", "tracker_id", "title", "status", "repo", "assignee", "epic_id",
+		"outcome", "done_when", "due_date", "sprint", "points", "size"}, func(v []sql.NullString) {
+		points := v[11].String
+		if !v[11].Valid {
+			points = strings.TrimPrefix(v[12].String, "P")
+		}
+		ticket := TeamTicket{ID: v[0].String, Tracker: v[1].String, Title: v[2].String, Status: v[3].String, Repo: v[4].String, Assignee: v[5].String, Epic: v[6].String,
+			Outcome: v[7].String, DoneWhen: v[8].String, Due: v[9].String, Sprint: v[10].String}
+		ticket.Points, _ = strconv.Atoi(points) // the schema allows only whole numbers
+		t.Tickets[ticket.ID] = ticket
 	})
 	if err != nil {
+		return err
+	}
+	t.Epics = map[string]TeamEpic{}
+	if err := readTexts(ctx, mem, "epics", []string{"id", "title", "goal", "done_when"}, func(v []sql.NullString) {
+		t.Epics[v[0].String] = TeamEpic{Title: v[1].String, Goal: v[2].String, DoneWhen: v[3].String}
+	}); err != nil {
 		return err
 	}
 	if err := readTexts(ctx, mem, "blocks", []string{"blocker", "blocked"}, func(v []sql.NullString) {
@@ -273,14 +300,20 @@ func (t *TeamPlan) setFiles(files map[string][]byte, events []Event) {
 		t.Tickets[key] = ticket
 	}
 	for _, e := range events { // by id, so the newest one stays
-		if e.Table != "tickets" || e.Field != "title" {
+		if e.Table != "tickets" {
 			continue
 		}
 		key, _ := e.Key["id"].(string)
-		if ticket, ok := t.Tickets[key]; ok && e.Value == any(ticket.Title) {
+		ticket, ok := t.Tickets[key]
+		switch {
+		case !ok:
+			continue
+		case e.Field == "title" && e.Value == any(ticket.Title):
 			ticket.By, ticket.File = e.Origin, teamFile(t.ID, eventRel(e.ID))
-			t.Tickets[key] = ticket
+		case e.Field == "status" && e.Value == any(ticket.Status):
+			ticket.StatusAt, _ = time.Parse(time.RFC3339, e.Time)
 		}
+		t.Tickets[key] = ticket
 	}
 }
 
