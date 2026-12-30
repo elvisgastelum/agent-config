@@ -89,12 +89,11 @@ after the install is kept, as for any item; see [Files you edited](uninstall.md#
 
 agi remembers the removal: `guideRemovedFrom` in `~/.config/agent-config/config.json` lists the
 runtimes you removed the guide from. Nothing adds it back to those runtimes: no install, update or
-re-apply. A runtime it was not installed for when you removed it still gets it, once you install something
-for that runtime at user scope. Only an uninstall of the guide by name is remembered, not
-`agi uninstall --runtime <runtime>` without an item, nor an install that leaves a runtime out.
-`agi self-update --restore` keeps that list, so going back to an
-earlier version does not bring the guide back. `agi uninstall` with no item and no `--runtime` removes
-everything and clears the list.
+re-apply. For other runtimes it still [comes on its own](#when-it-comes-on-its-own). Only an
+uninstall of the guide by name is remembered, not `agi uninstall --runtime <runtime>` without an
+item, nor an install that leaves a runtime out. `agi self-update --restore` keeps that list, so
+going back to an earlier version does not bring the guide back. `agi uninstall` with no item and no
+`--runtime` removes everything and clears the list.
 
 To bring it back:
 
