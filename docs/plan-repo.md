@@ -74,6 +74,8 @@ under `plan-repos/<name>/`, which only you can open:
 | `lock`, `network.lock` | the lock of the clone, and the one under which agi reaches the remote |
 | `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
 | `sync-*` | temporary files of a running [sync](#sync) |
+| `claims-read` | which events are not about a [claim](#claiming-a-ticket), so agi reads those once. It may be deleted |
+| `claims-pushed` | takeovers of claims that agi saw in the remote. It may be deleted |
 | `confirmed.json` | the remotes that you [confirmed](#confirming-a-remote) on this machine |
 | `allowed-secrets.json` | hashes of the texts that you said are [no secrets](#when-it-is-no-secret) |
 
@@ -171,6 +173,44 @@ changes stay committed on this machine.
 
 agi never runs `git rebase` in the clone. It works out the result first and then replaces each file in one step, so a crash
 leaves whole files, and the next command finishes the work.
+
+## Claiming a ticket
+
+`agi run claim <ticket>` says that your session works on a ticket. `<ticket>` is its number in the tracker or its id.
+Two people can claim one ticket at the same moment, so **a claim counts only once it is pushed, and the claim that was
+pushed first wins**. The command prints the result after its own push:
+
+| First word | Exit code | Meaning |
+| --- | --- | --- |
+| `claimed` | 0 | The ticket is yours |
+| `pending` | 0 | The claim is only on this machine, for example because you are offline. It does not count yet, and somebody else can still be first. The next command that can push sends it. You see this too for a claim that was pushed when agi could push nothing of your session for 24 hours: the others see a stale claim, and somebody may have taken it over |
+| `error: lost` | 1 | Another claim was pushed first. Yours is released |
+
+When somebody has the ticket already, the command writes nothing, names the owner and exits 1. When you have it, it keeps
+your claim.
+
+| Command | What it does |
+| --- | --- |
+| `agi run claim` | lists the open claims of tickets that are not done: `claimed`, `pending` or `stale`, with the owner and when they were last seen |
+| `agi run claim <ticket>` | claims the ticket |
+| `agi run claim <ticket> --release` | gives your claim up, also one of another session of yours |
+| `agi run claim <ticket> --take-over` | takes the ticket from a stale claim, or from another session of yours, and says whose claim it was |
+
+`--plan <name>` picks a plan when two of them have the ticket.
+
+**Who has it.** A claim belongs to a [person and an agent session](plans.md#who-made-a-change); in a terminal without an agent there is
+no session. A claim does not change the `assignee` or the `status` of a ticket.
+
+**Who was first.** agi takes the order from the commits on the plan branch, never from a clock: the times and ids of events come from
+the machines that made them. When a sync brings in two open claims of one ticket, it releases each one that lost, with an
+event that names the winner, and a `warning:` line tells the loser. Two claims in one commit, which happens only when somebody
+edits the clone by hand, have a fixed winner: the one whose id has the smallest SHA-256.
+
+**Stale claims.** A claim is stale when its session changed nothing in the plan for 24 hours. Any change counts, such as a new
+status or `last_seen_at` of `ticket_sessions`; so does running `agi run claim <ticket>` again. Nobody loses a ticket by
+that alone: only `--take-over` takes it. When two people take over one claim, the first push wins. When the owner is
+seen again before the takeover is pushed, the owner keeps the ticket, unless they moved the claim to another session in the meantime: then the first push wins. agi does not warn the owner of a claim that was taken over;
+`agi run claim` lists who has the ticket, and claiming it again names the new owner.
 
 ## Secrets
 

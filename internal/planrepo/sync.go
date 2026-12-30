@@ -69,7 +69,9 @@ type Sync struct {
 func (c *Clone) NewSync(noPush bool, limit time.Duration) *Sync {
 	own := *c
 	own.facts = newFacts()
-	return &Sync{c: &own, noPush: noPush, limit: limit}
+	s := &Sync{c: &own, noPush: noPush, limit: limit}
+	own.note = func(text string) error { return s.keep([]string{text}) }
+	return s
 }
 
 // OfflineError means that the remote could not be used. The clone works without it.
@@ -432,10 +434,11 @@ func (s *Sync) settle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := s.c.runAfterFetch(ctx, r.remote); err != nil {
+	wrote, err := s.c.runAfterFetch(ctx, r.remote)
+	if err != nil {
 		return err
 	}
-	if len(afterFetch) == 0 {
+	if !wrote {
 		if done, err := s.atRest(ctx); err != nil || done {
 			return err
 		}

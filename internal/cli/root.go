@@ -201,7 +201,11 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		report(stderr, err)
 	}
-	syncAfter() // also when the command failed: it may have written before that
+	// Also when the command failed: it may have written before that.
+	if then := syncAfter(); err == nil && then != nil {
+		err = then
+		report(stderr, err)
+	}
 	if err != nil {
 		return ExitCode(err)
 	}

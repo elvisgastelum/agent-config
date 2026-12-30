@@ -36,8 +36,8 @@ type BeforeCommitStep func(ctx context.Context, c *Clone, files []CommitFile) er
 // AfterFetchStep runs when the files of the clone hold the newest commit that was fetched, named commit,
 // together with the changes of this machine; commit is "" while the remote has none. It runs after every
 // fetch, and again before every push, so it must be quick and may find nothing new. It may write records
-// and bodies, which the sync commits right after the last step. When it fails nothing is pushed; what was
-// fetched stays.
+// and bodies, which the sync commits right after the last step. A step that wrote nothing calls Unchanged. When
+// it fails nothing is pushed; what was fetched stays.
 type AfterFetchStep func(ctx context.Context, c *Clone, commit string) error
 
 // StepError is the failure of a step.
@@ -90,11 +90,27 @@ func (c *Clone) runBeforeCommit(ctx context.Context, files []CommitFile) error {
 	return nil
 }
 
-func (c *Clone) runAfterFetch(ctx context.Context, commit string) error {
+// runAfterFetch runs the after-fetch steps. wrote is false when every one of them said that it changed nothing.
+func (c *Clone) runAfterFetch(ctx context.Context, commit string) (wrote bool, err error) {
 	for _, s := range afterFetch {
+		c.unchanged = false
 		if err := s.run(ctx, c, commit); err != nil {
-			return &StepError{s.name, err}
+			return true, &StepError{s.name, err}
 		}
+		wrote = wrote || !c.unchanged
 	}
-	return nil
+	return wrote, nil
+}
+
+// Unchanged is called by an after-fetch step that wrote nothing. It saves every command the git processes that
+// look for something to commit.
+func (c *Clone) Unchanged() { c.unchanged = true }
+
+// Say shows text to the user after the command, as a warning. When agi is stopped before that, the next command
+// shows it, so a step says what it is going to do before it does it. Outside of a sync it does nothing.
+func (c *Clone) Say(text string) error {
+	if c.note == nil {
+		return nil
+	}
+	return c.note(text)
 }

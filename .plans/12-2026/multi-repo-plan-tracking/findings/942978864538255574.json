@@ -1,0 +1,11 @@
+{
+  "detail": "NEEDS GIT BY HAND. Steps: two people claim one ticket and one of them pushes; the other runs git pull in the managed clone, which makes a merge commit whose first parent is their own claim, and git push, before any agi command ran. The merge puts the claim that was pushed first behind the other one in the first-parent history, so the wrong claim can win. The loser of two claims that were both pushed by hand also gets no warning, only agi run claim shows it. agi itself pushes only commits with one parent.",
+  "id": 942978864538255574,
+  "kind": "gap",
+  "lens": "correctness",
+  "recommendation": "Refuse a merge commit in the pushed history, or remember on each machine which claims it saw pushed.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1mx",
+  "why": "The person who was first loses the ticket. No text is lost."
+}
