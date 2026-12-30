@@ -1,0 +1,27 @@
+- question: On Tuesday you start a fresh session with `/continue`. How does it know that cancelled bookings stay out?
+  answers:
+    - text: It reads the chat of Monday's session.
+      explanation: A new session starts without the old chat. That is why the decision is saved in a file.
+    - text: It reads the ticket, and the decision is in it.
+      correct: true
+      explanation: Planning put your answer in the list of what must be true when the ticket is done, and saved the ticket in `.plans`.
+    - text: It works it out from the code alone.
+      explanation: The code may not say which bookings to leave out. That was your decision.
+- question: A colleague asks what the way with agi costs you compared with just asking the agent. Which answer is right?
+  answers:
+    - text: Nothing, because agi calls no model when you install items.
+      explanation: Installing calls no model, but the work afterwards includes reviews and helper agents, which are agent runs.
+    - text: Only the time to install, since the rest happens by itself.
+      explanation: You also answer questions, read the plan and merge the pull requests.
+    - text: Questions before the code, a plan to read and more agent runs per ticket.
+      correct: true
+      explanation: The plan is also files in your repository that you commit.
+- question: For which task is asking your agent directly, without a plan, the better way?
+  answers:
+    - text: Changing one line of text on the export button.
+      correct: true
+      explanation: For a change of one line the extra steps are more than the change is worth.
+    - text: An export that takes two days and has open choices.
+      explanation: Here a second session needs the choices, so saving them pays off.
+    - text: Three related changes that teammates want to follow.
+      explanation: A plan gives them tickets whose status they can look up.
