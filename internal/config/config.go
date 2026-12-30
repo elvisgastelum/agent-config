@@ -153,6 +153,13 @@ type Config struct {
 	// unknownGuideRemoved is the saved names in that list this binary does not have, kept for
 	// saving.
 	unknownGuideRemoved []string
+	// InboxMode is when the hooks show a session its inbox; "" means the user chose none, see
+	// InboxMode.OrDefault. Go-only.
+	InboxMode InboxMode
+	// InboxModeErr is not saved: why the saved "inboxMode" member could not be read; nil when fine. The
+	// member is written back as it was while InboxMode is "".
+	InboxModeErr error
+	inboxModeRaw string
 	// unknownComponents is the saved component names this binary does not have, kept for saving.
 	unknownComponents []string
 	// extra is the unknown members of the saved objects, keyed by the object's path ("" is
@@ -332,6 +339,12 @@ func Parse(data []byte, opts Options) (Config, error) {
 
 	if v, ok := raw.get(GuideRemovedKey); ok {
 		config.GuideRemoved, config.unknownGuideRemoved = guideRemovedOf(v)
+	}
+
+	if v, ok := raw.get(InboxModeKey); ok {
+		if config.InboxMode, config.InboxModeErr = parseInboxMode(v); config.InboxModeErr != nil {
+			config.inboxModeRaw = v.raw
+		}
 	}
 
 	// Before 0.5.0 the ladder's runtimes were saved on their own; they become its catalog entry.
@@ -900,6 +913,11 @@ func (c Config) Marshal() []byte {
 	}
 	if c.HasGuideRemoval() {
 		docMembers = append(docMembers, member{GuideRemovedKey, guideRemovedOut(c.GuideRemoved, c.unknownGuideRemoved)})
+	}
+	if c.InboxMode != "" {
+		docMembers = append(docMembers, member{InboxModeKey, outString(string(c.InboxMode))})
+	} else if c.inboxModeRaw != "" {
+		docMembers = append(docMembers, member{InboxModeKey, outRaw(c.inboxModeRaw)})
 	}
 	doc := outObject(c.extra[""].appendTo(docMembers))
 	var b strings.Builder

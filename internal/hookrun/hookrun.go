@@ -18,7 +18,23 @@ import (
 const ExitBlock = 2
 
 // Known lists every hook name agi installs entries for, implemented or not.
-var Known = []string{"brief-guard", "commit-guard", "planning-guard", "prd-guard", "read-guard", "sprint-guard"}
+var Known = append([]string{"brief-guard", "commit-guard", "planning-guard", "prd-guard", "read-guard", "sprint-guard"}, Inbox...)
+
+// The hooks that show a session its inbox. internal/hooks/inboxhook registers them: it needs packages that import
+// this one. Their names start with InboxPrefix, by which the shims know that they must never block.
+const (
+	InboxStart      = "inbox-start"
+	InboxPrompt     = "inbox-prompt"
+	InboxCheckpoint = "inbox-checkpoint"
+	InboxStop       = "inbox-stop"
+)
+
+// Inbox lists them.
+var Inbox = []string{InboxCheckpoint, InboxPrompt, InboxStart, InboxStop}
+
+// InboxPrefix starts the names of Inbox. Exit 2 of such a hook would take the person's prompt away, so the shims
+// let it exit 0 also when there is no agi, or one that does not know the hook.
+const InboxPrefix = "inbox-"
 
 // Request is one hook run.
 type Request struct {

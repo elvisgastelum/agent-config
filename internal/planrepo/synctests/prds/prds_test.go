@@ -285,6 +285,19 @@ func TestPushedWithoutAgiWithGrepConfig(t *testing.T) {
 	same(t, a, b, map[string]string{alpha: id1, beta: id4, gamma: id3})
 }
 
+// TestPushedOrderWithoutRoots: git log settings of the person change no order, also for files of the first commit.
+func TestPushedOrderWithoutRoots(t *testing.T) {
+	_, a, _ := Machines(t)
+	a.M.Use()
+	a.M.Git("config", "--global", "log.showRoot", "false")
+	head := strings.TrimSpace(a.Git("commit-tree", "-m", "a first commit with files", "HEAD^{tree}"))
+	const first = planrepo.SettingsFile
+	place, err := a.C.PushedOrder(a.Context(), head, []string{first})
+	if at, there := place[first]; err != nil || !there || at != 0 {
+		t.Errorf("%s has the place %v, %v", first, place, err)
+	}
+}
+
 func TestPushedWithIndentedFrontmatter(t *testing.T) {
 	r, a, b := Machines(t)
 	indented := "---\n  id: " + id1 + "\n  title: x\n---\nbody\n"

@@ -1,0 +1,8 @@
+{
+  "answer": "The repository of its working directory. The session is T3CODE_THREAD_ID, else the id in the _meta of the call (threadId of Codex, ai.opencode/sessionID of OpenCode), else the variables that the commands use (planstore.Store.InSession). Without any the inbox has no cursor, as in a terminal. The Codex entry passes T3CODE_THREAD_ID, SSH_AUTH_SOCK and the folders and proxies through env_vars.",
+  "decided_by": "recommendation",
+  "id": 943010929143321788,
+  "question": "Which repository and session does the MCP server work for? (IPT-69)",
+  "topic": "tracking",
+  "why": "Checked with Claude Code 2.1.358: it starts the server in the folder of the session and sets CLAUDE_CODE_SESSION_ID, which stays the old one after /clear. For Codex, OpenCode and Pi it comes from their docs and source and was not run. Codex filters the environment. An id made up by the server would hide updates when one server serves several sessions."
+}

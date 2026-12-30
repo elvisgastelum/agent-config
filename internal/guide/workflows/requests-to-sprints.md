@@ -28,10 +28,11 @@ Items: `prd` for the requests, `sprint` for the sprints, `planning` for the tick
 
 ## Fill the sprint
 
-- The user starts `/sprint plan` (on Codex `$sprint`). It takes the ready PRDs that fit the capacity, by the points of their open tickets. You recommend, the user picks.
-- `agi run sprint next` prints the next sprint label and the capacity source: the team's estimate until three sprints are closed, then the mean of the last three.
-- `agi run sprint tally` reads the tasks as JSON from stdin and prints points done and in progress. It counts the P labels (P3 is 3 points) of tasks with the sprint label and leaves epics out.
-- `/sprint` is not ready for the plan repo. Its sprint pages and roadmap go in the company folder of the old `products.json`, which the user edits by hand. A PRD in the plan repo it may only read: never edit, commit or push one there, even when `/sprint` says so (in Claude Code its guard refuses). Tell the user, and leave that status to `/prd`.
+- The user starts `/sprint plan` (on Codex `$sprint`). It takes the PRDs that fit the capacity, by the points of their open tickets. You recommend, the user picks.
+- Sprint pages and the roadmap are in the plan repo too. The rules for PRD files hold: agi makes, removes and shares them; you only edit.
+- `agi run sprint next` prints the next sprint, its days and its capacity. Until three sprints are closed that is an estimate: ask the user for the points. Then it is the mean of the last three. `agi run sprint new` makes its page.
+- `agi run sprint backlog` lists the open tickets with their points. `agi run sprint take <label> <ticket>...` puts tickets in, `agi run sprint drop <ticket>...` takes them out.
+- `agi run sprint tally` prints the points of the open sprint, done and in progress. Only tickets in plans of the plan repo count, not one that is only in Kaneo. Never add points up yourself.
 - `/sprint status` reports and `/sprint close` records the velocity.
 
 ## Example
@@ -51,4 +52,4 @@ Ejemplo: La venta de las 10:00 se anula a las 11:00.
 2. Run `agi run prd check <file>`. Fix each fault, review the rule, set it ready.
 3. Run `agi run prd scan <file>`. It also shares the PRD.
 4. The user runs `/planning PRD-POS-001`. A ticket's done-when says "a test voids an open sale (R1)", and its size is P3.
-5. The user runs `/sprint plan` and picks `PRD-POS-001`: its 3 points fit the capacity.
+5. The user runs `/sprint plan` and picks `PRD-POS-001`: its 3 points fit the capacity. You run `agi run sprint new`, then `agi run sprint take` with the label it printed and the ticket.

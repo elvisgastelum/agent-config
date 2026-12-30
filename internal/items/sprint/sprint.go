@@ -1,6 +1,6 @@
 // Package sprint holds the sprint catalog item (Go only): a manual-only action that plans a
-// sprint from the ready PRDs, reports its progress from the tracker and closes it with its
-// velocity. The text renders from content/sprint.
+// sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it
+// with its velocity. The text renders from content/sprint.
 package sprint
 
 import (
@@ -18,7 +18,7 @@ const Sprint = "sprint"
 const SprintGuardName = "sprint-guard"
 
 // description is the action's summary.
-const description = "Plan a sprint from the ready PRDs, report its progress from the tracker, and close it with its velocity: PRD frontmatter and the sprint page, checked, committed and pushed."
+const description = "Plan a sprint from the ready PRDs, report its progress from the tickets of the plan repo, and close it with its velocity: the sprint page, the roadmap and the PRD frontmatter, which agi shares."
 
 // hint is the action's argument hint.
 const hint = "[plan | status | close] [<sprint label>]"
@@ -51,11 +51,10 @@ type pageData struct {
 }
 
 type sprintData struct {
-	Part, Frontmatter, Args, Ask, Scribe, ScribeCall string
-	Page, Roadmap                                    string
+	Frontmatter, Args, Ask, Page, Roadmap string
 }
 
-// SprintMarkdown returns the action's text for a runtime, without any tracker section.
+// SprintMarkdown returns the action's text for a runtime.
 func SprintMarkdown(runtime tiers.Runtime) string {
 	cmd := gueypaction.ActionCommand(runtime, Sprint)
 	args := "Argument: `$ARGUMENTS`."
@@ -72,17 +71,8 @@ func SprintMarkdown(runtime tiers.Runtime) string {
 	}) + "\n"
 }
 
-// KaneoSection returns the lines kaneo adds to the action: how the tracker steps go through
-// the scribe agent.
-func KaneoSection(runtime tiers.Runtime) string {
-	return strings.TrimRight(content.MustRender(actionTemplate, sprintData{
-		Part: "kaneo", Scribe: content.Scribe, ScribeCall: content.Call(runtime, content.Scribe),
-	}), "\n")
-}
-
-// Outputs lists every text the sprint item renders from content/sprint. One template renders
-// both the action and its Kaneo section, so it is one output; the page, roadmap and partner
-// summary templates are one each.
+// Outputs lists every text the sprint item renders from content/sprint. The action, the page, the
+// roadmap and the partner summary have one template each.
 func Outputs() []content.Output {
 	const kind = content.Kind("text")
 	return []content.Output{

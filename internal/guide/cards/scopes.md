@@ -13,7 +13,7 @@ no repository changes.
 
 `agi install commit --project <dir>` writes into that folder: `.claude/` and `CLAUDE.md` for
 Claude Code, `AGENTS.md` and folders such as `.opencode/`, `.codex/`, `.agents/` or `.pi/` for the
-others. Commit those files to share the item with the team; each teammate needs `agi` too.
+others. `mcp-server` also writes `.mcp.json` or `opencode.json`. Commit those files to share the item with the team; each teammate needs `agi` too.
 Give the root of the repository: agi uses the folder as given.
 
 At both scopes the saved choice is in `~/.config/agent-config/config.json` and the list of written

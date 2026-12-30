@@ -105,6 +105,13 @@ func TestGuidePageCommands(t *testing.T) {
 	}
 }
 
+func TestUnwrap(t *testing.T) {
+	const text = "update it;\nsame command\n--channel a|b switches\n--branch <name> builds\na branch"
+	if got, want := unwrap(text), "update it; same command\n--channel a|b switches\n--branch <name> builds a branch"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestGuidePageSubcommands(t *testing.T) {
 	commands.Walk(func(path string, c commands.Command) {
 		words := strings.Fields(strings.TrimPrefix(path, "run "))
@@ -112,7 +119,14 @@ func TestGuidePageSubcommands(t *testing.T) {
 			return
 		}
 		top := words[0]
-		line := lineWith(pageSection(t, top, "Command"), "- `agi "+path+"`:")
+		section := pageSection(t, top, "Command")
+		at := strings.Index(section, "\n### Subcommands\n\nEach goes after `agi run "+top+"`.\n")
+		if at < 0 {
+			t.Errorf("%s: the page does not say what its subcommands go after", top)
+			return
+		}
+		section = section[at:]
+		line := lineWith(section, "- `"+strings.Join(words[1:], " ")+"`:")
 		if c.Gone {
 			if line != "" {
 				t.Errorf("%s is gone, but its page lists it: %q", path, line)
@@ -129,14 +143,13 @@ func TestGuidePageSubcommands(t *testing.T) {
 		if c.DryRun {
 			mark += ", --dry-run"
 		}
-		wants(t, path, line, c.Summary, mark+"]", "Use it "+c.When+".")
+		wants(t, path, line, c.Summary, mark+"]", ", "+c.When+".")
 		if c.Unavailable != strings.Contains(line, "(not available yet)") {
 			t.Errorf("%s: availability is wrong in %q", path, line)
 		}
 		_, parent, _, _ := commands.Find([]string{top})
 		if len(c.Owners) < len(parent.Owners) {
 			// The nearest line above that is not a subcommand names the items of the group.
-			section := pageSection(t, top, "Command")
 			above := strings.Split(section[:strings.Index(section, line)], "\n")
 			group := ""
 			for i := len(above) - 1; i >= 0 && group == ""; i-- {

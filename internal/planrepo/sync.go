@@ -129,6 +129,30 @@ func (s *Sync) Notes() []string {
 	return append(out, s.notes...)
 }
 
+// KeepNotes leaves the messages of Notes that no later sync would find again for the next command, for a sync whose
+// output nobody reads.
+func (s *Sync) KeepNotes() error {
+	if len(s.notes) == 0 {
+		return nil
+	}
+	_, unlock, err := s.c.take(context.Background(), lockFile, time.Second)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	file := filepath.Join(s.c.Home, notesFile)
+	var notes []string
+	if kept, err := readSmall(file); err == nil { // another agi may have added some
+		for _, note := range strings.Split(string(kept), "\n") {
+			notes = appendNew(notes, note)
+		}
+	}
+	for _, note := range s.notes {
+		notes = appendNew(notes, note)
+	}
+	return writeWhole(file, []byte(strings.Join(notes, "\n")))
+}
+
 // forget removes the notes that are about to be shown from notesFile. Another agi may have added some, and while
 // one works they stay, so that they are rather shown twice than never.
 func (s *Sync) forget() {
@@ -315,6 +339,16 @@ func (c *Clone) refs(ctx context.Context) (r refs, err error) {
 		}
 	}
 	return r, nil
+}
+
+// Whole fails while the files of the clone are a mix of old and new ones, because a sync was stopped between two of them.
+// The next sync that gets the lock completes them. The caller is between Enter and leave.
+func (c *Clone) Whole(ctx context.Context) error {
+	r, err := c.refs(ctx)
+	if err == nil && r.next != "" {
+		err = fmt.Errorf("plan repo %s: a sync was stopped before it had replaced all files, so there is a mix of old and new ones; run the command again, which completes them", c.Key)
+	}
+	return err
 }
 
 // reach runs work with the network lock, within the time limit, and says what a failure of it means.

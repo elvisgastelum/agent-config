@@ -12,9 +12,9 @@ import (
 // new mark, owner or command shows up here: extend a list only when the action may run it.
 var (
 	prdReads    = []string{"run prd check", "run prd find", "run prd id", "run prd scan", "run products list", "guide"}
-	sprintReads = append([]string{"run company show", "run sprint next", "run sprint tally"}, prdReads...)
+	sprintReads = append([]string{"run company show", "run sprint backlog", "run sprint next", "run sprint tally"}, prdReads...)
 	// status, doctor and config also only read, but their start-up may re-apply the saved items.
-	// company show, sprint next and sprint tally belong to /sprint.
+	// company show and the sprint reads belong to /sprint.
 	planningRuns = append([]string{"catalog", "run plan export", "run plan import", "run plan new", "run plan progress", "run query", "run inbox"}, prdReads...)
 )
 

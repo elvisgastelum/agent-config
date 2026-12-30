@@ -1,0 +1,8 @@
+{
+  "answer": "Every agi run sprint command exits 2 without a plan repo, says how to connect, and names the old company folder, whose pages agi never changes. agi run company show still prints that folder until its pages are moved. The Kaneo section of the sprint action and the tracker JSON on stdin are gone: a ticket counts only when it is in the plan repo.",
+  "decided_by": "recommendation",
+  "id": 943011309511421156,
+  "question": "What happens to /sprint without a plan repo and with Kaneo? (IPT-70)",
+  "topic": "tracking",
+  "why": "As /prd does since IPT-65, and Kaneo is another tracking mode and no mirror of the plan repo."
+}

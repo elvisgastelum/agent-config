@@ -168,6 +168,19 @@ func SaveChannel(path string, c Channel) error {
 	if err := c.Check(); err != nil {
 		return err
 	}
+	return saveMember(path, ChannelKey, c.out(), func(v value) bool {
+		saved, err := parseChannel(v)
+		if err != nil {
+			return false
+		}
+		saved.extra = c.extra
+		return saved == c
+	})
+}
+
+// saveMember saves o as the member key of the config at path and leaves every other member as it is. It writes
+// nothing when same says that the saved one is already what the user wants.
+func saveMember(path, key string, o out, same func(value) bool) error {
 	if err := CheckFile(path); err != nil {
 		return err
 	}
@@ -183,20 +196,17 @@ func SaveChannel(path string, c Channel) error {
 	}
 	members, found := []member{}, false
 	for _, k := range root.keys {
-		if k != ChannelKey {
+		if k != key {
 			members = append(members, member{k, outRaw(root.obj[k].raw)})
 			continue
 		}
-		if saved, err := parseChannel(root.obj[k]); err == nil {
-			saved.extra = c.extra
-			if saved == c {
-				return nil
-			}
+		if same(root.obj[k]) {
+			return nil
 		}
-		members, found = append(members, member{k, c.out()}), true
+		members, found = append(members, member{k, o}), true
 	}
 	if !found {
-		members = append(members, member{ChannelKey, c.out()})
+		members = append(members, member{key, o})
 	}
 	var b strings.Builder
 	outObject(members).render(&b, 0)

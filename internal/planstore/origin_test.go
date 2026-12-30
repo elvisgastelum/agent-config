@@ -211,6 +211,18 @@ func TestImportRecordsItsOrigin(t *testing.T) {
 	sameAfterRebuild(t, p)
 }
 
+// TestInSession: a session that a runtime names in a message counts, unless T3 Code or a rule says otherwise.
+func TestInSession(t *testing.T) {
+	for _, tc := range []struct{ thread, id, want string }{
+		{"", "s2", "s2"}, {"", "", "s1"}, {"", "/home/jane/s", "s1"}, {"t1", "s2", "s1"},
+	} {
+		t.Setenv(sessionVars[0], tc.thread)
+		if got := (Store{origin: Origin{Session: "s1"}}).InSession(tc.id).Me().Session; got != tc.want {
+			t.Errorf("thread %q, id %q: session %q, want %q", tc.thread, tc.id, got, tc.want)
+		}
+	}
+}
+
 func TestOriginOf(t *testing.T) {
 	home, repo := t.TempDir(), t.TempDir()
 	config := filepath.Join(home, ".gitconfig")

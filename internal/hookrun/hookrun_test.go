@@ -25,6 +25,11 @@ func TestImplemented(t *testing.T) {
 			t.Errorf("Implemented(%q) = %v, want %v", name, !ok, ok)
 		}
 	}
+	for _, name := range Inbox { // internal/hooks/inboxhook registers them
+		if Implemented(name) || !strings.HasPrefix(name, InboxPrefix) {
+			t.Errorf("inbox hook %q", name)
+		}
+	}
 	for name := range handlers {
 		if !strings.HasSuffix(name, "-guard") {
 			t.Errorf("handler %q is not a known guard name", name)
@@ -41,7 +46,7 @@ func TestRunDispatches(t *testing.T) {
 
 func TestRunFailsClosed(t *testing.T) {
 	for name, want := range map[string]string{
-		"x": "error: unknown hook \"x\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard)\n",
+		"x": "error: unknown hook \"x\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard, inbox-checkpoint, inbox-prompt, inbox-start, inbox-stop)\n",
 	} {
 		req, out, errb := request("{}")
 		if code := Run(name, req); code != ExitBlock || out.Len() != 0 || errb.String() != want {

@@ -1,11 +1,4 @@
-{{if eq .Part "kaneo"}}## Kaneo
-
-Kaneo is the tracker. Every tracker read and write goes through the `{{.Scribe}}` agent, started with {{.ScribeCall}}; never call the Kaneo tools yourself. Hand it one request at a time and use the identifiers and task IDs it replies with.
-
-- **Find the tasks.** Ask it to list the tasks of each sprint PRD's Kaneo project (the project its `tracker` frontmatter names) with their labels and column, and to skip tasks that carry an epic label.
-- **Label.** Ask it to label each task the sprint takes with `<sprint label>` (it creates the label on each task with `create_label` and that task's id), skipping tasks that already carry it, so a re-run adds no second label.
-- **Activity.** For `status` and `close`, ask it, one project at a time, for `list_project_columns` and every task of `list_tasks` (all columns, all pages), with `list_task_activity` called on each sprint-labelled task, and to reply with one JSON document in the `agi run sprint tally` input shape of step 3.2. Pipe each project's document to `agi run sprint tally --json`.
-- **Read only for status.** `status` never asks the scribe to write.{{else}}{{.Frontmatter}}
+{{.Frontmatter}}
 
 ## Arguments
 
@@ -13,66 +6,63 @@ Kaneo is the tracker. Every tracker read and write goes through the `{{.Scribe}}
 
 ## Ground rules
 
-- **Facts are yours, decisions are the user's.** Read the products list, the PRD files, the sprint pages and the tracker for anything they can answer; ask the user only what they alone decide, such as which PRDs fit the sprint or the capacity estimate.
-- **The tracker is abstract.** This text names tracker operations (find tasks, label tasks, read their status changes); the tracker section at the end, when there is one, says how. With no tracker section, ask the user for the task list and its status changes as JSON in the `agi run sprint tally` input shape of step 3.2, or stop at the step that needs them.
-- **Three places to write.** Write only the PRD files under each product's `prd_path`, the sprint page `<sprint label>.md` and the roadmap `roadmap.md`, both under the company's `path`. Never write any other file.
-- **File names** are lowercase kebab-case: `<sprint label>.md` such as `sprint-2026-07.md`, and `roadmap.md`.
+- **Facts are yours, decisions are the user's.** Read the tickets, the PRD files and the sprint pages for anything they can answer; ask the user only what they alone decide, such as which PRDs fit the sprint or the capacity estimate.
+- **The tickets are the ones in the plan repo.** agi computes the points from them. Never add points up yourself, and never write a number that agi did not print. A ticket that is only in another tracker does not count; tell the user when that matters.
+- **Three places to write.** The sprint pages, the roadmap and the PRDs of the team are in its plan repo, of which agi keeps a clone on this machine. Edit only the sprint page `<sprint label>.md` and `roadmap.md` in the `folder` of step 1.2, and the frontmatter of the PRD files under each product's `prd_path`, and only files that exist. Never write any other file.
+- **agi shares the pages.** Every `agi` command commits and pushes what changed there. Never run git to add, commit, push, pull or rebase, and never create, copy, move or delete a file there yourself.
 - **Spanish for readers.** The sprint page, the roadmap and the partner summary are in plain Spanish, from the templates in section 6; keys, labels and commands stay as written.
 - **Frontmatter keys** are lowercase snake_case at column 0, in YAML between `---` lines starting on the file's first line. Never add a key a step does not name.
 
 ## 1. Locations
 
-1. Run `agi run products list --json` for each product's `id`, `name` and `prd_path`.
-2. Run `agi run company show --json` for the company `path` where the sprint pages live. When the company path is not set, stop and tell the user to run `agi run company set --path <dir>`. When `company.remote` is not set, `plan` and `close` cannot push the company pages: stop them and tell the user to run `agi run company set --remote <url>`; `status` still runs.
+1. Run `agi run products list --json` for each product's `id`, `name` and `prd_path`. When it fails, or prints no `plan_repo`, stop: show the user what `agi run sprint next` prints. The repository must be connected to the plan repo of the team first, and the user runs the command for that. Sprint pages in an old company folder stay as they are; never write to them.
+2. Run `agi run sprint next --json`. It prints the `folder` of the sprint pages and the roadmap, and the next sprint: its `label`, its first and last day (`start` and `end`, from the sprint length in the settings of the plan repo) and its `capacity`.
 
 ## 2. plan
 
-1. Run `agi run sprint next`. It prints the next sprint label, `sprint-YYYY-NN` where `NN` follows the newest sprint page of that year, and the capacity source. When no numbered sprint page exists for the year yet, it prints `sprint-YYYY-01`; pilot pages do not count.
-2. **Capacity.** While fewer than 3 sprints are closed, the source is the tech lead's estimate: ask the user for the capacity in points and record it with `capacity_source: estimate`. From the third closed sprint on, use the capacity `agi run sprint next` prints and its source.
-3. **Pick PRDs.** List every PRD whose status is `ready`, reading every product's `prd_path` from step 1.1, with its open tasks and their points. Ask {{.Ask}} which PRDs (or which of their R# as slices) the sprint takes, the recommended set first: the most important PRDs that fit the capacity. The roadmap's `Ahora` list (from `roadmap.md`, when it exists) ranks the recommendation.
-4. **Label.** Attach the sprint label to the tracker tasks of the chosen slices.
+1. **Capacity.** While fewer than 3 sprints are closed, the `source` is `estimate`: ask the user for the capacity in points. From the third closed sprint on it is `mean_of_last_3`: use its `points`.
+2. **Pick PRDs.** List every PRD whose status is `ready`, and every PRD that is `building` with rules not shipped yet, reading every product's `prd_path`. Run `agi run sprint backlog --json` for the open tickets: each has its `points`, its `sprint` when it is in one already, and the `prds` and `rules` (R#) that its texts name. Ask {{.Ask}} which PRDs (or which of their R# as slices) the sprint takes, the recommended set first: the most important PRDs that fit the capacity, and the open tickets that an earlier sprint left. The roadmap's `Ahora` list (from `roadmap.md`, when it exists) ranks the recommendation. When it is unclear which PRD a ticket belongs to, ask.
+3. **Make the page.** Run `agi run sprint new`, or `agi run sprint new <first day>` with a date as `YYYY-MM-DD` when the user wants another first day. It makes the page from the template below, with its label, dates and capacity source, and prints the label and the file.
+4. **Take the tickets.** Run `agi run sprint take <sprint label> <plan>/<id> <plan>/<id>...` with the `plan` and `id` of each ticket that the sprint takes, as the backlog prints them. `agi run sprint drop <plan>/<id>` takes one out again.
 5. **Write**, following section 5:
-   1. Each chosen PRD: move its status from `ready` to `building`, append the sprint label to `sprints`, and set `updated` to today.
-   2. The sprint page `<sprint label>.md` from the sprint page template: frontmatter `title`, `sprint` (the label), `start`, `end`, `capacity`, `capacity_source` and `prds` (the PRD ids), without `velocity_done`, `velocity_in_progress` and `closed`, which only `close` writes; then one table row per deliverable: its product, the deliverable, its state and its PRD link, or its tracker projects when it has no PRD. Leave the partner summary placeholders until `close`.
-   3. The roadmap `roadmap.md`: when it does not exist, create it from the roadmap template with the chosen PRDs under `Ahora`; when it exists, leave it unless the user asks to change it.
+   1. Each PRD of the sprint, which is every chosen one and every one that a ticket of the sprint names, also when it is `building` since an earlier sprint: append the sprint label to `sprints`, set `updated` to today, and move the status to `building` when it is `ready`.
+   2. The sprint page: fill in `capacity` and `prds` (the ids of those same PRDs), the goal, and one table row per deliverable: its product, the deliverable, its state and its PRD link, or its plan when it has no PRD. Do not add `velocity_done`, `velocity_in_progress` and `closed`, which only `close` writes. Leave the partner summary placeholders until `close`.
+   3. The roadmap: when `roadmap.md` does not exist, run `agi run sprint roadmap`, which makes it from the template and prints the file, and put the chosen PRDs under `Ahora`; when it exists, leave it unless the user asks to change it.
 
 ## 3. status
 
-Read only: `status` never writes a file or the tracker.
+Read only: `status` never writes a file or a ticket.
 
-1. Find the tracker tasks labelled with the sprint label. Leave out tasks that carry an epic label: epics are not counted.
-2. Read each task's labels, its column and its `status_changed` events, and pipe them, one project at a time, to `agi run sprint tally --json` as one JSON document:
-   - `sprint`: the sprint label; `project`: the project slug, such as `ACG`.
-   - `until`: the sprint page's `end` date at `23:59:59` in RFC 3339, such as `2026-01-14T23:59:59Z`, so each task counts with the status it had when the sprint ended, replayed from its `status_changed` events. Leave it out only while the sprint is still running.
-   - `columns`: the board's columns in board order, each with `slug` and `isFinal`.
-   - `tasks`: each task's `number`, `title`, `status` (its column slug), `labels` (each with `name`) and `activity` (its `list_task_activity` entries; only `type: "status_changed"` with `createdAt`, `eventData.oldStatus` and `eventData.newStatus` is read).
-
-   Add the `points` of every project's output together; a PRD spread over several projects counts once per task.
-3. Progress counts a task as done when a `status_changed` event moved it into the final column, whose slug is `done`; any other column after the first counts as in progress.
-4. A task with two P labels is flagged in the report and counted at the larger of the two.
-5. Report points done and in progress against the capacity, each PRD's slices with their state, and every flagged task.
+1. Run `agi run sprint tally <sprint label> --json`, or without the label for the open sprint. It prints the points done and in progress and every ticket of the sprint with its `state`, `points`, `prds` and `rules`. The last day of the sprint comes from the `end` of its page.
+2. A ticket with the state `late` was done after the sprint ended: its points count as in progress. `excluded` lists tickets that do not count, with the reason.
+3. When `incomplete` is not empty, agi could not read all of those plans, so the numbers can be wrong. Tell the user which plans and what the warnings say.
+4. Report the points done and in progress against the `capacity` of the page, each PRD's slices with their state, the late tickets and the tickets with 0 points.
 
 ## 4. close
 
-1. Run `status` for the sprint and show the result.
-2. **Velocity.** From the `agi run sprint tally --json` output of step 1, with `until` set and the points of every project added together, write `points.done` into the sprint page frontmatter as `velocity_done` and `points.in_progress` as `velocity_in_progress`, both whole numbers, plus `closed` set to today.
-3. **Shipped.** An R# is shipped when every task that names it is done. Move a sprint PRD from `building` to `shipped` only when every R# it has is shipped, and set its `updated` to today. Leave the others `building` and list what is left.
+1. Run `status` for the sprint and show the result. When `incomplete` is not empty, stop: the velocity would be wrong. The user settles those plans first.
+2. **Velocity.** From that `agi run sprint tally --json` output write `points.done` into the sprint page frontmatter as `velocity_done` and `points.in_progress` as `velocity_in_progress`, plus `closed` set to today.
+3. **Shipped.** For each sprint PRD, and every other PRD that is `building` in any `prd_path`, collect its tickets: run `agi run sprint tally <label> --json` for every label in its `sprints`, and `agi run sprint backlog --json` for the open ones. A live R# (one that is not deprecated) is shipped only when at least one of those tickets names it and is `done` or `late`, and no open ticket names it. When an R# has no ticket, or a ticket names an R# but its `prds` is empty, do not guess: ask the user, and leave the PRD `building` until they say that the rule is live in production. Move the PRD from `building` to `shipped` only when every live R# is shipped, and set its `updated` to today. Leave the others `building` and list what is left.
 4. **Partner summary.** Fill the sprint page's `Resumen para socios (al cierre)` in plain Spanish from the summary block at the end of the sprint page template: what reached production, what moved to the next sprint and why, the unplanned work the 25% reserve absorbed, and what comes next. Update each deliverable's `Estado` and move shipped PRDs out of the roadmap's `Ahora`.
-5. **Write**, following section 5: the shipped PRDs first, then the sprint page and the roadmap.
-6. Suggest `/retro` only when the retro skill is installed; otherwise say nothing about a retro.
+5. **Write**, following section 5.
+6. Leave unfinished tickets in this sprint until the next one takes them: a ticket that moves no longer counts here, and the page keeps the velocity.
+7. Suggest `/retro` only when the retro skill is installed; otherwise say nothing about a retro.
 
-## 5. Writes and push order
+## 5. Check and share
 
-Every write is pushed, in this order:
+1. After every write to a PRD, run `agi run prd check <file>`. When it fails, show the user what it prints, and fix it with them before the next write.
+2. After the writes, run `agi run prd scan <file>...` with every file you changed, the sprint page and the roadmap included. It looks for secrets, and like every agi command it shares the pages: it commits and pushes, and when somebody else pushed meanwhile it takes their changes in and pushes again. Then read what it printed:
+   1. **It exits non-zero, or a warning names a secret:** agi shares nothing until it is settled. Show the user each `file:line`, remove the secret and run it again.
+   2. **A warning says that a page was changed on this machine and in the plan repo:** the file now holds both versions between marker lines. Show the user what differs, let them choose, then edit the file to the right text without the marker lines and run the scan again.
+   3. **Any other warning that something was not pushed:** tell the user. The change is kept on this machine, and a later agi command shares it.
 
-1. **PRD frontmatter first.** For each PRD to change, in its product's checkout: run `agi run prd check <file>`; when it fails, stop as a rejection below. Commit only that file with a single title-line message (no body, no trailers), and push with `git push origin <branch>` to the current default branch (a bare `git push` is refused).
-2. **Sprint page and roadmap second.** In the company checkout: commit only `<sprint label>.md` and `roadmap.md` (when changed) the same way and push them with `git push origin <branch>`.
+**Re-running is idempotent.** Before each write, read the file: when the change is already there (status already moved, label already in `sprints`, page already made, `velocity_done` already written), skip it.
 
-**Stop on the first rejection.** When a check fails or a push is rejected, stop there: report git's message to the user, leave any commit already made in place and do not touch the writes after it. Do not retry, pull, rebase or force the push.
-
-**Re-running is idempotent.** Before each write, read the file: when the change is already there (status already moved, label already in `sprints`, `velocity_done` already written), skip it and its commit. A re-run after a rejection resumes at the first write not yet pushed.
+Only when the user confirms that a sprint page must be removed for everyone, run `agi run sprint remove <sprint label>`.
 
 ## 6. Templates
+
+`agi run sprint new` and `agi run sprint roadmap` start the files from these templates. Keep their keys and section order.
 
 ### Sprint page
 
@@ -82,4 +72,4 @@ Every write is pushed, in this order:
 ### Roadmap
 
 ```markdown
-{{.Roadmap}}```{{end}}
+{{.Roadmap}}```

@@ -34,9 +34,14 @@ prd                         Write PRDs with you
                             install: agent-config install prd [--project <dir>]
 
 sprint                      Run sprints with you
-                            manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, then commits and pushes the PRD frontmatter and the sprint page
+                            manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in the sprint page, the roadmap and the PRDs that agi shares
                             installed: no
                             install: agent-config install sprint [--project <dir>]
+
+mcp-server                  Team updates over MCP
+                            the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free; it only reads
+                            installed: no
+                            install: agent-config install mcp-server [--project <dir>]
 
 t3-code-integration         T3 Code integration
                             routes agents, background work, worktrees, questions, visuals and thread-to-thread work through the T3 Code MCP tools when a session runs inside T3 Code, and changes nothing outside it: a t3-code skill, an always-on instructions block, and T3 Code lines in the /continue, /brief and /planning actions and the kaneo skill installed at the same scope

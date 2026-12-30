@@ -1,6 +1,6 @@
 # sprint-guard
 
-`agi run hook sprint-guard` is a Claude Code PreToolUse hook that holds a `/sprint` run to writing the sprint pages, the roadmap and the PRD frontmatter. It is a copy of [prd-guard.md](prd-guard.md) with a different boundary, and reuses planning-guard's file, shell, sub-agent and T3 Code checks. It is Go only: there is no TypeScript counterpart.
+`agi run hook sprint-guard` is a Claude Code PreToolUse hook that holds a `/sprint` run to writing the sprint pages, the roadmap and the PRDs of the team's [plan repo](plan-repo.md). It is a copy of [prd-guard.md](prd-guard.md) with a different boundary, and reuses planning-guard's file, shell, sub-agent and T3 Code checks. It is Go only: there is no TypeScript counterpart.
 
 Claude only. The `sprint` item installs it; other runtimes (OpenCode, Codex, Pi) keep the text rule in the `/sprint` action, and no hook is installed for them.
 
@@ -19,74 +19,41 @@ To do other work after `/sprint`, start a fresh session (`/clear` or a new sessi
 
 ## What it allows
 
-The guard reads `products.json`. agi no longer writes that file, so change it [by hand](products.md#productsjson), also where a message below names `agi run products set`. A folder qualifies when it is the `company.path` or a product's `prd_path` and is a git checkout with an `origin` remote (`git config --get remote.origin.url` prints a URL). A `products.json` that cannot be read gives no folders, and everything is denied.
+The plan repo is the one that the last commit of the code repo names in `.plans/settings.json`. A repository that is not
+connected has no page a run may write, so every write is denied. The guard does not read `products.json`.
 
-- File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to the sprint pages (`sprint-*.md`) and `roadmap.md` directly in `company.path`, in any letter case and not in sub-folders (`sprint-.md`, `sprint.md`, `notes.md` and `sub/sprint-2026-07.md` are denied), and to `.md` files strictly inside a product's `prd_path` (the PRD frontmatter). The folders themselves are never a write target, and neither is anything under a `.git` folder (any letter case).
-- Shell writes (redirects and known writing commands) to the same files.
-- `git add` and `git commit` run in the company checkout or a PRD checkout (the working directory, a `cd`, or `git -C <dir>` with a plain path); `git push` too, under the push rule below.
-- `git push` only to `origin`, with these rules: the only options are `-u`, `--set-upstream`, `-q`, `--quiet`, `-v` and `--verbose`; `origin` must be written as the first operand (a bare `git push` or `git push -u` is denied); refspecs may not start with `+` (force) or contain `:` (delete or rename).
-- Read-only `agent-config` (or `agi`) forms: [`guide`](guide.md), with the words of any page, `run products list [--json]`, `run company show [--json]`, `run sprint next [--json]`, `run sprint tally [--json]` and `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
-- Read forms of git, as in prd-guard (`status`, `diff`, `log`, `show`, ... , read-only `git config` and `git remote`).
+- File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to a `.md` file (any letter case) that exists, in agi's clone:
+  - a sprint page (`sprint-*.md`) or `roadmap.md`, in any letter case, directly in `sprints/`. `sprint-.md`, `sprint.md`, `notes.md` and `sub/sprint-2026-07.md` are denied;
+  - a PRD, directly in `prds/<product>/` for a product of [`plan-repo.json`](plan-repo.md#settings-file), with a name that does not start with a dot.
+- A new sprint page is made with `agi run sprint new`, a new roadmap with `agi run sprint roadmap` and a new PRD in a `/prd` session.
+- `agi run sprint new`, `roadmap`, `take`, `drop` and `remove` (also as `agent-config`), without options.
+- Read-only forms: [`guide`](guide.md), with the words of any page, `run products list [--json]`, `run company show [--json]`, `run sprint next [--json]`, `run sprint backlog [--json]`, `run sprint tally [<label>] [--json]` and `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
+- Read forms of git, as in [prd-guard](prd-guard.md#what-it-allows).
 - Every tool the planning guard does not guard.
 
-If `company.path` is nested in a `prd_path` (or the reverse), either rule may allow a write: a file that is a sprint page of the company folder or a `.md` file of a PRD folder passes.
+agi commits and pushes the pages by itself, so `/sprint` runs no git command that writes.
 
 ### Git under .plans/
 
-Git runs nowhere inside a `.plans/` folder (any letter case, also through a symlink) and in no folder the guard cannot tell: `/planning` may write any file there, so an earlier planning run in the same session could have left a repository whose config runs commands. A `company.path` or `prd_path` that itself lies under a `.plans/` folder therefore takes file writes but no git call, so its files can be neither committed nor pushed: keep the checkout outside `.plans/`.
-
-### Push rule
-
-`git push` (always `git push origin ...` without force or delete, as above) is allowed only when:
-
-- `company.remote` is set in `products.json`. An unset `company.remote` denies every push, PRD pushes included (fail closed);
-- every folder that owns the checkout has its remote. The owner is the folder (company or PRD) that is the deepest holding the repository root; when several share it, every one must pass. The company checkout needs `company.remote`, a PRD checkout the product's `prd_remote`;
-- every push URL of `origin`, as `git remote get-url --push --all origin` reports it (`pushurl` and `insteadOf` rewrites applied), equals that remote by the comparison rules of [Remote URL comparison](products.md#remote-url-comparison).
-
-An unset `company.remote` denies the push and says how to set it:
-
-```
-git push needs company.remote in products.json, and it is not set: the user sets remote in the company block of products.json (see docs/products.md).
-```
-
-A push from the company checkout whose push URL does not equal `company.remote` is denied:
-
-```
-git push goes only to company.remote (<company.remote>), and origin pushes to <origin host/path or "an unsupported URL">: the user fixes the origin remote or company.remote (see docs/products.md).
-```
-
-An unset `prd_remote` denies a push from a PRD checkout:
-
-```
-git push needs the prd_remote of product <id> in products.json, and it is not set: the user sets it with agent-config run products set <id> --prd-remote <url> (see docs/products.md).
-```
-
-A PRD checkout push URL that does not equal `prd_remote` is denied:
-
-```
-git push goes only to the prd_remote of product <id> (<prd_remote>), and origin pushes to <origin host/path or "an unsupported URL">: the user fixes the origin remote or prd_remote (see docs/products.md).
-```
-
-`origin` is shown as `host/path` (its key), never as the raw URL, so credentials never reach the transcript. It is `an unsupported URL` when the URL has no such form, or when `git remote get-url --push --all origin` fails or prints nothing. File writes, `git add` and `git commit` still need only an `origin` remote.
+Git runs nowhere inside a `.plans/` folder (any letter case, also through a symlink) and in no folder the guard cannot tell: `/planning` may write any file there, so an earlier planning run in the same session could have left a repository whose config runs commands.
 
 ### Bash allow-list
 
-A Bash command must have one of the [allowed command forms](planning-guard.md#allowed-command-forms), the same as while planning: plain or wholly quoted words, joined by `&&` or `|`, with `>` and `>>` redirects. Everything else is refused with the plain way to write it: `;`, `||`, variables, substitutions, heredocs, globs, loops, comments, assignments.
+A Bash command must have one of the [allowed command forms](planning-guard.md#allowed-command-forms), the same as while planning: plain or wholly quoted words, joined by `&&` or `|`. A command may write no file, by a redirect either.
 
-In those forms, a simple command may be named only `cd`, `git`, `agent-config`, `agi`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `echo`, `printf` or `test` (lower case, `.exe` trimmed). Unlike `/prd` there is no `mkdir`, `mv`, `cp`, `rm` or `touch`: a `/sprint` run writes its files with the Write and Edit tools.
+In those forms, a simple command may be named only `cd`, `git`, `agent-config`, `agi`, `pwd`, `ls`, `cat`, `head`, `tail`, `wc`, `grep`, `find`, `echo`, `printf` or `test` (lower case, `.exe` trimmed). There is no `mkdir`, `mv`, `cp`, `rm` or `touch`: a `/sprint` run changes its files with the Write and Edit tools and makes them with agi.
 
 Everything else is denied with `the command <name> is not on the /sprint allow-list: ...`, and the same classes of command as in prd-guard are denied: interpreters, shells and wrappers, commands run by path, `find` with `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, `printf -v`, and git read forms that write files or run commands (`--output`, `git grep -O`, `--open-files-in-pager`).
 
 ## What it denies
 
-Everything else the planning guard refuses, with a reason that names what was refused:
+Everything else is refused, with a reason that names what was refused:
 
-- file and shell writes outside the files above, or inside a folder without an origin remote;
-- `git add`, `git commit` or `git push` in a Bash command that runs anything besides `cd` and `git`: the git write runs in a call of its own;
-- `git add`, `git commit` or `git push` anywhere else, with a global option other than the [plain ones](planning-guard.md#git), or any push other than the form above;
-- every git call in a folder inside `.plans/`, or in one the guard cannot tell;
-- every git subcommand not on the read list: `init`, `clone`, `pull`, `fetch`, `reset`, `checkout`, `submodule`, `remote add` or `set-url`, `config` writes, and so on;
-- any `agent-config` command outside the read-only forms above;
+- a write to any other file, and a file write to a page or a PRD that does not exist;
+- every shell write;
+- every git call that is no read, and every git call in a folder inside `.plans/` or in one the guard cannot tell;
+- `agi run sprint new`, `roadmap`, `take`, `drop` and `remove`, and writes to pages and PRDs, when the plan repo is not the one the last commit names, and writes to `.plans/settings.json`;
+- any other `agent-config` command;
 - a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
 
@@ -100,4 +67,4 @@ Uninstall the `sprint` item (`agent-config uninstall`, or remove it with `agent-
 
 ## Tests
 
-`testdata/hooks/sprint-guard.json` is a Go-only fixture suite replayed through `agi run hook sprint-guard` by `internal/cli/hook_sprintguard_test.go`: each case builds sandbox repositories (with or without an origin remote), a `products.json` and a transcript, then checks the exact decision and reason. Unit tests are in `internal/hooks/sprintguard/sprintguard_test.go`, and the hook entry the item installs is pinned by the golden `internal/items/sprint/testdata/claude/sprint-guard-hook.json`.
+`testdata/hooks/sprint-guard.json` is a Go-only fixture suite replayed through `agi run hook sprint-guard` by `internal/cli/hook_sprintguard_test.go`: each case checks the exact decision and reason in a sandbox with a repository connected to a plan repo, a plain repository and a repository connected to another plan repo. Unit tests are in `internal/hooks/sprintguard/sprintguard_test.go`, and the hook entry the item installs is pinned by the golden `internal/items/sprint/testdata/claude/sprint-guard-hook.json`.

@@ -194,7 +194,7 @@ func TestMarks(t *testing.T) {
 	}{
 		{"DryRun", dry, []string{"install", "uninstall", "finish-upgrade", "self-update", "run plan compact", "run plan move"}},
 		{"RuntimeRun", runtime, []string{"run hook", "run statusline", "run mcp"}},
-		{"Unavailable", unavailable, []string{"run mcp"}},
+		{"Unavailable", unavailable, nil},
 		{"Gone", gone, []string{"run products add", "run products set", "run products remove", "run company set"}},
 	} {
 		if !slices.Equal(tt.got, tt.want) {
@@ -211,8 +211,8 @@ func TestWalkGivesFullPathsAndOwners(t *testing.T) {
 		"run":               "",
 		"run products":      "prd sprint",
 		"run products list": "prd sprint",
-		"run plan progress": "planning continue brief",
-		"run query":         "planning continue brief design-source-of-truth",
+		"run plan progress": "planning continue brief mcp-server",
+		"run query":         "planning continue brief design-source-of-truth mcp-server",
 	} {
 		if got, ok := owners[path]; !ok || got != want {
 			t.Errorf("%s: owners %q (listed: %v), want %q", path, got, ok, want)
@@ -273,7 +273,11 @@ func TestTrackingCommandsAreMarked(t *testing.T) {
 		"plan repo allow-secret": Writes,
 	} {
 		got, c, rest, ok := Find(strings.Fields(path))
-		if !ok || got != "run "+path || len(rest) > 0 || c.Access != want || !c.InRepo || !slices.Equal(c.Owners, []string{planning}) {
+		owners := []string{planning, mcpServer}
+		if path == "mcp" {
+			owners = []string{mcpServer}
+		}
+		if !ok || got != "run "+path || len(rest) > 0 || c.Access != want || !c.InRepo || !slices.Equal(c.Owners, owners) {
 			t.Errorf("%s: found %q (rest %q): %+v", path, got, rest, c)
 		}
 	}

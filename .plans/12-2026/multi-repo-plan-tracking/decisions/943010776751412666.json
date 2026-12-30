@@ -1,0 +1,8 @@
+{
+  "answer": "Four hooks, inbox-start, inbox-prompt, inbox-checkpoint and inbox-stop, at user scope only. inboxMode of the global config decides: deltas (default) at session start and each prompt, session-start, checkpoints, off. A checkpoint is after a Bash or PowerShell command with a claim, a commit or a new pull request, after an MCP tool that opens a pull request, and the stop of the agent, once per turn. inboxhook.Ops gives the entries a mode needs; no item installs them before IPT-73, which writes them again when the mode changes.",
+  "decided_by": "recommendation",
+  "id": 943010776751412666,
+  "question": "When do the Claude hooks show the inbox, and what is a checkpoint? (IPT-68)",
+  "topic": "tracking",
+  "why": "The manifest tells hook entries apart by command and args and not by event, so each event needs its own name. Claude Code hands the text of PreToolUse over with the result of the tool as well, so only a denied commit would show it before; an inbox is no guard, so it denies nothing."
+}

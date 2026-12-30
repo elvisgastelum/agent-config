@@ -62,7 +62,7 @@ The plan store's `figma_*` tables are now `design_*`; read-only views keep the o
 
 ### kaneo-scribe reads task activity
 
-The Go `kaneo-scribe` agent may also call `list_task_activity`, so `/sprint` can read `status_changed` events. TypeScript `KANEO_TOOLS` has 24 tools, Go 25, and the agent body gains an activity request rule (`testdata/differences/kaneo.yaml`).
+The Go `kaneo-scribe` agent may also call `list_task_activity`, which was added for `/sprint` to read `status_changed` events. `/sprint` no longer reads a tracker. TypeScript `KANEO_TOOLS` has 24 tools, Go 25, and the agent body gains an activity request rule (`testdata/differences/kaneo.yaml`).
 
 ### The planning guard is an allow-list
 

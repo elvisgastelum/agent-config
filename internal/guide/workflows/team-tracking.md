@@ -1,6 +1,6 @@
 # Show the team who does what and what is done
 
-Items: `planning` keeps plans and tickets, `kaneo` tracks tickets on the team board.
+Items: `planning` keeps plans and tickets, `kaneo` tracks tickets on the team board, `mcp-server` shows team news.
 
 ## One source of truth
 
@@ -36,17 +36,15 @@ To start a plan repo, the user runs these in a terminal, since a person must con
 
 1. `agi run plan repo create <remote> --product <id>`, once per team.
 2. `agi run plan repo connect <remote> --product <id>` in each code repository, then they commit `.plans/settings.json`.
-3. `agi run plan move --dry-run`, then without the flag, to copy the plans of `.plans`.
+3. `agi run plan move --dry-run`, then without the flag, to copy the plans of `.plans`. With `--pages` it copies the PRDs and sprint pages of an old `products.json` instead.
 
 ## Compact a long history
 
 `agi run plan compact --plan <id>` folds the pushed events of a plan of the plan repo into a snapshot and deletes the files of events folded longer ago than `eventRetentionDays`; the plan reads the same. Only a person starts it: run it only when the user asks. Never delete event files yourself.
 
-## Coming later
+## Over MCP
 
-This prints that it is not available and changes nothing. Use the step given for today.
-
-- `agi run mcp` (not available yet): use `agi run query`.
+The item `mcp-server` gives you the tools `inbox` (as `agi run inbox`) and `next` (tickets free to start). They only read: claim with `agi run claim`. The runtime starts the server; never run `agi run mcp` yourself.
 
 ## Example
 

@@ -511,7 +511,7 @@ func TestInstallReplacesExistingFileAndReports(t *testing.T) {
 func TestHookFailsClosed(t *testing.T) {
 	home := sandbox(t)
 	for name, want := range map[string]string{
-		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard)\n",
+		"whatever": "error: unknown hook \"whatever\" (known: brief-guard, commit-guard, planning-guard, prd-guard, read-guard, sprint-guard, inbox-checkpoint, inbox-prompt, inbox-start, inbox-stop)\n",
 	} {
 		withStdin(t, "{}")
 		if _, errs := runWant(t, 2, "run", "hook", name); errs != want {

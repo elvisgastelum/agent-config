@@ -111,7 +111,7 @@ func asideKey(t planstore.TeamPlan) string { return fmt.Sprintf("aside %d", t.Se
 // planUpdates returns what the session does not know of a plan, in no order.
 func planUpdates(me planstore.Origin, t planstore.TeamPlan, was planCursor) (out []update) {
 	add := func(u update) {
-		if was.has(u.key) || !u.must && was.has(unshown(u.key)) {
+		if was.knows(u.key) || !u.must && was.has(unshown(u.key)) {
 			return
 		}
 		u.plan = t.ID

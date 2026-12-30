@@ -118,17 +118,37 @@ func writePageUsage(b *strings.Builder, c commands.Command, r registration) {
 		u = append(u, prefix+l.form)
 		if l.text != "" {
 			text := releaseInText.ReplaceAllString(l.text, "agent-config")
-			u = append(u, "    "+strings.ReplaceAll(text, "\n", "\n    "))
+			u = append(u, "    "+strings.ReplaceAll(unwrap(text), "\n", "\n    "))
 		}
 	}
 	b.WriteString("\n### Usage\n\n" + fenced(strings.Join(u, "\n")))
+}
+
+// unwrap joins the lines of a usage text, which wraps for a terminal. A line that starts with an option is an entry
+// of its own and stays one.
+func unwrap(text string) string {
+	lines := strings.Split(text, "\n")
+	out := lines[0]
+	for _, line := range lines[1:] {
+		if strings.HasPrefix(line, "--") {
+			out += "\n" + line
+		} else {
+			out += " " + line
+		}
+	}
+	return out
 }
 
 func writePageSubs(b *strings.Builder, c commands.Command) {
 	if len(c.Subs) == 0 {
 		return
 	}
-	b.WriteString("\n### Subcommands\n\n")
+	// Naming the parent once keeps a page with many subcommands small.
+	parent := "agi " + c.Name
+	if !c.Core() {
+		parent = "agi " + commands.Run + " " + c.Name
+	}
+	fmt.Fprintf(b, "\n### Subcommands\n\nEach goes after `%s`.\n\n", parent)
 	need := ""
 	commands.Walk(func(path string, sub commands.Command) {
 		words := strings.Fields(strings.TrimPrefix(path, commands.Run+" "))
@@ -148,12 +168,11 @@ func writePageSubs(b *strings.Builder, c commands.Command) {
 			}
 			b.WriteString(n + "\n")
 		}
-		fmt.Fprintf(b, "- `agi %s`: %s [%s]", path, sub.Summary, subMark(sub))
+		fmt.Fprintf(b, "- `%s`: %s [%s]", strings.Join(words[1:], " "), sub.Summary, subMark(sub))
 		if sub.Unavailable {
 			b.WriteString(unavailableSuffix)
 		}
-		fmt.Fprintf(b, ". Use it %s.", sub.When)
-		b.WriteString("\n")
+		fmt.Fprintf(b, ", %s.\n", sub.When)
 	})
 }
 

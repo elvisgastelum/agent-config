@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
@@ -177,24 +178,24 @@ func TestPlanningNeverPushes(t *testing.T) {
 	}
 }
 
-// TestConnectedClone: a repository without a plan repo, or without a clone of it, starts no git.
-func TestConnectedClone(t *testing.T) {
+// TestConnected: a repository without a plan repo, or without a clone of it, starts no git.
+func TestConnected(t *testing.T) {
 	r, a, _, _ := syncMachines(t)
 	data := paths.FromOS().DataDir()
 	sub := filepath.Join(a.Dir, "some", "folder")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if c := connectedClone(data, sub); c == nil || c.Root != a.Clone.Root {
+	if c := planrepo.Connected(data, sub); c == nil || c.Root != a.Clone.Root {
 		t.Errorf("in a folder of the repository: %+v", c)
 	}
 	t.Setenv("PATH", t.TempDir())
 	for name, dir := range map[string]string{"not connected": r.A.Dir, "no repository": t.TempDir()} {
-		if c := connectedClone(data, dir); c != nil {
+		if c := planrepo.Connected(data, dir); c != nil {
 			t.Errorf("%s: %+v", name, c)
 		}
 	}
-	if c := connectedClone(t.TempDir(), a.Dir); c != nil {
+	if c := planrepo.Connected(t.TempDir(), a.Dir); c != nil {
 		t.Errorf("no clone: %+v", c)
 	}
 }
