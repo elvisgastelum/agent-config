@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -330,13 +331,19 @@ func TestStoppedGit(t *testing.T) {
 			_, err := c.Git(ctx, "commit", "-a", "--allow-empty", "-F", fifo)
 			done <- err
 		}()
+		// Git reads the message once it has the lock and has noted to remove it. The lock file alone is there a moment
+		// before that note, and a git that ends in between leaves it. The fifo opens for writing once git reads it.
 		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-			if _, err := os.Lstat(lock); err == nil {
+			if message, err := os.OpenFile(fifo, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+				defer func() { _ = message.Close() }()
 				break
 			}
 			if time.Now().After(deadline) {
-				t.Fatal("git never took the lock of the index")
+				t.Fatal("git never read its message")
 			}
+		}
+		if _, err := os.Lstat(lock); err != nil {
+			t.Fatalf("git waits without the lock of the index: %v", err)
 		}
 		start := time.Now()
 		cancel()
