@@ -422,3 +422,84 @@ func TestSecretCrossesASnapshot(t *testing.T) {
 	}
 	w.Same(t, want)
 }
+
+// TestSecretsTakenOutOneByOne: a snapshot that waits for its push, and got the first edit already, gets the next one.
+func TestSecretsTakenOutOneByOne(t *testing.T) {
+	for _, event := range []bool{false, true} {
+		t.Run(fmt.Sprintf("the event is there %t", event), func(t *testing.T) {
+			w := Start(t)
+			a, b := w.A, w.B
+			a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'one1 two2 three3' WHERE id = 'T1'") })
+			b.Quiet(nil)
+			a.Quiet(func() { Compact(a, false) })
+			compactOffline(w, b)
+			if !event {
+				*w.Clock = w.Clock.Add(31 * Day)
+				a.Quiet(func() { Compact(a, false) })
+			}
+			for _, secret := range []string{"one1", "two2", "three3"} {
+				a.Quiet(func() {
+					redact(a, secret)
+					for _, file := range Files(a, Events) {
+						name := Events + filepath.Base(file)
+						a.Write(name, strings.Replace(a.Read(name), secret, "gone", 1))
+					}
+				})
+				if said := b.Command(true, nil); said != "" { // a planning session takes it in and does not push
+					t.Fatal(said)
+				}
+			}
+			want := State(a)
+			if want[0][0][1] != "gone gone gone" {
+				t.Fatal(want)
+			}
+			w.Same(t, want)
+			for range 2 {
+				a.Quiet(func() { Compact(a, false) })
+				*w.Clock = w.Clock.Add(31 * Day)
+			}
+			if len(Files(a, Events)) != 0 {
+				t.Error("the event is left")
+			}
+			w.Same(t, want)
+		})
+	}
+}
+
+// TestSpoiledEventStaysOut: a damaged event does not get into a snapshot, so to repair its file is enough.
+func TestSpoiledEventStaysOut(t *testing.T) {
+	w := Start(t)
+	a, b := w.A, w.B
+	a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'hunter2' WHERE id = 'T1'") })
+	b.Quiet(nil)
+	want := State(a)
+	compactOffline(w, b)
+	name := Events + filepath.Base(Files(a, Events)[0])
+	good := a.Read(name)
+	a.Quiet(func() { a.Write(name, "{}\n") })
+	b.Quiet(nil)
+	a.Quiet(func() { a.Write(name, good) })
+	w.Same(t, want)
+	if text := b.Read(Snapshots + filepath.Base(Files(b, Snapshots)[0])); !strings.Contains(text, "hunter2") {
+		t.Error(text)
+	}
+}
+
+// TestEditOfAWaitingSnapshot: what a person takes out of a snapshot that is not pushed stays out, although the plan
+// repo still has the old text.
+func TestEditOfAWaitingSnapshot(t *testing.T) {
+	w := Start(t)
+	a, b := w.A, w.B
+	a.Quiet(func() { Query(a, "ana", "UPDATE tickets SET title = 'hunter2' WHERE id = 'T1'") })
+	b.Quiet(nil)
+	compactOffline(w, b)
+	if said := b.Command(true, func() { redact(b, "hunter2") }); said != "" {
+		t.Fatal(said)
+	}
+	a.Quiet(func() { Set(a, "ana", "T2", "done") })
+	b.Quiet(nil)
+	if text := b.Read(Snapshots + filepath.Base(Files(b, Snapshots)[0])); strings.Contains(text, "hunter2") {
+		t.Error(text)
+	}
+	w.Same(t, State(a))
+}
