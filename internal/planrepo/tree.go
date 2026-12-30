@@ -22,11 +22,15 @@ import (
 // The limits of a commit of a plan repo. A few small git objects can stand for any number of files, so
 // what a checkout would write is bounded before it starts.
 const (
-	maxFileSize  = 10 << 20
-	maxTreeSize  = 1 << 30
-	maxTreeNames = 100_000
-	maxPathLen   = 400
-	maxPartLen   = 255
+	maxFileSize = 10 << 20
+	maxPathLen  = 400
+	maxPartLen  = 255
+)
+
+// Variables only for tests.
+var (
+	maxTreeSize  int64 = 1 << 30
+	maxTreeNames       = 100_000
 )
 
 // TreeError refuses a commit of a plan repo because of one path in it.

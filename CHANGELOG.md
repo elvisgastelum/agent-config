@@ -24,6 +24,7 @@ the release workflow.
 - `agi` scans every change to a plan repo for secrets before it commits or pushes it, and refuses a write that holds one. The message names the file, the line and the kind of secret, never the value. A person can allow a text that is none with `agi run plan repo allow-secret <file>`. The docs say how to remove and rotate a secret that was pushed. See [Secrets](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md#secrets).
 - `agi run plan publish` also refuses GitLab tokens, Slack webhook URLs and PGP private keys.
 - When a file was deleted by hand in agi's clone of the plan repo, a `warning:` line names it, what agi did with it and the `agi` command that removes such a thing on every machine. See [The clone on a machine](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md#the-clone-on-a-machine).
+- `agi run plan move` copies the plans in `.plans` of a repository into its plan repo, with their progress and history. `--dry-run` shows what it would do, and a second run copies nothing twice. `.plans` stays as it is, a plan that the plan repo has already is never written over, and a secret stops the whole move. See [Moving existing plans](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md#moving-existing-plans).
 - `agi run plan progress` can read merge requests from GitLab with `glab`, for a host that the plan repo lists as `gitlab`. See [Which provider](https://github.com/elvisgastelum/agent-config/blob/main/docs/progress.md#which-provider).
 
 ## v0.36.0
