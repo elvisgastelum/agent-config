@@ -220,7 +220,7 @@ func (r Backlog) Text() string {
 		if t.Sprint == "" {
 			return "-"
 		}
-		return t.Sprint
+		return plain(t.Sprint)
 	})
 	writeIncomplete(&b, r.Incomplete)
 	return b.String()

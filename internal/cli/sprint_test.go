@@ -230,3 +230,121 @@ func TestSprintNotConnected(t *testing.T) {
 		t.Errorf("the company folder changed: %v, %v", entries, err)
 	}
 }
+
+// TestSprintNextWithCapacity: what /sprint reads from next --json, and that a sprint follows the last page.
+func TestSprintNextWithCapacity(t *testing.T) {
+	a, _, _ := sprintMachines(t)
+	for name, page := range map[string]string{
+		"sprint-2026-01.md": "velocity_done: 13\nend: 2026-01-20",
+		"sprint-2026-02.md": "velocity_done: 10\nend: 2026-02-10",
+		"sprint-2026-03.md": "velocity_done: 12\nend: 2026-02-25",
+	} {
+		writeFile(t, sprintPageFile(a, name), "---\n"+page+"\n---\n")
+	}
+	out, _ := mustRun(t, "run", "sprint", "next")
+	want := "sprint-2026-04\n2026-02-26 to 2026-03-07\ncapacity: mean of last 3: 11.7 points (sprint-2026-01: 13, sprint-2026-02: 10, sprint-2026-03: 12)\n"
+	if out != want {
+		t.Errorf("next = %q, want %q", out, want)
+	}
+	out, _ = mustRun(t, "run", "sprint", "next", "--json")
+	want = `{
+  "label": "sprint-2026-04",
+  "start": "2026-02-26",
+  "end": "2026-03-07",
+  "folder": ` + jsonQuote(filepath.Join(a.Clone.Root, planrepo.SprintsDir)) + `,
+  "capacity": {
+    "source": "mean_of_last_3",
+    "points": 11.7,
+    "pages": [
+      {
+        "label": "sprint-2026-01",
+        "velocity_done": 13
+      },
+      {
+        "label": "sprint-2026-02",
+        "velocity_done": 10
+      },
+      {
+        "label": "sprint-2026-03",
+        "velocity_done": 12
+      }
+    ]
+  }
+}
+`
+	if out != want {
+		t.Errorf("next --json = %s, want %s", out, want)
+	}
+}
+
+func TestSprintRoadmapAndRemove(t *testing.T) {
+	a, b, on := sprintMachines(t)
+	roadmap := sprintPageFile(a, "roadmap.md")
+	if out, _ := mustRun(t, "run", "sprint", "roadmap"); out != roadmap+"\n" {
+		t.Errorf("roadmap = %q", out)
+	}
+	if text := readFile(t, roadmap); !strings.HasPrefix(text, "# Roadmap · actualizado 2026-03-01\n") {
+		t.Errorf("roadmap.md = %q", text)
+	}
+	if code, _, errs := run("run", "sprint", "roadmap"); code != ExitFailure || !strings.Contains(errs, "sprints/roadmap.md already") {
+		t.Errorf("roadmap again: %d %q", code, errs)
+	}
+	mustRun(t, "run", "sprint", "new")
+	outside := filepath.Join(a.Dir, "sprint-2026-01.md")
+	writeFile(t, outside, "x\n")
+	if code, _, errs := run("run", "sprint", "remove", outside); code != ExitUsage || !strings.Contains(errs, "is no page in") {
+		t.Errorf("remove of a file elsewhere: %d %q", code, errs)
+	}
+	for arg, name := range map[string]string{"ROADMAP": "roadmap.md", sprintPageFile(a, "sprint-2026-01.md"): "sprint-2026-01.md"} {
+		if out, _ := mustRun(t, "run", "sprint", "remove", arg); !strings.HasPrefix(out, "Removed sprints/"+name+". ") {
+			t.Errorf("remove %s = %q", arg, out)
+		}
+	}
+	on(true)
+	mustRun(t, "run", "sprint", "backlog")
+	if left, _ := os.ReadDir(filepath.Dir(sprintPageFile(b, "x"))); len(left) != 0 {
+		t.Errorf("the other machine still has %v", left)
+	}
+}
+
+// TestSprintRemoveOfAChangedPage: the other machine pushes a change of the page while the command runs.
+func TestSprintRemoveOfAChangedPage(t *testing.T) {
+	_, b, on := sprintMachines(t)
+	mustRun(t, "run", "sprint", "new")
+	on(true)
+	mustRun(t, "run", "sprint", "next")
+	on(false)
+	raced := false
+	planrepo.SetAt(t, func(point, _ string) error {
+		if raced || point != "committed" {
+			return nil
+		}
+		raced = true
+		on(true)
+		defer on(false)
+		page := sprintPageFile(b, "sprint-2026-01.md")
+		writeFile(t, page, readFile(t, page)+"\nchanged\n")
+		mustRun(t, "run", "sprint", "next")
+		return nil
+	})
+	code, out, errs := run("run", "sprint", "remove", "sprint-2026-01")
+	if !raced {
+		t.Fatal("nobody raced")
+	}
+	if code != ExitFailure || out != "" || !strings.Contains(errs, "sprints/sprint-2026-01.md is back") {
+		t.Errorf("code=%d out=%q err=%q", code, out, errs)
+	}
+}
+
+// TestSprintPrintsPlainText: a damaged record cannot send escapes to the terminal of a teammate.
+func TestSprintPrintsPlainText(t *testing.T) {
+	a, _, _ := sprintMachines(t)
+	file := filepath.Join(a.Clone.Root, "plans", "12-2026", "shop", "tickets", "T1.json")
+	writeFile(t, file, strings.Replace(readFile(t, file), `"points"`, `"sprint": "sprint-2026-01\u0000\u001b[31mEVIL", "points"`, 1))
+	for _, args := range [][]string{{"backlog"}, {"drop", "T1"}} {
+		out, _ := mustRun(t, append([]string{"run", "sprint"}, args...)...)
+		if !strings.Contains(out, "EVIL") || strings.ContainsAny(out, "\x00\x1b") {
+			t.Errorf("%v = %q", args, out)
+		}
+	}
+}

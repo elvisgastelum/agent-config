@@ -355,11 +355,11 @@ func (s sprintRepo) setSprint(cmd *cobra.Command, label string, typed []string) 
 		case t.Sprint == label:
 			lines = append(lines, shown+" is in "+label+" already")
 		case label == "":
-			lines = append(lines, shown+" left "+t.Sprint)
+			lines = append(lines, shown+" left "+planstore.PlainText(t.Sprint, 0))
 		case t.Sprint == "":
 			lines = append(lines, shown+" is in "+label+" now")
 		default:
-			lines = append(lines, shown+" moved from "+t.Sprint+" to "+label)
+			lines = append(lines, shown+" moved from "+planstore.PlainText(t.Sprint, 0)+" to "+label)
 		}
 	}
 	plans, _, err := s.store.Plans(cmd.Context())
@@ -419,6 +419,9 @@ func sprintRemove(cmd *cobra.Command, s sprintRepo, args []string) error {
 		return failure(err)
 	}
 	defer leave()
+	if name, err = s.asOnDisk(name); err != nil {
+		return failure(err)
+	}
 	commit, err := s.store.Repo.RemovePage(in, name)
 	if err != nil {
 		return failure(err)
@@ -440,6 +443,25 @@ func sprintRemove(cmd *cobra.Command, s sprintRepo, args []string) error {
 		_, err := fmt.Fprintln(cmd.OutOrStdout(), line)
 		return err
 	})
+}
+
+// asOnDisk is name with its last part spelled as the file in the clone is. git knows only that spelling, and some disks
+// find the file by any other letter case.
+func (s sprintRepo) asOnDisk(name string) (string, error) {
+	entries, err := os.ReadDir(filepath.Join(s.store.Repo.Root, filepath.FromSlash(path.Dir(name))))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	found := name
+	for _, e := range entries {
+		if e.Name() == path.Base(name) {
+			return name, nil
+		}
+		if strings.EqualFold(e.Name(), path.Base(name)) {
+			found = path.Join(path.Dir(name), e.Name())
+		}
+	}
+	return found, nil
 }
 
 // pageName is the slash path in the plan repo of the page that the user typed.
