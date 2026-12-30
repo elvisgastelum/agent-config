@@ -27,6 +27,7 @@ Agent Config keeps that setup in one place:
 | `design-source-of-truth` | Makes your designs (Figma or FigCraft) the source of truth for planning, briefs and continues: every requirement traces to a design node. Designs are only read. |
 | `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the product's repository, with a guard that limits its writes and pushes. Ready PRDs feed `/planning`. |
 | `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tracker and closes it with its velocity, with a guard that limits its writes and pushes. |
+| `guide` | The skill `agi` and a short always-on block, so your agent knows agi's commands, items and workflows. The same text as `agi guide`. See [Guide](docs/guide.md). |
 
 `agi catalog` lists them and where each one is installed. Items install for your user, or into one repository with `--project <dir>` so a team shares them.
 
@@ -107,6 +108,7 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 ## Docs
 
 - [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
+- [Guide](docs/guide.md): `agi guide` and its item
 - [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan repo](docs/plan-repo.md), [Plan progress](docs/progress.md)
 - [Kaneo](docs/kaneo.md)
 - [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)

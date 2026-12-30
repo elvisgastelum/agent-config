@@ -42,7 +42,11 @@ Installing an item above the channel exits 2 and names the command that switches
 
 ### prd and sprint are Go-only
 
-The catalog has two more items, `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. The commands behind them are `agi run prd` and `agi run sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+The catalog has three Go-only items. Two are `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. The third is `guide`, described below. The commands behind them are `agi run prd` and `agi run sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+
+### guide is Go-only
+
+`agi guide` prints how to use agi: an overview, and a page for each command, item, workflow and concept. The item `guide` installs the overview as the skill `agi`, with a short always-on block, and catalog listings name it last. agi remembers its removal as `guideRemovedFrom` in the global `config.json`. TypeScript 0.26 has none of these. See [guide.md](guide.md).
 
 ### products and company are Go-only
 

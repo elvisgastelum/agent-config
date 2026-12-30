@@ -346,6 +346,10 @@ func TestGuideOfTheGuide(t *testing.T) {
 		t.Errorf("%d top headings", n)
 	}
 	wants(t, commands.Guide, p, "\n## Command ", "\n## Item ")
+	// agi guide refuses every option but --help, so its page lists no other.
+	if strings.Contains(p, "--version") {
+		t.Error("the page lists --version, which agi guide refuses")
+	}
 	if len(p) > 4096 {
 		t.Errorf("%d bytes, over 4096", len(p))
 	}
