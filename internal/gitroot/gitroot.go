@@ -100,6 +100,12 @@ func ResolveWith(run Runner, dir string) (Info, error) {
 	return Info{}, fmt.Errorf("git worktree list: no main worktree found for %s", dir)
 }
 
+// IsTop reports whether a folder is the top one of a git checkout: it holds a .git entry.
+func IsTop(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, ".git"))
+	return err == nil
+}
+
 // Enclosing is the root of the checkout that holds folder, found by its .git entry without starting
 // git; "" when there is none. linked is whether .git is a file, as in a linked worktree and in a
 // submodule: only Resolve tells them apart and finds the main checkout. folder is what

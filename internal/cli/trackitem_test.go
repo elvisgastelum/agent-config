@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -91,6 +92,9 @@ func TestOldKaneoName(t *testing.T) {
 func TestOldKaneoNameInAProject(t *testing.T) {
 	sandbox(t)
 	repo := t.TempDir()
+	if err := os.Mkdir(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	_, errs := runWant(t, ExitOK, "install", "kaneo", "--project", repo, "--runtime", "claude", "--url", "https://k.example.com", "--yes")
 	if want := "note: kaneo is now a mode of the item track: agi install track --tracking kaneo --project " + strconv.Quote(repo); !strings.Contains(errs, want) {
 		t.Errorf("stderr = %q", errs)
@@ -100,5 +104,14 @@ func TestOldKaneoNameInAProject(t *testing.T) {
 	}
 	if out, _ := runWant(t, ExitOK, "install", "--dry-run", "--json"); parsePlan(t, out).Applied {
 		t.Error("a re-apply would change something")
+	}
+}
+
+// Outside the top folder of a checkout the old name still works, and its note names no command that agi would refuse there.
+func TestOldKaneoNameInAPlainFolder(t *testing.T) {
+	sandbox(t)
+	_, errs := runWant(t, ExitOK, "install", "kaneo", "--project", t.TempDir(), "--runtime", "claude", "--url", "https://k.example.com", "--yes")
+	if want := "agent-config: note: kaneo is now a mode of the item track\n"; errs != want {
+		t.Errorf("stderr = %q, want %q", errs, want)
 	}
 }

@@ -2,6 +2,7 @@ package tuicatalog_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -264,5 +265,48 @@ func TestCatalogTrackPlanRepoOffersToConnect(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(repo, ".plans", "settings.json"))
 	if err != nil || !strings.Contains(string(b), `"plan-repo"`) {
 		t.Errorf("the install did not save the mode: %s (%v)", b, err)
+	}
+}
+
+// Installing the old kaneo item again from the catalog, with its mode as it is, updates it and saves no tracking in the
+// repository, also in a folder that is not the top of a checkout.
+func TestCatalogUpdatesTheOldKaneoItem(t *testing.T) {
+	dir := t.TempDir()
+	h := apptest.Start(t, apptest.Options{Accessible: true, Width: 300, Height: 40,
+		Setup: func(t testing.TB, a *app.App) {
+			a.Cwd = dir
+			path := a.Paths().ConfigPath()
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			body := fmt.Sprintf(`{"catalog":[{"item":"kaneo","project":%q,"runtimes":["claude"],"settings":{"url":"https://old.example.com"}}]}`, dir)
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}})
+	openItem(t, h, "track")
+	h.WaitFor("Install or update")
+	h.Press("enter")
+	h.WaitFor("Install where?")
+	h.Press("down", "enter")
+	h.WaitFor("Project directory")
+	ctrlU(h)
+	h.Press(dir, "enter")
+	h.WaitFor("For which agents?")
+	h.Press("enter")
+	h.WaitFor("Track progress where?")
+	h.Press("enter") // kaneo, as it is
+	h.WaitFor("URL")
+	ctrlU(h)
+	h.Press("https://new.example.com", "enter")
+	h.WaitFor("change(s)?")
+	h.Press("enter")
+	h.WaitFor("Applied")
+	quit(h)
+	if b, err := os.ReadFile(filepath.Join(dir, ".mcp.json")); err != nil || !strings.Contains(string(b), "https://new.example.com") {
+		t.Errorf("the address was not updated: %s (%v)", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".plans")); err == nil {
+		t.Error("the install wrote a .plans folder")
 	}
 }

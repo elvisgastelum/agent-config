@@ -13,6 +13,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/items/design"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
@@ -444,7 +445,11 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 		return config.Entry{}, err
 	}
 	if from != "" {
-		o.warn(fmt.Sprintf("agent-config: note: %s is now a mode of the item %s: %s\n", from, item.ID, modeCommand(from, item.ID, project, "")))
+		note := fmt.Sprintf("agent-config: note: %s is now a mode of the item %s", from, item.ID)
+		if project == "" || gitroot.IsTop(project) { // the item by its own name wants the top folder of a checkout
+			note += ": " + modeCommand(from, item.ID, project, "")
+		}
+		o.warn(note + "\n")
 	}
 	if item.ID == config.LadderItem {
 		if err := ApplyLadder(cfg, o.Ladder); err != nil {

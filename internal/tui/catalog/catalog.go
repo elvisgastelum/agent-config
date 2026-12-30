@@ -5,6 +5,7 @@
 package tuicatalog
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -391,6 +392,21 @@ func (s *session) plan(it catalog.Item, project string, rts []string, settings m
 	cfg, err := s.env.App.LoadConfig()
 	if err != nil {
 		return s.fail(err)
+	}
+	// The answer that keeps a migrated entry in its mode is no new choice. Sent as one, it would be written into the
+	// repository, and refused in a folder that is not the top of a checkout.
+	for _, e := range cfg.Catalog {
+		if e.Item != it.ID || e.Project != project || e.MigratedFrom == "" {
+			continue
+		}
+		if in, _ := catalog.InMode(cfg, it, project, e.MigratedFrom); in {
+			settings = maps.Clone(settings)
+			for flag, mode := range catalog.ModeFlags(e.MigratedFrom) {
+				if settings[flag] == mode {
+					delete(settings, flag)
+				}
+			}
+		}
 	}
 	var warns []string
 	o := app.InstallOptions{Runtimes: rts, Settings: settings, Warn: func(w string) {
