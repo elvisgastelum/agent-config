@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/secretscan"
@@ -128,7 +129,9 @@ func scanFile(shown, path string) ([]Finding, error) {
 func secretsIn(line string) (found []secretscan.Match) {
 	for _, p := range Patterns {
 		for _, m := range p.Regexp.FindAllStringSubmatch(line, -1) {
-			text := m[0]
+			text := strings.TrimLeftFunc(m[0], func(r rune) bool { // the AWS pattern takes the character before the key
+				return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+			})
 			if p.Regexp == envSecret {
 				if text = strings.TrimSpace(m[len(m)-1]); !envValueIsSecret(text) {
 					continue

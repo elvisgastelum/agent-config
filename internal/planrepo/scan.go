@@ -17,7 +17,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/elvisgastelum/agent-config/internal/credentials"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -131,11 +130,12 @@ func morePRDSecrets(name string, data []byte, found []secretscan.Match) (more []
 		return nil
 	}
 	bare := func(s secretscan.Secret) string {
-		text := strings.Join(strings.Fields(string(s)), "") // Scan leaves the spaces out
+		// Only quotes are cut off: any other character may be part of a password beside a found token.
+		text := strings.Trim(strings.Join(strings.Fields(string(s)), ""), `"'`) // Scan leaves the spaces out
 		if rest := strings.TrimPrefix(text, "https://"); strings.HasPrefix(rest, "hooks.slack.com/") {
 			text = rest // Scan leaves the scheme of a webhook out
 		}
-		return strings.TrimFunc(text, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		return text
 	}
 	for _, m := range prdSecrets(data) {
 		text := bare(m.Text)

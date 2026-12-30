@@ -447,8 +447,10 @@ func TestTwoSecretsInOneLine(t *testing.T) {
 		t.Fatalf("allowed %d: %v", n, err)
 	}
 	var secret *planrepo.SecretError
-	if err := addText(a, alpha, text(alpha, id1, both)); !errors.As(err, &secret) {
-		t.Errorf("an allowed token hides the password beside it: %v", err)
+	for _, line := range []string{both, "DB_PASSWORD=" + "!@%^&*() # " + token + "\n"} {
+		if err := addText(a, alpha, text(alpha, id1, line)); !errors.As(err, &secret) {
+			t.Errorf("an allowed token hides the password beside it: %v", err)
+		}
 	}
 
 	a.Quiet(func() { add(a, alpha, id1, token+"\n") })
@@ -464,6 +466,8 @@ func TestAllowAsksOncePerSecret(t *testing.T) {
 	for name, held := range map[string]string{
 		"key":     "-----BEGIN " + "RSA PRIVATE KEY-----\n" + strings.Repeat("aB3/", 16) + "\n-----END " + "RSA PRIVATE KEY-----\n",
 		"webhook": "https://hooks.slack" + ".com/services/T0" + "AAA/B0" + "AAA/abc123\n",
+		"quoted":  "SLACK_WEBHOOK_TOKEN=\"https://hooks.slack" + ".com/services/T0" + "AAA/B0" + "AAA/abc123\"\n",
+		"aws":     "the key (" + "AKIA" + strings.Repeat("Q7", 8) + ")\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, a, b := Machines(t)
