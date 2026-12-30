@@ -398,3 +398,32 @@ func TestTooNew(t *testing.T) {
 		})
 	}
 }
+
+// TestCreateNamesAWrongDefaultBranch: a plain bare repository may have another default branch, which other machines
+// would look for.
+func TestCreateNamesAWrongDefaultBranch(t *testing.T) {
+	r := New(t)
+	r.Empty()
+	r.A.Git("--git-dir="+r.Remote, "symbolic-ref", "HEAD", "refs/heads/master")
+	settings, err := planrepo.NewSettings([]planrepo.Product{{ID: "app"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.A.Use()
+	clone, err := planrepo.At(paths.FromOS().DataDir(), PlanRemote)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := clone.Create(t.Context(), settings, Yes, planrepo.DefaultSyncLimit)
+	if err != nil || !o.Created || !strings.Contains(strings.Join(o.Notes, "\n"), "git symbolic-ref HEAD refs/heads/main") {
+		t.Fatalf("created %v, notes %q, error %v", o.Created, o.Notes, err)
+	}
+	r.A.Git("--git-dir="+r.Remote, "symbolic-ref", "HEAD", "refs/heads/main")
+	r.B.Use()
+	if clone, err = planrepo.At(paths.FromOS().DataDir(), PlanRemote); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := clone.Open(t.Context(), Yes, planrepo.DefaultSyncLimit); err != nil {
+		t.Error(err)
+	}
+}

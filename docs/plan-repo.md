@@ -18,6 +18,7 @@ agi writes [`plan-repo.json`](#settings-file), pushes it as the first commit to 
 
 - A remote that holds a plan repo already is not changed, and agi says so. So when two people do this at once, there is one plan repo, and both have a clone of it.
 - A remote with anything else in it, also only a tag, is refused.
+- Other machines use the default branch of the remote. GitHub, GitLab and Gitea take the first branch that is pushed. A plain bare repository keeps its own, often `master`: agi then says so, and until you run `git symbolic-ref HEAD refs/heads/main` in it on the server, nobody else can connect.
 - `--host <host>=<kind>` names the kind of a git server, as in [`hosts`](#settings-file). agi reads pull requests with the tool of GitHub on a host that is not listed. So gitlab.com, and your own GitLab or Gitea, need an entry, which is the host of the code repos. agi adds gitlab.com by itself when the plan repo is there.
 - In a [planning session](planning-guard.md) agi refuses the command, since it pushes.
 

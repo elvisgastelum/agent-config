@@ -27,6 +27,12 @@ const sinceAgi = "0.37.0"
 // createTries is how often Create starts again because somebody else pushed first.
 const createTries = 3
 
+// How often, and how far apart, Create looks whether the remote took the plan branch as its default branch.
+const (
+	defaultTries = 3
+	defaultWait  = 500 * time.Millisecond
+)
+
 // NotConnectedError means that a repository names no plan repo, for commands that work only with one.
 type NotConnectedError struct{ Root string }
 
@@ -161,20 +167,24 @@ func (o Opened) PickProduct(id string) (string, error) {
 // holds something else than the remote.
 func (c *Clone) Create(ctx context.Context, settings []byte, ask Ask, limit time.Duration) (Opened, error) {
 	for try := 1; ; try++ {
-		pushed := false
+		pushed, note := false, ""
 		o, err := c.use(ctx, ask, limit, func(ctx context.Context, staged *Clone, r reach, empty bool) error {
 			if !empty {
 				return staged.loads(&NotEmptyError{Key: c.Key})
 			}
 			err := staged.first(ctx, r, settings)
-			pushed = err == nil
+			if pushed = err == nil; pushed {
+				note = staged.defaultBranchNote(ctx, r)
+			}
 			return err
 		})
 		var rejected *RejectedError
 		var tree *TreeError
 		switch {
 		case err == nil:
-			o.Created = pushed
+			if o.Created = pushed; note != "" {
+				o.Notes = append(o.Notes, note)
+			}
 		case pushed:
 			err = fmt.Errorf("the plan repo %s is made, but agi could not finish its clone on this machine, which `%s` makes too: %w", c.Key, ConnectCommand, err)
 		case errors.As(err, &rejected) && try < createTries:
@@ -249,6 +259,26 @@ func (c *Clone) loads(none error) error {
 		return fmt.Errorf("the %s of the plan repo %s: %w", SettingsFile, c.Key, err)
 	}
 	return nil
+}
+
+// defaultBranchNote says what to do when the plan branch, which was just pushed, is not the default branch of the
+// remote, in which other machines look for it. The big git servers take the first branch that is pushed, some a
+// moment later. A plain bare repository keeps the name it was made with, often master.
+func (c *Clone) defaultBranchNote(ctx context.Context, r reach) string {
+	for try := 1; ; try++ {
+		branch, err := c.remoteBranch(ctx, r)
+		if branch == firstBranch || exitCode(err) != 0 || ctx.Err() != nil {
+			return "" // or the server does not answer now, and then nobody can tell
+		}
+		if try == defaultTries {
+			return fmt.Sprintf("the default branch of %s is not %s, the branch that agi pushed, so nobody else can connect to it yet: set it on the git server (in a plain bare repository there: git symbolic-ref HEAD refs/heads/%s)",
+				c.Key, firstBranch, firstBranch)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(defaultWait):
+		}
+	}
 }
 
 // first makes the first commit of the plan repo, with the settings file alone, and pushes it. It fails with a
