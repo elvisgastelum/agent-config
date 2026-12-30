@@ -87,15 +87,20 @@ func (g *Guard) CloneOf(path, cwd string) (clone *planrepo.Clone, detail string)
 	return clone, ""
 }
 
-// Committed reports whether agi, run in the folder dir, works on the plan repo that the last commit of its repository
-// names, or on none.
-func (g *Guard) Committed(dir string) bool {
-	here, ok := windowsPath(dir)
-	if !ok || here == "" {
-		return false
+// OwnPlanRepo reports whether agi, run in the folder dir, works on the plan repo that the repository in which the Bash
+// call starts names in its last commit, and not on the one of a repository that a cd leads to.
+func (g *Guard) OwnPlanRepo(dir string) bool {
+	in := func(dir string) (*planrepo.Clone, bool) {
+		here, ok := windowsPath(dir)
+		if !ok || here == "" {
+			return nil, false
+		}
+		clone, detail := g.connected(here)
+		return clone, detail == ""
 	}
-	_, detail := g.connected(here)
-	return detail == ""
+	start, known := in(g.start)
+	clone, ok := in(dir)
+	return ok && known && (clone == nil && start == nil || clone != nil && start != nil && clone.Home == start.Home)
 }
 
 // planRepoBody is Policy.File: a repository connected to a plan repo keeps its plans in agi's clone of

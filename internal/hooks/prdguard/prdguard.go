@@ -48,7 +48,7 @@ const (
 	// CLIDetail is the detail an agent-config call outside its allowed forms is denied with.
 	CLIDetail = "agent-config runs only run products list --json and run prd new, remove, id, find, check and scan."
 	// SettingsDetail is the detail a call is denied with when the plan repo it would work on is not the committed one.
-	SettingsDetail = ".plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit names, in a file that is not a link."
+	SettingsDetail = ".plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link."
 )
 
 // allowedNames are the only commands a /prd Bash call may run.
@@ -142,7 +142,7 @@ func command(g *planningguard.Guard, c planningguard.Call) string {
 		return planningguard.GitReads(sub, rest)
 	case "agent-config", "agi":
 		if planningguard.CLIWritesPages(args, item) {
-			if !g.Committed(c.Dir) {
+			if !g.OwnPlanRepo(c.Dir) {
 				return SettingsDetail
 			}
 			return ""

@@ -127,7 +127,7 @@ func FindByURL(list []products.Product, rawURL string) (string, error) {
 	}
 	p, slug := matched[0], slugs[0]
 	names, err := mdFiles(p.PRDPath)
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
 	var found []string

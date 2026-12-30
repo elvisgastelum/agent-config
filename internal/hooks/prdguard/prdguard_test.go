@@ -335,3 +335,28 @@ func TestGitUnderPlans(t *testing.T) {
 		t.Errorf("git status in an unknown folder: %q", got)
 	}
 }
+
+// TestPageWritingAfterCd: a cd does not take prd new or prd remove to the plan repo of another repository.
+func TestPageWritingAfterCd(t *testing.T) {
+	s := newSandbox(t)
+	base := filepath.Dir(s.code.Dir)
+	unconnected, theirs := filepath.Join(base, "unconnected"), filepath.Join(base, "theirs")
+	s.r.A.Git("init", "-q", unconnected)
+	s.r.A.Git("init", "-q", theirs)
+	settings := planrepotest.ReadText(t, filepath.Join(s.code.Dir, ".plans", "settings.json"))
+	planrepotest.WriteText(t, filepath.Join(theirs, ".plans", "settings.json"), strings.Replace(settings, "team/plans", "team/other", 1), 0o644)
+	s.r.A.Git("-C", theirs, "add", ".")
+	s.r.A.Git("-C", theirs, "commit", "-q", "-m", "connect")
+	sub := filepath.Join(s.code.Dir, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{unconnected: SettingsDetail, theirs: SettingsDetail, sub: ""} {
+		for _, args := range []string{"new app pay", "remove PRD-APP-001"} {
+			command := "cd '" + filepath.ToSlash(dir) + "' && agi run prd " + args
+			if got := s.bash(s.code.Dir, command); got != want {
+				t.Errorf("%s: %q, want %q", command, got, want)
+			}
+		}
+	}
+}

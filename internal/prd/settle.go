@@ -95,11 +95,20 @@ func idOf(text []byte) string {
 	return id
 }
 
+// idsIn returns the id of a PRD and whatever else looks like one, for a page with a mistake or in conflict.
+func idsIn(text []byte) []string {
+	ids := []string{idOf(text)}
+	for _, m := range idLineRE.FindAllSubmatch(text, -1) {
+		ids = append(ids, strings.ToUpper(string(m[1])))
+	}
+	return ids
+}
+
 // nextNumber is the id after the highest number that a product has in ids.
 func nextNumber(productID string, ids []string) string {
 	prefix, highest := Prefix(productID), 0
 	for _, id := range ids {
-		if rest, ok := strings.CutPrefix(id, prefix); ok && allDigits(rest) {
+		if rest, ok := strings.CutPrefix(id, prefix); ok && allDigits(rest) && goodID.MatchString(id) {
 			if n, err := strconv.Atoi(rest); err == nil {
 				highest = max(highest, n)
 			}
@@ -117,34 +126,65 @@ func NextInRepo(root, productID string) (string, error) {
 	}
 	var ids []string
 	for _, p := range list {
-		ids = append(ids, p.id)
-		for _, m := range idLineRE.FindAllSubmatch(p.text, -1) {
-			ids = append(ids, strings.ToUpper(string(m[1])))
-		}
+		ids = append(ids, idsIn(p.text)...)
 	}
 	return nextNumber(productID, ids), nil
 }
 
-// settleIDs is the step of a sync. commit is the newest one of the plan repo.
+// settleIDs is the step of a sync. commit is the newest one of the plan repo. When an editor saves a page meanwhile,
+// it starts again with the new text.
 func settleIDs(ctx context.Context, c *planrepo.Clone, commit string) error {
+	s := settler{Clone: c, commit: commit}
+	for range 5 {
+		err := s.settle(ctx)
+		if errors.Is(err, planrepo.ErrPageChanged) {
+			continue
+		}
+		if err == nil && !s.wrote {
+			c.Unchanged()
+		}
+		return err
+	}
+	return errors.New("the PRDs keep changing while agi works on them; a later command settles their ids")
+}
+
+// settler is one run of settleIDs.
+type settler struct {
+	*planrepo.Clone
+	commit string
+	pushed map[string][]byte // the PRDs of commit; nil until they are needed
+	given  []string          // ids that pushed pages got in this run
+	wrote  bool
+}
+
+// texts returns the PRDs of the commit.
+func (c *settler) texts(ctx context.Context) (map[string][]byte, error) {
+	if c.pushed == nil {
+		var err error
+		if c.pushed, err = c.PRDsAt(ctx, c.commit); err != nil {
+			return nil, err
+		}
+	}
+	return c.pushed, nil
+}
+
+func (c *settler) settle(ctx context.Context) error {
 	list, err := readPages(c.Root)
 	if err != nil {
 		return err
 	}
 	for i := range list {
 		if p := &list[i]; planrepo.HasConflictMarkers(string(p.text)) {
-			pushed, err := pushedTexts(ctx, c, commit, []string{p.name})
+			pushed, err := c.texts(ctx)
 			if err != nil {
 				return err
 			}
 			p.open, p.text, p.id = true, pushed[p.name], idOf(pushed[p.name])
 		}
 	}
-	wrote := false
-	var given []string         // ids that pushed pages got here
 	stuck := map[string]bool{} // names of pages that only a person can change
 	for {
-		first, late, bothPushed, err := sameID(ctx, c, commit, list, stuck)
+		first, late, bothPushed, err := c.sameID(ctx, list, stuck)
 		if err != nil {
 			return err
 		}
@@ -157,10 +197,14 @@ func settleIDs(ctx context.Context, c *planrepo.Clone, commit string) error {
 		}
 		var ids []string
 		if bothPushed {
-			if ids, err = pushedIDs(ctx, c, commit); err != nil {
+			pushed, err := c.texts(ctx)
+			if err != nil {
 				return err
 			}
-			ids = append(ids, given...)
+			for _, text := range pushed {
+				ids = append(ids, idsIn(text)...)
+			}
+			ids = append(ids, c.given...)
 		} else {
 			for _, p := range list {
 				ids = append(ids, p.id)
@@ -180,7 +224,7 @@ func settleIDs(ctx context.Context, c *planrepo.Clone, commit string) error {
 			stuck[late.name] = true
 			continue
 		}
-		mentions, err := Mentions(ctx, c, old, late.name, first.name)
+		mentions, err := Mentions(ctx, c.Clone, old, late.name, first.name)
 		if err != nil {
 			return err
 		}
@@ -191,16 +235,13 @@ func settleIDs(ctx context.Context, c *planrepo.Clone, commit string) error {
 		if err := c.Say(said); err != nil {
 			return err
 		}
-		if err := c.ReplacePage(late.name, text); err != nil {
+		if err := c.ReplacePage(late.name, late.text, text); err != nil {
 			return err
 		}
-		late.text, late.id, wrote = text, id, true
+		late.text, late.id, c.wrote = text, id, true
 		if bothPushed {
-			given = append(given, id)
+			c.given = append(c.given, id)
 		}
-	}
-	if !wrote {
-		c.Unchanged()
 	}
 	return nil
 }
@@ -223,7 +264,7 @@ func Mentions(ctx context.Context, c *planrepo.Clone, id string, except ...strin
 
 // sameID finds two pages with one id: first keeps it and late does not. late is nil when every id is unique. Pages
 // that were both pushed with the id come before the others, so what they get does not depend on this machine.
-func sameID(ctx context.Context, c *planrepo.Clone, commit string, list []page, stuck map[string]bool) (first, late *page, bothPushed bool, err error) {
+func (c *settler) sameID(ctx context.Context, list []page, stuck map[string]bool) (first, late *page, bothPushed bool, err error) {
 	byID := map[string][]*page{}
 	for i := range list {
 		if p := &list[i]; p.id != "" && !stuck[p.name] {
@@ -243,11 +284,11 @@ func sameID(ctx context.Context, c *planrepo.Clone, commit string, list []page, 
 		return nil, nil, false, nil
 	}
 	slices.Sort(ids)
-	pushed, err := pushedTexts(ctx, c, commit, names)
+	pushed, err := c.texts(ctx)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	place, err := c.PushedOrder(ctx, commit, names)
+	place, err := c.PushedOrder(ctx, c.commit, names)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -269,42 +310,6 @@ func sameID(ctx context.Context, c *planrepo.Clone, commit string, list []page, 
 	}
 	pages := byID[ids[0]]
 	return pages[0], pages[1], false, nil
-}
-
-// pushedTexts returns the pages of commit among names.
-func pushedTexts(ctx context.Context, c *planrepo.Clone, commit string, names []string) (map[string][]byte, error) {
-	texts := map[string][]byte{}
-	if commit == "" {
-		return texts, nil
-	}
-	out, err := c.Git(ctx, append([]string{"ls-tree", "-r", "-z", "--name-only", commit, "--"}, names...)...)
-	if err != nil {
-		return nil, err
-	}
-	for _, name := range strings.Split(out, "\x00") {
-		if name == "" {
-			continue
-		}
-		text, err := c.Git(ctx, "cat-file", "blob", commit+":"+name)
-		if err != nil {
-			return nil, err
-		}
-		texts[name] = []byte(text)
-	}
-	return texts, nil
-}
-
-// pushedIDs returns every id that a page of commit has. A line in the text of a page that looks like one counts too.
-func pushedIDs(ctx context.Context, c *planrepo.Clone, commit string) ([]string, error) {
-	out, err := c.Git(ctx, "grep", "-h", "-i", "-E", "-e", `^["']?id["']?[[:space:]]*:`, commit, "--", planrepo.PRDsDir)
-	if err != nil { // also when there is none, which cannot be: two pages have one
-		return nil, err
-	}
-	var ids []string
-	for _, m := range idLineRE.FindAllStringSubmatch(out, -1) {
-		ids = append(ids, strings.ToUpper(m[1]))
-	}
-	return ids, nil
 }
 
 // replaceID puts id in the place of old everywhere in text, in any letter case. PRD-WEB-001 is not in

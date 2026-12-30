@@ -380,7 +380,7 @@ func (s *Sync) load(ctx context.Context, r refs, name string, untracked, fresh, 
 		}
 	case pageFile:
 		if untracked {
-			return hold("is a new page that nobody has added to git, so it is not shared")
+			return hold(fmt.Sprintf("is a new page that nobody has added to git, so it is not shared. To share it, run git -C %s add -- %s", c.Root, plainPath(name)))
 		}
 	}
 	if HasConflictMarkers(string(data)) || unmerged && hasMarkerLine(string(data)) {

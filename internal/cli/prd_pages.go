@@ -121,14 +121,19 @@ func prdRemove(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return failure(err)
 	}
-	lines := []string{fmt.Sprintf("Removed %s for everyone. git -C %s show %.12s:%s still shows it.", name, o.repo.Root, commit, name)}
+	lines := []string{fmt.Sprintf("Removed %s. agi removes it for everyone with its next push. git -C %s show %.12s:%s still shows it.", name, o.repo.Root, commit, name)}
 	if fm, ok, err := prd.ParseFrontmatter(data); ok && err == nil && fm.ID != "" {
 		if mentions, err := prd.Mentions(in, o.repo, fm.ID, name); err == nil && mentions != "" {
 			lines = append(lines, fmt.Sprintf("These files still name %s: %s", fm.ID, mentions))
 		}
 	}
-	_, err = fmt.Fprintln(cmd.OutOrStdout(), strings.Join(lines, "\n"))
-	return err
+	return afterSync(cmd, func() error {
+		if _, err := os.Lstat(file); err == nil {
+			return failure(fmt.Errorf("%s is back: somebody else changed it meanwhile. Read it, then remove it again", name))
+		}
+		_, err := fmt.Fprintln(cmd.OutOrStdout(), strings.Join(lines, "\n"))
+		return err
+	})
 }
 
 // pageName is the slash path in the plan repo of a file directly in the PRD folder of a product.

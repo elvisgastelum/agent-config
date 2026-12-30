@@ -223,6 +223,7 @@ product in [`plan-repo.json`](#settings-file). The [prd commands](prd.md) number
 - **Two PRDs with one id.** Two people can take the same id at once. Each sync looks for this before it pushes. The page
   whose push came first keeps the id. The later one gets the next number everywhere in its own file, and a `warning:`
   line names the other files of the plan repo that mention the old id. agi does not search code repos or trackers.
+- **Secrets.** In a PRD, agi also blocks the shapes that [`agi run prd scan`](prd-scan.md) knows, such as `DB_PASSWORD=` with a value. The rest of [Secrets](#secrets) holds for them too.
 - **When agi cannot change an id**, it does not push until you edit the line that it names. When both pages were pushed
   with the id already, it only warns.
 - **Two pages that were pushed with one id without agi** are settled the same way, and every machine finds the same new number.

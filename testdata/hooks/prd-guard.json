@@ -1,6 +1,6 @@
 {
  "name": "prd-guard",
- "note": "Go-only suite for agent-config run hook prd-guard (no TypeScript counterpart); own schema, replayed by internal/cli/hook_prdguard_test.go. {sandbox} is a folder with code, a repository connected to the plan repo, and other, a plain repository; {prds} is the PRD folder of the product app in the clone, which holds a.md and b.md.",
+ "note": "Go-only suite for agent-config run hook prd-guard (no TypeScript counterpart); own schema, replayed by internal/cli/hook_prdguard_test.go. {sandbox} is a folder with code, a repository connected to the plan repo, other, a plain repository, and theirs, a repository connected to another plan repo; {prds} is the PRD folder of the product app in the clone, which holds a.md and b.md.",
  "cases": [
   {
    "name": "write inside prd dir",
@@ -3645,7 +3645,7 @@
     "content": "x"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: .plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit names, in a file that is not a link. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: .plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "agi run prd new",
@@ -3738,6 +3738,100 @@
    },
    "decision": "deny",
    "reason": "This session is running /prd: git may only read, such as git status, git diff and git log: agi commits and pushes the PRDs by itself with every agi command. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny prd remove after cd to an unconnected repository",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/other && agi run prd remove PRD-APP-001"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: .plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny prd new after cd to an unconnected repository",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/other && agi run prd new app pay"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: .plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny prd remove after cd to a repository of another plan repo",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/theirs && agi run prd remove PRD-APP-001"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: .plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "deny prd new after cd to a repository of another plan repo",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/theirs && agi run prd new app pay"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: .plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow prd new after cd to a subfolder of the code repo",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "cd {sandbox}/code/sub && agi run prd new app pay"
+   },
+   "decision": "allow"
   }
  ]
 }

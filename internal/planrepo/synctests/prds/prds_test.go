@@ -4,6 +4,8 @@ package prds_test
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
 	"strings"
 	"testing"
 
@@ -260,5 +262,174 @@ func TestAddPage(t *testing.T) {
 		if got := a.Read(name); got != "" {
 			t.Errorf("a refused page was written: %s: %q", name, got)
 		}
+	}
+}
+
+// TestPushedWithoutAgiWithGrepConfig: what git grep prints for the person changes no number.
+func TestPushedWithoutAgiWithGrepConfig(t *testing.T) {
+	r, a, b := Machines(t)
+	for _, m := range []*Machine{a, b} {
+		m.M.Use()
+		m.M.Git("config", "--global", "grep.lineNumber", "true")
+		m.M.Git("config", "--global", "grep.column", "true")
+	}
+	Upstream(r, func(git func(args ...string)) {
+		r.A.Write(alpha, text(alpha, id1, ""))
+		r.A.Write(beta, text(beta, id1, ""))
+		r.A.Write(gamma, text(gamma, id3, ""))
+		git("add", "-A")
+		git("commit", "-q", "-m", "by hand")
+	})
+	Contains(t, a.Command(true, nil), beta+" has the id "+id4+" now")
+	Contains(t, b.Command(true, nil), beta+" has the id "+id4+" now")
+	same(t, a, b, map[string]string{alpha: id1, beta: id4, gamma: id3})
+}
+
+func TestPushedWithIndentedFrontmatter(t *testing.T) {
+	r, a, b := Machines(t)
+	indented := "---\n  id: " + id1 + "\n  title: x\n---\nbody\n"
+	Upstream(r, func(git func(args ...string)) {
+		r.A.Write(alpha, indented)
+		r.A.Write(beta, indented)
+		git("add", "-A")
+		git("commit", "-q", "-m", "by hand")
+	})
+	Contains(t, a.Command(false, func() { a.Write("sprints/roadmap.md", "unrelated\n") }), beta+" has the id "+id2+" now")
+	same(t, a, b, map[string]string{alpha: id1, beta: id2})
+	if got := b.Read("sprints/roadmap.md"); got != "unrelated\n" {
+		t.Errorf("the unrelated edit did not arrive: %q", got)
+	}
+}
+
+// editor saves the page name again each time agi is about to replace it, at most times times.
+func editor(t *testing.T, m *Machine, name string, times int) (saves *int) {
+	saves = new(int)
+	planrepo.SetAt(t, func(point, file string) error {
+		if point == "replace page" && file == name && *saves < times {
+			*saves++
+			m.Write(name, m.Read(name)+"saved\n")
+		}
+		return nil
+	})
+	return saves
+}
+
+func TestEditorSavesWhileAgiGivesAnID(t *testing.T) {
+	_, a, b := Machines(t)
+	saves := editor(t, a, beta, 1)
+	Contains(t, a.Command(false, func() {
+		add(a, alpha, id1, "")
+		add(a, beta, id1, "")
+	}), beta+" has the id "+id2+" now")
+	if *saves != 1 {
+		t.Fatalf("the editor saved %d times", *saves)
+	}
+	same(t, a, b, map[string]string{alpha: id1, beta: id2})
+	Contains(t, a.Read(beta), "id: "+id2+"\n", "saved\n")
+}
+
+func TestEditorKeepsSaving(t *testing.T) {
+	_, a, b := Machines(t)
+	saves := editor(t, a, beta, 1000)
+	Contains(t, a.Command(false, func() {
+		add(a, alpha, id1, "")
+		add(a, beta, id1, "")
+	}), "keep changing")
+	if want := text(beta, id1, strings.Repeat("saved\n", *saves)); *saves < 2 || a.Read(beta) != want {
+		t.Errorf("after %d saves: %q", *saves, a.Read(beta))
+	}
+	planrepo.SetAt(t, func(string, string) error { return nil })
+	Contains(t, a.Command(false, nil), beta+" has the id "+id2+" now")
+	same(t, a, b, map[string]string{alpha: id1, beta: id2})
+	if got := strings.Count(b.Read(beta), "saved\n"); got != *saves {
+		t.Errorf("%d of %d saved lines arrived", got, *saves)
+	}
+}
+
+func TestAddPageNextToAFolderThatDiffersInCase(t *testing.T) {
+	r, a, b := Machines(t)
+	Upstream(r, func(git func(args ...string)) {
+		r.A.Write("prds/App/old.md", "old\n")
+		git("add", "-A")
+		git("commit", "-q", "-m", "by hand")
+	})
+	a.Quiet(nil)
+	err := addText(a, dir+"x.md", text("x", id1, ""))
+	if err == nil || !strings.Contains(err.Error(), "the folder prds/App, which differs from prds/app only in case") {
+		t.Errorf("err = %v", err)
+	}
+	if _, err := os.Stat(a.Path("prds/app")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the refused page left something: %v", err)
+	}
+	a.Quiet(func() { a.Write("sprints/roadmap.md", "later\n") })
+	b.Quiet(nil)
+	if got := b.Read("sprints/roadmap.md"); got != "later\n" {
+		t.Errorf("b has %q", got)
+	}
+}
+
+func TestLongIDDoesNotCount(t *testing.T) {
+	_, a, _ := Machines(t)
+	long := "PRD-APP-000000000099"
+	a.Quiet(func() {
+		add(a, alpha, id1, "id: PRD-APP-999999999999\n")
+		add(a, beta, long, "")
+	})
+	a.M.Use()
+	if got, err := prd.NextInRepo(a.C.Root, "app"); err != nil || got != id2 {
+		t.Errorf("next = %q, %v", got, err)
+	}
+}
+
+func TestSecretInAPage(t *testing.T) {
+	_, a, b := Machines(t)
+	value := "hun" + "ter2"
+	line := "DB_PASSWORD=" + value + "\n"
+	a.Quiet(func() { add(a, alpha, id1, "") })
+	b.Quiet(nil)
+
+	a.Quiet(func() {
+		a.Write(alpha, text(alpha, id1, "DB_PASSWORD=<x>\n"))
+		a.Write("sprints/roadmap.md", line)
+		a.Write(Body, a.Read(Body)+line)
+	})
+	b.Quiet(nil)
+	if b.Read(alpha) != a.Read(alpha) || b.Read("sprints/roadmap.md") != line || !strings.Contains(b.Read(Body), line) {
+		t.Errorf("a text that is no secret of a PRD did not arrive: %q", b.Read(alpha))
+	}
+
+	held := text(alpha, id1, line)
+	said := a.Command(false, func() { a.Write(alpha, held) })
+	Contains(t, said, alpha, "line 7: .env secret")
+	if strings.Contains(said, value) {
+		t.Errorf("the value is shown:\n%s", said)
+	}
+	b.Quiet(nil)
+	if strings.Contains(b.Read(alpha), value) {
+		t.Error("the secret reached the remote")
+	}
+
+	a.M.Use()
+	if n, err := a.C.AllowSecrets(a.Context(), a.Path(alpha), Yes); err != nil || n != 1 {
+		t.Fatalf("allowed %d: %v", n, err)
+	}
+	a.Quiet(nil)
+	b.Quiet(nil)
+	if got := b.Read(alpha); got != held {
+		t.Errorf("b has %q", got)
+	}
+
+	var secret *planrepo.SecretError
+	if err := addText(a, beta, text(beta, id2, "API_TOKEN="+value+"9\n")); !errors.As(err, &secret) || strings.Contains(err.Error(), value) {
+		t.Errorf("err = %v", err)
+	}
+	if got := a.Read(beta); got != "" {
+		t.Errorf("a refused page was written: %q", got)
+	}
+
+	said = a.Command(false, func() { a.Write(alpha, held+"ghp_"+strings.Repeat("a", 36)+"\n") })
+	Contains(t, said, "line 8: GitHub token")
+	if n := strings.Count(said, "GitHub token"); n != 1 {
+		t.Errorf("the token is named %d times:\n%s", n, said)
 	}
 }

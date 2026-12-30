@@ -49,7 +49,7 @@ func loadPRDGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	if suite.Name != "prd-guard" {
 		t.Fatalf("suite name %q", suite.Name)
 	}
-	const want = 194
+	const want = 199
 	if len(suite.Cases) != want {
 		t.Fatalf("%d prd-guard cases, want %d", len(suite.Cases), want)
 	}
@@ -68,13 +68,22 @@ func gitSetup(t *testing.T, dir string, args ...string) {
 }
 
 // prdSandbox connects a code repo to the plan repo and returns the folder that holds it and
-// other, a plain repository, and the PRD folder of the product app, which holds a.md and b.md.
+// other, a plain repository, and theirs, one connected to another plan repo, and the PRD folder of the product app, which holds a.md and b.md.
 func prdSandbox(t *testing.T) (sandbox, prds string) {
 	t.Helper()
 	r := planrepotest.New(t)
 	code := r.A.Connect(r)
 	sandbox = filepath.Dir(code.Dir)
 	r.A.Git("init", "-q", filepath.Join(sandbox, "other"))
+	theirs := filepath.Join(sandbox, "theirs")
+	r.A.Git("init", "-q", theirs)
+	settings := readFile(t, filepath.Join(code.Dir, ".plans", "settings.json"))
+	planrepotest.WriteText(t, filepath.Join(theirs, ".plans", "settings.json"), strings.Replace(settings, "team/plans", "team/other", 1), 0o644)
+	r.A.Git("-C", theirs, "add", ".")
+	r.A.Git("-C", theirs, "commit", "-q", "-m", "connect")
+	if err := os.MkdirAll(filepath.Join(code.Dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	prds = filepath.Join(code.Clone.Root, planrepo.PRDsDir, "app")
 	for _, name := range []string{"a.md", "b.md"} {
 		planrepotest.WriteText(t, filepath.Join(prds, name), "x\n", 0o644)

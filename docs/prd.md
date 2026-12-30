@@ -71,12 +71,13 @@ without a readable id. It prints the command that still shows the text, and the 
 the id:
 
 ```
-Removed prds/web/checkout-coupons.md for everyone. git -C <clone> show <commit>:prds/web/checkout-coupons.md still shows it.
+Removed prds/web/checkout-coupons.md. agi removes it for everyone with its next push. git -C <clone> show <commit>:prds/web/checkout-coupons.md still shows it.
 These files still name PRD-WEB-004: <files>
 ```
 
 It exits 2 for a file outside the PRD folders (`<file> is not in the PRD folder of a product of the plan repo <host/path>`),
-and 1 when the text of the file could not be committed yet, since removing it would lose it. Prefer the status
+and 1 when the text of the file could not be committed yet, since removing it would lose it, and when somebody else
+changed the PRD meanwhile, which brings it back. Prefer the status
 `archived`.
 
 ## agi run prd find

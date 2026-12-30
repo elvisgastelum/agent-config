@@ -1,9 +1,11 @@
 package planrepo
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -31,18 +33,27 @@ func (c *Clone) AddPage(ctx context.Context, name string, text []byte) error {
 	if err := c.CheckWrite(c.Root, map[string][]byte{name: text}, nil); err != nil {
 		return err
 	}
+	// Windows and macOS keep only one of two names that differ in case, so agi pushes no such pair.
+	parts, in := strings.Split(name, "/"), ""
+	for i, part := range parts {
+		there, err := os.ReadDir(c.file(in))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		for _, e := range there {
+			switch other := path.Join(in, e.Name()); {
+			case !strings.EqualFold(e.Name(), part):
+			case i == len(parts)-1:
+				return &PageExistsError{other}
+			case e.Name() != part:
+				return fmt.Errorf("the plan repo has the folder %s, which differs from %s only in case. Somebody must rename it in a clone of their own first", other, path.Join(in, part))
+			}
+		}
+		in = path.Join(in, part)
+	}
 	file := c.file(name)
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
-	}
-	there, err := os.ReadDir(filepath.Dir(file))
-	if err != nil {
-		return err
-	}
-	for _, e := range there {
-		if strings.EqualFold(e.Name(), path.Base(name)) { // Windows and macOS keep only one of the two
-			return &PageExistsError{path.Join(path.Dir(name), e.Name())}
-		}
 	}
 	if err := writeWhole(file, text); err != nil {
 		return err
@@ -81,12 +92,62 @@ func (c *Clone) RemovePage(ctx context.Context, name string) (commit string, err
 	return head, c.removeFile(name)
 }
 
-// ReplacePage gives a page another text in one step.
-func (c *Clone) ReplacePage(name string, text []byte) error {
+// ErrPageChanged means that somebody saved a page while agi worked on it.
+var ErrPageChanged = errors.New("the page changed in the meantime")
+
+// ReplacePage gives a page whose text is was another text in one step. It fails with ErrPageChanged, and changes
+// nothing, when the page has another text by now.
+func (c *Clone) ReplacePage(name string, was, text []byte) error {
 	if kindOf(name) != pageFile {
 		return fmt.Errorf("%q is not a page of the plan repo", name)
 	}
-	return writeWhole(c.file(name), text)
+	file := c.file(name)
+	tmp, err := os.CreateTemp(filepath.Dir(file), "."+filepath.Base(file)+"-*")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(text)
+	err = errors.Join(err, tmp.Close())
+	if err == nil {
+		err = at("replace page", name)
+	}
+	if err == nil { // as late as possible, for an editor
+		var now []byte
+		if now, _, err = c.readFile(name); err == nil && !bytes.Equal(now, was) {
+			err = ErrPageChanged
+		}
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), file)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
+}
+
+// PRDsAt returns the text of every file in prds/ of a commit by its name.
+func (c *Clone) PRDsAt(ctx context.Context, commit string) (map[string][]byte, error) {
+	texts := map[string][]byte{}
+	if commit == "" {
+		return texts, nil
+	}
+	out, err := c.Git(ctx, "ls-tree", "-r", "-z", commit, "--", PRDsDir+"/")
+	if err != nil {
+		return nil, err
+	}
+	var names, ids []string
+	for _, line := range strings.Split(out, "\x00") {
+		meta, name, ok := strings.Cut(line, "\t") // "<mode> blob <id>"
+		if fields := strings.Fields(meta); ok && len(fields) == 3 {
+			names, ids = append(names, name), append(ids, fields[2])
+		}
+	}
+	err = c.blobs(ctx, ids, func(i int, data []byte) error {
+		texts[names[i]] = bytes.Clone(data)
+		return nil
+	})
+	return texts, err
 }
 
 // FilesNaming returns the files of the plan repo that hold word, in any letter case, as slash paths.

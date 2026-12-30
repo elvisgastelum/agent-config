@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/secretscan"
 )
 
 // Finding is one secret-looking line. It names where, never what: the matched text is not kept.
@@ -111,21 +114,39 @@ func scanFile(shown, path string) ([]Finding, error) {
 	sc := bufio.NewScanner(fh)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	for n := 1; sc.Scan(); n++ {
-		line := sc.Text()
-		for _, p := range Patterns {
-			m := p.Regexp.FindStringSubmatch(line)
-			if m == nil {
-				continue
-			}
-			if p.Regexp == envSecret && !envValueIsSecret(m[len(m)-1]) {
-				continue
-			}
-			out = append(out, Finding{Path: shown, Line: n, Kind: p.Kind})
-			break
+		if kind, _ := secretIn(sc.Text()); kind != "" {
+			out = append(out, Finding{Path: shown, Line: n, Kind: kind})
 		}
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("cannot scan %s: %w", shown, err)
 	}
 	return out, nil
+}
+
+// secretIn returns the kind and the text of the first secret of a line; kind is "" without one.
+func secretIn(line string) (kind, text string) {
+	for _, p := range Patterns {
+		m := p.Regexp.FindStringSubmatch(line)
+		switch {
+		case m == nil:
+		case p.Regexp != envSecret:
+			return p.Kind, m[0]
+		case envValueIsSecret(m[len(m)-1]):
+			return p.Kind, strings.TrimSpace(m[len(m)-1])
+		}
+	}
+	return "", ""
+}
+
+// A sync shares no PRD in which ScanSecrets finds something.
+func init() {
+	planrepo.ScanPRDs(func(data []byte) (found []secretscan.Match) {
+		for i, line := range strings.Split(string(data), "\n") {
+			if kind, text := secretIn(strings.TrimSuffix(line, "\r")); kind != "" {
+				found = append(found, secretscan.Match{Line: i + 1, Kind: kind, Text: secretscan.Secret(text)})
+			}
+		}
+		return found
+	})
 }

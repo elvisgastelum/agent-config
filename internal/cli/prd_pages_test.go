@@ -245,13 +245,13 @@ func TestPrdRemove(t *testing.T) {
 	}
 
 	out, _ := mustRun(t, "run", "prd", "remove", "PRD-APP-001")
-	for _, want := range []string{"Removed prds/app/one.md for everyone. git -C " + a.Clone.Root + " show ",
+	for _, want := range []string{"Removed prds/app/one.md. agi removes it for everyone with its next push. git -C " + a.Clone.Root + " show ",
 		":prds/app/one.md still shows it.", "These files still name PRD-APP-001: prds/app/three.md"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("out = %q, want %q", out, want)
 		}
 	}
-	if out, _ := mustRun(t, "run", "prd", "remove", prdPage(a, "two")); !strings.HasPrefix(out, "Removed prds/app/two.md for everyone. git -C ") {
+	if out, _ := mustRun(t, "run", "prd", "remove", prdPage(a, "two")); !strings.HasPrefix(out, "Removed prds/app/two.md. agi removes it for everyone with its next push. git -C ") {
 		t.Errorf("out = %q", out)
 	}
 	on(r.B, b)
@@ -260,6 +260,49 @@ func TestPrdRemove(t *testing.T) {
 		if _, err := os.Stat(prdPage(b, slug)); !os.IsNotExist(err) {
 			t.Errorf("%s is still on the other machine: %v", slug, err)
 		}
+	}
+}
+
+func TestPrdRemoveOffline(t *testing.T) {
+	r, a, _, _ := prdMachines(t)
+	newPRD(t, a, "PRD-APP-001", "one")
+	if err := os.Rename(r.Remote, r.Remote+".away"); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := mustRun(t, "run", "prd", "remove", "PRD-APP-001")
+	if !strings.HasPrefix(out, "Removed prds/app/one.md. agi removes it for everyone with its next push. ") {
+		t.Errorf("out = %q", out)
+	}
+}
+
+// TestPrdRemoveOfAChangedPage: the other machine pushes a change of the page while the command runs.
+func TestPrdRemoveOfAChangedPage(t *testing.T) {
+	r, a, b, on := prdMachines(t)
+	newPRD(t, a, "PRD-APP-001", "one")
+	on(r.B, b)
+	mustRun(t, "run", "prd", "find", "PRD-APP-001")
+	on(r.A, a)
+	raced := false
+	planrepo.SetAt(t, func(point, _ string) error {
+		if raced || point != "committed" {
+			return nil
+		}
+		raced = true
+		on(r.B, b)
+		defer on(r.A, a)
+		writeFile(t, prdPage(b, "one"), readFile(t, prdPage(b, "one"))+"\nchanged\n")
+		mustRun(t, "run", "prd", "find", "PRD-APP-001")
+		return nil
+	})
+	code, out, errs := run("run", "prd", "remove", "PRD-APP-001")
+	if !raced {
+		t.Fatal("nobody raced")
+	}
+	if code != ExitFailure || out != "" || !strings.Contains(errs, "prds/app/one.md is back") {
+		t.Errorf("code=%d out=%q err=%q", code, out, errs)
+	}
+	if got := readFile(t, prdPage(a, "one")); !strings.Contains(got, "changed\n") {
+		t.Errorf("the page = %q", got)
 	}
 }
 

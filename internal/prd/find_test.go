@@ -82,6 +82,14 @@ func TestFindByURLNoFile(t *testing.T) {
 	}
 }
 
+func TestFindByURLNoFolder(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "none")
+	_, err := Find([]products.Product{{ID: "a", PRDPath: dir, URLTemplate: "https://h/{slug}"}}, "https://h/x")
+	if want := `no PRD file for slug "x" in ` + dir; err == nil || err.Error() != want {
+		t.Errorf("got %v want %s", err, want)
+	}
+}
+
 func TestFindByURLAmbiguous(t *testing.T) {
 	a, b := t.TempDir(), t.TempDir()
 	list := []products.Product{{ID: "a", PRDPath: a, URLTemplate: "https://h/{slug}"}, {ID: "b", PRDPath: b, URLTemplate: "https://h/{slug}"}}
