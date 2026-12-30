@@ -240,12 +240,15 @@ func TestCheck(t *testing.T) {
 		{name: "fine", files: map[string]string{
 			"items/a.md": page("1", "## H\n\n`agi install` [1](#h) [2](../items/a.md#h) [3](../items/d.md) [4](../commands/plan.md#x)\n"+
 				"[5](../commands/install.md) <https://x.y> ![d](a.svg)\n"),
+			"items/b.md": page("2", "```output\n  query     run one SQL statement on a plan\n```\n\n"+
+				"```sh\n# agi writes nothing\nagi install --dry-run   # agi writes nothing\n```\n"),
 			"items/a.svg":      goodSVG,
 			"items/a.more.svg": strings.Replace(goodSVG, "<title>", `<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#a"/><title>`, 1),
 			"items/d.md":       draft + "`agi nope` [x](nope)\n",
 		}},
 		{name: "command in text", files: text("x\n`agi nope`"), want: "items/a.md:7: unknown"},
 		{name: "command in a fence", files: text("```sh\nagi install\nagi nope\n```\n"), want: "items/a.md:8: unknown"},
+		{name: "command before a comment", files: text("```sh\nagi nope # x\n```\n"), want: "items/a.md:7: unknown"},
 		{name: "command in a tilde fence", files: text("~~~\nagi nope\n~~~\n"), want: "items/a.md:7: unknown"},
 		{name: "command in an open fence", files: text("- x\n  ```\n  y\n\nz `agi nope`"), want: "items/a.md:10: unknown"},
 		{name: "command after a fence in code", files: text("````\n```\n````\n\n```\nagi nope\n```"), want: "items/a.md:11: unknown"},

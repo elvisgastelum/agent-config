@@ -3,6 +3,7 @@ package book
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/yuin/goldmark/v2/ast"
@@ -39,6 +40,8 @@ var (
 	xhtmlRenderer = html.New(html.WithXHTML(), html.WithExtensions(
 		extension.NewTableHTMLRenderer(extension.WithTableCellAlignMethod(extension.TableCellAlignNone))))
 )
+
+var shellComment = regexp.MustCompile(`(^|\s)# `)
 
 // render returns the XHTML of the markdown of the file, and adds its links and heading ids to p.
 // A heading gets no id that p has already.
@@ -79,11 +82,18 @@ func (l *loader) render(p *Page, file, markdown string) string {
 				l.fault(fmt.Sprintf("%s:%d", file, line(n)), "the text of an image must be plain words, no code or other markup")
 			}
 		case *ast.CodeBlock:
+			if language, _ := n.Language(src); language == "output" {
+				break // what a command prints, not commands
+			}
 			first := line(n)
 			if n.CodeBlockKind == ast.CodeBlockKindFenced {
 				first++
 			}
 			for i, text := range strings.Split(n.Value.Str(src), "\n") {
+				if at := shellComment.FindStringIndex(text); at != nil {
+					s.lines = append(s.lines, textLine{text: text[at[1]:], line: first + i})
+					text = text[:at[0]]
+				}
 				s.lines = append(s.lines, textLine{text: text, line: first + i, code: true})
 			}
 		case *ast.CodeSpan:
