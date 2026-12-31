@@ -166,7 +166,7 @@ func TestRender(t *testing.T) {
 	if len(p.Files) != 2 || p.Files[0].Name != "a.more.svg" || p.Files[1].Name != "a.svg" {
 		t.Errorf("Files = %v", p.Files)
 	}
-	if p.Title != "T" || p.Summary != "S" || p.Draft || p.Section.Title() != "Items" {
+	if p.Title != "T" || p.Summary != "S" || p.Draft || p.Section.Title(book.English) != "Items" {
 		t.Errorf("page = %q, %q, %v", p.Title, p.Summary, p.Draft)
 	}
 }
@@ -212,13 +212,13 @@ func TestGenerated(t *testing.T) {
 }
 
 func TestRewriteLinks(t *testing.T) {
-	install := generated(book.Commands, "install", "x\n")
+	install := generated(book.Commands, "install", "## H\n\nx\n")
 	install.Aliases = []string{"update"}
 	b := build(t, map[string]string{"items/a.md": page("1",
-		"[p](../items/a.md) [al](../commands/update.md#h) [no](../items/b.md \"t\") [w](https://x.y/items/a.md)\n\n"+
+		"[p](../items/a.md) [al](../commands/update.md#h) [gone](../commands/install.md#gone) [no](../items/b.md \"t\") [w](https://x.y/items/a.md)\n\n"+
 			"```\n<a href=\"../items/a.md\">\n```\n")}, install)
 	got := b.RewriteLinks(find(t, b, book.Items, "a").XHTML, func(p book.Page) string { return p.Name + "&.html" })
-	want := `<p><a href="a&amp;.html">p</a> <a href="install&amp;.html#h">al</a> <a title="t">no</a> <a href="https://x.y/items/a.md">w</a></p>
+	want := `<p><a href="a&amp;.html">p</a> <a href="install&amp;.html#h">al</a> <a href="install&amp;.html">gone</a> <a title="t">no</a> <a href="https://x.y/items/a.md">w</a></p>
 <pre><code>&lt;a href=&quot;../items/a.md&quot;&gt;
 </code></pre>
 `
@@ -326,6 +326,18 @@ func realBook(t *testing.T) *book.Book {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestRealTranslations(t *testing.T) {
+	for _, lang := range book.Langs()[1:] {
+		b, err := book.Translate(realBook(t), lang, book.Translations())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, fault := range book.Check(b) {
+			t.Error("internal/guide/book/translations/" + fault)
+		}
+	}
 }
 
 func TestRealBook(t *testing.T) {

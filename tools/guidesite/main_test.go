@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/cli"
+	"github.com/elvisgastelum/agent-config/internal/guide/book"
 	"github.com/elvisgastelum/agent-config/internal/guide/web"
 )
 
@@ -66,8 +67,10 @@ func TestRunWritesTheGuideSite(t *testing.T) {
 			if !strings.Contains(got["index.html"], version) {
 				t.Error("index.html has not the version")
 			}
-			if got[web.EPUBName] == "" {
-				t.Errorf("there is no %s", web.EPUBName)
+			for _, lang := range book.Langs() {
+				if name := web.EPUBName(lang); got[name] == "" {
+					t.Errorf("there is no %s", name)
+				}
 			}
 		})
 	}

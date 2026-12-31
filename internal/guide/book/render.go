@@ -35,6 +35,8 @@ type link struct {
 
 var (
 	markdownParser = parser.New(parser.WithAutoHeadingID(), parser.WithExtensions(extension.NewTableParser()))
+	// A translation names the English id of each heading, as in `## Uso {#usage}`, so a link works in every language.
+	translationParser = parser.New(parser.WithAutoHeadingID(), parser.WithAttribute(), parser.WithExtensions(extension.NewTableParser()))
 	// No alignment of table cells: an align attribute is no valid XHTML5 for an EPUB, and a content
 	// security policy blocks a style attribute.
 	xhtmlRenderer = html.New(html.WithXHTML(), html.WithExtensions(
@@ -44,13 +46,17 @@ var (
 // shellComment starts a comment in a code block: its text is prose.
 var shellComment = regexp.MustCompile(`(^|\s)#+\s`)
 
-// render returns the XHTML of the markdown of the file, and adds its links and heading ids to p.
+// render returns the XHTML of the markdown of the file, and adds its links and headings to p.
 // A heading gets no id that p has already.
 func (l *loader) render(p *Page, file, markdown string) string {
 	src := []byte(markdown)
 	context := parser.NewContext()
-	for id := range p.ids {
-		context.IDs().Put([]byte(id))
+	for _, h := range p.headings {
+		context.IDs().Put([]byte(h.id))
+	}
+	markdownParser := markdownParser
+	if l.english != nil {
+		markdownParser = translationParser
 	}
 	doc := markdownParser.Parse(src, parser.WithContext(context))
 	s := source{file: file}
@@ -107,9 +113,13 @@ func (l *loader) render(p *Page, file, markdown string) string {
 			if n.Level == 1 {
 				l.fault(fmt.Sprintf("%s:%d", file, line(n)), "a heading of level 1: the title is heading 1, start at ##")
 			}
-			if id, ok := n.Attribute("id"); ok {
-				p.ids[id.Value(src)] = true
+			for _, a := range n.Attributes() {
+				if a.Name != "id" {
+					l.fault(fmt.Sprintf("%s:%d", file, line(n)), "a heading takes an id and nothing else between { and }")
+				}
 			}
+			id, _ := n.Attribute("id")
+			p.headings = append(p.headings, heading{level: n.Level, id: id.Value(src)})
 		}
 		return ast.WalkContinue, nil
 	})

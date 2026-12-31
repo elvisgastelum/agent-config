@@ -165,7 +165,7 @@ func TestGuideSiteBuild(t *testing.T) {
 		t.Errorf("the site must show the version of plan, got %v", got)
 	}
 	alwaysRuns(t, step)
-	check, step := guideSiteStep(t, "build", "Check the EPUB")
+	check, step := guideSiteStep(t, "build", "Check the EPUBs")
 	env := asMap(t, step["env"], "EPUBCheck env")
 	sum, _ := env["EPUBCHECK_SHA256"].(string)
 	if env["EPUBCHECK_VERSION"] != "5.4.0" || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(sum) {
@@ -176,7 +176,9 @@ func TestGuideSiteBuild(t *testing.T) {
 		`curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/$archive"`,
 		`echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict`,
 		`unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP"`,
-		`java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$RUNNER_TEMP/site/agi-guide.epub"`)
+		`for epub in "$RUNNER_TEMP"/site/*.epub; do`,
+		`  java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$epub"`,
+		`done`)
 	alwaysRuns(t, step)
 	upload := slices.IndexFunc(steps, func(step map[string]any) bool {
 		uses, _ := step["uses"].(string)

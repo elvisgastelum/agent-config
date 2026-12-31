@@ -1,0 +1,36 @@
+- question: El PRD de un cambio todavía es un borrador y escribes `/planning` con su número. ¿Qué pasa?
+  answers:
+    - text: La planeación lo rechaza hasta que el PRD esté listo.
+      correct: true
+      explanation: Un borrador todavía puede tener reglas sin ejemplos o preguntas abiertas, así que no se hacen tickets a partir de él.
+    - text: La planeación llena los huecos del PRD y sigue adelante.
+      explanation: La planeación nunca cambia un PRD. Un hueco regresa a ti como pregunta.
+    - text: La planeación crea tickets y los marca como borradores.
+      explanation: La planeación no acepta un PRD en borrador.
+- question: Mientras construyes, te enteras de que los miembros también necesitan las reservaciones canceladas. ¿Dónde haces el cambio?
+  answers:
+    - text: En el criterio de terminado del ticket, donde se hace el trabajo.
+      explanation: El ticket ya no coincidiría con el PRD, y quienes lo pidieron no verían el cambio.
+    - text: "En el PRD, con `/prd` y su número."
+      correct: true
+      explanation: El PRD dice lo que se debe cumplir. La regla conserva su número, así que lo que la nombra sigue apuntando a ella.
+    - text: En la página del sprint, como una nota debajo del ticket.
+      explanation: La página del sprint dice qué hay en el sprint. Ahí no viven las reglas de un cambio.
+- question: Tu equipo lleva un solo sprint cerrado y escribes `/sprint plan`. ¿De dónde sale la capacidad?
+  answers:
+    - text: De los puntos terminados en ese único sprint.
+      explanation: Un sprint es muy poco. El promedio se toma solo cuando hay tres sprints cerrados.
+    - text: De la suma de los tamaños de los PRD listos.
+      explanation: Ese es el trabajo que espera, no lo que tu equipo puede hacer en un sprint.
+    - text: De ti, porque el agente te la pide.
+      correct: true
+      explanation: Hasta que haya tres sprints cerrados, el agente pregunta. Después toma el promedio de los últimos tres.
+- question: Una regla pasa `agi run prd check`. ¿Qué te falta hacer?
+  answers:
+    - text: Nada, porque si la comprobación pasa, la regla es correcta.
+      explanation: La comprobación ve que estén todas las partes, como el ejemplo. No puede juzgar la regla.
+    - text: Leerla, porque la comprobación no puede saber si es correcta.
+      correct: true
+      explanation: Una regla puede estar completa y aun así pedir algo equivocado. Eso solo lo ve una persona que conoce la necesidad.
+    - text: Escribir sus tickets a mano, para que la planeación la pueda usar.
+      explanation: La planeación escribe los tickets y le da a cada regla al menos uno.

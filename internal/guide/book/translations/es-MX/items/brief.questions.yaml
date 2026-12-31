@@ -1,0 +1,7 @@
+- question: ¿Cuál es la diferencia entre `/brief` y `/continue`?
+  answers:
+    - text: "`/brief` prepara toda una épica y `/continue` construye."
+      correct: true
+      explanation: El brief se pega en una sesión nueva, donde se ejecuta como una forma de `/continue`.
+    - text: "`/brief` construye más rápido que `/continue`."
+      explanation: "`/brief` no construye nada. Escribe el texto que arranca la construcción."

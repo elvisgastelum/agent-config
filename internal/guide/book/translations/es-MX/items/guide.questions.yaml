@@ -1,0 +1,18 @@
+- question: "Quitaste el elemento con `agi uninstall guide`. Un mes después instalas `planning` para el mismo agente. ¿Regresa la guía?"
+  answers:
+    - text: Sí, viene con cada instalación para tu usuario.
+      explanation: Eso es cierto hasta que la quitas. Después agi recuerda lo que elegiste.
+    - text: "No, no antes de que ejecutes `agi install guide`."
+      correct: true
+      explanation: agi recuerda que la quitaste. Ni una instalación ni una actualización la vuelven a agregar.
+    - text: Sí, con la siguiente actualización de agi.
+      explanation: Una actualización también respeta lo que elegiste.
+- question: "Le preguntas a tu agente: \"¿Qué elementos de agi tengo, y los necesito todos?\" Encuentra uno que nunca usas. ¿Qué debe hacer?"
+  answers:
+    - text: Desinstalar el elemento, porque preguntaste si lo necesitas.
+      explanation: "Una pregunta no es una orden. La guía dice que nunca ejecute `agi uninstall` por su cuenta."
+    - text: Decir que no puede ejecutar comandos de agi.
+      explanation: Los comandos que solo leen no tienen problema. Necesita uno para ver lo que tienes.
+    - text: Decirte cuál es y dejarte la decisión.
+      correct: true
+      explanation: Mirar no cambia nada. Para quitar algo, el agente espera a que se lo pidas.

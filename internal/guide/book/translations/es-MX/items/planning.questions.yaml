@@ -1,0 +1,7 @@
+- question: El plan ya está escrito y escribes "Ahora constrúyelo" en la misma sesión. ¿Cuál es la forma correcta?
+  answers:
+    - text: Iniciar una sesión nueva y escribir `/continue`.
+      correct: true
+      explanation: La planeación nunca construye, y en Claude Code su protección rechaza otras escrituras durante toda la sesión. El plan está guardado, así que la sesión nueva lo tiene.
+    - text: Pedirlo otra vez en la misma sesión hasta que empiece.
+      explanation: La planeación nunca construye. El plan está guardado, así que una sesión nueva no pierde nada.

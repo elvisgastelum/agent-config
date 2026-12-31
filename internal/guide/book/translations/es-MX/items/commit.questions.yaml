@@ -1,0 +1,9 @@
+- question: El elemento está instalado. En tu propia terminal escribes `git commit` con un texto largo. ¿Qué pasa?
+  answers:
+    - text: Git lo acepta como siempre.
+      correct: true
+      explanation: La regla es para tu agente, no para git.
+    - text: La protección lo rechaza.
+      explanation: La protección revisa lo que hace el agente, no lo que tú escribes en tu propia terminal.
+    - text: agi lo recorta a una línea.
+      explanation: agi no cambia los commits que escribes tú.

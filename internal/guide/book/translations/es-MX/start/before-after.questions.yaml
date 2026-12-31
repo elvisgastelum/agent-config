@@ -1,0 +1,27 @@
+- question: El martes abres una sesión nueva con `/continue`. ¿Cómo sabe que las reservaciones canceladas no van?
+  answers:
+    - text: Lee el chat de la sesión del lunes.
+      explanation: Una sesión nueva empieza sin el chat anterior. Por eso la decisión se guarda en un archivo.
+    - text: Lee el ticket, y ahí está la decisión.
+      correct: true
+      explanation: La planeación puso tu respuesta en la lista de lo que debe cumplirse cuando el ticket esté terminado, y guardó el ticket en `.plans`.
+    - text: Lo deduce solo a partir del código.
+      explanation: Puede que el código no diga qué reservaciones dejar fuera. Esa fue tu decisión.
+- question: Alguien de tu equipo pregunta qué te cuesta trabajar con agi en vez de solo pedirle las cosas al agente. ¿Cuál respuesta es correcta?
+  answers:
+    - text: Nada, porque agi no llama a ningún modelo cuando instalas elementos.
+      explanation: Instalar no llama a ningún modelo, pero el trabajo de después incluye revisiones y agentes auxiliares, que son ejecuciones de agentes.
+    - text: Solo el tiempo de instalar, porque lo demás pasa solo.
+      explanation: También respondes preguntas, lees el plan y fusionas los pull requests.
+    - text: Preguntas antes del código, un plan que leer y más ejecuciones de agentes por ticket.
+      correct: true
+      explanation: El plan también son archivos en tu repositorio, de los que haces commit.
+- question: ¿Para qué tarea es mejor pedírselo directo a tu agente, sin un plan?
+  answers:
+    - text: Cambiar una línea de texto en el botón de exportar.
+      correct: true
+      explanation: Para un cambio de una línea, los pasos de más cuestan más de lo que vale el cambio.
+    - text: Una exportación que lleva dos días y tiene cosas por decidir.
+      explanation: Aquí una segunda sesión necesita esas decisiones, así que vale la pena guardarlas.
+    - text: Tres cambios relacionados a los que tu equipo quiere dar seguimiento.
+      explanation: Un plan les da tickets cuyo estado pueden consultar.

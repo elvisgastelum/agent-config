@@ -1,0 +1,27 @@
+- question: Hay que cambiar el texto de un botón. ¿Qué flujo de trabajo conviene?
+  answers:
+    - text: De la idea a los tickets
+      explanation: La planeación ayuda cuando hay decisiones que tomar. Aquí el cambio ya está claro.
+    - text: Empieza por el diseño
+      explanation: Ese es para construir a partir de un frame de Figma. Un texto nuevo en un botón es un cambio pequeño y claro.
+    - text: Sin flujo de trabajo
+      correct: true
+      explanation: Puedes decir en una frase cuándo está terminado y revisarlo por tu cuenta. Dile el cambio al agente en un solo mensaje.
+- question: Hay tres tickets listos. Ninguno espera a otro y cada uno cambia archivos distintos. Los construyes uno después del otro. ¿Qué conviene?
+  answers:
+    - text: Construye en olas paralelas
+      correct: true
+      explanation: Los tickets que se pueden construir al mismo tiempo forman una ola. Cada uno tiene su propia carpeta y su propio pull request.
+    - text: De las solicitudes a los sprints
+      explanation: Un sprint escoge el trabajo que cabe en un periodo fijo. Estos tickets ya están listos y solo esperan su turno.
+    - text: Ahorra contexto
+      explanation: Evita que una sesión se llene de lecturas largas. No construye tickets en paralelo.
+- question: Ya tarde, tu agente olvida lo que decidiste en la mañana, después de leer muchos registros. ¿Qué ayuda?
+  answers:
+    - text: Cambiar toda la sesión a un modelo más potente
+      explanation: Un modelo más potente, por sí solo, sigue guardando en la sesión cada registro que lee.
+    - text: Ahorra contexto, para que agentes más baratos lean los registros
+      correct: true
+      explanation: Los registros largos se quedan fuera de tu sesión, que solo recibe la respuesta.
+    - text: Construye en olas paralelas
+      explanation: Las olas construyen tickets separados al mismo tiempo. No evitan que una sesión lea registros largos.

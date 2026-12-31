@@ -1,0 +1,27 @@
+- question: Tu equipo tiene un repositorio, trabaja con pull requests y no tiene tablero. ¿Qué modo le queda?
+  answers:
+    - text: "`solo`"
+      explanation: Este es para una sola persona. Las demás personas de tu equipo no verían quién trabaja en qué.
+    - text: "`shared`"
+      correct: true
+      explanation: Los planes van en commits junto con el código, y el estado sale de las ramas y los pull requests.
+    - text: "`kaneo`"
+      explanation: Necesita un tablero de Kaneo, y tu equipo no tiene uno.
+- question: Elegiste `solo` para ti. El repositorio en el que trabajas tiene un commit con `.plans/settings.json` en el modo `shared`. ¿Qué siguen ahí tus agentes?
+  answers:
+    - text: "`shared`, porque la opción del repositorio le gana a la tuya."
+      correct: true
+      explanation: Así un equipo tiene un solo modo, sin importar lo que cada persona use en otros lados.
+    - text: "`solo`, porque es tu propia opción."
+      explanation: Tu opción cuenta solo donde el repositorio no dice nada. Solo un archivo `.plans/settings.local.json` ganaría.
+    - text: Los dos, uno después del otro.
+      explanation: Solo hay un modo a la vez. Dos lugares para el estado pronto se contradirían.
+- question: Ejecutaste `agi install track --tracking plan-repo` en un repositorio que no está conectado a un repo de planes. ¿A dónde va el siguiente plan?
+  answers:
+    - text: Al repo de planes, que agi crea por sí solo.
+      explanation: agi crea uno solo cuando una persona ejecuta `agi run plan repo create`.
+    - text: A `.plans`, hasta que conectes el repositorio.
+      correct: true
+      explanation: El modo les da sus reglas a tus agentes. La conexión dice dónde están los planes.
+    - text: A ningún lado, porque la planeación se detiene.
+      explanation: La planeación funciona como antes, con los planes en `.plans`.

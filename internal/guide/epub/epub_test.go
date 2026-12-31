@@ -209,7 +209,7 @@ func verify(t *testing.T, data []byte, b *book.Book) {
 			t.Errorf("%s: the address %q has no target", a.file, a.value)
 		}
 	}
-	unasked := &book.Book{Pages: slices.Clone(b.Pages)}
+	unasked := &book.Book{Lang: b.Lang, Pages: slices.Clone(b.Pages)}
 	for i := range unasked.Pages {
 		unasked.Pages[i].Questions = nil
 	}
@@ -299,6 +299,40 @@ func TestPages(t *testing.T) {
 		if i.ID != i.Href || i.MediaType != types[path.Ext(i.Href)] || i.Properties != properties {
 			t.Errorf("item = %+v", i)
 		}
+	}
+}
+
+func TestLanguage(t *testing.T) {
+	english := small(t, files())
+	b, err := book.Translate(english, book.Spanish, fstest.MapFS{
+		"es-MX/items/planning.md": {Data: []byte("---\ntitle: Planeación\nsummary: S\nsource: x\n---\n## Un ejemplo {#an-example}\n\nx\n")},
+	}, book.Generated{Section: book.Commands, Name: "planning", Title: "Planea", Summary: "H", Markdown: "equis\n", Aliases: []string{"plans"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := write(t, b, options)
+	verify(t, data, b)
+	all := unzip(t, data)
+	for name, want := range map[string][]string{
+		"EPUB/package.opf":             {`xml:lang="es-MX"`, "<dc:language>es-MX</dc:language>", "<dc:title>La guía de agi</dc:title>"},
+		"EPUB/title.xhtml":             {"<h1>La guía de agi</h1>", "<p>Versión 1.2.3</p>"},
+		"EPUB/nav.xhtml":               {`lang="es-MX" xml:lang="es-MX"`, "<h1>Contenido</h1>", "<span>Empieza aquí</span>"},
+		"EPUB/toc.ncx":                 {`xml:lang="es-MX"`, "<text>Elementos</text>"},
+		"EPUB/items-planning.xhtml":    {`<p class="note">La página en inglés cambió después de esta traducción.</p>` + "\n<h1>Planeación</h1>"},
+		"EPUB/start-intro.xhtml":       {"en español. Aquí está en inglés.</p>\n<div lang=\"en-US\" xml:lang=\"en-US\">\n<h1>", "</div>\n</body>"},
+		"EPUB/commands-planning.xhtml": {"<p>equis</p>"},
+	} {
+		for _, part := range want {
+			if !strings.Contains(all[name], part) {
+				t.Errorf("%s: no %q in %s", name, part, all[name])
+			}
+		}
+	}
+	if text := all["EPUB/commands-planning.xhtml"]; strings.Contains(text, "note") || strings.Contains(text, "<div") {
+		t.Errorf("a page that is translated has a note: %s", text)
+	}
+	if text := unzip(t, write(t, english, options))["EPUB/package.opf"]; !strings.Contains(text, "<dc:language>en-US</dc:language>") {
+		t.Errorf("the English package has another language: %s", text)
 	}
 }
 

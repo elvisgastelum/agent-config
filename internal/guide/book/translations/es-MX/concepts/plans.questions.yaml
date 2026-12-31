@@ -1,0 +1,18 @@
+- question: Tú y otra persona del equipo terminan cada quien un ticket distinto del plan de reservaciones, en sus propias ramas. ¿Qué pasa con el plan cuando se fusionan las ramas?
+  answers:
+    - text: git lo puede fusionar, porque cada cambio está en su propio archivo.
+      correct: true
+      explanation: Cada ticket y cada cambio de estado tiene un archivo pequeño, así que sus cambios no tocan el mismo.
+    - text: Los dos cambiaron `plan.sqlite`, así que alguien pierde su trabajo.
+      explanation: git ignora `plan.sqlite`. Es solo una copia, que agi vuelve a generar.
+    - text: Alguien tiene que unir los dos planes editando JSON a mano.
+      explanation: Sus cambios están en archivos distintos, y los archivos JSON no son para editarlos a mano.
+- question: Planeaste en tu computadora y no has hecho ningún commit. Tu repositorio no está conectado a un repo de planes. ¿Puede alguien más del equipo leer las decisiones?
+  answers:
+    - text: Sí, agi envía de inmediato todos los planes al equipo.
+      explanation: agi comparte los planes por sí solo únicamente cuando el repositorio está conectado a un repo de planes.
+    - text: Sí, si esa persona abre una sesión nueva.
+      explanation: Una sesión nueva lee los archivos que tiene. Los tuyos no están en la computadora de la otra persona.
+    - text: No, mientras no se haga commit del plan y se suba.
+      correct: true
+      explanation: Hasta entonces el cambio se queda en tu computadora. `agi run plan publish` hace las dos cosas para un plan.

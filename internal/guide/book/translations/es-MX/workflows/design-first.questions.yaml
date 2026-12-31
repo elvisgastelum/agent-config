@@ -1,0 +1,27 @@
+- question: El frame muestra una lista de reservaciones, pero nada para un miembro que no tiene ninguna. ¿Qué hace el agente?
+  answers:
+    - text: Inventa un mensaje amable de lista vacía y lo construye.
+      explanation: Este flujo de trabajo evita justamente que se invente lo que el diseño deja fuera.
+    - text: Te pregunta, y te ofrece una respuesta recomendada.
+      correct: true
+      explanation: Tú decides el texto, y el plan anota que no está en el diseño y quién lo decidió.
+    - text: Agrega un estado vacío al diseño y lo construye.
+      explanation: El agente solo lee los diseños. Nunca cambia uno.
+- question: Pegas un enlace a todo el archivo de diseño de tu app. ¿Qué pasa?
+  answers:
+    - text: El agente lee todas las pantallas y elige las que sirven.
+      explanation: El agente lee solo los frames que le señalas.
+    - text: El agente construye a partir de tu descripción e ignora el enlace.
+      explanation: Un enlace a un archivo no desactiva el diseño. El agente pide lo que necesita.
+    - text: El agente te pide el enlace al frame exacto.
+      correct: true
+      explanation: Un enlace con `node-id=` señala un solo frame, así que no hay que adivinar de qué pantalla hablas.
+- question: Un frame cambió entre la planeación y la construcción. ¿Qué pasa cuando escribes `/continue`?
+  answers:
+    - text: El agente se detiene y pregunta qué versión vale.
+      correct: true
+      explanation: Vuelve a leer los frames antes de un ticket, así que un cambio no se cuela ni se pierde sin que nadie lo note.
+    - text: El agente construye la versión anotada en el plan.
+      explanation: El plan puede estar desactualizado. El agente no elige la versión anterior por su cuenta.
+    - text: El agente construye la versión más nueva del frame.
+      explanation: De forma predeterminada gana el diseño, pero el agente de todos modos te pregunta.

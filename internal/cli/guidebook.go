@@ -18,10 +18,22 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
-// GuideBook is the whole guide for people: the embedded pages and what agi generates. It reads static
-// data only, so every machine gets the same book.
-func GuideBook() (*book.Book, error) {
-	return guideBook(catalog.All())
+// GuideBook is the whole guide for people in the language: the embedded pages and what agi generates. It reads
+// static data only, so every machine gets the same book.
+func GuideBook(lang book.Lang) (*book.Book, error) {
+	english, err := guideBook(catalog.All())
+	if err != nil || lang == book.English {
+		return english, err
+	}
+	generated, err := guideGenerated(catalog.All())
+	if err != nil {
+		return nil, err
+	}
+	texts, err := loadGuideCatalog(lang)
+	if err != nil {
+		return nil, err
+	}
+	return book.Translate(english, lang, book.Translations(), texts.translate(english, generated)...)
 }
 
 func guideBook(items []catalog.Item) (*book.Book, error) {

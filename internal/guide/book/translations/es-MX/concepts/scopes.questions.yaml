@@ -1,0 +1,18 @@
+- question: Tu equipo acordó que todos los que trabajan en la app de reservaciones siguen la misma regla para los commits. ¿Dónde instalas `commit`?
+  answers:
+    - text: Para tu usuario, así también tiene efecto en la app de reservaciones.
+      explanation: Así solo tiene efecto para ti, en esta computadora. Tu equipo no recibe nada.
+    - text: En el proyecto, y haces commit de los archivos.
+      correct: true
+      explanation: Los archivos viajan con el repositorio, y cada persona necesita agi.
+    - text: En el proyecto, sin hacer commit de los archivos.
+      explanation: Tu equipo recibe el elemento solo por medio de los archivos con commit.
+- question: Instalaste `commit` para tu usuario y en la app de reservaciones. En ese repositorio ejecutas `agi uninstall commit`. ¿Qué copia queda?
+  answers:
+    - text: Ninguna, porque el nombre es el mismo.
+      explanation: Las copias son independientes, y cada una se quita por separado.
+    - text: La de tu usuario, porque lo ejecutaste dentro del proyecto.
+      explanation: Sin `--project`, el comando quita la copia de tu usuario, lo ejecutes donde lo ejecutes.
+    - text: La del proyecto.
+      correct: true
+      explanation: Para quitar también esa, ejecuta `agi uninstall commit --project .` en la raíz del repositorio.

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 388" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>De dónde sale cada estado de una pantalla</title>
+  <desc>El frame del diseño dibuja el estado de éxito. Los estados vacío, cargando y error no están dibujados, así que tú los decides. Todos van a un ticket donde cada estado tiene un origen. El agente lo construye y compara el resultado con el diseño.</desc>
+  <rect x="0.5" y="0.5" width="339" height="387" rx="10" fill="#ffffff" stroke="#888888"/>
+  <g fill="#f2f2f2" stroke="#333333">
+    <rect x="14" y="48" width="130" height="128" rx="6"/>
+    <g stroke-dasharray="5 4">
+      <rect x="196" y="48" width="130" height="32" rx="6"/>
+      <rect x="196" y="96" width="130" height="32" rx="6"/>
+      <rect x="196" y="144" width="130" height="32" rx="6"/>
+    </g>
+    <rect x="196" y="204" width="130" height="32" rx="6" fill="#e0e0e0"/>
+    <rect x="20" y="272" width="300" height="34" rx="6" fill="#e0e0e0"/>
+    <rect x="20" y="338" width="300" height="34" rx="6"/>
+  </g>
+  <g fill="#111111" text-anchor="middle">
+    <text x="79" y="30" font-weight="bold">Frame del diseño</text>
+    <text x="261" y="30" font-weight="bold">Sin dibujar</text>
+    <text x="79" y="117">dibujado: éxito</text>
+    <text x="261" y="69">¿vacío?</text>
+    <text x="261" y="117">¿cargando?</text>
+    <text x="261" y="165">¿error?</text>
+    <text x="261" y="225">tú decides</text>
+    <text x="170" y="294">ticket: cada estado tiene un origen</text>
+    <text x="170" y="360">construir y comparar con el diseño</text>
+  </g>
+  <g fill="none" stroke="#333333" stroke-width="1.5">
+    <path d="M196 64 H176 V220 H187"/>
+    <path d="M196 112 H176"/>
+    <path d="M196 160 H176"/>
+    <path d="M79 176 V263"/>
+    <path d="M261 236 V263"/>
+    <path d="M170 306 V329"/>
+  </g>
+  <g fill="#333333">
+    <path d="M186 215 V225 L196 220 Z"/>
+    <path d="M74 262 H84 L79 272 Z"/>
+    <path d="M256 262 H266 L261 272 Z"/>
+    <path d="M165 328 H175 L170 338 Z"/>
+  </g>
+</svg>

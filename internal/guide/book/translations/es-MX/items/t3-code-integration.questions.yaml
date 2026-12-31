@@ -1,0 +1,18 @@
+- question: En T3 Code, el agente pregunta en texto plano si la exportación incluye las reservaciones canceladas. No hay nada en qué hacer clic. ¿Qué haces?
+  answers:
+    - text: Instalar otra vez el elemento, porque su protección falló.
+      explanation: El elemento no tiene protección. Trae reglas como texto, y un agente puede pasar alguna por alto.
+    - text: Nada, porque T3 Code muestra las preguntas solo como texto.
+      explanation: T3 Code puede mostrar opciones para hacer clic. El agente no usó esa herramienta esta vez.
+    - text: Decir "Pregunta con la herramienta de preguntas".
+      correct: true
+      explanation: El agente tiene la herramienta y solo se le pasó la regla. Un recordatorio corto basta.
+- question: "El elemento está instalado para tu usuario, y `continue` solo en el repositorio de la app de reservaciones. ¿`/continue` recibe las líneas extra para T3 Code?"
+  answers:
+    - text: No, porque los dos elementos tienen alcances distintos.
+      correct: true
+      explanation: El elemento agrega líneas solo a lo que está instalado en el mismo lugar. Instala los dos para tu usuario, o los dos en el repositorio.
+    - text: Sí, porque un elemento para tu usuario funciona en todos los repositorios.
+      explanation: Sus reglas generales sí. Las líneas extra van solo a una acción del mismo alcance.
+    - text: Sí, en cuanto abres el repositorio en T3 Code.
+      explanation: Las líneas se escriben cuando instalas. Abrir un repositorio no agrega nada.

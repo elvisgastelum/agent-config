@@ -1,0 +1,36 @@
+- question: En el tren, sin internet, ejecutas `agi run claim` para un ticket y muestra `pending`. Al mismo tiempo, Ben aparta el mismo ticket en la oficina. ¿Quién lo tiene?
+  answers:
+    - text: Tú, porque ejecutaste el comando primero.
+      explanation: La hora de una computadora no cuenta. Tu apartado solo estaba en la tuya.
+    - text: Ben, porque su apartado llegó primero al repo de planes.
+      correct: true
+      explanation: Gana el primer apartado que se sube. El siguiente comando de agi que llegue al repo de planes te dice que el tuyo se soltó.
+    - text: Los dos, hasta que alguno termine.
+      explanation: Un ticket tiene un solo responsable. agi suelta el apartado que llegó después.
+- question: Hace una hora decidiste algo en un plan y lo subiste con agi. ¿Cuándo lo ve alguien más del equipo?
+  answers:
+    - text: De inmediato, porque agi le manda un mensaje.
+      explanation: Nada corre en segundo plano, y agi no manda mensajes.
+    - text: Con el siguiente comando de agi que ejecute esa persona o su agente en un repositorio conectado.
+      correct: true
+      explanation: La mayoría de los comandos de agi primero traen lo nuevo. Después, `agi run inbox` le muestra la decisión a una sesión que no la ha visto.
+    - text: Después de que haga `git pull` en el repositorio de código.
+      explanation: El repo de planes es otro repositorio. agi lo trae, y nadie ejecuta git para eso.
+- question: Una página de sprint está mal, y quieres que desaparezca para todo el equipo. ¿Qué haces?
+  answers:
+    - text: Borrar el archivo en la copia que guarda agi.
+      explanation: Nunca borres archivos ahí a mano. Esta página desaparecería para todos, pero un ticket o una decisión simplemente regresaría.
+    - text: Usar el comando de agi que la quita.
+      correct: true
+      explanation: "`agi run sprint remove` quita la página para todos, y git conserva el texto anterior."
+    - text: Borrar la carpeta `plan-repos` de tu computadora.
+      explanation: El repo de planes conserva la página. Y los cambios que todavía no se han subido solo están en esa carpeta.
+- question: Un comando de agi avisa que un archivo tiene algo que parece un secreto. Es una llave real, y no se subió. ¿Cuál es el primer paso correcto?
+  answers:
+    - text: Sacar el valor del archivo y escribir en su lugar dónde se guarda la llave.
+      correct: true
+      explanation: Así agi vuelve a compartir tus cambios, y la llave nunca llega al historial que todos pueden leer.
+    - text: Ejecutar `agi run plan repo allow-secret` para el archivo.
+      explanation: Eso es solo para un texto que no es secreto. Con eso, la llave les llegaría a todos.
+    - text: Ignorarlo, porque el comando sí se ejecutó.
+      explanation: Mientras no lo resuelvas, agi no comparte ninguno de tus cambios ni recibe ninguno de los demás.

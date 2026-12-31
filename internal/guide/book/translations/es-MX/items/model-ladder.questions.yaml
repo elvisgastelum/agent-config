@@ -1,0 +1,9 @@
+- question: La protección no deja que la sesión lea completo un archivo largo. ¿Qué haces?
+  answers:
+    - text: Nada. La sesión usa un agente o lee una parte del archivo.
+      correct: true
+      explanation: El rechazo no es un error. La sesión sigue por sí sola.
+    - text: Instalar otra vez el elemento, porque la instalación está mal.
+      explanation: La protección está haciendo su trabajo.
+    - text: Dividir el archivo en archivos más chicos.
+      explanation: Tu código se puede quedar como está.

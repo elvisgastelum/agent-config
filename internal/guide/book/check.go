@@ -18,10 +18,19 @@ import (
 var addressOfPage = regexp.MustCompile(`^` + pageAddress + `$`)
 
 // Check returns every fault of the commands, links, diagrams and XHTML of the book, each starting
-// with its file. It is for tests.
+// with its file, and what makes a translation differ from the English book. It is for tests.
 func Check(b *Book) []string {
 	var out []string
 	for _, p := range b.Pages {
+		if p.fault != "" {
+			out = append(out, p.fault)
+		}
+		if p.Lang != b.Lang {
+			continue // the English page
+		}
+		if b.english != nil && !p.Outdated {
+			out = append(out, b.translationFaults(p)...)
+		}
 		plain := func(at, text string) {
 			for i, part := range strings.Split(text, "`") {
 				out = append(out, commandFaults(at, part, i%2 == 1)...)
@@ -30,7 +39,7 @@ func Check(b *Book) []string {
 		plain(p.file+": the title", p.Title)
 		plain(p.file+": the summary", p.Summary)
 		for i, q := range p.Questions {
-			at := fmt.Sprintf("%s: question %d", path.Join(string(p.Section), p.Name+questionsSuffix), i+1)
+			at := fmt.Sprintf("%s: question %d", path.Join(path.Dir(p.file), p.Name+questionsSuffix), i+1)
 			plain(at, q.Question)
 			for _, a := range q.Answers {
 				plain(at, a.Text)
@@ -49,12 +58,76 @@ func Check(b *Book) []string {
 		}
 		for _, f := range p.Files {
 			if err := checkSVG(f.Data); err != nil {
-				out = append(out, fmt.Sprintf("%s: %v", path.Join(string(p.Section), f.Name), err))
+				out = append(out, fmt.Sprintf("%s: %v", path.Join(path.Dir(p.file), f.Name), err))
 			}
 		}
 		if err := wellFormed("<div>" + p.XHTML + "</div>"); err != nil {
 			out = append(out, fmt.Sprintf("%s: the XHTML is not well formed: %v", p.file, err))
 		}
+	}
+	return out
+}
+
+// has reports whether the page shows a heading with the id.
+func (p Page) has(id string) bool {
+	return slices.ContainsFunc(p.headings, func(h heading) bool { return h.id == id })
+}
+
+// translationFaults compares the parts that a page has in every language with those of the English page.
+func (b *Book) translationFaults(p Page) []string {
+	english, ok := b.english.page(p.Section, p.Name)
+	if !ok {
+		return []string{p.file + ": the English guide has no such page"}
+	}
+	var out []string
+	same := func(what string, got, want any) {
+		if g, w := fmt.Sprint(got), fmt.Sprint(want); g != w {
+			out = append(out, fmt.Sprintf("%s: the %s are %s, but %s in English", p.file, what, g, w))
+		}
+	}
+	same("headings, as their level and id,", headingsOf(p), headingsOf(english))
+	same("links and images", addresses(p), addresses(english))
+	same("diagrams", fileNames(p), fileNames(english))
+	same("right answers of the questions", rightAnswers(p), rightAnswers(english))
+	return out
+}
+
+// headingsOf are the headings of the page, sorted: a glossary stands in another order in each language.
+func headingsOf(p Page) []string {
+	var out []string
+	for _, h := range p.headings {
+		out = append(out, fmt.Sprintf("%d#%s", h.level, h.id))
+	}
+	slices.Sort(out)
+	return out
+}
+
+// addresses are the links and images of the page, sorted: a translation may name them in another order.
+func addresses(p Page) []string {
+	var out []string
+	for _, s := range p.texts {
+		for _, k := range s.links {
+			out = append(out, k.address)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func fileNames(p Page) []string {
+	var out []string
+	for _, f := range p.Files {
+		out = append(out, f.Name)
+	}
+	return out
+}
+
+// rightAnswers says for each question which answer is right, of how many.
+func rightAnswers(p Page) []string {
+	var out []string
+	for _, q := range p.Questions {
+		right := slices.IndexFunc(q.Answers, func(a Answer) bool { return a.Correct })
+		out = append(out, fmt.Sprintf("%d/%d", right+1, len(q.Answers)))
 	}
 	return out
 }
@@ -89,7 +162,7 @@ func (b *Book) checkLink(p Page, k link) string {
 		return ""
 	}
 	if id, ok := strings.CutPrefix(k.address, "#"); ok {
-		if p.ids[id] {
+		if p.has(id) {
 			return ""
 		}
 		return fmt.Sprintf("link %q: no heading of the page has this id", k.address)
@@ -104,7 +177,7 @@ func (b *Book) checkLink(p Page, k link) string {
 		return ""
 	case !ok:
 		return fmt.Sprintf("link %q: the book has no such page", k.address)
-	case m[3] != "" && !target.ids[m[3][1:]]:
+	case m[3] != "" && !target.has(m[3][1:]):
 		return fmt.Sprintf("link %q: the page shows no heading with this id", k.address)
 	}
 	return ""

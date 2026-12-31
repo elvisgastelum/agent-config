@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 452" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>De la idea a los tickets, paso a paso</title>
+  <desc>Dos columnas, tú y el agente. Escribes la idea. El agente busca datos y pregunta. Respondes. El agente busca huecos y vuelve a preguntar mientras encuentre alguno. Luego escribe los tickets. Los lees y abres una sesión nueva para construir.</desc>
+  <rect x="0.5" y="0.5" width="339" height="451" rx="10" fill="#ffffff" stroke="#888888"/>
+  <path d="M170 44 V436" stroke="#bbbbbb" stroke-dasharray="4 4" fill="none"/>
+  <g fill="#e0e0e0" stroke="#333333">
+    <rect x="14" y="48" width="140" height="44" rx="6"/>
+    <rect x="14" y="192" width="140" height="44" rx="6"/>
+    <rect x="14" y="392" width="140" height="44" rx="6"/>
+  </g>
+  <g fill="#f2f2f2" stroke="#333333">
+    <rect x="186" y="120" width="140" height="44" rx="6"/>
+    <rect x="186" y="264" width="140" height="44" rx="6"/>
+    <rect x="186" y="336" width="140" height="44" rx="6"/>
+  </g>
+  <g fill="none" stroke="#333333" stroke-width="1.5">
+    <path d="M84 92 V142 H177"/>
+    <path d="M256 164 V214 H163"/>
+    <path d="M84 236 V286 H177"/>
+    <path d="M256 308 V327"/>
+    <path d="M256 380 V414 H163"/>
+    <path d="M300 264 V173"/>
+  </g>
+  <g fill="#333333">
+    <path d="M176 137 V147 L186 142 Z"/>
+    <path d="M164 209 V219 L154 214 Z"/>
+    <path d="M176 281 V291 L186 286 Z"/>
+    <path d="M251 326 H261 L256 336 Z"/>
+    <path d="M164 409 V419 L154 414 Z"/>
+    <path d="M295 174 H305 L300 164 Z"/>
+  </g>
+  <g fill="#111111" text-anchor="middle">
+    <text x="84" y="32" font-weight="bold">Tú</text>
+    <text x="256" y="32" font-weight="bold">El agente</text>
+    <text x="84" y="75">escribes la idea</text>
+    <text x="256" y="139">busca datos,</text>
+    <text x="256" y="156">hace preguntas</text>
+    <text x="84" y="219">respondes</text>
+    <text x="256" y="291">busca huecos</text>
+    <text x="256" y="355">escribe y revisa</text>
+    <text x="256" y="372">los tickets</text>
+    <text x="84" y="411">lees los tickets,</text>
+    <text x="84" y="428">y abres otra sesión</text>
+  </g>
+  <text x="292" y="240" text-anchor="end" fill="#111111">hay un hueco</text>
+</svg>

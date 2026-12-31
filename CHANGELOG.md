@@ -6,6 +6,10 @@ the release workflow.
 
 ## Unreleased
 
+### The guide
+
+- The guide for people is now also in Spanish: every page, question and diagram, and the pages of the commands. `agi guide --serve --lang=es-MX` opens it, `agi guide --epub --lang=es-MX` writes it as `agi-guide.es-MX.epub`, and on the website a button on each page leads to the same page in the other language. English stays the default, and the addresses of the English pages stay the same. The guide for agents and the messages of `agi` are in English only. See [The guide for people](https://github.com/elvisgastelum/agent-config/blob/main/docs/guide.md#the-guide-for-people).
+
 ## v0.37.1
 
 This release fixes three bugs and brings a guide to agi, for people and for agents. Plans and `.plans` settings stay as they are, so v0.37.0 and v0.37.1 work side by side in a team.

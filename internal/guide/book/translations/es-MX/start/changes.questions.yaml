@@ -1,0 +1,27 @@
+- question: Tenías tu propia skill `commit` antes de instalar el elemento `commit`. Ahora desinstalas el elemento. ¿Qué pasa con tu skill?
+  answers:
+    - text: Se pierde, porque la instalación escribió encima
+      explanation: agi copia tu archivo completo a su carpeta `backups` antes de escribir el suyo.
+    - text: Regresa desde el respaldo
+      correct: true
+      explanation: agi guardó tu archivo antes de escribir el suyo, y al desinstalar lo vuelve a poner en su lugar.
+    - text: Tienes que copiarla a mano desde los respaldos
+      explanation: El respaldo está ahí, pero al desinstalar se restaura el archivo sin que tengas que hacer nada.
+- question: Cambiaste una skill que instaló agi y ahora desinstalas el elemento. ¿Qué pasa con el archivo que cambiaste?
+  answers:
+    - text: Se borra como los demás archivos
+      explanation: Al desinstalar se conserva un archivo de agi que editaste. Solo se borra si agregas `--force`.
+    - text: agi escribe su propia versión encima
+      explanation: Eso pasa en la siguiente instalación o actualización, después de guardar tu copia en `backups`. Desinstalar no lo hace.
+    - text: Se queda, agi te dice cuál es, y `--force` lo quita
+      correct: true
+      explanation: Tu cambio no se tira sin que tú lo digas. Lo dices con `--force`.
+- question: Quieres que alguien de tu equipo reciba el elemento `commit` junto con tu repositorio. ¿Qué haces?
+  answers:
+    - text: Ejecutar `agi install commit --project <folder>` y hacer commit de los archivos
+      correct: true
+      explanation: Los archivos viven en el repositorio, así que git los comparte. La otra persona también necesita agi.
+    - text: Ejecutar `agi install commit` y pedirle a esa persona que haga pull
+      explanation: Eso instala para tu usuario, en tu propia carpeta de configuración. git no la comparte.
+    - text: Hacer commit de la carpeta `~/.local/state/agent-config`
+      explanation: Esa carpeta es el registro y los respaldos de agi en tu computadora. No le instala nada a nadie más.

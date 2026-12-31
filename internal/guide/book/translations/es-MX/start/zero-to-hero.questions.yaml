@@ -1,0 +1,56 @@
+- question: Terminaste de planear una función en una sesión larga. ¿Por qué la construyes en una nueva?
+  answers:
+    - text: "Una sesión nueva lee solo el ticket, así que se mantiene enfocada."
+      correct: true
+      explanation: La entrevista llenó la sesión anterior. El ticket tiene lo que necesita quien construye, y en Claude Code la protección de planeación sigue activa hasta que termina la sesión.
+    - text: "El plan se borra cuando termina la sesión de planeación."
+      explanation: El plan es una carpeta en tu repositorio. Se queda después de la sesión, y por eso una sesión nueva lo puede encontrar.
+    - text: "Una sesión nueva es la única forma de elegir otro agente para la revisión."
+      explanation: La revisión la hace otro agente desde la misma sesión. Empezar de nuevo tiene que ver con lo que lee quien construye.
+- question: Durante la planeación, el agente pregunta dónde debe estar la exportación. Te saltas la pregunta. ¿Qué pasa?
+  answers:
+    - text: "El agente deja de planear hasta que respondas."
+      explanation: Puedes saltarte una pregunta. El agente tiene una recomendación para cada una y la usa.
+    - text: "El agente toma su recomendación y la anota en las decisiones del plan."
+      correct: true
+      explanation: Las decisiones la muestran con `recommendation` en `decided_by`, junto con la razón, así que la puedes revisar después.
+    - text: "El punto queda abierto y decide el agente que construye el ticket."
+      explanation: Cada pregunta abierta recibe respuesta antes de que haya código. Un agente que tiene que adivinar al construir puede construir lo que no era.
+- question: Un ticket dice que hay que ordenar las reservaciones por fecha. ¿Qué criterio de terminado puedes usar?
+  answers:
+    - text: "El orden funciona bien en la página de reservaciones."
+      explanation: Nadie puede comprobar "funciona bien". Una prueba o una persona necesita un resultado que buscar.
+    - text: "El código para ordenar está escrito."
+      explanation: El código puede estar escrito y aun así ordenar mal. La comprobación tiene que ver lo que pasa.
+    - text: "Las reservaciones están en un orden lógico."
+      explanation: Dos personas pueden no estar de acuerdo en qué es lógico. La comprobación tiene que decir cuál es el orden.
+    - text: "Una prueba con tres reservaciones de fechas distintas encuentra primero la más nueva."
+      correct: true
+      explanation: Dice la entrada y el resultado, así que una prueba puede pasar o fallar. Quien construye no vio nada de tu conversación y sabe qué construir.
+- question: Dos tickets no necesitan nada el uno del otro, pero ambos cambian `src/bookings/routes.ts`. ¿Deben ir en la misma ola?
+  answers:
+    - text: "Sí. Ninguno necesita el resultado del otro, así que pueden empezar juntos."
+      explanation: Cada uno trabajaría en su propia copia del mismo archivo, y los dos cambios pueden chocar al fusionar.
+    - text: "No. El segundo espera hasta que se fusione el primero."
+      correct: true
+      explanation: El plan dice qué archivos cambia cada ticket. El agente los compara y no construye a la vez dos tickets sobre el mismo archivo.
+    - text: "No importa. agi ve el archivo compartido y mueve un ticket por su cuenta."
+      explanation: Sí importa, y agi calcula las olas solo a partir de qué ticket espera a cuál. El agente tiene que comparar los archivos.
+- question: "`/continue` abrió un pull request y se detuvo. El ticket todavía dice `in_progress`. ¿Qué haces?"
+  answers:
+    - text: "Leer el pull request en GitHub y fusionarlo. El siguiente `/continue` marca el ticket como terminado."
+      correct: true
+      explanation: Con un ticket a la vez, el clic de fusionar es tuyo. El ticket sigue en curso hasta que un `/continue` posterior ve la fusión.
+    - text: "Esperar. El agente fusiona el pull request después de un rato."
+      explanation: El agente ya se detuvo. Aquí no fusiona, así que el pull request te está esperando.
+    - text: "Iniciar otra vez el mismo ticket, porque la ejecución falló."
+      explanation: Nada falló. Un ticket en curso con un pull request abierto es el estado normal antes de fusionar.
+- question: El agente fusionó el primero de dos pull requests. La segunda rama trae main sin conflictos. ¿Por qué vuelve a ejecutar las comprobaciones?
+  answers:
+    - text: "Porque GitHub no puede fusionar una rama sin un título de commit nuevo."
+      explanation: El título de un commit no tiene nada que ver. La razón es lo que cambió en main.
+    - text: "Porque las comprobaciones de la primera vez se borran con el primer worktree."
+      explanation: Borrar un worktree es solo limpieza. El problema es que ahora el segundo cambio se junta con código con el que no se probó.
+    - text: "Porque dos cambios que funcionan por separado pueden fallar juntos."
+      correct: true
+      explanation: Que no haya conflicto solo significa que git pudo combinar las líneas. No demuestra que el resultado siga funcionando.

@@ -1,0 +1,27 @@
+- question: Escribiste `/planning`, respondiste sus preguntas y cerraste la sesión. ¿Dónde está ahora tu decisión?
+  answers:
+    - text: Se fue con la sesión, así que la próxima vez la repites.
+      explanation: La planeación guarda las decisiones en archivos, así que no se borran al cerrar la sesión.
+    - text: En la carpeta `.plans` de tu repositorio, donde otra sesión la puede leer después.
+      correct: true
+      explanation: Ahí guarda la planeación lo que pediste, las decisiones y los tickets.
+    - text: En la memoria del modelo, que la recuerda por sí solo.
+      explanation: Una sesión nueva empieza sin la memoria de la anterior. Lo que pasa de una a otra es lo que se escribió en archivos.
+- question: Quieres corregir un error de dedo en una etiqueta. ¿Qué conviene más?
+  answers:
+    - text: Pedirle a tu agente que lo corrija, sin un plan.
+      correct: true
+      explanation: Un cambio que puedes decir en una frase no necesita un plan.
+    - text: Ejecutar primero `/planning`, para que el error tenga un ticket.
+      explanation: La planeación te hace preguntas y escribe archivos, y eso es más trabajo de lo que vale este cambio.
+    - text: Instalar primero todos los elementos y después pedir la corrección.
+      explanation: No necesitas todos los elementos, y ninguno hace falta para corregir un error de dedo.
+- question: Usas Codex con el elemento `commit` y esperas que se rechace un commit que tiene cuerpo. ¿Qué obtienes?
+  answers:
+    - text: Una protección rechaza el commit, igual que en Claude Code.
+      explanation: Las protecciones solo funcionan en Claude Code.
+    - text: Nada, porque agi no configura Codex.
+      explanation: agi sí configura Codex, que recibe las skills y las reglas.
+    - text: La regla como texto, que el agente puede pasar por alto.
+      correct: true
+      explanation: Los demás agentes reciben las mismas reglas como texto, y ninguna protección las hace cumplir.

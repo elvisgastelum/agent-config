@@ -407,16 +407,17 @@ func boundPort(port, wanted int) int {
 func TestGreeting(t *testing.T) {
 	tests := []struct {
 		asked, port int
-		want        string
+		path, want  string
 	}{
-		{0, DefaultPort, "Serving on http://127.0.0.1:4747/\nPress Ctrl+C to stop.\n"},
-		{0, 5000, "note: port 4747 is not free, using 5000\n" +
+		{0, DefaultPort, "", "Serving on http://127.0.0.1:4747/\nPress Ctrl+C to stop.\n"},
+		{0, 5000, "", "note: port 4747 is not free, using 5000\n" +
 			"Serving on http://127.0.0.1:5000/\nPress Ctrl+C to stop.\n"},
-		{5000, 5000, "Serving on http://127.0.0.1:5000/\nPress Ctrl+C to stop.\n"},
+		{5000, 5000, "", "Serving on http://127.0.0.1:5000/\nPress Ctrl+C to stop.\n"},
+		{5000, 5000, "es-MX/", "Serving on http://127.0.0.1:5000/es-MX/\nPress Ctrl+C to stop.\n"},
 	}
 	for _, test := range tests {
-		if got := greeting(test.asked, test.port); got != test.want {
-			t.Errorf("greeting(%d, %d) = %q, want %q", test.asked, test.port, got, test.want)
+		if got := greeting(test.asked, test.port, test.path); got != test.want {
+			t.Errorf("greeting(%d, %d, %q) = %q, want %q", test.asked, test.port, test.path, got, test.want)
 		}
 	}
 }
@@ -454,14 +455,14 @@ func TestNoTerminalNoBrowser(t *testing.T) {
 
 func TestBrowserGetsTheAddressOnce(t *testing.T) {
 	asked := make(chan string, 2)
-	server := start(t, Options{Files: site, Terminal: true, Open: func(url string) error {
+	server := start(t, Options{Files: site, Path: "es-MX/", Terminal: true, Open: func(url string) error {
 		asked <- url
 		return nil
 	}})
 	select {
 	case got := <-asked:
-		if got != server.address {
-			t.Errorf("Open(%q), want %q", got, server.address)
+		if got != server.address+"es-MX/" {
+			t.Errorf("Open(%q), want %q", got, server.address+"es-MX/")
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("Open was not called")

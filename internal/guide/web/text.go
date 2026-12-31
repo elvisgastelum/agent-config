@@ -54,10 +54,10 @@ type indexHeading struct {
 	Text string `json:"text"`
 }
 
-// searchIndex returns the JSON file the search reads.
-func searchIndex(entries []entry) ([]byte, error) {
+// searchIndex returns the JSON file the search of the edition reads. Its paths start at the folder of the edition.
+func searchIndex(ed edition) ([]byte, error) {
 	pages := []indexPage{}
-	for _, e := range entries {
+	for _, e := range ed.entries {
 		if !e.isPage() || !e.listed {
 			continue
 		}
@@ -66,7 +66,7 @@ func searchIndex(entries []entry) ([]byte, error) {
 			return nil, errors.New(e.path + ": " + err.Error())
 		}
 		pages = append(pages, indexPage{
-			Path: e.path, Section: e.section.Title(), Title: plain(e.Title), Summary: plain(e.Summary), Headings: headings, Text: text,
+			Path: strings.TrimPrefix(e.path, ed.folder), Section: e.section.Title(ed.Book.Lang), Title: plain(e.Title), Summary: plain(e.Summary), Headings: headings, Text: text,
 		})
 	}
 	var out bytes.Buffer

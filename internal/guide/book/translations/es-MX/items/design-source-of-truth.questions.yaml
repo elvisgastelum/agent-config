@@ -1,0 +1,9 @@
+- question: Un tipo de trabajo tiene el modo `suggested` y no tienes un diseño a la mano. ¿Qué pasa?
+  answers:
+    - text: Pregunta una vez, anota por qué y sigue.
+      correct: true
+      explanation: En este modo un diseño es bienvenido, pero el trabajo no lo espera.
+    - text: El trabajo se detiene hasta que des un diseño.
+      explanation: Ese es el modo `required`, en el que también puedes decir por qué el trabajo sigue sin diseño.
+    - text: No pregunta nada.
+      explanation: Ese es el modo `off`.

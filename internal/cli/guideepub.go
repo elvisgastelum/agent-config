@@ -27,17 +27,21 @@ func guideEPUB(b *book.Book, agiVersion string, date time.Time) ([]byte, error) 
 	return out.Bytes(), nil
 }
 
-// GuideSite is the files of the website of the guide for people, as `agi guide --serve` shows them.
+// GuideSite is the files of the website of the guide for people in every language, as `agi guide --serve` shows them.
 func GuideSite(agiVersion string, date time.Time) (fs.FS, error) {
-	b, err := GuideBook()
-	if err != nil {
-		return nil, err
+	var editions []web.Edition
+	for _, lang := range book.Langs() {
+		b, err := GuideBook(lang)
+		if err != nil {
+			return nil, err
+		}
+		file, err := guideEPUB(b, agiVersion, date)
+		if err != nil {
+			return nil, err
+		}
+		editions = append(editions, web.Edition{Book: b, EPUB: file})
 	}
-	file, err := guideEPUB(b, agiVersion, date)
-	if err != nil {
-		return nil, err
-	}
-	return web.Site(b, web.Options{EPUB: file, Version: agiVersion})
+	return web.Site(agiVersion, editions...)
 }
 
 // thisBuild is the version and the date of this binary.
@@ -64,7 +68,7 @@ func buildDate(info *debug.BuildInfo) time.Time {
 
 // saveEPUB writes data to the file name and returns its full path. A file that is there already stops it, unless
 // force is set. The data goes to a temporary file next to it first, so a failure leaves nothing behind.
-func saveEPUB(name string, data []byte, force bool) (string, error) {
+func saveEPUB(name string, data []byte, force bool, lang book.Lang) (string, error) {
 	path := name
 	if name == "~" || strings.HasPrefix(name, "~/") || strings.HasPrefix(name, "~"+string(os.PathSeparator)) {
 		path = filepath.Join(paths.FromOS().Home(), name[1:]) // no shell expands it after --epub=
@@ -73,7 +77,7 @@ func saveEPUB(name string, data []byte, force bool) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("cannot write %s: %w", name, err)
 	}
-	target, mode, err := epubTarget(name, path, force)
+	target, mode, err := epubTarget(name, path, force, lang)
 	if err != nil {
 		return "", err
 	}
@@ -85,7 +89,7 @@ func saveEPUB(name string, data []byte, force bool) (string, error) {
 
 // epubTarget checks path, the full path of name, and returns the file to write and the permissions of the file
 // that is there, 0 for none. A link stays a link: the file it leads to is the one to write.
-func epubTarget(name, path string, force bool) (target string, mode fs.FileMode, err error) {
+func epubTarget(name, path string, force bool, lang book.Lang) (target string, mode fs.FileMode, err error) {
 	dir := filepath.Dir(path)
 	if st, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) || err == nil && !st.IsDir() {
 		return "", 0, usageErrorf("cannot write %s: there is no folder %s; make it first, or name another file with --epub=<file>", path, dir)
@@ -97,7 +101,11 @@ func epubTarget(name, path string, force bool) (target string, mode fs.FileMode,
 	}
 	st, err := os.Stat(path) // of the file a link leads to
 	if os.IsPathSeparator(name[len(name)-1]) || err == nil && st.IsDir() {
-		return "", 0, usageErrorf("cannot write %s: it names a folder; type `agi guide --epub=%s`", path, filepath.Join(path, web.EPUBName))
+		inside := filepath.Join(path, web.EPUBName(lang))
+		if lang != book.English {
+			inside += " --lang=" + string(lang)
+		}
+		return "", 0, usageErrorf("cannot write %s: it names a folder; type `agi guide --epub=%s`", path, inside)
 	}
 	switch {
 	case missing:

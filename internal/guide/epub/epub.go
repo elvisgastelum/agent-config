@@ -20,10 +20,25 @@ import (
 )
 
 const (
-	guideTitle = "The agi guide"
-	mimetype   = "application/epub+zip"
-	folder     = "EPUB/" // of everything but mimetype and META-INF
+	mimetype = "application/epub+zip"
+	folder   = "EPUB/" // of everything but mimetype and META-INF
 )
+
+// words are those of the file itself in the language Lang.
+type words struct {
+	Lang                     book.Lang
+	Title, Contents, Version string
+	Outdated, Untranslated   string // the notes on a page
+}
+
+var wordsOf = map[book.Lang]words{
+	book.English: {Lang: book.English, Title: "The agi guide", Contents: "Contents", Version: "Version"},
+	book.Spanish: {
+		Lang: book.Spanish, Title: "La guía de agi", Contents: "Contenido", Version: "Versión",
+		Outdated:     "La página en inglés cambió después de esta traducción.",
+		Untranslated: "Esta página todavía no está en español. Aquí está en inglés.",
+	},
+}
 
 var mediaTypes = map[string]string{
 	".xhtml": "application/xhtml+xml", ".svg": "image/svg+xml", ".css": "text/css", ".ncx": "application/x-dtbncx+xml",
@@ -57,12 +72,13 @@ type group struct {
 	Pages  []point
 }
 
-// Write writes the book to w as an EPUB. It leaves out drafts without text and all questions.
+// Write writes the book to w as an EPUB in its language. It leaves out drafts without text and all questions.
 func Write(w io.Writer, b *book.Book, o Options) error {
 	if strings.TrimSpace(o.Version) == "" || o.Date.IsZero() {
 		return errors.New("the version and the date are required")
 	}
-	kept := &book.Book{}
+	t := wordsOf[b.Lang]
+	kept := &book.Book{Lang: b.Lang}
 	for _, p := range b.Pages {
 		if !p.Draft || strings.TrimSpace(p.XHTML) != "" {
 			kept.Pages = append(kept.Pages, p)
@@ -79,24 +95,31 @@ func Write(w io.Writer, b *book.Book, o Options) error {
 	for i, p := range kept.Pages {
 		if p.Section != section {
 			section = p.Section
-			groups = append(groups, group{Number: len(groups) + 1, Title: section.Title()})
+			groups = append(groups, group{Number: len(groups) + 1, Title: section.Title(b.Lang)})
 		}
 		g := &groups[len(groups)-1]
 		g.Pages = append(g.Pages, point{Title: p.Title, File: pageFile(p), Order: i + 1})
-		content = append(content, entry{pageFile(p), execute("page", map[string]string{
-			"Title": p.Title, "Section": section.Title(), "Summary": p.Summary,
+		page := map[string]any{
+			"T": t, "Title": p.Title, "Section": section.Title(b.Lang), "Summary": p.Summary,
 			"XHTML": codeLines(kept.RewriteLinks(p.XHTML, pageFile)),
-		})})
+		}
+		switch {
+		case p.Lang != b.Lang:
+			page["Note"], page["Lang"] = t.Untranslated, p.Lang
+		case p.Outdated:
+			page["Note"] = t.Outdated
+		}
+		content = append(content, entry{pageFile(p), execute("page", page)})
 		for _, f := range p.Files {
 			content = append(content, entry{f.Name, f.Data})
 		}
 	}
 
-	nav := entry{"nav.xhtml", execute("nav", groups)}
+	nav := entry{"nav.xhtml", execute("nav", map[string]any{"T": t, "Title": t.Contents, "Groups": groups})}
 	style := entry{"style.css", []byte(styleSheet)}
-	title := entry{"title.xhtml", execute("title", map[string]string{"Title": guideTitle, "Version": o.Version, "Date": date})}
+	title := entry{"title.xhtml", execute("title", map[string]any{"T": t, "Title": t.Title, "Version": o.Version, "Date": date})}
 	id := identifier(append([]entry{nav, style, title}, content...))
-	ncx := entry{"toc.ncx", execute("ncx", map[string]any{"ID": id, "Title": guideTitle, "Groups": groups})}
+	ncx := entry{"toc.ncx", execute("ncx", map[string]any{"T": t, "ID": id, "Title": t.Title, "Groups": groups})}
 
 	manifest := append([]entry{nav, ncx, style, title}, content...)
 	spine := []string{title.Name, nav.Name}
@@ -106,7 +129,7 @@ func Write(w io.Writer, b *book.Book, o Options) error {
 		}
 	}
 	opf := entry{"package.opf", execute("package", map[string]any{
-		"ID": id, "Title": guideTitle, "Date": date, "Manifest": manifest, "Spine": spine,
+		"T": t, "ID": id, "Title": t.Title, "Date": date, "Manifest": manifest, "Spine": spine,
 	})}
 	return writeZip(w, append([]entry{opf, nav, ncx, style, title}, content...))
 }
