@@ -61,6 +61,9 @@ func newPlanNewCommand() *cobra.Command {
 				return err
 			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "created %s in %s (tracker %s, ids %s-...)\n", rep.Plan.ID, rep.Plan.Dir, tracker, rep.Prefix)
+			if rep.Hint != "" {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "hint: %s\n", rep.Hint)
+			}
 			return nil
 		},
 	}

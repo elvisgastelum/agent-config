@@ -45,7 +45,8 @@ type NewOptions struct {
 type NewReport struct {
 	Plan      Plan // the new plan: FormatText, Dir in the current checkout
 	Prefix    string
-	Gitignore bool // EnsureGitignore wrote .plans/.gitignore
+	Gitignore bool   // EnsureGitignore wrote .plans/.gitignore
+	Hint      string // what the team should do about the plan, "" for nothing
 }
 
 // ExistsError means a plan with that name exists already.

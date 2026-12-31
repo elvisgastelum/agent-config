@@ -364,3 +364,20 @@ func TestBodyRecordMatchesKinds(t *testing.T) {
 		}
 	}
 }
+
+// TestHintOfAnOldMinimum: agi before 0.38.0 cannot read a new plan, and the plan repo may let it in.
+func TestHintOfAnOldMinimum(t *testing.T) {
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	for name, tc := range map[string]struct {
+		minimum string
+		hint    bool
+	}{"one": {"0.37.1", true}, "two": {"0.38.0-exp.2", false}, "three": {"0.38.0", false}, "four": {"0.39.0", false}} {
+		s.Settings.MinAgiVersion = tc.minimum
+		rep, err := s.New(context.Background(), planstore.NewOptions{Kind: "epic", Name: name, Request: "x", Tracker: "store", Now: december})
+		if err != nil || strings.Contains(rep.Hint, "lets in agi "+tc.minimum) != tc.hint || (rep.Hint != "") != tc.hint {
+			t.Errorf("%s: hint %q, %v", tc.minimum, rep.Hint, err)
+		}
+	}
+}

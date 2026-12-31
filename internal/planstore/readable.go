@@ -195,7 +195,9 @@ var readableColumns = map[string]string{
 // newerTable is in the engine of a plan with readable ids, with one row. agi v0.37.1 and older would write records
 // with ids of the old kind into the plan, but they refuse a store with rows in a table that they do not know, and
 // print its name.
-const newerTable = "needs agi 0.38.0 or newer"
+const newerTable = "needs agi " + readableSince + " or newer"
+
+const readableSince = "0.38.0"
 
 func isReadable(ctx context.Context, q querier) (bool, error) {
 	cols, err := tableColumns(ctx, q, newerTable)

@@ -91,3 +91,11 @@ func TestPlanNewOutsideARepo(t *testing.T) {
 		t.Fatalf("code=%d err=%q", code, errs)
 	}
 }
+
+func TestPlanNewInAnOlderPlanRepo(t *testing.T) {
+	_, a, _, _ := syncMachines(t)
+	_, errs := mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
+	if want := "hint: the plan repo " + a.Clone.Key + " lets in agi 0.30.0, but agi before 0.38.0 cannot read this plan; "; !strings.Contains(errs, want) {
+		t.Errorf("stderr %q, want %q", errs, want)
+	}
+}

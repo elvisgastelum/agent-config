@@ -7,10 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // Store is where the plans of a checkout are: in .plans of the checkout, and in the managed clone of
@@ -184,7 +186,13 @@ func (s Store) New(ctx context.Context, o NewOptions) (NewReport, error) {
 	if _, err := createPlanDir(s.Repo.Plans, p, files); err != nil {
 		return NewReport{}, err
 	}
-	return NewReport{Plan: p, Prefix: o.Prefix}, nil
+	rep := NewReport{Plan: p, Prefix: o.Prefix}
+	oldest, _, _ := strings.Cut(s.Settings.MinAgiVersion, "-") // a pre-release of readableSince can read it
+	if met, _ := version.MeetsMinimum(oldest, readableSince); !met {
+		rep.Hint = fmt.Sprintf("the plan repo %s lets in agi %s, but agi before %s cannot read this plan; raise minAgiVersion in %s to %s when every machine has it",
+			s.Repo.Key, oldest, readableSince, planrepo.SettingsFile, readableSince)
+	}
+	return rep, nil
 }
 
 // Summaries is Summaries for a Store.
