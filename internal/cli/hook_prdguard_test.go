@@ -31,7 +31,7 @@ type guardCase struct {
 
 func loadPRDGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	t.Helper()
-	return loadGuardCases(t, "prd-guard", 202)
+	return loadGuardCases(t, "prd-guard", 207)
 }
 
 // loadGuardCases reads testdata/hooks/<suite>.json, which must have want cases.

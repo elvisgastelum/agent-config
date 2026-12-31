@@ -1,0 +1,220 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"runtime/debug"
+	"testing"
+	"time"
+)
+
+// epubFolder is an empty current folder in a sandbox home.
+func epubFolder(t *testing.T) string {
+	t.Helper()
+	contentEnv(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	return dir
+}
+
+// fullPath is the path as `agi guide --epub` prints it: temp folders may be links.
+func fullPath(t *testing.T, name string) string {
+	t.Helper()
+	path, err := filepath.Abs(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func epubBytes(t *testing.T) string {
+	t.Helper()
+	data, err := guideEPUB(guideBookOf(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// names is the names of the entries of dir.
+func names(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out
+}
+
+func TestGuideEPUBFile(t *testing.T) {
+	dir := epubFolder(t)
+	want := epubBytes(t)
+	path := fullPath(t, "agi-guide.epub")
+	write := func(args ...string) {
+		t.Helper()
+		out, errs := runWant(t, ExitOK, append([]string{"guide"}, args...)...)
+		if out != "Wrote "+path+"\n" || errs != "" {
+			t.Errorf("%q: stdout=%q stderr=%q, want the path %s", args, out, errs, path)
+		}
+		if readFile(t, path) != want {
+			t.Errorf("%q: not the bytes of the EPUB", args)
+		}
+	}
+	write("--epub")
+	if got := names(t, dir); !reflect.DeepEqual(got, []string{"agi-guide.epub"}) {
+		t.Errorf("the folder has %q", got)
+	}
+
+	writeFile(t, path, "mine")
+	_, errs := runWant(t, ExitUsage, "guide", "--epub")
+	wants(t, "a second call", errs, path, "--force")
+	if got := readFile(t, path); got != "mine" {
+		t.Errorf("the file changed to %.40q", got)
+	}
+	write("--epub", "--force")
+
+	path = filepath.Join(fullPath(t, t.TempDir()), "other.epub")
+	write("--epub=" + path)
+	if got := names(t, dir); len(got) != 1 {
+		t.Errorf("the folder has %q", got)
+	}
+}
+
+// No shell expands the ~ of --epub=~/guide.epub.
+func TestGuideEPUBInHome(t *testing.T) {
+	home := contentEnv(t)
+	out, _ := runWant(t, ExitOK, "guide", "--epub=~/guide.epub")
+	path := filepath.Join(home, "guide.epub")
+	if out != "Wrote "+path+"\n" || readFile(t, path) != epubBytes(t) {
+		t.Errorf("stdout=%q, want the file %s", out, path)
+	}
+	if got := names(t, "."); len(got) != 0 {
+		t.Errorf("the current folder has %q", got)
+	}
+	_, errs := runWant(t, ExitUsage, "guide", "--epub=~")
+	wants(t, "the home folder", errs, home, "names a folder")
+}
+
+func TestGuideEPUBRefusedTargets(t *testing.T) {
+	sep := string(filepath.Separator)
+	for _, tt := range []struct {
+		name, target string
+		usage        bool // false where the system decides between exit 1 and 2
+		link         bool
+	}{
+		{name: "a folder", target: "folder", usage: true},
+		{name: "a name of a folder", target: "new" + sep, usage: true},
+		{name: "no parent", target: "missing" + sep + "g.epub", usage: true},
+		{name: "a parent that is a file", target: "file" + sep + "g.epub"},
+		{name: "a dangling link", target: "dangling", usage: true, link: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := epubFolder(t)
+			if err := os.Mkdir("folder", 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, "file", "mine")
+			if tt.link {
+				if err := os.Symlink("nowhere", "dangling"); err != nil {
+					t.Skip(err)
+				}
+			}
+			path := fullPath(t, tt.target)
+			before := treeState(t, dir)
+			for _, force := range [][]string{nil, {"--force"}} {
+				args := append([]string{"guide", "--epub=" + tt.target}, force...)
+				code, out, errs := run(args...)
+				if code == ExitOK || tt.usage && code != ExitUsage || out != "" {
+					t.Errorf("%q: code=%d stdout=%q", args, code, out)
+				}
+				wants(t, tt.name, errs, path)
+				if after := treeState(t, dir); !reflect.DeepEqual(before, after) {
+					t.Errorf("%q: the folder changed", args)
+				}
+			}
+		})
+	}
+}
+
+func TestGuideEPUBThroughALink(t *testing.T) {
+	epubFolder(t)
+	writeFile(t, "real.epub", "mine")
+	if err := os.Symlink("real.epub", "link.epub"); err != nil {
+		t.Skip(err)
+	}
+	_, errs := runWant(t, ExitUsage, "guide", "--epub=link.epub")
+	wants(t, "a link", errs, fullPath(t, "link.epub"), "--force")
+	if got := readFile(t, "real.epub"); got != "mine" {
+		t.Errorf("the file changed to %.40q", got)
+	}
+	runWant(t, ExitOK, "guide", "--epub=link.epub", "--force")
+	if st, err := os.Lstat("link.epub"); err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link is no link anymore: %v", err)
+	}
+	if readFile(t, "real.epub") != epubBytes(t) {
+		t.Error("the file the link leads to has not the new bytes")
+	}
+}
+
+func TestGuideEPUBKeepsPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no such permissions")
+	}
+	epubFolder(t)
+	writeFile(t, "agi-guide.epub", "mine")
+	if err := os.Chmod("agi-guide.epub", 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runWant(t, ExitOK, "guide", "--epub", "--force")
+	st, err := os.Stat("agi-guide.epub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.Mode().Perm(); got != 0o600 {
+		t.Errorf("mode %o, want 600", got)
+	}
+}
+
+func TestWriteWholeLeavesNothingBehind(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "target")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(target, "inside"), "mine")
+	if err := writeWhole(target, []byte("new"), 0); err == nil {
+		t.Error("no error onto a folder that is not empty")
+	}
+	if got := names(t, dir); !reflect.DeepEqual(got, []string{"target"}) {
+		t.Errorf("the folder has %q", got)
+	}
+}
+
+func TestBuildDate(t *testing.T) {
+	info := func(key, value string) *debug.BuildInfo {
+		return &debug.BuildInfo{Settings: []debug.BuildSetting{{Key: key, Value: value}}}
+	}
+	fixed := buildDate(nil)
+	if fixed.IsZero() {
+		t.Error("the fixed date is zero")
+	}
+	for _, tt := range []struct {
+		name string
+		info *debug.BuildInfo
+		want time.Time
+	}{
+		{"vcs.time", info("vcs.time", "2026-03-04T05:06:07Z"), time.Date(2026, time.March, 4, 5, 6, 7, 0, time.UTC)},
+		{"no vcs.time", info("vcs.revision", "abc"), fixed},
+		{"an unparsable one", info("vcs.time", "yesterday"), fixed},
+	} {
+		if got := buildDate(tt.info); !got.Equal(tt.want) {
+			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

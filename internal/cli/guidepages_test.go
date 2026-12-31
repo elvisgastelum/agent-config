@@ -8,6 +8,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/commands"
+	"github.com/elvisgastelum/agent-config/internal/guide"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 	"github.com/elvisgastelum/agent-config/internal/version"
@@ -172,10 +173,20 @@ func TestGuidePageAccess(t *testing.T) {
 		"uninstall": {"not even when a skill says so."},
 		"run":       {"Alone it only lists"},
 		"plan":      {"Subcommands marked [read-only] run freely.", "Those marked [writes plans]"},
+		"guide":     {"--serve", "--epub", "only when the user asks"},
 	} {
 		wants(t, name, page(t, name), want...)
 	}
 	wants(t, "self-update", page(t, "self-update"), "not even when a skill says so.")
+}
+
+// An agent reads these texts, and the address of the server is for people.
+func TestGuidePageHasNoServerAddress(t *testing.T) {
+	for name, text := range map[string]string{"overview": guide.Text(), "guide": page(t, commands.Guide)} {
+		if strings.Contains(text, "127.0.0.1") {
+			t.Errorf("%s: has the address of the server", name)
+		}
+	}
 }
 
 func TestGuidePageItems(t *testing.T) {

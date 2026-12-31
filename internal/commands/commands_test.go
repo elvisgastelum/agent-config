@@ -283,6 +283,14 @@ func TestTrackingCommandsAreMarked(t *testing.T) {
 	}
 }
 
+// TestGuideOptionsAreRefused: a guard lets ReadFlags pass, and the options of guide serve and write.
+func TestGuideOptionsAreRefused(t *testing.T) {
+	path, c, _, ok := Find([]string{Guide})
+	if !ok || path != Guide || !c.ReadOnly() || len(c.ReadFlags) > 0 {
+		t.Errorf("guide: %q, found %v, read-only %v, ReadFlags %q", path, ok, c.ReadOnly(), c.ReadFlags)
+	}
+}
+
 // TestAllIsACopy: a caller cannot change a mark for the next one.
 func TestAllIsACopy(t *testing.T) {
 	list := All()

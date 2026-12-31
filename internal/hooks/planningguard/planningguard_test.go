@@ -209,7 +209,7 @@ func TestAgiCommands(t *testing.T) {
 				`--project . run plan progress`, `run --project . plan progress`, `run --json query x`, `run plan --plan x progress`,
 				`run plan progress --help`, `run plan new feat x "a -- b" --project=.`,
 				`run inbox`, `inbox`, `run inbox --help`, `run plan progress --plan x --project .`, `plan --plan run progress`,
-				`guide`, `guide run query`, `guide plan new`, `guide list`,
+				`guide`, `guide run query`, `guide plan new`, `guide list`, `guide planning`,
 			},
 			// query and plan keep the write check's own detail.
 			ShellWriteDetail: {
@@ -244,7 +244,7 @@ func TestAgiCommands(t *testing.T) {
 				`run delegate edit x`, `run delegate --help`, `run hook planning-guard`, `run statusline`, `run fix-claude-code diagnose`,
 				`catalog --yes`, `catalog --json=false`, `catalog x`, `status --json`, `doctor --json`, `config --json`, `run "query x"`,
 				`run --runtime claude plan progress`, `"run plan progress"`,
-				`guide --json`, `run guide`, `--project /tmp guide`,
+				`guide --json`, `run guide`, `--project /tmp guide`, `guide --serve`, `guide --epub`, `guide --epub=x.epub`,
 				// The write layer lets these pass; the allow-list does not.
 				`-v`,
 			},

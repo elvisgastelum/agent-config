@@ -2,8 +2,12 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"os/signal"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/spf13/cobra"
 
@@ -12,7 +16,10 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/guide"
 	"github.com/elvisgastelum/agent-config/internal/guide/card"
 	"github.com/elvisgastelum/agent-config/internal/guide/cards"
+	"github.com/elvisgastelum/agent-config/internal/guide/serve"
+	"github.com/elvisgastelum/agent-config/internal/guide/web"
 	"github.com/elvisgastelum/agent-config/internal/guide/workflows"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // guideList is the word that lists the pages instead of naming one.
@@ -28,33 +35,151 @@ func init() {
 			{form: "guide", text: "print the overview"},
 			{form: "guide list", text: "list every page"},
 			{form: "guide <name>", text: "print one page: a command, an item, a workflow or a concept"},
+			{form: "guide --serve [--port=<n>]", text: fmt.Sprintf("open the guide for people in your browser, until you press\n"+
+				"Ctrl+C; on port %d, or a free one when it is taken", serve.DefaultPort)},
+			{form: "guide --epub[=<file>] [--force]", text: "write the guide for people as an EPUB for an e-reader:\n" +
+				web.EPUBName + " in this folder, or <file>;\n" +
+				"a file that is there stays, unless you add --force"},
 		},
 		flags: flagSection(flagsHelp),
 	})
 }
 
+// guideOptions are the options of `agi guide` as typed.
+type guideOptions struct {
+	serve, force bool
+	port         portValue
+	epub         string
+}
+
+// portValue is what stands after --port. A --help there still asks for the help, also when another --port
+// follows: the guards let every call of guide with --help pass.
+type portValue struct {
+	typed string
+	help  bool
+}
+
+func (p *portValue) String() string { return p.typed }
+func (p *portValue) Type() string   { return "string" }
+
+func (p *portValue) Set(s string) error {
+	if s == "--help" || s == "-h" {
+		p.help = true
+	} else {
+		p.typed = s
+	}
+	return nil
+}
+
 // newGuideCommand is `agi guide`.
 func newGuideCommand() *cobra.Command {
-	return &cobra.Command{
+	var o guideOptions
+	cmd := &cobra.Command{
 		Use:  "guide [list | <name>]",
 		Args: cobra.ArbitraryArgs,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			text, ok, err := resolveGuide(args)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				names, err := guidePageNames()
-				if err != nil {
-					return err
-				}
-				return usageErrorf("no guide page %q; `agi guide list` describes the pages: %s",
-					strings.Join(args, " "), strings.Join(names, ", "))
-			}
-			_, _ = fmt.Fprint(cmd.OutOrStdout(), text)
-			return nil
-		},
+		RunE: func(cmd *cobra.Command, args []string) error { return runGuide(cmd, o, args) },
 	}
+	fs := cmd.Flags()
+	fs.BoolVar(&o.serve, "serve", false, "open the guide for people in your browser, until you press Ctrl+C")
+	fs.Var(&o.port, "port", fmt.Sprintf("with `--serve`: use exactly this port, from 1 to 65535 (default: %d, or a free one when it is taken)", serve.DefaultPort))
+	fs.StringVar(&o.epub, "epub", "", "write the guide for people as an EPUB for an e-reader: `"+web.EPUBName+"` in the current folder, or the file you name with `--epub=<file>`")
+	fs.Lookup("epub").NoOptDefVal = web.EPUBName
+	fs.BoolVar(&o.force, "force", false, "with `--epub`: replace the file when it is there already")
+	return cmd
+}
+
+// runGuide is a call of `agi guide`: a page for agents, or with an option the guide for people.
+func runGuide(cmd *cobra.Command, o guideOptions, args []string) error {
+	toFile, port := cmd.Flags().Changed("epub"), cmd.Flags().Changed("port")
+	switch {
+	case o.port.help:
+		return cmd.Help()
+	case o.serve && toFile:
+		return usageErrorf("--serve and --epub do not go together; type `agi guide --serve` or `agi guide --epub`")
+	case port && !o.serve:
+		return usageErrorf("--port goes only with --serve; type `agi guide --serve --port=<n>`")
+	case o.force && !toFile:
+		return usageErrorf("--force goes only with --epub; type `agi guide --epub --force`")
+	case o.serve && len(args) > 0:
+		return usageErrorf("--serve shows the whole guide and takes no page name; type `agi guide --serve`, or `agi guide %s` to print that page", strings.Join(args, " "))
+	case toFile && len(args) > 0:
+		return usageErrorf("--epub writes the whole guide and takes no page name; type `agi guide --epub`, or `agi guide --epub=<file>` to name the file")
+	case toFile && o.epub == "":
+		return usageErrorf("--epub= names no file; type `agi guide --epub`, or `agi guide --epub=<file>`")
+	case o.serve:
+		return serveGuide(cmd, o.port.typed, port)
+	case toFile:
+		return writeGuide(cmd, o)
+	}
+	return printGuide(cmd, args)
+}
+
+// printGuide prints the page that args name.
+func printGuide(cmd *cobra.Command, args []string) error {
+	text, ok, err := resolveGuide(args)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		names, err := guidePageNames()
+		if err != nil {
+			return err
+		}
+		return usageErrorf("no guide page %q; `agi guide list` describes the pages: %s",
+			strings.Join(args, " "), strings.Join(names, ", "))
+	}
+	_, _ = fmt.Fprint(cmd.OutOrStdout(), text)
+	return nil
+}
+
+// runServer is a seam for tests.
+var runServer = serve.Run
+
+// serveGuide shows the guide for people as a website until the person stops it. Without an exact port it takes
+// the default one or a free one.
+func serveGuide(cmd *cobra.Command, port string, exact bool) error {
+	var number uint64
+	if exact {
+		var err error
+		// serve.Run reads port 0 as "any", so it is no exact port.
+		if number, err = strconv.ParseUint(port, 10, 16); err != nil || number == 0 {
+			return usageErrorf("--port takes a number from 1 to 65535, not %q; type for example `agi guide --serve --port=8080`", port)
+		}
+	}
+	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	b, err := GuideBook()
+	if err != nil {
+		return err
+	}
+	file, err := guideEPUB(b)
+	if err != nil {
+		return err
+	}
+	site, err := web.Site(b, web.Options{EPUB: file, Version: version.String()})
+	if err != nil {
+		return err
+	}
+	out := cmd.OutOrStdout()
+	return runServer(ctx, serve.Options{Files: site, Port: int(number), Out: out, Terminal: isTerminal(out)})
+}
+
+// writeGuide writes the guide for people to the file that --epub names.
+func writeGuide(cmd *cobra.Command, o guideOptions) error {
+	b, err := GuideBook()
+	if err != nil {
+		return err
+	}
+	data, err := guideEPUB(b)
+	if err != nil {
+		return err
+	}
+	path, err := saveEPUB(o.epub, data, o.force)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Wrote %s\n", path)
+	return nil
 }
 
 // resolveGuide is what `agi guide <words>` prints; false when the words name no page.

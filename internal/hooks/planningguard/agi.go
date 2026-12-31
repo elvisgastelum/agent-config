@@ -24,7 +24,7 @@ var (
 	// plainWord is an argument that cannot hide an option or a command.
 	plainWord = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 	// noHelpCall are the commands whose --help does not count as a help call: those that parse
-	// their own arguments, but for guide, which runs nothing, and delegate, which starts a headless
+	// their own arguments, but for guide, where help always wins, and delegate, which starts a headless
 	// agent these guards do not see.
 	noHelpCall = func() map[string]bool {
 		names := set("delegate")
@@ -43,7 +43,7 @@ func CLIReads(args []string, items ...string) bool {
 }
 
 // isGuide reports whether c is the core command guide. It starts without the preflight and prints
-// embedded texts, whatever words follow it.
+// embedded texts, whatever words follow it. Its options do more, and readCall refuses them.
 func isGuide(c commands.Command) bool { return c.Core() && c.Name == commands.Guide }
 
 // CLIWritesPages reports whether args call a command that makes or removes a page of the plan repo and that the item

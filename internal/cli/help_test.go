@@ -50,18 +50,26 @@ func TestRootHelpListsTheCoreCommands(t *testing.T) {
 	}
 }
 
-// TestRootHelpGuideLines: the three usage lines of guide are all it adds to the root help.
+// TestRootHelpGuideLines: the five usage lines of guide, with their continuation lines, are all it adds to
+// the root help.
 func TestRootHelpGuideLines(t *testing.T) {
-	var guideLines, rest []string
+	var guideLines, continued, rest []string
+	inGuide := false
 	for line := range strings.SplitSeq(helpText(), "\n") {
-		if strings.HasPrefix(line, "  agent-config "+commands.Guide) {
-			guideLines = append(guideLines, line)
-		} else {
-			rest = append(rest, line)
+		switch {
+		case strings.HasPrefix(line, "  agent-config "+commands.Guide):
+			guideLines, inGuide = append(guideLines, line), true
+		case inGuide && strings.HasPrefix(line, strings.Repeat(" ", descriptionColumn)):
+			continued = append(continued, guideLines[len(guideLines)-1])
+		default:
+			rest, inGuide = append(rest, line), false
 		}
 	}
-	if len(guideLines) != 3 {
-		t.Errorf("guide lines = %q, want 3", guideLines)
+	if len(guideLines) != 5 {
+		t.Errorf("guide lines = %q, want 5", guideLines)
+	}
+	if got := slices.Compact(continued); len(guideLines) == 5 && !slices.Equal(got, guideLines[3:]) {
+		t.Errorf("lines with continuation lines = %q, want the last two", got)
 	}
 	old := helpOrder
 	t.Cleanup(func() { helpOrder = old })

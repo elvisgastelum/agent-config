@@ -40,7 +40,7 @@ func guideBook(items []catalog.Item) (*book.Book, error) {
 func guideGenerated(items []catalog.Item) ([]book.Generated, error) {
 	var out []book.Generated
 	var runtimeRun []commands.Command
-	all := commands.All()
+	all := commandOrder()
 	for i, c := range all {
 		if c.RuntimeRun {
 			runtimeRun = append(runtimeRun, c)
@@ -65,6 +65,23 @@ func guideGenerated(items []catalog.Item) ([]book.Generated, error) {
 		})
 	}
 	return out, nil
+}
+
+// commandOrder is the commands as the menu of the guide lists them: those of agi, `agi run`, and those
+// under it, each group in the order of the table.
+func commandOrder() []commands.Command {
+	group := func(c commands.Command) int {
+		switch {
+		case c.Name == commands.Run:
+			return 1
+		case !c.Core():
+			return 2
+		}
+		return 0
+	}
+	all := commands.All()
+	slices.SortStableFunc(all, func(a, b commands.Command) int { return group(a) - group(b) })
+	return all
 }
 
 // forPeople rewords the texts that speak to an agent. Each from reads as after unwrap.
@@ -513,6 +530,8 @@ func readsOrWrites(c commands.Command, subs []subcommand) string {
 		return "It depends on the subcommand, see [Subcommands](#subcommands)."
 	case c.Name == commands.Run:
 		return "Alone it only lists. With a command after it, it does what that command does."
+	case c.Name == commands.Guide:
+		return "It only reads. With `--epub` it writes one file, the EPUB."
 	case c.Access == commands.Reads:
 		return "It only reads."
 	case c.Access == commands.WritesPlans:
@@ -581,8 +600,8 @@ func commandMarkdown(c commands.Command, r registration, items []catalog.Item) (
 		return "", err
 	}
 	subs := visibleSubs(c)
+	// The site and the EPUB show the summary above this text.
 	var b strings.Builder
-	b.WriteString(sentence(c.Summary) + "\n\n")
 	if c.Unavailable {
 		b.WriteString("It is not available yet: this agi only says so.\n\n")
 	}

@@ -73,6 +73,9 @@ func pageAccess(c commands.Command) string {
 	switch {
 	case c.Name == commands.Run:
 		s = "Alone it only lists, so run it freely; with a command after it, the mark of that command counts."
+	case c.Name == commands.Guide:
+		s = "[read-only]: run it freely, but not with `--serve` or `--epub`. Those two are for people, so use them only when the user asks: " +
+			"`--serve` keeps running until it is stopped, and `--epub` writes a file."
 	case c.Access == commands.Reads:
 		s = "[read-only]: run it freely."
 	case c.Access == commands.WritesPlans:
