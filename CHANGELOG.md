@@ -11,6 +11,7 @@ the release workflow.
 - **Your next install or update adds the new item `guide`.** An install for your user, and an update of `agi` when you have items installed for your user, also write the skill `agi` and a short block in the instructions file (`CLAUDE.md` or `AGENTS.md`) of the agents they are for, so that they look up an `agi` command before they use one they do not know. The command says so once. `agi uninstall guide` takes it out, and agi remembers: no later install or update adds it to those agents again. When all your items are in repositories, an update does not add it, but a plain `agi install` does, for the agents it finds. See [When it comes on its own](https://github.com/elvisgastelum/agent-config/blob/main/docs/guide.md#when-it-comes-on-its-own).
 - `agi install a b` and `agi uninstall a b` now stop with an error and change nothing. Before, they took the first item and dropped the others without a word. Run the command once for each item.
 - `agi install`, `agi uninstall`, `agi finish-upgrade` and Reset ladder choices stop when `config.json` is not valid JSON. Before, they saved the defaults over it, and the list of installed items was lost.
+- `agi self-update --restore` to v0.36.0 or older now also removes what `track` installed since. Before, the inbox hooks of the tracking `plan-repo` stayed, and the older `agi`, which does not know them, blocked every prompt in Claude Code. If you go back from v0.37.0, see [Upgrading](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md) first.
 
 ## v0.37.0
 

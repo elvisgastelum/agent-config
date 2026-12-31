@@ -100,6 +100,8 @@ After v0.36.0 the item `kaneo` is the mode `kaneo` of the item [`track`](setting
 
 **Going back.** `agi self-update --restore` brings back the `config.json` and the records from before the update, with the `kaneo` item. Without a restore point, an older `agi` does not know `track`: from v0.33.0 on it lists the item as `not in this version` and leaves its files alone, and an even older one drops it from `config.json`. Install the `kaneo` item there again to manage the files.
 
+v0.37.0 leaves files of `track` behind when you go back after you changed its mode. The inbox hooks of `plan-repo` then block every prompt in Claude Code, because the older `agi` does not know them. Run `agi uninstall track` in v0.37.0 before you go back, and `agi uninstall track --project <dir>` for each repository where you changed the mode. If you went back already, run `agi self-update --restore` to return to v0.37.0, uninstall `track` in the same way, then run `agi self-update --restore` again. v0.37.1 and later remove these files themselves. Updating from v0.37.0 to one of them replaces the restore point, so `--restore` then goes back to v0.37.0 and no longer to the version before it.
+
 | Old command | New command |
 | --- | --- |
 | `agi install kaneo --url <url>` | `agi install track --tracking kaneo --url <url>` |

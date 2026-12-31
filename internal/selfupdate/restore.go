@@ -161,23 +161,30 @@ type restored struct {
 // a runtime alone that only the replaced version knows, and does not run when the configuration
 // lists nothing. This comes after it, because it hands what it knows of a replaced hook entry on to
 // the new one. What it wrote itself stays when its version is another one than the running one, whose
-// catalog may not know it. It returns notes about files that stayed edited.
+// catalog may not know it. That version also reads the configuration with the item names in it, so what
+// is under a newer name of a listed item goes. The records of a project whose folder is missing stay:
+// nothing can be undone there now, and without them no version would find the files later. It returns
+// notes about files that stayed edited.
 func (o Options) removeLeftovers(known map[string]bool, restored string, reapplied bool) []string {
 	if known == nil {
 		return nil
 	}
 	engine := app.New(o.env()).Engine
+	names, otherVersion := catalog.ConfigOptions(), reapplied && restored != o.current()
+	if otherVersion {
+		names.Renames = nil
+	}
 	// A file that is not valid JSON would load as one that lists nothing.
 	err := config.CheckFile(o.env().ConfigPath())
 	var cfg config.Config
 	if err == nil {
-		cfg, err = config.LoadWith(o.env().ConfigPath(), catalog.ConfigOptions())
+		cfg, err = config.LoadWith(o.env().ConfigPath(), names)
 	}
 	var results []ops.UndoResult
 	if err == nil {
 		results, err = engine.Uninstall(func(r *manifest.Record) bool {
-			written := reapplied && restored != o.current() && r.Version != nil && *r.Version == restored
-			return !written && !known[manifest.RecordKey(r)] && !listed(cfg, r)
+			written := otherVersion && r.Version != nil && *r.Version == restored
+			return !written && !known[manifest.RecordKey(r)] && !listed(cfg, r) && !folderMissing(r)
 		}, false)
 	}
 	if err == nil {
@@ -197,20 +204,38 @@ func (o Options) removeLeftovers(known map[string]bool, restored string, reappli
 	return notes
 }
 
-// listed reports whether r is for an item, runtime and component that cfg lists. The hook shim counts
-// as listed, because only the hooks that remain decide about it.
+// folderMissing reports whether r is for a project whose folder is not there, such as one on a disk
+// that is not mounted.
+func folderMissing(r *manifest.Record) bool {
+	if r.Item == nil {
+		return false
+	}
+	_, project := catalog.ParseEntryKey(*r.Item)
+	if project == "" {
+		return false
+	}
+	_, err := os.Stat(project)
+	return err != nil
+}
+
+// listed reports whether r is for an item, runtime and component that cfg lists, also when r still has
+// the old name of the item. The hook shim counts as listed, because only the hooks that remain decide
+// about it.
 func listed(cfg config.Config, r *manifest.Record) bool {
 	if r.Item == nil || *r.Item == hookcmd.ShimItem {
 		return true
 	}
-	key := catalog.CurrentKey(*r.Item)
+	is := func(item, project string) bool {
+		key := catalog.EntryKey(item, project)
+		return key == *r.Item || key == catalog.CurrentKey(*r.Item)
+	}
 	for _, e := range cfg.Unknown {
-		if catalog.EntryKey(e.Item, e.Project) == key {
+		if is(e.Item, e.Project) {
 			return true
 		}
 	}
 	for _, e := range cfg.Catalog {
-		if catalog.EntryKey(e.Item, e.Project) == key {
+		if is(e.Item, e.Project) {
 			return (r.Runtime == "" || slices.Contains(e.Runtimes, r.Runtime)) &&
 				(e.Item != config.LadderItem || r.Component == "" || slices.Contains(cfg.Components, r.Component))
 		}
