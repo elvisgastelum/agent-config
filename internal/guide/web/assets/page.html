@@ -1,0 +1,88 @@
+{{- define "text"}}{{range parts .}}{{if .Code}}<code>{{.Text}}</code>{{else}}{{.Text}}{{end}}{{end}}{{end -}}
+{{- define "list"}}<ul class="pages">
+{{range .}}<li><a href="{{.Href}}">{{template "text" .Title}}</a> <span>{{template "text" .Summary}}</span></li>
+{{end}}</ul>
+{{end -}}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="{{plain .Summary}}">
+<title>{{if not .Home}}{{plain .Title}} - {{end}}agi guide</title>
+<link rel="icon" href="{{.Root}}icon.svg">
+<link rel="stylesheet" href="{{.Root}}guide.css">
+<script src="{{.Root}}theme.js"></script>
+<script src="{{.Root}}guide.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#_main">Skip to the text</a>
+<header>
+<a class="brand" href="{{.Root}}index.html">agi guide</a>
+<button id="_menu" type="button" popovertarget="_nav">Contents</button>
+<button id="_search" class="js-only" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Ctrl+K or ⌘K">Search</button>
+<button id="_theme" class="js-only" type="button" aria-label="Dark theme">Dark</button>
+</header>
+<nav id="_nav" popover aria-label="Contents">
+<ul>
+{{range .Nav}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>
+{{- with .Pages}}
+<ul>
+{{range .}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{template "text" .Title}}</a></li>
+{{end}}</ul>
+{{end}}</li>
+{{end}}</ul>
+</nav>
+<main id="_main">
+{{if .Home -}}
+<h1>The guide to agi</h1>
+<p class="lead">agi is a command-line tool that gives your coding agents ready-made ways of working. It sets up Claude Code, OpenCode, Codex and Pi.</p>
+<p>You choose an item, such as one that plans the work before any code is written. agi writes the files your agent needs for it. You can see every change before it is made, and you can take the item out again.</p>
+{{with .First}}<h2>Where to start</h2>
+{{template "list" .}}{{end -}}
+{{with .List}}<h2>What is in this guide</h2>
+{{template "list" .}}{{end}}
+{{- else -}}
+{{with .Section}}<p class="section"><a href="{{.Href}}">{{.Title}}</a></p>
+{{end -}}
+<h1>{{template "text" .Title}}</h1>
+<p class="lead">{{template "text" .Summary}}</p>
+{{if .Draft}}<p class="note">This page is still being written. {{if .Body}}For now it shows the facts that agi knows.{{else}}It has no text yet.{{end}}</p>
+{{end}}
+{{- with .List}}{{template "list" .}}{{end}}
+{{- .Body}}
+{{- with .Questions}}<section class="quiz" data-page="{{$.PageKey}}" aria-labelledby="_questions">
+<h2 id="_questions">Check what you understood</h2>
+<p class="js-only">Your answers stay in this browser.</p>
+{{range .}}<form data-key="{{.Key}}" autocomplete="off">
+<fieldset>
+<legend>{{template "text" .Question.Question}}</legend>
+{{range .Answers}}<label><input type="radio" name="answer" required{{if .Correct}} data-correct{{end}}> <span>{{template "text" .Text}}</span></label>
+{{end}}</fieldset>
+<button class="js-only">Check</button>
+<p class="result"></p>
+<details>
+<summary>All answers explained</summary>
+<ul>
+{{range .Answers}}<li><strong>{{if .Correct}}Right{{else}}Wrong{{end}}:</strong> {{template "text" .Text}}<br><span class="why">{{template "text" .Explanation}}</span></li>
+{{end}}</ul>
+</details>
+</form>
+{{end}}<p class="score js-only"><span></span> <button type="button">Start again</button></p>
+</section>
+{{end}}
+{{- end}}
+{{- if or .Prev .Next}}<nav class="turn" aria-label="Previous and next page">
+{{with .Prev}}<a rel="prev" href="{{.Href}}"><span>Previous</span> {{template "text" .Title}}</a>
+{{end}}{{with .Next}}<a rel="next" href="{{.Href}}"><span>Next</span> {{template "text" .Title}}</a>
+{{end}}</nav>
+{{end -}}
+</main>
+<footer>
+<p>This guide is for agi {{.Version}}.</p>
+<a class="button" href="{{.EPUB}}" download>Download as EPUB</a>
+</footer>
+</body>
+</html>
