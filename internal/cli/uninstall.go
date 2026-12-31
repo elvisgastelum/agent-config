@@ -34,9 +34,9 @@ func newUninstallCommand() *cobra.Command {
 			r := newRunner(cmd)
 			v := newFlagValues(cmd)
 			r.app = newApp(cmd)
-			itemID, err := oneItem(cmd, args)
-			if err != nil {
-				return err
+			itemID := ""
+			if len(args) > 0 {
+				itemID = args[0]
 			}
 			return r.uninstall(itemID, v)
 		},
