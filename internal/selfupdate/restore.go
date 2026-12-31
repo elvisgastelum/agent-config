@@ -162,7 +162,9 @@ type restored struct {
 // lists nothing. This comes after it, because it hands what it knows of a replaced hook entry on to
 // the new one. What it wrote itself stays when its version is another one than the running one, whose
 // catalog may not know it. That version also reads the configuration with the item names in it, so what
-// is under a newer name of a listed item goes. It returns notes about files that stayed edited.
+// is under a newer name of a listed item goes. The records of a project whose folder is missing stay:
+// nothing can be undone there now, and without them no version would find the files later. It returns
+// notes about files that stayed edited.
 func (o Options) removeLeftovers(known map[string]bool, restored string, reapplied bool) []string {
 	if known == nil {
 		return nil
@@ -182,7 +184,7 @@ func (o Options) removeLeftovers(known map[string]bool, restored string, reappli
 	if err == nil {
 		results, err = engine.Uninstall(func(r *manifest.Record) bool {
 			written := otherVersion && r.Version != nil && *r.Version == restored
-			return !written && !known[manifest.RecordKey(r)] && !listed(cfg, r)
+			return !written && !known[manifest.RecordKey(r)] && !listed(cfg, r) && !folderMissing(r)
 		}, false)
 	}
 	if err == nil {
@@ -200,6 +202,20 @@ func (o Options) removeLeftovers(known map[string]bool, restored string, reappli
 		notes = append(notes, fmt.Sprintf("warning: some of what was installed since could not be removed: %v; run `agent-config status` to list it", err))
 	}
 	return notes
+}
+
+// folderMissing reports whether r is for a project whose folder is not there, such as one on a disk
+// that is not mounted.
+func folderMissing(r *manifest.Record) bool {
+	if r.Item == nil {
+		return false
+	}
+	_, project := catalog.ParseEntryKey(*r.Item)
+	if project == "" {
+		return false
+	}
+	_, err := os.Stat(project)
+	return err != nil
 }
 
 // listed reports whether r is for an item, runtime and component that cfg lists, also when r still has

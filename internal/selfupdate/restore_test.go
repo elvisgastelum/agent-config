@@ -898,6 +898,9 @@ func TestRestoreRecords(t *testing.T) {
 			old := record(t, w.env, "kaneo@user", "old", "0.34.0")
 			moved := record(t, w.env, "kaneo@user", "moved", "0.35.0")
 			since := record(t, w.env, "track@user", "since", "0.35.0")
+			repo := t.TempDir()
+			inRepo := record(t, w.env, catalog.EntryKey("track", repo), "in-repo", "0.35.0")
+			away := record(t, w.env, catalog.EntryKey("track", filepath.Join(repo, "not-mounted")), "away", "0.35.0")
 			o.Current = "0.35.0"
 			if res := w.restore(t, o); res.Err != nil || res.Reapplied == fails || len(res.Notes) != 0 {
 				t.Fatalf("restore = %+v", res)
@@ -906,8 +909,19 @@ func TestRestoreRecords(t *testing.T) {
 				t.Error("a file of the listed item is gone")
 			}
 			// Before the re-apply worked, nothing of the item may go.
-			if got := exists(osFS{}, since); got != fails {
-				t.Errorf("re-apply fails: %v, but what was installed under the new name is there: %v", fails, got)
+			for _, p := range []string{since, inRepo} {
+				// Nothing lists the one in the repository, so it goes either way.
+				if got := exists(osFS{}, p); got != (fails && p == since) {
+					t.Errorf("re-apply fails: %v, but %s is there: %v", fails, p, got)
+				}
+			}
+			// Its files cannot be reached now, and only its records can bring agi back to them.
+			m, err := manifest.Load(w.env.StatePaths().Manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.ContainsFunc(m.Records, func(r *manifest.Record) bool { return r.Path == away }) || !exists(osFS{}, away) {
+				t.Errorf("re-apply fails: %v, the records of a repository whose folder is missing are gone", fails)
 			}
 		}
 	})
