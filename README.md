@@ -31,29 +31,26 @@ The same guide is in `agi` from v0.37.1 on: `agi guide --serve` opens it in your
 flowchart TB
     subgraph install["agi install"]
         direction LR
-        catalog["<b>Catalog</b><br/>the workflows"] --> plan["<b>Plan</b><br/>which files change,<br/>for each agent"]
-        plan -->|you agree| write["<b>Write</b><br/>with a record and<br/>backups to undo it"]
+        catalog["<b>Catalog</b><br/>the workflows"] --> plan["<b>Plan</b><br/>which files<br/>change"]
+        plan -->|you agree| write["<b>Write</b><br/>with backups<br/>to undo it"]
     end
 
     subgraph agent["Your agent: Claude Code, Codex, OpenCode or Pi"]
-        direction TB
-        rules["<b>Skills and rules</b><br/>what to do, as text"]
-        helpers["<b>Helper agents</b><br/>cheaper models for<br/>simple steps"]
-        guards["<b>Guards</b><br/>checks before a step,<br/>in Claude Code"]
+        direction LR
+        rules["<b>Skills, rules</b><br/>what to do,<br/>as text"] ~~~ helpers["<b>Helpers</b><br/>cheaper agents,<br/>simple steps"]
+        helpers ~~~ guards["<b>Guards</b><br/>stop a step<br/>(Claude Code)"]
     end
 
     subgraph run["agi run"]
-        direction TB
-        check["<b>Check</b><br/>is this step allowed?"]
-        work["<b>Plans</b><br/>read, claim and<br/>update tickets"]
-        mcp["<b>MCP server</b><br/>news and tickets<br/>of the team"]
+        direction LR
+        check["<b>Checks</b><br/>is this step<br/>allowed?"] ~~~ work["<b>Plans</b><br/>read, claim,<br/>update tickets"]
+        work ~~~ mcp["<b>MCP server</b><br/>news of<br/>the team"]
     end
 
     subgraph kept["Where the work is kept"]
-        direction TB
-        local[("<b>.plans</b><br/>in your repository")]
-        repo[("<b>Plan repo</b><br/>one git repository<br/>for a team")]
-        kaneo[("<b>Kaneo</b><br/>a ticket board")]
+        direction LR
+        local["<b>.plans</b><br/>in your<br/>repository"] ~~~ repo["<b>Plan repo</b><br/>shared by<br/>a team"]
+        repo ~~~ kaneo["<b>Kaneo</b><br/>a ticket<br/>board"]
     end
 
     install -->|writes the agent's own files| agent
