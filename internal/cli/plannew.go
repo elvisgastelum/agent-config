@@ -17,8 +17,7 @@ var planNow = time.Now
 
 // newPlanNewCommand is `agi run plan new <kind> <name> "<request>"`: it starts a JSON plan in the
 // current checkout (or --project). Plans are JSON-only (decision 2026-12-17, RIG-124): it writes
-// .plans/<MM-yyyy>/<name>/plan.json and nothing else, and the SQLite engine is built by the first
-// agi run query. The tracker is "kaneo" when the plan settings track in Kaneo, else "store". It never
+// .plans/<MM-yyyy>/<name>/plan.json and the plan's SQLite engine. The tracker is "kaneo" when the plan settings track in Kaneo, else "store". It never
 // opens the TUI.
 func newPlanNewCommand() *cobra.Command {
 	var project, prefix string

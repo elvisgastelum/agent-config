@@ -302,7 +302,8 @@ state `active`.
 - `tracker` is `kaneo` when the tracking resolves to kaneo in the plan settings (global, then repo,
   then personal; see [settings](settings.md)), otherwise `store`.
 - It adds the lines `settings.local.json` and `*.sqlite*` to `.plans/.gitignore` when they are
-  missing. It creates no `plan.sqlite`: the first `agi run query` builds the engine.
+  missing. It also builds the engine, `plan.sqlite`, by which the other worktrees know the name and the
+  letters. A second `agi run plan new` in the repository waits until the first has ended.
 - An invalid kind, name, prefix or empty request is a usage error (exit 2). A duplicate name exits 1.
 - Put a request that starts with `-` after `--`.
 

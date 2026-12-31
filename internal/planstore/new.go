@@ -14,6 +14,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/private"
 )
 
 // PlanKinds are the values of plan.kind (the planning schema's CHECK).
@@ -64,15 +65,19 @@ func (e *ExistsError) Error() string {
 	return fmt.Sprintf("plan %q already exists: %s/%s; pick another name", e.Name, content.PlansDir, e.ID)
 }
 
-// NewPlan starts a JSON plan: it writes <Root>/.plans/<MM-yyyy>/<name>/plan.json and nothing
-// else (the plan.sqlite engine is built by the first query), and makes sure .plans/.gitignore
-// holds GitignoreLines. It touches nothing when an option is invalid or the name is taken.
-// On any failure after the plan directory is made it removes that directory, and the month
-// and .plans directories when NewPlan created them and they are empty.
+// NewPlan starts a JSON plan: it writes <Root>/.plans/<MM-yyyy>/<name>/plan.json and the engine of
+// the plan, and makes sure .plans/.gitignore holds GitignoreLines. It touches nothing when an option
+// is invalid, and makes no plan when the name is taken. On any failure after the plan directory is
+// made it removes that directory, and the month directory when NewPlan created it and it is empty.
 func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, error) {
 	if err := validateNew(o); err != nil {
 		return NewReport{}, err
 	}
+	unlock, err := lockNew(filepath.Join(info.MainCheckout, content.PlansDir))
+	if err != nil {
+		return NewReport{}, err
+	}
+	defer unlock()
 	plans, orphans, err := listPlans(info)
 	if err != nil {
 		return NewReport{}, err
@@ -111,7 +116,32 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 		undo()
 		return NewReport{}, err
 	}
+	// Other checkouts see the plan, and that its letters are taken, by its engine. The first query makes it too, so a main
+	// checkout that cannot be written does not stop a new plan.
+	_, _ = Query(ctx, p, "SELECT 1", Options{})
 	return NewReport{Plan: p, Prefix: o.Prefix, Gitignore: wrote}, nil
+}
+
+// lockWait is how long lockNew waits for another agi.
+const lockWait = 10 * time.Second
+
+// newLock is the file in the .plans of the main checkout that lockNew locks. It stays there, and .gitignore has its name.
+const newLock = "new.sqlite.lock"
+
+// lockNew keeps two agi from making a plan in one repository at the same time, for they would choose the same letters.
+// Where no file can be locked, the plan is made without it.
+func lockNew(plans string) (release func(), err error) {
+	if err := os.MkdirAll(plans, 0o755); err != nil {
+		return func() {}, nil
+	}
+	release, err = private.LockWithin(filepath.Join(plans, newLock), lockWait)
+	switch {
+	case errors.Is(err, private.ErrLocked):
+		return nil, fmt.Errorf("another agi has been making a plan for %s; run the command again", lockWait)
+	case err != nil:
+		return func() {}, nil
+	}
+	return release, nil
 }
 
 // createPlanDir makes the folder of the new plan p under plansDir and writes its record files. undo
@@ -159,7 +189,7 @@ func createPlanDir(plansDir string, p Plan, files map[string][]byte) (undo func(
 	return undo, nil
 }
 
-// validateNew refuses a kind, name, request or tracker NewPlan does not accept.
+// validateNew refuses a kind, name, request, tracker or prefix NewPlan does not accept.
 func validateNew(o NewOptions) error {
 	if !contains(PlanKinds, o.Kind) {
 		return fmt.Errorf("%w: kind %q is not one of %s", ErrInvalidNew, o.Kind, strings.Join(PlanKinds, ", "))
@@ -177,7 +207,11 @@ func validateNew(o NewOptions) error {
 	if !contains(PlanTrackers, o.Tracker) {
 		return fmt.Errorf("%w: tracker %q is not one of %s", ErrInvalidNew, o.Tracker, strings.Join(PlanTrackers, ", "))
 	}
-	return nil
+	if o.Prefix == "" {
+		return nil
+	}
+	_, err := cleanPrefix(o.Prefix)
+	return err
 }
 
 func contains(list []string, s string) bool {

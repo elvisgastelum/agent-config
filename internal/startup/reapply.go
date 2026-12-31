@@ -297,20 +297,14 @@ var lockWait = 10 * time.Second
 // lockReapply takes the lock of the re-apply, between processes. Where the file cannot be locked,
 // as on some network file systems, the re-apply runs without it.
 func lockReapply(p paths.Paths) (release func(), err error) {
-	file := filepath.Join(p.StatePaths().Dir, lockFile)
-	deadline := time.Now().Add(lockWait)
-	for {
-		release, err := private.Lock(file)
-		switch {
-		case err == nil:
-			return release, nil
-		case !errors.Is(err, private.ErrLocked):
-			return func() {}, nil
-		case !time.Now().Before(deadline):
-			return nil, fmt.Errorf("another agi has been re-applying for %s", lockWait)
-		}
-		time.Sleep(20 * time.Millisecond)
+	release, err = private.LockWithin(filepath.Join(p.StatePaths().Dir, lockFile), lockWait)
+	switch {
+	case errors.Is(err, private.ErrLocked):
+		return nil, fmt.Errorf("another agi has been re-applying for %s", lockWait)
+	case err != nil:
+		return func() {}, nil
 	}
+	return release, nil
 }
 
 func printNotes(w io.Writer, notes []string) {
