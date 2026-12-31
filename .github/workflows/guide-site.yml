@@ -173,9 +173,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     # One at a time, so that the check below still holds when the deploy starts.
+    # Without `queue: max` an old run that waits would cancel a newer one.
     concurrency:
       group: guide-site-deploy
       cancel-in-progress: false
+      queue: max
     steps:
       # A slow run, or a job started again later, must not put an older version
       # over a newer one.

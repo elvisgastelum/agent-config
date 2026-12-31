@@ -82,6 +82,9 @@ func TestGuideSiteJobs(t *testing.T) {
 		if got := asMap(t, job["permissions"], name+" permissions"); !maps.Equal(got, want) {
 			t.Errorf("job %s must have exactly the permissions %v, got %v", name, want, got)
 		}
+		if _, ok := job["continue-on-error"]; ok {
+			t.Errorf("job %s must not continue on an error", name)
+		}
 		if !onLabel(job, "ubuntu-latest") {
 			t.Errorf("job %s must run on ubuntu-latest, got %v", name, job["runs-on"])
 		}
@@ -108,12 +111,26 @@ func TestGuideSiteJobs(t *testing.T) {
 	if got := asMap(t, deploy["environment"], "deploy environment")["name"]; got != "github-pages" {
 		t.Errorf("jobs.deploy must use the environment github-pages, got %v", got)
 	}
-	if got := asMap(t, deploy["concurrency"], "deploy concurrency")["cancel-in-progress"]; got != false {
-		t.Errorf("a deploy must never be cancelled halfway, got cancel-in-progress %v", got)
+	oneAtATime := map[string]any{"group": "guide-site-deploy", "cancel-in-progress": false, "queue": "max"}
+	if got := asMap(t, deploy["concurrency"], "deploy concurrency"); !maps.Equal(got, oneAtATime) {
+		t.Errorf("deploys must wait for each other and never cancel one: want %v, got %v", oneAtATime, got)
 	}
 	steps := releaseJobSteps(t, jobs, "deploy")
-	if _, uses := stepUses(steps, "actions/deploy-pages@"); len(steps) != 2 || uses == "" {
-		t.Errorf("jobs.deploy must only check the tag and deploy, got %d steps", len(steps))
+	step, uses := stepUses(steps, "actions/deploy-pages@")
+	if len(steps) != 2 || uses == "" {
+		t.Fatalf("jobs.deploy must only check the tag and deploy, got %d steps", len(steps))
+	}
+	if got := asMap(t, step["with"], "deploy-pages with")["artifact_name"]; got != "${{ needs.build.outputs.artifact }}" {
+		t.Errorf("the deploy must take the artifact that build named, got %v", got)
+	}
+}
+
+// alwaysRuns fails when a step can be left out. A step without `if` runs only
+// after the ones before it passed.
+func alwaysRuns(t *testing.T, step map[string]any) {
+	t.Helper()
+	if cond, ok := step["if"]; ok {
+		t.Errorf("the step %q must have no if, got %v", step["name"], cond)
 	}
 }
 
@@ -130,6 +147,10 @@ func TestGuideSiteBuild(t *testing.T) {
 	if run, _ := step["run"].(string); !strings.Contains(run, "go run ./tools/guidesite ") {
 		t.Errorf("the site must come from ./tools/guidesite, got %q", run)
 	}
+	if got := asMap(t, step["env"], "build env")["VERSION"]; got != "${{ needs.plan.outputs.version }}" {
+		t.Errorf("the site must show the version of plan, got %v", got)
+	}
+	alwaysRuns(t, step)
 	check, step := guideSiteStep(t, "build", "Check the EPUB")
 	env := asMap(t, step["env"], "EPUBCheck env")
 	sum, _ := env["EPUBCHECK_SHA256"].(string)
@@ -138,6 +159,12 @@ func TestGuideSiteBuild(t *testing.T) {
 		!strings.Contains(run, `echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict`) {
 		t.Errorf("EPUBCheck must be pinned by version and checksum, got env %v run %q", env, run)
 	}
+	// The last line, so that its exit code is that of the step.
+	const java = `java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$RUNNER_TEMP/site/agi-guide.epub"`
+	if lines := strings.Split(strings.TrimSpace(run), "\n"); lines[len(lines)-1] != java {
+		t.Errorf("the check must end with %s, got %q", java, run)
+	}
+	alwaysRuns(t, step)
 	upload := slices.IndexFunc(steps, func(step map[string]any) bool {
 		uses, _ := step["uses"].(string)
 		return strings.HasPrefix(uses, "actions/upload-pages-artifact@")
@@ -147,6 +174,14 @@ func TestGuideSiteBuild(t *testing.T) {
 	}
 	if got, want := steps[upload]["if"], "needs.plan.outputs.tag != ''"; got != want {
 		t.Errorf("a run that publishes nothing must upload nothing: if must be %q, got %v", want, got)
+	}
+	// A run that is started again must not have two artifacts of one name.
+	_, step = guideSiteStep(t, "build", "Name the artifact")
+	if got, want := step["run"], `echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"`; got != want {
+		t.Errorf("the name of the artifact must have the attempt: want %q, got %v", want, got)
+	}
+	if got := asMap(t, steps[upload]["with"], "upload with")["name"]; got != "${{ steps.artifact.outputs.name }}" {
+		t.Errorf("the upload must use that name, got %v", got)
 	}
 }
 
@@ -339,6 +374,10 @@ func TestGuideSiteDeployCheck(t *testing.T) {
 	i, step := guideSiteStep(t, "deploy", "Require the latest stable release")
 	if i != 0 {
 		t.Errorf("the check must be the first step of deploy, got %d", i)
+	}
+	alwaysRuns(t, step)
+	if got := asMap(t, step["env"], "check env")["TAG"]; got != "${{ needs.plan.outputs.tag }}" {
+		t.Errorf("the check must take the tag that was built, got %v", got)
 	}
 	for _, tt := range []struct {
 		name, releases, log string

@@ -117,6 +117,10 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   `macos-latest` and `scoop-published` on `windows-latest`; see
   [Install](install.md).
 
+- `guide-site.yml` (`gh workflow run guide-site.yml --ref <branch>`), before a stable
+  release: builds the website of the guide and runs EPUBCheck on its EPUB. It
+  publishes nothing ([The guide site](#the-guide-site)).
+
 The TypeScript hand-off steps of `packages.yml`, the `TS_REF` install in CI and
 `handoff.yml` (jobs `takeover`, `takeover-windows`, `published-takeover` and
 `published-takeover-windows`) were removed in RIG-160. The hand-off Go tests

@@ -282,12 +282,15 @@ of `release.yml` on `main` ends. What happens then:
 | ran on `next` (dev and exp releases) | stays as it is; `guide-site.yml` does not start |
 
 The site is a run of its own. When it fails, the release is out and stays unchanged,
-and the site keeps its last version. Fix the cause, then publish it by hand, which
-works only from `main` and takes the latest stable release again:
+and the site keeps its last version. When the cause is gone, publish it by hand,
+which works only from `main` and builds the tag of the latest stable release again:
 
 ```sh
 gh workflow run guide-site.yml -R elvisgastelum/agent-config --ref main -f deploy=true
 ```
+
+A fault in the tag itself, such as an error that EPUBCheck finds, needs a new stable
+release. To find it earlier, [check the branch](ci.md#the-guide-site) before you tag.
 
 Nothing is published when:
 
