@@ -432,7 +432,7 @@ func (v *View) read(ctx context.Context, q querier) error {
 		return fmt.Errorf("planstore: read tickets: %w", err)
 	}
 
-	rows, err = q.QueryContext(ctx, "SELECT blocker, blocked FROM blocks ORDER BY blocked, blocker")
+	rows, err = q.QueryContext(ctx, "SELECT blocker, blocked FROM blocks JOIN tickets t ON t.id = blocker ORDER BY blocked, "+madeOrder(readable, "t"))
 	if err != nil {
 		return fmt.Errorf("planstore: read blocks: %w", err)
 	}

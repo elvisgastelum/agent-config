@@ -250,6 +250,9 @@ func TestReadableOrder(t *testing.T) {
 		tickets = append(tickets, id("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('"+epics[0]+"', 't', 'o', 'd', 'P1', 'x') RETURNING id"))
 		decisions = append(decisions, id("INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user') RETURNING id"))
 	}
+	blocked := id("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('" + epics[0] + "', 't', 'o', 'd', 'P1', 'x') RETURNING id")
+	run(t, p, "INSERT INTO blocks (blocker, blocked) SELECT id, '"+blocked+"' FROM tickets WHERE id <> '"+blocked+"'")
+	tickets = append(tickets, blocked)
 	loop := []string{id("INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x') RETURNING id"),
 		id("INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x') RETURNING id")}
 	run(t, p, fmt.Sprintf("INSERT INTO blocks (blocker, blocked) VALUES ('%s', '%s'), ('%[2]s', '%[1]s')", loop[0], loop[1]))
@@ -261,7 +264,7 @@ func TestReadableOrder(t *testing.T) {
 	}
 
 	v, err := planstore.LoadView(ctx, s.Info, p)
-	if err != nil || len(v.Waves) != 1 {
+	if err != nil || len(v.Waves) != 2 {
 		t.Fatalf("%+v, %v", v, err)
 	}
 	var got []string
@@ -274,8 +277,10 @@ func TestReadableOrder(t *testing.T) {
 		got = append(got, t.ID)
 	}
 	check("tickets", got, append(slices.Clone(tickets), loop...))
-	check("wave 1", v.Waves[0], tickets)
+	check("wave 1", v.Waves[0], tickets[:6])
 	check("cycle", v.Cycle, loop)
+	check("blockers", v.Tickets[6].Blockers, tickets[:6])
+	check("open blockers", v.Tickets[6].OpenBlockers, tickets[:6])
 	refs, err := p.TicketRefs(ctx)
 	if err != nil {
 		t.Fatal(err)
