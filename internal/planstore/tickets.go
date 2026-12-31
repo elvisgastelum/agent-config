@@ -71,7 +71,7 @@ func FindTicket(ctx context.Context, plans []Plan, typed string) (t TicketRef, b
 			broken = append(broken, err)
 		}
 		for _, t := range tickets {
-			if t.ID == typed || t.Tracker != "" && strings.EqualFold(t.Tracker, typed) {
+			if strings.EqualFold(t.ID, typed) || t.Tracker != "" && strings.EqualFold(t.Tracker, typed) {
 				found = append(found, t)
 			}
 		}

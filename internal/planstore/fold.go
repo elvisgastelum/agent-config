@@ -785,7 +785,7 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 				if !mutable {
 					instead := ""
 					if k.Table == "decisions" {
-						instead = fmt.Sprintf("; add a new decision with supersedes = %v instead", key["id"])
+						instead = fmt.Sprintf("; add a new decision with supersedes = '%v' instead", key["id"])
 					}
 					return nil, fmt.Errorf("planstore: %s.%s of %s: %w; nothing was written%s", k.Table, c, kt, ErrFixedField, instead)
 				}

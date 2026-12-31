@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,9 @@ func (s *session) read(plans ...planstore.TeamPlan) string {
 	s.Helper()
 	var all []update
 	for _, p := range plans {
+		for i, d := range p.Decisions {
+			p.Decisions[i].Made, _ = strconv.ParseInt(d.ID, 10, 64)
+		}
 		all = append(all, planUpdates(s.me, p, s.was[p.ID])...)
 	}
 	order(all)
@@ -124,7 +128,7 @@ func TestDecisions(t *testing.T) {
 		b.Epic = "E2"
 		p.Tickets["B1"] = b
 		for i, scope := range []string{"", "repo:" + app, "repo:" + api, "ticket:A1", "ticket:B1", "epic:E2", "epic:gone"} {
-			p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: int64(i + 1), Scope: scope, Question: "Which?", Answer: "This", By: planstore.Origin{Actor: "ben"}})
+			p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: fmt.Sprint(i + 1), Scope: scope, Question: "Which?", Answer: "This", By: planstore.Origin{Actor: "ben"}})
 		}
 	})
 	text := s.read(p)
@@ -138,10 +142,10 @@ func TestDecisions(t *testing.T) {
 	s.nothing(p)
 
 	// A small id that arrives late is as new as any other.
-	p.Decisions = append([]planstore.TeamDecision{{ID: 0, Question: "Late?", By: planstore.Origin{Actor: "ben"}}}, p.Decisions...)
+	p.Decisions = append([]planstore.TeamDecision{{ID: "0", Question: "Late?", By: planstore.Origin{Actor: "ben"}}}, p.Decisions...)
 	s.want(s.read(p), "Team inbox: 1 decision\n", "- decision 0 by ben")
 
-	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 9, Supersedes: 1}, planstore.TeamDecision{ID: 10, Supersedes: 4, Scope: "repo:" + api})
+	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: "9", Supersedes: "1"}, planstore.TeamDecision{ID: "10", Supersedes: "4", Scope: "repo:" + api})
 	s.want(s.read(p), "Team inbox: 2 decisions\n", "- decision 9 by somebody without a name in plan 12-2026/shop, for the whole plan, replaces decision 1",
 		"- decision 4 by ben in plan 12-2026/shop, for ticket A1, replaced for github.com/acme/api by decision 10")
 	s.nothing(p)
@@ -158,7 +162,7 @@ func TestDecisions(t *testing.T) {
 func TestOwnDecisions(t *testing.T) {
 	s := newSession(t)
 	p := plan(func(p *planstore.TeamPlan) {
-		p.Decisions = []planstore.TeamDecision{{ID: 1, By: me, File: "mine"}, {ID: 2, By: me, File: "new"}, {ID: 3, By: me, File: "forged"}}
+		p.Decisions = []planstore.TeamDecision{{ID: "1", By: me, File: "mine"}, {ID: "2", By: me, File: "new"}, {ID: "3", By: me, File: "forged"}}
 	})
 	s.authors = map[string]planrepo.Author{"mine": {Name: "ana"}, "forged": {Name: "Mallory", Email: "m@example.com"}}
 	s.want(s.read(p), "Team inbox: 1 decision\n", "- decision 3 ", `AUTHOR MISMATCH: the decision names ana, but the commit that brought it is by "Mallory".`)
@@ -218,7 +222,7 @@ func TestClaims(t *testing.T) {
 // TestScopeOfPlans: a plan of other repositories, or one that is over, says nothing.
 func TestScopeOfPlans(t *testing.T) {
 	s := newSession(t)
-	decide := []planstore.TeamDecision{{ID: 1}}
+	decide := []planstore.TeamDecision{{ID: "1"}}
 	s.nothing(plan(func(p *planstore.TeamPlan) { p.Decisions, p.State = decide, "archived" }),
 		planstore.TeamPlan{ID: "12-2026/other", State: "active", Decisions: decide, Tickets: map[string]planstore.TeamTicket{"X": {ID: "X", Repo: api}}})
 	if s.was["12-2026/other"].Known {
@@ -233,7 +237,7 @@ func TestBudget(t *testing.T) {
 	long := strings.Repeat("\u202e", 3000) // each character takes eight bytes
 	many := func(p *planstore.TeamPlan, n int) {
 		for i := len(p.Decisions); i < n; i++ {
-			p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: int64(i + 1), Topic: long, Question: long, Answer: long})
+			p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: fmt.Sprint(i + 1), Topic: long, Question: long, Answer: long})
 		}
 	}
 	s := newSession(t)
@@ -270,9 +274,9 @@ func TestBudget(t *testing.T) {
 func TestManyReplacements(t *testing.T) {
 	s := newSession(t)
 	p := plan(func(p *planstore.TeamPlan) {
-		p.Decisions = []planstore.TeamDecision{{ID: 1}, {ID: 2}}
+		p.Decisions = []planstore.TeamDecision{{ID: "1"}, {ID: "2"}}
 		for i := range 200 {
-			p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: int64(i + 3), Supersedes: 2, Scope: "repo:" + api + strings.Repeat("x", 300)})
+			p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: fmt.Sprint(i + 3), Supersedes: "2", Scope: "repo:" + api + strings.Repeat("x", 300)})
 		}
 	})
 	s.want(s.read(p), "- decision 2 ", "by decision 5 and for others by 197 more\n", "- decision 1 ")
@@ -282,7 +286,7 @@ func TestManyReplacements(t *testing.T) {
 // TestChangedDecision: agi never changes a decision, and a person who edits its file cannot do so unseen.
 func TestChangedDecision(t *testing.T) {
 	s := newSession(t)
-	p := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: 1, Answer: "yes"}} })
+	p := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: "1", Answer: "yes"}} })
 	s.read(p)
 	p.Decisions[0].Answer = "no"
 	s.want(s.read(p), "for the whole plan, changed since this session saw it\n", `answer: "no"`)
@@ -301,29 +305,41 @@ func TestChangedDecision(t *testing.T) {
 // TestChain: a decision that replaces one through others says so.
 func TestChain(t *testing.T) {
 	s := newSession(t)
-	p := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: 1}, {ID: 2, Supersedes: 1}} })
+	p := plan(func(p *planstore.TeamPlan) {
+		p.Decisions = []planstore.TeamDecision{{ID: "1"}, {ID: "2", Supersedes: "1"}}
+	})
 	s.want(s.read(p), "for the whole plan, replaces decision 1\n")
-	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 3, Supersedes: 2}, planstore.TeamDecision{ID: 4, Supersedes: 3}, planstore.TeamDecision{ID: 5, Supersedes: 4})
+	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: "3", Supersedes: "2"}, planstore.TeamDecision{ID: "4", Supersedes: "3"}, planstore.TeamDecision{ID: "5", Supersedes: "4"})
 	s.want(s.read(p), "Team inbox: 1 decision\n", "- decision 5 ", ", replaces decision 4 and with it decision 2\n")
 	s.nothing(p)
 
 	// A decision for others in the chain leaves the one before it standing here.
 	s = newSession(t)
-	p.Decisions = []planstore.TeamDecision{{ID: 1}}
+	p.Decisions = []planstore.TeamDecision{{ID: "1"}}
 	s.read(p)
-	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: 2, Supersedes: 1, Scope: "repo:" + api}, planstore.TeamDecision{ID: 3, Supersedes: 2})
+	p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: "2", Supersedes: "1", Scope: "repo:" + api}, planstore.TeamDecision{ID: "3", Supersedes: "2"})
 	s.want(s.read(p), "for the whole plan, replaces decision 2\n", "- decision 1 ")
+}
+
+// TestCircle: decisions that somebody edited by hand can replace each other.
+func TestCircle(t *testing.T) {
+	s := newSession(t)
+	p := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: "RAG-A"}} })
+	s.want(s.read(p), "- decision RAG-A by ")
+	p.Decisions = []planstore.TeamDecision{{ID: "RAG-B", Supersedes: "RAG-C"}, {ID: "RAG-C", Supersedes: "RAG-D", Scope: "repo:" + api}, {ID: "RAG-D", Supersedes: "RAG-C"}}
+	s.want(s.read(p), "- decision RAG-B by ", "replaces decision RAG-C\n", "- decision RAG-A in plan 12-2026/shop was deleted")
+	s.nothing(p)
 }
 
 // TestPlanOfOthers: the end of the one decision that made a plan of other repositories count is shown.
 func TestPlanOfOthers(t *testing.T) {
 	for want, after := range map[string][]planstore.TeamDecision{
 		"was deleted":                      nil,
-		"is not for this session any more": {{ID: 5, Scope: "repo:" + api}},
+		"is not for this session any more": {{ID: "5", Scope: "repo:" + api}},
 	} {
 		s := newSession(t)
 		p := planstore.TeamPlan{ID: "12-2026/other", State: "active", Tickets: map[string]planstore.TeamTicket{"X": {ID: "X", Repo: api}},
-			Decisions: []planstore.TeamDecision{{ID: 5, Scope: "repo:" + app}}}
+			Decisions: []planstore.TeamDecision{{ID: "5", Scope: "repo:" + app}}}
 		s.want(s.read(p), "- decision 5 by ")
 		p.Decisions = after
 		s.want(s.read(p), "- decision 5 in plan 12-2026/other "+want)
@@ -362,7 +378,7 @@ func TestLeftOutBlocker(t *testing.T) {
 // TestUnreadablePlan: it is named once and forgets nothing.
 func TestUnreadablePlan(t *testing.T) {
 	s := newSession(t)
-	good := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: 1}} })
+	good := plan(func(p *planstore.TeamPlan) { p.Decisions = []planstore.TeamDecision{{ID: "1"}} })
 	s.read(good)
 	bad := planstore.TeamPlan{ID: good.ID, Err: fmt.Errorf("broken")}
 	s.want(s.read(bad), "agi cannot read the plan 12-2026/shop")
@@ -384,7 +400,7 @@ func TestHostileText(t *testing.T) {
 			evil + "2": {ID: evil + "2", Title: evil, Status: "todo", Repo: evil, File: "f"},
 		}
 		p.Blocks = [][2]string{{evil + "2", evil}}
-		p.Decisions = []planstore.TeamDecision{{ID: 5, Topic: evil, Question: evil, Answer: evil, Scope: "ticket:" + evil, By: o, File: "f"}, {ID: 6, Scope: "epic:" + evil}}
+		p.Decisions = []planstore.TeamDecision{{ID: "5", Topic: evil, Question: evil, Answer: evil, Scope: "ticket:" + evil, By: o, File: "f"}, {ID: evil, Supersedes: evil + "2", Scope: "epic:" + evil}}
 		p.Ended = []planstore.EndedClaim{{Claim: planstore.Claim{ID: "c", Ticket: evil, Origin: me}, How: planstore.EndLost, By: o, File: "f"}}
 		p.Open[evil+"2"] = planstore.Claim{ID: "d", Origin: planstore.Origin{Actor: evil, Session: evil, Repo: evil}}
 	})
@@ -487,7 +503,7 @@ func TestRepeat(t *testing.T) {
 			ticket(p, "B2", api, "todo")
 			p.Blocks = [][2]string{{"B1", "A1"}, {"B2", "A1"}}
 			for i := range 12 {
-				p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: int64(i + 1), Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}})
+				p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: fmt.Sprint(i + 1), Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}})
 			}
 		})
 	}
@@ -516,7 +532,7 @@ func TestRepeatWaits(t *testing.T) {
 	state := func() planstore.TeamPlan {
 		return plan(func(p *planstore.TeamPlan) {
 			for i := range n {
-				p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: int64(i + 1), Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}})
+				p.Decisions = append(p.Decisions, planstore.TeamDecision{ID: fmt.Sprint(i + 1), Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}})
 			}
 		})
 	}
@@ -534,7 +550,7 @@ func TestRepeatWaits(t *testing.T) {
 func TestRepeatOfPlanOutOfReach(t *testing.T) {
 	s := newSession(t)
 	good := plan(func(p *planstore.TeamPlan) {
-		p.Decisions = []planstore.TeamDecision{{ID: 1, Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}}}
+		p.Decisions = []planstore.TeamDecision{{ID: "1", Topic: "t", Question: "q", Answer: "a", By: planstore.Origin{Actor: "ben"}}}
 	})
 	bad, archived := planstore.TeamPlan{ID: good.ID, Source: "y", Err: errors.New("no")}, good
 	archived.State = "archived"

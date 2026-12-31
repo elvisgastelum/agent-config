@@ -63,9 +63,10 @@ type TeamEpic struct{ Title, Goal, DoneWhen string }
 
 // TeamDecision is a decision.
 type TeamDecision struct {
-	ID                             int64
+	ID                             string
 	Topic, Question, Answer, Scope string
-	Supersedes                     int64 // 0 for none
+	Supersedes                     string // "" for none
+	Made                           int64  // larger for a newer one, also of another plan
 	By                             Origin
 	File                           string
 }
@@ -243,9 +244,8 @@ func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
 		return err
 	}
 	return readTexts(ctx, mem, "decisions", []string{"id", "topic", "question", "answer", "scope", "supersedes", "actor", "repo", "session"}, func(v []sql.NullString) {
-		d := TeamDecision{Topic: v[1].String, Question: v[2].String, Answer: v[3].String, Scope: v[4].String}
-		_, _ = fmt.Sscan(v[0].String, &d.ID)
-		_, _ = fmt.Sscan(v[5].String, &d.Supersedes)
+		d := TeamDecision{ID: v[0].String, Topic: v[1].String, Question: v[2].String, Answer: v[3].String, Scope: v[4].String, Supersedes: v[5].String}
+		d.Made, _ = strconv.ParseInt(d.ID, 10, 64) // it starts with the time, see ids.go
 		d.By = decodeOrigin(map[string]any{"actor": v[6].String, "repo": v[7].String, "session": v[8].String})
 		t.Decisions = append(t.Decisions, d)
 	})

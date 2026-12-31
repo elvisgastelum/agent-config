@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -110,35 +109,32 @@ func (p Plan) SetProgress(ctx context.Context, ticket, name, status string) (was
 	return was, w, err
 }
 
-// NewDecision is a decision to record. Scope is as in the column, and Supersedes 0 for none.
-type NewDecision struct {
-	Topic, Question, Answer, Why, DecidedBy, Scope string
-	Supersedes                                     int64
-}
+// NewDecision is a decision to record. Scope and Supersedes are as in the columns, "" for none.
+type NewDecision struct{ Topic, Question, Answer, Why, DecidedBy, Scope, Supersedes string }
 
 // AddDecision records a decision by p.Origin and returns its id. The same decision again is not recorded twice, unless
 // another one has superseded it in between.
-func (p Plan) AddDecision(ctx context.Context, d NewDecision) (id int64, w Written, err error) {
+func (p Plan) AddDecision(ctx context.Context, d NewDecision) (id string, w Written, err error) {
 	if d.Topic == "" || d.Question == "" || d.Answer == "" {
-		return 0, w, &LookupError{"a decision needs a topic, a question and an answer"}
+		return "", w, &LookupError{"a decision needs a topic, a question and an answer"}
 	}
 	if d.DecidedBy != "user" && d.DecidedBy != "recommendation" {
-		return 0, w, &LookupError{"decided_by must be user or recommendation"}
+		return "", w, &LookupError{"decided_by must be user or recommendation"}
 	}
 	ctx, leave, err := p.enter(ctx)
 	if err != nil {
-		return 0, w, err
+		return "", w, err
 	}
 	defer leave()
 	if _, err := p.Origin.clean(); err != nil {
-		return 0, w, err
+		return "", w, err
 	}
 	if d.Scope, err = p.scope(ctx, d.Scope); err != nil {
-		return 0, w, err
+		return "", w, err
 	}
-	if d.Supersedes != 0 {
-		if there, err := p.has(ctx, "decisions", strconv.FormatInt(d.Supersedes, 10)); err != nil || !there {
-			return 0, w, cmpErr(err, &LookupError{fmt.Sprintf("plan %s has no decision %d to supersede", p.ID, d.Supersedes)})
+	if typed := d.Supersedes; typed != "" {
+		if d.Supersedes, err = p.findID(ctx, "decisions", typed); err != nil || d.Supersedes == "" {
+			return "", w, cmpErr(err, &LookupError{fmt.Sprintf("plan %s has no decision %s to supersede", p.ID, PlainText(typed, 100))})
 		}
 	}
 	orNull := func(s string) string {
@@ -147,33 +143,26 @@ func (p Plan) AddDecision(ctx context.Context, d NewDecision) (id int64, w Writt
 		}
 		return sqlText(s)
 	}
-	supersedes := "NULL"
-	if d.Supersedes != 0 {
-		supersedes = strconv.FormatInt(d.Supersedes, 10)
-	}
 	columns := []string{"topic", "question", "answer", "why", "decided_by", "scope", "supersedes"}
-	values := []string{sqlText(d.Topic), sqlText(d.Question), sqlText(d.Answer), orNull(d.Why), sqlText(d.DecidedBy), orNull(d.Scope), supersedes}
+	values := []string{sqlText(d.Topic), sqlText(d.Question), sqlText(d.Answer), orNull(d.Why), sqlText(d.DecidedBy), orNull(d.Scope), orNull(d.Supersedes)}
 	same := make([]string, len(columns))
 	for i, c := range columns {
 		same[i] = c + " IS " + values[i]
 	}
 	res, err := Query(ctx, p, "SELECT id FROM decisions WHERE "+strings.Join(same, " AND ")+
-		" AND id NOT IN (SELECT supersedes FROM decisions WHERE supersedes IS NOT NULL) ORDER BY id DESC LIMIT 1", Options{})
+		" AND id NOT IN (SELECT supersedes FROM decisions WHERE supersedes IS NOT NULL) ORDER BY rowid DESC LIMIT 1", Options{})
 	if err != nil {
-		return 0, w, err
+		return "", w, err
 	}
 	if w.Already = len(res.Rows) > 0; !w.Already {
 		res, err = Query(ctx, p, "INSERT INTO decisions ("+strings.Join(columns, ", ")+") VALUES ("+strings.Join(values, ", ")+") RETURNING id", Options{})
 		if err != nil {
-			return 0, w, err
+			return "", w, err
 		}
 	}
-	id, ok := res.Rows[0][0].(int64)
-	if !ok {
-		return 0, w, fmt.Errorf("planstore: a decision has the id %v", res.Rows[0][0])
-	}
-	w.files, err = p.filesOf("decisions", rowField, id)
-	return id, w, err
+	key := res.Rows[0][0]
+	w.files, err = p.filesOf("decisions", rowField, key)
+	return fmt.Sprint(key), w, err
 }
 
 func cmpErr(err, or error) error {
@@ -183,10 +172,13 @@ func cmpErr(err, or error) error {
 	return or
 }
 
-// has reports whether the table has a row with the id, a literal of SQL.
-func (p Plan) has(ctx context.Context, table, id string) (bool, error) {
-	res, err := Query(ctx, p, "SELECT 1 FROM "+table+" WHERE id = "+id, Options{})
-	return len(res.Rows) > 0, err
+// findID returns the id of the row that somebody typed, whose letters can be in any case, "" without one.
+func (p Plan) findID(ctx context.Context, table, typed string) (string, error) {
+	res, err := Query(ctx, p, "SELECT id FROM "+table+" WHERE id = "+sqlText(typed)+" COLLATE NOCASE", Options{})
+	if err != nil || len(res.Rows) == 0 {
+		return "", err
+	}
+	return fmt.Sprint(res.Rows[0][0]), nil
 }
 
 // scope checks the scope of a decision, whose rule in the engine does not look for the epic or the ticket. A ticket may
@@ -199,10 +191,11 @@ func (p Plan) scope(ctx context.Context, scope string) (string, error) {
 	case kind == "repo" && validRepo(id):
 		return scope, nil
 	case kind == "epic" && id != "":
-		if there, err := p.has(ctx, "epics", sqlText(id)); err != nil || !there {
+		epic, err := p.findID(ctx, "epics", id)
+		if err != nil || epic == "" {
 			return "", cmpErr(err, &LookupError{fmt.Sprintf("plan %s has no epic %s", p.ID, PlainText(id, 100))})
 		}
-		return scope, nil
+		return "epic:" + epic, nil
 	case kind == "ticket" && id != "":
 		t, _, err := FindTicket(ctx, []Plan{p}, id)
 		return "ticket:" + t.ID, err

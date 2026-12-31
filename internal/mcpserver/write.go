@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -330,15 +329,9 @@ func (s *server) decide(ctx context.Context, req *mcp.CallToolRequest, in decide
 			return nil, nil, err
 		}
 	}
-	d := planstore.NewDecision{Topic: in.Topic, Question: in.Question, Answer: in.Answer, Why: in.Why, DecidedBy: in.DecidedBy, Scope: in.Scope}
+	d := planstore.NewDecision{Topic: in.Topic, Question: in.Question, Answer: in.Answer, Why: in.Why, DecidedBy: in.DecidedBy, Scope: in.Scope, Supersedes: in.Supersedes}
 	if d.DecidedBy == "" {
 		d.DecidedBy = "recommendation"
-	}
-	if in.Supersedes != "" {
-		var err error
-		if d.Supersedes, err = strconv.ParseInt(in.Supersedes, 10, 64); err != nil || d.Supersedes <= 0 {
-			return nil, nil, errors.New("supersedes must be the id of a decision, which is a number")
-		}
 	}
 	return s.write(ctx, req, func(ctx context.Context, store planstore.Store) (wrote, error) {
 		plans, err := store.RepoPlans(ctx, in.Plan)
@@ -350,9 +343,9 @@ func (s *server) decide(ctx context.Context, req *mcp.CallToolRequest, in decide
 			return wrote{}, err
 		}
 		in := planstore.PlainText(plans[0].ID, maxName)
-		done := fmt.Sprintf("recorded decision %d in plan %s.", id, in)
+		done := fmt.Sprintf("recorded decision %s in plan %s.", id, in)
 		if w.Already {
-			done = fmt.Sprintf("plan %s has this decision already, as %d, so nothing was written.", in, id)
+			done = fmt.Sprintf("plan %s has this decision already, as %s, so nothing was written.", in, id)
 		}
 		return s.shared(plans[0], w, done, nil), nil
 	})

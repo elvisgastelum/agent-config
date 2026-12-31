@@ -173,7 +173,7 @@ func TestRefusals(t *testing.T) {
 		{"decide", decide("scope", "epic:gone"), s1, "no epic gone"},
 		{"decide", decide("scope", "repo:me@x/y"), s1, "scope must be"},
 		{"decide", decide("supersedes", "7"), s1, "no decision 7"},
-		{"decide", decide("supersedes", "7 OR 1"), s1, "supersedes must be"},
+		{"decide", decide("supersedes", "7 OR 1"), s1, "no decision 7 OR 1 to supersede"},
 		{"decide", decide("why", "the key is "+token), s1, "secret"},
 	} {
 		if text := c.refuses(test.tool, test.args, test.meta); !strings.Contains(text, test.says) || strings.Contains(text, token) || strings.Contains(text, "\n") {
@@ -202,6 +202,7 @@ func TestSupersede(t *testing.T) {
 	c := serve(t, options(t, ana))
 	args := map[string]any{"plan": "shop", "topic": "t", "question": "q", "answer": "a", "decided_by": "user"}
 	id := strings.Fields(c.reads("decide", args, s1))[2]
+	Contains(t, c.reads("claim", map[string]any{"ticket": "a1"}, s1), "claimed SHOP-A") // in any case of the letters
 	Contains(t, c.reads("decide", map[string]any{"plan": "shop", "topic": "t", "question": "q", "answer": "b", "supersedes": id}, s1), "recorded decision")
 	Contains(t, c.reads("decide", args, s1), "recorded decision")
 	if rows := query(t, ana, "SELECT count(*), sum(supersedes = "+id+") FROM decisions"); rows[0][0] != int64(3) || rows[0][1] != int64(1) {
