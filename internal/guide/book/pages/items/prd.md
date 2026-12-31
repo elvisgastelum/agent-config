@@ -27,7 +27,7 @@ After the questions, `PRD-BOOKINGS-001` holds this rule. The headings and the wo
 **Without cancelled bookings**
 
 The file holds only bookings that were not cancelled.
-Ejemplo: Una reserva cancelada no aparece en el archivo.
+Ejemplo: Una reservación cancelada no aparece en el archivo.
 ```
 
 Before the PRD is ready, `agi run prd check <file>` must pass. Shortened output:

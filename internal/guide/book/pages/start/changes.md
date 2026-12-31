@@ -85,4 +85,4 @@ After an uninstall these stay:
 - whole files of agi and settings that you edited; agi names them, and `--force` removes them too
 - your plans in `.plans`
 - the folders of agi, with the backups, and the program itself: [take it back out](../start/quick-start.md#take-it-back-out) removes these
-- `~/.local/share/agent-config`, if it is still there. With a plan repo, look first: changes that were not pushed yet are only in its folder `plan-repos`. Before you remove agi, run `agi status` in a connected repository of each plan repo you use, and check that no line starts with `warning:`. Then you can delete the folder
+- `~/.local/share/agent-config`, if it is still there. With a plan repo, look first: changes that were not pushed yet are only in its folder `plan-repos`. Before you remove agi, run `agi status` in a connected repository of each plan repo you use, and check that no line starts with `warning:`. Then you can delete the folder.

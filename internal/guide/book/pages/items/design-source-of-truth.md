@@ -24,7 +24,7 @@ You type:
 
 Copy the link of the frame, which holds `node-id=`. A link to the whole file is not enough.
 
-The agent asks: "The design has no screen for a member without bookings. I recommend a grey button and the text No bookings yet." Your yes goes into the [ticket](../start/glossary.md#ticket).
+The agent asks: "The design has no screen for a member without bookings. I recommend a grey button and the text You have no bookings yet." Your yes goes into the [ticket](../start/glossary.md#ticket).
 
 After building, `/continue` finds row spacing of 12 where Figma has 16, and repairs it. When it cannot tell which one is right, it asks you.
 

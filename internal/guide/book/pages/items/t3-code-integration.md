@@ -18,7 +18,7 @@ Outside T3 Code nothing changes. The agent only reads a few more lines in each s
 
 ## An example
 
-In T3 Code, you build two [tickets](../start/glossary.md#ticket) of your bookings app at once, the export button and the export file:
+In T3 Code, you build two [tickets](../start/glossary.md#ticket) of your bookings app at once, the export button and the bookings file:
 
 ```text
 /continue parallel 2
