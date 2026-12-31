@@ -4,8 +4,8 @@
   "kind": "risk",
   "lens": "security",
   "recommendation": "In IPT-11: for a stable version of the main line accept only release.yml@refs/heads/main; keep next for -dev.N and -exp.N.",
-  "resolution": null,
-  "status": "open",
+  "resolution": "Settled in IPT-11: line_identity_regex in install.sh and its counterpart in install.ps1 accept only release.yml@refs/heads/main for a stable main version.",
+  "status": "resolved",
   "ticket_id": null,
   "why": "The installers would accept a stable release signed from next, which main refuses today."
 }
