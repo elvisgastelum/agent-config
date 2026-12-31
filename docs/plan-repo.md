@@ -39,6 +39,7 @@ agi asks whether you [trust this remote](plan-repo-reference.md#confirming-a-rem
 [`plan-repo.json`](plan-repo-reference.md#settings-file), pushes it as the first commit to the branch `main`, and makes its clone.
 
 - Write the URL that works for everyone, with the real name of the host and not an ssh alias of yours: step 4 puts it into a committed file.
+- Is the code on GitLab, Gitea or a plain git server? Add `--host <host>=<kind>`, see [Add a product or a git server](#add-a-product-or-a-git-server). You can also do that later.
 - A remote that holds a plan repo already is not changed, and agi says so. When two people do this at once, there is one plan repo, and both have a clone of it.
 - A remote with anything else in it, also only a tag, is refused.
 - Other machines use the default branch of the remote. GitHub, GitLab and Gitea take the first branch that is pushed. A plain bare repository keeps its own, often `master`: agi then says so, and until you run `git symbolic-ref HEAD refs/heads/main` in it on the server, nobody else can connect.
@@ -96,7 +97,8 @@ mode `shared`; in the mode `plan-repo` the status comes from the plans. A host t
 | Host | Entry | Tool on your machine |
 | --- | --- | --- |
 | github.com, or a GitHub Enterprise host | none | `gh` |
-| gitlab.com, or your own GitLab | `"gitlab.com": "gitlab"` | `glab` |
+| gitlab.com | `"gitlab.com": "gitlab"` | `glab` |
+| your own GitLab | `"gitlab.example.com": "gitlab"` | `glab` |
 | Gitea | `"git.example.com": "gitea"` | `tea` 0.12.0 or newer. For an ssh alias in `origin`, set `ssh_host` of its login |
 | plain git | `"git.example.com": "git"` | none: the status comes from the branches |
 
@@ -199,7 +201,10 @@ commands made. Everything else stays on this machine, and a `warning:` line name
 - JSON or text that is damaged;
 - a new body whose record is missing or not shared.
 
-An ignore file, such as `.gitignore` or `.git/info/exclude`, does not keep the files of the first kind from being shared.
+For a page that you made without agi, make one with `agi run prd new` or `agi run sprint new` and put your text into it.
+
+An ignore file, such as `.gitignore` or `.git/info/exclude`, does not keep records, events, bodies or the pages that agi made from
+being shared. It only silences the warning about files that agi does not share.
 
 **When a file was deleted by hand**, a `warning:` line names it, what agi did, and the command to use instead:
 
@@ -251,9 +256,9 @@ finishes the work.
 When the clone of one machine is in a state that agi cannot leave, replace it. You need no git for this, and the
 plan repo and your teammates are not touched:
 
-1. Copy the texts that you still need out of the clone. **What was not pushed is only there**: changes, bodies and claims.
-2. Move the folder that holds `clone` out of `plan-repos`. The warning names it: `mv ~/.local/share/agent-config/plan-repos/<name> ~/old-plan-repo`.
-3. Run `agi run plan repo connect` in a terminal. It asks about the remote again. Texts that you [allowed](#when-it-is-no-secret) are asked again too.
+1. Find the folder: it is `plan-repos/<name>/` in [agi's data folder](plan-repo-reference.md#the-clone-on-a-machine), and a warning about the clone has its path. Copy the texts that you still need out of `clone/` in it. **What was not pushed is only there**: changes, bodies and claims.
+2. Move that folder out of `plan-repos`: `mv ~/.local/share/agent-config/plan-repos/<name> ~/old-plan-repo`.
+3. Run `agi run plan repo connect` in a connected code repo, in a terminal. It asks about the remote again. Texts that you [allowed](#when-it-is-no-secret) are asked again too.
 4. Make the missing changes again, with agi and your editor. Then delete the old folder.
 
 ## Claiming a ticket
@@ -305,7 +310,7 @@ product in [`plan-repo.json`](plan-repo-reference.md#settings-file). The [prd co
 - **Two PRDs with one id.** Two people can take the same id at once. Each sync looks for this before it pushes. The page
   whose push came first keeps the id. The later one gets the next number everywhere in its own file, and a `warning:`
   line names the other files of the plan repo that mention the old id. agi does not search code repos or trackers. When agi cannot change
-  an id, it does not push until you edit the line that it names. Two pages that were pushed with one id without agi are settled the same way.
+  an id, it does not push until you edit the line that it names. Two pages that were pushed with one id without agi are settled the same way; when agi cannot change the id there, it only warns.
 - **Secrets.** In a PRD, agi also blocks the shapes that [`agi run prd scan`](prd-scan.md) knows, such as `DB_PASSWORD=` with a value. The rest of [Secrets](#secrets) holds for them too.
 - **A repository that is not connected** keeps the PRDs that the old [`products.json`](products.md#productsjson)
   lists. agi can list, number and find them there, and changes and deletes none of them. `/prd` writes nothing there.
