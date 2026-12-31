@@ -6,7 +6,7 @@ order: 120
 
 ## What changes for you
 
-[T3 Code](https://t3.codes) is an app that runs your coding [agents](../start/glossary.md#agent). It calls a [session](../start/glossary.md#session) a thread, and gives the agent tools of its own. This item tells the agent when to use them. You type nothing new, but you see more:
+[T3 Code](https://t3.codes) is an app that runs your coding [agents](../start/glossary.md#runtime). It calls a [session](../start/glossary.md#session) a thread, and gives the agent tools of its own. This item tells the agent when to use them. You type nothing new, but you see more:
 
 - Questions come as options you click, the recommended one first.
 - Plans and the order of merges come as a diagram or a table.

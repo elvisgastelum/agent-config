@@ -310,7 +310,8 @@ If your main branch is protected, publish from another branch and open a pull re
   report, decide, and start `/continue <ID>` with the ticket's id again.
 - During the merges two branches conflict and the agent is not sure, or the checks keep failing: it
   stops and leaves the rest open.
-- `gh` is missing: the agent prints the command that marks the ticket as done, and you run it.
+- You work without `gh`: the agent cannot see that a pull request is merged. It prints the command
+  that marks the ticket as done, and you run it.
 - Your team uses Kaneo, a work tracker: with the item [track](../items/track.md) in the mode `kaneo`
   the tickets go there instead. The path is the same.
 

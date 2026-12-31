@@ -52,7 +52,7 @@ func guideGenerated(items []catalog.Item) ([]book.Generated, error) {
 		}
 		summary := plain(c.Summary)
 		if c.Name == "install" { // the text of the table is about the command without an item
-			summary = "Add an item, or install the saved ones again."
+			summary = "Add an item, or write the files of your installed ones again."
 		}
 		out = append(out, book.Generated{
 			Section: book.Commands, Name: c.Name, Title: agiPrefix(c) + c.Name,
@@ -100,6 +100,7 @@ var forPeople = []struct{ from, to string }{
 	{"before an agi command that no loaded skill gives", "you want your coding agent to know the commands of agi"},
 	{"the session runs in T3 Code: delegate, ask and show with its tools", "your sessions run in T3 Code and should use its tools to delegate, ask and show"},
 	{"remove it and restore what it replaced", "remove everything that agi installed and restore what it replaced"},
+	{"re-apply the saved catalog items", "write the files of all your installed items again"},
 	// The guide calls the program agi everywhere.
 	{"what agent-config installed", "what agi installed"},
 	{"all of agent-config", "everything that agi installed"},

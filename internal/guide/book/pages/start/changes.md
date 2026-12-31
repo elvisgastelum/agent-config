@@ -22,7 +22,7 @@ agi writes files in three places: the config folder of your coding agent, a repo
 | Guards and settings | `settings.json` | none | none | none |
 | MCP server | `~/.claude.json` | `config.toml` | `opencode.json` | `mcp.json` |
 
-`settings.json` also holds the status line (`statusline`), the permission mode (`bypass-permissions`) and, with `track` for a [plan repo](../start/glossary.md#plan-repo), the hooks that show what your team changed. An [MCP server](../start/glossary.md#mcp-server) comes with `mcp-server`, with `track` for a plan repo, and when you set up Kaneo. When you have the review agents of Gentle AI, `model-ladder` sets their models too: in `agents/`, in `opencode.json`, and for Pi also in `subagents.json` and `~/.pi/gentle-ai/models.json`.
+`settings.json` also holds the status line (`statusline`), the permission mode (`bypass-permissions`) and, with `track` for a [plan repo](../start/glossary.md#plan-repo), the hooks that show what your team changed. An [MCP server](../start/glossary.md#mcp-server) comes with `mcp-server`, with `track` for a plan repo, and when you set up Kaneo. When you have the review agents of [Gentle AI](../start/glossary.md#gentle-ai), `model-ladder` sets their models too: in `agents/`, in `opencode.json`, and for Pi also in `subagents.json` and `~/.pi/gentle-ai/models.json`.
 
 agi follows `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and the like.
 

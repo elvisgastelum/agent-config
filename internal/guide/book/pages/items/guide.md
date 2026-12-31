@@ -6,7 +6,7 @@ order: 160
 
 ## What changes for you
 
-You ask in your own words, and your [agent](../start/glossary.md#agent) finds the right agi command. You need not know the commands yourself.
+You ask in your own words, and your [agent](../start/glossary.md#runtime) finds the right agi command. You need not know the commands yourself.
 
 The item adds two things. The [skill](../start/glossary.md#skill) `agi` gives the agent an overview of the workflows, commands and [items](../start/glossary.md#item). Two sentences in its instructions file (`CLAUDE.md` or `AGENTS.md`) tell it to look up a command before it uses one it does not know.
 

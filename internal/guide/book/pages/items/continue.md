@@ -15,7 +15,7 @@ You get `/continue` (in Codex, `$continue`), and it builds. For one ticket it ma
 | `/continue parallel 3` | Up to 3 tickets at once (4 if you name no number) | The agent |
 | `/continue parallel-wave` | Every ticket of one [epic](../start/glossary.md#epic) that can start now | The agent |
 
-In the last two, each ticket gets its own [worktree](../start/glossary.md#worktree), a separate working copy. The agent merges the pull requests one by one, each when its checks pass. Use these two only when you are fine with that.
+In the last two, each ticket gets its own [worktree](../start/glossary.md#worktree), a separate working copy. The agent merges the pull requests one by one, each when its checks pass. Use these two only when you are fine with that. When only one ticket can start, both work like `/continue`, and you merge.
 
 ## An example
 

@@ -28,7 +28,7 @@ Skip it for a single ticket, or when most tickets change the same files. Skip it
 
 The pull requests of a wave go into the branch `dev` if your repository has one, else into the default branch, such as `main`. The pull request of a one-ticket wave can point to the default branch even then, so check its target before you merge it.
 
-To approve the work before it gets there, first run `/brief` with the epic's id and choose the epic branch. The waves merge there, and the agent asks for your approval before the epic goes into `dev` or `main`.
+To approve the work before it gets there, first run `/brief` with the epic's id ([brief](../items/brief.md#an-example) shows how to find it) and choose the epic branch. The waves merge there, and the agent asks for your approval before the epic goes into `dev` or `main`.
 
 The agent stops and reports when it cannot resolve a conflict with confidence, checks keep failing, or a person must review a pull request. Those stay open.
 
@@ -55,7 +55,7 @@ You type this once per wave, and merge the pull requests of A and D yourself:
 
 - **Every ticket waits for the one before.** A chain such as database, server, page cannot run in parallel. Put the shared part in one small first ticket, and make each other ticket work on its own.
 - **The list of touched files is incomplete.** Two agents then change one file, and the merge can conflict. Check for tests and generated files, such as lockfiles.
-- **You start more tickets than you can follow.** A wave builds all its tickets at once, each with its own lead agent, which uses many tokens. Use `/continue parallel 2` instead: it takes at most two open tickets.
+- **You start more tickets than you can follow.** A wave builds all its tickets at once, each with its own lead agent, which uses many tokens. Use `/continue parallel 2` instead: it builds at most two tickets at once, and they may be of different epics.
 - **Your project has no tests.** Checks decide each merge, so a broken change goes unnoticed. Build one ticket at a time and check it yourself.
 
 ## Install it

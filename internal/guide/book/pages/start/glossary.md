@@ -36,6 +36,10 @@ The note in a plan repo that says a ticket is yours, so nobody else starts it.
 
 A group of tickets that together reach one outcome.
 
+## Gentle AI
+
+A separate project with review agents of its own. When you have them, [model ladder](../items/model-ladder.md) can choose their models.
+
 ## Guard
 
 A hook of agi that refuses a step that breaks a rule. [Guards](../concepts/guards.md) run only in Claude Code.
@@ -86,7 +90,7 @@ The coding agent that agi sets up: Claude Code, Codex, OpenCode or Pi.
 
 ## Rung
 
-One step of the [ladder](#ladder).
+One step of the [ladder](#ladder). Some options call it a tier.
 
 ## Scope
 

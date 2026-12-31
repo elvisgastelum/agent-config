@@ -11,7 +11,7 @@ Sometimes `claude` hangs or never starts on a Mac, because macOS holds the progr
 You can do it in two ways:
 
 - Run `agi run fix-claude-code` in a terminal. You choose the Mac, then diagnose or fix.
-- Ask an [agent](../start/glossary.md#agent) that still runs, such as Codex. The [skill](../start/glossary.md#skill) of this item tells it what to do.
+- Ask an [agent](../start/glossary.md#runtime) that still runs, such as Codex. The [skill](../start/glossary.md#skill) of this item tells it what to do.
 
 Diagnose changes nothing. Fix removes the mark that macOS puts on downloads, from this one program. Only when it still hangs, fix restarts the check of macOS, which needs the admin password. It never restarts the Mac, and it refuses a program that is not signed by Anthropic.
 

@@ -95,7 +95,7 @@ func TestGuideBookCommands(t *testing.T) {
 		// The site and the EPUB show the summary above the text, so the text does not start with it.
 		summary := plain(c.Summary)
 		if c.Name == "install" {
-			summary = "Add an item, or install the saved ones again."
+			summary = "Add an item, or write the files of your installed ones again."
 		}
 		if g.Summary != summary {
 			t.Errorf("%s: summary %q, want %q", c.Name, g.Summary, summary)

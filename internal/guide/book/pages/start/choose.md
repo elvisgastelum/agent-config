@@ -69,7 +69,8 @@ A request becomes a PRD (product requirements document): a page with the problem
 PRD becomes tickets, and the tickets go into a sprint: a fixed time, such as two weeks, with the
 work that fits.
 
-You need a plan repo. This is a git repository of your team where agi keeps the PRDs.
+You need a plan repo. This is a git repository of your team where agi keeps the PRDs. [Track work as
+a team](../workflows/team-tracking.md#choose-one-place) shows how to make one.
 
 Install:
 
