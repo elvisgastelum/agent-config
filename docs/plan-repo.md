@@ -201,10 +201,11 @@ commands made. Everything else stays on this machine, and a `warning:` line name
 - JSON or text that is damaged;
 - a new body whose record is missing or not shared.
 
-For a page that you made without agi, make one with `agi run prd new` or `agi run sprint new` and put your text into it.
+So start every page with `agi run prd new`, `agi run sprint new` or `agi run sprint roadmap`, and put your text into the file that it
+names. These commands refuse a name that is taken, also by a page that you made without agi: then use another slug.
 
 An ignore file, such as `.gitignore` or `.git/info/exclude`, does not keep records, events, bodies or the pages that agi made from
-being shared. It only silences the warning about files that agi does not share.
+being shared. It only silences the warning about files that agi does not know.
 
 **When a file was deleted by hand**, a `warning:` line names it, what agi did, and the command to use instead:
 

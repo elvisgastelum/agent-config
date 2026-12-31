@@ -43,7 +43,8 @@ message names both format numbers and `agi self-update`. What it does then depen
 - **Its clone is from before the minimum was raised:** agi does not take the newer commits and pushes nothing, and each command says so. The plans of that
   clone still work, also for writes. Those wait on this machine, and are shared by the first command after the update. A claim is `pending` until then.
 
-`agi run plan repo create` writes the version that made the plan repo as its first minimum.
+`agi run plan repo create` writes `0.37.0`, the first release that can use a plan repo, as the first minimum. A build with an older
+version writes its own. A later release does not raise it by itself.
 
 Raise `minAgiVersion`, in [a clone of your own](plan-repo.md#add-a-product-or-a-git-server), when the team starts to use something that older versions do not know, and
 update every machine first.
