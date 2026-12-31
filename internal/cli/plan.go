@@ -23,10 +23,11 @@ func init() {
 		usage: []usageLine{
 			{form: "plan", text: "in a terminal: this checkout's plans with progress\n" +
 				"and actions, and the import and export pickers"},
-			{form: `plan new <kind> <name> "<request>"`, text: "start a JSON plan in .plans/<MM-yyyy>/<name>: plan.json with\n" +
+			{form: `plan new <kind> <name> "<request>" [--prefix <letters>]`, text: "start a JSON plan in .plans/<MM-yyyy>/<name>: plan.json with\n" +
 				"the request, kind fix | ticket | feat | epic | project and\n" +
-				"the plan settings' tracker (--project <dir>; put a request\n" +
-				"that starts with - after --)"},
+				"the plan settings' tracker; its ids start with the three\n" +
+				"letters of --prefix, else with letters of the name\n" +
+				"(--project <dir>; put a request that starts with - after --)"},
 			{form: "plan import [--plan <name>]", text: "bring a SQLite plan into .plans/<MM-yyyy>/<slug> as plan.json,\n" +
 				"a JSON file per record and progress as events; its\n" +
 				"plan.sqlite becomes the plan's engine"},

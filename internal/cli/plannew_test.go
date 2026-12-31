@@ -74,6 +74,7 @@ func TestPlanNewUsageErrorsCreateNothing(t *testing.T) {
 	for _, args := range [][]string{
 		{"run", "plan", "new", "feat", "demo", "--project", repo},
 		{"run", "plan", "new", "bug", "demo", "x", "--project", repo},
+		{"run", "plan", "new", "feat", "demo", "x", "--prefix", "PRD", "--project", repo},
 	} {
 		if code, _, errs := run(args...); code != ExitUsage {
 			t.Errorf("%v: code=%d err=%q", args, code, errs)
@@ -81,6 +82,13 @@ func TestPlanNewUsageErrorsCreateNothing(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(repo, ".plans")); !os.IsNotExist(err) {
 		t.Errorf(".plans exists: %v", err)
+	}
+}
+
+func TestPlanNewHelpShowsThePrefix(t *testing.T) {
+	newPlanEnv(t)
+	if code, out, _ := run("run", "plan", "new", "--help"); code != ExitOK || !strings.Contains(out, `plan new <kind> <name> "<request>" [--prefix <letters>]`) {
+		t.Errorf("code=%d out=%q", code, out)
 	}
 }
 
