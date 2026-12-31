@@ -88,6 +88,10 @@ A teammate can re-apply a committed project install with a newer `agi`, and you 
 
 `agi finish-upgrade` takes over a TypeScript install without losing uninstall information. See [handoff.md](handoff.md#finishing-the-upgrade) and [upgrading.md](upgrading.md).
 
+### One item per command
+
+`agi install` and `agi uninstall` refuse a second item with exit code 2 and change nothing. TypeScript took the first item and dropped the others without a word.
+
 ### Bare `--project`
 
 `agi --project <dir>` with no command opens the TUI on that directory. TypeScript refused `--project` without an install or uninstall item. Go still refuses it on every other command, and a value that is not a directory is a usage error.

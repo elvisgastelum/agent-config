@@ -78,6 +78,10 @@ func preflight(cmd *cobra.Command, args []string) error {
 		}
 	}
 	command, reg := registrationOf(cmd)
+	// TypeScript dropped every item after the first without a word. This comes before anything that writes.
+	if (command == "install" || command == "uninstall") && len(args) > 1 {
+		return usageErrorf("%s takes one item at a time, not %d: %s", command, len(args), strings.Join(args, ", "))
+	}
 	// finish-upgrade is what the notice asks for, so it does not repeat it.
 	notice := cmd.ErrOrStderr()
 	if command == finishUpgradeCommand {

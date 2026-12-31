@@ -244,6 +244,8 @@ func TestStartupReapplySkippedInvocations(t *testing.T) {
 		{"unknown command under run", []string{"run", "bogus"}},
 		{"command after -- under run", []string{"run", "--", "sprint"}},
 		{"dry run", []string{"install", "--dry-run"}},
+		{"install of two items", []string{"install", "commit", "brief", "--yes"}},
+		{"uninstall of two items", []string{"uninstall", "commit", "brief", "--yes"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

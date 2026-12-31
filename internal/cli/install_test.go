@@ -214,6 +214,35 @@ func TestInstallUsageErrors(t *testing.T) {
 	}
 }
 
+// A second item is refused before anything is read or written, not dropped without a word.
+func TestInstallAndUninstallTakeOneItem(t *testing.T) {
+	home := sandbox(t)
+	for _, c := range [][]string{
+		{"install", "commit", "brief", "--runtime", "claude", "--yes"},
+		{"i", "commit", "brief", "--dry-run", "--json"},
+		{"uninstall", "commit", "brief", "--yes"},
+	} {
+		name := c[0]
+		if name == "i" {
+			name = "install"
+		}
+		out, errs := runWant(t, ExitUsage, c...)
+		want := "error: " + name + " takes one item at a time, not 2: commit, brief\n" + usageTailFor(name)
+		if out != "" || errs != want {
+			t.Errorf("%v: stdout = %q, stderr = %q, want %q", c, out, errs, want)
+		}
+	}
+	if exists(filepath.Join(home, ".claude")) || exists(paths.FromOS().ConfigPath()) {
+		t.Error("something was written")
+	}
+	runWant(t, ExitOK, "install", "commit", "--runtime", "claude", "--yes")
+	runWant(t, ExitUsage, "uninstall", "commit", "brief", "--yes")
+	if !exists(filepath.Join(home, ".claude", "skills", "commit", "SKILL.md")) {
+		t.Error("the refused uninstall removed the first item")
+	}
+	runWant(t, ExitOK, "uninstall", "commit", "--yes")
+}
+
 func TestInstallKaneoRoundTrip(t *testing.T) {
 	home := sandbox(t)
 	args := []string{"install", "kaneo", "--runtime", "claude", "--url", "https://k.example.com/"}
