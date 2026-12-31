@@ -99,8 +99,9 @@ Job `windows` runs only by hand.
 [CI](ci.md) describes the runner. `golden-pin.yml`, `handoff.yml` and
 `snapshot.yml` stay removed, and
 [`tools/release/config_test.go`](../tools/release/config_test.go) fails on any
-other workflow than `ci.yml`, `release.yml`, `install.yml`, `packages.yml` and
-`parity.yml`, on any trigger but `workflow_dispatch` in `release.yml`,
+other workflow than `ci.yml`, `release.yml`, `install.yml`, `packages.yml`,
+`parity.yml` and `guide-site.yml` (whose triggers and jobs `guidesite_test.go` next to
+it pins), on any trigger but `workflow_dispatch` in `release.yml`,
 `install.yml`, `packages.yml` and `parity.yml`, on a `ci.yml` that does not
 trigger on `pull_request`, `push` and `workflow_dispatch` with only the jobs
 `test` and `windows`, on a `ci.yml` `test` job that does not run on the homelab

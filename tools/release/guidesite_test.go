@@ -134,6 +134,16 @@ func alwaysRuns(t *testing.T, step map[string]any) {
 	}
 }
 
+// runsExactly fails unless the script of a step is these lines, so that no
+// error in it is ignored.
+func runsExactly(t *testing.T, step map[string]any, lines ...string) {
+	t.Helper()
+	run, _ := step["run"].(string)
+	if want := strings.Join(lines, "\n"); strings.TrimSpace(run) != want {
+		t.Errorf("the step %q must run\n%s\ngot\n%s", step["name"], want, run)
+	}
+}
+
 // TestGuideSiteBuild pins that the site of the chosen ref is built and that
 // EPUBCheck passes before anything is uploaded.
 func TestGuideSiteBuild(t *testing.T) {
@@ -144,9 +154,9 @@ func TestGuideSiteBuild(t *testing.T) {
 		t.Errorf("the checkout must take the ref of plan and keep no token, got %v", with)
 	}
 	build, step := guideSiteStep(t, "build", "Build the site")
-	if run, _ := step["run"].(string); !strings.Contains(run, "go run ./tools/guidesite ") {
-		t.Errorf("the site must come from ./tools/guidesite, got %q", run)
-	}
+	runsExactly(t, step,
+		`date="$(git show -s --format=%cI HEAD)"`,
+		`go run ./tools/guidesite -out "$RUNNER_TEMP/site" -version "$VERSION" -date "$date"`)
 	if got := asMap(t, step["env"], "build env")["VERSION"]; got != "${{ needs.plan.outputs.version }}" {
 		t.Errorf("the site must show the version of plan, got %v", got)
 	}
@@ -154,16 +164,15 @@ func TestGuideSiteBuild(t *testing.T) {
 	check, step := guideSiteStep(t, "build", "Check the EPUB")
 	env := asMap(t, step["env"], "EPUBCheck env")
 	sum, _ := env["EPUBCHECK_SHA256"].(string)
-	run, _ := step["run"].(string)
-	if env["EPUBCHECK_VERSION"] != "5.4.0" || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(sum) ||
-		!strings.Contains(run, `echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict`) {
-		t.Errorf("EPUBCheck must be pinned by version and checksum, got env %v run %q", env, run)
+	if env["EPUBCHECK_VERSION"] != "5.4.0" || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(sum) {
+		t.Errorf("EPUBCheck must be pinned by version and checksum, got %v", env)
 	}
-	// The last line, so that its exit code is that of the step.
-	const java = `java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$RUNNER_TEMP/site/agi-guide.epub"`
-	if lines := strings.Split(strings.TrimSpace(run), "\n"); lines[len(lines)-1] != java {
-		t.Errorf("the check must end with %s, got %q", java, run)
-	}
+	runsExactly(t, step,
+		`archive="epubcheck-${EPUBCHECK_VERSION}.zip"`,
+		`curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/$archive"`,
+		`echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict`,
+		`unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP"`,
+		`java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$RUNNER_TEMP/site/agi-guide.epub"`)
 	alwaysRuns(t, step)
 	upload := slices.IndexFunc(steps, func(step map[string]any) bool {
 		uses, _ := step["uses"].(string)
