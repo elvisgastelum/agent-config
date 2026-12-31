@@ -41,6 +41,7 @@ The mark in brackets says what a command may change:
 - [writes*]: the same, but some subcommands only read, and those run freely; the page says which.
 - [writes plans]: changes only plans, in ` + "`.plans`" + ` or in the plan repo of the team, which agi then pushes. Reading a plan is free; change only the plan you are working on.
 - ` + "`agi run`" + ` alone only lists, so run it freely; with a command after it, the mark of that command counts.
+- Run ` + "`agi run delegate`" + `, which starts another agent, also when the rules of ` + "`model-ladder`" + ` say so, for work the user gave you.
 - Never run ` + "`agi uninstall` or `agi self-update`" + ` on your own, not even when a skill says so: the user must ask for it.
 - ` + "`agi guide --serve` and `agi guide --epub`" + ` are for people: run them only when the user asks for it. The first keeps a server running, the second writes a file.
 
