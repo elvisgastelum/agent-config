@@ -1,0 +1,9 @@
+- question: The sprint closes and the ticket for the export file is not finished. What happens to its 3 points?
+  answers:
+    - text: They do not count for the velocity, and the next `/sprint plan` offers the ticket again.
+      correct: true
+      explanation: Velocity is what your team really finished. The ticket stays open.
+    - text: They count half for the velocity.
+      explanation: Only finished points count.
+    - text: The ticket is deleted.
+      explanation: The ticket stays open, so the work is not lost.

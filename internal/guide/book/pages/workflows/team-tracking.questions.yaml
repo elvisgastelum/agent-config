@@ -1,0 +1,36 @@
+- question: Your team uses the mode `shared`. You typed `/continue` for a ticket a minute ago, and the agent has not pushed anything yet. What does a teammate see?
+  answers:
+    - text: The ticket is `todo`, so your teammate may start it too.
+      correct: true
+      explanation: The status comes from the git server, and there are no claims in this mode. Tell your team when you start.
+    - text: The ticket is `in_progress` with your name as the owner.
+      explanation: Nothing of your work is on the server yet. The owner comes from the author of a pull request.
+    - text: The ticket is locked until your session ends.
+      explanation: Nothing is locked in this mode. A claim that stops others belongs to a plan repo.
+- question: The agent opened a pull request for your ticket, and you closed it without merging. No branch of the ticket is left on the server. What is the status?
+  answers:
+    - text: "`done`, because the work was built."
+      explanation: Only a merged pull request counts as done. Built work that was thrown away is not finished.
+    - text: "`in_progress`, because it had a pull request."
+      explanation: Only an open pull request or a branch of the ticket shows that somebody works on it.
+    - text: "`todo`, free to take again."
+      correct: true
+      explanation: A pull request closed without a merge counts as `todo`, and no branch is left to show work.
+- question: A teammate renamed the branch of a ticket to `export-file` and pushed it. There is no pull request. What does the table show for the ticket?
+  answers:
+    - text: It shows `in_progress`, because agi reads the commits of the branch.
+      explanation: agi finds the branch of a ticket by its name, which starts with the ticket id.
+    - text: It shows `todo`, as if nobody had started.
+      correct: true
+      explanation: Without the ticket id at the start of the name, the branch is not seen as work on that ticket.
+    - text: It shows `done`, because the branch is on the server.
+      explanation: A branch never makes a ticket done. That takes a merged pull request.
+- question: Your team has three code repositories and wants one place for the plans of all of them. Which mode fits?
+  answers:
+    - text: "`solo`"
+      explanation: This is for one person. The status is only what the plan says, and there is no owner.
+    - text: "`shared`"
+      explanation: Here the plans are committed in the code repository, so each repository keeps its own.
+    - text: "`plan-repo`"
+      correct: true
+      explanation: It is a separate git repository of the team that holds the plans of all its code repositories.

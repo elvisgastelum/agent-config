@@ -1,0 +1,36 @@
+- question: The PRD of a change is still a draft and you type `/planning` with its number. What happens?
+  answers:
+    - text: Planning refuses it until the PRD is ready.
+      correct: true
+      explanation: A draft can still have rules without examples or open questions, so tickets are not made from it.
+    - text: Planning fills the gaps in the PRD and goes on.
+      explanation: Planning never changes a PRD. A gap comes back to you as a question.
+    - text: Planning makes tickets and marks them as drafts.
+      explanation: Planning does not take a draft PRD at all.
+- question: While building, you learn that members also need the cancelled bookings. Where do you make the change?
+  answers:
+    - text: In the "done when" list of the ticket, where the work happens.
+      explanation: The ticket would then disagree with the PRD, and the people who asked would not see the change.
+    - text: "In the PRD, with `/prd` and its number."
+      correct: true
+      explanation: The PRD says what must be true. The rule keeps its number, so what names it still points to it.
+    - text: In the sprint page, as a note under the ticket.
+      explanation: The sprint page says what is in the sprint. It is not where the rules of a change live.
+- question: Your team has closed one sprint and you type `/sprint plan`. Where does the capacity come from?
+  answers:
+    - text: From the points done in that one sprint.
+      explanation: One sprint is too little. The mean is taken only once three sprints are closed.
+    - text: From the sizes of the ready PRDs, added up.
+      explanation: That is the work waiting, not what your team can do in one sprint.
+    - text: From you, because the agent asks for it.
+      correct: true
+      explanation: Until three sprints are closed the agent asks. After that it takes the mean of the last three.
+- question: A rule passes `agi run prd check`. What do you still have to do?
+  answers:
+    - text: Nothing, because a passing check means the rule is correct.
+      explanation: The check looks at whether parts are there, such as an example. It cannot judge the rule.
+    - text: Read it, because the check cannot tell if it is right.
+      correct: true
+      explanation: A rule can be complete and still ask for the wrong thing. Only a person who knows the need sees that.
+    - text: Write its tickets by hand, so that planning can use it.
+      explanation: Planning writes the tickets and gives every rule at least one.

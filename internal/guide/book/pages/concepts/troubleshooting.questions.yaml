@@ -1,0 +1,27 @@
+- question: You installed `commit` while a session was open, and the session does not have it. What do you try first?
+  answers:
+    - text: Restart the session.
+      correct: true
+      explanation: A running session keeps what it started with.
+    - text: Uninstall the item with `--force`.
+      explanation: That removes the item. It does not load it into the session.
+    - text: Go back with `agi self-update --restore`.
+      explanation: That undoes an update of agi, which is not what happened here.
+- question: You changed a skill of agi on purpose, and `agi status` shows it as `drifted`. You run `agi install`. What happens to your text?
+  answers:
+    - text: It stays in the skill, because agi never touches a file you edited.
+      explanation: An uninstall leaves such a file alone. An install writes the text of agi again.
+    - text: It is gone, because agi overwrites the file without a copy.
+      explanation: The file is overwritten, but agi saves your copy first.
+    - text: It is saved in the backups, and the skill holds the text of agi again.
+      correct: true
+      explanation: agi prints where your copy is, so you can still read what you had changed.
+- question: You use the item `commit` with Claude Code and add it for OpenCode, naming only `--runtime opencode`. What happens to Claude Code?
+  answers:
+    - text: It keeps the item, and OpenCode gets it too.
+      explanation: The agents you name are the ones that have the item. Name both to keep both.
+    - text: It loses the item.
+      correct: true
+      explanation: An agent you leave out loses the item.
+    - text: The command is refused until both are named.
+      explanation: The command runs, and the agent you left out loses the item.
