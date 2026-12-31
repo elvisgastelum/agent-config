@@ -31,6 +31,7 @@ type TeamPlan struct {
 	Err    error // the plan cannot be read; then nothing below is filled, and Source may be ""
 
 	State     string                // active, cancelled or archived
+	Status    string                // one of PlanStatuses
 	Tickets   map[string]TeamTicket // by id
 	Epics     map[string]TeamEpic   // by id
 	Decisions []TeamDecision        // by id
@@ -212,7 +213,7 @@ func teamSource(sets ...map[string][]byte) string {
 
 // readRows reads the folded rows. A column of Kind.Extra that the plan does not use reads as "".
 func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
-	if err := mem.QueryRowContext(ctx, "SELECT state FROM plan").Scan(&t.State); err != nil {
+	if err := mem.QueryRowContext(ctx, "SELECT state, status FROM plan").Scan(&t.State, &t.Status); err != nil {
 		return fmt.Errorf("planstore: plan %s: %w", t.ID, err)
 	}
 	t.Tickets = map[string]TeamTicket{}

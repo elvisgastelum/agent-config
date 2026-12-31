@@ -9,6 +9,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
@@ -162,7 +163,7 @@ func planningOps(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime)
 		path, agent := catalog.RenderAgent(runtime, layout.Agents, tm, catalog.Agent{
 			Name:         name,
 			Description:  PlannerDescription(tier, tm[tier].Model),
-			Body:         PlannerBody(tier),
+			Body:         catalog.Compose(ctx, loop.PlannerAgent, project, runtime, PlannerBody(tier)),
 			Tier:         tier,
 			ClaudeTools:  plannerClaudeTools,
 			OpencodeDeny: plannerOpencodeDeny,

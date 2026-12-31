@@ -1,4 +1,14 @@
 Codex
+  unchanged continue action <PROJECT>\.agents\skills\continue\SKILL.md
+  unchanged continue action policy (explicit invocation only) <PROJECT>\.agents\skills\continue\agents\openai.yaml
+  unchanged brief action <PROJECT>\.agents\skills\brief\SKILL.md
+  unchanged brief action policy (explicit invocation only) <PROJECT>\.agents\skills\brief\agents\openai.yaml
+  unchanged planning action <PROJECT>\.agents\skills\planning\SKILL.md
+  unchanged planning action policy (explicit invocation only) <PROJECT>\.agents\skills\planning\agents\openai.yaml
+  unchanged planning agent planner-fast (session model, low effort) <PROJECT>\.codex\agents\planner-fast.toml
+  unchanged planning agent planner-balanced (session model, medium effort) <PROJECT>\.codex\agents\planner-balanced.toml
+  unchanged planning agent planner-deep (session model, high effort) <PROJECT>\.codex\agents\planner-deep.toml
+  unchanged planning instructions block <PROJECT>\AGENTS.md
   create    kaneo skill kaneo-work-tracking <PROJECT>\.agents\skills\kaneo-work-tracking\SKILL.md
   create    kaneo agent kaneo-scribe (session model, low effort) <PROJECT>\.codex\agents\kaneo-scribe.toml
   update    kaneo instructions block <PROJECT>\AGENTS.md

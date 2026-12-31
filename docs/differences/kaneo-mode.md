@@ -39,6 +39,9 @@ Part of the [intentional differences](../intentional-differences.md) from TypeSc
   - `content-installed/02-install-kaneo/stderr`
   - `handoff-*-full/02-*/stderr`
   - `seeded-jsonc-opencode/0[23]-*/stderr`
+- The track item composes the rules of a plan repo into /continue, /brief and /planning of its scope (IPT-75), so installing it plans them again. In another mode they are unchanged. (decision: Go-only: the kaneo item is a mode of track (IPT-74), and track composes the plan repo rules (IPT-75))
+  - `combo-t3-composed-user-claude/04-install-kaneo/stdout`
+  - `combo-t3-first-project-codex/05-install-kaneo/stdout`
 - The kaneo item became the mode kaneo of the track item (IPT-74): the item of each op is track. (decision: Go-only: the kaneo item is a mode of track (IPT-74))
   - `kaneo-*-*[eix]/02-reapply/stdout`
   - `combo-shared-files-user/06-reapply-kaneo/stdout`

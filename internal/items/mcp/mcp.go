@@ -10,6 +10,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
+	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/mcpserver"
@@ -20,7 +21,20 @@ import (
 // ID is the catalog item's ID.
 const ID = "mcp-server"
 
-func init() { catalog.Register(Item()) }
+func init() {
+	catalog.Register(Item())
+	catalog.RegisterComposer(composer)
+}
+
+// composer adds the rules of a plan repo to the actions at the same scope. The track item does so too, in its plan-repo
+// mode, unless this one does.
+var composer = catalog.Composer{
+	Item:    ID,
+	Targets: loop.PlanRepoTargets(),
+	Section: func(_ catalog.Context, _ config.Entry, target string, runtime tiers.Runtime) (string, bool) {
+		return loop.PlanRepoSection(target, runtime)
+	},
+}
 
 // Item is the mcp-server catalog item.
 func Item() catalog.Item {

@@ -1,0 +1,8 @@
+{
+  "answer": "The plan repo and its pages, which agi syncs by itself. The git pull of the default branch of the code repository after a merge stays in /continue.",
+  "decided_by": "recommendation",
+  "id": 943021824489007887,
+  "question": "What does \"no skill tells the model to pull or rebase\" cover? (IPT-75)",
+  "topic": "skills",
+  "why": "Without that pull the next ticket branches from an old base; it has nothing to do with the plan repo."
+}

@@ -24,7 +24,7 @@ var me = planstore.Origin{Actor: "ana", Repo: app, Session: "s1"}
 
 // plan is an active plan with a ticket A1 of the repository app.
 func plan(change func(t *planstore.TeamPlan)) planstore.TeamPlan {
-	t := planstore.TeamPlan{ID: "12-2026/shop", Source: "x", State: "active", Open: map[string]planstore.Claim{},
+	t := planstore.TeamPlan{ID: "12-2026/shop", Source: "x", State: "active", Status: planstore.PlanWritten, Open: map[string]planstore.Claim{},
 		Tickets: map[string]planstore.TeamTicket{"A1": {ID: "A1", Title: "Pay", Status: "todo", Repo: app}}}
 	if change != nil {
 		change(&t)
