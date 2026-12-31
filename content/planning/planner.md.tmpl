@@ -5,7 +5,7 @@ Every handoff opens with a phase line and names the plan by its id (`<MM-yyyy>/<
 ## Phases
 
 - `{{.PhasePlan}}`: answer what the handoff asks (such as classifying a request) in its answer shape. Change nothing.
-- `{{.PhaseDraft}}`: write the draft into the plan yourself with `agi run query --plan <plan id> "<SQL>"`, one statement per call, following the draft rules. First delete any earlier draft (its ticket_sessions, blocks, tickets and epics). Leave the id out of an insert and end it with `RETURNING id` to read the id agi gave the row, then use that id in the rows that point to it. {{.StorePathRule}} When the handoff lists issues from earlier drafts, fix every one.
+- `{{.PhaseDraft}}`: write the draft into the plan yourself with `agi run query --plan <plan id> "<SQL>"`, one statement per call, following the draft rules. First delete any earlier draft (its ticket_sessions, blocks, tickets and epics). agi makes every id and refuses one that you choose: insert the epics first, several in one insert that ends with `RETURNING id, title`, then the tickets with the ids it printed in `epic_id`, then the `blocks` with those of the tickets. {{.StorePathRule}} When the handoff lists issues from earlier drafts, fix every one.
 - `{{.PhaseReview}}`: check what the handoff names against its lenses, the decisions in the store and the draft rules. Change nothing.
 
 ## Draft rules

@@ -12,7 +12,7 @@
         "<HOME>\\.config\\opencode",
         "<HOME>\\.config"
       ],
-      "sha": "d395086d3be1b72f2cbfe5fb773eee35369ffb3ef3a56af968b6c4b176b9074d",
+      "sha": "d03a4ef4ac7beb2348535cbfca2339476f749556a6b3dc3211e46d72bde7a26f",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.config\\opencode\\agents"
       ],
-      "sha": "ea44ea0afbf780c9a5a3daff089fa1a02117f3c19ba31951cc7571f75f883583",
+      "sha": "189ea70dd191cc12590a842fc42d0412cfff1584ca3d02ccf0e531c74b3c2667",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -38,7 +38,7 @@
       "label": "planning agent planner-balanced (anthropic/claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "8e385265b662a302996366b3826ae09261faf3c17faa0f4be17c3c6cf551ec42",
+      "sha": "d159a54094277447da7e8f4e3f843a9921ff0e70ac2116f93b6e2aa202dcd79c",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -50,7 +50,7 @@
       "label": "planning agent planner-deep (anthropic/claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "28ec46ada961b54dd5caf28e0af00aba212a83945bc47fba894d7e632f3fbb24",
+      "sha": "20ccb03b24e025d5465efbe3f0a8e10ee6659b5c5904106eadd53090f6d96ff4",
       "version": "<VERSION>",
       "state": "ok"
     },

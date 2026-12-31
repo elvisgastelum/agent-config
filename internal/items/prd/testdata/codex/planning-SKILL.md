@@ -142,7 +142,7 @@ End the report with exactly the matching stop line, in a line of its own, and wr
 
 ## Plan store
 
-The plan lives in `.plans/<MM-yyyy>/<name>/` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`); its id is `<MM-yyyy>/<name>`. Create it with `agi run plan new <kind> <name> "<request>"`, which prints the id. agi builds and upgrades its tables from this schema, so never create, alter or drop one:
+The plan lives in `.plans/<MM-yyyy>/<name>/` under the repository root, where `<MM-yyyy>` is the current month (`10-2026`); its id is `<MM-yyyy>/<name>`. Create it with `agi run plan new <kind> <name> "<request>"`, which prints the id and the three letters that start the ids of its records; `--prefix <letters>` chooses other ones. agi builds and upgrades its tables from this schema, so never create, alter or drop one:
 
 ```sql
 CREATE TABLE IF NOT EXISTS plan (
@@ -245,6 +245,8 @@ layer(ticket_id, wave) AS (
 SELECT t.epic_id, layer.ticket_id, MAX(layer.wave) AS wave
 FROM layer JOIN tickets t ON t.id = layer.ticket_id
 GROUP BY layer.ticket_id;
+-- The ids of facts, decisions, epics, tickets and findings are text, such as RAG-7K2MX. These tables also have created_at, which
+-- tells their order. Leave both out of an insert.
 -- Optional columns. A plan has them once a statement sets one, so name the columns of every insert:
 --   tickets.repo: the code repo of the ticket, as host/path; NULL belongs to every repo
 --   tickets.assignee: a handle; tickets.points: 0 to 100; tickets.due_date: YYYY-MM-DD; tickets.sprint: sprint-YYYY-NN
@@ -255,7 +257,15 @@ GROUP BY layer.ticket_id;
 --   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.created_at, t.id;
 ```
 
-Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert and end the insert with `RETURNING id` to read the id agi gave the row. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
+Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
+
+agi makes every id, such as `RAG-7K2MX`, and refuses one that you choose, so write the rows that others point to first:
+
+1. The epics, several in one insert. End it with `RETURNING id, title` to read the id of each.
+2. The tickets, the same way, with those ids in `epic_id`.
+3. The `blocks`, and each `epic:<id>` or `ticket:<id>` in the `scope` of a decision, with the ids of step 1 and 2.
+
+An id is text, so quote it: `WHERE id = 'RAG-7K2MX'`. It does not tell which row is older; `created_at` does. `agi run find <id>` shows the record of an id of any plan.
 
 ## Design system standard
 

@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<HOME>\\.pi\\agent\\prompts\\planning.md",
+      "label": "planning action",
+      "item": "planning@user",
+      "createdDirs": [
+        "<HOME>\\.pi\\agent\\prompts",
+        "<HOME>\\.pi\\agent",
+        "<HOME>\\.pi"
+      ],
+      "sha": "02e65c597b27247628050b90ab0d1b92cfe1705b4b893a0b8f0201f573d0e31b",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<HOME>\\.pi\\agent\\agents\\planner-fast.md",
+      "label": "planning agent planner-fast (anthropic/claude-haiku-5-5)",
+      "item": "planning@user",
+      "createdDirs": [
+        "<HOME>\\.pi\\agent\\agents"
+      ],
+      "sha": "8835f0d052e79ad1d6235396e9a22ec09cab7bde54848376a98aef4c5783edf8",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<HOME>\\.pi\\agent\\agents\\planner-balanced.md",
+      "label": "planning agent planner-balanced (anthropic/claude-sonnet-5-5)",
+      "item": "planning@user",
+      "createdDirs": [],
+      "sha": "ea7a49ef3f6af4baed3db6f56579ac1dfefcb4bf84d703834b2cacc20aea048d",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<HOME>\\.pi\\agent\\agents\\planner-deep.md",
+      "label": "planning agent planner-deep (anthropic/claude-opus-5-5)",
+      "item": "planning@user",
+      "createdDirs": [],
+      "sha": "a672c2b6d27740c47941fec3b261b63c2d6490502c89f59076554af57eca2e37",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "pi",
+      "component": "catalog",
+      "path": "<HOME>\\.pi\\agent\\AGENTS.md",
+      "label": "planning instructions block",
+      "item": "planning@user",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:planning: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:planning -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    }
+  ]
+}

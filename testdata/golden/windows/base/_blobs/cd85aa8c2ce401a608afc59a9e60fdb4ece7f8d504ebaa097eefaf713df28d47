@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "opencode",
+      "component": "catalog",
+      "path": "<HOME>\\.config\\opencode\\commands\\continue.md",
+      "label": "continue action",
+      "item": "continue@user",
+      "createdDirs": [
+        "<HOME>\\.config\\opencode\\commands",
+        "<HOME>\\.config\\opencode",
+        "<HOME>\\.config"
+      ],
+      "sha": "e00eb669c78150276281b3fd9c4f8aaa3cc3e2438ed32098b310c6f1ff119833",
+      "version": "<VERSION>"
+    }
+  ]
+}

@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "40f552b80b19d08b854f2b06a0fdd61ac0cda5191e1cc6e6a9c572672b8a4b13",
+      "sha": "46caea46b6611ed069c278ac30ceeaf8dd7ca9ccfeeac87789479305907107d6",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "344557aa6c3d02dc142504f3bc1609640fe55dd86c2ba1c394511dfaac373065",
+      "sha": "62124aeff23ba9ce8d8af7227c04869824f8c0b563d288611ef1f35476110c81",
       "version": "<VERSION>"
     },
     {
@@ -58,7 +58,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "f71a5d2bd328c10aedfc34757357cc960eb2118a9d7622cecd7bec8390fc45d8",
+      "sha": "3262ce16e62c039415600ab9e8c1bf16ddab2a7bf1f9d3a6e4af5a1835668726",
       "version": "<VERSION>"
     },
     {
@@ -71,7 +71,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\agents"
       ],
-      "sha": "93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a",
+      "sha": "8e39d8dc2bdcf9401cc3c1c1a74284de9ad916383e001e65c38ef22c721e3f9f",
       "version": "<VERSION>"
     },
     {
@@ -82,7 +82,7 @@
       "label": "planning agent planner-balanced (claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d",
+      "sha": "4a17beb3fb7a377bd2f6ba6ac440349d3164658e92399b28bfb2ed8b18c162d1",
       "version": "<VERSION>"
     },
     {
@@ -93,7 +93,7 @@
       "label": "planning agent planner-deep (claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230",
+      "sha": "778bfc1238991e6e1683ccf841a944dc84b8aba5bd403c7f7690aa327fc7266d",
       "version": "<VERSION>"
     },
     {

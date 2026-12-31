@@ -3,21 +3,21 @@ HOME/.claude/	dir
 HOME/.claude/CLAUDE.md	0644	113544f9d3a3ee465ded9ea71e7bd6a17ad403a5552542a05ff7d3c650c4e992
 HOME/.claude/agents/	dir
 HOME/.claude/agents/kaneo-scribe.md	0644	f1bac47a08d55e248e29c1f015f0cd01ea73f45f09fa0fee52a1d7e525f65038
-HOME/.claude/agents/planner-balanced.md	0644	f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d
-HOME/.claude/agents/planner-deep.md	0644	4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230
-HOME/.claude/agents/planner-fast.md	0644	93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a
+HOME/.claude/agents/planner-balanced.md	0644	4a17beb3fb7a377bd2f6ba6ac440349d3164658e92399b28bfb2ed8b18c162d1
+HOME/.claude/agents/planner-deep.md	0644	778bfc1238991e6e1683ccf841a944dc84b8aba5bd403c7f7690aa327fc7266d
+HOME/.claude/agents/planner-fast.md	0644	8e39d8dc2bdcf9401cc3c1c1a74284de9ad916383e001e65c38ef22c721e3f9f
 HOME/.claude/settings.json	0644	5a66d7a5cd432be8be2ae2f1ec80c19118447460b74622f96eccc41c87c54816
 HOME/.claude/skills/	dir
 HOME/.claude/skills/brief/	dir
-HOME/.claude/skills/brief/SKILL.md	0644	b1024ae975ebfcbd1cd0a7087f4e44ac53e00b4965dc49fb42e0d60fe9b7ecd4
+HOME/.claude/skills/brief/SKILL.md	0644	3825756bcd8b85cbfd3222efb657973446e3a7a28664dd379d2c89dec5b254df
 HOME/.claude/skills/kaneo-work-tracking/	dir
 HOME/.claude/skills/kaneo-work-tracking/SKILL.md	0644	acae953ba60d1078e9f2579fb15e2914c474ed1f64cf339e99876b89cb40ccc2
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	c4a232df11456927851d8133dbbb772b6b8d55cae513fe3e3aadbeb4c2208a96
+HOME/.claude/skills/planning/SKILL.md	0644	17c84f66b6b33627767e08ac4271f9ef2ef6e8cdd56dd552b2f5386f6003cff4
 HOME/.config/	dir
 HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	0b7b9283ade8cd3cfed12c24b4c19d63e54ece84acb11a7cdd41f95997c2b85d
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	e3c4e6fe411d927d637629f47d1b0639edde6abf175c586def090507cc5afb77
+HOME/.local/state/agent-config/manifest.json	0644	833aa6c7cbe50a4f98da96bf518106ff369b9845cc7d4cbc39c029fe55411585

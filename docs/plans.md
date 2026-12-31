@@ -46,6 +46,26 @@ tables: it first copies the store to `plan.sqlite.before-design` (ignored by git
 Characters outside `A-Z a-z 0-9 . _ -` in an id are written as `%XX` in the file name. Empty ids,
 `.` and `..` are refused.
 
+## Record ids
+
+Each fact, decision, epic, ticket and finding of a plan has an id such as `RAG-7K2MX`: the three letters of the plan, and five random
+characters of `0-9A-Z` without `I`, `L`, `O` and `U`, at least one of them a letter. So an id never looks like a ticket of a
+tracker, such as `FEX-2`. [`agi run find`](#agi-run-find-id---project-dir---json) says which plan has an id.
+
+- **The letters** are the `prefix` in `plan.json`. [`agi run plan new`](#agi-run-plan-new-kind-name-request---prefix-letters---project-dir) takes them from the name of
+  the plan, or from `--prefix`, and no other plan of the checkout or of its plan repo has them. They never change.
+- **agi makes every id** and refuses one that a statement gives (see [New record ids](plan-query.md#new-record-ids)). No other record that this
+  machine knows has it, in any plan.
+- **`created_at`** is the time that agi made the record, in UTC with milliseconds. It is the order of the records, which their ids do not
+  tell.
+- **Two machines that do not see each other** can make the same id. With 150 new tickets on each, that happens in about 1 of
+  1,500 plans. Git then reports a conflict in the record file, and a plan repo says that it cannot merge the two: keep
+  the record that is there, and insert the other one again.
+
+A plan made by agi v0.37.1 or older has no `prefix`. It keeps its ids, and its files do not change. **agi v0.37.1 and older cannot read a plan
+with a `prefix`**: they change nothing and stop with `"prefix" is not a column of plan`, or name the table `needs agi 0.38.0 or
+newer`. So update every machine before you make a new plan that others work on.
+
 ## Format
 
 - Keys are sorted, indent is two spaces, the file ends with a newline, and integers are written
@@ -158,8 +178,8 @@ without a value.
 
 **Superseding a decision.** In a plan repo a decision never changes: an `UPDATE` of one is refused, and
 the message says to add a new decision with `supersedes` instead. Both stay in the plan, and when two
-decisions supersede the same one, all three do. A decision can only supersede one with a smaller id,
-so there are no cycles. In a plan of a code repo decisions can still be edited, because planning
+decisions supersede the same one, all three do. A decision can only supersede an older one, so there
+are no cycles. In a plan of a code repo decisions can still be edited, because planning
 rewords them while it drafts.
 
 **Tickets of several repos.** `blocks` joins tickets of one plan whatever their repo. This lists the
@@ -267,7 +287,7 @@ In a terminal, `agi run plan` opens the hub: the checkout's plans, each with a `
 
 Without a terminal, bare `agi run plan` is a usage error (exit 2).
 
-## `agi run plan new <kind> <name> "<request>" [--project <dir>]`
+## `agi run plan new <kind> <name> "<request>" [--prefix <letters>] [--project <dir>]`
 
 Starts a JSON plan in `.plans/<MM-yyyy>/<name>/` of the checkout (`MM-yyyy` is the current month).
 It writes only `plan.json`: the title is `<name>`, the kind, the request, status `interview` and
@@ -276,16 +296,19 @@ state `active`.
 - `kind` is `fix`, `ticket`, `feat`, `epic` or `project`.
 - `name` is a short kebab-case slug. A name that any existing plan already uses, in any month, is
   refused.
+- `--prefix` is the three letters that start the [ids](#record-ids) of the plan, in any letter case. Letters that another plan has are
+  refused, and so is `PRD`, which starts the ids of PRDs. Without it agi makes them from the name: `rag` gives `RAG`, `team-sync`
+  `TES` and `import-csv-files` `ICF`, or others close to them when a plan has those.
 - `tracker` is `kaneo` when the tracking resolves to kaneo in the plan settings (global, then repo,
   then personal; see [settings](settings.md)), otherwise `store`.
 - It adds the lines `settings.local.json` and `*.sqlite*` to `.plans/.gitignore` when they are
   missing. It creates no `plan.sqlite`: the first `agi run query` builds the engine.
-- An invalid kind, name or empty request is a usage error (exit 2). A duplicate name exits 1.
+- An invalid kind, name, prefix or empty request is a usage error (exit 2). A duplicate name exits 1.
 - Put a request that starts with `-` after `--`.
 
 ```
 $ agi run plan new feat import-csv "Import CSV exports from the billing page"
-created 12-2026/import-csv in /work/app/.plans/12-2026/import-csv (tracker kaneo)
+created 12-2026/import-csv in /work/app/.plans/12-2026/import-csv (tracker kaneo, ids IMC-...)
 ```
 
 ## `agi run plan import [--plan <name>] [--project <dir>]`
@@ -444,6 +467,25 @@ message that says the plan was committed as `<short sha>`, whether it was pushed
 `git reset` so the index matches the commit; otherwise the next `git commit` would undo the publish.
 If the push failed too, the message also gives the `git push <remote> HEAD:<ref>` retry, with
 `--set-upstream` when the branch had no upstream.
+
+## `agi run find <id> [--project <dir>] [--json]`
+
+Finds a ticket, an epic, a decision, a fact or a finding by its id, in any letter case, or a ticket or an epic by its number in the
+tracker. It looks in every plan of `.plans` and of the plan repo, also in archived and cancelled ones, and writes nothing.
+
+```
+$ agi run find rag-7k2mx
+RAG-7K2MX  ticket  todo  Read the documents
+  plan   12-2026/rag (active), .plans
+  epic   RAG-M4T9C  Index
+  file   .plans/12-2026/rag/tickets/RAG-7K2MX.json
+```
+
+- Plans without [readable ids](#record-ids) can have equal ids, and then it lists every match.
+- `--json` prints a list, `[]` for nothing. Each record has `id`, `kind` (`ticket`, `epic`, `decision`, `fact` or `finding`), `title`,
+  `status` (of a ticket or a finding), `plan`, `state` (of the plan), `repo` (the plan repo, or `""` for `.plans`), `epic` (of a ticket) and `file`.
+- It exits 1 when no plan has the id. The message says where it looked, and which plan has the letters of the id: it can be on another branch.
+- A plan that it cannot read gets a `warning:` line, and the others are still searched.
 
 ## Writes and `agi run query`
 

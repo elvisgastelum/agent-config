@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\continue\\SKILL.md",
+      "label": "continue action",
+      "item": "continue@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\continue",
+        "<PROJECT>\\.agents\\skills",
+        "<PROJECT>\\.agents"
+      ],
+      "sha": "2c835c987803063a45a209146dfa5023ec56b89c52d295c83ae1fe134a6821bd",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\continue\\agents\\openai.yaml",
+      "label": "continue action policy (explicit invocation only)",
+      "item": "continue@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\continue\\agents"
+      ],
+      "sha": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\brief\\SKILL.md",
+      "label": "brief action",
+      "item": "brief@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\brief"
+      ],
+      "sha": "57e711f7a9ed65efa7b10e32991a8aa808fd6d9640cc4a8076acba7ae4afc5e6",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\brief\\agents\\openai.yaml",
+      "label": "brief action policy (explicit invocation only)",
+      "item": "brief@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\brief\\agents"
+      ],
+      "sha": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\planning\\SKILL.md",
+      "label": "planning action",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\planning"
+      ],
+      "sha": "cb8702bbb93bc9da40ed684c64d9c21ee99d136f77e4418f25321cde24a5ce09",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\planning\\agents\\openai.yaml",
+      "label": "planning action policy (explicit invocation only)",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\planning\\agents"
+      ],
+      "sha": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.codex\\agents\\planner-fast.toml",
+      "label": "planning agent planner-fast (session model, low effort)",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.codex\\agents",
+        "<PROJECT>\\.codex"
+      ],
+      "sha": "1ebed60057cd0c24c0b4ebeb37de3b3fa778e78994f156070dee31cb78e2e5c0",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.codex\\agents\\planner-balanced.toml",
+      "label": "planning agent planner-balanced (session model, medium effort)",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [],
+      "sha": "47442443d4a21b59d9ba4651854edce295697c2660dc078e1b327a860e04a03e",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.codex\\agents\\planner-deep.toml",
+      "label": "planning agent planner-deep (session model, high effort)",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [],
+      "sha": "d9accd8d67dde107f58edb9d24aac2be9d4f93d6a2f2493563716a15096855f7",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\AGENTS.md",
+      "label": "planning instructions block",
+      "item": "planning@<PROJECT>",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:planning: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:planning -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.agents\\skills\\kaneo-work-tracking\\SKILL.md",
+      "label": "kaneo skill kaneo-work-tracking",
+      "item": "track@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.agents\\skills\\kaneo-work-tracking"
+      ],
+      "sha": "6f3633e1e94fbc86e9c4afd899556b5933e0db7c4ccdd931c48b2d62978c2fce",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.codex\\agents\\kaneo-scribe.toml",
+      "label": "kaneo agent kaneo-scribe (session model, low effort)",
+      "item": "track@<PROJECT>",
+      "createdDirs": [],
+      "sha": "872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\AGENTS.md",
+      "label": "kaneo instructions block",
+      "item": "track@<PROJECT>",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:kaneo -->"
+        ],
+        [
+          "<!-- BEGIN kaneo-work-tracking-skill: managed by install.sh, edits inside this block are overwritten -->",
+          "<!-- END kaneo-work-tracking-skill -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<PROJECT>\\.codex\\config.toml",
+      "label": "kaneo MCP server https://kaneo.example.com/api/mcp",
+      "item": "track@<PROJECT>",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "# BEGIN agent-config:kaneo: managed by agent-config, edits inside this block are overwritten",
+          "# END agent-config:kaneo"
+        ]
+      ],
+      "version": "<VERSION>"
+    }
+  ]
+}

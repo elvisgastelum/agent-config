@@ -207,7 +207,7 @@ func TestAgiCommands(t *testing.T) {
 				`query --plan x 'UPDATE t SET a = 1; -- $x'`, `plan new --help`, "query \"SELECT 1,\n  2\"", "query 'SELECT 1;\nSELECT 2'\n",
 				`--version`, `--version --json`, `--help`, `-h`, `catalog`, `catalog --json`, `run --help`,
 				`--project . run plan progress`, `run --project . plan progress`, `run --json query x`, `run plan --plan x progress`,
-				`run plan progress --help`, `run plan new feat x "a -- b" --project=.`,
+				`run plan progress --help`, `run plan new feat x "a -- b" --project=.`, `run plan new feat x r --prefix RAG`,
 				`run find RAG-7K2MX`, `run find RAG-7K2MX --json`, `run inbox`, `inbox`, `run inbox --help`, `run plan progress --plan x --project .`, `plan --plan run progress`,
 				`guide`, `guide run query`, `guide plan new`, `guide list`, `guide planning`,
 			},

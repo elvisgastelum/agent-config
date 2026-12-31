@@ -16,6 +16,9 @@ const StoreQuery = "agi run query --project <main checkout root> --plan <plan id
 // the ids of all there are, in the plan repo and in .plans.
 const ListPlans = `agi run query --project <main checkout root> --plan "?" "SELECT 1"`
 
+// Find is the command that finds the plan of the ticket or epic `<ID>`, in the plan repo and in .plans.
+const Find = "agi run find <ID> --project <main checkout root>"
+
 // RepoPlaceholder stands for the code repo of the session in a query, as tickets.repo has it.
 const RepoPlaceholder = "<repo>"
 
@@ -98,7 +101,7 @@ var StoreMigration = Migration{
 
 type storeAccessData struct {
 	Scribe, PlansDir, PlanDB, WrittenStatus, MonthOrderExample string
-	ListPlans, WaveQuery, Repo                                 string
+	ListPlans, Find, WaveQuery, Repo                           string
 	StoreQuery                                                 string
 	EpicPRURLColumn, EpicMergedAtColumn, SessionsTable         string
 	PRURLColumn                                                string
@@ -109,7 +112,7 @@ type storeAccessData struct {
 func StoreAccess(scribe string) string {
 	return content.MustRender("loop/store-access.md.tmpl", storeAccessData{
 		Scribe: scribe, PlansDir: content.PlansDir, PlanDB: content.PlanDB,
-		ListPlans: ListPlans, WaveQuery: WaveQuery, Repo: RepoPlaceholder,
+		ListPlans: ListPlans, Find: Find, WaveQuery: WaveQuery, Repo: RepoPlaceholder,
 		WrittenStatus: WrittenStatus, MonthOrderExample: MonthOrderExample,
 		StoreQuery: StoreQuery, EpicPRURLColumn: EpicPRURLColumn,
 		EpicMergedAtColumn: EpicMergedAtColumn, SessionsTable: SessionsTable, PRURLColumn: PRURLColumn,

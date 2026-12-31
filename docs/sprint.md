@@ -204,7 +204,7 @@ The tally reads only the plans and the pages of the plan repo. It does not read 
 
 ### Output
 
-Tickets are listed by plan, then by id. Text output:
+Tickets are listed by plan, then in the order they were made. Text output:
 
 ```
 sprint-2026-01: 2 points done, 8 points in progress

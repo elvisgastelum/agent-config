@@ -13,7 +13,7 @@
         "<HOME>\\.pi\\agent",
         "<HOME>\\.pi"
       ],
-      "sha": "3b06122ca272b68281b8bfa974f08fa81ae52645d1f358fb056bb749de5d8513",
+      "sha": "02e65c597b27247628050b90ab0d1b92cfe1705b4b893a0b8f0201f573d0e31b",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.pi\\agent\\agents"
       ],
-      "sha": "3f9f823d1152d207fec734d885cd776e76b90fb6440ee1bb7549c2e5b77abd6d",
+      "sha": "8835f0d052e79ad1d6235396e9a22ec09cab7bde54848376a98aef4c5783edf8",
       "version": "<VERSION>"
     },
     {
@@ -37,7 +37,7 @@
       "label": "planning agent planner-balanced (anthropic/claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "c5f458e884b7fbb130e4050367d94f1252942dff544a8bebfe3a33e1c6d1a8a1",
+      "sha": "ea7a49ef3f6af4baed3db6f56579ac1dfefcb4bf84d703834b2cacc20aea048d",
       "version": "<VERSION>"
     },
     {
@@ -48,7 +48,7 @@
       "label": "planning agent planner-deep (anthropic/claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "277f8a2499a7f758e46d6f9c31b1c2672a2b79ca7314713981a069f7816f684d",
+      "sha": "a672c2b6d27740c47941fec3b261b63c2d6490502c89f59076554af57eca2e37",
       "version": "<VERSION>"
     },
     {

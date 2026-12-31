@@ -4,7 +4,7 @@ HOME/.config/agent-config/config.json	0644	bd57e3d0154e1ba25f63f7144a54ce7a4d55d
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	ce4fa0f3197a58496b2026eb85d16b4644294d4075ab1ecdeff62e365bc22dd7
+HOME/.local/state/agent-config/manifest.json	0644	fe961ec9c3644bf0a2d1590b68c8e1ed951619add88de39a0aed81398b303fa0
 PROJECT/.pi/	dir
 PROJECT/.pi/prompts/	dir
-PROJECT/.pi/prompts/continue.md	0644	79ab95919c08b8550b481f549982bb425f7d225cd37406dddfb45f061fd1c848
+PROJECT/.pi/prompts/continue.md	0644	07860168dd7d1f838289d3312ea09f07bc85875bcea9f562cd70e7947df08471

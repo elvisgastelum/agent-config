@@ -91,6 +91,8 @@ layer(ticket_id, wave) AS (
 SELECT t.epic_id, layer.ticket_id, MAX(layer.wave) AS wave
 FROM layer JOIN tickets t ON t.id = layer.ticket_id
 GROUP BY layer.ticket_id;
+-- The ids of facts, decisions, epics, tickets and findings are text, such as RAG-7K2MX. These tables also have created_at, which
+-- tells their order. Leave both out of an insert.
 -- Optional columns. A plan has them once a statement sets one, so name the columns of every insert:
 --   tickets.repo: the code repo of the ticket, as host/path; NULL belongs to every repo
 --   tickets.assignee: a handle; tickets.points: 0 to 100; tickets.due_date: YYYY-MM-DD; tickets.sprint: sprint-YYYY-NN

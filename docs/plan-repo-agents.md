@@ -123,7 +123,7 @@ entry, and it stays until both are uninstalled.
 
 **What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans that are written: it names the drafts it leaves out. Only
 those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
-nobody, then those of others; within that, by plan and ticket id. The answer also counts the tickets that are claimed or blocked.
+nobody, then those of others; within that, by plan, in the order they were made. The answer also counts the tickets that are claimed or blocked.
 
 **Which repository.** The one of the folder that the runtime starts the server in, which is the folder of the session. In a repository
 without a plan repo every tool says that there is nothing to work on.
