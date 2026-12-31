@@ -12,7 +12,7 @@ It does not build. It reads your code and asks only what you alone can decide: a
 
 It asks about gaps and risks, then cuts the work into [tickets](../start/glossary.md#ticket), each with a size and a list of what must be true when it is done. You see the whole plan before the run ends.
 
-The [plan](../start/glossary.md#plan) is saved in `.plans`, or in your team's [plan repo](../start/glossary.md#plan-repo), for later sessions.
+The [plan](../start/glossary.md#plan) is saved in `.plans`, or in your team's [plan repo](../concepts/plan-repo.md), for later sessions. When the work touches several repositories, each ticket says which one it belongs to.
 
 ## An example
 
@@ -59,5 +59,7 @@ The item [track](../items/track.md) sets where tickets are tracked, such as a Ka
 **It asks too much.** Say "Take your recommendations for the rest."
 
 For a change of one line, skip planning and ask your agent directly.
+
+**Your team does not see the new plan.** In Claude Code a planning session shares nothing with the plan repo. The next agi command after it does, for example `agi run plan progress` in your terminal. Without a plan repo, you commit and push `.plans`.
 
 **A decision gets lost later.** `/continue` reads the ticket, not every decision of the plan. Before the session ends, check that yours are in the list of a ticket.

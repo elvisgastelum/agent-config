@@ -1,5 +1,5 @@
 // Package cards holds the concept cards of the guide: one short page each on scopes, plans,
-// updates, guards and troubleshooting.
+// the plan repo, updates, guards and troubleshooting.
 package cards
 
 import (

@@ -196,6 +196,10 @@ func resolveGuide(words []string) (string, bool, error) {
 		if p, ok := guidePage(words[0]); ok {
 			return p, true, nil
 		}
+		if to, renamed := catalog.Renamed(words[0]); renamed {
+			p, ok := guidePage(to)
+			return renamedNote(words[0], to) + p, ok, nil
+		}
 	}
 	// A command path, such as `run plan new`, is on the page of its top command.
 	path, _, rest, ok := commands.Find(words)
@@ -204,6 +208,15 @@ func resolveGuide(words []string) (string, bool, error) {
 	}
 	p, ok := guidePage(topName(path))
 	return p, ok, nil
+}
+
+// renamedNote is the line above the page of an item that the reader named by its old id.
+func renamedNote(old, item string) string {
+	now := "`" + item + "`"
+	for flag, value := range catalog.ModeFlags(old) {
+		now += fmt.Sprintf(" with `--%s %s`", flag, value)
+	}
+	return fmt.Sprintf("The item `%s` is now %s.\n\n", old, now)
 }
 
 // topName is the name of the top command of a command path: `run plan new` is plan.

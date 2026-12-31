@@ -26,7 +26,7 @@ The command `/continue parallel 3` (in Codex `$continue parallel 3`) builds up t
 
 ### Your team cannot see who does what
 
-`track` sets where the progress of plans is kept, for example in the code repository, in a separate repository of the team or on a [Kaneo](../start/glossary.md#kaneo) board. `agi run plan progress` then shows the status of each ticket, and its owner when it is known.
+`track` sets where the progress of plans is kept, for example in the code repository, in a separate [repository of the team](../concepts/plan-repo.md) or on a [Kaneo](../start/glossary.md#kaneo) board. `agi run plan progress` then shows the status of each ticket. With a repository of the team, an agent claims a ticket before it starts, so two people do not build the same one.
 
 ### A rule you wrote down gets missed
 

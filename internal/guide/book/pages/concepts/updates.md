@@ -17,6 +17,8 @@ agi self-update
 
 The first command says if there is a new version and changes nothing. The second shows it, asks you, replaces the program and writes the items again. Then restart open sessions.
 
+From v0.34.0 or older, [go through v0.35.0 first](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#update-through-v0350). If you skipped that and guards refuse everything, run `agi install` and restart open sessions.
+
 If you installed with Homebrew or Scoop, update with that tool and then run `agi install`.
 
 With Homebrew:
@@ -41,9 +43,15 @@ At the start of most commands, such as `agi status`, agi checks if the program i
 agent-config: re-applied the configuration for 0.36.0 after an upgrade: user scope
 ```
 
-A whole file you changed goes to the backups first. In a repository connected to a [plan repo](../start/glossary.md#plan-repo), agi also fetches and shares the plans of the team. Nothing runs in the background.
+A whole file you changed goes to the backups first. In a repository connected to a [plan repo](../concepts/plan-repo.md), agi also fetches and shares the plans of the team. Nothing runs in the background.
 
 In a repository, the new files show up as changes in git. Let your teammates update agi first, then commit them.
+
+## With a team
+
+An older agi stops at a settings file or a plan that uses something it does not know. So update every computer, and your automatic checks (CI), before the team starts to use something new. A [plan repo](../concepts/plan-repo.md) is an example: it needs v0.37.0 everywhere.
+
+You can write down the oldest version that fits, for example `"minAgiVersion": "0.37.0"` in `.plans/settings.json` of a repository. `agi doctor` then warns on a computer that is older. The file `plan-repo.json` of a plan repo has the same setting, and there an older agi refuses to work until it is updated. Nothing is lost: changes that wait on that computer go out after the update.
 
 ## Channels
 

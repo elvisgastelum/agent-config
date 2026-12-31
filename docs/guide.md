@@ -18,7 +18,8 @@ agi guide guide           # a name that is both a command and an item: one page 
 The overview lists the workflows, the commands with a mark that says what each may change, and the
 items with when to use them. `agi guide list` groups pages as Workflows, Concepts, Commands and Items.
 A name that is a command and an item is listed under Commands, marked "(also an item)". Words that
-name a command path print the page of that command; they never run it.
+name a command path print the page of that command; they never run it. The old name of an
+item, such as `kaneo`, prints the page of the item it is now, with a line above it that says so.
 
 The command only prints texts built into agi: it changes nothing, needs no installed item, does not
 re-apply the saved items at start-up and does not [sync](plan-repo.md#sync) a plan repo. Its options

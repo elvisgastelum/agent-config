@@ -69,8 +69,8 @@ A request becomes a PRD (product requirements document): a page with the problem
 PRD becomes tickets, and the tickets go into a sprint: a fixed time, such as two weeks, with the
 work that fits.
 
-You need a plan repo. This is a git repository of your team where agi keeps the PRDs. [Track work as
-a team](../workflows/team-tracking.md#choose-one-place) shows how to make one.
+You need a [plan repo](../concepts/plan-repo.md). This is a git repository of your team where agi keeps
+the PRDs.
 
 Install:
 
@@ -126,7 +126,8 @@ The option `--project .` saves the choice in a file of the repository. Your team
 that file is committed. `shared` is one of three modes for a team:
 
 - `shared` commits the plans in this repository.
-- `plan-repo` keeps them in a repository of the team.
+- `plan-repo` keeps them in a repository of the team. Choose it when you have several code
+  repositories. It needs [a few more steps](../concepts/plan-repo.md#set-it-up).
 - `kaneo` keeps the tickets in the work tracker Kaneo.
 
 How it works: [Track work as a team](../workflows/team-tracking.md)

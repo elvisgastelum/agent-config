@@ -32,10 +32,12 @@ The agent looks up how agi shows this, runs `agi run plan progress` and tells yo
 
 ## Settings
 
-There is nothing to set, but you decide whether you keep it. agi adds the guide by itself when you install the first item for your user, and says so:
+There is nothing to set, but you decide whether you keep it. agi adds the guide by itself when you install the first item for your user, and says so. With line breaks added:
 
 ```output
-note guide was added too: agent-config installs it with everything at user scope. To remove it, run `agi uninstall guide`.
+note guide was added too: agent-config installs it
+with everything at user scope. To remove it,
+run `agi uninstall guide`.
 ```
 
 A plain `agi install` adds it too, and so does an update of agi when you have items installed for your user. An item you install for one repository does not bring it.

@@ -30,7 +30,7 @@ Which releases of agi you get: stable, development or experimental.
 
 ## Claim
 
-The note in a plan repo that says a ticket is yours, so nobody else starts it.
+The note in a plan repo that says a ticket is yours, so nobody else starts it. The first one that reaches the plan repo wins.
 
 ## Epic
 
@@ -50,7 +50,7 @@ A command that a coding agent runs by itself at a certain moment, such as before
 
 ## Inbox
 
-What your team changed in the plan repo since your agent last looked, such as new blockers and decisions.
+What your team changed in the plan repo since your agent last looked, such as new blockers and decisions. `agi run inbox` prints it.
 
 ## Instructions block
 
@@ -62,7 +62,7 @@ One thing you can install from the catalog, such as [commit](../items/commit.md)
 
 ## Kaneo
 
-A web board for tickets that agi can use to track progress. It is one of the modes of the item `track`.
+A web board for tickets that agi can use to track progress. It is one of the modes of the item [track](../items/track.md).
 
 ## Ladder
 
@@ -70,7 +70,7 @@ Three steps, fast, balanced and deep, each with a stronger model or more effort.
 
 ## MCP server
 
-A program that gives a coding agent more tools. The one of agi shows what your team changed in the plan repo.
+A program that gives a coding agent more tools. [The one of agi](../items/mcp-server.md) shows what your team changed in the plan repo, and lets the agent claim a ticket.
 
 ## Plan
 
@@ -78,11 +78,15 @@ The request, the decisions and the tickets of one piece of work, saved as files 
 
 ## Plan repo
 
-A git repository in which a team keeps the plans of all its code repositories.
+A git repository in which a team keeps the plans, PRDs and sprint pages of all its code repositories. agi fetches and pushes it. See [plan repo](../concepts/plan-repo.md).
 
 ## PRD
 
-A product requirements document: a page that says what a product change must do and why, before anybody plans how.
+A product requirements document: a page that says what a product change must do and why, before anybody plans how. See [PRDs](../items/prd.md).
+
+## Product
+
+A short id for what you build, such as `web`. The plan repo lists the products, and each code repository belongs to one.
 
 ## Runtime
 

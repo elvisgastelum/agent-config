@@ -12,7 +12,9 @@ The agent asks about the problem, users, rules, odd cases and what is left out, 
 
 The rules get numbers, such as R1 and R2, each with an example. A rule keeps its number, so [tickets](../start/glossary.md#ticket) can point to it.
 
-You need a [plan repo](../start/glossary.md#plan-repo): one git repository for your team's plans and PRDs. agi keeps a local copy, and commits and pushes each PRD, even a draft, so your team can read it at once. [Team tracking](../workflows/team-tracking.md) shows how to connect.
+You need a [plan repo](../concepts/plan-repo.md): one git repository for your team's plans and PRDs. agi keeps a local copy, and commits and pushes each PRD, even a draft, so your team can read it at once. If two people take the same number, the later PRD gets the next one.
+
+You may edit a PRD yourself: `agi run prd find PRD-BOOKINGS-001` prints where the file is. To remove one for everyone, run `agi run prd remove PRD-BOOKINGS-001`.
 
 ## An example
 
@@ -48,6 +50,8 @@ There is nothing to set. The products come from the plan repo; `agi run products
 ## When it seems not to work
 
 **"is not connected to a plan repo".** The message names the command, `agi run plan repo connect`. Run it in a terminal of your own: the first time, agi asks you to confirm the address.
+
+**Your PRDs from an older agi are missing.** They were kept in a repository for each product. agi still finds and lists them where no plan repo is connected. `agi run plan move --pages --dry-run` shows what it would copy into the plan repo, and without `--dry-run` it copies. The old files stay.
 
 **`/planning` stops at a draft.** The PRD is not ready yet. Go on with `/prd PRD-BOOKINGS-001`.
 

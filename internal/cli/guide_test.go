@@ -328,6 +328,20 @@ func duplicateNames(flows, concepts, cmds, items []string) []string {
 	return out
 }
 
+// TestGuideOldItemNames: an item that got another id, or became a mode of another item, leads to the page of that one.
+func TestGuideOldItemNames(t *testing.T) {
+	contentEnv(t)
+	for old, want := range map[string][2]string{
+		"kaneo":                 {"track", " with `--tracking kaneo`"},
+		"figma-source-of-truth": {"design-source-of-truth", ""},
+	} {
+		note := "The item `" + old + "` is now `" + want[0] + "`" + want[1] + ".\n\n"
+		if got := guideOutput(t, old); got != note+guideOutput(t, want[0]) {
+			t.Errorf("agi guide %s:\n%s", old, got)
+		}
+	}
+}
+
 func TestGuideNamesAreUnique(t *testing.T) {
 	flows, concepts, err := guideCards()
 	if err != nil {

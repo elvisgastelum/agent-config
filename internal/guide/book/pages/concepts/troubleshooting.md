@@ -41,6 +41,18 @@ agi install commit --runtime claude --runtime opencode
 
 For example, `agi run sprint next` needs the item `sprint`. The message names the install command. Some old names moved under `run`: `query` is now `agi run query`. The message says the new name.
 
+## agi says that the repository is not connected to a plan repo
+
+`agi run sprint`, `agi run claim`, `agi run inbox` and new PRDs work only with a [plan repo](../concepts/plan-repo.md). [Set one up](../concepts/plan-repo.md#set-it-up), or connect to the one of your team. If your team has one already, you may be on a branch without its settings file: update the branch.
+
+## agi says unknown field or unknown value
+
+A settings file was written for a newer agi. Update agi on this computer. See [updates](../concepts/updates.md#with-a-team).
+
+## A line starts with warning
+
+Your command still ran. The line says what agi left out or could not share, and mostly what to do. See [when agi warns you](../concepts/plan-repo.md#when-agi-warns-you) for a plan repo, and [plans](../concepts/plans.md#when-agi-warns-about-a-plan) for plans in your repository.
+
 ## The status shows drifted or missing
 
 `drifted` means someone changed the file after the install, and `missing` means it is gone. `agi install --dry-run` shows what would be put back, and `agi install` does it.

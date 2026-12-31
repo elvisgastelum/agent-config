@@ -1,0 +1,27 @@
+- question: You installed `track` in the mode `plan-repo`. A colleague says you also need `mcp-server` for the tools. Is that right?
+  answers:
+    - text: Yes, the tools come only from `mcp-server`.
+      explanation: Both items bring the same server with the same tools.
+    - text: No, `track` in that mode brings the tools already.
+      correct: true
+      explanation: It also adds rules, and in Claude Code hooks that show the news of your team. `mcp-server` is for when you want only the tools.
+    - text: Yes, or your claims stay on your computer.
+      explanation: Claims reach the plan repo with any of the two items, and also with the command `agi run claim`.
+- question: Which of these can your agent do without changing anything for your team?
+  answers:
+    - text: Call `next` to see which tickets are free.
+      correct: true
+      explanation: "`next` and `inbox` only read. They claim nothing and push nothing."
+    - text: Call `block` to try out an order of tickets.
+      explanation: "`block` is saved in the plan repo. From then on the ticket waits for everyone."
+    - text: Call `progress` with `done`, and set it back later.
+      explanation: Your team may see the ticket as done before you set it back.
+- question: Your agent calls `claim`, and the answer names Ben. What happens to your ticket?
+  answers:
+    - text: You share it with Ben.
+      explanation: A ticket has one owner at a time.
+    - text: It stays with Ben, and nothing was written for you.
+      correct: true
+      explanation: Ask `next` for another ticket. A claim can be taken over only when nothing came from its owner for 24 hours.
+    - text: You get it when Ben has closed his session.
+      explanation: The claim stays when a session ends. Ben gives it up, or it becomes stale after 24 hours.

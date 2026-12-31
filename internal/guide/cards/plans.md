@@ -40,4 +40,4 @@ Never edit the JSON files or open the database yourself.
 - `agi run plan publish --plan 12-2026/export-csv` commits only the folder of a plan in `.plans` and
   pushes the branch, with earlier commits not pushed yet. It refuses when other files have changes.
   Run it only when the user asks to share the plan.
-- `agi guide team-tracking` tells about the plan repo.
+- More: `agi guide plan-repo` and `agi guide team-tracking`.

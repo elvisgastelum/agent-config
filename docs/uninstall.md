@@ -10,6 +10,11 @@ them by hand:
 - `source.git` in the data folder (`~/.local/share/agent-config/source.git`), the clone for
   [branch builds](install.md#branch-builds)
 
+The folder `plan-repos` in the data folder stays too, when this machine has used a [plan repo](plan-repo.md).
+It can hold changes that were never pushed. So before you remove `agi`, run a command such as `agi status` in
+a connected repository of each plan repo until it prints no `warning:` about it. Then you can delete the
+folder.
+
 ## One item
 
 - **Command**: `agi uninstall <item> [--project <dir>] [--runtime <runtime>]`. Without `--project` it
