@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -45,6 +46,14 @@ func Start(t *testing.T) Team {
 func As(m *Machine, who, session string) planstore.Plan {
 	return planstore.Plan{ID: "12-2026/shop", Format: planstore.FormatText, Dir: filepath.Join(m.C.Plans, "12-2026", "shop"),
 		DB: filepath.Join(m.TempDir(), "plan.sqlite"), Repo: m.C, FieldEvents: true, Origin: planstore.Origin{Actor: who, Session: session}}
+}
+
+// OldIDs turns a plan that was just made into one of an agi before 0.38.0, whose ids a test can choose.
+func OldIDs(t *testing.T, plan planstore.Plan) {
+	t.Helper()
+	path := filepath.Join(plan.Dir, planstore.PlanJSON)
+	text := regexp.MustCompile(`(?m)^  "prefix": .*\n`).ReplaceAllString(ReadText(t, path), "")
+	WriteText(t, path, text, 0o644)
 }
 
 func Query(m *Machine, who, sql string) planstore.Result {

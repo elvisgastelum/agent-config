@@ -12,6 +12,7 @@ import (
 	cont "github.com/elvisgastelum/agent-config/internal/items/continue"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	pl "github.com/elvisgastelum/agent-config/internal/items/planning"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
@@ -184,9 +185,11 @@ func TestQueriesByRepo(t *testing.T) {
 	// plan makes a plan and returns what runs a query on it: the first of the columns that name a ticket, with the wave.
 	plan := func(name string, rows ...string) func(sql, repo string) string {
 		t.Helper()
-		if _, err := planstore.NewPlan(t.Context(), info, planstore.NewOptions{Kind: "epic", Name: name, Request: "r", Tracker: "store", Now: time.Now()}); err != nil {
+		rep, err := planstore.NewPlan(t.Context(), info, planstore.NewOptions{Kind: "epic", Name: name, Request: "r", Tracker: "store", Now: time.Now()})
+		if err != nil {
 			t.Fatal(err)
 		}
+		planrepotest.OldIDs(t, rep.Plan)
 		p, err := planstore.Resolve(dir, name)
 		if err != nil {
 			t.Fatal(err)

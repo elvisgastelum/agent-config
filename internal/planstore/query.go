@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -202,9 +203,26 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	if err != nil {
 		return Result{}, err
 	}
-	if !st.explain && (st.verb == "INSERT" || st.verb == "REPLACE" || st.verb == "WITH") {
+	prefix, err := storePrefix(ctx, tx)
+	if err != nil {
+		return Result{}, err
+	}
+	g.readable = prefix != ""
+	var insert *readableInsert
+	var lent []Kind
+	switch {
+	case g.readable && st.inserts():
+		files, _ := hooks.(*textBackend)
+		insert, err = startReadable(ctx, tx, prefix, files)
+	case !g.readable && !st.readOnly:
+		lent, err = lendReadable(ctx, tx, toks)
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	if st.inserts() {
 		// New rows get collision-free ids here, so both backends assign them alike.
-		if text, err = withNewIDs(ctx, tx, text); err != nil {
+		if text, err = withNewIDs(ctx, tx, text, prefix); err != nil {
 			return Result{}, err
 		}
 	}
@@ -231,6 +249,9 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 					return Result{}, err
 				}
 			}
+			if err := takeBackReadable(ctx, tx, lent); err != nil {
+				return Result{}, err
+			}
 			if err := commit(); err != nil {
 				return Result{}, err
 			}
@@ -239,6 +260,19 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	}
 	if err := tx.QueryRowContext(ctx, "SELECT changes()").Scan(&res.Changes); err != nil {
 		return Result{}, fmt.Errorf("planstore: changes: %w", err)
+	}
+	if err := takeBackReadable(ctx, tx, lent); err != nil {
+		return Result{}, err
+	}
+	if insert != nil {
+		if err := insert.finish(ctx, tx); err != nil {
+			return Result{}, err
+		}
+	}
+	if g.readable {
+		if err := checkSupersedes(ctx, tx); err != nil {
+			return Result{}, err
+		}
 	}
 	if err := foreignKeyCheck(ctx, tx); err != nil {
 		return Result{}, err
@@ -391,6 +425,8 @@ type guard struct {
 	active atomic.Bool
 	wrote  atomic.Bool
 	denied atomic.Value // string: the first denied operation
+	// readable: the plan has readable ids, and what agi sets in it is not for a statement to change.
+	readable bool
 }
 
 func (g *guard) reason() string {
@@ -433,6 +469,10 @@ func (g *guard) authorize(action sqlite.AuthorizerActionCode, arg1, arg2, dbName
 		}
 		if strings.EqualFold(arg1, eventsTable) {
 			g.denied.CompareAndSwap(nil, "writing to "+eventsTable+" is refused: it holds the plan's progress events, which agi writes when progress changes")
+			return sqlite.AuthorizerDeny
+		}
+		if k, _ := kindOf(strings.ToLower(arg1)); g.readable && action == sqlite.AuthUpdate && k.Readable != "" && slices.Contains([]string{idColumn, k.Readable}, strings.ToLower(arg2)) {
+			g.denied.CompareAndSwap(nil, "changing "+k.Table+"."+strings.ToLower(arg2)+" is refused: agi sets it once, when it makes the record")
 			return sqlite.AuthorizerDeny
 		}
 		g.wrote.Store(true)
@@ -495,6 +535,11 @@ type statement struct {
 	explain bool
 	// readOnly: the store cannot be written, so it does not get the extra columns that st names.
 	readOnly bool
+}
+
+// inserts reports whether the statement can be an INSERT, also one after a WITH.
+func (st statement) inserts() bool {
+	return !st.explain && (st.verb == "INSERT" || st.verb == "REPLACE" || st.verb == "WITH")
 }
 
 // allowedVerbs are the statements agi run query runs; the authorizer still checks what they touch.

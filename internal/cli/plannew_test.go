@@ -25,7 +25,7 @@ func TestPlanNewCreatesAJSONPlan(t *testing.T) {
 	repo := newPlanEnv(t)
 	code, out, errs := run("run", "plan", "new", "feat", "demo", "build it", "--project", repo)
 	dir := filepath.Join(repo, ".plans", "12-2026", "demo")
-	if code != ExitOK || errs != "" || !strings.HasPrefix(out, "created 12-2026/demo in ") || !strings.HasSuffix(out, " (tracker store)\n") {
+	if code != ExitOK || errs != "" || !strings.HasPrefix(out, "created 12-2026/demo in ") || !strings.HasSuffix(out, " (tracker store, ids DEM-...)\n") {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
 	// Compare the tail only: on Windows the temp dir may print as an 8.3 short path (RUNNER~1).
@@ -53,7 +53,7 @@ func TestPlanNewUsesTheKaneoTracker(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, errs := run("run", "plan", "new", "ticket", "demo", "build it", "--project", repo)
-	if code != ExitOK || errs != "" || !strings.HasSuffix(out, " (tracker kaneo)\n") {
+	if code != ExitOK || errs != "" || !strings.HasSuffix(out, " (tracker kaneo, ids DEM-...)\n") {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errs)
 	}
 }

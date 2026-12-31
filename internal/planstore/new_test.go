@@ -41,6 +41,7 @@ func TestNewPlanCreatesPlanJSON(t *testing.T) {
 		"  \"created_at\": \"2026-12-17 10:00:00\",\n" +
 		"  \"kind\": \"feat\",\n" +
 		"  \"outcome\": null,\n" +
+		"  \"prefix\": \"DEM\",\n" +
 		"  \"request\": \"build the demo\",\n" +
 		"  \"state\": \"active\",\n" +
 		"  \"status\": \"interview\",\n" +

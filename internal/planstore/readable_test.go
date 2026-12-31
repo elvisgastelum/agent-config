@@ -2,8 +2,11 @@ package planstore
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/elvisgastelum/agent-config/internal/secretscan"
 )
 
 func TestChoosePrefix(t *testing.T) {
@@ -108,5 +111,21 @@ func TestReadableIDSkips(t *testing.T) {
 	g.take([]string{"RAG-" + b})
 	if g.made("RAG-"+a) || !g.made("RAG-"+b) {
 		t.Fatal("made tells its own ids from the ones it was told")
+	}
+}
+
+// TestSecretScanLeavesReadableIDs: a random code must not stop a write because it looks like a secret.
+func TestSecretScanLeavesReadableIDs(t *testing.T) {
+	t.Parallel()
+	g := &idGen{random: randomUint64}
+	var text strings.Builder
+	for _, prefix := range []string{"RAG", "SKI", "GHP", "API", "KEY", "AWS", "XOX"} {
+		for range 3_000 {
+			id := g.readable(prefix)
+			_, _ = fmt.Fprintf(&text, "{\"id\": %q, \"epic_id\": %q, \"scope\": \"ticket:%s\"}\n%s token=%s, key: %s\n", id, id, id, strings.ToLower(id), id, id)
+		}
+	}
+	if found := secretscan.Scan("tickets/x.json", []byte(text.String()), nil); len(found) > 0 {
+		t.Errorf("%d ids look like secrets, the first in line %d as %s", len(found), found[0].Line, found[0].Kind)
 	}
 }

@@ -617,7 +617,7 @@ func matches(r record, ff foldedField, vals map[string]any, x asideIndex, at str
 		}
 		want, ok := ff.values[c]
 		if !ok {
-			if want, ok = r.vals[c]; !ok && !slices.Contains(r.kind.Extra, c) {
+			if want, ok = r.vals[c]; !ok && !r.kind.extra(c) {
 				return false
 			}
 		}

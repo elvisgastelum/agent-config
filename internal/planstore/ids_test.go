@@ -255,12 +255,12 @@ func TestWithNewIDsLeavesOtherStatements(t *testing.T) {
 		"WITH x AS (SELECT 1) SELECT * FROM x",
 	}
 	for _, s := range same {
-		got, err := withNewIDs(ctx, db, s)
+		got, err := withNewIDs(ctx, db, s, "")
 		if err != nil || got != s {
 			t.Errorf("withNewIDs(%q) = %q, %v; want it unchanged", s, got, err)
 		}
 	}
-	got, err := withNewIDs(ctx, db, "INSERT INTO decisions DEFAULT VALUES")
+	got, err := withNewIDs(ctx, db, "INSERT INTO decisions DEFAULT VALUES", "")
 	if err != nil || !strings.Contains(got, "agi_new_int_id()") {
 		t.Errorf("DEFAULT VALUES = %q, %v", got, err)
 	}

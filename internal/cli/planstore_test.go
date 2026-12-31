@@ -32,8 +32,8 @@ func TestPlanRepoCommandsAndGuard(t *testing.T) {
 	} else {
 		dir = filepath.Dir(entries[0])
 	}
-	must("run", "query", "INSERT INTO tickets (id, epic_id, kind, title, outcome, done_when, size, touches) VALUES ('T1', NULL, 'story', 'One', 'o', 'd', 'P1', 'x')")
-	body := filepath.Join(dir, "tickets", "T1.md")
+	id := addRecord(t, "INSERT INTO tickets (epic_id, kind, title, outcome, done_when, size, touches) VALUES (NULL, 'story', 'One', 'o', 'd', 'P1', 'x')")
+	body := filepath.Join(dir, "tickets", id+".md")
 
 	transcript := filepath.Join(t.TempDir(), "transcript.jsonl")
 	line := `{"type":"user","message":{"role":"user","content":"<command-name>/planning</command-name>"}}` + "\n"
@@ -53,7 +53,7 @@ func TestPlanRepoCommandsAndGuard(t *testing.T) {
 	if out := guard("Write", map[string]any{"file_path": body}); out != "" {
 		t.Errorf("the body was denied: %s", out)
 	}
-	if out := guard("Write", map[string]any{"file_path": filepath.Join(dir, "tickets", "T1.json")}); !strings.Contains(out, "deny") {
+	if out := guard("Write", map[string]any{"file_path": filepath.Join(dir, "tickets", id+".json")}); !strings.Contains(out, "deny") {
 		t.Errorf("a record was not denied: %q", out)
 	}
 	if out := guard("Bash", map[string]any{"command": `agi run query "UPDATE tickets SET title = 'Two'"`}); out != "" {
@@ -86,7 +86,7 @@ func TestPlanRepoCommandsAndGuard(t *testing.T) {
 	}
 
 	// The same plan in .plans is named, once the plan is used.
-	id := filepath.Base(filepath.Dir(dir)) + "/demo"
+	id = filepath.Base(filepath.Dir(dir)) + "/demo"
 	local := filepath.Join(code.Dir, ".plans", filepath.FromSlash(id))
 	if err := os.CopyFS(local, os.DirFS(dir)); err != nil {
 		t.Fatal(err)

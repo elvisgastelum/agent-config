@@ -243,9 +243,13 @@ func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
 	}); err != nil {
 		return err
 	}
-	return readTexts(ctx, mem, "decisions", []string{"id", "topic", "question", "answer", "scope", "supersedes", "actor", "repo", "session"}, func(v []sql.NullString) {
+	return readTexts(ctx, mem, "decisions", []string{"id", "topic", "question", "answer", "scope", "supersedes", "actor", "repo", "session", createdColumn}, func(v []sql.NullString) {
 		d := TeamDecision{ID: v[0].String, Topic: v[1].String, Question: v[2].String, Answer: v[3].String, Scope: v[4].String, Supersedes: v[5].String}
-		d.Made, _ = strconv.ParseInt(d.ID, 10, 64) // it starts with the time, see ids.go
+		if at, err := time.Parse(createdLayout, v[9].String); err == nil {
+			d.Made = at.UnixMilli() << intRandBits
+		} else {
+			d.Made, _ = strconv.ParseInt(d.ID, 10, 64) // it starts with the time, see ids.go
+		}
 		d.By = decodeOrigin(map[string]any{"actor": v[6].String, "repo": v[7].String, "session": v[8].String})
 		t.Decisions = append(t.Decisions, d)
 	})

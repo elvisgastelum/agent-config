@@ -21,7 +21,7 @@ var planNow = time.Now
 // agi run query. The tracker is "kaneo" when the plan settings track in Kaneo, else "store". It never
 // opens the TUI.
 func newPlanNewCommand() *cobra.Command {
-	var project string
+	var project, prefix string
 	cmd := &cobra.Command{
 		Use: `new <kind> <name> "<request>"`,
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -51,18 +51,20 @@ func newPlanNewCommand() *cobra.Command {
 				tracker = "kaneo"
 			}
 			rep, err := store.New(cmd.Context(), planstore.NewOptions{
-				Kind: args[0], Name: args[1], Request: args[2], Tracker: tracker, Now: planNow(),
+				Kind: args[0], Name: args[1], Request: args[2], Tracker: tracker, Prefix: prefix, Now: planNow(),
 			})
 			if err != nil {
-				if errors.Is(err, planstore.ErrInvalidNew) {
+				var taken *planstore.PrefixTakenError
+				if errors.Is(err, planstore.ErrInvalidNew) || errors.As(err, &taken) {
 					return &ExitError{Code: ExitUsage, Err: err}
 				}
 				return err
 			}
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "created %s in %s (tracker %s)\n", rep.Plan.ID, rep.Plan.Dir, tracker)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "created %s in %s (tracker %s, ids %s-...)\n", rep.Plan.ID, rep.Plan.Dir, tracker, rep.Prefix)
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&prefix, "prefix", "", "three letters that start the ids of the plan, such as RAG (default: made from the name)")
 	cmd.Flags().StringVar(&project, "project", "", "project directory (default: the current directory)")
 	return cmd
 }

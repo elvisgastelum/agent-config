@@ -36,6 +36,7 @@ type NewOptions struct {
 	Name    string // kebab-case slug of the plan directory
 	Request string // the user's request, stored as given
 	Tracker string // one of PlanTrackers
+	Prefix  string // the letters of its ids; "" to make them from the name
 	// Now picks the month directory as given (callers pass local time); created_at is Now.UTC().
 	Now time.Time
 }
@@ -43,6 +44,7 @@ type NewOptions struct {
 // NewReport is what NewPlan created.
 type NewReport struct {
 	Plan      Plan // the new plan: FormatText, Dir in the current checkout
+	Prefix    string
 	Gitignore bool // EnsureGitignore wrote .plans/.gitignore
 }
 
@@ -79,6 +81,9 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 			return NewReport{}, &ExistsError{Name: o.Name, ID: p.ID}
 		}
 	}
+	if o.Prefix, err = newPrefix(ctx, o, append(plans, orphans...)); err != nil {
+		return NewReport{}, err
+	}
 	month := o.Now.Format("01-2006")
 	id := month + "/" + o.Name
 	planDir := filepath.Join(info.Root, content.PlansDir, month, o.Name)
@@ -105,7 +110,7 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 		undo()
 		return NewReport{}, err
 	}
-	return NewReport{Plan: p, Gitignore: wrote}, nil
+	return NewReport{Plan: p, Prefix: o.Prefix, Gitignore: wrote}, nil
 }
 
 // createPlanDir makes the folder of the new plan p under plansDir and writes its record files. undo
@@ -200,9 +205,12 @@ func renderNew(ctx context.Context, o NewOptions) (map[string][]byte, error) {
 	if err := Apply(ctx, db); err != nil {
 		return nil, err
 	}
+	if err := setReadable(ctx, db, true); err != nil {
+		return nil, err
+	}
 	if _, err := db.ExecContext(ctx,
-		`INSERT INTO plan (id, title, kind, request, tracker, created_at) VALUES (1, ?, ?, ?, ?, ?)`,
-		o.Name, o.Kind, o.Request, o.Tracker, o.Now.UTC().Format("2006-01-02 15:04:05")); err != nil {
+		`INSERT INTO plan (id, title, kind, request, tracker, prefix, created_at) VALUES (1, ?, ?, ?, ?, ?, ?)`,
+		o.Name, o.Kind, o.Request, o.Tracker, o.Prefix, o.Now.UTC().Format("2006-01-02 15:04:05")); err != nil {
 		return nil, fmt.Errorf("planstore: new plan: %w", err)
 	}
 	files, _, err := renderRecords(ctx, db)

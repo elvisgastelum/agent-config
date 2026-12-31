@@ -42,6 +42,7 @@ var newIDTables = map[string]idShape{
 const (
 	newTextIDFunc = "agi_new_text_id"
 	newIntIDFunc  = "agi_new_int_id"
+	readableFunc  = "agi_new_readable_id" // with the letters of the plan
 )
 
 func (s idShape) function() string {
@@ -60,6 +61,11 @@ func init() {
 	}
 	if err := sqlite.RegisterScalarFunction(newIntIDFunc, 0, func(*sqlite.FunctionContext, []driver.Value) (driver.Value, error) {
 		return ids.int(), nil
+	}); err != nil {
+		panic(err)
+	}
+	if err := sqlite.RegisterScalarFunction(readableFunc, 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		return ids.readable(fmt.Sprint(args[0])), nil
 	}); err != nil {
 		panic(err)
 	}
@@ -221,8 +227,8 @@ func parseTextID(id string) (ms, r uint64, ok bool) {
 //
 // so VALUES and SELECT sources, a leading WITH, upserts and RETURNING all keep working, and
 // RETURNING reports the id the row got. An INSERT without a column list reads the table's
-// columns through q.
-func withNewIDs(ctx context.Context, q querier, text string) (string, error) {
+// columns through q. prefix is the letters of a plan with readable ids, else "".
+func withNewIDs(ctx context.Context, q querier, text, prefix string) (string, error) {
 	toks, _, err := tokenize(text)
 	if err != nil || len(toks) == 0 {
 		return text, nil
@@ -279,7 +285,10 @@ func withNewIDs(ctx context.Context, q querier, text string) (string, error) {
 	if !ok {
 		return text, nil
 	}
-	if strings.EqualFold(table, "decisions") {
+	fn := shape.function() + "()"
+	if k, _ := kindOf(strings.ToLower(table)); prefix != "" && k.Readable == createdColumn {
+		fn = readableFunc + "(" + sqlText(prefix) + ")"
+	} else if strings.EqualFold(table, "decisions") {
 		var newest int64
 		if err := q.QueryRowContext(ctx, "SELECT coalesce(max(id), 0) FROM decisions").Scan(&newest); err != nil {
 			return "", fmt.Errorf("planstore: newest decision: %w", err)
@@ -320,7 +329,6 @@ func withNewIDs(ctx context.Context, q querier, text string) (string, error) {
 	if i >= n {
 		return text, nil
 	}
-	fn := shape.function() + "()"
 
 	// DEFAULT VALUES: only the id is given.
 	if isWord(toks[i], "DEFAULT") && i+1 < n && isWord(toks[i+1], "VALUES") {

@@ -51,8 +51,8 @@ func use(t *testing.T, c *Clone) {
 // written ends the planning of the plan, so that next offers its tickets.
 const written = "UPDATE plan SET status = 'written'"
 
-// change runs statements on the plan shop as one agi command of a machine.
-func change(t *testing.T, c *Clone, code *Code, statements ...string) {
+// command is one agi command of a machine.
+func command(t *testing.T, c *Clone, code *Code, work func(store planstore.Store)) {
 	t.Helper()
 	use(t, c)
 	t.Setenv("T3CODE_THREAD_ID", "other")
@@ -64,24 +64,39 @@ func change(t *testing.T, c *Clone, code *Code, statements ...string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if statements == nil {
-		_, err := store.New(t.Context(), planstore.NewOptions{Kind: "feat", Name: "shop", Request: "a shop", Tracker: "store", Now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, sql := range statements {
-		plan, _, err := store.Find(t.Context(), "shop")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := planstore.Query(t.Context(), plan, sql, planstore.Options{}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	work(store)
 	if err := s.After(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func newShop(t *testing.T, store planstore.Store) planstore.Plan {
+	t.Helper()
+	rep, err := store.New(t.Context(), planstore.NewOptions{Kind: "feat", Name: "shop", Request: "a shop", Tracker: "store", Now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rep.Plan
+}
+
+// change runs statements on the plan shop as one agi command of a machine. Without any it makes the plan, whose ids
+// the tests choose.
+func change(t *testing.T, c *Clone, code *Code, statements ...string) {
+	t.Helper()
+	command(t, c, code, func(store planstore.Store) {
+		if statements == nil {
+			OldIDs(t, newShop(t, store))
+		}
+		for _, sql := range statements {
+			plan, _, err := store.Find(t.Context(), "shop")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := planstore.Query(t.Context(), plan, sql, planstore.Options{}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 }
 
 func ticket(id, title, repo string) string {

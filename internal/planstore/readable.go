@@ -1,9 +1,16 @@
 package planstore
 
 import (
+	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 )
 
 // A new plan has readable ids: the epics, tickets, decisions, facts and findings of the plan "rag" are RAG-7K2MX
@@ -123,4 +130,364 @@ func choosePrefix(name string, taken func(string) bool) (string, error) {
 		}
 	}
 	return "", errors.New("planstore: every prefix belongs to another plan")
+}
+
+// PrefixTakenError means that another plan has the letters that somebody chose for a new one.
+type PrefixTakenError struct{ Prefix, Plan string }
+
+func (e *PrefixTakenError) Error() string {
+	return fmt.Sprintf("the ids of plan %s start with %s already; choose another prefix", e.Plan, e.Prefix)
+}
+
+// newPrefix returns the letters of a new plan beside the plans that this machine knows.
+func newPrefix(ctx context.Context, o NewOptions, plans []Plan) (string, error) {
+	taken := map[string]string{}
+	for _, p := range plans {
+		taken[p.prefix(ctx)] = p.ID
+	}
+	if o.Prefix == "" {
+		return choosePrefix(o.Name, func(prefix string) bool { return taken[prefix] != "" })
+	}
+	prefix, err := cleanPrefix(o.Prefix)
+	if err == nil && taken[prefix] != "" {
+		err = &PrefixTakenError{prefix, taken[prefix]}
+	}
+	return prefix, err
+}
+
+// prefix is the letters of the plan, from its engine when this checkout does not have its files. It is "" for a plan
+// without them, and for one that cannot be read, which must not keep others from being made.
+func (p Plan) prefix(ctx context.Context) string {
+	if there, err := isRegular(filepath.Join(p.Dir, PlanJSON)); there || err != nil {
+		return filePrefix(p.Dir)
+	}
+	db, err := Open(p.DB)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = db.Close() }()
+	prefix, _ := storePrefix(ctx, db)
+	return prefix
+}
+
+func filePrefix(dir string) string {
+	var plan struct{ Prefix string }
+	data, err := os.ReadFile(filepath.Join(dir, PlanJSON))
+	if err != nil || json.Unmarshal(data, &plan) != nil {
+		return ""
+	}
+	return plan.Prefix
+}
+
+// The columns that only a plan with readable ids has. createdColumn has the time a record was made, which the id does
+// not tell: within a plan every record is later than those before it, so it is their order.
+const (
+	prefixColumn  = "prefix"
+	createdColumn = "created_at"
+	createdLayout = "2006-01-02 15:04:05.000"
+)
+
+var readableColumns = map[string]string{
+	prefixColumn:  "TEXT CHECK (prefix GLOB '[A-Z][A-Z][A-Z]')",
+	createdColumn: "TEXT",
+}
+
+// newerTable is in the engine of a plan with readable ids, with one row. agi v0.37.1 and older would write records
+// with ids of the old kind into the plan, but they refuse a store with rows in a table that they do not know, and
+// print its name.
+const newerTable = "needs agi 0.38.0 or newer"
+
+func isReadable(ctx context.Context, q querier) (bool, error) {
+	cols, err := tableColumns(ctx, q, newerTable)
+	if err != nil {
+		return false, fmt.Errorf("planstore: read the tables: %w", err)
+	}
+	return len(cols) > 0, nil
+}
+
+// storePrefix is the letters of the plan in the store, "" without readable ids.
+func storePrefix(ctx context.Context, q querier) (string, error) {
+	if readable, err := isReadable(ctx, q); err != nil || !readable {
+		return "", err
+	}
+	var prefix sql.NullString
+	if err := q.QueryRowContext(ctx, "SELECT "+prefixColumn+" FROM plan").Scan(&prefix); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("planstore: read the prefix: %w", err)
+	}
+	return prefix.String, nil
+}
+
+// integerKeys are the tables with an INTEGER key in the plan schema, which is a TEXT key with readable ids.
+var integerKeys = []string{"facts", "decisions", "findings"}
+
+// setReadable gives a store the tables of a plan with readable ids, or takes them back: checkouts share an engine, and
+// a plan can be made again under its old name. A store that changes loses its records.
+func setReadable(ctx context.Context, q querier, on bool) error {
+	if is, err := isReadable(ctx, q); err != nil || is == on {
+		return err
+	}
+	var steps []string
+	for _, k := range Kinds() {
+		cols, err := tableColumns(ctx, q, k.Table)
+		if err != nil {
+			return fmt.Errorf("planstore: read %s: %w", k.Table, err)
+		}
+		if len(cols) > 0 {
+			steps = append(steps, "DELETE FROM "+quote(k.Table))
+		}
+	}
+	for _, table := range integerKeys {
+		steps = append(steps, "DROP TABLE "+table)
+	}
+	if on {
+		steps = append(steps, strings.ReplaceAll(Schema(), "id INTEGER PRIMARY KEY,", "id TEXT PRIMARY KEY,"),
+			// An id does not say which of two decisions is older, so checkSupersedes looks at the times.
+			`ALTER TABLE decisions ADD COLUMN supersedes TEXT REFERENCES decisions(id) CONSTRAINT "a decision cannot supersede itself" CHECK (supersedes <> id)`,
+			"CREATE TABLE "+quote(newerTable)+" (id INTEGER PRIMARY KEY)", "INSERT INTO "+quote(newerTable)+" VALUES (1)")
+	} else {
+		steps = append(steps, Schema(), "DROP TABLE "+quote(newerTable))
+	}
+	for _, k := range Kinds() {
+		switch {
+		case k.Readable == "":
+		case on:
+			steps = append(steps, "ALTER TABLE "+k.Table+" ADD COLUMN "+k.Readable+" "+readableColumns[k.Readable])
+		case !slices.Contains(integerKeys, k.Table): // those are new
+			steps = append(steps, "ALTER TABLE "+k.Table+" DROP COLUMN "+k.Readable)
+		}
+	}
+	for _, step := range steps {
+		if _, err := q.ExecContext(ctx, step); err != nil {
+			return fmt.Errorf("planstore: change the tables for the ids of the plan: %w", err)
+		}
+	}
+	if on {
+		_, err := ensureExtra(ctx, q, everyKind)
+		return err
+	}
+	return nil
+}
+
+// lendReadable adds the readable columns that a statement on another plan names, so that one text, such as ORDER BY
+// t.created_at, t.id, works on every plan. They hold only NULL, and takeBackReadable drops them after the statement.
+func lendReadable(ctx context.Context, q querier, toks []token) (lent []Kind, err error) {
+	names := func(name string) bool {
+		return slices.ContainsFunc(toks, func(t token) bool { return t.text[0] != '\'' && strings.EqualFold(identName(t), name) })
+	}
+	for _, k := range Kinds() {
+		if k.Readable == "" || !names(k.Readable) || !names(k.Table) {
+			continue
+		}
+		rule := fmt.Sprintf(`TEXT CONSTRAINT "%s.%s is only in a plan with readable ids" CHECK (%[2]s IS NULL)`, k.Table, k.Readable)
+		if _, err := q.ExecContext(ctx, "ALTER TABLE "+k.Table+" ADD COLUMN "+k.Readable+" "+rule); err != nil {
+			return nil, fmt.Errorf("planstore: add %s.%s: %w", k.Table, k.Readable, err)
+		}
+		lent = append(lent, k)
+	}
+	return lent, nil
+}
+
+func takeBackReadable(ctx context.Context, q querier, lent []Kind) error {
+	for _, k := range lent {
+		if _, err := q.ExecContext(ctx, "ALTER TABLE "+k.Table+" DROP COLUMN "+k.Readable); err != nil {
+			return fmt.Errorf("planstore: drop %s.%s: %w", k.Table, k.Readable, err)
+		}
+	}
+	return nil
+}
+
+// sortByCreation puts the records of each table, which are together, in the order they were made.
+func sortByCreation(recs []record) {
+	for len(recs) > 0 {
+		n := 1
+		for n < len(recs) && recs[n].kind.Table == recs[0].kind.Table {
+			n++
+		}
+		slices.SortStableFunc(recs[:n], func(a, b record) int {
+			made := func(r record) string { s, _ := r.vals[createdColumn].(string); return s }
+			return strings.Compare(made(a), made(b))
+		})
+		recs = recs[n:]
+	}
+}
+
+// readableRow is a record with a readable id in the store.
+type readableRow struct {
+	table, id string
+	created   sql.NullString
+}
+
+// readableRows returns them by table, in the order they were inserted.
+func readableRows(ctx context.Context, q querier) ([]readableRow, error) {
+	var out []readableRow
+	for _, k := range Kinds() {
+		if k.Readable != createdColumn {
+			continue
+		}
+		rows, err := q.QueryContext(ctx, "SELECT id, "+createdColumn+" FROM "+k.Table+" ORDER BY rowid")
+		if err != nil {
+			return nil, fmt.Errorf("planstore: read %s: %w", k.Table, err)
+		}
+		for rows.Next() {
+			r := readableRow{table: k.Table}
+			if err := rows.Scan(&r.id, &r.created); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("planstore: read %s: %w", k.Table, err)
+			}
+			out = append(out, r)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, fmt.Errorf("planstore: read %s: %w", k.Table, err)
+		}
+	}
+	return out, nil
+}
+
+// readableInsert is a statement that inserts into a plan with readable ids.
+type readableInsert struct {
+	before []readableRow
+	files  *textBackend // nil for a plan that is only a SQLite file
+}
+
+// startReadable looks at the store before the statement, and keeps its new ids from being one of the machine's plans.
+func startReadable(ctx context.Context, tx *sql.Tx, prefix string, files *textBackend) (*readableInsert, error) {
+	before, err := readableRows(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	var known []string
+	for _, r := range before {
+		known = append(known, r.id)
+	}
+	if files != nil {
+		more, err := files.knownIDs(ctx, tx, prefix)
+		if err != nil {
+			return nil, err
+		}
+		known = append(known, more...)
+	}
+	ids.take(known)
+	return &readableInsert{before, files}, nil
+}
+
+// finish gives the records that the statement made their time, and refuses an id that agi did not make. A record that
+// was there keeps its time, also when INSERT OR REPLACE wrote it again.
+func (w *readableInsert) finish(ctx context.Context, tx *sql.Tx) error {
+	now := eventClock().UTC()
+	created := map[[2]string]sql.NullString{}
+	var newest time.Time
+	for _, r := range w.before {
+		created[[2]string{r.table, r.id}] = r.created
+		// A clock that is a day ahead is wrong, and would give every later record its time.
+		if at, err := time.Parse(createdLayout, r.created.String); err == nil && at.After(newest) && at.Before(now.Add(24*time.Hour)) {
+			newest = at
+		}
+	}
+	after, err := readableRows(ctx, tx)
+	if err != nil {
+		return err
+	}
+	for _, r := range after {
+		want, known := created[[2]string{r.table, r.id}]
+		if !known && w.files != nil {
+			want, known = w.files.filed(r.table, r.id) // a deleted record that comes back
+		}
+		if !known {
+			if !ids.made(r.id) {
+				return &RefusedError{Reason: "an id for " + r.table + " is refused: agi makes the ids of this plan. Leave the id out of the INSERT, end it with RETURNING id, and use the id that it prints; nothing was written"}
+			}
+			if newest = newest.Add(time.Millisecond); newest.Before(now) {
+				newest = now
+			}
+			want = sql.NullString{String: newest.Format(createdLayout), Valid: true}
+		}
+		if r.created == want {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE "+r.table+" SET "+createdColumn+" = ? WHERE id = ?", want, r.id); err != nil {
+			return fmt.Errorf("planstore: set the time of %s %s: %w", r.table, r.id, err)
+		}
+	}
+	return nil
+}
+
+// checkSupersedes refuses a decision that supersedes one that is not older, so a chain of decisions can never close
+// into a cycle.
+func checkSupersedes(ctx context.Context, tx *sql.Tx) error {
+	var newer, older string
+	err := tx.QueryRowContext(ctx, "SELECT d.id, o.id FROM decisions d JOIN decisions o ON o.id = d.supersedes WHERE o."+createdColumn+" >= d."+createdColumn).Scan(&newer, &older)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("planstore: compare the decisions: %w", err)
+	}
+	return &RefusedError{Reason: fmt.Sprintf("decision %s cannot supersede %s, which is not older; nothing was written", newer, older)}
+}
+
+// filed returns the time in the file of a record, and whether there is one.
+func (b *textBackend) filed(table, id string) (created sql.NullString, ok bool) {
+	k, _ := kindOf(table)
+	rel, err := FileName(k, []any{id})
+	if err != nil {
+		return created, false
+	}
+	data, ok := b.disk[rel]
+	if !ok {
+		return created, false
+	}
+	vals, err := decodeRecord(data, rel)
+	created.String, created.Valid = vals[createdColumn].(string)
+	return created, err == nil
+}
+
+// knownIDs returns the ids with the letters that files name: the records of every plan on this machine that has the
+// same letters, and the events of this one, which also know what was deleted.
+func (b *textBackend) knownIDs(ctx context.Context, tx *sql.Tx, prefix string) (known []string, err error) {
+	bodies, err := engineEventBodies(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	events, err := decodeEvents(bodies, engineWhere)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range events {
+		if id, ok := e.Key[idColumn].(string); ok {
+			known = append(known, id)
+		}
+	}
+	dirs := []string{b.plan.Dir}
+	for _, root := range []string{filepath.Dir(filepath.Dir(b.plan.Dir)), b.plan.others} {
+		if root == "" {
+			continue
+		}
+		plans, err := scanDir(root, PlanJSON)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range plans {
+			if dir := filepath.Join(root, id[0], id[1]); dir != b.plan.Dir && filePrefix(dir) == prefix {
+				dirs = append(dirs, dir)
+			}
+		}
+	}
+	for _, dir := range dirs {
+		known = append(known, readableFiles(dir, prefix)...)
+	}
+	return known, nil
+}
+
+// readableFiles returns the ids with the letters that have a record file in the folder of a plan.
+func readableFiles(dir, prefix string) (ids []string) {
+	for _, k := range Kinds() {
+		if k.Readable != createdColumn {
+			continue
+		}
+		files, _ := filepath.Glob(filepath.Join(dir, k.Table, prefix+"-*.json"))
+		for _, file := range files {
+			ids = append(ids, strings.TrimSuffix(filepath.Base(file), ".json"))
+		}
+	}
+	return ids
 }

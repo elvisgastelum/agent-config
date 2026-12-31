@@ -140,9 +140,11 @@ func start(t *testing.T) *session {
 	was, wasStart := limit, startLimit
 	limit, startLimit = time.Minute, time.Minute // a slow machine is no failure
 	t.Cleanup(func() { limit, startLimit = was, wasStart })
-	if _, err := s.store().New(t.Context(), planstore.NewOptions{Kind: "feat", Name: "shop", Request: "a shop", Tracker: "store", Now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}); err != nil {
+	rep, err := s.store().New(t.Context(), planstore.NewOptions{Kind: "feat", Name: "shop", Request: "a shop", Tracker: "store", Now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
 		t.Fatal(err)
 	}
+	OldIDs(t, rep.Plan)
 	s.sql("INSERT INTO tickets (id, title, outcome, done_when, size, touches, repo) VALUES ('A1', 'Pay', 'o', 'd', 'P1', 'x', 'git.example.com/team/app')",
 		"INSERT INTO tickets (id, title, outcome, done_when, size, touches, repo) VALUES ('B1', 'Pay API', 'o', 'd', 'P1', 'x', 'git.example.com/team/api')",
 		"INSERT INTO blocks (blocker, blocked) VALUES ('B1', 'A1')")

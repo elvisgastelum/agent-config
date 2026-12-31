@@ -46,7 +46,7 @@ func run(t *testing.T, p planstore.Plan, sql string) planstore.Result {
 	return res
 }
 
-const addEpic = "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 'One', 'goal', 'done', 1)"
+const addEpic = "INSERT INTO epics (title, goal, done_when, position) VALUES ('One', 'goal', 'done', 1) RETURNING id"
 
 func TestStoreInPlanRepo(t *testing.T) {
 	ctx := context.Background()
@@ -60,9 +60,9 @@ func TestStoreInPlanRepo(t *testing.T) {
 	if p.Dir != filepath.Join(code.Clone.Root, "plans", "12-2026", "slice") || !p.FieldEvents || p.Origin.Actor != "ana" {
 		t.Errorf("plan = %+v", p)
 	}
-	run(t, p, addEpic)
-	run(t, p, "UPDATE epics SET title = 'Two' WHERE id = 'E1'")
-	if text, err := os.ReadFile(filepath.Join(p.Dir, "epics", "E1.json")); err != nil || !strings.Contains(string(text), `"One"`) {
+	epic := run(t, p, addEpic).Rows[0][0].(string)
+	run(t, p, "UPDATE epics SET title = 'Two' WHERE id = '"+epic+"'")
+	if text, err := os.ReadFile(filepath.Join(p.Dir, "epics", epic+".json")); err != nil || !strings.Contains(string(text), `"One"`) {
 		t.Errorf("a change did not become an event: %s, %v", text, err)
 	}
 
@@ -73,7 +73,7 @@ func TestStoreInPlanRepo(t *testing.T) {
 	if err != nil || q.Dir != p.Dir || q.DB != p.DB {
 		t.Fatalf("from the worktree: %+v, %v", q, err)
 	}
-	run(t, q, "UPDATE epics SET goal = 'from the worktree' WHERE id = 'E1'")
+	run(t, q, "UPDATE epics SET goal = 'from the worktree' WHERE id = '"+epic+"'")
 	if res := run(t, p, "SELECT title, goal FROM epics"); fmt.Sprint(res.Rows) != "[[Two from the worktree]]" {
 		t.Errorf("rows = %v", res.Rows)
 	}
@@ -170,8 +170,8 @@ func TestStoreWithLocalPlans(t *testing.T) {
 	if err != nil || p.Repo != nil || p.FieldEvents {
 		t.Fatalf("own = %+v, %v", p, err)
 	}
-	run(t, p, addEpic)
-	if _, err := os.Stat(filepath.Join(own.Dir, "epics", "E1.json")); err != nil {
+	epic := run(t, p, addEpic).Rows[0][0].(string)
+	if _, err := os.Stat(filepath.Join(own.Dir, "epics", epic+".json")); err != nil {
 		t.Error(err)
 	}
 	if _, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "own", Request: "x", Tracker: "store", Now: december}); err == nil {
@@ -187,6 +187,51 @@ func TestStoreWithLocalPlans(t *testing.T) {
 	var none *planrepo.NoCloneError
 	if _, err := planstore.OpenStore(ctx, code.DataDir, code.Dir); !errors.As(err, &none) {
 		t.Errorf("without the clone: %v", err)
+	}
+}
+
+// TestReadableIDsOfALocalPlan: a plan in .plans and one in the plan repo do not get the same letters. Two that did not
+// know of each other can have them, and move unless they have an equal id.
+func TestReadableIDsOfALocalPlan(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	alone := s
+	alone.Repo = nil // before the repo was connected
+	before := newPlan(t, alone, "slice")
+	mine := run(t, before, addEpic).Rows[0][0].(string)
+	if rep, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "slicer", Request: "x", Tracker: "store", Now: december}); err != nil || rep.Prefix != "SLC" {
+		t.Errorf("letters %s, %v", rep.Prefix, err)
+	}
+	var taken *planstore.PrefixTakenError
+	if _, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "x", Prefix: "sli", Request: "x", Tracker: "store", Now: december}); !errors.As(err, &taken) || taken.Plan != before.ID {
+		t.Errorf("letters of a local plan: %v", err)
+	}
+
+	shared := newPlan(t, s, "sling")
+	path := filepath.Join(shared.Dir, "plan.json")
+	planrepotest.WriteText(t, path, strings.Replace(planrepotest.ReadText(t, path), `"SLN"`, `"SLI"`, 1), 0o644) // from another machine
+	theirs := run(t, shared, addEpic).Rows[0][0].(string)
+	if mine == theirs || !strings.HasPrefix(theirs, "SLI-") {
+		t.Fatalf("ids %s and %s", mine, theirs)
+	}
+	file := func(p planstore.Plan, id string) string { return filepath.Join(p.Dir, "epics", id+".json") }
+	text := planrepotest.ReadText(t, file(before, mine))
+	planrepotest.WriteText(t, file(before, theirs), strings.Replace(text, mine, theirs, 1), 0o644)
+	moved, err := s.Move(ctx, planstore.MoveOptions{Name: "slice"})
+	if err != nil || moved[0].State != planstore.MoveFailed || !strings.Contains(moved[0].Why.Error(), theirs+" is also in plan "+shared.ID) {
+		t.Errorf("a taken id: %+v, %v", moved, err)
+	}
+	if err := os.Remove(file(before, theirs)); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := s.Move(ctx, planstore.MoveOptions{Name: "slice"}); err != nil || moved[0].State != planstore.MoveCopied {
+		t.Fatalf("%+v, %v", moved, err)
+	}
+	p, _, err := s.Find(ctx, "slice")
+	if err != nil || p.Repo == nil || planrepotest.ReadText(t, file(p, mine)) != text {
+		t.Errorf("the moved plan: %+v, %v", p, err)
 	}
 }
 
