@@ -498,15 +498,27 @@ func newInstallCommand() *cobra.Command {
 			r := newRunner(cmd)
 			v := newFlagValues(cmd)
 			r.app = newApp(cmd)
-			itemID := ""
-			if len(args) > 0 {
-				itemID = args[0]
+			itemID, err := oneItem(cmd, args)
+			if err != nil {
+				return err
 			}
 			return r.install(itemID, v, isRefresh(cmd))
 		},
 	}
 	useGlobalFlags(cmd)
 	return cmd
+}
+
+// oneItem is the item that install or uninstall names, "" for none. TypeScript dropped every further
+// one without a word.
+func oneItem(cmd *cobra.Command, args []string) (string, error) {
+	switch len(args) {
+	case 0:
+		return "", nil
+	case 1:
+		return args[0], nil
+	}
+	return "", usageErrorf("%s takes one item at a time, not %d: %s", cmd.Name(), len(args), strings.Join(args, ", "))
 }
 
 func (r *runner) install(itemID string, v flagValues, refresh bool) error {
