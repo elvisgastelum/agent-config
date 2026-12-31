@@ -8,7 +8,7 @@ the release workflow.
 
 This release lets a team track its work across repositories. The plans, PRDs and sprint pages live in one git repository, the plan repo, which every `agi` command keeps in sync: nobody pulls or pushes by hand. Agents claim tickets, and see what blocks them and what the team decided. Start with [The plan repo](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md).
 
-The plan repo is off until you set one up: your plans stay in `.plans` and work as before. Two things change with the update itself: `/prd` needs a plan repo to write and `/sprint` needs one for everything, and an installed `kaneo` item moves to the new item `track`. The upgrade notes at the end say what to do.
+The plan repo is off until you set one up: your plans stay in `.plans` and work as before. These change with the update itself: `/prd` needs a plan repo to write and `/sprint` needs one for everything; `agi run products add`, `set` and `remove` and `agi run company set` are gone; and an installed `kaneo` item moves to the new item `track`. The upgrade notes at the end say what to do.
 
 **Update `agi` on every machine and in CI before you use any of these.** v0.36.0 and older refuse them:
 
