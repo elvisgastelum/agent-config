@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="2560" viewBox="0 0 1600 2560">
+<style>@import url("https://fonts.googleapis.com/css2?family=Overpass:wght@600;900");</style>
+<rect width="1600" height="2560" fill="#eef2f3"/>
+<path d="M1160 2580V2260Q1160 2200 1202 2158L1400 1960" fill="none" stroke="#d7263d" stroke-width="62"/>
+<path d="M920 2580V2220Q920 2160 962 2118L1400 1680" fill="none" stroke="#f2a104" stroke-width="62"/>
+<path d="M680 2580V2180Q680 2120 722 2078L1400 1400" fill="none" stroke="#168a5b" stroke-width="62"/>
+<path d="M440 2580V2140Q440 2080 482 2038L1400 1120" fill="none" stroke="#2563c9" stroke-width="62"/>
+<path d="M200 2580V2100Q200 2040 242 1998L1400 840" fill="none" stroke="#7a4fb5" stroke-width="62"/>
+<path d="M1400 2580V-20" stroke="#14181d" stroke-width="86" fill="none"/>
+<circle cx="1160" cy="2390" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="1400" cy="1960" r="58" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="920" cy="2300" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="1400" cy="1680" r="58" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="680" cy="2390" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="1040" cy="1760" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="1400" cy="1400" r="58" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="440" cy="2300" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="920" cy="1600" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="1400" cy="1120" r="58" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="200" cy="2390" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="800" cy="1440" r="46" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<circle cx="1400" cy="840" r="58" fill="#fff" stroke="#14181d" stroke-width="20"/>
+<text x="120" y="390" font-size="258" font-family="Overpass" font-weight="900" fill="#14181d" letter-spacing="-9">La guía</text>
+<text x="120" y="666" font-size="258" font-family="Overpass" font-weight="900" fill="#14181d" letter-spacing="-9">de Agent</text>
+<text x="120" y="942" font-size="258" font-family="Overpass" font-weight="900" fill="#14181d" letter-spacing="-9">Config</text>
+<text x="126" y="1130" font-size="58" font-family="Overpass" font-weight="600" fill="#14181d">Planea, delega y da</text>
+<text x="126" y="1202" font-size="58" font-family="Overpass" font-weight="600" fill="#14181d">seguimiento al trabajo</text>
+<text x="126" y="1274" font-size="58" font-family="Overpass" font-weight="600" fill="#14181d">con agentes de código</text>
+</svg>

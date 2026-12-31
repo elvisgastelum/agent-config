@@ -93,9 +93,10 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 <dc:language>{{.T.Lang}}</dc:language>
 <dc:date>{{esc .Date}}</dc:date>
 <meta property="dcterms:modified">{{esc .Date}}T00:00:00Z</meta>
+<meta name="cover" content="cover.png"/>
 </metadata>
 <manifest>
-{{range .Manifest}}<item id="{{esc .Name}}" href="{{esc .Name}}" media-type="{{esc .MediaType}}"{{if eq .Name "nav.xhtml"}} properties="nav"{{end}}/>
+{{range .Manifest}}<item id="{{esc .Name}}" href="{{esc .Name}}" media-type="{{esc .MediaType}}"{{if eq .Name "nav.xhtml"}} properties="nav"{{else if eq .Name "cover.png"}} properties="cover-image"{{end}}/>
 {{end}}</manifest>
 <spine toc="toc.ncx">
 {{range .Spine}}<itemref idref="{{esc .}}"/>

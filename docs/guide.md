@@ -41,8 +41,8 @@ agi guide --serve --lang=es-MX  # in Spanish; --lang goes with --epub too
 
 It says why you would use agi, takes one idea from the first note to a merged pull request, and has a
 page for every workflow, item, concept and command. The website also asks questions about most pages
-and has a button that downloads the EPUB. The EPUB leaves the questions out. Both show the version of
-agi they are for.
+and has a button that downloads the EPUB. The EPUB, "The Agent Config Guide", has a cover and leaves the
+questions out. Both show the version of agi they are for.
 
 The guide for people is in English (`en-US`) and in the Spanish of Mexico (`es-MX`). The website has both:
 a button on each page leads to the same page in the other language. The guide for agents and the messages of
