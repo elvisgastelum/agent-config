@@ -2,6 +2,12 @@
 
 `agi` is a command-line tool that installs a catalog of tested, opinionated workflows into your AI coding agents: **Claude Code, OpenCode, Codex and Pi**. One command sets up the skills, sub-agents, slash commands, guard hooks and instructions that make an agent work the way you want, and one command takes them back out.
 
+**New here? Read the guide first.** It says why you would use agi, takes one idea from the first note to a merged pull request, and has a page for every workflow, item and command:
+
+- `agi guide --serve` opens it in your browser, on your computer only and without internet.
+- `agi guide --epub` writes it as a file for an e-reader.
+- https://elvisgastelum.github.io/agent-config/ has it online, from the next stable release on.
+
 ## What problem it solves
 
 A coding agent is only as good as the setup around it. Without one, every session burns the most expensive model on reading files, commit messages drift, tickets get half-planned, and each teammate configures their agent differently.
@@ -42,6 +48,7 @@ Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that ar
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
+agi guide --serve        # read the guide in your browser
 agi                      # open the TUI and pick what to install
 agi install model-ladder # or install one item directly
 agi doctor               # check runtimes and prerequisites
@@ -109,7 +116,7 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 ## Docs
 
 - [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
-- [Guide](docs/guide.md): `agi guide` and its item
+- [Guide](docs/guide.md): `agi guide` for agents and for people, its item, and how to add a page
 - [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan repo](docs/plan-repo.md), [Plan progress](docs/progress.md)
 - [Kaneo](docs/kaneo.md)
 - [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)
