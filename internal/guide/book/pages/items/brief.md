@@ -10,7 +10,7 @@ You get `/brief <ID>` (in Codex, `$brief`). It prepares a whole [epic](../start/
 
 It first shows you missing tickets, vague criteria and tickets that block each other. Then it asks four questions, writes the [brief](../start/glossary.md#brief) and copies it to your clipboard. It builds nothing.
 
-A fresh session then builds all the tickets.
+A fresh session then builds all the tickets. When a plan covers several repositories, the brief holds only the tickets of the one you are in.
 
 ## An example
 
