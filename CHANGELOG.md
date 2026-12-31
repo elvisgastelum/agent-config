@@ -8,7 +8,7 @@ the release workflow.
 
 This release lets a team track its work across repositories. The plans, PRDs and sprint pages live in one git repository, the plan repo, which every `agi` command keeps in sync: nobody pulls or pushes by hand. Agents claim tickets, and see what blocks them and what the team decided. Start with [The plan repo](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md).
 
-Nothing of this is on until you choose it. Without a plan repo your plans stay in `.plans` and work as before, except `/prd` and `/sprint`, which now need a plan repo to write.
+The plan repo is off until you set one up: your plans stay in `.plans` and work as before. Two things change with the update itself: `/prd` needs a plan repo to write and `/sprint` needs one for everything, and an installed `kaneo` item moves to the new item `track`. The upgrade notes at the end say what to do.
 
 **Update `agi` on every machine and in CI before you use any of these.** v0.36.0 and older refuse them:
 
@@ -72,9 +72,15 @@ Nothing of this is on until you choose it. Without a plan repo your plans stay i
 - Check `agi --version` on every machine, then:
   - v0.35.0 or v0.36.0: run `agi self-update`, and restart the running agent sessions.
   - v0.34.0 or older: go through v0.35.0 first, as [Update through v0.35.0](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#update-through-v0350) says.
+  - A version with `-gueyp`: stay on its line with `agi self-update`. That line has no plan repo yet, so do not connect a repository that people on it share.
   - Homebrew or Scoop: run `agi install` right after `brew upgrade` or `scoop update`.
 - **With the `kaneo` item installed**, the update moves it to the mode `kaneo` of `track`. If you had saved no tracking, Kaneo becomes yours: new plans get Kaneo as their tracker, and `agi run plan progress` then needs `kaneo.url`, `kaneo.project` and a token. To go back to tracking in the repository, run `agi install track --tracking solo`, which also takes the Kaneo parts out. See [From the kaneo item](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#from-the-kaneo-item).
-- **With `/prd` or `/sprint` in use**, create or connect a plan repo, then run `agi run plan move --pages --dry-run` and `agi run plan move --pages`. The old folders and `products.json` stay as they are. See [Moving old PRDs and sprint pages](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo-moving.md#moving-old-prds-and-sprint-pages).
+- **With `/prd` or `/sprint` in use**, set up a plan repo and copy your pages into it. [Start](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md#start) explains each step:
+  1. `agi install track --tracking plan-repo`, on each machine.
+  2. `agi run plan repo create <remote> --product <id>` with an empty git repository, once per team, in a terminal of your own.
+  3. `agi run plan repo connect <remote> --product <id>` in each code repository, and commit the `.plans/settings.json` that it writes.
+  4. `agi run plan move --pages --dry-run`, then `agi run plan move --pages`. The old folders and `products.json` stay as they are.
+- **With items installed in a repository** (`--project`), the update rewrites their files there, and the new `/prd` and `/sprint` texts use commands that v0.36.0 does not have. Update the whole team first, then commit those files.
 
 ## v0.36.0
 

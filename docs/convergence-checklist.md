@@ -91,7 +91,7 @@ Note: agi no longer writes `products.json`, and the products of a team are in it
 
 ### products and company commands
 
-- [x] **PC-1** `agi run products list|add|set|remove` and `agi run company show|set` print, write and fail as documented.
+- [x] **PC-1** `agi run products list` and `agi run company show` print and fail as documented.
   - Evidence: `docs/products.md`, Commands; `testdata/golden/products`
   - Proof: `go test ./internal/cli -run '^TestProductsGolden$'`
   - Story: IPT-10
