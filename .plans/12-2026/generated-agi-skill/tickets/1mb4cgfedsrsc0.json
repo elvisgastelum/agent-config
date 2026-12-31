@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) go run ./tools/guidesite -out <dir> -version <v> -date <d> writes the files agi guide --serve serves; it imports internal/items/all. (2) The workflow can be run by hand on any branch to build the site and run EPUBCheck at a pinned version and checksum; an error stops it before a deploy. It has no pull_request trigger, as docs/ci.md asks. (3) The site is deployed after a stable release and by hand from main, never from a pull request or a dev or exp release; the way it starts works for releases made by release.yml, whose GITHUB_TOKEN starts no release event. It builds the tag of the latest stable release and shows that version; an attest_only run deploys nothing. The deploy job runs on the ref main, the only one the environment github-pages allows, and checks out the tag it builds. (4) The deploy job has only contents: read, pages: write and id-token: write, and actions are pinned like in the other workflows. (5) A failed deploy does not fail or change the release. (6) docs/release.md says that GitHub Pages is enabled with GitHub Actions as its source, and how to turn it on again for a fork. (7) Nothing is deployed by this ticket.",
+  "epic_id": "E1",
+  "id": "1mb4cgfedsrsc0",
+  "kind": "story",
+  "outcome": "People read the guide online before they install agi.",
+  "size": "P3",
+  "title": "Publish the guide to GitHub Pages on a stable release",
+  "touches": ".github/workflows/guide-site.yml (new), tools/guidesite/ (new), docs/release.md, docs/ci.md, tools/release/config_test.go",
+  "tracker_id": null
+}

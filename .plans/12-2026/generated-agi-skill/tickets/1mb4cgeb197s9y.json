@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) The three workflow pages follow the form of the four core ones: when to use it, who does what, a short example, usual mistakes, the item, one diagram and at least three questions. (2) The five concept pages explain the idea first and the commands after, in at most about 500 words, with at least two questions each. (3) They agree with the agent cards of the same name. (4) What the other epic still changes in team tracking is left out and listed in the PR. (5) None is a draft.",
+  "epic_id": "E1",
+  "id": "1mb4cgeb197s9y",
+  "kind": "story",
+  "outcome": "People understand team work with agi and the concepts behind it.",
+  "size": "P3",
+  "title": "Write the pages of the team workflows and the concepts",
+  "touches": "internal/guide/book/pages/workflows/team-tracking.*, requests-to-sprints.*, design-first.*, internal/guide/book/pages/concepts/ (guards, plans, scopes, troubleshooting, updates)",
+  "tracker_id": null
+}

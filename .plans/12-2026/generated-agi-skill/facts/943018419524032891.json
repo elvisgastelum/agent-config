@@ -1,0 +1,6 @@
+{
+  "fact": "The binary has no HTTP server, no Markdown to HTML step and no EPUB writer; net/http is used only by the kaneo client and selfupdate.",
+  "id": 943018419524032891,
+  "source": "go.mod, internal/kaneo/client.go, internal/selfupdate/source.go",
+  "topic": "guide for people: no web parts yet"
+}

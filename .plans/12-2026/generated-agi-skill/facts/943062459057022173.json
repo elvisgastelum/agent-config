@@ -1,0 +1,6 @@
+{
+  "fact": "The epic E1 and the two bug fixes (PR 314 and 315) were released as v0.37.1 on 2026-12-31. The guide site is online at https://elvisgastelum.github.io/agent-config/, and the published install and package checks passed on Linux, macOS and Windows.",
+  "id": 943062459057022173,
+  "source": "https://github.com/elvisgastelum/agent-config/releases/tag/v0.37.1",
+  "topic": "release v0.37.1"
+}

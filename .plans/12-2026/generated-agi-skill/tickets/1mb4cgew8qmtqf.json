@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) Each page says in plain words what the item adds, what the person types or sees, one real example, which settings matter and why, and what it works well with. (2) bypass-permissions states its risk first. (3) Every statement was checked against the item's code or templates. (4) At most about 400 words each; none is a draft. (5) track, mcp-server and kaneo stay drafts for the epic that is changing them, and the PR says so.",
+  "epic_id": "E1",
+  "id": "1mb4cgew8qmtqf",
+  "kind": "story",
+  "outcome": "People see what each of these items does for them, with an example.",
+  "size": "P3",
+  "title": "Write the pages of the items for tools and settings",
+  "touches": "internal/guide/book/pages/items/t3-code-integration.*, bypass-permissions.*, fix-claude-code-permissions.*, statusline.*, guide.*",
+  "tracker_id": null
+}

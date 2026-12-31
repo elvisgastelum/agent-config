@@ -1,0 +1,6 @@
+{
+  "fact": "The guide covers v0.37.0 since PR 313: new pages for the plan repo, track and mcp-server, corrections in changes, updates, plans, troubleshooting, sprint and prd, and agi guide kaneo leads to track. An upgrade from the released v0.37.0 keeps settings.json, adds the item guide once and remembers its removal.",
+  "id": 943058013172953830,
+  "source": "https://github.com/elvisgastelum/agent-config/pull/313",
+  "topic": "guide for people: v0.37.0"
+}

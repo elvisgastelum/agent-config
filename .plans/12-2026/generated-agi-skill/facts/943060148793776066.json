@@ -1,0 +1,6 @@
+{
+  "fact": "Fixed in two pull requests into main that the user reviews and merges: 314 (self-update --restore leaves files of track after its mode changed; also keeps the records of a repository whose folder is missing) and 315 (agi install a b and agi uninstall a b are refused). The user wants v0.37.1 as the version with these fixes.",
+  "id": 943060148793776066,
+  "source": "https://github.com/elvisgastelum/agent-config/pull/314 https://github.com/elvisgastelum/agent-config/pull/315",
+  "topic": "bugs on main"
+}

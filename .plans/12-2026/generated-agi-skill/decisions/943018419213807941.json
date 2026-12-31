@@ -1,0 +1,8 @@
+{
+  "answer": "One Markdown file per page in internal/guide/book/pages/<section>/, its questions in a file next to it, its order in its own front matter. No central list. A test names the file to add when an item, workflow or concept has no page; a page marked draft counts and shows only the generated facts.",
+  "decided_by": "recommendation",
+  "id": 943018419213807941,
+  "question": "Where do the hand-written pages live and how do other epics add theirs?",
+  "topic": "guide for people: page files",
+  "why": "Epics that run in parallel then never edit the same file."
+}

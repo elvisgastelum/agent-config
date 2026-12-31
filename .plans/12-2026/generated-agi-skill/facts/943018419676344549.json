@@ -1,0 +1,6 @@
+{
+  "fact": "GitHub Pages is enabled on the public repository with GitHub Actions as its source, at https://elvisgastelum.github.io/agent-config/, HTTPS enforced. Nothing is deployed yet. Its environment github-pages allows deployments from the branch main only, so a run on a tag is refused.",
+  "id": 943018419676344549,
+  "source": "Enabled at the user's request on 2026-12-30; gh api repos/elvisgastelum/agent-config/pages and environments/github-pages",
+  "topic": "guide for people: pages enabled"
+}

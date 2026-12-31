@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) agi guide --epub writes agi-guide.epub in the current folder and prints its path; --epub=<file> writes elsewhere; an existing file stops it with exit 2 and stays untouched unless --force is given; a failed write leaves no partial file. (2) agi guide --serve serves the site through internal/guide/serve and ends with exit 0 on Ctrl+C. (3) The button of the website downloads the same bytes --epub writes. The date is the commit time of the build, or a fixed one without it, never the clock. (4) --serve with --epub, either with a page name, or --port without --serve exits 2 with a message that says what to type. (5) --help before or after them prints the help, starts nothing and writes nothing. (6) Neither needs the network, writes the config or re-applies items. (7) The three guards let agi guide, agi guide list and agi guide <name> pass and refuse --serve, --epub and --epub=<file>, each with a test. (8) The overview and the page guide tell agents to use both only when the user asks; the overview stays in its limit and the installed skill still equals agi guide. Neither text names 127.0.0.1. (9) go test ./... passes on Linux and Windows.",
+  "epic_id": "E1",
+  "id": "1mb4cgf41r2py1",
+  "kind": "story",
+  "outcome": "People open the guide in the browser or write it for their e-reader with one command.",
+  "size": "P5",
+  "title": "Add --serve and --epub to agi guide",
+  "touches": "internal/cli/guide.go, internal/cli/guide_test.go, internal/cli/guideepub.go (new), internal/cli/guideepub_test.go (new), internal/cli/guidepages.go, internal/cli/guidepages_test.go, internal/commands/table.go, internal/commands/commands.go, internal/commands/commands_test.go, internal/guide/overview.go, internal/guide/overview_test.go, internal/hooks/planningguard/, internal/hooks/prdguard/, internal/hooks/sprintguard/, testdata/hooks/, testdata/golden/, internal/app/testdata/guide/",
+  "tracker_id": null
+}

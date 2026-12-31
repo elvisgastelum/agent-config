@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) The package writes an EPUB 3 from a book, a version and a date: mimetype first and uncompressed, container.xml, the package document, nav.xhtml, a toc.ncx for older readers, a title page with version and date, one XHTML file per page and one style sheet. (2) A test finds no script, no question and no remote file in it, every XML file parses, and every internal link has a target. (3) The same input gives the same bytes. (4) Diagrams stay readable in grayscale and on a dark page. (5) EPUBCheck reports no error and no warning; the PR says how it was run.",
+  "epic_id": "E1",
+  "id": "1mb4cgde8tzm4a",
+  "kind": "story",
+  "outcome": "The guide can be read on an e-reader.",
+  "size": "P3",
+  "title": "Write the guide as an EPUB file",
+  "touches": "internal/guide/epub/ (new)",
+  "tracker_id": null
+}

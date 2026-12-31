@@ -1,0 +1,8 @@
+{
+  "answer": "With github.com/yuin/goldmark and its XHTML option, the only new dependency. The EPUB container is written with the standard library.",
+  "decided_by": "recommendation",
+  "id": 943018419290154683,
+  "question": "How does Markdown become HTML and EPUB?",
+  "topic": "guide for people: rendering",
+  "why": "MIT, standard library only, has tables and XHTML output, which an EPUB needs."
+}

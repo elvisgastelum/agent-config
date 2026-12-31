@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) Each page says when to use the workflow, what the person does and what the agent does, one short example, the usual mistakes and the item to install, in at most about 700 words. (2) Each has one diagram with title and desc, and at least three questions with explanations. (3) They agree with the agent cards of the same name; a difference found is fixed in the page or reported. (4) None is a draft.",
+  "epic_id": "E1",
+  "id": "1mb4cge2w34mcz",
+  "kind": "story",
+  "outcome": "People understand the four core workflows and when to use each.",
+  "size": "P3",
+  "title": "Write the pages of the planning and delegation workflows",
+  "touches": "internal/guide/book/pages/workflows/idea-to-tickets.*, delegation.*, parallel-waves.*, saving-context.*",
+  "tracker_id": null
+}

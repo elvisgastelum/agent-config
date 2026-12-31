@@ -1,0 +1,8 @@
+{
+  "answer": "This session, in one small PR each into main, after the epic is merged. The user reviews and merges them.",
+  "decided_by": "user",
+  "id": 943029481843154171,
+  "question": "Who fixes self-update --restore after track plan-repo, and agi install a b?",
+  "topic": "bugs on main",
+  "why": "Both were on main before the epic."
+}

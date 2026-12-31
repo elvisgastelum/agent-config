@@ -1,0 +1,9 @@
+{
+  "field": "pr_url",
+  "key": {
+    "id": "1mb1ejq2v5m89c"
+  },
+  "table": "tickets",
+  "time": "2026-12-29T20:44:47.076Z",
+  "value": "https://github.com/elvisgastelum/agent-config/pull/248"
+}
