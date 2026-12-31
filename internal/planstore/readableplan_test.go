@@ -233,23 +233,23 @@ func TestReadablePlanRefusals(t *testing.T) {
 	t.Parallel()
 	p := readablePlan(t, testInfo(t, false), "rag", "")
 	epic := one(t, p, makeEpic).(string)
-	first, second := one(t, p, makeDecision).(string), one(t, p, makeDecision).(string)
+	const plan = "REPLACE INTO plan (id, title, kind, request, tracker, created_at"
 	for query, want := range map[string]string{
 		"INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 't', 'g', 'd', 1)":                               "an id for epics is refused",
 		"INSERT INTO facts (id, topic, fact, source) VALUES ('RAG-AAAAA', 't', 'f', 's')":                                        "RETURNING id",
 		"INSERT INTO facts (id, topic, fact, source) VALUES (7, 't', 'f', 's')":                                                  "an id for facts",
 		"INSERT INTO epics (id, title, goal, done_when, position) SELECT lower(id), title, goal, done_when, position FROM epics": "agi makes the ids",
-		"UPDATE epics SET id = 'E1'":         "changing epics.id is refused",
-		"UPDATE epics SET created_at = NULL": "changing epics.created_at is refused",
-		"UPDATE plan SET prefix = 'FEX'":     "changing plan.prefix is refused",
-		"UPDATE decisions SET supersedes = '" + second + "' WHERE id = '" + first + "'": "which is not older",
+		"UPDATE epics SET id = 'E1'":                                           "changing epics.id is refused",
+		"UPDATE epics SET created_at = NULL":                                   "changing epics.created_at is refused",
+		"UPDATE plan SET prefix = 'FEX'":                                       "changing plan.prefix is refused",
+		plan + ") VALUES (1, 't', 'feat', 'r', 'store', 'now')":                "takes the prefix RAG from the plan",
+		plan + ", prefix) VALUES (1, 't', 'feat', 'r', 'store', 'now', 'FEX')": "takes the prefix RAG from the plan",
+		"DELETE FROM plan":                                                     "takes the prefix RAG from the plan",
+		"DELETE FROM \"" + newerTable + "\"":                                   "writing to needs agi",
 	} {
 		refuses(t, p, query, want)
 	}
-	if _, err := Query(context.Background(), p, "UPDATE decisions SET supersedes = id", Options{}); err == nil || !strings.Contains(err.Error(), "a decision cannot supersede itself") {
-		t.Errorf("itself: %v", err)
-	}
-	mustQuery(t, p, "UPDATE decisions SET supersedes = '"+first+"' WHERE id = '"+second+"'")
+	mustQuery(t, p, plan+", prefix) VALUES (1, 'new', 'feat', 'r', 'store', 'now', 'RAG')")
 	// A time that somebody gives is not kept.
 	at := one(t, p, strings.NewReplacer("(title", "(created_at, title", "('e'", "('1999-01-01', 'e'").Replace(makeEpic))
 	if got := one(t, p, "SELECT created_at FROM epics WHERE id = '"+at.(string)+"'"); got.(string) < "2026" {
@@ -258,6 +258,37 @@ func TestReadablePlanRefusals(t *testing.T) {
 	if got := one(t, p, "SELECT id FROM epics ORDER BY created_at LIMIT 1"); got != epic {
 		t.Errorf("the first epic is %v, want %s", got, epic)
 	}
+}
+
+// TestDecisionsInALoop: agi refuses to close one, whatever the times are, and one that came with a sync stops no work.
+func TestDecisionsInALoop(t *testing.T) {
+	t.Parallel()
+	p := readablePlan(t, testInfo(t, false), "rag", "")
+	var d [4]string
+	for i := range d {
+		d[i] = one(t, p, makeDecision).(string)
+	}
+	replace := func(newer, older int) string {
+		return fmt.Sprintf("UPDATE decisions SET supersedes = '%s' WHERE id = '%s'", d[older], d[newer])
+	}
+	if _, err := Query(context.Background(), p, replace(0, 0), Options{}); err == nil || !strings.Contains(err.Error(), "a decision cannot supersede itself") {
+		t.Errorf("itself: %v", err)
+	}
+	mustQuery(t, p, replace(0, 1)) // the clock was wrong when agi made one of them
+	mustQuery(t, p, replace(1, 2))
+	const loop = "supersede each other in a loop"
+	refuses(t, p, replace(2, 0), loop)
+	refuses(t, p, "REPLACE INTO decisions (id, topic, question, answer, decided_by, supersedes) VALUES ('"+d[2]+"', 't', 'q', 'a', 'user', '"+d[0]+"')", loop)
+
+	file := filepath.Join(p.Dir, "decisions", d[2]+".json")
+	writeFile(t, file, strings.Replace(readFile(t, file), "{", `{"supersedes": "`+d[0]+`",`, 1))
+	one(t, p, makeTicket)
+	mustQuery(t, p, "UPDATE tickets SET title = 'new'")
+	one(t, p, makeDecision)
+	mustQuery(t, p, replace(3, 0))
+	mustQuery(t, p, "UPDATE decisions SET answer = 'b'")
+	mustQuery(t, p, "UPDATE decisions SET supersedes = NULL WHERE id = '"+d[2]+"'")
+	refuses(t, p, replace(2, 0), loop)
 }
 
 // TestReplaceKeepsThePlace: SQLite gives a record that REPLACE writes again a new rowid, and queries sort by it.

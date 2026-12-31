@@ -178,8 +178,8 @@ without a value.
 
 **Superseding a decision.** In a plan repo a decision never changes: an `UPDATE` of one is refused, and
 the message says to add a new decision with `supersedes` instead. Both stay in the plan, and when two
-decisions supersede the same one, all three do. A decision can only supersede an older one, so there
-are no cycles. In a plan of a code repo decisions can still be edited, because planning
+decisions supersede the same one, all three do. agi refuses decisions that supersede each other in a
+circle. In a plan of a code repo decisions can still be edited, because planning
 rewords them while it drafts.
 
 **Tickets of several repos.** `blocks` joins tickets of one plan whatever their repo. This lists the

@@ -243,7 +243,7 @@ func setReadable(ctx context.Context, q querier, on bool) error {
 	}
 	if on {
 		steps = append(steps, strings.ReplaceAll(Schema(), "id INTEGER PRIMARY KEY,", "id TEXT PRIMARY KEY,"),
-			// An id does not say which of two decisions is older, so checkSupersedes looks at the times.
+			// An id does not say which of two decisions is older, so checkReadable looks for loops.
 			`ALTER TABLE decisions ADD COLUMN supersedes TEXT REFERENCES decisions(id) CONSTRAINT "a decision cannot supersede itself" CHECK (supersedes <> id)`,
 			"CREATE TABLE "+quote(newerTable)+" (id INTEGER PRIMARY KEY)", "INSERT INTO "+quote(newerTable)+" VALUES (1)")
 	} else {
@@ -403,18 +403,36 @@ func (w *readableInsert) finish(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-// checkSupersedes refuses a decision that supersedes one that is not older, so a chain of decisions can never close
-// into a cycle.
-func checkSupersedes(ctx context.Context, tx *sql.Tx) error {
-	var newer, older string
-	err := tx.QueryRowContext(ctx, "SELECT d.id, o.id FROM decisions d JOIN decisions o ON o.id = d.supersedes WHERE o."+createdColumn+" >= d."+createdColumn).Scan(&newer, &older)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
+// checkReadable refuses a statement that took the letters from the plan, which every later id needs, or that closed a
+// loop of decisions. loops is what decisionLoops said before the statement: what was wrong already does not stop it.
+func checkReadable(ctx context.Context, tx *sql.Tx, prefix string, loops []string) error {
+	now, err := storePrefix(ctx, tx)
 	if err != nil {
-		return fmt.Errorf("planstore: compare the decisions: %w", err)
+		return err
 	}
-	return &RefusedError{Reason: fmt.Sprintf("decision %s cannot supersede %s, which is not older; nothing was written", newer, older)}
+	if now != prefix {
+		return &RefusedError{Reason: fmt.Sprintf("a statement that takes the prefix %s from the plan is refused: change its row with UPDATE; nothing was written", prefix)}
+	}
+	after, err := decisionLoops(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if after = slices.DeleteFunc(after, func(id string) bool { return slices.Contains(loops, id) }); len(after) > 0 {
+		return &RefusedError{Reason: "decisions that supersede each other in a loop are refused: " + strings.Join(after, ", ") + "; nothing was written"}
+	}
+	return nil
+}
+
+// decisionLoops returns the decisions that supersede themselves over others, which two machines can make together.
+func decisionLoops(ctx context.Context, tx *sql.Tx) (ids []string, err error) {
+	var list string
+	if err := tx.QueryRowContext(ctx, `WITH RECURSIVE up(id, older) AS (
+  SELECT id, supersedes FROM decisions WHERE supersedes IS NOT NULL
+  UNION SELECT up.id, d.supersedes FROM up JOIN decisions d ON d.id = up.older WHERE d.supersedes IS NOT NULL
+) SELECT coalesce(group_concat(id, ' '), '') FROM (SELECT id FROM up WHERE id = older ORDER BY id)`).Scan(&list); err != nil {
+		return nil, fmt.Errorf("planstore: compare the decisions: %w", err)
+	}
+	return strings.Fields(list), nil
 }
 
 // filed returns the time in the file of a record, and whether there is one.

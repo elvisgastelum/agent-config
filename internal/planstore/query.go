@@ -208,6 +208,12 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 		return Result{}, err
 	}
 	g.readable = prefix != ""
+	var loops []string
+	if g.readable {
+		if loops, err = decisionLoops(ctx, tx); err != nil {
+			return Result{}, err
+		}
+	}
 	var insert *readableInsert
 	if g.readable && st.inserts() {
 		files, _ := hooks.(*textBackend)
@@ -253,13 +259,13 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	if err := tx.QueryRowContext(ctx, "SELECT changes()").Scan(&res.Changes); err != nil {
 		return Result{}, fmt.Errorf("planstore: changes: %w", err)
 	}
-	if insert != nil {
-		if err := insert.finish(ctx, tx); err != nil {
+	if g.readable {
+		if err := checkReadable(ctx, tx, prefix, loops); err != nil {
 			return Result{}, err
 		}
 	}
-	if g.readable {
-		if err := checkSupersedes(ctx, tx); err != nil {
+	if insert != nil {
+		if err := insert.finish(ctx, tx); err != nil {
 			return Result{}, err
 		}
 	}
@@ -449,7 +455,7 @@ func (g *guard) authorize(action sqlite.AuthorizerActionCode, arg1, arg2, dbName
 		if dbName != "main" {
 			return g.deny("writing to the database " + dbName)
 		}
-		if strings.HasPrefix(strings.ToLower(arg1), "sqlite_") {
+		if strings.HasPrefix(strings.ToLower(arg1), "sqlite_") || strings.EqualFold(arg1, newerTable) {
 			return g.deny("writing to " + arg1)
 		}
 		if strings.EqualFold(arg1, cacheMetaTable) {
@@ -549,17 +555,17 @@ func parseStatement(text string) (statement, error) {
 	if len(toks) == 0 {
 		return statement{}, &RefusedError{Reason: "no SQL statement given"}
 	}
+	for _, t := range toks {
+		if fn := strings.ToLower(identName(t)); isIdent(t) && slices.Contains(idFuncs, fn) {
+			return statement{}, &RefusedError{Reason: fn + "() is refused: agi gives an id to every record that is inserted without one"}
+		}
+	}
 	st := statement{text: strings.TrimSpace(text[:end])}
 	i := 0
 	if toks[0].word && strings.EqualFold(toks[0].text, "EXPLAIN") {
 		st.explain = true
 		i++
 		if i+1 < len(toks) && toks[i].word && strings.EqualFold(toks[i].text, "QUERY") &&
-	for _, t := range toks {
-		if fn := strings.ToLower(identName(t)); isIdent(t) && slices.Contains(idFuncs, fn) {
-			return statement{}, &RefusedError{Reason: fn + "() is refused: agi gives an id to every record that is inserted without one"}
-		}
-	}
 			toks[i+1].word && strings.EqualFold(toks[i+1].text, "PLAN") {
 			i += 2
 		}
