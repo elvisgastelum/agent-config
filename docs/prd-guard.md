@@ -20,7 +20,7 @@ To do other work after `/prd`, start a fresh session (`/clear` or a new session)
 ## What it allows
 
 The PRD folders are `prds/<product>/` in agi's clone of the plan repo, for each product of its
-[`plan-repo.json`](plan-repo.md#settings-file). The plan repo is the one that the last commit of the code repo names in
+[`plan-repo.json`](plan-repo-reference.md#settings-file). The plan repo is the one that the last commit of the code repo names in
 `.plans/settings.json`. A repository that is not connected has no PRD folder, so every write is denied.
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to a `.md` file (any letter case) that exists, directly in a PRD folder, and whose name does not start with a dot. A new PRD is made with `agi run prd new`.
@@ -60,7 +60,7 @@ Everything else is refused, with a reason that names what was refused:
 - any other `agent-config` command;
 - a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
-- the tools of agi's own [MCP server](plan-repo.md#the-mcp-server) that write, which are all but `inbox` and `next`.
+- the tools of agi's own [MCP server](plan-repo-agents.md#the-mcp-server) that write, which are all but `inbox` and `next`.
 
 A denied call returns a PreToolUse deny decision whose reason starts with `This session is running /prd:` and ends with how to leave the run.
 

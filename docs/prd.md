@@ -1,7 +1,7 @@
 # The prd command group
 
 `agi run prd` numbers, finds, checks, makes and removes PRDs. A PRD is the file `prds/<product>/<slug>.md` of the team's
-[plan repo](plan-repo.md#prds), in agi's clone of it. The products come from [`plan-repo.json`](plan-repo.md#settings-file).
+[plan repo](plan-repo.md#prds), in agi's clone of it. The products come from [`plan-repo.json`](plan-repo-reference.md#settings-file).
 `urlTemplate` says where a PRD is published; agi never downloads it.
 
 ```

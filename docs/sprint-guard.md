@@ -24,7 +24,7 @@ connected has no page a run may write, so every write is denied. The guard does 
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to a `.md` file (any letter case) that exists, in agi's clone:
   - a sprint page (`sprint-*.md`) or `roadmap.md`, in any letter case, directly in `sprints/`. `sprint-.md`, `sprint.md`, `notes.md` and `sub/sprint-2026-07.md` are denied;
-  - a PRD, directly in `prds/<product>/` for a product of [`plan-repo.json`](plan-repo.md#settings-file), with a name that does not start with a dot.
+  - a PRD, directly in `prds/<product>/` for a product of [`plan-repo.json`](plan-repo-reference.md#settings-file), with a name that does not start with a dot.
 - A new sprint page is made with `agi run sprint new`, a new roadmap with `agi run sprint roadmap` and a new PRD in a `/prd` session.
 - `agi run sprint new`, `roadmap`, `take`, `drop` and `remove` (also as `agent-config`), without options.
 - Read-only forms: `run products list [--json]`, `run company show [--json]`, `run sprint next [--json]`, `run sprint backlog [--json]`, `run sprint tally [<label>] [--json]` and `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
@@ -56,7 +56,7 @@ Everything else is refused, with a reason that names what was refused:
 - any other `agent-config` command;
 - a command in any form other than the [allowed ones](planning-guard.md#allowed-command-forms);
 - sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`) and the T3 Code tools that start work in another thread, worktree or schedule.
-- the tools of agi's own [MCP server](plan-repo.md#the-mcp-server) that write, which are all but `inbox` and `next`.
+- the tools of agi's own [MCP server](plan-repo-agents.md#the-mcp-server) that write, which are all but `inbox` and `next`.
 
 A denied call returns a PreToolUse deny decision whose reason starts with `This session is running /sprint:` and ends with how to leave the run.
 

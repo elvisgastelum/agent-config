@@ -19,7 +19,7 @@ A denied call returns a PreToolUse deny decision whose reason starts with `This 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) outside `.plans/` at the repository root, and any write under a `.git` folder inside it (any letter case): a `.git/config` or hook there would run code when git runs in that folder. The same rule applies to shell writes.
 - Sub-agents that can write (`general-purpose`, `ladder-edit-*`, `ladder-orchestrator`, or no `subagent_type`). Read-only agents still run.
 - T3 Code tools that start work in another thread, worktree or schedule.
-- The tools of agi's own [MCP server](plan-repo.md#the-mcp-server) that write (`claim`, `progress`, `decide`, `block`), and any tool of it that the guard does not know. `inbox` and `next` only read and still run.
+- The tools of agi's own [MCP server](plan-repo-agents.md#the-mcp-server) that write (`claim`, `progress`, `decide`, `block`), and any tool of it that the guard does not know. `inbox` and `next` only read and still run.
 - Bash commands that are not on the allow-list below, or that break one of its limits.
 - On Windows, every call of the `PowerShell` tool and Bash commands that run `powershell`, `pwsh`, `cmd`, `wsl` and the other launchers listed in [windows.md](windows.md).
 
@@ -116,7 +116,7 @@ The file tools may also write there, but only a [body](plans.md#bodies): `plan.m
 
 Planning cannot pick a plan repo. On a machine with the clone of any plan repo it may not write `.plans/settings.json`, in any repository. `agi run query`, `agi run plan` and the bodies are denied when the `planRepo` in that file is not the one in the last commit, or when the file is a link. A session that starts inside the clone may write nothing there.
 
-Planning cannot [confirm a remote](plan-repo.md#confirming-a-remote) either: the file with the confirmed remotes is beside the clone, where no write passes.
+Planning cannot [confirm a remote](plan-repo-reference.md#confirming-a-remote) either: the file with the confirmed remotes is beside the clone, where no write passes.
 
 The guard reads the settings file, compares it with the committed one through git, looks whether the clone is there and checks its git config. It never uses the network and never waits for the lock.
 
