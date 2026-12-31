@@ -1,0 +1,8 @@
+{
+  "answer": "Only when the user asked. The planning, prd and sprint guards keep refusing both and let the plain agi guide through; --help always wins and starts nothing.",
+  "decided_by": "recommendation",
+  "id": 943018419416169289,
+  "question": "May an agent run --serve or --epub?",
+  "topic": "guide for people: agents",
+  "why": "One writes a file, the other keeps a server running."
+}

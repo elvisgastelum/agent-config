@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) The package turns a book, the EPUB bytes and a version into static files with relative links, so the site works at / and under /agent-config/; a test follows every link in both. (2) Every page has the navigation, previous and next, search, copy buttons on code, light and dark themes that follow the system with a switch, and a button that downloads the EPUB. (3) Questions show right or wrong with the explanation, a score and a way to try again; answers are saved in the browser only; without JavaScript the pages can still be read. (4) No file loads anything from another host: a test checks it, and a content security policy allows only the site itself. (5) A test computes the contrast of the color tokens (at least 4.5:1, both themes). The PR records a browser check of keyboard use, visible focus and no sideways scroll at 360 px. Every page shows the agi version. (6) Text from pages and questions is escaped; a test uses a script tag in a title and in a question. (7) The site without the EPUB stays under 1 MB.",
+  "epic_id": "E1",
+  "id": "1mb4cgdk3shf2k",
+  "kind": "story",
+  "outcome": "People read the guide in the browser, search it and check what they understood.",
+  "size": "P5",
+  "title": "Build the website of the guide",
+  "touches": "internal/guide/web/ (new)",
+  "tracker_id": null
+}

@@ -1,0 +1,8 @@
+{
+  "answer": "Commands and item facts come from the command table, the catalog and the command registrations. Examples, workflows, start pages and questions are hand-written. The docs/ pages stay out of the binary.",
+  "decided_by": "recommendation",
+  "id": 943018419254359341,
+  "question": "What is generated and what is hand-written?",
+  "topic": "guide for people: generated",
+  "why": "Generated text cannot drift; the earlier decision on docs/ stands."
+}

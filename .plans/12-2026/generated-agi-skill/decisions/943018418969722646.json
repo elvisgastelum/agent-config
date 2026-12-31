@@ -1,0 +1,8 @@
+{
+  "answer": "In E1, before its PR into main. E1 prepares the guide commands for agents, people and e-readers; when the work of the other epic lands, its pages are updated here or by that epic.",
+  "decided_by": "user",
+  "id": 943018418969722646,
+  "question": "Is the guide for people built in E1 or in a later epic?",
+  "topic": "guide for people: scope",
+  "why": "The user wants the architecture ready first, while main still moves with another epic."
+}

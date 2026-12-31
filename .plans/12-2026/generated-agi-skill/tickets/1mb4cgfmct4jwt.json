@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) README.md points newcomers to agi guide --serve and agi guide --epub first, and to https://elvisgastelum.github.io/agent-config/, online from the next stable release; docs/guide.md explains both, their options and how an epic adds or updates a page. (2) CHANGELOG.md has the guide for agents, people and e-readers under Unreleased. (3) A walk through the built site from why to zero-to-hero, on a wide and a narrow screen, in both themes and with the keyboard, is recorded in the PR with what it found and fixed. (4) The PR lists every page that is still a draft and who owns it. (5) The commands of docs/guide.md were run in a throwaway home. (6) main is merged in, and every item on it has a page. (7) An item page shows its hand-written text first and the facts from agi after it, under a heading of their own; the catalog description, written for agents, shows only on a draft; so bypass-permissions opens with its risk. (8) The home page of the website offers from zero to hero among its first pages, and has a button for the EPUB that is seen without scrolling. (9) Links to the glossary go to the entry they mean.",
+  "epic_id": "E1",
+  "id": "1mb4cgfmct4jwt",
+  "kind": "story",
+  "outcome": "People find the guide from the README, and it reads well from start to end.",
+  "size": "P2",
+  "title": "Document the guide for people and walk through it as a newcomer",
+  "touches": "docs/guide.md, README.md, CHANGELOG.md, docs/planning-guard.md, docs/intentional-differences.md, internal/guide/book/pages/ (fixes only), internal/guide/book/, internal/guide/web/, internal/guide/epub/, internal/cli/guidebook.go (order of item facts and home page)",
+  "tracker_id": null
+}

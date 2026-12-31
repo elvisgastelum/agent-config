@@ -1,0 +1,8 @@
+{
+  "answer": "agi-guide.epub in the current folder, or --epub=<file>. An existing file stops it with exit 2 unless --force is given.",
+  "decided_by": "recommendation",
+  "id": 943018419371687073,
+  "question": "Where does agi guide --epub write?",
+  "topic": "guide for people: epub file",
+  "why": "It never overwrites a file of the user by surprise."
+}

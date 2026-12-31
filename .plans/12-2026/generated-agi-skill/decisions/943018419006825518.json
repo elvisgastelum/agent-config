@@ -1,0 +1,8 @@
+{
+  "answer": "agi guide --serve opens it as a local website; agi guide --epub writes the EPUB directly, with no server. The website has a button that downloads the same EPUB.",
+  "decided_by": "user",
+  "id": 943018419006825518,
+  "question": "How do people read the guide?",
+  "topic": "guide for people: commands",
+  "why": "The user asked for both, for the browser and for e-readers."
+}

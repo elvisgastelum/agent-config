@@ -1,0 +1,6 @@
+{
+  "fact": "github.com/yuin/goldmark is MIT, depends on the standard library only, and has html.WithXHTML() and a table extension. Its newest tag is v2.2.1 while pkg.go.dev shows v1.8.8 for the unversioned path, so the module path has to be checked when it is added.",
+  "id": 943018419598672509,
+  "source": "https://pkg.go.dev/github.com/yuin/goldmark, https://github.com/yuin/goldmark/releases/latest",
+  "topic": "guide for people: goldmark"
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "An EPUB 3.3 file needs mimetype first and uncompressed, META-INF/container.xml, a package document with dc:title, dc:identifier, dc:language and one dcterms:modified, and a navigation document. EPUBCheck 5.4.0 checks it.",
+  "id": 943018419635660751,
+  "source": "https://www.w3.org/TR/epub-33/, https://github.com/w3c/epubcheck/releases/latest",
+  "topic": "guide for people: epub rules"
+}

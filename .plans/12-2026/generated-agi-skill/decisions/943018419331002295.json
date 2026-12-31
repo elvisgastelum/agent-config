@@ -1,0 +1,8 @@
+{
+  "answer": "On 127.0.0.1 only, port 4747 or a free one when taken, --port=<n> for an exact one. GET and HEAD only, no request to other hosts, stops with Ctrl+C. It opens the browser only from a terminal and always prints the address.",
+  "decided_by": "recommendation",
+  "id": 943018419331002295,
+  "question": "How does agi guide --serve listen?",
+  "topic": "guide for people: server",
+  "why": "Nothing is exposed to the network; a stable port keeps the answers saved in the browser."
+}

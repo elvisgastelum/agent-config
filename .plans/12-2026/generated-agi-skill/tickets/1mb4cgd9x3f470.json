@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) Every command a person can run has a page with its summary, when to use it, its usage forms, a table with one row per option, its subcommands, whether it reads or writes, whether it has --dry-run and the item it needs; commands that only a runtime runs share one page that says so. (2) Every item page opens with what it does, when to use it, scope, runtimes, settings with their defaults, its commands, and the lines that install and uninstall it; a draft page shows these facts alone. (3) A test finds every --option named in a usage form, usage text or flag section, and every flag the command itself defines, in the table of its page. (4) The text speaks to a person: no sentence about what an agent may run. Texts of the tables that address an agent get a replacement in guidebook.go; a test fails when a replaced entry no longer exists. (5) One exported function in internal/cli returns the whole book from static data, the same on every machine; an empty catalog is an error. (6) The output of agi guide, agi guide list and agi guide <name> does not change.",
+  "epic_id": "E1",
+  "id": "1mb4cgd9x3f470",
+  "kind": "story",
+  "outcome": "People find every command with its arguments, and the facts of every item, always matching the binary.",
+  "size": "P5",
+  "title": "Render the command reference and the item facts for people",
+  "touches": "internal/cli/guidebook.go (new), internal/cli/guidebook_test.go (new), internal/cli/guidepages.go",
+  "tracker_id": null
+}

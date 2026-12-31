@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) internal/guide/serve serves an fs.FS on 127.0.0.1 only, on port 4747 or a free one when that is taken; an exact port is used or the call fails. (2) It prints the address, opens the browser only from a terminal on Linux, macOS and Windows, and treats a browser that does not open as a note. (3) It answers only GET and HEAD, never leaves the given files, and sets the right content type for HTML, CSS, JavaScript, SVG and EPUB on every system. (4) It ends without error when its context is cancelled. (5) Tests open no browser and pass on Linux and Windows.",
+  "epic_id": "E1",
+  "id": "1mb4csfdw3tgdd",
+  "kind": "story",
+  "outcome": "Any set of files opens in the browser.",
+  "size": "P2",
+  "title": "Serve static files on this computer",
+  "touches": "internal/guide/serve/ (new)",
+  "tracker_id": null
+}

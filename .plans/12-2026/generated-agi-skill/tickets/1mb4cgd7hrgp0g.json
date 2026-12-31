@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) internal/guide/book loads pages/<section>/<name>.md; the front matter has title, summary, order and an optional draft mark, and an unknown key, a missing title or a repeated name is an error that names the file. (2) Questions live in <name>.questions.yaml next to the page (question, two to four answers, one correct, an explanation for each answer); a test shows that the HTML of a page holds no question. (3) goldmark renders XHTML that encoding/xml parses, with tables, fenced code, stable heading ids and SVG diagrams kept as files next to the page; raw HTML in a page is refused. (4) The checks report an agi command that does not exist (internal/commandtext), a link to a missing page, and an SVG without title and desc. (5) A test fails and names the file to add when a catalog item of any maturity, a workflow of workflows.Index() or a concept card has no page; a draft page counts. A page whose item, workflow or concept no longer exists also fails and is named. At run time a missing page shows the generated facts, like a draft, and is no error. Draft pages exist for all of them and for the start pages why, quick-start, zero-to-hero, choose, changes, before-after and glossary. (6) internal/guide/book/README.md tells the author of another epic how to add or update a page. (7) goldmark is the only new dependency; go test ./... passes. (8) The package defines the types the EPUB, the website and internal/cli share: sections in a fixed order (start, workflows, items, concepts, commands) and pages with section, name, title, summary, draft mark, XHTML, questions and files. A caller can add generated pages and facts. Links are written ../<section>/<name>.md, and commands/<name> is valid for every command of commands.All().",
+  "epic_id": "E1",
+  "id": "1mb4cgd7hrgp0g",
+  "kind": "story",
+  "outcome": "Every page for people is one Markdown file that becomes HTML for the website and the EPUB, so any epic adds or updates a page by changing its own file.",
+  "size": "P5",
+  "title": "Build the page model of the guide for people, with its checks",
+  "touches": "internal/guide/book/ (new), go.mod, go.sum",
+  "tracker_id": null
+}

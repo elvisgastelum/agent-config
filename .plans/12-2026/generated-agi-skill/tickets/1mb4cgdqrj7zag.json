@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) why says which problem agi solves, its benefits and when it is not needed, with no claim the binary does not back. (2) quick-start goes from install to one working item and back to uninstall; every command was run in a throwaway home and the PR says so. (3) before-after shows one task without and with agi. (4) changes lists every kind of file agi writes per runtime and scope, where the backups are and how to undo each; it was checked against the code. (5) glossary explains item, scope, runtime, plan, wave, guard, hook, ladder and channel in one line each, and the other four pages of this ticket link to it. (6) No page of the five is a draft and none has more than about 600 words.",
+  "epic_id": "E1",
+  "id": "1mb4cgdqrj7zag",
+  "kind": "story",
+  "outcome": "Someone new understands what agi is for, tries it and knows how to undo it.",
+  "size": "P3",
+  "title": "Write the start pages: why agi, quick start, before and after, what agi changes, glossary",
+  "touches": "internal/guide/book/pages/start/why.md, quick-start.md, before-after.md, changes.md, glossary.md and their diagrams and questions",
+  "tracker_id": null
+}

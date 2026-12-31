@@ -1,0 +1,11 @@
+{
+  "done_when": "(1) zero-to-hero follows one example, exporting bookings, through idea, plan, decisions, tickets, waves, parallel build, review and merge; each step says what the person types, what agi does and what they see. (2) It has one diagram of the whole path and at least four questions with explanations. (3) choose leads with two or three questions to one of the seven workflows and says which item to install; it works without JavaScript and in the EPUB. (4) Commands and file names are checked against the binary. (5) Neither page is a draft.",
+  "epic_id": "E1",
+  "id": "1mb4cgdx9ydb86",
+  "kind": "story",
+  "outcome": "People follow one idea to a merged PR and find the workflow that fits their task.",
+  "size": "P3",
+  "title": "Write zero to hero and the workflow chooser",
+  "touches": "internal/guide/book/pages/start/zero-to-hero.md, choose.md and their diagrams and questions",
+  "tracker_id": null
+}

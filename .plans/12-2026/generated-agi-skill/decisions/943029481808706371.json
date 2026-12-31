@@ -1,0 +1,8 @@
+{
+  "answer": "After the epic IPT-1 is released as v0.37.0. Then main is merged into the epic branch, the missing guide pages and docs for what IPT-1 added are written, such as track and mcp-server, and the user approves again after testing the website and the EPUB.",
+  "decided_by": "user",
+  "id": 943029481808706371,
+  "question": "When is the epic PR 309 merged into main?",
+  "topic": "epic PR: when",
+  "why": "The guide has to cover what IPT-1 added."
+}

@@ -1,8 +1,8 @@
 {
-  "done_when": "agi guide, agi guide list and agi guide <name> print from the binary, with seven workflow lines in the overview; a user-scope install or update adds the skill agi and the always-on block unless the user removed it, and never writes to the user config of someone with only --project items during a silent start-up re-apply or a self-update; agi uninstall guide is remembered; go test ./... passes on the CI matrix.",
-  "goal": "agi guide prints an always-current overview and pages from the binary, and the same overview is installed as the agi skill unless the user removed it.",
+  "done_when": "agi guide, agi guide list and agi guide <name> print from the binary, with seven workflow lines in the overview; a user-scope install or update adds the skill agi and the always-on block unless the user removed it, and never writes to the user config of someone with only --project items during a silent start-up re-apply or a self-update; agi uninstall guide is remembered; go test ./... passes on the CI matrix. For people: agi guide --serve opens a local website and agi guide --epub writes an EPUB without a server, both from one set of pages with the start pages, the seven workflows, the concepts, every catalog item with an example and every command with its arguments; the website has questions with explanations and a button for the same EPUB; an item, workflow or concept without a page fails a test; EPUBCheck reports no error; a workflow publishes the site to GitHub Pages on a stable release.",
+  "goal": "agi guide prints an always-current overview and pages from the binary for agents, the same overview is installed as the agi skill unless the user removed it, and the same binary gives people a guide to read in the browser, on an e-reader or online.",
   "id": "E1",
   "position": 1,
-  "title": "Epic: agi explains itself to agents",
+  "title": "Epic: agi explains itself to agents and people",
   "tracker_id": null
 }
