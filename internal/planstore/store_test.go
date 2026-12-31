@@ -219,6 +219,17 @@ func TestReadableIDsOfALocalPlan(t *testing.T) {
 	}
 	file := func(p planstore.Plan, id string) string { return filepath.Join(p.Dir, "epics", id+".json") }
 	text := planrepotest.ReadText(t, file(before, mine))
+	local, _, err := s.Find(ctx, "slice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, p := range map[string][2]planstore.Plan{"SLI-0THER": {local, shared}, "SLI-0GQNE": {shared, local}} {
+		planrepotest.WriteText(t, file(p[0], id), strings.Replace(text, mine, id, 1), 0o644)
+		run(t, p[1], addEpic)
+		if !planstore.KnownID(id) {
+			t.Errorf("%s of %s could be made again in %s", id, p[0].Dir, p[1].Dir)
+		}
+	}
 	planrepotest.WriteText(t, file(before, theirs), strings.Replace(text, mine, theirs, 1), 0o644)
 	moved, err := s.Move(ctx, planstore.MoveOptions{Name: "slice"})
 	if err != nil || moved[0].State != planstore.MoveFailed || !strings.Contains(moved[0].Why.Error(), theirs+" is also in plan "+shared.ID) {

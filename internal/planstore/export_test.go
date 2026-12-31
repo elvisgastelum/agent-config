@@ -313,3 +313,11 @@ func TestExportPlanRowForRow(t *testing.T) {
 		t.Errorf("records after reload differ from the plan dir: %v", treeDiff(gotB, planTree))
 	}
 }
+
+// KnownID says that no new readable id can be id, which this program did not make.
+func KnownID(id string) bool {
+	ids.mu.Lock()
+	defer ids.mu.Unlock()
+	made, known := ids.used[id]
+	return known && !made
+}

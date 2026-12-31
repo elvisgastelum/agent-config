@@ -429,10 +429,8 @@ func TestNoIDOfAnotherPlan(t *testing.T) {
 	writeFile(t, filepath.Join(moved, "facts", "RAG-0THER.json"), "{}")
 	addEvent(t, p, "00000000000001", "facts", `{"id":"RAG-0GQNE"}`, rowField, "null")
 	one(t, p, makeFact)
-	ids.mu.Lock()
-	defer ids.mu.Unlock()
 	for _, id := range []string{"RAG-0THER", "RAG-0GQNE"} {
-		if made, known := ids.used[id]; made || !known {
+		if !KnownID(id) {
 			t.Errorf("%s could be made again", id)
 		}
 	}
