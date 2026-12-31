@@ -204,7 +204,8 @@ func (p Plan) scope(ctx context.Context, scope string) (string, error) {
 }
 
 // AddBlock records that the ticket blocked waits for the ticket blocker, both by id. It refuses a loop, in which no
-// ticket could ever start. Two machines can still make one together, and agi run plan show names it.
+// ticket could ever start. Two machines can still make one together, and the page of the plan in agi run plan
+// shows it.
 func (p Plan) AddBlock(ctx context.Context, blocker, blocked string) (w Written, err error) {
 	if blocker == blocked {
 		return w, &LookupError{"a ticket cannot block itself"}
