@@ -6,9 +6,9 @@ order: 160
 
 ## What changes for you
 
-You ask in your own words, and your [agent](../start/glossary.md) finds the right agi command. You need not know the commands yourself.
+You ask in your own words, and your [agent](../start/glossary.md#agent) finds the right agi command. You need not know the commands yourself.
 
-The item adds two things. The [skill](../start/glossary.md) `agi` gives the agent an overview of the workflows, commands and [items](../start/glossary.md). Two sentences in its instructions file (`CLAUDE.md` or `AGENTS.md`) tell it to look up a command before it uses one it does not know.
+The item adds two things. The [skill](../start/glossary.md#skill) `agi` gives the agent an overview of the workflows, commands and [items](../start/glossary.md#item). Two sentences in its instructions file (`CLAUDE.md` or `AGENTS.md`) tell it to look up a command before it uses one it does not know.
 
 The text also says what the agent may do:
 
@@ -18,6 +18,8 @@ The text also says what the agent may do:
 
 The agent does not read the pages you are reading now. Its text is shorter: `agi guide` prints it.
 
+Your pages come with agi too, also without this item. `agi guide --serve` opens them in your browser, and `agi guide --epub` writes them as a file for an e-reader.
+
 ## An example
 
 You planned the export of your bookings app with [planning](../items/planning.md). Days later you ask:
@@ -26,7 +28,7 @@ You planned the export of your bookings app with [planning](../items/planning.md
 What is left of the export?
 ```
 
-The agent looks up how agi shows this, runs `agi run plan progress` and tells you which [tickets](../start/glossary.md) are open.
+The agent looks up how agi shows this, runs `agi run plan progress` and tells you which [tickets](../start/glossary.md#ticket) are open.
 
 ## Settings
 

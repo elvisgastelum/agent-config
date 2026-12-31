@@ -60,16 +60,16 @@ This page writes `/`.
 behavior. The others are fix, ticket, epic and project. You can leave it out: the agent finds it.
 
 **What happens**: the agent runs
-`agi run plan new feat booking-export "Let members export their bookings"`. agi makes the folder for
+`agi run plan new feat bookings-export "Let members export their bookings"`. agi makes the folder for
 the plan and answers.
 
 **You see** this, with the path shortened:
 
 ```output
-created 12-2026/booking-export in ~/shop/.plans/12-2026/booking-export (tracker store)
+created 12-2026/bookings-export in ~/shop/.plans/12-2026/bookings-export (tracker store)
 ```
 
-`12-2026/booking-export` is the plan id: month and name. You use it below. Yours has your month.
+`12-2026/bookings-export` is the plan id: month and name. You use it below. Yours has your month.
 
 **Why**: the plan is on disk from the first minute, so nothing depends on the agent's memory.
 Planning changes no code. In Claude Code a guard refuses every file change outside `.plans`. In the
@@ -88,7 +88,7 @@ PDF? I recommend CSV, because members can open it in a spreadsheet."
 the same repository:
 
 ```sh
-agi run query --plan 12-2026/booking-export "SELECT topic, answer, why, decided_by FROM decisions"
+agi run query --plan 12-2026/bookings-export "SELECT topic, answer, why, decided_by FROM decisions"
 ```
 
 ```output
@@ -146,7 +146,7 @@ wave is a group of tickets that can start together.
 **You see** the waves. This command shows them:
 
 ```sh
-agi run query --plan 12-2026/booking-export "SELECT wave, id, title FROM waves JOIN tickets ON id = ticket_id ORDER BY wave"
+agi run query --plan 12-2026/bookings-export "SELECT wave, id, title FROM waves JOIN tickets ON id = ticket_id ORDER BY wave"
 ```
 
 ```output
@@ -183,11 +183,11 @@ separate line of work in git.
 **You see** the ticket move. In a second terminal, run this:
 
 ```sh
-agi run plan progress --plan 12-2026/booking-export
+agi run plan progress --plan 12-2026/bookings-export
 ```
 
 ```output
-plan 12-2026/booking-export: progress from local
+plan 12-2026/bookings-export: progress from local
 ticket          tracker  title                            status       owner  source
 --------------  -------  -------------------------------  -----------  -----  ------
 1mb4k517yxp6ys  -        Read the bookings of one member  in_progress  -      local
@@ -268,16 +268,16 @@ time.
 **You type** this in a terminal:
 
 ```sh
-agi run plan progress --plan 12-2026/booking-export
+agi run plan progress --plan 12-2026/bookings-export
 ```
 
-**What happens**: your main branch has the export, and `.plans/12-2026/booking-export` still has the
+**What happens**: your main branch has the export, and `.plans/12-2026/bookings-export` still has the
 plan. agi reads the plan and lists its tickets.
 
 **You see** every ticket done:
 
 ```output
-plan 12-2026/booking-export: progress from local
+plan 12-2026/bookings-export: progress from local
 ticket          tracker  title                            status  owner  source
 --------------  -------  -------------------------------  ------  -----  ------
 1mb4k517yxp6ys  -        Read the bookings of one member  done    -      local
@@ -293,11 +293,11 @@ commit with only the plan, on the branch you are on, and sends it to GitHub. Com
 first, or agi refuses:
 
 ```sh
-agi run plan publish --plan 12-2026/booking-export
+agi run plan publish --plan 12-2026/bookings-export
 ```
 
 ```output
-published plan 12-2026/booking-export: commit 052e444 with 16 changed files, pushed to origin main
+published plan 12-2026/bookings-export: commit 052e444 with 16 changed files, pushed to origin main
 ```
 
 If your main branch is protected, publish from another branch and open a pull request for it.

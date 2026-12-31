@@ -12,7 +12,7 @@ A web page, an issue or a file can hold text written to trick the agent. This is
 
 The makers of Claude Code say to use this mode [only in a container or virtual machine without internet access](https://code.claude.com/docs/en/permission-modes). Claude Code normally warns you the first time. This item turns that warning off, so take this page as the warning.
 
-The item counts for every new [session](../start/glossary.md) in a terminal, also in a repository you do not know, unless that repository or your organization sets another mode. Even plan mode may then change files without asking.
+The item counts for every new [session](../start/glossary.md#session) in a terminal, also in a repository you do not know, unless that repository or your organization sets another mode. Even plan mode may then change files without asking.
 
 If you only want fewer questions, look at the mode `auto` first. There, a second model checks steps in your place.
 
@@ -23,7 +23,7 @@ You start `claude` as always. It does not ask before it runs your tests, so long
 A few things still hold:
 
 - your own `deny` and `ask` rules in the settings of Claude Code
-- the [guards](../start/glossary.md) of agi
+- the [guards](../start/glossary.md#guard) of agi
 - a question before it deletes your home folder, when Claude Code recognizes the command
 
 Uninstalling brings back the mode you had. It does not undo what a session did.

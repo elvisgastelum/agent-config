@@ -8,7 +8,7 @@ Agents that build tickets at the same time get in each other's way when one need
 
 ## When to use it
 
-Use it for several tickets of one [epic](../start/glossary.md) that change different files, when your tests can tell whether a change is good.
+Use it for several tickets of one [epic](../start/glossary.md#epic) that change different files, when your tests can tell whether a change is good.
 
 Skip it for a single ticket, or when most tickets change the same files. Skip it too when you want to approve each pull request, because a wave merges its own. `/continue` alone builds one ticket and stops at an open pull request.
 

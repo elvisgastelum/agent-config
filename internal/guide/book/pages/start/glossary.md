@@ -12,6 +12,10 @@ Something you start yourself by typing its name, such as `/planning` (`$planning
 
 Also helper agent: a second worker that your session starts for one task, and that reports back to it. The program you talk to yourself is the coding agent, or [runtime](#runtime).
 
+## agi
+
+The program this guide is about. Its longer name, agent-config, shows in folder names and in some messages.
+
 ## Brief
 
 A text that tells a fresh session which tickets to build, and how. See [brief](../items/brief.md).

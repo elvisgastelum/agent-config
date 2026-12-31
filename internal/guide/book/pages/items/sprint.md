@@ -6,17 +6,17 @@ order: 70
 
 ## What changes for you
 
-You get `/sprint`; in Codex you type `$sprint`. It plans and follows a [sprint](../start/glossary.md) in three ways:
+You get `/sprint`; in Codex you type `$sprint`. It plans and follows a [sprint](../start/glossary.md#sprint) in three ways:
 
 | You type | What happens |
 |---|---|
-| `/sprint plan` | You choose ready [PRDs](../start/glossary.md). agi makes the sprint page and adds the tickets. |
+| `/sprint plan` | You choose ready [PRDs](../start/glossary.md#prd). agi makes the sprint page and adds the tickets. |
 | `/sprint status` | You see the points done and in progress. Nothing is written. |
 | `/sprint close` | The page gets the result, and finished PRDs become shipped. |
 
-agi counts the points from the [tickets](../start/glossary.md): a ticket of size P3 has 3 points. The agent never adds them up by itself.
+agi counts the points from the [tickets](../start/glossary.md#ticket): a ticket of size P3 has 3 points. The agent never adds them up by itself.
 
-You need a [plan repo](../start/glossary.md), as for [PRDs](../items/prd.md). The sprint page and the roadmap live there, both in Spanish, and agi pushes each change so your team can read it.
+You need a [plan repo](../start/glossary.md#plan-repo), as for [PRDs](../items/prd.md). The sprint page and the roadmap live there, both in Spanish, and agi pushes each change so your team can read it.
 
 ## An example
 
@@ -46,4 +46,4 @@ The item has none. A sprint lasts 14 days. To change that for the whole team, se
 
 **A finished ticket counts as in progress.** It was done after the last day of the sprint. The report calls it late.
 
-**The session will not change other files.** In Claude Code, a [guard](../start/glossary.md) lets a `/sprint` session change only sprint pages, the roadmap and PRDs. Start a fresh session for other work.
+**The session will not change other files.** In Claude Code, a [guard](../start/glossary.md#guard) lets a `/sprint` session change only sprint pages, the roadmap and PRDs. Start a fresh session for other work.

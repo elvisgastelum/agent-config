@@ -73,17 +73,17 @@ You need a plan repo. This is a git repository of your team where agi keeps the 
 
 Install:
 
-- first `agi install prd`
-- then `agi install sprint`
-- then `agi install planning`
+- `agi install prd`
+- `agi install planning`, for the tickets
+- `agi install sprint`, for the sprints
 
 How it works: [From requests to sprints](../workflows/requests-to-sprints.md)
 
 ## Build in parallel waves
 
 A wave is a group of tickets that can be built at the same time. Planning stores the tickets and
-their order. Then `/continue parallel` builds them side by side (in Codex `$continue parallel`).
-Each ticket gets its own folder and its own pull request.
+their order. Then `/continue parallel-wave` builds the next wave, its tickets side by side (in Codex
+`$continue parallel-wave`). Each ticket gets its own folder and its own pull request.
 
 Install:
 
@@ -118,6 +118,7 @@ mode is `solo`, for one person. So a team names a mode, in the folder of the rep
 Install:
 
 - `agi install planning`
+- `agi install continue`, to build the tickets
 - `agi install track --tracking shared --project .`
 
 The option `--project .` saves the choice in a file of the repository. Your team has it too once
@@ -144,8 +145,8 @@ hero](../start/zero-to-hero.md).
 |---|---|---|
 | An idea or a bigger change | [From an idea to tickets](../workflows/idea-to-tickets.md) | [`planning`](../items/planning.md) and [`continue`](../items/continue.md) |
 | A design in Figma | [Start from the design](../workflows/design-first.md) | [`planning`](../items/planning.md), [`continue`](../items/continue.md) and [`design-source-of-truth`](../items/design-source-of-truth.md) |
-| More requests than fit at once | [From requests to sprints](../workflows/requests-to-sprints.md) | [`prd`](../items/prd.md), then [`sprint`](../items/sprint.md) and [`planning`](../items/planning.md) |
+| More requests than fit at once | [From requests to sprints](../workflows/requests-to-sprints.md) | [`prd`](../items/prd.md), [`planning`](../items/planning.md) and [`sprint`](../items/sprint.md) |
 | Tickets wait for each other | [Build in parallel waves](../workflows/parallel-waves.md) | [`planning`](../items/planning.md) and [`continue`](../items/continue.md) |
 | The agent brings back something else | [Delegate work to agents](../workflows/delegation.md) | [`model-ladder`](../items/model-ladder.md) |
 | Long sessions get slow or forget | [Save context](../workflows/saving-context.md) | [`model-ladder`](../items/model-ladder.md) |
-| Nobody sees who does what | [Track work as a team](../workflows/team-tracking.md) | [`planning`](../items/planning.md) and [`track`](../items/track.md) |
+| Nobody sees who does what | [Track work as a team](../workflows/team-tracking.md) | [`planning`](../items/planning.md), [`continue`](../items/continue.md) and [`track`](../items/track.md) |

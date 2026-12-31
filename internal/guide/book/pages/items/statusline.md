@@ -18,7 +18,7 @@ You get one line at the bottom of Claude Code. You type nothing for it. In your 
 | `export-bookings` | The git branch |
 | `*` | Something is not committed yet, maybe a new file |
 | `Sonnet` | The model |
-| `ctx 42%` | How full the memory of this [session](../start/glossary.md) is |
+| `ctx 42%` | How full the memory of this [session](../start/glossary.md#session) is |
 | `5h:19%` | How much of your five-hour limit is used |
 | `7d:31%` | How much of your weekly limit is used |
 
@@ -26,7 +26,7 @@ Your computer makes the line, not the model, so it uses nothing of your limits.
 
 ## An example
 
-You build the export, and the line says `ctx 85%`. Soon Claude Code would shorten the conversation, and details would get lost. You finish the [ticket](../start/glossary.md) and start the next one in a fresh session.
+You build the export, and the line says `ctx 85%`. Soon Claude Code would shorten the conversation, and details would get lost. You finish the [ticket](../start/glossary.md#ticket) and start the next one in a fresh session.
 
 You commit, but the `*` stays. A new test file is not in the commit yet.
 
