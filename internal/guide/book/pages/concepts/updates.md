@@ -17,6 +17,8 @@ agi self-update
 
 The first command says if there is a new version and changes nothing. The second shows it, asks you, replaces the program and writes the items again. Then restart open sessions.
 
+From v0.34.0 or older, [go through v0.35.0 first](https://github.com/elvisgastelum/agent-config/blob/main/docs/upgrading.md#update-through-v0350). If you skipped that and guards refuse everything, run `agi install` and restart open sessions.
+
 If you installed with Homebrew or Scoop, update with that tool and then run `agi install`.
 
 With Homebrew:

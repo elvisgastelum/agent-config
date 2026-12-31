@@ -62,7 +62,7 @@ The server runs on your computer and opens no port. It ends together with your a
 
 **The agent does not know the tools.** Restart the session.
 
-**It asks you before each claim.** This item allows no tool in advance. Claude Code and Codex ask before a tool that writes, unless you allowed it there. That is a good moment to look at what your team will see.
+**It asks you before each claim.** This item allows no tool in advance. Claude Code and Codex ask before a tool that writes, unless you allowed it there. That is a good moment to look at what your team will see. OpenCode asks only if you set that up there, and Pi never asks. So there your agent can write for the team without a question.
 
 **It refuses to claim while planning.** That is right: a planning session decides, it does not start work. In Claude Code a [guard](../start/glossary.md#guard) refuses the four tools that write.
 

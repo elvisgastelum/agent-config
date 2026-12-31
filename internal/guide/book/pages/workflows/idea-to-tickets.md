@@ -24,7 +24,7 @@ Skip it for a change you can describe completely in one or two sentences, such a
 6. **The agent** drafts the tickets, has another agent review them, and shows you the plan.
 7. **You** read it, and correct what is wrong. Then you start a new session to build.
 
-Answers and tickets are saved in the folder `.plans` of your repository, so the new session can read them. If you track work in Kaneo, a web board, the tickets go there. See [track progress](../items/track.md).
+Answers and tickets are saved in the folder `.plans` of your repository, or in the [plan repo](../concepts/plan-repo.md) of your team, so the new session can read them. If you track work in Kaneo, a web board, the tickets go there. See [track progress](../items/track.md).
 
 ## An example
 

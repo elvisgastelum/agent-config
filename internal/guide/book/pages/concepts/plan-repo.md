@@ -18,7 +18,7 @@ Use it when a team has several code repositories, or when you want `/prd` and `/
 
 - Every computer, and your automatic checks (CI), need agi v0.37.0 or newer. Older versions stop at the settings file that names a plan repo.
 - You need git 2.34 or newer, and an `https` or `ssh` address that git reaches without asking for a password.
-- Each person needs a short name, which agi writes beside their changes. If your git `user.name` is a full name with spaces, set one: `git config --global agi.actor ana`.
+- Each person needs a short name, which agi writes beside their changes. If your git `user.name` is a full name with spaces, set a short name that fits it. For Ana Lopez that is `git config --global agi.actor ana-lopez`, or the part of her git email before the `@`. With any other name, her teammates see `AUTHOR MISMATCH` beside her decisions.
 - Whoever can read the plan repo reads all of it. Whoever can push to it can change every plan in it.
 
 ## Set it up
@@ -29,9 +29,9 @@ Use it when a team has several code repositories, or when you want `/prd` and `/
 | One person, once | Makes an empty repository on the git server, without a README, and turns it into the plan repo |
 | The same person | Forbids force pushes and deletion for its main branch, but lets the team push to it |
 | One person, in each code repository | Connects it, then commits `.plans/settings.json` and merges that into the default branch |
-| Everyone else, on each computer | Pulls a code repository and runs `agi run plan repo connect` in it, once |
+| Everyone else, on each computer | Pulls a code repository and runs `agi run plan repo connect` in it, once, in a terminal of their own. Until then the plan commands of agi stop there |
 
-These are the two commands of the one person. `web` is the id of a product, your name for what a code repository belongs to:
+These are the two commands of the one person. The second one runs in the folder of the code repository. `web` is the id of a [product](../start/glossary.md#product):
 
 ```sh
 agi run plan repo create git@github.com:team/plans.git --product web
@@ -47,7 +47,11 @@ agi run plan move --dry-run
 agi run plan move
 ```
 
-This copies the plans in `.plans` of the repository you are in. Let one person do it for each repository. With `--pages`, it copies the PRDs and sprint pages that older versions of agi kept in folders of their own. The old files stay as they are, and agi writes over nothing in the plan repo.
+This copies the plans in `.plans` of the branch you are on, so go to the default branch and pull first. Let one person do it for each repository. agi leaves the old files as they are and writes over nothing in the plan repo.
+
+From then on agi uses the copy in the plan repo, and warns as long as `.plans` has the same plan. When the whole team is connected, delete its folder from `.plans` and commit that.
+
+PRDs and sprint pages from an older agi are in folders of their own. `agi run plan move --pages` copies them, for every product that agi knew on your computer, also one of another team. So read its `--dry-run` first, or name one product with `--product <id>`.
 
 ## A day with it
 
@@ -86,7 +90,8 @@ A line that starts with `warning:` tells you what was not shared, and why. Your 
 | It could not reach the plan repo | Nothing. A later command sends your changes. |
 | A file was changed on this machine and in the plan repo | Two people changed the same lines of a text, or the same PRD or sprint page. Open the file it names, keep the right text and delete the three marker lines. |
 | A file holds what looks like a secret | Take the value out of the file. Until then agi shares nothing of yours and takes nothing in. |
-| A file is not one that agi shares | You made it by hand. Start pages with `agi run prd new` or `agi run sprint new`, and put your text there. |
+| A file is not one that agi shares, or it is a new page that nobody has added to git | You made it by hand. Move it out of the folder, run `agi run prd new` or `agi run sprint new`, and put your text into the new file. You need no git for it, also when the line names a git command. |
+| A plan is in both places | agi uses the one in the plan repo. See [bring what you have](#bring-what-you-have). |
 
 When a command itself holds what looks like a password or a key, agi refuses it and writes nothing. If it is no secret, put the text into a file and run `agi run plan repo allow-secret <file>` in your own terminal. An agent cannot allow it. agi knows only the forms of common keys, so never write a password in a plan.
 
@@ -94,8 +99,8 @@ If a real secret was pushed, first make it worthless where it was issued. Then f
 
 ## What not to do
 
-- **Do not run git in the copy of agi, and do not delete or move files there.** You may edit the text of a page. To remove something, use agi, for example `agi run prd remove <id>`. Only then is it gone for everyone.
-- **Do not delete the folder `~/.local/share/agent-config/plan-repos`.** Changes that were not pushed yet are only there.
+- **Do not run git in the copy of agi, and do not delete or move files there.** You may edit the text of a page. To remove something, use agi, for example `agi run prd remove <id>`. A PRD, a sprint page or a description that you delete by hand is deleted for your whole team with the next agi command.
+- **Do not delete the folder `~/.local/share/agent-config/plan-repos` while you use agi.** Changes that were not pushed yet are only there. Before you remove agi, [look first](../start/changes.md#what-stays).
 
 If the copy on one computer is broken, [make a new one](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md#start-over-with-a-fresh-clone).
 

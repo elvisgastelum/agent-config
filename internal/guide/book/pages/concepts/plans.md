@@ -39,7 +39,7 @@ Run these in a terminal. They need `planning` or another item that works with pl
 | `agi run plan` | Opens the list of plans, with their progress |
 | `agi run plan progress --plan 12-2026/bookings-export` | Shows the status of each ticket |
 | `agi run query --plan 12-2026/bookings-export "SELECT question, answer, why FROM decisions"` | Shows the decisions |
-| `agi run plan publish --plan 12-2026/bookings-export` | Commits and pushes only this plan |
+| `agi run plan publish --plan 12-2026/bookings-export` | Commits only this plan, and pushes your branch |
 
 `publish` refuses when other files have uncommitted changes, or when the plan holds what looks like a password or a key. In a plan repo you do not need it.
 
@@ -48,6 +48,6 @@ Run these in a terminal. They need `planning` or another item that works with pl
 Two branches can change one plan, and git joins them. Two things may be left over, and a line with `warning:` names them:
 
 - A record points to one that another branch deleted. agi leaves out only that link, and the rest of the plan works.
-- Both branches changed the same lines of a description. Open the Markdown file, keep the right text and delete the marker lines.
+- Both branches changed the same lines of a description. Open the Markdown file, keep the right text, delete the marker lines, run `git add` on it and finish the merge.
 
 Removing the item `planning` leaves your plans where they are.

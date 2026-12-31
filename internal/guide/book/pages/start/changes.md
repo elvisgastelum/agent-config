@@ -54,7 +54,9 @@ On Windows they are under your user folder too.
 
 ## What agi sends
 
-agi sends plans to other people in two cases only: when somebody runs `agi run plan publish`, and in a repository that you connected to a [plan repo](../concepts/plan-repo.md). There most agi commands push your changed plans, PRDs and sprint pages. agi never commits your code by itself.
+agi sends plans to other people in two cases only: when somebody runs `agi run plan publish`, and in a repository that you connected to a [plan repo](../concepts/plan-repo.md). There most agi commands push your changed plans, PRDs and sprint pages. With them go your git name and email, your short name, the name of the code repository and the id of the agent [session](../start/glossary.md#session).
+
+`publish` pushes your branch, so commits on it that you had not pushed yet go too. agi never commits your code by itself.
 
 ## Files you had before
 
@@ -83,4 +85,4 @@ After an uninstall these stay:
 - whole files of agi and settings that you edited; agi names them, and `--force` removes them too
 - your plans in `.plans`
 - the folders of agi, with the backups, and the program itself: [take it back out](../start/quick-start.md#take-it-back-out) removes these
-- `~/.local/share/agent-config`, if it is still there. With a plan repo, look first: changes that were not pushed yet are only in its folder `plan-repos`. Run `agi status` in a connected repository before you remove agi, and check that no line starts with `warning:`. Then you can delete the folder
+- `~/.local/share/agent-config`, if it is still there. With a plan repo, look first: changes that were not pushed yet are only in its folder `plan-repos`. Before you remove agi, run `agi status` in a connected repository of each plan repo you use, and check that no line starts with `warning:`. Then you can delete the folder

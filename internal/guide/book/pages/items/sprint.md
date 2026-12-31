@@ -45,7 +45,7 @@ The agent uses commands that you can run yourself:
 
 ## Settings
 
-The item has none. A sprint lasts 14 days. To change that for the whole team, set `sprintDays` in the file `plan-repo.json` of the plan repo.
+The item has none. A sprint lasts 14 days. To change that for the whole team, set `sprintDays` in the file `plan-repo.json`, [in a copy that you clone yourself](../concepts/plan-repo.md#settings-of-the-team).
 
 ## Works well with
 

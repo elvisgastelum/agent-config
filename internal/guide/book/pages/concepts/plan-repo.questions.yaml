@@ -19,7 +19,7 @@
 - question: A sprint page is wrong, and you want it gone for the whole team. What do you do?
   answers:
     - text: Delete the file in the copy that agi keeps.
-      explanation: Never delete files there by hand. For a plan record, agi just brings the file back.
+      explanation: Never delete files there by hand. This page would go for everyone, but a ticket or a decision would just come back.
     - text: Use the agi command that removes it.
       correct: true
       explanation: "`agi run sprint remove` takes the page out for everyone, and git still has the old text."

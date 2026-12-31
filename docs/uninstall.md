@@ -12,7 +12,8 @@ them by hand:
 
 The folder `plan-repos` in the data folder stays too, when this machine has used a [plan repo](plan-repo.md).
 It can hold changes that were never pushed. So before you remove `agi`, run a command such as `agi status` in
-a connected repository until it prints no `warning:` about the plan repo. Then you can delete the folder.
+a connected repository of each plan repo until it prints no `warning:` about it. Then you can delete the
+folder.
 
 ## One item
 

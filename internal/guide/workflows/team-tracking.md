@@ -21,7 +21,7 @@ Items: `track` sets where progress is tracked, such as a plan repo or Kaneo, `pl
 
 - In Kaneo, start the PR body with `Kaneo: [<ID> — <title>](<ticket URL>)` and comment the PR URL on the ticket.
 - In a plan, start it with `Plan: <ID> — <title> (.plans/<MM-yyyy>/<name>)`, or `(plan <plan id>)` for a plan repo, and save the PR URL in `pr_url` of the ticket.
-- A ticket is done only when its PR is merged: `gh pr view <url> --json state` says MERGED. Then set done.
+- A ticket is done only when its PR is merged: `gh pr view <url> --json state` says MERGED; on GitLab use `glab`, on Gitea `tea`. Then set done.
 
 ## Share the plan
 

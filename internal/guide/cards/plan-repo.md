@@ -24,6 +24,8 @@ The command still ran. `warning:` names what was not shared.
 - Changed on this machine and in the plan repo: show the user both texts and let them choose. Then keep
   the right one in the file and delete the marker lines.
 - Looks like a secret: take the value out of the file. Until then nothing is shared.
+- New page not added to git: move the file out, then `agi run prd new` or `agi run sprint new`.
+- A plan also in `.plans`: the plan repo's counts.
 - Lost claim: stop work on that ticket and tell the user.
 
 ## Only the user

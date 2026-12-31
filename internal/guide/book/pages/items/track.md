@@ -81,6 +81,6 @@ There is also a menu: run `agi` alone in a terminal and open Configuration. The 
 
 **Claude Code does not show the inbox.** Restart the session. An item with `--project` does not bring the hooks: install `track` for your user too.
 
-**You had the item `kaneo`.** It is the mode `kaneo` now, and an update moves it by itself. If agi names two commands to choose from, another mode was saved too. Run the one you want.
+**You had the item `kaneo`.** It is the mode `kaneo` now, and an update moves it by itself. If you had never chosen a mode, new plans now use Kaneo too. To go back, run `agi install track --tracking solo`, which also takes the Kaneo parts out. If agi names two commands to choose from, another mode was saved too. Run the one you want.
 
 **`agi run plan progress` stops in the mode `kaneo`.** It reads the board itself, so it needs the address and the project in `.plans/settings.json`, and a token that you save under Configuration in the tab Kaneo.
