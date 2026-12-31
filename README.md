@@ -8,7 +8,7 @@
 - `agi guide --epub` writes it as a file for an e-reader.
 - https://elvisgastelum.github.io/agent-config/ has it online.
 
-All three come with the first stable release after v0.37.0.
+All three need agi v0.37.1 or newer; the website shows the latest stable release.
 
 ## What problem it solves
 
@@ -50,7 +50,7 @@ Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that ar
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
-agi guide --serve        # read the guide in your browser (newer than v0.37.0)
+agi guide --serve        # read the guide in your browser (v0.37.1 or newer)
 agi                      # open the TUI and pick what to install
 agi install model-ladder # or install one item directly
 agi doctor               # check runtimes and prerequisites
