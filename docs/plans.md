@@ -63,8 +63,9 @@ tracker, such as `FEX-2`. [`agi run find`](#agi-run-find-id---project-dir---json
   records: keep the one that is there, and insert the other one again, which gives it a new id.
 
 A plan made by agi v0.37.1 or older has no `prefix`. It keeps its ids, and its files do not change. **agi v0.37.1 and older cannot read a plan
-with a `prefix`**: they change nothing and stop with `"prefix" is not a column of plan`, or name the table `needs agi 0.38.0 or
-newer`. So update every machine before you make a new plan that others work on.
+with a `prefix`**: they change none of its records and stop with `"prefix" is not a column of plan`, or name the table `needs agi
+0.38.0 or newer`. Only their `agi run plan compact` works, and the plan reads the same after it. So update every machine before
+you make a new plan that others work on.
 
 ## Format
 
