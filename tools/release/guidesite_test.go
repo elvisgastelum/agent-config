@@ -82,8 +82,10 @@ func TestGuideSiteJobs(t *testing.T) {
 		if got := asMap(t, job["permissions"], name+" permissions"); !maps.Equal(got, want) {
 			t.Errorf("job %s must have exactly the permissions %v, got %v", name, want, got)
 		}
-		if _, ok := job["continue-on-error"]; ok {
-			t.Errorf("job %s must not continue on an error", name)
+		for _, key := range []string{"continue-on-error", "defaults"} {
+			if _, ok := job[key]; ok {
+				t.Errorf("job %s must not set %s: an error stops it, under the shell of the workflow", name, key)
+			}
 		}
 		if !onLabel(job, "ubuntu-latest") {
 			t.Errorf("job %s must run on ubuntu-latest, got %v", name, job["runs-on"])
@@ -95,8 +97,10 @@ func TestGuideSiteJobs(t *testing.T) {
 			if run, _ := step["run"].(string); strings.Contains(run, "${{") {
 				t.Errorf("job %s steps[%d] must take values from env, not from an expression in its script", name, i)
 			}
-			if _, ok := step["continue-on-error"]; ok {
-				t.Errorf("job %s steps[%d] must not continue on an error", name, i)
+			for _, key := range []string{"continue-on-error", "shell"} {
+				if _, ok := step[key]; ok {
+					t.Errorf("job %s steps[%d] must not set %s: an error stops it, under the shell of the workflow", name, i, key)
+				}
 			}
 		}
 	}
