@@ -128,7 +128,7 @@ func TestClaimMeetsARaisedMinimum(t *testing.T) {
 		args   []string
 		want   string
 	}{
-		"claim":   {nil, []string{"run", "claim", "T1"}, "pending SHOP-1: Title T1\nThe claim is only on this machine"},
+		"claim":   {nil, []string{"run", "claim", "T1"}, "pending SHOP-1: Title T1\nThis agi is too old to push the claim"},
 		"release": {[]string{"run", "claim", "T1"}, []string{"run", "claim", "T1", "--release"}, "released SHOP-1 (on this machine;"},
 	} {
 		t.Run(name, func(t *testing.T) {

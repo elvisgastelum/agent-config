@@ -171,7 +171,8 @@ Every `agi` command that runs in a connected repository syncs the clone, whateve
 
 Nothing runs in the background, so a change reaches a teammate with their next `agi` command. A sync that fails prints a
 `warning:` line on stderr. The command still runs, on the plans that this machine has, and its output and exit code stay
-the same. Only Ctrl-C during the first half ends the command.
+the same. There are two exceptions: Ctrl-C during the first half ends the command, and a plan repo that needs a newer
+agi stops every command that uses its plans, see [Which agi may use it](plan-repo-reference.md#which-agi-may-use-it).
 
 **When it does not push:**
 

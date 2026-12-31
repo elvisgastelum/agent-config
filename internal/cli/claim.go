@@ -100,18 +100,18 @@ func findTicket(cmd *cobra.Command, plans []planstore.Plan, typed string) (plans
 
 // sayClaimed prints how the claim ended, after the push. It fails when another claim was first.
 func sayClaimed(cmd *cobra.Command, t planstore.TicketRef, id string, old *planstore.Claim) error {
+	from := ""
+	if old != nil {
+		from = ", taken over from " + planstore.Who(old.Origin)
+	}
 	c, err := t.Plan.ClaimByID(cmd.Context(), id)
-	if errors.Is(err, planrepo.ErrTooOld) { // the push found that out, after the claim was written
-		_, err = fmt.Fprintf(cmd.OutOrStdout(), "pending %s: %s\nThe claim is only on this machine and does not count yet. The first agi command after the update of agi sends it.\n",
-			t.Name(), planstore.PlainText(t.Title, 0))
+	if errors.Is(err, planrepo.ErrTooOld) { // the push found that out, after the claim or its renewal was written
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "pending %s: %s%s\nThis agi is too old to push the claim or to check it, so do not count on it yet. The first agi command after the update of agi sends it; `agi run claim` then shows whether it counts.\n",
+			t.Name(), planstore.PlainText(t.Title, 0), from)
 		return err
 	}
 	if err != nil {
 		return err
-	}
-	from := ""
-	if old != nil {
-		from = ", taken over from " + planstore.Who(old.Origin)
 	}
 	out := cmd.OutOrStdout()
 	switch c.State {
