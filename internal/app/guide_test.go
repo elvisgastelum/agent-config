@@ -336,6 +336,20 @@ func TestInstallRefusesUnreadableConfigWithDefault(t *testing.T) {
 	}
 }
 
+// A project's install saves the same file, so it refuses too: the saved items and the remembered
+// removal of the default would be lost.
+func TestProjectInstallRefusesUnreadableConfig(t *testing.T) {
+	e := defaultEnv(t, "claude")
+	conf := e.a.Paths().ConfigPath()
+	put(t, conf, "{broken")
+	if _, _, err := planFor(e, "fake-other", app.InstallOptions{Project: &e.proj, Runtimes: []string{"claude"}}); err == nil {
+		t.Error("no error")
+	}
+	if read(t, conf) != "{broken" {
+		t.Error("config changed")
+	}
+}
+
 func TestProjectInstallAddsNoDefault(t *testing.T) {
 	e := defaultEnv(t, "claude", "codex")
 	planInstall(t, e, "fake-other", app.InstallOptions{Project: &e.proj, Runtimes: []string{"claude"}})

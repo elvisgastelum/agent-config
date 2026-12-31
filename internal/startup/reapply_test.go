@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -543,6 +544,107 @@ func TestReapplyAddsDefaultItem(t *testing.T) {
 	}
 	if !reflect.DeepEqual(before, tree(t, home)) {
 		t.Error("second run changed the tree")
+	}
+}
+
+// Without a configuration that can be saved, agi would forget that it added the default and that the
+// user removed it, so it leaves the default out and says so once.
+func TestReapplyReadOnlyConfigAddsNoDefault(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	conf := old.Paths().ConfigPath()
+	if err := os.Chmod(conf, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o644) }) // Windows removes no read-only file
+	setDefault(t, commit.ID)
+	before := tree(t, filepath.Join(home, ".claude"))
+	saved := tree(t, conf)
+	a := at(old, "0.31.0")
+	out := reapply(t, a)
+	if !strings.Contains(out, "commit was not added: ~/.config/agent-config/config.json cannot be written") || !strings.Contains(out, "`agi install`") {
+		t.Errorf("printed %q", out)
+	}
+	if !reflect.DeepEqual(before, tree(t, filepath.Join(home, ".claude"))) || !reflect.DeepEqual(saved, tree(t, conf)) {
+		t.Error("something changed")
+	}
+	if out := reapply(t, a); out != "" {
+		t.Errorf("second run printed %q", out)
+	}
+}
+
+// Starts at the same time must not take each other's new files for the user's own: an uninstall
+// would put them back.
+func TestReapplyAtTheSameTime(t *testing.T) {
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	setDefault(t, commit.ID)
+	outs := make([]bytes.Buffer, 8)
+	errs := make([]error, len(outs))
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range outs {
+		wg.Go(func() {
+			a := at(old, "0.31.0")
+			<-start
+			errs[i] = Reapply(a, &outs[i])
+		})
+	}
+	close(start)
+	wg.Wait()
+	told := 0
+	for i := range outs {
+		if errs[i] != nil {
+			t.Error(errs[i])
+		}
+		if outs[i].Len() > 0 {
+			told++
+			wantAdded(t, outs[i].String())
+		}
+	}
+	if told != 1 {
+		t.Errorf("%d starts re-applied, want 1", told)
+	}
+	a := at(old, "0.31.0")
+	wantAutomaticCommit(t, a)
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range m.Records {
+		if r.Kind == manifest.KindFile && r.Backup != nil {
+			t.Errorf("%s has the backup %s", r.Path, *r.Backup)
+		}
+	}
+}
+
+// Another agi that never ends: the start says so and tries again next time.
+func TestReapplyWaitsNoLongerThanLockWait(t *testing.T) {
+	setDefault(t, "")
+	old := install(t, t.TempDir(), "0.30.0")
+	wait := lockWait
+	lockWait = 50 * time.Millisecond
+	t.Cleanup(func() { lockWait = wait })
+	a := at(old, "0.31.0")
+	release, err := lockReapply(a.Paths())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Reapply(a, io.Discard); err == nil || !strings.Contains(err.Error(), "another agi") {
+		t.Errorf("err = %v", err)
+	}
+	if _, found, _ := ReadMarker(a.Paths()); found {
+		t.Error("the start counts as done")
+	}
+	release()
+	reapply(t, a)
+	if m := readMarker(t, a); m.Version != "0.31.0" {
+		t.Errorf("marker = %+v", m)
 	}
 }
 
