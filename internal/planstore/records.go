@@ -693,6 +693,10 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 	for _, r := range recs {
 		for c := range r.vals {
 			if !slices.Contains(columns[r.kind.Table], c) {
+				if c == r.kind.Readable {
+					letters, _, _ := strings.Cut(fmt.Sprint(r.vals[idColumn]), "-")
+					return res, fmt.Errorf("planstore: import %s: the record has a readable id, but %s has lost the letters of the plan: put the line \"%s\": %q back in it", r.path, PlanJSON, prefixColumn, letters)
+				}
 				return res, fmt.Errorf("planstore: import %s: %q is not a column of %s", r.path, c, r.kind.Table)
 			}
 		}

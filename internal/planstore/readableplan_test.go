@@ -456,6 +456,21 @@ func TestDesignRowsNameAReadableDecision(t *testing.T) {
 	}
 }
 
+// TestLostPrefix: somebody took the line out of plan.json, and the message says what to put back.
+func TestLostPrefix(t *testing.T) {
+	t.Parallel()
+	p := readablePlan(t, testInfo(t, false), "rag", "")
+	one(t, p, makeEpic)
+	file := filepath.Join(p.Dir, PlanJSON)
+	text, line := readFile(t, file), "  \"prefix\": \"RAG\",\n"
+	writeFile(t, file, strings.Replace(text, line, "", 1))
+	if _, err := Query(context.Background(), p, "SELECT 1", Options{}); err == nil || !strings.Contains(err.Error(), "plan.json has lost the letters of the plan: put the line \"prefix\": \"RAG\" back in it") {
+		t.Errorf("without the prefix: %v", err)
+	}
+	writeFile(t, file, text)
+	one(t, p, makeEpic)
+}
+
 // TestReadablePlanExports: an export has all of the plan, and is a store of its own that can be read.
 func TestReadablePlanExports(t *testing.T) {
 	t.Parallel()
