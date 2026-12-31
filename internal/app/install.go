@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -634,6 +635,10 @@ func (a *App) PlanInstall(cfg *config.Config, itemID string, o InstallOptions) (
 		_, note = a.AddDefaultItem(cfg, !o.Refresh)
 	}
 	if len(cfg.Catalog) == 0 {
+		// The default item would have been the first one: note says why it is not there.
+		if note != "" {
+			return Plan{}, errors.New(note)
+		}
 		return Plan{}, usageErrorf("nothing to install yet; add a catalog item, e.g. `agent-config install %s` (see `agent-config catalog`)", config.LadderItem)
 	}
 	return a.planNoting(*cfg, nil, note)

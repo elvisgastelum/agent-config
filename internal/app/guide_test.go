@@ -385,6 +385,22 @@ func TestInstallReadOnlyConfigAddsNoDefault(t *testing.T) {
 	}
 }
 
+func TestInstallReadOnlyEmptyConfigNamesTheFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	e := defaultEnv(t, "claude")
+	conf := e.a.Paths().ConfigPath()
+	put(t, conf, `{"version": 1}`)
+	if err := os.Chmod(conf, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o644) }) // Windows removes no read-only file
+	if _, _, err := planFor(e, "", app.InstallOptions{}); err == nil || !strings.Contains(err.Error(), "cannot be written") {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestProjectInstallAddsNoDefault(t *testing.T) {
 	e := defaultEnv(t, "claude", "codex")
 	planInstall(t, e, "fake-other", app.InstallOptions{Project: &e.proj, Runtimes: []string{"claude"}})
