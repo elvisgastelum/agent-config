@@ -31,9 +31,9 @@ func TestMCP(t *testing.T) {
 	r, a, b, on := syncMachines(t)
 	r.A.Git("-C", a.Dir, "remote", "add", "origin", "https://git.example.com/team/app.git")
 	r.B.Git("-C", b.Dir, "remote", "add", "origin", "https://git.example.com/team/api.git")
-	claimFixture(t)
-	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'git.example.com/team/app' WHERE id = 'T1'")
-	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'git.example.com/team/api' WHERE id = 'T2'")
+	t1, t2 := claimFixture(t)
+	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'git.example.com/team/app' WHERE id = '"+t1+"'")
+	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'git.example.com/team/api' WHERE id = '"+t2+"'")
 	mustRun(t, "run", "query", "UPDATE plan SET status = 'written'")
 
 	before := sockets()

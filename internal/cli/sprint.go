@@ -390,7 +390,7 @@ func teamTicket(team []planstore.TeamPlan, typed string) (plan string, found pla
 			continue
 		}
 		for _, t := range p.Tickets {
-			if t.ID == name || t.Tracker != "" && strings.EqualFold(t.Tracker, name) {
+			if strings.EqualFold(t.ID, name) || t.Tracker != "" && strings.EqualFold(t.Tracker, name) {
 				plan, found = p.ID, t
 				where = append(where, planstore.PlainText(p.ID+"/"+t.ID, 0))
 			}

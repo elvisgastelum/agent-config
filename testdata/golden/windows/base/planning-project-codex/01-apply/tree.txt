@@ -4,16 +4,16 @@ HOME/.config/agent-config/config.json	0644	5d7eafe431d1ebd7aa3a6aa9169c98dd6d048
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	281e2da10ad4a7f0d0553979ba0143efe2916f8fcff2238773b0a6a99d4acd1e
+HOME/.local/state/agent-config/manifest.json	0644	0f2bec720257e2f45372eb772856703a257d523cc4bafef30b3c5f2e8fbb8bdc
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/planning/	dir
-PROJECT/.agents/skills/planning/SKILL.md	0644	d0bdc4b8bf3d02135284fbd1c7e724f0f6ade60c6ef4efb93ab6eebc99bbe82b
+PROJECT/.agents/skills/planning/SKILL.md	0644	8f62167fd1d3491e4d4b126ddf5c80981f404630ce6feafab3ca527d014f019f
 PROJECT/.agents/skills/planning/agents/	dir
 PROJECT/.agents/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.codex/	dir
 PROJECT/.codex/agents/	dir
-PROJECT/.codex/agents/planner-balanced.toml	0644	cef19c31b383d68c30e54b944ab55448dc280f87062072e8d3f64852176d11df
-PROJECT/.codex/agents/planner-deep.toml	0644	00e41939a8c11b6d390b9ededf9de65fcc5bc56401d4b7d48b3c43bbaef8e762
-PROJECT/.codex/agents/planner-fast.toml	0644	ccee5fb36f6bda9bfa57e884b6d3150e256f05e2decd8faff2c9573b17818b61
+PROJECT/.codex/agents/planner-balanced.toml	0644	d9f720cac57b3d1c311425d49a592c5b3910ab2ec01402239cc0d4ce203cb8d8
+PROJECT/.codex/agents/planner-deep.toml	0644	685ec6a822b99e7ae4dc06fab9ec8421588064eeb577b2a15ccb967f69f4fb4c
+PROJECT/.codex/agents/planner-fast.toml	0644	c83882798fa3ff16c2806911e44cd9172c18f44f702b58171882e5f9448b7e3d
 PROJECT/AGENTS.md	0644	c44169505cece6fdd10abf7b045e2fb496c817f3ec15aa6e20bcb5c666c6face

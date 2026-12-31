@@ -114,7 +114,7 @@ func TestPlannerAgentsShareDraftRules(t *testing.T) {
 		bodies = append(bodies, body)
 		mustContain(t, "planner "+string(tier), body, content.WaveRule)
 		mustContain(t, "planner "+string(tier), body, "`agi run query --plan <plan id> \"<SQL>\"`")
-		mustContain(t, "planner "+string(tier), body, "`RETURNING id`")
+		mustContain(t, "planner "+string(tier), body, "`RETURNING id, title`")
 		mustContain(t, "planner "+string(tier), body, "`"+loop.PhasePrefix+" "+pl.DraftPhase+"`")
 		mustContain(t, "planner "+string(tier), body, pl.ReviewVerdictRevise)
 		mustContain(t, "planner "+string(tier), body, "First delete any earlier draft (its ticket_sessions, blocks, tickets and epics)")

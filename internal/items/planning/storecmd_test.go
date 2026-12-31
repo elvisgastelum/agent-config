@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	cont "github.com/elvisgastelum/agent-config/internal/items/continue"
 	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	pl "github.com/elvisgastelum/agent-config/internal/items/planning"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
@@ -165,8 +168,14 @@ func TestLoopAgiCommands(t *testing.T) {
 	}
 }
 
-// TestQueriesByRepo runs the queries of the texts, as they are written there, on plans with tickets of two repos.
+// TestQueriesByRepo runs the queries of the texts, as they are written there, on plans with tickets of two repos. The
+// tickets come in the order they were made.
 func TestQueriesByRepo(t *testing.T) {
+	t.Run("old ids", func(t *testing.T) { queriesByRepo(t, false) })
+	t.Run("readable ids", func(t *testing.T) { queriesByRepo(t, true) })
+}
+
+func queriesByRepo(t *testing.T, readable bool) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
@@ -184,8 +193,12 @@ func TestQueriesByRepo(t *testing.T) {
 	// plan makes a plan and returns what runs a query on it: the first of the columns that name a ticket, with the wave.
 	plan := func(name string, rows ...string) func(sql, repo string) string {
 		t.Helper()
-		if _, err := planstore.NewPlan(t.Context(), info, planstore.NewOptions{Kind: "epic", Name: name, Request: "r", Tracker: "store", Now: time.Now()}); err != nil {
+		rep, err := planstore.NewPlan(t.Context(), info, planstore.NewOptions{Kind: "epic", Name: name, Request: "r", Tracker: "store", Now: time.Now()})
+		if err != nil {
 			t.Fatal(err)
+		}
+		if !readable {
+			planrepotest.OldIDs(t, rep.Plan)
 		}
 		p, err := planstore.Resolve(dir, name)
 		if err != nil {
@@ -199,8 +212,15 @@ func TestQueriesByRepo(t *testing.T) {
 			}
 			return res
 		}
+		var made, names []string // pairs for a Replacer: the name of a ticket here and its id, and the other way round
+		slices.Sort(rows[:len(rows)-1])
 		for _, sql := range rows {
-			query(sql)
+			if m := regexp.MustCompile(`^INSERT INTO tickets \(id, (.*) VALUES \('(\w+)', `).FindStringSubmatch(sql); readable && m != nil {
+				id := query("INSERT INTO tickets (" + m[1] + " VALUES (" + sql[len(m[0]):] + " RETURNING id").Rows[0][0].(string)
+				made, names = append(made, m[2], id), append(names, id, m[2])
+				continue
+			}
+			query(strings.NewReplacer(made...).Replace(sql))
 		}
 		return func(sql, repo string) string {
 			t.Helper()
@@ -213,7 +233,7 @@ func TestQueriesByRepo(t *testing.T) {
 					out = append(out, fmt.Sprint(row[0]))
 				}
 			}
-			return strings.Join(out, " ")
+			return strings.NewReplacer(names...).Replace(strings.Join(out, " "))
 		}
 	}
 	ticket := func(id, repo, status, pr string) string {
@@ -244,8 +264,8 @@ func TestQueriesByRepo(t *testing.T) {
 	check("waves without an origin", two(loop.WaveQuery, ""), "1:any1")
 	check("in progress in app", two(loop.InProgressQuery, app), "any2 app4 app5")
 	check("in progress in api", two(loop.InProgressQuery, api), "any2 api2")
-	check("PRs of app", two(loop.MergedQuery+" ORDER BY t.id", app), "any2 app4")
-	check("PRs of api", two(loop.MergedQuery+" ORDER BY t.id", api), "any2 api2")
+	check("PRs of app", two(loop.MergedQuery+" ORDER BY t.rowid", app), "any2 app4")
+	check("PRs of api", two(loop.MergedQuery+" ORDER BY t.rowid", api), "any2 api2")
 
 	// A plan that names no repo gives the rows that it gave before the queries knew repos.
 	solo := plan("solo",

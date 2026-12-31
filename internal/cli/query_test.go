@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
@@ -423,5 +425,65 @@ func TestQueryMigratesWorktreeLegacyStore(t *testing.T) {
 	}
 	if ok, err := planstore.IsCache(filepath.Join(repo, ".plans", "12-2026", "demo", "plan.sqlite")); err != nil || !ok {
 		t.Fatalf("engine not in the main checkout: %v, %v", ok, err)
+	}
+}
+
+// TestOldPlansInAReadOnlyFolder: agi reads a plan of an older agi without writing to it, also the queries of the skills.
+func TestOldPlansInAReadOnlyFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs permission bits that bind the current user")
+	}
+	noAutoImport(t)
+	for _, format := range []string{"SQLite", "JSON"} {
+		repo := queryRepo(t)
+		plans, hint := filepath.Join(repo, ".plans"), sqliteHint
+		if format == "JSON" {
+			toJSONPlan(t, repo)
+			hint = ""
+		}
+		// A query that names repo adds the column to the tables where no record has a value in it, and cannot in this folder.
+		mustRun(t, "run", "query", "--project", repo, "INSERT INTO decisions (topic, question, answer, decided_by, repo) VALUES ('t', 'q', 'a', 'user', 'github.com/o/r')")
+		mustRun(t, "run", "query", "--project", repo, "UPDATE tickets SET repo = 'github.com/o/r', status = CASE id WHEN 'T1' THEN 'done' ELSE 'todo' END")
+		chmod := func(add, remove os.FileMode) {
+			if err := filepath.WalkDir(plans, func(path string, d os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				info, err := d.Info()
+				if err != nil {
+					return err
+				}
+				return os.Chmod(path, info.Mode()&^remove|add)
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Cleanup(func() { chmod(0o200, 0) })
+		chmod(0, 0o222)
+		before := hashAll(t, plans)
+
+		wantRun(t, ExitOK, "plan 12-2026/demo: progress from local\n"+
+			"ticket  tracker  title   status  owner  source\n"+
+			"------  -------  ------  ------  -----  ------\n"+
+			"T1      -        first   done    -      local\n"+
+			"T22     -        second  todo    -      local\n", "", "run", "plan", "progress", "--project", repo)
+		if code, out, errs := run("run", "find", "T22", "--project", repo); code != ExitOK || !strings.HasPrefix(out, "T22  ticket  todo  second\n") || errs != "" {
+			t.Errorf("%s: find: code %d stdout %q stderr %q", format, code, out, errs)
+		}
+		for query, want := range map[string]string{
+			loop.WaveQuery:       `[{"wave":1,"id":"T22","title":"second","epic_id":"E1"}]`,
+			loop.InProgressQuery: "[]",
+			loop.MergedQuery:     "[]",
+			"SELECT w.* FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY w.wave, t.rowid": `[{"epic_id":"E1","ticket_id":"T22","wave":1}]`,
+			"SELECT id FROM tickets ORDER BY rowid":                                                 `[{"id":"T1"},{"id":"T22"}]`,
+		} {
+			code, out, errs := run("run", "query", "--project", repo, "--json", strings.ReplaceAll(query, loop.RepoPlaceholder, "github.com/o/r"))
+			if got := strings.Join(strings.Fields(out), ""); code != ExitOK || got != want || errs != hint {
+				t.Errorf("%s: %s: code %d stdout %q stderr %q", format, query, code, got, errs)
+			}
+		}
+		if after := hashAll(t, plans); !maps.Equal(before, after) {
+			t.Errorf("%s: %v changed", format, changedNames(before, after))
+		}
 	}
 }

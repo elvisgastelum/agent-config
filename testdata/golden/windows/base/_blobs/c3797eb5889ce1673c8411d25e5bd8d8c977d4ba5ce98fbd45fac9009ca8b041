@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<HOME>\\.codex\\skills\\planning\\SKILL.md",
+      "label": "planning action",
+      "item": "planning@user",
+      "createdDirs": [
+        "<HOME>\\.codex\\skills\\planning",
+        "<HOME>\\.codex\\skills",
+        "<HOME>\\.codex"
+      ],
+      "sha": "8f62167fd1d3491e4d4b126ddf5c80981f404630ce6feafab3ca527d014f019f",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<HOME>\\.codex\\skills\\planning\\agents\\openai.yaml",
+      "label": "planning action policy (explicit invocation only)",
+      "item": "planning@user",
+      "createdDirs": [
+        "<HOME>\\.codex\\skills\\planning\\agents"
+      ],
+      "sha": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<HOME>\\.codex\\agents\\planner-fast.toml",
+      "label": "planning agent planner-fast (session model, low effort)",
+      "item": "planning@user",
+      "createdDirs": [
+        "<HOME>\\.codex\\agents"
+      ],
+      "sha": "c83882798fa3ff16c2806911e44cd9172c18f44f702b58171882e5f9448b7e3d",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<HOME>\\.codex\\agents\\planner-balanced.toml",
+      "label": "planning agent planner-balanced (session model, medium effort)",
+      "item": "planning@user",
+      "createdDirs": [],
+      "sha": "d9f720cac57b3d1c311425d49a592c5b3910ab2ec01402239cc0d4ce203cb8d8",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "file",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<HOME>\\.codex\\agents\\planner-deep.toml",
+      "label": "planning agent planner-deep (session model, high effort)",
+      "item": "planning@user",
+      "createdDirs": [],
+      "sha": "685ec6a822b99e7ae4dc06fab9ec8421588064eeb577b2a15ccb967f69f4fb4c",
+      "version": "<VERSION>"
+    },
+    {
+      "kind": "block",
+      "runtime": "codex",
+      "component": "catalog",
+      "path": "<HOME>\\.codex\\AGENTS.md",
+      "label": "planning instructions block",
+      "item": "planning@user",
+      "createdDirs": [],
+      "createdFile": true,
+      "trailingNewline": true,
+      "markers": [
+        [
+          "<!-- BEGIN agent-config:planning: managed by agent-config, edits inside this block are overwritten -->",
+          "<!-- END agent-config:planning -->"
+        ]
+      ],
+      "version": "<VERSION>"
+    }
+  ]
+}

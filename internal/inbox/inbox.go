@@ -295,7 +295,7 @@ func (c *choice) render(me planstore.Origin, planRepo string, first bool) string
 		_, _ = fmt.Fprintf(&b, "Left out, because the session is new to their plans, and no later inbox has them: %s. `agi run plan progress --plan <plan>` lists the tickets, and `agi run query --plan <plan> \"SELECT id, topic, question FROM decisions\"` the decisions.\n", strings.Join(skipped, ", "))
 	}
 	if len(c.lines[decisions]) > 0 {
-		b.WriteString("A decision in full: agi run query --plan <plan> --json \"SELECT * FROM decisions WHERE id = <id>\"\n")
+		b.WriteString("A decision in full: agi run query --plan <plan> --json \"SELECT * FROM decisions WHERE id = '<id>'\"\n")
 	}
 	return b.String()
 }

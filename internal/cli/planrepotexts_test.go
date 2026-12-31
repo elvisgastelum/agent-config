@@ -14,11 +14,11 @@ func TestPlanRepoTexts(t *testing.T) {
 	_, a, _, _ := syncMachines(t)
 	t.Setenv("T3CODE_THREAD_ID", "s1")
 	gitIn(t, a.Dir, "remote", "add", "origin", "git@github.com:team/app.git")
-	claimFixture(t)
-	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'github.com/team/app' WHERE id = 'T1'")
-	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'github.com/team/api' WHERE id = 'T2'")
+	t1, t2 := claimFixture(t)
+	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'github.com/team/app' WHERE id = '"+t1+"'")
+	mustRun(t, "run", "query", "UPDATE tickets SET repo = 'github.com/team/api' WHERE id = '"+t2+"'")
 	tree := filepath.Join(filepath.Dir(a.Dir), "tree")
-	gitIn(t, a.Dir, "worktree", "add", "-q", "-b", "T1/work", tree)
+	gitIn(t, a.Dir, "worktree", "add", "-q", "-b", "SHOP-1/work", tree)
 
 	id := strings.Fields(planListIn(t, a.Dir))
 	if len(id) != 1 || !strings.HasSuffix(id[0], "/demo") {
@@ -37,30 +37,30 @@ func TestPlanRepoTexts(t *testing.T) {
 	}
 
 	// In the worktree: claim, start, stop again. The claim leaves the status alone.
-	if out, _ := mustRun(t, "run", "claim", "T1"); !strings.HasPrefix(out, "claimed ") {
+	if out, _ := mustRun(t, "run", "claim", t1); !strings.HasPrefix(out, "claimed ") {
 		t.Errorf("claim: %q", out)
 	}
 	status := func(want string) {
 		t.Helper()
-		if out, _ := mustRun(t, "run", "query", "--plan", id[0], "SELECT status FROM tickets WHERE id = 'T1'"); !strings.Contains(out, "\n"+want+"\n") {
+		if out, _ := mustRun(t, "run", "query", "--plan", id[0], "SELECT status FROM tickets WHERE id = '"+t1+"'"); !strings.Contains(out, "\n"+want+"\n") {
 			t.Errorf("status %q, want %s", out, want)
 		}
 	}
 	status("todo")
-	mustRun(t, "run", "query", "--plan", id[0], strings.ReplaceAll(loop.SetStatus("in_progress"), "<ID>", "T1"))
+	mustRun(t, "run", "query", "--plan", id[0], strings.ReplaceAll(loop.SetStatus("in_progress"), "<ID>", t1))
 	status("in_progress")
-	mustRun(t, "run", "query", "--plan", id[0], strings.ReplaceAll(loop.SetStatus("todo"), "<ID>", "T1"))
-	if out, _ := mustRun(t, "run", "claim", "T1", "--release"); !strings.HasPrefix(out, "released ") {
+	mustRun(t, "run", "query", "--plan", id[0], strings.ReplaceAll(loop.SetStatus("todo"), "<ID>", t1))
+	if out, _ := mustRun(t, "run", "claim", t1, "--release"); !strings.HasPrefix(out, "released ") {
 		t.Errorf("release: %q", out)
 	}
 
 	// A worker in another session records its PR, though the parent has the claim.
-	mustRun(t, "run", "claim", "T1")
+	mustRun(t, "run", "claim", t1)
 	t.Setenv("T3CODE_THREAD_ID", "s2")
-	mustRun(t, "run", "query", "--plan", id[0], "UPDATE tickets SET pr_url = 'https://github.com/team/app/pull/1' WHERE id = 'T1'")
+	mustRun(t, "run", "query", "--plan", id[0], "UPDATE tickets SET pr_url = 'https://github.com/team/app/pull/1' WHERE id = '"+t1+"'")
 
 	// Removing a ticket and retiring a plan.
-	mustRun(t, "run", "query", "--plan", id[0], "DELETE FROM tickets WHERE id = 'T2'")
+	mustRun(t, "run", "query", "--plan", id[0], "DELETE FROM tickets WHERE id = '"+t2+"'")
 	mustRun(t, "run", "query", "--plan", id[0], "UPDATE plan SET state = 'archived'")
 }
 

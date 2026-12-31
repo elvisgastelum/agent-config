@@ -331,7 +331,7 @@ func TestDecisionsSupersede(t *testing.T) {
 		"UPDATE decisions SET answer = 'b' WHERE id = 7",
 		"UPDATE decisions SET scope = 'epic:E1' WHERE id = 7",
 	} {
-		if _, err := Query(ctx, p, q, Options{}); !errors.Is(err, ErrFixedField) || !strings.Contains(err.Error(), "supersedes = 7") {
+		if _, err := Query(ctx, p, q, Options{}); !errors.Is(err, ErrFixedField) || !strings.Contains(err.Error(), "supersedes = '7'") {
 			t.Errorf("%s: err = %v, want ErrFixedField that names supersedes", q, err)
 		}
 	}

@@ -214,32 +214,30 @@ func TestSyncLimit(t *testing.T) {
 func TestRemovingThroughAgi(t *testing.T) {
 	r, a, b, on := syncMachines(t)
 	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
-	for _, sql := range []string{
-		"INSERT INTO facts (id, topic, fact, source) VALUES (1, 'x', 'x', 'x')",
-		"INSERT INTO decisions (id, topic, question, answer, why, decided_by) VALUES (1, 'x', 'x', 'x', 'x', 'user')",
-		"INSERT INTO epics (id, title, goal, done_when, position, body) VALUES ('E1', 'x', 'x', 'x', 1, 'epic text')",
-		"INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E2', 'x', 'x', 'x', 2)",
-		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, body) VALUES ('T1', 'E1', 'x', 'x', 'x', 'P1', 'x', 'ticket text')",
-		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, body) VALUES ('T2', 'E1', 'x', 'x', 'x', 'P1', 'x', 'more text')",
-		"INSERT INTO blocks (blocker, blocked) VALUES ('T1', 'T2')",
-		"INSERT INTO findings (id, kind, lens, detail, why) VALUES (1, 'gap', 'x', 'x', 'x')",
-		"UPDATE plan SET body = 'plan text'",
-	} {
-		mustRun(t, "run", "query", sql)
-	}
+	addRecord(t, "INSERT INTO facts (topic, fact, source) VALUES ('x', 'x', 'x')")
+	addRecord(t, "INSERT INTO decisions (topic, question, answer, why, decided_by) VALUES ('x', 'x', 'x', 'x', 'user')")
+	addRecord(t, "INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'x', 'x', 'x')")
+	e1 := addRecord(t, "INSERT INTO epics (title, goal, done_when, position, body) VALUES ('x', 'x', 'x', 1, 'epic text')")
+	e2 := addRecord(t, "INSERT INTO epics (title, goal, done_when, position) VALUES ('x', 'x', 'x', 2)")
+	t1 := addRecord(t, "INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches, body) VALUES ('"+e1+"', 'x', 'x', 'x', 'P1', 'x', 'ticket text')")
+	t2 := addRecord(t, "INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches, body) VALUES ('"+e1+"', 'x', 'x', 'x', 'P1', 'x', 'more text')")
+	mustRun(t, "run", "query", "INSERT INTO blocks (blocker, blocked) VALUES ('"+t1+"', '"+t2+"')")
+	mustRun(t, "run", "query", "UPDATE plan SET body = 'plan text'")
+	ids := strings.NewReplacer("E1", e1, "E2", e2, "T1", t1, "T2", t2)
 	for _, c := range []struct{ remove, look, before, after string }{
 		{"DELETE FROM blocks WHERE blocker = 'T1' AND blocked = 'T2'", "SELECT count(*) AS n FROM blocks", "1", "0"},
 		{"DELETE FROM tickets WHERE id = 'T1'", "SELECT count(*) AS n FROM tickets WHERE id = 'T1'", "1", "0"},
 		{"DELETE FROM epics WHERE id = 'E2'", "SELECT count(*) AS n FROM epics WHERE id = 'E2'", "1", "0"},
-		{"DELETE FROM facts WHERE id = 1", "SELECT count(*) AS n FROM facts", "1", "0"},
-		{"DELETE FROM decisions WHERE id = 1", "SELECT count(*) AS n FROM decisions", "1", "0"},
-		{"DELETE FROM findings WHERE id = 1", "SELECT count(*) AS n FROM findings", "1", "0"},
+		{"DELETE FROM facts", "SELECT count(*) AS n FROM facts", "1", "0"},
+		{"DELETE FROM decisions", "SELECT count(*) AS n FROM decisions", "1", "0"},
+		{"DELETE FROM findings", "SELECT count(*) AS n FROM findings", "1", "0"},
 		{"UPDATE tickets SET body = NULL WHERE id = 'T2'", "SELECT count(body) AS n FROM tickets WHERE id = 'T2'", "1", "0"},
 		{"UPDATE epics SET body = NULL WHERE id = 'E1'", "SELECT count(body) AS n FROM epics WHERE id = 'E1'", "1", "0"},
 		{"UPDATE plan SET body = NULL", "SELECT count(body) AS n FROM plan", "1", "0"},
 		{"UPDATE plan SET state = 'archived'", "SELECT state AS n FROM plan", "active", "archived"},
 		{"UPDATE plan SET state = 'cancelled'", "SELECT state AS n FROM plan", "archived", "cancelled"},
 	} {
+		c.remove, c.look = ids.Replace(c.remove), ids.Replace(c.look)
 		seen := func(want string) {
 			t.Helper()
 			out, errs := mustRun(t, "run", "query", "--plan", "demo", "--json", c.look)
@@ -266,9 +264,9 @@ func TestRemovingThroughAgi(t *testing.T) {
 func TestWarningAboutFilesDeletedByHand(t *testing.T) {
 	r, a, b, on := syncMachines(t)
 	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
-	mustRun(t, "run", "query", "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 'x', 'x', 'x', 1)")
-	mustRun(t, "run", "query", "INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, body) VALUES ('T1', 'E1', 'x', 'x', 'x', 'P1', 'x', 'text')")
-	files, _ := filepath.Glob(filepath.Join(a.Clone.Root, "plans", "*", "demo", "tickets", "T1.*"))
+	epic := addRecord(t, "INSERT INTO epics (title, goal, done_when, position) VALUES ('x', 'x', 'x', 1)")
+	id := addRecord(t, "INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches, body) VALUES ('"+epic+"', 'x', 'x', 'x', 'P1', 'x', 'text')")
+	files, _ := filepath.Glob(filepath.Join(a.Clone.Root, "plans", "*", "demo", "tickets", id+".*"))
 	if len(files) != 2 {
 		t.Fatalf("the ticket has the files %q", files)
 	}

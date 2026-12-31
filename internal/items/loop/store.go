@@ -16,6 +16,9 @@ const StoreQuery = "agi run query --project <main checkout root> --plan <plan id
 // the ids of all there are, in the plan repo and in .plans.
 const ListPlans = `agi run query --project <main checkout root> --plan "?" "SELECT 1"`
 
+// Find is the command that finds the plan of the ticket or epic `<ID>`, in the plan repo and in .plans.
+const Find = "agi run find <ID> --project <main checkout root>"
+
 // RepoPlaceholder stands for the code repo of the session in a query, as tickets.repo has it.
 const RepoPlaceholder = "<repo>"
 
@@ -25,8 +28,8 @@ const ofRepo = "(t.repo = '" + RepoPlaceholder + "' OR t.repo IS NULL)"
 
 // The queries that pick tickets of the session's repo. The wave counts open blockers of every repo.
 const (
-	WaveQuery       = "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND " + ofRepo + " ORDER BY w.wave, t.id"
-	InProgressQuery = "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND " + ofRepo + " ORDER BY t.id"
+	WaveQuery       = "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND " + ofRepo + " ORDER BY w.wave, t.rowid"
+	InProgressQuery = "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND " + ofRepo + " ORDER BY t.rowid"
 	MergedQuery     = "SELECT t.id, t.pr_url FROM tickets t WHERE t.status = 'in_progress' AND t.pr_url IS NOT NULL AND " + ofRepo
 )
 
@@ -98,7 +101,7 @@ var StoreMigration = Migration{
 
 type storeAccessData struct {
 	Scribe, PlansDir, PlanDB, WrittenStatus, MonthOrderExample string
-	ListPlans, WaveQuery, Repo                                 string
+	ListPlans, Find, WaveQuery, Repo                           string
 	StoreQuery                                                 string
 	EpicPRURLColumn, EpicMergedAtColumn, SessionsTable         string
 	PRURLColumn                                                string
@@ -109,7 +112,7 @@ type storeAccessData struct {
 func StoreAccess(scribe string) string {
 	return content.MustRender("loop/store-access.md.tmpl", storeAccessData{
 		Scribe: scribe, PlansDir: content.PlansDir, PlanDB: content.PlanDB,
-		ListPlans: ListPlans, WaveQuery: WaveQuery, Repo: RepoPlaceholder,
+		ListPlans: ListPlans, Find: Find, WaveQuery: WaveQuery, Repo: RepoPlaceholder,
 		WrittenStatus: WrittenStatus, MonthOrderExample: MonthOrderExample,
 		StoreQuery: StoreQuery, EpicPRURLColumn: EpicPRURLColumn,
 		EpicMergedAtColumn: EpicMergedAtColumn, SessionsTable: SessionsTable, PRURLColumn: PRURLColumn,

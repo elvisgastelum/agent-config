@@ -26,15 +26,34 @@ One statement.
 
 ## New record ids
 
-A row inserted without an id, or with a `NULL` id, gets a new id made from the time and
-randomness, so two branches that each add records never create the same record file. Ids are
-short and sort in the order they were made. An id given in the statement is kept, and rows that
-already exist keep theirs (`E1`, `T1`, `56`).
+agi gives a row inserted without an id, or with a `NULL` id, a new one. The facts, decisions, epics, tickets and
+findings of a plan get [readable ids](plans.md#record-ids), such as `RAG-7K2MX`. An id given in the statement is refused, so
+write the rows that others point to first, and read their ids with `RETURNING`:
 
-- `facts`, `decisions`, `findings`, `design_gates` and `design_gaps` (`INTEGER` ids): a positive
-  63-bit integer, the Unix time in milliseconds in the high 44 bits over 19 random bits, such as
+```
+$ agi run query "INSERT INTO epics (title, goal, done_when, position) VALUES ('Index', 'g', 'd', 1), ('Search', 'g', 'd', 2) RETURNING id, title"
+id         title
+---------  ------
+RAG-M4T9C  Index
+RAG-YKPVS  Search
+changed 2 rows
+$ agi run query "INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('RAG-M4T9C', 'Read the documents', 'o', 'd', 'P2', 'reader') RETURNING id"
+id
+---------
+RAG-7K2MX
+changed 1 row
+```
+
+These ids are text, so they need quotes (`WHERE id = 'RAG-7K2MX'`), in upper case. They do not sort in the order they were made:
+`ORDER BY rowid` does that, in every plan.
+
+A plan made by agi v0.37.1 or older keeps its ids (`E1`, `T1`, `56`) and goes on without readable ones. There a new id
+is made from the time and randomness and sorts in the order it was made, and an id given in the statement is kept. The
+`design_*` rows of every plan have such ids too:
+
+- `facts`, `decisions`, `findings`, `design_gates` and `design_gaps`: a positive 63-bit integer, the Unix time in milliseconds in the high 44 bits over 19 random bits, such as
   `942389067899233545`. The schema does not change.
-- `epics`, `tickets`, `design_designs`, `design_elements` and `design_requirements` (`TEXT` ids): 14
+- `epics`, `tickets`, `design_designs`, `design_elements` and `design_requirements`: 14
   lowercase base32 characters (`0-9a-z` without `i`, `l`, `o`, `u`), 9 for the time and 5 random,
   such as `1ma0kqa0cah824`.
 - `plan`, `blocks`, `ticket_sessions`, `design_tracks`, `design_states` and `design_trace` keep the keys
@@ -43,15 +62,7 @@ already exist keep theirs (`E1`, `T1`, `56`).
 The old `figma_*` table names remain as read-only views over the `design_*` tables.
 
 This works for `VALUES` and `SELECT` sources, a leading `WITH`, an `INSERT` without a column list,
-`DEFAULT VALUES`, upserts and `INSERT OR ...`/`REPLACE`. `RETURNING id` prints the id the row got:
-
-```
-$ agi run query "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user') RETURNING id"
-id
-------------------
-942389067899233545
-changed 1 row
-```
+`DEFAULT VALUES`, upserts and `INSERT OR ...`/`REPLACE`.
 
 Ids above 2^53 are exact everywhere: in `--json` output, in the record files and through
 `agi run plan export`, `agi run plan import` and an engine rebuild.

@@ -50,6 +50,7 @@ var exemptCalls = map[string]struct {
 	"plan":               {args: []string{"progress"}, ownArgs: true},
 	"query":              {args: []string{"SELECT 1"}, ownArgs: true},
 	"claim":              {args: []string{"IPT-1"}, ownArgs: true},
+	"find":               {args: []string{"RAG-7K2MX"}, ownArgs: true},
 	"inbox":              {ownArgs: true},
 	"mcp":                {ownArgs: true},
 	"guide":              {ownArgs: true},

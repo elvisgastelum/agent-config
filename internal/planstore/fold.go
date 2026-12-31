@@ -617,7 +617,7 @@ func matches(r record, ff foldedField, vals map[string]any, x asideIndex, at str
 		}
 		want, ok := ff.values[c]
 		if !ok {
-			if want, ok = r.vals[c]; !ok && !slices.Contains(r.kind.Extra, c) {
+			if want, ok = r.vals[c]; !ok && !r.kind.extra(c) {
 				return false
 			}
 		}
@@ -785,7 +785,7 @@ func storeChanges(ctx context.Context, q querier, recs []record, events []Event,
 				if !mutable {
 					instead := ""
 					if k.Table == "decisions" {
-						instead = fmt.Sprintf("; add a new decision with supersedes = %v instead", key["id"])
+						instead = fmt.Sprintf("; add a new decision with supersedes = '%v' instead", key["id"])
 					}
 					return nil, fmt.Errorf("planstore: %s.%s of %s: %w; nothing was written%s", k.Table, c, kt, ErrFixedField, instead)
 				}

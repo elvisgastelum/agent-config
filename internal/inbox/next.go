@@ -104,7 +104,7 @@ func nextText(ctx context.Context, me planstore.Origin, planRepo string, plans [
 		}
 	}
 	slices.SortFunc(offers, func(a, b offer) int {
-		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.plan.ID, b.plan.ID), cmp.Compare(a.ticket.ID, b.ticket.ID))
+		return cmp.Or(cmp.Compare(a.rank, b.rank), cmp.Compare(a.plan.ID, b.plan.ID), a.ticket.Compare(b.ticket))
 	})
 	shown := offers[:min(len(offers), opt.Max)]
 	var files []string
