@@ -1,0 +1,196 @@
+# Publishes the guide for people to GitHub Pages
+# (https://elvisgastelum.github.io/agent-config/). docs/release.md describes it.
+#
+# It starts in two ways:
+#   - after release.yml finished on main. That workflow releases with
+#     GITHUB_TOKEN, whose release events start no other workflow, so this one
+#     listens to the end of the run instead. It is a run of its own, so a
+#     failure here never fails or changes the release.
+#   - by hand. Without `deploy` it builds the site of the chosen branch and
+#     checks its EPUB, and publishes nothing. With `deploy`, only from main, it
+#     publishes the site of the latest stable release again.
+#
+# It always publishes the latest stable release, never the commit it runs on.
+# A workflow_run starts on main with the file of main, also when the run it
+# follows is not one of main, so the job `plan` checks that run, and nothing
+# that run made is used here. There is no pull_request trigger (docs/ci.md).
+name: guide-site
+
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publish the site of the latest stable release (only from main). Off: build and check the site of the chosen branch, publish nothing"
+        required: false
+        type: boolean
+        default: false
+
+# Each job names what it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+env:
+  # The tags of the stable releases. A dev, exp or gueyp release has a suffix.
+  STABLE_TAGS: '.[] | select((.draft or .prerelease) | not) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))'
+
+jobs:
+  # Decides what to build: `ref` is empty when there is nothing to do, and `tag`
+  # is set only when the site is to be published.
+  plan:
+    # A fork's pull request can carry a workflow with the name `release` and a
+    # branch with the name main, so the event and the repository count too.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # the releases and their tags
+      actions: read # the jobs of the release run
+    outputs:
+      ref: ${{ steps.plan.outputs.ref }}
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - id: plan
+        name: Choose what to build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY: ${{ inputs.deploy }}
+          RELEASE_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$DEPLOY" != true ]; then
+            printf '%s\n' "ref=$GITHUB_SHA" "version=${GITHUB_SHA:0:12}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error title=Nothing published::the site is published only from main (Use workflow from: main)"
+            exit 1
+          fi
+          # A run with attest_only skips the job that releases.
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            released="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN/jobs" --jq '.jobs[] | select(.name == "goreleaser") | .conclusion')"
+            if [ "$released" != success ]; then
+              echo "::notice title=Nothing published::the run of release.yml made no release, so the site stays as it is"
+              exit 0
+            fi
+          fi
+          tag="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "$STABLE_TAGS" | sort -V | tail -n 1)"
+          if [ -z "$tag" ]; then
+            echo "::error title=Nothing published::there is no stable release to build the site from"
+            exit 1
+          fi
+          tools="$(gh api "repos/$GITHUB_REPOSITORY/contents/tools?ref=refs/tags/$tag" --jq '.[].name')"
+          if ! grep -qx guidesite <<< "$tools"; then
+            message="$tag is the latest stable release and has no tools/guidesite; the first stable release that has it publishes the site"
+            if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+              echo "::notice title=Nothing published::$message"
+              exit 0
+            fi
+            echo "::error title=Nothing published::$message"
+            exit 1
+          fi
+          printf '%s\n' "ref=refs/tags/$tag" "tag=$tag" "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+  # Runs the code of the tag or branch, so it gets no permission to publish.
+  build:
+    needs: plan
+    if: needs.plan.outputs.ref != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.artifact.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # What gets published is built from the sources alone.
+          cache: false
+
+      # The version and the date of the released binary (.goreleaser.yaml), so
+      # these are the files its `agi guide --serve` shows.
+      - name: Build the site
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          date="$(git show -s --format=%cI HEAD)"
+          go run ./tools/guidesite -out "$RUNNER_TEMP/site" -version "$VERSION" -date "$date"
+
+      # Java comes with the runner image.
+      - name: Check the EPUB
+        env:
+          EPUBCHECK_VERSION: 5.4.0
+          EPUBCHECK_SHA256: 33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c
+        run: |
+          archive="epubcheck-${EPUBCHECK_VERSION}.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/$archive"
+          echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP"
+          java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$RUNNER_TEMP/site/agi-guide.epub"
+
+      # deploy-pages refuses a run that has two artifacts of one name, as after
+      # "Re-run all jobs", so the name has the attempt.
+      - id: artifact
+        name: Name the artifact
+        if: needs.plan.outputs.tag != ''
+        run: echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: needs.plan.outputs.tag != ''
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: ${{ runner.temp }}/site
+
+  # Publishes what `build` made and runs none of its code. The environment
+  # github-pages lets only main deploy, which is the ref of this run, not the tag.
+  deploy:
+    needs: [plan, build]
+    if: needs.plan.outputs.tag != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # the releases
+      pages: write
+      id-token: write # GitHub Pages checks with it where the deploy comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One at a time, so that the check below still holds when the deploy starts.
+    concurrency:
+      group: guide-site-deploy
+      cancel-in-progress: false
+    steps:
+      # A slow run, or a job started again later, must not put an older version
+      # over a newer one.
+      - name: Require the latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          latest="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "$STABLE_TAGS" | sort -V | tail -n 1)"
+          if [ "$latest" != "$TAG" ]; then
+            echo "::error title=Nothing published::this run built $TAG, but the latest stable release is ${latest:-none}; start the workflow again to publish that one"
+            exit 1
+          fi
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}

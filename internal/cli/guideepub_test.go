@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -31,7 +33,8 @@ func fullPath(t *testing.T, name string) string {
 
 func epubBytes(t *testing.T) string {
 	t.Helper()
-	data, err := guideEPUB(guideBookOf(t))
+	agiVersion, date := thisBuild()
+	data, err := guideEPUB(guideBookOf(t), agiVersion, date)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +196,41 @@ func TestWriteWholeLeavesNothingBehind(t *testing.T) {
 	}
 	if got := names(t, dir); !reflect.DeepEqual(got, []string{"target"}) {
 		t.Errorf("the folder has %q", got)
+	}
+}
+
+// filesOf is the content of each file of files by its path.
+func filesOf(t *testing.T, files fs.FS) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := fs.WalkDir(files, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(files, path)
+		out[path] = string(data)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestGuideServeShowsTheGuideSite(t *testing.T) {
+	contentEnv(t)
+	calls := fakeServer(t)
+	runWant(t, ExitOK, "guide", "--serve")
+	site, err := GuideSite(thisBuild())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("%d calls of the server", len(*calls))
+	}
+	got, want := filesOf(t, (*calls)[0].Files), filesOf(t, site)
+	if len(want) == 0 || !maps.Equal(got, want) {
+		t.Errorf("the server has %d files, the site %d, or their bytes differ", len(got), len(want))
 	}
 }
 

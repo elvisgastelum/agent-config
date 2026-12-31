@@ -28,11 +28,13 @@ anywhere else.
 
 No other workflow runs on a pull request or a push. `ci.yml` job `windows`,
 `parity.yml`, `install.yml` and `packages.yml` run only when dispatched by hand,
-before a release. `snapshot.yml` and `handoff.yml` were removed in RIG-160.
-`ci.yml`, `release.yml`, `install.yml`, `packages.yml` and `parity.yml` are the
-only workflow files; `tools/release/config_test.go` pins that set, and that
-`parity.yml`, `install.yml` and `packages.yml` trigger on `workflow_dispatch`
-only. Dispatched jobs run on the homelab runner or on the GitHub-hosted labels
+before a release. `guide-site.yml` runs after `release.yml` finished on `main`,
+and by hand ([below](#the-guide-site)). `snapshot.yml` and `handoff.yml` were
+removed in RIG-160.
+`ci.yml`, `release.yml`, `install.yml`, `packages.yml`, `parity.yml` and
+`guide-site.yml` are the only workflow files; `tools/release/config_test.go` pins
+that set, and that `parity.yml`, `install.yml` and `packages.yml` trigger on
+`workflow_dispatch` only. Dispatched jobs run on the homelab runner or on the GitHub-hosted labels
 `ubuntu-latest`, `macos-latest` or `windows-latest`. The only jobs that run on
 `windows-latest` are `ci.yml` `windows`, `install.yml` `snapshot-windows` and
 `published-stable-windows`, and `packages.yml` `scoop` and `scoop-published`; no
@@ -130,6 +132,35 @@ version=<x.y.z>`) and `homebrew-published` of `packages.yml` follow the same
 rule. Windows builds from a clone, or installs with Scoop ([windows.md](windows.md)), and
 every OS can install from a git clone with `make install`, which needs Go and git
 ([Build](build.md#make)).
+
+## The guide site
+
+[`guide-site.yml`](../.github/workflows/guide-site.yml) builds the website of the
+guide for people and publishes it to GitHub Pages; [Release](release.md#the-guide-site)
+says when. Every job runs on `ubuntu-latest`. To check a branch, run it by hand:
+
+```sh
+gh workflow run guide-site.yml --ref <branch>
+```
+
+That builds the site of the branch and runs EPUBCheck, pinned by version and
+SHA-256, on its EPUB. It publishes and uploads nothing. GitHub offers a workflow to
+run by hand only once its file is on the default branch. The same two checks on your
+computer, with Java:
+
+```sh
+go run ./tools/guidesite -out <new folder> -version test -date "$(git show -s --format=%cI HEAD)"
+java -jar epubcheck.jar <new folder>/agi-guide.epub
+```
+
+The other trigger is `workflow_run`. It runs the file of `main` with the rights of
+`main`, also when the run it follows came from a fork's pull request that carries a
+workflow named `release`. So the first job goes on only after a successful
+`workflow_dispatch` run on `main` of this repository, and no job uses a file or a
+name from that run. The job that builds has only `contents: read`; the job that
+publishes has `pages: write` and `id-token: write`, and runs no code of the
+repository. `tools/release/guidesite_test.go` pins all of this and runs the scripts
+that decide what gets published.
 
 ## The runners
 

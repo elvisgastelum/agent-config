@@ -18,14 +18,32 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
-// guideEPUB is the book as an EPUB, the same bytes on each call of one binary.
-func guideEPUB(b *book.Book) ([]byte, error) {
-	info, _ := debug.ReadBuildInfo()
+// guideEPUB is the book as an EPUB, the same bytes on each call with the same arguments.
+func guideEPUB(b *book.Book, agiVersion string, date time.Time) ([]byte, error) {
 	var out bytes.Buffer
-	if err := epub.Write(&out, b, epub.Options{Version: version.String(), Date: buildDate(info)}); err != nil {
+	if err := epub.Write(&out, b, epub.Options{Version: agiVersion, Date: date}); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// GuideSite is the files of the website of the guide for people, as `agi guide --serve` shows them.
+func GuideSite(agiVersion string, date time.Time) (fs.FS, error) {
+	b, err := GuideBook()
+	if err != nil {
+		return nil, err
+	}
+	file, err := guideEPUB(b, agiVersion, date)
+	if err != nil {
+		return nil, err
+	}
+	return web.Site(b, web.Options{EPUB: file, Version: agiVersion})
+}
+
+// thisBuild is the version and the date of this binary.
+func thisBuild() (agiVersion string, date time.Time) {
+	info, _ := debug.ReadBuildInfo()
+	return version.String(), buildDate(info)
 }
 
 // buildDate is the time of the commit the binary was built from, or a fixed date for a build that does not
