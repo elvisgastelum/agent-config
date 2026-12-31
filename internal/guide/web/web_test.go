@@ -177,6 +177,20 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+func TestHome(t *testing.T) {
+	home := read(t, build(t, books(t)["guide"]), "index.html")
+	_, main, _ := strings.Cut(home, "<main")
+	top, rest, found := strings.Cut(main, "<h2>Where to start</h2>")
+	list, _, _ := strings.Cut(rest, "</ul>")
+	want := []string{"start/why.html", "start/quick-start.html", "start/zero-to-hero.html", "start/choose.html"}
+	if got := targets("index.html", list); !found || !slices.Equal(got, want) {
+		t.Errorf("where to start = %v, want %v", got, want)
+	}
+	if button := `<a class="button" href="` + EPUBName + `" download>`; !strings.Contains(top, button) {
+		t.Errorf("no %s above where to start", button)
+	}
+}
+
 // The site loads nothing from elsewhere and runs only its own scripts, so it tells nobody who reads.
 func TestOwnFilesOnly(t *testing.T) {
 	const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; ` +

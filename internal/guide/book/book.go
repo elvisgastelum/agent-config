@@ -67,12 +67,12 @@ type Answer struct {
 	Explanation string
 }
 
-// Generated is Markdown made by agi. It goes on top of the page of the same section and name, or
-// is a page of its own.
+// Generated is Markdown made by agi. It goes below the text of the page of the same section and
+// name, or is a page of its own.
 type Generated struct {
 	Section        Section
 	Name           string
-	Title, Summary string // used when it is a page of its own
+	Title, Summary string // used when it is a page of its own; the summary also opens a draft
 	Order          int    // place in the section when it is a page of its own; 0 is last
 	Markdown       string
 	Aliases        []string // other names that links in the section may use, for a page that covers several commands

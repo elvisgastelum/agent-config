@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"io/fs"
 	"math"
@@ -152,18 +153,19 @@ func (l *loader) page(s Section, name string, asked bool, diagrams []string) {
 
 	raw := l.read(p.file)
 	body, ok := l.frontMatter(&p, raw)
-	var own string
-	if ok && !p.Draft {
+	switch {
+	case ok && !p.Draft:
 		if strings.TrimSpace(body) == "" {
 			l.fault(p.file, "the page has no text: write it, or add `draft: true`")
 		}
-		own = l.render(&p, p.file, body)
+		p.XHTML = l.render(&p, p.file, body)
+	case p.Draft && generated:
+		p.XHTML = "<p>" + html.EscapeString(g.Summary) + "</p>\n"
 	}
-	// The facts come second, so that they do not change the ids of the page's own headings.
+	// After the page's own headings, so that those keep their ids.
 	if generated {
-		p.XHTML = l.render(&p, generatedFile(g), g.Markdown)
+		p.XHTML += l.render(&p, generatedFile(g), g.Markdown)
 	}
-	p.XHTML += own
 	if !p.Draft {
 		if asked {
 			l.questions(&p, path.Join(string(s), name+questionsSuffix))
