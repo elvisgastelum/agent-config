@@ -23,7 +23,8 @@ import (
 // Every command of a repository that is connected to a plan repo syncs agi's clone of it: a fetch before the
 // command and a push after it. It is not part of the preflight, which plan and query do not have. A sync that
 // fails only warns: the command then works on the plans of this machine, and neither its output nor its exit
-// code changes. Only a claim is decided by the push, so agi run claim says how it ended after it (afterSync).
+// code changes. Only a plan repo that needs a newer agi stops the commands that use its plans (planrepo.ErrTooOld).
+// And only a claim is decided by the push, so agi run claim says how it ended after it (afterSync).
 
 // syncSecondsSetting is the setting (AGENT_CONFIG_SYNC_SECONDS) with the time limit of each half of a sync.
 const syncSecondsSetting = "SYNC_SECONDS"
