@@ -4,7 +4,7 @@ summary: The problem agi solves, and the cases where you do not need it
 order: 10
 ---
 
-agi prepares the coding agent you already use: Claude Code, Codex, OpenCode or Pi. It is a command-line program that writes text files your agent reads, such as rules and instructions for one kind of work. It is no coding agent itself.
+agi prepares the coding agent you already use: Claude Code, Codex, OpenCode or Pi. It is a command-line program that writes text files your agent reads, such as rules and instructions for one kind of work. It is no coding agent itself. In folder names and some messages you see its longer name, agent-config.
 
 You choose from a catalog what your agent gets. Each entry is called an [item](../start/glossary.md#item). You add one with one command and take it out with another.
 
@@ -26,7 +26,7 @@ The command `/continue parallel 3` (in Codex `$continue parallel 3`) builds up t
 
 ### Your team cannot see who does what
 
-`track` sets where the progress of plans is kept, for example in the code repository, in a separate repository of the team or on a Kaneo board. `agi run plan progress` then shows the status of each ticket, and its owner when it is known.
+`track` sets where the progress of plans is kept, for example in the code repository, in a separate repository of the team or on a [Kaneo](../start/glossary.md#kaneo) board. `agi run plan progress` then shows the status of each ticket, and its owner when it is known.
 
 ### A rule you wrote down gets missed
 

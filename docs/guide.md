@@ -1,7 +1,8 @@
 # agi guide
 
-`agi guide` explains agi to coding agents, and to people. The catalog item `guide` installs the same
-text as a skill, so agents find it by themselves.
+`agi guide` explains agi to coding agents, in a short text. The catalog item `guide` installs the same
+text as a skill, so agents find it by themselves. People get a guide of their own, as a website or an
+EPUB: see [The guide for people](#the-guide-for-people).
 
 ## The command
 
@@ -20,11 +21,67 @@ A name that is a command and an item is listed under Commands, marked "(also an 
 name a command path print the page of that command; they never run it.
 
 The command only prints texts built into agi: it changes nothing, needs no installed item, does not
-re-apply the saved items at start-up and does not [sync](plan-repo.md#sync) a plan repo. It takes no option besides `--help`, so `agi guide --json` is
-refused. An unknown page exits with status 2 and names every page. It passes the
-guards of `/planning`, `/prd` and `/sprint` ([planning-guard.md](planning-guard.md),
-[prd-guard.md](prd-guard.md), [sprint-guard.md](sprint-guard.md)), so an agent can read a page in
-those modes.
+re-apply the saved items at start-up and does not [sync](plan-repo.md#sync) a plan repo. Its options
+are `--help` and those of the guide for people, so `agi guide --json` is refused. An unknown page exits
+with status 2 and names every page. It passes the guards of `/planning`, `/prd` and `/sprint`
+([planning-guard.md](planning-guard.md), [prd-guard.md](prd-guard.md),
+[sprint-guard.md](sprint-guard.md)), so an agent can read a page in those modes.
+
+## The guide for people
+
+```sh
+agi guide --serve               # open it in your browser, until you press Ctrl+C
+agi guide --serve --port=8080   # the same, on exactly this port
+agi guide --epub                # write agi-guide.epub in this folder, for an e-reader
+agi guide --epub=my-guide.epub  # write it to this file
+agi guide --epub --force        # replace the file when it is there already
+```
+
+It says why you would use agi, takes one idea from the first note to a merged pull request, and has a
+page for every workflow, item, concept and command. The website also asks questions about most pages
+and has a button that downloads the EPUB. The EPUB leaves the questions out. Both show the version of
+agi they are for.
+
+| Option | What it does |
+| --- | --- |
+| `--serve` | Shows the website on `127.0.0.1`, which only this computer can reach. It prints the address, and opens the browser when it runs in a terminal. The pages load nothing from the internet. |
+| `--port=<n>` | With `--serve`: this port exactly, from 1 to 65535. When it is taken, agi stops. Without the option it is 4747, or a free one when 4747 is taken. The browser keeps your answers to the questions by address, so on another port you start again. |
+| `--epub`, `--epub=<file>` | Writes the EPUB. A file name needs the `=`: in `agi guide --epub my-guide.epub` it counts as a page name, and agi refuses it. A file that is there already stays, and agi exits with status 2. |
+| `--force` | With `--epub`: replaces that file. |
+
+`--serve` and `--epub` do not go together, and neither takes a page name. An agent runs them only when
+you ask: one keeps a server running and the other writes a file, so the guards named above refuse both.
+
+From the next stable release on, the website is also at https://elvisgastelum.github.io/agent-config/, with the
+EPUB as a download.
+
+### Add or update a page
+
+This is for the source of agi. A page is one Markdown file, and no list names the pages, so work that
+runs in parallel never edits the same file.
+
+| You change | You write |
+| --- | --- |
+| An item of the catalog | `internal/guide/book/pages/items/<item id>.md` |
+| A workflow | `internal/guide/book/pages/workflows/<name>.md`, and the text for agents in `internal/guide/workflows/<name>.md` |
+| A concept | `internal/guide/book/pages/concepts/<name>.md`, and the text for agents in `internal/guide/cards/<name>.md` |
+| A command | No file. Its page comes from the command table and its registration. |
+
+The questions of a page and its diagrams are files next to it. [The README of the
+package](../internal/guide/book/README.md) describes the format.
+
+```sh
+go test ./internal/guide/... && go test ./internal/cli -run GuideBook
+```
+
+This names each file with a fault, and the file to add when an item, a workflow or a concept has no
+page. It also finds a link that leads nowhere and an agi command that does not exist.
+
+A new item needs its page in the same pull request, but the text can come later. With `draft: true` in
+its first lines, a page shows a note that it is still being written, the description from the catalog and
+the facts agi generates: scope, runtimes, commands, settings, and how to install and remove the item.
+When you remove that line, your own text comes first and the facts after it. The catalog description
+is then gone from the page: it is written for agents.
 
 ## The item
 

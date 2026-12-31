@@ -38,7 +38,7 @@ When one of these agents is not installed, do the step yourself with bounded rea
 
 When the argument resolves to a store, steps 1 and 2 read and write the store instead of Kaneo:
 
-- **Resolve.** A store ticket's epic is the `epics` row its `epic_id` names. A ticket whose `epic_id` is NULL is its own root: the brief's `## Epic` section describes the ticket itself. Summarize the epic and its tickets for the diagnosis with small selects (`id, title, status, size, touches, done_when` and their `blocks`), never a dump.
+- **Resolve.** A store ticket's epic is the `epics` row its `epic_id` names. A ticket whose `epic_id` is NULL is its own root: the brief's `## Epic` section describes the ticket itself. Summarize the epic and its tickets for the diagnosis with small selects (`id, title, status, size, touches, done_when` and their `blocks`), never a dump. Only tickets that the wave query lists, and those in progress in this repository, go into the queue.
 - **Missing tickets.** When the user chose to create them, insert them into the same plan's `tickets` and `blocks` with `{{.StoreQuery}}`, one statement per call. Leave the id out of a ticket insert and end it with `RETURNING id` to read the id agi gave it, then use that id in its `blocks`; each has a non-empty `touches`, its outcome, `done_when` from the diagnosis findings, and a size. `SELECT * FROM waves ORDER BY wave` must then list every open ticket: one missing sits in a dependency cycle, so fix its blocks.
 - **The brief** names the main checkout's absolute root and the plan id in its `## Epic` section, so the new session works the same plan.
 

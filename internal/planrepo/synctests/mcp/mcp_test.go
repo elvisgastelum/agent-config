@@ -48,6 +48,9 @@ func use(t *testing.T, c *Clone) {
 	}
 }
 
+// written ends the planning of the plan, so that next offers its tickets.
+const written = "UPDATE plan SET status = 'written'"
+
 // change runs statements on the plan shop as one agi command of a machine.
 func change(t *testing.T, c *Clone, code *Code, statements ...string) {
 	t.Helper()
@@ -168,7 +171,7 @@ func (c client) reads(tool string, args map[string]any, meta mcp.Meta) string {
 func TestServer(t *testing.T) {
 	r, ana, ben := team(t)
 	change(t, r.B, ben)
-	change(t, r.B, ben, ticket("A1", "Pay", app), ticket("B1", "Pay API", api))
+	change(t, r.B, ben, ticket("A1", "Pay", app), ticket("B1", "Pay API", api), written)
 	use(t, r.A)
 	c := serve(t, options(t, ana))
 
@@ -230,7 +233,7 @@ func TestServer(t *testing.T) {
 func TestOffline(t *testing.T) {
 	r, ana, _ := team(t)
 	change(t, r.A, ana)
-	change(t, r.A, ana, ticket("A1", "Pay", ""))
+	change(t, r.A, ana, ticket("A1", "Pay", ""), written)
 	use(t, r.A)
 	opt := options(t, ana)
 	opt.Fetch = func(context.Context, time.Duration) bool { return false }

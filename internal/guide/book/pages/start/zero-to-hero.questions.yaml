@@ -1,0 +1,56 @@
+- question: You finished planning a feature in a long session. Why do you build it in a fresh one?
+  answers:
+    - text: "A new session reads only the ticket, so it stays sharp."
+      correct: true
+      explanation: The interview filled the old session. The ticket holds what the builder needs, and in Claude Code the planning guard stays on until the session ends.
+    - text: "The plan is deleted when the planning session ends."
+      explanation: The plan is a folder in your repository. It stays after the session, and that is why a new session can find it.
+    - text: "A fresh session is the only way to choose another agent for the review."
+      explanation: The review runs in another agent from within the session. The fresh start is about what the builder reads.
+- question: During planning the agent asks where the export should live. You skip the question. What happens?
+  answers:
+    - text: "The agent stops planning until you answer."
+      explanation: You may skip a question. The agent has a recommendation for each one and uses it.
+    - text: "The agent takes its recommendation and records it in the decisions of the plan."
+      correct: true
+      explanation: The decisions show it with `recommendation` in `decided_by`, together with the reason, so you can check it later.
+    - text: "The point stays open, and the agent that builds the ticket decides."
+      explanation: Every open question gets an answer before there is code. A builder that has to guess can build the wrong thing.
+- question: A ticket says to sort the bookings by date. Which done-when can you use?
+  answers:
+    - text: "Sorting works well on the bookings page."
+      explanation: Nobody can check "works well". A test or a person needs a result to look for.
+    - text: "The code for sorting is written."
+      explanation: Code can be written and still sort the wrong way. The check has to look at what happens.
+    - text: "The bookings are in a sensible order."
+      explanation: Two people can disagree on what is sensible. The check has to name the order.
+    - text: "A test with three bookings on different dates finds the newest one first."
+      correct: true
+      explanation: It names the input and the result, so a test can pass or fail. The builder has seen none of your conversation and knows what to build.
+- question: Two tickets need nothing from each other, but both change `src/bookings/routes.ts`. Should they be in the same wave?
+  answers:
+    - text: "Yes. Neither needs the result of the other, so they can start together."
+      explanation: Each would work on its own copy of the same file, and the two changes can collide at the merge.
+    - text: "No. The later one waits until the first is merged."
+      correct: true
+      explanation: The plan lists the files each ticket changes. The agent compares them and does not build two tickets on the same file at once.
+    - text: "It does not matter. agi sees the shared file and moves one ticket by itself."
+      explanation: It does matter, and agi works out the waves only from which ticket waits for which. The agent has to compare the files.
+- question: "`/continue` opened a pull request and stopped. The ticket still says `in_progress`. What do you do?"
+  answers:
+    - text: "Read the pull request on GitHub and merge it. The next `/continue` marks the ticket as done."
+      correct: true
+      explanation: With one ticket at a time the merge is your click. The ticket stays in progress until a later `/continue` sees the merge.
+    - text: "Wait. The agent merges the pull request after a while."
+      explanation: The agent has stopped. Here it does not merge, so the pull request waits for you.
+    - text: "Start the same ticket again, because the run failed."
+      explanation: Nothing failed. A ticket in progress with an open pull request is the normal state before the merge.
+- question: The agent merged the first of two pull requests. The second branch takes in main without a conflict. Why does it run the checks again?
+  answers:
+    - text: "Because GitHub cannot merge a branch without a new commit title."
+      explanation: The title of a commit has nothing to do with it. The reason is what changed in main.
+    - text: "Because the checks of the first run are deleted with the first worktree."
+      explanation: Deleting a worktree is cleanup. The problem is that the second change now meets code it was not tested with.
+    - text: "Because two changes that work alone can break together."
+      correct: true
+      explanation: No conflict only means that git could combine the lines. It does not show that the result still works.

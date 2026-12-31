@@ -39,6 +39,8 @@ Set the merge order before the start. For each PR, in that order:
 3. Re-run the checks.
 4. Push, wait for CI, merge, then take the next.
 
+`/continue` stops at the open PR of a wave with one ticket: the user merges that one, unless a brief says otherwise.
+
 A blocked or failing ticket stays out of the merge. Report it and leave its PR open.
 
 Each merge changes main. That is why the next branch takes it in and runs the checks again, even when it merged without a conflict.
@@ -56,6 +58,6 @@ A recipe app gets ratings. Plan id `12-2026/recipe-ratings`.
 
 The view shows A in wave 1 and B, C and D in wave 2. B and D both change `api/routes.py`, so move D to wave 3, with no new blocker.
 
-1. Wave 1: A. It is the foundation, so merge it alone.
+1. Wave 1: A, alone, because it is the foundation. The user merges its PR.
 2. Wave 2: B and C, each in its own worktree. Merge B first. Then C takes in main, re-runs the checks and merges.
 3. Wave 3: D, started from the main that already holds B's route.

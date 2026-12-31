@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -461,6 +462,19 @@ func TestFinishUpgradeForgetsGoneProject(t *testing.T) {
 		if p, ok := e.(map[string]any)["project"]; ok {
 			t.Errorf("catalog entry with a project survived: %v", p)
 		}
+	}
+}
+
+// A file that cannot be read loads as the defaults, and the take-over saves what it loaded.
+func TestFinishUpgradeRefusesUnreadableConfig(t *testing.T) {
+	h := tsFixture(t)
+	writeFile(t, filepath.Join(h.home, ".config", "agent-config", "config.json"), "{broken")
+	before := rawTree(t, h.home)
+	if code, _, errs := run("finish-upgrade", "--yes"); code != ExitFailure || !strings.Contains(errs, "config.json is not valid JSON") {
+		t.Errorf("exit %d, stderr:\n%s", code, errs)
+	}
+	if !reflect.DeepEqual(before, rawTree(t, h.home)) {
+		t.Error("something changed")
 	}
 }
 

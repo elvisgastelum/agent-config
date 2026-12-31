@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
@@ -16,6 +17,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/handoff/detect"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/private"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -156,55 +158,29 @@ func goEra(m *manifest.Manifest) (highest string, ok bool) {
 // version that last applied it (a package-manager upgrade, which cannot run a re-apply
 // itself). It tells what it changed on w and writes the marker when it is done.
 //
-// Every check that decides to skip comes before anything touches the disk and returns nil:
-// a binary version that is not semver, a manifest that is missing, unreadable or not entirely
-// from the Go era, a binary that is not newer than the baseline, a TypeScript install not yet
-// taken over (finish-upgrade stays opt-in), and an empty configuration (which would plan every
-// install as a removal). The baseline is the marker's version, else the highest version
-// stamped on the manifest records. An apply that failed returns an error and pins the marker
-// to that baseline, so the next start tries again.
+// Every check that decides to skip (see reapplyDue) comes before anything touches the disk and
+// returns nil. An apply that failed returns an error and pins the marker to the baseline, so the
+// next start tries again. Of several starts at the same time one re-applies and the others wait
+// for it: two at once would each take the files of the other for the user's own.
 //
 // The re-apply also adds the default item beside what is saved at user scope (see
-// app.AddDefaultItem); the configuration is then saved even when no file changes.
+// app.AddDefaultItem); the configuration is then saved even when no file changes. A configuration
+// that cannot be written is left as it is, and only the installed files change.
 func Reapply(a *app.App, w io.Writer) error {
+	if _, _, ok, err := reapplyDue(a); !ok || err != nil {
+		return err
+	}
 	p := a.Paths()
 	bin := a.Version()
-	if _, err := version.Parse(bin); err != nil {
-		return nil
-	}
-	m, err := manifest.Load(p.StatePaths().Manifest)
-	if err != nil {
-		return nil
-	}
-	highest, ok := goEra(m)
-	if !ok {
-		return nil
-	}
-	baseline := highest
-	marker, found, err := ReadMarker(p)
+	release, err := lockReapply(p)
 	if err != nil {
 		return err
 	}
-	if found {
-		if marker.Format > MarkerFormat {
-			return nil
-		}
-		if _, err := version.Parse(marker.Version); err == nil {
-			baseline = marker.Version
-		}
-	}
-	if !version.IsNewer(bin, baseline) {
-		return nil
-	}
-	if detect.FindTSInstall(p).Found() {
-		return nil
-	}
-	cfg, err := a.LoadConfig()
-	if err != nil {
+	defer release()
+	// Again, because another start may have re-applied while this one waited.
+	baseline, cfg, ok, err := reapplyDue(a)
+	if !ok || err != nil {
 		return err
-	}
-	if len(cfg.Catalog) == 0 {
-		return nil
 	}
 	key, note := a.AddDefaultItem(&cfg, false)
 	plan, err := a.BuildPlan(cfg, nil)
@@ -227,7 +203,11 @@ func Reapply(a *app.App, w io.Writer) error {
 		printNotes(w, plan.Notes)
 		return WriteMarker(p, bin)
 	}
-	res, err := a.Apply(cfg, plan)
+	apply := a.Apply
+	if key == "" && a.CanSaveConfig() != nil {
+		apply = a.ApplyUnsaved
+	}
+	res, err := apply(cfg, plan)
 	if err != nil {
 		return keepBaseline(p, baseline, err)
 	}
@@ -264,6 +244,73 @@ func Reapply(a *app.App, w io.Writer) error {
 		_, _ = fmt.Fprintf(w, "agent-config: re-applied the configuration for %s after an upgrade: %s\n", bin, strings.Join(scopes, ", "))
 	}
 	return WriteMarker(p, bin)
+}
+
+// reapplyDue reports whether the saved configuration is to be re-applied, with the version it was
+// last applied by and the configuration. It only reads. It is not due with a binary version that is
+// not semver, a manifest that is missing, unreadable or not entirely from the Go era, a binary that
+// is not newer than the baseline, a TypeScript install not yet taken over (finish-upgrade stays
+// opt-in), and an empty configuration (which would plan every install as a removal). The baseline
+// is the marker's version, else the highest version stamped on the manifest records.
+func reapplyDue(a *app.App) (baseline string, cfg config.Config, ok bool, err error) {
+	p := a.Paths()
+	bin := a.Version()
+	if _, err := version.Parse(bin); err != nil {
+		return "", cfg, false, nil
+	}
+	m, err := manifest.Load(p.StatePaths().Manifest)
+	if err != nil {
+		return "", cfg, false, nil
+	}
+	baseline, ok = goEra(m)
+	if !ok {
+		return "", cfg, false, nil
+	}
+	marker, found, err := ReadMarker(p)
+	if err != nil {
+		return "", cfg, false, err
+	}
+	if found {
+		if marker.Format > MarkerFormat {
+			return "", cfg, false, nil
+		}
+		if _, err := version.Parse(marker.Version); err == nil {
+			baseline = marker.Version
+		}
+	}
+	if !version.IsNewer(bin, baseline) || detect.FindTSInstall(p).Found() {
+		return "", cfg, false, nil
+	}
+	cfg, err = a.LoadConfig()
+	if err != nil {
+		return "", cfg, false, err
+	}
+	return baseline, cfg, len(cfg.Catalog) > 0, nil
+}
+
+// lockFile is the file in the state directory that a re-apply holds locked. It stays there.
+const lockFile = "startup-reapply.lock"
+
+// lockWait is how long a start waits for the re-apply of another one. Tests change it.
+var lockWait = 10 * time.Second
+
+// lockReapply takes the lock of the re-apply, between processes. Where the file cannot be locked,
+// as on some network file systems, the re-apply runs without it.
+func lockReapply(p paths.Paths) (release func(), err error) {
+	file := filepath.Join(p.StatePaths().Dir, lockFile)
+	deadline := time.Now().Add(lockWait)
+	for {
+		release, err := private.Lock(file)
+		switch {
+		case err == nil:
+			return release, nil
+		case !errors.Is(err, private.ErrLocked):
+			return func() {}, nil
+		case !time.Now().Before(deadline):
+			return nil, fmt.Errorf("another agi has been re-applying for %s", lockWait)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func printNotes(w io.Writer, notes []string) {

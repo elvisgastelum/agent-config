@@ -173,6 +173,7 @@ func TestRender(t *testing.T) {
 
 func TestGenerated(t *testing.T) {
 	ofDraft := generated(book.Items, "d", "facts\n")
+	ofDraft.Summary = "a < b"
 	install := generated(book.Commands, "install", "x\n")
 	install.Aliases = []string{"update"}
 	files := map[string]string{
@@ -188,14 +189,14 @@ func TestGenerated(t *testing.T) {
 	b := build(t, files, generated(book.Items, "a", "## Use\n\nfacts\n"), ofDraft, install, generated(book.Items, "e", "e\n"))
 
 	a := find(t, b, book.Items, "a")
-	want := "<h2 id=\"use-1\">Use</h2>\n<p>facts</p>\n<h2 id=\"use\">Use</h2>\n<p>own</p>\n"
+	want := "<h2 id=\"use\">Use</h2>\n<p>own</p>\n<h2 id=\"use-1\">Use</h2>\n<p>facts</p>\n"
 	if a.XHTML != want || a.Title != "T" {
 		t.Errorf("a = %q, %q, want %q", a.Title, a.XHTML, want)
 	}
-	if d := find(t, b, book.Items, "d"); d.XHTML != "<p>facts</p>\n" || !d.Draft || d.Questions != nil || d.Files != nil {
+	if d := find(t, b, book.Items, "d"); d.XHTML != "<p>a &lt; b</p>\n<p>facts</p>\n" || !d.Draft || d.Questions != nil || d.Files != nil {
 		t.Errorf("d = %+v", d)
 	}
-	if e := find(t, b, book.Items, "e"); !e.Draft || e.Title != "G" || e.Summary != "H" {
+	if e := find(t, b, book.Items, "e"); !e.Draft || e.Title != "G" || e.Summary != "H" || e.XHTML != "<p>e</p>\n" {
 		t.Errorf("e = %+v", e)
 	}
 	if c := find(t, b, book.Commands, "update"); c.Name != "install" || c.Draft {

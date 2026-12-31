@@ -1,7 +1,9 @@
 package app
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
@@ -16,7 +18,9 @@ import (
 // user removed the guide from. An item the user installed by name is left as it is. detect is
 // for a bare install, which has no runtimes to follow when nothing is saved at user scope: the
 // detected ones are used. key is the entry's key when it was added or extended, "" otherwise,
-// and note says what was added, only when the entry is new.
+// and note says what was added, only when the entry is new. When the configuration cannot be saved,
+// nothing is added and note says so: agi would forget that it added the item and that the user
+// removed it.
 func (a *App) AddDefaultItem(cfg *config.Config, detect bool) (key, note string) {
 	if DefaultItem == "" {
 		return "", ""
@@ -67,12 +71,28 @@ func (a *App) AddDefaultItem(cfg *config.Config, detect bool) (key, note string)
 	if !added {
 		return "", ""
 	}
+	if a.CanSaveConfig() != nil {
+		return "", fmt.Sprintf("%s was not added: %s cannot be written. Make it writable, then run `agi install` to add it.", item.ID, a.Tildify(a.Paths().ConfigPath()))
+	}
 	entry.Runtimes, entry.Automatic = runtimes, true
 	catalog.UpsertEntry(cfg, entry)
 	if saved == nil {
 		note = fmt.Sprintf("%s was added too: agent-config installs it with everything at user scope. To remove it, run `agi uninstall %s`.", item.ID, item.ID)
 	}
 	return catalog.EntryKey(item.ID, ""), note
+}
+
+// CanSaveConfig reports why the configuration file cannot be written. It leaves the file as it is; a
+// file that does not exist is fine.
+func (a *App) CanSaveConfig() error {
+	f, err := os.OpenFile(a.Paths().ConfigPath(), os.O_WRONLY, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // automaticDefault reports whether itemKey is the default item's entry and agent-config added

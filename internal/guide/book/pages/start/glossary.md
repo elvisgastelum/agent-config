@@ -12,6 +12,10 @@ Something you start yourself by typing its name, such as `/planning` (`$planning
 
 Also helper agent: a second worker that your session starts for one task, and that reports back to it. The program you talk to yourself is the coding agent, or [runtime](#runtime).
 
+## agi
+
+The program this guide is about. Its longer name, agent-config, shows in folder names and in some messages.
+
 ## Brief
 
 A text that tells a fresh session which tickets to build, and how. See [brief](../items/brief.md).
@@ -31,6 +35,10 @@ The note in a plan repo that says a ticket is yours, so nobody else starts it.
 ## Epic
 
 A group of tickets that together reach one outcome.
+
+## Gentle AI
+
+A separate project with review agents of its own. When you have them, [model ladder](../items/model-ladder.md) can choose their models.
 
 ## Guard
 
@@ -82,7 +90,7 @@ The coding agent that agi sets up: Claude Code, Codex, OpenCode or Pi.
 
 ## Rung
 
-One step of the [ladder](#ladder).
+One step of the [ladder](#ladder). Some options call it a tier.
 
 ## Scope
 

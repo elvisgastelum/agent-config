@@ -50,9 +50,13 @@ func guideGenerated(items []catalog.Item) ([]book.Generated, error) {
 		if err != nil {
 			return nil, err
 		}
+		summary := plain(c.Summary)
+		if c.Name == "install" { // the text of the table is about the command without an item
+			summary = "Add an item, or write the files of your installed ones again."
+		}
 		out = append(out, book.Generated{
 			Section: book.Commands, Name: c.Name, Title: agiPrefix(c) + c.Name,
-			Summary: plain(c.Summary), Order: i + 1, Markdown: markdown,
+			Summary: summary, Order: i + 1, Markdown: markdown,
 		})
 	}
 	if len(runtimeRun) > 0 {
@@ -96,6 +100,12 @@ var forPeople = []struct{ from, to string }{
 	{"before an agi command that no loaded skill gives", "you want your coding agent to know the commands of agi"},
 	{"the session runs in T3 Code: delegate, ask and show with its tools", "your sessions run in T3 Code and should use its tools to delegate, ask and show"},
 	{"remove it and restore what it replaced", "remove everything that agi installed and restore what it replaced"},
+	{"re-apply the saved catalog items", "write the files of all your installed items again"},
+	// The guide calls the program agi everywhere.
+	{"what agent-config installed", "what agi installed"},
+	{"all of agent-config", "everything that agi installed"},
+	{"update agent-config itself", "update agi itself"},
+	{"needs agent-config and", "needs agi and"},
 	// Short forms that agi takes but its command check does not know, so they are not written as code.
 	{"`agi i`", "agi i"},
 	{"`agent-config update` and `agi u`", "agent-config update and agi u"},
@@ -721,10 +731,13 @@ func settingDefault(s catalog.Setting) string {
 	return code(s.Default)
 }
 
-// itemFacts is what goes on top of the page of the item, so it has no headings.
+// itemFacts is what goes below the text of the page of the item. The description is not in it: agents
+// read that one, and a page without a text of its own shows it as its summary.
 func itemFacts(it catalog.Item) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\n\n- **When to use it:** %s\n", sentence(it.Description), sentence(it.WhenToUse))
+	fmt.Fprintf(&b, "## Facts and how to install it\n\nagi writes this part itself, so it always matches this version. "+
+		"The [scope](../start/glossary.md#scope) is where the item counts, and a [runtime](../start/glossary.md#runtime) "+
+		"is a coding agent it works in.\n\n- **Name in commands:** `%s`\n- **When to use it:** %s\n", it.ID, sentence(it.WhenToUse))
 	if m := it.EffectiveMaturity(); m != catalog.MaturityStable {
 		fmt.Fprintf(&b, "- **Channel:** It needs the %s channel.\n", m)
 	}

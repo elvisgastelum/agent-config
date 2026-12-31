@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "kind": "file",
+      "runtime": "claude",
+      "component": "catalog",
+      "path": "<PROJECT>\\.claude\\skills\\continue\\SKILL.md",
+      "label": "continue action",
+      "item": "continue@<PROJECT>",
+      "createdDirs": [
+        "<PROJECT>\\.claude\\skills\\continue",
+        "<PROJECT>\\.claude\\skills",
+        "<PROJECT>\\.claude"
+      ],
+      "sha": "6faff6a884ff2e4cdb68bc745820dd70e3f470db838e6b5417ec83f8b0540648",
+      "version": "<VERSION>"
+    }
+  ]
+}

@@ -12,7 +12,7 @@ They ask you about what the design does not show, such as a screen with no booki
 
 Each requirement points to its place in Figma, or is marked as not in the design, with who decided it. After building, the result is compared with the design. Figma itself is only read.
 
-Your agent needs the [MCP server](../start/glossary.md) of Figma. This item does not install it: set it up and sign in yourself.
+Your agent needs the [MCP server](../start/glossary.md#mcp-server) of Figma. This item does not install it: set it up and sign in yourself.
 
 ## An example
 
@@ -24,7 +24,7 @@ You type:
 
 Copy the link of the frame, which holds `node-id=`. A link to the whole file is not enough.
 
-The agent asks: "The design has no screen for a member without bookings. I recommend a grey button and the text No bookings yet." Your yes goes into the [ticket](../start/glossary.md).
+The agent asks: "The design has no screen for a member without bookings. I recommend a grey button and the text No bookings yet." Your yes goes into the [ticket](../start/glossary.md#ticket).
 
 After building, `/continue` finds row spacing of 12 where Figma has 16, and repairs it. When it cannot tell which one is right, it asks you.
 

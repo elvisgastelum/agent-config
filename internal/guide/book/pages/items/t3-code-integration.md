@@ -6,7 +6,7 @@ order: 120
 
 ## What changes for you
 
-[T3 Code](https://t3.codes) is an app that runs your coding [agents](../start/glossary.md). It calls a [session](../start/glossary.md) a thread, and gives the agent tools of its own. This item tells the agent when to use them. You type nothing new, but you see more:
+[T3 Code](https://t3.codes) is an app that runs your coding [agents](../start/glossary.md#runtime). It calls a [session](../start/glossary.md#session) a thread, and gives the agent tools of its own. This item tells the agent when to use them. You type nothing new, but you see more:
 
 - Questions come as options you click, the recommended one first.
 - Plans and the order of merges come as a diagram or a table.
@@ -18,7 +18,7 @@ Outside T3 Code nothing changes. The agent only reads a few more lines in each s
 
 ## An example
 
-In T3 Code, you build two [tickets](../start/glossary.md) of your bookings app at once, the export button and the export file:
+In T3 Code, you build two [tickets](../start/glossary.md#ticket) of your bookings app at once, the export button and the export file:
 
 ```text
 /continue parallel 2
@@ -28,7 +28,7 @@ The agent shows both tickets and the order of the merges as a diagram. Then it s
 
 ## Settings
 
-There is nothing to set, but the place matters. The item adds lines to `/continue`, `/brief`, `/planning` and [track](../items/track.md) only where they have the same [scope](../start/glossary.md): all for your user, or all in the same repository.
+There is nothing to set, but the place matters. The item adds lines to `/continue`, `/brief`, `/planning` and [track](../items/track.md) only where they have the same [scope](../start/glossary.md#scope): all for your user, or all in the same repository.
 
 ## Works well with
 
@@ -39,7 +39,7 @@ There is nothing to set, but the place matters. The item adds lines to `/continu
 
 ## When it seems not to work
 
-**The agent asks in plain text.** The item brings rules as text, and no [guard](../start/glossary.md). Say "Ask with the question tool". Pi has no such tool, so there you get a numbered list.
+**The agent asks in plain text.** The item brings rules as text, and no [guard](../start/glossary.md#guard). Say "Ask with the question tool". Pi has no such tool, so there you get a numbered list.
 
 **Nothing is different.** The session was open before the install, or it has no T3 Code tools. Start a new one, and ask "Which t3-code tools do you have?"
 

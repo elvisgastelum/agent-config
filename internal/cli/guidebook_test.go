@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"html"
 	"reflect"
 	"regexp"
 	"slices"
@@ -92,8 +93,12 @@ func TestGuideBookCommands(t *testing.T) {
 		g := pages["commands/"+c.Name]
 		md := g.Markdown
 		// The site and the EPUB show the summary above the text, so the text does not start with it.
-		if g.Summary != plain(c.Summary) {
-			t.Errorf("%s: summary %q, want %q", c.Name, g.Summary, plain(c.Summary))
+		summary := plain(c.Summary)
+		if c.Name == "install" {
+			summary = "Add an item, or write the files of your installed ones again."
+		}
+		if g.Summary != summary {
+			t.Errorf("%s: summary %q, want %q", c.Name, g.Summary, summary)
 		}
 		if intro, _, _ := strings.Cut("\n"+md, "\n## "); strings.Contains(intro, sentence(c.Summary)) {
 			t.Errorf("%s: the text repeats the summary", c.Name)
@@ -304,7 +309,10 @@ func TestGuideBookItems(t *testing.T) {
 		if it.UserOnly {
 			scope = "It cannot be installed for one repository."
 		}
-		wants(t, it.ID, md, sentence(it.Description), "**When to use it:** "+sentence(it.WhenToUse),
+		if !strings.HasPrefix(md, "## Facts and how to install it\n") || strings.Contains(md, sentence(it.Description)) {
+			t.Errorf("%s: the facts do not start with their heading, or hold the description", it.ID)
+		}
+		wants(t, it.ID, md, "**When to use it:** "+sentence(it.WhenToUse),
 			"\nagi install "+it.ID+"\n", "\nagi uninstall "+it.ID+"\n")
 		wants(t, it.ID, lineWith(md, "**Scope:**"), scope)
 		runtimes := it.Runtimes
@@ -341,16 +349,24 @@ func TestGuideBookItems(t *testing.T) {
 			t.Errorf("%s: no page", it.ID)
 			continue
 		}
-		if !p.Draft {
-			continue
-		}
 		alone, err := book.New(fstest.MapFS{}, g)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p.XHTML != alone.Pages[0].XHTML {
-			t.Errorf("%s: the draft has more or less than the facts", it.ID)
+		facts, summary := alone.Pages[0].XHTML, html.EscapeString(plain(it.Description))
+		if p.Draft {
+			if p.XHTML != "<p>"+summary+"</p>\n"+facts {
+				t.Errorf("%s: the draft is not its summary and then the facts", it.ID)
+			}
+			continue
 		}
+		// The same ids as alone: no heading of the page collides with one of the facts.
+		if own, ok := strings.CutSuffix(p.XHTML, facts); !ok || own == "" || strings.Contains(p.XHTML, summary) {
+			t.Errorf("%s: the page is not its own text and then the facts", it.ID)
+		}
+	}
+	if p, ok := b.Find(book.Items, "bypass-permissions"); !ok || !strings.HasPrefix(p.XHTML, `<h2 id="the-risk">`) {
+		t.Error("bypass-permissions does not start with the risk")
 	}
 }
 

@@ -44,7 +44,7 @@ var sectionTexts = map[book.Section]string{
 }
 
 // firstPages are the ways into the guide that the home page leads with.
-var firstPages = []string{"why", "quick-start", "choose"}
+var firstPages = []string{"why", "quick-start", "zero-to-hero", "choose"}
 
 // entry is a page of the site: the home page, the page of a section or a page of the book.
 type entry struct {

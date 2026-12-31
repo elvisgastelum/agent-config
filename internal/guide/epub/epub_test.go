@@ -151,6 +151,9 @@ func verify(t *testing.T, data []byte, b *book.Book) {
 	var addresses []address
 	ids := map[string]bool{} // by file#id
 	for name, text := range all {
+		if strings.Contains(text, "Download as EPUB") { // only the website offers the file
+			t.Errorf("%s: offers the EPUB", name)
+		}
 		if ext := path.Ext(name); ext == ".css" || ext == ".svg" {
 			if strings.Contains(ownURL.ReplaceAllString(text, ""), "url(") || strings.Contains(text, "@import") {
 				t.Errorf("%s: loads a file with url( or @import", name)

@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -600,9 +601,9 @@ func (a *App) entryFor(item catalog.Item, project, from string, cfg config.Confi
 // for the detected runtimes when nothing is saved at user scope. With DefaultItem set, a
 // configuration file that cannot be read is refused. cfg is not saved: Apply saves it with the plan.
 func (a *App) PlanInstall(cfg *config.Config, itemID string, o InstallOptions) (Plan, error) {
-	// A file that cannot be read loads as the defaults: saving the default item over it would
-	// drop the user's catalog and the remembered removal.
-	if DefaultItem != "" && o.Project == nil {
+	// A file that cannot be read loads as the defaults: saving over it, also for a project, would
+	// drop the user's catalog and the remembered removal of the default item.
+	if DefaultItem != "" {
 		if err := config.CheckFile(a.Paths().ConfigPath()); err != nil {
 			return Plan{}, err
 		}
@@ -634,6 +635,10 @@ func (a *App) PlanInstall(cfg *config.Config, itemID string, o InstallOptions) (
 		_, note = a.AddDefaultItem(cfg, !o.Refresh)
 	}
 	if len(cfg.Catalog) == 0 {
+		// The default item would have been the first one: note says why it is not there.
+		if note != "" {
+			return Plan{}, errors.New(note)
+		}
 		return Plan{}, usageErrorf("nothing to install yet; add a catalog item, e.g. `agent-config install %s` (see `agent-config catalog`)", config.LadderItem)
 	}
 	return a.planNoting(*cfg, nil, note)

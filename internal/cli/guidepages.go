@@ -80,6 +80,8 @@ func pageAccess(c commands.Command) string {
 		s = "[read-only]: run it freely."
 	case c.Access == commands.WritesPlans:
 		s = "[writes plans]: changes only plans, in `.plans` or in the plan repo of the team, which agi then pushes. Reading a plan is free; change only the plan you are working on."
+	case c.Name == "delegate":
+		s = "[writes]: it starts another agent. Run it when the user asked for it, or when the rules of `model-ladder` say so, for work the user gave you."
 	case c.Name == "uninstall" || c.Name == "self-update":
 		s = "[writes]: run it only when the user asks for it, not even when a skill says so."
 	default:

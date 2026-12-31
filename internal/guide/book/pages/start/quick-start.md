@@ -49,7 +49,7 @@ Claude Code
 10 change(s) (dry run).
 ```
 
-The last two lines are the item `guide`: a skill named `agi`, and a short block in the instructions file of your agent. They tell your agent which agi commands there are. An install for your user adds them by itself.
+The last two lines are the item `guide`: a [skill](../start/glossary.md#skill) named `agi`, and a short [block](../start/glossary.md#instructions-block) in the instructions file of your agent. They tell your agent which agi commands there are. An install for your user adds them by itself.
 
 ## Install the item
 
@@ -116,3 +116,5 @@ If you added the PATH line, take it out too. [What agi changes on your computer]
 ## Next
 
 [Choose a workflow](../start/choose.md) or go [from zero to hero](../start/zero-to-hero.md).
+
+If you kept agi, you have this whole guide too: `agi guide --serve` opens it in your browser, also without internet.

@@ -69,6 +69,11 @@ func TestNext(t *testing.T) {
 	if _, err := nextText(t.Context(), me, "x", []planstore.TeamPlan{p}, nil, NextOptions{Plan: "gone"}); err == nil {
 		t.Error("a plan that is not there")
 	}
+	draft := p
+	draft.ID, draft.Status = "12-2026/draft", "review"
+	if text := next(t, NextOptions{}, draft); offered(text) != "" || !strings.Contains(text, "Nothing is offered of the plans 12-2026/draft: they are drafts, whose status is not yet written.") {
+		t.Errorf("a draft:\n%s", text)
+	}
 	p.State = "archived"
 	broken := planstore.TeamPlan{ID: "11-2026/bad", Err: errors.New("x")}
 	if text := next(t, NextOptions{}, p, broken); offered(text) != "" || !strings.Contains(text, "agi cannot read the plans 11-2026/bad, so their tickets are missing here.") {

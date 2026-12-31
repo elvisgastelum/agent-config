@@ -13,9 +13,9 @@ You get `/continue` (in Codex, `$continue`), and it builds. For one ticket it ma
 | `/continue` | The next ticket | You |
 | `/continue <ID>` | That ticket | You |
 | `/continue parallel 3` | Up to 3 tickets at once (4 if you name no number) | The agent |
-| `/continue parallel-wave` | Every ticket of one [epic](../start/glossary.md) that can start now | The agent |
+| `/continue parallel-wave` | Every ticket of one [epic](../start/glossary.md#epic) that can start now | The agent |
 
-In the last two, each ticket gets its own [worktree](../start/glossary.md), a separate working copy. The agent merges the pull requests one by one, each when its checks pass. Use these two only when you are fine with that.
+In the last two, each ticket gets its own [worktree](../start/glossary.md#worktree), a separate working copy. The agent merges the pull requests one by one, each when its checks pass. Use these two only when you are fine with that. When only one ticket can start, both work like `/continue`, and you merge.
 
 ## An example
 
@@ -25,7 +25,7 @@ Planning your bookings export left two tickets: the button and the file. In a fr
 /continue
 ```
 
-It shows the open tickets of the [plan](../start/glossary.md), and you choose the button. With a Kaneo board, it takes the first unblocked ticket without asking.
+It shows the open tickets of the [plan](../start/glossary.md#plan), and you choose the button. With a Kaneo board, it takes the first unblocked ticket without asking. In a [plan repo](../start/glossary.md#plan-repo), it first [claims](../start/glossary.md#claim) the ticket, so that nobody else starts it.
 
 It reports the ticket, branch, pull request link and checks. You review and merge.
 
@@ -41,7 +41,7 @@ There is nothing to set. Put rules, such as how to run your tests, in the instru
 
 ## When it seems not to work
 
-**It finds no ticket.** `agi run plan progress` shows what a plan holds. A plan from an unfinished `/planning` run does not count. On a Kaneo board, every open ticket may wait for another one.
+**It finds no ticket.** `agi run plan progress` shows what a plan holds. A plan from an unfinished `/planning` run does not count, and neither does a ticket of another repository. On a Kaneo board, every open ticket may wait for another one.
 
 **It misses a decision.** It reads the ticket, not the whole plan. Add the decision to the list of what must be true when the ticket is done.
 

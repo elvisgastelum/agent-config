@@ -32,8 +32,9 @@ draft: true
 ---
 ```
 
-A draft shows only the facts agi generates. Its text, its questions and its diagrams stay out of
-the guide and are not checked. Remove the line `draft: true` when the page is ready.
+A draft shows only what agi generates: the description of the catalog and the facts. Its text, its
+questions and its diagrams stay out of the guide and are not checked. Remove the line `draft: true`
+when the page is ready: then your text takes the place of the description.
 
 When you remove an item, a workflow or a concept, remove its page too.
 
@@ -44,8 +45,10 @@ When you remove an item, a workflow or a concept, remove its page too.
   page fits between two others. Pages with the same order are sorted by name.
 - The name is lower case words joined by hyphens. No other page may have it, except the page of a
   command.
-- Start the headings at `##`: the title is heading 1. On an item page the generated facts come
-  first, so do not repeat them.
+- Start the headings at `##`: the title is heading 1.
+- On an item page agi adds the generated facts below your text, under the heading "Facts and how to
+  install it": the scope, the runtimes, the commands, the settings, and how to install and remove the
+  item. Do not repeat them.
 - Tables and fenced code work. Raw HTML is refused, also a comment. Write `<name>` as code.
 - Write every agi command as code. A test fails for one that does not exist. Show the output of a
   command in a block that starts with ```` ```output ````: it is not checked. A comment after `# ` in
@@ -90,8 +93,9 @@ that starts with a backtick.
 
 - `New(Pages(), generated...)` builds the book. A test passes its own small `fs.FS` in place of
   `Pages()`.
-- A `Generated` is Markdown under the same rules. It goes on top of the page of the same section and
-  name; without that page it is a page of its own, a draft in every section but `commands`.
+- A `Generated` is Markdown under the same rules. It goes below the text of the page of the same
+  section and name, so it starts with a heading; without that page it is a page of its own, a draft
+  in every section but `commands`. Its summary opens a page that is marked as a draft.
 - `Page.XHTML` is the text below the title. `Book.RewriteLinks` puts in the file names of the
   renderer. Diagrams are named as in the page, so keep them next to it.
 - `Check` returns the faults of a whole book, for tests.

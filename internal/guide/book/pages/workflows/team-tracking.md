@@ -30,7 +30,7 @@ agi run plan repo create <remote> --product <id>
 agi run plan repo connect <remote> --product <id>
 ```
 
-Each teammate then runs `agi run plan repo connect` once in each code repository. In a plan repo, the agent first [claims](../start/glossary.md#claim) the ticket with `agi run claim <ticket>`. The first claim that reaches the plan repo wins, so two people cannot both have it.
+Each teammate then runs `agi run plan repo connect` once in each code repository. In a plan repo, the agent first [claims](../start/glossary.md#claim) the ticket with `agi run claim <ticket>`. The first claim that reaches the plan repo wins, so two people cannot both have it. `/continue` claims by itself, and offers only the tickets of the repository you are in.
 
 ## Who does what
 
@@ -62,7 +62,9 @@ agi run plan progress --plan 12-2026/bookings-export
 ```
 
 ```output
+plan 12-2026/bookings-export: progress from git
 ticket          tracker  title          status       owner  source
+--------------  -------  -------------  -----------  -----  ------
 1mb4kck6362vsz  -        Export button  done         ana    git
 1mb4kck6yc2304  -        Bookings file  in_progress  -      git
 ```
