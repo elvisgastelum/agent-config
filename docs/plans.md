@@ -168,7 +168,7 @@ after them:
 
 ```sql
 SELECT t.id, t.title, t.status, t.repo, t.assignee FROM waves w JOIN tickets t ON t.id = w.ticket_id
-WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.id;
+WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.created_at, t.id;
 ```
 
 **agi v0.36.0 and older do not know these fields.** A plan that uses none keeps the files they read, and

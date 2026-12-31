@@ -473,7 +473,7 @@
       "createdDirs": [
         "<PROJECT>\\.claude\\skills\\planning"
       ],
-      "sha": "47a92a0579734ac479d65f6aa4cfb0458fdf3f1c35b14fc4541905943c988b97",
+      "sha": "c4a232df11456927851d8133dbbb772b6b8d55cae513fe3e3aadbeb4c2208a96",
       "version": "<VERSION>"
     },
     {
@@ -556,7 +556,7 @@
       "createdDirs": [
         "<PROJECT>\\.opencode\\commands"
       ],
-      "sha": "e3b4539d1a37ea64d3de37445f80e6f0c26a203b0eb7400be6f07fb38c0422a3",
+      "sha": "d395086d3be1b72f2cbfe5fb773eee35369ffb3ef3a56af968b6c4b176b9074d",
       "version": "<VERSION>"
     },
     {
@@ -620,7 +620,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "d0bdc4b8bf3d02135284fbd1c7e724f0f6ade60c6ef4efb93ab6eebc99bbe82b",
+      "sha": "1a2430c1b983bf6be2eb4994a81f52b3f539c061a4dc3d7a9388336bccb21eaa",
       "version": "<VERSION>"
     },
     {
@@ -679,7 +679,7 @@
       "createdDirs": [
         "<PROJECT>\\.pi\\prompts"
       ],
-      "sha": "cdd27d68d2a945636bcfbd2931e04f37d1921455533543bbdf5b8522b6c9cb8d",
+      "sha": "3b06122ca272b68281b8bfa974f08fa81ae52645d1f358fb056bb749de5d8513",
       "version": "<VERSION>"
     },
     {

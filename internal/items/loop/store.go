@@ -25,8 +25,8 @@ const ofRepo = "(t.repo = '" + RepoPlaceholder + "' OR t.repo IS NULL)"
 
 // The queries that pick tickets of the session's repo. The wave counts open blockers of every repo.
 const (
-	WaveQuery       = "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND " + ofRepo + " ORDER BY w.wave, t.id"
-	InProgressQuery = "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND " + ofRepo + " ORDER BY t.id"
+	WaveQuery       = "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND " + ofRepo + " ORDER BY w.wave, t.created_at, t.id"
+	InProgressQuery = "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND " + ofRepo + " ORDER BY t.created_at, t.id"
 	MergedQuery     = "SELECT t.id, t.pr_url FROM tickets t WHERE t.status = 'in_progress' AND t.pr_url IS NOT NULL AND " + ofRepo
 )
 

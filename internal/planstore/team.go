@@ -56,6 +56,12 @@ type TeamTicket struct {
 	StatusAt                                         time.Time // when Status was set; zero when no event says so
 	By                                               Origin
 	File                                             string
+	Made                                             string // when; "" in a plan with old ids, whose order says it
+}
+
+// Compare orders the tickets of a plan by when they were made.
+func (t TeamTicket) Compare(u TeamTicket) int {
+	return cmp.Or(strings.Compare(t.Made, u.Made), strings.Compare(t.ID, u.ID))
 }
 
 // TeamEpic is an epic.
@@ -219,13 +225,13 @@ func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
 	}
 	t.Tickets = map[string]TeamTicket{}
 	err := readTexts(ctx, mem, "tickets", []string{"id", "tracker_id", "title", "status", "repo", "assignee", "epic_id",
-		"outcome", "done_when", "due_date", "sprint", "points", "size"}, func(v []sql.NullString) {
+		"outcome", "done_when", "due_date", "sprint", "points", "size", createdColumn}, func(v []sql.NullString) {
 		points := v[11].String
 		if !v[11].Valid {
 			points = strings.TrimPrefix(v[12].String, "P")
 		}
 		ticket := TeamTicket{ID: v[0].String, Tracker: v[1].String, Title: v[2].String, Status: v[3].String, Repo: v[4].String, Assignee: v[5].String, Epic: v[6].String,
-			Outcome: v[7].String, DoneWhen: v[8].String, Due: v[9].String, Sprint: v[10].String}
+			Outcome: v[7].String, DoneWhen: v[8].String, Due: v[9].String, Sprint: v[10].String, Made: v[13].String}
 		ticket.Points, _ = strconv.Atoi(points) // the schema allows only whole numbers
 		t.Tickets[ticket.ID] = ticket
 	})
@@ -243,7 +249,7 @@ func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
 	}); err != nil {
 		return err
 	}
-	return readTexts(ctx, mem, "decisions", []string{"id", "topic", "question", "answer", "scope", "supersedes", "actor", "repo", "session", createdColumn}, func(v []sql.NullString) {
+	err = readTexts(ctx, mem, "decisions", []string{"id", "topic", "question", "answer", "scope", "supersedes", "actor", "repo", "session", createdColumn}, func(v []sql.NullString) {
 		d := TeamDecision{ID: v[0].String, Topic: v[1].String, Question: v[2].String, Answer: v[3].String, Scope: v[4].String, Supersedes: v[5].String}
 		if at, err := time.Parse(createdLayout, v[9].String); err == nil {
 			d.Made = at.UnixMilli() << intRandBits
@@ -253,6 +259,8 @@ func (t *TeamPlan) readRows(ctx context.Context, mem *sql.DB) error {
 		d.By = decodeOrigin(map[string]any{"actor": v[6].String, "repo": v[7].String, "session": v[8].String})
 		t.Decisions = append(t.Decisions, d)
 	})
+	slices.SortStableFunc(t.Decisions, func(a, b TeamDecision) int { return cmp.Compare(a.Made, b.Made) })
+	return err
 }
 
 // readTexts calls row with the columns of each row of a table, in the order of the first two.

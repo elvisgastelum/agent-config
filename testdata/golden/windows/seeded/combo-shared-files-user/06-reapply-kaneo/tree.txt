@@ -38,7 +38,7 @@ HOME/.claude/skills/kaneo-work-tracking/SKILL.md	0644	327049bb25be7588aede013cdf
 HOME/.claude/skills/model-ladder/	dir
 HOME/.claude/skills/model-ladder/SKILL.md	0644	7a491bd61a3100a5eba7bfa72b9606f51d8002f2f94fec65d6211c999dcf1a7d
 HOME/.claude/skills/planning/	dir
-HOME/.claude/skills/planning/SKILL.md	0644	975ca059b8f7d9bf67404dece44acdb247ba80fe48c1802d8a6f242d44a7cea3
+HOME/.claude/skills/planning/SKILL.md	0644	92874e95f4f6ec630f2ab4b5b9f296f6aaf5ce6093488b16aa3e2333e49d6ab3
 HOME/.claude/skills/t3-code/	dir
 HOME/.claude/skills/t3-code/SKILL.md	0644	ee00f3e5ed13f1ee720cf9ac8ae55454761bf9f9288c1dfe1d50dc7c4d82a4b3
 HOME/.codex/	dir
@@ -80,7 +80,7 @@ HOME/.codex/skills/kaneo-work-tracking/SKILL.md	0644	f2914bf1044fe14fbcf5fa7e86b
 HOME/.codex/skills/model-ladder/	dir
 HOME/.codex/skills/model-ladder/SKILL.md	0644	024288f8eec4c40ae06f057909de146d8fd938ae07723ddefb0e939706a2d2eb
 HOME/.codex/skills/planning/	dir
-HOME/.codex/skills/planning/SKILL.md	0644	ffa22f1e9a9eb9a55660fa884272061fd7b6e7bfec81e7c17b69aa5bd366518d
+HOME/.codex/skills/planning/SKILL.md	0644	d9f65255ccf8ab6def9d34dfc649d1c046315ba3445bc55514e491af824921da
 HOME/.codex/skills/planning/agents/	dir
 HOME/.codex/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 HOME/.codex/skills/t3-code/	dir
@@ -91,4 +91,4 @@ HOME/.config/agent-config/config.json	0644	df2aa13deade9ef7dd6f67b7bf7b22ccfb213
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	579e24a51bfaba32cba7ae8d55012f77ee1b78e7da69262fefac1ce64f1a6f51
+HOME/.local/state/agent-config/manifest.json	0644	115a3950a6c23f9f3da82cc905305e0950deeedbfb37764d1b79fbfda6499952

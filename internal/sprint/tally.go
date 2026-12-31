@@ -2,6 +2,7 @@ package sprint
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -158,10 +159,10 @@ var (
 	ruleID = regexp.MustCompile(`\bR[1-9][0-9]*\b`)
 )
 
-// tickets are the tickets of a plan by their id.
+// tickets are the tickets of a plan in the order they were made.
 func tickets(p planstore.TeamPlan) []Ticket {
 	out := make([]Ticket, 0, len(p.Tickets))
-	for _, t := range p.Tickets {
+	for _, t := range slices.SortedFunc(maps.Values(p.Tickets), planstore.TeamTicket.Compare) {
 		epic := p.Epics[t.Epic]
 		text := t.Title + "\n" + t.Outcome + "\n" + t.DoneWhen
 		prds := ids(prdID, text)
@@ -178,7 +179,6 @@ func tickets(p planstore.TeamPlan) []Ticket {
 		out = append(out, Ticket{Plan: p.ID, ID: t.ID, Tracker: t.Tracker, Title: t.Title, Epic: epic.Title, Sprint: t.Sprint, Status: t.Status,
 			State: state, Points: t.Points, Assignee: t.Assignee, Repo: t.Repo, Due: t.Due, PRDs: prds, Rules: ids(ruleID, text)})
 	}
-	slices.SortFunc(out, func(a, b Ticket) int { return strings.Compare(a.ID, b.ID) })
 	return out
 }
 

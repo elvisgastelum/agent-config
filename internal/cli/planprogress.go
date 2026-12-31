@@ -49,7 +49,7 @@ func newPlanProgressCommand() *cobra.Command {
 			if len(res.Rows) > 0 && len(res.Rows[0]) > 0 {
 				tracker = progressText(res.Rows[0][0])
 			}
-			res, err = planstore.Query(ctx, p, "SELECT id, title, status, tracker_id FROM tickets ORDER BY id", planstore.Options{})
+			res, err = planstore.Query(ctx, p, "SELECT id, title, status, tracker_id FROM tickets ORDER BY created_at, id", planstore.Options{})
 			if err != nil {
 				return err
 			}

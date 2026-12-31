@@ -44,7 +44,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\continue"
       ],
-      "sha": "714522a3b5ef59e6ed0e7607b3bf9314d4f426b294ac52a1db3b27098d5e236e",
+      "sha": "388d996f5b84eb75e2100a3dc22bf4e55bab612ae37e7d806365a59558d1cd66",
       "version": "<VERSION>"
     },
     {
@@ -70,7 +70,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\brief"
       ],
-      "sha": "f94548558cf72079f0363b1e7abadf1f1016a7f7f5750ddf01b273e02251e7b7",
+      "sha": "fe1ba3ed2b5f9aeb2d4937b163d3b007dbc84b4d04421346cc147aac0ea9ab6f",
       "version": "<VERSION>"
     },
     {
@@ -96,7 +96,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "ffa22f1e9a9eb9a55660fa884272061fd7b6e7bfec81e7c17b69aa5bd366518d",
+      "sha": "d9f65255ccf8ab6def9d34dfc649d1c046315ba3445bc55514e491af824921da",
       "version": "<VERSION>"
     },
     {

@@ -4,11 +4,11 @@ HOME/.config/agent-config/config.json	0644	535d0546801994dfeebfc35f8a860411be13c
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	760a08a4f5b776dbff4b02b1230e51d2531ecde6df611bce298d9e44cd714467
+HOME/.local/state/agent-config/manifest.json	0644	1802f32145238b91948d84be9bd694d212756fc2e10561b4f50e7d6c060377c5
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/planning/	dir
-PROJECT/.agents/skills/planning/SKILL.md	0644	d0bdc4b8bf3d02135284fbd1c7e724f0f6ade60c6ef4efb93ab6eebc99bbe82b
+PROJECT/.agents/skills/planning/SKILL.md	0644	1a2430c1b983bf6be2eb4994a81f52b3f539c061a4dc3d7a9388336bccb21eaa
 PROJECT/.agents/skills/planning/agents/	dir
 PROJECT/.agents/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.claude/	dir
@@ -19,7 +19,7 @@ PROJECT/.claude/agents/planner-fast.md	0644	93fec4819d8af4e7ddc8752b33333d092849
 PROJECT/.claude/settings.json	0644	93b1fb78774b70f6277ce66abe7e8301bad338d6c525b3cc7efb3e690eaf5544
 PROJECT/.claude/skills/	dir
 PROJECT/.claude/skills/planning/	dir
-PROJECT/.claude/skills/planning/SKILL.md	0644	47a92a0579734ac479d65f6aa4cfb0458fdf3f1c35b14fc4541905943c988b97
+PROJECT/.claude/skills/planning/SKILL.md	0644	c4a232df11456927851d8133dbbb772b6b8d55cae513fe3e3aadbeb4c2208a96
 PROJECT/.codex/	dir
 PROJECT/.codex/agents/	dir
 PROJECT/.codex/agents/planner-balanced.toml	0644	cef19c31b383d68c30e54b944ab55448dc280f87062072e8d3f64852176d11df
@@ -31,13 +31,13 @@ PROJECT/.opencode/agents/planner-balanced.md	0644	8e385265b662a302996366b3826ae0
 PROJECT/.opencode/agents/planner-deep.md	0644	28ec46ada961b54dd5caf28e0af00aba212a83945bc47fba894d7e632f3fbb24
 PROJECT/.opencode/agents/planner-fast.md	0644	ea44ea0afbf780c9a5a3daff089fa1a02117f3c19ba31951cc7571f75f883583
 PROJECT/.opencode/commands/	dir
-PROJECT/.opencode/commands/planning.md	0644	e3b4539d1a37ea64d3de37445f80e6f0c26a203b0eb7400be6f07fb38c0422a3
+PROJECT/.opencode/commands/planning.md	0644	d395086d3be1b72f2cbfe5fb773eee35369ffb3ef3a56af968b6c4b176b9074d
 PROJECT/.pi/	dir
 PROJECT/.pi/agents/	dir
 PROJECT/.pi/agents/planner-balanced.md	0644	c5f458e884b7fbb130e4050367d94f1252942dff544a8bebfe3a33e1c6d1a8a1
 PROJECT/.pi/agents/planner-deep.md	0644	277f8a2499a7f758e46d6f9c31b1c2672a2b79ca7314713981a069f7816f684d
 PROJECT/.pi/agents/planner-fast.md	0644	3f9f823d1152d207fec734d885cd776e76b90fb6440ee1bb7549c2e5b77abd6d
 PROJECT/.pi/prompts/	dir
-PROJECT/.pi/prompts/planning.md	0644	cdd27d68d2a945636bcfbd2931e04f37d1921455533543bbdf5b8522b6c9cb8d
+PROJECT/.pi/prompts/planning.md	0644	3b06122ca272b68281b8bfa974f08fa81ae52645d1f358fb056bb749de5d8513
 PROJECT/AGENTS.md	0644	c44169505cece6fdd10abf7b045e2fb496c817f3ec15aa6e20bcb5c666c6face
 PROJECT/CLAUDE.md	0644	c44169505cece6fdd10abf7b045e2fb496c817f3ec15aa6e20bcb5c666c6face

@@ -98,4 +98,4 @@ GROUP BY layer.ticket_id;
 --   decisions.supersedes: the id of the older decision this one replaces
 -- blocks also joins tickets of different repos. The open, unblocked tickets of one repo:
 --   SELECT t.id, t.title, t.status, t.repo, t.assignee FROM waves w JOIN tickets t ON t.id = w.ticket_id
---   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.id;
+--   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.created_at, t.id;

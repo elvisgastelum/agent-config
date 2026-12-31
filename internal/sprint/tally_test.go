@@ -101,6 +101,11 @@ func TestOpen(t *testing.T) {
 	if r.Tickets[0].Points != 8 || r.Tickets[0].Sprint != "sprint-2026-01" || len(r.Incomplete) != 2 {
 		t.Errorf("backlog = %+v", r)
 	}
+	first, second := ticket("RAG-Z", "todo", 1, end), ticket("RAG-B", "todo", 1, end)
+	first.Made, second.Made = "1", "2"
+	if got := states(Open([]planstore.TeamPlan{plan("12-2026/f", "active", second, first)}).Tickets); got != "f/RAG-Z=to_do f/RAG-B=to_do" {
+		t.Errorf("readable ids: %s, want the order they were made in", got)
+	}
 	if got := Open(nil).Text(); got != "no open tickets\n" {
 		t.Errorf("empty = %q", got)
 	}

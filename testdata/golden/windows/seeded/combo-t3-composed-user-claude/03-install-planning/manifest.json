@@ -13,7 +13,7 @@
         "<HOME>\\.claude\\skills",
         "<HOME>\\.claude"
       ],
-      "sha": "b2c08d3f17d6bfa3528f32a4af0bfa8e151372fdb4aee8496d9080afcacc6388",
+      "sha": "66f0a411987ca9377cd43916c2d08c250a682c2e4ab0e153894483d47e2ff625",
       "version": "<VERSION>"
     },
     {
@@ -26,7 +26,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\brief"
       ],
-      "sha": "47fa2db62950aab20fd9af0bff71d49252dc87065619fd17627fd4c8d5378d85",
+      "sha": "b1024ae975ebfcbd1cd0a7087f4e44ac53e00b4965dc49fb42e0d60fe9b7ecd4",
       "version": "<VERSION>"
     },
     {
@@ -58,7 +58,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "47a92a0579734ac479d65f6aa4cfb0458fdf3f1c35b14fc4541905943c988b97",
+      "sha": "c4a232df11456927851d8133dbbb772b6b8d55cae513fe3e3aadbeb4c2208a96",
       "version": "<VERSION>"
     },
     {

@@ -178,7 +178,7 @@ func ticketList(all []planstore.TicketProgress, every bool) (items []planstore.T
 		if c := rank(a) - rank(b); c != 0 {
 			return c
 		}
-		return strings.Compare(a.ID, b.ID)
+		return a.Compare(b)
 	})
 	return items, todo
 }

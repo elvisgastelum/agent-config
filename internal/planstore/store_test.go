@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -233,6 +234,76 @@ func TestReadableIDsOfALocalPlan(t *testing.T) {
 	if err != nil || p.Repo == nil || planrepotest.ReadText(t, file(p, mine)) != text {
 		t.Errorf("the moved plan: %+v, %v", p, err)
 	}
+}
+
+// TestReadableOrder: what Go code reads of a plan is in the order the records were made in, which their ids do not say.
+func TestReadableOrder(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	p := newPlan(t, s, "slice")
+	id := func(sql string) string { t.Helper(); return run(t, p, sql).Rows[0][0].(string) }
+	var epics, tickets, decisions []string
+	for range 6 {
+		epics = append(epics, id(addEpic))
+		tickets = append(tickets, id("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('"+epics[0]+"', 't', 'o', 'd', 'P1', 'x') RETURNING id"))
+		decisions = append(decisions, id("INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user') RETURNING id"))
+	}
+	loop := []string{id("INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x') RETURNING id"),
+		id("INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x') RETURNING id")}
+	run(t, p, fmt.Sprintf("INSERT INTO blocks (blocker, blocked) VALUES ('%s', '%s'), ('%[2]s', '%[1]s')", loop[0], loop[1]))
+	check := func(what string, got, want []string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", what, got, want)
+		}
+	}
+
+	v, err := planstore.LoadView(ctx, s.Info, p)
+	if err != nil || len(v.Waves) != 1 {
+		t.Fatalf("%+v, %v", v, err)
+	}
+	var got []string
+	for _, e := range v.Epics {
+		got = append(got, e.ID)
+	}
+	check("epics", got, epics)
+	got = nil
+	for _, t := range v.Tickets {
+		got = append(got, t.ID)
+	}
+	check("tickets", got, append(slices.Clone(tickets), loop...))
+	check("wave 1", v.Waves[0], tickets)
+	check("cycle", v.Cycle, loop)
+	refs, err := p.TicketRefs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	for _, t := range refs {
+		got = append(got, t.ID)
+	}
+	check("refs", got, append(slices.Clone(tickets), loop...))
+
+	team, err := s.Team(ctx, nil)
+	if err != nil || len(team) != 1 {
+		t.Fatalf("%+v, %v", team, err)
+	}
+	got = nil
+	for _, t := range slices.SortedFunc(maps.Values(team[0].Tickets), planstore.TeamTicket.Compare) {
+		got = append(got, t.ID)
+	}
+	check("team", got, append(slices.Clone(tickets), loop...))
+	got = nil
+	last := time.Now().Add(-time.Hour).UnixMilli() << 19 // as an old plan makes an id
+	for _, d := range team[0].Decisions {
+		if got = append(got, d.ID); d.Made <= last {
+			t.Errorf("decision %s: made %d after %d", d.ID, d.Made, last)
+		}
+		last = d.Made
+	}
+	check("decisions", got, decisions)
 }
 
 // TestStoreOneLock: writers of two plans, each with its own engine, take turns on the lock of the

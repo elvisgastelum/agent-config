@@ -251,7 +251,7 @@ GROUP BY layer.ticket_id;
 --   decisions.supersedes: the id of the older decision this one replaces
 -- blocks also joins tickets of different repos. The open, unblocked tickets of one repo:
 --   SELECT t.id, t.title, t.status, t.repo, t.assignee FROM waves w JOIN tickets t ON t.id = w.ticket_id
---   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.id;
+--   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.created_at, t.id;
 ```
 
 Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Leave the id out of an insert and end the insert with `RETURNING id` to read the id agi gave the row. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
