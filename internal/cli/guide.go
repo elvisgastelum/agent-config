@@ -19,7 +19,6 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/guide/serve"
 	"github.com/elvisgastelum/agent-config/internal/guide/web"
 	"github.com/elvisgastelum/agent-config/internal/guide/workflows"
-	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // guideList is the word that lists the pages instead of naming one.
@@ -148,15 +147,7 @@ func serveGuide(cmd *cobra.Command, port string, exact bool) error {
 	}
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	b, err := GuideBook()
-	if err != nil {
-		return err
-	}
-	file, err := guideEPUB(b)
-	if err != nil {
-		return err
-	}
-	site, err := web.Site(b, web.Options{EPUB: file, Version: version.String()})
+	site, err := GuideSite(thisBuild())
 	if err != nil {
 		return err
 	}
@@ -170,7 +161,8 @@ func writeGuide(cmd *cobra.Command, o guideOptions) error {
 	if err != nil {
 		return err
 	}
-	data, err := guideEPUB(b)
+	agiVersion, date := thisBuild()
+	data, err := guideEPUB(b, agiVersion, date)
 	if err != nil {
 		return err
 	}
