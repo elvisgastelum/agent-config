@@ -16,7 +16,7 @@ Generated files clash too. Lockfiles, snapshots and route lists count as shared 
 
 ## Read the waves
 
-- Run `agi run query --plan <id> "SELECT * FROM waves ORDER BY wave"`.
+- Run `agi run query --plan <id> "SELECT w.* FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY w.wave, t.rowid"`.
 - Wave 1 is every open ticket, in progress too, without an unfinished blocker. Higher waves follow.
 - An open ticket missing from the list sits in a cycle or behind one. Fix its blockers.
 - The view ignores touches. Compare them yourself and move clashes to a later wave.

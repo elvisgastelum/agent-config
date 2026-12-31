@@ -1,7 +1,7 @@
 ---
 title: Novedades del equipo por MCP
 summary: Lee las novedades de tu equipo y aparta tickets libres desde un agente
-source: 97264878adc2
+source: 4f690f9134be
 ---
 
 ## Qué cambia para ti {#what-changes-for-you}
@@ -34,9 +34,9 @@ Tu equipo trabaja en la exportación de reservaciones. Abres un agente en el rep
 ```output
 Tickets to start next: 1 of 1
 
-- ticket 1mb4kck7ab1234 in plan 12-2026/bookings-export,
+- ticket BOE-M6D3H in plan 12-2026/bookings-export,
   of this repository, assigned to nobody
-  title of 1mb4kck7ab1234, by the author of its commit,
+  title of BOE-M6D3H, by the author of its commit,
   "ana": "Página de descarga"
 
 Not offered here: 1 not started that somebody has claimed,
@@ -46,7 +46,7 @@ Not offered here: 1 not started that somebody has claimed,
 Dices "Tómalo". Llama a `claim`, y la respuesta dice que el ticket ya es tuyo:
 
 ```output
-claimed 1mb4kck7ab1234 in plan 12-2026/bookings-export.
+claimed BOE-M6D3H in plan 12-2026/bookings-export.
   It is yours now.
 ```
 

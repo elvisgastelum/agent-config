@@ -66,10 +66,11 @@ the plan and answers.
 **You see** this, with the path shortened:
 
 ```output
-created 12-2026/bookings-export in ~/shop/.plans/12-2026/bookings-export (tracker store)
+created 12-2026/bookings-export in ~/shop/.plans/12-2026/bookings-export (tracker store, ids BOE-...)
 ```
 
-`12-2026/bookings-export` is the plan id: month and name. You use it below. Yours has your month.
+`12-2026/bookings-export` is the plan id: month and name. You use it below. Yours has your month. The
+id of each ticket starts with `BOE`, three letters from the name.
 
 **Why**: the plan is on disk from the first minute, so nothing depends on the agent's memory.
 Planning changes no code. In Claude Code a guard refuses every file change outside `.plans`. In the
@@ -146,15 +147,15 @@ wave is a group of tickets that can start together.
 **You see** the waves. This command shows them:
 
 ```sh
-agi run query --plan 12-2026/bookings-export "SELECT wave, id, title FROM waves JOIN tickets ON id = ticket_id ORDER BY wave"
+agi run query --plan 12-2026/bookings-export "SELECT wave, id, title FROM waves JOIN tickets ON id = ticket_id ORDER BY wave, tickets.rowid"
 ```
 
 ```output
-wave  id              title
-----  --------------  -------------------------------
-1     1mb4k517yxp6ys  Read the bookings of one member
-2     1mb4k518gj3gpa  Download the bookings as CSV
-2     1mb4k51916ej0f  Add the export button
+wave  id         title
+----  ---------  -------------------------------
+1     BOE-7RB4N  Read the bookings of one member
+2     BOE-K2X9T  Download the bookings as CSV
+2     BOE-7K2MX  Add the export button
 ```
 
 The first ticket is alone: the other two need its result. The two of wave 2 change different files,
@@ -176,7 +177,7 @@ Planning done. Start the work in a fresh session: /continue.
 type `/continue`.
 
 **What happens**: the agent finds the plan in `.plans` and shows the tickets that can start. You pick
-the first. With its id you skip that: `/continue 1mb4k517yxp6ys`. The agent marks the ticket as in
+the first. With its id you skip that: `/continue BOE-7RB4N`. The agent marks the ticket as in
 progress, makes a branch named after the ticket, and writes the code with its tests. A branch is a
 separate line of work in git.
 
@@ -188,11 +189,11 @@ agi run plan progress --plan 12-2026/bookings-export
 
 ```output
 plan 12-2026/bookings-export: progress from local
-ticket          tracker  title                            status       owner  source
---------------  -------  -------------------------------  -----------  -----  ------
-1mb4k517yxp6ys  -        Read the bookings of one member  in_progress  -      local
-1mb4k518gj3gpa  -        Download the bookings as CSV     todo         -      local
-1mb4k51916ej0f  -        Add the export button            todo         -      local
+ticket     tracker  title                            status       owner  source
+---------  -------  -------------------------------  -----------  -----  ------
+BOE-7RB4N  -        Read the bookings of one member  in_progress  -      local
+BOE-K2X9T  -        Download the bookings as CSV     todo         -      local
+BOE-7K2MX  -        Add the export button            todo         -      local
 ```
 
 **Why** a fresh session: the interview filled the old one. A new one reads only the ticket, so it
@@ -278,11 +279,11 @@ plan. agi reads the plan and lists its tickets.
 
 ```output
 plan 12-2026/bookings-export: progress from local
-ticket          tracker  title                            status  owner  source
---------------  -------  -------------------------------  ------  -----  ------
-1mb4k517yxp6ys  -        Read the bookings of one member  done    -      local
-1mb4k518gj3gpa  -        Download the bookings as CSV     done    -      local
-1mb4k51916ej0f  -        Add the export button            done    -      local
+ticket     tracker  title                            status  owner  source
+---------  -------  -------------------------------  ------  -----  ------
+BOE-7RB4N  -        Read the bookings of one member  done    -      local
+BOE-K2X9T  -        Download the bookings as CSV     done    -      local
+BOE-7K2MX  -        Add the export button            done    -      local
 ```
 
 Everything is in the plan folder as small text files: facts, decisions with their reason, gaps and

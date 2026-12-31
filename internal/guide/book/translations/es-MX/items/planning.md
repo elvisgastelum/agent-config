@@ -1,7 +1,7 @@
 ---
 title: Planeación
 summary: Te entrevista sobre el trabajo y escribe tickets revisados antes de cualquier código
-source: ba74188d428d
+source: 27ebf66c3db6
 ---
 
 ## Qué cambia para ti {#what-changes-for-you}
@@ -28,10 +28,10 @@ Escribe dos tickets, el botón y el archivo. La lista del ticket del archivo dic
 
 ```output
 plan 12-2026/bookings-export: progress from local
-ticket          tracker  title                     status  owner  source
---------------  -------  ------------------------  ------  -----  ------
-1mb4kn7gbeycb6  -        Botón de exportar         todo    -      local
-1mb4kn7h389jra  -        Archivo de reservaciones  todo    -      local
+ticket     tracker  title                     status  owner  source
+---------  -------  ------------------------  ------  -----  ------
+BOE-7K2MX  -        Botón de exportar         todo    -      local
+BOE-Q4T9C  -        Archivo de reservaciones  todo    -      local
 ```
 
 Con `brief` y `continue` instalados, el informe termina con un aviso: la planeación acabó y el trabajo empieza en una sesión nueva.
