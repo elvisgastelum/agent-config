@@ -136,7 +136,7 @@ func TestSyncStops(t *testing.T) {
 		r.A.Git("rm", "-q", ".gitignore")
 		r.A.Write("plan-repo.json", strings.Replace(Settings, "\"format\": 1", "\"format\": 9", 1))
 	})
-	refused("newer", "plan-repo.json", "agi self-update", "keeps the plans it has")
+	refused("newer", "plan-repo.json", "agi self-update", "has not pushed waits here")
 	push("broken", func() { r.A.Write("plan-repo.json", "{") })
 	refused("broken", "plan-repo.json", "invalid JSON")
 	push("settings gone", func() { r.A.Git("rm", "-q", "plan-repo.json") })

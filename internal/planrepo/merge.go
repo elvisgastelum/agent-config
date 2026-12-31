@@ -134,14 +134,20 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 	}
 	c := s.c
 	s.yielded = nil
-	if r.remote == "" || r.remote == r.local {
+	if r.remote == "" {
 		return nil
+	}
+	if r.remote == r.local {
+		return c.keepNewer(nil)
 	}
 	forward := r.local == ""
 	if !forward {
 		have, err := c.isAncestor(ctx, r.remote, r.local)
-		if err != nil || have {
+		if err != nil {
 			return err
+		}
+		if have {
+			return c.keepNewer(nil)
 		}
 		if forward, err = c.isAncestor(ctx, r.local, r.remote); err != nil {
 			return err
@@ -158,7 +164,16 @@ func (s *Sync) merge(ctx context.Context, r refs) error {
 		}
 		return &StopError{Key: c.Key, Path: SettingsFile, Problem: "was deleted in the plan repo", Next: "Somebody must bring it back there"}
 	}
-	if err := c.blobs(ctx, []string{id}, func(_ int, data []byte) error { return s.checkSettings(data) }); err != nil {
+	if err := c.blobs(ctx, []string{id}, func(_ int, data []byte) error {
+		err := s.checkSettings(data)
+		switch {
+		case errors.Is(err, ErrTooOld):
+			return errors.Join(err, c.keepNewer(data))
+		case err != nil:
+			return err // a mistake says nothing about the minimum, so what is kept stays
+		}
+		return c.keepNewer(nil)
+	}); err != nil {
 		return err
 	}
 	if forward {

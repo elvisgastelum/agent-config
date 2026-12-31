@@ -4,8 +4,8 @@
   "kind": "gap",
   "lens": "contract",
   "recommendation": "Decide which one is meant before the review at IPT-77: refuse reads and writes once the fetched plan-repo.json needs a newer agi, or keep the local work and correct the message, the decision and the done-when line.",
-  "resolution": null,
-  "status": "open",
+  "resolution": "agi remembers the settings of the newest fetched commit while they need a newer agi, and every read and write of the clone refuses until then.",
+  "status": "resolved",
   "ticket_id": "1maj9wvcsyz1nd",
   "why": "Decision 942699239902136110 and a done-when line of part 5 say that a binary below the minimum refuses to read or write, and the message says so too. docs/plan-repo-reference.md describes what agi does today."
 }

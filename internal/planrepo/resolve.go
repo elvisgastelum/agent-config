@@ -19,6 +19,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/private"
 	"github.com/elvisgastelum/agent-config/internal/products"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // PlansDir is the folder of a plan repo that holds the plans, each in <MM-yyyy>/<slug>. It is not
@@ -228,7 +229,7 @@ func realDir(dir string) error {
 }
 
 // Enter takes the lock of the clone, then checks that this agi may use the plan repo as it is now
-// (Check, checkFiles and Load). Every read and write of the plan repo runs between Enter and leave, with the
+// (Check, checkFiles, Load and newer). Every read and write of the plan repo runs between Enter and leave, with the
 // context it returns. See Lock for calling it while the lock is held.
 func (c *Clone) Enter(ctx context.Context) (in context.Context, leave func(), err error) {
 	if err := c.Check(); err != nil {
@@ -241,7 +242,9 @@ func (c *Clone) Enter(ctx context.Context) (in context.Context, leave func(), er
 	// Again under the lock: another agi may have changed the clone while this one waited.
 	if err = c.Check(); err == nil {
 		if err = c.checkFiles(); err == nil {
-			_, _, err = Load(c.Root)
+			if _, _, err = Load(c.Root); err == nil {
+				err = c.newer()
+			}
 		}
 	}
 	if err != nil {
@@ -249,6 +252,35 @@ func (c *Clone) Enter(ctx context.Context) (in context.Context, leave func(), er
 		return nil, nil, err
 	}
 	return in, leave, nil
+}
+
+// keepNewer remembers the settings of the newest fetched commit while they need a newer agi, and forgets them with nil.
+// Such a commit is never checked out, so the files of the clone do not say so. The caller holds the lock.
+func (c *Clone) keepNewer(settings []byte) error {
+	file := filepath.Join(c.Home, newerFile)
+	if settings != nil {
+		return os.WriteFile(file, settings, 0o600)
+	}
+	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// newer fails with ErrTooOld when the plan repo, as last fetched, needs a newer agi than this one. After an update of
+// agi the kept settings refuse nothing any more, and the next sync forgets them.
+func (c *Clone) newer() error {
+	data, err := readSmall(filepath.Join(c.Home, newerFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		_, _, err = parse(data, version.Running(), version.ReleaseLine())
+		if !errors.Is(err, ErrTooOld) {
+			return nil
+		}
+	}
+	return fmt.Errorf("plan repo %s: its newest %s: %w", c.Key, SettingsFile, err)
 }
 
 // BodyRecord returns the record that the Markdown body rel describes. Both are slash paths in the
