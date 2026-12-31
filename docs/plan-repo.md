@@ -171,7 +171,8 @@ Every `agi` command that runs in a connected repository syncs the clone, whateve
 
 Nothing runs in the background, so a change reaches a teammate with their next `agi` command. A sync that fails prints a
 `warning:` line on stderr. The command still runs, on the plans that this machine has, and its output and exit code stay
-the same. Only Ctrl-C during the first half ends the command.
+the same. There are two exceptions: Ctrl-C during the first half ends the command, and a plan repo that needs a newer
+agi stops every command that uses its plans, see [Which agi may use it](plan-repo-reference.md#which-agi-may-use-it).
 
 **When it does not push:**
 
@@ -241,8 +242,8 @@ file with these lines, also when they are inside a code block; the number tells 
 When one side deleted a file and the other changed it, agi keeps the changed file and says so. With a changed body it
 keeps the record too.
 
-**When agi stops** without a change, it says why and what to do. Your plans stay readable, and your changes stay
-committed on this machine. The reasons are:
+**When agi stops** without a change, it says why and what to do. Your changes stay committed on this machine, and
+the plans stay readable, except with the last of these reasons:
 
 - a record changed on both sides after all, see [Known limits](#known-limits);
 - somebody started a rebase or merge in the clone by hand;

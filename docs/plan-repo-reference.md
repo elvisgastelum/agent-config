@@ -37,11 +37,11 @@ A code repo names its plan repo and its product with [`planRepo`](settings.md#pl
 
 `agi` checks `format` and `minAgiVersion` before anything else in the file. When it is older than the minimum, it says which version is needed, which one
 is running, and the channel to switch to with the command. It also refuses a newer `format`: the
-message names both format numbers and `agi self-update`. What it does then depends on the machine:
+message names both format numbers and `agi self-update`. In both cases `agi` neither reads nor writes the plan repo, and pushes
+nothing.
 
-- **It has no clone yet, or its clone has the new settings already:** agi neither reads nor writes the plan repo.
-- **Its clone is from before the minimum was raised:** agi does not take the newer commits and pushes nothing, and each command says so. The plans of that
-  clone still work, also for writes. Those wait on this machine, and are shared by the first command after the update. A claim is `pending` until then.
+A machine learns of a raised minimum with the first command that reaches the remote after it, and refuses from then on, offline too. Nothing is lost:
+what that machine had not pushed waits in its clone, and the first command after the update shares it.
 
 `agi run plan repo create` writes `0.37.0`, the first release that can use a plan repo, as the first minimum. A build with an older
 version writes its own. A later release does not raise it by itself.
@@ -81,6 +81,7 @@ under `plan-repos/<name>/`, which only you can open:
 | `engines/<MM-yyyy>/<slug>/` | the `plan.sqlite` engine of a plan, and an `export.sqlite` made without `--out` |
 | `lock`, `network.lock` | the lock of the clone, and the one under which agi reaches the remote |
 | `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
+| `newer-settings` | the `plan-repo.json` of the plan repo while it needs a [newer `agi`](#which-agi-may-use-it) |
 | `sync-*` | temporary files of a running [sync](plan-repo.md#sync) |
 | `claims-read` | which events and snapshots are not about a [claim](plan-repo.md#claiming-a-ticket), so agi reads those once. It may be deleted |
 | `claims-pushed` | takeovers of claims that agi saw in the remote. It may be deleted |

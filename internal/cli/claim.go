@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
@@ -98,13 +99,18 @@ func findTicket(cmd *cobra.Command, plans []planstore.Plan, typed string) (plans
 
 // sayClaimed prints how the claim ended, after the push. It fails when another claim was first.
 func sayClaimed(cmd *cobra.Command, t planstore.TicketRef, id string, old *planstore.Claim) error {
-	c, err := t.Plan.ClaimByID(cmd.Context(), id)
-	if err != nil {
-		return err
-	}
 	from := ""
 	if old != nil {
 		from = ", taken over from " + planstore.Who(old.Origin)
+	}
+	c, err := t.Plan.ClaimByID(cmd.Context(), id)
+	if errors.Is(err, planrepo.ErrTooOld) { // the push found that out, after the claim or its renewal was written
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "pending %s: %s%s\nThis agi is too old to push the claim or to check it, so do not count on it yet. The first agi command after the update of agi sends it; `agi run claim` then shows whether it counts.\n",
+			t.Name(), planstore.PlainText(t.Title, 0), from)
+		return err
+	}
+	if err != nil {
+		return err
 	}
 	out := cmd.OutOrStdout()
 	switch c.State {
@@ -130,7 +136,7 @@ func sayClaimed(cmd *cobra.Command, t planstore.TicketRef, id string, old *plans
 
 func sayReleased(cmd *cobra.Command, t planstore.TicketRef, id string) error {
 	c, err := t.Plan.ClaimByID(cmd.Context(), id)
-	if err != nil {
+	if err != nil && !errors.Is(err, planrepo.ErrTooOld) { // that one the push found out, after the release was written
 		return err
 	}
 	later := ""

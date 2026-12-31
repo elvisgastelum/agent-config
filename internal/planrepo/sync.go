@@ -40,6 +40,7 @@ const (
 	limitGC     = 10 * time.Second // git tidies its objects for this long at most
 	fetchedFile = "fetched"        // in Clone.Home: its time is when the last good fetch began
 	notesFile   = "notes"          // in Clone.Home: what a sync has to say and has not said yet, see restore.go
+	newerFile   = "newer-settings" // in Clone.Home: the settings of the plan repo while they need a newer agi, see keepNewer
 	silentFile  = "no-answer"      // in Clone.Home: its time is when the remote last did not answer in time
 )
 
@@ -557,13 +558,18 @@ func (s *Sync) usable() (bool, error) {
 	return false, err
 }
 
-// checkSettings refuses a commit whose settings file this agi cannot use, before it replaces the one in use:
-// the plans on this machine stay readable.
+// checkSettings refuses a commit whose settings file this agi cannot use, before it replaces the one in use. With one that
+// holds a mistake the plans on this machine stay usable; one that needs a newer agi closes them too, see keepNewer.
 func (s *Sync) checkSettings(data []byte) error {
-	if _, _, err := parse(data, version.Running(), version.ReleaseLine()); err != nil {
-		return fmt.Errorf("plan repo %s: agi does not use the newest commit, because of its %s: %w. This machine keeps the plans it has, and nothing is pushed", s.c.Key, SettingsFile, err)
+	_, _, err := parse(data, version.Running(), version.ReleaseLine())
+	if err == nil {
+		return nil
 	}
-	return nil
+	then := "This machine keeps the plans it has, and nothing is pushed"
+	if errors.Is(err, ErrTooOld) {
+		then = "What this machine has not pushed waits here until then"
+	}
+	return fmt.Errorf("plan repo %s: agi does not use the newest commit, because of its %s: %w. %s", s.c.Key, SettingsFile, err, then)
 }
 
 // push sends the commits of this machine. When another machine was faster, it fetches, merges and tries again.
