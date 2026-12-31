@@ -880,6 +880,37 @@ func TestRestoreRecords(t *testing.T) {
 			t.Errorf("records = %+v, %v", m, err)
 		}
 	})
+	// The restored version calls the item kaneo and wrote its files again. What the replaced version
+	// installed as track, which is kaneo under its new name, is nothing it knows or will ever remove.
+	t.Run("item renamed since", func(t *testing.T) {
+		for _, fails := range []bool{false, true} {
+			w, o := setup(t)
+			if fails {
+				if err := os.WriteFile(w.in.exe, []byte(reapplyScript("0.34.0", 1)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			seedInstalled(t, w.env, "0.34.0")
+			if err := os.WriteFile(w.env.ConfigPath(), []byte(`{"catalog":[{"item":"kaneo","runtimes":["claude"]}]}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			update(t, o)
+			old := record(t, w.env, "kaneo@user", "old", "0.34.0")
+			moved := record(t, w.env, "kaneo@user", "moved", "0.35.0")
+			since := record(t, w.env, "track@user", "since", "0.35.0")
+			o.Current = "0.35.0"
+			if res := w.restore(t, o); res.Err != nil || res.Reapplied == fails || len(res.Notes) != 0 {
+				t.Fatalf("restore = %+v", res)
+			}
+			if !exists(osFS{}, old) || !exists(osFS{}, moved) {
+				t.Error("a file of the listed item is gone")
+			}
+			// Before the re-apply worked, nothing of the item may go.
+			if got := exists(osFS{}, since); got != fails {
+				t.Errorf("re-apply fails: %v, but what was installed under the new name is there: %v", fails, got)
+			}
+		}
+	})
 	t.Run("re-apply fails", func(t *testing.T) {
 		w, o := setup(t)
 		if err := os.WriteFile(w.in.exe, []byte(reapplyScript("0.34.0", 1)), 0o755); err != nil {
