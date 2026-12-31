@@ -1,0 +1,11 @@
+{
+  "detail": "Windows CI runs only by hand (docs/release.md:58)",
+  "id": 943067773351643706,
+  "kind": "gap",
+  "lens": "delivery",
+  "recommendation": "update doctor-windows.yaml and its page; require a green manual windows run before tagging",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Windows could ship broken"
+}

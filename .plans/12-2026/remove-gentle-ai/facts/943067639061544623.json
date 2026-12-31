@@ -1,0 +1,6 @@
+{
+  "fact": "install appears to undo recorded operations it no longer plans; needs a test for review-models records",
+  "id": 943067639061544623,
+  "source": "internal/app/plan.go:100-138",
+  "topic": "upgrade"
+}

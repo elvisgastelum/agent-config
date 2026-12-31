@@ -1,0 +1,6 @@
+{
+  "fact": "this Linux machine has no gentle-ai, engram, gga or gentle-pi binary, data dir, service or config mention; only agi-written leftovers: model-ladder SKILL.md section and config.json review-models/reviewTiers",
+  "id": 943067639061562581,
+  "source": "~/.claude/skills/model-ladder/SKILL.md:127-129; ~/.config/agent-config/config.json:8,68-74",
+  "topic": "machine"
+}

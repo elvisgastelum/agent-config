@@ -1,0 +1,6 @@
+{
+  "fact": "TS goldens are frozen: departures need a normalisation rule or testdata/differences; checkDoctorOutput must learn the removed line",
+  "id": 943067639061482800,
+  "source": "docs/golden.md:190-194; internal/golden/replay_doctor_test.go:91",
+  "topic": "tests"
+}

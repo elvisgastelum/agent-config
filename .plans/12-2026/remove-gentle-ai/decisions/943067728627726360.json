@@ -1,0 +1,8 @@
+{
+  "answer": "Yes, delete them",
+  "decided_by": "user",
+  "id": 943067728627726360,
+  "question": "Delete saved review-models and reviewTiers on upgrade?",
+  "topic": "config",
+  "why": "clean config"
+}

@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-12-31 23:11:25",
+  "kind": "feat",
+  "outcome": "agi no longer installs, configures, checks or mentions Gentle AI, upgrades clean up what older versions wrote, and this machine is confirmed free of it",
+  "request": "Remove and do not depend anymore on gentle-ai integrations on the agent config, it is deprecated and not used anymore on new machines, also help me to uninstall all the gentle ai things on this machine",
+  "state": "active",
+  "status": "written",
+  "title": "remove-gentle-ai",
+  "tracker": "store"
+}

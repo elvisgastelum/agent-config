@@ -1,0 +1,11 @@
+{
+  "detail": "four model-ladder-user-*-custom golden scenarios run --review review-risk=deep",
+  "id": 943067773351643704,
+  "kind": "red_flag",
+  "lens": "delivery",
+  "recommendation": "strip that flag pair in replay translation (internal/golden/tsrename/tsrename.go:23); test the error separately",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "they would fail with the new usage error"
+}

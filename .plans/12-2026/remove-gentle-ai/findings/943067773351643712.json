@@ -1,0 +1,11 @@
+{
+  "detail": "one story cannot cover code, release and machine cleanup",
+  "id": 943067773351643712,
+  "kind": "gap",
+  "lens": "delivery",
+  "recommendation": "three stories: removal, release (CHANGELOG, tag, dispatch, release run row), cleanup on both machines",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "they finish at different times"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "- Before anything is deleted, an inventory of both machines (the Mac over ssh personal) lists the exact paths, packages, services, MCP entries and shell lines of gentle-ai, engram, gga and gentle-pi, and of the review-models leftovers agi wrote\n- On each machine the released agi is installed and reapplied before Gentle AI is uninstalled\n- config.json on each machine has no review-models component and no reviewTiers key, the model-ladder SKILL.md has no Gentle AI text, and agent files and opencode.json hold no review-models values that agi wrote\n- What the inventory lists for Gentle AI is uninstalled or removed, and nothing outside that list is touched\n- Engram data found on the Mac is deleted for good, with no backup, as the user accepted\n- A second run of the inventory on both machines finds nothing and agi doctor shows no gentle-ai line\n- The inventory records whether Pi on the Mac depends on gentle-pi; if it does, the user is told before removal and picks a replacement or accepts the loss",
+  "epic_id": null,
+  "id": "1mb76jrqns2zrp",
+  "kind": "story",
+  "outcome": "Both machines run the released agi and are confirmed free of Gentle AI, Engram data included.",
+  "size": "P3",
+  "title": "Clean Gentle AI from this Linux machine and the personal Mac",
+  "touches": "this Linux machine and the personal Mac: ~/.config/agent-config, ~/.claude, ~/.pi, opencode and Codex config, shell profiles, packages, services, Engram data",
+  "tracker_id": null
+}

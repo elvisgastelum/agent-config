@@ -1,0 +1,11 @@
+{
+  "detail": "golden differences are broad",
+  "id": 943067773351643705,
+  "kind": "risk",
+  "lens": "delivery",
+  "recommendation": "narrow normalisation rules; checkDoctorOutput accepts only the missing gentle-ai line; never edit TS goldens",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "whole-output ignores can hide regressions"
+}

@@ -1,0 +1,6 @@
+{
+  "fact": "doctor has a gentle-ai check, blames gentle-ai sync for drift and recommends gentle-pi",
+  "id": 943067639061353024,
+  "source": "internal/app/doctor.go:50,150,202,208-214,228; internal/ops/frontmatter.go:90",
+  "topic": "code"
+}

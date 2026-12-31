@@ -1,0 +1,8 @@
+{
+  "answer": "Yes: release, then reapply and confirm clean on both machines",
+  "decided_by": "user",
+  "id": 943067728627726363,
+  "question": "Does the ticket include the release?",
+  "topic": "release",
+  "why": "machines only get the change from a release"
+}

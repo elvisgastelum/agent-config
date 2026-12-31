@@ -1,0 +1,11 @@
+{
+  "detail": "TUI removal touches tui/ladder/ladder.go:34,233,457 beyond the two review stages",
+  "id": 943067773351643707,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": "criteria: models lead to read guard or plan, Back works, no review option",
+  "resolution": "recommended fix accepted by user; becomes done-when criteria",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "broken navigation otherwise"
+}

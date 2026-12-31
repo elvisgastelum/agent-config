@@ -1,0 +1,6 @@
+{
+  "fact": "config component review-models and key reviewTiers; unknown components and keys are preserved on save, so they need an explicit drop",
+  "id": 943067639061225022,
+  "source": "internal/config/config.go:45,140,181-183,224-232,293,324,883; unknown.go:95,112",
+  "topic": "code"
+}
