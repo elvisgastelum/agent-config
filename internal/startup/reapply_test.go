@@ -566,7 +566,7 @@ func TestReapplyReadOnlyConfigAddsNoDefault(t *testing.T) {
 	saved := tree(t, conf)
 	a := at(old, "0.31.0")
 	out := reapply(t, a)
-	if !strings.Contains(out, "commit was not added: ~/.config/agent-config/config.json cannot be written") || !strings.Contains(out, "`agi install`") {
+	if !strings.Contains(out, "commit was not added: "+a.Tildify(conf)+" cannot be written") || !strings.Contains(out, "`agi install`") {
 		t.Errorf("printed %q", out)
 	}
 	if !reflect.DeepEqual(before, tree(t, filepath.Join(home, ".claude"))) || !reflect.DeepEqual(saved, tree(t, conf)) {
