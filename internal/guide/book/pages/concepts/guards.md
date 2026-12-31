@@ -27,8 +27,14 @@ Guards come with [items](../start/glossary.md#item):
 
 ## What a refusal looks like
 
+With line breaks added:
+
 ```output
-This session is in planning mode: file writes are allowed only under .plans/ at the repository root. Planning only writes the plan in .plans/. To do this work, start a fresh session (/clear or a new session) and run /brief or /continue there.
+This session is in planning mode: file writes are allowed
+only under .plans/ at the repository root. Planning only
+writes the plan in .plans/. To do this work, start a fresh
+session (/clear or a new session) and run /brief or
+/continue there.
 ```
 
 ## What you do

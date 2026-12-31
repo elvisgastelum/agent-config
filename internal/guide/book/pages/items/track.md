@@ -28,23 +28,29 @@ Your bookings app has two repositories, `web` and `api`. You choose the plan rep
 agi install track --tracking plan-repo
 ```
 
-If the repository you are in is not connected yet, agi names the next step. Shortened output:
+If the repository you are in is not connected yet, agi names the next step. Shortened output, with line breaks added:
 
 ```output
 Applied 5 change(s). Restart running agent sessions to load them.
-agent-config: next: ~/bookings/web has no plan repo yet, so its plans stay in .plans. Connect it to the one of your team: agi run plan repo connect <remote> --product <id>
+agent-config: next: ~/bookings/web has no plan repo yet,
+  so its plans stay in .plans. Connect it to the one of your
+  team: agi run plan repo connect <remote> --product <id>
 ```
 
-Later you start a [session](../start/glossary.md#session) of Claude Code in `web`. Your agent has the news already, because a hook gave it this text. Shortened:
+Later you start a [session](../start/glossary.md#session) of Claude Code in `web`. Your agent has the news already, because a hook gave it this text. Shortened, with line breaks added:
 
 ```output
 Team inbox: 1 blocker, 1 decision
 
 Blockers
-- ticket 1mb4kck6362vsz in plan 12-2026/bookings-export is blocked by ticket 1mb4kck6yc2304 of git.example.com/team/api, which is not started, claimed by ben. 1mb4kck6362vsz is yours.
+- ticket 1mb4kck6362vsz in plan 12-2026/bookings-export
+  is blocked by ticket 1mb4kck6yc2304
+  of git.example.com/team/api, which is not started,
+  claimed by ben. 1mb4kck6362vsz is yours.
 
 Decisions
-- decision 943057361448603172 by ben in plan 12-2026/bookings-export, for the whole plan
+- decision 943057361448603172 by ben
+  in plan 12-2026/bookings-export, for the whole plan
   question: "Does the file hold cancelled bookings?"
   answer: "No"
 ```
@@ -61,7 +67,7 @@ agi install track --tracking kaneo --url https://kaneo.example.com
 
 The mode can stand in three places, and the lower one in this list wins:
 
-1. For you, everywhere: the command above.
+1. For you, everywhere: `agi install track --tracking <mode>`.
 2. For everybody in one repository: the same command with `--project .`, which writes `.plans/settings.json`. Commit that file.
 3. For you, in one repository: the file `.plans/settings.local.json`, which git ignores.
 

@@ -29,21 +29,25 @@ Install this item alone when you want only the tools.
 
 ## An example
 
-Your team works on the bookings export. You open an agent in the repository `web` and ask what is free. It calls `next`. Shortened output:
+Your team works on the bookings export. You open an agent in the repository `web` and ask what is free. It calls `next`. Shortened output, with line breaks added:
 
 ```output
 Tickets to start next: 1 of 1
 
-- ticket 1mb4kck7ab1234 in plan 12-2026/bookings-export, of this repository, assigned to nobody
-  title of 1mb4kck7ab1234, by the author of its commit, "ana": "Download page"
+- ticket 1mb4kck7ab1234 in plan 12-2026/bookings-export,
+  of this repository, assigned to nobody
+  title of 1mb4kck7ab1234, by the author of its commit,
+  "ana": "Download page"
 
-Not offered here: 1 not started that somebody has claimed, 0 that wait for a blocker.
+Not offered here: 1 not started that somebody has claimed,
+  0 that wait for a blocker.
 ```
 
 You say "Take it." It calls `claim`:
 
 ```output
-claimed 1mb4kck7ab1234 in plan 12-2026/bookings-export. It is yours now.
+claimed 1mb4kck7ab1234 in plan 12-2026/bookings-export.
+  It is yours now.
 ```
 
 If Ben had been faster, the answer would name him, and your agent would stop.
