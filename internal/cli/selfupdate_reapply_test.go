@@ -11,7 +11,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -36,9 +38,15 @@ var oldNames = map[string][2]string{
 	"oldnames.go":               {"if !ok || c.Core() {", "if !ok || c.Core() || registry[words[0]].fromSettings {"},
 }
 
-// buildAgi builds a real agi at ver, of these sources with edits: for each file the text to replace and
-// its replacement.
+// buildAgi builds a real agi at ver with no default item; see buildAgiWithDefault.
 func buildAgi(t *testing.T, ver string, edits map[string][2]string) string {
+	t.Helper()
+	return buildAgiWithDefault(t, ver, "", edits)
+}
+
+// buildAgiWithDefault builds a real agi at ver that ships item as its default ("" for none), of these
+// sources with edits: for each file the text to replace and its replacement.
+func buildAgiWithDefault(t *testing.T, ver, item string, edits map[string][2]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	replace := map[string]string{}
@@ -69,7 +77,8 @@ func buildAgi(t *testing.T, ver string, edits map[string][2]string) string {
 		bin += ".exe"
 	}
 	const pkg = "github.com/elvisgastelum/agent-config/internal/version."
-	if out, err := exec.Command("go", "build", "-overlay", overlayFile, "-ldflags", "-s -w -X "+pkg+"Version="+ver+" -X "+pkg+"Line=main", "-o", bin, "../../cmd/agi").CombinedOutput(); err != nil {
+	// DefaultItem is always set, so that a shipped default item does not reach this binary.
+	if out, err := exec.Command("go", "build", "-overlay", overlayFile, "-ldflags", "-s -w -X "+pkg+"Version="+ver+" -X "+pkg+"Line=main -X github.com/elvisgastelum/agent-config/internal/app.DefaultItem="+item, "-o", bin, "../../cmd/agi").CombinedOutput(); err != nil {
 		t.Fatalf("build agi: %v\n%s", err, out)
 	}
 	return bin
@@ -421,4 +430,185 @@ func TestUpdateNotMadeStartsNothing(t *testing.T) {
 			}
 		})
 	}
+}
+
+// selfUpdateTo updates an install of current to the binary next, as self-update --yes does, and
+// returns the installed executable and what was written.
+func selfUpdateTo(t *testing.T, next, current, target string) (exe, stdout, stderr string) {
+	t.Helper()
+	env := paths.FromOS()
+	in := selfupdatetest.NewInstall(t, current, "stable")
+	o := in.Options(selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, target, readFile(t, next), false), ""), current)
+	o.Env = &env
+	// Nothing listens there: the new binary finds no update of its own.
+	t.Setenv(selfupdate.EnvBaseURL, "http://127.0.0.1:1")
+	var out, errb bytes.Buffer
+	r := &runner{in: bufio.NewReader(strings.NewReader("")), out: &out, err: &errb}
+	cmd := newSelfUpdateCommand()
+	if err := cmd.Flags().Parse([]string{"--yes"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.selfUpdate(context.Background(), newFlagValues(cmd), o); err != nil {
+		t.Fatalf("%v\nstdout: %s\nstderr: %s", err, out.String(), errb.String())
+	}
+	return in.Exe, out.String(), errb.String()
+}
+
+// runBinary runs the agi at exe and fails unless it succeeds.
+func runBinary(t *testing.T, exe string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command(exe, args...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("agi %v: %v\n%s", args, err, out)
+	}
+	return string(out)
+}
+
+// seedCurrent is a sandbox with ~/.claude where an agi of version current, without a default item,
+// installed continue with args. It returns HOME.
+func seedCurrent(t *testing.T, current string, args ...string) string {
+	t.Helper()
+	home := sandbox(t)
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	withDefaultItem(t, "")
+	withVersion(t, current)
+	runWant(t, 0, append([]string{"install", "continue", "--runtime", "claude", "--yes"}, args...)...)
+	return home
+}
+
+// wantOnlyProjectItem fails unless the project's item is back, nothing was added for the user and the
+// marker has version ver.
+func wantOnlyProjectItem(t *testing.T, home, skill, ver string) {
+	t.Helper()
+	if !exists(skill) {
+		t.Errorf("%s was not re-applied", skill)
+	}
+	if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "continue" || cat[0]["project"] == nil {
+		t.Errorf("catalog = %v", cat)
+	}
+	claude := filepath.Join(home, ".claude")
+	if got := homeFiles(t, claude); !slices.Equal(got, []string{claude}) {
+		t.Errorf("added under ~/.claude: %v", got)
+	}
+	if m, _, err := startup.ReadMarker(paths.FromOS()); err != nil || m.Version != ver {
+		t.Errorf("marker = %+v, %v; want %s", m, err, ver)
+	}
+}
+
+// wantDefaultAdded fails unless commit is saved as automatic for claude and its skill is there.
+func wantDefaultAdded(t *testing.T, home string) {
+	t.Helper()
+	cat := savedCatalog(t, home)
+	i := slices.IndexFunc(cat, func(e map[string]any) bool { return e["item"] == "commit" })
+	if i < 0 || cat[i]["automatic"] != true || !reflect.DeepEqual(cat[i]["runtimes"], []any{"claude"}) {
+		t.Errorf("catalog = %v", cat)
+	}
+	if !exists(filepath.Join(home, ".claude", "skills", "commit", "SKILL.md")) {
+		t.Error("commit skill not installed")
+	}
+}
+
+// Updates and restores between real binaries that ship commit as the default item: they add it only
+// beside something saved at user scope, and a typed install adds it afterwards.
+func TestUpdateWithDefaultItem(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fixture releases are tar.gz archives")
+	}
+	oldLine := version.Line
+	version.Line = version.LineMain
+	t.Cleanup(func() { version.Line = oldLine })
+	const current, target = "0.35.0", "0.36.0"
+	previous := buildAgiWithDefault(t, current, "commit", nil)
+	next := buildAgiWithDefault(t, target, "commit", nil)
+
+	t.Run("a user-scope item brings the default", func(t *testing.T) {
+		home := seedCurrent(t, current)
+		_, out, errs := selfUpdateTo(t, next, current, target)
+		wantDefaultAdded(t, home)
+		for _, note := range []string{"commit was added too", "agi uninstall commit"} {
+			if n := strings.Count(out+errs, note); n != 1 {
+				t.Errorf("%q shown %d times\nstdout: %s\nstderr: %s", note, n, out, errs)
+			}
+		}
+	})
+
+	t.Run("a project item alone does not", func(t *testing.T) {
+		project := t.TempDir()
+		home := seedCurrent(t, current, "--project", project)
+		skill := filepath.Join(project, ".claude", "skills", "continue", "SKILL.md")
+		if err := os.Remove(skill); err != nil {
+			t.Fatal(err)
+		}
+		exe, out, errs := selfUpdateTo(t, next, current, target)
+		wantOnlyProjectItem(t, home, skill, target)
+		if strings.Contains(out+errs, "agi uninstall commit") {
+			t.Errorf("stdout: %s\nstderr: %s", out, errs)
+		}
+		runBinary(t, exe, "install", "--yes")
+		wantDefaultAdded(t, home)
+	})
+
+	t.Run("a restore does not either", func(t *testing.T) {
+		home := sandbox(t)
+		t.Chdir(t.TempDir())
+		project := t.TempDir()
+		if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		in := selfupdatetest.NewInstall(t, current, "pre")
+		if err := os.WriteFile(in.Exe, []byte(readFile(t, previous)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		runBinary(t, in.Exe, "install", "continue", "--runtime", "claude", "--yes", "--project", project)
+
+		env := paths.FromOS()
+		o := in.Options(selfupdatetest.Serve(t, selfupdatetest.WriteRelease(t, target, readFile(t, next), false), ""), current)
+		o.Env, o.Channel = &env, "stable"
+		var out, errb bytes.Buffer
+		r := &runner{in: bufio.NewReader(strings.NewReader("")), out: &out, err: &errb}
+		cmd := newSelfUpdateCommand()
+		if err := cmd.Flags().Parse([]string{"--yes"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.selfUpdate(context.Background(), newFlagValues(cmd), o); err != nil {
+			t.Fatalf("%v\nstdout: %s\nstderr: %s", err, out.String(), errb.String())
+		}
+		skill := filepath.Join(project, ".claude", "skills", "continue", "SKILL.md")
+		wantOnlyProjectItem(t, home, skill, target)
+
+		if err := os.Remove(skill); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(selfupdate.EnvBaseURL, "http://127.0.0.1:1")
+		text := runBinary(t, in.Exe, "self-update", "--restore", "--yes")
+		if got := strings.TrimSpace(runBinary(t, in.Exe, "--version")); got != current {
+			t.Fatalf("restored %s:\n%s", got, text)
+		}
+		wantOnlyProjectItem(t, home, skill, current)
+		if strings.Contains(text, "agi uninstall commit") {
+			t.Errorf("restore: %s", text)
+		}
+		runBinary(t, in.Exe, "install", "--yes")
+		wantDefaultAdded(t, home)
+	})
+
+	t.Run("a broken config is left alone", func(t *testing.T) {
+		home := seedCurrent(t, current)
+		conf := paths.FromOS().ConfigPath()
+		writeFile(t, conf, "{broken")
+		_, out, errs := selfUpdateTo(t, next, current, target)
+		if got := readFile(t, conf); got != "{broken" {
+			t.Errorf("config.json = %s", got)
+		}
+		if exists(filepath.Join(home, ".claude", "skills", "commit")) {
+			t.Error("commit was installed")
+		}
+		// Nothing is re-applied, and the update says nothing about the file.
+		if text := out + errs; strings.Contains(text, "re-appl") || strings.Contains(text, "config.json") {
+			t.Errorf("stdout: %s\nstderr: %s", out, errs)
+		}
+	})
 }

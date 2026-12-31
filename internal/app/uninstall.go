@@ -55,6 +55,15 @@ type Selection struct {
 	Key string
 	// Runtimes limits the uninstall to these runtimes; empty means all.
 	Runtimes []tiers.Runtime
+	// Remember says the user removed this item by name: the configuration remembers a removal of
+	// the guide, so nothing adds it back.
+	Remember bool
+	// Everything says the selection is part of removing everything agent-config installed:
+	// remembered removals are forgotten.
+	Everything bool
+	// Followed says more selections of the same uninstall come after this one: only the last run
+	// can tell that nothing but the default item stays installed.
+	Followed bool
 }
 
 // Matches reports whether the selection covers a record. Records under an old name of a renamed
@@ -70,7 +79,8 @@ func (s Selection) Matches(r *manifest.Record) bool {
 // because the user changed them; false when there are none. Nothing records that an uninstall
 // ran, so these are the entry's records once every one left is changed. The model ladder is
 // forgotten for the runtimes it was uninstalled from even when it kept files there: while it is
-// still saved for others, they are the changed records of the forgotten ones.
+// still saved for others, they are the changed records of the forgotten ones. The guide is
+// forgotten the same way.
 func (a *App) KeptFiles(cfg config.Config, records []*manifest.Record, key string) (Selection, bool) {
 	sel := Selection{Key: key}
 	mine := slices.DeleteFunc(slices.Clone(records), func(r *manifest.Record) bool { return !sel.Matches(r) })
@@ -111,8 +121,9 @@ type UninstallOutcome struct {
 	Results []ops.UndoResult
 	// RestoreErrors are shared files the remaining runtimes need that could not be put back.
 	RestoreErrors []ops.OpError
-	// Notes is what else the user should know: where the copy of an edited file went that writing
-	// the items of a removed composer again replaced.
+	// Notes is what else the user should know: that only the default item, added automatically,
+	// stays installed, and where the copy of an edited file went that writing the items of a
+	// removed composer again replaced.
 	Notes []string
 }
 
@@ -301,7 +312,8 @@ func (a *App) passOn(cfg config.Config, sel Selection) error {
 
 // UninstallSelection undoes what agent-config installed, limited to sel, then updates the saved
 // configuration so install does not bring it back. An entry whose files were kept because the
-// user changed them stays saved, so a later forced run can remove them.
+// user changed them stays saved, so a later forced run can remove them; the model ladder and the
+// user's guide are forgotten all the same.
 //
 // An error comes with the outcome so far: the results are what was already undone.
 //
@@ -310,10 +322,23 @@ func (a *App) passOn(cfg config.Config, sel Selection) error {
 // limited to some runtimes, a file its other runtimes share cannot be put back, because only the
 // catalog can render it.
 func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, error) {
-	// Loaded first, so a configuration that cannot be read stops this before anything is removed.
+	// Checked and loaded first: a configuration that cannot be read stops this before anything is
+	// removed, instead of being saved over with the defaults.
+	if err := config.CheckFile(a.Paths().ConfigPath()); err != nil {
+		return UninstallOutcome{}, err
+	}
 	cfg, err := a.LoadConfig()
 	if err != nil {
 		return UninstallOutcome{}, err
+	}
+	// The configuration as loaded: forgetting entries replaces its lists, never changes them.
+	loaded := cfg
+	// Read before anything is removed or passed on, while the records still name the runtimes.
+	var remembered []tiers.Runtime
+	if sel.Remember && !sel.Everything && isGuide(catalog.ParseEntryKey(sel.Key)) {
+		if remembered, err = a.guideRuntimes(cfg, sel); err != nil {
+			return UninstallOutcome{}, err
+		}
 	}
 	if err := a.passOn(cfg, sel); err != nil {
 		return UninstallOutcome{}, err
@@ -336,15 +361,27 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 		}
 	}
 	// The ladder forgets its runtimes even when it kept edited files: its kept files stay in the
-	// manifest for a forced run, and RestoreShared must not put the removed ones back.
+	// manifest for a forced run, and RestoreShared must not put the removed ones back. The user's
+	// guide is forgotten the same way.
 	catalog.ForgetCatalog(&cfg, func(e config.Entry) bool {
 		key := catalog.EntryKey(e.Item, e.Project)
-		return (sel.Key == "" || key == sel.Key) && (e.Item == config.LadderItem || !kept[key])
+		always := e.Item == config.LadderItem || isGuide(e.Item, e.Project)
+		return (sel.Key == "" || key == sel.Key) && (always || !kept[key])
 	}, sel.Runtimes)
+	if sel.Everything || (sel.Key == "" && len(sel.Runtimes) == 0) {
+		cfg.ResetGuideRemoval()
+	} else {
+		cfg.RemoveGuide(remembered)
+	}
 	if err := a.SaveConfig(cfg); err != nil {
 		return a.stoppedPartway(cfg, sel, results, err)
 	}
 	out := UninstallOutcome{Results: results}
+	if !sel.Everything && !sel.Followed {
+		if note := onlyDefaultLeft(loaded, cfg); note != "" {
+			out.Notes = append(out.Notes, note)
+		}
+	}
 	// Only a partial uninstall can leave other runtimes needing a file it removed.
 	if len(sel.Runtimes) > 0 {
 		errs, err := a.RestoreShared(cfg, results)
@@ -382,4 +419,56 @@ func (a *App) UninstallSelection(sel Selection, force bool) (UninstallOutcome, e
 		}
 	}
 	return out, nil
+}
+
+// guideRuntimes is the runtimes a removal of the guide by name is remembered for: those of sel,
+// else those the guide is saved or recorded for, else all of them.
+func (a *App) guideRuntimes(cfg config.Config, sel Selection) ([]tiers.Runtime, error) {
+	if len(sel.Runtimes) > 0 {
+		return sel.Runtimes, nil
+	}
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		return nil, err
+	}
+	var out []tiers.Runtime
+	add := func(runtimes ...tiers.Runtime) {
+		for _, r := range runtimes {
+			if tiers.IsRuntime(string(r)) {
+				out = append(out, r)
+			}
+		}
+	}
+	entries := slices.Clone(cfg.Catalog)
+	for _, u := range cfg.Unknown {
+		entries = append(entries, u.Entry)
+	}
+	for _, e := range entries {
+		if catalog.EntryKey(e.Item, e.Project) == sel.Key {
+			add(e.Runtimes...)
+		}
+	}
+	for _, r := range m.Records {
+		if sel.Matches(r) {
+			add(r.Runtime)
+		}
+	}
+	if len(out) == 0 {
+		return tiers.Runtimes, nil
+	}
+	return out, nil
+}
+
+// ForgetGuideRemoval forgets the remembered removals of the guide, for a full uninstall with
+// nothing installed. It writes nothing when there are none.
+func (a *App) ForgetGuideRemoval() error {
+	if err := config.CheckFile(a.Paths().ConfigPath()); err != nil {
+		return err
+	}
+	cfg, err := a.LoadConfig()
+	if err != nil || !cfg.HasGuideRemoval() {
+		return err
+	}
+	cfg.ResetGuideRemoval()
+	return a.SaveConfig(cfg)
 }

@@ -84,6 +84,7 @@ func Item() catalog.Item {
 		ID:          ID,
 		Title:       "Track progress",
 		Description: "where the progress of plans is tracked: solo, shared in this repo, the plan repo of a team, or Kaneo; installs always-on rules, for the plan repo also the inbox hooks of Claude Code and the agi MCP server, and for Kaneo the kaneo-work-tracking skill, the kaneo MCP server and a cheap kaneo-scribe agent that saves tickets",
+		WhenToUse:   "choose where progress is tracked: solo, repo, team plan repo or Kaneo",
 		Settings: []catalog.Setting{{
 			Key: "tracking", Flag: Flag, Message: "Track progress where?", Placeholder: "mode",
 			Normalize: catalog.OneOf(names...), Choices: names, Hints: hints, Default: names[0],

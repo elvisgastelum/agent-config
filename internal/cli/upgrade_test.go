@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -461,6 +462,49 @@ func TestFinishUpgradeForgetsGoneProject(t *testing.T) {
 		if p, ok := e.(map[string]any)["project"]; ok {
 			t.Errorf("catalog entry with a project survived: %v", p)
 		}
+	}
+}
+
+// A file that cannot be read loads as the defaults, and the take-over saves what it loaded.
+func TestFinishUpgradeRefusesUnreadableConfig(t *testing.T) {
+	h := tsFixture(t)
+	writeFile(t, filepath.Join(h.home, ".config", "agent-config", "config.json"), "{broken")
+	before := rawTree(t, h.home)
+	if code, _, errs := run("finish-upgrade", "--yes"); code != ExitFailure || !strings.Contains(errs, "config.json is not valid JSON") {
+		t.Errorf("exit %d, stderr:\n%s", code, errs)
+	}
+	if !reflect.DeepEqual(before, rawTree(t, h.home)) {
+		t.Error("something changed")
+	}
+}
+
+// The take-over keeps the catalog as it was; the default item comes with the next typed install. The
+// fixture has commit, so another item is the default here.
+func TestFinishUpgradeLeavesDefaultItemToInstall(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the agi sh shim is absent on Windows (the launcher is an .exe), and take-over re-plans every entry as create on Windows because the Linux-recorded TypeScript manifests hold '/' paths that do not match the native C:\\... entries (RIG-113)")
+	}
+	withDefaultItem(t, "prd")
+	h := tsFixture(t)
+	configFile := filepath.Join(h.home, ".config", "agent-config", "config.json")
+	entry := func() map[string]any {
+		for _, e := range list(readJSONFile(t, configFile), "catalog") {
+			if m := e.(map[string]any); m["item"] == "prd" {
+				return m
+			}
+		}
+		return nil
+	}
+	if e := entry(); e != nil {
+		t.Fatalf("the fixture already has %v", e)
+	}
+	runWant(t, ExitOK, "finish-upgrade", "--yes")
+	if e := entry(); e != nil {
+		t.Errorf("finish-upgrade added %v", e)
+	}
+	runWant(t, ExitOK, "install", "--yes")
+	if e := entry(); e == nil || e["automatic"] != true {
+		t.Errorf("after install --yes: %v", e)
 	}
 }
 

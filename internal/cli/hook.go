@@ -24,9 +24,8 @@ func init() {
 // build fail closed: Claude Code treats exit 2 from a PreToolUse hook as a block.
 func newHookCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "hook <name>",
-		Short: "run an agent runtime hook",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "hook <name>",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
 				return usageErrorf("agi run hook needs a hook name, e.g. read-guard")

@@ -26,9 +26,8 @@ func init() {
 // the command brought in what the others pushed.
 func newInboxCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "inbox",
-		Short: "show what changed for this session",
-		Args:  cobra.NoArgs,
+		Use:  "inbox",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			store, err := openPlanStore(cmd, "")
 			if err != nil {

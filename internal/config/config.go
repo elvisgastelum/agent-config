@@ -50,7 +50,8 @@ type Item struct {
 	UserOnly bool
 }
 
-// Items mirrors CATALOG ids/userOnly in src/catalog.ts until a catalog package owns them.
+// Items mirrors CATALOG ids/userOnly in src/catalog.ts until a catalog package owns them,
+// plus the Go-only guide.
 var Items = []Item{
 	{ID: "model-ladder", UserOnly: true},
 	{ID: "commit"},
@@ -63,6 +64,7 @@ var Items = []Item{
 	{ID: "statusline", UserOnly: true},
 	{ID: "bypass-permissions", UserOnly: true},
 	{ID: "fix-claude-code-permissions", UserOnly: true},
+	{ID: GuideItem, UserOnly: true},
 }
 
 // RenamedItems maps catalog items saved under their old id to the new one. Only the saved
@@ -115,6 +117,9 @@ type Entry struct {
 	Project  string
 	Runtimes []tiers.Runtime
 	Settings Settings
+	// Automatic marks an entry agent-config added on its own; installing the item by name
+	// clears it. Go-only.
+	Automatic bool
 	// MigratedFrom is KaneoItem for a track entry that was the kaneo item and whose mode nobody chose since, else "".
 	// It installs the kaneo mode while its scope has no tracking, and is left alone while that is another one. Parse
 	// settles it at user scope; for a project it stays, because agi does not write the project's settings unasked.
@@ -157,6 +162,12 @@ type Config struct {
 	// channelRaw is the source text of a "channel" member that could not be read; it is written
 	// back while Channel is zero.
 	channelRaw string
+	// GuideRemoved is the runtimes the user removed the guide from; nothing may add it back for
+	// these. Go-only.
+	GuideRemoved []tiers.Runtime
+	// unknownGuideRemoved is the saved names in that list this binary does not have, kept for
+	// saving.
+	unknownGuideRemoved []string
 	// InboxMode is when the hooks show a session its inbox; "" means the user chose none, see
 	// InboxMode.OrDefault. Go-only.
 	InboxMode InboxMode
@@ -342,6 +353,10 @@ func Parse(data []byte, opts Options) (Config, error) {
 		if config.Channel, config.ChannelErr = parseChannel(v); config.ChannelErr != nil {
 			config.channelRaw = v.raw
 		}
+	}
+
+	if v, ok := raw.get(GuideRemovedKey); ok {
+		config.GuideRemoved, config.unknownGuideRemoved = guideRemovedOf(v)
 	}
 
 	if v, ok := raw.get(InboxModeKey); ok {
@@ -702,12 +717,16 @@ func parseEntry(raw value, opts Options) (Entry, bool) {
 		entry.Settings = settingsOf(s)
 		entry.settingsExtra = extrasOf(s, func(k string) bool { return k == "__proto__" || s.obj[k].isString() })
 	}
+	// Only a boolean "automatic" is read; anything else is kept as saved.
+	automatic, ok := raw.get("automatic")
+	isBool := ok && automatic.kind == kindBool
+	entry.Automatic = isBool && automatic.raw == "true"
 	from, _ := raw.get(migratedFromKey)
 	if item.ID == TrackItem && (itemVal.str == KaneoItem || from.isString() && from.str == KaneoItem) {
 		entry.MigratedFrom = KaneoItem
 	}
 	entry.extra = extrasOf(raw, func(k string) bool {
-		return k == "item" || k == "project" || k == "runtimes" || k == "settings" || k == migratedFromKey && entry.MigratedFrom != ""
+		return k == "item" || k == "project" || k == "runtimes" || k == "settings" || k == "automatic" && isBool || k == migratedFromKey && entry.MigratedFrom != ""
 	})
 	return entry, true
 }
@@ -743,6 +762,7 @@ func addEntry(catalog []Entry, old []bool, e Entry, isOld bool) ([]Entry, []bool
 			}
 		}
 		current.Settings, current.Runtimes = orderKeys(settings), runtimes
+		current.Automatic = current.Automatic && outdated.Automatic
 		unknown := slices.Clone(current.unknownRuntimes)
 		for _, r := range outdated.unknownRuntimes {
 			if !slices.Contains(unknown, r) {
@@ -883,6 +903,9 @@ func (c Config) Marshal() []byte {
 		}
 		settings = e.settingsExtra.appendTo(settings)
 		m = append(m, member{"runtimes", outArray(rts)}, member{"settings", outObject(settings)})
+		if e.Automatic {
+			m = append(m, member{"automatic", outRaw("true")})
+		}
 		if e.MigratedFrom != "" {
 			m = append(m, member{migratedFromKey, outString(e.MigratedFrom)})
 		}
@@ -934,6 +957,9 @@ func (c Config) Marshal() []byte {
 		docMembers = append(docMembers, member{ChannelKey, c.Channel.out()})
 	} else if c.channelRaw != "" {
 		docMembers = append(docMembers, member{ChannelKey, outRaw(c.channelRaw)})
+	}
+	if c.HasGuideRemoval() {
+		docMembers = append(docMembers, member{GuideRemovedKey, guideRemovedOut(c.GuideRemoved, c.unknownGuideRemoved)})
 	}
 	if c.InboxMode != "" {
 		docMembers = append(docMembers, member{InboxModeKey, outString(string(c.InboxMode))})

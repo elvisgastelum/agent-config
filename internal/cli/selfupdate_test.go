@@ -279,7 +279,8 @@ func TestSwitchLeavesTheItemsOfTheNewBinary(t *testing.T) {
 	const target = "0.34.0"
 	bin := filepath.Join(t.TempDir(), "agi")
 	const pkg = "github.com/elvisgastelum/agent-config/internal/version."
-	if out, err := exec.Command("go", "build", "-ldflags", "-s -w -X "+pkg+"Version="+target+" -X "+pkg+"Line=main", "-o", bin, "../../cmd/agi").CombinedOutput(); err != nil {
+	// A shipped default item must not reach this binary, so DefaultItem is built empty.
+	if out, err := exec.Command("go", "build", "-ldflags", "-s -w -X "+pkg+"Version="+target+" -X "+pkg+"Line=main -X github.com/elvisgastelum/agent-config/internal/app.DefaultItem=", "-o", bin, "../../cmd/agi").CombinedOutput(); err != nil {
 		t.Fatalf("build agi: %v\n%s", err, out)
 	}
 	release := selfupdatetest.WriteRelease(t, target, readFile(t, bin), false)

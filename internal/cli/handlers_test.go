@@ -98,3 +98,39 @@ func TestCommandOwnersAreCatalogItems(t *testing.T) {
 		}
 	})
 }
+
+// TestShortsComeFromTheTable: every cobra command takes its Short from the command table.
+func TestShortsComeFromTheTable(t *testing.T) {
+	seen := map[string]bool{}
+	// The paths with cobra subcommands, the root's being "": prd and the like parse their own.
+	parents := map[string]bool{"": true}
+	var walk func(cmd *cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		for _, sub := range cmd.Commands() {
+			if sub.Name() == helpStandIn {
+				continue
+			}
+			words := strings.Fields(sub.CommandPath())[1:]
+			want := strings.Join(words, " ")
+			path, c, _, ok := commands.Find(words)
+			if !ok || path != want {
+				t.Errorf("%s: the table finds %q", want, path)
+				continue
+			}
+			seen[path] = true
+			parents[strings.Join(words[:len(words)-1], " ")] = true
+			summary, unavailable := strings.CutSuffix(sub.Short, " (not available yet)")
+			if summary != c.Summary || unavailable != c.Unavailable {
+				t.Errorf("%s: Short %q, the table has %q, unavailable %v", path, sub.Short, c.Summary, c.Unavailable)
+			}
+			walk(sub)
+		}
+	}
+	walk(NewRootCommand())
+	commands.Walk(func(path string, _ commands.Command) {
+		parent := path[:max(strings.LastIndex(path, " "), 0)]
+		if parents[parent] && !seen[path] {
+			t.Errorf("%s: no cobra command was checked", path)
+		}
+	})
+}

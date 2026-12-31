@@ -42,7 +42,11 @@ Installing an item above the channel exits 2 and names the command that switches
 
 ### prd and sprint are Go-only
 
-The catalog has two more items, `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. The commands behind them are `agi run prd` and `agi run sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+The catalog has five Go-only items. Two are `prd` (the `/prd` action) and `sprint` (the `/sprint` action), each with a guard hook, so every catalog listing names them after `planning`. After them come `track`, which sets [where progress is tracked](settings.md#the-track-progress-item), and `mcp-server`, which registers [the MCP server](plan-repo-agents.md#the-mcp-server) `agi run mcp`. The fifth is `guide`, described below. The commands behind them are `agi run prd` and `agi run sprint`. TypeScript 0.26 has no counterpart. See [prd.md](prd.md) and [sprint.md](sprint.md).
+
+### guide is Go-only
+
+`agi guide` prints how to use agi: an overview, and a page for each command, item, workflow and concept. `agi guide --serve` shows the guide for people as a local website, and `agi guide --epub` writes it as an EPUB. The item `guide` installs the overview as the skill `agi`, with a short always-on block, and catalog listings name it last. A user-scope install or update adds it on its own, for the runtimes of what is installed at user scope, or the detected ones when a bare `agi install` finds nothing there; `agi uninstall guide` removes it and it stays away from the runtimes it was removed from. The parity replay builds agi without it. agi remembers its removal as `guideRemovedFrom` in the global `config.json`. TypeScript 0.26 has none of these. See [guide.md](guide.md).
 
 ### products and company are Go-only
 

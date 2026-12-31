@@ -209,6 +209,7 @@ func TestAgiCommands(t *testing.T) {
 				`--project . run plan progress`, `run --project . plan progress`, `run --json query x`, `run plan --plan x progress`,
 				`run plan progress --help`, `run plan new feat x "a -- b" --project=.`,
 				`run inbox`, `inbox`, `run inbox --help`, `run plan progress --plan x --project .`, `plan --plan run progress`,
+				`guide`, `guide run query`, `guide plan new`, `guide list`, `guide planning`,
 			},
 			// query and plan keep the write check's own detail.
 			ShellWriteDetail: {
@@ -243,6 +244,7 @@ func TestAgiCommands(t *testing.T) {
 				`run delegate edit x`, `run delegate --help`, `run hook planning-guard`, `run statusline`, `run fix-claude-code diagnose`,
 				`catalog --yes`, `catalog --json=false`, `catalog x`, `status --json`, `doctor --json`, `config --json`, `run "query x"`,
 				`run --runtime claude plan progress`, `"run plan progress"`,
+				`guide --json`, `run guide`, `--project /tmp guide`, `guide --serve`, `guide --epub`, `guide --epub=x.epub`,
 				// The write layer lets these pass; the allow-list does not.
 				`-v`,
 			},
@@ -268,6 +270,7 @@ func TestAgiCommands(t *testing.T) {
 			`agi run query "SELECT \"a\", '$.b' FROM t WHERE c != 1"`, `agi run query 'SELECT 1 -- ^a$'`, `agi run query "SELECT count(*) FROM t WHERE a>(SELECT max(b) FROM u)"`, `agi run query 'UPDATE t SET a = "${x:-y} $(z) {a,b}"'`,
 			`agi run query "SELECT 1" > .plans/x/out.txt 2>/dev/null`,
 			`agi run plan progress >>.plans/x/log`, `grep -n "agi run plan" src/a | head -5`,
+			`agi guide run query | head -5`,
 		},
 		CLIDetail: {
 			`agi run query x && agi install`, `agi run query x && agi run products add x`, `agi run catalog | cat`,
@@ -276,7 +279,7 @@ func TestAgiCommands(t *testing.T) {
 		ShellWriteDetail: {
 			`agi run query "SELECT 1" && echo "<(echo " && agi run plan publish && echo ")"`, `agi run query "SELECT 1" && echo ">(echo " && touch src/evil && echo ")"`,
 			`agi run query "SELECT 1" && echo ">(echo " > src/evil && echo ")"`, `echo "<(echo " && rm -rf src && echo ")"`,
-			`agi run query x | agi run plan publish`, `agi run query x > /tmp/out`, `"agi" "run" "plan" 'publish'`},
+			`agi run query x | agi run plan publish`, `agi run query x > /tmp/out`, `"agi" "run" "plan" 'publish'`, `agi guide > src/evil`},
 		refused: {
 			`agi install; ls`, `(agi install)`, `{ agi install; }`, `echo $(agi install)`, "echo `agi install`", `echo "$(cat <(touch src/evil))"`, "cat > .plans/x/a.md <<'EOF'\nthe plan\nEOF\nagi catalog", `agi catalog --json; ls`,
 			`agi run query x; agi run plan export`, `(agi run plan progress)`, `echo $(agi run query x)`, `for x in a b; do agi run query "SELECT 1"; done`,

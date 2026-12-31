@@ -1,0 +1,7 @@
+- question: What is the difference between `/brief` and `/continue`?
+  answers:
+    - text: "`/brief` prepares a whole epic and `/continue` builds."
+      correct: true
+      explanation: The brief is pasted into a fresh session, where it runs as a form of `/continue`.
+    - text: "`/brief` builds faster than `/continue`."
+      explanation: "`/brief` builds nothing. It writes the text that starts the building."

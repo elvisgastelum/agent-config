@@ -37,6 +37,7 @@ var Item = catalog.Item{
 	ID:          config.LadderItem,
 	Title:       "Model ladder",
 	Description: "Route reads and edits to the cheapest capable model (fast → balanced → deep): ladder agents, skill, instructions, read guard, review models.",
+	WhenToUse:   "work reads many files, or has edits a cheaper agent can do",
 	UserOnly:    true,
 	Ops:         Ops,
 }

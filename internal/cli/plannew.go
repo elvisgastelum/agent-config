@@ -23,8 +23,7 @@ var planNow = time.Now
 func newPlanNewCommand() *cobra.Command {
 	var project string
 	cmd := &cobra.Command{
-		Use:   `new <kind> <name> "<request>"`,
-		Short: "start a JSON plan",
+		Use: `new <kind> <name> "<request>"`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 3 {
 				return usageErrorf("agi run plan new needs <kind> <name> \"<request>\"")

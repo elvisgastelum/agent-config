@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -294,4 +295,23 @@ func TestWarningAboutFilesDeletedByHand(t *testing.T) {
 	count("0")
 	on(r.B, b)
 	count("0")
+}
+
+// TestGuideDoesNotSync: every guard lets agi guide pass because it only prints, so it leaves the clone alone.
+func TestGuideDoesNotSync(t *testing.T) {
+	r, _, b, on := syncMachines(t)
+	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
+	on(r.B, b)
+	remote := func() string { return r.A.Git("--git-dir="+r.Remote, "rev-parse", "main") }
+	home, code, pushed := treeState(t, r.B.Home), treeState(t, b.Dir), remote()
+	for _, args := range [][]string{{"guide"}, {"guide", "list"}, {"guide", "run", "plan", "new"}, {"guide", "nosuch"}} {
+		run(args...)
+	}
+	if !reflect.DeepEqual(home, treeState(t, r.B.Home)) || !reflect.DeepEqual(code, treeState(t, b.Dir)) || remote() != pushed {
+		t.Error("agi guide changed something")
+	}
+	mustRun(t, "catalog")
+	if reflect.DeepEqual(home, treeState(t, r.B.Home)) {
+		t.Error("catalog did not sync, so the check of guide proves nothing")
+	}
 }

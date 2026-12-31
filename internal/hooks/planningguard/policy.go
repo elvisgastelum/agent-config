@@ -46,7 +46,7 @@ const (
 	// denied with.
 	PrintfFormatDetail = "printf formats may use only %s, %b, %c, %q and %%, written out in full without numeric escapes: zsh evaluates the arguments of numeric conversions and * widths as arithmetic, which can run commands."
 	// CLIDetail is the detail an agent-config call outside its allowed forms is denied with.
-	CLIDetail = "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, run inbox, run products list, run prd id, find, check and scan, --version and --help."
+	CLIDetail = "agent-config runs only run query, run plan new, import, export and progress, and its read-only forms while planning: catalog, guide, run inbox, run products list, run prd id, find, check and scan, --version and --help."
 	// GitConfigDetail is the detail a git call with a global option that points it at other
 	// state is denied with.
 	GitConfigDetail = "git takes only -C <dir>, --no-pager and --no-optional-locks before its subcommand: other options such as -c or --git-dir can point git at other state or run commands."

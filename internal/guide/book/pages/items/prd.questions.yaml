@@ -1,0 +1,27 @@
+- question: A partner asks for "a better export". You start `/prd` with that sentence. What does the agent do first?
+  answers:
+    - text: It writes the tickets and starts to build.
+      explanation: A PRD comes before tickets. `/planning` cuts them later.
+    - text: It asks about the problem, the users, the rules and what is left out.
+      correct: true
+      explanation: "\"Better\" can mean many things. The answers become rules that somebody can check."
+    - text: It asks you for the database table and the button color.
+      explanation: How to build it is decided in planning. The PRD says what must be true and why.
+- question: Rule R2 of a PRD says "The export is fast." The check refuses the PRD. What is missing?
+  answers:
+    - text: An example that shows when the rule is kept.
+      correct: true
+      explanation: Write a case with values, such as "2000 bookings, the file is there in 5 seconds". Then a test can check it.
+    - text: The name of the developer who builds it.
+      explanation: People are assigned to tickets, not to rules.
+    - text: Nothing, since a rule may stay vague.
+      explanation: The check wants an example for each rule, because nobody can test a vague one.
+- question: "`PRD-WEB-001` has tickets already, and you learn that rule R1 is wrong. Where do you change it?"
+  answers:
+    - text: In the ticket that names R1.
+      explanation: Then the PRD and the ticket disagree, and the next reader does not know which one counts.
+    - text: In the PRD, with `/prd PRD-WEB-001`.
+      correct: true
+      explanation: The rule keeps its number, so you can find the tickets that name it and correct them.
+    - text: In a new PRD, because a finished one can never change.
+      explanation: You can change a PRD at any time. A second one for the same request splits the truth.

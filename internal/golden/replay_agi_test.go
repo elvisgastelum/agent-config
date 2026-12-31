@@ -62,7 +62,8 @@ func buildReplayAgi(t *testing.T) (repo, bin string) {
 	}
 	bin = filepath.Join(t.TempDir(), name)
 	build := exec.Command("go", "build",
-		"-ldflags", "-X github.com/elvisgastelum/agent-config/internal/version.Version="+replayVersion,
+		// A shipped default item must not reach this binary, so DefaultItem is built empty.
+		"-ldflags", "-X github.com/elvisgastelum/agent-config/internal/version.Version="+replayVersion+" -X github.com/elvisgastelum/agent-config/internal/app.DefaultItem=",
 		"-o", bin, "./cmd/agi")
 	build.Dir = repo
 	if out, err := build.CombinedOutput(); err != nil {

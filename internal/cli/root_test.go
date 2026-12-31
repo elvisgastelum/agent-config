@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
@@ -119,35 +120,44 @@ func TestConstants(t *testing.T) {
 
 const usageTail = "Run agent-config --help for usage.\n"
 
+// usageTailFor is the end of the stderr of a usage error: the help line and the guide line of
+// page, or the help line alone when page is "".
+func usageTailFor(page string) string {
+	if page == "" {
+		return usageTail
+	}
+	return usageTail + "Read the guide: agi guide " + page + "\n"
+}
+
 func TestUsageErrorsExpand(t *testing.T) {
-	ambiguous := "error: Option '--model' argument is ambiguous.\nDid you forget to specify the option argument for '--model'?\nTo specify an option argument starting with a dash use '--model=-XYZ'.\n" + parseArgsHint + "\n" + usageTail
+	ambiguous := "error: Option '--model' argument is ambiguous.\nDid you forget to specify the option argument for '--model'?\nTo specify an option argument starting with a dash use '--model=-XYZ'.\n" + parseArgsHint + "\n" + usageTailFor("status")
 	for _, c := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + usageTail},
-		{[]string{"install", "--binary", "x"}, "error: --binary only applies to run fix-claude-code\n" + usageTail},
-		{[]string{"run", "delegate", "read", "--yes", "task"}, "error: --yes does not apply to run delegate\n" + usageTail},
-		{[]string{"frobnicate", "--tier", "x"}, "error: --tier only applies to run delegate\n" + usageTail},
-		{[]string{"frobnicate"}, "error: unknown command \"frobnicate\"\n" + usageTail},
-		{[]string{"help"}, "error: unknown command \"help\"\n" + usageTail},
+		{[]string{"status", "--tier", "fast"}, "error: --tier only applies to run delegate\n" + usageTailFor("status")},
+		{[]string{"install", "--binary", "x"}, "error: --binary only applies to run fix-claude-code\n" + usageTailFor("install")},
+		{[]string{"run", "delegate", "read", "--yes", "task"}, "error: --yes does not apply to run delegate\n" + usageTailFor("delegate")},
+		{[]string{"frobnicate", "--tier", "x"}, "error: --tier only applies to run delegate\n" + usageTailFor("list")},
+		{[]string{"frobnicate"}, "error: unknown command \"frobnicate\"\n" + usageTailFor("list")},
+		{[]string{"help"}, "error: unknown command \"help\"\n" + usageTailFor("list")},
 		{[]string{"status", "--model", "-x"}, ambiguous},
-		{[]string{"catalog", "--json=1"}, "error: Option '--json' does not take an argument\n" + parseArgsHint + "\n" + usageTail},
-		{[]string{"run", "delegate"}, "error: run delegate expects one of read, explore, research, design, ux, edit, review\n" + usageTail},
-		{[]string{"run", "delegate", "read", "--tier", "x", "t"}, "error: unknown tier \"x\"\n" + usageTail},
-		{[]string{"run", "delegate", "read", "--verify", "ls", "t"}, "error: --verify only applies to run delegate edit\n" + usageTail},
-		{[]string{"run", "delegate", "edit", "--verify", " ", "t"}, "error: --verify expects one single-line command\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "--json"}, "error: --json does not apply to run fix-claude-code\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "--yes"}, "error: --yes does not apply to run fix-claude-code\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "remote"}, "error: remote needs a host (an ssh alias or user@host)\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "remote", "h", "bogus"}, "error: remote <host> takes diagnose or fix\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "bogus"}, "error: run fix-claude-code expects diagnose, fix or remote <host>\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "diagnose", "x"}, "error: unexpected argument \"x\"\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "--tier", "x"}, "error: --tier only applies to run delegate\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "--timeout", "0", "diagnose"}, "error: --timeout expects a positive number of seconds\n" + usageTail},
-		{[]string{"run", "fix-claude-code", "--password-stdin", "--password-file", "f"}, "error: use either --password-stdin or --password-file, not both\n" + usageTail},
-		{[]string{"run", "fix-claude-code"}, "error: no terminal for the picker; pass diagnose, fix or remote <host> to run fix-claude-code\n" + usageTail},
-		{[]string{"uninstall", "--url", "x"}, "error: --url only applies to install (or apply) <item>\n" + usageTail},
+		{[]string{"catalog", "--json=1"}, "error: Option '--json' does not take an argument\n" + parseArgsHint + "\n" + usageTailFor("catalog")},
+		{[]string{"run", "delegate"}, "error: run delegate expects one of read, explore, research, design, ux, edit, review\n" + usageTailFor("delegate")},
+		{[]string{"run", "delegate", "read", "--tier", "x", "t"}, "error: unknown tier \"x\"\n" + usageTailFor("delegate")},
+		{[]string{"run", "delegate", "read", "--verify", "ls", "t"}, "error: --verify only applies to run delegate edit\n" + usageTailFor("delegate")},
+		{[]string{"run", "delegate", "edit", "--verify", " ", "t"}, "error: --verify expects one single-line command\n" + usageTailFor("delegate")},
+		{[]string{"run", "fix-claude-code", "--json"}, "error: --json does not apply to run fix-claude-code\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "--yes"}, "error: --yes does not apply to run fix-claude-code\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "remote"}, "error: remote needs a host (an ssh alias or user@host)\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "remote", "h", "bogus"}, "error: remote <host> takes diagnose or fix\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "bogus"}, "error: run fix-claude-code expects diagnose, fix or remote <host>\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "diagnose", "x"}, "error: unexpected argument \"x\"\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "--tier", "x"}, "error: --tier only applies to run delegate\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "--timeout", "0", "diagnose"}, "error: --timeout expects a positive number of seconds\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code", "--password-stdin", "--password-file", "f"}, "error: use either --password-stdin or --password-file, not both\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "fix-claude-code"}, "error: no terminal for the picker; pass diagnose, fix or remote <host> to run fix-claude-code\n" + usageTailFor("fix-claude-code")},
+		{[]string{"uninstall", "--url", "x"}, "error: --url only applies to install (or apply) <item>\n" + usageTailFor("uninstall")},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			contentEnv(t)
@@ -220,7 +230,7 @@ func TestCommandAfterDoubleDash(t *testing.T) {
 		t.Errorf("--json -- doctor: code=%d stdout=%q stderr=%q", code, out, errs)
 	}
 	code, _, errs = run("--", "frobnicate")
-	if want := "error: unknown command \"frobnicate\"\n" + usageTail; code != ExitUsage || errs != want {
+	if want := "error: unknown command \"frobnicate\"\n" + usageTailFor("list"); code != ExitUsage || errs != want {
 		t.Errorf("-- frobnicate: code=%d stderr=%q", code, errs)
 	}
 }
@@ -237,12 +247,83 @@ func TestHelpStandInIsAnUnknownCommand(t *testing.T) {
 	contentEnv(t)
 	for _, args := range [][]string{{"no-help"}, {"--", "no-help"}} {
 		code, out, errs := run(args...)
-		if code != ExitUsage || out != "" || errs != "error: unknown command \"no-help\"\nRun agent-config --help for usage.\n" {
+		if code != ExitUsage || out != "" || errs != "error: unknown command \"no-help\"\n"+usageTailFor("list") {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out, errs)
 		}
 	}
 	code, _, errs := run("no-help", "--tier", "x")
 	if code != ExitUsage || !strings.HasPrefix(errs, "error: --tier only applies to run delegate\n") {
 		t.Errorf("no-help --tier: code=%d stderr=%q", code, errs)
+	}
+}
+
+// TestUsageErrorGuideLine: a usage error ends with the guide page of the command that was typed.
+func TestUsageErrorGuideLine(t *testing.T) {
+	contentEnv(t)
+	t.Setenv("AGENT_CONFIG_DELEGATED", "")
+	t.Setenv("MODEL_LADDER_DELEGATED", "")
+	saveInstalls(t, "", "model-ladder")
+	for _, c := range []struct {
+		args      []string
+		msg, page string
+	}{
+		{[]string{"status", "--tier", "fast"}, "--tier only applies to run delegate", "status"},
+		{[]string{"i", "--tier", "fast"}, "--tier only applies to run delegate", "install"},
+		{[]string{"run", "delegate"}, "run delegate expects one of read, explore, research, design, ux, edit, review", "delegate"},
+		{[]string{"run", "--json"}, "--json does not apply to run", "run"},
+		{[]string{"frobnicate"}, `unknown command "frobnicate"`, "list"},
+		{[]string{"run", "bogus"}, `unknown command "run bogus"`, "run"},
+		{[]string{"guide", "nope"}, "", ""},
+	} {
+		code, out, errs := run(c.args...)
+		if c.msg == "" { // the message of guide lists every page
+			c.msg = `no guide page "nope"`
+			if code != ExitUsage || out != "" || !strings.HasPrefix(errs, "error: "+c.msg) || !strings.HasSuffix(errs, "\n"+usageTail) {
+				t.Errorf("%v: code=%d stdout=%q stderr=%q", c.args, code, out, errs)
+			}
+			continue
+		}
+		if want := "error: " + c.msg + "\n" + usageTailFor(c.page); code != ExitUsage || out != "" || errs != want {
+			t.Errorf("%v: code=%d stdout=%q stderr=%q\nwant %q", c.args, code, out, errs, want)
+		}
+	}
+	for _, c := range []struct {
+		args []string
+		page string
+	}{
+		{[]string{"plan", "new"}, "plan"},
+		{[]string{"--bogus", "status"}, "list"},
+		{[]string{"--", "--json", "status"}, "list"},
+		{[]string{"--", "-y", "guide"}, "list"},
+		{[]string{"hook"}, ""},
+		{[]string{"statusline"}, ""},
+	} {
+		code, out, errs := run(c.args...)
+		if code != ExitUsage || out != "" || !strings.HasPrefix(errs, "error: ") || !strings.HasSuffix(errs, "\n"+usageTailFor(c.page)) ||
+			strings.Count(errs, "Read the guide:") != min(len(c.page), 1) {
+			t.Errorf("%v: code=%d stdout=%q stderr=%q, want page %q", c.args, code, out, errs, c.page)
+		}
+	}
+	// The forms that need not exit 2 here.
+	for _, args := range [][]string{{"mcp"}, {"run", "hook"}, {"run", "statusline"}, {"run", "mcp"}, {"run", "--json", "hook"}, {"guide"}} {
+		if got := guideLine(args); got != "" {
+			t.Errorf("guideLine(%v) = %q, want none", args, got)
+		}
+	}
+	if got, want := guideLine([]string{"run", "--json", "plan"}), "Read the guide: agi guide plan\n"; got != want {
+		t.Errorf("guideLine = %q, want %q", got, want)
+	}
+}
+
+// Every page the guide line can name exists.
+func TestGuideLinePagesResolve(t *testing.T) {
+	pages := []string{guideList}
+	for _, c := range commands.All() {
+		pages = append(pages, c.Name)
+	}
+	for _, page := range pages {
+		if _, ok, err := resolveGuide([]string{page}); !ok || err != nil {
+			t.Errorf("agi guide %s: found %v, err %v", page, ok, err)
+		}
 	}
 }

@@ -39,17 +39,16 @@ func companyRemoteEnv(t *testing.T) (file, home string) {
 
 // TestCompanyRemoteFlagRefused: --remote is a flag of company set alone.
 func TestCompanyRemoteFlagRefused(t *testing.T) {
-	hint := "Run agent-config --help for usage.\n"
 	tests := []struct {
 		args []string
 		want string
 	}{
-		{[]string{"run", "company", "show", "--remote", "x"}, "error: --remote does not apply to run company show\n" + hint},
-		{[]string{"status", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
-		{[]string{"install", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
-		{[]string{"run", "fix-claude-code", "--remote", "x"}, "error: --remote only applies to run company\n" + hint},
-		{[]string{"run", "products", "list", "--remote", "x"}, "error: --remote does not apply to run products\n" + hint},
-		{[]string{"run", "delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to run delegate\n" + hint},
+		{[]string{"run", "company", "show", "--remote", "x"}, "error: --remote does not apply to run company show\n" + usageTailFor("company")},
+		{[]string{"status", "--remote", "x"}, "error: --remote only applies to run company\n" + usageTailFor("status")},
+		{[]string{"install", "--remote", "x"}, "error: --remote only applies to run company\n" + usageTailFor("install")},
+		{[]string{"run", "fix-claude-code", "--remote", "x"}, "error: --remote only applies to run company\n" + usageTailFor("fix-claude-code")},
+		{[]string{"run", "products", "list", "--remote", "x"}, "error: --remote does not apply to run products\n" + usageTailFor("products")},
+		{[]string{"run", "delegate", "read", "--remote", "x", "task"}, "error: --remote does not apply to run delegate\n" + usageTailFor("delegate")},
 	}
 	for _, tt := range tests {
 		file, _ := companyRemoteEnv(t)

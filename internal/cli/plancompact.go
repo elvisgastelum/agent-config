@@ -16,9 +16,8 @@ func newPlanCompactCommand() *cobra.Command {
 	var plan, project string
 	var dry bool
 	cmd := &cobra.Command{
-		Use:   "compact",
-		Short: "fold the events of a plan of the plan repo into a snapshot",
-		Args:  noArgsUsage,
+		Use:  "compact",
+		Args: noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			_, p, err := resolvePlan(cmd, project, plan)
 			if err != nil {

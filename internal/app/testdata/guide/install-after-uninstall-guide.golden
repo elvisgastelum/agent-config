@@ -1,0 +1,34 @@
+== uninstall guide
+notes:
+  (none)
+== install continue --runtime claude
+plan:
+  create claude [continue action] ~/.claude/skills/continue/SKILL.md
+notes:
+  (none)
+== install
+plan:
+  unchanged claude [commit skill commit] ~/.claude/skills/commit/SKILL.md
+  unchanged claude [commit agent commit-writer (claude-haiku-5-5)] ~/.claude/agents/commit-writer.md
+  unchanged claude [commit instructions block] ~/.claude/CLAUDE.md
+  unchanged claude [PreToolUse hook (Bash) commit guard] ~/.claude/settings.json
+  unchanged claude [attribution.commit = ""] ~/.claude/settings.json
+  unchanged claude [attribution.pr = ""] ~/.claude/settings.json
+  unchanged claude [includeCoAuthoredBy = false] ~/.claude/settings.json
+  unchanged claude [continue action] ~/.claude/skills/continue/SKILL.md
+notes:
+  (none)
+== state
+saved:
+  commit scope=user runtimes=[claude] automatic=false
+  continue scope=user runtimes=[claude] automatic=false
+  guideRemovedFrom=[claude]
+files:
+  ~/.claude/CLAUDE.md
+  ~/.claude/agents/commit-writer.md
+  ~/.claude/settings.json
+  ~/.claude/skills/commit/SKILL.md
+  ~/.claude/skills/continue/SKILL.md
+  ~/.config/agent-config/config.json
+  ~/.config/agent-config/migrations.json
+  ~/.local/state/agent-config/manifest.json

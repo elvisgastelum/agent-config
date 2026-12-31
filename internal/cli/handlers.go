@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"slices"
+
 	"github.com/spf13/cobra"
 
 	"github.com/elvisgastelum/agent-config/internal/commands"
@@ -14,8 +16,8 @@ type registration struct {
 	// ownArgs marks a command that parses its own arguments: no global flag table and no
 	// preflight, so it never prints notices, writes config or re-applies on the way.
 	ownArgs bool
-	// noSync marks a command that runs all the time by itself, so it never syncs the plan repo, not even
-	// to commit there.
+	// noSync marks a command that never syncs the plan repo, not even to commit there: one that runs all the
+	// time by itself, and guide, which needs no plan and which every guard lets pass.
 	noSync bool
 	// skipReapply marks a command that has the preflight without the start-up re-apply.
 	skipReapply bool
@@ -24,7 +26,8 @@ type registration struct {
 	refuseFlags func(v flagValues) error
 	// usage is its lines in the help text; none for a command people do not type.
 	usage []usageLine
-	// flags is its section of the help of `agi run <command>`, "" for none. Commands may share one.
+	// flags is its flag section, "" for none; the help of `agi run <command>` shows that of an item
+	// command. Commands may share one.
 	flags string
 }
 
@@ -37,26 +40,31 @@ func register(name string, r registration) {
 	if _, ok := registry[name]; ok {
 		panic("cli: the command " + name + " is registered twice")
 	}
+	if _, c, _, ok := commands.Find([]string{name}); ok && r.build != nil {
+		build := r.build
+		r.build = func() *cobra.Command {
+			cmd := build()
+			setShorts(cmd, c)
+			return cmd
+		}
+	}
 	registry[name] = r
 }
 
-// The core commands register here; each item command does in its own file.
-func init() {
-	for name, build := range map[string]func() *cobra.Command{
-		"install":     newInstallCommand,
-		"status":      newStatusCommand,
-		"doctor":      newDoctorCommand,
-		"config":      newConfigCommand,
-		"uninstall":   newUninstallCommand,
-		"self-update": newSelfUpdateCommand,
-		commands.Run:  newRunCommand,
-	} {
-		register(name, registration{build: build})
+// unavailableSuffix ends the Short of a command that is not available yet.
+const unavailableSuffix = " (not available yet)"
+
+// setShorts gives cmd and its subcommands their Short from the command table.
+func setShorts(cmd *cobra.Command, c commands.Command) {
+	cmd.Short = c.Summary
+	if c.Unavailable {
+		cmd.Short += unavailableSuffix
 	}
-	// The planning guard lets it pass as a read, so it may not write installed files on the way.
-	register("catalog", registration{build: newCatalogCommand, skipReapply: true})
-	// It does the take-over itself.
-	register(finishUpgradeCommand, registration{build: newFinishUpgradeCommand, skipReapply: true})
+	for _, sub := range cmd.Commands() {
+		if i := slices.IndexFunc(c.Subs, func(s commands.Command) bool { return s.Name == sub.Name() }); i >= 0 {
+			setShorts(sub, c.Subs[i])
+		}
+	}
 }
 
 // registrationOf returns the registration that cmd falls under, also when cmd is a subcommand,

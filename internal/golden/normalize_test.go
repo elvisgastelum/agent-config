@@ -243,3 +243,24 @@ func TestWindowsPathForms(t *testing.T) {
 		}
 	}
 }
+
+func TestUsageGuideLine(t *testing.T) {
+	const help = "error: x\nRun agent-config --help for usage.\n"
+	const line = "Read the guide: agi guide status\n"
+	for _, c := range []struct{ name, in, want string }{
+		{"at the end", help + line, help},
+		{"page list", help + "Read the guide: agi guide list\n", help},
+		{"page with hyphen", help + "Read the guide: agi guide fix-claude-code\n", help},
+		{"alone", line, line},
+		{"in the middle", help + line + "more\n", help + line + "more\n"},
+		{"not after the help line", "error: x\n" + line, "error: x\n" + line},
+		{"twice", help + line + line, help + line + line},
+		{"other wording", help + "See the guide: agi guide status\n", help + "See the guide: agi guide status\n"},
+		{"trailing text", help + "Read the guide: agi guide status now\n", help + "Read the guide: agi guide status now\n"},
+		{"no newline", help + "Read the guide: agi guide status", help + "Read the guide: agi guide status"},
+	} {
+		if got := UsageGuideLine(c.in); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}

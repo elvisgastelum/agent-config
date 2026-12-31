@@ -271,11 +271,12 @@ func (f *Flow) plan() {
 	s.plan = plan
 	n := len(plan.Changes())
 	if n == 0 {
-		if _, err := f.env.App.Apply(s.cfg, plan); err != nil {
+		res, err := f.env.App.Apply(s.cfg, plan)
+		if err != nil {
 			f.fail(err)
 			return
 		}
-		f.finish("Plan", f.planLines(), UpToDate)
+		f.finish("Plan", f.planLines(), append([]string{UpToDate}, res.Notes...)...)
 		return
 	}
 	p := newSelect(fmt.Sprintf("Apply %d change(s)?", n), []option{{value: "yes", label: "Yes"}, {value: "no", label: "No"}}, "yes")
@@ -294,6 +295,7 @@ func (f *Flow) apply() {
 		for _, e := range res.Errors {
 			lines = append(lines, fmt.Sprintf("%s (%s): %s", e.Op.Label, f.env.App.Tildify(e.Op.Path), e.Err))
 		}
+		lines = append(lines, res.Notes...)
 		f.finish("Plan", nil, lines...)
 		return
 	}

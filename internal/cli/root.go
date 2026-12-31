@@ -177,7 +177,7 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// An old name is refused before anything else, so it beats every flag error, --help and
 	// --version, prints no notice, writes nothing and leaves stdin unread.
 	if err := refuseOldName(args); err != nil {
-		report(stderr, err)
+		report(stderr, err, args)
 		return ExitCode(err)
 	}
 	root := NewRootCommand()
@@ -185,7 +185,7 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	positionals, err := checkParseArgs(args)
 	if err != nil {
 		if !parsesOwnArgs(root, args) {
-			report(stderr, err)
+			report(stderr, err, args)
 			return ExitCode(err)
 		}
 	}
@@ -199,12 +199,12 @@ func executeWith(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	ctx, syncAfter := withPlanSync(stderr)
 	err = root.ExecuteContext(ctx)
 	if err != nil {
-		report(stderr, err)
+		report(stderr, err, args)
 	}
 	// Also when the command failed: it may have written before that.
 	if then := syncAfter(); err == nil && then != nil {
 		err = then
-		report(stderr, err)
+		report(stderr, err, args)
 	}
 	if err != nil {
 		return ExitCode(err)
@@ -252,12 +252,13 @@ func hoistCommand(root *cobra.Command, args, positionals []string) []string {
 }
 
 // report prints err the usual way unless the command already printed it.
-func report(stderr io.Writer, err error) {
+func report(stderr io.Writer, err error, args []string) {
 	if errors.Is(err, errPrinted) {
 		return
 	}
 	_, _ = fmt.Fprintf(stderr, "error: %v\n", err)
 	if ExitCode(err) == ExitUsage {
 		_, _ = fmt.Fprint(stderr, "Run agent-config --help for usage.\n")
+		_, _ = fmt.Fprint(stderr, guideLine(args))
 	}
 }

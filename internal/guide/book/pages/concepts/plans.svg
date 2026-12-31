@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 342" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>A plan is the memory between sessions</title>
+  <desc>Session 1 asks questions, you answer, and it writes the plan in the folder .plans, with decisions and tickets. Session 2 reads the plan. The chat stays behind. After a commit and push, teammates can read the plan too.</desc>
+  <rect x="1" y="1" width="338" height="340" rx="10" fill="#ffffff" stroke="#888888"/>
+  <g fill="#f2f2f2" stroke="#333333">
+    <rect x="16" y="16" width="180" height="56" rx="6"/>
+    <rect x="16" y="120" width="180" height="76" rx="6" fill="#e0e0e0"/>
+    <rect x="16" y="254" width="180" height="56" rx="6"/>
+    <rect x="222" y="254" width="104" height="56" rx="6"/>
+    <rect x="222" y="16" width="104" height="56" rx="6" fill="#ffffff" stroke-dasharray="5 4"/>
+  </g>
+  <g stroke="#333333" stroke-width="1.5" fill="none">
+    <path d="M106 72 V111"/>
+    <path d="M106 196 V245"/>
+    <path d="M196 158 H274 V245"/>
+    <path d="M196 44 H222" stroke-dasharray="5 4"/>
+  </g>
+  <g fill="#333333">
+    <path d="M101 110 H111 L106 120 Z"/>
+    <path d="M101 244 H111 L106 254 Z"/>
+    <path d="M269 244 H279 L274 254 Z"/>
+  </g>
+  <g fill="#111111" text-anchor="middle">
+    <text x="106" y="40" font-weight="bold">Session 1</text>
+    <text x="106" y="60">questions, answers</text>
+    <text x="274" y="40">The chat</text>
+    <text x="274" y="60">stays behind</text>
+    <text x="106" y="144" font-weight="bold">Plan in .plans</text>
+    <text x="106" y="165">decisions</text>
+    <text x="106" y="184">tickets</text>
+    <text x="106" y="278" font-weight="bold">Session 2</text>
+    <text x="106" y="299">builds a ticket</text>
+    <text x="274" y="287">Teammates</text>
+  </g>
+  <g fill="#111111">
+    <text x="116" y="96">writes</text>
+    <text x="116" y="225">reads</text>
+    <text x="200" y="130">commit and</text>
+    <text x="200" y="147">push</text>
+  </g>
+</svg>

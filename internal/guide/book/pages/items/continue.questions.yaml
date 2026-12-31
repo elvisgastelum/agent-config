@@ -1,0 +1,9 @@
+- question: You type `/continue parallel 3`. Who merges the pull requests?
+  answers:
+    - text: The agent, one after another, when the checks pass.
+      correct: true
+      explanation: In a parallel run the agent merges, so use it only when you are fine with that.
+    - text: You, all three of them.
+      explanation: That is how the forms for one ticket work.
+    - text: Nobody, they wait for the epic.
+      explanation: The parallel run merges them itself. An epic branch belongs to a brief.

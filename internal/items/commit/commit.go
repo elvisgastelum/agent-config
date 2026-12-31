@@ -124,6 +124,7 @@ func Item() catalog.Item {
 		ID:          ID,
 		Title:       "Commit titles",
 		Description: "title-only commit skill, no-AI-attribution rules, a cheap low-thinking commit-writer agent that drafts the title, and a Claude commit guard",
+		WhenToUse:   "before any git commit, to get a one-line title without AI credit",
 		Ops: func(ctx catalog.Context, entry config.Entry, runtime tiers.Runtime) []manifest.Op {
 			tm := ctx.Config.Tiers[runtime]
 			where := catalog.LayoutFor(ctx.Paths, runtime, entry.Project)

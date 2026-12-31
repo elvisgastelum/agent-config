@@ -93,7 +93,7 @@ func TestSwitchToAnOlderVersionReapplies(t *testing.T) {
 			}
 			// It ran in the environment of the options, with the marker pinned below its version, so
 			// that an interrupted switch is retried by the next start.
-			want := "install --yes\n" + o.Env.Home() + "\n" + `{"format":1,"version":"` + version.FirstGoVersion + `"}` + "\n"
+			want := "install --yes\n" + o.Env.Home() + "\n" + `{"format":1,"version":"` + version.FirstGoVersion + `","tried":true}` + "\n"
 			if got := readFile(t, filepath.Join(o.Env.Home(), "ran")); got != want {
 				t.Errorf("re-apply saw %q, want %q", got, want)
 			}
@@ -444,6 +444,14 @@ func TestReapplyNotes(t *testing.T) {
 		"create  agent  ~/note a\n\nnote ~/b.md was edited\nApplied 1 change(s).\n"
 	want := []string{"~/a.md was edited since install; your copy was saved to ~/a.md.bak", "~/b.md was edited"}
 	if got := reapplyNotes(out); !slices.Equal(got, want) {
+		t.Errorf("notes = %q, want %q", got, want)
+	}
+}
+
+// The start-up re-apply and install can say the same note.
+func TestReapplyNotesOnce(t *testing.T) {
+	want := []string{"X"}
+	if got := reapplyNotes("agent-config: X\nnote X\n"); !slices.Equal(got, want) {
 		t.Errorf("notes = %q, want %q", got, want)
 	}
 }

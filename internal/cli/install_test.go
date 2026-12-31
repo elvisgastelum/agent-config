@@ -2,12 +2,15 @@ package cli
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
@@ -192,12 +195,13 @@ func TestInstallUsageErrors(t *testing.T) {
 	_, errs := runWant(t, 2, "install", "--bogus")
 	want := "error: Unknown option '--bogus'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- \"--bogus\"\n" +
 		"A task that starts with - goes after --, e.g. agent-config run delegate read -- \"- item\".\n" +
-		"Run agent-config --help for usage.\n"
+		"Run agent-config --help for usage.\n" +
+		"Read the guide: agi guide install\n"
 	if errs != want {
 		t.Errorf("stderr = %q", errs)
 	}
 	_, errs = runWant(t, 2, "install", "--runtime", "claude", "--url", "https://kaneo.example.com")
-	if errs != "error: --url only applies to install (or apply) <item>\nRun agent-config --help for usage.\n" {
+	if errs != "error: --url only applies to install (or apply) <item>\n"+usageTailFor("install") {
 		t.Errorf("stderr = %q", errs)
 	}
 	_, errs = runWant(t, 2, "install", "--binary", "x")
@@ -312,7 +316,7 @@ func TestBareInstallPlansLadderFirst(t *testing.T) {
 func TestBareInstallNothingSaved(t *testing.T) {
 	home := sandbox(t)
 	_, errs := runWant(t, 2, "install", "--yes")
-	if !strings.Contains(errs, "agent-config install model-ladder") || !strings.HasSuffix(errs, "Run agent-config --help for usage.\n") {
+	if !strings.Contains(errs, "agent-config install model-ladder") || !strings.HasSuffix(errs, usageTailFor("install")) {
 		t.Errorf("stderr = %q", errs)
 	}
 	if exists(filepath.Join(home, ".claude")) {
@@ -572,7 +576,7 @@ func TestBooleanFlagRefusesValue(t *testing.T) {
 		"--json=true": "Option '--json' does not take an argument",
 	} {
 		_, errs := runWant(t, 2, "install", args)
-		if errs != "error: "+want+"\n"+parseArgsHint+"\nRun agent-config --help for usage.\n" {
+		if errs != "error: "+want+"\n"+parseArgsHint+"\n"+usageTailFor("install") {
 			t.Errorf("%s: stderr = %q", args, errs)
 		}
 	}
@@ -666,4 +670,247 @@ func TestInstallExperimentalItemOnStableIsRefused(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".config/agent-config/config.json")); err == nil {
 		t.Error("a config was saved")
 	}
+}
+
+func withDefaultItem(t *testing.T, id string) {
+	t.Helper()
+	old := app.DefaultItem
+	app.DefaultItem = id
+	t.Cleanup(func() { app.DefaultItem = old })
+}
+
+// homeFiles is every path under home.
+func homeFiles(t *testing.T, home string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(home, func(path string, _ fs.DirEntry, err error) error {
+		out = append(out, path)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestInstallNotesDefaultItemOnce(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	args := []string{"install", "continue", "--runtime", "claude", "--yes"}
+	out, _ := runWant(t, 0, args...)
+	if !strings.Contains(out, "note ") || !strings.Contains(out, "agi uninstall commit") {
+		t.Errorf("stdout = %s", out)
+	}
+	if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+		t.Errorf("catalog = %v", cat)
+	}
+	out, _ = runWant(t, 0, args...)
+	if strings.Contains(out, "agi uninstall commit") {
+		t.Errorf("second run: %s", out)
+	}
+}
+
+func TestInstallDryRunWithDefaultItemWritesNothing(t *testing.T) {
+	withDefaultItem(t, "commit")
+	for _, args := range [][]string{
+		{"install", "--dry-run"},
+		{"install", "continue", "--runtime", "claude", "--dry-run"},
+	} {
+		home := sandbox(t)
+		if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		before := homeFiles(t, home)
+		out, _ := runWant(t, 0, args...)
+		if !strings.Contains(out, "skill commit") {
+			t.Errorf("%v: plan lacks the default item: %s", args, out)
+		}
+		if after := homeFiles(t, home); !slices.Equal(after, before) {
+			t.Errorf("%v: home = %v", args, after)
+		}
+	}
+}
+
+func TestInstallZeroChangesShowsDefaultNote(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	conf := filepath.Join(home, ".config/agent-config/config.json")
+	args := []string{"install", "continue", "--runtime", "claude", "--yes"}
+	runWant(t, 0, args...)
+	writeFile(t, conf, `{"version": 1}`)
+	out, _ := runWant(t, 0, args...)
+	if !strings.Contains(out, "note ") || !strings.Contains(out, "agi uninstall commit") || !strings.HasSuffix(out, "0 change(s).\n") {
+		t.Errorf("stdout = %s", out)
+	}
+	writeFile(t, conf, `{"version": 1}`)
+	out, _ = runWant(t, 0, append(args, "--json")...)
+	if d := parsePlan(t, out); d.Applied || !strings.Contains(strings.Join(d.Notes, "\n"), "agi uninstall commit") {
+		t.Errorf("json = %s", out)
+	}
+}
+
+func TestBareInstallAddsDefaultItem(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runWant(t, 0, "install", "--yes")
+	if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "commit" || cat[0]["automatic"] != true {
+		t.Errorf("catalog = %v", cat)
+	}
+	if !exists(filepath.Join(home, ".claude/skills/commit/SKILL.md")) {
+		t.Error("commit skill not installed")
+	}
+}
+
+func TestBareInstallKeepsBrokenConfigWithDefaultItem(t *testing.T) {
+	withDefaultItem(t, "commit")
+	home := sandbox(t)
+	conf := filepath.Join(home, ".config/agent-config/config.json")
+	writeFile(t, conf, "{broken")
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := homeFiles(t, home)
+	if code, out, errs := run("install", "--yes"); code == 0 {
+		t.Errorf("code = 0\n%s\n%s", out, errs)
+	}
+	if readFile(t, conf) != "{broken" || !slices.Equal(homeFiles(t, home), before) {
+		t.Error("something changed")
+	}
+}
+
+// seedPinnedProject is a sandbox with ~/.claude and only a project item, with the marker as the
+// self-update of 0.35 and 0.36 leaves it, then makes commit the default of a newer binary. It returns
+// HOME and the project item's skill file.
+func seedPinnedProject(t *testing.T) (home, skill string) {
+	t.Helper()
+	home = sandbox(t)
+	t.Chdir(t.TempDir())
+	project := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	withDefaultItem(t, "")
+	withVersion(t, "0.35.0")
+	runWant(t, 0, "install", "continue", "--runtime", "claude", "--yes", "--project", project)
+	writeFile(t, markerFile(home), `{"format":1,"version":"0.30.0-0"}`)
+	app.DefaultItem, version.Version = "commit", "0.36.0"
+	return home, filepath.Join(project, ".claude", "skills", "continue", "SKILL.md")
+}
+
+func TestInstallAfterOldSelfUpdateWaitsForDefaultItem(t *testing.T) {
+	t.Run("the first install --yes is the refresh", func(t *testing.T) {
+		home, _ := seedPinnedProject(t)
+		runWant(t, 0, "install", "--yes")
+		if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "continue" {
+			t.Errorf("catalog = %v", cat)
+		}
+		runWant(t, 0, "install", "--yes")
+		if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+			t.Errorf("catalog = %v", cat)
+		}
+	})
+	t.Run("an install with other flags is typed", func(t *testing.T) {
+		home, _ := seedPinnedProject(t)
+		runWant(t, 0, "install", "--yes", "--json")
+		if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+			t.Errorf("catalog = %v", cat)
+		}
+	})
+	t.Run("a failed re-apply is not the refresh twice", func(t *testing.T) {
+		home, skill := seedPinnedProject(t)
+		if err := os.Remove(skill); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(skill, "keep"), "x")
+		if code, out, errs := run("install", "--yes"); code == 0 {
+			t.Errorf("code = 0\n%s\n%s", out, errs)
+		}
+		if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "continue" {
+			t.Errorf("catalog = %v", cat)
+		}
+		if m, _, err := startup.ReadMarker(paths.FromOS()); err != nil || m.Version != version.FirstGoVersion {
+			t.Errorf("marker = %+v, %v", m, err)
+		}
+		if err := os.RemoveAll(skill); err != nil {
+			t.Fatal(err)
+		}
+		runWant(t, 0, "install", "--yes")
+		if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+			t.Errorf("catalog = %v", cat)
+		}
+		if !exists(skill) {
+			t.Errorf("%s was not re-applied", skill)
+		}
+	})
+}
+
+// Another start of agi can re-apply and rewrite the pinned marker before self-update's child reads
+// it; the variable still tells the child that it is the refresh.
+func TestInstallSpawnedBySelfUpdateAfterAnotherStart(t *testing.T) {
+	home, skill := seedPinnedProject(t)
+	runWant(t, 0, "status")
+	if m, _, err := startup.ReadMarker(paths.FromOS()); err != nil || m.Version != version.Version {
+		t.Fatalf("status did not rewrite the marker: %+v, %v", m, err)
+	}
+	t.Setenv(startup.EnvRefresh, "1")
+	runWant(t, 0, "install", "--yes")
+	if cat := savedCatalog(t, home); len(cat) != 1 || cat[0]["item"] != "continue" || cat[0]["project"] == nil {
+		t.Errorf("catalog = %v", cat)
+	}
+	if exists(filepath.Join(home, ".claude", "skills", "commit")) {
+		t.Error("commit was installed")
+	}
+	if !exists(skill) {
+		t.Errorf("%s is missing", skill)
+	}
+	if got := paths.FromOS().Var(startup.EnvRefresh); got != "" {
+		t.Errorf("%s = %q, still set", startup.EnvRefresh, got)
+	}
+	runWant(t, 0, "install", "--yes")
+	if cat := savedCatalog(t, home); len(cat) != 2 || cat[1]["item"] != "commit" || cat[1]["automatic"] != true {
+		t.Errorf("catalog = %v", cat)
+	}
+}
+
+func TestInstallDefaultItemWriteFailureIsANote(t *testing.T) {
+	withDefaultItem(t, "commit")
+	blocked := func(t *testing.T) {
+		t.Helper()
+		home := sandbox(t)
+		t.Chdir(t.TempDir())
+		writeFile(t, filepath.Join(home, ".claude", "CLAUDE.md", "keep"), "x")
+	}
+	args := []string{"install", "continue", "--runtime", "claude", "--yes"}
+	wantNote := func(t *testing.T, text string) {
+		t.Helper()
+		if !strings.Contains(text, filepath.FromSlash("~/.claude/CLAUDE.md")) || !strings.Contains(text, "agi install commit") {
+			t.Errorf("note = %s", text)
+		}
+	}
+	t.Run("text", func(t *testing.T) {
+		blocked(t)
+		out, _ := runWant(t, 0, args...)
+		if !strings.Contains(out, "note ") {
+			t.Errorf("stdout = %s", out)
+		}
+		wantNote(t, out)
+	})
+	t.Run("json", func(t *testing.T) {
+		blocked(t)
+		out, _ := runWant(t, 0, append(args, "--json")...)
+		d := parsePlan(t, out)
+		if len(d.Errors) != 0 {
+			t.Errorf("errors = %v", d.Errors)
+		}
+		wantNote(t, strings.Join(d.Notes, "\n"))
+	})
+	t.Run("by name", func(t *testing.T) {
+		blocked(t)
+		if code, out, errs := run("install", "commit", "--runtime", "claude", "--yes"); code == 0 {
+			t.Errorf("code = 0\n%s\n%s", out, errs)
+		}
+	})
 }

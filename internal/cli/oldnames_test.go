@@ -32,12 +32,23 @@ func oldNameCalls() []oldNameCall {
 	return calls
 }
 
+// oldNamePage is the guide page of the command path `run <name> ...`, "" for one only a runtime
+// runs.
+func oldNamePage(path string) string {
+	switch name := strings.Fields(path)[1]; name {
+	case "hook", "statusline", "mcp":
+		return ""
+	default:
+		return name
+	}
+}
+
 // wantOldName checks that args get the message of an old name for the command path, and returns it.
 func wantOldName(t *testing.T, path, owner string, args ...string) string {
 	t.Helper()
 	code, out, errs := run(args...)
 	if code != ExitUsage || out != "" || !strings.Contains(errs, "is now `agi "+path+"`.") ||
-		!strings.Contains(errs, "`agi install "+owner+"`") || !strings.HasSuffix(errs, runUsageTail) {
+		!strings.Contains(errs, "`agi install "+owner+"`") || !strings.HasSuffix(errs, "\n"+usageTailFor(oldNamePage(path))) {
 		t.Errorf("%q: code %d stdout %q stderr %q", args, code, out, errs)
 	}
 	return errs
@@ -87,13 +98,14 @@ func TestOldNameText(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
+		page string
 	}{
-		{[]string{"plan", "new"}, "`agi plan new` is now `agi run plan new`. It comes with the item planning, continue, brief, track or mcp-server; if none is installed, run for example `agi install planning`."},
-		{[]string{"sprint", "next"}, "`agi sprint next` is now `agi run sprint next`. It comes with the item sprint; if it is not installed, run `agi install sprint`."},
-		{[]string{"hook"}, "`agi hook` is now `agi run hook`." + settings + comes("hook")},
-		{[]string{"statusline"}, "`agi statusline` is now `agi run statusline`." + settings + comes("statusline")},
+		{[]string{"plan", "new"}, "`agi plan new` is now `agi run plan new`. It comes with the item planning, continue, brief, track or mcp-server; if none is installed, run for example `agi install planning`.", "plan"},
+		{[]string{"sprint", "next"}, "`agi sprint next` is now `agi run sprint next`. It comes with the item sprint; if it is not installed, run `agi install sprint`.", "sprint"},
+		{[]string{"hook"}, "`agi hook` is now `agi run hook`." + settings + comes("hook"), ""},
+		{[]string{"statusline"}, "`agi statusline` is now `agi run statusline`." + settings + comes("statusline"), ""},
 	} {
-		wantRun(t, ExitUsage, "", "error: "+tc.want+runUsageTail, tc.args...)
+		wantRun(t, ExitUsage, "", "error: "+tc.want+"\n"+usageTailFor(tc.page), tc.args...)
 	}
 }
 

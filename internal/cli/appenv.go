@@ -26,6 +26,28 @@ func withApp(cmd *cobra.Command, a *app.App) {
 	cmd.SetContext(context.WithValue(ctx, appKey{}, a))
 }
 
+// refreshKey is the context key that marks self-update's re-apply.
+type refreshKey struct{}
+
+// withRefresh marks the command as the re-apply that self-update runs.
+func withRefresh(cmd *cobra.Command) {
+	ctx := cmd.Context()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cmd.SetContext(context.WithValue(ctx, refreshKey{}, true))
+}
+
+// isRefresh reports whether withRefresh marked the command.
+func isRefresh(cmd *cobra.Command) bool {
+	ctx := cmd.Context()
+	if ctx == nil {
+		return false
+	}
+	refresh, _ := ctx.Value(refreshKey{}).(bool)
+	return refresh
+}
+
 // newApp builds the App over the OS paths after moving a legacy model-ladder layout,
 // reporting each move and warning on stderr like the TypeScript CLI.
 // The preflight builds it once and stores it in the command context; later calls reuse it.

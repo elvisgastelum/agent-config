@@ -157,6 +157,7 @@ var Item = catalog.Item{
 	ID:          ID,
 	Title:       "T3 Code integration",
 	Description: "routes agents, background work, worktrees, questions, visuals and thread-to-thread work through the T3 Code MCP tools when a session runs inside T3 Code, and changes nothing outside it: a t3-code skill, an always-on instructions block, and T3 Code lines in the /continue, /brief and /planning actions and the kaneo skill installed at the same scope",
+	WhenToUse:   "the session runs in T3 Code: delegate, ask and show with its tools",
 	Ops:         ops,
 }
 

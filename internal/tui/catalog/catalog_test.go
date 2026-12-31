@@ -342,6 +342,55 @@ func TestReapply(t *testing.T) {
 			}
 		}
 	})
+	t.Run("names the default item with nothing to change", func(t *testing.T) {
+		old := app.DefaultItem
+		app.DefaultItem = "commit"
+		t.Cleanup(func() { app.DefaultItem = old })
+		h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+			cfg := config.Default()
+			plan, err := a.PlanInstall(&cfg, "continue", app.InstallOptions{Runtimes: []string{"codex"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := a.Apply(cfg, plan); err != nil {
+				t.Fatal(err)
+			}
+			saveContinue(false)(t, a) // forgets commit, whose files stay
+		}})
+		h.Press("down", "enter")
+		h.WaitFor("Everything is already up to date.", "agi uninstall commit")
+		h.Press("esc")
+		h.WaitFor(menu)
+		h.Press("ctrl+c")
+		if out := h.AfterQuit(); !strings.Contains(out, "agi uninstall commit") {
+			t.Errorf("after quit:\n%s", out)
+		}
+	})
+	t.Run("adds the default item", func(t *testing.T) {
+		old := app.DefaultItem
+		app.DefaultItem = "commit"
+		t.Cleanup(func() { app.DefaultItem = old })
+		h := apptest.Start(t, apptest.Options{Setup: saveContinue(false)})
+		h.Press("down", "enter")
+		h.WaitFor("change(s)?")
+		h.Press("enter")
+		h.WaitFor("Applied")
+		h.Press("esc")
+		h.WaitFor(menu)
+		h.Press("ctrl+c")
+		if out := h.AfterQuit(); !strings.Contains(out, "agi uninstall commit") {
+			t.Errorf("after quit:\n%s", out)
+		}
+		cfg, err := h.App.LoadConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(cfg.Catalog, func(e config.Entry) bool {
+			return e.Item == "commit" && e.Automatic && slices.Equal(e.Runtimes, []tiers.Runtime{"codex"})
+		}) {
+			t.Errorf("catalog = %+v", cfg.Catalog)
+		}
+	})
 	t.Run("reports a gone project", func(t *testing.T) {
 		gone := filepath.Join(t.TempDir(), "gone")
 		setup := func(t testing.TB, a *app.App) {

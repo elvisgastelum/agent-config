@@ -42,6 +42,7 @@ func Item() catalog.Item {
 		ID:          ID,
 		Title:       "Team updates over MCP",
 		Description: "the agi MCP server, which shows an agent what its team changed in the plan repo and which tickets are free, and lets it claim a ticket, set its status and record decisions and blockers",
+		WhenToUse:   "a team has a plan repo: read its news, claim and record over MCP",
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         ops,
 	}

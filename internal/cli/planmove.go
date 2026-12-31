@@ -22,9 +22,8 @@ func newPlanMoveCommand() *cobra.Command {
 	var only []string
 	var dryRun, pages bool
 	cmd := &cobra.Command{
-		Use:   "move [--plan <name> | --pages [--product <id>]] [--dry-run]",
-		Short: "copy the plans of this repository, or old PRDs and sprint pages, into the plan repo",
-		Args:  noArgsUsage,
+		Use:  "move [--plan <name> | --pages [--product <id>]] [--dry-run]",
+		Args: noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			switch {
 			case pages && plan != "":

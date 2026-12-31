@@ -1,0 +1,12 @@
+== uninstall commit
+notes:
+  guide stays installed. To remove it too, run `agi uninstall guide`.
+== state
+saved:
+  guide scope=user runtimes=[claude] automatic=true
+files:
+  ~/.claude/CLAUDE.md
+  ~/.claude/skills/agi/SKILL.md
+  ~/.config/agent-config/config.json
+  ~/.config/agent-config/migrations.json
+  ~/.local/state/agent-config/manifest.json

@@ -1,2 +1,2 @@
-error: unknown catalog item "nope"; available: model-ladder, commit, continue, brief, planning, prd, sprint, track, mcp-server, t3-code-integration, design-source-of-truth, statusline, bypass-permissions, fix-claude-code-permissions
+error: unknown catalog item "nope"; available: model-ladder, commit, continue, brief, planning, prd, sprint, track, mcp-server, t3-code-integration, design-source-of-truth, statusline, bypass-permissions, fix-claude-code-permissions, guide
 Run agent-config --help for usage.

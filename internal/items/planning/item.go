@@ -194,6 +194,7 @@ func Item() catalog.Item {
 		ID:          Planning,
 		Title:       "Plan work with you",
 		Description: "manual /planning action that interviews you about a project, epic, feature, fix or ticket, finds gaps and red flags on the deep rung, keeps the plan in a SQLite store under .plans and writes Kaneo epics in parallel waves when kaneo is installed, and installs the planner-fast, planner-balanced and planner-deep agents, one per rung, and an always-on instructions block saying planning reports do not authorize changes",
+		WhenToUse:   "an idea or request must become reviewed tickets before any code",
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         planningOps,
 	}

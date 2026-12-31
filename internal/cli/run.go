@@ -12,14 +12,25 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/paths"
 )
 
+func init() {
+	register(commands.Run, registration{
+		build: newRunCommand,
+		usage: []usageLine{
+			{form: "run", text: "list the commands of your installed items"},
+			{form: "run <command>", text: "run one of them, e.g. `agi run plan`; `agi run <command> --help`\n" +
+				"shows its options"},
+		},
+		flags: flagSection(flagsGlobal),
+	})
+}
+
 // newRunCommand is `agi run`, which lists the commands of the installed items. NewRootCommand
 // adds one child for every item command, so this only runs for what names none of them.
 func newRunCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "run [command]",
-		Short: "list and run the commands of installed items",
-		Args:  cobra.ArbitraryArgs,
-		RunE:  runRun,
+		Use:  "run [command]",
+		Args: cobra.ArbitraryArgs,
+		RunE: runRun,
 	}
 	useGlobalFlags(cmd)
 	return cmd

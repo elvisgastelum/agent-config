@@ -22,6 +22,8 @@ type Plan struct {
 	// Warnings are lines to show with the plan: the skipped project entries of a full plan.
 	// A partial plan has none, as the TypeScript CLI prints them only before a bare install.
 	Warnings []string
+	// Notes is what to tell the user once the plan is applied.
+	Notes []string
 	// Undecided is those of the Warnings that ask the user for a choice (catalog.UndecidedError).
 	Undecided []string
 }
@@ -42,7 +44,8 @@ func (p Plan) Changes() []ops.Planned {
 // "kaneo@user"), leaving the other entries alone. Planning a composer also plans the items
 // it composes into. Installed parts the configuration no longer produces plan as removals,
 // except those of a saved entry whose item this version does not have, and those of a runtime
-// this version does not have.
+// this version does not have. An op of the default item that agent-config added itself and
+// that cannot be planned is planned as a skip with the reason, and told in the notes.
 func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 	if only != nil {
 		only = catalog.WithComposed(cfg, only)
@@ -145,9 +148,15 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 		}
 		out = append(out, ops.PlanRemoval(r))
 	}
+	var failed []ops.OpError
 	for _, op := range opsList {
 		p, err := a.Engine.PlanOp(op, records[manifest.OpKey(op)])
 		if err != nil {
+			if automaticDefault(cfg, op.Item) {
+				failed = append(failed, ops.OpError{Op: op, Err: err.Error()})
+				out = append(out, ops.Planned{Op: op, Action: ops.ActionSkip, Reason: "cannot be written: " + oneLine(err.Error())})
+				continue
+			}
 			return Plan{}, err
 		}
 		out = append(out, p)
@@ -159,7 +168,11 @@ func (a *App) BuildPlan(cfg config.Config, only []string) (Plan, error) {
 		return Plan{}, err
 	}
 	warnings, undecided := a.warnings(cfg, only, blocked)
-	return Plan{Ops: out, Warnings: warnings, Undecided: undecided}, nil
+	plan := Plan{Ops: out, Warnings: warnings, Undecided: undecided}
+	if note := a.defaultFailedNote(failed); note != "" {
+		plan.Notes = []string{note}
+	}
+	return plan, nil
 }
 
 // needed is what the saved entries of cfg need installed, by record key.

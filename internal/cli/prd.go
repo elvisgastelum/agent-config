@@ -42,10 +42,9 @@ func init() {
 
 func newPrdCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "prd",
-		Short: "find, check and number PRDs",
-		Args:  cobra.ArbitraryArgs,
-		RunE:  runPrd,
+		Use:  "prd",
+		Args: cobra.ArbitraryArgs,
+		RunE: runPrd,
 	}
 	useGlobalFlags(cmd)
 	return cmd

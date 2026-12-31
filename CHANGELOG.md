@@ -4,6 +4,13 @@ Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
 release notes for a tag are that tag's section below, passed to GoReleaser by
 the release workflow.
 
+## Unreleased
+
+- agi now has a guide for people. `agi guide --serve` opens it in your browser, on your computer only and without internet, and `agi guide --epub` writes it as `agi-guide.epub` for an e-reader (`--epub=<file>` names the file). It has a quick start, one idea taken from the first note to a merged pull request, a page for every workflow, item and command, and questions to check what you understood. From this release on it is also at https://elvisgastelum.github.io/agent-config/. See [The guide for people](https://github.com/elvisgastelum/agent-config/blob/main/docs/guide.md#the-guide-for-people).
+- `agi guide` explains agi to coding agents: an overview, and one page for each workflow, concept, command and item, such as `agi guide delegation`. It only reads, and the guards of `/planning`, `/prd` and `/sprint` let it pass. A usage error of `agi` now ends with the page to read. See [agi guide](https://github.com/elvisgastelum/agent-config/blob/main/docs/guide.md).
+- **Your next install or update adds the new item `guide`.** An install for your user, and an update of `agi` when you have items installed for your user, also write the skill `agi` and a short block in the instructions file (`CLAUDE.md` or `AGENTS.md`) of the agents they are for, so that they look up an `agi` command before they use one they do not know. The command says so once. `agi uninstall guide` takes it out, and agi remembers: no later install or update adds it to those agents again. When all your items are in repositories, an update does not add it, but a plain `agi install` does, for the agents it finds. See [When it comes on its own](https://github.com/elvisgastelum/agent-config/blob/main/docs/guide.md#when-it-comes-on-its-own).
+- `agi install`, `agi uninstall`, `agi finish-upgrade` and Reset ladder choices stop when `config.json` is not valid JSON. Before, they saved the defaults over it, and the list of installed items was lost.
+
 ## v0.37.0
 
 This release lets a team track its work across repositories. The plans, PRDs and sprint pages live in one git repository, the plan repo, which every `agi` command keeps in sync: nobody pulls or pushes by hand. Agents claim tickets, and see what blocks them and what the team decided. Start with [The plan repo](https://github.com/elvisgastelum/agent-config/blob/main/docs/plan-repo.md).

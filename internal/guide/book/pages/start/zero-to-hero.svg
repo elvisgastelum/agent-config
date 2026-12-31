@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 684" width="360" height="684" role="img" aria-labelledby="path-title path-desc" font-family="Arial, Helvetica, 'Liberation Sans', sans-serif" font-size="13" fill="#1a1a1a">
+  <title id="path-title">From an idea to a merged pull request</title>
+  <desc id="path-desc">Three sessions, one below the other, and the plan on the right. Session 1 starts with /planning: you say the idea and answer questions, the agent finds gaps, and the decisions and the tickets go into the plan. Session 2 starts with /continue: the agent takes ticket 1 from the plan, builds it, has it reviewed and opens a pull request, which you merge. Session 3 starts with /continue parallel 2: two agents build tickets 2 and 3 side by side, each is reviewed, and the agent merges one after the other. At the end members can export their bookings, and the plan keeps the decisions and the tickets.</desc>
+  <defs>
+    <marker id="path-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0 0 L8 4 L0 8 z" fill="#1a1a1a"/>
+    </marker>
+  </defs>
+  <rect width="360" height="684" rx="8" fill="#ffffff"/>
+
+  <!-- key -->
+  <rect x="12" y="13" width="18" height="14" rx="3" fill="#1a1a1a"/>
+  <text x="36" y="25">you</text>
+  <rect x="72" y="13" width="18" height="14" rx="3" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5"/>
+  <text x="96" y="25">agents</text>
+
+  <!-- the plan -->
+  <path d="M274 44 h26 l8 10 h40 v538 h-74 z" fill="#dcdcdc" stroke="#1a1a1a" stroke-width="1.5"/>
+  <text x="311" y="78" text-anchor="middle" font-weight="bold">The plan</text>
+  <text x="311" y="95" text-anchor="middle">in .plans</text>
+
+  <!-- session 1 -->
+  <rect x="12" y="44" width="228" height="184" rx="8" fill="#f0f0f0"/>
+  <text x="22" y="64" font-weight="bold">Session 1: /planning</text>
+  <g fill="#1a1a1a">
+    <rect x="22" y="76" width="208" height="30" rx="5"/>
+    <rect x="22" y="124" width="92" height="44" rx="5"/>
+  </g>
+  <g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5">
+    <rect x="138" y="124" width="92" height="44" rx="5"/>
+    <rect x="22" y="186" width="208" height="30" rx="5"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="126" y="96" fill="#ffffff">Say the idea</text>
+    <text x="68" y="143" fill="#ffffff">Answer</text>
+    <text x="68" y="159" fill="#ffffff">questions</text>
+    <text x="184" y="143">Ask, and</text>
+    <text x="184" y="159">find gaps</text>
+    <text x="126" y="206">Write tickets, in waves</text>
+  </g>
+
+  <!-- session 2 -->
+  <rect x="12" y="242" width="228" height="170" rx="8" fill="#f0f0f0"/>
+  <text x="22" y="262" font-weight="bold">Session 2: /continue</text>
+  <g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5">
+    <rect x="22" y="274" width="208" height="30" rx="5"/>
+    <rect x="22" y="322" width="208" height="30" rx="5"/>
+  </g>
+  <rect x="22" y="370" width="208" height="30" rx="5" fill="#1a1a1a"/>
+  <g text-anchor="middle">
+    <text x="126" y="294">Build ticket 1</text>
+    <text x="126" y="342">Review, pull request</text>
+    <text x="126" y="390" fill="#ffffff">Merge it</text>
+  </g>
+
+  <!-- session 3 -->
+  <rect x="12" y="426" width="228" height="166" rx="8" fill="#f0f0f0"/>
+  <text x="22" y="446" font-weight="bold">Session 3: /continue parallel 2</text>
+  <g fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5">
+    <rect x="22" y="458" width="98" height="74" rx="5"/>
+    <rect x="132" y="458" width="98" height="74" rx="5"/>
+    <rect x="22" y="550" width="208" height="30" rx="5"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="71" y="478">Build ticket 2</text>
+    <text x="71" y="499">Review</text>
+    <text x="71" y="520">Pull request</text>
+    <text x="181" y="478">Build ticket 3</text>
+    <text x="181" y="499">Review</text>
+    <text x="181" y="520">Pull request</text>
+    <text x="126" y="570">Merge one, then the other</text>
+  </g>
+
+  <!-- the end -->
+  <rect x="13" y="619" width="334" height="52" rx="8" fill="#ffffff" stroke="#1a1a1a" stroke-width="3"/>
+  <text x="180" y="641" text-anchor="middle" font-weight="bold">Members can export their bookings</text>
+  <text x="180" y="659" text-anchor="middle">The plan keeps what you decided and why</text>
+
+  <!-- the order of the steps -->
+  <g stroke="#1a1a1a" stroke-width="1.5" fill="none">
+    <path d="M184 106 V123" marker-end="url(#path-arrow)"/>
+    <path d="M138 138 H115" marker-end="url(#path-arrow)"/>
+    <path d="M114 154 H137" marker-end="url(#path-arrow)"/>
+    <path d="M184 168 V185" marker-end="url(#path-arrow)"/>
+    <path d="M126 304 V321" marker-end="url(#path-arrow)"/>
+    <path d="M126 352 V369" marker-end="url(#path-arrow)"/>
+    <path d="M71 532 V549" marker-end="url(#path-arrow)"/>
+    <path d="M181 532 V549" marker-end="url(#path-arrow)"/>
+    <path d="M126 592 V617" marker-end="url(#path-arrow)"/>
+  </g>
+
+  <!-- what goes into the plan and out of it -->
+  <g stroke="#1a1a1a" stroke-width="1.5" fill="none" stroke-dasharray="4 3">
+    <path d="M230 146 H273" marker-end="url(#path-arrow)"/>
+    <path d="M230 201 H273" marker-end="url(#path-arrow)"/>
+    <path d="M274 289 H231" marker-end="url(#path-arrow)"/>
+    <path d="M230 337 H273" marker-end="url(#path-arrow)"/>
+    <path d="M274 495 H231" marker-end="url(#path-arrow)"/>
+    <path d="M230 565 H273" marker-end="url(#path-arrow)"/>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <text x="311" y="150">decisions</text>
+    <text x="311" y="205">tickets</text>
+    <text x="311" y="293">ticket 1</text>
+    <text x="311" y="334">its pull</text>
+    <text x="311" y="348">request</text>
+    <text x="311" y="492">tickets</text>
+    <text x="311" y="506">2 and 3</text>
+    <text x="311" y="569">all done</text>
+  </g>
+</svg>

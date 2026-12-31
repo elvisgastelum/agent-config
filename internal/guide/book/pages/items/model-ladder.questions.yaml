@@ -1,0 +1,9 @@
+- question: The guard refuses to let the session read a long file whole. What do you do?
+  answers:
+    - text: Nothing. The session uses an agent or reads part of the file.
+      correct: true
+      explanation: The refusal is no error. The session goes on by itself.
+    - text: Install the item again, because the install is broken.
+      explanation: The guard is doing its job.
+    - text: Split the file into smaller files.
+      explanation: Your code can stay as it is.

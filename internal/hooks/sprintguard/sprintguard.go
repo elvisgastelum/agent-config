@@ -7,7 +7,7 @@
 // A /sprint run may change only the plan repo that the last commit of the repository names. File tools may write the
 // sprint pages (sprint-*.md) and roadmap.md in sprints/ and the PRDs in the folder of a product (their frontmatter), all of
 // which must exist. The commands of agi that the sprint item owns make and remove pages, put tickets into a sprint and
-// read (internal/commands). agi itself commits and pushes, so no git call that writes passes. Everything else the
+// read (internal/commands), and the core command `guide`, which only prints, runs too. agi itself commits and pushes, so no git call that writes passes. Everything else the
 // planning rules refuse is refused here too: writes elsewhere, writer sub-agents and T3 Code launch tools.
 //
 // Like the prd guard, unexpected hook input or an error outside a rule lets the call through,
@@ -46,7 +46,7 @@ const (
 	// GitDetail is the detail a git call that is no read is denied with.
 	GitDetail = "git may only read, such as git status, git diff and git log: agi commits and pushes the pages by itself with every agi command."
 	// CLIDetail is the detail an agent-config call outside its allowed forms is denied with.
-	CLIDetail = "agent-config runs only run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan."
+	CLIDetail = "agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan."
 	// SettingsDetail is the detail a call is denied with when the plan repo it would work on is not the committed one.
 	SettingsDetail = ".plans/settings.json names the plan repo: /sprint may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link."
 )

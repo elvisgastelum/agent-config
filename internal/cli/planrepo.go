@@ -34,9 +34,8 @@ var askForRemote = func() planrepo.Ask {
 // newPlanRepoCommand is `agi run plan repo`, the parent of create, connect and allow-secret.
 func newPlanRepoCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   planRepoCommand,
-		Short: "create the plan repo of a team, or connect this repository to it",
-		Args:  cobra.ArbitraryArgs,
+		Use:  planRepoCommand,
+		Args: cobra.ArbitraryArgs,
 		RunE: func(*cobra.Command, []string) error {
 			return usageErrorf("agi run plan repo needs create, connect or allow-secret")
 		},
@@ -49,8 +48,7 @@ func newPlanRepoCommand() *cobra.Command {
 func newPlanRepoCreateCommand() *cobra.Command {
 	var productFlags, hostFlags []string
 	cmd := &cobra.Command{
-		Use:   "create <remote> --product <id>[=<name>]",
-		Short: "turn an empty git remote into a plan repo",
+		Use: "create <remote> --product <id>[=<name>]",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return usageErrorf("agi run plan repo create needs the URL of one empty git repository")
@@ -131,8 +129,7 @@ func newPlanRepoSettings(key string, productFlags, hostFlags []string) ([]byte, 
 func newPlanRepoConnectCommand() *cobra.Command {
 	var product, project string
 	cmd := &cobra.Command{
-		Use:   "connect [<remote>] [--product <id>]",
-		Short: "connect this repository to a plan repo",
+		Use: "connect [<remote>] [--product <id>]",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 1 {
 				return usageErrorf("agi run plan repo connect takes the URL of one plan repo")
@@ -312,8 +309,7 @@ func sameCommand(cmd *cobra.Command, args []string, err error) error {
 func newPlanRepoAllowSecretCommand() *cobra.Command {
 	var project string
 	cmd := &cobra.Command{
-		Use:   "allow-secret <file>",
-		Short: "allow what the secret scan of the plan repo wrongly takes for a secret in a file",
+		Use: "allow-secret <file>",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return usageErrorf("agi run plan repo allow-secret needs one file")

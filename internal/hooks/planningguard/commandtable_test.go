@@ -11,7 +11,7 @@ import (
 // The read-only commands each guard lets pass. The guards take them from the command table, so a
 // new mark, owner or command shows up here: extend a list only when the action may run it.
 var (
-	prdReads    = []string{"run prd check", "run prd find", "run prd id", "run prd scan", "run products list"}
+	prdReads    = []string{"run prd check", "run prd find", "run prd id", "run prd scan", "run products list", "guide"}
 	sprintReads = append([]string{"run company show", "run sprint backlog", "run sprint next", "run sprint tally"}, prdReads...)
 	// status, doctor and config also only read, but their start-up may re-apply the saved items.
 	// company show and the sprint reads belong to /sprint.
@@ -78,6 +78,8 @@ func TestCLIReads(t *testing.T) {
 		"run products list", "run products list --json", "run products list --", "run prd check a.md",
 		"run prd check -- -a.md", "run prd scan a.md b.md", "run company show --json", "run sprint next --json",
 		"run --help", "run sprint --help", "run products add x --help", "install -h",
+		"guide", "guide run query", "guide plan new", "guide list", "guide hook", "guide --help", "guide -- install", "install guide --help",
+		"guide planning", "guide --serve --help", "guide -h --epub",
 	} {
 		if !CLIReads(strings.Fields(line), "sprint") {
 			t.Errorf("%q: refused", line)
@@ -91,6 +93,8 @@ func TestCLIReads(t *testing.T) {
 		"run sprint next --year 2026", "run catalog", "catalog", "status", "doctor --json", "config", "run Products list",
 		"run plan progress", "run plan progress --help", "run query x", "run query x --help", "run hook x --help",
 		"run statusline --help", "run delegate --help", "run delegate edit x -- --help", "run bogus",
+		"guide --json", "guide query --json", "run query guide --help", "run guide", "run guide run query", "--json guide", "guide --project /x",
+		"guide --serve", "guide --epub", "guide --epub=x.epub", "guide --serve --port=80", "guide planning --serve",
 	} {
 		if CLIReads(strings.Fields(line), "sprint") {
 			t.Errorf("%q: passes", line)

@@ -405,18 +405,28 @@ func (r *runner) applyAndReport(plan app.Plan, cfg config.Config, v flagValues, 
 	shown := visiblePlan(plan.Ops)
 	dry := v.flag("dry-run")
 	if dry || len(changes) == 0 {
+		var notes []string
 		if len(changes) == 0 && !dry {
-			if _, err := r.app.Apply(cfg, plan); err != nil {
+			res, err := r.app.Apply(cfg, plan)
+			if err != nil {
 				return err
 			}
+			notes = res.Notes
 		}
 		suffix := ""
 		if dry {
 			suffix = " (dry run)"
 		}
-		r.output(asJSON,
-			jsonc.NewObject(member("plan", planJSON(shown)), member("applied", jsonc.NewBool(false))),
-			fmt.Sprintf("%s\n\n%d change(s)%s.", r.formatPlan(shown), len(changes), suffix))
+		members := []jsonc.Member{member("plan", planJSON(shown)), member("applied", jsonc.NewBool(false))}
+		if len(notes) > 0 {
+			members = append(members, member("notes", jsonStrings(notes)))
+		}
+		lines := []string{r.formatPlan(shown), ""}
+		for _, n := range notes {
+			lines = append(lines, r.yellow("note")+" "+n)
+		}
+		lines = append(lines, fmt.Sprintf("%d change(s)%s.", len(changes), suffix))
+		r.output(asJSON, jsonc.NewObject(members...), strings.Join(lines, "\n"))
 		return nil
 	}
 	if !v.flag("yes") {
@@ -450,7 +460,7 @@ func (r *runner) applyAndReport(plan app.Plan, cfg config.Config, v flagValues, 
 	if len(failed) > 0 {
 		lines = append(lines, strings.Join(failed, "\n"))
 	} else {
-		lines = append(lines, fmt.Sprintf("%s %d change(s). Restart running agent sessions to load them.", r.green("Applied"), len(changes)))
+		lines = append(lines, fmt.Sprintf("%s %d change(s). Restart running agent sessions to load them.", r.green("Applied"), len(res.Changes())))
 	}
 	r.output(asJSON,
 		jsonc.NewObject(
@@ -466,11 +476,23 @@ func (r *runner) applyAndReport(plan app.Plan, cfg config.Config, v flagValues, 
 	return nil
 }
 
+func init() {
+	register("install", registration{
+		build: newInstallCommand,
+		usage: []usageLine{
+			{form: "install", text: "re-apply the saved catalog items (`agi i` for short)"},
+			{form: "install <item>", text: "add a catalog item, e.g. `agi install model-ladder` or\n" +
+				"`agi install track` (--project <dir> for one repository\n" +
+				"instead of your user config; not model-ladder)"},
+		},
+		flags: installFlagSections(),
+	})
+}
+
 func newInstallCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "install [item]",
 		Aliases: []string{"apply", "i"},
-		Short:   "re-apply the saved catalog items",
 		Args:    cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			r := newRunner(cmd)
@@ -480,20 +502,22 @@ func newInstallCommand() *cobra.Command {
 			if len(args) > 0 {
 				itemID = args[0]
 			}
-			return r.install(itemID, v)
+			return r.install(itemID, v, isRefresh(cmd))
 		},
 	}
 	useGlobalFlags(cmd)
 	return cmd
 }
 
-func (r *runner) install(itemID string, v flagValues) error {
+func (r *runner) install(itemID string, v flagValues, refresh bool) error {
 	asJSON := v.flag("json")
 	cfg, err := r.loadConfig()
 	if err != nil {
 		return err
 	}
-	plan, err := r.app.PlanInstall(&cfg, itemID, r.installOptions(v))
+	o := r.installOptions(v)
+	o.Refresh = refresh
+	plan, err := r.app.PlanInstall(&cfg, itemID, o)
 	if err != nil {
 		return err
 	}

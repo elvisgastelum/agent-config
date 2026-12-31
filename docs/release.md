@@ -49,7 +49,8 @@ runners (`ubuntu-latest`, `macos-latest`, `windows-latest`) are free, and
 is manual-only by design, so a release is always a deliberate dispatch. Before a
 release, dispatch the others by hand on the branch to release. Pull requests and
 pushes run only `ci.yml` job `test` (RIG-160); `snapshot.yml` and `handoff.yml`
-were removed.
+were removed. `guide-site.yml` publishes [the guide site](#the-guide-site) after a
+stable release.
 
 | Workflow | Runs | Runner |
 |---|---|---|
@@ -64,6 +65,7 @@ were removed.
 | `packages.yml`, job `scoop` | by hand only (same command) | GitHub-hosted (`windows-latest`) |
 | `packages.yml`, jobs `homebrew-published`, `scoop-published` | by hand only: `-f source=published -f version=<x.y.z>` | GitHub-hosted |
 | `parity.yml`, job `go-test` | by hand only: `gh workflow run parity.yml --ref <branch>` | GitHub-hosted (`ubuntu-latest`, `macos-latest`) |
+| `guide-site.yml` | after `release.yml` finished on `main`, and by hand: `gh workflow run guide-site.yml --ref <branch>`, which publishes nothing without `-f deploy=true` | GitHub-hosted (`ubuntu-latest`) |
 
 `release.yml` is manual-only: it has a single trigger, `workflow_dispatch`, with
 no push, pull request, schedule, tag or release triggers. `install.yml`,
@@ -97,8 +99,9 @@ Job `windows` runs only by hand.
 [CI](ci.md) describes the runner. `golden-pin.yml`, `handoff.yml` and
 `snapshot.yml` stay removed, and
 [`tools/release/config_test.go`](../tools/release/config_test.go) fails on any
-other workflow than `ci.yml`, `release.yml`, `install.yml`, `packages.yml` and
-`parity.yml`, on any trigger but `workflow_dispatch` in `release.yml`,
+other workflow than `ci.yml`, `release.yml`, `install.yml`, `packages.yml`,
+`parity.yml` and `guide-site.yml` (whose triggers and jobs `guidesite_test.go` next to
+it pins), on any trigger but `workflow_dispatch` in `release.yml`,
 `install.yml`, `packages.yml` and `parity.yml`, on a `ci.yml` that does not
 trigger on `pull_request`, `push` and `workflow_dispatch` with only the jobs
 `test` and `windows`, on a `ci.yml` `test` job that does not run on the homelab
@@ -259,6 +262,67 @@ The attestation records the attest-only run and `main`'s HEAD at dispatch, not
 the run that built the release. It is not build provenance of the original run:
 it vouches for a `checksums.txt` whose cosign signature was verified, and for
 archives that match it.
+
+### The guide site
+
+The guide for people is online at <https://elvisgastelum.github.io/agent-config/>.
+[`guide-site.yml`](../.github/workflows/guide-site.yml) publishes it from the tag of
+the latest stable release: the published release with the highest `vX.Y.Z`. The site
+shows that version and has the files that `agi guide --serve` of that release shows.
+`tools/guidesite` writes them.
+
+A stable release needs no extra step. `release.yml` releases with `GITHUB_TOKEN`,
+whose release events start no other workflow, so `guide-site.yml` starts when a run
+of `release.yml` on `main` ends. What happens then:
+
+| The run of `release.yml` | The site |
+| --- | --- |
+| made a stable release from `main` | is published |
+| was dispatched with `attest_only=true` | stays as it is |
+| failed, also after the release was out | stays as it is; publish it by hand |
+| ran on `next` (dev and exp releases) | stays as it is; `guide-site.yml` does not start |
+
+The site is a run of its own. When it fails, the release is out and stays unchanged,
+and the site keeps its last version. When the cause is gone, publish it by hand,
+which works only from `main` and builds the tag of the latest stable release again:
+
+```sh
+gh workflow run guide-site.yml -R elvisgastelum/agent-config --ref main -f deploy=true
+```
+
+A fault in the tag itself, such as an error that EPUBCheck finds, needs a new stable
+release. To find it earlier, [check the branch](ci.md#the-guide-site) before you tag.
+
+Nothing is published when:
+
+- the latest stable release has no `tools/guidesite`, as every release up to v0.37.0.
+  After a release the run ends with a notice that says so; by hand it fails. The
+  first stable release that has the folder publishes the site;
+- EPUBCheck finds an error in the EPUB;
+- a newer stable release came out while the site was built, or before an old run was
+  started again. That run fails, so an older version never replaces a newer one.
+
+#### GitHub Pages settings
+
+GitHub Pages is on for this repository, with **GitHub Actions** as its source, and
+the environment `github-pages` lets only the branch `main` deploy. That is why the
+workflow runs on `main` and checks out the tag it builds. A fork starts without
+Pages. Its owner turns it on once:
+
+1. Settings > Pages > Build and deployment > Source: **GitHub Actions**, or
+   `gh api -X POST repos/<owner>/<repo>/pages -f build_type=workflow`.
+2. Settings > Environments > `github-pages` > Deployment branches and tags: only
+   `main`.
+3. Actions: turn the workflows of the fork on.
+4. A fork has no releases of its own at first, and the site needs a stable one. After
+   a release that `release.yml` of the fork did not make, run the command above with
+   `-R <owner>/<repo>`.
+
+To check the source, which must be `workflow`:
+
+```sh
+gh api repos/elvisgastelum/agent-config/pages --jq .build_type
+```
 
 ## Snapshot check before merging
 
@@ -786,7 +850,7 @@ No token or key is stored in the repository.
 | Secret | Set by | Used for |
 | --- | --- | --- |
 | `GITHUB_TOKEN` | GitHub, automatically per run | Creating the release and uploading assets on the workflow's own repository (the workflow grants `contents: write`), and `gh release upload` of the attestation bundle. |
-| `GitHub OIDC token` | GitHub, per run (`id-token: write`) | Keyless cosign signing and the attestation; nothing stored. |
+| `GitHub OIDC token` | GitHub, per run (`id-token: write`) | Keyless cosign signing and the attestation, and the deploy of [the guide site](#the-guide-site); nothing stored. |
 | `HOMEBREW_TAP_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the cask to `elvisgastelum/homebrew-tap`. A fine-grained token with Contents read/write on `elvisgastelum/homebrew-tap` only; used only by stable releases. |
 | `SCOOP_BUCKET_TOKEN` | Owner, as a repository secret on `elvisgastelum/agent-config`; needed only for stable releases, since pre-releases never read it | Goreleaser step in `release.yml` pushing the manifest to `elvisgastelum/scoop-bucket`. A fine-grained token with Contents read/write on `elvisgastelum/scoop-bucket` only; read only when a stable release publishes. |
 
@@ -800,6 +864,7 @@ No token or key is stored in the repository.
 | Secrets `HOMEBREW_TAP_TOKEN` and `SCOOP_BUCKET_TOKEN` set | The GoReleaser step in `release.yml`; needed for stable releases only (pre-releases skip every publisher) | `gh secret list -R elvisgastelum/agent-config` (names only) |
 | `elvisgastelum/homebrew-tap` is public | The cask is pushed there and users tap it without credentials | `gh repo view elvisgastelum/homebrew-tap` |
 | `elvisgastelum/scoop-bucket` is public with a default branch | The manifest is pushed there and `scoop bucket add` clones it without credentials | `gh repo view elvisgastelum/scoop-bucket` |
+| GitHub Pages on, with GitHub Actions as its source | Only [the guide site](#the-guide-site); a release works without it | `gh api repos/elvisgastelum/agent-config/pages --jq .build_type` prints `workflow` |
 | Fork PR approval set to "Require approval for all external contributors" | A fork's pull request must not run on the self-hosted runners unreviewed ([CI](ci.md#public-repository-risk)) | Settings > Actions > General |
 
 These are owner-only steps (runners in [CI](ci.md#operating-them)); none of them

@@ -1,0 +1,27 @@
+- question: The text on one button must change. Which workflow fits?
+  answers:
+    - text: From an idea to tickets
+      explanation: Planning helps when there are decisions to make. Here the change is clear already.
+    - text: Start from the design
+      explanation: This is for building from a frame in Figma. A new text on one button is a small, clear change.
+    - text: No workflow
+      correct: true
+      explanation: You can say in one sentence when it is done and check it yourself. Tell the agent the change in one message.
+- question: Three tickets are ready. None waits for another and they change different files. You build one after the other. What fits?
+  answers:
+    - text: Build in parallel waves
+      correct: true
+      explanation: Tickets that can be built at the same time form a wave. Each gets its own folder and its own pull request.
+    - text: From requests to sprints
+      explanation: A sprint picks the work that fits in a fixed time. These tickets are ready already and only wait their turn.
+    - text: Save context
+      explanation: It keeps a session from filling up with long reads. It does not build tickets side by side.
+- question: Late in the day your agent forgets what you decided in the morning, after it read many logs. What helps?
+  answers:
+    - text: Switch the whole session to a stronger model
+      explanation: A stronger model alone still keeps every log it reads in the session.
+    - text: Save context, so that cheaper agents read the logs
+      correct: true
+      explanation: The long logs stay out of your session, which gets back only the answer.
+    - text: Build in parallel waves
+      explanation: Waves build separate tickets at the same time. They do not stop one session from reading long logs.

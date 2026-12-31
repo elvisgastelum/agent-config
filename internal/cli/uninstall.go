@@ -15,11 +15,21 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/tiers"
 )
 
+func init() {
+	register("uninstall", registration{
+		build: newUninstallCommand,
+		usage: []usageLine{
+			{form: "uninstall [flags]", text: "remove it and restore what it replaced"},
+			{form: "uninstall <item>", text: "remove only that catalog item (--project <dir> for its project copy)"},
+		},
+		flags: flagSection(flagRuntime, flagYes, flagDryRun, flagProject, flagForce, flagJSON, flagsGlobal),
+	})
+}
+
 func newUninstallCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "uninstall [item]",
-		Short: "remove an installed item and restore what it replaced",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "uninstall [item]",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			r := newRunner(cmd)
 			v := newFlagValues(cmd)
@@ -70,7 +80,7 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 	if err != nil {
 		return err
 	}
-	sel := app.Selection{Key: key, Runtimes: selected}
+	sel := app.Selection{Key: key, Runtimes: selected, Remember: itemID != ""}
 	entries, err := r.app.Removals(sel, m.Records)
 	if err != nil {
 		return err
@@ -81,6 +91,10 @@ func (r *runner) uninstall(itemID string, v flagValues) error {
 		var out app.UninstallOutcome
 		if key != "" && !dry {
 			if out, err = r.app.UninstallSelection(sel, false); err != nil && len(out.Notes) == 0 {
+				return err
+			}
+		} else if key == "" && len(selected) == 0 && !dry {
+			if err := r.app.ForgetGuideRemoval(); err != nil {
 				return err
 			}
 		}

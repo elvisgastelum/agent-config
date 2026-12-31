@@ -8,11 +8,20 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 )
 
+func init() {
+	register("doctor", registration{
+		build: newDoctorCommand,
+		usage: []usageLine{
+			{form: "doctor", text: "check runtimes and prerequisites"},
+		},
+		flags: flagSection(flagJSON, flagsGlobal),
+	})
+}
+
 func newDoctorCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "doctor",
-		Short: "check runtimes and prerequisites",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "doctor",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			asJSON, err := jsonFlag(cmd)
 			if err != nil {

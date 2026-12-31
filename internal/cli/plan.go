@@ -21,39 +21,36 @@ func init() {
 		build:   newPlanCommand,
 		ownArgs: true,
 		usage: []usageLine{
-			{form: "plan", text: "in a terminal: this checkout's plans with their progress,\n" +
-				"their actions and the import and export pickers"},
+			{form: "plan", text: "in a terminal: this checkout's plans with progress\n" +
+				"and actions, and the import and export pickers"},
 			{form: `plan new <kind> <name> "<request>"`, text: "start a JSON plan in .plans/<MM-yyyy>/<name>: plan.json with\n" +
 				"the request, kind fix | ticket | feat | epic | project and\n" +
-				"the tracker from the plan settings (--project <dir>;\n" +
-				"put a request that starts with - after --)"},
+				"the plan settings' tracker (--project <dir>; put a request\n" +
+				"that starts with - after --)"},
 			{form: "plan import [--plan <name>]", text: "bring a SQLite plan into .plans/<MM-yyyy>/<slug> as plan.json,\n" +
-				"one JSON file per record and its progress as events; its\n" +
+				"a JSON file per record and progress as events; its\n" +
 				"plan.sqlite becomes the plan's engine"},
 			{form: "plan export [--plan <name>] [--out <file>]", text: "write a JSON plan as a standalone SQLite file (default:\n" +
 				"export.sqlite in the plan; both take --project <dir>)"},
 			{form: "plan progress [--plan <name>]", text: "show each ticket's status and owner, read once from Kaneo,\n" +
-				"from origin's branches and pull requests, or from the\n" +
-				"plan alone, by the plan's tracking (--project <dir>; display\n" +
-				"only, never writes the plan)"},
+				"origin's branches and PRs, or the plan alone, as the plan\n" +
+				"tracks (--project <dir>; display only, never writes the plan)"},
 			{form: "plan publish [--plan <name>] [--to upstream|origin]", text: "check a JSON plan (schema, foreign keys, no secrets, clean\n" +
-				"tree outside the plan) and commit and push only its directory\n" +
-				"to origin when the branch has no upstream; it asks (or takes\n" +
-				"--to) when the upstream is elsewhere (--project <dir>; plain\n" +
-				"git always works too)"},
-			{form: "plan compact [--plan <name>] [--dry-run]", text: "fold the pushed events of a plan of the plan repo into a\n" +
-				"snapshot, and delete the files of events folded longer ago\n" +
-				"than its eventRetentionDays; the plan reads the same\n" +
-				"(--project <dir>; --dry-run changes nothing)"},
-			{form: "plan repo create <remote> --product <id>", text: "turn an empty git repository into the plan repo of a team\n" +
+				"tree outside it), commit and push only its directory, to\n" +
+				"origin if the branch has no upstream; asks (or takes --to)\n" +
+				"if the upstream is elsewhere (--project <dir>; git works too)"},
+			{form: "plan compact [--plan <name>] [--dry-run]", text: "fold a plan repo plan's pushed events into a snapshot and\n" +
+				"delete files of events folded over eventRetentionDays ago;\n" +
+				"it reads the same (--project <dir>; --dry-run changes nothing)"},
+			{form: "plan repo create <remote> --product <id>", text: "make an empty git repository a team's plan repo\n" +
 				"(--product <id>=<name> and --host <host>=<kind> repeat); in\n" +
-				"a terminal it asks once before it uses a new remote"},
-			{form: "plan repo connect [<remote>] [--product <id>]", text: "name the plan repo and the product of this repository in\n" +
+				"a terminal it asks once before using a new remote"},
+			{form: "plan repo connect [<remote>] [--product <id>]", text: "name this repository's plan repo and product in\n" +
 				".plans/settings.json, which you commit, and make agi's\n" +
 				"clone of the plan repo (--project <dir>)"},
-			{form: "plan move [--plan <name>] [--dry-run]", text: "copy the plans in .plans of this repository into its plan\n" +
-				"repo; .plans stays as it is, and a plan that is there\n" +
-				"already is never written over (--project <dir>)"},
+			{form: "plan move [--plan <name>] [--dry-run]", text: "copy this repository's plans into its plan repo; .plans\n" +
+				"stays as it is, and a plan already there is never\n" +
+				"replaced (--project <dir>)"},
 			{form: "plan move --pages [--product <id>] [--dry-run]", text: "copy the products, PRDs and sprint pages of the old\n" +
 				"products.json into the plan repo; their folders stay as\n" +
 				"they are (--product repeats, and leaves out the sprint pages)"},
@@ -66,9 +63,8 @@ func init() {
 // writes a JSON plan as a standalone SQLite file, `agi run plan progress` shows each ticket's status and owner and `agi run plan publish` checks a JSON plan, then commits and pushes only its directory. plancompact.go has `agi run plan compact`, planrepo.go `agi run plan repo` and planmove.go `agi run plan move`. It parses its own flags with no preflight (see NewRootCommand).
 func newPlanCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "plan [new|import|export|progress|publish|compact|repo|move]",
-		Short: "start, list, import and export plans",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "plan [new|import|export|progress|publish|compact|repo|move]",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planHub)
@@ -136,9 +132,8 @@ var runPlanTUI = func(cmd *cobra.Command, screen int) error {
 func newPlanExportCommand() *cobra.Command {
 	var plan, project, out string
 	cmd := &cobra.Command{
-		Use:   "export",
-		Short: "write a JSON plan as a standalone SQLite file",
-		Args:  noArgsUsage,
+		Use:  "export",
+		Args: noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planExportPicker)
@@ -170,9 +165,8 @@ func newPlanExportCommand() *cobra.Command {
 func newPlanImportCommand() *cobra.Command {
 	var plan, project string
 	cmd := &cobra.Command{
-		Use:   "import",
-		Short: "bring a SQLite plan into the checkout as a JSON plan",
-		Args:  noArgsUsage,
+		Use:  "import",
+		Args: noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if cmd.Flags().NFlag() == 0 && planTerminal(cmd) {
 				return runPlanTUI(cmd, planImportPicker)

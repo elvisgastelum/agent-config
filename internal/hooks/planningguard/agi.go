@@ -10,7 +10,7 @@ import (
 
 // The agent-config CLI (agi, agent-config) under the planning, prd and sprint guards. The command
 // table (internal/commands) says what each command does and which items own it; a guard lets the
-// read-only commands of its items pass. A command counts with and without the leading `run`: the
+// read-only commands of its items pass, and `agi guide`, which belongs to no item. A command counts with and without the leading `run`: the
 // CLI refuses the name without it, so the guards need not tell the two apart.
 
 // planningItems are the items whose commands a /planning session may run: its own, and prd,
@@ -24,21 +24,27 @@ var (
 	// plainWord is an argument that cannot hide an option or a command.
 	plainWord = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 	// noHelpCall are the commands whose --help does not count as a help call: those that parse
-	// their own arguments, and delegate, which starts a headless agent these guards do not see.
+	// their own arguments, but for guide, where help always wins, and delegate, which starts a headless
+	// agent these guards do not see.
 	noHelpCall = func() map[string]bool {
 		names := set("delegate")
 		for _, c := range commands.All() {
-			names[c.Name] = names[c.Name] || c.OwnArgs
+			names[c.Name] = names[c.Name] || c.OwnArgs && !isGuide(c)
 		}
 		return names
 	}()
 )
 
-// CLIReads reports whether agent-config args only print: a help call, or a command of one of the
-// items that the command table marks as read-only, with the words and options it may have.
+// CLIReads reports whether agent-config args only print: a help call, the guide, or a command of
+// one of the items that the command table marks as read-only, with the words and options it may
+// have.
 func CLIReads(args []string, items ...string) bool {
-	return asksCLIHelp(args) || readCall(args, func(c commands.Command) bool { return ownedBy(c, items) })
+	return asksCLIHelp(args) || readCall(args, func(c commands.Command) bool { return isGuide(c) || ownedBy(c, items) })
 }
+
+// isGuide reports whether c is the core command guide. It starts without the preflight and prints
+// embedded texts, whatever words follow it. Its options do more, and readCall refuses them.
+func isGuide(c commands.Command) bool { return c.Core() && c.Name == commands.Guide }
 
 // CLIWritesPages reports whether args call a command that makes or removes a page of the plan repo and that the item
 // owns. Such a command takes no options but --help.

@@ -89,7 +89,7 @@ func syncBefore(cmd *cobra.Command, args []string) error {
 	return p.run(p.sync.Before)
 }
 
-// syncs reports whether the command syncs: all do, except the ones that run by themselves (noSync), help, an
+// syncs reports whether the command syncs: all do, except the ones marked noSync, help, an
 // unknown command, a dry run, which promises no writes, and the commands of plan repo: create and connect
 // bring it up to date themselves, since they also run where no settings file names it yet.
 func syncs(cmd *cobra.Command, args []string) bool {

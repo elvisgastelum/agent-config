@@ -1,0 +1,27 @@
+- question: A new version of agi came out last week. How do you find out?
+  answers:
+    - text: Wait for the notice that agi shows on its next command.
+      explanation: agi shows no notice and never looks for a new version by itself.
+    - text: Run `agi self-update --dry-run`.
+      correct: true
+      explanation: It says if there is a new version and changes nothing.
+    - text: Run `agi status` and read the version it offers.
+      explanation: agi looks for a new version only when you ask, and `agi status` offers none.
+- question: You ran `brew upgrade --cask elvisgastelum/tap/agent-config`. What is left to do?
+  answers:
+    - text: Nothing, because Homebrew also updates the skills and guards.
+      explanation: Homebrew replaces only the program. The installed texts are still those of the old version.
+    - text: Run `agi install`, then restart open sessions.
+      correct: true
+      explanation: The first writes the installed items again, and the second loads them. An update has both halves.
+    - text: Run `brew upgrade` a second time, so that the skills follow.
+      explanation: Homebrew replaces only the program, however often you run it.
+- question: You updated, then changed a setting of agi, then ran `agi self-update --restore`. What happens to the setting?
+  answers:
+    - text: It goes back to what it was before the update.
+      correct: true
+      explanation: The restore point holds the program, the settings and the items, so later settings are undone.
+    - text: It stays, because only the program goes back.
+      explanation: The restore point holds more than the program. Settings and items go back too.
+    - text: It stays until you run a second restore.
+      explanation: The first restore already undoes it. A second one brings back the newer version.

@@ -121,9 +121,8 @@ func refuseFixFlags(v flagValues) error {
 
 func newFixClaudeCodeCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "fix-claude-code",
-		Short: "diagnose and repair a Claude Code binary that macOS blocks",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "fix-claude-code",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v := newFlagValues(cmd)
 			if v.flag("json") {

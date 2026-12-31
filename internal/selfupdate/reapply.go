@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,15 +60,25 @@ func (o Options) reapplyWith(ctx context.Context, res *Result, exe, from string,
 	return true
 }
 
-// runReapply runs exe install --yes, with no terminal and in o's environment. It returns the notes
-// of the run, also when that failed.
+// ReapplyCommand is the `install --yes` of exe that re-applies after a replaced binary: in the
+// environment environ (nil: this process's) plus startup.EnvRefresh, so that it never counts as
+// typed. It is killed when ctx ends.
+func ReapplyCommand(ctx context.Context, exe string, environ []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, exe, "install", "--yes")
+	cmd.Env = environ
+	cmd.Env = append(cmd.Environ(), startup.EnvRefresh+"=1")
+	return cmd
+}
+
+// runReapply runs ReapplyCommand of exe, with no terminal and in o's environment. It returns the notes of the run, also when that failed.
 func (o Options) runReapply(ctx context.Context, exe string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, reapplyTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, exe, "install", "--yes")
+	var environ []string
 	if o.Env != nil {
-		cmd.Env = o.Env.Environ()
+		environ = o.Env.Environ()
 	}
+	cmd := ReapplyCommand(ctx, exe, environ)
 	// A grandchild that keeps the output open does not hold up the update.
 	cmd.WaitDelay = 5 * time.Second
 	out, err := cmd.CombinedOutput()
@@ -96,7 +107,8 @@ func reapplyNotes(out string) []string {
 		if !ok {
 			note, ok = strings.CutPrefix(line, "note ")
 		}
-		if ok && !strings.HasPrefix(note, "warning: start-up re-apply failed") {
+		// The start-up re-apply and install can say the same note.
+		if ok && !strings.HasPrefix(note, "warning: start-up re-apply failed") && !slices.Contains(notes, note) {
 			notes = append(notes, note)
 		}
 	}

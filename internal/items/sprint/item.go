@@ -49,6 +49,7 @@ func Item() catalog.Item {
 		ID:          Sprint,
 		Title:       "Run sprints with you",
 		Description: "manual /sprint action that plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in the sprint page, the roadmap and the PRDs that agi shares",
+		WhenToUse:   "plan, report or close a sprint from the ready PRDs",
 		Discover:    func(paths.Paths) map[string]string { return map[string]string{} },
 		Ops:         sprintOps,
 	}

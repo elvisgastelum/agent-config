@@ -67,19 +67,21 @@ func (s *session) confirmApply(plan app.Plan, cfg config.Config, warns []string)
 	changes := len(plan.Changes())
 	s.warns = warns
 	if changes == 0 {
-		if _, err := s.env.App.Apply(cfg, plan); err != nil {
+		res, err := s.env.App.Apply(cfg, plan)
+		if err != nil {
 			return s.fail(err)
 		}
 		const msg = "Everything is already up to date."
-		s.env.Report(append(append(slices.Clone(warns), plain...), "", msg)...)
+		said := append([]string{msg}, res.Notes...)
+		s.env.Report(append(append(append(slices.Clone(warns), plain...), ""), said...)...)
 		// The message leads: the shell clips a long plan at the bottom of the screen.
-		lines := append(slices.Clone(warns), msg, "", planText)
-		if f := s.connect(cfg, msg); f != nil {
+		lines := append(append(slices.Clone(warns), said...), "", planText)
+		if f := s.connect(cfg, said...); f != nil {
 			return done(f)
 		}
 		if next := s.next(cfg); next != nil {
 			s.env.Report(next...)
-			lines = slices.Insert(lines, len(warns)+1, next...)
+			lines = slices.Insert(lines, len(warns)+len(said), next...)
 		}
 		return done(tuiapp.TextFlow{Title: s.title, Lines: lines})
 	}
@@ -120,6 +122,7 @@ func (s *session) apply(plan app.Plan, cfg config.Config, plain []string) outcom
 		for _, e := range res.Errors {
 			lines = append(lines, fmt.Sprintf("%s (%s): %s", e.Op.Label, s.env.App.Tildify(e.Op.Path), e.Err))
 		}
+		lines = append(lines, res.Notes...)
 		return s.result(plain, lines...)
 	}
 	lines := append([]string{"Applied"}, res.Notes...)

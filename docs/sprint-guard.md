@@ -27,7 +27,7 @@ connected has no page a run may write, so every write is denied. The guard does 
   - a PRD, directly in `prds/<product>/` for a product of [`plan-repo.json`](plan-repo-reference.md#settings-file), with a name that does not start with a dot.
 - A new sprint page is made with `agi run sprint new`, a new roadmap with `agi run sprint roadmap` and a new PRD in a `/prd` session.
 - `agi run sprint new`, `roadmap`, `take`, `drop` and `remove` (also as `agent-config`), without options.
-- Read-only forms: `run products list [--json]`, `run company show [--json]`, `run sprint next [--json]`, `run sprint backlog [--json]`, `run sprint tally [<label>] [--json]` and `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
+- Read-only forms: [`guide`](guide.md), with the words of any page, `run products list [--json]`, `run company show [--json]`, `run sprint next [--json]`, `run sprint backlog [--json]`, `run sprint tally [<label>] [--json]` and `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`, which could run and take `--help` as a value or an operand. `query` and `plan` are denied: only `/planning` runs them.
 - Read forms of git, as in [prd-guard](prd-guard.md#what-it-allows).
 - Every tool the planning guard does not guard.
 

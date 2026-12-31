@@ -2,6 +2,14 @@
 
 `agi` is a command-line tool that installs a catalog of tested, opinionated workflows into your AI coding agents: **Claude Code, OpenCode, Codex and Pi**. One command sets up the skills, sub-agents, slash commands, guard hooks and instructions that make an agent work the way you want, and one command takes them back out.
 
+**New here? Read the guide first.** It says why you would use agi, takes one idea from the first note to a merged pull request, and has a page for every workflow, item and command:
+
+- `agi guide --serve` opens it in your browser, on your computer only and without internet.
+- `agi guide --epub` writes it as a file for an e-reader.
+- https://elvisgastelum.github.io/agent-config/ has it online.
+
+All three come with the first stable release after v0.37.0.
+
 ## What problem it solves
 
 A coding agent is only as good as the setup around it. Without one, every session burns the most expensive model on reading files, commit messages drift, tickets get half-planned, and each teammate configures their agent differently.
@@ -28,6 +36,7 @@ Agent Config keeps that setup in one place:
 | `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in pages that agi shares, with a guard that limits its writes. |
 | `track` | Sets [where progress is tracked](docs/settings.md#the-track-progress-item): solo, shared in the repository, the [plan repo](docs/plan-repo.md) of a team, or [Kaneo](docs/kaneo.md#the-kaneo-mode). Always-on rules for that mode; for a plan repo also hooks that show Claude Code what the team changed, and the MCP server; for Kaneo a skill, the `kaneo` MCP server and a cheap agent that saves tickets. |
 | `mcp-server` | Shows your agent what the team changed in the [plan repo](docs/plan-repo-agents.md#the-mcp-server) and which tickets are free, and lets it claim tickets and record progress, decisions and blockers for the team, through a local MCP server. The item approves no tool that writes in advance. Does nothing in a repository without a plan repo. |
+| `guide` | The skill `agi` and a short always-on block, so your agent knows agi's commands, items and workflows. The same text as `agi guide`. See [Guide](docs/guide.md). |
 
 `agi catalog` lists them and where each one is installed. Items install for your user, or into one repository with `--project <dir>` so a team shares them.
 
@@ -41,6 +50,7 @@ Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that ar
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
+agi guide --serve        # read the guide in your browser (newer than v0.37.0)
 agi                      # open the TUI and pick what to install
 agi install model-ladder # or install one item directly
 agi doctor               # check runtimes and prerequisites
@@ -108,6 +118,7 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 ## Docs
 
 - [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
+- [Guide](docs/guide.md): `agi guide` for agents and for people, its item, and how to add a page
 - [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan progress](docs/progress.md)
 - [Plan repo](docs/plan-repo.md): set one up for a team ([moving into it](docs/plan-repo-moving.md), [agents](docs/plan-repo-agents.md), [reference](docs/plan-repo-reference.md))
 - [Kaneo](docs/kaneo.md)

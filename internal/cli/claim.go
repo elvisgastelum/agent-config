@@ -32,9 +32,8 @@ func newClaimCommand() *cobra.Command {
 	var plan, project string
 	var takeOver, release bool
 	cmd := &cobra.Command{
-		Use:   "claim [<ticket>] [--take-over] [--release]",
-		Short: "claim a ticket for this session",
-		Args:  cobra.MaximumNArgs(1),
+		Use:  "claim [<ticket>] [--take-over] [--release]",
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if takeOver && release {
 				return usageErrorf("--take-over and --release do not go together")

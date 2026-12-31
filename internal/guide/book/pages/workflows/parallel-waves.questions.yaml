@@ -1,0 +1,36 @@
+- question: Two tickets wait for nothing, but both change the same file. What does the agent do?
+  answers:
+    - text: It builds both at once and lets the merge sort out the file.
+      explanation: Two changes to one file can end in a conflict. A wave only holds tickets that do not share a file.
+    - text: It moves the later ticket to the next wave.
+      correct: true
+      explanation: The first ticket is merged before the second one is built, so the two agents never change the file at the same time.
+    - text: It joins the two tickets and gives them to one helper agent.
+      explanation: Each ticket keeps its own helper agent and pull request. Only the wave of the later one changes.
+- question: You want to approve the work before any of it reaches `main`. What do you do?
+  answers:
+    - text: Run `/brief` with the id of the epic first and choose the epic branch.
+      correct: true
+      explanation: The waves are merged into the epic branch, and the agent asks for your approval before the epic goes further.
+    - text: Wait until the wave is done, then approve each open pull request.
+      explanation: These runs merge finished pull requests on their own, so you cannot count on them staying open.
+    - text: Type `/continue parallel 2`, so that fewer tickets are built at once.
+      explanation: The number limits how many tickets are built together. The finished pull requests are still merged without you.
+- question: Your tickets are database, then server, then page, and each waits for the one before. What helps?
+  answers:
+    - text: Allow more tickets per run with a higher number.
+      explanation: The number is only a limit. Just one ticket is ready at a time, so a higher limit changes nothing.
+    - text: Remove the waiting from the tickets, so that all start together.
+      explanation: The later tickets still need the earlier results. Their agents would have to guess what is not there yet.
+    - text: Put the shared part in one small first ticket, and cut the rest to work alone.
+      correct: true
+      explanation: After the first ticket is merged, the others wait for nothing else and can run in one wave.
+- question: Your project has no tests, and you have several tickets ready. What is the safest way?
+  answers:
+    - text: Build them in waves, because each one is checked again before its merge.
+      explanation: Without tests the checks cannot tell whether the change does what it should, so a broken change can be merged.
+    - text: Build one ticket at a time with `/continue` and look at each one yourself.
+      correct: true
+      explanation: That run stops at an open pull request, so you decide whether the change is good.
+    - text: Build waves of two tickets, so that there is less to go wrong at once.
+      explanation: Smaller waves still merge on their own. Nobody has looked at the change before it lands.

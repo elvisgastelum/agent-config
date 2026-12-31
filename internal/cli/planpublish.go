@@ -27,9 +27,8 @@ var publishTokens = func(p paths.Paths) func() ([]string, error) {
 func newPlanPublishCommand() *cobra.Command {
 	var plan, project, to string
 	cmd := &cobra.Command{
-		Use:   "publish",
-		Short: "check a JSON plan, then commit and push only its directory",
-		Args:  noArgsUsage,
+		Use:  "publish",
+		Args: noArgsUsage,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if to != "" && to != "upstream" && to != "origin" {
 				return usageErrorf("--to expects upstream or origin")

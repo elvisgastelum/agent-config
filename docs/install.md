@@ -326,6 +326,10 @@ directory `${TMPDIR:-/tmp}/agi-install.*` is removed.
   stops.
 - If the install directory is not on `PATH`, the script prints the line to add
   to your shell profile.
+- The script installs no catalog items. The first `agi install` at user scope also brings the item
+  `guide`, which teaches your agents agi's commands. `agi uninstall guide` removes it, and it stays
+  away from the runtimes it was removed from. See
+  [When it comes on its own](guide.md#when-it-comes-on-its-own).
 
 ## Taking over a TypeScript install
 

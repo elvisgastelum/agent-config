@@ -67,3 +67,8 @@ fix-claude-code-permissions Fix Claude Code Permissions (MacOS)
                             skill that unblocks a Claude Code binary macOS refuses to launch, on this Mac or another over ssh, with `agent-config fix-claude-code`; the admin password is typed hidden in the TUI or comes from a password file, and inside T3 Code through `request_secret`, never in chat
                             installed: no
                             install: agent-config install fix-claude-code-permissions
+
+guide                       Guide to agi
+                            skill `agi` that teaches agents the agi commands, items and workflows, and a short always-on block that points to `agi guide`
+                            installed: no
+                            install: agent-config install guide

@@ -17,6 +17,16 @@ Usage:
   agent-config uninstall <item>    remove only that catalog item (--project <dir> for its project copy)
   agent-config doctor              check runtimes and prerequisites
   agent-config config              print the saved configuration and its path
+  agent-config guide               print the overview
+  agent-config guide list          list every page
+  agent-config guide <name>        print one page: a command, an item, a workflow or a concept
+  agent-config guide --serve [--port=<n>]
+                                   open the guide for people in your browser, until you press
+                                   Ctrl+C; on port 4747, or a free one when it is taken
+  agent-config guide --epub[=<file>] [--force]
+                                   write the guide for people as an EPUB for an e-reader:
+                                   agi-guide.epub in this folder, or <file>;
+                                   a file that is there stays, unless you add --force
   agent-config self-update         update agent-config itself (--dry-run only checks);
                                    `agent-config update` and `agi u` are the same command
                                    --channel stable|development|experimental switches the channel

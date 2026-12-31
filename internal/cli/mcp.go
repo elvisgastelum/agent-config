@@ -32,9 +32,8 @@ const maxServerSync = 30 * time.Second
 // newMCPCommand is `agi run mcp`, which the runtime of an agent starts in the folder of its session.
 func newMCPCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "mcp",
-		Short: "serve the team's plans to an agent over stdio (MCP)",
-		Args:  cobra.NoArgs,
+		Use:  "mcp",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()

@@ -1,0 +1,27 @@
+- question: The frame shows a list of bookings but nothing for a member who has none. What does the agent do?
+  answers:
+    - text: It invents a friendly empty message and builds it.
+      explanation: Inventing what the design leaves out is what this workflow prevents.
+    - text: It asks you, and offers a recommended answer.
+      correct: true
+      explanation: You decide the text, and the plan notes that it is not in the design and who decided it.
+    - text: It adds an empty state to the design and builds that.
+      explanation: The agent only reads designs. It never changes one.
+- question: You paste a link to the whole design file of your app. What happens?
+  answers:
+    - text: The agent reads every screen and picks the ones that fit.
+      explanation: The agent reads only the frames you point to.
+    - text: The agent builds from your description and ignores the link.
+      explanation: A link to a file does not switch the design off. The agent asks for what it needs.
+    - text: The agent asks for the link to the exact frame.
+      correct: true
+      explanation: A link with `node-id=` in it names one frame, so there is no guessing which screen you mean.
+- question: A frame changed between planning and building. What happens when you type `/continue`?
+  answers:
+    - text: The agent stops and asks which version counts.
+      correct: true
+      explanation: It reads the frames again before a ticket, so a change does not slip in or get lost unnoticed.
+    - text: The agent builds the version noted in the plan.
+      explanation: The plan may be out of date. The agent does not choose the old version on its own.
+    - text: The agent builds the newest version of the frame.
+      explanation: The design wins by default, but the agent still asks you.

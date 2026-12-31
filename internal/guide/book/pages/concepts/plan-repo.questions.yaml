@@ -1,0 +1,36 @@
+- question: On the train, without internet, you run `agi run claim` for a ticket and it prints `pending`. At the same time Ben claims the same ticket in the office. Who has it?
+  answers:
+    - text: You, because you ran the command first.
+      explanation: The time on a computer does not count. Your claim was only on your machine.
+    - text: Ben, because his claim reached the plan repo first.
+      correct: true
+      explanation: The first claim that is pushed wins. The next agi command that reaches the plan repo tells you that yours was released.
+    - text: Both, until one of you finishes.
+      explanation: A ticket has one owner. agi releases the claim that came later.
+- question: You decided something in a plan an hour ago and pushed it with agi. When does a teammate see it?
+  answers:
+    - text: At once, because agi sends them a message.
+      explanation: Nothing runs in the background, and agi sends no messages.
+    - text: With the next agi command that they or their agent run in a connected repository.
+      correct: true
+      explanation: Most agi commands fetch first. After that, `agi run inbox` shows the decision to a session that has not seen it.
+    - text: After they run `git pull` in the code repository.
+      explanation: The plan repo is another repository. agi fetches it, and nobody runs git for it.
+- question: A sprint page is wrong, and you want it gone for the whole team. What do you do?
+  answers:
+    - text: Delete the file in the copy that agi keeps.
+      explanation: Never delete files there by hand. This page would go for everyone, but a ticket or a decision would just come back.
+    - text: Use the agi command that removes it.
+      correct: true
+      explanation: "`agi run sprint remove` takes the page out for everyone, and git still has the old text."
+    - text: Delete the folder `plan-repos` on your computer.
+      explanation: The plan repo keeps the page. And changes that were not pushed yet are only in that folder.
+- question: An agi command warns that a file holds what looks like a secret. It is a real key, and it was not pushed. What is the right first step?
+  answers:
+    - text: Take the value out of the file, and write where the key is kept instead.
+      correct: true
+      explanation: Then agi shares your changes again, and the key never gets into the history that everyone can read.
+    - text: Run `agi run plan repo allow-secret` for the file.
+      explanation: That is only for a text that is no secret. With it, the key would go to everyone.
+    - text: Ignore it, since the command still ran.
+      explanation: Until you settle it, agi shares none of your changes and takes in none from others.

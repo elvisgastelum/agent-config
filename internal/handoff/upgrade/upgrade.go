@@ -172,6 +172,10 @@ func NewPlan(a *app.App, o Options) (*Plan, error) {
 	if !plan.Install.Found() {
 		return plan, nil
 	}
+	// A file that cannot be read loads as the defaults, and Apply would save them over it.
+	if err := config.CheckFile(p.ConfigPath()); err != nil {
+		return nil, err
+	}
 	cfg, err := a.LoadConfig()
 	if err != nil {
 		return nil, err

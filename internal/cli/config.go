@@ -8,11 +8,20 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 )
 
+func init() {
+	register("config", registration{
+		build: newConfigCommand,
+		usage: []usageLine{
+			{form: "config", text: "print the saved configuration and its path"},
+		},
+		flags: flagSection(flagJSON, flagsGlobal),
+	})
+}
+
 func newConfigCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "config",
-		Short: "print the saved configuration and its path",
-		Args:  cobra.ArbitraryArgs,
+		Use:  "config",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			asJSON, err := jsonFlag(cmd)
 			if err != nil {

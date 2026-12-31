@@ -1,0 +1,27 @@
+- question: You ran `/planning`, answered its questions and closed the session. Where is your decision now?
+  answers:
+    - text: It is gone with the session, so you repeat it next time.
+      explanation: The planning action saves the decisions in files, so closing the session does not remove them.
+    - text: In the folder `.plans` of your repository, where a later session can read it.
+      correct: true
+      explanation: Planning saves the request, the decisions and the tickets there.
+    - text: In the memory of the model, which recalls it on its own.
+      explanation: A new session starts without the old one's memory. What carries over is what was written to files.
+- question: You want to fix one typo in a label. What fits best?
+  answers:
+    - text: Ask your agent to fix it, without a plan.
+      correct: true
+      explanation: A change you can say in one sentence does not need a plan.
+    - text: Run `/planning` first, so that the typo has a ticket.
+      explanation: Planning asks you questions and writes files, which is more work than this change is worth.
+    - text: Install every item first, then ask for the fix.
+      explanation: You do not need all items, and none of them is needed to fix a typo.
+- question: You use Codex with the item `commit` and expect a commit with a body to be refused. What do you get?
+  answers:
+    - text: A guard refuses the commit, the same as in Claude Code.
+      explanation: Guards run only in Claude Code.
+    - text: Nothing at all, because agi does not set up Codex.
+      explanation: agi sets up Codex. It gets the skills and the rules.
+    - text: The rule as text, which the agent can miss.
+      correct: true
+      explanation: The other agents get the same rules as text, and no guard enforces them.

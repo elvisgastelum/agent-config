@@ -53,6 +53,7 @@ func TestUpdateAndRestore(t *testing.T) {
 
 	in.agi("install", "commit", "--runtime", "claude", "--yes")
 	in.wantItems("install", true, false)
+	in.wantGuide("install")
 	oldConfig := in.config()
 
 	updated := in.agiJSON("self-update", "--yes", "--json")
@@ -61,11 +62,13 @@ func TestUpdateAndRestore(t *testing.T) {
 	}
 	in.wantVersion("self-update", newer)
 	in.wantItems("self-update", true, false)
+	in.wantGuide("self-update")
 
 	// What the restore must undo: one item more, one less, and so another configuration.
 	in.agi("install", "brief", "--runtime", "claude", "--yes")
 	in.agi("uninstall", "commit", "--yes")
 	in.wantItems("changes after the update", false, true)
+	in.wantGuide("changes after the update")
 	newConfig := in.config()
 	if bytes.Equal(newConfig, oldConfig) {
 		t.Fatal("the configuration did not change, so a restore would prove nothing")
@@ -73,11 +76,13 @@ func TestUpdateAndRestore(t *testing.T) {
 
 	in.restore(older)
 	in.wantItems("restore", true, false)
+	in.wantGuide("restore")
 	in.wantConfig("restore", oldConfig)
 
 	// A second restore undoes the first.
 	in.restore(newer)
 	in.wantItems("second restore", false, true)
+	in.wantGuide("second restore")
 	in.wantConfig("second restore", newConfig)
 }
 
@@ -110,30 +115,37 @@ func TestSwitchLinesAndRestore(t *testing.T) {
 	in.wantRelease("install", stagedGueyp, version.LineGueyp, version.ChannelExperimental)
 	in.agi("install", "prd", "--runtime", "claude", "--yes")
 	in.wantInstalled("install", map[string]bool{"prd": true, "sprint": false})
+	in.wantGuide("install")
 	gueypConfig, gueypReceipt := in.config(), in.receipt()
 
 	in.switchTo(version.LineMain, version.ChannelStable, stagedMain)
 	in.wantInstalled("switch to main", map[string]bool{"prd": true, "sprint": false})
+	in.wantGuide("switch to main")
 	in.wantListed("prd", "sprint")
 	in.agi("install", "sprint", "--runtime", "claude", "--yes")
 	in.wantInstalled("install on main", map[string]bool{"prd": true, "sprint": true})
+	in.wantGuide("install on main")
 	mainConfig, mainReceipt := in.config(), in.receipt()
 
 	in.restore(stagedGueyp)
 	in.wantInstalled("restore of the gueyp build", map[string]bool{"prd": true, "sprint": false})
+	in.wantGuide("restore of the gueyp build")
 	in.wantConfig("restore of the gueyp build", gueypConfig)
 	in.wantReceipt("restore of the gueyp build", gueypReceipt)
 
 	in.restore(stagedMain)
 	in.wantInstalled("second restore", map[string]bool{"prd": true, "sprint": true})
+	in.wantGuide("second restore")
 	in.wantConfig("second restore", mainConfig)
 
 	in.switchTo(version.LineGueyp, version.ChannelExperimental, stagedGueyp)
 	in.wantInstalled("switch to gueyp", map[string]bool{"prd": true, "sprint": true})
+	in.wantGuide("switch to gueyp")
 	in.wantListed("prd", "sprint")
 
 	in.restore(stagedMain)
 	in.wantInstalled("restore of the main build", map[string]bool{"prd": true, "sprint": true})
+	in.wantGuide("restore of the main build")
 	in.wantConfig("restore of the main build", mainConfig)
 	in.wantReceipt("restore of the main build", mainReceipt)
 }
@@ -375,6 +387,50 @@ func (in *realInstall) wantInstalled(step string, items map[string]bool) {
 	}
 	if in.t.Failed() {
 		in.t.FailNow()
+	}
+}
+
+// wantGuide checks the guide item for Claude Code: its skill is the text of agi guide, its block points to
+// agi guide, and config.json has one automatic entry of it, at user scope.
+func (in *realInstall) wantGuide(step string) {
+	in.t.Helper()
+	skill, err := os.ReadFile(filepath.Join(in.home, ".claude", "skills", "agi", "SKILL.md"))
+	if err != nil {
+		in.t.Fatal(err)
+	}
+	if want := in.agi("guide"); !bytes.Equal(skill, want) {
+		in.t.Fatalf("after %s: the guide skill is not the text of agi guide", step)
+	}
+	instructions, err := os.ReadFile(filepath.Join(in.home, ".claude", "CLAUDE.md"))
+	if err != nil {
+		in.t.Fatal(err)
+	}
+	if !bytes.Contains(instructions, []byte("agi guide")) {
+		in.t.Fatalf("after %s: ~/.claude/CLAUDE.md does not point to agi guide", step)
+	}
+	var doc struct {
+		Catalog []struct {
+			Item      string   `json:"item"`
+			Project   *string  `json:"project"`
+			Automatic bool     `json:"automatic"`
+			Runtimes  []string `json:"runtimes"`
+		} `json:"catalog"`
+	}
+	if err := json.Unmarshal(in.config(), &doc); err != nil {
+		in.t.Fatal(err)
+	}
+	var guides []int
+	for i, e := range doc.Catalog {
+		if e.Item == "guide" {
+			guides = append(guides, i)
+		}
+	}
+	if len(guides) != 1 {
+		in.t.Fatalf("after %s: config.json has %d guide entries, want 1", step, len(guides))
+	}
+	e := doc.Catalog[guides[0]]
+	if e.Project != nil || !e.Automatic || len(e.Runtimes) != 1 || e.Runtimes[0] != "claude" {
+		in.t.Fatalf("after %s: the guide entry is %+v, want automatic, user scope, runtimes [claude]", step, e)
 	}
 }
 

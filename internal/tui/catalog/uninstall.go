@@ -161,7 +161,7 @@ func (s *session) uninstall(key string) outcome {
 	if err := config.CheckFile(s.env.App.Paths().ConfigPath()); err != nil {
 		return s.fail(err)
 	}
-	out, err := s.env.App.UninstallSelection(app.Selection{Key: key}, false)
+	out, err := s.env.App.UninstallSelection(app.Selection{Key: key, Remember: true}, false)
 	if err != nil {
 		lines := s.say(nil, "error: "+err.Error())
 		if len(out.Results) > 0 || len(out.Notes) > 0 {
@@ -248,6 +248,7 @@ func (s *session) removeKept(sel app.Selection, lines []string) outcome {
 	if err := config.CheckFile(s.env.App.Paths().ConfigPath()); err != nil {
 		return s.ended(s.say(lines, "error: "+err.Error()))
 	}
+	sel.Remember = true
 	out, err := s.env.App.UninstallSelection(sel, true)
 	total := "Removed %d more."
 	if len(lines) == 0 {

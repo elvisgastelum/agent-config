@@ -217,7 +217,7 @@ func (f *uninstall) picked() string {
 	if f.byItem {
 		for _, it := range removalOrder(f.items) {
 			if slices.Contains(values, it.key) {
-				f.jobs = append(f.jobs, job{sel: app.Selection{Key: it.key}, label: it.label})
+				f.jobs = append(f.jobs, job{sel: app.Selection{Key: it.key, Remember: true}, label: it.label})
 			}
 		}
 		for _, it := range f.items {
@@ -243,14 +243,15 @@ func (f *uninstall) picked() string {
 func (f *uninstall) agentJobs(picked []tiers.Runtime) (jobs []job, notes []string) {
 	isPicked := func(r tiers.Runtime) bool { return slices.Contains(picked, r) }
 	affected := func(it installedItem) bool { return slices.ContainsFunc(it.runtimes, isPicked) }
+	everything := len(picked) == len(f.agents)
 	if !slices.ContainsFunc(f.items, func(it installedItem) bool { return it.unknown && affected(it) }) {
-		return []job{{sel: app.Selection{Runtimes: picked}}}, nil
+		return []job{{sel: app.Selection{Runtimes: picked, Everything: everything}}}, nil
 	}
 	for _, it := range removalOrder(f.items) {
 		if !affected(it) {
 			continue
 		}
-		sel := app.Selection{Key: it.key, Runtimes: picked}
+		sel := app.Selection{Key: it.key, Runtimes: picked, Everything: everything}
 		if it.unknown {
 			others := slices.ContainsFunc(it.runtimes, func(r tiers.Runtime) bool { return !isPicked(r) })
 			if others && len(picked) < len(f.agents) {
@@ -412,7 +413,8 @@ func (f *uninstall) run(jobs []job, force bool) (keptIn []job) {
 	var left []ops.UndoResult
 	var restore []ops.OpError
 	var notes []string
-	for _, j := range jobs {
+	for i, j := range jobs {
+		j.sel.Followed = i < len(jobs)-1
 		out, err := f.env.App.UninstallSelection(j.sel, force)
 		if err != nil {
 			failed = true

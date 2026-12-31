@@ -1,0 +1,27 @@
+- question: You had your own skill `commit` before you installed the item `commit`. Now you uninstall the item. What happens to your skill?
+  answers:
+    - text: It is lost, because the install wrote over it
+      explanation: agi copies a whole file of yours to its `backups` folder before it writes its own.
+    - text: It comes back from the backup
+      correct: true
+      explanation: agi saved your file before writing its own, and the uninstall puts it back.
+    - text: You have to copy it back from the backups by hand
+      explanation: The backup is there, but the uninstall puts the file back for you.
+- question: You changed a skill that agi installed, and now you uninstall the item. What happens to the changed file?
+  answers:
+    - text: It is removed like the other files
+      explanation: An uninstall keeps a file of agi that you edited. It removes it only when you add `--force`.
+    - text: agi writes its own version over it
+      explanation: That happens at the next install or update, after your copy is saved in `backups`. An uninstall does not do it.
+    - text: It stays, agi names it, and `--force` removes it
+      correct: true
+      explanation: Your edit is not thrown away without your say. `--force` is how you say it.
+- question: A teammate should get the `commit` item together with your repository. What do you do?
+  answers:
+    - text: Run `agi install commit --project <folder>` and commit the files
+      correct: true
+      explanation: The files live in the repository, so git shares them. Your teammate needs agi too.
+    - text: Run `agi install commit` and tell your teammate to pull
+      explanation: That installs for your user, in your own config folder. git does not share it.
+    - text: Commit the folder `~/.local/state/agent-config`
+      explanation: That folder is the record and backups of agi on your computer. It does not install anything for someone else.

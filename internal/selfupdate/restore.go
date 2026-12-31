@@ -92,7 +92,8 @@ func (p Point) belongsTo(in Install) error {
 // The records are not copied back, because they must describe what is on disk, which the replaced
 // version wrote. Instead, the restored binary re-applies the restored configuration over them, which
 // leaves its own records, and what only the replaced version knew is undone. The saved records are
-// used only when the current ones are missing or cannot be read.
+// used only when the current ones are missing or cannot be read. Removals of the guide recorded in
+// the current configuration stay in the restored one.
 //
 // A failure before the binary and the files are in place leaves everything as it was. When agi is
 // stopped half way, during the re-apply too, the start-up marker makes the next start re-apply what
@@ -261,6 +262,17 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (
 	if err != nil {
 		return out, false, err
 	}
+	// Carried before saveNext, so an interrupted restore does not take its own config for an edit.
+	if cfg := live[savedConfig]; cfg != nil {
+		var data []byte
+		mode := cfg.mode
+		if old := state[savedConfig]; old != nil {
+			data, mode = old.data, old.mode
+		}
+		if carried := config.CarryGuideRemoval(cfg.data, data); !bytes.Equal(carried, data) {
+			state[savedConfig] = &fileState{data: carried, mode: mode}
+		}
+	}
 
 	tmp, err := os.MkdirTemp(filepath.Dir(exe), ".agi-update-")
 	if err != nil {
@@ -297,7 +309,7 @@ func (o Options) restoreFiles(ctx context.Context, c RestoreCheck, dir string) (
 		return os.RemoveAll(next)
 	}
 	// From here a stopped restore is repaired by the next start of either version.
-	if err := startup.WriteMarker(env, version.FirstGoVersion); err != nil {
+	if err := startup.PinMarker(env); err != nil {
 		return out, false, errors.Join(err, forget())
 	}
 	want := map[string]*fileState{}

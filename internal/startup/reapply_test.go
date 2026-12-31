@@ -3,6 +3,7 @@ package startup
 import (
 	"bytes"
 	"crypto/sha256"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,14 +11,19 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/config"
+	"github.com/elvisgastelum/agent-config/internal/items/commit"
+	"github.com/elvisgastelum/agent-config/internal/items/macfixskill"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
 	"github.com/elvisgastelum/agent-config/internal/ops"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/tiers"
+	"github.com/elvisgastelum/agent-config/internal/version"
 
 	_ "github.com/elvisgastelum/agent-config/internal/items/all"
 )
@@ -62,12 +68,18 @@ func tree(t *testing.T, root string) map[string]fileState {
 	return out
 }
 
-// install saves the model ladder for claude at user scope as version v.
-func install(t *testing.T, home, v string) *app.App {
-	t.Helper()
+// bare is an app of version v over home that finds no runtime binaries.
+func bare(home, v string) *app.App {
 	a := app.New(paths.New(map[string]string{"HOME": home}, paths.Posix(), nil))
 	a.Engine.Version = v
 	a.LookPath = func(string) (string, error) { return "", os.ErrNotExist }
+	return a
+}
+
+// install saves the model ladder for claude at user scope as version v.
+func install(t *testing.T, home, v string) *app.App {
+	t.Helper()
+	a := bare(home, v)
 	apply(t, a, func(cfg *config.Config) (app.Plan, error) {
 		return a.PlanInstall(cfg, "", app.InstallOptions{Runtimes: []string{"claude"}})
 	})
@@ -449,6 +461,405 @@ func TestReapplyUnparsableBinaryVersion(t *testing.T) {
 	}
 	if !reflect.DeepEqual(before, tree(t, home)) {
 		t.Error("tree changed")
+	}
+}
+
+func setDefault(t *testing.T, id string) {
+	t.Helper()
+	old := app.DefaultItem
+	app.DefaultItem = id
+	t.Cleanup(func() { app.DefaultItem = old })
+}
+
+// installItem saves item for claude at version 0.30.0, with no default item in the build.
+func installItem(t *testing.T, home, item string, project *string) *app.App {
+	t.Helper()
+	setDefault(t, "")
+	a := bare(home, "0.30.0")
+	apply(t, a, func(cfg *config.Config) (app.Plan, error) {
+		return a.PlanInstall(cfg, item, app.InstallOptions{Project: project, Runtimes: []string{"claude"}})
+	})
+	return a
+}
+
+// block puts a non-empty directory where a file goes, so that writing it fails on every OS.
+func block(t *testing.T, path string) {
+	t.Helper()
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "keep"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// userCommit is the saved user-scope commit entry, nil when there is none.
+func userCommit(t *testing.T, a *app.App) *config.Entry {
+	t.Helper()
+	cfg, err := a.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range cfg.Catalog {
+		if e.Item == commit.ID && e.Project == "" {
+			return &e
+		}
+	}
+	return nil
+}
+
+func wantAutomaticCommit(t *testing.T, a *app.App) {
+	t.Helper()
+	got := userCommit(t, a)
+	if got == nil || !got.Automatic || !slices.Equal(got.Runtimes, []tiers.Runtime{tiers.Claude}) {
+		t.Errorf("commit entry = %+v", got)
+	}
+}
+
+// wantAdded checks that the added note was printed once.
+func wantAdded(t *testing.T, out string) {
+	t.Helper()
+	if strings.Count(out, "agent-config: commit was added too") != 1 || strings.Count(out, "agi uninstall commit") != 1 {
+		t.Errorf("stderr = %q", out)
+	}
+}
+
+func TestReapplyAddsDefaultItem(t *testing.T) {
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	setDefault(t, commit.ID)
+	a := at(old, "0.31.0")
+	wantAdded(t, reapply(t, a))
+	wantAutomaticCommit(t, a)
+	if m := readMarker(t, a); m.Version != "0.31.0" {
+		t.Errorf("marker = %+v", m)
+	}
+	before := tree(t, home)
+	if out := reapply(t, a); out != "" {
+		t.Errorf("second run printed %q", out)
+	}
+	if !reflect.DeepEqual(before, tree(t, home)) {
+		t.Error("second run changed the tree")
+	}
+}
+
+// Without a configuration that can be saved, agi would forget that it added the default and that the
+// user removed it, so it leaves the default out and says so once.
+func TestReapplyReadOnlyConfigAddsNoDefault(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	conf := old.Paths().ConfigPath()
+	if err := os.Chmod(conf, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o644) }) // Windows removes no read-only file
+	setDefault(t, commit.ID)
+	before := tree(t, filepath.Join(home, ".claude"))
+	saved := tree(t, conf)
+	a := at(old, "0.31.0")
+	out := reapply(t, a)
+	if !strings.Contains(out, "commit was not added: "+a.Tildify(conf)+" cannot be written") || !strings.Contains(out, "`agi install`") {
+		t.Errorf("printed %q", out)
+	}
+	if !reflect.DeepEqual(before, tree(t, filepath.Join(home, ".claude"))) || !reflect.DeepEqual(saved, tree(t, conf)) {
+		t.Error("something changed")
+	}
+	if out := reapply(t, a); out != "" {
+		t.Errorf("second run printed %q", out)
+	}
+}
+
+// A configuration that cannot be written does not keep an upgrade from updating the installed files.
+func TestReapplyReadOnlyConfigUpdatesFiles(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	conf := old.Paths().ConfigPath()
+	if err := os.Chmod(conf, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o644) }) // Windows removes no read-only file
+	agent := filepath.Join(home, ".claude", "agents", "ladder-read-fast.md")
+	if err := os.Remove(agent); err != nil {
+		t.Fatal(err)
+	}
+	setDefault(t, commit.ID)
+	saved := tree(t, conf)
+	a := at(old, "0.31.0")
+	out := reapply(t, a)
+	if strings.Count(out, "commit was not added: ") != 1 || !strings.Contains(out, "re-applied the configuration for 0.31.0") {
+		t.Errorf("printed %q", out)
+	}
+	if _, err := os.Stat(agent); err != nil {
+		t.Error(err)
+	}
+	if !reflect.DeepEqual(saved, tree(t, conf)) {
+		t.Error("the configuration changed")
+	}
+	if m := readMarker(t, a); m.Version != "0.31.0" {
+		t.Errorf("marker = %+v", m)
+	}
+	if out := reapply(t, a); out != "" {
+		t.Errorf("second run printed %q", out)
+	}
+}
+
+// Starts at the same time must not take each other's new files for the user's own: an uninstall
+// would put them back.
+func TestReapplyAtTheSameTime(t *testing.T) {
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	setDefault(t, commit.ID)
+	outs := make([]bytes.Buffer, 8)
+	errs := make([]error, len(outs))
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range outs {
+		wg.Go(func() {
+			a := at(old, "0.31.0")
+			<-start
+			errs[i] = Reapply(a, &outs[i])
+		})
+	}
+	close(start)
+	wg.Wait()
+	told := 0
+	for i := range outs {
+		if errs[i] != nil {
+			t.Error(errs[i])
+		}
+		if outs[i].Len() > 0 {
+			told++
+			wantAdded(t, outs[i].String())
+		}
+	}
+	if told != 1 {
+		t.Errorf("%d starts re-applied, want 1", told)
+	}
+	a := at(old, "0.31.0")
+	wantAutomaticCommit(t, a)
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range m.Records {
+		if r.Kind == manifest.KindFile && r.Backup != nil {
+			t.Errorf("%s has the backup %s", r.Path, *r.Backup)
+		}
+	}
+}
+
+// Another agi that never ends: the start says so and tries again next time.
+func TestReapplyWaitsNoLongerThanLockWait(t *testing.T) {
+	setDefault(t, "")
+	old := install(t, t.TempDir(), "0.30.0")
+	wait := lockWait
+	lockWait = 50 * time.Millisecond
+	t.Cleanup(func() { lockWait = wait })
+	a := at(old, "0.31.0")
+	release, err := lockReapply(a.Paths())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Reapply(a, io.Discard); err == nil || !strings.Contains(err.Error(), "another agi") {
+		t.Errorf("err = %v", err)
+	}
+	if _, found, _ := ReadMarker(a.Paths()); found {
+		t.Error("the start counts as done")
+	}
+	release()
+	reapply(t, a)
+	if m := readMarker(t, a); m.Version != "0.31.0" {
+		t.Errorf("marker = %+v", m)
+	}
+}
+
+// The default's files are there but its entry is not: only the configuration changes.
+func TestReapplySavesDefaultEntryWithoutFileChanges(t *testing.T) {
+	setDefault(t, commit.ID)
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	cfg, err := old.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Catalog = slices.DeleteFunc(cfg.Catalog, func(e config.Entry) bool { return e.Item == commit.ID })
+	if err := old.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	before := tree(t, filepath.Join(home, ".claude"))
+	a := at(old, "0.31.0")
+	wantAdded(t, reapply(t, a))
+	wantAutomaticCommit(t, a)
+	if !reflect.DeepEqual(before, tree(t, filepath.Join(home, ".claude"))) {
+		t.Error("installed files changed")
+	}
+}
+
+func TestReapplyProjectOnlyAddsNoDefault(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	old := installItem(t, home, commit.ID, &project)
+	setDefault(t, commit.ID)
+	a := at(old, "0.31.0")
+	if out := reapply(t, a); strings.Contains(out, "added too") {
+		t.Errorf("stderr = %q", out)
+	}
+	if got := userCommit(t, a); got != nil {
+		t.Errorf("commit entry = %+v", got)
+	}
+	for _, rt := range tiers.Runtimes {
+		if _, err := os.Stat(a.Paths().RuntimeDir(rt)); !os.IsNotExist(err) {
+			t.Errorf("%s user folder: %v", rt, err)
+		}
+	}
+}
+
+func TestReapplyNothingSavedAddsNoDefault(t *testing.T) {
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	cfg, err := old.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Catalog = nil
+	if err := old.SaveConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	setDefault(t, commit.ID)
+	before := tree(t, home)
+	if out := reapply(t, at(old, "0.31.0")); out != "" {
+		t.Errorf("printed %q", out)
+	}
+	if !reflect.DeepEqual(before, tree(t, home)) {
+		t.Error("tree changed")
+	}
+}
+
+func TestReapplyFailedDefaultIsANote(t *testing.T) {
+	home := t.TempDir()
+	// A skill-only item: it writes no CLAUDE.md of its own.
+	old := installItem(t, home, macfixskill.ID, nil)
+	instructions := filepath.Join(home, ".claude", "CLAUDE.md")
+	if _, err := os.Stat(instructions); !os.IsNotExist(err) {
+		t.Fatalf("CLAUDE.md before: %v", err)
+	}
+	block(t, instructions)
+	setDefault(t, commit.ID)
+	a := at(old, "0.31.0")
+	out := reapply(t, a)
+	failed := 0
+	for line := range strings.Lines(out) {
+		if strings.Contains(line, filepath.FromSlash("~/.claude/CLAUDE.md")) && strings.Contains(line, "agi install commit") {
+			failed++
+		}
+	}
+	if failed != 1 {
+		t.Errorf("stderr = %q", out)
+	}
+	if m := readMarker(t, a); m != (Marker{Format: 1, Version: "0.31.0"}) {
+		t.Errorf("marker = %+v", m)
+	}
+	before := tree(t, home)
+	if out := reapply(t, a); out != "" {
+		t.Errorf("second run printed %q", out)
+	}
+	if !reflect.DeepEqual(before, tree(t, home)) {
+		t.Error("second run changed the tree")
+	}
+}
+
+func TestReapplyOtherFailureIsAnError(t *testing.T) {
+	home := t.TempDir()
+	old := installItem(t, home, macfixskill.ID, nil)
+	block(t, filepath.Join(home, ".claude", "skills", macfixskill.Skill, "SKILL.md"))
+	setDefault(t, commit.ID)
+	a := at(old, "0.31.0")
+	if err := Reapply(a, io.Discard); err == nil {
+		t.Fatal("no error")
+	}
+	if m := readMarker(t, a); m != (Marker{Format: 1, Version: "0.30.0", Tried: true}) {
+		t.Errorf("marker = %+v", m)
+	}
+}
+
+func TestTakeRefresh(t *testing.T) {
+	pinned := `{"format":1,"version":"` + version.FirstGoVersion + `"}` + "\n"
+	for _, c := range []struct {
+		name, marker string
+		want         bool
+	}{
+		{name: "no marker"},
+		{name: "pinned", marker: pinned, want: true},
+		{name: "another version", marker: `{"format":1,"version":"0.31.0"}`},
+		{name: "newer format", marker: `{"format":2,"version":"` + version.FirstGoVersion + `"}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newPaths(t.TempDir())
+			if c.marker != "" {
+				if err := os.MkdirAll(filepath.Dir(MarkerPath(p)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(MarkerPath(p), []byte(c.marker), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got := TakeRefresh(p); got != c.want {
+				t.Errorf("first = %v, want %v", got, c.want)
+			}
+			if TakeRefresh(p) {
+				t.Error("second = true")
+			}
+			if !c.want && c.marker != "" {
+				if data, err := os.ReadFile(MarkerPath(p)); err != nil || string(data) != c.marker {
+					t.Errorf("marker = %q, %v", data, err)
+				}
+			}
+		})
+	}
+}
+
+// ForceReapply leaves nothing for a typed install to take for self-update's, neither before the
+// re-apply (self-update killed, or its child never started) nor after a failed one; the next start
+// still retries it.
+func TestTakeRefreshAfterFailedReapply(t *testing.T) {
+	home := t.TempDir()
+	old := installItem(t, home, macfixskill.ID, nil)
+	if needed, err := ForceReapply(old.Paths()); err != nil || !needed {
+		t.Fatalf("needed = %v, %v", needed, err)
+	}
+	pinned := Marker{Format: 1, Version: version.FirstGoVersion, Tried: true}
+	a := at(old, "0.31.0")
+	if m := readMarker(t, a); m != pinned {
+		t.Errorf("marker = %+v", m)
+	}
+	if TakeRefresh(old.Paths()) {
+		t.Error("after ForceReapply = true")
+	}
+	skill := filepath.Join(home, ".claude", "skills", macfixskill.Skill, "SKILL.md")
+	block(t, skill)
+	for range 2 {
+		if err := Reapply(a, io.Discard); err == nil {
+			t.Fatal("no error")
+		}
+		if m := readMarker(t, a); m != pinned {
+			t.Errorf("marker = %+v", m)
+		}
+		if TakeRefresh(old.Paths()) {
+			t.Error("after a failed re-apply = true")
+		}
 	}
 }
 

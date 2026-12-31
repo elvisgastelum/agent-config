@@ -185,7 +185,7 @@ agi stops every command that uses its plans, see [Which agi may use it](plan-rep
 `AGENT_CONFIG_SYNC_SECONDS` (1 to 600) for more. After a remote did not answer in time, agi leaves it alone for a minute, so the
 next commands do not wait too.
 
-**Commands that sync less.** `agi run hook`, `agi run statusline`, `--help`, `--version`, `agi run` without a command, a
+**Commands that sync less.** `agi guide`, `agi run hook`, `agi run statusline`, `--help`, `--version`, `agi run` without a command, a
 `--dry-run` and `allow-secret` do not sync. `agi run plan repo create` and `connect` only fetch into a clone that is there.
 The plan screens sync when they open and when you leave them, and the [MCP server](plan-repo-agents.md#the-mcp-server) at each call.
 

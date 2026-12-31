@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -405,6 +406,9 @@ type InstallOptions struct {
 	Prompt func(catalog.Setting) (string, error)
 	// Warn shows a warning line, ending in a newline, as soon as it comes up; nil drops it.
 	Warn func(string)
+	// Refresh is the re-apply that self-update runs: it adds DefaultItem only beside something
+	// saved at user scope.
+	Refresh bool
 }
 
 func (o InstallOptions) warn(s string) {
@@ -488,9 +492,17 @@ func (a *App) SaveEntry(cfg *config.Config, id string, o InstallOptions) (config
 			return config.Entry{}, err
 		}
 	}
-	catalog.UpsertEntry(cfg, entry)
+	saveNamed(cfg, entry)
 	cfg.SettleKaneo()
 	return entry, nil
+}
+
+// saveNamed saves an entry the user named: installing the guide forgets that they removed it.
+func saveNamed(cfg *config.Config, entry config.Entry) {
+	catalog.UpsertEntry(cfg, entry)
+	if isGuide(entry.Item, entry.Project) {
+		cfg.KeepGuide(entry.Runtimes)
+	}
 }
 
 // savedEntry is the entry of an item that cfg has at a scope, nil for none.
@@ -584,15 +596,32 @@ func (a *App) entryFor(item catalog.Item, project, from string, cfg config.Confi
 
 // PlanInstall updates cfg for an install and plans it. With an item it saves that item's entry
 // in cfg and plans only it. Bare, it configures the model ladder first when o asks for ladder or
-// runtime changes, then plans every saved entry; it refuses an empty catalog. cfg is not saved:
-// Apply saves it with the plan.
+// runtime changes, then plans every saved entry; it refuses an empty catalog. A user-scope
+// install also adds DefaultItem (see AddDefaultItem); a bare one that is not a Refresh adds it
+// for the detected runtimes when nothing is saved at user scope. With DefaultItem set, a
+// configuration file that cannot be read is refused. cfg is not saved: Apply saves it with the plan.
 func (a *App) PlanInstall(cfg *config.Config, itemID string, o InstallOptions) (Plan, error) {
+	// A file that cannot be read loads as the defaults: saving over it, also for a project, would
+	// drop the user's catalog and the remembered removal of the default item.
+	if DefaultItem != "" {
+		if err := config.CheckFile(a.Paths().ConfigPath()); err != nil {
+			return Plan{}, err
+		}
+	}
 	if itemID != "" {
 		entry, err := a.SaveEntry(cfg, itemID, o)
 		if err != nil {
 			return Plan{}, err
 		}
-		return a.BuildPlan(*cfg, []string{catalog.EntryKey(entry.Item, entry.Project)})
+		keys := []string{catalog.EntryKey(entry.Item, entry.Project)}
+		var note string
+		if entry.Project == "" {
+			var key string
+			if key, note = a.AddDefaultItem(cfg, false); key != "" {
+				keys = append(keys, key)
+			}
+		}
+		return a.planNoting(*cfg, keys, note)
 	}
 	// A bare install with ladder options still configures the ladder, and then re-applies
 	// everything saved, like any bare install.
@@ -601,8 +630,25 @@ func (a *App) PlanInstall(cfg *config.Config, itemID string, o InstallOptions) (
 			return Plan{}, err
 		}
 	}
+	var note string
+	if o.Project == nil {
+		_, note = a.AddDefaultItem(cfg, !o.Refresh)
+	}
 	if len(cfg.Catalog) == 0 {
+		// The default item would have been the first one: note says why it is not there.
+		if note != "" {
+			return Plan{}, errors.New(note)
+		}
 		return Plan{}, usageErrorf("nothing to install yet; add a catalog item, e.g. `agent-config install %s` (see `agent-config catalog`)", config.LadderItem)
 	}
-	return a.BuildPlan(*cfg, nil)
+	return a.planNoting(*cfg, nil, note)
+}
+
+// planNoting is BuildPlan with note, when there is one, in the plan's notes.
+func (a *App) planNoting(cfg config.Config, only []string, note string) (Plan, error) {
+	plan, err := a.BuildPlan(cfg, only)
+	if err == nil && note != "" {
+		plan.Notes = append(plan.Notes, note)
+	}
+	return plan, err
 }

@@ -92,7 +92,7 @@ func documentExtras(root value) map[string]extras {
 	keep("", root, func(k string) bool {
 		switch k {
 		// The legacy runtimes list is read into the catalog and not written back.
-		case "version", "components", "tiers", "reviewTiers", "minLines", "catalog", "plans", "kaneoInstances", DesignRootKey, ChannelKey, InboxModeKey, "runtimes":
+		case "version", "components", "tiers", "reviewTiers", "minLines", "catalog", "plans", "kaneoInstances", DesignRootKey, ChannelKey, InboxModeKey, GuideRemovedKey, "runtimes":
 			return true
 		}
 		return false

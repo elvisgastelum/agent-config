@@ -1,0 +1,27 @@
+- question: You want to know which files an install of `commit` would touch, and you do not want anything to change yet. What do you run?
+  answers:
+    - text: "`agi install commit --dry-run`"
+      correct: true
+      explanation: It prints what it would write and changes nothing.
+    - text: "`agi status`"
+      explanation: It lists what agi has written already. Before the install it cannot show what `commit` would add.
+    - text: "`agi install commit`, and then `agi uninstall commit`"
+      explanation: This writes the files and then removes them, so something does change. It also adds the guide, which stays after that uninstall.
+- question: You ran `agi uninstall commit`, but the skill `agi` is still there. Why?
+  answers:
+    - text: The uninstall failed halfway
+      explanation: Nothing failed. The uninstall says in a note that the guide stays installed.
+    - text: It belongs to the item `guide`, which you remove on its own
+      correct: true
+      explanation: The guide came with your install for your user. `agi uninstall guide` removes it, and agi then does not add it again by itself.
+    - text: It is a backup that agi keeps of your own files
+      explanation: Backups are in the folder `~/.local/state/agent-config`. The skill `agi` is part of the guide.
+- question: You installed `commit` while a session of your agent was open. That session still writes long commit messages. What do you do?
+  answers:
+    - text: Install the item a second time
+      explanation: The files are on disk already. The open session has not loaded them.
+    - text: Uninstall the guide
+      explanation: The guide tells your agent about agi commands. It is not what holds back the commit rules.
+    - text: Start a new session
+      correct: true
+      explanation: A session reads its files at the start, so a session started after the install has the new rules.

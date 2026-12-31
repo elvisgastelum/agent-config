@@ -1,0 +1,27 @@
+- question: Claude Code runs a command of its own accord before every tool call. That command lets everything through and only writes a log line. What is it?
+  answers:
+    - text: A guard
+      explanation: A guard is a hook of agi that refuses a step that breaks a rule. This command refuses nothing.
+    - text: A hook
+      correct: true
+      explanation: A hook is any command that the coding agent runs by itself at a certain moment. A guard is one kind of hook.
+    - text: A skill
+      explanation: A skill is a text with steps that the agent loads when the work comes up. It is not a command that runs by itself.
+- question: You run `agi install commit` and get a skill, a helper agent and a rule block. How do these words fit together?
+  answers:
+    - text: "`commit` is an item, and the skill is one of the things it brings"
+      correct: true
+      explanation: An item is what you install from the catalog. It can bring skills, agents, rules and guards together.
+    - text: "`commit` is a skill, and the item is one of the things it brings"
+      explanation: It is the other way around. The item is what you install, and a skill is one of its parts.
+    - text: Item and skill are two names for the same thing
+      explanation: A skill is one text with steps for one kind of work. An item can hold a skill and more besides.
+- question: Two tickets do not wait for each other, but both change the same file. Can they be in one wave?
+  answers:
+    - text: Yes, because neither waits for the other
+      explanation: That is only one of two conditions. Tickets in a wave must also not change the same files.
+    - text: Yes, because each one gets its own worktree
+      explanation: A worktree keeps the work apart while it is built, but both branches still change the same file and can clash when merged.
+    - text: No, because tickets in one wave do not change the same files
+      correct: true
+      explanation: A wave holds tickets that can be built at the same time without getting in each other's way.
