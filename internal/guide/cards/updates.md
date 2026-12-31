@@ -29,6 +29,7 @@ project where agi installed some.
   `agi status` does it; `agi catalog`, `agi run plan`, `agi run query` and dry runs do not.
 
 Then ask the user to restart running agent sessions, which still hold the old texts and hooks.
+A team updates every machine before it uses something new, such as a plan repo: an older agi refuses it.
 
 ## Go back
 

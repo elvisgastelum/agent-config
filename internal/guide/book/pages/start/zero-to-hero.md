@@ -314,6 +314,9 @@ If your main branch is protected, publish from another branch and open a pull re
   that marks the ticket as done, and you run it.
 - Your team uses Kaneo, a work tracker: with the item [track](../items/track.md) in the mode `kaneo`
   the tickets go there instead. The path is the same.
+- Your team has several repositories: with a [plan repo](../concepts/plan-repo.md), the plan is in a
+  repository of its own. agi shares it, so you do not publish it, and the agent claims each ticket
+  before it builds.
 
 ## When the idea is bigger
 

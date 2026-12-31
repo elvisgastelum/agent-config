@@ -25,7 +25,7 @@ Planning your bookings export left two tickets: the button and the file. In a fr
 /continue
 ```
 
-It shows the open tickets of the [plan](../start/glossary.md#plan), and you choose the button. With a Kaneo board, it takes the first unblocked ticket without asking. In a [plan repo](../start/glossary.md#plan-repo), it first [claims](../start/glossary.md#claim) the ticket, so that nobody else starts it.
+It shows the open tickets of the [plan](../start/glossary.md#plan), and you choose the button. With a Kaneo board, it takes the first unblocked ticket without asking. In a [plan repo](../concepts/plan-repo.md), it first reads what your team changed, and [claims](../start/glossary.md#claim) the ticket, so that nobody else starts it.
 
 It reports the ticket, branch, pull request link and checks. You review and merge.
 

@@ -16,7 +16,7 @@ Use it in teams where someone asks for things, someone decides, and work goes in
 
 A PRD is a page that says what a change must do and why, before anybody plans how. It holds the words of the person who asked, the problem and why now, numbered rules (R1, R2 ...) with an example each, what is out of scope, and open questions.
 
-PRDs, sprint pages and plans live in a [plan repo](../start/glossary.md#plan-repo), which a person connects first: see [team tracking](../workflows/team-tracking.md). Without it `/prd` and `/sprint` stop and name the command `agi run plan repo connect`. The form of a PRD and of a sprint page is in Spanish.
+PRDs, sprint pages and plans live in a [plan repo](../concepts/plan-repo.md), which a person [sets up](../concepts/plan-repo.md#set-it-up) first. Without it `/prd` and `/sprint` stop and name the command `agi run plan repo connect`. The form of a PRD and of a sprint page is in Spanish.
 
 1. **You** type `/prd web` and paste the request. In Codex, actions start with `$`, such as `$prd web`. `web` is the product id.
 2. **The agent** asks about what is missing, at most four questions at a time, each with a recommended answer. It writes the PRD, numbered like `PRD-WEB-001`. agi shares it with the team, drafts too.

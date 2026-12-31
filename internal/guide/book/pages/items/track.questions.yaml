@@ -1,0 +1,27 @@
+- question: Your team has one repository, works with pull requests and has no board. Which mode fits?
+  answers:
+    - text: "`solo`"
+      explanation: This is for one person. Your teammates would not see who works on what.
+    - text: "`shared`"
+      correct: true
+      explanation: The plans are committed with the code, and the status follows from branches and pull requests.
+    - text: "`kaneo`"
+      explanation: It needs a Kaneo board, which your team does not have.
+- question: You chose `solo` for yourself. The repository you work in has a committed `.plans/settings.json` with the mode `shared`. What do your agents follow there?
+  answers:
+    - text: "`shared`, because the setting of the repository wins over yours."
+      correct: true
+      explanation: So a team has one mode, whatever each person uses elsewhere.
+    - text: "`solo`, because it is your own setting."
+      explanation: Your setting counts only where the repository says nothing. Only a file `.plans/settings.local.json` would win.
+    - text: Both, one after the other.
+      explanation: There is only one mode at a time. Two places for the status would soon disagree.
+- question: You ran `agi install track --tracking plan-repo` in a repository that is not connected to a plan repo. Where does the next plan go?
+  answers:
+    - text: Into the plan repo, which agi makes by itself.
+      explanation: agi makes one only when a person runs `agi run plan repo create`.
+    - text: Into `.plans`, until you connect the repository.
+      correct: true
+      explanation: The mode gives your agents their rules. The connection says where the plans are.
+    - text: Nowhere, because planning stops.
+      explanation: Planning works as before, with the plans in `.plans`.

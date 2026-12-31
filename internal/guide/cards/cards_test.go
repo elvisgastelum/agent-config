@@ -13,6 +13,7 @@ import (
 // headings are the headings each concept card must have.
 var headings = map[string][]string{
 	"guards":          {"What blocks what", "When a call is refused", "Leave a mode"},
+	"plan-repo":       {"Work in it", "When a line warns", "Only the user"},
 	"plans":           {"When to start one", "Read and write", "What git holds", "Progress and sharing"},
 	"scopes":          {"User scope", "Project scope", "User only", "See and remove"},
 	"troubleshooting": {"Look first", "A command does not run", "Nothing changed after an install", "An uninstall kept files"},

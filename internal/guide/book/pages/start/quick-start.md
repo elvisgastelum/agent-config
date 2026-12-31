@@ -81,6 +81,17 @@ ok       claude    commit skill commit  ~/.claude/skills/commit/SKILL.md
 ok       claude    commit instructions block  ~/.claude/CLAUDE.md
 ```
 
+## The menu
+
+You do not have to know the commands. Run `agi` alone in a terminal, and a menu opens. Move with the arrow keys, open with Enter and go back with Esc.
+
+| Entry | What you do there |
+|---|---|
+| Catalog | Install and remove items |
+| Status and Doctor | See what is installed, and what is missing |
+| Configuration | Choose where progress is [tracked](../items/track.md), and which versions you get |
+| Update and Uninstall | Get a new version, or take everything out |
+
 ## Take it back out
 
 Run `agi uninstall commit` and type `y`. Shortened output:

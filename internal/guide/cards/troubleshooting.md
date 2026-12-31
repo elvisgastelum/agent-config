@@ -18,12 +18,12 @@ These two exit 2, and the message names the command to use.
 - Its item is not installed: `agi run sprint next` needs the item `sprint`. Tell the user what it
   would add and let them decide on `agi install sprint --yes`. An item installed only in a project
   counts in that project.
-- It is an old name: item commands moved under `run`. For example, use `agi run query` where an old
+- It is an old name: item commands moved under `run`. Use `agi run query` where an old
   text has `query` right after `agi`. If a skill of agi shows the old name, its files are old: the
   user can write them again with `agi install`.
 
-A third case also exits 2: `agi run sprint`, `claim`, `inbox` and `agi run prd new` need a repository
-connected to a plan repo. The user connects it.
+Another case exits 2: `agi run sprint`, `claim`, `inbox` and `agi run prd new` need a repository
+connected to a plan repo. The user connects it: `agi guide plan-repo`.
 
 `agi run` lists the item commands that work here.
 
@@ -38,4 +38,4 @@ Exit 3 means the uninstall left files or settings that someone edited after the 
 them. That is not a failure. Show the user the list and ask what to do with the edits. Only when they
 say to delete them, run it again with `--force`, for example `agi uninstall commit --force --yes`.
 
-More: `agi guide scopes`, `agi guide updates` and `agi guide guards`.
+More: `agi guide scopes`, `agi guide updates`, `agi guide guards`.

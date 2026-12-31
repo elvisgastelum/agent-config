@@ -23,14 +23,12 @@ The item [track](../items/track.md) sets where progress is kept. Pick one place 
 
 For `kaneo`, run `agi install track --tracking kaneo --url <address>`.
 
-For `plan-repo`, everyone runs `agi install track --tracking plan-repo`. One person makes the plan repo, connects each code repository to it and commits `.plans/settings.json`. They do it in a terminal, where agi asks them to confirm the address:
+For `plan-repo`, one person makes the plan repo and connects each code repository to it. [Plan repo](../concepts/plan-repo.md#set-it-up) shows the steps, and what is different day by day:
 
-```sh
-agi run plan repo create <remote> --product <id>
-agi run plan repo connect <remote> --product <id>
-```
-
-Each teammate then runs `agi run plan repo connect` once in each code repository. In a plan repo, the agent first [claims](../start/glossary.md#claim) the ticket with `agi run claim <ticket>`. The first claim that reaches the plan repo wins, so two people cannot both have it. `/continue` claims by itself, and offers only the tickets of the repository you are in.
+- You see who has which ticket with `agi run claim`. The table of `agi run plan progress` shows the status, but no owner.
+- The agent [claims](../start/glossary.md#claim) a ticket before it starts. The first claim that reaches the plan repo wins, so two people cannot both have it.
+- `/continue` claims by itself, and offers only the tickets of the repository you are in.
+- Nobody commits or pushes a plan by hand.
 
 ## Who does what
 
@@ -51,7 +49,7 @@ The status follows from what is on the git server:
 - `in_progress`: a branch `<ticket id>/...` or an open pull request of the ticket.
 - `done`: a merged pull request of the ticket.
 
-The owner is the author of the pull request. A branch without one shows `-`. To read pull requests, agi needs the tool of your git server, `gh` for GitHub, installed and signed in. Without it agi warns, no ticket shows as done, and none has an owner.
+The owner is the author of the pull request. A branch without one shows `-`. To read pull requests, agi needs the tool of your git server, installed and signed in: `gh` for GitHub, `glab` for GitLab or `tea` for Gitea. For the last two, a [plan repo](../concepts/plan-repo.md#settings-of-the-team) has to say which kind of server it is. Without it agi warns, no ticket shows as done, and none has an owner.
 
 ## An example
 
