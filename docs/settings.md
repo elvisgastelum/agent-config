@@ -88,7 +88,7 @@ and changes only `tracking`. `inherit` clears `tracking`, so the layer below dec
 the global setting and Personal inherits the Team setting. Kaneo fields, a `minAgiVersion` and a `planRepo` already in the file are kept.
 
 - When the Track progress item is installed for this repository, saving the Team section also updates its files.
-- Saving `plan-repo` in a repository without a [plan repo](plan-repo.md) offers to create one or to connect to the one of your team. The command runs in your terminal, where it [asks you to confirm the remote](plan-repo.md#confirming-a-remote). The commands come with an item, so without one a page says to install Track progress first. You can also do it later: the mode is saved already, and plans stay in `.plans` until then.
+- Saving `plan-repo` in a repository without a [plan repo](plan-repo.md) offers to create one or to connect to the one of your team. The command runs in your terminal, where it [asks you to confirm the remote](plan-repo-reference.md#confirming-a-remote). The commands come with an item, so without one a page says to install Track progress first. You can also do it later: the mode is saved already, and plans stay in `.plans` until then.
 
 Precedence is unchanged: global < team < personal.
 
@@ -185,7 +185,7 @@ without credentials, and `product` is the `id` of a product in the plan repo. On
 unknown field in `config.json`.
 
 `agi run plan` and `agi run query` then use agi's clone of the plan repo, and stop when this machine
-has none; see [How agi finds the plans](plan-repo.md#how-agi-finds-the-plans). Binaries released before this key, up to v0.36.0, fail with
+has none; see [How agi finds the plans](plan-repo-reference.md#how-agi-finds-the-plans). Binaries released before this key, up to v0.36.0, fail with
 `planRepo: unknown field`, so update every machine before you commit it.
 
 ## Validation
@@ -244,7 +244,7 @@ keeps recording what is installed. Without `channel`, nothing is compared.
 
 ## Inbox mode
 
-`inboxMode` in the global `config.json` says when hooks show a Claude Code session [what its team changed](plan-repo.md#the-inbox-in-claude-code):
+`inboxMode` in the global `config.json` says when hooks show a Claude Code session [what its team changed](plan-repo-agents.md#the-inbox-in-claude-code):
 
 ```json
 {
@@ -265,12 +265,12 @@ After editing the file by hand, run `agi install`.
 
 | Scope | Setting | Installs |
 | --- | --- | --- |
-| Your user | `plans.tracking` in `config.json` | A block of rules in the instructions file of each runtime. With `plan-repo` also the [inbox hooks](plan-repo.md#the-inbox-in-claude-code) of Claude Code and the [MCP server](plan-repo.md#the-mcp-server). With `kaneo` also the parts of [the Kaneo mode](kaneo.md#the-kaneo-mode) |
+| Your user | `plans.tracking` in `config.json` | A block of rules in the instructions file of each runtime. With `plan-repo` also the [inbox hooks](plan-repo-agents.md#the-inbox-in-claude-code) of Claude Code and the [MCP server](plan-repo-agents.md#the-mcp-server). With `kaneo` also the parts of [the Kaneo mode](kaneo.md#the-kaneo-mode) |
 | `--project <dir>` | `tracking` in the committed `.plans/settings.json` | The block, with `plan-repo` the MCP server, and with `kaneo` the parts of the Kaneo mode. The hooks belong to your user, so install them there |
 
 - Without `--tracking` the saved mode is kept, or `solo` is used when there is none.
 - After the install `agi` prints what is left to do, for example to create or connect a plan repo.
-- With `plan-repo`, `/continue`, `/brief` and `/planning` of the same scope get the [rules of a plan repo](plan-repo.md#what-the-actions-do-in-a-plan-repo). Another mode takes them out again.
+- With `plan-repo`, `/continue`, `/brief` and `/planning` of the same scope get the [rules of a plan repo](plan-repo-agents.md#what-the-actions-do-in-a-plan-repo). Another mode takes them out again.
 - `kaneo` needs the address of your server: `agi install track --tracking kaneo --url <url>`. `--url` belongs to that mode only. The address stays saved when you choose another mode, so you can go back without it.
 - The `kaneo` item of v0.36.0 and older is now this mode. See [From the kaneo item](upgrading.md#from-the-kaneo-item).
 - `agi uninstall track` takes out the block, the hooks, the servers and the Kaneo parts. The `agi` server stays when the `mcp-server` item is installed too. `tracking` of a project gets its earlier value back. `plans.tracking` of your user stays, since `agi run plan` uses it also without the item.

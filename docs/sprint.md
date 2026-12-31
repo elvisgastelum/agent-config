@@ -19,7 +19,7 @@ agi run sprint remove <label|roadmap|page>
 
 ## Sprint pages
 
-The sprint pages and the roadmap live in `sprints/` of the plan repo, in agi's [clone](plan-repo.md#the-clone-on-a-machine) of it: one file per sprint, and one `roadmap.md`. The layout is flat: there are no year folders.
+The sprint pages and the roadmap live in `sprints/` of the plan repo, in agi's [clone](plan-repo-reference.md#the-clone-on-a-machine) of it: one file per sprint, and one `roadmap.md`. The layout is flat: there are no year folders.
 
 ```
 sprints/sprint-YYYY-NN.md
@@ -48,11 +48,11 @@ When `products.json` has a [company folder](products.md#company), a second line 
 agi run sprint no longer reads the sprint pages in <company.path>; in a connected repository, agi run plan move --pages copies them into the plan repo
 ```
 
-agi never changes that folder or its pages. `agi run company show` still prints it. [Moving old PRDs and sprint pages](plan-repo.md#moving-old-prds-and-sprint-pages) explains the copy.
+agi never changes that folder or its pages. `agi run company show` still prints it. [Moving old PRDs and sprint pages](plan-repo-moving.md#moving-old-prds-and-sprint-pages) explains the copy.
 
 ### Sprint length
 
-A sprint has `sprintDays` days, set in [`plan-repo.json`](plan-repo.md#settings-file): 1 to 366, and 14 when it is not set.
+A sprint has `sprintDays` days, set in [`plan-repo.json`](plan-repo-reference.md#settings-file): 1 to 366, and 14 when it is not set.
 
 ### Page frontmatter
 

@@ -4,6 +4,8 @@ A plan is JSON: `plan.json` plus one file per record, in `.plans/<MM-yyyy>/<slug
 so it can be committed. The plan, an epic and a ticket can also have a description in Markdown, in a
 file of its own (see [Bodies](#bodies)). Progress is committed too, as events (see [Progress](#progress)).
 
+A team can keep the plans of all its code repos in one [plan repo](plan-repo.md) instead of in `.plans`. The files are the same there.
+
 `plan.sqlite` in the main checkout is the plan's engine. It is gitignored (`.plans/.gitignore`
 holds `settings.local.json` and `*.sqlite*`), `agi run query` builds it from the JSON, and every
 worktree shares it. Deleting it loses nothing committed. See
