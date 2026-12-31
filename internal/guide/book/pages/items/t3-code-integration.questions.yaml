@@ -1,0 +1,18 @@
+- question: In T3 Code, the agent asks in plain text whether the export holds cancelled bookings. There is nothing to click. What do you do?
+  answers:
+    - text: Install the item again, because its guard failed.
+      explanation: The item has no guard. It brings rules as text, and an agent can miss one.
+    - text: Nothing, because T3 Code shows questions only as text.
+      explanation: T3 Code can show options to click. The agent did not use that tool this time.
+    - text: Say "Ask with the question tool".
+      correct: true
+      explanation: The agent has the tool and only missed the rule. A short reminder is enough.
+- question: "The item is installed for your user, and `continue` only in the repository of the bookings app. Does `/continue` get the extra lines for T3 Code?"
+  answers:
+    - text: No, because the two items have different scopes.
+      correct: true
+      explanation: The item adds lines only to what is installed in the same place. Install both for your user, or both in the repository.
+    - text: Yes, because an item for your user works in every repository.
+      explanation: Its general rules do. The extra lines go only into an action of the same scope.
+    - text: Yes, as soon as you open the repository in T3 Code.
+      explanation: The lines are written when you install. Opening a repository adds nothing.
