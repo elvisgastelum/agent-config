@@ -18,7 +18,7 @@ func TestSyncLeavesAnOldPlanAsItIs(t *testing.T) {
 	}
 	for _, m := range []*Machine{w.B, w.A, w.B} {
 		m.Quiet(func() {
-			Query(m, "ben", "SELECT t.id, t.created_at FROM tickets t ORDER BY t.created_at, t.id")
+			Query(m, "ben", "SELECT id FROM tickets ORDER BY rowid")
 			Query(m, "ben", "UPDATE tickets SET title = title || '.', status = 'in_progress' WHERE id = 'T1'")
 			Query(m, "ben", "INSERT INTO decisions (topic, question, answer, decided_by, scope) VALUES ('t', 'q', 'a', 'user', 'ticket:T1')")
 		})

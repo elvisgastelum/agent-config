@@ -209,16 +209,11 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	}
 	g.readable = prefix != ""
 	var insert *readableInsert
-	var lent []Kind
-	switch {
-	case g.readable && st.inserts():
+	if g.readable && st.inserts() {
 		files, _ := hooks.(*textBackend)
-		insert, err = startReadable(ctx, tx, prefix, files)
-	case !g.readable && !st.readOnly:
-		lent, err = lendReadable(ctx, tx, toks)
-	}
-	if err != nil {
-		return Result{}, err
+		if insert, err = startReadable(ctx, tx, prefix, files); err != nil {
+			return Result{}, err
+		}
 	}
 	if st.inserts() {
 		// New rows get collision-free ids here, so both backends assign them alike.
@@ -249,9 +244,6 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 					return Result{}, err
 				}
 			}
-			if err := takeBackReadable(ctx, tx, lent); err != nil {
-				return Result{}, err
-			}
 			if err := commit(); err != nil {
 				return Result{}, err
 			}
@@ -260,9 +252,6 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	}
 	if err := tx.QueryRowContext(ctx, "SELECT changes()").Scan(&res.Changes); err != nil {
 		return Result{}, fmt.Errorf("planstore: changes: %w", err)
-	}
-	if err := takeBackReadable(ctx, tx, lent); err != nil {
-		return Result{}, err
 	}
 	if insert != nil {
 		if err := insert.finish(ctx, tx); err != nil {

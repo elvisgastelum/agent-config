@@ -99,16 +99,26 @@ func TestOldPlansStayAsTheyAre(t *testing.T) {
 					mustQuery(t, p, "SELECT * FROM "+table)
 				}
 			},
-			"names a new column": func() {
-				res := mustQuery(t, p, "SELECT t.id, t.created_at, (SELECT prefix FROM plan) FROM tickets t ORDER BY t.created_at, t.id")
-				if got := fmt.Sprint(res.Rows); got != "[[T1 <nil> <nil>] [T2 <nil> <nil>]]" {
-					t.Errorf("%s: %s", name, got)
+			// The answers of v0.37.1: created_at is only a column of the plan.
+			"names created_at": func() {
+				for query, want := range map[string]string{
+					"SELECT t.id, created_at > '2000' FROM tickets t, plan ORDER BY t.rowid":           "[[T1 1] [T2 1]]",
+					"SELECT (SELECT count(*) FROM tickets WHERE created_at > '2000') FROM plan":        "[[2]]",
+					"SELECT id FROM tickets ORDER BY rowid":                                            "[[T1] [T2]]",
+					"SELECT w.wave FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY t.rowid": "[[1] [2]]",
+				} {
+					if got := fmt.Sprint(mustQuery(t, p, query).Rows); got != want {
+						t.Errorf("%s: %s = %s, want %s", name, query, got, want)
+					}
+				}
+				for _, query := range []string{"SELECT id FROM tickets ORDER BY created_at, id", "UPDATE tickets SET created_at = NULL", "SELECT prefix FROM plan"} {
+					if _, err := Query(ctx, p, query, Options{}); err == nil || !strings.Contains(err.Error(), "no such column") {
+						t.Errorf("%s: %s: %v", name, query, err)
+					}
 				}
 			},
-			"write that changes nothing": func() {
-				mustQuery(t, p, "UPDATE tickets SET title = title, created_at = NULL WHERE created_at IS NULL")
-			},
-			"rebuild": func() { removeEngine(t, p); mustQuery(t, p, "SELECT prefix FROM plan") },
+			"write that changes nothing": func() { mustQuery(t, p, "UPDATE tickets SET title = title") },
+			"rebuild":                    func() { removeEngine(t, p); mustQuery(t, p, "SELECT 1") },
 			"import": func() {
 				if _, err := ImportPlan(ctx, info.Root, p); err != nil {
 					t.Error(err)
@@ -143,9 +153,6 @@ func TestOldPlansStayAsTheyAre(t *testing.T) {
 			if got := columnsOf(t, p); fmt.Sprint(got) != fmt.Sprint(columns) {
 				t.Errorf("%s: after %s the engine has %v, want %v", name, step, got, columns)
 			}
-		}
-		if _, err := Query(ctx, p, "UPDATE tickets SET created_at = 'x'", Options{}); err == nil || !strings.Contains(err.Error(), "only in a plan with readable ids") {
-			t.Errorf("%s: a value in a new column: %v", name, err)
 		}
 
 		// New records have the old kind of id and none of the new fields.
@@ -185,7 +192,7 @@ func TestReadablePlan(t *testing.T) {
 			for _, state := range []string{"engine", "files"} {
 				var got []string
 				last := ""
-				for _, r := range mustQuery(t, p, "SELECT id, created_at FROM "+table+" ORDER BY created_at, id").Rows {
+				for _, r := range mustQuery(t, p, "SELECT id, created_at FROM "+table+" ORDER BY rowid").Rows {
 					got = append(got, r[0].(string))
 					if at := r[1].(string); at <= last || len(at) != len(createdLayout) {
 						t.Errorf("%s from the %s: created_at %q after %q", table, state, at, last)
@@ -250,6 +257,27 @@ func TestReadablePlanRefusals(t *testing.T) {
 	}
 	if got := one(t, p, "SELECT id FROM epics ORDER BY created_at LIMIT 1"); got != epic {
 		t.Errorf("the first epic is %v, want %s", got, epic)
+	}
+}
+
+// TestReplaceKeepsThePlace: SQLite gives a record that REPLACE writes again a new rowid, and queries sort by it.
+func TestReplaceKeepsThePlace(t *testing.T) {
+	t.Parallel()
+	p := readablePlan(t, testInfo(t, false), "rag", "")
+	want := []any{one(t, p, makeEpic), one(t, p, makeEpic), one(t, p, makeEpic)}
+	replace := "REPLACE INTO epics (id, title, goal, done_when, position) SELECT id, title, 'new', done_when, position FROM epics WHERE id IN ('%s', '%s')"
+	mustQuery(t, p, fmt.Sprintf(replace, want[0], want[2]))
+	want = append(want, one(t, p, makeEpic))
+	cacheSQL(t, p, "VACUUM")
+	for range 2 {
+		var got []any
+		for _, r := range mustQuery(t, p, "SELECT id FROM epics ORDER BY rowid").Rows {
+			got = append(got, r[0])
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("epics = %v, want %v", got, want)
+		}
+		removeEngine(t, p)
 	}
 }
 

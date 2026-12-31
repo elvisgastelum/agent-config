@@ -44,7 +44,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\continue"
       ],
-      "sha": "e539f2ff601ed0cc2f6b2f38be01bb524a6c26653e2ad5c247653ccb86bc1817",
+      "sha": "2591c4e5c3800b7a3e13dcbc37184bb101acd4a9ecf7b5d73a88d306465be7e0",
       "version": "<VERSION>"
     },
     {
@@ -70,7 +70,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\brief"
       ],
-      "sha": "63bd201be0ba995b07da663377eb31cd52eaae8b3fd19509e1200576f0b98502",
+      "sha": "0636e281067336a60c7aee677582026a693716eba6856df2290677464a0deda3",
       "version": "<VERSION>"
     },
     {
@@ -96,7 +96,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\planning"
       ],
-      "sha": "38b0de57e49d2a3587e812a49fd0505fa01eb32bfacaba9758d851d38df90b80",
+      "sha": "19891ee6e585db9cb8de6725a01f8098686e23f12f060823fa5e20f462058dcb",
       "version": "<VERSION>"
     },
     {
@@ -123,7 +123,7 @@
         "<PROJECT>\\.codex\\agents",
         "<PROJECT>\\.codex"
       ],
-      "sha": "1ebed60057cd0c24c0b4ebeb37de3b3fa778e78994f156070dee31cb78e2e5c0",
+      "sha": "c83882798fa3ff16c2806911e44cd9172c18f44f702b58171882e5f9448b7e3d",
       "version": "<VERSION>"
     },
     {
@@ -134,7 +134,7 @@
       "label": "planning agent planner-balanced (session model, medium effort)",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "47442443d4a21b59d9ba4651854edce295697c2660dc078e1b327a860e04a03e",
+      "sha": "d9f720cac57b3d1c311425d49a592c5b3910ab2ec01402239cc0d4ce203cb8d8",
       "version": "<VERSION>"
     },
     {
@@ -145,7 +145,7 @@
       "label": "planning agent planner-deep (session model, high effort)",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "d9accd8d67dde107f58edb9d24aac2be9d4f93d6a2f2493563716a15096855f7",
+      "sha": "685ec6a822b99e7ae4dc06fab9ec8421588064eeb577b2a15ccb967f69f4fb4c",
       "version": "<VERSION>"
     },
     {

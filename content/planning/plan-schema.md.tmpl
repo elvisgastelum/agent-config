@@ -91,8 +91,8 @@ layer(ticket_id, wave) AS (
 SELECT t.epic_id, layer.ticket_id, MAX(layer.wave) AS wave
 FROM layer JOIN tickets t ON t.id = layer.ticket_id
 GROUP BY layer.ticket_id;
--- The ids of facts, decisions, epics, tickets and findings are text, such as RAG-7K2MX. These tables also have created_at, which
--- tells their order. Leave both out of an insert.
+-- The ids of facts, decisions, epics, tickets and findings are text, such as RAG-7K2MX. These tables also have created_at.
+-- Leave both out of an insert. ORDER BY rowid lists the rows of a table in the order they were made.
 -- Optional columns. A plan has them once a statement sets one, so name the columns of every insert:
 --   tickets.repo: the code repo of the ticket, as host/path; NULL belongs to every repo
 --   tickets.assignee: a handle; tickets.points: 0 to 100; tickets.due_date: YYYY-MM-DD; tickets.sprint: sprint-YYYY-NN
@@ -100,4 +100,4 @@ GROUP BY layer.ticket_id;
 --   decisions.supersedes: the id of the older decision this one replaces
 -- blocks also joins tickets of different repos. The open, unblocked tickets of one repo:
 --   SELECT t.id, t.title, t.status, t.repo, t.assignee FROM waves w JOIN tickets t ON t.id = w.ticket_id
---   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.created_at, t.id;
+--   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.rowid;

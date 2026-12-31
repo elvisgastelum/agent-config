@@ -11,7 +11,7 @@
         "<PROJECT>\\.opencode\\commands",
         "<PROJECT>\\.opencode"
       ],
-      "sha": "d03a4ef4ac7beb2348535cbfca2339476f749556a6b3dc3211e46d72bde7a26f",
+      "sha": "d47fad6c977593ab93d5aec7bf46533309a9042ffab0653496ec9c31d5edbf37",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -25,7 +25,7 @@
       "createdDirs": [
         "<PROJECT>\\.opencode\\agents"
       ],
-      "sha": "189ea70dd191cc12590a842fc42d0412cfff1584ca3d02ccf0e531c74b3c2667",
+      "sha": "0e17980d12ac9de36113788910035e2d88e5b04cceb81493541ad814c39a16db",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -37,7 +37,7 @@
       "label": "planning agent planner-balanced (anthropic/claude-sonnet-5-5)",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "d159a54094277447da7e8f4e3f843a9921ff0e70ac2116f93b6e2aa202dcd79c",
+      "sha": "5b7478dac03d7a6e7c399362151800b20850f4324656f2902199f13b51c81a32",
       "version": "<VERSION>",
       "state": "ok"
     },
@@ -49,7 +49,7 @@
       "label": "planning agent planner-deep (anthropic/claude-opus-5-5)",
       "item": "planning@<PROJECT>",
       "createdDirs": [],
-      "sha": "20ccb03b24e025d5465efbe3f0a8e10ee6659b5c5904106eadd53090f6d96ff4",
+      "sha": "613b872b3dce4949aa54919248aff2a25446faa8e4ef12451f3779914d6a7a35",
       "version": "<VERSION>",
       "state": "ok"
     },

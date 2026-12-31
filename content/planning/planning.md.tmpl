@@ -141,7 +141,7 @@ The plan lives in `.plans/<MM-yyyy>/<name>/` under the repository root, where `<
 {{.PlanSchema}}
 ```
 
-Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. {{.StorePathRule}} Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
+Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. {{.StorePathRule}} Query the plan with small selects, never a full dump. `SELECT w.* FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY w.wave, t.rowid` lists the open tickets with the wave each can start in.
 
 agi makes every id, such as `RAG-7K2MX`, and refuses one that you choose, so write the rows that others point to first:
 
@@ -149,7 +149,7 @@ agi makes every id, such as `RAG-7K2MX`, and refuses one that you choose, so wri
 2. The tickets, the same way, with those ids in `epic_id`.
 3. The `blocks`, and each `epic:<id>` or `ticket:<id>` in the `scope` of a decision, with the ids of step 1 and 2.
 
-An id is text, so quote it: `WHERE id = 'RAG-7K2MX'`. It does not tell which row is older; `created_at` does. `agi run find <id>` shows the record of an id of any plan.
+An id is text, so quote it: `WHERE id = 'RAG-7K2MX'`. It does not tell which row is older: `ORDER BY rowid` lists rows in the order they were made. `agi run find <id>` shows the record of an id of any plan.
 
 ## Design system standard
 

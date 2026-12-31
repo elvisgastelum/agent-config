@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -253,5 +255,19 @@ func TestPlanProgressPlanted(t *testing.T) {
 				t.Error("the planted program ran")
 			}
 		})
+	}
+}
+
+// TestPlanProgressInTheOrderTheyWereMade: a readable id does not say it.
+func TestPlanProgressInTheOrderTheyWereMade(t *testing.T) {
+	inEmptyRepo(t)
+	mustRun(t, "run", "plan", "new", "feat", "rag", "build it")
+	var made []string
+	for range 6 {
+		made = append(made, addRecord(t, "INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x')"))
+	}
+	out, _ := mustRun(t, "run", "plan", "progress")
+	if got := regexp.MustCompile(`RAG-\w+`).FindAllString(out, -1); !slices.Equal(got, made) {
+		t.Errorf("tickets = %v, want %v", got, made)
 	}
 }

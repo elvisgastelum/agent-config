@@ -270,32 +270,18 @@ func setReadable(ctx context.Context, q querier, on bool) error {
 	return nil
 }
 
-// lendReadable adds the readable columns that a statement on another plan names, so that one text, such as ORDER BY
-// t.created_at, t.id, works on every plan. They hold only NULL, and takeBackReadable drops them after the statement.
-func lendReadable(ctx context.Context, q querier, toks []token) (lent []Kind, err error) {
-	names := func(name string) bool {
-		return slices.ContainsFunc(toks, func(t token) bool { return t.text[0] != '\'' && strings.EqualFold(identName(t), name) })
+// madeOrder is what a query sorts the records of a table by to show them in the order they were made. Without readable
+// ids the id itself says it.
+func madeOrder(readable bool, table string) string {
+	if readable {
+		return table + "." + createdColumn + ", " + table + "." + idColumn
 	}
-	for _, k := range Kinds() {
-		if k.Readable == "" || !names(k.Readable) || !names(k.Table) {
-			continue
-		}
-		rule := fmt.Sprintf(`TEXT CONSTRAINT "%s.%s is only in a plan with readable ids" CHECK (%[2]s IS NULL)`, k.Table, k.Readable)
-		if _, err := q.ExecContext(ctx, "ALTER TABLE "+k.Table+" ADD COLUMN "+k.Readable+" "+rule); err != nil {
-			return nil, fmt.Errorf("planstore: add %s.%s: %w", k.Table, k.Readable, err)
-		}
-		lent = append(lent, k)
-	}
-	return lent, nil
+	return table + "." + idColumn
 }
 
-func takeBackReadable(ctx context.Context, q querier, lent []Kind) error {
-	for _, k := range lent {
-		if _, err := q.ExecContext(ctx, "ALTER TABLE "+k.Table+" DROP COLUMN "+k.Readable); err != nil {
-			return fmt.Errorf("planstore: drop %s.%s: %w", k.Table, k.Readable, err)
-		}
-	}
-	return nil
+// TicketOrder is the ORDER BY of a query on the tickets of the plan that shows them in the order they were made.
+func (p Plan) TicketOrder(ctx context.Context) string {
+	return madeOrder(p.prefix(ctx) != "", "tickets")
 }
 
 // sortByCreation puts the records of each table, which are together, in the order they were made.
@@ -316,6 +302,7 @@ func sortByCreation(recs []record) {
 // readableRow is a record with a readable id in the store.
 type readableRow struct {
 	table, id string
+	rowid     int64 // the statements in the skills sort by it
 	created   sql.NullString
 }
 
@@ -326,13 +313,13 @@ func readableRows(ctx context.Context, q querier) ([]readableRow, error) {
 		if k.Readable != createdColumn {
 			continue
 		}
-		rows, err := q.QueryContext(ctx, "SELECT id, "+createdColumn+" FROM "+k.Table+" ORDER BY rowid")
+		rows, err := q.QueryContext(ctx, "SELECT id, rowid, "+createdColumn+" FROM "+k.Table+" ORDER BY rowid")
 		if err != nil {
 			return nil, fmt.Errorf("planstore: read %s: %w", k.Table, err)
 		}
 		for rows.Next() {
 			r := readableRow{table: k.Table}
-			if err := rows.Scan(&r.id, &r.created); err != nil {
+			if err := rows.Scan(&r.id, &r.rowid, &r.created); err != nil {
 				_ = rows.Close()
 				return nil, fmt.Errorf("planstore: read %s: %w", k.Table, err)
 			}
@@ -373,13 +360,13 @@ func startReadable(ctx context.Context, tx *sql.Tx, prefix string, files *textBa
 }
 
 // finish gives the records that the statement made their time, and refuses an id that agi did not make. A record that
-// was there keeps its time, also when INSERT OR REPLACE wrote it again.
+// was there keeps its time and its place, also when INSERT OR REPLACE wrote it again.
 func (w *readableInsert) finish(ctx context.Context, tx *sql.Tx) error {
 	now := eventClock().UTC()
-	created := map[[2]string]sql.NullString{}
+	before := map[[2]string]readableRow{}
 	var newest time.Time
 	for _, r := range w.before {
-		created[[2]string{r.table, r.id}] = r.created
+		before[[2]string{r.table, r.id}] = r
 		// A clock that is a day ahead is wrong, and would give every later record its time.
 		if at, err := time.Parse(createdLayout, r.created.String); err == nil && at.After(newest) && at.Before(now.Add(24*time.Hour)) {
 			newest = at
@@ -390,9 +377,12 @@ func (w *readableInsert) finish(ctx context.Context, tx *sql.Tx) error {
 		return err
 	}
 	for _, r := range after {
-		want, known := created[[2]string{r.table, r.id}]
-		if !known && w.files != nil {
-			want, known = w.files.filed(r.table, r.id) // a deleted record that comes back
+		want, known := before[[2]string{r.table, r.id}]
+		if !known {
+			want = r
+			if w.files != nil {
+				want.created, known = w.files.filed(r.table, r.id) // a deleted record that comes back
+			}
 		}
 		if !known {
 			if !ids.made(r.id) {
@@ -401,12 +391,12 @@ func (w *readableInsert) finish(ctx context.Context, tx *sql.Tx) error {
 			if newest = newest.Add(time.Millisecond); newest.Before(now) {
 				newest = now
 			}
-			want = sql.NullString{String: newest.Format(createdLayout), Valid: true}
+			want.created = sql.NullString{String: newest.Format(createdLayout), Valid: true}
 		}
-		if r.created == want {
+		if r == want {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE "+r.table+" SET "+createdColumn+" = ? WHERE id = ?", want, r.id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE "+r.table+" SET rowid = ?, "+createdColumn+" = ? WHERE id = ?", want.rowid, want.created, r.id); err != nil {
 			return fmt.Errorf("planstore: set the time of %s %s: %w", r.table, r.id, err)
 		}
 	}

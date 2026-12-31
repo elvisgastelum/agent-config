@@ -169,7 +169,7 @@ func TestLoopAgiCommands(t *testing.T) {
 }
 
 // TestQueriesByRepo runs the queries of the texts, as they are written there, on plans with tickets of two repos. The
-// tickets come in the order they were made, which in a plan of an older agi is that of the ids.
+// tickets come in the order they were made.
 func TestQueriesByRepo(t *testing.T) {
 	t.Run("old ids", func(t *testing.T) { queriesByRepo(t, false) })
 	t.Run("readable ids", func(t *testing.T) { queriesByRepo(t, true) })
@@ -213,9 +213,7 @@ func queriesByRepo(t *testing.T, readable bool) {
 			return res
 		}
 		var made, names []string // pairs for a Replacer: the name of a ticket here and its id, and the other way round
-		if readable {
-			slices.Sort(rows[:len(rows)-1])
-		}
+		slices.Sort(rows[:len(rows)-1])
 		for _, sql := range rows {
 			if m := regexp.MustCompile(`^INSERT INTO tickets \(id, (.*) VALUES \('(\w+)', `).FindStringSubmatch(sql); readable && m != nil {
 				id := query("INSERT INTO tickets (" + m[1] + " VALUES (" + sql[len(m[0]):] + " RETURNING id").Rows[0][0].(string)
@@ -266,8 +264,8 @@ func queriesByRepo(t *testing.T, readable bool) {
 	check("waves without an origin", two(loop.WaveQuery, ""), "1:any1")
 	check("in progress in app", two(loop.InProgressQuery, app), "any2 app4 app5")
 	check("in progress in api", two(loop.InProgressQuery, api), "any2 api2")
-	check("PRs of app", two(loop.MergedQuery+" ORDER BY t.created_at, t.id", app), "any2 app4")
-	check("PRs of api", two(loop.MergedQuery+" ORDER BY t.created_at, t.id", api), "any2 api2")
+	check("PRs of app", two(loop.MergedQuery+" ORDER BY t.rowid", app), "any2 app4")
+	check("PRs of api", two(loop.MergedQuery+" ORDER BY t.rowid", api), "any2 api2")
 
 	// A plan that names no repo gives the rows that it gave before the queries knew repos.
 	solo := plan("solo",

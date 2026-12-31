@@ -44,7 +44,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\continue"
       ],
-      "sha": "e539f2ff601ed0cc2f6b2f38be01bb524a6c26653e2ad5c247653ccb86bc1817",
+      "sha": "2591c4e5c3800b7a3e13dcbc37184bb101acd4a9ecf7b5d73a88d306465be7e0",
       "version": "<VERSION>"
     },
     {
@@ -70,7 +70,7 @@
       "createdDirs": [
         "<PROJECT>\\.agents\\skills\\brief"
       ],
-      "sha": "63bd201be0ba995b07da663377eb31cd52eaae8b3fd19509e1200576f0b98502",
+      "sha": "0636e281067336a60c7aee677582026a693716eba6856df2290677464a0deda3",
       "version": "<VERSION>"
     },
     {

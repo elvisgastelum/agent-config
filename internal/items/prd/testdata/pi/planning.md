@@ -245,8 +245,8 @@ layer(ticket_id, wave) AS (
 SELECT t.epic_id, layer.ticket_id, MAX(layer.wave) AS wave
 FROM layer JOIN tickets t ON t.id = layer.ticket_id
 GROUP BY layer.ticket_id;
--- The ids of facts, decisions, epics, tickets and findings are text, such as RAG-7K2MX. These tables also have created_at, which
--- tells their order. Leave both out of an insert.
+-- The ids of facts, decisions, epics, tickets and findings are text, such as RAG-7K2MX. These tables also have created_at.
+-- Leave both out of an insert. ORDER BY rowid lists the rows of a table in the order they were made.
 -- Optional columns. A plan has them once a statement sets one, so name the columns of every insert:
 --   tickets.repo: the code repo of the ticket, as host/path; NULL belongs to every repo
 --   tickets.assignee: a handle; tickets.points: 0 to 100; tickets.due_date: YYYY-MM-DD; tickets.sprint: sprint-YYYY-NN
@@ -254,10 +254,10 @@ GROUP BY layer.ticket_id;
 --   decisions.supersedes: the id of the older decision this one replaces
 -- blocks also joins tickets of different repos. The open, unblocked tickets of one repo:
 --   SELECT t.id, t.title, t.status, t.repo, t.assignee FROM waves w JOIN tickets t ON t.id = w.ticket_id
---   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.created_at, t.id;
+--   WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.rowid;
 ```
 
-Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT * FROM waves ORDER BY wave` lists the open tickets with the wave each can start in.
+Read and write it with `agi run query --plan <plan id> "<SQL>"`, one statement per call (`--json` prints rows as JSON). agi turns on the checks between tables, so it refuses a ticket, epic or blocker that does not exist, and a write waits while another session is writing the plan. Write the plan id out in full in every shell command, never through a shell variable: the planning guard cannot follow a variable and denies the command. Query the plan with small selects, never a full dump. `SELECT w.* FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY w.wave, t.rowid` lists the open tickets with the wave each can start in.
 
 agi makes every id, such as `RAG-7K2MX`, and refuses one that you choose, so write the rows that others point to first:
 
@@ -265,7 +265,7 @@ agi makes every id, such as `RAG-7K2MX`, and refuses one that you choose, so wri
 2. The tickets, the same way, with those ids in `epic_id`.
 3. The `blocks`, and each `epic:<id>` or `ticket:<id>` in the `scope` of a decision, with the ids of step 1 and 2.
 
-An id is text, so quote it: `WHERE id = 'RAG-7K2MX'`. It does not tell which row is older; `created_at` does. `agi run find <id>` shows the record of an id of any plan.
+An id is text, so quote it: `WHERE id = 'RAG-7K2MX'`. It does not tell which row is older: `ORDER BY rowid` lists rows in the order they were made. `agi run find <id>` shows the record of an id of any plan.
 
 ## Design system standard
 

@@ -149,7 +149,7 @@ func (p *page) rebuild() {
 }
 
 // ticketList is the tickets to show and how many are not done: with all false, the tickets not
-// done, in progress first, then ready, then blocked, each by ID; otherwise every ticket in view
+// done, in progress first, then ready, then blocked, each as they were made; otherwise every ticket in view
 // order.
 func ticketList(all []planstore.TicketProgress, every bool) (items []planstore.TicketProgress, todo int) {
 	for _, t := range all {

@@ -48,9 +48,9 @@ func (s Store) RepoPlans(ctx context.Context, name string) ([]Plan, error) {
 	return []Plan{p}, nil
 }
 
-// TicketRefs returns the tickets of the plan by id.
+// TicketRefs returns the tickets of the plan in the order they were made.
 func (p Plan) TicketRefs(ctx context.Context) ([]TicketRef, error) {
-	res, err := Query(ctx, p, "SELECT id, coalesce(tracker_id, ''), title, status FROM tickets ORDER BY created_at, id", Options{})
+	res, err := Query(ctx, p, "SELECT id, coalesce(tracker_id, ''), title, status FROM tickets ORDER BY "+p.TicketOrder(ctx), Options{})
 	if err != nil {
 		return nil, fmt.Errorf("plan %s: %w", PlainText(p.ID, 0), err)
 	}

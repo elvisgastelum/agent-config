@@ -13,7 +13,7 @@
         "<HOME>\\.codex\\skills",
         "<HOME>\\.codex"
       ],
-      "sha": "cb8702bbb93bc9da40ed684c64d9c21ee99d136f77e4418f25321cde24a5ce09",
+      "sha": "8f62167fd1d3491e4d4b126ddf5c80981f404630ce6feafab3ca527d014f019f",
       "version": "<VERSION>"
     },
     {
@@ -39,7 +39,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\agents"
       ],
-      "sha": "1ebed60057cd0c24c0b4ebeb37de3b3fa778e78994f156070dee31cb78e2e5c0",
+      "sha": "c83882798fa3ff16c2806911e44cd9172c18f44f702b58171882e5f9448b7e3d",
       "version": "<VERSION>"
     },
     {
@@ -50,7 +50,7 @@
       "label": "planning agent planner-balanced (session model, medium effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "47442443d4a21b59d9ba4651854edce295697c2660dc078e1b327a860e04a03e",
+      "sha": "d9f720cac57b3d1c311425d49a592c5b3910ab2ec01402239cc0d4ce203cb8d8",
       "version": "<VERSION>"
     },
     {
@@ -61,7 +61,7 @@
       "label": "planning agent planner-deep (session model, high effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "d9accd8d67dde107f58edb9d24aac2be9d4f93d6a2f2493563716a15096855f7",
+      "sha": "685ec6a822b99e7ae4dc06fab9ec8421588064eeb577b2a15ccb967f69f4fb4c",
       "version": "<VERSION>"
     },
     {

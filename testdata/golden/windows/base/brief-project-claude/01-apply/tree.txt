@@ -4,9 +4,9 @@ HOME/.config/agent-config/config.json	0644	e757d4ff8a42731ce5699230bcb68cac4a8bb
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	95144fc7616b486c0eddc52b5e2d19cdccd375426121364a699413e636d84ae0
+HOME/.local/state/agent-config/manifest.json	0644	d76cc18652c77cd1d9fb082e5285c5c75d85a4c99c871d82e4a886208dae19a6
 PROJECT/.claude/	dir
 PROJECT/.claude/settings.json	0644	a921656ddc9f095ee23bca8243cfdab96f3046f671dc05d37d93f68704898348
 PROJECT/.claude/skills/	dir
 PROJECT/.claude/skills/brief/	dir
-PROJECT/.claude/skills/brief/SKILL.md	0644	5e8f0418e2d3cc0112a4b6f5296cc591aab67e9ada5986dcf845d0506e439c26
+PROJECT/.claude/skills/brief/SKILL.md	0644	0e104b792859a717a853ff3b558b6e5fd21d8bc49b1fe2b503f357c374510eeb

@@ -12,7 +12,7 @@ the release workflow.
 
 - Tickets, epics, decisions, facts and findings of a new plan have ids that you can read, say and search for, such as `RAG-7K2MX`: three letters of the plan and five random characters. The letters come from the name of the plan, or from `agi run plan new <kind> <name> "<request>" --prefix RAG`, and no other plan of the repository or of its plan repo has them. Plans that exist keep their ids, and their files do not change. See [Record ids](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#record-ids).
 - `agi run find <id>` shows what an id is, which plan has it and its file. It looks in every plan of `.plans` and of the plan repo, also for the old ids and for the numbers of a tracker, and only reads, so `/planning`, `/prd` and `/sprint` can use it. `--json` prints it for programs. See [agi run find](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#agi-run-find-id---project-dir---json).
-- In a new plan agi makes every id, and refuses one that an `INSERT` gives: end the insert with `RETURNING id` to read it. The ids of its decisions, facts and findings are text now, so they need quotes in SQL. Their order is in the new column `created_at`.
+- In a new plan agi makes every id, and refuses one that an `INSERT` gives: end the insert with `RETURNING id` to read it. The ids of its decisions, facts and findings are text now, so they need quotes in SQL. Their order is in the new column `created_at`, and `ORDER BY rowid` lists them in it.
 - `agi run claim` and the tools of the MCP server take the id of a ticket, an epic or a decision in any letter case.
 
 ## v0.37.1

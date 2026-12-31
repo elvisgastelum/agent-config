@@ -3,8 +3,8 @@ HOME/.config/agent-config/	dir
 HOME/.config/agent-config/config.json	0644	ea9f1429821a3bef66c0dc47727b3dbbd403f25d7f0a056ce8d3c17432ba6f60
 HOME/.config/opencode/	dir
 HOME/.config/opencode/commands/	dir
-HOME/.config/opencode/commands/brief.md	0644	c49fca076687a239ed8a8fe29d259be66b6a0585e5dccda21169d64f8b822c62
+HOME/.config/opencode/commands/brief.md	0644	8b00e35d91c6cfa13327f7895706864b83a2ef9c94992092910aa8ae297f7c6a
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	427b18cf221c31ac671f89e194caaf610a74aa85f61c1271268bcc36288fcde4
+HOME/.local/state/agent-config/manifest.json	0644	b55c66522c2de78fb60fd9da16675d87b0709d097898e7268517e50aa0ff59f6

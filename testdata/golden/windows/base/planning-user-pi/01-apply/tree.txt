@@ -4,13 +4,13 @@ HOME/.config/agent-config/config.json	0644	e6d850848adbbd197b8e1f2b0065c4495feba
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	10d846ad6be1c2877e321e5862d4230bd8cf621e02990f48ccc178d78cf88e0d
+HOME/.local/state/agent-config/manifest.json	0644	506063249f8456e8c03f540af2b47e1bcf97ffef99d58e797c21e4bf165d5833
 HOME/.pi/	dir
 HOME/.pi/agent/	dir
 HOME/.pi/agent/AGENTS.md	0644	c44169505cece6fdd10abf7b045e2fb496c817f3ec15aa6e20bcb5c666c6face
 HOME/.pi/agent/agents/	dir
-HOME/.pi/agent/agents/planner-balanced.md	0644	ea7a49ef3f6af4baed3db6f56579ac1dfefcb4bf84d703834b2cacc20aea048d
-HOME/.pi/agent/agents/planner-deep.md	0644	a672c2b6d27740c47941fec3b261b63c2d6490502c89f59076554af57eca2e37
-HOME/.pi/agent/agents/planner-fast.md	0644	8835f0d052e79ad1d6235396e9a22ec09cab7bde54848376a98aef4c5783edf8
+HOME/.pi/agent/agents/planner-balanced.md	0644	fd10cfcc57284bd56c9fd12a3454409dcddaccdb9051346d576cc6c490aa6523
+HOME/.pi/agent/agents/planner-deep.md	0644	7878e634b9de63e6d2dea359324329c4a544923e6f5b9f2a65f5dbb08891c85c
+HOME/.pi/agent/agents/planner-fast.md	0644	e8b37c16cf66ad48700ea0dd46d68ecd9811c003ac2618607a5c002b7f2012ed
 HOME/.pi/agent/prompts/	dir
-HOME/.pi/agent/prompts/planning.md	0644	02e65c597b27247628050b90ab0d1b92cfe1705b4b893a0b8f0201f573d0e31b
+HOME/.pi/agent/prompts/planning.md	0644	94bc6a179b894b3543b98b281ec358f7c15d5cc218490f31146ae06b93f0a489

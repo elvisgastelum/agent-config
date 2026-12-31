@@ -57,7 +57,7 @@ tracker, such as `FEX-2`. [`agi run find`](#agi-run-find-id---project-dir---json
 - **agi makes every id** and refuses one that a statement gives (see [New record ids](plan-query.md#new-record-ids)). No other record that this
   machine knows has it, in any plan.
 - **`created_at`** is the time that agi made the record, in UTC with milliseconds. It is the order of the records, which their ids do not
-  tell.
+  tell. In a query, `ORDER BY rowid` gives that order, also in a plan without `created_at`.
 - **Two machines that do not see each other** can make the same id. With 150 new tickets on each, that happens in about 1 of
   1,500 plans. Git then reports a conflict in the record file, and a plan repo says that it cannot merge the two: keep
   the record that is there, and insert the other one again.
@@ -188,7 +188,7 @@ after them:
 
 ```sql
 SELECT t.id, t.title, t.status, t.repo, t.assignee FROM waves w JOIN tickets t ON t.id = w.ticket_id
-WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.created_at, t.id;
+WHERE w.wave = 1 AND (t.repo = 'github.com/team/app' OR t.repo IS NULL) ORDER BY t.rowid;
 ```
 
 **agi v0.36.0 and older do not know these fields.** A plan that uses none keeps the files they read, and

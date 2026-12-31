@@ -14,7 +14,7 @@ Every handoff opens with a phase line and names the plan by its id (`<MM-yyyy>/<
 - Every story has a specific title, its outcome, "done when" criteria a test or a person can check, a size ({{.StorySizes}}) and `touches`: the areas or paths it changes.
 - Every decision and every "done when" criterion in the store is covered by a story.
 - Shared foundations (schemas, contracts, scaffolding, design tokens) come first; after them, stories in separate areas that do not wait on each other. A `blocks` row only where one story needs another's result.
-- {{.WaveRule}} `SELECT * FROM waves ORDER BY wave` shows them; an open ticket missing from it sits in a dependency cycle or behind one, so break that cycle.
+- {{.WaveRule}} `SELECT w.* FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY w.wave, t.rowid` shows them; an open ticket missing from it sits in a dependency cycle or behind one, so break that cycle.
 
 ## Reply
 

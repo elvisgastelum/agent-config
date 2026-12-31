@@ -388,13 +388,11 @@ func (v *View) read(ctx context.Context, q querier) error {
 	if err != nil {
 		return err
 	}
-	made := func(table string) string {
-		if readable {
-			return table + "." + createdColumn
-		}
-		return "''"
+	made := "''"
+	if readable {
+		made = "coalesce(t." + createdColumn + ", '')"
 	}
-	rows, err := q.QueryContext(ctx, "SELECT id, title, coalesce(pr_url, ''), coalesce(merged_at, '') FROM epics ORDER BY position, "+made("epics")+", id")
+	rows, err := q.QueryContext(ctx, "SELECT id, title, coalesce(pr_url, ''), coalesce(merged_at, '') FROM epics ORDER BY position, "+madeOrder(readable, "epics"))
 	if err != nil {
 		return fmt.Errorf("planstore: read epics: %w", err)
 	}
@@ -413,9 +411,9 @@ func (v *View) read(ctx context.Context, q querier) error {
 		return fmt.Errorf("planstore: read epics: %w", err)
 	}
 
-	rows, err = q.QueryContext(ctx, `SELECT t.id, coalesce(t.epic_id, ''), t.title, t.status, coalesce(t.pr_url, ''), coalesce(`+made("t")+`, '')
+	rows, err = q.QueryContext(ctx, `SELECT t.id, coalesce(t.epic_id, ''), t.title, t.status, coalesce(t.pr_url, ''), `+made+`
 		FROM tickets t LEFT JOIN epics e ON e.id = t.epic_id
-		ORDER BY e.id IS NULL, e.position, `+made("e")+", e.id, "+made("t")+", t.id")
+		ORDER BY e.id IS NULL, e.position, `+madeOrder(readable, "e")+", "+madeOrder(readable, "t"))
 	if err != nil {
 		return fmt.Errorf("planstore: read tickets: %w", err)
 	}
