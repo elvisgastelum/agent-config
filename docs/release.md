@@ -670,6 +670,7 @@ the old resolver never offers a pre-release to it.
 | `v0.35.0` | 2026-12-25 | `9acf98b` (main after #208, the v0.35.0 release) | [51728238003](https://github.com/elvisgastelum/agent-config/actions/runs/51728238003) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.35.0) |
 | `v0.36.0` | 2026-12-28 | `46036cf` (main after #229, the v0.36.0 release) | [52406475684](https://github.com/elvisgastelum/agent-config/actions/runs/52406475684) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.36.0) |
 | `v0.37.0` | 2026-12-31 | `73a1c6e` (main after #311, the v0.37.0 checks) | [52919527916](https://github.com/elvisgastelum/agent-config/actions/runs/52919527916) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.37.0) |
+| `v0.37.1` | 2026-12-31 | `d13dea2` (main after #316, the v0.37.1 notes) | [53029357817](https://github.com/elvisgastelum/agent-config/actions/runs/53029357817) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.37.1); the first one that published the [guide site](#the-guide-site) ([53031661385](https://github.com/elvisgastelum/agent-config/actions/runs/53031661385)) |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
