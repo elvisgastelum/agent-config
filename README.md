@@ -1,135 +1,150 @@
-# Agent Config - proven workflows for your AI coding agents
+# Agent Config
 
-`agi` is a command-line tool that installs a catalog of tested, opinionated workflows into your AI coding agents: **Claude Code, OpenCode, Codex and Pi**. One command sets up the skills, sub-agents, slash commands, guard hooks and instructions that make an agent work the way you want, and one command takes them back out.
+`agi` gives the coding agent you already use a set of tried workflows: plan the work, build it ticket by ticket, commit cleanly, spend less on simple steps, and see what your team does. It works with **Claude Code, Codex, OpenCode and Pi**. One command adds a workflow, and one command takes it out again.
 
-**New here? Read the guide first.** It says why you would use agi, takes one idea from the first note to a merged pull request, and has a page for every workflow, item and command:
+## Read the guide
 
-- `agi guide --serve` opens it in your browser, on your computer only and without internet.
-- `agi guide --epub` writes it as a file for an e-reader.
-- https://elvisgastelum.github.io/agent-config/ has it online.
+**[elvisgastelum.github.io/agent-config](https://elvisgastelum.github.io/agent-config/)** is written for people who are new here.
 
-All three need agi v0.37.1 or newer; the website shows the latest stable release.
-
-## What problem it solves
-
-A coding agent is only as good as the setup around it. Without one, every session burns the most expensive model on reading files, commit messages drift, tickets get half-planned, and each teammate configures their agent differently.
-
-Agent Config keeps that setup in one place:
-
-- **Opinionated, not blank.** Each catalog item is a workflow that has been tried and tuned, not a template to fill in.
-- **Instructions, not a framework.** There is no runtime or SDK to adopt. An item is plain text your agent already knows how to follow (skills, agent definitions, instruction blocks) plus small guard hooks that enforce the rules that must not be skipped.
-- **One setup, four runtimes.** The same item is rendered for each runtime you use.
-- **Reversible and inspectable.** `agi install --dry-run` shows the plan before it writes, `agi status` shows what changed since, and `agi uninstall` restores what it replaced.
-
-## The catalog
-
-| Item | What it gives your agent |
+| You want to | Read |
 | --- | --- |
-| `model-ladder` | Sends reads and edits to the cheapest capable model (fast → balanced → deep) so the expensive session keeps the reasoning. Ladder agents, a skill, instructions and a read guard. |
-| `commit` | Title-only commits with no AI attribution, drafted by a cheap agent, plus a commit guard. |
-| `planning` | `/planning` interviews you about a project, epic, feature or fix, finds gaps and red flags, and keeps the plan as JSON under `.plans`. |
-| `brief` | `/brief` checks what an epic or ticket is missing and writes a brief a fresh session can run. |
-| `continue` | `/continue` works the next ticket (or several in parallel worktrees) end to end, handing reads, edits and commit titles to cheap agents. |
-| `t3-code-integration` | Routes agents, background work, worktrees and questions through the T3 Code MCP tools when a session runs inside T3 Code. Does nothing outside it. |
-| `design-source-of-truth` | Makes your designs (Figma or FigCraft) the source of truth for planning, briefs and continues: every requirement traces to a design node. Designs are only read. |
-| `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the plan repo of your team, which agi shares, with a guard that limits its writes. Ready PRDs feed `/planning`. |
-| `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in pages that agi shares, with a guard that limits its writes. |
-| `track` | Sets [where progress is tracked](docs/settings.md#the-track-progress-item): solo, shared in the repository, the [plan repo](docs/plan-repo.md) of a team, or [Kaneo](docs/kaneo.md#the-kaneo-mode). Always-on rules for that mode; for a plan repo also hooks that show Claude Code what the team changed, and the MCP server; for Kaneo a skill, the `kaneo` MCP server and a cheap agent that saves tickets. |
-| `mcp-server` | Shows your agent what the team changed in the [plan repo](docs/plan-repo-agents.md#the-mcp-server) and which tickets are free, and lets it claim tickets and record progress, decisions and blockers for the team, through a local MCP server. The item approves no tool that writes in advance. Does nothing in a repository without a plan repo. |
-| `guide` | The skill `agi` and a short always-on block, so your agent knows agi's commands, items and workflows. The same text as `agi guide`. See [Guide](docs/guide.md). |
+| know whether agi is for you | [Why agi](https://elvisgastelum.github.io/agent-config/start/why.html) |
+| try it in a few minutes | [Quick start](https://elvisgastelum.github.io/agent-config/start/quick-start.html) |
+| see one idea become a merged pull request | [Zero to hero](https://elvisgastelum.github.io/agent-config/start/zero-to-hero.html) |
+| find the workflow for your problem | [Choose a workflow](https://elvisgastelum.github.io/agent-config/start/choose.html) |
+| look something up | [Items](https://elvisgastelum.github.io/agent-config/items/index.html), [commands](https://elvisgastelum.github.io/agent-config/commands/index.html), [glossary](https://elvisgastelum.github.io/agent-config/start/glossary.html) |
 
-`agi catalog` lists them and where each one is installed. Items install for your user, or into one repository with `--project <dir>` so a team shares them.
+The same guide is in `agi` from v0.37.1 on: `agi guide --serve` opens it in your browser without internet, and `agi guide --epub` writes it for an e-reader.
 
-Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that are committed with the code, queried with `agi run query`, tracked in a TUI with `agi run plan`, and linked to Kaneo, git or local progress. See [Plans](docs/plans.md). A team with several repositories can keep them all in one [plan repo](docs/plan-repo.md).
+## Goals
 
-`agi run` lists the commands of your installed items, and `agi run <command>` runs one.
+- **Keep what you decided.** Plans and tickets are files in your repository, so a fresh session goes on where the last one stopped.
+- **Save the expensive model for thinking.** Cheaper helper agents read files and make the simple edits.
+- **Hold the rules that matter.** In Claude Code, guards stop a step that breaks a rule. The other agents get the same rules as text.
+- **One setup for every agent and teammate.** agi writes each workflow in the form your agent expects, for you or for one repository.
+- **Always a way back.** You see every change before it is made, and an uninstall restores what agi replaced.
+- **No framework.** Workflows are plain text files that your agent already knows how to read.
 
-`/prd` keeps the PRDs in the [plan repo](docs/plan-repo.md#prds) of your team, whose settings list the products. `/sprint` keeps its [sprint pages](docs/sprint.md) there too. See [Products and company](docs/products.md).
+## How it works
 
-## Quick start
+```mermaid
+flowchart TB
+    subgraph install["agi install"]
+        direction LR
+        catalog["<b>Catalog</b><br/>the workflows"] --> plan["<b>Plan</b><br/>which files change,<br/>for each agent"]
+        plan -->|you agree| write["<b>Write</b><br/>with a record and<br/>backups to undo it"]
+    end
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
-agi guide --serve        # read the guide in your browser (v0.37.1 or newer)
-agi                      # open the TUI and pick what to install
-agi install model-ladder # or install one item directly
-agi doctor               # check runtimes and prerequisites
+    subgraph agent["Your agent: Claude Code, Codex, OpenCode or Pi"]
+        direction TB
+        rules["<b>Skills and rules</b><br/>what to do, as text"]
+        helpers["<b>Helper agents</b><br/>cheaper models for<br/>simple steps"]
+        guards["<b>Guards</b><br/>checks before a step,<br/>in Claude Code"]
+    end
+
+    subgraph run["agi run"]
+        direction TB
+        check["<b>Check</b><br/>is this step allowed?"]
+        work["<b>Plans</b><br/>read, claim and<br/>update tickets"]
+        mcp["<b>MCP server</b><br/>news and tickets<br/>of the team"]
+    end
+
+    subgraph kept["Where the work is kept"]
+        direction TB
+        local[("<b>.plans</b><br/>in your repository")]
+        repo[("<b>Plan repo</b><br/>one git repository<br/>for a team")]
+        kaneo[("<b>Kaneo</b><br/>a ticket board")]
+    end
+
+    install -->|writes the agent's own files| agent
+    agent -->|calls agi while it works| run
+    run <--> kept
 ```
 
-On Windows, use `install.ps1` (below). Every command is listed in `agi --help`.
+1. **You install a workflow.** agi works out which files your agents need, shows you the list, and writes them after you agree.
+2. **Your agent reads them** when a session starts, and calls `agi` while it works: to check a step, to read a plan, or to update a ticket.
+3. **Your plans stay yours.** They are files in `.plans` that you commit. A team can keep them in one [plan repo](docs/plan-repo.md) instead, or track the work in [Kaneo](docs/kaneo.md).
+
+agi is not a coding agent and needs no server or account of its own.
+
+## What is in the catalog
+
+| For | Items |
+| --- | --- |
+| Planning and building | [`planning`](https://elvisgastelum.github.io/agent-config/items/planning.html), [`brief`](https://elvisgastelum.github.io/agent-config/items/brief.html), [`continue`](https://elvisgastelum.github.io/agent-config/items/continue.html), [`design-source-of-truth`](https://elvisgastelum.github.io/agent-config/items/design-source-of-truth.html) |
+| Lower cost and clean commits | [`model-ladder`](https://elvisgastelum.github.io/agent-config/items/model-ladder.html), [`commit`](https://elvisgastelum.github.io/agent-config/items/commit.html) |
+| Teams | [`track`](https://elvisgastelum.github.io/agent-config/items/track.html), [`mcp-server`](https://elvisgastelum.github.io/agent-config/items/mcp-server.html), [`prd`](https://elvisgastelum.github.io/agent-config/items/prd.html), [`sprint`](https://elvisgastelum.github.io/agent-config/items/sprint.html) |
+| Your agent and its tools | [`guide`](https://elvisgastelum.github.io/agent-config/items/guide.html), [`statusline`](https://elvisgastelum.github.io/agent-config/items/statusline.html), [`t3-code-integration`](https://elvisgastelum.github.io/agent-config/items/t3-code-integration.html), [`bypass-permissions`](https://elvisgastelum.github.io/agent-config/items/bypass-permissions.html), [`fix-claude-code-permissions`](https://elvisgastelum.github.io/agent-config/items/fix-claude-code-permissions.html) |
+
+`agi catalog` lists them and shows where each one is installed.
 
 ## Install
 
-### Linux and macOS
+Linux and macOS:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
 ```
 
-`agi doctor` prints this line and the link below. The script installs the newest stable release. `--channel development` (or `--pre`) follows the development releases and `--channel experimental` the experimental ones.
-
-https://github.com/elvisgastelum/agent-config#install
-
-### Windows
+Windows (PowerShell):
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.ps1)))
 ```
 
-Pass `-Channel development` (or `-Pre`) or `-Channel experimental` to follow pre-releases.
+Homebrew: `brew install --cask elvisgastelum/tap/agent-config`. For Scoop, pre-releases and a build from source, see [Install](docs/install.md).
 
-### Homebrew, Scoop and source
-
-Homebrew (macOS) and Scoop (Windows) get stable releases only. To build from source you need Go (the version in `go.mod`), `git` and `make`:
+Then:
 
 ```sh
-git clone https://github.com/elvisgastelum/agent-config
-cd agent-config
-git checkout <tag or main>
-make install
+agi                      # pick what to install from a menu
+agi install model-ladder # or install one item directly
+agi doctor               # check that your agents are ready
+agi self-update          # later: update agi and what it installed
 ```
 
-The version comes from the git tag, so a clone needs its tags (`git fetch --tags`). The [Install](docs/install.md) page has the platform matrix and every channel, [Build](docs/build.md) the build details, and [Release](docs/release.md) the release flow.
+`agi self-update --restore` goes back to the version before. With Homebrew or Scoop, update with the package manager and then run `agi install`.
 
-## Updating
+When a guard or `agi doctor` cannot find `agi`, it points here:
 
-```sh
-agi self-update             # newest release of your channel; re-applies the installed items
-agi self-update --restore   # undo the last update or switch, without a download
-```
+https://github.com/elvisgastelum/agent-config#install
 
-`--channel stable|development|experimental` switches the channel, `--line` the release line, and `--branch <name>` builds an unsigned `agi` from a git branch. The Channel tab of the app's Configuration screen does the same. With Homebrew or Scoop, upgrade with the package manager, then run `agi install`. See [Receipt](docs/install.md#receipt), [Restore point](docs/install.md#restore-point) and [Branch builds](docs/install.md#branch-builds).
+<details>
+<summary>Coming from an old version</summary>
 
-From v0.34.0 or older, update to v0.35.0 before any later release: see [Update through v0.35.0](docs/upgrading.md#update-through-v0350).
-
-## Upgrading from the TypeScript CLI
-
-This project began as a TypeScript CLI. `agi` is its Go rewrite and reads the same catalog. Run the install command above once per machine: it installs `agi` and, when it finds a TypeScript 0.26 install, runs `agi finish-upgrade --yes` itself.
-
-`agi` refuses a layout older than 0.26. Update TypeScript first, then run the Go installer:
+- **v0.34.0 or older:** update to v0.35.0 before any later release. See [Update through v0.35.0](docs/upgrading.md#update-through-v0350).
+- **The TypeScript CLI 0.26:** the install command above takes it over. See [Upgrading](docs/upgrading.md#from-the-typescript-cli).
+- **Older than 0.26:** update TypeScript first, then install `agi`:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/v0.26.0/install.sh | AGENT_CONFIG_REF=v0.26.0 bash
 curl -fsSL https://raw.githubusercontent.com/elvisgastelum/agent-config/main/install.sh | sh
 ```
 
-This is a breaking change: 0.26 cannot read the rewritten records, so teammates upgrade `agi` before re-applying a repository, because project hooks call `agi`. See [Upgrading](docs/upgrading.md).
+</details>
 
-## Docs
+## Reference
 
-- [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
-- [Guide](docs/guide.md): `agi guide` for agents and for people, its item, and how to add a page
-- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan progress](docs/progress.md)
-- [Plan repo](docs/plan-repo.md): set one up for a team ([moving into it](docs/plan-repo-moving.md), [agents](docs/plan-repo-agents.md), [reference](docs/plan-repo-reference.md))
-- [Kaneo](docs/kaneo.md)
-- [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)
-- Guards: [planning](docs/planning-guard.md), [prd](docs/prd-guard.md), [sprint](docs/sprint-guard.md)
-- [Build](docs/build.md), [CI](docs/ci.md), [Release](docs/release.md), [Verifying a release](docs/verify.md)
-- [Golden recorder](docs/golden.md), [Intentional differences](docs/intentional-differences.md)
-- [Changelog](CHANGELOG.md)
+The details, for when the guide is not enough:
+
+- **Use:** [install](docs/install.md), [upgrading](docs/upgrading.md), [uninstalling items](docs/uninstall.md), [Windows](docs/windows.md), [settings and channels](docs/settings.md), [guide](docs/guide.md), [changelog](CHANGELOG.md)
+- **Plans:** [plans](docs/plans.md), [querying a plan](docs/plan-query.md), [progress](docs/progress.md), guards for [planning](docs/planning-guard.md), [prd](docs/prd-guard.md) and [sprint](docs/sprint-guard.md)
+- **Teams:** [plan repo](docs/plan-repo.md) ([moving in](docs/plan-repo-moving.md), [agents](docs/plan-repo-agents.md), [reference](docs/plan-repo-reference.md)), [Kaneo](docs/kaneo.md), [products](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [sprints](docs/sprint.md)
+- **Develop:** [build](docs/build.md), [CI](docs/ci.md), [release](docs/release.md), [verifying a release](docs/verify.md), [golden recorder](docs/golden.md), [differences from the TypeScript CLI](docs/intentional-differences.md)
 
 ## Contributing
 
-The Go module path is `github.com/elvisgastelum/agent-config`. The TypeScript CLI is the reference for every port, and goldens recorded from it are the parity test. Work is tracked in the Kaneo project RIG: each ticket branch is `RIG-<n>/<short-kebab-description>` from `origin/main`, merged by PR into `main`, and commits are one title line. Plans live as JSON under `.plans`; SQLite files are never committed. To reach Kaneo from an agent in a clone, run `cp .mcp.json.example .mcp.json` (`.mcp.json` is ignored by git).
+`agi` is written in Go. The parts of the diagram are in these packages:
 
-The Go rewrite was developed in the temporary repository elvisgastelum/agent-config-binary and merged here at the cutover (RIG-76); that repository is archived.
+| Part | Packages in `internal/` |
+| --- | --- |
+| Commands and menu | `cli`, `tui` |
+| Catalog | `catalog`, `items` |
+| Plan and write | `app`, `ops`, `manifest` |
+| `agi run` | `hookrun`, `planstore`, `planrepo`, `mcpserver`, `kaneo` |
+| Guide | `guide` |
+
+- The TypeScript CLI is the reference for every port, and goldens recorded from it are the parity test.
+- Work is tracked in the Kaneo project RIG. Each ticket has a branch `RIG-<n>/<short-kebab-description>` from `origin/main` and is merged by pull request. A commit is one title line.
+- Plans are committed as JSON under `.plans`; SQLite files never are.
+- To reach Kaneo from an agent in a clone, run `cp .mcp.json.example .mcp.json`. Git ignores `.mcp.json`.
