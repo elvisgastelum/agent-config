@@ -26,12 +26,13 @@ After the merge it may print only these, each with its reason on this page:
 - `TestPRDAndSprintAreExperimental` (PRD-3, NM-9)
 - `TestManualMigrationBails`, replaced by `TestNoManualMigration` (ST-26)
 - `TestLineIdentityMatrix`, `TestMainBuildRejectsGueypRelease` and `TestGueypBuildRejectsMainRelease`, replaced by `TestTargetLineMatrix` (LC-18 to LC-20)
+- The tests of what parts 4 and 5 of the epic took away or replaced: the `--figma-*` flags, writing `products.json` and the company remote (PJ-6 to PJ-8, PC-3), the tally from tracker JSON (SP-3 to SP-14), and commits, pushes and the Kaneo section in `/prd` and `/sprint` (PG-10, PG-12, ST-3, ST-5, ST-15, ST-16)
 
 ## Features
 
 ### products.json
 
-Note: agi no longer writes `products.json`, and the products of a team are in its plan repo. The items below record the earlier contract; [products.md](products.md) has the current one.
+Note: agi no longer writes `products.json`, and the products of a team are in its plan repo. The items below record the earlier contract, or what replaced it when their story is IPT-65 or IPT-71; [products.md](products.md) has the current one.
 
 `products.json` holds where each product keeps its PRDs and where the company keeps its sprint pages. Contract: `docs/products.md` on `gueyp`.
 
@@ -55,18 +56,18 @@ Note: agi no longer writes `products.json`, and the products of a team are in it
   - Evidence: `docs/products.md`, Value rules
   - Proof: `go test ./internal/products -run '^TestValidators$'`
   - Story: IPT-10
-- [x] **PJ-6** Every write produces the same key order, sorts products by id and leaves unset keys out.
-  - Evidence: `docs/products.md`, Written form
-  - Proof: `go test ./internal/products -run '^TestSaveBytes$'`
-  - Story: IPT-10
-- [x] **PJ-7** A write creates the folder and leaves no temporary file behind.
-  - Evidence: `docs/products.md`, Written form
-  - Proof: `go test ./internal/products -run '^TestSaveRoundTripCreatesFolderNoTemp$'`
-  - Story: IPT-10
-- [x] **PJ-8** A URL with `&` is written as is, not escaped.
-  - Evidence: `internal/products/products.go`
-  - Proof: `go test ./internal/products -run '^TestSaveKeepsAmpersandUnescaped$'`
-  - Story: IPT-10
+- [x] **PJ-6** agi no longer writes `products.json`: the products are in `plan-repo.json`, where unset keys are left out and a second run changes nothing.
+  - Evidence: `internal/planrepo/movepages.go`
+  - Proof: `go test ./internal/planrepo -run '^TestAddProducts$'`
+  - Story: IPT-71
+- [x] **PJ-7** Moving the products leaves the folder of `products.json` as it was, and a dry run changes nothing at all.
+  - Evidence: `docs/plan-repo-moving.md`, Moving old PRDs and sprint pages
+  - Proof: `go test ./internal/cli -run '^TestPlanMovePages$'`
+  - Story: IPT-71
+- [x] **PJ-8** A URL with `&` reaches `plan-repo.json` as is, not escaped.
+  - Evidence: `internal/planrepo/movepages.go`
+  - Proof: `go test ./internal/planrepo -run '^TestAddProducts$'`
+  - Story: IPT-71
 - [x] **PJ-9** A product's `prd_remote` loads and is validated; the `prd_remote` cases of PG-1 prove that pushes go only there.
   - Evidence: `docs/products.md`, `products[]`
   - Proof: `go test ./internal/products -run '^TestLoadPRDRemote$'`
@@ -90,7 +91,7 @@ Note: agi no longer writes `products.json`, and the products of a team are in it
 
 ### products and company commands
 
-- [x] **PC-1** `agi run products list|add|set|remove` and `agi run company show|set` print, write and fail as documented.
+- [x] **PC-1** `agi run products list` and `agi run company show` print and fail as documented.
   - Evidence: `docs/products.md`, Commands; `testdata/golden/products`
   - Proof: `go test ./internal/cli -run '^TestProductsGolden$'`
   - Story: IPT-10
@@ -98,14 +99,14 @@ Note: agi no longer writes `products.json`, and the products of a team are in it
   - Evidence: `internal/cli/preflight.go`
   - Proof: `go test ./internal/cli -run '^TestOtherCommandsRefuseTheProductsFlags$'`
   - Story: IPT-10
-- [x] **PC-3** `agi run company set --remote` saves the company remote.
-  - Evidence: `docs/products.md`, agi run company set
-  - Proof: `go test ./internal/cli -run '^TestCompanySetRemote$'`
-  - Story: IPT-10
+- [x] **PC-3** `agi run company set` is gone; it exits 2 and names what replaced it.
+  - Evidence: `docs/products.md`; `testdata/golden/products`
+  - Proof: `go test ./internal/cli -run '^TestProductsGolden$'`
+  - Story: IPT-65
 - [x] **PC-4** `--remote` is refused on every other command, `agi run fix-claude-code` included.
   - Evidence: `internal/cli/company_remote_test.go`
-  - Proof: `go test ./internal/cli -run '^TestCompanySetRemoteRefused$'`
-  - Story: IPT-10
+  - Proof: `go test ./internal/cli -run '^TestCompanyRemoteFlagRefused$'`
+  - Story: IPT-65
 - [x] **PC-5** `agi run products list --json` prints this machine's `design_root` when it is set.
   - Evidence: `docs/products.md`, agi run products list
   - Proof: `go test ./internal/cli -run '^TestProductsListJSONDesignRoot$'`
@@ -196,7 +197,7 @@ Note: agi no longer writes `products.json`, and the products of a team are in it
 
 `/sprint` plans, reports and closes a sprint; `agi run sprint` is its mechanical half. Docs: `docs/sprint.md` on `gueyp`.
 
-Note: `/sprint` now works on the plan repo, and its tally no longer reads tracker JSON. The items below record the earlier contract; [sprint.md](sprint.md) has the current one.
+Note: `/sprint` now works on the plan repo, and its tally no longer reads tracker JSON. The items below record the earlier contract, or what replaced it when their story is IPT-70; [sprint.md](sprint.md) has the current one.
 
 - [x] **SP-1** The sprint item installs its action for the user.
   - Evidence: `internal/items/sprint`
@@ -207,53 +208,53 @@ Note: `/sprint` now works on the plan repo, and its tally no longer reads tracke
   - Proof: `go test ./internal/items/sprint -run '^TestInstallProject$'`
   - Story: IPT-18
 - [x] **SP-3** `agi run sprint next` prints the next sprint label and the mean of the last three velocities.
-  - Evidence: `docs/sprint.md`, agi run sprint next
-  - Proof: `go test ./internal/cli -run '^TestSprintNextMeanText$'`
-  - Story: IPT-18
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/cli -run '^TestSprintNextWithCapacity$'`
+  - Story: IPT-70
 - [x] **SP-4** With fewer than three closed sprints, `agi run sprint next` asks for an estimate.
-  - Evidence: `docs/sprint.md`, agi run sprint next
-  - Proof: `go test ./internal/cli -run '^TestSprintNextEstimate$'`
-  - Story: IPT-18
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/cli -run '^TestSprintFlow$'`
+  - Story: IPT-70
 - [x] **SP-5** Numbering restarts at 01 each year.
   - Evidence: `docs/sprint.md`, agi run sprint next
   - Proof: `go test ./internal/sprint -run '^TestNext$'`
   - Story: IPT-18
 - [x] **SP-6** Only pages before the new label count for capacity.
-  - Evidence: `docs/sprint.md`, agi run sprint next
-  - Proof: `go test ./internal/sprint -run '^TestNextOnlyEarlierPagesCount$'`
-  - Story: IPT-18
-- [x] **SP-7** `agi run sprint next` without a company says how to set one.
-  - Evidence: `docs/sprint.md`, agi run sprint next
-  - Proof: `go test ./internal/cli -run '^TestSprintNextNoCompany$'`
-  - Story: IPT-18
-- [x] **SP-8** `agi run sprint tally --json` adds up the points of a sprint from tracker data.
-  - Evidence: `docs/sprint.md`, agi run sprint tally
-  - Proof: `go test ./internal/cli -run '^TestSprintTallyGolden$'`
-  - Story: IPT-18
-- [x] **SP-9** Epics are left out, and a task with two point labels or none is flagged.
-  - Evidence: `docs/sprint.md`, Rules
-  - Proof: `go test ./internal/sprint -run '^TestTallyCounting$'`
-  - Story: IPT-18
-- [x] **SP-10** `until` counts each task with the status it had when the sprint ended.
-  - Evidence: `docs/sprint.md`, Rules
-  - Proof: `go test ./internal/sprint -run '^TestTallyUntilReplay$'`
-  - Story: IPT-18
-- [x] **SP-11** Tally input that is not JSON fails with the reason and prints nothing on stdout.
-  - Evidence: `docs/sprint.md`, Output
-  - Proof: `go test ./internal/cli -run '^TestSprintTallyErrors$'`
-  - Story: IPT-18
-- [x] **SP-12** Tally input without a sprint or columns, or with a bad date, fails with the reason.
-  - Evidence: `docs/sprint.md`, Output
-  - Proof: `go test ./internal/sprint -run '^TestTallyErrors$'`
-  - Story: IPT-18
-- [x] **SP-13** Tally input without a task list fails, and an empty list is valid.
-  - Evidence: `docs/sprint.md`, Output
-  - Proof: `go test ./internal/sprint -run '^TestTallyTasksMissing$'`
-  - Story: IPT-18
-- [x] **SP-14** `agi run sprint tally` refuses to wait on a terminal.
-  - Evidence: `docs/sprint.md`, agi run sprint tally
-  - Proof: `go test ./internal/cli -run '^TestSprintTallyTerminalStdin$'`
-  - Story: IPT-18
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/sprint -run '^TestNext$'`
+  - Story: IPT-70
+- [x] **SP-7** `agi run sprint` in a repository without a plan repo exits 2 and names the command that connects one.
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/cli -run '^TestSprintNotConnected$'`
+  - Story: IPT-70
+- [x] **SP-8** `agi run sprint tally --json` adds up the points of a sprint from the tickets of the plan repo.
+  - Evidence: `docs/sprint.md`; `testdata/golden/sprint/tally`
+  - Proof: `go test ./internal/cli -run '^TestSprintFlow$'`
+  - Story: IPT-70
+- [x] **SP-9** The tickets of cancelled plans are left out, and a plan that agi cannot read in full is named.
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/sprint -run '^TestTally$'`
+  - Story: IPT-70
+- [x] **SP-10** A ticket that was done after the sprint ended counts as late, not as done.
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/sprint -run '^TestTally$'`
+  - Story: IPT-70
+- [x] **SP-11** The tally ignores what is on stdin.
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/cli -run '^TestSprintFlow$'`
+  - Story: IPT-70
+- [x] **SP-12** A sprint label that is not valid fails with the reason and prints nothing on stdout.
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/cli -run '^TestSprintUsageErrors$'`
+  - Story: IPT-70
+- [x] **SP-13** A tally works without a page of the sprint, and no ticket is late then.
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/sprint -run '^TestTally$'`
+  - Story: IPT-70
+- [x] **SP-14** The tally gives the same bytes on another day.
+  - Evidence: `docs/sprint.md`
+  - Proof: `go test ./internal/cli -run '^TestSprintFlow$'`
+  - Story: IPT-70
 - [x] **SP-15** A sprint page written from the template reads back with its velocity.
   - Evidence: `content/sprint/templates/sprint.md.tmpl`
   - Proof: `go test ./internal/items/sprint -run '^TestPageFrontmatterRoundTrip$'`
@@ -263,7 +264,7 @@ Note: `/sprint` now works on the plan repo, and its tally no longer reads tracke
 
 Claude Code hooks that hold a `/prd` or `/sprint` run to its own files. Docs: `docs/prd-guard.md`, `docs/sprint-guard.md` on `gueyp`. The replay tests run every case of `testdata/hooks/prd-guard.json` and `testdata/hooks/sprint-guard.json` through `agi run hook`.
 
-Note: `/prd` and `/sprint` now write only in the plan repo and run no git write. The items below record the earlier boundary; [prd-guard.md](prd-guard.md) and [sprint-guard.md](sprint-guard.md) have the current one.
+Note: `/prd` and `/sprint` now write only in the plan repo and run no git write. The items below record the earlier boundary, or what replaced it when their story is IPT-65; [prd-guard.md](prd-guard.md) and [sprint-guard.md](sprint-guard.md) have the current one.
 
 - [x] **PG-1** `/prd` can write only inside a PRD checkout that has an `origin`; every other write, every command off its allow-list and every sub-agent that can write is denied with the reason.
   - Evidence: `docs/prd-guard.md`, What it allows
@@ -301,18 +302,18 @@ Note: `/prd` and `/sprint` now write only in the plan repo and run no git write.
   - Evidence: `docs/sprint-guard.md`, Push rule
   - Proof: `go test ./internal/cli -run '^TestHookReplaysSprintGuard$'`
   - Story: IPT-13
-- [x] **PG-10** A push whose real URL is not the configured remote is denied.
-  - Evidence: `internal/hooks/planningguard/owners.go`
-  - Proof: `go test ./internal/hooks/planningguard -run '^TestPushDenial$'`
-  - Story: IPT-13
+- [x] **PG-10** A `/prd` run cannot commit, push or pull in the plan repo: agi does that.
+  - Evidence: `docs/prd-guard.md`
+  - Proof: `go test ./internal/hooks/prdguard -run '^TestGitOnlyReads$'`
+  - Story: IPT-65
 - [x] **PG-11** A denied push does not show the credential in the URL of `origin`.
   - Evidence: `internal/hooks/planningguard/owners.go`
   - Proof: `go test ./internal/cli -run '^TestHookReplaysPRDGuard$/^prd_remote_mismatch_unsupported_origin'`
   - Story: IPT-13
-- [x] **PG-12** When folders nest, the deepest one that holds the checkout decides the remote.
-  - Evidence: `internal/hooks/planningguard/owners.go`
-  - Proof: `go test ./internal/hooks/planningguard -run '^TestOwnersOf$'`
-  - Story: IPT-13
+- [x] **PG-12** A `/prd` run works only on the plan repo that the last commit of a connected repository names.
+  - Evidence: `docs/prd-guard.md`
+  - Proof: `go test ./internal/hooks/prdguard -run '^TestCommittedPlanRepo$'`
+  - Story: IPT-65
 - [x] **PG-13** `/prd` cannot write a file into `.git/hooks`.
   - Evidence: `docs/prd-guard.md`, What it allows
   - Proof: `go test ./internal/cli -run '^TestHookReplaysPRDGuard$/^write_into_.git_hooks'`
@@ -751,18 +752,18 @@ What the agents read. Texts that `gueyp` did not change (brief, continue, loop, 
   - Evidence: `content/prd/prd.md.tmpl`
   - Proof: `go test ./internal/items/prd -run '^TestGolden$'`
   - Story: IPT-18
-- [x] **ST-3** `/prd` text: scan, then commit, then push.
-  - Evidence: `content/prd/prd.md.tmpl`, step 7
-  - Proof: `go test ./internal/items/prd -run '^TestCommitOrder$'`
-  - Story: IPT-18
+- [x] **ST-3** `/prd` text: scan after every write, and leave commit and push to agi.
+  - Evidence: `content/prd/prd.md.tmpl`
+  - Proof: `go test ./internal/items/prd -run '^TestAgiShares$'`
+  - Story: IPT-65
 - [x] **ST-4** `/prd` text: never names `--force`.
   - Evidence: `content/prd/prd.md.tmpl`, step 7
   - Proof: `go test ./internal/items/prd -run '^TestNoForce$'`
   - Story: IPT-18
-- [x] **ST-5** `/prd` text: a rejected push stops the run.
-  - Evidence: `content/prd/prd.md.tmpl`, step 7
-  - Proof: `go test ./internal/items/prd -run '^TestRejectedPush$'`
-  - Story: IPT-18
+- [x] **ST-5** `/prd` text: a push that lost against another one does not stop the run, because agi pushes again.
+  - Evidence: `content/prd/prd.md.tmpl`
+  - Proof: `go test ./internal/items/prd -run '^TestAgiShares$'`
+  - Story: IPT-65
 - [x] **ST-6** The body of the PRD template in the action, below the frontmatter, equals the one in the doc.
   - Evidence: `content/prd/templates/prd.md.tmpl`; `docs/prd-template.md`
   - Proof: `go test ./internal/items/prd -run '^TestTemplate$'`
@@ -801,14 +802,14 @@ Note: the `/sprint` text now works on the plan repo and has no Kaneo section. ST
   - Evidence: `content/sprint/sprint.md.tmpl`, step 1.2
   - Proof: `go test ./internal/items/sprint -run '^TestGolden$'`
   - Story: IPT-18
-- [x] **ST-15** `/sprint` text: a Kaneo section when kaneo is installed.
+- [x] **ST-15** `/sprint` text: no Kaneo section, also with Kaneo as the tracking.
   - Evidence: `content/sprint/sprint.md.tmpl`
-  - Proof: `go test ./internal/items/sprint -run '^TestGoldenKaneo$'`
-  - Story: IPT-18
-- [x] **ST-16** The Kaneo section appears and goes away with the kaneo item.
+  - Proof: `go test ./internal/items/all -run '^TestSprintHasNoKaneoSection$'`
+  - Story: IPT-70
+- [x] **ST-16** An installed `/sprint` text loses its old Kaneo section with the next apply.
   - Evidence: `internal/items/all/sprint_compose_test.go`
-  - Proof: `go test ./internal/items/all -run '^TestSprintComposesKaneoThroughApp$'`
-  - Story: IPT-18
+  - Proof: `go test ./internal/items/all -run '^TestSprintReplacesOldKaneoSection$'`
+  - Story: IPT-70
 - [x] **ST-17** Spanish templates for the sprint page, the roadmap and the partner summary.
   - Evidence: `content/sprint/templates`
   - Proof: `go test ./internal/items/sprint -run '^TestTemplates$'`

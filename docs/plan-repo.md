@@ -430,7 +430,7 @@ refused with a message that names the file, and never shown without it.
 | A teammate pushed a damaged body with their own git, such as one that is not UTF-8, and agi says to repair or delete it | Repair it. Deleting the file deletes the body for everyone |
 | `origin` of a code repo uses an ssh alias as its host. agi takes the alias for the host, so on this machine the tickets and decisions of the repository are not found, and new records name the alias | Use the real host name: `git remote set-url origin git@github.com:team/app.git`, and give that host its key in `~/.ssh/config` |
 
-Not tried yet: a plan repo on a hosted git server from macOS or Windows.
+Tried by hand on GitHub: Linux and macOS over ssh, and Windows over https, shared one plan repo. GitLab, Gitea and other servers were not tried.
 
 ## Left for later
 

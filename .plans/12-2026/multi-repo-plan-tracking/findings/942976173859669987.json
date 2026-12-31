@@ -1,9 +1,9 @@
 {
-  "detail": "NOT TESTED, and can matter in normal use: a push that reaches the remote but reports a failure; many agi processes at once in random order; git add -N; the plan repo sync by hand on a real macOS or Windows machine; git 2.34, the oldest supported; a real ssh or https remote.",
+  "detail": "NOT TESTED, and can matter in normal use: a push that reaches the remote but reports a failure; git add -N; git 2.34, the oldest supported; a plan repo on GitLab, Gitea or a plain hosted server. TESTED on GitHub on 2026-12-30 with a build of b65be59d: Linux and macOS over ssh and Windows over https shared one plan repo, six pairs of rival claims each ended with one owner, text edits merged, offline changes arrived later, and a live Claude Code session was shown the updates, claimed a ticket and worked on it.",
   "id": 942976173859669987,
   "kind": "gap",
   "lens": "correctness",
-  "recommendation": "Run the two-clone check on a real macOS and Windows machine with a hosted remote before the plan repo is released.",
+  "recommendation": "Test the cases that are left when one of them is reported.",
   "resolution": null,
   "status": "open",
   "ticket_id": "1maj9wvcsyz1mv",

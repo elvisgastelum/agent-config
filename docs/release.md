@@ -295,7 +295,7 @@ release. To find it earlier, [check the branch](ci.md#the-guide-site) before you
 
 Nothing is published when:
 
-- the latest stable release has no `tools/guidesite`, as every release up to v0.36.0.
+- the latest stable release has no `tools/guidesite`, as every release up to v0.37.0.
   After a release the run ends with a notice that says so; by hand it fails. The
   first stable release that has the folder publishes the site;
 - EPUBCheck finds an error in the EPUB;
@@ -669,6 +669,7 @@ the old resolver never offers a pre-release to it.
 | `v0.34.0` | 2026-12-24 | `123785e` (main after #181, the merge of gueyp into main) | [51594984770](https://github.com/elvisgastelum/agent-config/actions/runs/51594984770) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.34.0) |
 | `v0.35.0` | 2026-12-25 | `9acf98b` (main after #208, the v0.35.0 release) | [51728238003](https://github.com/elvisgastelum/agent-config/actions/runs/51728238003) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.35.0) |
 | `v0.36.0` | 2026-12-28 | `46036cf` (main after #229, the v0.36.0 release) | [52406475684](https://github.com/elvisgastelum/agent-config/actions/runs/52406475684) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.36.0) |
+| `v0.37.0` | 2026-12-31 | `73a1c6e` (main after #311, the v0.37.0 checks) | [52919527916](https://github.com/elvisgastelum/agent-config/actions/runs/52919527916) | [Release](https://github.com/elvisgastelum/agent-config/releases/tag/v0.37.0) |
 
 `v0.30.0-alpha.1` was first tagged on `021d633`, never released from there, and
 moved to `b032a32` before the first dispatch (RIG-95). The run took 9 minutes on
