@@ -164,8 +164,8 @@ func goEra(m *manifest.Manifest) (highest string, ok bool) {
 // for it: two at once would each take the files of the other for the user's own.
 //
 // The re-apply also adds the default item beside what is saved at user scope (see
-// app.AddDefaultItem); the configuration is then saved even when no file changes. When it cannot
-// be saved, the default item is left out: agi would forget that it added it.
+// app.AddDefaultItem); the configuration is then saved even when no file changes. A configuration
+// that cannot be written is left as it is, and only the installed files change.
 func Reapply(a *app.App, w io.Writer) error {
 	if _, _, ok, err := reapplyDue(a); !ok || err != nil {
 		return err
@@ -183,15 +183,6 @@ func Reapply(a *app.App, w io.Writer) error {
 		return err
 	}
 	key, note := a.AddDefaultItem(&cfg, false)
-	if key != "" {
-		if err := canWrite(p.ConfigPath()); err != nil {
-			key = ""
-			note = fmt.Sprintf("%s was not added: %s cannot be written. Make it writable, then run `agi install` to add it.", app.DefaultItem, a.Tildify(p.ConfigPath()))
-			if cfg, err = a.LoadConfig(); err != nil {
-				return err
-			}
-		}
-	}
 	plan, err := a.BuildPlan(cfg, nil)
 	if err != nil {
 		return err
@@ -212,7 +203,11 @@ func Reapply(a *app.App, w io.Writer) error {
 		printNotes(w, plan.Notes)
 		return WriteMarker(p, bin)
 	}
-	res, err := a.Apply(cfg, plan)
+	apply := a.Apply
+	if key == "" && a.CanSaveConfig() != nil {
+		apply = a.ApplyUnsaved
+	}
+	res, err := apply(cfg, plan)
 	if err != nil {
 		return keepBaseline(p, baseline, err)
 	}
@@ -316,15 +311,6 @@ func lockReapply(p paths.Paths) (release func(), err error) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-}
-
-// canWrite reports why the file at path cannot be written. It leaves the file as it is.
-func canWrite(path string) error {
-	f, err := os.OpenFile(path, os.O_WRONLY, 0)
-	if err != nil {
-		return err
-	}
-	return f.Close()
 }
 
 func printNotes(w io.Writer, notes []string) {

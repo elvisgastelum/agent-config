@@ -7,6 +7,7 @@ import (
 
 	"github.com/elvisgastelum/agent-config/internal/app"
 	"github.com/elvisgastelum/agent-config/internal/catalog"
+	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/selfupdate"
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
@@ -147,6 +148,10 @@ const ResetMessage = "Ladder choices reset. Re-apply installed items to write th
 // catalog, like the TS "reset" choice.
 func ResetFlow(env *Env) Flow {
 	const title = "Reset ladder choices"
+	// A file that cannot be read loads as the defaults: saving would drop the catalog.
+	if err := config.CheckFile(env.App.Paths().ConfigPath()); err != nil {
+		return errorFlow(title, err)
+	}
 	saved, err := env.App.LoadConfig()
 	if err != nil {
 		return errorFlow(title, err)

@@ -577,6 +577,44 @@ func TestReapplyReadOnlyConfigAddsNoDefault(t *testing.T) {
 	}
 }
 
+// A configuration that cannot be written does not keep an upgrade from updating the installed files.
+func TestReapplyReadOnlyConfigUpdatesFiles(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	conf := old.Paths().ConfigPath()
+	if err := os.Chmod(conf, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o644) }) // Windows removes no read-only file
+	agent := filepath.Join(home, ".claude", "agents", "ladder-read-fast.md")
+	if err := os.Remove(agent); err != nil {
+		t.Fatal(err)
+	}
+	setDefault(t, commit.ID)
+	saved := tree(t, conf)
+	a := at(old, "0.31.0")
+	out := reapply(t, a)
+	if strings.Count(out, "commit was not added: ") != 1 || !strings.Contains(out, "re-applied the configuration for 0.31.0") {
+		t.Errorf("printed %q", out)
+	}
+	if _, err := os.Stat(agent); err != nil {
+		t.Error(err)
+	}
+	if !reflect.DeepEqual(saved, tree(t, conf)) {
+		t.Error("the configuration changed")
+	}
+	if m := readMarker(t, a); m.Version != "0.31.0" {
+		t.Errorf("marker = %+v", m)
+	}
+	if out := reapply(t, a); out != "" {
+		t.Errorf("second run printed %q", out)
+	}
+}
+
 // Starts at the same time must not take each other's new files for the user's own: an uninstall
 // would put them back.
 func TestReapplyAtTheSameTime(t *testing.T) {

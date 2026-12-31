@@ -3,6 +3,7 @@ package tuiapp_test
 import (
 	"bytes"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -260,6 +261,23 @@ func TestResetThenCancel(t *testing.T) {
 	}
 	if cfg.MinLines != config.Default().MinLines || len(cfg.Catalog) != 1 {
 		t.Errorf("config after reset: MinLines %d, catalog %d", cfg.MinLines, len(cfg.Catalog))
+	}
+}
+
+// A file that cannot be read loads as the defaults, so a reset would save them over the catalog.
+func TestResetRefusesUnreadableConfig(t *testing.T) {
+	h := apptest.Start(t, apptest.Options{Setup: func(t testing.TB, a *app.App) {
+		seedCatalog(nil)(t, a)
+		if err := os.WriteFile(a.Paths().ConfigPath(), []byte("{broken"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	h.Press("end", "up", "enter")
+	h.WaitFor("error: config.json is not valid JSON")
+	h.Press("esc", "ctrl+c")
+	h.Finish()
+	if got, err := os.ReadFile(h.App.Paths().ConfigPath()); err != nil || string(got) != "{broken" {
+		t.Errorf("config = %q, %v", got, err)
 	}
 }
 

@@ -93,11 +93,21 @@ func (a *App) NextSteps(cfg config.Config, item, project string) []string {
 // the user installed by name fails like any other. A hook shim that only that item needs
 // counts as part of it: see applyPlan.
 func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
+	return a.apply(cfg, plan, a.SaveConfig)
+}
+
+// ApplyUnsaved is Apply without saving cfg, for a configuration file that cannot be written and
+// that already holds everything in cfg.
+func (a *App) ApplyUnsaved(cfg config.Config, plan Plan) (ApplyResult, error) {
+	return a.apply(cfg, plan, func(config.Config) error { return nil })
+}
+
+func (a *App) apply(cfg config.Config, plan Plan, save func(config.Config) error) (ApplyResult, error) {
 	if len(plan.Changes()) == 0 {
 		if err := a.Engine.ConfirmPlan(plan.Ops); err != nil {
 			return ApplyResult{}, err
 		}
-		if err := a.SaveConfig(cfg); err != nil {
+		if err := save(cfg); err != nil {
 			return ApplyResult{}, err
 		}
 		return ApplyResult{Plan: plan, Notes: slices.Clone(plan.Notes)}, nil
@@ -106,7 +116,7 @@ func (a *App) Apply(cfg config.Config, plan Plan) (ApplyResult, error) {
 	if err != nil {
 		return ApplyResult{}, err
 	}
-	if err := a.SaveConfig(cfg); err != nil {
+	if err := save(cfg); err != nil {
 		return ApplyResult{}, err
 	}
 	notes := append(slices.Clone(res.Notes), plan.Notes...)

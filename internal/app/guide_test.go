@@ -350,6 +350,41 @@ func TestProjectInstallRefusesUnreadableConfig(t *testing.T) {
 	}
 }
 
+// The files come before the save, so a configuration that cannot be saved must keep the default out
+// of the plan: agi would not know that it added it.
+func TestInstallReadOnlyConfigAddsNoDefault(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	e := defaultEnv(t, "claude")
+	setDefault(t, "")
+	planInstall(t, e, "fake-other", on("claude"))
+	setDefault(t, "fake-skill")
+	conf := e.a.Paths().ConfigPath()
+	if err := os.Chmod(conf, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o644) }) // Windows removes no read-only file
+	for name, item := range map[string]string{"bare": "", "item": "fake-other"} {
+		t.Run(name, func(t *testing.T) {
+			o := on("claude")
+			if item == "" {
+				o = app.InstallOptions{}
+			}
+			cfg, plan, err := planFor(e, item, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(cfg.Catalog) != 1 || len(plan.Changes()) != 0 {
+				t.Errorf("catalog = %+v, changes = %+v", cfg.Catalog, plan.Changes())
+			}
+			if len(plan.Notes) != 1 || !strings.Contains(plan.Notes[0], "fake-skill was not added: ") {
+				t.Errorf("notes = %q", plan.Notes)
+			}
+		})
+	}
+}
+
 func TestProjectInstallAddsNoDefault(t *testing.T) {
 	e := defaultEnv(t, "claude", "codex")
 	planInstall(t, e, "fake-other", app.InstallOptions{Project: &e.proj, Runtimes: []string{"claude"}})
