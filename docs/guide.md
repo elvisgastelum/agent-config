@@ -53,7 +53,7 @@ agi they are for.
 `--serve` and `--epub` do not go together, and neither takes a page name. An agent runs them only when
 you ask: one keeps a server running and the other writes a file, so the guards named above refuse both.
 
-From the next stable release on, the website is also at https://elvisgastelum.github.io/agent-config/, with the
+From v0.37.1 on, the website is also at https://elvisgastelum.github.io/agent-config/, with the
 EPUB as a download.
 
 ### Add or update a page
