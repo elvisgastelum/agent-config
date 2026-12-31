@@ -88,6 +88,7 @@ type idGen struct {
 	lastInt  int64
 	lastMS   uint64 // time and random part of the last text id
 	lastRand uint64
+	used     map[string]bool // the readable ids that readable must not make again; true for those it made
 }
 
 var ids = &idGen{now: time.Now, random: randomUint64}
