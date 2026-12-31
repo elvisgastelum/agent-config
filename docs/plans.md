@@ -59,8 +59,8 @@ tracker, such as `FEX-2`. [`agi run find`](#agi-run-find-id---project-dir---json
 - **`created_at`** is the time that agi made the record, in UTC with milliseconds. It is the order of the records, which their ids do not
   tell. In a query, `ORDER BY rowid` gives that order, also in a plan without `created_at`.
 - **Two machines that do not see each other** can make the same id. With 150 new tickets on each, that happens in about 1 of
-  1,500 plans. Git then reports a conflict in the record file, and a plan repo says that it cannot merge the two: keep
-  the record that is there, and insert the other one again.
+  1,500 plans. Git then reports a conflict in the record file, and the sync of a plan repo says that the file is two
+  records: keep the one that is there, and insert the other one again, which gives it a new id.
 
 A plan made by agi v0.37.1 or older has no `prefix`. It keeps its ids, and its files do not change. **agi v0.37.1 and older cannot read a plan
 with a `prefix`**: they change nothing and stop with `"prefix" is not a column of plan`, or name the table `needs agi 0.38.0 or

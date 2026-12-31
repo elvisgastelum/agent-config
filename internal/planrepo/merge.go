@@ -425,6 +425,11 @@ func (s *Sync) mergeFile(ctx context.Context, branch, name, base, ours, theirs s
 		return nil, false, err
 	}
 	kind := kindOf(name)
+	if base == "" && kind == recordFile && strings.Count(name, "/") == 4 { // in the folder of a table
+		return nil, false, &StopError{Key: c.Key, Path: name, Problem: "is two records: this machine and another one made the same id, and one of them needs a new one",
+			Next: fmt.Sprintf("In %s run git rebase --autostash origin/%s and git checkout --ours %s, which keeps the record of the plan repo, then git add %[3]s and git rebase --continue. "+
+				"The next agi command says where your record is: insert it again, which gives it a new id, and correct what names it", c.Root, branch, name)}
+	}
 	if kind == bodyText || kind == pageFile {
 		if notText(texts[0]) != "" || notText(texts[1]) != "" {
 			return stop("was changed on this machine and in the plan repo, and agi cannot show both versions in it")
