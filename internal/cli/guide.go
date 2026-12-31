@@ -212,11 +212,11 @@ func resolveGuide(words []string) (string, bool, error) {
 
 // renamedNote is the line above the page of an item that the reader named by its old id.
 func renamedNote(old, item string) string {
-	command := "agi install " + item
+	now := "`" + item + "`"
 	for flag, value := range catalog.ModeFlags(old) {
-		command += " --" + flag + " " + value
+		now += fmt.Sprintf(" with `--%s %s`", flag, value)
 	}
-	return fmt.Sprintf("The item `%s` is now `%s`: `%s`.\n\n", old, item, command)
+	return fmt.Sprintf("The item `%s` is now %s.\n\n", old, now)
 }
 
 // topName is the name of the top command of a command path: `run plan new` is plan.

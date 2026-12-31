@@ -18,7 +18,7 @@ Use it when a team has several code repositories, or when you want `/prd` and `/
 
 - Every computer, and your automatic checks (CI), need agi v0.37.0 or newer. Older versions stop at the settings file that names a plan repo.
 - You need git 2.34 or newer, and an `https` or `ssh` address that git reaches without asking for a password.
-- Each person needs a short name, which agi writes beside their changes. If your git `user.name` is a full name with spaces, set a short name that fits it. For Ana Lopez that is `git config --global agi.actor ana-lopez`, or the part of her git email before the `@`. With any other name, her teammates see `AUTHOR MISMATCH` beside her decisions.
+- Each person needs a short name, which agi writes beside their changes. If your git `user.name` is a full name with spaces, set a short name that fits it. For Ana Lopez that is `git config --global agi.actor ana-lopez`, or the part of her git email before the `@`. If your name has letters such as `é`, use that part of the email. With any other name, her teammates see `AUTHOR MISMATCH` beside her decisions.
 - Whoever can read the plan repo reads all of it. Whoever can push to it can change every plan in it.
 
 ## Set it up
@@ -51,7 +51,7 @@ This copies the plans in `.plans` of the branch you are on, so go to the default
 
 From then on agi uses the copy in the plan repo, and warns as long as `.plans` has the same plan. When the whole team is connected, delete its folder from `.plans` and commit that.
 
-PRDs and sprint pages from an older agi are in folders of their own. `agi run plan move --pages` copies them, for every product that agi knew on your computer, also one of another team. So read its `--dry-run` first, or name one product with `--product <id>`.
+PRDs and sprint pages from an older agi are in folders of their own. `agi run plan move --pages` copies them, for every product that agi knew on your computer, also one of another team. So read its `--dry-run` first. With `--product <id>` it copies only the PRDs of that product, and no sprint pages.
 
 ## A day with it
 
