@@ -22,9 +22,9 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
-func guideBookOf(t *testing.T) *book.Book {
+func guideBookOf(t *testing.T, lang book.Lang) *book.Book {
 	t.Helper()
-	b, err := GuideBook()
+	b, err := GuideBook(lang)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,13 +64,13 @@ func tableRows(text string) [][]string {
 }
 
 func TestGuideBookIsSound(t *testing.T) {
-	for _, fault := range book.Check(guideBookOf(t)) {
+	for _, fault := range book.Check(guideBookOf(t, book.English)) {
 		t.Error(fault)
 	}
 }
 
 func TestGuideBookCommands(t *testing.T) {
-	b, pages := guideBookOf(t), generatedPages(t)
+	b, pages := guideBookOf(t, book.English), generatedPages(t)
 	access := map[commands.Access]string{
 		commands.Reads:       "It only reads.",
 		commands.WritesPlans: "It may write plans",
@@ -156,7 +156,7 @@ func TestGuideBookCommandOrder(t *testing.T) {
 	}
 	want := slices.Concat(core, []string{commands.Run}, items, []string{"runtime"})
 	var got []string
-	for _, p := range guideBookOf(t).Pages {
+	for _, p := range guideBookOf(t, book.English).Pages {
 		if p.Section == book.Commands {
 			got = append(got, p.Name)
 		}
@@ -301,7 +301,7 @@ func TestGuideBookOnlyWith(t *testing.T) {
 }
 
 func TestGuideBookItems(t *testing.T) {
-	b, pages := guideBookOf(t), generatedPages(t)
+	b, pages := guideBookOf(t, book.English), generatedPages(t)
 	for _, it := range catalog.All() {
 		g := pages["items/"+it.ID]
 		md := g.Markdown
@@ -436,11 +436,11 @@ func TestGuideBookEmptyCatalog(t *testing.T) {
 
 func TestGuideBookStatic(t *testing.T) {
 	contentEnv(t)
-	empty := guideBookOf(t)
+	empty := guideBookOf(t, book.English)
 	home := contentEnv(t)
 	t.Setenv("XDG_CONFIG_HOME", home)
 	saveInstalls(t, "", "prd", "statusline")
-	if !reflect.DeepEqual(empty, guideBookOf(t)) {
+	if !reflect.DeepEqual(empty, guideBookOf(t, book.English)) {
 		t.Error("the book depends on the saved configuration")
 	}
 	for _, p := range empty.Pages {

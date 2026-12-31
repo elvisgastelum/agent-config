@@ -13,13 +13,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/elvisgastelum/agent-config/internal/guide/book"
 	"github.com/elvisgastelum/agent-config/internal/guide/web"
 )
 
 // The real server answers until Ctrl+C, which ends the command with exit 0.
 func TestGuideServeUntilInterrupted(t *testing.T) {
 	contentEnv(t)
-	want := epubBytes(t)
+	want := epubBytes(t, book.English)
 	reader, writer := io.Pipe()
 	t.Cleanup(func() { _ = reader.Close() })
 	var stderr bytes.Buffer
@@ -66,7 +67,7 @@ func TestGuideServeUntilInterrupted(t *testing.T) {
 	if body := get(address); body == "" {
 		t.Error("the site is empty")
 	}
-	if get(address+web.EPUBName) != want {
+	if get(address+web.EPUBName(book.English)) != want {
 		t.Error("the site has not the bytes of the EPUB")
 	}
 

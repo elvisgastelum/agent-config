@@ -1,6 +1,6 @@
 ---
 title: From requests to sprints
-summary: Take a request through a written spec and a sprint to tickets
+summary: Take a request through a written spec to tickets and a sprint
 order: 60
 ---
 

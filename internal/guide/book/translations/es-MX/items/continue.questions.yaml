@@ -1,0 +1,9 @@
+- question: Escribes `/continue parallel 3`. ¿Quién fusiona los pull requests?
+  answers:
+    - text: El agente, uno tras otro, cuando pasan las comprobaciones.
+      correct: true
+      explanation: En una ejecución en paralelo fusiona el agente, así que úsala solo si estás de acuerdo con eso.
+    - text: Tú, los tres.
+      explanation: Así funcionan las formas para un solo ticket.
+    - text: Nadie, esperan a la épica.
+      explanation: La ejecución en paralelo los fusiona sola. La rama de una épica es cosa del brief.

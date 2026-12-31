@@ -118,7 +118,7 @@ Dispatch these on the branch to release, with `gh workflow run <file> --ref
   [Install](install.md).
 
 - `guide-site.yml` (`gh workflow run guide-site.yml --ref <branch>`), before a stable
-  release: builds the website of the guide and runs EPUBCheck on its EPUB. It
+  release: builds the website of the guide and runs EPUBCheck on its EPUBs. It
   publishes nothing ([The guide site](#the-guide-site)).
 
 The TypeScript hand-off steps of `packages.yml`, the `TS_REF` install in CI and
@@ -148,13 +148,14 @@ gh workflow run guide-site.yml --ref <branch>
 ```
 
 That builds the site of the branch and runs EPUBCheck, pinned by version and
-SHA-256, on its EPUB. It publishes and uploads nothing. GitHub offers a workflow to
+SHA-256, on its EPUBs, one per language. It publishes and uploads nothing. GitHub offers a workflow to
 run by hand only once its file is on the default branch. The same two checks on your
 computer, with Java:
 
 ```sh
 go run ./tools/guidesite -out <new folder> -version test -date "$(git show -s --format=%cI HEAD)"
 java -jar epubcheck.jar <new folder>/agi-guide.epub
+java -jar epubcheck.jar <new folder>/agi-guide.es-MX.epub
 ```
 
 The other trigger is `workflow_run`. It runs the file of `main` with the rights of

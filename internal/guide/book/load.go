@@ -3,6 +3,7 @@ package book
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"html"
@@ -29,6 +30,9 @@ var (
 // loader collects the pages and all faults.
 type loader struct {
 	fsys      fs.FS
+	root      string // the folder of the sections in fsys
+	lang      Lang
+	english   *Book                // the book to translate, nil for the English one
 	generated map[string]Generated // by section/name, until a page takes it
 	pages     []Page
 	errs      []error
@@ -38,27 +42,42 @@ func (l *loader) fault(file, format string, args ...any) {
 	l.errs = append(l.errs, fmt.Errorf("%s: "+format, append([]any{file}, args...)...))
 }
 
-// New builds the book of the pages folder and the generated Markdown. It returns the faults of all
-// files together, and no book when there is one.
+// New builds the English book of the pages folder and the generated Markdown. It returns the faults of
+// all files together, and no book when there is one.
 func New(pages fs.FS, generated ...Generated) (*Book, error) {
-	l := &loader{fsys: pages, generated: map[string]Generated{}}
+	l := &loader{fsys: pages, root: ".", lang: English}
+	return l.book(generated)
+}
+
+// Translate builds the book in the language from its folder in translations and the Markdown generated
+// in that language. A page that is not translated stays as it is in the English book.
+func Translate(english *Book, lang Lang, translations fs.FS, generated ...Generated) (*Book, error) {
+	l := &loader{fsys: translations, root: string(lang), lang: lang, english: english}
+	return l.book(generated)
+}
+
+func (l *loader) book(generated []Generated) (*Book, error) {
+	l.generated = map[string]Generated{}
 	var keys []string
 	for _, g := range generated {
 		if key, ok := l.checkGenerated(g); ok {
 			l.generated[key], keys = g, append(keys, key)
 		}
 	}
-	entries, err := fs.ReadDir(pages, ".")
+	entries, err := fs.ReadDir(l.fsys, l.root)
 	if err != nil {
 		return nil, err
 	}
 	for _, e := range entries {
 		s := Section(e.Name())
 		if !e.IsDir() || s == Commands || !slices.Contains(Sections(), s) {
-			l.fault(e.Name(), "only the folders start, workflows, items and concepts belong here")
+			l.fault(path.Join(l.root, e.Name()), "only the folders start, workflows, items and concepts belong here")
 			continue
 		}
 		l.section(s)
+	}
+	if l.english != nil {
+		l.untranslated()
 	}
 	for _, key := range keys {
 		if g, ok := l.generated[key]; ok {
@@ -75,16 +94,16 @@ func New(pages fs.FS, generated ...Generated) (*Book, error) {
 			cmp.Compare(cmp.Or(a.order, math.MaxInt), cmp.Or(b.order, math.MaxInt)),
 			cmp.Compare(a.Name, b.Name))
 	})
-	return &Book{Pages: l.pages}, nil
+	return &Book{Lang: l.lang, Pages: l.pages, english: l.english}, nil
 }
 
-func generatedFile(g Generated) string {
-	return string(g.Section) + "/" + g.Name + ".md (generated)"
+func (l *loader) generatedFile(g Generated) string {
+	return path.Join(l.root, string(g.Section), g.Name+".md (generated)")
 }
 
 // checkGenerated returns the key of g, and false when g cannot be used.
 func (l *loader) checkGenerated(g Generated) (string, bool) {
-	file, key := generatedFile(g), string(g.Section)+"/"+g.Name
+	file, key := l.generatedFile(g), string(g.Section)+"/"+g.Name
 	before := len(l.errs)
 	if !slices.Contains(Sections(), g.Section) {
 		l.fault(file, "unknown section %q", g.Section)
@@ -105,7 +124,8 @@ func (l *loader) checkGenerated(g Generated) (string, bool) {
 
 // section reads the folder of the section.
 func (l *loader) section(s Section) {
-	entries, err := fs.ReadDir(l.fsys, string(s))
+	dir := path.Join(l.root, string(s))
+	entries, err := fs.ReadDir(l.fsys, dir)
 	if err != nil {
 		l.errs = append(l.errs, err)
 		return
@@ -126,7 +146,7 @@ func (l *loader) section(s Section) {
 		case e.IsDir():
 		case isMD:
 			if !pageName.MatchString(md) {
-				l.fault(path.Join(string(s), file), "the name must be lower case words joined by hyphens")
+				l.fault(path.Join(dir, file), "the name must be lower case words joined by hyphens")
 			}
 			names = append(names, md)
 			continue
@@ -136,7 +156,7 @@ func (l *loader) section(s Section) {
 			diagrams[page] = append(diagrams[page], file)
 			continue
 		}
-		l.fault(path.Join(string(s), file), "this is no page, and no questions file or diagram of a page")
+		l.fault(path.Join(dir, file), "this is no page, and no questions file or diagram of a page")
 	}
 	for _, name := range names {
 		l.page(s, name, files[name+questionsSuffix], diagrams[name])
@@ -145,18 +165,36 @@ func (l *loader) section(s Section) {
 
 // page reads the page of the name, with what was generated for it.
 func (l *loader) page(s Section, name string, asked bool, diagrams []string) {
-	p := Page{Section: s, Name: name, file: path.Join(string(s), name+".md"), ids: map[string]bool{}}
+	dir := path.Join(l.root, string(s))
+	p := Page{Section: s, Name: name, Lang: l.lang, file: path.Join(dir, name+".md")}
+	var body string
+	var ok bool
+	if l.english == nil {
+		body, ok = l.frontMatter(&p)
+	} else {
+		english, found := l.english.page(s, name)
+		if !found || english.source == "" {
+			l.fault(p.file, "the English guide has no page of this name with text: remove this file")
+			return
+		}
+		body, ok = l.translatedFrontMatter(&p, english)
+		if ok && p.Outdated && p.Title == "" && strings.TrimSpace(body) == "" {
+			return // it has only the mark, so untranslated takes the English page
+		}
+	}
 	key := string(s) + "/" + name
 	g, generated := l.generated[key]
 	delete(l.generated, key)
-	p.aliases = g.Aliases
+	p.aliases, p.Outdated = g.Aliases, p.Outdated || g.Outdated
 
-	raw := l.read(p.file)
-	body, ok := l.frontMatter(&p, raw)
 	switch {
 	case ok && !p.Draft:
 		if strings.TrimSpace(body) == "" {
-			l.fault(p.file, "the page has no text: write it, or add `draft: true`")
+			mark := "draft: true`"
+			if l.english != nil {
+				mark = "outdated: true` and nothing else"
+			}
+			l.fault(p.file, "the page has no text: write it, or add `%s", mark)
 		}
 		p.XHTML = l.render(&p, p.file, body)
 	case p.Draft && generated:
@@ -164,24 +202,69 @@ func (l *loader) page(s Section, name string, asked bool, diagrams []string) {
 	}
 	// After the page's own headings, so that those keep their ids.
 	if generated {
-		p.XHTML += l.render(&p, generatedFile(g), g.Markdown)
+		p.XHTML += l.render(&p, l.generatedFile(g), g.Markdown)
 	}
 	if !p.Draft {
+		parts := []string{p.Title, p.Summary, strings.TrimSpace(body)}
 		if asked {
-			l.questions(&p, path.Join(string(s), name+questionsSuffix))
+			file := path.Join(dir, name+questionsSuffix)
+			l.questions(&p, file)
+			parts = append(parts, l.read(file))
 		}
 		for _, f := range diagrams {
-			p.Files = append(p.Files, File{Name: f, Data: []byte(l.read(path.Join(string(s), f)))})
+			data := l.read(path.Join(dir, f))
+			p.Files = append(p.Files, File{Name: f, Data: []byte(data)})
+			parts = append(parts, f, data)
+		}
+		if l.english == nil {
+			p.source = sourceOf(parts)
 		}
 	}
 	l.pages = append(l.pages, p)
 }
 
+// sourceOf is a short name for the content of an English page. A translation names it, so a change of
+// the English page shows.
+func sourceOf(parts []string) string {
+	h := sha256.New()
+	for _, part := range parts {
+		fmt.Fprintf(h, "%d\n%s\n", len(part), part)
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))[:12]
+}
+
+// untranslated adds the English page of each page that this language has no text for.
+func (l *loader) untranslated() {
+	have := map[string]bool{}
+	for _, p := range l.pages {
+		have[string(p.Section)+"/"+p.Name] = true
+	}
+	for _, p := range l.english.Pages {
+		key := string(p.Section) + "/" + p.Name
+		if _, generated := l.generated[key]; have[key] || p.source == "" && generated {
+			continue
+		}
+		delete(l.generated, key)
+		if p.source != "" {
+			file := path.Join(l.root, key+".md")
+			if _, err := fs.Stat(l.fsys, file); err != nil {
+				p.fault = file + ": the page is not translated: write it, or add the file with `outdated: true` alone in its front matter"
+			}
+		}
+		l.pages = append(l.pages, p)
+	}
+}
+
 // generatedPage adds the page of g, which no file has.
 func (l *loader) generatedPage(g Generated) {
 	p := Page{
-		Section: g.Section, Name: g.Name, Title: g.Title, Summary: g.Summary, Draft: g.Section != Commands,
-		file: generatedFile(g), order: g.Order, aliases: g.Aliases, ids: map[string]bool{},
+		Section: g.Section, Name: g.Name, Title: g.Title, Summary: g.Summary, Lang: l.lang, Draft: g.Section != Commands,
+		file: l.generatedFile(g), order: g.Order, aliases: g.Aliases, Outdated: g.Outdated,
+	}
+	if l.english != nil {
+		if english, ok := l.english.page(g.Section, g.Name); ok {
+			p.order = english.order
+		}
 	}
 	p.XHTML = l.render(&p, p.file, g.Markdown)
 	l.pages = append(l.pages, p)
@@ -196,13 +279,22 @@ func (l *loader) read(file string) string {
 	return string(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
 }
 
-// frontMatter reads the front matter of raw into p. It returns the text below it, after an empty
-// line for each line above, so that line numbers stay those of the file.
-func (l *loader) frontMatter(p *Page, raw string) (body string, ok bool) {
-	lines := strings.Split(raw, "\n")
+// split returns the lines of the front matter of the file and the text below it. An empty line stands
+// for each line above either, so that line numbers stay those of the file.
+func (l *loader) split(file string) (front, body string, ok bool) {
+	lines := strings.Split(l.read(file), "\n")
 	end := slices.Index(lines[1:], "---") + 1
 	if lines[0] != "---" || end == 0 {
-		l.fault(p.file+":1", "the front matter must stand between two lines ---")
+		l.fault(file+":1", "the front matter must stand between two lines ---")
+		return "", "", false
+	}
+	return "\n" + strings.Join(lines[1:end], "\n"), strings.Repeat("\n", end+1) + strings.Join(lines[end+1:], "\n"), true
+}
+
+// frontMatter reads the front matter of the English page into p and returns the text below it.
+func (l *loader) frontMatter(p *Page) (body string, ok bool) {
+	head, body, ok := l.split(p.file)
+	if !ok {
 		return "", false
 	}
 	var front struct {
@@ -210,21 +302,55 @@ func (l *loader) frontMatter(p *Page, raw string) (body string, ok bool) {
 		Order          int
 		Draft          bool
 	}
-	valid := l.decode(p.file, "\n"+strings.Join(lines[1:end], "\n"), &front)
-	p.Title, p.Summary = strings.TrimSpace(front.Title), strings.TrimSpace(front.Summary)
+	valid := l.decode(p.file, head, &front)
 	p.order, p.Draft = front.Order, front.Draft
-	if valid {
-		if p.Title == "" {
-			l.fault(p.file, "the title is missing or blank")
-		}
-		if p.Summary == "" {
-			l.fault(p.file, "the summary is missing or blank")
-		}
-		if p.order < 1 {
-			l.fault(p.file, "the order must be 1 or more")
-		}
+	l.titles(p, front.Title, front.Summary, valid)
+	if valid && p.order < 1 {
+		l.fault(p.file, "the order must be 1 or more")
 	}
-	return strings.Repeat("\n", end+1) + strings.Join(lines[end+1:], "\n"), true
+	return body, true
+}
+
+// translatedFrontMatter is frontMatter for a translation of the English page.
+func (l *loader) translatedFrontMatter(p *Page, english Page) (body string, ok bool) {
+	head, body, ok := l.split(p.file)
+	if !ok {
+		return "", false
+	}
+	var front struct {
+		Title, Summary, Source string
+		Outdated               bool
+	}
+	valid := l.decode(p.file, head, &front)
+	p.order, p.Outdated = english.order, front.Outdated
+	if front.Outdated && strings.TrimSpace(body) == "" {
+		if valid && front.Title+front.Summary+front.Source != "" {
+			l.fault(p.file, "a page without text takes only `outdated: true`")
+		}
+		return body, true
+	}
+	l.titles(p, front.Title, front.Summary, valid)
+	switch current := front.Source == english.source; {
+	case !valid:
+	case !current && !front.Outdated:
+		p.Outdated = true
+		p.fault = fmt.Sprintf("%s: the English page is not the one this translates: bring the translation up to date and write `source: %s`, "+
+			"or, when you cannot, add `outdated: true`", p.file, english.source)
+	case current && front.Outdated:
+		p.fault = p.file + ": the translation is up to date: remove `outdated: true`"
+	}
+	return body, true
+}
+
+// titles sets the title and the summary of p.
+func (l *loader) titles(p *Page, title, summary string, valid bool) {
+	p.Title, p.Summary = strings.TrimSpace(title), strings.TrimSpace(summary)
+	if valid && p.Title == "" {
+		l.fault(p.file, "the title is missing or blank")
+	}
+	if valid && p.Summary == "" {
+		l.fault(p.file, "the summary is missing or blank")
+	}
 }
 
 // decode reads the yaml of the file into out, which takes no other keys.

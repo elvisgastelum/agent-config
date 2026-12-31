@@ -1,0 +1,27 @@
+- question: Un socio pide "una mejor exportación". Inicias `/prd` con esa frase. ¿Qué hace primero el agente?
+  answers:
+    - text: Escribe los tickets y empieza a construir.
+      explanation: Un PRD va antes que los tickets. `/planning` los crea después.
+    - text: Pregunta por el problema, los usuarios, las reglas y lo que queda fuera.
+      correct: true
+      explanation: "\"Mejor\" puede significar muchas cosas. Las respuestas se vuelven reglas que alguien puede comprobar."
+    - text: Te pregunta por la tabla de la base de datos y el color del botón.
+      explanation: Cómo construirlo se decide en la planeación. El PRD dice qué debe cumplirse y por qué.
+- question: La regla R2 de un PRD dice "La exportación es rápida." La comprobación rechaza el PRD. ¿Qué falta?
+  answers:
+    - text: Un ejemplo que muestre cuándo se cumple la regla.
+      correct: true
+      explanation: Escribe un caso con valores, como "2000 reservaciones, el archivo está en 5 segundos". Así una prueba lo puede comprobar.
+    - text: El nombre del desarrollador que la va a construir.
+      explanation: Las personas se asignan a los tickets, no a las reglas.
+    - text: Nada, porque una regla puede quedarse vaga.
+      explanation: La comprobación pide un ejemplo por cada regla, porque nadie puede probar una regla vaga.
+- question: "`PRD-WEB-001` ya tiene tickets, y te enteras de que la regla R1 está mal. ¿Dónde la cambias?"
+  answers:
+    - text: En el ticket que nombra R1.
+      explanation: Entonces el PRD y el ticket se contradicen, y quien lea después no sabe cuál vale.
+    - text: En el PRD, con `/prd PRD-WEB-001`.
+      correct: true
+      explanation: La regla conserva su número, así que puedes encontrar los tickets que la nombran y corregirlos.
+    - text: En un PRD nuevo, porque uno terminado nunca se puede cambiar.
+      explanation: Puedes cambiar un PRD en cualquier momento. Con un segundo PRD para la misma solicitud ya no se sabe cuál vale.

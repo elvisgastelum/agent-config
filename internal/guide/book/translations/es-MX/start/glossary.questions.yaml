@@ -1,0 +1,27 @@
+- question: Claude Code ejecuta un comando por su cuenta antes de cada uso de una herramienta. Ese comando deja pasar todo y solo escribe una línea en un registro. ¿Qué es?
+  answers:
+    - text: Una protección
+      explanation: Una protección es un hook de agi que rechaza un paso que rompe una regla. Este comando no rechaza nada.
+    - text: Un hook
+      correct: true
+      explanation: Un hook es cualquier comando que el agente de código ejecuta por sí solo en cierto momento. Una protección es un tipo de hook.
+    - text: Una skill
+      explanation: Una skill es un texto con pasos que el agente carga cuando llega ese trabajo. No es un comando que se ejecuta solo.
+- question: Ejecutas `agi install commit` y recibes una skill, un agente auxiliar y un bloque de reglas. ¿Cómo se relacionan estas palabras?
+  answers:
+    - text: "`commit` es un elemento, y la skill es una de las cosas que trae"
+      correct: true
+      explanation: Un elemento es lo que instalas del catálogo. Puede traer juntas skills, agentes, reglas y protecciones.
+    - text: "`commit` es una skill, y el elemento es una de las cosas que trae"
+      explanation: Es al revés. El elemento es lo que instalas, y una skill es una de sus partes.
+    - text: Elemento y skill son dos nombres de lo mismo
+      explanation: Una skill es un texto con los pasos para un tipo de trabajo. Un elemento puede tener una skill y más cosas.
+- question: Dos tickets no se esperan uno al otro, pero ambos cambian el mismo archivo. ¿Pueden estar en una misma ola?
+  answers:
+    - text: Sí, porque ninguno espera al otro
+      explanation: Esa es solo una de las dos condiciones. Los tickets de una ola tampoco deben cambiar los mismos archivos.
+    - text: Sí, porque cada uno tiene su propio worktree
+      explanation: Un worktree mantiene separado el trabajo mientras se construye, pero las dos ramas cambian el mismo archivo y pueden chocar al fusionarlas.
+    - text: No, porque los tickets de una ola no cambian los mismos archivos
+      correct: true
+      explanation: Una ola tiene tickets que se pueden construir al mismo tiempo sin estorbarse.

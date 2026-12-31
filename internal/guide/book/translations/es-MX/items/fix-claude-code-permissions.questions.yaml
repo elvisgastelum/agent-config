@@ -1,0 +1,18 @@
+- question: "`claude` se queda congelado en tu Mac. Quieres saber por qué antes de que algo cambie. ¿Qué ejecutas?"
+  answers:
+    - text: "`agi run fix-claude-code fix`"
+      explanation: Este repara de una vez. Puede quitar la marca de descarga y reiniciar una parte de macOS.
+    - text: "`claude --permission-mode default`"
+      explanation: Esto define cuándo Claude Code te pregunta algo. No ayuda mientras macOS detiene el programa.
+    - text: "`agi run fix-claude-code diagnose`"
+      correct: true
+      explanation: Revisa la firma y la marca de descarga, intenta arrancar el programa y no cambia nada.
+- question: Un agente te repara la Mac de la oficina, y la reparación necesita la contraseña de administrador. ¿Qué es lo correcto?
+  answers:
+    - text: Escribes la contraseña en el chat, porque el agente la necesita.
+      explanation: El agente nunca necesita verla. Lo que está en un chat se guarda y se manda al modelo.
+    - text: "Ejecutas tú `agi run fix-claude-code` y la escribes ahí, o usas la tarjeta privada de T3 Code."
+      correct: true
+      explanation: Las dos formas entregan la contraseña solo a la reparación. Ni el agente ni el chat la ven.
+    - text: La escribes dentro del comando, para que el agente pueda ejecutarlo otra vez.
+      explanation: Los comandos terminan en historiales y registros, donde otros los pueden leer.

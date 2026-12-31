@@ -94,7 +94,7 @@ func TestCLIReads(t *testing.T) {
 		"run plan progress", "run plan progress --help", "run query x", "run query x --help", "run hook x --help",
 		"run statusline --help", "run delegate --help", "run delegate edit x -- --help", "run bogus",
 		"guide --json", "guide query --json", "run query guide --help", "run guide", "run guide run query", "--json guide", "guide --project /x",
-		"guide --serve", "guide --epub", "guide --epub=x.epub", "guide --serve --port=80", "guide planning --serve",
+		"guide --serve", "guide --epub", "guide --epub=x.epub", "guide --serve --port=80", "guide --serve --lang=es-MX", "guide --lang=es-MX", "guide planning --serve",
 	} {
 		if CLIReads(strings.Fields(line), "sprint") {
 			t.Errorf("%q: passes", line)

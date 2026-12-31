@@ -7,7 +7,7 @@
 #     listens to the end of the run instead. It is a run of its own, so a
 #     failure here never fails or changes the release.
 #   - by hand. Without `deploy` it builds the site of the chosen branch and
-#     checks its EPUB, and publishes nothing. With `deploy`, only from main, it
+#     checks its EPUBs, and publishes nothing. With `deploy`, only from main, it
 #     publishes the site of the latest stable release again.
 #
 # It always publishes the latest stable release, never the commit it runs on.
@@ -133,8 +133,9 @@ jobs:
           date="$(git show -s --format=%cI HEAD)"
           go run ./tools/guidesite -out "$RUNNER_TEMP/site" -version "$VERSION" -date "$date"
 
-      # Java comes with the runner image.
-      - name: Check the EPUB
+      # Java comes with the runner image. The site has an EPUB per language, or
+      # only the English one when the tag is an old one.
+      - name: Check the EPUBs
         env:
           EPUBCHECK_VERSION: 5.4.0
           EPUBCHECK_SHA256: 33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c
@@ -143,7 +144,9 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/$archive" "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/$archive"
           echo "$EPUBCHECK_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP"
-          java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$RUNNER_TEMP/site/agi-guide.epub"
+          for epub in "$RUNNER_TEMP"/site/*.epub; do
+            java -jar "$RUNNER_TEMP/epubcheck-${EPUBCHECK_VERSION}/epubcheck.jar" "$epub"
+          done
 
       # deploy-pages refuses a run that has two artifacts of one name, as after
       # "Re-run all jobs", so the name has the attempt.

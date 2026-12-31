@@ -1,0 +1,36 @@
+- question: El agente pregunta qué formato de archivo necesitan los miembros. No tienes opinión y te saltas la pregunta. ¿Qué pasa?
+  answers:
+    - text: Toma la respuesta que recomendó y anota que tú no la elegiste.
+      correct: true
+      explanation: La planeación sigue. Puedes encontrar estas decisiones en el informe y cambiarlas antes de que alguien construya.
+    - text: Se detiene hasta que respondas.
+      explanation: Puedes saltarte una pregunta. Cada una tiene una respuesta recomendada para este caso.
+    - text: Deja abierto el formato, y el agente que construye el ticket elige uno.
+      explanation: Esas son las suposiciones que este flujo de trabajo evita. El plan siempre registra una respuesta, o un ticket que dice qué sigue abierto.
+- question: Los tickets ya están escritos y se ven bien. ¿Cómo haces que los construyan?
+  answers:
+    - text: Le dices a la misma sesión que empiece con el primer ticket.
+      explanation: Una sesión de planeación no construye. En Claude Code, una protección rechaza ahí las ediciones fuera de `.plans`.
+    - text: Abres una sesión nueva y escribes `/continue` con el id del ticket.
+      correct: true
+      explanation: Los tickets están guardados, así que una sesión nueva los puede leer. Empieza sin la larga conversación de la planeación.
+    - text: Copias la conversación de la planeación en una sesión nueva.
+      explanation: No hace falta. Lo que se decidió está en el plan, y lo demás solo llenaría la sesión nueva.
+- question: ¿Qué criterio de terminado le ayuda más al agente que construye el ticket?
+  answers:
+    - text: La exportación es rápida y fácil de usar.
+      explanation: Dos personas pueden no estar de acuerdo en esto, así que nadie puede decir cuándo está terminado el trabajo.
+    - text: El código de la exportación está terminado.
+      explanation: Esto repite la tarea. No dice cómo saber si la exportación hace lo correcto.
+    - text: Una prueba muestra que el archivo tiene solo las reservaciones de ese miembro.
+      correct: true
+      explanation: Cualquiera puede ejecutar la prueba y obtener un sí o un no claro. El agente puede comprobar con ella su propio trabajo.
+- question: ¿Para cuál de estos casos valen la pena las preguntas de `/planning`?
+  answers:
+    - text: Los miembros deben poder invitar amigos a una reservación.
+      correct: true
+      explanation: Deja mucho abierto, como quién paga y quién puede cancelar. Esas decisiones te tocan a ti, antes del código.
+    - text: El botón dice "Exprotar" y debe decir "Exportar".
+      explanation: Aquí no hay nada abierto. Pídele el cambio directamente a tu agente.
+    - text: Una lista debe mostrar 20 reservaciones por página en lugar de 10.
+      explanation: Acabas de describir todo el cambio en una frase. Pedirlo directamente es más rápido.

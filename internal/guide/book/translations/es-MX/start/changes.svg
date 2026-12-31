@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 346" role="img" font-family="system-ui, sans-serif" font-size="13">
+  <title>Dónde escribe archivos agi</title>
+  <desc>agi escribe en tres lugares. Las carpetas de tu usuario, como ~/.claude y ~/.codex, tienen efecto en todos los repositorios. En un repositorio escribe elementos solo con --project, y tus planes en .plans; git comparte los dos. Sus propias carpetas guardan las opciones de configuración, la lista de cambios y los respaldos.</desc>
+  <rect x="0.5" y="0.5" width="339" height="345" rx="10" fill="#ffffff" stroke="#888888"/>
+  <rect x="16" y="16" width="308" height="36" rx="6" fill="#e0e0e0" stroke="#333333"/>
+  <g fill="#f2f2f2" stroke="#333333">
+    <rect x="56" y="76" width="268" height="74" rx="6"/>
+    <rect x="56" y="166" width="268" height="74" rx="6"/>
+    <rect x="56" y="256" width="268" height="74" rx="6"/>
+  </g>
+  <path d="M32 52 V293 H48 M32 113 H48 M32 203 H48" fill="none" stroke="#333333" stroke-width="1.5"/>
+  <g fill="#333333">
+    <polygon points="56,113 47,108 47,118"/>
+    <polygon points="56,203 47,198 47,208"/>
+    <polygon points="56,293 47,288 47,298"/>
+  </g>
+  <g fill="#111111">
+    <text x="170" y="39" text-anchor="middle" font-weight="bold">agi</text>
+    <text x="68" y="98" font-weight="bold">Tu usuario</text>
+    <text x="68" y="119">~/.claude, ~/.codex, etc.</text>
+    <text x="68" y="138">para todos tus repositorios</text>
+    <text x="68" y="188" font-weight="bold">Un repositorio</text>
+    <text x="68" y="209">.claude/, AGENTS.md: con --project</text>
+    <text x="68" y="228">.plans: los planes que haces</text>
+    <text x="68" y="278" font-weight="bold">Carpetas de agi</text>
+    <text x="68" y="299">~/.config, ~/.local</text>
+    <text x="68" y="318">opciones, lista de cambios, respaldos</text>
+  </g>
+</svg>

@@ -298,7 +298,7 @@ Nothing is published when:
 - the latest stable release has no `tools/guidesite`, as every release up to v0.37.0.
   After a release the run ends with a notice that says so; by hand it fails. The
   first stable release that has the folder publishes the site;
-- EPUBCheck finds an error in the EPUB;
+- EPUBCheck finds an error in one of the EPUBs;
 - a newer stable release came out while the site was built, or before an old run was
   started again. That run fails, so an older version never replaces a newer one.
 

@@ -1,0 +1,18 @@
+- question: "Hiciste commit de la exportación, pero la línea todavía muestra un `*` rojo antes de la rama. ¿Qué te dice?"
+  answers:
+    - text: Todavía no subes el commit.
+      explanation: La línea no dice nada de lo que has subido. La marca es por cambios que no están en ningún commit.
+    - text: Algo no está en el commit, quizá un archivo nuevo.
+      correct: true
+      explanation: "La marca también cuenta los archivos nuevos. `git status` muestra cuál se te olvidó."
+    - text: La rama tiene un conflicto con la rama principal.
+      explanation: La línea no compara ramas. Solo mira tus propios cambios.
+- question: "Terminaste un ticket de la exportación y quieres empezar el siguiente. La línea muestra `ctx 85%` y `5h:20%`. ¿Qué haces?"
+  answers:
+    - text: Iniciar una sesión nueva para el siguiente ticket.
+      correct: true
+      explanation: La memoria de esta sesión está casi llena, pero tu límite no. Una sesión nueva empieza con espacio.
+    - text: Esperar a que pase el límite de cinco horas.
+      explanation: "Solo llevas usada una quinta parte de ese límite. El número alto es `ctx`, y esperar no lo vacía."
+    - text: Seguir en la misma sesión, porque te queda la mayor parte del límite.
+      explanation: El límite está bien, pero la sesión está casi llena. Claude Code pronto la acortaría y perderías detalles.

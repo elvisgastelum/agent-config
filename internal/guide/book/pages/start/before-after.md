@@ -4,7 +4,7 @@ summary: The same task without agi, and then with it
 order: 50
 ---
 
-The task: members of a small booking app can export their bookings as a file, without the cancelled ones. It takes two days. This is an example, not a measurement.
+The task: members of a small bookings app can export their bookings as a file, without the cancelled ones. It takes two days. This is an example, not a measurement.
 
 ## Without agi
 

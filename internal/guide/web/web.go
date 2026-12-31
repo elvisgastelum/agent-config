@@ -25,22 +25,34 @@ var pageTemplate = template.Must(template.New("page.html").
 	Funcs(template.FuncMap{"parts": parts, "plain": plain}).
 	ParseFS(assets, "assets/page.html"))
 
-// EPUBName is the name of the EPUB in the root of the site.
-const EPUBName = "agi-guide.epub"
-
-// Options is what the site shows besides the book.
-type Options struct {
-	EPUB    []byte // the download
-	Version string // the version of agi the guide is for
+// EPUBName is the name of the EPUB in the language, in the root of the site.
+func EPUBName(l book.Lang) string {
+	if l == book.English {
+		return "agi-guide.epub"
+	}
+	return "agi-guide." + string(l) + ".epub"
 }
 
-// sectionTexts says what each section is for.
-var sectionTexts = map[book.Section]string{
-	book.Start:     "What agi is for, and your first steps with it.",
-	book.Workflows: "Ways to work with coding agents. Each page says when the workflow fits and what you do.",
-	book.Items:     "What agi can install. Each page says what the item adds, which settings it has and how to remove it.",
-	book.Concepts:  "Ideas that many pages use, explained once.",
-	book.Commands:  "Every command, with its arguments and what it changes.",
+// Folder is the folder of the pages in the language: "" for English, else such as "es-MX/".
+func Folder(l book.Lang) string {
+	if l == book.English {
+		return ""
+	}
+	return string(l) + "/"
+}
+
+// Edition is the guide in one language.
+type Edition struct {
+	Book *book.Book
+	EPUB []byte // the download
+}
+
+// edition is an Edition with what its pages share.
+type edition struct {
+	Edition
+	folder  string // of its pages in the site, see Folder
+	entries []entry
+	texts   texts
 }
 
 // firstPages are the ways into the guide that the home page leads with.
@@ -48,7 +60,7 @@ var firstPages = []string{"why", "quick-start", "zero-to-hero", "choose"}
 
 // entry is a page of the site: the home page, the page of a section or a page of the book.
 type entry struct {
-	path           string // in the site, such as "items/planning.html"
+	path           string // in the site, such as "items/planning.html" or "es-MX/items/planning.html"
 	Title, Summary string
 	section        book.Section // "" for the home page
 	page           book.Page    // only for a page of the book
@@ -74,8 +86,14 @@ type question struct {
 // view is what the template shows on one page. A field that does not apply is empty.
 type view struct {
 	entry
+	T                   texts
+	Lang                book.Lang
 	Home, Draft         bool
-	Root, EPUB, Version string
+	Untranslated        book.Lang // the language of a page that is not in Lang yet
+	English             string    // the address of the English page, on an older translation of it
+	Languages           []language
+	Root, HomeHref      string // the folder of the files that all languages share, and the home page
+	EPUB, Version       string
 	Nav                 []link
 	Prev, Next, Section *link
 	First, List         []link // the ways in on the home page, and the sections or the pages below this one
@@ -84,15 +102,21 @@ type view struct {
 	Questions           []question
 }
 
-// Site returns the files of the website of b. All its links are relative, so it works in any folder
-// of a server.
-func Site(b *book.Book, o Options) (fs.FS, error) {
-	if len(o.EPUB) == 0 || strings.TrimSpace(o.Version) == "" {
-		return nil, errors.New("the site needs the EPUB and the version of agi")
+// language is a link to the same page in another language.
+type language struct {
+	Lang book.Lang
+	Href string
+}
+
+// Site returns the files of the website of the guide for that version of agi, with the pages of each edition in the
+// Folder of its language. All links are relative, so it works in any folder of a server.
+func Site(agiVersion string, editions ...Edition) (fs.FS, error) {
+	if len(editions) == 0 || strings.TrimSpace(agiVersion) == "" {
+		return nil, errors.New("the site needs a book and the version of agi")
 	}
 	// The files of a MapFS have no time, so a server sends no Last-Modified and a browser never keeps
 	// the page of an older agi.
-	files := fstest.MapFS{EPUBName: {Data: o.EPUB, Mode: 0o644}}
+	files := fstest.MapFS{}
 	var errs []error
 	add := func(name string, data []byte, err error) {
 		if err != nil {
@@ -107,64 +131,103 @@ func Site(b *book.Book, o Options) (fs.FS, error) {
 		add(name, data, err)
 	}
 
-	entries := entriesOf(b)
-	for i, e := range entries {
-		if !e.isPage() && !e.listed {
-			continue // a section without a listed page
+	all := make([]edition, len(editions))
+	for i, given := range editions {
+		if len(given.EPUB) == 0 {
+			return nil, fmt.Errorf("the site needs the EPUB in %s", given.Book.Lang)
 		}
-		var out bytes.Buffer
-		err := pageTemplate.Execute(&out, newView(b, o, entries, i))
-		add(e.path, out.Bytes(), err)
-		for _, f := range e.page.Files {
-			add(path.Join(string(e.section), f.Name), f.Data, nil)
-		}
+		add(EPUBName(given.Book.Lang), given.EPUB, nil)
+		folder, t := Folder(given.Book.Lang), textsOf[given.Book.Lang]
+		all[i] = edition{Edition: given, folder: folder, entries: entriesOf(given.Book, folder, t), texts: t}
 	}
-	index, err := searchIndex(entries)
-	add("search.json", index, err)
+	for n, ed := range all {
+		for i, e := range ed.entries {
+			if !e.isPage() && !e.listed {
+				continue // a section without a listed page
+			}
+			var out bytes.Buffer
+			err := pageTemplate.Execute(&out, newView(agiVersion, all, n, i))
+			add(e.path, out.Bytes(), err)
+			for _, f := range e.page.Files {
+				add(path.Join(path.Dir(e.path), f.Name), f.Data, nil)
+			}
+		}
+		index, err := searchIndex(ed)
+		add(ed.folder+"search.json", index, err)
+	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
 	return files, nil
 }
 
-// entriesOf returns the pages of the site in reading order.
-func entriesOf(b *book.Book) []entry {
-	out := []entry{{path: "index.html", Title: "Home", Summary: "What agi does, how to start, and every item and command.", listed: true}}
+// entriesOf returns the pages of the book in the folder of the site, in reading order.
+func entriesOf(b *book.Book, folder string, t texts) []entry {
+	out := []entry{{path: folder + "index.html", Title: t.Home, Summary: t.HomeSummary, listed: true}}
 	for _, s := range book.Sections() {
 		head := len(out)
-		out = append(out, entry{path: string(s) + "/index.html", Title: s.Title(), Summary: sectionTexts[s], section: s})
+		out = append(out, entry{path: folder + string(s) + "/index.html", Title: s.Title(b.Lang), Summary: t.Sections[s], section: s})
 		for _, p := range b.Pages {
 			if p.Section != s {
 				continue
 			}
 			listed := !p.Draft || p.XHTML != ""
 			out[head].listed = out[head].listed || listed
-			out = append(out, entry{path: pagePath(p), Title: p.Title, Summary: p.Summary, section: s, page: p, listed: listed})
+			out = append(out, entry{path: folder + pagePath(p), Title: p.Title, Summary: p.Summary, section: s, page: p, listed: listed})
 		}
 	}
 	return out
 }
 
+// pagePath is the path of the page in the folder of its language.
 func pagePath(p book.Page) string { return path.Join(string(p.Section), p.Name+".html") }
 
-// href is the relative address of the file to on the page from. No page is deeper than one folder.
+// href is the relative address of the file to on the page from.
 func href(from, to string) string {
-	folder, _ := path.Split(from)
-	if rest, ok := strings.CutPrefix(to, folder); ok {
-		return rest
+	for {
+		folder, rest, below := strings.Cut(from, "/")
+		inside, same := strings.CutPrefix(to, folder+"/")
+		if !below || !same {
+			return strings.Repeat("../", strings.Count(from, "/")) + to
+		}
+		from, to = rest, inside
 	}
-	return "../" + to
 }
 
-// newView returns what the template shows for the entry at the index i.
-func newView(b *book.Book, o Options, entries []entry, i int) view {
+// languages are the links from the page to the same one in the other languages. Each has the pages of the English
+// book, see book.Translate.
+func languages(all []edition, n int, from entry) []language {
+	var out []language
+	for m, other := range all {
+		if m == n {
+			continue
+		}
+		to := other.folder + strings.TrimPrefix(from.path, all[n].folder)
+		out = append(out, language{Lang: other.Book.Lang, Href: href(from.path, to)})
+	}
+	return out
+}
+
+// newView returns what the template shows for the entry at the index i of the edition at the index n.
+func newView(agiVersion string, all []edition, n, i int) view {
+	ed := all[n]
+	b, entries := ed.Book, ed.entries
 	e := entries[i]
 	to := func(target entry) link {
 		return link{Href: href(e.path, target.path), Title: target.Title, Summary: target.Summary, Current: target.path == e.path}
 	}
 	v := view{
-		entry: e, Home: e.section == "", Draft: e.page.Draft,
-		Root: strings.TrimSuffix(href(e.path, "index.html"), "index.html"), EPUB: href(e.path, EPUBName), Version: o.Version,
+		entry: e, T: ed.texts, Lang: b.Lang, Home: e.section == "", Draft: e.page.Draft, Languages: languages(all, n, e),
+		Root: href(e.path, ""), HomeHref: href(e.path, ed.folder+"index.html"),
+		EPUB: href(e.path, EPUBName(b.Lang)), Version: agiVersion,
+	}
+	if e.isPage() && !e.page.Draft && e.page.Lang != b.Lang {
+		v.Untranslated = e.page.Lang
+	}
+	for _, l := range v.Languages {
+		if e.page.Outdated && l.Lang == book.English {
+			v.English = l.Href
+		}
 	}
 	for j, other := range entries {
 		if !other.listed {
@@ -199,7 +262,10 @@ func newView(b *book.Book, o Options, entries []entry, i int) view {
 		}
 	}
 	v.PageKey = path.Join(string(e.section), e.page.Name)
-	v.Body = body(b.RewriteLinks(e.page.XHTML, func(target book.Page) string { return href(e.path, pagePath(target)) }))
+	v.Body = body(b.RewriteLinks(e.page.XHTML, func(target book.Page) string { return href(e.path, ed.folder+pagePath(target)) }))
+	if v.Untranslated != "" {
+		return v // the questions of the site are not in the language of the page
+	}
 	for _, q := range e.page.Questions {
 		v.Questions = append(v.Questions, question{Question: q, Key: fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%#v", q)))[:12]})
 	}

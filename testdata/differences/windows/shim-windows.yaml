@@ -10,7 +10,7 @@
 # TestWindowsGoldensJustified reads this directory.
 goos: [windows]
 differences:
-  - path: "bad-flags/*/stderr"
+  - path: "bad-flags/01-install-no-yes/stderr"
     reason: "The plan printed before the --yes error has no hook-shim line: agi writes no shim on Windows."
     decision: "docs/windows.md (RIG-60): Hook shell, entry form and the fixed shim"
   - path: "commit-user-claude/*/HOME/.local/state/agent-config/manifest.json"

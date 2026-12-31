@@ -1,0 +1,27 @@
+- question: Quieres saber qué archivos tocaría una instalación de `commit` y no quieres que cambie nada todavía. ¿Qué ejecutas?
+  answers:
+    - text: "`agi install commit --dry-run`"
+      correct: true
+      explanation: Muestra lo que escribiría y no cambia nada.
+    - text: "`agi status`"
+      explanation: Muestra lo que agi ya escribió. Antes de instalar no puede mostrar lo que `commit` agregaría.
+    - text: "`agi install commit` y después `agi uninstall commit`"
+      explanation: Esto escribe los archivos y luego los quita, así que algo sí cambia. Además agrega la guía, que no se va con esa desinstalación.
+- question: Ejecutaste `agi uninstall commit`, pero la skill `agi` sigue ahí. ¿Por qué?
+  answers:
+    - text: La desinstalación falló a la mitad
+      explanation: Nada falló. La desinstalación avisa en una nota que la guía sigue instalada.
+    - text: Es parte del elemento `guide`, que se quita aparte
+      correct: true
+      explanation: La guía llegó con tu instalación para tu usuario. `agi uninstall guide` la quita, y agi ya no la vuelve a agregar por su cuenta.
+    - text: Es un respaldo que agi guarda de tus propios archivos
+      explanation: Los respaldos están en la carpeta `~/.local/state/agent-config`. La skill `agi` es parte de la guía.
+- question: Instalaste `commit` mientras tenías abierta una sesión de tu agente. Esa sesión sigue escribiendo mensajes de commit largos. ¿Qué haces?
+  answers:
+    - text: Instalar el elemento otra vez
+      explanation: Los archivos ya están en el disco. La sesión abierta no los ha cargado.
+    - text: Desinstalar la guía
+      explanation: La guía le explica a tu agente los comandos de agi. No es lo que impide que tu agente use las reglas de commit.
+    - text: Iniciar una sesión nueva
+      correct: true
+      explanation: Una sesión lee sus archivos al inicio, así que una iniciada después de instalar ya tiene las reglas nuevas.

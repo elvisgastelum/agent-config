@@ -1,0 +1,36 @@
+- question: Tus pruebas fallan y dejan una salida muy larga. ¿Qué le das al agente?
+  answers:
+    - text: La salida completa, pegada en tu mensaje.
+      explanation: Entonces toda se queda en la sesión y se procesa otra vez en cada paso posterior.
+    - text: La ruta de un archivo que tiene la salida, y tu pregunta.
+      correct: true
+      explanation: Un agente auxiliar puede leer el archivo y responder en unas cuantas líneas, así que la salida larga no entra a tu sesión.
+    - text: Solo la última línea de la salida, pegada en tu mensaje.
+      explanation: Muchas veces el primer error está mucho más arriba. Con una ruta, un agente auxiliar puede verlo todo.
+- question: Terminaste un ticket y acordaste algo que afecta al siguiente. ¿Qué haces primero?
+  answers:
+    - text: Le pides al agente que escriba la decisión en el ticket o en el plan.
+      correct: true
+      explanation: Una sesión nueva no sabe nada de la conversación anterior. Solo puede leer lo que se guardó.
+    - text: Abres de inmediato una sesión nueva y nombras el siguiente ticket.
+      explanation: La decisión solo existe en la conversación anterior, así que la sesión nueva nunca se entera.
+    - text: Sigues en la misma sesión con el siguiente ticket para que no se pierda nada.
+      explanation: La sesión sigue creciendo, y cuando se llena, su parte más vieja se resume, y eso puede perder detalles.
+- question: En Claude Code, tu sesión quiere leer completo un archivo largo, y la lectura se rechaza. ¿Qué significa?
+  answers:
+    - text: El archivo está dañado y primero tienes que repararlo.
+      explanation: El archivo no tiene nada malo. El rechazo es por cuánto entraría a la sesión.
+    - text: El agente ya no puede trabajar con este archivo.
+      explanation: Sí puede trabajar con él, por medio de un agente auxiliar o leyendo solo la parte que necesita.
+    - text: La protección está funcionando, y el agente manda a un agente auxiliar o lee una parte.
+      correct: true
+      explanation: La protección evita que los archivos largos entren a tu sesión. No es un error, y puedes cambiar el límite.
+- question: Un agente auxiliar informa que falta un filtro en una función. ¿Qué debe pasar antes de que cambie el código?
+  answers:
+    - text: El agente lee las líneas exactas que está por cambiar.
+      correct: true
+      explanation: Un resumen puede estar mal. Leer esas pocas líneas cuesta poco y lo detecta.
+    - text: El agente cambia el código de inmediato, con base en el informe.
+      explanation: El informe es un resumen, y un resumen puede estar mal o dejar algo fuera.
+    - text: El agente vuelve a leer todo el proyecto para estar seguro.
+      explanation: Eso llena la sesión con lo que el agente auxiliar debía dejar fuera. Las líneas en cuestión bastan.

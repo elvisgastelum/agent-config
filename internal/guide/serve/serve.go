@@ -19,6 +19,7 @@ const DefaultPort = 4747
 // Options says what Run serves and how it tells the person about it.
 type Options struct {
 	Files    fs.FS                  // the files to serve; index.html answers for its folder
+	Path     string                 // where the person starts, such as "es-MX/"; "" is the root
 	Port     int                    // the exact port, or 0 for DefaultPort with a free one as fallback
 	Out      io.Writer              // gets the address and the notes
 	Terminal bool                   // whether standard output is a terminal: only then the browser opens
@@ -35,7 +36,7 @@ func Run(ctx context.Context, o Options) error {
 		return err
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
-	if _, err := io.WriteString(o.Out, greeting(o.Port, port)); err != nil {
+	if _, err := io.WriteString(o.Out, greeting(o.Port, port, o.Path)); err != nil {
 		_ = listener.Close()
 		return err
 	}
@@ -59,7 +60,7 @@ func Run(ctx context.Context, o Options) error {
 			open = openBrowser
 		}
 		opened = make(chan error, 1)
-		go func() { opened <- open(addressOf(port)) }()
+		go func() { opened <- open(addressOf(port) + o.Path) }()
 	}
 	for {
 		select {
@@ -84,8 +85,8 @@ func Run(ctx context.Context, o Options) error {
 }
 
 // greeting is the text Run writes first: a note when the default port was taken, then the address.
-func greeting(asked, port int) string {
-	text := fmt.Sprintf("Serving on %s\nPress Ctrl+C to stop.\n", addressOf(port))
+func greeting(asked, port int, path string) string {
+	text := fmt.Sprintf("Serving on %s\nPress Ctrl+C to stop.\n", addressOf(port)+path)
 	if asked == 0 && port != DefaultPort {
 		text = fmt.Sprintf("note: port %d is not free, using %d\n", DefaultPort, port) + text
 	}

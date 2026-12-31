@@ -10,6 +10,8 @@ import (
 	"runtime/debug"
 	"testing"
 	"time"
+
+	"github.com/elvisgastelum/agent-config/internal/guide/book"
 )
 
 // epubFolder is an empty current folder in a sandbox home.
@@ -31,10 +33,10 @@ func fullPath(t *testing.T, name string) string {
 	return path
 }
 
-func epubBytes(t *testing.T) string {
+func epubBytes(t *testing.T, lang book.Lang) string {
 	t.Helper()
 	agiVersion, date := thisBuild()
-	data, err := guideEPUB(guideBookOf(t), agiVersion, date)
+	data, err := guideEPUB(guideBookOf(t, lang), agiVersion, date)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +59,7 @@ func names(t *testing.T, dir string) []string {
 
 func TestGuideEPUBFile(t *testing.T) {
 	dir := epubFolder(t)
-	want := epubBytes(t)
+	want := epubBytes(t, book.English)
 	path := fullPath(t, "agi-guide.epub")
 	write := func(args ...string) {
 		t.Helper()
@@ -89,12 +91,30 @@ func TestGuideEPUBFile(t *testing.T) {
 	}
 }
 
+func TestGuideEPUBInSpanish(t *testing.T) {
+	dir := epubFolder(t)
+	runWant(t, ExitOK, "guide", "--epub", "--lang=es-MX")
+	want := epubBytes(t, book.Spanish)
+	if got := names(t, dir); !reflect.DeepEqual(got, []string{"agi-guide.es-MX.epub"}) || readFile(t, got[0]) != want {
+		t.Errorf("the folder has %q, or other bytes than the Spanish EPUB", got)
+	}
+	if want == epubBytes(t, book.English) {
+		t.Error("the Spanish EPUB is the English one")
+	}
+	_, errs := runWant(t, ExitUsage, "guide", "--epub=.", "--lang=es-MX")
+	wants(t, "a folder", errs, "agi-guide.es-MX.epub --lang=es-MX`")
+	runWant(t, ExitOK, "guide", "--lang", "es-mx", "--epub=mine.epub")
+	if readFile(t, "mine.epub") != want {
+		t.Error("the file I named has other bytes")
+	}
+}
+
 // No shell expands the ~ of --epub=~/guide.epub.
 func TestGuideEPUBInHome(t *testing.T) {
 	home := contentEnv(t)
 	out, _ := runWant(t, ExitOK, "guide", "--epub=~/guide.epub")
 	path := filepath.Join(home, "guide.epub")
-	if out != "Wrote "+path+"\n" || readFile(t, path) != epubBytes(t) {
+	if out != "Wrote "+path+"\n" || readFile(t, path) != epubBytes(t, book.English) {
 		t.Errorf("stdout=%q, want the file %s", out, path)
 	}
 	if got := names(t, "."); len(got) != 0 {
@@ -160,7 +180,7 @@ func TestGuideEPUBThroughALink(t *testing.T) {
 	if st, err := os.Lstat("link.epub"); err != nil || st.Mode()&os.ModeSymlink == 0 {
 		t.Errorf("the link is no link anymore: %v", err)
 	}
-	if readFile(t, "real.epub") != epubBytes(t) {
+	if readFile(t, "real.epub") != epubBytes(t, book.English) {
 		t.Error("the file the link leads to has not the new bytes")
 	}
 }

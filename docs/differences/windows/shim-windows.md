@@ -5,7 +5,7 @@
 Part of the [intentional differences](../../intentional-differences.md) from TypeScript 0.26.
 
 - The plan printed before the --yes error has no hook-shim line: agi writes no shim on Windows. (decision: docs/windows.md (RIG-60): Hook shell, entry form and the fixed shim)
-  - `bad-flags/*/stderr`
+  - `bad-flags/01-install-no-yes/stderr`
 - The manifest has no hook-shim file record: agi writes no shim on Windows. (decision: docs/windows.md (RIG-60): Hook shell, entry form and the fixed shim)
   - `commit-user-claude/*/HOME/.local/state/agent-config/manifest.json`
   - `content-installed/*/HOME/.local/state/agent-config/manifest.json`

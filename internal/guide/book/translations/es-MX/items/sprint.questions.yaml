@@ -1,0 +1,9 @@
+- question: El sprint se cierra y el ticket del archivo de reservaciones no está terminado. ¿Qué pasa con sus 3 puntos?
+  answers:
+    - text: No cuentan para la velocidad, y el siguiente `/sprint plan` vuelve a ofrecer el ticket.
+      correct: true
+      explanation: La velocidad es lo que tu equipo de verdad terminó. El ticket sigue abierto.
+    - text: Cuentan la mitad para la velocidad.
+      explanation: Solo cuentan los puntos terminados.
+    - text: El ticket se borra.
+      explanation: El ticket sigue abierto, así que el trabajo no se pierde.

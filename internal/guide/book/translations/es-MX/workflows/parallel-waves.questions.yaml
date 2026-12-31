@@ -1,0 +1,36 @@
+- question: Dos tickets no esperan a nada, pero los dos cambian el mismo archivo. ¿Qué hace el agente?
+  answers:
+    - text: Construye los dos a la vez y deja que la fusión arregle el archivo.
+      explanation: Dos cambios a un mismo archivo pueden acabar en conflicto. Una ola solo tiene tickets que no comparten archivos.
+    - text: Pasa el segundo ticket a la siguiente ola.
+      correct: true
+      explanation: El primer ticket se fusiona antes de que se construya el segundo, así que los dos agentes nunca cambian el archivo al mismo tiempo.
+    - text: Junta los dos tickets y se los da a un solo agente auxiliar.
+      explanation: Cada ticket conserva su propio agente auxiliar y su pull request. Solo cambia la ola del segundo.
+- question: Quieres aprobar el trabajo antes de que algo de él llegue a `main`. ¿Qué haces?
+  answers:
+    - text: Ejecutas primero `/brief` con el id de la épica y eliges la rama de la épica.
+      correct: true
+      explanation: Las olas se fusionan en la rama de la épica, y el agente te pide tu aprobación antes de que la épica avance más.
+    - text: Esperas a que termine la ola y después apruebas cada pull request abierto.
+      explanation: Estas ejecuciones fusionan por sí solas los pull requests terminados, así que no puedes contar con que sigan abiertos.
+    - text: Escribes `/continue parallel 2`, para que se construyan menos tickets a la vez.
+      explanation: El número limita cuántos tickets se construyen juntos. Los pull requests terminados se siguen fusionando sin ti.
+- question: Tus tickets son base de datos, luego servidor, luego página, y cada uno espera al anterior. ¿Qué ayuda?
+  answers:
+    - text: Permitir más tickets por ejecución con un número más alto.
+      explanation: El número solo es un límite. Aquí nunca hay más de un ticket listo, así que un límite más alto no cambia nada.
+    - text: Quitarles las esperas a los tickets, para que todos empiecen juntos.
+      explanation: Los tickets posteriores siguen necesitando los resultados anteriores. Sus agentes tendrían que adivinar lo que todavía no existe.
+    - text: Poner la parte compartida en un primer ticket pequeño y dividir el resto en tickets que funcionen por sí solos.
+      correct: true
+      explanation: Cuando se fusiona el primer ticket, los demás ya no esperan nada más y se pueden construir en una sola ola.
+- question: Tu proyecto no tiene pruebas y tienes varios tickets listos. ¿Cuál es la forma más segura?
+  answers:
+    - text: Construirlos en olas, porque cada uno se comprueba otra vez antes de fusionarlo.
+      explanation: Sin pruebas, las comprobaciones no pueden decir si el cambio hace lo que debe, así que se puede fusionar un cambio que rompe algo.
+    - text: Construir un ticket a la vez con `/continue` y ver cada uno tú.
+      correct: true
+      explanation: Esa ejecución se detiene con un pull request abierto, así que tú decides si el cambio está bien.
+    - text: Construir olas de dos tickets, para que haya menos que pueda salir mal a la vez.
+      explanation: Las olas más pequeñas también se fusionan solas. Nadie ha visto el cambio antes de que entre.

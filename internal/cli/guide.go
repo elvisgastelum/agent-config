@@ -14,6 +14,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/catalog"
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/guide"
+	"github.com/elvisgastelum/agent-config/internal/guide/book"
 	"github.com/elvisgastelum/agent-config/internal/guide/card"
 	"github.com/elvisgastelum/agent-config/internal/guide/cards"
 	"github.com/elvisgastelum/agent-config/internal/guide/serve"
@@ -34,10 +35,11 @@ func init() {
 			{form: "guide", text: "print the overview"},
 			{form: "guide list", text: "list every page"},
 			{form: "guide <name>", text: "print one page: a command, an item, a workflow or a concept"},
-			{form: "guide --serve [--port=<n>]", text: fmt.Sprintf("open the guide for people in your browser, until you press\n"+
-				"Ctrl+C; on port %d, or a free one when it is taken", serve.DefaultPort)},
-			{form: "guide --epub[=<file>] [--force]", text: "write the guide for people as an EPUB for an e-reader:\n" +
-				web.EPUBName + " in this folder, or <file>;\n" +
+			{form: "guide --serve [--port=<n>] [--lang=<language>]", text: fmt.Sprintf("open the guide for people in your browser, until you press\n"+
+				"Ctrl+C; on port %d, or a free one when it is taken;\n"+
+				"in en-US, or in es-MX for Spanish", serve.DefaultPort)},
+			{form: "guide --epub[=<file>] [--force] [--lang=<language>]", text: "write the guide for people as an EPUB for an e-reader:\n" +
+				web.EPUBName(book.English) + " in this folder, or <file>;\n" +
 				"a file that is there stays, unless you add --force"},
 		},
 		flags: flagSection(flagsHelp),
@@ -47,25 +49,25 @@ func init() {
 // guideOptions are the options of `agi guide` as typed.
 type guideOptions struct {
 	serve, force bool
-	port         portValue
+	port, lang   guideValue
 	epub         string
 }
 
-// portValue is what stands after --port. A --help there still asks for the help, also when another --port
-// follows: the guards let every call of guide with --help pass.
-type portValue struct {
+// guideValue is what stands after --port or --lang. A --help there still asks for the help, also when the option
+// follows once more: the guards let every call of guide with --help pass.
+type guideValue struct {
 	typed string
 	help  bool
 }
 
-func (p *portValue) String() string { return p.typed }
-func (p *portValue) Type() string   { return "string" }
+func (v *guideValue) String() string { return v.typed }
+func (v *guideValue) Type() string   { return "string" }
 
-func (p *portValue) Set(s string) error {
+func (v *guideValue) Set(s string) error {
 	if s == "--help" || s == "-h" {
-		p.help = true
+		v.help = true
 	} else {
-		p.typed = s
+		v.typed = s
 	}
 	return nil
 }
@@ -81,22 +83,45 @@ func newGuideCommand() *cobra.Command {
 	fs := cmd.Flags()
 	fs.BoolVar(&o.serve, "serve", false, "open the guide for people in your browser, until you press Ctrl+C")
 	fs.Var(&o.port, "port", fmt.Sprintf("with `--serve`: use exactly this port, from 1 to 65535 (default: %d, or a free one when it is taken)", serve.DefaultPort))
-	fs.StringVar(&o.epub, "epub", "", "write the guide for people as an EPUB for an e-reader: `"+web.EPUBName+"` in the current folder, or the file you name with `--epub=<file>`")
-	fs.Lookup("epub").NoOptDefVal = web.EPUBName
+	fs.Var(&o.lang, "lang", "with `--serve` or `--epub`: the language, "+orList(quoted(guideLangs()))+" (default: `"+string(book.English)+"`)")
+	fs.StringVar(&o.epub, "epub", "", "write the guide for people as an EPUB for an e-reader: `"+web.EPUBName(book.English)+"` in the current folder, or the file you name with `--epub=<file>`")
+	fs.Lookup("epub").NoOptDefVal = epubHere
 	fs.BoolVar(&o.force, "force", false, "with `--epub`: replace the file when it is there already")
 	return cmd
 }
 
+// epubHere is the value of --epub without a file. No file can have this name.
+const epubHere = "\x00"
+
+// guideLangs are the values that --lang takes.
+func guideLangs() []string {
+	var out []string
+	for _, l := range book.Langs() {
+		out = append(out, string(l))
+	}
+	return out
+}
+
 // runGuide is a call of `agi guide`: a page for agents, or with an option the guide for people.
 func runGuide(cmd *cobra.Command, o guideOptions, args []string) error {
-	toFile, port := cmd.Flags().Changed("epub"), cmd.Flags().Changed("port")
+	toFile, port, hasLang := cmd.Flags().Changed("epub"), cmd.Flags().Changed("port"), cmd.Flags().Changed("lang")
+	lang := book.English
+	if at := slices.IndexFunc(book.Langs(), func(l book.Lang) bool { return strings.EqualFold(string(l), o.lang.typed) }); at >= 0 {
+		lang = book.Langs()[at]
+	} else if hasLang {
+		lang = ""
+	}
 	switch {
-	case o.port.help:
+	case o.port.help || o.lang.help:
 		return cmd.Help()
 	case o.serve && toFile:
 		return usageErrorf("--serve and --epub do not go together; type `agi guide --serve` or `agi guide --epub`")
 	case port && !o.serve:
 		return usageErrorf("--port goes only with --serve; type `agi guide --serve --port=<n>`")
+	case hasLang && !o.serve && !toFile:
+		return usageErrorf("--lang goes only with --serve or --epub; type `agi guide --serve --lang=<language>`")
+	case lang == "":
+		return usageErrorf("--lang takes %s, not %q; type for example `agi guide --serve --lang=%s`", orList(guideLangs()), o.lang.typed, book.Spanish)
 	case o.force && !toFile:
 		return usageErrorf("--force goes only with --epub; type `agi guide --epub --force`")
 	case o.serve && len(args) > 0:
@@ -106,9 +131,12 @@ func runGuide(cmd *cobra.Command, o guideOptions, args []string) error {
 	case toFile && o.epub == "":
 		return usageErrorf("--epub= names no file; type `agi guide --epub`, or `agi guide --epub=<file>`")
 	case o.serve:
-		return serveGuide(cmd, o.port.typed, port)
+		return serveGuide(cmd, o.port.typed, port, lang)
 	case toFile:
-		return writeGuide(cmd, o)
+		if o.epub == epubHere {
+			o.epub = web.EPUBName(lang)
+		}
+		return writeGuide(cmd, o, lang)
 	}
 	return printGuide(cmd, args)
 }
@@ -134,9 +162,9 @@ func printGuide(cmd *cobra.Command, args []string) error {
 // runServer is a seam for tests.
 var runServer = serve.Run
 
-// serveGuide shows the guide for people as a website until the person stops it. Without an exact port it takes
-// the default one or a free one.
-func serveGuide(cmd *cobra.Command, port string, exact bool) error {
+// serveGuide shows the guide for people as a website until the person stops it, from the home page in the language.
+// Without an exact port it takes the default one or a free one.
+func serveGuide(cmd *cobra.Command, port string, exact bool, lang book.Lang) error {
 	var number uint64
 	if exact {
 		var err error
@@ -152,12 +180,12 @@ func serveGuide(cmd *cobra.Command, port string, exact bool) error {
 		return err
 	}
 	out := cmd.OutOrStdout()
-	return runServer(ctx, serve.Options{Files: site, Port: int(number), Out: out, Terminal: isTerminal(out)})
+	return runServer(ctx, serve.Options{Files: site, Path: web.Folder(lang), Port: int(number), Out: out, Terminal: isTerminal(out)})
 }
 
-// writeGuide writes the guide for people to the file that --epub names.
-func writeGuide(cmd *cobra.Command, o guideOptions) error {
-	b, err := GuideBook()
+// writeGuide writes the guide for people in the language to the file that --epub names.
+func writeGuide(cmd *cobra.Command, o guideOptions, lang book.Lang) error {
+	b, err := GuideBook(lang)
 	if err != nil {
 		return err
 	}
@@ -166,7 +194,7 @@ func writeGuide(cmd *cobra.Command, o guideOptions) error {
 	if err != nil {
 		return err
 	}
-	path, err := saveEPUB(o.epub, data, o.force)
+	path, err := saveEPUB(o.epub, data, o.force, lang)
 	if err != nil {
 		return err
 	}

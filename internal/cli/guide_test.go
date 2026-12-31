@@ -18,6 +18,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/commands"
 	"github.com/elvisgastelum/agent-config/internal/config"
 	"github.com/elvisgastelum/agent-config/internal/guide"
+	"github.com/elvisgastelum/agent-config/internal/guide/book"
 	"github.com/elvisgastelum/agent-config/internal/guide/card"
 	"github.com/elvisgastelum/agent-config/internal/guide/cards"
 	"github.com/elvisgastelum/agent-config/internal/guide/serve"
@@ -82,16 +83,23 @@ func TestGuideServe(t *testing.T) {
 	contentEnv(t)
 	t.Chdir(t.TempDir())
 	calls := fakeServer(t)
-	file := filepath.Join(t.TempDir(), "guide.epub")
-	runWant(t, ExitOK, "guide", "--epub="+file)
-	want := readFile(t, file)
+	want := map[string]string{}
+	for _, lang := range guideLangs() {
+		file := filepath.Join(t.TempDir(), "guide.epub")
+		runWant(t, ExitOK, "guide", "--epub="+file, "--lang="+lang)
+		want[web.EPUBName(book.Lang(lang))] = readFile(t, file)
+	}
 	for _, tt := range []struct {
 		args []string
 		port int
+		path string
 	}{
-		{[]string{"--serve"}, 0},
-		{[]string{"--serve", "--port=8080"}, 8080},
-		{[]string{"--serve", "--port", "8080"}, 8080},
+		{[]string{"--serve"}, 0, ""},
+		{[]string{"--serve", "--port=8080"}, 8080, ""},
+		{[]string{"--serve", "--port", "8080"}, 8080, ""},
+		{[]string{"--serve", "--lang=en-US"}, 0, ""},
+		{[]string{"--serve", "--lang=es-MX"}, 0, "es-MX/"},
+		{[]string{"--lang", "ES-mx", "--serve", "--port=8080"}, 8080, "es-MX/"},
 	} {
 		*calls = nil
 		out := guideOutput(t, tt.args...)
@@ -99,14 +107,16 @@ func TestGuideServe(t *testing.T) {
 			t.Fatalf("%q: %d calls of the server", tt.args, len(*calls))
 		}
 		o := (*calls)[0]
-		if o.Port != tt.port || o.Terminal || o.Open != nil || out != "served\n" {
-			t.Errorf("%q: port %d, terminal %v, open set %v, stdout %q", tt.args, o.Port, o.Terminal, o.Open != nil, out)
+		if o.Port != tt.port || o.Path != tt.path || o.Terminal || o.Open != nil || out != "served\n" {
+			t.Errorf("%q: port %d, path %q, terminal %v, open set %v, stdout %q", tt.args, o.Port, o.Path, o.Terminal, o.Open != nil, out)
 		}
-		if _, err := fs.ReadFile(o.Files, "index.html"); err != nil {
+		if _, err := fs.ReadFile(o.Files, o.Path+"index.html"); err != nil {
 			t.Errorf("%q: %v", tt.args, err)
 		}
-		if got, err := fs.ReadFile(o.Files, web.EPUBName); err != nil || string(got) != want {
-			t.Errorf("%q: the EPUB of the site differs from that of --epub: %v", tt.args, err)
+		for name, data := range want {
+			if got, err := fs.ReadFile(o.Files, name); err != nil || string(got) != data {
+				t.Errorf("%q: %s of the site differs from that of --epub: %v", tt.args, name, err)
+			}
 		}
 	}
 }
@@ -121,6 +131,8 @@ func TestGuideOptionsRefused(t *testing.T) {
 		portIt  = "`agi guide --serve --port=<n>`"
 		forceIt = "`agi guide --epub --force`"
 		number  = "`agi guide --serve --port=8080`"
+		langIt  = "`agi guide --serve --lang=<language>`"
+		langs   = "en-US or es-MX"
 	)
 	for _, tt := range []struct {
 		args []string
@@ -141,6 +153,12 @@ func TestGuideOptionsRefused(t *testing.T) {
 		{[]string{"--serve", "--port=-1"}, number},
 		{[]string{"--serve", "--port=abc"}, number},
 		{[]string{"--serve", "--port="}, number},
+		{[]string{"--lang=es-MX"}, langIt},
+		{[]string{"list", "--lang=es-MX"}, langIt},
+		{[]string{"query", "--lang=es"}, langIt},
+		{[]string{"--serve", "--lang=es"}, langs},
+		{[]string{"--serve", "--lang="}, langs},
+		{[]string{"--epub", "--lang=fr-FR"}, langs},
 	} {
 		code, out, errs := run(append([]string{"guide"}, tt.args...)...)
 		if code != ExitUsage || out != "" {
@@ -161,9 +179,10 @@ func TestGuideHelpWins(t *testing.T) {
 	t.Chdir(t.TempDir())
 	calls := fakeServer(t)
 	all := [][]string{{"guide", "--serve", "--port", "--help"}, {"--help", "guide", "--epub"},
-		{"guide", "--serve", "--port", "--help", "--port", "4999"}, {"guide", "--serve", "--port", "-h", "--port=4999"}}
+		{"guide", "--serve", "--port", "--help", "--port", "4999"}, {"guide", "--serve", "--port", "-h", "--port=4999"},
+		{"guide", "--serve", "--lang", "--help"}, {"guide", "--epub", "--lang", "-h", "--lang=es-MX"}}
 	for _, help := range []string{"--help", "-h"} {
-		for _, option := range [][]string{{"--serve"}, {"--epub"}, {"--port", "80"}, {"--force"}} {
+		for _, option := range [][]string{{"--serve"}, {"--epub"}, {"--port", "80"}, {"--force"}, {"--lang", "es"}} {
 			all = append(all, slices.Concat([]string{"guide", help}, option), slices.Concat([]string{"guide"}, option, []string{help}))
 		}
 	}

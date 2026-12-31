@@ -1,13 +1,13 @@
-- question: Your team agreed that everyone working on the booking app follows the same commit rule. Where do you install `commit`?
+- question: Your team agreed that everyone working on the bookings app follows the same commit rule. Where do you install `commit`?
   answers:
-    - text: For your user, so that it counts in the booking app too.
+    - text: For your user, so that it counts in the bookings app too.
       explanation: That counts only for you, on this computer. Your teammates get nothing.
     - text: In the project, and you commit the files.
       correct: true
       explanation: The files travel with the repository, and each teammate needs agi.
     - text: In the project, without committing the files.
       explanation: Teammates get the item only through the committed files.
-- question: You installed `commit` for your user and in the booking app. In that repository you run `agi uninstall commit`. Which copy is left?
+- question: You installed `commit` for your user and in the bookings app. In that repository you run `agi uninstall commit`. Which copy is left?
   answers:
     - text: Neither copy, because the name is the same.
       explanation: The copies are separate, and each is removed by itself.

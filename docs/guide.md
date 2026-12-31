@@ -36,12 +36,17 @@ agi guide --serve --port=8080   # the same, on exactly this port
 agi guide --epub                # write agi-guide.epub in this folder, for an e-reader
 agi guide --epub=my-guide.epub  # write it to this file
 agi guide --epub --force        # replace the file when it is there already
+agi guide --serve --lang=es-MX  # in Spanish; --lang goes with --epub too
 ```
 
 It says why you would use agi, takes one idea from the first note to a merged pull request, and has a
 page for every workflow, item, concept and command. The website also asks questions about most pages
-and has a button that downloads the EPUB. The EPUB leaves the questions out. Both show the version of
-agi they are for.
+and has a button that downloads the EPUB. The EPUB, "The Agent Config Guide", has a cover and leaves the
+questions out. Both show the version of agi they are for.
+
+The guide for people is in English (`en-US`) and in the Spanish of Mexico (`es-MX`). The website has both:
+a button on each page leads to the same page in the other language. The guide for agents and the messages of
+agi are in English only.
 
 | Option | What it does |
 | --- | --- |
@@ -49,12 +54,13 @@ agi they are for.
 | `--port=<n>` | With `--serve`: this port exactly, from 1 to 65535. When it is taken, agi stops. Without the option it is 4747, or a free one when 4747 is taken. The browser keeps your answers to the questions by address, so on another port you start again. |
 | `--epub`, `--epub=<file>` | Writes the EPUB. A file name needs the `=`: in `agi guide --epub my-guide.epub` it counts as a page name, and agi refuses it. A file that is there already stays, and agi exits with status 2. |
 | `--force` | With `--epub`: replaces that file. |
+| `--lang=<language>` | With `--serve` or `--epub`: `en-US` or `es-MX`, in any letter case. With `--serve` it is the language of the first page. The Spanish EPUB is `agi-guide.es-MX.epub` when you name no file. Without the option it is `en-US`. |
 
 `--serve` and `--epub` do not go together, and neither takes a page name. An agent runs them only when
 you ask: one keeps a server running and the other writes a file, so the guards named above refuse both.
 
 From v0.37.1 on, the website is also at https://elvisgastelum.github.io/agent-config/, with the
-EPUB as a download.
+EPUB as a download. The Spanish pages are in its folder `es-MX/`, from the first release after v0.37.1 on.
 
 ### Add or update a page
 
@@ -71,8 +77,13 @@ runs in parallel never edits the same file.
 The questions of a page and its diagrams are files next to it. [The README of the
 package](../internal/guide/book/README.md) describes the format.
 
+Each page has a Spanish translation in `internal/guide/book/translations/es-MX`, and the texts of the
+command pages have theirs in `internal/cli/guide.es-MX.yaml`. When you change an English text, a test names the
+translation to update. You need no Spanish for that: mark the translation as not up to date, and readers
+see a note. The README says how, under "Translations".
+
 ```sh
-go test ./internal/guide/... && go test ./internal/cli -run GuideBook
+go test ./internal/guide/... && go test ./internal/cli -run Guide
 ```
 
 This names each file with a fault, and the file to add when an item, a workflow or a concept has no

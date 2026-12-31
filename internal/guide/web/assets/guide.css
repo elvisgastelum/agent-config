@@ -66,6 +66,11 @@ html:not(.js) .js-only { display: none; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
 .brand { margin-right: auto; color: var(--text); font-weight: 700; text-decoration: none; }
 .brand:hover { text-decoration: underline; }
+.languages { display: flex; gap: 0.5rem; }
+@media (max-width: 30rem) {
+  .brand { width: 100%; }
+  header button, header .button { padding-inline: 0.55rem; }
+}
 
 /* The contents: a panel behind a button on a narrow screen, a column on a wide one. */
 #_nav { font-size: 0.9375rem; line-height: 1.4; }
@@ -93,6 +98,7 @@ main { max-width: 42rem; min-width: 0; }
 .lead { color: var(--muted); font-size: 1.1875rem; line-height: 1.5; }
 .section { margin: 1.5rem 0 -1rem; font-size: 0.9375rem; }
 .note { padding: 0.6rem 0.9rem; background: var(--panel); border-left: 3px solid var(--muted); }
+.section + .note { margin-top: 1.5rem; }
 
 .pages { list-style: none; padding: 0; }
 .pages li { padding: 0.65rem 0; margin: 0; border-top: 1px solid var(--line); }

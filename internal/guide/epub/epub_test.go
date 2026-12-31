@@ -5,8 +5,10 @@ import (
 	"bytes"
 	"encoding/xml"
 	"errors"
+	"image/png"
 	"io"
 	"net/url"
+	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -209,7 +211,7 @@ func verify(t *testing.T, data []byte, b *book.Book) {
 			t.Errorf("%s: the address %q has no target", a.file, a.value)
 		}
 	}
-	unasked := &book.Book{Pages: slices.Clone(b.Pages)}
+	unasked := &book.Book{Lang: b.Lang, Pages: slices.Clone(b.Pages)}
 	for i := range unasked.Pages {
 		unasked.Pages[i].Questions = nil
 	}
@@ -258,7 +260,7 @@ func TestContainer(t *testing.T) {
 		}
 	}
 	want := []string{"mimetype", "META-INF/container.xml", "EPUB/package.opf", "EPUB/nav.xhtml", "EPUB/toc.ncx",
-		"EPUB/style.css", "EPUB/title.xhtml", "EPUB/start-intro.xhtml", "EPUB/intro.svg", "EPUB/items-planning.xhtml",
+		"EPUB/style.css", "EPUB/cover.png", "EPUB/title.xhtml", "EPUB/start-intro.xhtml", "EPUB/intro.svg", "EPUB/items-planning.xhtml",
 		"EPUB/items-facts.xhtml", "EPUB/commands-planning.xhtml"}
 	if !slices.Equal(names, want) {
 		t.Errorf("files = %v, want %v", names, want)
@@ -272,7 +274,7 @@ func TestContainer(t *testing.T) {
 func TestPages(t *testing.T) {
 	all := unzip(t, write(t, small(t, files()), options))
 	for name, want := range map[string][]string{
-		"EPUB/title.xhtml": {"<h1>The agi guide</h1>", "<p>Version 1.2.3</p>", "<p>2026-12-30</p>"},
+		"EPUB/title.xhtml": {"<h1>The Agent Config Guide</h1>", "<p>Version 1.2.3</p>", "<p>2026-12-30</p>"},
 		"EPUB/start-intro.xhtml": {
 			`<p class="section">Start here</p>`, `<h1>A &amp; B &lt; &#34;C&#34;</h1>`, `<p class="summary">S</p>`,
 			`<a href="items-planning.xhtml">item</a>`, `<a href="commands-planning.xhtml">alias</a>`,
@@ -290,14 +292,70 @@ func TestPages(t *testing.T) {
 	}
 	var pack opf
 	unmarshal(t, all["EPUB/package.opf"], &pack)
-	types := map[string]string{".xhtml": "application/xhtml+xml", ".svg": "image/svg+xml", ".css": "text/css", ".ncx": "application/x-dtbncx+xml"}
+	types := map[string]string{".png": "image/png", ".xhtml": "application/xhtml+xml", ".svg": "image/svg+xml", ".css": "text/css", ".ncx": "application/x-dtbncx+xml"}
 	for _, i := range pack.Items {
-		properties := ""
-		if i.Href == "nav.xhtml" {
-			properties = "nav"
-		}
+		properties := map[string]string{"nav.xhtml": "nav", "cover.png": "cover-image"}[i.Href]
 		if i.ID != i.Href || i.MediaType != types[path.Ext(i.Href)] || i.Properties != properties {
 			t.Errorf("item = %+v", i)
+		}
+	}
+}
+
+func TestLanguage(t *testing.T) {
+	english := small(t, files())
+	b, err := book.Translate(english, book.Spanish, fstest.MapFS{
+		"es-MX/items/planning.md": {Data: []byte("---\ntitle: Planeación\nsummary: S\nsource: x\n---\n## Un ejemplo {#an-example}\n\nx\n")},
+	}, book.Generated{Section: book.Commands, Name: "planning", Title: "Planea", Summary: "H", Markdown: "equis\n", Aliases: []string{"plans"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := write(t, b, options)
+	verify(t, data, b)
+	all := unzip(t, data)
+	for name, want := range map[string][]string{
+		"EPUB/package.opf":             {`xml:lang="es-MX"`, "<dc:language>es-MX</dc:language>", "<dc:title>La guía de Agent Config</dc:title>"},
+		"EPUB/title.xhtml":             {"<h1>La guía de Agent Config</h1>", "<p>Versión 1.2.3</p>"},
+		"EPUB/nav.xhtml":               {`lang="es-MX" xml:lang="es-MX"`, "<h1>Contenido</h1>", "<span>Empieza aquí</span>"},
+		"EPUB/toc.ncx":                 {`xml:lang="es-MX"`, "<text>Elementos</text>"},
+		"EPUB/items-planning.xhtml":    {`<p class="note">La página en inglés cambió después de esta traducción.</p>` + "\n<h1>Planeación</h1>"},
+		"EPUB/start-intro.xhtml":       {"en español. Aquí está en inglés.</p>\n<div lang=\"en-US\" xml:lang=\"en-US\">\n<h1>", "</div>\n</body>"},
+		"EPUB/commands-planning.xhtml": {"<p>equis</p>"},
+	} {
+		for _, part := range want {
+			if !strings.Contains(all[name], part) {
+				t.Errorf("%s: no %q in %s", name, part, all[name])
+			}
+		}
+	}
+	if text := all["EPUB/commands-planning.xhtml"]; strings.Contains(text, "note") || strings.Contains(text, "<div") {
+		t.Errorf("a page that is translated has a note: %s", text)
+	}
+	if text := unzip(t, write(t, english, options))["EPUB/package.opf"]; !strings.Contains(text, "<dc:language>en-US</dc:language>") {
+		t.Errorf("the English package has another language: %s", text)
+	}
+}
+
+// TestCover: an e-reader finds the cover by its property, an old one by the meta element that names its id.
+func TestCover(t *testing.T) {
+	seen := map[string]book.Lang{}
+	for _, lang := range book.Langs() {
+		b := small(t, files())
+		b.Lang = lang
+		all := unzip(t, write(t, b, options))
+		if !strings.Contains(all["EPUB/package.opf"], `<meta name="cover" content="cover.png"/>`) {
+			t.Errorf("%s: the package does not name the cover: %s", lang, all["EPUB/package.opf"])
+		}
+		data := all["EPUB/cover.png"]
+		size, err := png.DecodeConfig(strings.NewReader(data))
+		if err != nil || size.Width != 1600 || size.Height != 2560 {
+			t.Errorf("%s: the cover is %d by %d, %v", lang, size.Width, size.Height, err)
+		}
+		if other, twice := seen[data]; twice {
+			t.Errorf("%s has the cover of %s", lang, other)
+		}
+		seen[data] = lang
+		if source, err := os.ReadFile("cover." + string(lang) + ".svg"); err != nil || !strings.Contains(string(source), "<text ") {
+			t.Errorf("%s: no source of the cover: %v", lang, err)
 		}
 	}
 }

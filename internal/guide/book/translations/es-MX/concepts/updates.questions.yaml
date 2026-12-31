@@ -1,0 +1,27 @@
+- question: La semana pasada salió una versión nueva de agi. ¿Cómo te enteras?
+  answers:
+    - text: Esperas el aviso que agi muestra en su siguiente comando.
+      explanation: agi no muestra avisos y nunca busca una versión nueva por su cuenta.
+    - text: Ejecutas `agi self-update --dry-run`.
+      correct: true
+      explanation: Te dice si hay una versión nueva y no cambia nada.
+    - text: Ejecutas `agi status` y lees la versión que te ofrece.
+      explanation: agi busca una versión nueva solo cuando tú se lo pides, y `agi status` no ofrece ninguna.
+- question: Ejecutaste `brew upgrade --cask elvisgastelum/tap/agent-config`. ¿Qué te falta hacer?
+  answers:
+    - text: Nada, porque Homebrew también actualiza las skills y las protecciones.
+      explanation: Homebrew solo reemplaza el programa. Los textos instalados siguen siendo los de la versión anterior.
+    - text: Ejecutar `agi install` y después reiniciar las sesiones abiertas.
+      correct: true
+      explanation: Lo primero vuelve a escribir los elementos instalados y lo segundo los carga. Una actualización tiene las dos mitades.
+    - text: Ejecutar `brew upgrade` otra vez, para que las skills también se actualicen.
+      explanation: Homebrew solo reemplaza el programa, por más veces que lo ejecutes.
+- question: Actualizaste, después cambiaste una opción de configuración de agi y luego ejecutaste `agi self-update --restore`. ¿Qué pasa con la opción?
+  answers:
+    - text: Regresa a como estaba antes de la actualización.
+      correct: true
+      explanation: El punto de restauración guarda el programa, la configuración y los elementos, así que los cambios posteriores se deshacen.
+    - text: Se queda, porque solo el programa regresa.
+      explanation: El punto de restauración guarda más que el programa. La configuración y los elementos también regresan.
+    - text: Se queda hasta que restaures una segunda vez.
+      explanation: La primera restauración ya la deshace. Una segunda trae de regreso la versión más nueva.

@@ -31,7 +31,7 @@ plan 12-2026/bookings-export: progress from local
 ticket          tracker  title          status  owner  source
 --------------  -------  -------------  ------  -----  ------
 1mb4kn7gbeycb6  -        Export button  todo    -      local
-1mb4kn7h389jra  -        Export file    todo    -      local
+1mb4kn7h389jra  -        Bookings file  todo    -      local
 ```
 
 With `brief` and `continue` installed, the report ends:

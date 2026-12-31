@@ -67,9 +67,14 @@ var (
 	idOf    = regexp.MustCompile(`\sid="([^"]*)"`)
 )
 
-func build(t *testing.T, b *book.Book) fs.FS {
+// build returns the site of the books, one for each language.
+func build(t *testing.T, books ...*book.Book) fs.FS {
 	t.Helper()
-	site, err := Site(b, Options{EPUB: []byte(epub), Version: version})
+	var editions []Edition
+	for _, b := range books {
+		editions = append(editions, Edition{Book: b, EPUB: []byte(epub + string(b.Lang))})
+	}
+	site, err := Site(version, editions...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,19 +117,42 @@ func targets(from, text string) []string {
 	return out
 }
 
-// books are the test book and the book of the real pages.
-func books(t *testing.T) map[string]*book.Book {
+// spanish translates the test book, all but the pages with a text in English that TestLanguages looks at.
+func spanish(t *testing.T, english *book.Book) *book.Book {
+	t.Helper()
+	file := func(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text)} }
+	b, err := book.Translate(english, book.Spanish, fstest.MapFS{
+		"es-MX/start/why.md": file("---\ntitle: Por qué\nsummary: El porqué\nsource: x\noutdated: true\n---\n" +
+			"Ve el [glosario](../start/glossary.md) y la [planeación](../items/planning.md).\n"),
+		"es-MX/start/quick-start.md": file("---\noutdated: true\n---\n"),
+	}, book.Generated{Section: book.Commands, Name: "install", Title: "`agi install`", Summary: "Instala elementos", Markdown: "Instala.\n", Aliases: []string{"update"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// books are the test book and the book of the real pages, each in every language.
+func books(t *testing.T) map[string][]*book.Book {
 	t.Helper()
 	guide, err := book.New(book.Pages())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return map[string]*book.Book{"test": testBook(t), "guide": guide}
+	test, all := testBook(t), []*book.Book{guide}
+	for _, lang := range book.Langs()[1:] {
+		b, err := book.Translate(guide, lang, book.Translations())
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, b)
+	}
+	return map[string][]*book.Book{"test": {test, spanish(t, test)}, "guide": all}
 }
 
 func TestLinks(t *testing.T) {
 	for name, b := range books(t) {
-		site := build(t, b)
+		site := build(t, b...)
 		pages := pagesOf(t, site)
 		ids := map[string]map[string]bool{}
 		for p, text := range pages {
@@ -169,7 +197,7 @@ func TestLinks(t *testing.T) {
 			}
 			for p, text := range pages {
 				// Only the text of another page may lead to a draft without text, see TestDrafts.
-				if !found[p] && !strings.Contains(text, "It has no text yet.") {
+				if !found[p] && !strings.Contains(text, textsOf[book.English].DraftEmpty) && !strings.Contains(text, textsOf[book.Spanish].DraftEmpty) {
 					t.Errorf("%s: %s%s: no page leads to it", name, mount, p)
 				}
 			}
@@ -178,7 +206,7 @@ func TestLinks(t *testing.T) {
 }
 
 func TestHome(t *testing.T) {
-	home := read(t, build(t, books(t)["guide"]), "index.html")
+	home := read(t, build(t, books(t)["guide"]...), "index.html")
 	_, main, _ := strings.Cut(home, "<main")
 	top, rest, found := strings.Cut(main, "<h2>Where to start</h2>")
 	list, _, _ := strings.Cut(rest, "</ul>")
@@ -186,7 +214,7 @@ func TestHome(t *testing.T) {
 	if got := targets("index.html", list); !found || !slices.Equal(got, want) {
 		t.Errorf("where to start = %v, want %v", got, want)
 	}
-	if button := `<a class="button" href="` + EPUBName + `" download>`; !strings.Contains(top, button) {
+	if button := `<a class="button" href="` + EPUBName(book.English) + `" download>`; !strings.Contains(top, button) {
 		t.Errorf("no %s above where to start", button)
 	}
 }
@@ -201,7 +229,7 @@ func TestOwnFilesOnly(t *testing.T) {
 	script := regexp.MustCompile(`<script src="[^"]+"( defer)?></script>`)
 	away := regexp.MustCompile(`(href|src)\s*=\s*["']\s*(https?:|//)|url\(\s*["']?\s*(https?:|//)`)
 	for name, b := range books(t) {
-		site := build(t, b)
+		site := build(t, b...)
 		for p, text := range pagesOf(t, site) {
 			for _, found := range tag.FindAllString(text, -1) {
 				if inline.MatchString(value.ReplaceAllString(found, `""`)) || strings.HasPrefix(found, "<style") {
@@ -311,7 +339,7 @@ func TestQuestions(t *testing.T) {
 	keyOf := func(change func(q *book.Question)) string {
 		q := book.Question{Question: "q", Answers: []book.Answer{{Text: "a", Correct: true, Explanation: "e"}, {Text: "b", Explanation: "f"}}}
 		change(&q)
-		return newView(&book.Book{}, Options{}, []entry{{page: book.Page{Questions: []book.Question{q}}}}, 0).Questions[0].Key
+		return newView(version, []edition{{Edition: Edition{Book: &book.Book{}}, entries: []entry{{page: book.Page{Questions: []book.Question{q}}}}}}, 0, 0).Questions[0].Key
 	}
 	before := keyOf(func(*book.Question) {})
 	for name, change := range map[string]func(q *book.Question){
@@ -501,7 +529,7 @@ func TestSize(t *testing.T) {
 	add := func(s book.Section, name string, kb int) {
 		generated = append(generated, book.Generated{Section: s, Name: name, Title: "A page", Summary: "What the page is about, in one line", Markdown: text(kb)})
 	}
-	for _, p := range books(t)["guide"].Pages {
+	for _, p := range books(t)["guide"][0].Pages {
 		kb := 0
 		if p.Section == book.Items {
 			kb = 2 // the facts, which internal/cli makes
@@ -546,19 +574,18 @@ func TestSiteErrors(t *testing.T) {
 		}
 		return b
 	}
-	fine := Options{EPUB: []byte(epub), Version: version}
 	for _, c := range []struct {
-		name string
-		b    *book.Book
-		o    Options
-		want string // a part of the error
+		name          string
+		b             *book.Book
+		epub, version string
+		want          string // a part of the error
 	}{
-		{"no EPUB", of("a", "x"), Options{Version: version}, "EPUB"},
-		{"blank version", of("a", "x"), Options{EPUB: []byte(epub), Version: " "}, "version"},
-		{"page named index", of("index", "x"), fine, "items/index.html"},
-		{"control character", of("a", "a\x01b"), fine, "items/a.html"},
+		{"no EPUB", of("a", "x"), "", version, "EPUB in en-US"},
+		{"blank version", of("a", "x"), epub, " ", "version"},
+		{"page named index", of("index", "x"), epub, version, "items/index.html"},
+		{"control character", of("a", "a\x01b"), epub, version, "items/a.html"},
 	} {
-		site, err := Site(c.b, c.o)
+		site, err := Site(c.version, Edition{Book: c.b, EPUB: []byte(c.epub)})
 		if site != nil || err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: Site = %v, %v, want an error with %q", c.name, site, err, c.want)
 		}
@@ -567,14 +594,14 @@ func TestSiteErrors(t *testing.T) {
 
 func TestFiles(t *testing.T) {
 	site := build(t, testBook(t))
-	if err := fstest.TestFS(site, "index.html", "guide.css", "guide.js", "theme.js", "icon.svg", "search.json", EPUBName,
+	if err := fstest.TestFS(site, "index.html", "guide.css", "guide.js", "theme.js", "icon.svg", "search.json", EPUBName(book.English),
 		"items/planning.html", "workflows/idea-to-tickets.svg"); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, site, EPUBName); got != epub {
-		t.Errorf("%s = %q", EPUBName, got)
+	if got := read(t, site, EPUBName(book.English)); got != epub+"en-US" {
+		t.Errorf("%s = %q", EPUBName(book.English), got)
 	}
-	download := regexp.MustCompile(`href="(\.\./)?` + regexp.QuoteMeta(EPUBName) + `" download`)
+	download := regexp.MustCompile(`href="(\.\./)?` + regexp.QuoteMeta(EPUBName(book.English)) + `" download`)
 	for p, text := range pagesOf(t, site) {
 		if !strings.Contains(text, version) || !download.MatchString(text) {
 			t.Errorf("%s: no version or no download of the EPUB", p)
@@ -593,5 +620,130 @@ func TestFiles(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLanguages(t *testing.T) {
+	english := testBook(t)
+	site := build(t, english, spanish(t, english))
+	pages := pagesOf(t, site)
+
+	// The English pages stand where they stood before there was another language.
+	for p, text := range pagesOf(t, build(t, english)) {
+		other := pages[p]
+		for _, link := range regexp.MustCompile(`(?m)^(<link rel="alternate"|<nav class="languages").*\n`).FindAllString(other, -1) {
+			other = strings.Replace(other, link, "", 1)
+		}
+		if other != text {
+			t.Errorf("%s is another page with a second language", p)
+		}
+	}
+
+	// Each page leads to the same one in the other language, also one that is not translated.
+	switches := regexp.MustCompile(`<a class="button" href="([^"]+)" lang="([^"]+)" hreflang="([^"]+)">([^<]+)</a>`)
+	for p, text := range pages {
+		to, lang, name := "es-MX/"+p, "es-MX", "Español"
+		if rest, ok := strings.CutPrefix(p, "es-MX/"); ok {
+			to, lang, name = rest, "en-US", "English"
+		}
+		found := switches.FindAllStringSubmatch(text, -1)
+		if len(found) != 1 || path.Join(path.Dir(p), found[0][1]) != to || found[0][2] != lang || found[0][3] != lang || found[0][4] != name {
+			t.Errorf("%s: the links to other languages are %q, want one to %s", p, found, to)
+		}
+		if own := map[bool]string{true: "en-US", false: "es-MX"}[lang == "es-MX"]; !strings.Contains(text, `<html lang="`+own+`"`) {
+			t.Errorf("%s has not the language %s", p, own)
+		}
+	}
+
+	es := textsOf[book.Spanish]
+	for name, wants := range map[string][]string{
+		"es-MX/index.html": {es.HomeTitle, `href="../agi-guide.es-MX.epub" download`, `href="../guide.css"`, `href="start/why.html"`},
+		"es-MX/start/why.html": {"<h1>Por qué</h1>", es.Outdated + ` <a href="../../start/why.html">` + es.ReadEnglish, `src="../../guide.js"`,
+			`href="glossary.html"`, `href="../items/planning.html"`, "Empieza aquí"},
+		"es-MX/start/quick-start.html":   {es.Untranslated + "</p>\n<div lang=\"en-US\">", "</div>"},
+		"es-MX/items/planning.html":      {es.Untranslated},
+		"es-MX/commands/install.html":    {"<p>Instala.</p>"},
+		"es-MX/workflows/index.html":     {es.Sections[book.Workflows]},
+		"es-MX/start/choose.html":        {es.DraftEmpty},
+		"start/why.html":                 {`href="glossary.html"`, `href="../agi-guide.epub" download`},
+		"workflows/idea-to-tickets.html": {`class="quiz"`},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(pages[name], want) {
+				t.Errorf("%s has no %q", name, want)
+			}
+		}
+	}
+	for name, unwanted := range map[string]string{
+		"es-MX/start/why.html": es.Untranslated, "es-MX/start/quick-start.html": es.Outdated, "es-MX/commands/install.html": es.Untranslated,
+		"es-MX/workflows/idea-to-tickets.html": `class="quiz"`, "es-MX/start/choose.html": es.Untranslated,
+	} {
+		if strings.Contains(pages[name], unwanted) {
+			t.Errorf("%s has %q", name, unwanted)
+		}
+	}
+	if got := read(t, site, "agi-guide.es-MX.epub"); got != epub+"es-MX" {
+		t.Errorf("the Spanish EPUB = %q", got)
+	}
+
+	var index []indexPage
+	if err := json.Unmarshal([]byte(read(t, site, "es-MX/search.json")), &index); err != nil {
+		t.Fatal(err)
+	}
+	if first := index[0]; first.Path != "start/why.html" || first.Title != "Por qué" || first.Section != "Empieza aquí" {
+		t.Errorf("the first page of the Spanish search = %+v", first)
+	}
+}
+
+// Every language has every word of the site.
+// placeholders are the parts of a text that guide.js fills in, sorted.
+func placeholders(text string) []string {
+	return slices.Sorted(slices.Values(regexp.MustCompile(`\{\w+\}`).FindAllString(text, -1)))
+}
+
+func TestTexts(t *testing.T) {
+	first := textsOf[book.English]
+	english := map[reflect.Type]reflect.Value{
+		reflect.TypeOf(first): reflect.ValueOf(first), reflect.TypeOf(first.script): reflect.ValueOf(first.script),
+	}
+	for _, lang := range book.Langs() {
+		of := textsOf[lang]
+		for _, v := range []reflect.Value{reflect.ValueOf(of), reflect.ValueOf(of.script)} {
+			for i := range v.NumField() {
+				name := v.Type().Field(i).Name
+				note := lang == book.English && slices.Contains([]string{"Untranslated", "Outdated", "ReadEnglish"}, name)
+				f := v.Field(i)
+				if f.Kind() != reflect.String {
+					continue
+				}
+				if (f.String() == "") != note {
+					t.Errorf("%s: %s = %q", lang, name, f)
+				}
+				if got := placeholders(f.String()); !note && !slices.Equal(got, placeholders(english[v.Type()].Field(i).String())) {
+					t.Errorf("%s: %s has the placeholders %q", lang, name, got)
+				}
+			}
+		}
+		if len(of.Sections) != len(book.Sections()) || lang.Name() == "" {
+			t.Errorf("%s: %d sections, the name %q", lang, len(of.Sections), lang.Name())
+		}
+		for _, s := range book.Sections() {
+			if s.Title(lang) == "" || of.Sections[s] == "" {
+				t.Errorf("%s: the section %s has no title or no text", lang, s)
+			}
+		}
+	}
+}
+
+func TestHref(t *testing.T) {
+	for _, c := range [][3]string{
+		{"index.html", "guide.css", "guide.css"}, {"index.html", "es-MX/index.html", "es-MX/index.html"},
+		{"items/a.html", "items/b.html", "b.html"}, {"items/a.html", "start/b.html", "../start/b.html"}, {"items/a.html", "", "../"},
+		{"es-MX/items/a.html", "es-MX/items/b.html", "b.html"}, {"es-MX/items/a.html", "es-MX/index.html", "../index.html"},
+		{"es-MX/items/a.html", "items/a.html", "../../items/a.html"}, {"items/a.html", "es-MX/items/a.html", "../es-MX/items/a.html"},
+	} {
+		if got := href(c[0], c[1]); got != c[2] {
+			t.Errorf("href(%q, %q) = %q, want %q", c[0], c[1], got, c[2])
+		}
 	}
 }

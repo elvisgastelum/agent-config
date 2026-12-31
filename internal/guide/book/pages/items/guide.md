@@ -18,7 +18,7 @@ The text also says what the agent may do:
 
 The agent does not read the pages you are reading now. Its text is shorter: `agi guide` prints it.
 
-Your pages come with agi too, also without this item. `agi guide --serve` opens them in your browser, and `agi guide --epub` writes them as a file for an e-reader.
+Your pages come with agi too, also without this item. `agi guide --serve` opens them in your browser, and `agi guide --epub` writes them as a file for an e-reader. With `--lang=es-MX`, both are in Spanish.
 
 ## An example
 

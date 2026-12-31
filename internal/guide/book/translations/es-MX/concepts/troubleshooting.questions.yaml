@@ -1,0 +1,27 @@
+- question: Instalaste `commit` con una sesión abierta, y la sesión no lo tiene. ¿Qué pruebas primero?
+  answers:
+    - text: Reiniciar la sesión.
+      correct: true
+      explanation: Una sesión abierta se queda con lo que tenía al empezar.
+    - text: Desinstalar el elemento con `--force`.
+      explanation: Eso quita el elemento. No lo carga en la sesión.
+    - text: Regresar a la versión anterior con `agi self-update --restore`.
+      explanation: Eso deshace una actualización de agi, y aquí no pasó eso.
+- question: Cambiaste a propósito una skill de agi, y `agi status` la muestra como `drifted`. Ejecutas `agi install`. ¿Qué pasa con tu texto?
+  answers:
+    - text: Se queda en la skill, porque agi nunca toca un archivo que editaste.
+      explanation: Al desinstalar se deja en paz un archivo así. Al instalar se vuelve a escribir el texto de agi.
+    - text: Se pierde, porque agi sobrescribe el archivo sin guardar copia.
+      explanation: El archivo se sobrescribe, pero agi guarda primero tu copia.
+    - text: Se guarda en los respaldos, y la skill vuelve a tener el texto de agi.
+      correct: true
+      explanation: agi muestra dónde está tu copia, así que todavía puedes leer lo que habías cambiado.
+- question: Usas el elemento `commit` con Claude Code y lo agregas para OpenCode, indicando solo `--runtime opencode`. ¿Qué pasa con Claude Code?
+  answers:
+    - text: Conserva el elemento, y OpenCode también lo recibe.
+      explanation: Los agentes que indicas son los que tienen el elemento. Indica los dos para conservar los dos.
+    - text: Pierde el elemento.
+      correct: true
+      explanation: Un agente que dejas fuera pierde el elemento.
+    - text: El comando se rechaza hasta que indiques los dos.
+      explanation: El comando sí se ejecuta, y el agente que dejaste fuera pierde el elemento.

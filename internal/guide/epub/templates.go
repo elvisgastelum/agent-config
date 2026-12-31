@@ -20,12 +20,13 @@ const container = `<?xml version="1.0" encoding="UTF-8"?>
 </container>
 `
 
-// templateTexts has the templates of the files. head takes the title of the file.
+// templateTexts has the templates of the files. In each, .T are the words of the language, which head needs too:
+// it takes a page.
 const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="{{.T.Lang}}" xml:lang="{{.T.Lang}}">
 <head>
-<title>{{esc .}}</title>
+<title>{{esc .Title}}</title>
 <link rel="stylesheet" type="text/css" href="style.css"/>
 </head>
 <body>
@@ -35,22 +36,25 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 </html>
 {{end}}
 
-{{- define "title"}}{{template "head" .Title}}<section epub:type="titlepage">
+{{- define "title"}}{{template "head" .}}<section epub:type="titlepage">
 <h1>{{esc .Title}}</h1>
-<p>Version {{esc .Version}}</p>
+<p>{{.T.Version}} {{esc .Version}}</p>
 <p>{{esc .Date}}</p>
 </section>
 {{template "foot"}}{{end}}
 
-{{- define "page"}}{{template "head" .Title}}<p class="section">{{esc .Section}}</p>
-<h1>{{esc .Title}}</h1>
+{{- define "page"}}{{template "head" .}}<p class="section">{{esc .Section}}</p>
+{{with .Note}}<p class="note">{{esc .}}</p>
+{{end}}{{with .Lang}}<div lang="{{.}}" xml:lang="{{.}}">
+{{end}}<h1>{{esc .Title}}</h1>
 <p class="summary">{{esc .Summary}}</p>
-{{.XHTML}}{{template "foot"}}{{end}}
+{{.XHTML}}{{if .Lang}}</div>
+{{end}}{{template "foot"}}{{end}}
 
-{{- define "nav"}}{{template "head" "Contents"}}<h1>Contents</h1>
+{{- define "nav"}}{{template "head" .}}<h1>{{esc .Title}}</h1>
 <nav epub:type="toc">
 <ol>
-{{range .}}<li><span>{{esc .Title}}</span>
+{{range .Groups}}<li><span>{{esc .Title}}</span>
 <ol>
 {{range .Pages}}<li><a href="{{esc .File}}">{{esc .Title}}</a></li>
 {{end}}</ol>
@@ -60,7 +64,7 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 {{template "foot"}}{{end}}
 
 {{- define "ncx"}}<?xml version="1.0" encoding="UTF-8"?>
-<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="en">
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="{{.T.Lang}}">
 <head>
 <meta name="dtb:uid" content="{{esc .ID}}"/>
 <meta name="dtb:depth" content="2"/>
@@ -82,16 +86,17 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 {{end}}
 
 {{- define "package"}}<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="en">
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="{{.T.Lang}}">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="id">{{esc .ID}}</dc:identifier>
 <dc:title>{{esc .Title}}</dc:title>
-<dc:language>en</dc:language>
+<dc:language>{{.T.Lang}}</dc:language>
 <dc:date>{{esc .Date}}</dc:date>
 <meta property="dcterms:modified">{{esc .Date}}T00:00:00Z</meta>
+<meta name="cover" content="cover.png"/>
 </metadata>
 <manifest>
-{{range .Manifest}}<item id="{{esc .Name}}" href="{{esc .Name}}" media-type="{{esc .MediaType}}"{{if eq .Name "nav.xhtml"}} properties="nav"{{end}}/>
+{{range .Manifest}}<item id="{{esc .Name}}" href="{{esc .Name}}" media-type="{{esc .MediaType}}"{{if eq .Name "nav.xhtml"}} properties="nav"{{else if eq .Name "cover.png"}} properties="cover-image"{{end}}/>
 {{end}}</manifest>
 <spine toc="toc.ncx">
 {{range .Spine}}<itemref idref="{{esc .}}"/>
@@ -105,6 +110,7 @@ h1, h2, h3, h4, h5, h6 { line-height: 1.2; page-break-after: avoid; break-after:
 .section { font-size: 0.85em; margin-bottom: 0; }
 .section + h1 { margin-top: 0; }
 .summary { font-style: italic; }
+.note { border-left: 0.2em solid; padding-left: 0.6em; }
 nav ol { list-style: none; padding-left: 0; }
 nav ol ol { padding-left: 1em; }
 nav span { font-weight: bold; }

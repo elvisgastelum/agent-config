@@ -1,0 +1,27 @@
+- question: Instalaste `track` en el modo `plan-repo`. Alguien de tu equipo dice que también necesitas `mcp-server` para las herramientas. ¿Es cierto?
+  answers:
+    - text: Sí, las herramientas solo vienen de `mcp-server`.
+      explanation: Los dos elementos traen el mismo servidor con las mismas herramientas.
+    - text: No, `track` en ese modo ya trae las herramientas.
+      correct: true
+      explanation: Además agrega reglas y, en Claude Code, hooks que muestran las novedades de tu equipo. `mcp-server` es para cuando nada más quieres las herramientas.
+    - text: Sí, o tus apartados se quedan en tu computadora.
+      explanation: Los apartados llegan al repo de planes con cualquiera de los dos elementos, y también con el comando `agi run claim`.
+- question: ¿Cuál de estas cosas puede hacer tu agente sin cambiar nada para tu equipo?
+  answers:
+    - text: Llamar a `next` para ver qué tickets están libres.
+      correct: true
+      explanation: "`next` e `inbox` solo leen. No apartan nada ni suben nada."
+    - text: Llamar a `block` para probar un orden de los tickets.
+      explanation: "`block` se guarda en el repo de planes. A partir de ahí, el ticket espera para todos."
+    - text: Llamar a `progress` con `done` y regresarlo después.
+      explanation: Tu equipo puede ver el ticket como terminado antes de que lo regreses.
+- question: Tu agente llama a `claim`, y la respuesta menciona a Ben. ¿Qué pasa con tu ticket?
+  answers:
+    - text: Lo compartes con Ben.
+      explanation: Un ticket tiene un solo responsable a la vez.
+    - text: Se queda con Ben, y no se escribió nada para ti.
+      correct: true
+      explanation: Pide otro ticket con `next`. Solo puedes quedarte con el apartado de otra persona cuando no ha llegado nada de ella en 24 horas.
+    - text: Lo recibes cuando Ben cierre su sesión.
+      explanation: El apartado se queda cuando termina una sesión. Ben lo suelta, o el apartado queda abandonado después de 24 horas.

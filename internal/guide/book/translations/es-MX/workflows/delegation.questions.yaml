@@ -1,0 +1,36 @@
+- question: Hablaste una hora sobre cómo debe funcionar la exportación. Ahora un agente auxiliar debe escribir sus pruebas. ¿Qué le das?
+  answers:
+    - text: Una solicitud para agregar las pruebas de las que acaban de hablar.
+      explanation: El agente auxiliar no ve nada de tu conversación, así que no sabe a qué te refieres.
+    - text: Los archivos, la regla que las pruebas deben demostrar y el comando que las comprueba.
+      correct: true
+      explanation: La tarea es todo lo que recibe el agente auxiliar. Con la regla y la comprobación, puede terminar sin preguntar.
+    - text: Solo el nombre del archivo fuente, para que él decida qué importa.
+      explanation: Tendría que adivinar la regla. Sus pruebas podrían pasar y aun así no cubrir lo que te importa.
+- question: El agente auxiliar informa que todas las pruebas pasan. ¿Qué sigue?
+  answers:
+    - text: El agente revisa qué archivos cambiaron, ejecuta él mismo las pruebas y pide que revisen el cambio.
+      correct: true
+      explanation: Un informe es una afirmación, no una demostración. Tú de todos modos lees el cambio antes de fusionarlo.
+    - text: El trabajo está terminado, porque el agente auxiliar ya ejecutó las pruebas una vez.
+      explanation: El informe puede estar mal, y el agente auxiliar pudo haber cambiado archivos que no debía tocar.
+    - text: El agente inicia la misma tarea en el peldaño deep para comparar los resultados.
+      explanation: El agente solo sube de peldaño cuando un resultado no alcanza. Una segunda ejecución gastaría más tokens.
+- question: Los miembros ven reservaciones de otros miembros y no sabes por qué. ¿Cómo usas un agente auxiliar?
+  answers:
+    - text: Le pides que encuentre la causa y la corrija, en el peldaño más potente.
+      explanation: La búsqueda de una causa y los cambios a datos personales se quedan en tu sesión, sea cual sea el modelo.
+    - text: No usas ningún agente auxiliar, ni siquiera para buscar en el código.
+      explanation: Un agente auxiliar puede juntar la evidencia. Solo el criterio tiene que quedarse contigo.
+    - text: Le pides que junte los lugares donde se leen reservaciones y decides la causa en tu sesión.
+      correct: true
+      explanation: Juntar es trabajo largo que requiere poco criterio. La decisión se queda donde la puedes seguir.
+- question: Quieres cambiarle el nombre a una etiqueta en un archivo. ¿Vale la pena un agente auxiliar?
+  answers:
+    - text: Sí, porque toda tarea que va a un agente auxiliar cuesta menos.
+      explanation: Un agente auxiliar empieza desde cero y también gasta tokens. Una tarea pequeña cuesta más con él.
+    - text: No, porque describir el cambio tarda más que hacerlo.
+      correct: true
+      explanation: La ganancia viene del trabajo largo en un modelo más barato. Un cambio diminuto no tiene nada de eso.
+    - text: Sí, porque tu sesión nunca debe editar archivos por su cuenta.
+      explanation: Tu sesión sí puede editar archivos. Los agentes auxiliares son para trabajo largo que requiere poco criterio.

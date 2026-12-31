@@ -1,0 +1,36 @@
+- question: Tu equipo usa el modo `shared`. Hace un minuto escribiste `/continue` para un ticket, y el agente todavía no ha subido nada. ¿Qué ve alguien más del equipo?
+  answers:
+    - text: El ticket está en `todo`, así que otra persona también puede empezarlo.
+      correct: true
+      explanation: El estado sale del servidor de git, y en este modo no hay apartados. Avisa a tu equipo cuando empieces.
+    - text: El ticket está en `in_progress` con tu nombre como responsable.
+      explanation: Todavía no hay nada de tu trabajo en el servidor. El responsable sale del autor de un pull request.
+    - text: El ticket queda bloqueado hasta que termine tu sesión.
+      explanation: En este modo no se bloquea nada. El apartado que detiene a otros es propio de un repo de planes.
+- question: El agente abrió un pull request para tu ticket, y lo cerraste sin fusionarlo. En el servidor no queda ninguna rama del ticket. ¿Cuál es el estado?
+  answers:
+    - text: "`done`, porque el trabajo se construyó."
+      explanation: Solo un pull request fusionado cuenta como terminado. El trabajo que se construyó y se tiró no está terminado.
+    - text: "`in_progress`, porque tuvo un pull request."
+      explanation: Solo un pull request abierto o una rama del ticket muestran que alguien trabaja en él.
+    - text: "`todo`, libre para tomarlo otra vez."
+      correct: true
+      explanation: Un pull request cerrado sin fusionar cuenta como `todo`, y no queda ninguna rama que muestre trabajo.
+- question: Alguien de tu equipo renombró la rama de un ticket a `export-file` y la subió. No hay pull request. ¿Qué muestra la tabla para el ticket?
+  answers:
+    - text: Muestra `in_progress`, porque agi lee los commits de la rama.
+      explanation: agi encuentra la rama de un ticket por su nombre, que empieza con el id del ticket.
+    - text: Muestra `todo`, como si nadie hubiera empezado.
+      correct: true
+      explanation: Sin el id del ticket al inicio del nombre, la rama no se ve como trabajo en ese ticket.
+    - text: Muestra `done`, porque la rama está en el servidor.
+      explanation: Una rama nunca deja un ticket terminado. Para eso se necesita un pull request fusionado.
+- question: Tu equipo tiene tres repositorios de código y quiere un solo lugar para los planes de todos. ¿Qué modo conviene?
+  answers:
+    - text: "`solo`"
+      explanation: Es para una persona. El estado es solo lo que dice el plan, y no hay responsable.
+    - text: "`shared`"
+      explanation: Aquí los planes van con commit en el repositorio de código, así que cada repositorio guarda los suyos.
+    - text: "`plan-repo`"
+      correct: true
+      explanation: Es un repositorio de git aparte del equipo que guarda los planes de todos sus repositorios de código.

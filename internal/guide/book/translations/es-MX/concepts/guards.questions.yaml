@@ -1,0 +1,27 @@
+- question: En la sesión donde planeaste la exportación de reservaciones, le pides al agente que construya el botón de exportar. La edición se rechaza. ¿Qué haces?
+  answers:
+    - text: Terminar el plan y después construir en una sesión nueva.
+      correct: true
+      explanation: La protección de la planeación sigue activa toda la sesión, así que la construcción se hace en una nueva.
+    - text: Escribir `/compact` y volver a pedir la misma edición.
+      explanation: La protección de la planeación sigue activa después de `/compact`.
+    - text: Buscar el error en tu proyecto y corregirlo primero.
+      explanation: Un rechazo no es un error de tu proyecto. La protección detuvo el paso, y no se escribió nada.
+- question: Usas OpenCode con el elemento `commit`. ¿Qué hace que un mensaje de commit se quede en una sola línea de título?
+  answers:
+    - text: Una protección que rechaza cualquier mensaje más largo.
+      explanation: Las protecciones solo funcionan en Claude Code.
+    - text: La regla como texto, así que revisa tú el commit.
+      correct: true
+      explanation: Los demás agentes reciben la regla como texto, que se puede pasar por alto. Revisa el resultado más seguido.
+    - text: Nada, porque OpenCode no recibe ninguna parte del elemento.
+      explanation: OpenCode recibe las mismas reglas como texto.
+- question: Una protección rechazó un paso, y el agente lo sigue intentando de otras formas. ¿Qué es lo mejor?
+  answers:
+    - text: Dejar que siga hasta que alguna forma funcione.
+      explanation: La protección rechazó el paso porque rompe una regla. Dar el mismo paso de otra forma tampoco está bien.
+    - text: Dar por hecho que ahora hay archivos escritos a medias.
+      explanation: Un paso rechazado no se ejecuta, así que no escribe nada.
+    - text: Detenerlo, leer el rechazo y decidir qué quieres.
+      correct: true
+      explanation: El mensaje dice qué forma está permitida. Si ninguna sirve, tú decides.

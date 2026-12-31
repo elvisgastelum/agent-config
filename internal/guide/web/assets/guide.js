@@ -2,7 +2,10 @@
 // content security policy refuses HTML from a script.
 'use strict';
 
-const site = new URL('.', document.currentScript.src);
+// The folder of the pages in the language of this one.
+const site = new URL('.', document.querySelector('.brand').href);
+const texts = JSON.parse(document.documentElement.dataset.texts);
+const filled = (text, numbers) => text.replace(/\{(\w+)\}/g, (_, name) => numbers[name]);
 
 // el makes an element. A string among the children becomes text.
 const el = (name, properties = {}, ...children) => {
@@ -11,17 +14,20 @@ const el = (name, properties = {}, ...children) => {
   return node;
 };
 
+// fold is text in lower case without accents, letter by letter, so that a place in it is the same place in text.
+const fold = (text) => text.replace(/[\u00c0-\u024f]/g, (letter) => letter.normalize('NFD')[0]).toLowerCase();
+
 // Search: the index is loaded when someone opens it.
 {
   const most = 20; // results shown
   // Not of the type search: there Escape empties the field and leaves the dialog open.
   const input = el('input', { type: 'text', id: '_words', autocomplete: 'off', spellcheck: false });
-  const close = el('button', { type: 'button' }, 'Close');
+  const close = el('button', { type: 'button' }, texts.close);
   const count = el('p', { className: 'count' });
   const list = el('ul', { className: 'pages' });
-  const form = el('form', {}, el('label', { htmlFor: '_words' }, 'Search the guide'), input, close);
+  const form = el('form', {}, el('label', { htmlFor: '_words' }, texts.search), input, close);
   const dialog = el('dialog', {}, form, count, list);
-  dialog.setAttribute('aria-label', 'Search the guide');
+  dialog.setAttribute('aria-label', texts.search);
   dialog.setAttribute('closedby', 'any'); // a click beside it closes it
   count.setAttribute('role', 'status');
   document.body.append(dialog);
@@ -35,16 +41,16 @@ const el = (name, properties = {}, ...children) => {
 
   // worth says how well a page fits all the words; 0 is not at all.
   const worth = (page, words) => {
-    const title = page.title.toLowerCase();
-    const headings = page.headings.map((h) => h.text).join('\n').toLowerCase();
+    const title = fold(page.title);
+    const headings = fold(page.headings.map((h) => h.text).join('\n'));
     let total = title === words.join(' ') ? 100 : 0;
     for (const word of words) {
       const points =
         (` ${title}`.includes(` ${word}`) && 50) ||
         (title.includes(word) && 30) ||
         (headings.includes(word) && 15) ||
-        (page.summary.toLowerCase().includes(word) && 10) ||
-        (page.text.toLowerCase().includes(word) && 2);
+        (fold(page.summary).includes(word) && 10) ||
+        (fold(page.text).includes(word) && 2);
       if (!points) return 0;
       total += points;
     }
@@ -53,15 +59,21 @@ const el = (name, properties = {}, ...children) => {
 
   // marked returns the pieces of text, with the words marked.
   const marked = (text, words) => {
-    const any = new RegExp(`(${words.map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})`, 'i');
-    return text.split(any).map((piece, i) => (i % 2 ? el('mark', {}, piece) : piece));
+    const any = new RegExp(words.map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|'), 'g');
+    const pieces = [];
+    let end = 0;
+    for (const { 0: found, index } of fold(text).matchAll(any)) {
+      pieces.push(text.slice(end, index), el('mark', {}, text.slice(index, index + found.length)));
+      end = index + found.length;
+    }
+    return [...pieces, text.slice(end)];
   };
 
   // around returns the part of the text of page with one of the words, or the summary.
   const around = (page, words) => {
-    const text = page.text.toLowerCase();
+    const text = fold(page.text);
     const at = Math.min(...words.map((w) => text.indexOf(w)).filter((i) => i >= 0));
-    if (at === Infinity || words.every((w) => page.summary.toLowerCase().includes(w))) return page.summary;
+    if (at === Infinity || words.every((w) => fold(page.summary).includes(w))) return page.summary;
     const start = at < 60 ? 0 : page.text.indexOf(' ', at - 60) + 1;
     const rest = page.text.slice(start);
     const shown = rest.length > 160 ? rest.slice(0, 160).replace(/\S*$/, '…') : rest;
@@ -69,30 +81,31 @@ const el = (name, properties = {}, ...children) => {
   };
 
   const result = (page, words) => {
-    const inTitle = words.every((w) => page.title.toLowerCase().includes(w));
-    const heading = !inTitle && page.headings.find((h) => words.every((w) => h.text.toLowerCase().includes(w)));
+    const inTitle = words.every((w) => fold(page.title).includes(w));
+    const heading = !inTitle && page.headings.find((h) => words.every((w) => fold(h.text).includes(w)));
     const link = el('a', { href: new URL(page.path + (heading ? `#${heading.id}` : ''), site) });
     link.append(...marked(page.title, words));
     if (heading) link.append(': ', ...marked(heading.text, words));
-    return el('li', {}, link, ` in ${page.section} `, el('span', {}, ...marked(heading ? page.summary : around(page, words), words)));
+    return el('li', {}, link, ` ${texts.in} ${page.section} `, el('span', {}, ...marked(heading ? page.summary : around(page, words), words)));
   };
 
   const search = async () => {
-    if (!index) count.textContent = 'Loading …';
+    if (!index) count.textContent = texts.loading;
     try {
       index ??= await load();
     } catch {
-      count.textContent = 'The search did not load. Type again to try once more.';
+      count.textContent = texts.failed;
       list.replaceChildren();
       return;
     }
     // Read after the wait, so that the last thing typed counts.
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = fold(input.value.normalize()).split(/\s+/).filter(Boolean);
     const found = index.map((page) => ({ page, points: words.length && worth(page, words) }))
       .filter(({ points }) => points)
       .sort((a, b) => b.points - a.points);
-    const more = found.length > most ? `, the first ${most} shown` : '';
-    count.textContent = words.length ? `${found.length || 'No'} ${found.length === 1 ? 'page' : 'pages'} found${more}` : '';
+    const said = { 0: texts.none, 1: texts.one }[found.length] ?? texts.many;
+    const more = found.length > most ? texts.first : '';
+    count.textContent = words.length ? filled(said, { n: found.length }) + filled(more, { n: most }) : '';
     list.replaceChildren(...found.slice(0, most).map(({ page }) => result(page, words)));
   };
 
@@ -150,17 +163,17 @@ if (navigator.clipboard) {
   let reset = () => {}; // takes back what the last copy said
   for (const code of document.querySelectorAll('pre > code:not(.language-output)')) {
     if (!commands(code)) continue;
-    const button = el('button', { type: 'button' }, 'Copy');
+    const button = el('button', { type: 'button' }, texts.copy);
     const box = el('div', { className: 'code' });
     code.parentNode.replaceWith(box);
     box.append(code.parentNode, button);
     button.addEventListener('click', async () => {
       reset(); // first, so that a screen reader also says the second "Copied"
-      let text = 'Copied';
+      let text = texts.copied;
       try {
         await navigator.clipboard.writeText(commands(code));
       } catch {
-        text = 'Not copied';
+        text = texts.notCopied;
       }
       reset(); // of a button pressed during the wait
       button.textContent = text;
@@ -168,7 +181,7 @@ if (navigator.clipboard) {
       const timer = setTimeout(() => reset(), 2000);
       reset = () => {
         clearTimeout(timer);
-        button.textContent = 'Copy';
+        button.textContent = texts.copy;
         said.textContent = '';
       };
     });
@@ -192,9 +205,9 @@ if (quiz) {
       const right = 'correct' in input.dataset;
       const why = form.querySelectorAll('.why')[inputsOf(form).indexOf(input)].cloneNode(true);
       form.dataset.result = right ? 'right' : 'wrong';
-      result.append(el('strong', {}, right ? 'Right.' : 'Wrong.'), ' ', why, right ? '' : ' Pick another answer to try again.');
+      result.append(el('strong', {}, right ? texts.right : texts.wrong), ' ', why, right ? '' : ` ${texts.again}`);
     }
-    score.textContent = `${forms.filter((f) => f.dataset.result === 'right').length} of ${forms.length} right`;
+    score.textContent = filled(texts.score, { n: forms.filter((f) => f.dataset.result === 'right').length, all: forms.length });
   };
 
   for (const form of forms) {
