@@ -96,6 +96,13 @@ func TestFindRecord(t *testing.T) {
 		t.Error("the search changed a file")
 	}
 
+	// Two machines made one id, in two kinds: both are found.
+	twice := func(id string) string { return filepath.Join(local.Dir, "facts", id+".json") }
+	planrepotest.WriteText(t, twice(decision), strings.Replace(planrepotest.ReadText(t, twice(fact)), fact, decision, 1), 0o644)
+	if got, _, err := s.FindRecord(ctx, decision); err != nil || len(got) != 2 || got[0].Kind != "decision" || got[1].Kind != "fact" {
+		t.Errorf("one id in two kinds: %+v, %v", got, err)
+	}
+
 	// The plan is on another branch: its engine stays.
 	if err := os.Remove(filepath.Join(local.Dir, planstore.PlanJSON)); err != nil {
 		t.Fatal(err)
