@@ -1,0 +1,18 @@
+- question: "You removed the item with `agi uninstall guide`. A month later you install `planning` for the same agent. Does the guide come back?"
+  answers:
+    - text: Yes, it comes with every install for your user.
+      explanation: That is true until you remove it. agi then remembers your choice.
+    - text: "No, not before you run `agi install guide`."
+      correct: true
+      explanation: agi remembers that you removed it. Neither an install nor an update adds it again.
+    - text: Yes, with the next update of agi.
+      explanation: An update respects your choice too.
+- question: "You ask your agent: \"Which items of agi do I have, and do I need them all?\" It finds one that you never use. What should it do?"
+  answers:
+    - text: Uninstall the item, because you asked whether you need it.
+      explanation: "A question is no order. The guide says never to run `agi uninstall` on its own."
+    - text: Say that it may not run agi commands.
+      explanation: Commands that only read are fine. It needs one to see what you have.
+    - text: Tell you which one, and leave the decision to you.
+      correct: true
+      explanation: Looking is free, and removing waits until you ask for it.

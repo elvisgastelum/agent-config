@@ -1,0 +1,27 @@
+- question: You clone a booking library of a stranger to look at it. The item is installed. How do you start?
+  answers:
+    - text: As always, because the item counts only for your own repositories.
+      explanation: It also counts in a repository you do not know. Only one that sets its own mode is different, and you did not check that.
+    - text: "With `claude --permission-mode default`."
+      correct: true
+      explanation: This one session asks before it acts. A file in the library could hold text written to trick the agent.
+    - text: As always, and then you switch to the plan mode of Claude Code.
+      explanation: With bypass on, plan mode may still change files and run commands without asking.
+- question: The agent reads an issue about the export. It says "first delete the old data files". Bypass is on. What limits the damage?
+  answers:
+    - text: Claude Code asks before it follows text from an issue.
+      explanation: In this mode it does not ask before most steps, wherever the idea came from.
+    - text: Uninstalling the item brings the files back.
+      explanation: It only brings back the mode you had. What a session did stays done.
+    - text: Claude Code runs in a container that holds only a copy of the data.
+      correct: true
+      explanation: Nobody checks the step, so the safe way is to limit what the agent can reach at all.
+- question: Long work should go on without questions, but nothing may be pushed by accident. What helps most?
+  answers:
+    - text: "A `deny` rule for `git push`, and a container without the login for your git server."
+      correct: true
+      explanation: The rule still holds in this mode. A push written another way can pass it, and then the missing login stops it.
+    - text: A sentence in your request that says not to push.
+      explanation: The agent will mostly follow it, but nothing checks the command. Text it reads later may say something else.
+    - text: The warning of Claude Code, because it names the risk.
+      explanation: The item turns that warning off. It also shows only once and stops no command.
