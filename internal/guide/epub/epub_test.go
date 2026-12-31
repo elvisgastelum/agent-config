@@ -260,7 +260,7 @@ func TestContainer(t *testing.T) {
 		}
 	}
 	want := []string{"mimetype", "META-INF/container.xml", "EPUB/package.opf", "EPUB/nav.xhtml", "EPUB/toc.ncx",
-		"EPUB/style.css", "EPUB/cover.png", "EPUB/title.xhtml", "EPUB/start-intro.xhtml", "EPUB/intro.svg", "EPUB/items-planning.xhtml",
+		"EPUB/style.css", "EPUB/cover.png", "EPUB/cover.xhtml", "EPUB/introduction.xhtml", "EPUB/start-intro.xhtml", "EPUB/intro.svg", "EPUB/items-planning.xhtml",
 		"EPUB/items-facts.xhtml", "EPUB/commands-planning.xhtml"}
 	if !slices.Equal(names, want) {
 		t.Errorf("files = %v, want %v", names, want)
@@ -274,7 +274,8 @@ func TestContainer(t *testing.T) {
 func TestPages(t *testing.T) {
 	all := unzip(t, write(t, small(t, files()), options))
 	for name, want := range map[string][]string{
-		"EPUB/title.xhtml": {"<h1>The Agent Config Guide</h1>", "<p>Version 1.2.3</p>", "<p>2026-12-30</p>"},
+		"EPUB/cover.xhtml":        {`<body class="cover">`, "<title>The Agent Config Guide</title>\n<image ", `xlink:href="cover.png"`},
+		"EPUB/introduction.xhtml": {"<h1>Introduction</h1>", `<p class="edition">Version 1.2.3, 2026-12-30</p>`},
 		"EPUB/start-intro.xhtml": {
 			`<p class="section">Start here</p>`, `<h1>A &amp; B &lt; &#34;C&#34;</h1>`, `<p class="summary">S</p>`,
 			`<a href="items-planning.xhtml">item</a>`, `<a href="commands-planning.xhtml">alias</a>`,
@@ -294,7 +295,7 @@ func TestPages(t *testing.T) {
 	unmarshal(t, all["EPUB/package.opf"], &pack)
 	types := map[string]string{".png": "image/png", ".xhtml": "application/xhtml+xml", ".svg": "image/svg+xml", ".css": "text/css", ".ncx": "application/x-dtbncx+xml"}
 	for _, i := range pack.Items {
-		properties := map[string]string{"nav.xhtml": "nav", "cover.png": "cover-image"}[i.Href]
+		properties := map[string]string{"nav.xhtml": "nav", "cover.png": "cover-image", "cover.xhtml": "svg"}[i.Href]
 		if i.ID != i.Href || i.MediaType != types[path.Ext(i.Href)] || i.Properties != properties {
 			t.Errorf("item = %+v", i)
 		}
@@ -314,7 +315,8 @@ func TestLanguage(t *testing.T) {
 	all := unzip(t, data)
 	for name, want := range map[string][]string{
 		"EPUB/package.opf":             {`xml:lang="es-MX"`, "<dc:language>es-MX</dc:language>", "<dc:title>La guía de Agent Config</dc:title>"},
-		"EPUB/title.xhtml":             {"<h1>La guía de Agent Config</h1>", "<p>Versión 1.2.3</p>"},
+		"EPUB/cover.xhtml":             {"<title>La guía de Agent Config</title>\n<image "},
+		"EPUB/introduction.xhtml":      {"<h1>Introducción</h1>", `<p class="edition">Versión 1.2.3, 2026-12-30</p>`},
 		"EPUB/nav.xhtml":               {`lang="es-MX" xml:lang="es-MX"`, "<h1>Contenido</h1>", "<span>Empieza aquí</span>"},
 		"EPUB/toc.ncx":                 {`xml:lang="es-MX"`, "<text>Elementos</text>"},
 		"EPUB/items-planning.xhtml":    {`<p class="note">La página en inglés cambió después de esta traducción.</p>` + "\n<h1>Planeación</h1>"},
@@ -360,6 +362,35 @@ func TestCover(t *testing.T) {
 	}
 }
 
+// TestIntroduction: it names each part of the book, and every link of it leads to a page, the same in all languages.
+func TestIntroduction(t *testing.T) {
+	english, err := book.New(book.Pages())
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := map[book.Lang][]string{}
+	for _, lang := range book.Langs() {
+		b := *english
+		b.Lang = lang
+		text := unzip(t, write(t, &b, options))["EPUB/introduction.xhtml"]
+		for _, s := range book.Sections() {
+			if !strings.Contains(text, "<li><strong>"+s.Title(lang)+"</strong> ") {
+				t.Errorf("%s: the introduction does not name the part %q", lang, s.Title(lang))
+			}
+		}
+		if strings.Contains(text, "<a>") {
+			t.Errorf("%s: a link of the introduction has no page: %s", lang, text)
+		}
+		for _, m := range regexp.MustCompile(`<a href="([^"]*\.xhtml)"`).FindAllStringSubmatch(text, -1) {
+			links[lang] = append(links[lang], m[1])
+		}
+		slices.Sort(links[lang])
+		if len(links[lang]) == 0 || !slices.Equal(links[lang], links[book.English]) {
+			t.Errorf("%s: links = %v, want %v", lang, links[lang], links[book.English])
+		}
+	}
+}
+
 type navPoint struct {
 	Label   string `xml:"navLabel>text"`
 	Order   int    `xml:"playOrder,attr"`
@@ -373,6 +404,9 @@ func TestContents(t *testing.T) {
 	all := unzip(t, write(t, small(t, files()), options))
 	var nav struct {
 		Sections []struct {
+			Link struct {
+				Href string `xml:"href,attr"`
+			} `xml:"a"`
 			Title string `xml:"span"`
 			Pages []struct {
 				Href string `xml:"href,attr"`
@@ -388,14 +422,17 @@ func TestContents(t *testing.T) {
 	unmarshal(t, all["EPUB/package.opf"], &pack)
 
 	var inNav, inNCX, inSpine []string
-	for _, s := range nav.Sections {
+	if len(nav.Sections) == 0 || nav.Sections[0].Link.Href != "introduction.xhtml" || len(ncx.Points) == 0 || ncx.Points[0].Content.Src != "introduction.xhtml" || ncx.Points[0].Order != 1 {
+		t.Fatalf("the contents do not start with the introduction: %+v, %+v", nav.Sections, ncx.Points)
+	}
+	for _, s := range nav.Sections[1:] {
 		inNav = append(inNav, s.Title)
 		for _, p := range s.Pages {
 			inNav = append(inNav, p.Href)
 		}
 	}
-	order := 0
-	for _, s := range ncx.Points {
+	order := 1
+	for _, s := range ncx.Points[1:] {
 		inNCX = append(inNCX, s.Label)
 		if len(s.Points) == 0 || s.Order != s.Points[0].Order || s.Content.Src != s.Points[0].Content.Src {
 			t.Errorf("section = %+v", s)
@@ -414,7 +451,7 @@ func TestContents(t *testing.T) {
 	if !slices.Equal(inNav, want) || !slices.Equal(inNCX, want) {
 		t.Errorf("nav = %v, ncx = %v, want %v", inNav, inNCX, want)
 	}
-	spine := []string{"title.xhtml", "nav.xhtml", "start-intro.xhtml", "items-planning.xhtml", "items-facts.xhtml", "commands-planning.xhtml"}
+	spine := []string{"cover.xhtml", "introduction.xhtml", "nav.xhtml", "start-intro.xhtml", "items-planning.xhtml", "items-facts.xhtml", "commands-planning.xhtml"}
 	if !slices.Equal(inSpine, spine) {
 		t.Errorf("spine = %v, want %v", inSpine, spine)
 	}

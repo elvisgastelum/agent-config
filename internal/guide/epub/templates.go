@@ -29,17 +29,24 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 <title>{{esc .Title}}</title>
 <link rel="stylesheet" type="text/css" href="style.css"/>
 </head>
-<body>
+<body{{with .Class}} class="{{.}}"{{end}}>
 {{end}}
 
 {{- define "foot"}}</body>
 </html>
 {{end}}
 
-{{- define "title"}}{{template "head" .}}<section epub:type="titlepage">
+{{- define "cover"}}{{template "head" .}}<section epub:type="cover">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="100%" height="100%" viewBox="0 0 1600 2560" preserveAspectRatio="xMidYMid meet">
+<title>{{esc .Title}}</title>
+<image width="1600" height="2560" xlink:href="cover.png"/>
+</svg>
+</section>
+{{template "foot"}}{{end}}
+
+{{- define "introduction"}}{{template "head" .}}<section epub:type="introduction">
 <h1>{{esc .Title}}</h1>
-<p>{{.T.Version}} {{esc .Version}}</p>
-<p>{{esc .Date}}</p>
+{{.XHTML}}<p class="edition">{{.T.Version}} {{esc .Version}}, {{esc .Date}}</p>
 </section>
 {{template "foot"}}{{end}}
 
@@ -54,6 +61,7 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 {{- define "nav"}}{{template "head" .}}<h1>{{esc .Title}}</h1>
 <nav epub:type="toc">
 <ol>
+<li><a href="introduction.xhtml">{{esc .T.Introduction}}</a></li>
 {{range .Groups}}<li><span>{{esc .Title}}</span>
 <ol>
 {{range .Pages}}<li><a href="{{esc .File}}">{{esc .Title}}</a></li>
@@ -73,6 +81,10 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 </head>
 <docTitle><text>{{esc .Title}}</text></docTitle>
 <navMap>
+<navPoint id="introduction" playOrder="1">
+<navLabel><text>{{esc .T.Introduction}}</text></navLabel>
+<content src="introduction.xhtml"/>
+</navPoint>
 {{range $g := .Groups}}{{with index $g.Pages 0}}<navPoint id="s{{$g.Number}}" playOrder="{{.Order}}">
 <navLabel><text>{{esc $g.Title}}</text></navLabel>
 <content src="{{esc .File}}"/>
@@ -96,7 +108,7 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 <meta name="cover" content="cover.png"/>
 </metadata>
 <manifest>
-{{range .Manifest}}<item id="{{esc .Name}}" href="{{esc .Name}}" media-type="{{esc .MediaType}}"{{if eq .Name "nav.xhtml"}} properties="nav"{{else if eq .Name "cover.png"}} properties="cover-image"{{end}}/>
+{{range .Manifest}}<item id="{{esc .Name}}" href="{{esc .Name}}" media-type="{{esc .MediaType}}"{{if eq .Name "nav.xhtml"}} properties="nav"{{else if eq .Name "cover.png"}} properties="cover-image"{{else if eq .Name "cover.xhtml"}} properties="svg"{{end}}/>
 {{end}}</manifest>
 <spine toc="toc.ncx">
 {{range .Spine}}<itemref idref="{{esc .}}"/>
@@ -106,6 +118,9 @@ const templateTexts = `{{define "head"}}<?xml version="1.0" encoding="UTF-8"?>
 
 // styleSheet suits a small screen and leaves the fonts and the sizes to the reader.
 const styleSheet = `body { margin: 1em; line-height: 1.4; }
+.cover { margin: 0; padding: 0; text-align: center; }
+.cover svg { display: block; width: 100%; height: 100vh; } /* an e-reader without vh takes the 100% of the element */
+.edition { font-size: 0.85em; margin-top: 2em; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.2; page-break-after: avoid; break-after: avoid; }
 .section { font-size: 0.85em; margin-bottom: 0; }
 .section + h1 { margin-top: 0; }
