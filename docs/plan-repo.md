@@ -146,7 +146,7 @@ agi run query --plan shop "UPDATE tickets SET status = 'done' WHERE id = 'T1'"
 
 ### Removing things
 
-**Nobody deletes, moves or renames files in agi's clone, or runs git there.** Remove things through agi: only then does the removal reach the other machines.
+**Nobody deletes, moves or renames shared files in agi's clone, or runs git there.** Remove things through agi: only then does the removal reach the other machines.
 
 | To remove | Run |
 |---|---|
@@ -202,7 +202,8 @@ commands made. Everything else stays on this machine, and a `warning:` line name
 - a new body whose record is missing or not shared.
 
 So start every page with `agi run prd new`, `agi run sprint new` or `agi run sprint roadmap`, and put your text into the file that it
-names. These commands refuse a name that is taken, also by a page that you made without agi: then use another slug.
+names. A page that you made in the clone without them stays unshared, and the warning names a `git add` for it. You need no git: move that
+one file out of the clone, then make the page with the command.
 
 An ignore file, such as `.gitignore` or `.git/info/exclude`, does not keep records, events, bodies or the pages that agi made from
 being shared. It only silences the warning about files that agi does not know.

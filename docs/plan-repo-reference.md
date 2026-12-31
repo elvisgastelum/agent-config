@@ -93,7 +93,7 @@ under `plan-repos/<name>/`, which only you can open:
 `.plans/settings.json` can lead agi to another folder. Two spellings of a path that differ in case
 count as two plan repos. The engines are outside the clone, so git never sees them.
 
-**Nobody deletes, moves or renames files in the clone, or runs git in it.** agi does that: see
+**Nobody deletes, moves or renames shared files in the clone, or runs git in it.** agi does that: see
 [Removing things](plan-repo.md#removing-things). When a clone is damaged, [start over with a fresh one](plan-repo.md#start-over-with-a-fresh-clone).
 Do not delete `plan-repos`: changes that were not pushed yet are only there.
 
