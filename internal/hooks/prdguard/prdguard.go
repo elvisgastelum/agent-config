@@ -45,7 +45,7 @@ const (
 	// GitDetail is the detail a git call that is no read is denied with.
 	GitDetail = "git may only read, such as git status, git diff and git log: agi commits and pushes the PRDs by itself with every agi command."
 	// CLIDetail is the detail an agent-config call outside its allowed forms is denied with.
-	CLIDetail = "agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan."
+	CLIDetail = "agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan."
 	// SettingsDetail is the detail a call is denied with when the plan repo it would work on is not the committed one.
 	SettingsDetail = ".plans/settings.json names the plan repo: /prd may not change it, and works only on the plan repo that the last commit of this repository names, in a file that is not a link."
 )

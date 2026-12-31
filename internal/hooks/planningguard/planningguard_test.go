@@ -208,7 +208,7 @@ func TestAgiCommands(t *testing.T) {
 				`--version`, `--version --json`, `--help`, `-h`, `catalog`, `catalog --json`, `run --help`,
 				`--project . run plan progress`, `run --project . plan progress`, `run --json query x`, `run plan --plan x progress`,
 				`run plan progress --help`, `run plan new feat x "a -- b" --project=.`,
-				`run inbox`, `inbox`, `run inbox --help`, `run plan progress --plan x --project .`, `plan --plan run progress`,
+				`run find RAG-7K2MX`, `run find RAG-7K2MX --json`, `run inbox`, `inbox`, `run inbox --help`, `run plan progress --plan x --project .`, `plan --plan run progress`,
 				`guide`, `guide run query`, `guide plan new`, `guide list`, `guide planning`,
 			},
 			// query and plan keep the write check's own detail.
@@ -242,7 +242,7 @@ func TestAgiCommands(t *testing.T) {
 				`run products add x`, `run products list --json --yes`, `run products list x`, `run sprint next`, `run company show --json`,
 				`run sprint new`, `run sprint new 2026-01-05`, `run sprint roadmap`, `run sprint take 2026-07 T1`, `run sprint drop T1`, `run sprint remove 2026-07`,
 				`run delegate edit x`, `run delegate --help`, `run hook planning-guard`, `run statusline`, `run fix-claude-code diagnose`,
-				`catalog --yes`, `catalog --json=false`, `catalog x`, `status --json`, `doctor --json`, `config --json`, `run "query x"`,
+				`run find RAG-7K2MX --project /tmp`, `--project /tmp run find RAG-7K2MX`, `catalog --yes`, `catalog --json=false`, `catalog x`, `status --json`, `doctor --json`, `config --json`, `run "query x"`,
 				`run --runtime claude plan progress`, `"run plan progress"`,
 				`guide --json`, `run guide`, `--project /tmp guide`, `guide --serve`, `guide --epub`, `guide --epub=x.epub`,
 				// The write layer lets these pass; the allow-list does not.

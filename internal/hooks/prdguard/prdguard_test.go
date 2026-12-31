@@ -95,6 +95,7 @@ func TestAgentConfigForms(t *testing.T) {
 	for _, args := range [][]string{
 		{"run", "products", "list", "--json"}, {"run", "prd", "check", "a.md"},
 		{"products", "list", "--json"}, {"prd", "check", "a.md"}, {"prd", "find", "PRD-1"},
+		{"run", "find", "RAG-7K2MX"}, {"run", "find", "RAG-7K2MX", "--json"},
 		{"guide"}, {"guide", "run", "query"}, {"guide", "list"}, {"guide", "planning"},
 		{"--help"}, {"-h"}, {"install", "--help"},
 	} {
@@ -108,7 +109,7 @@ func TestAgentConfigForms(t *testing.T) {
 		{"query", "SELECT 1", "--project", "--help"}, {"--help", "plan", "publish"}, {"--version", "plan", "publish"},
 		{"hook", "x", "--help"}, {"delegate", "edit", "x", "--", "--help"}, {"delegate", "--help"},
 		{"run", "products", "add", "x"}, {"run", "query", "SELECT 1"}, {"run", "plan", "progress"},
-		{"catalog", "--json"}, {"status"}, {"run", "catalog"}, {"run", "--", "products", "list"}, {"run", "company", "show"}, {"run", "sprint", "next"},
+		{"run", "find", "RAG-7K2MX", "--project", "/x"}, {"catalog", "--json"}, {"status"}, {"run", "catalog"}, {"run", "--", "products", "list"}, {"run", "company", "show"}, {"run", "sprint", "next"},
 		{"install", "--", "--help"}, {"pla?", "export", "--out", "--help"},
 		{"guide", "--json"}, {"guide", "--serve"}, {"guide", "--epub"}, {"guide", "--epub=x.epub"}, {"run", "guide"},
 	} {

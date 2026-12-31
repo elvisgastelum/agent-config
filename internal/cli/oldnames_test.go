@@ -141,6 +141,7 @@ func TestOldNameBeatsFlags(t *testing.T) {
 		{"run", "plan"},
 		{"frobnicate"},
 		{"claim", "IPT-1"},
+		{"find", "RAG-7K2MX"},
 		{"inbox"},
 		{"mcp"},
 		{"--bogus", "plan"},

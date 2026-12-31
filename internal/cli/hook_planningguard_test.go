@@ -123,6 +123,7 @@ var agiGuardCases = []struct {
 	{`ls && agi run plan publish`, true},
 	{`ls && agent-config run plan publish`, true},
 	{`agi run query x && agi run plan progress`, false},
+	{`agi run find RAG-7K2MX --json`, false},
 	{`agi run inbox`, false},
 	{`agi run claim IPT-1`, true},
 	{`printf '{}' | agi run mcp`, true},

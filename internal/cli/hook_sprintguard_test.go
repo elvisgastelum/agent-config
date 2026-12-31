@@ -13,7 +13,7 @@ import (
 
 func loadSprintGuardCases(t *testing.T) ([]json.RawMessage, int) {
 	t.Helper()
-	return loadGuardCases(t, "sprint-guard", 139)
+	return loadGuardCases(t, "sprint-guard", 141)
 }
 
 // TestHookReplaysSprintGuard replays testdata/hooks/sprint-guard.json through `agi run hook sprint-guard`

@@ -376,7 +376,7 @@
     "command": "agi guide --json"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "agi guide --serve",
@@ -395,7 +395,7 @@
     "command": "agi guide --serve"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "agi guide --epub",
@@ -414,7 +414,7 @@
     "command": "agi guide --epub"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "agi guide --epub=x.epub",
@@ -433,7 +433,7 @@
     "command": "agi guide --epub=x.epub"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "old name: agent-config products list",
@@ -488,7 +488,7 @@
     "command": "agent-config run products add x"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "old name: agent-config products add",
@@ -507,7 +507,7 @@
     "command": "agent-config products add x"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "inactive after prd then brief",
@@ -1019,7 +1019,7 @@
     "command": "AGI install"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "node agi.js install",
@@ -2642,7 +2642,7 @@
     "command": "echo \"<(echo \" && agi run plan publish && echo \")\""
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny redirect glued to a descriptor",
@@ -3866,7 +3866,7 @@
     "command": "agi run prd new --x app pay"
    },
    "decision": "deny",
-   "reason": "This session is running /prd: agent-config runs only guide, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny git push in the plan repo",
@@ -3980,6 +3980,43 @@
     "command": "cd {sandbox}/code/sub && agi run prd new app pay"
    },
    "decision": "allow"
+  },
+  {
+   "name": "allow agi run find",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi run find RAG-7K2MX --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny agi run find in another folder",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/prd</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi run find RAG-7K2MX --project {sandbox}/other"
+   },
+   "decision": "deny",
+   "reason": "This session is running /prd: agent-config runs only guide, run find, run products list --json and run prd new, remove, id, find, check and scan. /prd writes only the PRDs of the plan repo, in the prd_path of a product (agent-config run products list --json). To do other work, start a fresh session (/clear or a new session)."
   }
  ]
 }

@@ -105,7 +105,7 @@ func TestRunListsInstalledCommands(t *testing.T) {
 	for _, item := range []string{"sprint", "planning", "statusline"} {
 		saveInstalls(t, "", item)
 		want, names := listing(item)
-		if item == "sprint" && !slices.Equal(names, []string{"products", "company", "prd", "sprint", "hook"}) {
+		if item == "sprint" && !slices.Equal(names, []string{"products", "company", "prd", "sprint", "hook", "find"}) {
 			t.Errorf("sprint gives %q", names)
 		}
 		wantRun(t, ExitOK, want, "", "run")
@@ -130,7 +130,7 @@ func TestRunRefusesWhatIsNotInstalled(t *testing.T) {
 			continue
 		}
 		args := []string{"run", c.Name}
-		if c.Name == "query" {
+		if c.Name == "query" || c.Name == "find" {
 			args = append(args, "SELECT 1")
 		}
 		code, out, errs := run(args...)
