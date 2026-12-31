@@ -35,12 +35,12 @@ Agent Config keeps that setup in one place:
 | `prd` | `/prd` interviews you about what a partner asked for and writes the PRD into the plan repo of your team, which agi shares, with a guard that limits its writes. Ready PRDs feed `/planning`. |
 | `sprint` | `/sprint` plans a sprint from the ready PRDs, reports its progress from the tickets of the plan repo and closes it with its velocity, in pages that agi shares, with a guard that limits its writes. |
 | `track` | Sets [where progress is tracked](docs/settings.md#the-track-progress-item): solo, shared in the repository, the [plan repo](docs/plan-repo.md) of a team, or [Kaneo](docs/kaneo.md#the-kaneo-mode). Always-on rules for that mode; for a plan repo also hooks that show Claude Code what the team changed, and the MCP server; for Kaneo a skill, the `kaneo` MCP server and a cheap agent that saves tickets. |
-| `mcp-server` | Shows your agent what the team changed in the [plan repo](docs/plan-repo.md#the-mcp-server) and which tickets are free, and lets it claim tickets and record progress, decisions and blockers for the team, through a local MCP server. The item approves no tool that writes in advance. Does nothing in a repository without a plan repo. |
+| `mcp-server` | Shows your agent what the team changed in the [plan repo](docs/plan-repo-agents.md#the-mcp-server) and which tickets are free, and lets it claim tickets and record progress, decisions and blockers for the team, through a local MCP server. The item approves no tool that writes in advance. Does nothing in a repository without a plan repo. |
 | `guide` | The skill `agi` and a short always-on block, so your agent knows agi's commands, items and workflows. The same text as `agi guide`. See [Guide](docs/guide.md). |
 
 `agi catalog` lists them and where each one is installed. Items install for your user, or into one repository with `--project <dir>` so a team shares them.
 
-Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that are committed with the code, queried with `agi run query`, tracked in a TUI with `agi run plan`, and linked to Kaneo, git or local progress. See [Plans](docs/plans.md).
+Beyond the catalog, `agi` also manages **plans**: JSON plans in `.plans` that are committed with the code, queried with `agi run query`, tracked in a TUI with `agi run plan`, and linked to Kaneo, git or local progress. See [Plans](docs/plans.md). A team with several repositories can keep them all in one [plan repo](docs/plan-repo.md).
 
 `agi run` lists the commands of your installed items, and `agi run <command>` runs one.
 
@@ -119,7 +119,8 @@ This is a breaking change: 0.26 cannot read the rewritten records, so teammates 
 
 - [Install](docs/install.md), [Upgrading](docs/upgrading.md), [Uninstalling items](docs/uninstall.md), [Windows](docs/windows.md)
 - [Guide](docs/guide.md): `agi guide` for agents and for people, its item, and how to add a page
-- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan repo](docs/plan-repo.md), [Plan progress](docs/progress.md)
+- [Plans](docs/plans.md), [Querying a plan](docs/plan-query.md), [Settings and channels](docs/settings.md), [Plan progress](docs/progress.md)
+- [Plan repo](docs/plan-repo.md): set one up for a team ([moving into it](docs/plan-repo-moving.md), [agents](docs/plan-repo-agents.md), [reference](docs/plan-repo-reference.md))
 - [Kaneo](docs/kaneo.md)
 - [Products and company](docs/products.md), [PRDs](docs/prd.md) ([check](docs/prd-check.md), [scan](docs/prd-scan.md), [template](docs/prd-template.md)), [Sprints](docs/sprint.md)
 - Guards: [planning](docs/planning-guard.md), [prd](docs/prd-guard.md), [sprint](docs/sprint-guard.md)

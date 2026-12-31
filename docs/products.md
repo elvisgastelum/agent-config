@@ -1,13 +1,13 @@
 # Products, products.json and the company folder
 
-A product is what a PRD belongs to. The products of a team are in [`plan-repo.json`](plan-repo.md#settings-file) of its
+A product is what a PRD belongs to. The products of a team are in [`plan-repo.json`](plan-repo-reference.md#settings-file) of its
 plan repo, and its [PRDs](plan-repo.md#prds) are there too.
 
 `products.json` is the old place for both. agi only reads it and never writes it. It still counts here:
 
 - In a repository that is not connected to a plan repo, `agi run products list`, `agi run prd id` and `agi run prd find`
   use its products, so planning from an existing PRD keeps working. `/prd` writes nothing there. No file is changed or
-  deleted. [`agi run plan move --pages`](plan-repo.md#moving-old-prds-and-sprint-pages) copies these PRDs into the plan repo.
+  deleted. [`agi run plan move --pages`](plan-repo-moving.md#moving-old-prds-and-sprint-pages) copies these PRDs into the plan repo.
 - In such a repository, `agi run sprint` exits 2 and names the old `company` folder, whose pages stay as they are. `/sprint`
   no longer reads `products.json`: its pages are in the plan repo, see [sprint.md](sprint.md). The same command copies the old
   pages there. `agi run company show` still prints the folder.
@@ -19,10 +19,10 @@ from it covers them; see [Goldens](#goldens) and [intentional-differences.md](in
 
 `agi run plan repo create` writes the products into `plan-repo.json`, one for each `--product`. To add or change one
 later, edit that file in your own clone of the plan repo and push it. Its keys for a product are `id`, `name` and
-`urlTemplate`, see [Settings file](plan-repo.md#settings-file). A code repo names its product with
+`urlTemplate`, see [Settings file](plan-repo-reference.md#settings-file). A code repo names its product with
 [`planRepo`](settings.md#plan-repo).
 
-The folder of the PRDs of a product is `prds/<id>/` in agi's [clone](plan-repo.md#the-clone-on-a-machine). `plan-repo.json`
+The folder of the PRDs of a product is `prds/<id>/` in agi's [clone](plan-repo-reference.md#the-clone-on-a-machine). `plan-repo.json`
 has no `saas_default`: `/prd` asks for the SaaS scope.
 
 ## products.json

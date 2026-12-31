@@ -1,0 +1,11 @@
+{
+  "detail": "NORMAL USE. Found in IPT-76 by running it. Steps: in a connected code repo set origin to an ssh alias, such as git@work-alias:team/web.git; run agi run inbox and change a ticket. agi takes work-alias/team/web as the repo, so the inbox leaves out the blockers and decisions of git.example.com/team/web, next leaves out its tickets, and each new event names the alias as its repo.",
+  "id": 943026197259854694,
+  "kind": "gap",
+  "lens": "delivery",
+  "recommendation": "Resolve the alias with ssh -G when the host of origin has no dot, or warn when origin names a host that no ticket and no other repo of the plan repo uses.",
+  "resolution": null,
+  "status": "open",
+  "ticket_id": "1maj9wvcsyz1nd",
+  "why": "People with two accounts on one git server often use an ssh alias. Nothing tells them that their session sees no updates. docs/plan-repo.md names it under Known limits, with the real host name in origin as the way out."
+}
