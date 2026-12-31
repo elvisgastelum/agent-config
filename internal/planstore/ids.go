@@ -45,6 +45,9 @@ const (
 	readableFunc  = "agi_new_readable_id" // with the letters of the plan
 )
 
+// idFuncs are only for agi: a statement that somebody typed must not call them.
+var idFuncs = []string{newTextIDFunc, newIntIDFunc, readableFunc}
+
 func (s idShape) function() string {
 	if s == textID {
 		return newTextIDFunc

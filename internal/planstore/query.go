@@ -555,6 +555,11 @@ func parseStatement(text string) (statement, error) {
 		st.explain = true
 		i++
 		if i+1 < len(toks) && toks[i].word && strings.EqualFold(toks[i].text, "QUERY") &&
+	for _, t := range toks {
+		if fn := strings.ToLower(identName(t)); isIdent(t) && slices.Contains(idFuncs, fn) {
+			return statement{}, &RefusedError{Reason: fn + "() is refused: agi gives an id to every record that is inserted without one"}
+		}
+	}
 			toks[i+1].word && strings.EqualFold(toks[i+1].text, "PLAN") {
 			i += 2
 		}

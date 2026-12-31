@@ -456,3 +456,18 @@ func TestTextAfter(t *testing.T) {
 		t.Errorf("parseTextID(%q) = %d, %d, %v", id, gotMS, gotR, ok)
 	}
 }
+
+// TestOwnFunctionsAreRefused: with them a statement could make an id that looks like one of agi.
+func TestOwnFunctionsAreRefused(t *testing.T) {
+	t.Parallel()
+	for _, p := range []Plan{textPlan(t), readablePlan(t, testInfo(t, false), "rag", "")} {
+		for query, want := range map[string]string{
+			"INSERT INTO facts (id, topic, fact, source) VALUES (agi_new_readable_id('../FEX'), 't', 'f', 's')": "agi_new_readable_id()",
+			"UPDATE epics SET title = \"AGI_new_text_id\"()":                                                    "agi_new_text_id()",
+			"SELECT agi_new_int_id()": "agi_new_int_id()",
+		} {
+			refuses(t, p, query, want+" is refused")
+		}
+		mustQuery(t, p, "INSERT INTO facts (topic, fact, source) VALUES ('t', 'agi_new_text_id()', 's')")
+	}
+}
