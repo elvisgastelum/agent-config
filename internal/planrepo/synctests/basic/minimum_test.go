@@ -2,6 +2,8 @@ package basic_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,6 +66,17 @@ func TestRaisedMinimum(t *testing.T) {
 		t.Error("what waited did not arrive")
 	}
 
+	needs(`"0.38.0"`, `"0.39.0"`)
+	Contains(t, b.Command(false, nil), "needs agi 0.39.0")
+	needs(`"0.39.0"`, `"0.38.0"`)
+	// A new clone goes by its own files alone.
+	if err := os.Rename(b.C.Root, filepath.Join(t.TempDir(), "old")); err != nil {
+		t.Fatal(err)
+	}
+	b.M.Use()
+	if o, err := b.C.Open(t.Context(), Yes, TestLimit); err != nil {
+		t.Errorf("a new clone: %+v, %v", o, err)
+	}
 	needs(`"0.38.0"`, `"0.39.0"`)
 	Contains(t, b.Command(false, nil), "needs agi 0.39.0")
 	needs(`"0.39.0"`, `"0.38.0"`)

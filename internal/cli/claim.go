@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/elvisgastelum/agent-config/internal/planrepo"
 	"github.com/elvisgastelum/agent-config/internal/planstore"
 )
 
@@ -100,6 +101,11 @@ func findTicket(cmd *cobra.Command, plans []planstore.Plan, typed string) (plans
 // sayClaimed prints how the claim ended, after the push. It fails when another claim was first.
 func sayClaimed(cmd *cobra.Command, t planstore.TicketRef, id string, old *planstore.Claim) error {
 	c, err := t.Plan.ClaimByID(cmd.Context(), id)
+	if errors.Is(err, planrepo.ErrTooOld) { // the push found that out, after the claim was written
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "pending %s: %s\nThe claim is only on this machine and does not count yet. The first agi command after the update of agi sends it.\n",
+			t.Name(), planstore.PlainText(t.Title, 0))
+		return err
+	}
 	if err != nil {
 		return err
 	}
@@ -131,7 +137,7 @@ func sayClaimed(cmd *cobra.Command, t planstore.TicketRef, id string, old *plans
 
 func sayReleased(cmd *cobra.Command, t planstore.TicketRef, id string) error {
 	c, err := t.Plan.ClaimByID(cmd.Context(), id)
-	if err != nil {
+	if err != nil && !errors.Is(err, planrepo.ErrTooOld) { // that one the push found out, after the release was written
 		return err
 	}
 	later := ""

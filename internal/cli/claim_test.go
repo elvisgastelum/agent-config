@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
 )
 
 func claimFixture(t *testing.T) {
@@ -116,6 +117,54 @@ func TestClaimLostInTheRace(t *testing.T) {
 	}
 	if !raced {
 		t.Error("nobody raced")
+	}
+}
+
+// TestClaimMeetsARaisedMinimum: somebody raises the minimum while the command runs. The claim waits on this machine, which
+// is no failure, and later commands refuse.
+func TestClaimMeetsARaisedMinimum(t *testing.T) {
+	for name, tc := range map[string]struct {
+		before []string
+		args   []string
+		want   string
+	}{
+		"claim":   {nil, []string{"run", "claim", "T1"}, "pending SHOP-1: Title T1\nThe claim is only on this machine"},
+		"release": {[]string{"run", "claim", "T1"}, []string{"run", "claim", "T1", "--release"}, "released SHOP-1 (on this machine;"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, a, _, on := syncMachines(t)
+			claimFixture(t)
+			if tc.before != nil {
+				mustRun(t, tc.before...)
+			}
+			events := func() int {
+				files, err := filepath.Glob(filepath.Join(a.Clone.Plans, "*", "*", "progress", "events", "*.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return len(files)
+			}
+			had := events()
+			raced := false
+			planrepo.SetAt(t, func(string, string) error {
+				if raced || events() == had {
+					return nil
+				}
+				raced = true
+				planrepotest.Upstream(r, func(git func(args ...string)) {
+					r.A.Write(planrepo.SettingsFile, strings.Replace(r.A.Read(planrepo.SettingsFile), `"format": 1`, `"format": 9`, 1))
+					git("commit", "-q", "-a", "-m", "newer")
+				})
+				on(r.A, a)
+				return nil
+			})
+			if out, errs := mustRun(t, tc.args...); !strings.HasPrefix(out, tc.want) || !strings.Contains(errs, "too old") {
+				t.Errorf("out = %q, err = %q", out, errs)
+			}
+			if code, _, errs := run("run", "claim"); !raced || code == ExitOK || !strings.Contains(errs, "error: ") || !strings.Contains(errs, "too old") {
+				t.Errorf("raced %v; later: code=%d err=%q", raced, code, errs)
+			}
+		})
 	}
 }
 

@@ -259,7 +259,7 @@ func (c *Clone) Enter(ctx context.Context) (in context.Context, leave func(), er
 func (c *Clone) keepNewer(settings []byte) error {
 	file := filepath.Join(c.Home, newerFile)
 	if settings != nil {
-		return os.WriteFile(file, settings, 0o600)
+		return writeWhole(file, settings)
 	}
 	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err

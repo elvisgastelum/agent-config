@@ -81,6 +81,7 @@ under `plan-repos/<name>/`, which only you can open:
 | `engines/<MM-yyyy>/<slug>/` | the `plan.sqlite` engine of a plan, and an `export.sqlite` made without `--out` |
 | `lock`, `network.lock` | the lock of the clone, and the one under which agi reaches the remote |
 | `fetched`, `no-answer` | empty files whose time says when agi last fetched, and when the remote last did not answer in time |
+| `newer-settings` | the `plan-repo.json` of the plan repo while it needs a [newer `agi`](#which-agi-may-use-it) |
 | `sync-*` | temporary files of a running [sync](plan-repo.md#sync) |
 | `claims-read` | which events and snapshots are not about a [claim](plan-repo.md#claiming-a-ticket), so agi reads those once. It may be deleted |
 | `claims-pushed` | takeovers of claims that agi saw in the remote. It may be deleted |

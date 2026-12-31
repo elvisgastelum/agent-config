@@ -241,8 +241,8 @@ file with these lines, also when they are inside a code block; the number tells 
 When one side deleted a file and the other changed it, agi keeps the changed file and says so. With a changed body it
 keeps the record too.
 
-**When agi stops** without a change, it says why and what to do. Your plans stay readable, and your changes stay
-committed on this machine. The reasons are:
+**When agi stops** without a change, it says why and what to do. Your changes stay committed on this machine, and
+the plans stay readable, except with the last of these reasons:
 
 - a record changed on both sides after all, see [Known limits](#known-limits);
 - somebody started a rebase or merge in the clone by hand;

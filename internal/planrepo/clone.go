@@ -97,6 +97,9 @@ func (c *Clone) make(ctx context.Context, ask Ask, accept accept) error {
 		err = accept(ctx, &s, to, empty)
 	}
 	if err == nil {
+		err = c.keepNewer(nil) // of a clone that was here before; the files of this one say what it needs
+	}
+	if err == nil {
 		err = os.Rename(s.Root, c.Root)
 	}
 	if err != nil {
