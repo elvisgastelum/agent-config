@@ -2,6 +2,7 @@ package planning_test
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -161,5 +162,109 @@ func TestLoopAgiCommands(t *testing.T) {
 	query(fill(loop.SetEpicMerged()))
 	if res := query(cont.EpicPRQuery()); len(res.Rows) != 0 {
 		t.Errorf("EpicPRQuery after merge = %v, want no row", res.Rows)
+	}
+}
+
+// TestQueriesByRepo runs the queries of the texts, as they are written there, on plans with tickets of two repos.
+func TestQueriesByRepo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	dir := t.TempDir()
+	init := exec.Command("git", "init", "-q")
+	init.Dir = dir
+	if out, err := init.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	info, err := gitroot.Resolve(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const app, api = "github.com/team/app", "github.com/team/api"
+	// plan makes a plan and returns what runs a query on it: the first of the columns that name a ticket, with the wave.
+	plan := func(name string, rows ...string) func(sql, repo string) string {
+		t.Helper()
+		if _, err := planstore.NewPlan(t.Context(), info, planstore.NewOptions{Kind: "epic", Name: name, Request: "r", Tracker: "store", Now: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		p, err := planstore.Resolve(dir, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		query := func(sql string) planstore.Result {
+			t.Helper()
+			res, err := planstore.Query(t.Context(), p, sql, planstore.Options{})
+			if err != nil {
+				t.Fatalf("%s: %v", sql, err)
+			}
+			return res
+		}
+		for _, sql := range rows {
+			query(sql)
+		}
+		return func(sql, repo string) string {
+			t.Helper()
+			res := query(strings.ReplaceAll(sql, loop.RepoPlaceholder, repo))
+			var out []string
+			for _, row := range res.Rows {
+				if res.Columns[0] == "wave" {
+					out = append(out, fmt.Sprintf("%v:%v", row[0], row[1]))
+				} else {
+					out = append(out, fmt.Sprint(row[0]))
+				}
+			}
+			return strings.Join(out, " ")
+		}
+	}
+	ticket := func(id, repo, status, pr string) string {
+		if repo != "NULL" {
+			repo = "'" + repo + "'"
+		}
+		if pr != "NULL" {
+			pr = "'" + pr + "'"
+		}
+		return fmt.Sprintf("INSERT INTO tickets (id, title, outcome, done_when, size, touches, status, repo, pr_url) VALUES ('%s', 't', 'o', 'd', 'P1', 'x', '%s', %s, %s)", id, status, repo, pr)
+	}
+	check := func(what, got, want string) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+	}
+
+	two := plan("two-repos",
+		ticket("app1", app, "todo", "NULL"), ticket("app2", app, "todo", "NULL"), ticket("app3", app, "todo", "NULL"),
+		ticket("api1", api, "todo", "NULL"), ticket("any1", "NULL", "todo", "NULL"),
+		ticket("app4", app, "in_progress", "https://github.com/team/app/pull/1"), ticket("api2", api, "in_progress", "https://github.com/team/api/pull/1"),
+		ticket("any2", "NULL", "in_progress", "https://github.com/team/api/pull/2"), ticket("app5", app, "in_progress", "NULL"),
+		"INSERT INTO blocks (blocker, blocked) VALUES ('api1', 'app2'), ('app2', 'app3')")
+	// app2 waits for a ticket of the other repo, so it is not in wave 1.
+	check("waves of app", two(loop.WaveQuery, app), "1:any1 1:app1 2:app2 3:app3")
+	check("waves of api", two(loop.WaveQuery, api), "1:any1 1:api1")
+	check("waves without an origin", two(loop.WaveQuery, ""), "1:any1")
+	check("in progress in app", two(loop.InProgressQuery, app), "any2 app4 app5")
+	check("in progress in api", two(loop.InProgressQuery, api), "any2 api2")
+	check("PRs of app", two(loop.MergedQuery+" ORDER BY t.id", app), "any2 app4")
+	check("PRs of api", two(loop.MergedQuery+" ORDER BY t.id", api), "any2 api2")
+
+	// A plan that names no repo gives the rows that it gave before the queries knew repos.
+	solo := plan("solo",
+		strings.Replace(strings.Replace(ticket("s1", "NULL", "todo", "NULL"), ", repo", "", 1), ", NULL, NULL", ", NULL", 1),
+		strings.Replace(strings.Replace(ticket("s2", "NULL", "todo", "NULL"), ", repo", "", 1), ", NULL, NULL", ", NULL", 1),
+		strings.Replace(strings.Replace(ticket("s3", "NULL", "in_progress", "https://example.test/1"), ", repo", "", 1), ", NULL, 'h", ", 'h", 1),
+		"INSERT INTO blocks (blocker, blocked) VALUES ('s1', 's2')")
+	const filter = " AND (t.repo = '<repo>' OR t.repo IS NULL)"
+	for _, sql := range []string{loop.WaveQuery, loop.InProgressQuery, loop.MergedQuery} {
+		before := strings.Replace(sql, filter, "", 1)
+		if before == sql {
+			t.Fatalf("no filter in %s", sql)
+		}
+		want := solo(before, "")
+		if want == "" {
+			t.Errorf("no rows for %s", sql)
+		}
+		for _, repo := range []string{app, ""} {
+			check(sql, solo(sql, repo), want)
+		}
 	}
 }

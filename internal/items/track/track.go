@@ -22,6 +22,7 @@ import (
 	"github.com/elvisgastelum/agent-config/internal/hookcmd"
 	"github.com/elvisgastelum/agent-config/internal/hooks/inboxhook"
 	"github.com/elvisgastelum/agent-config/internal/items/kaneo"
+	"github.com/elvisgastelum/agent-config/internal/items/loop"
 	"github.com/elvisgastelum/agent-config/internal/items/mcp"
 	"github.com/elvisgastelum/agent-config/internal/jsonc"
 	"github.com/elvisgastelum/agent-config/internal/manifest"
@@ -44,7 +45,30 @@ const (
 	connectCommand = planrepo.ConnectCommand + " <remote> --product <id>"
 )
 
-func init() { catalog.Register(Item()) }
+func init() {
+	catalog.Register(Item())
+	catalog.RegisterComposer(composer)
+}
+
+// composer adds the rules of a plan repo to the actions at the same scope, in the plan-repo mode only. With the
+// mcp-server item there too, that one adds them.
+var composer = catalog.Composer{
+	Item:    ID,
+	Targets: loop.PlanRepoTargets(),
+	Section: func(ctx catalog.Context, e config.Entry, target string, runtime tiers.Runtime) (string, bool) {
+		// Settings that this agi cannot read may name a plan repo, and the section says itself when it counts.
+		var undecided *catalog.UndecidedError
+		if t, err := tracking(ctx.Config, e); errors.As(err, &undecided) || err == nil && t != plansettings.TrackingPlanRepo {
+			return "", false
+		}
+		if slices.ContainsFunc(ctx.Config.Catalog, func(x config.Entry) bool {
+			return x.Item == mcp.ID && x.Project == e.Project && slices.Contains(x.Runtimes, runtime)
+		}) {
+			return "", false
+		}
+		return loop.PlanRepoSection(target, runtime)
+	},
+}
 
 // Item is the Track progress catalog item.
 func Item() catalog.Item {

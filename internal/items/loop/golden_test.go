@@ -236,18 +236,24 @@ func TestGoldenStoreAccess(t *testing.T) {
 	}
 }
 
+func planRepoText(target string) string {
+	text, _ := PlanRepoSection(target, tiers.Claude)
+	return text
+}
+
 func TestOutputs(t *testing.T) {
 	outs := Outputs()
 	if err := content.CheckOutputs("loop", outs); err != nil {
 		t.Fatal(err)
 	}
-	if len(outs) != 5 {
-		t.Errorf("got %d outputs, want 5", len(outs))
+	if len(outs) != 9 {
+		t.Errorf("got %d outputs, want 9", len(outs))
 	}
 	for name, text := range map[string]string{
 		"prDelivery": PRDelivery(), "epicClosingStep": EpicClosingStep("r"),
 		"ticketPhases": strings.Join(TicketPhases("main", "r"), "\n"),
 		"modelRouting": ModelRouting(tiers.Claude, content.Models{}, "r"), "storeAccess": StoreAccess("s"),
+		"planRepo": planRepoText(content.Continue), "planRepoPlanning": planRepoText(planningItem), "planRepoPlanner": planRepoText(PlannerAgent),
 	} {
 		if text == "" || strings.HasSuffix(text, "\n") {
 			t.Errorf("%s: empty or trailing newline", name)

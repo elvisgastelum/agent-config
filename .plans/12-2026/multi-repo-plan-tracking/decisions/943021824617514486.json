@@ -1,0 +1,8 @@
+{
+  "answer": "The items track, in the mode plan-repo, and mcp-server compose one section into /continue, /brief, /planning and its planners at the same scope. The section counts only where planRepo is set. The wave query filters by repo in every mode.",
+  "decided_by": "recommendation",
+  "id": 943021824617514486,
+  "question": "How do the actions get the rules of a plan repo? (IPT-75)",
+  "topic": "skills",
+  "why": "People who work alone do not read rules for a team, and there is one text to keep right."
+}

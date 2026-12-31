@@ -419,7 +419,7 @@ agi from a version without these tools, the next `agi` command replaces the hook
 The [Track progress item](settings.md#the-track-progress-item) with `plan-repo` adds the same server. With both items installed there is one
 entry, and it stays until both are uninstalled.
 
-**What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans. Only
+**What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans that are written: it names the drafts it leaves out. Only
 those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
 nobody, then those of others; within that, by plan and ticket id. The answer also counts the tickets that are claimed or blocked.
 
@@ -442,9 +442,32 @@ approves no tool in advance. Whether you are asked before a tool that writes run
 it there or installed `bypass-permissions`. OpenCode runs every tool without a question unless its permission rules say `ask`, and Pi has no such
 question of its own.
 
+**What the actions do.** The `track` item in the mode `plan-repo`, and the `mcp-server` item, also add a section to `/continue`, `/brief`,
+`/planning` and its planner agents, where those are installed for the same scope: your user, or the same project. See
+[What the actions do in a plan repo](#what-the-actions-do-in-a-plan-repo).
+
 Codex starts a server with few variables, so the entry names the ones that agi and git need, such as `SSH_AUTH_SOCK`. The entry for
 your user runs agi's own start script in its data folder, which finds `agi` also when the runtime has a short `PATH`. The entry of a
 repository is committed and runs `agi` from the `PATH`. `agi uninstall mcp-server` takes everything out again.
+
+## What the actions do in a plan repo
+
+With the [`track` item](settings.md#the-track-progress-item) in the mode `plan-repo`, or the [`mcp-server` item](#the-mcp-server), the
+actions get a section with the rules of a plan repo. It counts only in a repository whose `.plans/settings.json` names a `planRepo`.
+Install both at the same scope: a project does not get the section from an item of your user.
+
+| Action | In a plan repo |
+| --- | --- |
+| `/continue` | reads the [inbox](#the-inbox) at the start and before it closes a ticket, takes tickets of this repository only, [claims](#claiming-a-ticket) one before it starts, and commits no plan files with the work |
+| `/continue` in parallel | the session that starts the workers claims the tickets, before it makes a worktree; a worker claims nothing |
+| `/brief` | puts tickets of this repository only in the brief, claims none, and tells the next session to claim |
+| `/planning` | makes the plan in the plan repo, sets the `repo` of each ticket when there are several, and claims nothing |
+
+**Tickets of this repository.** Also without a plan repo, `/continue` and `/brief` offer the tickets whose `repo` is this repository, and
+those without a `repo`. A ticket that waits for one of another repository is not offered until that one is done.
+
+**A rejected push** stops none of them: a later command shares the change. They stop only at a [conflict](#conflicts) in the same
+lines or on the same page, and let you choose.
 
 ## Compacting a plan
 

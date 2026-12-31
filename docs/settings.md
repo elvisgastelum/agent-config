@@ -270,6 +270,7 @@ After editing the file by hand, run `agi install`.
 
 - Without `--tracking` the saved mode is kept, or `solo` is used when there is none.
 - After the install `agi` prints what is left to do, for example to create or connect a plan repo.
+- With `plan-repo`, `/continue`, `/brief` and `/planning` of the same scope get the [rules of a plan repo](plan-repo.md#what-the-actions-do-in-a-plan-repo). Another mode takes them out again.
 - `kaneo` needs the address of your server: `agi install track --tracking kaneo --url <url>`. `--url` belongs to that mode only. The address stays saved when you choose another mode, so you can go back without it.
 - The `kaneo` item of v0.36.0 and older is now this mode. See [From the kaneo item](upgrading.md#from-the-kaneo-item).
 - `agi uninstall track` takes out the block, the hooks, the servers and the Kaneo parts. The `agi` server stays when the `mcp-server` item is installed too. `tracking` of a project gets its earlier value back. `plans.tracking` of your user stays, since `agi run plan` uses it also without the item.

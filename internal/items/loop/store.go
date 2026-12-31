@@ -8,12 +8,27 @@ import (
 // storeGlob).
 func StoreGlob() string { return content.PlansDir + "/*/*/" + content.PlanDB }
 
-// PlanGlob returns the path of every JSON plan, one folder per month and per plan (RIG-155).
-func PlanGlob() string { return content.PlansDir + "/*/*/plan.json" }
-
 // StoreQuery is the command that reads and writes a plan: agi resolves the plan in the main
 // checkout, sets its own pragmas and upgrades older plans (RIG-155).
 const StoreQuery = "agi run query --project <main checkout root> --plan <plan id>"
+
+// ListPlans is the command that names every plan of the repository: no plan can have the name, so agi refuses it with
+// the ids of all there are, in the plan repo and in .plans.
+const ListPlans = `agi run query --project <main checkout root> --plan "?" "SELECT 1"`
+
+// RepoPlaceholder stands for the code repo of the session in a query, as tickets.repo has it.
+const RepoPlaceholder = "<repo>"
+
+// ofRepo is the condition that a ticket t is of the repo of the session. It is the rule of the inbox and next: one
+// without a repo belongs to every repo.
+const ofRepo = "(t.repo = '" + RepoPlaceholder + "' OR t.repo IS NULL)"
+
+// The queries that pick tickets of the session's repo. The wave counts open blockers of every repo.
+const (
+	WaveQuery       = "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND " + ofRepo + " ORDER BY w.wave, t.id"
+	InProgressQuery = "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND " + ofRepo + " ORDER BY t.id"
+	MergedQuery     = "SELECT t.id, t.pr_url FROM tickets t WHERE t.status = 'in_progress' AND t.pr_url IS NOT NULL AND " + ofRepo
+)
 
 // WrittenStatus is the plan status the planning action sets once a plan is written; only such
 // plans are worked (store.ts WRITTEN_STATUS).
@@ -82,17 +97,19 @@ var StoreMigration = Migration{
 }
 
 type storeAccessData struct {
-	Scribe, PlansDir, PlanGlob, PlanDB, WrittenStatus, MonthOrderExample string
-	StoreQuery                                                           string
-	EpicPRURLColumn, EpicMergedAtColumn, SessionsTable                   string
-	PRURLColumn                                                          string
+	Scribe, PlansDir, PlanDB, WrittenStatus, MonthOrderExample string
+	ListPlans, WaveQuery, Repo                                 string
+	StoreQuery                                                 string
+	EpicPRURLColumn, EpicMergedAtColumn, SessionsTable         string
+	PRURLColumn                                                string
 }
 
 // StoreAccess returns the store rules every action renders under its own heading: lookup
 // order, discovery, writes and sessions (store.ts storeAccess).
 func StoreAccess(scribe string) string {
 	return content.MustRender("loop/store-access.md.tmpl", storeAccessData{
-		Scribe: scribe, PlansDir: content.PlansDir, PlanGlob: PlanGlob(), PlanDB: content.PlanDB,
+		Scribe: scribe, PlansDir: content.PlansDir, PlanDB: content.PlanDB,
+		ListPlans: ListPlans, WaveQuery: WaveQuery, Repo: RepoPlaceholder,
 		WrittenStatus: WrittenStatus, MonthOrderExample: MonthOrderExample,
 		StoreQuery: StoreQuery, EpicPRURLColumn: EpicPRURLColumn,
 		EpicMergedAtColumn: EpicMergedAtColumn, SessionsTable: SessionsTable, PRURLColumn: PRURLColumn,

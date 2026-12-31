@@ -95,12 +95,13 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 	})
 
 	t.Run("picks todo tickets from the waves view and sets them in progress", func(t *testing.T) {
-		wantContains(t, sec, "SELECT w.wave, t.id, t.title FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' ORDER BY w.wave, t.id")
+		wantContains(t, sec, "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND (t.repo = '<repo>' OR t.repo IS NULL) ORDER BY w.wave, t.id")
+		wantContains(t, sec, "show the todo tickets of the wave query")
 		wantContains(t, sec, "`UPDATE tickets SET status = 'in_progress' WHERE id = '<ID>';`")
 	})
 
 	t.Run("lists in-progress tickets with their non-ended sessions and lets the user decide", func(t *testing.T) {
-		wantContains(t, sec, "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' ORDER BY t.id")
+		wantContains(t, sec, "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND (t.repo = '<repo>' OR t.repo IS NULL) ORDER BY t.id")
 		wantContains(t, sec, "No timer decides it: the user decides whether to take one over")
 	})
 
@@ -115,6 +116,8 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 	t.Run("marks merged PRs done at pick, or prints the manual update without gh", func(t *testing.T) {
 		wantContains(t, sec, "each in_progress ticket with a `pr_url`: run `gh pr view <pr_url> --json state`; when its state is `MERGED`")
 		wantContains(t, sec, "`UPDATE tickets SET status = 'done' WHERE id = '<ID>';`")
+		wantContains(t, sec, "`SELECT t.id, t.pr_url FROM tickets t WHERE t.status = 'in_progress' AND t.pr_url IS NOT NULL AND (t.repo = '<repo>' OR t.repo IS NULL)`")
+		wantContains(t, sec, "A PR whose state you cannot read, such as one of another repository, says nothing: leave its ticket or epic as it is")
 		wantContains(t, sec, "Without `gh`, print that `agi run query` command for the user to run")
 	})
 
@@ -155,8 +158,7 @@ func TestContinueMarkdownParallelModesOnStore(t *testing.T) {
 	})
 
 	t.Run("takes the next wave of todo tickets from the waves view and the epic by its id", func(t *testing.T) {
-		wantContains(t, parallel, "`SELECT * FROM waves ORDER BY wave`")
-		wantContains(t, parallel, "keeping only tickets whose status is `todo`")
+		wantContains(t, parallel, "The open tickets come from the wave query, and the next wave is its wave 1.")
 		wantContains(t, parallel, "picks a store epic by `epics.id`")
 		wantContains(t, parallel, "Two tickets whose `touches` overlap never share a wave")
 	})
@@ -264,7 +266,7 @@ func TestContinueMarkdownClosesEpicBranchEpic(t *testing.T) {
 	})
 
 	t.Run("keeps the existing ticket close step", func(t *testing.T) {
-		wantContains(t, storeSection(t, text), "2. **Close merged tickets.** Run `SELECT id, pr_url FROM tickets WHERE status = 'in_progress' AND pr_url IS NOT NULL`, then for each in_progress ticket with a `pr_url`: run `gh pr view <pr_url> --json state`; when its state is `MERGED`, run `")
+		wantContains(t, storeSection(t, text), "2. **Close merged tickets.** Run `"+loop.MergedQuery+"`, then for each in_progress ticket with a `pr_url`: run `gh pr view <pr_url> --json state`; when its state is `MERGED`, run `")
 	})
 
 	t.Run("the Kaneo epic close step reads the epic PR comment, checks it and moves merged epics to Done", func(t *testing.T) {
