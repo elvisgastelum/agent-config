@@ -50,7 +50,8 @@ func actionTexts(t *testing.T, rt tiers.Runtime, tracking string, items ...strin
 		if strings.HasSuffix(path, ".toml") {
 			text = strings.NewReplacer(`\n`, "\n", `\"`, `"`).Replace(text)
 		}
-		out[name] += text
+		// On Windows the texts name the folder of the briefs in full (RIG-110), and each install has a home of its own.
+		out[name] += strings.NewReplacer(strings.ReplaceAll(home, `\`, `\\`), "~", home, "~").Replace(text)
 	}
 	for _, name := range []string{"continue", "brief", "planning", "planner", "prd", "sprint"} {
 		if out[name] == "" {
