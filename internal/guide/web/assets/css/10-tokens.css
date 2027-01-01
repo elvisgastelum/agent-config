@@ -47,12 +47,14 @@
   --font-6: 1.5rem;
   --font-8: 2rem;
   --font-12: 3rem;
+  --font-16: 4rem;
   --line-4: 1rem;
   --line-6: 1.5rem;
   --line-7: 1.75rem;
   --line-8: 2rem;
   --line-10: 2.5rem;
   --line-14: 3.5rem;
+  --line-18: 4.5rem;
   --ring: 0.25rem;
 }
 /* The switch. Without it the theme is that of the system. */

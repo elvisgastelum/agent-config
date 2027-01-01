@@ -1,0 +1,60 @@
+/* The home page: a hero, the features, the steps and the sections of the guide. */
+@media screen {
+  /* A band across the window, with its content in the page column. */
+  .home main > .bleed { display: grid; grid-template-columns: subgrid; }
+  .home main > .bleed > * { grid-column: page; min-width: 0; }
+}
+.home main > section { padding-block: var(--space-12); }
+.home main > section h2 { margin-bottom: var(--space-6); font-size: var(--font-8); line-height: var(--line-10); }
+.home main > section h2:first-child { margin-top: 0; }
+
+.hero h1 { margin: 0 0 var(--space-4); }
+.hero h1 .gradient-text { display: block; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
+.actions .button { padding: var(--space-3) var(--space-6); }
+.hero .search-box { display: flex; align-items: center; gap: var(--space-2); width: 100%; max-width: 32rem; margin-block: var(--space-4); padding: var(--space-3) var(--space-4); }
+.hero .search-box svg { width: var(--icon-4); height: var(--icon-4); flex: none; }
+.hero .search-box kbd { margin-left: auto; padding: 0 var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-1); font: var(--font-3)/var(--line-4) var(--family-code); }
+.hero-note { margin: 0; color: var(--muted); }
+.hero-art:empty { display: none; }
+
+.feature-list, .sections .pages { display: grid; gap: var(--space-4); padding: 0; list-style: none; }
+.feature-list .card { padding: var(--space-6); }
+.feature-list li, .sections .pages li { margin: 0; }
+.feature-list h3 { margin: 0 0 var(--space-2); }
+.feature-list p { margin: 0; color: var(--muted); }
+.sections .epub { margin: var(--space-6) 0 0; }
+.home .turn { margin-top: 0; }
+
+.how { border-block: 1px solid var(--border); background: var(--panel); }
+.steps { display: grid; gap: var(--space-6); padding: 0; list-style: none; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: var(--space-8) minmax(0, 1fr); column-gap: var(--space-4); align-content: start; margin: 0; counter-increment: step; }
+.steps li::before { content: counter(step); display: grid; place-content: center; grid-row: span 2; width: var(--space-8); height: var(--space-8); border-radius: var(--radius-2); background: var(--gradient); color: var(--on-gradient); font-weight: 600; }
+.steps h3, .steps p { grid-column: 2; }
+.steps h3 { margin: 0 0 var(--space-1); }
+.steps p { margin: 0; color: var(--muted); }
+/* The line of the code is lower, so that it does not stretch the line of the text. */
+.steps code { background: var(--card); line-height: var(--line-4); }
+
+@media (width >= 40rem) {
+  .hero h1 { font-size: var(--font-12); line-height: var(--line-14); }
+  .feature-list, .sections .pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The first steps get more room, which also fills the grid of five sections. */
+  .sections .pages li:first-child { grid-column: span 2; }
+}
+@media (width >= 60rem) {
+  .home main > section { padding-block: var(--space-16); }
+  .hero h1 { font-size: var(--font-16); line-height: var(--line-18); }
+  .hero-inner { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-12); align-items: center; }
+  .feature-list, .sections .pages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .how-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-12); }
+}
+@media (width < 60rem) {
+  .hero .search-box kbd { display: none; }
+}
+@media print {
+  .hero .search-box { display: none; }
+  .feature-list .card, .steps li { break-inside: avoid; }
+  /* Browsers leave out backgrounds on paper. */
+  .steps li::before { background: none; color: var(--text); }
+}
