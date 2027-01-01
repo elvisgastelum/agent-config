@@ -20,6 +20,7 @@ var (
 	borderWidth = regexp.MustCompile(`^border(-(top|right|bottom|left|(inline|block)(-(start|end))?))?(-width)?$`)
 	scaleToken  = regexp.MustCompile(`^--(space|radius|icon|font|line)-(\d+)$`)
 	keyframes   = regexp.MustCompile(`^@(-\w+-)?keyframes\b`)
+	cssMath     = regexp.MustCompile(`\b(calc|min|max|clamp)\(`)
 	varUse      = regexp.MustCompile(`var\(\s*(--[\w-]+)`)
 )
 
@@ -156,10 +157,8 @@ func gridProblems(css string) []string {
 				}
 				break
 			}
-			for _, word := range split(value, ' ') {
-				if strings.HasSuffix(word, "%") || slices.Contains([]string{"xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large", "xxx-large", "smaller", "larger"}, word) {
-					bad("%s is no size of the scale", word)
-				}
+			if value != "inherit" {
+				bad("font wants inherit, or a size and a line height: without one it is normal")
 			}
 		}
 		if borderWidth.MatchString(n.name) || n.name == "outline" || n.name == "outline-width" {
@@ -169,8 +168,8 @@ func gridProblems(css string) []string {
 				}
 			}
 		}
-		for i := strings.Index(value, "calc("); i >= 0; i = strings.Index(value, "calc(") {
-			value = value[i+len("calc("):]
+		for at := cssMath.FindStringIndex(value); at != nil; at = cssMath.FindStringIndex(value) {
+			value = value[at[1]:]
 			depth := 1
 			end := strings.IndexFunc(value, func(r rune) bool {
 				switch r {
@@ -187,7 +186,7 @@ func gridProblems(css string) []string {
 			tokens := slices.DeleteFunc(cssToken.FindAllString(value[:end], -1), func(s string) bool { return s == "(" || s == ")" })
 			for j, token := range tokens {
 				if token == "/" {
-					bad("calc() divides")
+					bad("a length is divided")
 				}
 				if token != "*" {
 					continue
@@ -195,7 +194,7 @@ func gridProblems(css string) []string {
 				for _, k := range []int{j - 1, j + 1} {
 					if k >= 0 && k < len(tokens) {
 						if f, err := strconv.ParseFloat(tokens[k], 64); err == nil && f != math.Trunc(f) {
-							bad("calc() multiplies by %s", tokens[k])
+							bad("a length is multiplied by %s", tokens[k])
 						}
 					}
 				}
@@ -233,6 +232,8 @@ func motionProblems(css string) []string {
 			if !moves(n.name) && n.name != "animation-timing-function" {
 				problems = append(problems, n.where()+": a keyframe changes "+n.name)
 			}
+		case name == "transition-duration":
+			problems = append(problems, n.where()+": alone it animates all, so write it in transition")
 		case (name == "transition" || name == "transition-property") && n.value != "none":
 			for _, part := range split(n.value, ',') {
 				if !slices.ContainsFunc(split(part, ' '), moves) {
@@ -325,9 +326,10 @@ func TestGridProblems(t *testing.T) {
 		`a { border-radius: 1px }`, `a { outline: 1px solid }`, `a { width: 1px }`, `a { border: 3px solid }`,
 		`a { margin: 1em }`, `a { width: 20ch }`, `a { width: 12pt }`, `a { width: 1in }`, `a { width: 4Q }`,
 		`a { line-height: 1.5 }`, `a { line-height: 150% }`, `a { font: 1rem/1.5 serif }`, `a { font: 100%/1.5rem serif }`,
-		`a { font: larger serif }`, `a { font-size: 100% }`, `a { font-size: small }`, `a { font-size: var(--space-4) }`,
+		`a { font: larger serif }`, `a { font: var(--font-4) serif }`, `a { font-size: 100% }`, `a { font-size: small }`, `a { font-size: var(--space-4) }`,
 		`a { border: thin solid }`, `a { outline-width: thick }`, `a { border-top-width: medium }`,
 		`a { width: calc(100% / 2) }`, `a { width: calc(var(--space-1) * 1.5) }`, `a { width: calc(.5 * (100% - 4px)) }`,
+		`a { width: min(var(--space-4) / 3, 20rem) }`, `a { width: clamp(0px, var(--space-1) * 1.3, 20rem) }`,
 	})
 }
 
@@ -341,7 +343,7 @@ func TestMotionProblems(t *testing.T) {
 		`@media screen { @-webkit-keyframes in { to { opacity: 1 } } a { color: red } }`,
 	}, []string{
 		`a { transition: 0.2s }`, `a { transition: all 0.2s }`, `a { transition: opacity 0.2s, color 0.2s }`,
-		`a { -webkit-transition: width 1s }`, `a { transition-property: height }`,
+		`a { -webkit-transition: width 1s }`, `a { transition-property: height }`, `a { transition-duration: 0.2s }`,
 		`@keyframes in { from { width: 0 } }`, `@media screen { @-webkit-keyframes in { 0%, 100% { color: red } } }`,
 	})
 }
