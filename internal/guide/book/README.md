@@ -167,6 +167,12 @@ accent, and a capital only at the start of a title.
 | instructions block | bloque de instrucciones |
 | See [x]. Next: [x] | Consulta [x]. Sigue con [x] |
 
+### The introduction of the EPUB
+
+Only the EPUB has it, before the contents: `internal/guide/epub/introduction.<language>.xhtml`, one file for each
+language, with links to pages as above. It names each section by its title. When you change one language, change the
+others too: a test compares only their links.
+
 ## For the code that renders the guide
 
 - `New(Pages(), generated...)` builds the English book, and
