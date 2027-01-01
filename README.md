@@ -4,7 +4,7 @@
 
 ## Read the guide
 
-**[elvisgastelum.github.io/agent-config](https://elvisgastelum.github.io/agent-config/)** is written for people who are new here.
+**[elvisgastelum.github.io/agent-config](https://elvisgastelum.github.io/agent-config/)** is written for people who are new here. It is also [in Spanish](https://elvisgastelum.github.io/agent-config/es-MX/).
 
 | You want to | Read |
 | --- | --- |
@@ -14,7 +14,7 @@
 | find the workflow for your problem | [Choose a workflow](https://elvisgastelum.github.io/agent-config/start/choose.html) |
 | look something up | [Items](https://elvisgastelum.github.io/agent-config/items/index.html), [commands](https://elvisgastelum.github.io/agent-config/commands/index.html), [glossary](https://elvisgastelum.github.io/agent-config/start/glossary.html) |
 
-The same guide is in `agi` from v0.37.1 on: `agi guide --serve` opens it in your browser without internet, and `agi guide --epub` writes it for an e-reader.
+The same guide is in `agi` from v0.37.1 on: `agi guide --serve` opens it in your browser without internet, and `agi guide --epub` writes it for an e-reader. From v0.38.0 on, `--lang=es-MX` gives you both in Spanish.
 
 ## Goals
 
