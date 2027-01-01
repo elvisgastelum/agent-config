@@ -1,7 +1,7 @@
 ---
 title: De cero a experto
 summary: Sigue una idea desde la primera nota hasta un pull request fusionado
-source: 6b712929e793
+source: 4b86b896a750
 ---
 
 Vas a seguir una idea, "Deja que los miembros exporten sus reservaciones", desde esa frase hasta un
@@ -68,11 +68,12 @@ carpeta del plan y responde.
 **Ves** esto, con la ruta abreviada:
 
 ```output
-created 12-2026/bookings-export in ~/shop/.plans/12-2026/bookings-export (tracker store)
+created 12-2026/bookings-export in ~/shop/.plans/12-2026/bookings-export (tracker store, ids BOE-...)
 ```
 
 La línea dice que se creó el plan y dónde quedó. `12-2026/bookings-export` es el id del plan: mes y
-nombre. Lo usas más adelante. El tuyo lleva tu mes.
+nombre. Lo usas más adelante. El tuyo lleva tu mes. El id de cada ticket empieza con `BOE`, tres
+letras del nombre.
 
 **Por qué**: el plan está en el disco desde el primer minuto, así que nada depende de la memoria del
 agente. La planeación no cambia código. En Claude Code, una protección rechaza cualquier cambio de
@@ -152,15 +153,15 @@ de tickets que pueden empezar juntos.
 **Ves** las olas. Este comando las muestra:
 
 ```sh
-agi run query --plan 12-2026/bookings-export "SELECT wave, id, title FROM waves JOIN tickets ON id = ticket_id ORDER BY wave"
+agi run query --plan 12-2026/bookings-export "SELECT wave, id, title FROM waves JOIN tickets ON id = ticket_id ORDER BY wave, tickets.rowid"
 ```
 
 ```output
-wave  id              title
-----  --------------  ------------------------------------
-1     1mb4k517yxp6ys  Leer las reservaciones de un miembro
-2     1mb4k518gj3gpa  Descargar las reservaciones como CSV
-2     1mb4k51916ej0f  Agregar el botón de exportar
+wave  id         title
+----  ---------  ------------------------------------
+1     BOE-7RB4N  Leer las reservaciones de un miembro
+2     BOE-K2X9T  Descargar las reservaciones como CSV
+2     BOE-7K2MX  Agregar el botón de exportar
 ```
 
 El primer ticket va solo: los otros dos necesitan su resultado. Los dos de la ola 2 cambian archivos
@@ -184,7 +185,7 @@ Dice que la planeación terminó y que empieces el trabajo en una sesión nueva.
 `/continue`.
 
 **Qué pasa**: el agente encuentra el plan en `.plans` y muestra los tickets que pueden empezar. Tú
-eliges el primero. Si das su id te saltas ese paso: `/continue 1mb4k517yxp6ys`. El agente marca el
+eliges el primero. Si das su id te saltas ese paso: `/continue BOE-7RB4N`. El agente marca el
 ticket como en curso, crea una rama con el nombre del ticket y escribe el código con sus pruebas. Una
 rama es una línea de trabajo aparte en git.
 
@@ -196,11 +197,11 @@ agi run plan progress --plan 12-2026/bookings-export
 
 ```output
 plan 12-2026/bookings-export: progress from local
-ticket          tracker  title                                 status       owner  source
---------------  -------  ------------------------------------  -----------  -----  ------
-1mb4k517yxp6ys  -        Leer las reservaciones de un miembro  in_progress  -      local
-1mb4k518gj3gpa  -        Descargar las reservaciones como CSV  todo         -      local
-1mb4k51916ej0f  -        Agregar el botón de exportar          todo         -      local
+ticket     tracker  title                                 status       owner  source
+---------  -------  ------------------------------------  -----------  -----  ------
+BOE-7RB4N  -        Leer las reservaciones de un miembro  in_progress  -      local
+BOE-K2X9T  -        Descargar las reservaciones como CSV  todo         -      local
+BOE-7K2MX  -        Agregar el botón de exportar          todo         -      local
 ```
 
 La columna del estado dice "in_progress" cuando un ticket está en curso y "todo" cuando está pendiente.
@@ -289,11 +290,11 @@ plan. agi lee el plan y muestra sus tickets.
 
 ```output
 plan 12-2026/bookings-export: progress from local
-ticket          tracker  title                                 status  owner  source
---------------  -------  ------------------------------------  ------  -----  ------
-1mb4k517yxp6ys  -        Leer las reservaciones de un miembro  done    -      local
-1mb4k518gj3gpa  -        Descargar las reservaciones como CSV  done    -      local
-1mb4k51916ej0f  -        Agregar el botón de exportar          done    -      local
+ticket     tracker  title                                 status  owner  source
+---------  -------  ------------------------------------  ------  -----  ------
+BOE-7RB4N  -        Leer las reservaciones de un miembro  done    -      local
+BOE-K2X9T  -        Descargar las reservaciones como CSV  done    -      local
+BOE-7K2MX  -        Agregar el botón de exportar          done    -      local
 ```
 
 Todo está en la carpeta del plan como pequeños archivos de texto: datos, decisiones con su razón,

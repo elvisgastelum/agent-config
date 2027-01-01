@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -46,7 +47,7 @@ func run(t *testing.T, p planstore.Plan, sql string) planstore.Result {
 	return res
 }
 
-const addEpic = "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 'One', 'goal', 'done', 1)"
+const addEpic = "INSERT INTO epics (title, goal, done_when, position) VALUES ('One', 'goal', 'done', 1) RETURNING id"
 
 func TestStoreInPlanRepo(t *testing.T) {
 	ctx := context.Background()
@@ -60,9 +61,9 @@ func TestStoreInPlanRepo(t *testing.T) {
 	if p.Dir != filepath.Join(code.Clone.Root, "plans", "12-2026", "slice") || !p.FieldEvents || p.Origin.Actor != "ana" {
 		t.Errorf("plan = %+v", p)
 	}
-	run(t, p, addEpic)
-	run(t, p, "UPDATE epics SET title = 'Two' WHERE id = 'E1'")
-	if text, err := os.ReadFile(filepath.Join(p.Dir, "epics", "E1.json")); err != nil || !strings.Contains(string(text), `"One"`) {
+	epic := run(t, p, addEpic).Rows[0][0].(string)
+	run(t, p, "UPDATE epics SET title = 'Two' WHERE id = '"+epic+"'")
+	if text, err := os.ReadFile(filepath.Join(p.Dir, "epics", epic+".json")); err != nil || !strings.Contains(string(text), `"One"`) {
 		t.Errorf("a change did not become an event: %s, %v", text, err)
 	}
 
@@ -73,7 +74,7 @@ func TestStoreInPlanRepo(t *testing.T) {
 	if err != nil || q.Dir != p.Dir || q.DB != p.DB {
 		t.Fatalf("from the worktree: %+v, %v", q, err)
 	}
-	run(t, q, "UPDATE epics SET goal = 'from the worktree' WHERE id = 'E1'")
+	run(t, q, "UPDATE epics SET goal = 'from the worktree' WHERE id = '"+epic+"'")
 	if res := run(t, p, "SELECT title, goal FROM epics"); fmt.Sprint(res.Rows) != "[[Two from the worktree]]" {
 		t.Errorf("rows = %v", res.Rows)
 	}
@@ -170,8 +171,8 @@ func TestStoreWithLocalPlans(t *testing.T) {
 	if err != nil || p.Repo != nil || p.FieldEvents {
 		t.Fatalf("own = %+v, %v", p, err)
 	}
-	run(t, p, addEpic)
-	if _, err := os.Stat(filepath.Join(own.Dir, "epics", "E1.json")); err != nil {
+	epic := run(t, p, addEpic).Rows[0][0].(string)
+	if _, err := os.Stat(filepath.Join(own.Dir, "epics", epic+".json")); err != nil {
 		t.Error(err)
 	}
 	if _, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "own", Request: "x", Tracker: "store", Now: december}); err == nil {
@@ -188,6 +189,137 @@ func TestStoreWithLocalPlans(t *testing.T) {
 	if _, err := planstore.OpenStore(ctx, code.DataDir, code.Dir); !errors.As(err, &none) {
 		t.Errorf("without the clone: %v", err)
 	}
+}
+
+// TestReadableIDsOfALocalPlan: a plan in .plans and one in the plan repo do not get the same letters. Two that did not
+// know of each other can have them, and move unless they have an equal id.
+func TestReadableIDsOfALocalPlan(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	alone := s
+	alone.Repo = nil // before the repo was connected
+	before := newPlan(t, alone, "slice")
+	mine := run(t, before, addEpic).Rows[0][0].(string)
+	if rep, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "slicer", Request: "x", Tracker: "store", Now: december}); err != nil || rep.Prefix != "SLC" {
+		t.Errorf("letters %s, %v", rep.Prefix, err)
+	}
+	var taken *planstore.PrefixTakenError
+	if _, err := s.New(ctx, planstore.NewOptions{Kind: "epic", Name: "x", Prefix: "sli", Request: "x", Tracker: "store", Now: december}); !errors.As(err, &taken) || taken.Plan != before.ID {
+		t.Errorf("letters of a local plan: %v", err)
+	}
+
+	shared := newPlan(t, s, "sling")
+	path := filepath.Join(shared.Dir, "plan.json")
+	planrepotest.WriteText(t, path, strings.Replace(planrepotest.ReadText(t, path), `"SLN"`, `"SLI"`, 1), 0o644) // from another machine
+	theirs := run(t, shared, addEpic).Rows[0][0].(string)
+	if mine == theirs || !strings.HasPrefix(theirs, "SLI-") {
+		t.Fatalf("ids %s and %s", mine, theirs)
+	}
+	file := func(p planstore.Plan, id string) string { return filepath.Join(p.Dir, "epics", id+".json") }
+	text := planrepotest.ReadText(t, file(before, mine))
+	local, _, err := s.Find(ctx, "slice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, p := range map[string][2]planstore.Plan{"SLI-0THER": {local, shared}, "SLI-0GQNE": {shared, local}} {
+		planrepotest.WriteText(t, file(p[0], id), strings.Replace(text, mine, id, 1), 0o644)
+		run(t, p[1], addEpic)
+		if !planstore.KnownID(id) {
+			t.Errorf("%s of %s could be made again in %s", id, p[0].Dir, p[1].Dir)
+		}
+	}
+	planrepotest.WriteText(t, file(before, theirs), strings.Replace(text, mine, theirs, 1), 0o644)
+	moved, err := s.Move(ctx, planstore.MoveOptions{Name: "slice"})
+	if err != nil || moved[0].State != planstore.MoveFailed || !strings.Contains(moved[0].Why.Error(), theirs+" is also in plan "+shared.ID) {
+		t.Errorf("a taken id: %+v, %v", moved, err)
+	}
+	if err := os.Remove(file(before, theirs)); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := s.Move(ctx, planstore.MoveOptions{Name: "slice"}); err != nil || moved[0].State != planstore.MoveCopied {
+		t.Fatalf("%+v, %v", moved, err)
+	}
+	p, _, err := s.Find(ctx, "slice")
+	if err != nil || p.Repo == nil || planrepotest.ReadText(t, file(p, mine)) != text {
+		t.Errorf("the moved plan: %+v, %v", p, err)
+	}
+}
+
+// TestReadableOrder: what Go code reads of a plan is in the order the records were made in, which their ids do not say.
+func TestReadableOrder(t *testing.T) {
+	ctx := context.Background()
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	p := newPlan(t, s, "slice")
+	id := func(sql string) string { t.Helper(); return run(t, p, sql).Rows[0][0].(string) }
+	var epics, tickets, decisions []string
+	for range 6 {
+		epics = append(epics, id(addEpic))
+		tickets = append(tickets, id("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('"+epics[0]+"', 't', 'o', 'd', 'P1', 'x') RETURNING id"))
+		decisions = append(decisions, id("INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user') RETURNING id"))
+	}
+	blocked := id("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('" + epics[0] + "', 't', 'o', 'd', 'P1', 'x') RETURNING id")
+	run(t, p, "INSERT INTO blocks (blocker, blocked) SELECT id, '"+blocked+"' FROM tickets WHERE id <> '"+blocked+"'")
+	tickets = append(tickets, blocked)
+	loop := []string{id("INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x') RETURNING id"),
+		id("INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x') RETURNING id")}
+	run(t, p, fmt.Sprintf("INSERT INTO blocks (blocker, blocked) VALUES ('%s', '%s'), ('%[2]s', '%[1]s')", loop[0], loop[1]))
+	check := func(what string, got, want []string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", what, got, want)
+		}
+	}
+
+	v, err := planstore.LoadView(ctx, s.Info, p)
+	if err != nil || len(v.Waves) != 2 {
+		t.Fatalf("%+v, %v", v, err)
+	}
+	var got []string
+	for _, e := range v.Epics {
+		got = append(got, e.ID)
+	}
+	check("epics", got, epics)
+	got = nil
+	for _, t := range v.Tickets {
+		got = append(got, t.ID)
+	}
+	check("tickets", got, append(slices.Clone(tickets), loop...))
+	check("wave 1", v.Waves[0], tickets[:6])
+	check("cycle", v.Cycle, loop)
+	check("blockers", v.Tickets[6].Blockers, tickets[:6])
+	check("open blockers", v.Tickets[6].OpenBlockers, tickets[:6])
+	refs, err := p.TicketRefs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	for _, t := range refs {
+		got = append(got, t.ID)
+	}
+	check("refs", got, append(slices.Clone(tickets), loop...))
+
+	team, err := s.Team(ctx, nil)
+	if err != nil || len(team) != 1 {
+		t.Fatalf("%+v, %v", team, err)
+	}
+	got = nil
+	for _, t := range slices.SortedFunc(maps.Values(team[0].Tickets), planstore.TeamTicket.Compare) {
+		got = append(got, t.ID)
+	}
+	check("team", got, append(slices.Clone(tickets), loop...))
+	got = nil
+	last := time.Now().Add(-time.Hour).UnixMilli() << 19 // as an old plan makes an id
+	for _, d := range team[0].Decisions {
+		if got = append(got, d.ID); d.Made <= last {
+			t.Errorf("decision %s: made %d after %d", d.ID, d.Made, last)
+		}
+		last = d.Made
+	}
+	check("decisions", got, decisions)
 }
 
 // TestStoreOneLock: writers of two plans, each with its own engine, take turns on the lock of the
@@ -245,6 +377,23 @@ func TestBodyRecordMatchesKinds(t *testing.T) {
 		record, ok := planrepo.BodyRecord(strings.TrimSuffix(rel, ".json") + ".md")
 		if ok != k.Body || ok && record != rel {
 			t.Errorf("%s: %q, %v", rel, record, ok)
+		}
+	}
+}
+
+// TestHintOfAnOldMinimum: agi before 0.38.0 cannot read a new plan, and the plan repo may let it in.
+func TestHintOfAnOldMinimum(t *testing.T) {
+	r := planrepotest.New(t)
+	code := r.A.Connect(r)
+	s := openStore(t, code, code.Dir)
+	for name, tc := range map[string]struct {
+		minimum string
+		hint    bool
+	}{"one": {"0.37.1", true}, "two": {"0.38.0-exp.2", false}, "three": {"0.38.0", false}, "four": {"0.39.0", false}} {
+		s.Settings.MinAgiVersion = tc.minimum
+		rep, err := s.New(context.Background(), planstore.NewOptions{Kind: "epic", Name: name, Request: "x", Tracker: "store", Now: december})
+		if err != nil || strings.Contains(rep.Hint, "lets in agi "+tc.minimum) != tc.hint || (rep.Hint != "") != tc.hint {
+			t.Errorf("%s: hint %q, %v", tc.minimum, rep.Hint, err)
 		}
 	}
 }

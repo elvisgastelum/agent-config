@@ -14,7 +14,7 @@ func TestInbox(t *testing.T) {
 	claimFixture(t)
 	on(r.B, b)
 	t.Setenv("T3CODE_THREAD_ID", "s2")
-	mustRun(t, "run", "query", "INSERT INTO decisions (id, topic, question, answer, decided_by) VALUES (5, 'pay', 'Which one?', 'The first', 'user')")
+	id := addRecord(t, "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('pay', 'Which one?', 'The first', 'user')")
 	if out, _ := mustRun(t, "run", "inbox"); out != "no updates for this session\n" {
 		t.Errorf("its own decision: %q", out)
 	}
@@ -24,7 +24,7 @@ func TestInbox(t *testing.T) {
 	if code := executeWith([]string{"run", "inbox"}, unread{t}, closedPipe{}, &errs); code != ExitFailure {
 		t.Errorf("a closed output: code %d, %q", code, errs.String())
 	}
-	if out, errs := mustRun(t, "run", "inbox"); !strings.HasPrefix(out, "Team inbox: 1 decision\n") || !strings.Contains(out, "- decision 5 by ben ") || errs != "" {
+	if out, errs := mustRun(t, "run", "inbox"); !strings.HasPrefix(out, "Team inbox: 1 decision\n") || !strings.Contains(out, "- decision "+id+" by ben ") || errs != "" {
 		t.Errorf("out = %q, err = %q", out, errs)
 	}
 	if out, _ := mustRun(t, "run", "inbox"); out != "no updates for this session\n" {
@@ -42,7 +42,7 @@ func TestInbox(t *testing.T) {
 	if err := os.WriteFile(folder, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out, errs := mustRun(t, "run", "inbox"); !strings.Contains(out, "- decision 5 ") || !strings.Contains(errs, "warning: agi could not save what this session has seen") {
+	if out, errs := mustRun(t, "run", "inbox"); !strings.Contains(out, "- decision "+id+" ") || !strings.Contains(errs, "warning: agi could not save what this session has seen") {
 		t.Errorf("out = %q, err = %q", out, errs)
 	}
 }

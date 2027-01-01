@@ -26,6 +26,24 @@ Do not edit the JSON files by hand. Ask your agent to change the plan, so that a
 
 A longer description of the plan, an epic or a ticket is a Markdown file beside its JSON file. That one you may edit yourself, with any editor.
 
+## Every record has an id
+
+Each ticket, epic, decision, fact and finding has a short id, such as `BOE-7K2MX`. The three letters belong to the plan and come from its name. You can say the id aloud, or write it in a chat or a pull request, and find the record again later:
+
+```sh
+agi run find BOE-7K2MX
+```
+
+```output
+BOE-7K2MX  ticket  todo  Export button
+  plan   12-2026/bookings-export (active), .plans
+  file   .plans/12-2026/bookings-export/tickets/BOE-7K2MX.json
+```
+
+It looks in every plan of the repository and of the team's plan repo. Small letters work too.
+
+agi makes the ids and does not use one twice. A plan that you made with agi 0.37 or older keeps its long ids, and `find` knows those too. To open a plan with short ids, your teammates need agi 0.38.0 or newer.
+
 ## Sharing it
 
 A change stays on your computer until it is committed and pushed. If your repository is connected to a [plan repo](../concepts/plan-repo.md) of the team, new plans live there and agi shares them by itself. See [team tracking](../workflows/team-tracking.md).
@@ -38,6 +56,7 @@ Run these in a terminal. They need `planning` or another item that works with pl
 |---|---|
 | `agi run plan` | Opens the list of plans, with their progress |
 | `agi run plan progress --plan 12-2026/bookings-export` | Shows the status of each ticket |
+| `agi run find BOE-7K2MX` | Shows what an id is, and which plan has it |
 | `agi run query --plan 12-2026/bookings-export "SELECT question, answer, why FROM decisions"` | Shows the decisions |
 | `agi run plan publish --plan 12-2026/bookings-export` | Commits only this plan, and pushes your branch |
 

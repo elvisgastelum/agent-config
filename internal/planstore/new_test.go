@@ -3,15 +3,18 @@ package planstore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
+	"github.com/elvisgastelum/agent-config/internal/gitroot"
 )
 
 var newNow = time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
@@ -41,6 +44,7 @@ func TestNewPlanCreatesPlanJSON(t *testing.T) {
 		"  \"created_at\": \"2026-12-17 10:00:00\",\n" +
 		"  \"kind\": \"feat\",\n" +
 		"  \"outcome\": null,\n" +
+		"  \"prefix\": \"DEM\",\n" +
 		"  \"request\": \"build the demo\",\n" +
 		"  \"state\": \"active\",\n" +
 		"  \"status\": \"interview\",\n" +
@@ -54,8 +58,8 @@ func TestNewPlanCreatesPlanJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name() != PlanJSON {
-		t.Fatalf("plan dir entries = %v, want only %s", entries, PlanJSON)
+	if len(entries) != 2 || entries[0].Name() != PlanJSON || entries[1].Name() != content.PlanDB {
+		t.Fatalf("plan dir entries = %v, want only %s and %s", entries, PlanJSON, content.PlanDB)
 	}
 	plans, err := ListPlans(info)
 	if err != nil {
@@ -237,6 +241,7 @@ func TestNewPlanRefusesInvalid(t *testing.T) {
 		"name trailer":  func(o *NewOptions) { o.Name = "demo-" },
 		"reserved con":  func(o *NewOptions) { o.Name = "con" },
 		"reserved lpt1": func(o *NewOptions) { o.Name = "lpt1" },
+		"prefix":        func(o *NewOptions) { o.Prefix = "PRD" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -250,5 +255,83 @@ func TestNewPlanRefusesInvalid(t *testing.T) {
 				t.Fatal(".plans was created")
 			}
 		})
+	}
+}
+
+// TestNewPlansHaveOtherLetters: also those that start at the same time, and in checkouts that do not have each other's
+// files.
+func TestNewPlansHaveOtherLetters(t *testing.T) {
+	t.Parallel()
+	main := testInfo(t, false)
+	checkouts := []gitroot.Info{main, {Root: t.TempDir(), MainCheckout: main.Root}, {Root: t.TempDir(), MainCheckout: main.Root}}
+	const n = 6
+	type made struct{ prefix, err string }
+	results := make(chan made, n)
+	for i := range n {
+		go func() {
+			o := newOpts()
+			o.Name = "run-sync-in-part-" + string(rune('a'+i)) // each of them would be RSI
+			rep, err := NewPlan(context.Background(), checkouts[i%len(checkouts)], o)
+			results <- made{rep.Prefix, fmt.Sprint(err)}
+		}()
+	}
+	seen := map[string]bool{}
+	for range n {
+		r := <-results
+		if r.err != "<nil>" || seen[r.prefix] {
+			t.Errorf("a plan has %s: %s", r.prefix, r.err)
+		}
+		seen[r.prefix] = true
+	}
+
+	o := newOpts()
+	o.Name = "run-sync-in-part-a"
+	for _, info := range checkouts {
+		if _, err := NewPlan(context.Background(), info, o); !errors.As(err, new(*ExistsError)) {
+			t.Errorf("a second plan with a name: %v", err)
+		}
+	}
+}
+
+// TestNewPlanWhenTheMainCheckoutIsReadOnly: a worktree can still start a plan there, as before there was a lock.
+func TestNewPlanWhenTheMainCheckoutIsReadOnly(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs permission bits that bind the current user")
+	}
+	info := testInfo(t, true)
+	plans := filepath.Join(info.MainCheckout, ".plans")
+	for _, dir := range []string{info.MainCheckout, plans} { // without .plans, and with one where no file can be locked
+		if err := os.Chmod(dir, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+		rep, err := NewPlan(context.Background(), info, newOpts())
+		if err != nil || filePrefix(rep.Plan.Dir) != "DEM" {
+			t.Errorf("%s: %+v, %v", dir, rep, err)
+		}
+		if err := errors.Join(os.Chmod(dir, 0o755), os.RemoveAll(filepath.Join(info.Root, ".plans")), os.MkdirAll(plans, 0o755)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestRefusedPlanLeavesNothing: a plan that is refused makes no file in the main checkout, not even the one of the lock.
+func TestRefusedPlanLeavesNothing(t *testing.T) {
+	t.Parallel()
+	info := testInfo(t, true)
+	plan := filepath.Join(info.Root, ".plans", "01-2026", "taken")
+	if err := errors.Join(os.MkdirAll(plan, 0o755), os.WriteFile(filepath.Join(plan, PlanJSON), []byte(`{"prefix": "TAK"}`), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	name, letters := newOpts(), newOpts()
+	name.Name, letters.Prefix = "taken", "TAK"
+	for _, o := range []NewOptions{name, letters} {
+		if _, err := NewPlan(context.Background(), info, o); err == nil {
+			t.Errorf("%s with %q is not refused", o.Name, o.Prefix)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(info.MainCheckout, ".plans")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the main checkout has a .plans: %v", err)
 	}
 }

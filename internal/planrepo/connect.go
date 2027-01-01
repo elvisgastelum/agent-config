@@ -21,8 +21,9 @@ const (
 	ConnectCommand = "agi run plan repo connect"
 )
 
-// sinceAgi is the first release that can use a plan repo.
-const sinceAgi = "0.37.0"
+// sinceAgi is the first release that can read all that this one writes into a plan repo: 0.37 could use one, but it
+// cannot read a plan with readable ids.
+const sinceAgi = "0.38.0"
 
 // createTries is how often Create starts again because somebody else pushed first.
 const createTries = 3
@@ -101,7 +102,7 @@ func At(dataDir, remote string) (*Clone, error) {
 }
 
 // NewSettings returns the content of the settings file of a new plan repo. Its minimum is the oldest agi that
-// can use a plan repo, or this one while no release can.
+// can read all its plans, or this one while no release can.
 func NewSettings(list []Product, hosts map[string]Provider) ([]byte, error) {
 	type product struct {
 		ID          string `json:"id"`

@@ -65,10 +65,10 @@ You work with the same commands and actions as before. This is new:
 To see who has which ticket, run `agi run claim`. Shortened output:
 
 ```output
-ticket          state    who  plan                     title
---------------  -------  ---  -----------------------  -------------
-1mb4kck6362vsz  claimed  ana  12-2026/bookings-export  Export button
-1mb4kck6yc2304  claimed  ben  12-2026/bookings-export  Bookings file
+ticket     state    who  plan                     title
+---------  -------  ---  -----------------------  -------------
+BOE-7K2MX  claimed  ana  12-2026/bookings-export  Export button
+BOE-Q4T9C  claimed  ben  12-2026/bookings-export  Bookings file
 ```
 
 `pending` in the second column means that the claim has not reached the plan repo and does not count yet. `stale` means that nothing came from its owner for 24 hours. Ask them first. Then `agi run claim <ticket> --take-over` makes the ticket yours, and `--release` gives your own claim up.

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,16 +20,16 @@ type scope struct {
 	plan planstore.TeamPlan
 
 	open       map[[2]string]bool // the blocks whose two tickets are both not done
-	superseded map[int64][]planstore.TeamDecision
+	superseded map[string][]planstore.TeamDecision
 	ended      map[string]bool // the claims that ended
-	covered    map[int64]bool  // the decisions that are for the session
+	covered    map[string]bool // the decisions that are for the session
 }
 
 // scopeOf returns nil for a plan that is not for the session: one that is archived or cancelled, or whose tickets are
 // all of other repositories. A plan without tickets is for everybody. A plan that was for the session stays so, or it
 // would not learn that what made it so is gone.
 func scopeOf(me planstore.Origin, t planstore.TeamPlan, was planCursor) *scope {
-	s := &scope{me: me, plan: t, open: map[[2]string]bool{}, superseded: map[int64][]planstore.TeamDecision{}, ended: map[string]bool{}, covered: map[int64]bool{}}
+	s := &scope{me: me, plan: t, open: map[[2]string]bool{}, superseded: map[string][]planstore.TeamDecision{}, ended: map[string]bool{}, covered: map[string]bool{}}
 	if t.State != "active" {
 		return nil
 	}
@@ -42,7 +43,7 @@ func scopeOf(me planstore.Origin, t planstore.TeamPlan, was planCursor) *scope {
 	}
 	for _, d := range t.Decisions {
 		s.covered[d.ID] = s.covers(d)
-		if d.Supersedes != 0 {
+		if d.Supersedes != "" {
 			s.superseded[d.Supersedes] = append(s.superseded[d.Supersedes], d)
 		}
 		ours = ours || me.Repo != "" && d.Scope == "repo:"+me.Repo
@@ -84,9 +85,7 @@ func (s *scope) still(key string) bool {
 		id, _, _ = strings.Cut(id, ":")
 		return s.ended[id]
 	case "d", "D":
-		id, _, _ = strings.Cut(id, ":")
-		n, err := strconv.ParseInt(id, 10, 64)
-		return err == nil && s.covered[n]
+		return s.covered[decisionOf(key)]
 	case "p":
 		return s.plan.SetAside > 0 && id == asideKey(s.plan)
 	}
@@ -102,6 +101,17 @@ func pairKey(pair [2]string) string {
 func pairOf(text string) (pair [2]string) {
 	_ = json.Unmarshal([]byte(text), &pair)
 	return pair
+}
+
+// decisionKey starts the key of a decision. The id of one that somebody wrote by hand may hold any character.
+func decisionKey(id string) string { return "d:" + url.QueryEscape(id) + ":" }
+
+// decisionOf returns the id in a key that starts with decisionKey, or with "D:".
+func decisionOf(key string) string {
+	_, id, _ := strings.Cut(key, ":")
+	id, _, _ = strings.Cut(id, ":")
+	id, _ = url.QueryUnescape(id)
+	return id
 }
 
 const unreadable = "p:unreadable"
@@ -304,13 +314,13 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 			continue
 		}
 		told[goneKey(key)] = true
-		id, _, _ := strings.Cut(key[len("d:"):], ":")
-		n, _ := strconv.ParseInt(id, 10, 64)
-		add(update{kind: decisions, newer: n, key: goneKey(key), must: true, text: func(map[string]planrepo.Author) string {
-			if slices.ContainsFunc(s.plan.Decisions, func(d planstore.TeamDecision) bool { return d.ID == n }) {
-				return fmt.Sprintf("- decision %d in plan %s is not for this session any more: its scope or a ticket changed.\n", n, ident(s.plan.ID))
+		id := decisionOf(key)
+		made, _ := strconv.ParseInt(id, 10, 64) // only the id of an old plan tells it
+		add(update{kind: decisions, newer: made, key: goneKey(key), must: true, text: func(map[string]planrepo.Author) string {
+			if slices.ContainsFunc(s.plan.Decisions, func(d planstore.TeamDecision) bool { return d.ID == id }) {
+				return fmt.Sprintf("- decision %s in plan %s is not for this session any more: its scope or a ticket changed.\n", ident(id), ident(s.plan.ID))
 			}
-			return fmt.Sprintf("- decision %d in plan %s was deleted and does not count any more; one that it replaced counts again.\n", n, ident(s.plan.ID))
+			return fmt.Sprintf("- decision %s in plan %s was deleted and does not count any more; one that it replaced counts again.\n", ident(id), ident(s.plan.ID))
 		}})
 	}
 	for _, d := range s.plan.Decisions {
@@ -319,10 +329,10 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 		}
 		replaced := false
 		sum := sha256.Sum256(fmt.Appendf(nil, "%q", []string{d.Topic, d.Question, d.Answer, d.Scope, d.By.Actor}))
-		key := fmt.Sprintf("d:%d:%x", d.ID, sum[:6])
+		key := decisionKey(d.ID) + fmt.Sprintf("%x", sum[:6])
 		// Only a person who edits the file by hand changes a decision.
 		changed := !was.has(key) && slices.ContainsFunc(was.Seen, func(k string) bool {
-			return strings.HasPrefix(k, fmt.Sprintf("d:%d:", d.ID)) && !strings.HasPrefix(k, key)
+			return strings.HasPrefix(k, decisionKey(d.ID)) && !strings.HasPrefix(k, key)
 		})
 		var by []planstore.TeamDecision
 		for _, n := range s.superseded[d.ID] {
@@ -330,21 +340,21 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 				replaced = true
 			}
 			by = append(by, n)
-			key += fmt.Sprintf(":%d", n.ID)
+			key += ":" + url.QueryEscape(n.ID)
 		}
 		if replaced {
 			continue
 		}
-		add(update{kind: decisions, newer: d.ID, key: key, files: []string{d.File}, text: func(authors map[string]planrepo.Author) string {
+		add(update{kind: decisions, newer: d.Made, key: key, files: []string{d.File}, text: func(authors map[string]planrepo.Author) string {
 			flag := mismatch("the decision", d.By, d.File, authors)
 			if s.me.Session != "" && sameSession(d.By, s.me) && flag == "" {
 				return "" // the session made it itself
 			}
-			line := fmt.Sprintf("- decision %d by %s in plan %s, for %s", d.ID, who(d.By), ident(s.plan.ID), s.about(d.Scope))
-			if d.Supersedes != 0 {
-				line += fmt.Sprintf(", replaces decision %d", d.Supersedes)
-				if old := s.lastSeen(was, d.Supersedes); old != 0 && old != d.Supersedes {
-					line += fmt.Sprintf(" and with it decision %d", old)
+			line := fmt.Sprintf("- decision %s by %s in plan %s, for %s", ident(d.ID), who(d.By), ident(s.plan.ID), s.about(d.Scope))
+			if d.Supersedes != "" {
+				line += ", replaces decision " + ident(d.Supersedes)
+				if old := s.lastSeen(was, d.Supersedes); old != "" && old != d.Supersedes {
+					line += " and with it decision " + ident(old)
 				}
 			}
 			if changed {
@@ -355,7 +365,7 @@ func (s *scope) decisions(was planCursor, add func(update)) {
 					line += fmt.Sprintf(" and for others by %d more", len(by)-i)
 					break
 				}
-				line += fmt.Sprintf(", replaced for %s by decision %d", s.about(n.Scope), n.ID)
+				line += fmt.Sprintf(", replaced for %s by decision %s", s.about(n.Scope), ident(n.ID))
 			}
 			return fmt.Sprintf("%s\n%s  topic: %s\n  question: %s\n  answer: %s\n", line, flag,
 				quoted(d.Topic, maxTopic), quoted(d.Question, maxQuestion), quoted(d.Answer, maxAnswer))
@@ -388,20 +398,20 @@ func (s *scope) covers(d planstore.TeamDecision) bool {
 	return true
 }
 
-// lastSeen follows what a decision replaces, from id on, to the first one that the session was shown, 0 without one.
+// lastSeen follows what a decision replaces, from id on, to the first one that the session was shown, "" without one.
 // Those before it had been replaced themselves when the session looked.
-func (s *scope) lastSeen(was planCursor, id int64) int64 {
-	for id != 0 {
-		if slices.ContainsFunc(was.Seen, func(k string) bool { return strings.HasPrefix(k, fmt.Sprintf("d:%d:", id)) }) {
+func (s *scope) lastSeen(was planCursor, id string) string {
+	for range s.plan.Decisions { // files that somebody edits by hand can name each other in a circle
+		if slices.ContainsFunc(was.Seen, func(k string) bool { return strings.HasPrefix(k, decisionKey(id)) }) {
 			return id
 		}
 		at := slices.IndexFunc(s.plan.Decisions, func(d planstore.TeamDecision) bool { return d.ID == id })
-		if at < 0 || !s.covered[id] || s.plan.Decisions[at].Supersedes >= id { // one for others replaces nothing here
-			return 0
+		if at < 0 || !s.covered[id] || s.plan.Decisions[at].Supersedes == "" { // one for others replaces nothing here
+			return ""
 		}
 		id = s.plan.Decisions[at].Supersedes
 	}
-	return 0
+	return ""
 }
 
 // maxReplacing is how many of the decisions for others that supersede one the inbox names.

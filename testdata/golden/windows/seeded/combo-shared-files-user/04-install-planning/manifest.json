@@ -893,7 +893,7 @@
       "createdDirs": [
         "<HOME>\\.claude\\skills\\planning"
       ],
-      "sha": "47a92a0579734ac479d65f6aa4cfb0458fdf3f1c35b14fc4541905943c988b97",
+      "sha": "7a327f5f5012a52f0e6b34d715424af46bb13d5487afb8700a694eb23ae84320",
       "version": "<VERSION>"
     },
     {
@@ -904,7 +904,7 @@
       "label": "planning agent planner-fast (claude-haiku-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "93fec4819d8af4e7ddc8752b33333d092849caf39bfd86f9c674e4843fb03f1a",
+      "sha": "b059aa76195ad140d31f4c8ebd602b277fcb766aa525e42da4a558596551e67e",
       "version": "<VERSION>"
     },
     {
@@ -915,7 +915,7 @@
       "label": "planning agent planner-balanced (claude-sonnet-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "f3fb3f55d80e6c44065b6c8d8bb7be1fdfae9e3b52a9790c2d15af9e9720015d",
+      "sha": "b6bd499ac995fc6b421e9784a078a0c45d75f344f9861cbc89a359ddfc60d327",
       "version": "<VERSION>"
     },
     {
@@ -926,7 +926,7 @@
       "label": "planning agent planner-deep (claude-opus-5-5)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "4f1c3834d13bc0f5008687d988d80dc0e0613ecba441d67f83bf20d54efc3230",
+      "sha": "3ca35664b9f1bce5a0fb8b03cd098688f741ef51ac990a3cbf933a17761f2fdf",
       "version": "<VERSION>"
     },
     {
@@ -976,7 +976,7 @@
       "createdDirs": [
         "<HOME>\\.codex\\skills\\planning"
       ],
-      "sha": "d0bdc4b8bf3d02135284fbd1c7e724f0f6ade60c6ef4efb93ab6eebc99bbe82b",
+      "sha": "8f62167fd1d3491e4d4b126ddf5c80981f404630ce6feafab3ca527d014f019f",
       "version": "<VERSION>"
     },
     {
@@ -1000,7 +1000,7 @@
       "label": "planning agent planner-fast (session model, low effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "ccee5fb36f6bda9bfa57e884b6d3150e256f05e2decd8faff2c9573b17818b61",
+      "sha": "c83882798fa3ff16c2806911e44cd9172c18f44f702b58171882e5f9448b7e3d",
       "version": "<VERSION>"
     },
     {
@@ -1011,7 +1011,7 @@
       "label": "planning agent planner-balanced (session model, medium effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "cef19c31b383d68c30e54b944ab55448dc280f87062072e8d3f64852176d11df",
+      "sha": "d9f720cac57b3d1c311425d49a592c5b3910ab2ec01402239cc0d4ce203cb8d8",
       "version": "<VERSION>"
     },
     {
@@ -1022,7 +1022,7 @@
       "label": "planning agent planner-deep (session model, high effort)",
       "item": "planning@user",
       "createdDirs": [],
-      "sha": "00e41939a8c11b6d390b9ededf9de65fcc5bc56401d4b7d48b3c43bbaef8e762",
+      "sha": "685ec6a822b99e7ae4dc06fab9ec8421588064eeb577b2a15ccb967f69f4fb4c",
       "version": "<VERSION>"
     },
     {

@@ -87,7 +87,7 @@ func TestStoreMode(t *testing.T) {
 	t.Run("inserts missing stories into the same plan through agi run query", func(t *testing.T) {
 		contains(t, p.section, "insert them into the same plan's `tickets` and `blocks` with `"+loop.StoreQuery+"`, one statement per call")
 		contains(t, p.section, "end it with `RETURNING id` to read the id agi gave it, then use that id in its `blocks`; each has a non-empty `touches`, its outcome, `done_when` from the diagnosis findings, and a size")
-		contains(t, p.section, "`SELECT * FROM waves ORDER BY wave` must then list every open ticket: one missing sits in a dependency cycle, so fix its blocks")
+		contains(t, p.section, "`SELECT w.* FROM waves w JOIN tickets t ON t.id = w.ticket_id ORDER BY w.wave, t.rowid` must then list every open ticket: one missing sits in a dependency cycle, so fix its blocks")
 		contains(t, p.section, "names the main checkout's absolute root and the plan id in its `## Epic` section")
 		contains(t, p.template, "(a store ticket: `<EPIC-ID> <title>` in plan `<plan id>` of `<main checkout root>`)")
 		contains(t, p.template, "from the plan named in `## Epic` with `"+loop.StoreQuery+"`,")

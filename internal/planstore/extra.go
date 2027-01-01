@@ -96,8 +96,12 @@ func ensureExtra(ctx context.Context, q querier, want func(Kind) bool) (added bo
 // everyKind is ensureExtra's want for a plan with Plan.FieldEvents.
 func everyKind(Kind) bool { return true }
 
-// dropUnusedExtra drops the extra columns of every table where no row holds a value in one.
+// dropUnusedExtra drops the extra columns of every table where no row holds a value in one. A plan with readable ids
+// keeps them: an agi that does not know them cannot use its engine anyway.
 func dropUnusedExtra(ctx context.Context, q querier) error {
+	if readable, err := isReadable(ctx, q); err != nil || readable {
+		return err
+	}
 	for _, k := range Kinds() {
 		if len(k.Extra) == 0 {
 			continue
@@ -143,6 +147,9 @@ func hasExtra(ctx context.Context, q querier) (bool, error) {
 	return false, nil
 }
 
+// extra reports whether a file of the Kind leaves the column out when it is NULL.
+func (k Kind) extra(c string) bool { return c == k.Readable || slices.Contains(k.Extra, c) }
+
 // showExtra returns the values of a rendered row of the Kind with the extra columns its file leaves out.
 func (k Kind) showExtra(vals map[string]any) map[string]any {
 	for _, c := range k.Extra {
@@ -155,8 +162,8 @@ func (k Kind) showExtra(vals map[string]any) map[string]any {
 
 // hideExtra is the opposite of showExtra.
 func (k Kind) hideExtra(vals map[string]any) map[string]any {
-	for _, c := range k.Extra {
-		if v, ok := vals[c]; ok && v == nil {
+	for c, v := range vals {
+		if v == nil && k.extra(c) {
 			delete(vals, c)
 		}
 	}

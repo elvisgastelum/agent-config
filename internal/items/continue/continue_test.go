@@ -95,13 +95,13 @@ func TestContinueMarkdownStoreMode(t *testing.T) {
 	})
 
 	t.Run("picks todo tickets from the waves view and sets them in progress", func(t *testing.T) {
-		wantContains(t, sec, "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND (t.repo = '<repo>' OR t.repo IS NULL) ORDER BY w.wave, t.id")
+		wantContains(t, sec, "SELECT w.wave, t.id, t.title, t.epic_id FROM waves w JOIN tickets t ON t.id = w.ticket_id WHERE t.status = 'todo' AND (t.repo = '<repo>' OR t.repo IS NULL) ORDER BY w.wave, t.rowid")
 		wantContains(t, sec, "show the todo tickets of the wave query")
 		wantContains(t, sec, "`UPDATE tickets SET status = 'in_progress' WHERE id = '<ID>';`")
 	})
 
 	t.Run("lists in-progress tickets with their non-ended sessions and lets the user decide", func(t *testing.T) {
-		wantContains(t, sec, "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND (t.repo = '<repo>' OR t.repo IS NULL) ORDER BY t.id")
+		wantContains(t, sec, "SELECT t.id, t.title, s.session_id, s.last_seen_at FROM tickets t LEFT JOIN ticket_sessions s ON s.ticket_id = t.id AND s.ended_at IS NULL WHERE t.status = 'in_progress' AND (t.repo = '<repo>' OR t.repo IS NULL) ORDER BY t.rowid")
 		wantContains(t, sec, "No timer decides it: the user decides whether to take one over")
 	})
 

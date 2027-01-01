@@ -9,7 +9,7 @@ The files, limits and checks behind a [plan repo](plan-repo.md). You need none o
 ```json
 {
   "format": 1,
-  "minAgiVersion": "0.37.0",
+  "minAgiVersion": "0.38.0",
   "products": [
     { "id": "yoomi", "name": "Yoomi", "urlTemplate": "https://prd.example.com/{product}/{slug}" }
   ],
@@ -43,8 +43,9 @@ nothing.
 A machine learns of a raised minimum with the first command that reaches the remote after it, and refuses from then on, offline too. Nothing is lost:
 what that machine had not pushed waits in its clone, and the first command after the update shares it.
 
-`agi run plan repo create` writes `0.37.0`, the first release that can use a plan repo, as the first minimum. A build with an older
-version writes its own. A later release does not raise it by itself.
+`agi run plan repo create` writes `0.38.0` as the first minimum: the first release that can read plans with
+[readable ids](plans.md#record-ids). A build with an older version writes its own. A later release does not raise it by itself. In a
+plan repo that still lets in 0.37, `agi run plan new` prints a hint to raise it: 0.37 shares such a plan, but cannot read it.
 
 Raise `minAgiVersion`, in [a clone of your own](plan-repo.md#add-a-product-or-a-git-server), when the team starts to use something that older versions do not know, and
 update every machine first.

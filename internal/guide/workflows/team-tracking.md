@@ -44,13 +44,13 @@ To start a plan repo, the user runs these in a terminal, to confirm the new remo
 
 ## Example
 
-Plan `12-2026/booking-export` is in the plan repo and has the ticket `1mb1ejq2v5m89c`.
+Plan `12-2026/booking-export` is in the plan repo and has the ticket `BOE-7K2MX`.
 
-1. `agi run claim 1mb1ejq2v5m89c` prints `claimed`. Take it:
+1. `agi run claim BOE-7K2MX` prints `claimed`. Take it:
 
 ```sh
-agi run query --plan 12-2026/booking-export "UPDATE tickets SET status = 'in_progress' WHERE id = '1mb1ejq2v5m89c'"
+agi run query --plan 12-2026/booking-export "UPDATE tickets SET status = 'in_progress' WHERE id = 'BOE-7K2MX'"
 ```
 
-2. Build on the branch `1mb1ejq2v5m89c/csv-export`, open the PR and save its URL in `pr_url` the same way.
+2. Build on the branch `BOE-7K2MX/csv-export`, open the PR and save its URL in `pr_url` the same way.
 3. After the merge, set the status to done.

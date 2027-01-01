@@ -4,7 +4,18 @@ Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
 release notes for a tag are that tag's section below, passed to GoReleaser by
 the release workflow.
 
-## Unreleased
+## v0.38.0
+
+This release gives the tickets, decisions and findings of a new plan short ids that you can say and search for, and brings the guide in Spanish. The plans that you have stay as they are, and v0.37.1 and v0.38.0 work side by side on them.
+
+### Readable ids in plans
+
+**Update `agi` on every machine before you make a new plan that others work on.** v0.37.1 and older cannot read a plan with the new ids: they change none of its records, and stop with `"prefix" is not a column of plan` or `needs agi 0.38.0 or newer`. A new plan repo lets in only v0.38.0 and newer. In one that you have, `agi run plan new` prints a hint until you raise `minAgiVersion`.
+
+- Tickets, epics, decisions, facts and findings of a new plan have ids that you can read, say and search for, such as `RAG-7K2MX`: three letters of the plan and five random characters. The letters come from the name of the plan, or from `agi run plan new <kind> <name> "<request>" --prefix RAG`, and no other plan of the repository or of its plan repo has them. Plans that exist keep their ids, and their files do not change. See [Record ids](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#record-ids).
+- `agi run find <id>` shows what an id is, which plan has it and its file. It looks in every plan of `.plans` and of the plan repo, also for the old ids and for the numbers of a tracker, and only reads, so `/planning`, `/prd` and `/sprint` can use it. `--json` prints it for programs. See [agi run find](https://github.com/elvisgastelum/agent-config/blob/main/docs/plans.md#agi-run-find-id---project-dir---json).
+- In a new plan agi makes every id, and refuses one that an `INSERT` gives: end the insert with `RETURNING id` to read it. The ids of its decisions, facts and findings are text now, so they need quotes in SQL. Their order is in the new column `created_at`, and `ORDER BY rowid` lists them in it.
+- `agi run claim` and the tools of the MCP server take the id of a ticket, an epic or a decision in any letter case.
 
 ### The guide
 

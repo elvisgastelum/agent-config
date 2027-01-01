@@ -12,7 +12,8 @@ Items: `planning` interviews and drafts, `brief` prepares a fresh session, `cont
 
 - Create the plan: `agi run plan new <kind> <name> "<request>"`. Kinds: fix, ticket, feat, epic, project. The name is short kebab-case. Its output names the plan id.
 - Record facts, decisions and findings as they settle, with `agi run query --plan <id> "<SQL>"`, one statement per call.
-- Name the columns of every insert, leave the id out, end with `RETURNING id`. Only `blocks` has no id: it takes `blocker` and `blocked`.
+- Name the columns of every insert, leave the id out, end with `RETURNING id`. agi makes each id, such as `BOE-7K2MX`, and refuses yours. So insert epics first, then tickets, then `blocks` (`blocker`, `blocked`; no id).
+- Quote ids. `agi run find <id>` shows what one is.
 - Read back with small selects, never a full dump: `agi run query --plan <id> --json "SELECT topic, answer FROM decisions"`.
 
 What goes where:

@@ -34,9 +34,9 @@ Your team works on the bookings export. You open an agent in the repository `web
 ```output
 Tickets to start next: 1 of 1
 
-- ticket 1mb4kck7ab1234 in plan 12-2026/bookings-export,
+- ticket BOE-M6D3H in plan 12-2026/bookings-export,
   of this repository, assigned to nobody
-  title of 1mb4kck7ab1234, by the author of its commit,
+  title of BOE-M6D3H, by the author of its commit,
   "ana": "Download page"
 
 Not offered here: 1 not started that somebody has claimed,
@@ -46,7 +46,7 @@ Not offered here: 1 not started that somebody has claimed,
 You say "Take it." It calls `claim`:
 
 ```output
-claimed 1mb4kck7ab1234 in plan 12-2026/bookings-export.
+claimed BOE-M6D3H in plan 12-2026/bookings-export.
   It is yours now.
 ```
 

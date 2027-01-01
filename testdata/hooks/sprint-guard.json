@@ -1053,7 +1053,7 @@
     "command": "agent-config run products add x"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "old name: agent-config products add",
@@ -1072,7 +1072,7 @@
     "command": "agent-config products add x"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny agent-config run company set",
@@ -1091,7 +1091,7 @@
     "command": "agent-config run company set --path x"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny agent-config run sprint next with option",
@@ -1110,7 +1110,7 @@
     "command": "agent-config run sprint next --year 2026"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny find delete",
@@ -1417,7 +1417,7 @@
     "command": "echo \"<(echo \" && agi run plan publish && echo \")\""
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny redirect glued to a descriptor",
@@ -2204,7 +2204,7 @@
     "command": "agi run sprint take 2026-07 T1 --json"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny prd new",
@@ -2223,7 +2223,7 @@
     "command": "agi run prd new app pay"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny prd remove",
@@ -2242,7 +2242,7 @@
     "command": "agi run prd remove PRD-APP-001"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny products set",
@@ -2261,7 +2261,7 @@
     "command": "agi run products set x"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny query",
@@ -2280,7 +2280,7 @@
     "command": "agi run query \"SELECT 1\""
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny delegate",
@@ -2299,7 +2299,7 @@
     "command": "agi run delegate edit x"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny sprint new in a repository that is not connected",
@@ -2624,7 +2624,7 @@
     "command": "agi guide --json"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny agi guide --serve",
@@ -2643,7 +2643,7 @@
     "command": "agi guide --serve"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny agi guide --epub",
@@ -2662,7 +2662,7 @@
     "command": "agi guide --epub"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   },
   {
    "name": "deny agi guide --epub=x.epub",
@@ -2681,7 +2681,44 @@
     "command": "agi guide --epub=x.epub"
    },
    "decision": "deny",
-   "reason": "This session is running /sprint: agent-config runs only guide, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
+  },
+  {
+   "name": "allow agi run find",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi run find RAG-7K2MX --json"
+   },
+   "decision": "allow"
+  },
+  {
+   "name": "deny agi run find in another folder",
+   "transcript": [
+    {
+     "type": "user",
+     "message": {
+      "role": "user",
+      "content": "<command-name>/sprint</command-name>"
+     }
+    }
+   ],
+   "cwd": "{sandbox}/code",
+   "tool_name": "Bash",
+   "tool_input": {
+    "command": "agi run find RAG-7K2MX --project {sandbox}/other"
+   },
+   "decision": "deny",
+   "reason": "This session is running /sprint: agent-config runs only guide, run find, run products list --json, run company show --json, run sprint next, new, roadmap, backlog, take, drop, tally and remove, and run prd id, find, check and scan. /sprint writes only the sprint pages, the roadmap and the PRDs of the plan repo (agent-config run sprint next --json prints the folder of the pages, agent-config run products list --json the prd_path of each product). To do other work, start a fresh session (/clear or a new session)."
   }
  ]
 }

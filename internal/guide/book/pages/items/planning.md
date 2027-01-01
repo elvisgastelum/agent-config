@@ -28,10 +28,10 @@ It writes two tickets, the button and the file. The list of the file ticket says
 
 ```output
 plan 12-2026/bookings-export: progress from local
-ticket          tracker  title          status  owner  source
---------------  -------  -------------  ------  -----  ------
-1mb4kn7gbeycb6  -        Export button  todo    -      local
-1mb4kn7h389jra  -        Bookings file  todo    -      local
+ticket     tracker  title          status  owner  source
+---------  -------  -------------  ------  -----  ------
+BOE-7K2MX  -        Export button  todo    -      local
+BOE-Q4T9C  -        Bookings file  todo    -      local
 ```
 
 With `brief` and `continue` installed, the report ends:

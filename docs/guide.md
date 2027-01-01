@@ -60,7 +60,7 @@ agi are in English only.
 you ask: one keeps a server running and the other writes a file, so the guards named above refuse both.
 
 From v0.37.1 on, the website is also at https://elvisgastelum.github.io/agent-config/, with the
-EPUB as a download. The Spanish pages are in its folder `es-MX/`, from the first release after v0.37.1 on.
+EPUB as a download. The Spanish pages are in its folder `es-MX/`, from v0.38.0 on.
 
 ### Add or update a page
 

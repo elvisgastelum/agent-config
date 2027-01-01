@@ -61,10 +61,10 @@ agi run plan progress --plan 12-2026/bookings-export
 
 ```output
 plan 12-2026/bookings-export: progress from git
-ticket          tracker  title          status       owner  source
---------------  -------  -------------  -----------  -----  ------
-1mb4kck6362vsz  -        Export button  done         ana    git
-1mb4kck6yc2304  -        Bookings file  in_progress  -      git
+ticket     tracker  title          status       owner  source
+---------  -------  -------------  -----------  -----  ------
+BOE-7K2MX  -        Export button  done         ana    git
+BOE-Q4T9C  -        Bookings file  in_progress  -      git
 ```
 
 Ana finished the button. Somebody pushed a branch for the file without a pull request, so no owner shows. You ask your team who before you start.

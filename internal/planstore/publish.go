@@ -368,7 +368,7 @@ func Publish(ctx context.Context, root string, p Plan, opt PublishOptions) (Publ
 				giChanged = true
 				continue
 			}
-			if !inPlan(path) && !seenOutside[path] {
+			if !inPlan(path) && !seenOutside[path] && path != content.PlansDir+"/"+newLock {
 				seenOutside[path] = true
 				outside = append(outside, path)
 			}

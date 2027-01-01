@@ -1,7 +1,7 @@
 ---
 title: Seguimiento
 summary: Elige dónde vive el avance, desde notas solo para ti hasta un repo del equipo o Kaneo
-source: f488d42b36ad
+source: 5a34ac9c1807
 ---
 
 ## Qué cambia para ti {#what-changes-for-you}
@@ -43,13 +43,13 @@ Más tarde inicias una [sesión](../start/glossary.md#session) de Claude Code en
 Team inbox: 1 blocker, 1 decision
 
 Blockers
-- ticket 1mb4kck6362vsz in plan 12-2026/bookings-export
-  is blocked by ticket 1mb4kck6yc2304
+- ticket BOE-7K2MX in plan 12-2026/bookings-export
+  is blocked by ticket BOE-Q4T9C
   of git.example.com/team/api, which is not started,
-  claimed by ben. 1mb4kck6362vsz is yours.
+  claimed by ben. BOE-7K2MX is yours.
 
 Decisions
-- decision 943057361448603172 by ben
+- decision BOE-P8W2D by ben
   in plan 12-2026/bookings-export, for the whole plan
   question: "¿El archivo incluye las reservaciones canceladas?"
   answer: "No"

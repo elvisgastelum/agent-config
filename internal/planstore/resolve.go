@@ -50,6 +50,9 @@ type Plan struct {
 	// Repo is the managed clone that holds the plan, nil for a plan in a code repo's .plans. Only a
 	// Store sets it, together with FieldEvents.
 	Repo *planrepo.Clone
+	// others is the folder of the other plans that a Store knows, whose readable ids are not made again here: .plans
+	// for a plan of the plan repo and the other way round. "" without one.
+	others string
 }
 
 // ErrInvalidName means the --plan value is refused.

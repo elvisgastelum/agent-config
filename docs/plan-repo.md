@@ -266,7 +266,7 @@ plan repo and your teammates are not touched:
 
 ## Claiming a ticket
 
-`agi run claim <ticket>` says that your session works on a ticket. `<ticket>` is its number in the tracker or its id.
+`agi run claim <ticket>` says that your session works on a ticket. `<ticket>` is its number in the tracker or its id, in any letter case.
 Two people can claim one ticket at the same moment, so **a claim counts only once it is pushed, and the claim that was
 pushed first wins**. The command prints the result after its own push:
 
