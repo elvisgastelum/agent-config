@@ -1,0 +1,8 @@
+{
+  "done_when": "A new plan made with the built agi has such ids for all five kinds, old plans stay byte-identical, and agi run find finds a record of each kind.",
+  "goal": "Epics, tickets, decisions, facts and findings of a new plan get ids such as RAG-7K2MX that no known plan repeats, and agi run find finds a record by its id.",
+  "id": "E1",
+  "position": 1,
+  "title": "Epic: readable ids for plan records",
+  "tracker_id": null
+}

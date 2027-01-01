@@ -1,0 +1,11 @@
+{
+  "done_when": "Goldens and tests show both kinds of ids and the order of creation.",
+  "epic_id": "E1",
+  "id": "1mb72ryaymhde9",
+  "kind": "story",
+  "outcome": "The inbox, the MCP server and the team commands take and show the new ids in any letter case, and records sort by creation.",
+  "size": "P3",
+  "title": "Record ids as text in the team commands",
+  "touches": "internal/planstore, internal/inbox, internal/mcpserver, internal/items",
+  "tracker_id": null
+}

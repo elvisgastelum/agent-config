@@ -1,0 +1,8 @@
+{
+  "answer": "Epics, tickets, decisions, facts and findings of new plans. The plan format may change for them, so that an older agi cannot read a new plan.",
+  "decided_by": "user",
+  "id": 943065428851544658,
+  "question": "Which records get readable ids?",
+  "topic": "id records",
+  "why": "User choice on 2026-12-31."
+}

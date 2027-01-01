@@ -1,0 +1,8 @@
+{
+  "answer": "5 characters, such as RAG-7K2MX, instead of the 4 of the first example.",
+  "decided_by": "user",
+  "id": 943066191381186878,
+  "question": "How long is the random part of an id?",
+  "topic": "id length",
+  "why": "User choice on 2026-12-31. With 300 tickets made on two computers that are offline, 4 characters give two equal ids in about 1 of 46 plans, 5 characters in about 1 of 1487."
+}

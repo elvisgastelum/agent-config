@@ -1,0 +1,11 @@
+{
+  "done_when": "The structure test passes: same headings, code, links, images, questions and right answers as in English; the diagrams were looked at.",
+  "epic_id": "E2",
+  "id": "1mb720p6cz9daj",
+  "kind": "story",
+  "outcome": "The 35 pages with their questions and 14 diagrams exist in es-MX.",
+  "size": "P5",
+  "title": "Pages, questions and diagrams in Spanish",
+  "touches": "internal/guide/book/translations/es-MX",
+  "tracker_id": null
+}

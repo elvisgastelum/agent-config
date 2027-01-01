@@ -1,0 +1,11 @@
+{
+  "done_when": "A test names each text without a Spanish one and each Spanish text nothing uses.",
+  "epic_id": "E2",
+  "id": "1mb720p6cfkhhp",
+  "kind": "story",
+  "outcome": "The texts agi generates for the guide have a Spanish catalog.",
+  "size": "P3",
+  "title": "Command pages and item facts in Spanish",
+  "touches": "internal/cli/guidebook.go",
+  "tracker_id": null
+}

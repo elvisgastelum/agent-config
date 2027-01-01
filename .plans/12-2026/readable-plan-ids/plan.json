@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-12-31 22:02:36",
+  "kind": "feat",
+  "outcome": null,
+  "request": "Give the epics, tickets, decisions, facts and findings of a new plan ids that people can read and type, such as RAG-7K2M, with three letters from the name of the plan",
+  "state": "active",
+  "status": "interview",
+  "title": "readable-plan-ids",
+  "tracker": "store"
+}

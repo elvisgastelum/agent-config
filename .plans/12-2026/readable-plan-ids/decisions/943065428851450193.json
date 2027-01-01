@@ -1,0 +1,8 @@
+{
+  "answer": "Three letters from the plan name and a short random code: RAG-7K2M. agi picks the letters, --prefix changes them. No renumbering.",
+  "decided_by": "user",
+  "id": 943065428851450193,
+  "question": "Running numbers such as RAG-12, or a short random code such as RAG-7K2M?",
+  "topic": "id style",
+  "why": "User choice on 2026-12-31. It keeps the aim of decision 59 of 2026-12-15 (two branches never create the same file) with an id people can type."
+}

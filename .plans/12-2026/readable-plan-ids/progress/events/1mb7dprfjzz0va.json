@@ -1,0 +1,9 @@
+{
+  "field": "pr_url",
+  "key": {
+    "id": "E1"
+  },
+  "table": "epics",
+  "time": "2027-01-01T01:26:53.682Z",
+  "value": "https://github.com/elvisgastelum/agent-config/pull/322"
+}

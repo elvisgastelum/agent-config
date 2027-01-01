@@ -1,0 +1,11 @@
+{
+  "done_when": "Old plans stay byte-identical; tests cover the engine conversion, the marker, import, export, and equal ids in a git merge and a plan repo sync.",
+  "epic_id": "E1",
+  "id": "1mb72ry93b9bgr",
+  "kind": "story",
+  "outcome": "New plans store the prefix, text keys for decisions, facts and findings, and created_at; an older agi refuses them; old plans stay as they are.",
+  "size": "P5",
+  "title": "Plan format with a prefix",
+  "touches": "internal/planstore, internal/cli/plannew.go",
+  "tracker_id": null
+}
