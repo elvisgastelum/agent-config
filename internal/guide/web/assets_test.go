@@ -68,6 +68,20 @@ func TestParts(t *testing.T) {
 	}
 }
 
+// The motion follows the scroll and never takes it over: no handler of the wheel or touch, no scrollTo or scrollBy, no snap.
+func TestMotionDoesNotHijack(t *testing.T) {
+	site := build(t, testBook(t))
+	js, css := read(t, site, "guide.js"), read(t, site, "guide.css")
+	for _, word := range []string{"wheel", "touchmove", "touchstart", "scrollTo(", "scrollBy(", "scroll-snap"} {
+		if strings.Contains(js, word) {
+			t.Errorf("guide.js has %q", word)
+		}
+	}
+	if strings.Contains(css, "scroll-snap-type") {
+		t.Error("guide.css has scroll-snap-type")
+	}
+}
+
 // The site loads nothing from elsewhere and runs only its own scripts, so it tells nobody who reads.
 func TestOwnFilesOnly(t *testing.T) {
 	const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; ` +

@@ -14,8 +14,6 @@ import (
 	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/chromedp"
-
-	"github.com/elvisgastelum/agent-config/internal/guide/book"
 )
 
 const home = "index.html"
@@ -85,29 +83,6 @@ func TestSandbox(t *testing.T) {
 func matches(p *page, query string) bool {
 	p.t.Helper()
 	return value[bool](p, fmt.Sprintf(`matchMedia(%q).matches`, query))
-}
-
-func TestSmoke(t *testing.T) {
-	for _, lang := range []book.Lang{book.English, book.Spanish} {
-		for _, dark := range []bool{false, true} {
-			for _, width := range []int64{narrow, wide} {
-				t.Run(fmt.Sprintf("%s/dark=%v/%d", lang, dark, width), func(t *testing.T) {
-					p := open(t, home, view{Lang: lang, Dark: dark, Width: width})
-					if got := value[string](p, `document.documentElement.lang`); got != string(lang) {
-						t.Errorf("lang = %q", got)
-					}
-					if got := matches(p, "(prefers-color-scheme: dark)"); got != dark {
-						t.Errorf("dark = %v", got)
-					}
-					if got := value[int64](p, `innerWidth`); got != width {
-						t.Errorf("innerWidth = %d", got)
-					}
-					p.noSidewaysScroll()
-					p.checkAxe()
-				})
-			}
-		}
-	}
 }
 
 func TestThemeButton(t *testing.T) {

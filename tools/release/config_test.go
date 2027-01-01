@@ -591,7 +591,7 @@ func TestDispatchWorkflowRunners(t *testing.T) {
 			branches = append(branches, s)
 		}
 		slices.Sort(branches)
-		if want := []string{"gueyp", "integration/docs-homepage-redesign", "main", "next"}; !slices.Equal(branches, want) {
+		if want := []string{"gueyp", "main", "next"}; !slices.Equal(branches, want) {
 			t.Errorf("%s push.branches must be exactly %v, got %v", file, want, branches)
 		}
 	}
