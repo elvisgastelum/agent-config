@@ -1,0 +1,11 @@
+{
+  "done_when": "Tests cover a missing, an outdated and a wrong translation, the language links, the search and the EPUB language; old English addresses stay the same.",
+  "epic_id": "E2",
+  "id": "1mb720p6c4eqey",
+  "kind": "story",
+  "outcome": "The guide loads a translation beside the English pages, the website and the EPUB exist per language, and agi guide --serve and --epub take --lang.",
+  "size": "P5",
+  "title": "Guide in two languages: pages, website, EPUB and command",
+  "touches": "internal/guide/book, internal/guide/web, internal/guide/epub, internal/cli/guide*.go, tools/guidesite, .github/workflows/guide-site.yml",
+  "tracker_id": null
+}

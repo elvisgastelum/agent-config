@@ -1,0 +1,11 @@
+{
+  "done_when": "Tests cover the rule for each length of name, letters that are taken, --prefix, and a code that is drawn again.",
+  "epic_id": "E1",
+  "id": "1mb72ry7cja9zp",
+  "kind": "story",
+  "outcome": "A new plan gets three letters that no known plan uses, and each record a random code that no known record has.",
+  "size": "P2",
+  "title": "Letters and codes of the ids",
+  "touches": "internal/planstore/readable.go, internal/planstore/ids.go",
+  "tracker_id": null
+}

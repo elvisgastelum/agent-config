@@ -1,0 +1,8 @@
+{
+  "answer": "No. An id is unique across all plans, not only in its own.",
+  "decided_by": "user",
+  "id": 943065473746403682,
+  "question": "Can two plans have the same id?",
+  "topic": "id across plans",
+  "why": "User request on 2026-12-31: the id alone must be enough to find the record."
+}
