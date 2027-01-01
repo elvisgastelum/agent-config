@@ -193,6 +193,8 @@ Command-name rule (IPT-45): the ladder, t3 and macfix texts now say `agi run del
 
 Usage-guide-line rule: a usage error of `agi` ends with `Read the guide: agi guide <page>` after the help line, which TypeScript never printed. `golden.UsageGuideLine` strips that one line from stderr only, and only when it is the last line and follows `Run agent-config --help for usage.`; stdout and files are not touched. No golden needs a refresh; the unit tests in `internal/cli` check the line itself.
 
+Review-models rule: agi removed the `review-models` part of the model ladder, its `--review` option and the `reviewTiers` config key, while the frozen TypeScript goldens and the Windows goldens hold them. `golden.WithoutReviewModels` cuts exactly these out of the recorded text: the component and the `reviewTiers` object of `config.json`, the skipped `review-*` steps of a plan (text and JSON), the two help texts, the end of the item description and the last section of the routing skill. `golden.ReviewModelsRule` also rewrites the recorded digest of that skill. Unlike the rules above, it changes the golden and never what Go produced, so the goldens fail if one of these comes back. `tsrename.Args` drops `--review review-risk=deep` from the recorded commands; `TestInstallRefusesTheRemovedReviewOptions` in `internal/cli` checks the refusal. No golden needs a refresh.
+
 Backup-host-ancestor rule: directories inside `backups/<stamp>/` that mirror the host temp directories above the sandbox root (for example `tmp`) are omitted from `tree.txt`, because they differ per machine. See `hostBackupAncestor` in `tools/golden/record.go`. Their descendants are still recorded.
 
 ## Determinism

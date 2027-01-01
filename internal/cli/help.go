@@ -19,10 +19,9 @@ Also installed as ` + "`" + `agi` + "`" + ` (short alias) and ` + "`" + `model-l
 const (
 	flagRuntime       = `  --runtime <id>                 claude | opencode | codex | pi (repeatable; default: saved, else detected)`
 	ladderFlagSection = `Model ladder flags (` + "`" + `install model-ladder` + "`" + `; on a bare ` + "`" + `install` + "`" + ` they install the ladder too):
-  --component <id>               agents | skill | instructions | read-guard | review-models (repeatable; default: saved, else all)
+  --component <id>               agents | skill | instructions | read-guard (repeatable; default: saved, else all)
   --model <runtime>:<tier>=<id>  model for a rung, e.g. claude:fast=claude-haiku-5-5 (repeatable)
   --effort <runtime>:<tier>=<l>  low | medium | high, e.g. codex:deep=high (repeatable)
-  --review <lens>=<tier>         rung for a Gentle AI review agent, e.g. review-risk=deep (repeatable)
   --min-lines <n>                read guard threshold (default 350)`
 	flagYes       = `  --yes                          apply or uninstall without asking`
 	flagDryRun    = `  --dry-run                      show the plan, write nothing`

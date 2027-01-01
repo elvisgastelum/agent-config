@@ -1,7 +1,7 @@
 ---
 title: Glosario
 summary: Las palabras que usa esta guía, una línea para cada una
-source: 8c4b4b0b6b5c
+source: ebaa01063d35
 ---
 
 ## Acción {#action}
@@ -55,10 +55,6 @@ Un grupo de tickets que juntos logran un resultado.
 ## Escalera (ladder) {#ladder}
 
 Tres peldaños, fast, balanced y deep (rápido, equilibrado y profundo), cada uno con un modelo más potente, o con más esfuerzo, que el anterior. El trabajo empieza en el peldaño más barato que lo puede hacer y sube cuando el resultado no alcanza. Consulta [Escalera de modelos](../items/model-ladder.md).
-
-## Gentle AI {#gentle-ai}
-
-Un proyecto aparte con sus propios agentes de revisión. Si los tienes, la [escalera de modelos](../items/model-ladder.md) puede elegir sus modelos.
 
 ## Hook {#hook}
 

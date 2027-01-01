@@ -43,6 +43,7 @@ func TestCheckCatalogFlags(t *testing.T) {
 		{"model on ladder uninstall", []string{"model"}, "model-ladder", true, "--model configures the model ladder; run `agent-config install model-ladder`"},
 		{"first offending in given order", []string{"effort", "model"}, "kaneo", false, "--effort configures the model ladder; run `agent-config install model-ladder`"},
 		{"ladder flags without item", []string{"model"}, "", false, ""},
+		{"removed review flag", []string{"model", "review"}, "", false, "--review was removed: agi no longer sets the models of other review agents"},
 		{"project with item", []string{"project"}, "kaneo", true, ""},
 	}
 	for _, c := range cases {
@@ -105,8 +106,6 @@ func TestApplyLadder(t *testing.T) {
 			{app.LadderOptions{Models: []string{"claude:huge=x"}}, `--model expects <runtime>:<tier>=<id>, got "claude:huge=x"`},
 			{app.LadderOptions{Efforts: []string{"claude:fast=max"}}, `--effort expects <runtime>:<tier>=low|medium|high, got "claude:fast=max"`},
 			{app.LadderOptions{Efforts: []string{"nonsense"}}, `--effort expects <name>[:<tier>]=<value>, got "nonsense"`},
-			{app.LadderOptions{Reviews: []string{"nolens=fast"}}, `--review expects <review-lens>=<tier>, got "nolens=fast"`},
-			{app.LadderOptions{Reviews: []string{"???"}}, `--review expects <name>[:<tier>]=<value>, got "???"`},
 			{app.LadderOptions{MinLines: str("1.5")}, `--min-lines expects a positive whole number`},
 		} {
 			cfg := config.Default()
@@ -115,17 +114,6 @@ func TestApplyLadder(t *testing.T) {
 			if err.Error() != c.want {
 				t.Errorf("err = %q, want %q", err, c.want)
 			}
-		}
-	})
-	t.Run("review sets tier", func(t *testing.T) {
-		cfg := config.Default()
-		cfg.ReviewTiers = nil
-		lens := string(tiers.ReviewLenses[0])
-		if err := app.ApplyLadder(&cfg, app.LadderOptions{Reviews: []string{lens + "=deep"}}); err != nil {
-			t.Fatal(err)
-		}
-		if got := cfg.ReviewTiers[tiers.ReviewLens(lens)]; got != tiers.Deep {
-			t.Errorf("review tier = %q", got)
 		}
 	})
 	t.Run("min lines", func(t *testing.T) {
@@ -167,7 +155,6 @@ func TestResetLadder(t *testing.T) {
 	cfg := config.Default()
 	cfg.Components = []string{config.Components[0]}
 	app.SetTier(&cfg, tiers.Claude, tiers.Fast, func(m *tiers.TierModel) { m.Model = "changed" })
-	cfg.ReviewTiers = map[tiers.ReviewLens]tiers.Tier{"zzz": tiers.Deep}
 	cfg.MinLines = 999
 	cfg.Catalog = []config.Entry{entry(config.LadderItem, "", tiers.Claude), entry("fake-skill", "", tiers.Claude)}
 	catBefore := append([]config.Entry(nil), cfg.Catalog...)
@@ -176,7 +163,7 @@ func TestResetLadder(t *testing.T) {
 
 	d := config.Default()
 	if !reflect.DeepEqual(cfg.Components, d.Components) || !reflect.DeepEqual(cfg.Tiers, d.Tiers) ||
-		!reflect.DeepEqual(cfg.ReviewTiers, d.ReviewTiers) || cfg.MinLines != d.MinLines {
+		cfg.MinLines != d.MinLines {
 		t.Errorf("ladder fields not reset: %+v", cfg)
 	}
 	if !reflect.DeepEqual(cfg.Catalog, catBefore) {

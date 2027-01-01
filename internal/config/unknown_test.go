@@ -107,7 +107,6 @@ func TestUnknownIsKept(t *testing.T) {
 		{"tiers", "martian"},
 		{"tiers", "claude", "warp"},
 		{"tiers", "claude", "fast", "temp"},
-		{"reviewTiers", "review-unknown"},
 		{"plans", "planKey"},
 		{"plans", "kaneo", "kaneoKey"},
 		{"kaneoInstances", 0, "instKey"},
@@ -192,6 +191,26 @@ func TestForgetUnknown(t *testing.T) {
 	only.ForgetUnknown(all, []tiers.Runtime{tiers.Claude})
 	if only.Unknown != nil {
 		t.Errorf("emptied entry kept: %+v", only.Unknown)
+	}
+}
+
+func TestRetiredNamesAreDropped(t *testing.T) {
+	for _, saved := range []string{`{"review-risk":"deep","review-unknown":"fast"}`, `"deep"`} {
+		cfg, err := Parse([]byte(`{"components":["skill","review-models","later-part"],"reviewTiers":`+saved+`,"laterKey":1}`), DefaultOptions())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := string(cfg.Marshal())
+		for _, name := range []string{`"skill"`, `"later-part"`, `"laterKey"`} {
+			if !strings.Contains(got, name) {
+				t.Errorf("%s: saved lacks %s:\n%s", saved, name, got)
+			}
+		}
+		for _, name := range []string{"review-models", "reviewTiers", "review-unknown"} {
+			if strings.Contains(got, name) {
+				t.Errorf("%s: saved has %s:\n%s", saved, name, got)
+			}
+		}
 	}
 }
 

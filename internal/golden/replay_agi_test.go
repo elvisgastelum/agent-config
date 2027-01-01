@@ -202,6 +202,8 @@ func TestReplayRealAgi(t *testing.T) {
 					Run:            agiRunner(bin),
 					Version:        replayVersion,
 					TranslateArgs:  tsrename.Args,
+
+					WithoutReviewModels: true,
 				}
 				if winGoldens {
 					opts.Differences = []Entry{}
@@ -296,6 +298,8 @@ func TestWindowsGoldensJustified(t *testing.T) {
 						Run:           agiRunner(bin),
 						Version:       replayVersion,
 						TranslateArgs: tsrename.Args,
+
+						WithoutReviewModels: true,
 					})
 					if err != nil {
 						t.Fatal(err)

@@ -1,7 +1,7 @@
 ---
 title: Escalera de modelos
 summary: Los agentes baratos hacen las lecturas y las ediciones simples, así la sesión principal se mantiene pequeña
-source: 7a9579014f96
+source: 5773a38d65ab
 ---
 
 ## Qué cambia para ti {#what-changes-for-you}
@@ -39,7 +39,7 @@ Usa `--min-lines` cuando la protección rechace demasiado seguido con tu código
 
 ```sh
 agi uninstall model-ladder
-agi install model-ladder --component=agents --component=skill --component=instructions --component=review-models
+agi install model-ladder --component=agents --component=skill --component=instructions
 ```
 
 ## Funciona bien con {#works-well-with}
