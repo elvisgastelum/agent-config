@@ -4,7 +4,9 @@ Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
 release notes for a tag are that tag's section below, passed to GoReleaser by
 the release workflow.
 
-## Unreleased
+## v0.38.0
+
+This release gives the tickets, decisions and findings of a new plan short ids that you can say and search for, and brings the guide in Spanish. The plans that you have stay as they are, and v0.37.1 and v0.38.0 work side by side on them.
 
 ### Readable ids in plans
 
