@@ -15,11 +15,12 @@ type searchScript struct {
 	Search  string `json:"search"`
 	Loading string `json:"loading"`
 	Failed  string `json:"failed"`
-	In      string `json:"in"`
 	None    string `json:"none"`
 	One     string `json:"one"`
 	Many    string `json:"many"`
 	First   string `json:"first"`
+	Hint    string `json:"hint"`
+	Tip     string `json:"tip"`
 }
 
 var searchTextsOf = map[book.Lang]searchTexts{
@@ -30,11 +31,12 @@ var searchTextsOf = map[book.Lang]searchTexts{
 			Search:  "Search the guide",
 			Loading: "Loading …",
 			Failed:  "The search did not load. Type again to try once more.",
-			In:      "in",
 			None:    "No results found",
 			One:     "1 result found",
 			Many:    "{n} results found",
 			First:   ", the first {n} shown",
+			Hint:    "Find pages and their headings. Move with the arrow keys and open with Enter.",
+			Tip:     "Check the spelling, or try fewer or other words.",
 		},
 	},
 	book.Spanish: {
@@ -44,11 +46,12 @@ var searchTextsOf = map[book.Lang]searchTexts{
 			Search:  "Buscar en la guía",
 			Loading: "Cargando …",
 			Failed:  "No se pudo cargar la búsqueda. Escribe otra vez para volver a intentarlo.",
-			In:      "en",
 			None:    "No se encontraron resultados",
 			One:     "1 resultado encontrado",
 			Many:    "{n} resultados encontrados",
 			First:   "; se muestran los primeros {n}",
+			Hint:    "Encuentra páginas y sus apartados. Muévete con las flechas y abre con Enter.",
+			Tip:     "Revisa la ortografía o prueba con menos palabras o con otras.",
 		},
 	},
 }
