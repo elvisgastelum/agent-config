@@ -13,34 +13,16 @@
   count.setAttribute('role', 'status');
   document.body.append(dialog);
 
-  let index = null;
+  let rank = null; // the search in the index
   const load = async () => {
     const answer = await fetch(new URL('search.json', site));
     if (!answer.ok) throw new Error(answer.statusText);
-    return answer.json();
+    return ranker(await answer.json());
   };
 
-  // worth says how well a page fits all the words; 0 is not at all.
-  const worth = (page, words) => {
-    const title = fold(page.title);
-    const headings = fold(page.headings.map((h) => h.text).join('\n'));
-    let total = title === words.join(' ') ? 100 : 0;
-    for (const word of words) {
-      const points =
-        (` ${title}`.includes(` ${word}`) && 50) ||
-        (title.includes(word) && 30) ||
-        (headings.includes(word) && 15) ||
-        (fold(page.summary).includes(word) && 10) ||
-        (fold(page.text).includes(word) && 2);
-      if (!points) return 0;
-      total += points;
-    }
-    return total;
-  };
-
-  // marked returns the pieces of text, with the words marked.
-  const marked = (text, words) => {
-    const any = new RegExp(words.map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|'), 'g');
+  // marked returns the pieces of text, with the marks marked.
+  const marked = (text, marks) => {
+    const any = new RegExp(marks.map((w) => w.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|'), 'g');
     const pieces = [];
     let end = 0;
     for (const { 0: found, index } of fold(text).matchAll(any)) {
@@ -50,44 +32,50 @@
     return [...pieces, text.slice(end)];
   };
 
-  // around returns the part of the text of page with one of the words, or the summary.
-  const around = (page, words) => {
-    const text = fold(page.text);
-    const at = Math.min(...words.map((w) => text.indexOf(w)).filter((i) => i >= 0));
-    if (at === Infinity || words.every((w) => fold(page.summary).includes(w))) return page.summary;
-    const start = at < 60 ? 0 : page.text.indexOf(' ', at - 60) + 1;
-    const rest = page.text.slice(start);
+  // around returns the part of text around the first mark, or its start.
+  const around = (text, marks) => {
+    const folded = fold(text);
+    const at = Math.min(...marks.map((w) => folded.indexOf(w)).filter((i) => i >= 0));
+    const start = at < 60 || at === Infinity ? 0 : text.indexOf(' ', at - 60) + 1;
+    const rest = text.slice(start);
     const shown = rest.length > 160 ? rest.slice(0, 160).replace(/\S*$/, '…') : rest;
     return (start ? '… ' : '') + shown;
   };
 
-  const result = (page, words) => {
-    const inTitle = words.every((w) => fold(page.title).includes(w));
-    const heading = !inTitle && page.headings.find((h) => words.every((w) => fold(h.text).includes(w)));
+  // snippet returns what a result says under its link.
+  const snippet = ({ page, heading, text }, words, marks) => {
+    if (!heading) {
+      const summary = fold(page.summary);
+      const found = fold(text);
+      if (words.every((w) => summary.includes(w)) || !marks.some((w) => found.includes(w))) return page.summary;
+    }
+    return around(text, marks);
+  };
+
+  const result = (found, words, marks) => {
+    const { page, heading } = found;
     const link = el('a', { href: new URL(page.path + (heading ? `#${heading.id}` : ''), site) });
-    link.append(...marked(page.title, words));
-    if (heading) link.append(': ', ...marked(heading.text, words));
-    return el('li', {}, link, ` ${texts.in} ${page.section} `, el('span', {}, ...marked(heading ? page.summary : around(page, words), words)));
+    link.append(...marked(page.title, marks));
+    if (heading) link.append(': ', ...marked(heading.text, marks));
+    return el('li', {}, link, ` ${texts.in} ${page.section} `, el('span', {}, ...marked(snippet(found, words, marks), marks)));
   };
 
   const search = async () => {
-    if (!index) count.textContent = texts.loading;
+    if (!rank) count.textContent = texts.loading;
     try {
-      index ??= await load();
+      rank ??= await load();
     } catch {
       count.textContent = texts.failed;
       list.replaceChildren();
       return;
     }
     // Read after the wait, so that the last thing typed counts.
-    const words = fold(input.value.normalize()).split(/\s+/).filter(Boolean);
-    const found = index.map((page) => ({ page, points: words.length && worth(page, words) }))
-      .filter(({ points }) => points)
-      .sort((a, b) => b.points - a.points);
-    const said = { 0: texts.none, 1: texts.one }[found.length] ?? texts.many;
-    const more = found.length > most ? texts.first : '';
-    count.textContent = words.length ? filled(said, { n: found.length }) + filled(more, { n: most }) : '';
-    list.replaceChildren(...found.slice(0, most).map(({ page }) => result(page, words)));
+    const words = fold(input.value.normalize('NFC')).split(/\s+/).filter(Boolean);
+    const { results, marks } = rank(input.value);
+    const said = { 0: texts.none, 1: texts.one }[results.length] ?? texts.many;
+    const more = results.length > most ? texts.first : '';
+    count.textContent = words.length ? filled(said, { n: results.length }) + filled(more, { n: most }) : '';
+    list.replaceChildren(...results.slice(0, most).map((found) => result(found, words, marks)));
   };
 
   const open = () => {
