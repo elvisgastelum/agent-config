@@ -1,0 +1,19 @@
+/* The art of the hero. */
+.hero-art-svg { display: block; width: 100%; max-width: 32rem; height: auto; }
+
+.hero-art-panel { fill: var(--panel); stroke: var(--border); }
+.hero-art-card { fill: var(--card); stroke: var(--border); }
+.hero-art-dot { fill: var(--gradient-start); }
+.hero-art-text { fill: var(--muted); }
+.hero-art-detail { fill: var(--border); }
+.hero-art-label { fill: var(--text); text-anchor: middle; font: 600 var(--font-5)/var(--line-6) var(--family-text); }
+.hero-art-check { stroke: var(--on-gradient); }
+.hero-art-start { stop-color: var(--gradient-start); }
+.hero-art-end { stop-color: var(--gradient-end); }
+
+@media (width < 60rem) {
+  .hero-art { margin-top: var(--space-8); }
+}
+@media print {
+  .hero-art-svg { break-inside: avoid; }
+}
