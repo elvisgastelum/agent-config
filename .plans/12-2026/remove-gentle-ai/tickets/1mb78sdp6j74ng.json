@@ -1,0 +1,11 @@
+{
+  "done_when": "- Removal is always planned for review-models records even though the component is no longer in cfg.Components; tests for Claude, OpenCode and Pi cover value restored, user edit kept and file missing\n- The startup reapply saves config.json when retired keys were dropped, even if no other file changes; a test upgrades with no file changes and finds review-models and reviewTiers gone\n- The self-update restore path handles records of the removed component\n- go vet ./... and go test ./... pass",
+  "epic_id": null,
+  "id": "1mb78sdp6j74ng",
+  "kind": "story",
+  "outcome": "Upgrading restores what older versions wrote for review-models",
+  "size": "P3",
+  "title": "Undo review-models on upgrade",
+  "touches": "internal/app/plan.go, internal/startup, internal/selfupdate",
+  "tracker_id": null
+}

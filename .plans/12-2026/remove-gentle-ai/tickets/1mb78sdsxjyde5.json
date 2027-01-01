@@ -1,0 +1,11 @@
+{
+  "done_when": "- ~/.local/state/agent-config/gentle-inventory.md lists for both machines (the Mac over ssh personal) the exact paths, packages, services, MCP entries and shell lines of gentle-ai, engram, gga and gentle-pi, and the review-models leftovers agi wrote\n- It records whether Pi on the Mac depends on gentle-pi; if it does, the user is told and picks a replacement or accepts the loss\n- Nothing on either machine is changed or deleted, and the inventory is not committed",
+  "epic_id": null,
+  "id": "1mb78sdsxjyde5",
+  "kind": "story",
+  "outcome": "The exact Gentle AI leftovers on this Linux machine and the personal Mac are listed before anything is deleted",
+  "size": "P1",
+  "title": "Inventory Gentle AI on both machines, read-only",
+  "touches": "this Linux machine and the personal Mac, read-only",
+  "tracker_id": null
+}
