@@ -1,7 +1,7 @@
 ---
 title: Planes
 summary: Las decisiones y los tickets, guardados dentro del propio repositorio
-source: 6075cddb3ed5
+source: 7bbcf54d2a2f
 ---
 
 Una conversación termina y se olvida. Un [plan](../start/glossary.md#plan) es la memoria fuera de ella. Guarda lo que pediste, los datos que se encontraron en el código, las decisiones y los [tickets](../start/glossary.md#ticket).
@@ -26,6 +26,24 @@ No edites los archivos JSON a mano. Pídele a tu agente que cambie el plan, para
 
 La descripción larga de un plan, de una épica o de un ticket es un archivo Markdown junto a su archivo JSON. Ese sí lo puedes editar tú, con cualquier editor.
 
+## Cada registro tiene un id {#every-record-has-an-id}
+
+Cada ticket, épica, decisión, dato y hallazgo tiene un id corto, como `BOE-7K2MX`. Las tres letras son del plan y salen de su nombre. Puedes decir el id en voz alta, o escribirlo en un chat o en un pull request, y encontrar el registro más adelante:
+
+```sh
+agi run find BOE-7K2MX
+```
+
+```output
+BOE-7K2MX  ticket  todo  Botón de exportar
+  plan   12-2026/bookings-export (active), .plans
+  file   .plans/12-2026/bookings-export/tickets/BOE-7K2MX.json
+```
+
+Busca en todos los planes del repositorio y del repo de planes del equipo. También funciona con minúsculas.
+
+agi crea los ids y no repite ninguno. Un plan que hiciste con agi 0.37 o anterior conserva sus ids largos, y `find` también los conoce. Para abrir un plan con ids cortos, tu equipo necesita agi 0.38.0 o más reciente.
+
 ## Cómo compartirlo {#sharing-it}
 
 Un cambio se queda en tu computadora hasta que se hace commit y se sube. Si tu repositorio está conectado a un [repo de planes](../concepts/plan-repo.md) del equipo, los planes nuevos viven ahí y agi los comparte por sí solo. Consulta [Da seguimiento al trabajo en equipo](../workflows/team-tracking.md).
@@ -38,6 +56,7 @@ Ejecútalos en una terminal. Necesitan `planning` u otro elemento que trabaje co
 |---|---|
 | `agi run plan` | Abre la lista de planes, con su avance |
 | `agi run plan progress --plan 12-2026/bookings-export` | Muestra el estado de cada ticket |
+| `agi run find BOE-7K2MX` | Muestra qué es un id y qué plan lo tiene |
 | `agi run query --plan 12-2026/bookings-export "SELECT question, answer, why FROM decisions"` | Muestra las decisiones |
 | `agi run plan publish --plan 12-2026/bookings-export` | Hace commit solo de este plan y sube tu rama |
 

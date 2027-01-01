@@ -38,12 +38,14 @@ func TestSecretsStayOutOfThePlanRepo(t *testing.T) {
 
 	refused("run", "plan", "new", "feat", "demo", "use "+secret)
 	mustRun(t, "run", "plan", "new", "feat", "demo", "build it")
-	const epic = "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 'x', 'x', 'x', 1)"
-	mustRun(t, "run", "query", epic)
+	addRecord(t, "INSERT INTO epics (title, goal, done_when, position) VALUES ('x', 'x', 'x', 1)")
 	refused("run", "query", "UPDATE epics SET goal = '"+secret+"'")
 	refused("run", "query", "UPDATE epics SET body = 'one\n"+secret+"'")
-	refused("run", "query", "INSERT INTO facts (id, topic, fact, source) VALUES (1, 'x', '"+secret+"', 'x')")
-	refused("run", "query", strings.Replace(epic, "E1", secret, 1))
+	refused("run", "query", "INSERT INTO facts (topic, fact, source) VALUES ('x', '"+secret+"', 'x')")
+	code, out, errs := run("run", "query", "INSERT INTO epics (id, title, goal, done_when, position) VALUES ('"+secret+"', 'x', 'x', 'x', 1)")
+	if never("the output", out+errs); code == ExitOK || !strings.Contains(errs, "nothing was written") {
+		t.Errorf("code=%d err=%q", code, errs)
+	}
 	if out, _ := mustRun(t, "run", "query", "SELECT goal, body FROM epics"); strings.Contains(out, secret) {
 		t.Error("the engine has the secret")
 	}
@@ -63,7 +65,7 @@ func TestSecretsStayOutOfThePlanRepo(t *testing.T) {
 		}
 	}
 	planrepotest.WriteText(t, event, strings.Replace(text, "see the vault", secret, 1), 0o644)
-	_, errs := mustRun(t, "run", "query", "SELECT 1")
+	_, errs = mustRun(t, "run", "query", "SELECT 1")
 	never("the warning", errs)
 	if strings.Count(errs, "warning: secret scan: ") != 1 || !strings.Contains(errs, filepath.Base(event)+" (line ") {
 		t.Errorf("err = %q", errs)

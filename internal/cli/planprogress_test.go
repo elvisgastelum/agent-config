@@ -7,12 +7,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/elvisgastelum/agent-config/internal/gitsafe/planttest"
 	"github.com/elvisgastelum/agent-config/internal/kaneo"
 	"github.com/elvisgastelum/agent-config/internal/paths"
+	"github.com/elvisgastelum/agent-config/internal/planrepotest"
+	"github.com/elvisgastelum/agent-config/internal/planstore"
 	"github.com/elvisgastelum/agent-config/internal/progress"
 )
 
@@ -77,6 +81,7 @@ func progressPlan(t *testing.T, settings string) string {
 	if code, _, errs := run("run", "plan", "new", "feat", "demo", "build it", "--project", repo); code != ExitOK {
 		t.Fatalf("plan new: %d %q", code, errs)
 	}
+	planrepotest.OldIDs(t, planstore.Plan{Dir: filepath.Join(repo, ".plans", "12-2026", "demo")})
 	for _, q := range []string{
 		"INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 't', 'g', 'd', 1)",
 		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, status, tracker_id) VALUES ('T1', 'E1', 'First', 'o', 'd', 'P2', 'x', 'todo', 'RIG-1')",
@@ -250,5 +255,19 @@ func TestPlanProgressPlanted(t *testing.T) {
 				t.Error("the planted program ran")
 			}
 		})
+	}
+}
+
+// TestPlanProgressInTheOrderTheyWereMade: a readable id does not say it.
+func TestPlanProgressInTheOrderTheyWereMade(t *testing.T) {
+	inEmptyRepo(t)
+	mustRun(t, "run", "plan", "new", "feat", "rag", "build it")
+	var made []string
+	for range 6 {
+		made = append(made, addRecord(t, "INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x')"))
+	}
+	out, _ := mustRun(t, "run", "plan", "progress")
+	if got := regexp.MustCompile(`RAG-\w+`).FindAllString(out, -1); !slices.Equal(got, made) {
+		t.Errorf("tickets = %v, want %v", got, made)
 	}
 }

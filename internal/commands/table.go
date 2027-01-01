@@ -152,6 +152,8 @@ func All() []Command {
 		// Its SQL decides whether it writes, and the table cannot see it. The answers of the MCP server name it.
 		{Name: "query", Summary: "run one SQL statement on a plan", When: "to read or change the rows of a plan",
 			Owners: []string{planning, continueID, brief, design, track, mcpServer}, Access: WritesPlans, InRepo: true, OwnArgs: true},
+		{Name: "find", Summary: "find the record of any plan by its id", When: "when you have an id and need its plan or its text",
+			Owners: []string{planning, continueID, brief, track, mcpServer, prd, sprint}, Access: Reads, ReadFlags: json, Operands: true, OwnArgs: true, NoOldName: true},
 		// It pushes the claim.
 		{Name: "claim", Summary: "claim a ticket for this session", When: "before you start work on a shared ticket",
 			Owners: tracking, Access: Writes, InRepo: true, OwnArgs: true, NoOldName: true},

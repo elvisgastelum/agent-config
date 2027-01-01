@@ -4,21 +4,21 @@ HOME/.config/agent-config/config.json	0644	755e81e1a1d073d06606571900549aa988399
 HOME/.local/	dir
 HOME/.local/state/	dir
 HOME/.local/state/agent-config/	dir
-HOME/.local/state/agent-config/manifest.json	0644	8d8336458f65fe8c5da2fd5791ca4a92858c1bd04572955a3647f70d58413700
+HOME/.local/state/agent-config/manifest.json	0644	6b6e782c3e68d736da66d3099065735593518be475a83bdfcecfc09016846efe
 PROJECT/.agents/	dir
 PROJECT/.agents/skills/	dir
 PROJECT/.agents/skills/brief/	dir
-PROJECT/.agents/skills/brief/SKILL.md	0644	f94548558cf72079f0363b1e7abadf1f1016a7f7f5750ddf01b273e02251e7b7
+PROJECT/.agents/skills/brief/SKILL.md	0644	0636e281067336a60c7aee677582026a693716eba6856df2290677464a0deda3
 PROJECT/.agents/skills/brief/agents/	dir
 PROJECT/.agents/skills/brief/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.agents/skills/continue/	dir
-PROJECT/.agents/skills/continue/SKILL.md	0644	714522a3b5ef59e6ed0e7607b3bf9314d4f426b294ac52a1db3b27098d5e236e
+PROJECT/.agents/skills/continue/SKILL.md	0644	2591c4e5c3800b7a3e13dcbc37184bb101acd4a9ecf7b5d73a88d306465be7e0
 PROJECT/.agents/skills/continue/agents/	dir
 PROJECT/.agents/skills/continue/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.agents/skills/kaneo-work-tracking/	dir
 PROJECT/.agents/skills/kaneo-work-tracking/SKILL.md	0644	f2914bf1044fe14fbcf5fa7e86b997037e982ffa1527951d21ecce6f538eca2f
 PROJECT/.agents/skills/planning/	dir
-PROJECT/.agents/skills/planning/SKILL.md	0644	ffa22f1e9a9eb9a55660fa884272061fd7b6e7bfec81e7c17b69aa5bd366518d
+PROJECT/.agents/skills/planning/SKILL.md	0644	19891ee6e585db9cb8de6725a01f8098686e23f12f060823fa5e20f462058dcb
 PROJECT/.agents/skills/planning/agents/	dir
 PROJECT/.agents/skills/planning/agents/openai.yaml	0644	a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94
 PROJECT/.agents/skills/t3-code/	dir
@@ -26,8 +26,8 @@ PROJECT/.agents/skills/t3-code/SKILL.md	0644	d02dae63faa2bc8e0fa72ebd81977681c61
 PROJECT/.codex/	dir
 PROJECT/.codex/agents/	dir
 PROJECT/.codex/agents/kaneo-scribe.toml	0644	872f04bd8c912c0c98366efaa5212a4f7be376438d60e4c6407793e12e60f932
-PROJECT/.codex/agents/planner-balanced.toml	0644	cef19c31b383d68c30e54b944ab55448dc280f87062072e8d3f64852176d11df
-PROJECT/.codex/agents/planner-deep.toml	0644	00e41939a8c11b6d390b9ededf9de65fcc5bc56401d4b7d48b3c43bbaef8e762
-PROJECT/.codex/agents/planner-fast.toml	0644	ccee5fb36f6bda9bfa57e884b6d3150e256f05e2decd8faff2c9573b17818b61
+PROJECT/.codex/agents/planner-balanced.toml	0644	d9f720cac57b3d1c311425d49a592c5b3910ab2ec01402239cc0d4ce203cb8d8
+PROJECT/.codex/agents/planner-deep.toml	0644	685ec6a822b99e7ae4dc06fab9ec8421588064eeb577b2a15ccb967f69f4fb4c
+PROJECT/.codex/agents/planner-fast.toml	0644	c83882798fa3ff16c2806911e44cd9172c18f44f702b58171882e5f9448b7e3d
 PROJECT/.codex/config.toml	0644	0abfe6e80e2c378bb6e74c684df9a6f11f4c68a341d4d16c0195368129e651a7
 PROJECT/AGENTS.md	0644	2c56964254b117aae1931f81e33a4a484ba4ffaf8f80293ade10fe1823493290

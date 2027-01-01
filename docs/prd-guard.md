@@ -25,7 +25,7 @@ The PRD folders are `prds/<product>/` in agi's clone of the plan repo, for each 
 
 - File writes (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`) to a `.md` file (any letter case) that exists, directly in a PRD folder, and whose name does not start with a dot. A new PRD is made with `agi run prd new`.
 - `agi run prd new` and `agi run prd remove` (also as `agent-config`), without options.
-- Read-only forms: [`guide`](guide.md), with the words of any page, `run products list`, `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`. `query` and `plan` are denied: only `/planning` runs them.
+- Read-only forms: [`guide`](guide.md), with the words of any page, `run find`, `run products list`, `run prd id`, `run prd find`, `run prd check` and `run prd scan`, plus a plain `--help` or `-h` call: the option stands before a `--`, every word is made of letters, digits, `_`, `.` and `-`, and none is `delegate`, `plan`, `query`, `hook` or `statusline`. `query` and `plan` are denied: only `/planning` runs them.
 - Read forms of git: `status`, `diff`, `log`, `show`, `rev-parse`, `ls-files`, `ls-tree`, `cat-file`, `blame`, `describe`, `shortlog`, `grep`, `rev-list`, `show-ref`, `check-ignore`, `version`, `var`, and the `branch`, `tag`, `stash` and `worktree` forms the planning checks allow. `git config` passes only with read options; `git remote` only bare, with `-v`, `get-url <name>` or `show [name]`.
 - Every tool the planning guard does not guard.
 

@@ -1,6 +1,7 @@
 package planstore
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -8,7 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -96,6 +97,12 @@ type TicketProgress struct {
 	Wave                             int      // 1 for no blockers; 0 when in a dependency cycle
 	Blockers                         []string // every blocker
 	OpenBlockers                     []string // blockers not done yet (only for a ticket not done)
+	Made                             string   // when; "" in a plan with old ids, whose order says it
+}
+
+// Compare orders tickets by when they were made.
+func (t TicketProgress) Compare(u TicketProgress) int {
+	return cmp.Or(strings.Compare(t.Made, u.Made), strings.Compare(t.ID, u.ID))
 }
 
 // Ready reports whether a ticket can be worked: not done and with no open blocker.
@@ -106,7 +113,7 @@ type View struct {
 	Summary
 	Request, Outcome string
 	Epics            []EpicProgress
-	Tickets          []TicketProgress // by epic position, then id
+	Tickets          []TicketProgress // by epic position, then as they were made
 	Waves            [][]string       // ticket ids of each wave (1 first), by dependency depth
 	Cycle            []string         // tickets in a dependency cycle, which no wave holds
 	SetAside         []SetAside       // the dangling references the plan was read without
@@ -377,7 +384,15 @@ func (v *View) read(ctx context.Context, q querier) error {
 	}
 	v.Outcome = outcome.String
 
-	rows, err := q.QueryContext(ctx, "SELECT id, title, coalesce(pr_url, ''), coalesce(merged_at, '') FROM epics ORDER BY position, id")
+	readable, err := isReadable(ctx, q)
+	if err != nil {
+		return err
+	}
+	made := "''"
+	if readable {
+		made = "coalesce(t." + createdColumn + ", '')"
+	}
+	rows, err := q.QueryContext(ctx, "SELECT id, title, coalesce(pr_url, ''), coalesce(merged_at, '') FROM epics ORDER BY position, "+madeOrder(readable, "epics"))
 	if err != nil {
 		return fmt.Errorf("planstore: read epics: %w", err)
 	}
@@ -396,16 +411,16 @@ func (v *View) read(ctx context.Context, q querier) error {
 		return fmt.Errorf("planstore: read epics: %w", err)
 	}
 
-	rows, err = q.QueryContext(ctx, `SELECT t.id, coalesce(t.epic_id, ''), t.title, t.status, coalesce(t.pr_url, '')
+	rows, err = q.QueryContext(ctx, `SELECT t.id, coalesce(t.epic_id, ''), t.title, t.status, coalesce(t.pr_url, ''), `+made+`
 		FROM tickets t LEFT JOIN epics e ON e.id = t.epic_id
-		ORDER BY e.id IS NULL, e.position, e.id, t.id`)
+		ORDER BY e.id IS NULL, e.position, `+madeOrder(readable, "e")+", "+madeOrder(readable, "t"))
 	if err != nil {
 		return fmt.Errorf("planstore: read tickets: %w", err)
 	}
 	ticketAt := map[string]int{}
 	for rows.Next() {
 		var t TicketProgress
-		if err := rows.Scan(&t.ID, &t.EpicID, &t.Title, &t.Status, &t.PRURL); err != nil {
+		if err := rows.Scan(&t.ID, &t.EpicID, &t.Title, &t.Status, &t.PRURL, &t.Made); err != nil {
 			rows.Close()
 			return fmt.Errorf("planstore: read tickets: %w", err)
 		}
@@ -417,7 +432,7 @@ func (v *View) read(ctx context.Context, q querier) error {
 		return fmt.Errorf("planstore: read tickets: %w", err)
 	}
 
-	rows, err = q.QueryContext(ctx, "SELECT blocker, blocked FROM blocks ORDER BY blocked, blocker")
+	rows, err = q.QueryContext(ctx, "SELECT blocker, blocked FROM blocks JOIN tickets t ON t.id = blocker ORDER BY blocked, "+madeOrder(readable, "t"))
 	if err != nil {
 		return fmt.Errorf("planstore: read blocks: %w", err)
 	}
@@ -511,10 +526,9 @@ func (v *View) layWaves() {
 		}
 		v.Waves[t.Wave-1] = append(v.Waves[t.Wave-1], t.ID)
 	}
-	for _, w := range v.Waves {
-		sort.Strings(w)
+	for _, ids := range append(slices.Clone(v.Waves), v.Cycle) {
+		slices.SortFunc(ids, func(a, b string) int { return v.Tickets[at[a]].Compare(v.Tickets[at[b]]) })
 	}
-	sort.Strings(v.Cycle)
 }
 
 // recordsSame reports whether stored is the Records hash of files in either layout.

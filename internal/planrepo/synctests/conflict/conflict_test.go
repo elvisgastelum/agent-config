@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -342,4 +343,77 @@ func TestSyncOfAConflictThatIsSettledAndChanged(t *testing.T) {
 	b.Write(Body, "settled\n")
 	b.Quiet(func() { b.Write(Body, Lines) })
 	Arrived(t, b, a, Lines)
+}
+
+// TestSyncOneRecordMovedTwice: two machines moved one plan whose records have no time, and one had changed a ticket. That
+// is one record with two texts, so nobody should insert it again.
+func TestSyncOneRecordMovedTwice(t *testing.T) {
+	_, a, b := Machines(t)
+	file := Plan + "tickets/T7.json"
+	a.Quiet(func() { a.Write(file, "{\"title\": \"of a\"}\n") })
+	b.Write(file, "{\"title\": \"of b\"}\n") // before b has seen the one of a
+	said := b.Command(false, nil)
+	Contains(t, said, file+" was changed on this machine and in the plan repo")
+	if strings.Contains(said, "insert it again") {
+		t.Errorf("the message takes one record for two: %s", said)
+	}
+}
+
+// TestSyncOneIDTwice: two machines that do not see each other make the same readable id. In one table the two are one
+// file, and the message says how to keep both; in two tables they are two records, and everything reads both.
+func TestSyncOneIDTwice(t *testing.T) {
+	const (
+		ticket   = "INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('of %s', 'o', 'd', 'P1', 'x') RETURNING id"
+		decision = "INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'of %s', 'user') RETURNING id"
+	)
+	for table, insert := range map[string]string{"tickets": ticket, "decisions": decision} {
+		t.Run(table, func(t *testing.T) {
+			w := Start(t)
+			a, b := w.A, w.B
+			a.Quiet(func() {
+				a.Write(Plan+"plan.json", strings.Replace(a.Read(Plan+"plan.json"), "{", `{"prefix": "SHO", `, 1))
+			})
+			b.Quiet(nil)
+			record := func(m *Machine, insert string) string {
+				return Query(m, "x", strings.ReplaceAll(insert, "%s", m.M.Name)).Rows[0][0].(string)
+			}
+			id := ""
+			a.Quiet(func() { id = record(a, ticket) })
+			file := Plan + "tickets/" + id + ".json"
+			other := record(b, insert) // before b has seen the record of a
+			made := Plan + table + "/" + other + ".json"
+			text := strings.ReplaceAll(b.Read(made), other, id)
+			text = regexp.MustCompile(`("created_at": ")[^"]*`).ReplaceAllString(text, "${1}2026-12-01 10:00:00.000") // the machines here share a clock
+			b.Write(Plan+table+"/"+id+".json", text)
+			Remove(b, made)
+			said := b.Command(false, nil)
+			if table == "tickets" {
+				Contains(t, said, file+" is two records", "git checkout --ours "+file, "insert it again")
+				if text := b.Read(file); !strings.Contains(text, "of "+b.M.Name) {
+					t.Errorf("the record of this machine is gone: %s", text)
+				}
+				if _, err := b.C.Git(t.Context(), "rebase", "--autostash", "origin/main"); err == nil {
+					t.Fatal("the rebase found nothing to settle")
+				}
+				b.Git("checkout", "--ours", file)
+				b.Git("add", file)
+				b.Git("rebase", "--continue")
+				Contains(t, b.Command(false, nil), file+" has a text that was never shared") // where the record of b is
+				b.Quiet(func() { record(b, insert) })
+			} else if said != "" {
+				t.Fatal(said)
+			}
+			a.Quiet(nil)
+			for _, m := range []*Machine{a, b} {
+				want := "of " + a.M.Name + ", of " + b.M.Name
+				if got := Query(m, "x", "SELECT group_concat(title, ', ') FROM (SELECT title FROM tickets WHERE title LIKE 'of %' UNION ALL SELECT answer FROM decisions ORDER BY 1)").Rows[0][0]; got != want {
+					t.Errorf("%s has %v, want %s", m.M.Name, got, want)
+				}
+				if got := Query(m, "x", "SELECT title FROM tickets WHERE id = '"+id+"'").Rows; len(got) != 1 || got[0][0] != "of "+a.M.Name {
+					t.Errorf("%s: %s is %v", m.M.Name, id, got)
+				}
+				m.Clean()
+			}
+		})
+	}
 }

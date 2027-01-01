@@ -53,6 +53,8 @@ var oldNameExceptions = []oldNameException{
 	{"docs/differences/run-delegate.md", "The old name `agent-config delegate`", quotesOldName},
 	{"docs/differences/run-delegate.md", "The old name `agent-config fix-claude-code`", quotesOldName},
 
+	{"docs/planning-guard.md", "a pattern for `find -name`", "the find of the shell"},
+
 	// Files whose job is the old names.
 	{"internal/cli/oldnames_test.go", "", "tests the refusal of the old names"},
 	{"internal/commandtext/commandtext_test.go", "", "made-up cases of the command scanner"},

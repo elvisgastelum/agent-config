@@ -255,12 +255,12 @@ func TestWithNewIDsLeavesOtherStatements(t *testing.T) {
 		"WITH x AS (SELECT 1) SELECT * FROM x",
 	}
 	for _, s := range same {
-		got, err := withNewIDs(ctx, db, s)
+		got, err := withNewIDs(ctx, db, s, "")
 		if err != nil || got != s {
 			t.Errorf("withNewIDs(%q) = %q, %v; want it unchanged", s, got, err)
 		}
 	}
-	got, err := withNewIDs(ctx, db, "INSERT INTO decisions DEFAULT VALUES")
+	got, err := withNewIDs(ctx, db, "INSERT INTO decisions DEFAULT VALUES", "")
 	if err != nil || !strings.Contains(got, "agi_new_int_id()") {
 		t.Errorf("DEFAULT VALUES = %q, %v", got, err)
 	}
@@ -454,5 +454,20 @@ func TestTextAfter(t *testing.T) {
 	id := formatTextID(wantMS, wantR)
 	if gotMS, gotR, ok := parseTextID(id); !ok || gotMS != wantMS || gotR != wantR {
 		t.Errorf("parseTextID(%q) = %d, %d, %v", id, gotMS, gotR, ok)
+	}
+}
+
+// TestOwnFunctionsAreRefused: with them a statement could make an id that looks like one of agi.
+func TestOwnFunctionsAreRefused(t *testing.T) {
+	t.Parallel()
+	for _, p := range []Plan{textPlan(t), readablePlan(t, testInfo(t, false), "rag", "")} {
+		for query, want := range map[string]string{
+			"INSERT INTO facts (id, topic, fact, source) VALUES (agi_new_readable_id('../FEX'), 't', 'f', 's')": "agi_new_readable_id()",
+			"UPDATE epics SET title = \"AGI_new_text_id\"()":                                                    "agi_new_text_id()",
+			"SELECT agi_new_int_id()": "agi_new_int_id()",
+		} {
+			refuses(t, p, query, want+" is refused")
+		}
+		mustQuery(t, p, "INSERT INTO facts (topic, fact, source) VALUES ('t', 'agi_new_text_id()', 's')")
 	}
 }

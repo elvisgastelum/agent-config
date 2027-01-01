@@ -7,10 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/elvisgastelum/agent-config/internal/content"
 	"github.com/elvisgastelum/agent-config/internal/gitroot"
 	"github.com/elvisgastelum/agent-config/internal/planrepo"
+	"github.com/elvisgastelum/agent-config/internal/version"
 )
 
 // Store is where the plans of a checkout are: in .plans of the checkout, and in the managed clone of
@@ -90,6 +92,7 @@ func (s Store) list(ctx context.Context) (plans, orphans []Plan, hidden []string
 			hidden = append(hidden, p.ID)
 			continue
 		}
+		p.others = s.Repo.Plans
 		plans = append(plans, p)
 	}
 	sort.SliceStable(plans, func(i, j int) bool { return planLess(plans[i], plans[j]) })
@@ -120,6 +123,7 @@ func (s Store) repoPlan(month, slug string) Plan {
 		Dir:  filepath.Join(s.Repo.Plans, month, slug),
 		DB:   filepath.Join(s.Repo.Engines, month, slug, content.PlanDB),
 		Repo: s.Repo, FieldEvents: true, Origin: s.origin,
+		others: filepath.Join(s.Info.Root, content.PlansDir),
 	}
 }
 
@@ -172,6 +176,9 @@ func (s Store) New(ctx context.Context, o NewOptions) (NewReport, error) {
 			return NewReport{}, &ExistsError{Name: o.Name, ID: p.ID, Repo: s.Repo}
 		}
 	}
+	if o.Prefix, err = newPrefix(ctx, o, append(plans, orphans...)); err != nil {
+		return NewReport{}, err
+	}
 	files, err := renderNew(ctx, o)
 	if err != nil {
 		return NewReport{}, err
@@ -179,7 +186,13 @@ func (s Store) New(ctx context.Context, o NewOptions) (NewReport, error) {
 	if _, err := createPlanDir(s.Repo.Plans, p, files); err != nil {
 		return NewReport{}, err
 	}
-	return NewReport{Plan: p}, nil
+	rep := NewReport{Plan: p, Prefix: o.Prefix}
+	oldest, _, _ := strings.Cut(s.Settings.MinAgiVersion, "-") // a pre-release of readableSince can read it
+	if met, _ := version.MeetsMinimum(oldest, readableSince); !met {
+		rep.Hint = fmt.Sprintf("the plan repo %s lets in agi %s, but agi before %s cannot read this plan; raise minAgiVersion in %s to %s when every machine has it",
+			s.Repo.Key, oldest, readableSince, planrepo.SettingsFile, readableSince)
+	}
+	return rep, nil
 }
 
 // Summaries is Summaries for a Store.

@@ -15,13 +15,15 @@ The kind is fix, ticket, feat, epic or project. The plan's id is `<MM-yyyy>/<nam
 
 ## Read and write
 
-Ask for the few rows you need, never the whole plan, one statement per call:
+Ask for the few rows you need, never the whole plan, one statement a call:
 
 ```
 agi run query --plan 12-2026/export-csv "SELECT id, title, status FROM tickets"
-agi run query --plan 12-2026/export-csv "SELECT done_when FROM tickets WHERE id = '<id>'"
 agi run query --plan 12-2026/export-csv "UPDATE tickets SET status = 'done' WHERE id = '<id>'"
 ```
+
+agi makes each id (`EXC-7K2MX`): leave it out of an insert and end with `RETURNING id`.
+`agi run find <id>` shows what an id is and its plan.
 
 Never edit the JSON files or open the database yourself.
 

@@ -102,20 +102,13 @@ func TestPlanPublishRefusesAStoredTokenAndNeverPrintsIt(t *testing.T) {
 	// Built at runtime so no literal token-shaped string sits in the source.
 	tok := "tok" + "_" + "fixture" + "-" + "value" + "-" + "9731"
 	usePublishTokens(t, func() ([]string, error) { return []string{tok}, nil })
-	for _, q := range []string{
-		"INSERT INTO epics (id, title, goal, done_when, position) VALUES ('E1', 't', 'g', 'd', 1)",
-		"INSERT INTO tickets (id, epic_id, title, outcome, done_when, size, touches, status) VALUES ('T1', 'E1', 'First', 'leaks " + tok + "', 'd', 'P2', 'x', 'todo')",
-	} {
-		if code, _, errs := run("run", "query", "--project", repo, q); code != ExitOK {
-			t.Fatalf("%s: %d %q", q, code, errs)
-		}
-	}
-	record := filepath.Join(repo, ".plans", "12-2026", "demo", "tickets", "T1.json")
+	id := addRecord(t, "INSERT INTO tickets (title, outcome, done_when, size, touches, status) VALUES ('First', 'leaks "+tok+"', 'd', 'P2', 'x', 'todo')")
+	record := filepath.Join(repo, ".plans", "12-2026", "demo", "tickets", id+".json")
 	if _, err := os.Stat(record); err != nil {
 		t.Fatalf("ticket record: %v", err)
 	}
 	code, out, errs := run("run", "plan", "publish", "--project", repo)
-	if code != ExitFailure || !strings.Contains(errs, "secrets") || !strings.Contains(errs, ".plans/12-2026/demo/tickets/T1.json") {
+	if code != ExitFailure || !strings.Contains(errs, "secrets") || !strings.Contains(errs, ".plans/12-2026/demo/tickets/"+id+".json") {
 		t.Errorf("code=%d err=%q", code, errs)
 	}
 	if strings.Contains(errs, tok) || strings.Contains(out, tok) {

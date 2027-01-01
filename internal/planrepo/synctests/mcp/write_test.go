@@ -173,7 +173,7 @@ func TestRefusals(t *testing.T) {
 		{"decide", decide("scope", "epic:gone"), s1, "no epic gone"},
 		{"decide", decide("scope", "repo:me@x/y"), s1, "scope must be"},
 		{"decide", decide("supersedes", "7"), s1, "no decision 7"},
-		{"decide", decide("supersedes", "7 OR 1"), s1, "supersedes must be"},
+		{"decide", decide("supersedes", "7 OR 1"), s1, "no decision 7 OR 1 to supersede"},
 		{"decide", decide("why", "the key is "+token), s1, "secret"},
 	} {
 		if text := c.refuses(test.tool, test.args, test.meta); !strings.Contains(text, test.says) || strings.Contains(text, token) || strings.Contains(text, "\n") {
@@ -202,6 +202,7 @@ func TestSupersede(t *testing.T) {
 	c := serve(t, options(t, ana))
 	args := map[string]any{"plan": "shop", "topic": "t", "question": "q", "answer": "a", "decided_by": "user"}
 	id := strings.Fields(c.reads("decide", args, s1))[2]
+	Contains(t, c.reads("claim", map[string]any{"ticket": "a1"}, s1), "claimed SHOP-A") // in any case of the letters
 	Contains(t, c.reads("decide", map[string]any{"plan": "shop", "topic": "t", "question": "q", "answer": "b", "supersedes": id}, s1), "recorded decision")
 	Contains(t, c.reads("decide", args, s1), "recorded decision")
 	if rows := query(t, ana, "SELECT count(*), sum(supersedes = "+id+") FROM decisions"); rows[0][0] != int64(3) || rows[0][1] != int64(1) {
@@ -358,5 +359,40 @@ func TestCancelledWrite(t *testing.T) {
 				t.Errorf("the call after it wrote: %d events", n)
 			}
 		}
+	}
+}
+
+// TestReadableIDs: in a plan whose ids agi makes, each tool takes and gives them, in any case of their letters.
+func TestReadableIDs(t *testing.T) {
+	r, ana, ben := team(t)
+	use(t, r.A)
+	command(t, r.A, ana, func(store planstore.Store) { newShop(t, store) })
+	id := func(sql string) string {
+		t.Helper()
+		rows := query(t, ana, sql+" RETURNING id")
+		return rows[0][0].(string)
+	}
+	epic := id("INSERT INTO epics (title, goal, done_when, position) VALUES ('Pay', 'g', 'd', 1)")
+	const newTicket = "INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('t', 'o', 'd', 'P1', 'x')"
+	first, second := id(newTicket), id(newTicket)
+	c := serve(t, options(t, ana))
+	Contains(t, c.reads("claim", map[string]any{"ticket": strings.ToLower(first)}, s1), "claimed "+first+" in plan 12-2026/shop")
+	Contains(t, c.reads("block", map[string]any{"blocker": strings.ToLower(first), "blocked": second}, s1), second+" in plan 12-2026/shop now waits until "+first+" is done")
+	decide := map[string]any{"plan": "shop", "topic": "t", "question": "q", "answer": "old", "decided_by": "user", "scope": "epic:" + strings.ToLower(epic)}
+	old := strings.Fields(c.reads("decide", decide, s1))[2]
+	if !strings.HasPrefix(old, "SHO-") {
+		t.Fatalf("the decision has the id %s", old)
+	}
+	Contains(t, c.reads("decide", decide, s1), "has this decision already, as "+old)
+	decide["answer"], decide["supersedes"] = "new", strings.ToLower(old)
+	fresh := strings.Fields(c.reads("decide", decide, s1))[2]
+	command(t, r.B, ben, func(planstore.Store) {})
+	if rows := query(t, ben, "SELECT id, scope, supersedes FROM decisions ORDER BY created_at DESC LIMIT 1"); rows[0][0] != fresh || rows[0][1] != "epic:"+epic || rows[0][2] != old {
+		t.Errorf("the decision is %v, want %s with epic:%s and %s", rows, fresh, epic, old)
+	}
+	text := serve(t, options(t, ben)).reads("inbox", nil, s2)
+	Contains(t, text, "- decision "+fresh+" by ana in plan 12-2026/shop, for epic "+epic+", replaces decision "+old+"\n")
+	if strings.Contains(text, "- decision "+old+" ") {
+		t.Errorf("a replaced decision is shown:\n%s", text)
 	}
 }

@@ -106,7 +106,7 @@ The first two push nothing and claim nothing, and say to the runtime that they o
 looks like a secret is refused. Beyond that:
 
 - `progress` refuses a ticket that somebody else has claimed, or you in another session. A ticket that nobody has claimed is fine.
-- `block` refuses a loop. Two machines can still make one together; `agi run plan show` then names it.
+- `block` refuses a loop. Two machines can still make one together; the page of the plan in `agi run plan` then shows it.
 - `decide` takes a `scope` only for an epic or a ticket that the plan has. A topic has at most 100 characters, each other text 4000.
 - Calling a tool again with the same input writes nothing twice, so an agent that got no answer can repeat the call.
 
@@ -123,7 +123,7 @@ entry, and it stays until both are uninstalled.
 
 **What `next` offers.** Tickets that are not started, that nobody has claimed and that no open ticket blocks, in active plans that are written: it names the drafts it leaves out. Only
 those of this repository, and those without a `repo`, which belong to every repository. Tickets assigned to you come first, then those of
-nobody, then those of others; within that, by plan and ticket id. The answer also counts the tickets that are claimed or blocked.
+nobody, then those of others; within that, by plan, in the order they were made. The answer also counts the tickets that are claimed or blocked.
 
 **Which repository.** The one of the folder that the runtime starts the server in, which is the folder of the session. In a repository
 without a plan repo every tool says that there is nothing to work on.

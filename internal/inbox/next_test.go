@@ -61,6 +61,16 @@ func TestNext(t *testing.T) {
 		t.Errorf("two tickets:\n%s", text)
 	}
 
+	made := plan(func(p *planstore.TeamPlan) {
+		for i, id := range []string{"RAG-Z", "RAG-B", "RAG-K"} {
+			p.Tickets[id] = planstore.TeamTicket{ID: id, Status: "todo", Made: fmt.Sprint(i)}
+		}
+		delete(p.Tickets, "A1")
+	})
+	if got := offered(next(t, NextOptions{}, made)); got != "RAG-Z RAG-B RAG-K" {
+		t.Errorf("readable ids: %s, want the order they were made in", got)
+	}
+
 	other := p
 	other.ID = "01-2027/web"
 	if got := offered(next(t, NextOptions{Plan: "web"}, p, other)); got != "A8 A1 A7 N1 A3" {

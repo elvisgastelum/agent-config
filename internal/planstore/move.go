@@ -48,7 +48,8 @@ type MovedPlan struct {
 // movePlan is a plan on its way.
 type movePlan struct {
 	MovedPlan
-	files map[string][]byte // records, bodies and events, as they go into the plan repo
+	files  map[string][]byte // records, bodies and events, as they go into the plan repo
+	prefix string
 }
 
 // Move copies JSON plans from .plans of the checkout into the plan repo and changes nothing in .plans. The next
@@ -115,6 +116,18 @@ func (s Store) Move(ctx context.Context, o MoveOptions) ([]MovedPlan, error) {
 		}
 		return out
 	}
+	there, err := s.repoPlans(ctx)
+	if err != nil {
+		return nil, err
+	}
+	owner := map[string]string{} // of each readable id, its plan
+	for _, p := range there {
+		if prefix := filePrefix(p.Dir); prefix != "" {
+			for _, id := range readableFiles(p.Dir, prefix) {
+				owner[id] = p.ID
+			}
+		}
+	}
 	var secrets *planrepo.SecretError
 	var copies []*movePlan
 	var folders []planrepo.Moved
@@ -133,6 +146,10 @@ func (s Store) Move(ctx context.Context, o MoveOptions) ([]MovedPlan, error) {
 		if _, err := os.Lstat(filepath.Dir(p.DB)); err == nil {
 			// It holds the events of another plan with this id (see New).
 			m.State, m.Why = MoveFailed, fmt.Errorf("%s is left from another plan with this name; move that folder away", filepath.Dir(p.DB))
+			continue
+		}
+		if m.Why = m.claim(owner); m.Why != nil {
+			m.State = MoveFailed
 			continue
 		}
 		var secret *planrepo.SecretError
@@ -179,6 +196,25 @@ func (s Store) Move(ctx context.Context, o MoveOptions) ([]MovedPlan, error) {
 	return report(), err
 }
 
+// claim makes m the owner of its readable ids. It fails when another plan has one of them, which happens only to plans
+// that did not know of each other.
+func (m *movePlan) claim(owner map[string]string) error {
+	if m.prefix == "" {
+		return nil
+	}
+	for rel := range m.files {
+		id, ok := strings.CutSuffix(path.Base(rel), ".json")
+		if !ok || !strings.HasPrefix(id, m.prefix+"-") {
+			continue
+		}
+		if other := owner[id]; other != "" {
+			return fmt.Errorf("%s is also in plan %s, and an id belongs to one record; delete the record here, insert it again and move the plan then", id, PlainText(other, 0))
+		}
+		owner[id] = m.ID
+	}
+	return nil
+}
+
 // read fills m with the plan p of the code repo. It fails for a plan that does not load, since the plan repo
 // would share a plan that nobody can read.
 func (m *movePlan) read(ctx context.Context, root string, p Plan) error {
@@ -194,6 +230,7 @@ func (m *movePlan) read(ctx context.Context, root string, p Plan) error {
 	if err != nil {
 		return fmt.Errorf("%s cannot be read, and it may hold progress that is not in the files: %w", p.DB, err)
 	}
+	m.prefix = filePrefix(p.Dir)
 	m.files = map[string][]byte{}
 	crlf := false
 	for rel, data := range records {

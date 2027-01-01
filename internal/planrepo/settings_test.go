@@ -218,3 +218,12 @@ func TestLoadNeedsARegularFile(t *testing.T) {
 		t.Errorf("symlink: %v", err)
 	}
 }
+
+// TestFirstMinimum: a new plan repo lets in only an agi that can read what the others write, and the one that made it.
+func TestFirstMinimum(t *testing.T) {
+	for running, want := range map[string]string{"0.37.1+3.gabc": "0.37.1", "0.38.0-exp.2": "0.38.0-exp.2", "0.38.0": "0.38.0", "0.39.0": "0.38.0", "dev": "0.38.0"} {
+		if got := firstMinimum(running); got != want {
+			t.Errorf("%s writes %s, want %s", running, got, want)
+		}
+	}
+}

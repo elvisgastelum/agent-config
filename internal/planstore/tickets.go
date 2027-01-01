@@ -48,9 +48,9 @@ func (s Store) RepoPlans(ctx context.Context, name string) ([]Plan, error) {
 	return []Plan{p}, nil
 }
 
-// TicketRefs returns the tickets of the plan by id.
+// TicketRefs returns the tickets of the plan in the order they were made.
 func (p Plan) TicketRefs(ctx context.Context) ([]TicketRef, error) {
-	res, err := Query(ctx, p, "SELECT id, coalesce(tracker_id, ''), title, status FROM tickets ORDER BY id", Options{})
+	res, err := Query(ctx, p, "SELECT id, coalesce(tracker_id, ''), title, status FROM tickets ORDER BY "+p.TicketOrder(ctx), Options{})
 	if err != nil {
 		return nil, fmt.Errorf("plan %s: %w", PlainText(p.ID, 0), err)
 	}
@@ -71,7 +71,7 @@ func FindTicket(ctx context.Context, plans []Plan, typed string) (t TicketRef, b
 			broken = append(broken, err)
 		}
 		for _, t := range tickets {
-			if t.ID == typed || t.Tracker != "" && strings.EqualFold(t.Tracker, typed) {
+			if strings.EqualFold(t.ID, typed) || t.Tracker != "" && strings.EqualFold(t.Tracker, typed) {
 				found = append(found, t)
 			}
 		}

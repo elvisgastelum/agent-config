@@ -45,7 +45,7 @@ An agent reply is a claim. Before you edit on it, read the exact lines it points
 ## Hand off
 
 - Keep state in the plan store, not in the conversation.
-- Hand over ids, not text: the plan id and the ticket id. The next agent reads what it needs.
+- Hand over ids, not text: the plan id and the ticket id. The next agent reads what it needs, and `agi run find <id>` shows which plan has an id.
 
 A fresh session knows only what you pass on and what the store holds. For a whole epic, the user can run `/brief <epic>` (on Codex `$brief`), which writes a brief for that session. Never start it yourself.
 
@@ -64,4 +64,4 @@ Budget: 150 words.
 
 It names one test and an error at `src/slots/overlap.ts:42`. Read lines 30 to 60 there yourself, find the cause and fix it. Then run that one test again.
 
-When the session ends, hand over: "Plan `12-2026/clinic-slots`, ticket `1mb2k7c4p9d31a`, overlap test fixed, checks pending."
+When the session ends, hand over: "Plan `12-2026/clinic-slots`, ticket `CLS-5H8QV`, overlap test fixed, checks pending."

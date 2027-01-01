@@ -33,6 +33,7 @@ type Kind struct {
 	Origin   []string // columns that record who made the row, all of them Extra (see Origin)
 	File     string   // set only for the singleton plan row: "plan.json" (PlanJSON) at the plan dir root; its key column id is left out of the JSON and is always 1 on import
 	Optional bool     // table may be absent from a store (design_*)
+	Readable string   // a column that only a plan with readable ids has, left out of the file when NULL (see readable.go)
 }
 
 // ProgressTables are whole tables of progress: kept out of the record files and written as
@@ -44,19 +45,19 @@ var ProgressTables = []string{"ticket_sessions"}
 // column of a decision, which a new decision replaces instead.
 func Kinds() []Kind {
 	kinds := []Kind{
-		{Table: "plan", Key: []string{"id"}, File: PlanJSON, Body: true, Extra: []string{bodyColumn},
+		{Table: "plan", Key: []string{"id"}, File: PlanJSON, Body: true, Extra: []string{bodyColumn}, Readable: prefixColumn,
 			Mutable: []string{"title", "kind", "request", "outcome", "status", "tracker", "state"}},
-		{Table: "facts", Key: []string{"id"}, Mutable: []string{"topic", "fact", "source"}},
-		{Table: "decisions", Key: []string{"id"}, Origin: originFields[:],
+		{Table: "facts", Key: []string{"id"}, Readable: createdColumn, Mutable: []string{"topic", "fact", "source"}},
+		{Table: "decisions", Key: []string{"id"}, Readable: createdColumn, Origin: originFields[:],
 			Extra: append(slices.Clone(originFields[:]), "scope", "supersedes")},
-		{Table: "epics", Key: []string{"id"}, Body: true, Extra: []string{bodyColumn}, Progress: []string{"pr_url", "merged_at"},
+		{Table: "epics", Key: []string{"id"}, Readable: createdColumn, Body: true, Extra: []string{bodyColumn}, Progress: []string{"pr_url", "merged_at"},
 			Mutable: []string{"title", "goal", "done_when", "position", "tracker_id", "pr_url", "merged_at"}},
-		{Table: "tickets", Key: []string{"id"}, Body: true, Progress: []string{"status", "pr_url"},
+		{Table: "tickets", Key: []string{"id"}, Readable: createdColumn, Body: true, Progress: []string{"status", "pr_url"},
 			Mutable: []string{"epic_id", "kind", "title", "outcome", "done_when", "size", "touches", "status", "tracker_id", "pr_url",
 				"repo", "assignee", "points", "due_date", "sprint"},
 			Extra: []string{"repo", "assignee", "points", "due_date", "sprint", bodyColumn}},
 		{Table: "blocks", Key: []string{"blocker", "blocked"}},
-		{Table: "findings", Key: []string{"id"},
+		{Table: "findings", Key: []string{"id"}, Readable: createdColumn,
 			Mutable: []string{"kind", "lens", "detail", "why", "recommendation", "status", "resolution", "ticket_id"}},
 	}
 	for _, t := range design.Tables() {
@@ -334,7 +335,7 @@ func refuseUnknown(ctx context.Context, tx querier) error {
 	}
 	var unknown []string
 	for _, name := range tables {
-		if _, found := slices.BinarySearch(known, name); found || legacyRead[name] || name == cacheMetaTable || name == eventsTable || name == exportMetaTable {
+		if _, found := slices.BinarySearch(known, name); found || legacyRead[name] || name == cacheMetaTable || name == eventsTable || name == exportMetaTable || name == newerTable {
 			continue
 		}
 		var has bool
@@ -388,7 +389,7 @@ func exportKind(ctx context.Context, tx querier, k Kind, src string, cols []stri
 				continue
 			}
 			if slices.Contains(k.Progress, c) || (k.File != "" && slices.Contains(k.Key, c)) ||
-				(vals[i] == nil && slices.Contains(k.Extra, c)) {
+				(vals[i] == nil && k.extra(c)) {
 				continue
 			}
 			v, err := jsonValue(vals[i])
@@ -657,6 +658,11 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 		return res, fmt.Errorf("planstore: import: %w", err)
 	}
 
+	readable := slices.ContainsFunc(recs, func(r record) bool { return r.kind.File != "" && r.vals[prefixColumn] != nil })
+	if err := setReadable(ctx, tx, readable); err != nil {
+		return res, err
+	}
+
 	columns := map[string][]string{}
 	for _, k := range Kinds() {
 		cols, err := tableColumns(ctx, tx, k.Table)
@@ -687,6 +693,10 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 	for _, r := range recs {
 		for c := range r.vals {
 			if !slices.Contains(columns[r.kind.Table], c) {
+				if c == r.kind.Readable {
+					letters, _, _ := strings.Cut(fmt.Sprint(r.vals[idColumn]), "-")
+					return res, fmt.Errorf("planstore: import %s: the record has a readable id, but %s has lost the letters of the plan: put the line \"%s\": %q back in it", r.path, PlanJSON, prefixColumn, letters)
+				}
 				return res, fmt.Errorf("planstore: import %s: %q is not a column of %s", r.path, c, r.kind.Table)
 			}
 		}
@@ -728,6 +738,9 @@ func importRecords(ctx context.Context, tx querier, recs []record, f folded) (Im
 	res.SetAside = slices.Concat(held, aside, bodies)
 	raw := func(v any) string { return fmt.Sprint(v) } // String cuts long values, which could tie
 	sort.SliceStable(res.SetAside, func(i, j int) bool { return res.SetAside[i].text(raw) < res.SetAside[j].text(raw) })
+	if readable {
+		sortByCreation(recs)
+	}
 	for _, r := range recs {
 		if err := insertRecord(ctx, tx, r); err != nil {
 			return res, err

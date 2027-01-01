@@ -1,7 +1,7 @@
 ---
 title: Repo de planes
 summary: Un solo repositorio de git para los planes, las especificaciones y los sprints de todo un equipo
-source: b7026a11dee6
+source: 1504899c867c
 ---
 
 Un [plan](../start/glossary.md#plan) en `.plans` pertenece a un repositorio de código. Cuando un equipo tiene varios, un ticket de uno muchas veces espera a un ticket de otro, y nadie lo ve. Un repo de planes resuelve esto: un solo repositorio de git que guarda los planes, los [PRD](../start/glossary.md#prd) y las páginas de sprints de todos ellos.
@@ -65,10 +65,10 @@ Trabajas con los mismos comandos y acciones de antes. Esto es lo nuevo:
 Para ver quién tiene cada ticket, ejecuta `agi run claim`. Salida abreviada:
 
 ```output
-ticket          state    who  plan                     title
---------------  -------  ---  -----------------------  ------------------------
-1mb4kck6362vsz  claimed  ana  12-2026/bookings-export  Botón de exportar
-1mb4kck6yc2304  claimed  ben  12-2026/bookings-export  Archivo de reservaciones
+ticket     state    who  plan                     title
+---------  -------  ---  -----------------------  ------------------------
+BOE-7K2MX  claimed  ana  12-2026/bookings-export  Botón de exportar
+BOE-Q4T9C  claimed  ben  12-2026/bookings-export  Archivo de reservaciones
 ```
 
 `pending` en la segunda columna significa que el apartado no ha llegado al repo de planes y todavía no cuenta. `stale` significa que no ha llegado nada de quien lo apartó en 24 horas. Primero pregúntale. Después, `agi run claim <ticket> --take-over` hace tuyo el ticket, y `--release` suelta un apartado tuyo.

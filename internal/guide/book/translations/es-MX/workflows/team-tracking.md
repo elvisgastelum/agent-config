@@ -1,7 +1,7 @@
 ---
 title: Da seguimiento al trabajo en equipo
 summary: Muestra al equipo quién hace qué y qué está terminado
-source: d2bc4b27a654
+source: b21596189f84
 ---
 
 En un equipo, dos personas pueden empezar el mismo trabajo, y nadie sabe bien qué está terminado. Guarda el avance de tus planes en un solo lugar que todos lean.
@@ -61,10 +61,10 @@ agi run plan progress --plan 12-2026/bookings-export
 
 ```output
 plan 12-2026/bookings-export: progress from git
-ticket          tracker  title                     status       owner  source
---------------  -------  ------------------------  -----------  -----  ------
-1mb4kck6362vsz  -        Botón de exportar         done         ana    git
-1mb4kck6yc2304  -        Archivo de reservaciones  in_progress  -      git
+ticket     tracker  title                     status       owner  source
+---------  -------  ------------------------  -----------  -----  ------
+BOE-7K2MX  -        Botón de exportar         done         ana    git
+BOE-Q4T9C  -        Archivo de reservaciones  in_progress  -      git
 ```
 
 Ana terminó el botón. Alguien subió una rama para el archivo sin pull request, así que no aparece responsable. Antes de empezar, le preguntas a tu equipo quién fue.

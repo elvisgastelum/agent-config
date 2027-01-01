@@ -101,9 +101,9 @@ func TestDryRunMarks(t *testing.T) {
 			r, a, _, _ := syncMachines(t)
 			now := time.Now()
 			planstore.SetClock(t, func() time.Time { return now })
-			claimFixture(t)
+			t1, _ := claimFixture(t)
 			for _, status := range []string{"in_progress", "done"} {
-				mustRun(t, "run", "query", "UPDATE tickets SET status = '"+status+"' WHERE id = 'T1'")
+				mustRun(t, "run", "query", "UPDATE tickets SET status = '"+status+"' WHERE id = '"+t1+"'")
 			}
 			return noYesCase([]string{r.A.Home, a.Clone.Plans, a.Dir, r.Remote}, "run", "plan", "compact")
 		},

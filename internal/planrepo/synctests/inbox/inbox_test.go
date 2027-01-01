@@ -42,9 +42,11 @@ func team(t *testing.T) (r *Repo, ana, ben person) {
 	})
 	ana, ben = person{t, r.A, r.A.Connect(r), "s1"}, person{t, r.B, r.B.Connect(r), "s2"}
 	ana.does(func(s planstore.Store) {
-		if _, err := s.New(t.Context(), planstore.NewOptions{Kind: "feat", Name: "shop", Request: "a shop", Tracker: "store", Now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}); err != nil {
+		rep, err := s.New(t.Context(), planstore.NewOptions{Kind: "feat", Name: "shop", Request: "a shop", Tracker: "store", Now: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)})
+		if err != nil {
 			t.Fatal(err)
 		}
+		OldIDs(t, rep.Plan)
 	})
 	ana.sql("INSERT INTO tickets (id, title, outcome, done_when, size, touches, repo) VALUES ('A1', 'Pay', 'o', 'd', 'P1', 'x', '"+app+"')",
 		"INSERT INTO tickets (id, title, outcome, done_when, size, touches, repo) VALUES ('B1', 'Pay API', 'o', 'd', 'P1', 'x', '"+api+"')")

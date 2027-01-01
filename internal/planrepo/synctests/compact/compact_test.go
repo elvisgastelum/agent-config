@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -133,6 +135,61 @@ func TestCompact(t *testing.T) {
 	b.Quiet(func() { Set(b, "ben", "T1", "todo") })
 	after[0][0][2] = "todo"
 	w.Same(t, after)
+}
+
+// TestCompactOfAReadablePlan: agi v0.37.1 cannot read a plan with readable ids, but it does not refuse to compact one,
+// and writes the same snapshot as this test. Every table reads as before, also when the files of the events are gone.
+func TestCompactOfAReadablePlan(t *testing.T) {
+	w := Start(t)
+	a, b := w.A, w.B
+	insert := func(sql string) string { return Query(a, "ana", sql+" RETURNING id").Rows[0][0].(string) }
+	tables := func(m *Machine) (rows []string) {
+		for _, table := range []string{"plan", "facts", "decisions", "epics", "tickets", "blocks", "findings", "ticket_sessions"} {
+			rows = append(rows, fmt.Sprint(table, Query(m, "x", "SELECT * FROM "+table+" ORDER BY rowid").Rows))
+		}
+		return rows
+	}
+	a.Quiet(func() {
+		a.Write(Plan+"plan.json", strings.Replace(a.Read(Plan+"plan.json"), "{", `{"prefix": "SHO", `, 1))
+		epic := insert("INSERT INTO epics (title, goal, done_when, position) VALUES ('e', 'g', 'd', 1)")
+		first := insert("INSERT INTO tickets (epic_id, title, outcome, done_when, size, touches) VALUES ('" + epic + "', 'one', 'o', 'd', 'P1', 'x')")
+		second := insert("INSERT INTO tickets (title, outcome, done_when, size, touches) VALUES ('two', 'o', 'd', 'P1', 'x')")
+		fact := insert("INSERT INTO facts (topic, fact, source) VALUES ('t', 'f', 's')")
+		insert("INSERT INTO facts (topic, fact, source) VALUES ('t', 'stays', 's')")
+		insert("INSERT INTO findings (kind, lens, detail, why) VALUES ('gap', 'l', 'd', 'w')")
+		old := insert("INSERT INTO decisions (topic, question, answer, decided_by) VALUES ('t', 'q', 'a', 'user')")
+		insert("INSERT INTO decisions (topic, question, answer, decided_by, supersedes) VALUES ('t', 'q', 'b', 'user', '" + old + "')")
+		Query(a, "ana", "INSERT INTO blocks (blocker, blocked) VALUES ('"+first+"', '"+second+"')")
+		Query(a, "ana", "INSERT INTO ticket_sessions (ticket_id, session_id, started_at, last_seen_at) VALUES ('"+first+"', 's1', 'a', 'a')")
+		for _, status := range []string{"in_progress", "todo", "done"} {
+			Set(a, "ana", first, status)
+		}
+		Query(a, "ana", "UPDATE epics SET title = 'later'")
+		Query(a, "ana", "DELETE FROM facts WHERE id = '"+fact+"'")
+	})
+	before := tables(a)
+	same := func(when string) {
+		t.Helper()
+		b.Quiet(nil)
+		for _, m := range []*Machine{a, b} {
+			if got := tables(m); !slices.Equal(got, before) {
+				t.Errorf("%s %s reads\n%s\nwant\n%s", when, m.M.Name, strings.Join(got, "\n"), strings.Join(before, "\n"))
+			}
+		}
+	}
+	same("before the compaction")
+	a.Quiet(func() {
+		if rep := Compact(a, false); rep.Snapshots != 1 || rep.Folded == 0 || rep.Folded == rep.Counting {
+			t.Errorf("%+v", rep)
+		}
+	})
+	same("with a snapshot")
+	*w.Clock = w.Clock.Add(31 * Day)
+	a.Quiet(func() { Compact(a, false) })
+	if n := len(Files(a, Events)); n != 0 {
+		t.Errorf("%d events are left", n)
+	}
+	same("without the events")
 }
 
 // TestLateEvent: an event with an id below those of the snapshot, for a field that they set and for one that they do not.
