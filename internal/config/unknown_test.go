@@ -242,3 +242,23 @@ func TestDesignRootAmongPlansAndUnknownKeys(t *testing.T) {
 		t.Errorf("after unsetting design_root:\n%s", saved)
 	}
 }
+
+func TestDroppedRetired(t *testing.T) {
+	for _, c := range []struct {
+		name, source    string
+		dropped, listed bool
+	}{
+		{"component", `{"components":["skill","review-models"]}`, true, true},
+		{"key", `{"reviewTiers":null}`, true, false},
+		{"both", `{"components":["review-models"],"reviewTiers":{"review-risk":"fast"}}`, true, true},
+		{"neither", `{"components":["skill","later-part"]}`, false, false},
+	} {
+		cfg, err := Parse([]byte(c.source), Options{Items: Items})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.DroppedRetired() != c.dropped || cfg.ListedRetiredComponent() != c.listed {
+			t.Errorf("%s: dropped = %v, listed = %v", c.name, cfg.DroppedRetired(), cfg.ListedRetiredComponent())
+		}
+	}
+}

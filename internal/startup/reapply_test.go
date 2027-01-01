@@ -693,6 +693,119 @@ func TestReapplyWaitsNoLongerThanLockWait(t *testing.T) {
 	}
 }
 
+// seedRetired adds to the saved configuration the names that older versions had, and an unknown key.
+func seedRetired(t *testing.T, a *app.App) {
+	t.Helper()
+	path := a.Paths().ConfigPath()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := strings.Replace(string(data), `"components": [`, `"reviewTiers": {"review-risk": "fast"}, "laterKey": 1, "components": ["review-models",`, 1)
+	if saved == string(data) {
+		t.Fatalf("no components in %s", data)
+	}
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantCleanConfig checks that the retired names are gone and the rest stays.
+func wantCleanConfig(t *testing.T, a *app.App) {
+	t.Helper()
+	data, err := os.ReadFile(a.Paths().ConfigPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if strings.Contains(text, "review-models") || strings.Contains(text, "reviewTiers") ||
+		!strings.Contains(text, `"laterKey"`) || !strings.Contains(text, `"model-ladder"`) {
+		t.Errorf("config = %s", text)
+	}
+}
+
+func TestReapplyDropsRetiredNames(t *testing.T) {
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	seedRetired(t, old)
+	before := tree(t, filepath.Join(home, ".claude"))
+	a := at(old, "0.31.0")
+	if out := reapply(t, a); out != "" {
+		t.Errorf("printed %q", out)
+	}
+	wantCleanConfig(t, a)
+	if !reflect.DeepEqual(before, tree(t, filepath.Join(home, ".claude"))) {
+		t.Error("installed files changed")
+	}
+	if m := readMarker(t, a); m.Version != "0.31.0" {
+		t.Errorf("marker = %+v", m)
+	}
+}
+
+func TestReapplyReadOnlyConfigKeepsRetiredNames(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	seedRetired(t, old)
+	conf := old.Paths().ConfigPath()
+	if err := os.Chmod(conf, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(conf, 0o644) }) // Windows removes no read-only file
+	saved := tree(t, conf)
+	a := at(old, "0.31.0")
+	if out := reapply(t, a); out != "" {
+		t.Errorf("printed %q", out)
+	}
+	if !reflect.DeepEqual(saved, tree(t, conf)) {
+		t.Error("the configuration changed")
+	}
+	if m := readMarker(t, a); m.Version != "0.31.0" {
+		t.Errorf("marker = %+v", m)
+	}
+}
+
+func TestReapplyUndoesRetiredComponent(t *testing.T) {
+	setDefault(t, "")
+	home := t.TempDir()
+	old := install(t, home, "0.30.0")
+	agent := filepath.Join(home, ".claude", "agents", "review-risk.md")
+	before := []byte("---\nname: review-risk\nmodel: old\n---\nbody\n")
+	if err := os.WriteFile(agent, before, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	planned, err := old.Engine.PlanOp(manifest.Op{
+		Kind: manifest.KindFrontmatter, Runtime: tiers.Claude, Component: "review-models", Path: agent,
+		Label: "review-risk", Item: manifest.LadderItem, Key: "model", FrontmatterValue: "installed",
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := old.Engine.ApplyPlan([]ops.Planned{planned}); err != nil || len(res.Errors) > 0 {
+		t.Fatalf("apply: %v %v", err, res.Errors)
+	}
+	seedRetired(t, old)
+	a := at(old, "0.31.0")
+	if out := reapply(t, a); !strings.Contains(out, "re-applied") {
+		t.Errorf("printed %q", out)
+	}
+	if got, err := os.ReadFile(agent); err != nil || !bytes.Equal(got, before) {
+		t.Errorf("agent = %q, %v", got, err)
+	}
+	m, err := manifest.Load(a.Paths().StatePaths().Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(m.Records, func(r *manifest.Record) bool { return r.Component == "review-models" }) {
+		t.Error("record left")
+	}
+	wantCleanConfig(t, a)
+}
+
 // The default's files are there but its entry is not: only the configuration changes.
 func TestReapplySavesDefaultEntryWithoutFileChanges(t *testing.T) {
 	setDefault(t, commit.ID)
