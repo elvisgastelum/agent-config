@@ -18,8 +18,10 @@ func TestSearchIndex(t *testing.T) {
 	}
 	want := indexPage{
 		Path: "start/glossary.html", Section: "Start here", Title: "Glossary", Summary: "The words used in this guide, one line each",
-		Headings: []indexHeading{{ID: "item", Text: "Item"}, {ID: "main", Text: "Main"}},
-		Text:     "Something agi installs, such as planning. A heading whose id could be the same as one of the site.",
+		Headings: []indexHeading{
+			{ID: "item", Text: "Item", Body: "Something agi installs, such as planning."},
+			{ID: "main", Text: "Main", Body: "A heading whose id could be the same as one of the site."},
+		},
 	}
 	if got := byPath[want.Path]; !reflect.DeepEqual(got, want) {
 		t.Errorf("glossary = %+v, want %+v", got, want)

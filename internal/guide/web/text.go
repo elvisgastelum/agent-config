@@ -46,12 +46,14 @@ type indexPage struct {
 	Title    string         `json:"title"`
 	Summary  string         `json:"summary"`
 	Headings []indexHeading `json:"headings"`
-	Text     string         `json:"text"`
+	Text     string         `json:"text"` // before the first heading with an id
 }
 
+// indexHeading is a heading with an id. Body is the text after it, up to the next one of any level.
 type indexHeading struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+	Body string `json:"body"`
 }
 
 // searchIndex returns the JSON file the search of the edition reads. Its paths start at the folder of the edition.
@@ -76,16 +78,33 @@ func searchIndex(ed edition) ([]byte, error) {
 	return out.Bytes(), err
 }
 
-// textOf returns the headings of xhtml and the text between them.
+// textOf returns the headings of xhtml that have an id, each with the text under it, and the text before the
+// first of them. A heading without an id is part of the text around it. Spaces are collapsed.
 func textOf(xhtml string) ([]indexHeading, string, error) {
 	headings := []indexHeading{}
-	var heading *indexHeading // the open one
-	var text strings.Builder
+	inHeading := false
+	var intro string
+	var text strings.Builder // of the open heading, or of the body or intro
+	// take empties text and returns it with its spaces collapsed.
+	take := func() string {
+		out := strings.Join(strings.Fields(text.String()), " ")
+		text.Reset()
+		return out
+	}
+	// closeBody gives the text so far to the last heading, or to the intro.
+	closeBody := func() {
+		if n := len(headings); n > 0 {
+			headings[n-1].Body = take()
+		} else {
+			intro = take()
+		}
+	}
 	d := xml.NewDecoder(strings.NewReader("<div>" + xhtml + "</div>"))
 	for {
 		token, err := d.Token()
 		if errors.Is(err, io.EOF) {
-			return headings, strings.Join(strings.Fields(text.String()), " "), nil
+			closeBody()
+			return headings, intro, nil
 		}
 		if err != nil {
 			return nil, "", err
@@ -94,20 +113,18 @@ func textOf(xhtml string) ([]indexHeading, string, error) {
 		case xml.StartElement:
 			for _, a := range t.Attr {
 				if isHeading(t.Name) && a.Name.Local == "id" {
+					closeBody()
 					headings = append(headings, indexHeading{ID: a.Value})
-					heading = &headings[len(headings)-1]
+					inHeading = true
 				}
 			}
 		case xml.EndElement:
-			if isHeading(t.Name) {
-				heading = nil
+			if inHeading && isHeading(t.Name) {
+				headings[len(headings)-1].Text = take()
+				inHeading = false
 			}
 		case xml.CharData:
-			if heading != nil {
-				heading.Text += string(t)
-			} else {
-				text.Write(t)
-			}
+			text.Write(t)
 		}
 	}
 }
