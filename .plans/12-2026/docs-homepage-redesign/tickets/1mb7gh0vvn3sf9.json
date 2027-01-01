@@ -1,0 +1,11 @@
+{
+  "done_when": "Built inside the sidebar-free shell of the navbar story, without changing the shell, header or sidebar templates; hero has a large headline, Get started and GitHub calls to action and a prominent search box button (data-search); below are feature cards, how-it-works steps and a grid of guide sections, with slots for hero art and install tabs; the EPUB download stays reachable; English and Spanish text is drafted by the agent and listed in the PR for the user to review; browser tests pass in both languages and themes, at 320px and 1280px, without JavaScript, in print and with reduced motion, with no axe violations and on the 4px grid",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7gh0vvn3sf9",
+  "kind": "story",
+  "outcome": "The front page is a full-width product homepage with clear ways in",
+  "size": "P5",
+  "title": "Homepage: hero, feature cards, how-it-works and guide sections grid",
+  "touches": "internal/guide/web home template, home Go data file, home CSS and texts, home tests",
+  "tracker_id": null
+}

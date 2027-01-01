@@ -1,0 +1,8 @@
+{
+  "answer": "On the existing self-hosted LXC runner, with Chrome installed, pinned and documented in docs/ci.md; mandatory in CI, skipped locally without Chrome",
+  "decided_by": "user",
+  "id": 943071440878191420,
+  "question": "Where do browser tests run?",
+  "topic": "ci-chrome",
+  "why": "Stays self-hosted"
+}

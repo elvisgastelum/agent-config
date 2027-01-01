@@ -1,0 +1,8 @@
+{
+  "answer": "Each language edition stays under 2 MB including shared files, EPUB excluded; all woff2 fonts together at most 150 KB (estimate to check); measure both languages first and record the numbers",
+  "decided_by": "user",
+  "id": 943073508730937460,
+  "question": "Size limit (replaces the 1 MB total)?",
+  "topic": "size",
+  "why": "TestSize only covers English today"
+}

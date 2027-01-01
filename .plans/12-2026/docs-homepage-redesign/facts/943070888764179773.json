@@ -1,0 +1,6 @@
+{
+  "fact": "Custom Go with html/template, no mdBook, Hugo or Node; tools/guidesite calls cli.GuideSite",
+  "id": 943070888764179773,
+  "source": "tools/guidesite/main.go:57, internal/guide/web/web.go:113",
+  "topic": "generator"
+}

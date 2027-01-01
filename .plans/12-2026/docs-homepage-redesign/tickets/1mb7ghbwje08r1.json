@@ -1,0 +1,11 @@
+{
+  "done_when": "search.json ties body text to heading ids; exact matches rank first; no typo tolerance under 4 letters and one edit otherwise; a page can return several headings; results link to the anchor; a fixed set of English and Spanish queries, including accents, has tested expected results; size budget passes; without JavaScript the search buttons stay hidden",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ghbwje08r1",
+  "kind": "story",
+  "outcome": "Search finds pages despite a typo and links straight to the matching heading",
+  "size": "P5",
+  "title": "Search engine with typo tolerance and jump-to-heading results",
+  "touches": "internal/guide/web text.go, web.go search index, search script, search tests",
+  "tracker_id": null
+}

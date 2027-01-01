@@ -1,0 +1,11 @@
+{
+  "done_when": "Results are grouped under section names with page and heading shown; opens from the navbar button, the hero button and Ctrl or Cmd+K; arrow keys, Enter and Escape work and focus returns to the opener; empty and no-result states have English and Spanish text; fits 320px; reduced motion honored; browser tests pass in both languages and themes with no axe violations",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ghdkq02nmz",
+  "kind": "story",
+  "outcome": "The search dialog matches the new design and groups results by section",
+  "size": "P3",
+  "title": "Search dialog restyled with results grouped by section",
+  "touches": "internal/guide/web search template, CSS, script and texts, search tests",
+  "tracker_id": null
+}

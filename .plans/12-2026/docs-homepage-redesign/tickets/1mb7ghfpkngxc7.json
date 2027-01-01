@@ -1,0 +1,11 @@
+{
+  "done_when": "First the latest origin/main is merged into integration/docs-homepage-redesign, conflicts are solved there and CI on the branch is green, before its entries are removed and the final PR opens; this is repeated if main moves before the merge; Browser tests walk the homepage, a guide page per section and the search dialog in en-US and es-MX, light and dark, at 320px and 1280px, without JavaScript, in print and with reduced motion, with no axe WCAG 2.2 AA violations; keyboard only use works; agi guide --serve shows the same site; the EPUB is unchanged in structure and builds; guide-site.yml is unchanged; the integration branch entries are removed from ci.yml, config_test.go and CLAUDE.md; the user reviewed the English and Spanish text; each language edition is under 2 MB without the EPUB; one PR with green CI merges integration/docs-homepage-redesign into main and the branch is not deleted by an agent",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ghfpkngxc7",
+  "kind": "story",
+  "outcome": "The finished redesign is on main and ships with the next stable release",
+  "size": "P3",
+  "title": "Whole-site acceptance and merge of the integration branch into main",
+  "touches": "internal/guide/browsertest, .github/workflows/ci.yml, tools/release/config_test.go, CLAUDE.md",
+  "tracker_id": null
+}

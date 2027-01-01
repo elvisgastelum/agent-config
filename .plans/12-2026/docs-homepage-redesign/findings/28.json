@@ -1,0 +1,11 @@
+{
+  "detail": "1mb7ggk4pn6dga: Chrome sandbox may not start in the unprivileged container",
+  "id": 28,
+  "kind": "risk",
+  "lens": "draft",
+  "recommendation": "Do first; return to the user if it fails; never --no-sandbox",
+  "resolution": "Owner task starts first in wave 1, returns to the user on failure, never --no-sandbox",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Harness and every page story stop"
+}

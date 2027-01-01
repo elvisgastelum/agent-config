@@ -1,0 +1,11 @@
+{
+  "detail": "1mb7ggtknjrykr size limit untested for both languages",
+  "id": 23,
+  "kind": "risk",
+  "lens": "draft",
+  "recommendation": "Use the size decision: measure first, 2 MB per language, 150 KB fonts",
+  "resolution": "Font story measures both languages first, then tests 2 MB per language and 150 KB of fonts",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "May fail before redesign"
+}

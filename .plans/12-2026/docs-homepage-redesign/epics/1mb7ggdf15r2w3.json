@@ -1,0 +1,8 @@
+{
+  "done_when": "Every story is done; the integration branch integration/docs-homepage-redesign is merged to main; the site passes the browser tests in both languages, both themes, at 320px and 1280px, without JavaScript, in print and with reduced motion",
+  "goal": "Visitors of the GitHub Pages site and of agi guide --serve get a modern homepage and consistent inner pages in English and Spanish",
+  "id": "1mb7ggdf15r2w3",
+  "position": 1,
+  "title": "Redesign the guide website into a product homepage",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "1mb7gh4ta4b07x: commands must match README.md but README has no Scoop command (README.md:92)",
+  "id": 21,
+  "kind": "red_flag",
+  "lens": "draft",
+  "recommendation": "macOS/Linux, Windows, Homebrew match README.md; Scoop matches docs/install.md:153-154",
+  "resolution": "Install tabs: three commands match README.md, Scoop matches docs/install.md:153-154",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Criterion cannot pass"
+}

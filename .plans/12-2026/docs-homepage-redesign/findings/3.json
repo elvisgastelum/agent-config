@@ -1,0 +1,11 @@
+{
+  "detail": "Hero SVG loaded as img cannot follow the theme toggle, and main img forces a white background (guide.css:124)",
+  "id": 3,
+  "kind": "red_flag",
+  "lens": "experience",
+  "recommendation": "Inline SVG in page.html styled by classes with color tokens",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Art would break in dark theme"
+}

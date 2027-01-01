@@ -1,0 +1,8 @@
+{
+  "answer": "First-party small script, no library; tests for reduced motion and cleanup",
+  "decided_by": "user",
+  "id": 943071345441436379,
+  "question": "How are scroll effects built?",
+  "topic": "motion-code",
+  "why": null
+}

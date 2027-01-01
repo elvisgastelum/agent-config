@@ -1,0 +1,11 @@
+{
+  "done_when": "Color tokens include gradient #8b7bff to #3ee0c8, dark panel #0b0e14, card #121826 and border #3a4360 with light values; the design is drawn dark first and still follows the system theme and the toggle; spacing, size, radius, icon, font size, line height and breakpoint values are on the 4px grid with 16px text, 24px line height and a 4px focus ring, 1px borders the only exception; a test enforces the grid and that only transform and opacity animate; contrast is tested at 4.5 for text in both themes including every gradient stop under text",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ggr1jaqwsn",
+  "kind": "story",
+  "outcome": "Every page uses the bold dark-first tokens and shared components (button, card, search box) with a supported light theme",
+  "size": "P3",
+  "title": "Design tokens: dark-first gradient style on a 4px grid",
+  "touches": "internal/guide/web CSS tokens and base, CSS rule tests",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "Scope of rich scroll effects on reading pages is undecided",
+  "id": 7,
+  "kind": "gap",
+  "lens": "experience",
+  "recommendation": "Rich effects on the homepage only; inner pages get progress bar and current heading highlight",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Parallax and reveals distract in long guides"
+}

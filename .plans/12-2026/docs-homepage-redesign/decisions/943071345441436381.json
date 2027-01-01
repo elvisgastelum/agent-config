@@ -1,0 +1,8 @@
+{
+  "answer": "4 px grid for spacing, size, radius, icon, font size, line height and breakpoint tokens with 1 px hairline borders as the only exception; WCAG 2.2 AA; only transform and opacity animate; no scroll hijacking",
+  "decided_by": "recommendation",
+  "id": 943071345441436381,
+  "question": "Design system rules",
+  "topic": "design-system",
+  "why": "Planning design system standard"
+}
