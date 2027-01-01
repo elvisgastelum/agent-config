@@ -4,6 +4,19 @@ Notable changes to the Go `agi` CLI; this file records milestones. The GitHub
 release notes for a tag are that tag's section below, passed to GoReleaser by
 the release workflow.
 
+## v0.39.0
+
+This release removes Gentle AI from agi. agi no longer installs, configures, checks or recommends it, and the first run after the update undoes what older versions wrote for it. agi does not uninstall Gentle AI itself.
+
+### Upgrade notes
+
+- **`review-models` is gone.** The part of the model ladder that set the models of Gentle AI's review agents, and its `reviewTiers` key in `config.json`, are removed. The first run of v0.39.0 restores the values that older versions wrote for Claude, OpenCode and Pi, also for a runtime that is no longer on your ladder. A value that you changed afterwards stays as you left it. The two names are then dropped from `config.json`; when that file cannot be written, they stay until agi can save it.
+- **`--review` now fails.** `agi install --review` and `agi install --component=review-models` exit with status 2 and say that the option was removed. Take them out of your scripts.
+- **`gentle-pi` no longer counts as a Pi subagent extension.** `agi doctor` asks for another one when `gentle-pi` was the only one, so install one if Pi has to call the ladder agents.
+- `agi doctor` has no `gentle-ai` line, and its JSON no longer has that check.
+
+The ladder's own reviewer agents and `agi run delegate review` work as before.
+
 ## v0.38.0
 
 This release gives the tickets, decisions and findings of a new plan short ids that you can say and search for, and brings the guide in Spanish. The plans that you have stay as they are, and v0.37.1 and v0.38.0 work side by side on them.
