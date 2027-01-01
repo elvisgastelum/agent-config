@@ -9,6 +9,9 @@ type readingTexts struct {
 
 	Turn, Previous, Next string
 
+	// Contents is the title of the list of headings. Table and Code name the boxes that scroll sideways.
+	Contents, Table, Code string
+
 	script copyScript
 }
 
@@ -27,6 +30,9 @@ var readingTextsOf = map[book.Lang]readingTexts{
 		Turn:       "Previous and next page",
 		Previous:   "Previous",
 		Next:       "Next",
+		Contents:   "On this page",
+		Table:      "Table",
+		Code:       "Code",
 		script: copyScript{
 			Copy:      "Copy",
 			Copied:    "Copied",
@@ -43,6 +49,9 @@ var readingTextsOf = map[book.Lang]readingTexts{
 		Turn:         "Página anterior y siguiente",
 		Previous:     "Anterior",
 		Next:         "Siguiente",
+		Contents:     "En esta página",
+		Table:        "Tabla",
+		Code:         "Código",
 		script: copyScript{
 			Copy:      "Copiar",
 			Copied:    "Copiado",

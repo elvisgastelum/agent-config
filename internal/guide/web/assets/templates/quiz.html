@@ -1,5 +1,5 @@
 {{- with .Questions}}<section class="quiz" data-page="{{$.PageKey}}" aria-labelledby="_questions">
-<h2 id="_questions">{{$.T.Quiz.Questions}}</h2>
+<h2 id="_questions"><a class="anchor" href="#_questions">{{$.T.Quiz.Questions}}</a></h2>
 <p class="js-only">{{$.T.Quiz.Private}}</p>
 {{range .}}<form data-key="{{.Key}}" class="card" autocomplete="off">
 <fieldset>
