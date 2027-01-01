@@ -1,0 +1,11 @@
+{
+  "done_when": "This is the first ticket started in wave 1, because the harness and every page story wait for it; the repository owner (not an agent) installed the Chrome shared libraries once in the homelab-lxc pull request runner container; a downloaded Chrome run as the runner user prints a page with headless and the sandbox on, without --no-sandbox; if the sandbox cannot start in the unprivileged container, the work stops and goes back to the user with the exact error and the options, and --no-sandbox is never used as a way around; the installed package list and any container setting changed for the sandbox are written in the ticket for docs/ci.md",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ggk4pn6dga",
+  "kind": "story",
+  "outcome": "The self-hosted runner can start a downloaded headless Chrome with its sandbox",
+  "size": "P1",
+  "title": "Owner task: add the Chrome system libraries to the LXC runner container",
+  "touches": "homelab-lxc runner container (no repository files)",
+  "tracker_id": null
+}

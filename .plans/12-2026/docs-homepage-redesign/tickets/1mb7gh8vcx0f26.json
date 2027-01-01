@@ -1,0 +1,11 @@
+{
+  "done_when": "Every h2 and h3 has a stable unique id and a keyboard reachable anchor link; wide screens show three columns; phones show the menu behind its button and On this page as a disclosure above the text; pages without headings show no empty list; lists and links work without JavaScript; menus are hidden in print; quiz, pagination and untranslated notes still work; browser tests pass in both languages and themes at 320px and 1280px with no axe violations, on the 4px grid",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7gh8vcx0f26",
+  "kind": "story",
+  "outcome": "Inner pages show section menu, content and an On this page list that collapses on phones",
+  "size": "P5",
+  "title": "Guide pages: three-column layout with On this page and heading anchors",
+  "touches": "internal/guide/web reading and sidebar templates, web.go, reading CSS and texts, reading tests",
+  "tracker_id": null
+}

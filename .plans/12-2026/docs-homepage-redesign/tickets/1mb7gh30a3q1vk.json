@@ -1,0 +1,11 @@
+{
+  "done_when": "Inline SVG in the hero shows three columns of rounded ticket cards (wave 1 with three, wave 2 with two) joined by curved gradient dependency lines to one gradient done card with a check mark, labels from the site texts (wave 1, wave 2 and ship in English; ola 1, ola 2 and a Spanish word for ship in Spanish, listed in the PR for the user to review) with a test that each language shows its own labels, and a soft radial glow; gradient #8b7bff to #3ee0c8, dark panel #0b0e14, cards #121826 with #3a4360 borders, all through color tokens with light values so the theme toggle changes it; no style attributes; the SVG is marked decorative with aria-hidden and a test checks it; fits 320px and 1280px and prints legibly; browser tests and size budget pass",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7gh30a3q1vk",
+  "kind": "story",
+  "outcome": "The hero shows the chosen original illustration in both themes",
+  "size": "P3",
+  "title": "Hero art: C Waves inline SVG",
+  "touches": "internal/guide/web hero art template, CSS and texts, hero art tests",
+  "tracker_id": null
+}

@@ -1,0 +1,11 @@
+{
+  "detail": "1mb7ghfpkngxc7: long-lived branch drifts from main",
+  "id": 26,
+  "kind": "risk",
+  "lens": "draft",
+  "recommendation": "Merge latest main into it and get CI green before the final PR",
+  "resolution": "Last story merges the latest main into the branch and gets CI green before the final PR",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Surprise conflicts at final merge"
+}

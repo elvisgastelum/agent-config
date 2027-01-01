@@ -1,0 +1,11 @@
+{
+  "detail": "Dark-first is ambiguous; the site follows the system theme (theme.js:27)",
+  "id": 4,
+  "kind": "gap",
+  "lens": "design",
+  "recommendation": "Design dark first and keep following the system",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Light-system visitors would not see dark first"
+}

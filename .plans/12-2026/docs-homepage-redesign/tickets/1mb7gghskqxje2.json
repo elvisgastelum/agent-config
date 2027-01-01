@@ -1,0 +1,11 @@
+{
+  "done_when": "The branch integration/docs-homepage-redesign exists from origin/main; ci.yml push triggers include it and the exact branch list in tools/release/config_test.go (line 497) matches; CLAUDE.md has an exception for this plan saying: its tickets live only in .plans/12-2026/docs-homepage-redesign and have no RIG, IPT or other Kaneo ID; a ticket branch is named <plan ticket id>/<short-description>, starts from the integration branch and merges into it by PR; its PRs, and the final PR to main, have no Kaneo line and no Kaneo comment; an agent never deletes the integration branch; go test ./tools/release passes; a push to the branch runs CI",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7gghskqxje2",
+  "kind": "story",
+  "outcome": "Redesign tickets merge into integration/docs-homepage-redesign, get full CI there, and follow rules that fit a plan without Kaneo tickets",
+  "size": "P2",
+  "title": "Create the integration branch with CI and repository rules",
+  "touches": ".github/workflows/ci.yml, tools/release/config_test.go, CLAUDE.md",
+  "tracker_id": null
+}

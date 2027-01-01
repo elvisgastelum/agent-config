@@ -1,0 +1,11 @@
+{
+  "detail": "Existing tests pin CSP, two scripts, no url() and color-only variables (web_test.go:224-263,478-515); axe cannot check gradient text",
+  "id": 12,
+  "kind": "risk",
+  "lens": "delivery",
+  "recommendation": "Update the rules first; test contrast of every gradient stop, plus keyboard, focus and 320px checks",
+  "resolution": "Settled by the user or by recommendation, see decisions",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Tests block the design and contrast could slip"
+}

@@ -1,0 +1,11 @@
+{
+  "done_when": "The ci.yml test job downloads a pinned Chrome and checks its SHA-256, then runs the browser tests in a separate step with -count=1; a variable set only in that step or job makes Chrome required, and without it the tests skip when Chrome is missing (local, release.yml, parity.yml, Windows job); the sandbox is on and no silent --no-sandbox fallback exists; no Node; helpers cover language, theme, 320px and 1280px, JavaScript off, print and reduced motion; a pinned axe script runs WCAG 2.2 AA checks on a smoke page; tools/release tests pin the step; docs/ci.md documents Chrome, its libraries and the pin",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7ggwwthrydp",
+  "kind": "story",
+  "outcome": "Go tests drive a pinned headless Chrome against the built site, required in CI",
+  "size": "P5",
+  "title": "Browser test harness with headless Chrome and axe in CI",
+  "touches": "internal/guide/browsertest, .github/workflows/ci.yml, tools/release/config_test.go, docs/ci.md, go.mod",
+  "tracker_id": null
+}

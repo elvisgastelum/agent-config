@@ -1,0 +1,11 @@
+{
+  "done_when": "Inner pages only: a progress bar animated by transform and an On this page highlight marked with aria-current; no parallax or reveals; with reduced motion the bar updates without transitions; without JavaScript and in print no bar shows; browser tests cover scroll, anchor jump and short pages at 320px and 1280px in both themes",
+  "epic_id": "1mb7ggdf15r2w3",
+  "id": "1mb7gha7aaxs3z",
+  "kind": "story",
+  "outcome": "Readers see how far they are and which section they are in",
+  "size": "P2",
+  "title": "Guide pages: reading progress bar and current heading highlight",
+  "touches": "internal/guide/web progress script and CSS, progress tests",
+  "tracker_id": null
+}

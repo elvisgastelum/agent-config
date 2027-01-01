@@ -1,0 +1,10 @@
+{
+  "created_at": "2027-01-01 00:55:20",
+  "kind": "epic",
+  "outcome": "Visitors of the GitHub Pages site land on a modern product homepage (hero, navbar, prominent search, clear ways in) instead of a plain guide index, in English and Spanish",
+  "request": "The webpage version at https://elvisgastelum.github.io/agent-config/ should be a normal homepage with a hero banner, navbar, good design following new trends in docs sites, a search bar, etc.",
+  "state": "active",
+  "status": "written",
+  "title": "docs-homepage-redesign",
+  "tracker": "store"
+}

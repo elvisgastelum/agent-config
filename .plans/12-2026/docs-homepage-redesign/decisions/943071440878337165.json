@@ -1,0 +1,8 @@
+{
+  "answer": "Follow the recommendations of findings 3-6, 8-13 and 15: inline SVG hero, dark-first design following system theme, both-language size budgets, content visible by default and hero motion under 5s, install tabs macOS/Linux, Windows, Homebrew, Scoop, phone header, search limits, license files, asset split in the foundation story",
+  "decided_by": "recommendation",
+  "id": 943071440878337165,
+  "question": "Smaller gaps from the review",
+  "topic": "review-defaults",
+  "why": "Stated to the user, no objection"
+}

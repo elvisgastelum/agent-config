@@ -1,0 +1,11 @@
+{
+  "detail": "1mb7gh30a3q1vk: hero label translation rule missing",
+  "id": 29,
+  "kind": "gap",
+  "lens": "draft",
+  "recommendation": "Apply the art-labels decision to done_when",
+  "resolution": "Hero labels come from the site texts per language, tested; SVG decorative",
+  "status": "resolved",
+  "ticket_id": null,
+  "why": "Unverifiable"
+}
