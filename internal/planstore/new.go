@@ -73,21 +73,28 @@ func NewPlan(ctx context.Context, info gitroot.Info, o NewOptions) (NewReport, e
 	if err := validateNew(o); err != nil {
 		return NewReport{}, err
 	}
+	// prefix is the letters of the new plan. It refuses a name or letters that another plan has.
+	prefix := func() (string, error) {
+		plans, orphans, err := listPlans(info)
+		if err != nil {
+			return "", err
+		}
+		for _, p := range append(plans, orphans...) {
+			if p.Slug == o.Name {
+				return "", &ExistsError{Name: o.Name, ID: p.ID}
+			}
+		}
+		return newPrefix(ctx, o, append(plans, orphans...))
+	}
+	if _, err := prefix(); err != nil { // before the lock, which leaves a file
+		return NewReport{}, err
+	}
 	unlock, err := lockNew(filepath.Join(info.MainCheckout, content.PlansDir))
 	if err != nil {
 		return NewReport{}, err
 	}
 	defer unlock()
-	plans, orphans, err := listPlans(info)
-	if err != nil {
-		return NewReport{}, err
-	}
-	for _, p := range append(plans, orphans...) {
-		if p.Slug == o.Name {
-			return NewReport{}, &ExistsError{Name: o.Name, ID: p.ID}
-		}
-	}
-	if o.Prefix, err = newPrefix(ctx, o, append(plans, orphans...)); err != nil {
+	if o.Prefix, err = prefix(); err != nil {
 		return NewReport{}, err
 	}
 	month := o.Now.Format("01-2006")

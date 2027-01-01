@@ -425,7 +425,7 @@ func (s *Sync) mergeFile(ctx context.Context, branch, name, base, ours, theirs s
 		return nil, false, err
 	}
 	kind := kindOf(name)
-	if base == "" && kind == recordFile && strings.Count(name, "/") == 4 { // in the folder of a table
+	if base == "" && kind == recordFile && strings.Count(name, "/") == 4 && twoRecords(texts[0], texts[1]) { // in the folder of a table
 		return nil, false, &StopError{Key: c.Key, Path: name, Problem: "is two records: this machine and another one made the same id, and one of them needs a new one",
 			Next: fmt.Sprintf("In %s run git rebase --autostash origin/%s and git checkout --ours %s, which keeps the record of the plan repo, then git add %[3]s and git rebase --continue. "+
 				"The next agi command says where your record is: insert it again, which gives it a new id, and correct what names it", c.Root, branch, name)}
@@ -474,6 +474,19 @@ func (s *Sync) mergeFile(ctx context.Context, branch, name, base, ours, theirs s
 		return stop(both)
 	}
 	return data, false, nil
+}
+
+// twoRecords reports whether each text is a record of its own: two machines made one id, at different times. Two versions
+// of one record, as when both machines moved the same plan, have one time or none.
+func twoRecords(a, b []byte) bool {
+	made := func(text []byte) string {
+		var record struct {
+			At string `json:"created_at"`
+		}
+		_ = json.Unmarshal(text, &record)
+		return record.At
+	}
+	return made(a) != "" && made(b) != "" && made(a) != made(b)
 }
 
 // endLine is text with a line end after its last line.

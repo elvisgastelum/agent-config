@@ -209,7 +209,7 @@ func runStatement(ctx context.Context, db *sql.DB, st statement, hooks txHooks) 
 	}
 	g.readable = prefix != ""
 	var loops []string
-	if g.readable {
+	if g.readable && !st.readOnly {
 		if loops, err = decisionLoops(ctx, tx); err != nil {
 			return Result{}, err
 		}

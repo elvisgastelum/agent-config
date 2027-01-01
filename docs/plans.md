@@ -53,11 +53,13 @@ characters of `0-9A-Z` without `I`, `L`, `O` and `U`, at least one of them a let
 tracker, such as `FEX-2`. [`agi run find`](#agi-run-find-id---project-dir---json) says which plan has an id.
 
 - **The letters** are the `prefix` in `plan.json`. [`agi run plan new`](#agi-run-plan-new-kind-name-request---prefix-letters---project-dir) takes them from the name of
-  the plan, or from `--prefix`, and no other plan of the checkout or of its plan repo has them. They never change.
+  the plan, or from `--prefix`, and no other plan of the checkout, of its other worktrees or of its plan repo has them. They
+  never change. Worktrees of a bare repository do not know of each other, so there two plans can get the same letters. Their ids
+  still differ once both plans are in one checkout.
 - **agi makes every id** and refuses one that a statement gives (see [New record ids](plan-query.md#new-record-ids)). No other record that this
   machine knows has it, in any plan.
 - **`created_at`** is the time that agi made the record, in UTC with milliseconds. It is the order of the records, which their ids do not
-  tell. In a query, `ORDER BY rowid` gives that order, also in a plan without `created_at`.
+  tell. In a query, `ORDER BY rowid` gives that order, also in an older plan without `created_at` whose ids agi made.
 - **Two machines that do not see each other** can make the same id. With 150 new tickets on each, that happens in about 1 of
   1,500 plans. Git then reports a conflict in the record file, and the sync of a plan repo says that the file is two
   records: keep the one that is there, and insert the other one again, which gives it a new id.
@@ -291,7 +293,7 @@ Without a terminal, bare `agi run plan` is a usage error (exit 2).
 ## `agi run plan new <kind> <name> "<request>" [--prefix <letters>] [--project <dir>]`
 
 Starts a JSON plan in `.plans/<MM-yyyy>/<name>/` of the checkout (`MM-yyyy` is the current month).
-It writes only `plan.json`: the title is `<name>`, the kind, the request, status `interview` and
+It writes `plan.json`: the title is `<name>`, the kind, the request, status `interview` and
 state `active`.
 
 - `kind` is `fix`, `ticket`, `feat`, `epic` or `project`.

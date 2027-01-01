@@ -78,6 +78,24 @@ func recordsOf(t *testing.T, p Plan) map[string]fileState {
 	return files
 }
 
+// TestNewerTableHasARow: agi v0.37.1 stops at a table that it does not know only when the table has a row.
+func TestNewerTableHasARow(t *testing.T) {
+	t.Parallel()
+	rep, err := NewPlan(context.Background(), testInfo(t, false), newOpts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := Open(rep.Plan.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var rows int
+	if err := db.QueryRow("SELECT count(*) FROM " + quote(newerTable)).Scan(&rows); err != nil || rows != 1 {
+		t.Errorf("%d rows, %v", rows, err)
+	}
+}
+
 // TestOldPlansStayAsTheyAre: a plan without a prefix keeps its files byte for byte, its engine that every release
 // shares, and its kind of ids, whatever a statement names.
 func TestOldPlansStayAsTheyAre(t *testing.T) {

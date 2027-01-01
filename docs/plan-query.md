@@ -45,7 +45,7 @@ changed 1 row
 ```
 
 These ids are text, so they need quotes (`WHERE id = 'RAG-7K2MX'`), in upper case. They do not sort in the order they were made:
-`ORDER BY rowid` does that, in every plan.
+`ORDER BY rowid` does that. It also works in an older plan whose ids agi made.
 
 A plan made by agi v0.37.1 or older keeps its ids (`E1`, `T1`, `56`) and goes on without readable ones. There a new id
 is made from the time and randomness and sorts in the order it was made, and an id given in the statement is kept. The

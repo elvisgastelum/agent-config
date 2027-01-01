@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -344,6 +345,20 @@ func TestSyncOfAConflictThatIsSettledAndChanged(t *testing.T) {
 	Arrived(t, b, a, Lines)
 }
 
+// TestSyncOneRecordMovedTwice: two machines moved one plan whose records have no time, and one had changed a ticket. That
+// is one record with two texts, so nobody should insert it again.
+func TestSyncOneRecordMovedTwice(t *testing.T) {
+	_, a, b := Machines(t)
+	file := Plan + "tickets/T7.json"
+	a.Quiet(func() { a.Write(file, "{\"title\": \"of a\"}\n") })
+	b.Write(file, "{\"title\": \"of b\"}\n") // before b has seen the one of a
+	said := b.Command(false, nil)
+	Contains(t, said, file+" was changed on this machine and in the plan repo")
+	if strings.Contains(said, "insert it again") {
+		t.Errorf("the message takes one record for two: %s", said)
+	}
+}
+
 // TestSyncOneIDTwice: two machines that do not see each other make the same readable id. In one table the two are one
 // file, and the message says how to keep both; in two tables they are two records, and everything reads both.
 func TestSyncOneIDTwice(t *testing.T) {
@@ -367,7 +382,9 @@ func TestSyncOneIDTwice(t *testing.T) {
 			file := Plan + "tickets/" + id + ".json"
 			other := record(b, insert) // before b has seen the record of a
 			made := Plan + table + "/" + other + ".json"
-			b.Write(Plan+table+"/"+id+".json", strings.ReplaceAll(b.Read(made), other, id))
+			text := strings.ReplaceAll(b.Read(made), other, id)
+			text = regexp.MustCompile(`("created_at": ")[^"]*`).ReplaceAllString(text, "${1}2026-12-01 10:00:00.000") // the machines here share a clock
+			b.Write(Plan+table+"/"+id+".json", text)
 			Remove(b, made)
 			said := b.Command(false, nil)
 			if table == "tickets" {

@@ -300,11 +300,38 @@ func TestNewPlanWhenTheMainCheckoutIsReadOnly(t *testing.T) {
 		t.Skip("needs permission bits that bind the current user")
 	}
 	info := testInfo(t, true)
-	if err := os.Chmod(info.MainCheckout, 0o555); err != nil {
+	plans := filepath.Join(info.MainCheckout, ".plans")
+	for _, dir := range []string{info.MainCheckout, plans} { // without .plans, and with one where no file can be locked
+		if err := os.Chmod(dir, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+		rep, err := NewPlan(context.Background(), info, newOpts())
+		if err != nil || filePrefix(rep.Plan.Dir) != "DEM" {
+			t.Errorf("%s: %+v, %v", dir, rep, err)
+		}
+		if err := errors.Join(os.Chmod(dir, 0o755), os.RemoveAll(filepath.Join(info.Root, ".plans")), os.MkdirAll(plans, 0o755)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestRefusedPlanLeavesNothing: a plan that is refused makes no file in the main checkout, not even the one of the lock.
+func TestRefusedPlanLeavesNothing(t *testing.T) {
+	t.Parallel()
+	info := testInfo(t, true)
+	plan := filepath.Join(info.Root, ".plans", "01-2026", "taken")
+	if err := errors.Join(os.MkdirAll(plan, 0o755), os.WriteFile(filepath.Join(plan, PlanJSON), []byte(`{"prefix": "TAK"}`), 0o644)); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(info.MainCheckout, 0o755) })
-	if rep, err := NewPlan(context.Background(), info, newOpts()); err != nil || filePrefix(rep.Plan.Dir) != "DEM" {
-		t.Errorf("%+v, %v", rep, err)
+	name, letters := newOpts(), newOpts()
+	name.Name, letters.Prefix = "taken", "TAK"
+	for _, o := range []NewOptions{name, letters} {
+		if _, err := NewPlan(context.Background(), info, o); err == nil {
+			t.Errorf("%s with %q is not refused", o.Name, o.Prefix)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(info.MainCheckout, ".plans")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the main checkout has a .plans: %v", err)
 	}
 }
