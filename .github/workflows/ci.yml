@@ -1,8 +1,9 @@
 # Linux CI on the self-hosted homelab runner: an unprivileged LXC container on
 # the Proxmox node pve-3 (runner gh-runner-agent-config, labels self-hosted,
-# Linux, X64, homelab-lxc). Pull requests and pushes to main, next or gueyp run
-# only the test job, on that runner. The test job also runs the pure-Go check and
-# the cross-build of every release target (RIG-158).
+# Linux, X64, homelab-lxc). Pull requests and pushes to main, next, gueyp or
+# integration/docs-homepage-redesign run only the test job, on that runner. The
+# test job also runs the pure-Go check and the cross-build of every release
+# target (RIG-158).
 #
 # The windows job runs only when the workflow is dispatched by hand
 # (`gh workflow run ci.yml --ref <branch>`), before a release. It runs on
@@ -26,6 +27,7 @@ on:
       - main
       - next
       - gueyp
+      - integration/docs-homepage-redesign
   workflow_dispatch:
 
 permissions:
